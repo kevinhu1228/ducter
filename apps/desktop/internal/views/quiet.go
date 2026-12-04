@@ -35,7 +35,7 @@ func (a *App) quietButton(c *ui.Context, key, label, about string, strong bool, 
 	t := a.T
 	name := spoken(a.L, label, about)
 	b := ui.Row(c.Key("qb:" + key)).Gap(4).AlignItems(ui.Center).MinHeight(28).Cursor(ui.CursorPointer).
-		Role(ui.RoleButton).Label(name).Focusable().Shrink(0)
+		Role(ui.RoleButton).Label(name).Tooltip(name).Focusable().Shrink(0)
 	hover := b.Hovered() || b.Pressed()
 	b.Children(func() {
 		col, w := t.InkMuted, 500

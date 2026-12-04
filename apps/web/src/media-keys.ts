@@ -21,3 +21,102 @@ export function viewerKey(key: string, v: { index: number; count: number }): { i
   if (key === "ArrowLeft" && v.index > 0) return { index: v.index - 1 };
   return undefined;
 }
+
+// ---------- D842: the viewer's tools ----------
+
+/** What a key asks the viewer to do (D842). Arrows step at fit and pan while zoomed; Esc/Space
+ *  close as they did (D206). */
+export type ViewerCommand =
+  | "close"
+  | "zoomIn"
+  | "zoomOut"
+  | "fit"
+  | "actual"
+  | "rotate"
+  | "panLeft"
+  | "panRight"
+  | "panUp"
+  | "panDown"
+  | { index: number };
+
+export function viewerCommand(key: string, v: { index: number; count: number; zoomed: boolean }): ViewerCommand | undefined {
+  if (key === "Escape" || key === " ") return "close";
+  if (key === "+" || key === "=") return "zoomIn";
+  if (key === "-") return "zoomOut";
+  if (key === "0") return "fit";
+  if (key === "1") return "actual";
+  if (key === "r" || key === "R") return "rotate";
+  if (key === "ArrowRight") return v.zoomed ? "panRight" : v.index < v.count - 1 ? { index: v.index + 1 } : undefined;
+  if (key === "ArrowLeft") return v.zoomed ? "panLeft" : v.index > 0 ? { index: v.index - 1 } : undefined;
+  if (key === "ArrowDown") return v.zoomed ? "panDown" : undefined;
+  if (key === "ArrowUp") return v.zoomed ? "panUp" : undefined;
+  return undefined;
+}
+
+/** Actual size is 1 picture pixel to 1 device pixel (D842): the CSS width a picture of `w` pixels
+ *  takes at this device's pixel ratio. */
+export function actualWidth(w: number, dpr = 1): number {
+  return Math.max(1, w) / Math.max(1, dpr);
+}
+
+/** The scale (against the fitted picture, 1) that shows a picture at its own pixels. */
+export function actualScaleOf(w: number, fittedWidth: number, dpr = 1): number {
+  return actualWidth(w, dpr) / Math.max(1, fittedWidth);
+}
+
+/** The zoom limit: five times the fit, or twice the actual size, whichever is further (D842). */
+export function zoomLimit(actual: number): number {
+  return Math.max(5, actual * 2);
+}
+
+export type ViewerLevel = { fit: true; pct: null } | { fit: false; pct: number };
+
+/** The level shown: Fit at the fit, else the share of actual pixels (100% at actual size). */
+export function viewerLevel(scale: number, actual: number): ViewerLevel {
+  if (Math.abs(scale - 1) < 0.001) return { fit: true, pct: null };
+  return { fit: false, pct: Math.round((scale / Math.max(0.0001, actual)) * 100) };
+}
+
+/** What the level's tap does next: actual size from the fit, the fit from anywhere else. */
+export function levelNext(scale: number, actual: number): number {
+  return Math.abs(scale - 1) < 0.001 ? actual : 1;
+}
+
+/** The navigator shows only while the picture is larger than the view, on a wide screen (D842;
+ *  the Mac always has the room). */
+export function showNavigator(scale: number, viewportWidth: number): boolean {
+  return scale > 1.001 && viewportWidth >= 700;
+}
+
+/** A picture's own size after a quarter turn. */
+export function rotatedSize(w: number, h: number, degrees: number): { w: number; h: number } {
+  const r = ((degrees % 360) + 360) % 360;
+  return r === 90 || r === 270 ? { w: h, h: w } : { w, h };
+}
+
+/** The next quarter turn. */
+export function nextRotation(degrees: number): number {
+  return (((degrees + 90) % 360) + 360) % 360;
+}
+
+/** Where the visible part sits in the overview: the whole picture at `box`, the view at `view`,
+ *  and the pan in screen pixels. Returns CSS-ready fractions of the overview. */
+export function navigatorEye(
+  picture: { w: number; h: number },
+  view: { w: number; h: number },
+  scale: number,
+  pan: { x: number; y: number },
+): { left: number; top: number; width: number; height: number } {
+  const bw = Math.max(1, picture.w * scale);
+  const bh = Math.max(1, picture.h * scale);
+  const vw = Math.min(1, view.w / bw);
+  const vh = Math.min(1, view.h / bh);
+  const cx = 0.5 - pan.x / bw;
+  const cy = 0.5 - pan.y / bh;
+  return {
+    left: Math.max(0, Math.min(1 - vw, cx - vw / 2)),
+    top: Math.max(0, Math.min(1 - vh, cy - vh / 2)),
+    width: vw,
+    height: vh,
+  };
+}

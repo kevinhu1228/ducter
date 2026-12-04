@@ -30,7 +30,7 @@ export function Btn(p: { kind: "primary" | "secondary" | "text" | "accent"; size
     <button
       class={`btn ${p.kind}${p.size ? ` ${p.size}` : ""}${p.grow ? " grow" : ""}${p.busy ? " busy" : ""}${p.busy && p.fill ? " filling" : ""}${p.flush ? " flush" : ""}${p.two ? " two" : ""}${p.class ? ` ${p.class}` : ""}`}
       onClick={p.onClick}
-      title={p.kind === "primary" ? p.label : undefined}
+      title={p.kind === "primary" ? p.label : p.about}
       aria-label={p.about ? spoken(A.L, p.label, p.about) : undefined}
       disabled={p.disabled || p.busy}
       aria-busy={p.busy || undefined}

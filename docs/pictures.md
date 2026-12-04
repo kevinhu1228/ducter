@@ -84,8 +84,16 @@ ready. If none of your computers has one of them signed in, your partner tells y
 - **Tap a picture** to open it big: it grows out of where it was. Pinch or double-tap to zoom
   (and drag to look around), swipe left and right through every picture in the conversation (or
   in the task) with the next one peeking in, and swipe down to close; it goes back into its place.
-- **On a computer:** the arrows at the sides or ← and → move between pictures, a two-finger swipe
-  does too, and pinching or ⌘ / Ctrl with the scroll wheel zooms where the pointer is.
+- **The tools** sit in a small bar above the bottom: **Zoom out**, the level, **Zoom in** and
+  **Rotate**. The level shows **Fit** at the fit; a tap goes to **Actual size** (each pixel of
+  the picture on its own screen pixel, so a screenshot reads crisp), and its label says which a
+  tap will do next. **Rotate** turns the picture in quarter turns, view only, and each turn makes
+  it fit again. While you are zoomed in, a small overview of the whole picture appears in a
+  corner, the part you are looking at outlined; drag or click it to move there.
+- **On a computer:** the arrows at the sides or ← and → move between pictures (and pan while
+  zoomed), a two-finger swipe does too, and pinching or ⌘ / Ctrl with the scroll wheel zooms
+  where the pointer is. The tools show when you move the pointer and fade after a moment; the
+  keys **+** / **=** zoom in, **-** zooms out, **0** fits, **1** is actual size and **R** turns.
 - **Save**, **Share** and **Copy** are along the bottom. A picture a task made says **From**
   and the task's name: tap it to open that task.
 - **On your Mac:** Space opens and closes a picture, ← and → move between them, a pinch or the
