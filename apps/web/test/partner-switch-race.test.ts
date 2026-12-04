@@ -341,3 +341,30 @@ describe("the socket counts its hellos (#382)", () => {
     }
   });
 });
+
+describe("a partner's read position after a switch (#407)", () => {
+  test("#407: reading another partner's conversation after a switch sends its own read, though its seqs are lower", async () => {
+    const { A, sent } = await rig();
+    const reads = () => sent.filter((f): f is Extract<ClientFrame, { t: "read" }> => f.t === "read").map((f) => f.upToSeq);
+    // The default conversation is read far along the one Log (seqs are global).
+    A.receive({ t: "events", events: talk("默认", 1000, 2) } as ServerFrame);
+    A.markRead();
+    expect(reads()).toEqual([1003]);
+
+    // Over the same socket, p2's conversation: its newest words are older than that.
+    A.switchPartner("p2");
+    await hear({ t: "welcome", persona: "p2", personaName: "Health", headSeq: 1003 } as ServerFrame);
+    A.receive({ t: "events", events: talk("小臭", 500, 2) } as ServerFrame);
+    A.markRead();
+    expect(reads()).toEqual([1003, 503]);
+
+    // Back on the default: its own position comes back, so nothing it already sent goes again.
+    A.switchPartner("default");
+    await hear({ t: "welcome", persona: "default", personaName: "Default", headSeq: 1003 } as ServerFrame);
+    A.markRead();
+    expect(reads()).toEqual([1003, 503]);
+    A.receive({ t: "events", events: talk("默认新增", 1004, 1) } as ServerFrame);
+    A.markRead();
+    expect(reads()).toEqual([1003, 503, 1005]);
+  });
+});
