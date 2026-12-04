@@ -31,6 +31,8 @@ export const CONNECTION_TOKENS_FILE = "connection-tokens.json";
 const RESULT_MAX = 24_000; // characters of a result handed to a model
 const SUMMARY_MAX = 200;
 const RECHECK_MS = 5 * 60_000;
+/** D-PENDING (research/271 §4.1): why a send in the person's own words never went: Ducter restarted inside its Undo window. */
+export const WORDS_RESTARTED = "Ducter restarted before it went out; nothing was sent";
 
 // ---------- the MCP link (a seam for tests) ----------
 
@@ -1479,6 +1481,25 @@ export function openConnections(opts: {
       const timer = clock.setTimeout(() => void finishWords(callId).catch((e) => console.warn(`[connections] a send in their words: ${(e as Error).message}`)), ms);
       wordsWaiting.set(callId, { timer, ...(stream ? { stream } : {}), base });
       return { ok: true, callId, until: new Date(now() + ms).toISOString() };
+    },
+
+    recoverWords() {
+      // A restart inside a window: the timer is gone. Never sent now on its own (resending
+      // unasked could read as a double send): recorded failed, which wakes the partner to tell the
+      // person and offer to send it again.
+      const last = new Map<string, { b: Bodies["connection_call"]; stream: string }>();
+      for (const e of opts.log.read({ kinds: ["connection_call"], limit: 5000 })) {
+        const b = e.body as Bodies["connection_call"];
+        if (b.words) last.set(b.callId, { b, stream: e.stream });
+      }
+      let n = 0;
+      for (const [callId, { b, stream }] of last) {
+        if (b.state !== "sending" || wordsWaiting.has(callId)) continue;
+        const { callId: _id, state: _st, ...base } = b;
+        record({ ...base, callId, state: "failed", error: WORDS_RESTARTED }, false, stream);
+        n++;
+      }
+      return n;
     },
 
     undoWords(callId) {

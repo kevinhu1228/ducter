@@ -381,7 +381,8 @@ export function createDid(d: DidDeps): Did {
       items.push(...reads.values());
 
       const counts: Partial<Record<DidKind, number>> = {};
-      for (const it of items) counts[it.kind] = (counts[it.kind] ?? 0) + 1;
+      // D-PENDING (research/271 §4.1): a send in their words taken back in its window never went: not counted.
+      for (const it of items) if (!(it.undone && it.text !== undefined)) counts[it.kind] = (counts[it.kind] ?? 0) + 1;
 
       const kinds = (q.kinds ?? []).filter((k) => (DID_KINDS as readonly string[]).includes(k));
       const words = (q.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);

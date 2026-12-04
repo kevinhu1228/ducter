@@ -8,6 +8,7 @@ import type { Bodies, LogEvent } from "@ducter/protocol";
 import type { OwnWordsClaim } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
 import { createDid } from "../src/did.ts";
+import { WORDS_RESTARTED } from "../src/connections.ts";
 import { createOwnWords, sendAddresses, sendText, type Person } from "../src/own-words.ts";
 import { fakeMailMcp, type FakeServer } from "./fake-mcp.ts";
 import { tempDir } from "./helpers.ts";
@@ -158,4 +159,33 @@ test("addresses and text are read from the write's own fields", () => {
   expect(sendText({ to: "a@b.c", body: "hi" })).toBe("hi");
   expect(sendText({ message: { text: "yo" } })).toBe("yo");
   expect(sendText({ to: "a@b.c" })).toBeUndefined();
+});
+
+test("a restart inside the window: never sent on its own; recorded failed, and the partner is woken to tell them", async () => {
+  const t = tempDir();
+  const srv: FakeServer = fakeMailMcp();
+  stops.push(t.cleanup, () => srv.stop());
+  const dataDir = join(t.dir, "data");
+  const first = startCore({ dataDir, port: 0, push: false, batchMs: 5, wordsUndoMs: 60_000 });
+  first.setPartner({ onTrigger: () => {} });
+  const added = await first.connections.add({ url: `${srv.url}/mcp`, name: "Mail" });
+  if (!added.ok) throw new Error("couldn't add");
+  const r = await first.connections.runWords!("Mail", "send_email", reply, undefined, { quote: "回她：好的，周五见", recipients: [{ address: LINA, basis: "thread" }], text: "好的，周五见" });
+  if (!r.ok) throw new Error(r.error);
+  await first.stop(); // inside the window: its timer goes with it
+
+  const second = startCore({ dataDir, port: 0, push: false, batchMs: 5, wordsUndoMs: 60_000 });
+  stops.push(() => second.stop());
+  const woke: LogEvent[] = [];
+  second.setPartner({ onTrigger: (e) => void woke.push(e) });
+  const mine = second.log.read({ kinds: ["connection_call"], limit: 50 }).map((e) => e.body as Bodies["connection_call"]).filter((b) => b.callId === r.callId);
+  expect(mine.map((b) => b.state)).toEqual(["sending", "failed"]);
+  expect(mine[1]).toMatchObject({ error: WORDS_RESTARTED, words: { text: "好的，周五见" } });
+  expect(woke.some((e) => e.kind === "connection_call" && (e.body as Bodies["connection_call"]).callId === r.callId)).toBe(true);
+  await wait(50);
+  expect(srv.executed).toHaveLength(0);
+  // Once only: a third start finds nothing left to recover.
+  expect(second.connections.recoverWords!()).toBe(0);
+  // Done for you never lists it as sent.
+  expect(didOf(second).query({}).items.filter((x) => x.kind === "sent")).toHaveLength(0);
 });

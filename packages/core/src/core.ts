@@ -1512,6 +1512,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     if (!triggersPartner(e, (id) => decisions.get(id)) || (e.kind === "report" && !subjects.shouldWake(e)) || !asks.wakes(e) || !work.wakes(e) || (proactiveRef && !proactiveRef.wakes(e)) || (calendarRef && !calendarRef.wakes(e)) || (taskSourcesRef && !taskSourcesRef.wakes(e)) || (kindRetryRef && !kindRetryRef.wakes(e)) || !appFill.wakes(e)) return;
     wake(e);
   });
+  // D-PENDING (research/271 §4.1): a send in the person's own words cut off by a restart inside its
+  // Undo window is recorded failed now (after the wake above, so the partner tells them), never sent.
+  connections.recoverWords?.();
 
   // D191: 密码和银行卡 / Passwords & cards (D336; Autofill in code): saved sign-ins, cards and details, filled by reference in Ducter's browser.
   const autofill = createAutofill({ dataDir, persona: persona.id, mcp, log, tasks: tasks as never, ...(opts.platform ? { platform: opts.platform } : {}) });

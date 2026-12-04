@@ -390,6 +390,10 @@ func (a *App) didDaySection(c *ui.Context, g didDayGroup, now time.Time) {
 	t := a.T
 	counts := map[string]int{}
 	for _, it := range g.items {
+		// D-PENDING (research/271 §4.1): a send in their words taken back in its window never went.
+		if it.Undone && it.Text != "" {
+			continue
+		}
 		counts[it.Kind]++
 	}
 	outward := counts["sent"] + counts["paid"] + counts["called"]
@@ -593,7 +597,11 @@ func (a *App) didCard(c *ui.Context, it *protocol.DidItem) {
 		ui.Column(c.Key("main")).Grow(1).Shrink(1).MinWidth(0).Gap(t.S1 + 1).Children(func() {
 			// The line, the amount beside it, the time at the end.
 			ui.Row(c.Key("l1")).Gap(t.S2).AlignItems(ui.Center).MinWidth(0).MinHeight(22).Children(func() {
-				uiText(c, keepWords(autospace(line))).FontSize(t.MD).FontWeight(600).TextColor(t.Ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(line)
+				ink := t.Ink
+				if it.Undone && it.Text != "" { // D-PENDING: never went out, faded by colour (D374)
+					ink = t.InkMuted
+				}
+				uiText(c, keepWords(autospace(line))).FontSize(t.MD).FontWeight(600).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(line)
 				if it.Amount != "" {
 					uiText(c.Key("amount"), it.Amount).FontSize(t.SM).FontWeight(700).TextColor(t.Ink).FontFeatures("tnum").
 						Padding(1, t.S2).Radius(t.RadiusXS).Background(t.SurfaceSunken).SingleLine().Shrink(0)

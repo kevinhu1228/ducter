@@ -174,7 +174,7 @@ function Card({ it }: { it: DidItem }) {
   const undoable = folderUndo || (!!it.undoWrite && !D.undoing.has(it.id));
   const tint = TINT[it.kind];
   return (
-    <div class={`pcard did ${it.kind}`} data-id={it.id}>
+    <div class={`pcard did ${it.kind}${it.undone && it.text !== undefined ? " never" : ""}`} data-id={it.id}>
       <div class="pmain did-main">
         <span class="did-time">{clock(it.at)}</span>
         <span class={`pebble${tint ? ` own tint-${tint}` : " guess"}`} style={{ width: 36, height: 36 }} aria-hidden="true">
@@ -247,7 +247,8 @@ function EmptyDay({ items }: { items: DidItem[] }) {
 
 function DayHead({ start, items }: { start: number; items: DidItem[] }) {
   const l = dayLabel(start);
-  const n = DID_KINDS.map((k) => [k, items.filter((i) => i.kind === k).length] as const).filter(([, c]) => c > 0);
+  // D-PENDING (research/271 §4.1): a send in their words taken back in its window never went: not counted.
+  const n = DID_KINDS.map((k) => [k, items.filter((i) => i.kind === k && !(i.undone && i.text !== undefined)).length] as const).filter(([, c]) => c > 0);
   return (
     <div class="did-dayhead">
       <h3>

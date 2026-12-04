@@ -728,6 +728,11 @@ export interface ConnectionsApi {
    * has already said the claim holds; this guards the floor again by the write's own facts.
    */
   runWords?(connection: string, action: string, input: unknown, account: string | undefined, go: { quote: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule" }[]; text: string; what?: string }, stream?: string): Promise<{ ok: true; callId: string; until: string } | { ok: false; error: string; op?: "read" | "write" }>;
+  /**
+   * D-PENDING (research/271 §4.1): at start, every send in the person's own words still "sending"
+   * (a restart inside its window) is recorded failed, never sent on its own; how many.
+   */
+  recoverWords?(): number;
   /** D-PENDING (research/271 §4.1): 撤回 / Undo inside the window: true when it was still waiting (nothing sent). */
   undoWords?(callId: string): boolean;
 }

@@ -9,6 +9,13 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Your own words are the Go, after D-PENDING (research/271 §4.1, `flows/G-safety.md`)
+
+- [ ] A rule kept only in Nowledge Mem is not yet a basis for a recipient: the partner keeps it in
+  `rules.json` (rule_save) first, then a "cc Sam on Acme mail" traces. Trigger: `pale-rule-cc-zh`
+  getting a card in the pack's first run.
+- [ ] `group` has nothing to trace yet: the chats the person is in come with gap-4's sources.
+
 ## A Keep's rules in a file, after D829 (`standing-work.md`, research/266 §5)
 
 - [ ] **Live:** the author's PR babysitter exported, merged to `nowledge-co/mem`, adopted on hel; one
