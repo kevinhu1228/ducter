@@ -40,6 +40,9 @@ type Entry struct {
 	// answer revises it in place.
 	Finds *protocol.Finds
 	Peer  *protocol.BridgeMsg // D170: one quiet line about the user's other agents
+	// Words (D-PENDING, research/271 §4.1): a send the person's own words
+	// allowed: one quiet line, its latest state in WordsSends.
+	Words *protocol.ConnectionCall
 	// Set (D385) is a set of to-dos found in the conversation; a later
 	// todo_set with the same SetID (handed over) revises it in place.
 	Set *protocol.TodoSet
@@ -623,6 +626,10 @@ type Store struct {
 	// DecisionCalls are the latest connection_call of each decision's Go,
 	// by decision id (D222: a calendar change settles from it).
 	DecisionCalls map[string]*protocol.ConnectionCall
+	// WordsSends are each send in the person's own words, its latest record
+	// by call id (D-PENDING); WordsAt is when its sending began.
+	WordsSends map[string]*protocol.ConnectionCall
+	WordsAt    map[string]string
 	// LastUserSeq is the user's latest message.
 	LastUserSeq int64
 	notes       map[string]*Entry
@@ -1595,6 +1602,27 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 				s.DecisionCalls = map[string]*protocol.ConnectionCall{}
 			}
 			s.DecisionCalls[cc.DecisionID] = cc
+		}
+		// D-PENDING (research/271 §4.1): a send in the person's own words is one quiet line.
+		if cc.Words != nil && ev.Stream == "channel" {
+			if s.WordsSends == nil {
+				s.WordsSends = map[string]*protocol.ConnectionCall{}
+				s.WordsAt = map[string]string{}
+			}
+			_, seen := s.WordsSends[cc.CallID]
+			s.WordsSends[cc.CallID] = cc
+			if _, ok := s.WordsAt[cc.CallID]; !ok {
+				s.WordsAt[cc.CallID] = ev.TS
+			}
+			if _, had := s.bySeq[ev.Seq]; had {
+				return
+			}
+			if cc.State == "sending" && !seen {
+				s.add(&Entry{Event: ev, Words: cc})
+				return
+			}
+			s.bySeq[ev.Seq] = nil
+			return
 		}
 		if ev.Stream == "channel" {
 			s.bySeq[ev.Seq] = nil

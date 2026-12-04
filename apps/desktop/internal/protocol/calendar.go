@@ -118,7 +118,32 @@ type ConnectionCall struct {
 	Summary      string `json:"summary,omitempty"`
 	Error        string `json:"error,omitempty"`
 	Link         string `json:"link,omitempty"`
+	// Words (D-PENDING, research/271 §4.1): a send the person's own words allowed (state
+	// "sending" while its Undo window is open).
+	Words *ConnWords `json:"words,omitempty"`
 }
+
+// ConnWords is a send in the person's own words: their quote, who it goes to, the whole text.
+type ConnWords struct {
+	Quote      string          `json:"quote"`
+	Recipients []ConnRecipient `json:"recipients"`
+	Text       string          `json:"text"`
+}
+
+// ConnRecipient is one address a send in the person's own words goes to, and how code traced it.
+type ConnRecipient struct {
+	Address string `json:"address"`
+	Basis   string `json:"basis"` // named | thread | group | rule
+}
+
+// WordsUndo is 撤回 / Undo on a send the person's own words allowed, inside its window.
+type WordsUndo struct {
+	T      string `json:"t"` // "words_undo"
+	CallID string `json:"callId"`
+}
+
+// SendUndoMS is how long such a send (and a drafted reply, D403) waits with Undo.
+const SendUndoMS = 30_000
 
 // CalPick reads one calendar inside a calendar account, or stops reading it.
 type CalPick struct {

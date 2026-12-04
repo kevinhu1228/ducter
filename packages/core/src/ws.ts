@@ -1936,6 +1936,12 @@ export function createWsHandler(deps: WsDeps) {
         if (!r.ok) throw new Error(r.error);
         return;
       }
+      case "words_undo": {
+        // D-PENDING (research/271 §4.1): 撤回 / Undo on a send the person's own words allowed, inside its window (a no-op after).
+        if (!deps.connections) throw new Error("connections are not available");
+        deps.connections.undoWords?.(String(f.callId ?? ""));
+        return;
+      }
       case "rule_where": {
         // D538: 关于这台 / About this computer: a placement rule added, or one changed (多放 / 少放, which work).
         if (!deps.rules) throw new Error("rules are not available");

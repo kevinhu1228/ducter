@@ -317,6 +317,13 @@ export interface CoreApi {
   askOf?(decisionId: string): { taskId: string; title: string; owner?: string; open: boolean } | undefined;
   /** The user's connections (D96, core/src/connections.ts); absent in tests and stubs. */
   connections?: ConnectionsApi;
+  /**
+   * D-PENDING (research/271 §4.1): your own words are the Go. check: whether the partner's claim
+   * holds from facts (a send, never the floor; the person's own turn; their quote; every recipient
+   * traced by its basis; no added meaning, no doubt). Absent in tests and stubs: then every write
+   * takes the card, as before.
+   */
+  ownWords?: { check(q: { connection: string; action: string; account?: string; input: unknown; claim: OwnWordsClaim }, turn: { triggers: import("./index.ts").LogEvent[]; readOutside?: boolean } | null | undefined): Promise<OwnWordsCheck> };
   /** What the partner is doing while the user waits (D104); absent in tests and stubs. */
   activity?: { set(a: PartnerActivity | null): void };
   /** Frozen digests of the channel (design/memory.md), in the Log's own database; absent in stubs. */
@@ -713,7 +720,41 @@ export interface ConnectionsApi {
   runCovered?(connection: string, action: string, input: unknown, account: string | undefined, go: { standing: string; said: string; tapped?: boolean; inverse?: string; what?: string }, stream?: string): Promise<(ConnectionOutcome & { lost?: boolean; callId?: string; summary?: string })>;
   /** D774 (#353): Never for one write: an exact policy.deny entry on that connection (on) or taken back (off). */
   setNever?(connection: string, action: string, on: boolean): boolean;
+  /**
+   * D-PENDING (research/271 §4.1): a send the person's own words in this turn allowed, with no
+   * card. The write is recorded as `sending` with its `words`, waits SEND_UNDO_MS (撤回 / Undo,
+   * `words_undo`), then runs once through the same path runCovered uses, recorded done or failed
+   * with the same callId. `until`: when its window ends, ISO. The check (core/src/own-words.ts)
+   * has already said the claim holds; this guards the floor again by the write's own facts.
+   */
+  runWords?(connection: string, action: string, input: unknown, account: string | undefined, go: { quote: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule" }[]; text: string; what?: string }, stream?: string): Promise<{ ok: true; callId: string; until: string } | { ok: false; error: string; op?: "read" | "write" }>;
+  /** D-PENDING (research/271 §4.1): 撤回 / Undo inside the window: true when it was still waiting (nothing sent). */
+  undoWords?(callId: string): boolean;
 }
+
+/**
+ * D-PENDING (research/271 §4.1): the partner's claim that the person's own words in this turn
+ * are the Go for one send: their quote, each recipient with the basis the partner traces it by,
+ * and the partner's own flags — `added`: the send goes beyond what they said (a new commitment,
+ * a number, a claim); `unsure`: it isn't certain what they meant. The model judges; code guards.
+ */
+export interface OwnWordsClaim {
+  quote: string;
+  recipients: { address: string; basis: "named" | "thread" | "group" | "rule" }[];
+  added?: boolean;
+  unsure?: boolean;
+}
+
+/** Why a claim doesn't hold: each means the card, as today. */
+export type OwnWordsWhy = "floor" | "not_a_send" | "quote" | "turn" | "recipient" | "added" | "unsure";
+
+/**
+ * Held: the exact text that goes out (read from the write's own input, never the model's word for
+ * it) and every recipient as checked. Not held: why, and the write takes the card.
+ */
+export type OwnWordsCheck =
+  | { ok: true; text: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule" }[] }
+  | { ok: false; why: OwnWordsWhy };
 
 /** D774 (#353): one connection write, as its service declares it and as Ducter classifies it. */
 export interface WriteFacts {

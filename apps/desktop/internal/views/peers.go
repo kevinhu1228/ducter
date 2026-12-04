@@ -2,6 +2,7 @@ package views
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -392,4 +393,49 @@ func refWords(a *App, r protocol.BridgeRef) string {
 		return a.L.T("peers.ref.plan", r.Title)
 	}
 	return a.L.T("peers.ref", r.Title)
+}
+
+// wordsLine is a send the person's own words allowed (D-PENDING, research/271
+// §4.1): one quiet line in D403's words, its seconds left with 撤回 / Undo
+// inside the window, then 已发给 … or 撤回了. A failed one says nothing here:
+// it wakes the partner, which says so.
+func (a *App) wordsLine(c *ui.Context, first *protocol.ConnectionCall) {
+	t := a.T
+	cc := first
+	if now := a.S.WordsSends[first.CallID]; now != nil {
+		cc = now
+	}
+	if cc.State == "failed" {
+		return
+	}
+	var to []string
+	if first.Words != nil {
+		for _, r := range first.Words.Recipients {
+			to = append(to, r.Address)
+		}
+	}
+	who := strings.Join(to, ", ")
+	left := -1
+	if cc.State == "sending" {
+		if at, err := time.Parse(time.RFC3339Nano, a.S.WordsAt[first.CallID]); err == nil {
+			left = int((at.Add(protocol.SendUndoMS*time.Millisecond).Sub(a.Now()) + time.Second - 1) / time.Second)
+			if left > 0 {
+				c.After(time.Second)
+			}
+		}
+	}
+	text := a.L.T("draft.sent", who)
+	if cc.State == "denied" {
+		text = a.L.T("did.undone")
+	} else if left > 0 {
+		text = a.L.T("draft.sending", strconv.Itoa(left))
+	}
+	ui.Row(c).Justify(ui.Center).Children(func() {
+		ui.Row(c).Gap(t.S1+2).AlignItems(ui.Center).Padding(3, t.S3).Radius(999).Background(t.SurfaceSunken).Role(ui.RoleStatus).Children(func() {
+			uiText(c, text).FontSize(t.XS).TextColor(t.InkMuted).MaxLines(1)
+			if left > 0 && a.buttonFor(c.Key("undo"), a.L.T("draft.undo"), who, btnText, t.ControlSM, t.SurfaceSunken) {
+				a.send(protocol.WordsUndo{T: "words_undo", CallID: first.CallID})
+			}
+		})
+	})
 }

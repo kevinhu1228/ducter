@@ -16,6 +16,8 @@ import type { Bodies, ConnectionReason, ConnectionSource, ConnectionView, OoApp,
 import { appsOf, changesByName, findOo, ooCli, ooEnv, ooExec, ooLinker, ooOp, knownService, serviceTitle, type OoCli, type OoService } from "./oo-link.ts";
 import type { ConnectionCaller, ConnectionInfo, ConnectionOutcome, ConnectionsApi, LogStore, WriteFacts } from "@ducter/protocol/src/internal.ts";
 import type { ConnNever, WriteKindWord } from "@ducter/protocol";
+import { SEND_UNDO_MS } from "@ducter/protocol";
+import { realClock, type Clock } from "./clock.ts";
 import { writeKind } from "./did.ts";
 import type { SignInView } from "@ducter/protocol";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
@@ -712,8 +714,17 @@ export function openConnections(opts: {
   clientName?: string;
   /** D193: a name for a connection whose tools are known (a calling connection: "Tuwa"). */
   knownName?: (tools: LinkTool[]) => string | undefined;
+  /** D-PENDING (research/271 §4.1): the clock a send in the person's own words waits its Undo window on. */
+  clock?: Clock;
+  /** Tests: the Undo window of a send in the person's own words (default SEND_UNDO_MS). */
+  undoMs?: number;
 }): ConnectionsStore {
   const knownName = opts.knownName;
+  const clock = opts.clock ?? realClock;
+  // D-PENDING (research/271 §4.1): sends in the person's own words still inside their Undo window,
+  // by callId. In memory only: a restart inside the window sends nothing (the sending line stays
+  // the last word, and Done for you never lists it as sent).
+  const wordsWaiting = new Map<string, { timer: unknown; stream?: string; base: Omit<Bodies["connection_call"], "callId" | "state"> }>();
   const linker = opts.linker ?? httpLinker;
   const fetcher = opts.fetcher ?? ((u: string, i: RequestInit) => fetch(u, i));
   const oo = opts.oo ?? ooSource();
@@ -950,6 +961,33 @@ export function openConnections(opts: {
     opts.log.append({ stream: stream ?? (watch ? "watch" : b.taskId ? `task:${b.taskId}` : "channel"), origin: watch ? "system" : b.taskId ? "task" : "partner", kind: "connection_call", body: b, ...(owner && owner !== "default" ? { persona: owner } : {}) });
     return b.callId;
   };
+
+  /**
+   * D-PENDING (research/271 §4.1): a send in the person's own words, its Undo window over: run once
+   * (never retried), recorded done or failed under the same callId, in the conversation it began in.
+   */
+  async function finishWords(callId: string): Promise<void> {
+    const w = wordsWaiting.get(callId);
+    if (!w) return;
+    wordsWaiting.delete(callId);
+    const r = find(w.base.connectionId);
+    if (!r) {
+      record({ ...w.base, callId, state: "failed", error: "connection removed" }, false, w.stream);
+      return;
+    }
+    const staged = (w.base.input ?? {}) as { input?: unknown; account?: string };
+    try {
+      const res = await execute(r, w.base.action, staged.input, staged.account);
+      if (failed(res)) {
+        record({ ...w.base, callId, state: "failed", error: errorText(res) }, false, w.stream);
+        return;
+      }
+      record({ ...w.base, callId, state: "done", summary: summarize(res.data) }, false, w.stream);
+    } catch (e) {
+      // Not retried: a send whose answer was lost may have happened (research/34, G-safety).
+      record({ ...w.base, callId, state: "failed", error: (e as LinkError).reason ?? "unreachable" }, false, w.stream);
+    }
+  }
 
   async function execute(r: Record_, action: string, input: unknown, account?: string): Promise<LinkResult> {
     const args = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
@@ -1413,6 +1451,43 @@ export function openConnections(opts: {
         const callId = record({ ...base, state: "failed", error: (e as LinkError).reason }, false, stream);
         return { ...err(`It may or may not have gone through: ${r.name} didn't answer (${(e as LinkError).reason}).`, "write"), lost: true, callId };
       }
+    },
+
+    async runWords(key, action, input, account, go, stream) {
+      const r = find(key);
+      if (!r) return { ok: false, error: NOT_FOUND };
+      if (!policyAllows(r.policy, action)) return { ok: false, op: "write", error: `The user's rules for ${r.name} don't allow ${action}.` };
+      const why = reserved(r.id, action);
+      if (why) return { ok: false, op: "write", error: why };
+      // The floor again, by the write's own facts (the check said so too): a send, never paying,
+      // signing in, deleting or anything the service marks destructive.
+      const f = await api.facts!(r.id, action);
+      const k = writeKind(action, r.name);
+      if (!f || f.floor || f.destructive || k.kind !== "sent" || (k.sub !== "mail" && k.sub !== "message"))
+        return { ok: false, op: "write", error: "This one isn't a plain send: it takes the card." };
+      const base = {
+        connectionId: r.id,
+        connection: r.name,
+        action,
+        op: "write" as const,
+        input: account ? { input, account } : { input },
+        words: { quote: go.quote.slice(0, 400), recipients: go.recipients.slice(0, 20), text: go.text.slice(0, 8000) },
+        ...(go.what ? { what: go.what.slice(0, 200) } : {}),
+      };
+      const callId = record({ ...base, state: "sending" }, false, stream);
+      const ms = opts.undoMs ?? SEND_UNDO_MS;
+      const timer = clock.setTimeout(() => void finishWords(callId).catch((e) => console.warn(`[connections] a send in their words: ${(e as Error).message}`)), ms);
+      wordsWaiting.set(callId, { timer, ...(stream ? { stream } : {}), base });
+      return { ok: true, callId, until: new Date(now() + ms).toISOString() };
+    },
+
+    undoWords(callId) {
+      const w = wordsWaiting.get(callId);
+      if (!w) return false;
+      wordsWaiting.delete(callId);
+      clock.clearTimeout(w.timer);
+      record({ ...w.base, callId, state: "denied", error: "undone" }, false, w.stream);
+      return true;
     },
 
     setNever(key, action, on) {

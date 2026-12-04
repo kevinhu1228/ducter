@@ -535,6 +535,8 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 			} else {
 				out = append(out, l.T("did.go.said", g.Words))
 			}
+		case "words": // D-PENDING (research/271 §4.1): their own words this turn were the Go
+			out = append(out, l.T("did.go.words", g.Words))
 		case "paid": // D436: the person paid it themselves at the checkout
 			at := store.ParseTime(g.At)
 			if at.IsZero() {
@@ -605,6 +607,11 @@ func (a *App) didCard(c *ui.Context, it *protocol.DidItem) {
 			})
 			if s := strings.TrimSpace(a.didOwn(it)); s != "" {
 				uiText(c.Key("own"), keepWords(autospace(s))).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(leadingFor(s, 1.45)).MaxLines(2).MinWidth(0)
+			}
+			// D-PENDING (research/271 §4.1): a send in their own words: the whole text that went, a quiet block.
+			if s := strings.TrimSpace(it.Text); s != "" {
+				uiText(c.Key("text"), autospace(s)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(leadingFor(s, 1.5)).MinWidth(0).
+					Padding(t.S2, t.S3).Radius(t.RadiusSM).Background(t.SurfaceSunken).Margin(t.S1, 0, 0, 0)
 			}
 			// The facts, then the card's ways on at the row's end.
 			facts := a.didFacts(it)

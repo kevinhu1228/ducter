@@ -72,6 +72,7 @@ var zhDid = Table{
 	"did.noUndo":     "这里撤不回",
 	"did.undone":     "撤回了",
 	"did.go.paid":    "你自己付的 %s",
+	"did.go.words":   "按你的原话发的：「%s」",
 	// Where.
 	"did.where.computer":     "在 %s 上",
 	"did.where.ducter_phone": "Ducter 的手机",
@@ -178,6 +179,7 @@ var enDid = Table{
 	"did.noUndo":                     "Can't be undone here",
 	"did.undone":                     "Undone",
 	"did.go.paid":                    "You paid yourself at %s",
+	"did.go.words":                   "Sent in your words: “%s”",
 	"did.where.computer":             "On %s",
 	"did.where.ducter_phone":         "Ducter's phone",
 	"did.where.line":                 "From a %s number",

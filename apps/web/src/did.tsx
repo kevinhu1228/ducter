@@ -134,6 +134,7 @@ function goOf(it: DidItem): string {
   // D774 (#353): a go kept by a tap is said as a tap, never as their words.
   if (it.go.by === "said") return t(it.go.tapped ? "did.go.tapped" : "did.go.said", it.go.words ?? "");
   if (it.go.by === "paid") return t("did.go.paid", it.go.at ? clock(it.go.at) : ""); // D436
+  if (it.go.by === "words") return t("did.go.words", it.go.words ?? ""); // D-PENDING (research/271 §4.1)
   return t(`did.go.${it.go.by}`);
 }
 
@@ -185,6 +186,7 @@ function Card({ it }: { it: DidItem }) {
             {it.amount && <span class="did-amount">{it.amount}</span>}
           </span>
           {didOwn(it) && <span class="pl2 did-what">{didOwn(it)}</span>}
+          {it.text && <span class="did-text">{it.text}</span>}
           <Facts
             class="did-facts"
             items={[

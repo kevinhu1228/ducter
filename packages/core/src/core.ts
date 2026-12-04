@@ -119,6 +119,7 @@ import { identityIdFor, readMemIdentity } from "./mem-identity.ts";
 import { keepSaidAtOnce, keepSaidOnGo, openSaid, type SaidStore } from "./said.ts";
 import { openStanding, prFirstLine, type StandingStore } from "./standing.ts";
 import { createWriteGoes } from "./write-goes.ts";
+import { createOwnWords, peopleOfLedger } from "./own-words.ts";
 import { takeBackAtOnce } from "./mem-takeback.ts";
 import { openRules, type RulesStore } from "./rules.ts";
 import { openPins, type PinsStore } from "./pins.ts";
@@ -294,6 +295,8 @@ export interface CoreOptions {
   /** D309: more than one partner (tests); D486 default: on unless DUCTER_PARTNERS=off. */
   partners?: boolean;
   clock?: Clock;
+  /** D-PENDING (research/271 §4.1): tests: the Undo window of a send in the person's own words (default SEND_UNDO_MS). */
+  wordsUndoMs?: number;
   defaultDelayMs?: number;
   /** D233: how long ask_for_key waits in the call for the person (tests); default per harness. */
   keyWaitMs?: number;
@@ -613,6 +616,8 @@ export function triggersPartner(e: LogEvent, decisionFor?: (id: string) => Bodie
   // arrives before the write runs). Done, failed and held all carry what actually happened.
   if (e.kind === "connection_call") {
     const c = e.body as Bodies["connection_call"];
+    // D-PENDING (research/271 §4.1): a send in the person's own words wakes the partner only when it failed.
+    if (c.words) return c.state === "failed";
     if (!c.staged || !c.decisionId || !["done", "failed", "held"].includes(c.state)) return false;
     return c.wake === "none" ? false : c.wake === "quietDone" ? c.state !== "done" : c.wake === "fail" ? c.state === "failed" : true;
   }
@@ -879,7 +884,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   }
   // D830: installed source plugins reach the partner and tasks through the same connection tools.
   const sources = openSources({ dataDir, ...(opts.sourceFetch ? { fetch: opts.sourceFetch } : {}) });
-  const connections = withSources(openConnections({ dataDir, log, linker: opts.connectionLinker, oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name }), sources, log);
+  const connections = withSources(openConnections({ dataDir, log, linker: opts.connectionLinker, oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name, clock, ...(opts.wordsUndoMs !== undefined ? { undoMs: opts.wordsUndoMs } : {}) }), sources, log);
   // D659 (#257): a staged connection write is Ducter's to run, for every connection and every
   // partner. The answer only starts it; the written connection_call (done/failed/held, in the
   // conversation that staged it) is both the record and the partner's wake. A process restart never
@@ -2137,6 +2142,12 @@ export function startCore(opts: CoreOptions = {}): Core {
   api.always = always;
   // D774 (#353): Without asking for connection writes: a kept go runs a covered write now, under code's guards.
   api.writeGoes = createWriteGoes({ log, standing, connections: () => connections, always: () => always, now: () => clock.now() });
+  // D-PENDING (research/271 §4.1): your own words are the Go for one send; code checks the partner's claim from facts.
+  api.ownWords = createOwnWords({
+    connections: () => connections,
+    rules: () => [...rules.list().map((r) => r.text), ...standing.list().map((g) => g.text)],
+    people: () => peopleOfLedger(proactiveRef?.ledger),
+  });
   // D528: the person's zone for a task's brief (a server's own clock is often UTC).
   api.zone = () => zone();
   // D539: the keys a task holds, put in its session on the computer it runs on.
