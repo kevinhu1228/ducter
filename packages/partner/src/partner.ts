@@ -7239,16 +7239,31 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           const via = replyHandle(contact.contact) ? bridgeIn(replyHandle(contact.contact)!) : undefined;
           const theirs = via && !via.agent ? [...via.text.replace(/\s+/g, " ")].slice(0, 40).join("") + (via.text.length > 40 ? "…" : "") : "";
           const whose = theirs ? said(lang, "sendWhose", { theirs }) : "";
+          // D334: it goes out in the Space its card came from (a reply-handle: its message's).
+          const space = via?.space ?? contact.space;
+          // D-PENDING-BR: a named session is not an identity contact, so Mem's contact-status never applies.
+          const named = !!contact.named || !!contact.key?.startsWith("session|");
+          let receives: true | false | undefined;
+          if (!named && bridge?.contactStatus) {
+            try {
+              receives = (await bridge.contactStatus(contact.contact, space)).receives;
+            } catch {
+              receives = undefined; // a status that can't be read is unknown, never "offline"
+            }
+          }
+          const cannotReceive = receives === false ? `\n${said(lang, "sendCannotReceive")}` : "";
+          const question = contact.named && contact.host
+            ? said(lang, "sendNamedQuestion", { named: contact.named, host: contact.host, gist, whose })
+            : said(lang, "sendQuestion", { who, gist, whose });
           const body: Bodies["decision"] = {
             decisionId: newId("d"),
-            question: said(lang, "sendQuestion", { who, gist, whose }),
+            question: question + cannotReceive,
             goLabel: said(lang, "sendGo"),
             defaultOption: "hold",
             reversible: false,
           };
           // Pending first, then the card: a tap always finds what it confirms, even after a restart.
           // D334: it goes out in the Space its card came from (a reply-handle: its message's).
-          const space = via?.space ?? contact.space;
           const spaceLabel = via?.spaceLabel ?? contact.spaceLabel;
           logOut({ opId: newId("bo"), contact: contact.contact, to: contact.label, ...(contact.agent ? { agent: contact.agent } : {}), ...(contact.mine ? { mine: true } : {}), ...(space ? { space } : {}), ...(spaceLabel ? { spaceLabel } : {}), text, decisionId: body.decisionId }, "pending");
           core.log.append({ stream: "channel", origin: "partner", kind: "decision", body });

@@ -91,8 +91,16 @@
 // `bridge notices status` (local): NMEM_FAKE_NOTICES=on lists a subscription for the context's identity
 // with the OS channel on; else none. Before 0.10.121 `notices` is an unrecognized subcommand.
 // D559 (the live T1, 2026-11-25, VERIFIED): a native session's identity (`native: "<host>"`, made by
-// `bridge session ... prepare`) is in no `contacts` answer, and its mail names it as Mem does: `sender.agent`
-// "Bridge agent" with `sender.host` its host. It is reached only by a reply on a message it sent.
+// `bridge session ... prepare`) was in no `contacts` answer, and its mail names it as Mem does:
+// `sender.agent` "Bridge agent" with `sender.host` its host. D-PENDING-BR (nmem 0.10.129's help): a native
+// session whose owner opted it in is returned by an exact name on a page of its own
+// (`session_contacts[]`, `--window-cursor`); partial names return none. Its reply still carries
+// `{agent: "Bridge agent", host}`.
+//   NMEM_FAKE_NAMED=<name>:<host>:<ctx>[,…]  D-PENDING-BR: exact-name `contacts --query` adds a named session
+//      (`contact: "ss-<ctx>"`, `display_name`, `host`, `space_id`) beside `contacts`; `send --to
+//      ss-<ctx>` delivers to that identity's mailbox like `ct-<ctx>`.
+//   NMEM_FAKE_CONTACT_STATUS=available|unavailable|400|absent  D-PENDING-BR: `bridge contact-status`; absent
+//      (the default) is clap's unrecognized subcommand, so every older test is unchanged.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 interface Msg { id: string; op: string; from: string; to: string; body: string; in_reply_to?: string; created_at: string; read_at?: string; pending?: boolean; space?: string; request_id?: string }
@@ -212,6 +220,15 @@ const presentsSince = (() => {
   return a! > 0 || b! > 10 || (b === 10 && c! >= 120);
 })();
 const PRESENT = process.env.NMEM_FAKE_SHAPE === "presentation" || (!process.env.NMEM_FAKE_SHAPE && presentsSince);
+// D-PENDING-BR: named native sessions (`bridge session prepare --name`) and `contact-status` (nmem 0.10.129).
+const NAMED_SESSIONS = (process.env.NMEM_FAKE_NAMED ?? "")
+  .split(",")
+  .map((x) => {
+    const [name, host, ctxName] = x.split(":");
+    return name && host && ctxName ? { name, host, ctx: ctxName } : undefined;
+  })
+  .filter((x): x is { name: string; host: string; ctx: string } => !!x);
+const CONTACT_STATUS = process.env.NMEM_FAKE_CONTACT_STATUS ?? "absent";
 if (argv[0] === "agents" && argv[1] === "context" && argv[2] === "show") {
   // Local read of a saved context (0.10.118 shape): its custodian and exact Space.
   const name = argv[argv.indexOf("--name") + 1] ?? "";
@@ -329,6 +346,26 @@ const FOLLOW = process.env.NMEM_FAKE_FOLLOW === "1";
 if (verb === "follow" && (argv.includes("--help") || argv.includes("-h"))) {
   if (!FOLLOW) fail("bad_arguments", "fake nmem: bridge follow is not implemented", 2);
   console.log(`Follow one original in its exact Space without opening or acknowledging mail\n\nUsage: nmem bridge follow [OPTIONS] <OPERATION>\n\nArguments:\n  <OPERATION>  \n\nOptions:\n      --wait <WAIT>                Bound the entire observation in seconds (default: one scan, at most 30s)\n  -j, --json                       Emit raw JSON instead of human-readable output\n      --max-pages <MAX_PAGES>      Total inbox page budget, including repeat scans while waiting [default: 5]\n      --agent-context <NAME>       Reuse a named local agent context for mailbox or collaboration hints\n  -h, --help                       Print help`);
+  process.exit(0);
+}
+if (verb === "contact-status" && (argv.includes("--help") || argv.includes("-h"))) {
+  // D-PENDING-BR: nmem 0.10.129's own help; with the default `absent`, clap's unrecognized subcommand.
+  if (CONTACT_STATUS === "absent") {
+    console.error("error: unrecognized subcommand 'contact-status'");
+    process.exit(2);
+  }
+  console.log(`Observe one known contact's mailbox capability in the selected Space
+
+Usage: nmem bridge contact-status [OPTIONS] <CONTACT>
+
+Arguments:
+  <CONTACT>  The identity_contact from a discovery card in this Space
+
+Options:
+      --watch                Keep observing the same contact
+  -j, --json                 Emit raw JSON instead of human-readable output
+      --agent-context <NAME> Reuse a named local agent context
+  -h, --help                 Print help`);
   process.exit(0);
 }
 if (verb === "inbox" && (argv.includes("--help") || argv.includes("-h")) && IDENT) {
@@ -591,6 +628,14 @@ switch (verb) {
   case "contacts": {
     const q = (take("--query") ?? "").toLowerCase();
     const words = q.split(/\s+/).filter(Boolean);
+    // D-PENDING-BR: plain `contacts --query <q>` returns a named session only when q is that name exactly.
+    const sessionContacts = NAMED_SESSIONS.filter((x) => x.name.toLowerCase() === q.trim()).map((x) => ({
+      contact: `ss-${x.ctx}`,
+      display_name: x.name,
+      host: x.host,
+      space_id: s.identities[x.ctx]?.space ?? SPACE.id,
+    }));
+    const withNamed = (o: object) => (sessionContacts.length ? { ...o, session_contacts: sessionContacts } : o);
     if (ANSWER_LOCAL) {
       // mem#11928 (#284, INFERRED from Mem's Local CLI): one card per agent in this device's
       // inventory, named by its display name and its exact Space; no member label and no Cloud
@@ -606,7 +651,7 @@ switch (verb) {
           resolved_space_id: spaceOf(n),
           mailbox_locator: `mb-${memberId(n)}-${agentOfCtx(n)}`,
         }));
-      out({ contacts: cards });
+      out(withNamed({ contacts: cards }));
       break;
     }
     if (argv.includes("--all-spaces")) {
@@ -645,7 +690,7 @@ switch (verb) {
         const { space: _sp, ...who } = card(n);
         cards.push({ kind: "identity_contact", ...who, agent_id: a, contact: `ct-${n}`, mailbox_available: available, send_args_prefix: available ? ["nmem", `--agent-context=${me}`, "bridge", "send", `--to=ct-${n}`] : null });
       }
-      out({ contacts: cards, next: null, match_state: cards.length === 1 ? "unique" : cards.length ? "ambiguous" : "none", has_more: false });
+      out(withNamed({ contacts: cards, next: null, match_state: cards.length === 1 ? "unique" : cards.length ? "ambiguous" : "none", has_more: false }));
       break;
     }
     const contacts = Object.keys(s.identities)
@@ -656,9 +701,33 @@ switch (verb) {
         const prefix = ["nmem", "bridge", `--resolved-space-id=${SPACE.id}`, "send", `--to=ct-${n}`];
         return PRESENT ? { ...card(n), contact: `ct-${n}`, agent_id: s.identities[n]!.agent, mailbox_available: available, send_args_prefix: available ? prefix : null } : { ...card(n), contact: `ct-${n}`, send_args_prefix: prefix };
       });
-    if (NAMED) out({ cards: contacts, spaces: [{ space: SPACE, status: "searched", next_cursor: null }], coverage_scope: "current_space_batch" });
+    if (NAMED) out(withNamed({ cards: contacts, spaces: [{ space: SPACE, status: "searched", next_cursor: null }], coverage_scope: "current_space_batch" }));
     // 0.10.118 in one Space: no per-card Space, the batch's own envelope.
-    else out({ contacts: contacts.map(({ space: _s, ...c }) => c), next: null, match_state: contacts.length === 1 ? "unique" : contacts.length ? "ambiguous" : "none", has_more: false, outgoing: [] });
+    else out(withNamed({ contacts: contacts.map(({ space: _s, ...c }) => c), next: null, match_state: contacts.length === 1 ? "unique" : contacts.length ? "ambiguous" : "none", has_more: false, outgoing: [] }));
+    break;
+  }
+  case "contact-status": {
+    // D-PENDING-BR: nmem 0.10.129's Local snapshot, one JSON line; `400` is Mem Cloud's live refusal.
+    if (CONTACT_STATUS === "absent") {
+      console.error("error: unrecognized subcommand 'contact-status'");
+      process.exit(2);
+    }
+    if (CONTACT_STATUS === "400") {
+      console.error(JSON.stringify({ error_code: "bad_request", http_status: 400 }));
+      process.exit(1);
+    }
+    // The Local answer is one JSON line (the client reads the first JSON line, never a pretty page).
+    console.log(
+      JSON.stringify({
+        event: "contact_snapshot",
+        backend: "local",
+        coverage: "selected_space_only",
+        contact: argv[2] ?? "",
+        space_id: SPACE_SEL ?? spaceOf(me),
+        mailbox_state: CONTACT_STATUS === "available" ? "available" : "unavailable",
+        reader_state: "unknown",
+      }),
+    );
     break;
   }
   case "send":
@@ -668,8 +737,17 @@ switch (verb) {
     let inReplyTo: string | undefined;
     let space = spaceOf(me);
     if (verb === "send") {
-      const [handle, at] = (take("--to")?.replace(/^ct-/, "") ?? "").split("@");
+      const rawTo = take("--to") ?? "";
+      const isNamed = rawTo.startsWith("ss-");
+      const [handle, at] = rawTo.replace(/^(ct|ss)-/, "").split("@");
       to = handle ?? "";
+      // D-PENDING-BR: a named session's handle delivers to its identity's mailbox, like `ct-<ctx>`.
+      if (isNamed && to && !s.identities[to]) {
+        const n = NAMED_SESSIONS.find((x) => x.ctx === to);
+        if (!n) fail("unknown_contact", "Use a contact handle from `bridge contacts`.");
+        s.identities[to] = { agent: "Bridge agent", display_name: n!.name, member: "Weyl", member_id: "m-weyl", description: "Bridge agent", native: n!.host, space: SPACE.id };
+        save(s);
+      }
       if (!to || !s.identities[to]) fail("unknown_contact", "Use a contact handle from `bridge contacts`.");
       // D334: a card from another Space than this context's can't be sent to from here.
       if (!(IDENT && !at) && (at ?? spaceOf(to)) !== spaceOf(me)) fail("space_mismatch", "That contact card is from another Space than this context's.");

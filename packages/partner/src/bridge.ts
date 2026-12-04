@@ -104,6 +104,8 @@ export interface BridgeContact {
   agent?: string;
   /** D559: the tool it runs in, when Mem says (a native session's `sender.host`): how the person reads a nameless one. */
   host?: string;
+  /** D-PENDING-BR (nmem 0.10.129): the person's own name for a native session, as `bridge session prepare --name` set it. */
+  named?: string;
   mine?: boolean; // the user's own agent
   description?: string;
   space?: string; // the exact Space the card came from, when the CLI says
@@ -229,6 +231,13 @@ export interface BridgeClient {
    * until one real answer is read.
    */
   follow?(operation: string, space?: string): Promise<BridgeResult<{ messages: BridgeMessage[]; adopted: boolean }>>;
+  /**
+   * D-PENDING-BR: `bridge contact-status <contact>` (nmem 0.10.129): whether Mem says this identity contact's
+   * mailbox can receive now. One read-only call, never a watch and never a retry; offered only when the
+   * CLI's own `contact-status --help` exits 0. A missing, refused or other answer is unknown (undefined),
+   * never "offline" (D619). Named sessions are not identity contacts and are skipped by the caller.
+   */
+  contactStatus?(contact: string, space?: string): Promise<{ receives: true | false | undefined }>;
   /**
    * D400: one `inbox --watch` child with that context (the home's when none is given), running until
    * `stop()`. Each JSON line it prints calls `onChange` (the caller runs its usual check; nothing is
@@ -831,7 +840,55 @@ export function resourceOf(out: string): { title?: string; text?: string } | und
 export function contactsMore(j: any): boolean {
   const b = j?.space_batch;
   const batchShort = !!b && typeof b.offset === "number" && typeof b.count === "number" && typeof b.total === "number" && b.offset + b.count < b.total;
-  return (Array.isArray(j?.next_args) && j.next_args.length > 0) || (Array.isArray(j?.spaces_next_args) && j.spaces_next_args.length > 0) || j?.spaces_truncated === true || batchShort || !!str(j?.spaces_cursor) || !!str(j?.next_spaces_cursor);
+  return (
+    (Array.isArray(j?.next_args) && j.next_args.length > 0) ||
+    (Array.isArray(j?.spaces_next_args) && j.spaces_next_args.length > 0) ||
+    // D-PENDING-BR: named-window matches have a page of their own (nmem 0.10.129's `--window-cursor`).
+    (Array.isArray(j?.window_next_args) && j.window_next_args.length > 0) ||
+    !!str(j?.window_cursor) ||
+    j?.spaces_truncated === true ||
+    batchShort ||
+    !!str(j?.spaces_cursor) ||
+    !!str(j?.next_spaces_cursor)
+  );
+}
+
+/** The entries of a named-window page, whether Mem wrote them as an array or under a nested list. */
+const namedPage = (v: any): any[] => (Array.isArray(v) ? v : Array.isArray(v?.entries) ? v.entries : Array.isArray(v?.contacts) ? v.contacts : []);
+
+/**
+ * D-PENDING-BR (nmem 0.10.129): native sessions whose owner made them discoverable under an exact name
+ * (`bridge session prepare --name`), read from Mem's own page. Mem's PR notes name
+ * `session_contacts`; nmem 0.10.126's notes name `native_directory`: both are read, tolerantly.
+ * A match with no handle is dropped, never guessed; the handle, display name, host and Space are
+ * each read from the names Mem has used. `mine` is only the caller's own member (the same isMine path).
+ */
+export function namedSessionsOf(j: any, me?: string): BridgeContact[] {
+  const list = [...namedPage(j?.session_contacts), ...namedPage(j?.native_directory)];
+  const out: BridgeContact[] = [];
+  for (const c of list) {
+    const contact = str(c?.contact) ?? str(c?.handle) ?? str(c?.session_contact);
+    if (!contact || out.some((x) => x.contact === contact)) continue;
+    const named = str(c?.display_name) ?? str(c?.name);
+    const rawHost = str(c?.host) ?? str(c?.native_host);
+    const host = rawHost ? (HOSTS[rawHost.toLowerCase()] ?? rawHost) : undefined;
+    const space = str(c?.space_id) ?? str(c?.resolved_space_id) ?? str(c?.space?.id);
+    const spaceLabel = str(c?.space?.label);
+    const spaceKind = str(c?.space?.kind);
+    const mine = isMine(c, me);
+    out.push({
+      contact,
+      label: named ?? contact,
+      ...(named ? { named } : {}),
+      ...(host ? { host } : {}),
+      ...(mine ? { mine: true } : {}),
+      ...(space ? { space } : {}),
+      ...(spaceLabel ? { spaceLabel } : {}),
+      ...(spaceKind ? { spaceKind } : {}),
+      key: `session|${contact}`,
+    });
+  }
+  return out;
 }
 
 export function contactsOf(j: any, me?: string): BridgeContact[] {
@@ -1038,6 +1095,19 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       return undefined;
     }
   };
+  /** D-PENDING-BR: the first line of a JSON-lines answer (`contact-status` writes one line). */
+  const firstJsonLine = (out: string): any | undefined => {
+    for (const line of out.split(/\r?\n/)) {
+      const t = line.trim();
+      if (!t) continue;
+      try {
+        return JSON.parse(t);
+      } catch {
+        /* not this line */
+      }
+    }
+    return undefined;
+  };
   // A saved context, read locally (nothing sent): the user's own member is its custodian, and its
   // exact Space. "personal-<custodian>" is the user's "Only me" place (VERIFIED 2026-11-13: every card
   // there is that member's), where every sender can only be one of the user's own agents.
@@ -1194,6 +1264,25 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
         followBy.set(version, !("missing" in h) && h.code === 0 && canFollowIn(`${h.out}\n${h.err}`));
       }
       return followBy.get(version)!;
+    })());
+  };
+  // D-PENDING-BR: whether this nmem lists `bridge contact-status` (0.10.129), per version; asked once and
+  // cached like `canFollowNow`, so two cards on one version read the help once.
+  const statusBy = new Map<string, boolean>();
+  let statusNow: Promise<boolean> | undefined;
+  let statusAt = -Infinity;
+  const canContactStatusNow = (): Promise<boolean> => {
+    if (statusNow && Date.now() - statusAt < 5 * 60_000) return statusNow;
+    statusAt = Date.now();
+    return (statusNow = (async () => {
+      const v = await run(["--version"], { whole: true });
+      if ("missing" in v || v.code !== 0) return false;
+      const version = (v.out || v.err).trim();
+      if (!statusBy.has(version)) {
+        const h = await run(["contact-status", "--help"]);
+        statusBy.set(version, !("missing" in h) && h.code === 0);
+      }
+      return statusBy.get(version)!;
     })());
   };
   const replyBy = new Map<string, string[]>(); // D400: Mem's reply argv prefix per message handle (this run)
@@ -1603,6 +1692,19 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       // An answer whose shape this branch doesn't know is not adopted: the inbox finds the reply as before.
       return { ok: true, messages, adopted: messages.length > 0 };
     },
+    // D-PENDING-BR: `contact-status <contact>` (nmem 0.10.129), one read-only line, never a watch or a retry.
+    async contactStatus(contact, space) {
+      // A named session's handle is not an identity contact (its page says so); never ask about it.
+      if (/^ss-/.test(contact)) return { receives: undefined };
+      if (!(await canContactStatusNow())) return { receives: undefined };
+      // Five seconds, no --watch, with the Space's own Context (D784's Local rule).
+      const r = await run(["contact-status", contact], { ctx: ctxFor(space), limitMs: 5_000 });
+      if ("missing" in r || r.code !== 0) return { receives: undefined };
+      const state = str(firstJsonLine(r.out)?.mailbox_state)?.toLowerCase();
+      if (state === "available") return { receives: true };
+      if (state === "unavailable" || state === "disabled" || state === "unregistered" || state === "revoked") return { receives: false };
+      return { receives: undefined };
+    },
     // D335 with D334: one long-poll per place's context, or (wide) one on the home's for every Space.
     waitContexts() {
       return wideNow ? [home.context] : places.map((pl) => pl.context);
@@ -1728,8 +1830,12 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       if (j === undefined) return { ok: false, reason: "unavailable", message: "Bridge gave no answer (it may be switched off for this account)." };
       heardBackend(j, false); // mem#11928: Mem's own backend word in the contacts answer
       const more = contactsMore(j);
+      // D-PENDING-BR: a native session the person named is an S2 recipient beside Mem's contacts, once per handle.
+      const me = await mineId();
+      const all: BridgeContact[] = [];
+      for (const c of [...contactsOf(j, me), ...namedSessionsOf(j, me)]) if (!all.some((x) => x.contact === c.contact)) all.push(c);
       // A card without a Space came from the home's own.
-      const cards = contactsOf(j, await mineId()).map((c) => (c.space ? c : { ...c, ...(home.spaceId ? { space: home.spaceId } : {}), ...(home.spaceLabel ? { spaceLabel: home.spaceLabel } : {}) }));
+      const cards = all.map((c) => (c.space ? c : { ...c, ...(home.spaceId ? { space: home.spaceId } : {}), ...(home.spaceLabel ? { spaceLabel: home.spaceLabel } : {}) }));
       // D338: a card in a Space the home doesn't read (known only when every place names its Space).
       const known = !wideNow && places.every((p) => !!p.spaceId);
       for (const c of cards) if (known && c.space && !places.some((p) => p.spaceId === c.space)) c.unheard = true;
