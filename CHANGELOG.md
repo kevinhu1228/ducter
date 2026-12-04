@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.175 - 2026-12-05
+
+<!-- whats-new
+zh: 看图有了工具：缩放、实际大小、旋转、小地图
+zh: Ducter 的浏览器可以按网站走代理
+en: The picture viewer has tools: zoom, actual size, rotate, a map
+en: Ducter's browser can use a proxy, for the sites you list
+-->
+
+**Pictures**
+- The viewer shows its tools: zoom out, the level (tap it for Fit or Actual size), zoom in and rotate. Keys: + and - zoom, 0 fits, 1 is actual size, R rotates.
+- A picture bigger than the window shows the hand; drag it around. While zoomed on a wide screen, a small map shows where you are.
+- A zoomed picture stays inside its frame, so Copy and Save stay readable.
+
+**A proxy for Ducter's browser**
+- Each computer's card has Exit under Browse: go direct, or through a proxy for the sites you list or for every site. The proxy's password is kept in Passwords & cards.
+
+**Memory and agents**
+- Settings › Memory says each sign-in step once, puts Nowledge Mem's own update beside the others, and lines every row up on one edge.
+- Ducter adds a to-do to a to-do app you connected, instead of saying it can't.
+
 ## 0.1.174 - 2026-12-05
 
 <!-- whats-new
