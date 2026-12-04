@@ -103,7 +103,7 @@ test("an action's facts: a calendar change from its own fields, a sent mail read
   expect(detect(ledger, { now: MORNING, zone: ZONE }).filter((c) => c.facts.some((id) => acted.some((a) => a.id === id)))).toEqual([]);
 });
 
-test("the meetup moved: one 我替你做过的有变 offer naming Sunday, with a move step and a correction step", async () => {
+test("the meetup moved: one 我替你做的有变 offer naming Sunday, with a move step and a correction step", async () => {
   const { ledger, now } = await seeded();
   const st = freshActed("2026-11-10");
   const r = await actedChanged({ facts: ledger.all(), items: [MAIL, CAL], ctx, now, st, ask: moved.ask });
@@ -258,5 +258,28 @@ test("Done for you as the check reads it, and the stager's cards", async () => {
   const cards = log.read({ kinds: ["decision"] }).map((e) => e.body as { decisionId: string; defaultOption: string; question: string });
   expect(cards.filter((c) => c.decisionId.startsWith("d_t")).map((c) => [c.decisionId, c.defaultOption])).toEqual([["d_t1", "hold"], ["d_t2", "hold"]]);
   expect(cards.find((c) => c.decisionId === "d_t2")?.question).toContain("更正：改到周日下午三点。");
+  log.close();
+});
+
+test("an all-day event Ducter made: the move is said plainly (move it in your calendar), never a failed card", async () => {
+  const { openLog } = await import("../src/log.ts");
+  const { FakeClock } = await import("../src/clock.ts");
+  const t = tempDir();
+  dirs.push(t);
+  const log = openLog({ path: `${t.dir}/ducter.db`, persona: "default", clock: new FakeClock(MORNING) });
+  const proposed: unknown[] = [];
+  const go = actedStager({
+    calendar: { events: async () => ({ events: [] }), propose: async (p) => (proposed.push(p), { ok: false, error: "not called" }) },
+    connections: { stage: () => ({ ok: false, error: "not called" }) },
+    log,
+    newId: () => "d_allday",
+  });
+  const item: ActedItem = { ...CAL, cal: { change: "create", title: "家庭聚餐", start: "2026-11-14", end: "2026-11-15", allDay: true } };
+  await go([{ next: "move_event", item, to: { day: "2026-11-15" } }], { findId: "find_y", lang: "zh" });
+  await go([{ next: "move_event", item, to: { day: "2026-11-15" } }], { findId: "find_y", lang: "en" });
+  expect(proposed).toEqual([]);
+  expect(log.read({ kinds: ["decision"] })).toEqual([]);
+  const said = log.read({ kinds: ["ai_msg"] }).map((e) => (e.body as { text: string }).text);
+  expect(said).toEqual(["全天的事，挪日子要你在日历里改：「家庭聚餐」现在是 2026-11-15。", "An all-day event: move it in your calendar. “家庭聚餐” is now on 2026-11-15."]);
   log.close();
 });

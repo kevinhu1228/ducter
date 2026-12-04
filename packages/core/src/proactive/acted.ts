@@ -13,7 +13,7 @@
 //      action is still in Done for you, one finding per action ever, a cap per pass and a day. The
 //      model judges what contradicts; no pattern or name match decides meaning here (grouping is
 //      only who sits beside whom in the prompt).
-//   3. actedCandidates: one 我替你做过的有变 find per group: an offer by default (D453), urgent only
+//   3. actedCandidates: one 我替你做的有变 find per group: an offer by default (D453), urgent only
 //      when it costs something today. Its words are the model's, in the person's language; its
 //      steps (move the event, send a correction) are cards behind Go, staged by the engine's
 //      `acted.go`; it never says what it read.
@@ -549,6 +549,12 @@ const CORRECT_WORDS = {
   go: { zh: "发更正", en: "Send the correction" },
 };
 
+/** The calendar tool moves only timed events: an all-day one is said plainly, never failed silently. */
+const ALL_DAY_WORDS = {
+  zh: (title: string, day: string) => `全天的事，挪日子要你在日历里改：「${title}」现在是 ${day}。`,
+  en: (title: string, day: string) => `An all-day event: move it in your calendar. “${title}” is now on ${day}.`,
+};
+
 /**
  * Each step as its own Go card, default Hold: a move through the calendar tool's own staging (the
  * event Ducter made, found by its own title and start), a correction through the same connection
@@ -562,6 +568,10 @@ export function actedStager(d: ActedStagerDeps): (steps: ActedStep[], ctx: { fin
       if (s.next === "move_event") {
         const c = s.item.cal;
         if (!d.calendar || !c || !s.to) continue;
+        if (c.allDay || !dayTimeOf(c.start)?.time) {
+          d.log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: words(ALL_DAY_WORDS, ctx.lang)(c.title, s.to.day) } });
+          continue;
+        }
         const t0 = Date.parse(c.start);
         if (Number.isNaN(t0)) continue;
         const near = await d.calendar.events(t0 - DAY, t0 + DAY).catch(() => ({ events: [] as import("@ducter/protocol").CalEvent[] }));

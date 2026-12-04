@@ -321,7 +321,7 @@ interface State {
   cross?: { day: string; runs: number; tokens: number; daily?: string; seen: Record<string, number>; /** D729: the shown set's row hash, to skip an unchanged pass. */ last?: string };
   /** D-PENDING (research/271 §4.2): the acted check's day (runs, tokens, finds) and what it found or asked. */
   acted?: ActedState;
-  /** D-PENDING: 我替你做过的有变 finds waiting for their moment (an offer waits for the morning note). */
+  /** D-PENDING: 我替你做的有变 finds waiting for their moment (an offer waits for the morning note). */
   actedPending?: (Candidate & { acted: { steps: ActedStep[] } })[];
 }
 
@@ -1384,7 +1384,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
       const others = why === "morning" && m !== "urgent" ? (await Promise.all(otherPartners().map((p) => wide(p)))).flat() : [];
       const more = why === "morning" && m !== "urgent" ? [...mineWide, ...promoted(), ...others] : [];
       // D-PENDING: what changed since Ducter acted, checked on a watch pass and the morning's.
-      if (why !== "tick") await actedPass();
+      if (why !== "tick" && o.acted) await actedPass();
       kept = await judged([...detect(ledger, { ...dctx(), now: at }), ...actedWaiting(at), ...more], why === "morning" ? "morning" : "day");
     } finally {
       focusNow = [];

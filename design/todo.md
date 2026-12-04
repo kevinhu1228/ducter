@@ -4650,7 +4650,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 - [ ] **Wire the pack's world** (brief gap-0): a fake life connection (mail, chats, calendar, notes, contacts, files) in the partner eval, `life` steps, `expect.life` graded on state. *Trigger:* before any gap below is called done.
 - [ ] **Your own words are the Go** (brief gap-2): `core/src/own-words.ts`, the partner's `connection_call` claim, Done for you's `by: "words"` with the exact text; D175 eval. *Trigger:* now (wave A).
-- [ ] **What changed since I acted** (brief gap-1): `acted` facts and the cheapest-model check over them; the find kind 我替你做过的有变. *Trigger:* now (wave A).
+- [x] **What changed since I acted** (brief gap-1): `acted` facts and the cheapest-model check over them; the find kind 我替你做的有变. Built on fakes (`core/src/proactive/acted.ts`).
+- [ ] **What changed since I acted: the live check.** A real sent mail and a real calendar event Ducter made, a later mail moving the plan, the find said once, its move and correction cards run on Go; the tokens a pass costs on a real inbox. *Trigger:* gap-1 merged and a home with mail and calendar connected.
+- [ ] **What changed since I acted: moving an all-day event.** The calendar tool's move needs a time, so today the card says to move it in the calendar; a date-only move in `calendar.ts` `propose`. *Trigger:* with gap-3 (it owns calendar.ts), or the first time an all-day event Ducter made goes stale.
 - [ ] **One event per fact; a correction for a stale send** (brief gap-3). *Trigger:* after gap-2 merges.
 - [ ] **Contacts, notes, folders as sources** (brief gap-4), contacts first. *Trigger:* after gap-2 merges.
 - [ ] **Run the pack** with the partner on Opus and tasks on Codex, under the subscription: `bun run eval:partner --pale --model opus`. *Trigger:* gap-0 merged and the author's go (不着急马上跑).
