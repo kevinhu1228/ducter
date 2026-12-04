@@ -1,179 +1,230 @@
 # The Auto file, version 1
 
+**Status:** designed; Ducter is building it (today it reads the earlier names in the appendix, one way). ai-now (Nowledge Mem) is coming.
+
 An **Auto** is work an agent keeps doing for one person without being asked again. This page is the
-contract for any runtime that keeps Autos from this repository: Ducter today, and others (Nowledge Mem's
-ai-now is coming). A runtime that follows it can live beside the others here. The words **must**,
-**never** and **may** mean what they say.
+contract for any **runtime** (the program on someone's computer that runs the agents) that runs files
+from this repository. **Must**, **never** and **may** mean what they say. The [README](README.md) is the
+short version for people.
 
 ## 1. The file
 
 - One Auto per file: `auto/<name>.md`, UTF-8, at most 32 KB. `<name>` is lower-case letters, digits and
-  dashes; it names the Auto on GitHub (§6).
-- A front matter between two `---` lines, then the **body**: the person's words, which every round
-  reads first, in their own language.
+  dashes; GitHub names its check and branch after it (§6).
+- A front matter between two `---` lines, then the **instructions**: the person's words, read at the
+  start of every task, in whatever language they think in.
 - The first field is the format: `auto: 1`. A reader that doesn't know the version refuses the whole
   file and keeps running its last good version (§5.4).
 
 ## 2. The front matter: a small, strict subset of YAML
 
-Every runtime reads the same subset, so every runtime can skip what isn't its own:
-
 - `key: value` lines; a value is plain, `"double-quoted"` (JSON escapes) or `'single-quoted'`;
 - a list as `[a, b]` or as `- a` lines indented two spaces;
-- a map one level deep (`at:` and the runtime blocks of §4), its lines indented two spaces;
-  inside a runtime block, each value is a scalar or a flow list `[a, b]`;
+- a map one level deep (`when:` and the runtime blocks of §4), its lines indented two spaces, each
+  value a scalar or a flow list `[a, b]`;
 - `#` comments, alone or after a value;
 - no tabs, no anchors or aliases, no duplicate keys, no multi-line strings.
 
-An unknown key with a plain value, a value out of range, or anything shaped like a secret (a token, a key, a
-password) refuses the whole file, with the line number.
+An unknown key, a value out of range, or a secret (§8) refuses the whole file, with its line number.
 
-## 3. Common fields
+## 3. Fields
 
-Every runtime honours these, or refuses the file when it can't.
+**Doing less and doing more.** Every change is one or the other. *Doing less* (the table says
+**narrows**) applies once merged, from anyone. *Doing more* (**widens**) waits for a yes from the person
+in `runs-on` (§5.2). A change that is neither is **neutral** and applies once merged.
 
-| Field | Value | Meaning | Changing it |
-|---|---|---|---|
-| `auto` | `1` | The format | — |
-| `title` | text, ≤ 48 characters | Its name, as people call it | Neutral |
-| `keeper` | §5 | Which runtime instance runs it, and whose Go widens it | Moves it (§5.3) |
-| `run` | `same` · `fresh` · `per-item` | One task in rounds · a new task each time · a task per piece of work handed to it | Can't change: a new file |
-| `every` | `5m` to `7d` (`same`) | How often a round runs | Shorter widens, longer narrows |
-| `at` | map: `every` (`day` · `weekday` · `week` · `month` · `hours`), `days` (0 = Sunday), `day-of-month`, `hours`, `time` (`"HH:MM"`), `zone` (`personal` · `world`), `tz` (`fresh`) | When it wakes | Neutral |
-| `address` | text (`per-item`) | Its name in Nowledge Bridge, where agents hand it work | Widens |
-| `a-day` | 1 to 30 (`per-item`) | Pieces of work it starts a day before it asks | Higher widens, lower narrows |
-| `until` | text, ≤ 200 | When it ends, in words | Any change widens |
-| `speaks` | text, ≤ 200 | When it tells the person | Any change widens |
-| `limits` | text, ≤ 200 | What it must not do, in words | Any change widens |
-| `needs` | list of names, ≤ 12 | Sign-ins and keys it uses, **by name only** (`github`, `slack`) | A new name widens; a dropped one narrows |
-| body | text, ≤ 2000 | The person's words | Any change widens |
+| Field | zh | Value | Meaning | A change |
+|---|---|---|---|---|
+| `auto` | 格式 | `1` | The format | — |
+| `title` | 名字 | text, ≤ 48 characters | Its name, as people call it | neutral |
+| `runs-on` | 在谁那儿跑 | §5.1 | The runtime and person that run it; that person decides any doing more | moves it (§5.3) |
+| `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it | can't change: write a new file |
+| `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | sooner or more often widens; later or less often narrows; a different time is neutral |
+| `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | widens |
+| `max-per-day` | 每天最多 | 1 to 30 | Starts at most this many a day (`each-item`); beyond that it asks | higher widens, lower narrows |
+| `until` | 做到什么时候 | text, ≤ 200 | When it stops, in words | any change widens |
+| `tells-you` | 什么时候告诉你 | text, ≤ 200 | When it tells its person, in words | any change widens |
+| `never` | 绝不做 | text, ≤ 200 | What it must not do, in words | any change widens |
+| `accounts` | 用到的账号 | list of names, ≤ 12 | The accounts it uses, **by name only** (`github`, `slack`) | a new name widens, a dropped one narrows |
+| instructions | 要做的事 | text, ≤ 2000 | The person's words under the front matter | any change widens |
 
-**Why words always widen:** only a person can judge what new words allow. A runtime never decides it
-from the text.
+`never` and the instructions **instruct the agent; they are not a lock.** The lock is `accounts`: a
+runtime gives a task only the accounts its file names. Only a person can judge what new words allow, so
+a runtime never decides from the text that a change to words does less.
+
+### `when`
+
+| Key | zh | Value |
+|---|---|---|
+| `every` | 每 | `day` · `weekday` (Monday to Friday) · `week` · `month` · a rhythm: `30m`, `3h`, `2d` (5m to 7d; for `each-wake`, whole hours up to `24h`) |
+| `time` | 几点 | `"HH:MM"`, quoted. Required for `day`, `weekday`, `week`, `month`; for a rhythm, the first wake of the day |
+| `on` | 星期几 | for `week`: `[mon, tue, wed, thu, fri, sat, sun]`, one or more |
+| `day` | 几号 | for `month`: 1 to 31; a shorter month uses its last day |
+| `zone` | 时区 | `mine` (default): the person's own zone, wherever they are · or a fixed zone: `Asia/Shanghai`, `Europe/Berlin` |
+
+```yaml
+when:
+  every: week
+  on: [mon, thu]
+  time: "09:30"
+  zone: mine
+```
 
 ## 4. Runtime blocks
 
-Options only one runtime can honour go in a block named after it:
+Options only one runtime can honour go in a block named after it. A runtime reads its own block and
+**skips every other block whole**, without judging it; the secret check (§8) still runs on every line. A
+changed value in a runtime's own block does more unless that runtime's documentation says it does less.
+
+**Ducter's block:**
 
 ```yaml
 ducter:
-  agent: codex        # which AI agent does its rounds, or auto
-  where: auto         # which computer, or auto
-ai-now:
-  …                   # ai-now's own options (coming)
+  agent: codex      # claude-code · codex · pi · opencode · cursor · auto (Ducter picks; not for task: one)
+  computer: auto    # which of that person's computers does the work: a computer's name, or auto
+  watches: …        # instead of when: the fact a Ducter watch looks at, in words (made in Ducter only)
 ```
 
-- A runtime reads its own block and **skips every other block whole**, without judging it. A secret
-  check still runs on every line.
-- A changed value in its own block counts as widening unless that runtime's own documentation proves
-  it narrows.
-- A runtime name is lower-case letters, digits and dashes. `ducter` and `ai-now` are taken.
+**The runtime registry.** A runtime's name is its block's name and its `runs-on` prefix. A new runtime
+gets one by a pull request that adds its line here.
 
-## 5. The keeper
+| Runtime | Block and prefix | `runs-on` | Status |
+|---|---|---|---|
+| Ducter | `ducter` (no prefix needed) | `<github-login>/<computer>`, or `<github-login>` for someone with one computer | Today |
+| ai-now (Nowledge Mem) | `ai-now` | `ai-now:<space>/<agent>` | Coming |
+
+## 5. `runs-on`
 
 ### 5.1 The value
 
-`keeper: [<runtime>:]<owner>/<instance>`
+`runs-on: [<runtime>:]<owner>/<instance>`. Exactly one per file. `wey-gu/hel` means Ducter, GitHub login
+`wey-gu`, the computer named `hel`. `ducter auto whoami` prints a Ducter user's exact value.
 
-| Example | Runtime | Means |
-|---|---|---|
-| `wey-gu/hel` | Ducter (no prefix means Ducter) | GitHub login `wey-gu`, the computer named `hel` |
-| `wey-gu` | Ducter | That person's one Ducter computer |
-| `ducter:wey-gu/hel` | Ducter | The same, spelled out |
-| `ai-now:<space>/<agent>` | ai-now (coming) | That agent in that Mem Space |
+A runtime runs only files whose `runs-on` names itself, checked by code against its own identity (for
+Ducter: its GitHub sign-in and its computer's name). Every other file it may show, read-only, as **run by
+{runs-on}**. It never runs, applies, asks about or writes for it.
 
-Exactly one keeper per file. A runtime applies only files whose keeper names itself, and checks that
-by code against its own identity (for Ducter: its GitHub sign-in and its computer's name). Every other
-file it may show, read-only, as **kept by {keeper}**. It never runs, binds, asks about or writes for it.
+### 5.2 Whose yes
 
-### 5.2 Whose Go
-
-The keeper's **own person** is the only one whose Go makes an Auto do more. Nothing else does that: not
-a merge (the keeper's own included), a review approval, a flag, a script, an agent typing "yes", or a
-closed pull request. A change made by the keeper's person in the runtime itself is their Go. A change
-that only narrows may apply from anyone, once merged.
+The person in `runs-on` is the only one whose yes lets an Auto do more. In Ducter that yes is a tap on a
+Needs you card (zh 待你处理). Nothing else counts: not a merge (their own included), a review approval,
+a flag, a script, a terminal answer, an agent typing "yes", or a closed pull request. A change that
+person makes in their runtime is their yes.
 
 ### 5.3 Moving it
 
-A merged change of `keeper` moves the Auto. The old instance keeps running it until the new instance's
-status on the file says it runs there (§6), then stops with one line to its person. Nothing runs in two
-places for longer than one look.
+A merged change of `runs-on` moves the Auto. The old instance keeps running it until the new instance's
+check on the file says it runs there (§6), then stops, with one line to its person.
 
 ### 5.4 Applying a merged file
 
-| The new file | The keeper's runtime |
+| The new file | The runtime in `runs-on` |
 |---|---|
 | The same as what runs | Nothing |
-| Only narrows | Applies at its next look (within ten minutes), naming the commit |
-| Widens in any field | Asks its person once, defaulting to *not now*; applies only on their own tap |
-| Doesn't read, or changes `run` | Keeps the last good version running; tells its person once |
+| Does less, or is neutral | Applies it at its next look (within ten minutes), naming the commit |
+| Does more in any field | Asks its person once, defaulting to *not now*; applies only on their yes |
+| Doesn't read, or changes `task` | Keeps the last good version running; tells its person once |
 | Deleted | Pauses, and asks its person once whether to end it |
-| Names another keeper | §5.3 |
+| Names another `runs-on` | §5.3 |
 
 ## 6. On GitHub
 
-### 6.1 Statuses
+### 6.1 Checks
 
-One commit status per kept file, written by its keeper's runtime only when its state changes, on the
+One commit status per file, written by the runtime in `runs-on` only when its state changes, on the
 latest commit of the default branch that touched the file.
 
 - **Context:** `auto/<name>`.
-- **Description** (≤ 140 characters, the keeper's language): `<runtime> <keeper>: <state words>`, e.g.
+- **Description** (≤ 140 characters, in its person's language): `<runtime> <runs-on>: <words>`, e.g.
   `ducter wey-gu/hel: runs as this file says`.
 
 | State | GitHub state | Words (en) |
 |---|---|---|
 | as-written | success | runs as this file says |
 | changed | pending | changed in {runtime}; PR #{n} carries it |
-| waiting | pending | waiting for {person}'s Go: it lets it do more |
+| waiting | pending | waiting for {person} to say yes |
 | not-now | pending | {person} said not now; still runs {commit} |
 | unreadable | failure | line {n} doesn't read; still runs {commit} |
 | paused | error | paused: {why} |
-| moving | pending | moving to {keeper}; runs here until then |
+| moving | pending | moving to {runs-on}; runs here until then |
 | ended | error | not run any more |
 
 ### 6.2 Pull requests from a runtime
 
-When the keeper's person changes an Auto in their runtime, it applies there at once, and the runtime
-carries the change back to the file:
+When the person changes an Auto in their runtime, it applies there at once, and the runtime carries the
+change back to the file:
 
-- one branch per Auto, **`auto/<name>`**, set to the default branch plus one commit that changes **only
-  the lines of the changed fields** (comments, order and the rest untouched);
-- one pull request from it: the fields as old → new, and the runtime and keeper it was changed on;
-  **never** the person's conversation;
+- one branch per Auto, **`auto/<name>`**: the default branch plus one commit that changes **only the
+  lines of the changed fields** (comments, order and the rest untouched);
+- one pull request from it, listing each field as old → new and the runtime it was changed in; **never**
+  the person's conversation;
 - later changes update the same branch; an undo that leaves nothing closes the pull request;
-- a runtime never changes a commit it didn't make on its branch; it leaves that pull request alone;
-- **merged:** the file now says what runs. **Closed:** what runs goes back to the file, through §5.4's
-  gate (narrowing at once, widening on the person's tap); until then the status says so.
+- a runtime never rewrites a commit it didn't make; a branch with someone else's commit is left alone;
+- **merged:** the file says what runs. **Closed:** what runs goes back to the file through §5.4.
 
-A field changed in the runtime is held as the person set it while its pull request is open. Anyone can
-bring the unmerged change into a clone by reading the open pull request from `auto/<name>`, which is
-what `ducter auto pull` does.
+While that pull request is open, the changed fields hold as the person set them. `ducter auto pull`
+reads them from the open pull request into a clone.
 
-## 7. Handing work between Autos
+## 7. Handing work to an Auto
 
-- Work goes to an Auto's `address`, as Nowledge Bridge mail in a Mem Space both sides are in. It never
-  goes to a runtime's computer or API, so any runtime can hand work to any other.
+- Work goes to an Auto's `inbox` as Nowledge Bridge mail (Bridge: the mailbox agents use to hand work
+  to each other), in a Mem Space both sides are in. Never to a runtime's computer or API. A runtime
+  without Bridge can still run files from this repository, but can't hand or take work.
 - The receiver records it as given → taken → done, returned or declined, and the outcome goes back as
-  mail to the sender's address, in the Space it came from. Work that can't be taken is declined with a
-  reason, never dropped.
-- **The hop count:** every hand-off an Auto sends carries the number of hops by a machine since a person
-  last acted, in the message's metadata. A person's own message resets it. Past **6**, the receiver
-  declines it with that reason, and each keeper's person hears it once.
+  mail to the sender. Work that can't be taken is declined with a reason, never dropped.
+- **The hand-off limit:** each hand-off carries, in its metadata, how many hand-offs between agents
+  came before it with no person in between; a person's own message sets it back to 0. The 7th is
+  declined with that reason, and each person in `runs-on` hears it once.
 
 ## 8. Never in a file
 
-Passwords, keys, tokens and any account's value (name it under `needs`); a person's conversation; what
-an Auto read, found or asked (that stays with its keeper's runtime); generated files. A runtime writes to
-this repository only statuses and its own `auto/<name>` pull requests, never a commit on the default
-branch.
+**A secret.** A reader refuses the file, naming the line, when a line holds:
+
+- a known key format: a head such as `ghp_`, `github_pat_`, `sk-`, `sk-ant-`, `xoxb-`, `AKIA`, `AIza`,
+  `hf_`, `nmem_ct_` followed by 8 or more key characters with a digit among them, or 16 or more without;
+- `Bearer `, `Basic ` or `Token ` followed by 12 or more key characters;
+- a JWT (`eyJ…` in three dotted parts), a `-----BEGIN … PRIVATE KEY-----` block, a password in a URL
+  (`https://user:secret@host`), or a payment card number;
+- after a name such as `token`, `api_key`, `secret`, `password` and `:` or `=`, a value of 12 or more
+  characters mixing letters and digits.
+
+`api_key: 9f8e7d6c5b4a3f2e1d0c` is refused. The words "uses a GitHub token to read issues" are fine.
+Name the account under `accounts`; each computer uses its own sign-in.
+
+Also never: a person's conversation; what an Auto read, found or asked (that stays with its runtime);
+generated files. A runtime writes to this repository only §6.1's checks and §6.2's pull requests, never
+a commit on the default branch.
 
 ## 9. A runtime follows this spec when it
 
 1. reads §2's subset strictly and refuses a file whole, with its line;
 2. honours §3 or refuses, and skips other runtimes' blocks (§4);
-3. runs only files whose keeper names it, checked against its own identity (§5.1);
-4. widens only on its person's own tap (§5.2), applies narrowing on merge (§5.4), and keeps the last good
-   version on a broken file;
-5. writes §6.1's statuses and §6.2's pull requests, and nothing else, to the repository;
-6. hands work by address with the hop count (§7).
+3. runs only files whose `runs-on` names it, checked against its own identity (§5.1);
+4. lets an Auto do more only on its person's own yes (§5.2), applies doing less on merge (§5.4), and
+   keeps the last good version on a broken file;
+5. writes §6.1's checks and §6.2's pull requests, and nothing else, to the repository;
+6. hands work by `inbox` under the hand-off limit (§7), if it has Bridge;
+7. reads the earlier names below.
+
+## Appendix: earlier names
+
+Ducter's first files used other names. A reader **must** read them forever and **never** writes them; a
+change carried back by pull request rewrites only the changed line, in the new name.
+
+| Earlier | Now |
+|---|---|
+| `ducter: keep/1` (first line) | `auto: 1` |
+| `keeper` | `runs-on` |
+| `run: same` · `fresh` · `per-item` | `task: one` · `each-wake` · `each-item` |
+| `address` | `inbox` |
+| `a-day` | `max-per-day` |
+| `speaks` | `tells-you` |
+| `limits` | `never` |
+| `needs` | `accounts` |
+| `every: 45m` (top level) | `when: { every: 45m }` |
+| `at:` with `every: hours` + `hours: 3` | `when:` with `every: 3h` |
+| `at:` `days: [1, 4]` (0 = Sunday) | `when:` `on: [mon, thu]` |
+| `at:` `day-of-month: 15` | `when:` `day: 15` |
+| `at:` `zone: personal` | `when:` `zone: mine` |
+| `at:` `zone: world` + `tz: Asia/Shanghai` | `when:` `zone: Asia/Shanghai` |
+| `agent`, `where`, `watches` (top level), `ducter: where` | `ducter: agent`, `ducter: computer`, `ducter: watches` |

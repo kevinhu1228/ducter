@@ -6,88 +6,93 @@ order: 6.5
 
 # Auto as code, for teams
 
-> **Coming soon.** This page describes how a team will keep its Autos in a repository. Today the
-> things Ducter keeps doing on its own are under **Tasks › Looking after**, and what works now is
-> one file per helper or routine, read one way: see
+> **Coming soon.** This page describes how a team will keep this work in a repository. Today the things
+> Ducter keeps doing on its own are under **Tasks › Looking after**, and what works now is one file per
+> helper or routine, read one way: see
 > [Its rules in a file your team reviews](on-hand.md#its-rules-in-a-file-your-team-reviews).
-> The `ducter auto` commands, changing a file's Auto by talking, and the checks on GitHub are not
-> built yet.
+> The `ducter auto` commands, changing a file by talking, and the checks on GitHub are not built yet.
 
-An **Auto** is something Ducter keeps doing without being asked again: it takes each pull request it is
-handed and follows it until it can merge, looks somewhere every morning, or keeps at a task until it
-works. Each one has its own name, like "PR babysitter".
+An **Auto** is work Ducter keeps doing without being asked again: it takes each pull request it is
+handed and follows it until it can merge, sorts new bugs every weekday morning, or writes the team a
+reading list every Friday. The section is called Auto; each one is called by its own name, like "PR
+babysitter".
 
-When a team relies on some of them, it can keep them in one repository: one file per Auto, which
-everyone can read and change by pull request. Each person still runs their own Ducter. The file format
-isn't Ducter's own: other tools that keep Autos can read the same files (Nowledge Mem's ai-now is
-coming), and a file one of them keeps is shown in Ducter as kept by it and never run.
+A team can keep them in one repository: one file each, which everyone can read and change by pull
+request. Each person still runs their own Ducter. The format isn't Ducter's own; other programs that
+run agents can read the same files (Nowledge Mem's ai-now is coming), and a file another one runs is
+shown in Ducter as run by it and never run here.
 
-## One file, one keeper
-
-Each file says what the Auto does and whose computer runs it:
+## One file, one person
 
 ```markdown
 ---
 auto: 1
-title: Nowledge Mem PR Babysitter
-run: per-item
-keeper: your-login/your-computer
-address: Nowledge Mem PR Babysitter
-a-day: 10
-needs: [github]
+title: PR babysitter
+task: each-item
+runs-on: your-login/your-computer
+inbox: pr-babysitter
+max-per-day: 6
+tells-you: when a PR can merge, or when it is stuck
+accounts: [github]
 ---
 
-The words every round reads first, as you'd say them to a person.
+For each PR handed to you: fix failing CI and answer review comments, push, and keep going until it
+can merge. Never merge it yourself. Reply through Bridge when it can merge or when you're stuck.
 ```
 
-- **The keeper** is a GitHub login and a computer's name (`ducter:` in front says the same thing; another tool's keeper starts with its own name). Only that computer runs the Auto. On anyone
-  else's Ducter it is shown as someone else's and never runs.
-- **Only the keeper's tap lets it do more.** Anyone can propose a change by pull request. A change that
-  makes it do less (fewer a day, a longer wait) applies once merged. A change that lets it do more (new
-  words, a higher limit, another computer) waits under **Needs you** for the keeper's tap. A merge never
-  does that, not even the keeper's own.
-- **Accounts are named, never written.** `needs: [github]` means "use this computer's GitHub sign-in".
-  A file with anything that looks like a key in it is refused.
+- **`runs-on`** is a GitHub login and a computer's name. `ducter auto whoami` prints yours. Only that
+  computer runs it; on anyone else's Ducter it is shown and never runs.
+- **Only that person's yes lets it do more.** Anyone can propose a change by pull request. A change that
+  makes it do less (fewer a day, waking less often) applies once merged. A change that lets it do more
+  (new instructions, a higher `max-per-day`, another computer) waits on a **Needs you** card in Ducter
+  for that person. A merge never does that, not even their own.
+- **`never` is an instruction, not a lock.** The lock is `accounts`: `accounts: [github]` means "use
+  this computer's GitHub sign-in", and an Auto gets only the accounts its file names. A file holding a
+  key, such as `api_key: 9f8e7d6c5b4a3f2e1d0c`, is refused; the words "uses a GitHub token" are fine.
 
 ## Change it where you are
 
-**In Ducter, if it's yours.** Say it ("the babysitter takes at most 6 a day") or change it on its page.
-It applies at once. Ducter then opens a pull request in the repository with just that change. Merge it
-and the file catches up; close it and the Auto goes back to the file, asking you first if that would let
-it do more.
+**In Ducter, if it's yours.** Say it ("let the PR babysitter take 10 a day") or change it on its page.
+It applies at once, and Ducter opens a pull request with just that change. Merge it and the file catches
+up; close it and the Auto goes back to what the file says.
 
-**In git, if it's anyone's.** Start with `ducter auto pull`: it brings in any change the keeper made in
-Ducter that isn't merged yet, so you edit what really runs. Then branch, edit, and run `ducter auto plan`.
-It tells you, field by field, what applies once merged and what waits for the keeper. Open your pull
-request.
+**In git, if it's anyone's.** Start with `ducter auto pull`, so you edit what really runs. Then branch,
+edit, and run `ducter auto plan`: it says, field by field, what does less and what does more.
 
 ## The commands
 
 | Command | What it does |
 |---|---|
-| `ducter auto plan` | Says what merging your branch would do to each Auto, and whose tap it needs. Changes nothing |
-| `ducter auto apply` | On the keeper's computer, in your own terminal: starts following the files. Anything that lets an Auto do more, and any new Auto, waits for your tap in Ducter |
-| `ducter auto pull` | Brings into your checkout what each Auto really runs. Never commits, and never touches a file you've edited |
-| `ducter auto export --all` | Writes every Auto on this computer that isn't in a file yet into `auto/`, with you as keeper |
+| `ducter auto whoami` | Prints your `runs-on` value |
+| `ducter auto pull` | Brings into your checkout what each one really runs. Never commits, never touches a file you've edited |
+| `ducter auto plan` | Says what merging your branch would do, and whose yes it needs. Changes nothing |
+| `ducter auto apply` | Starts following the files on your computer, after one question |
+| `ducter auto export --all` | Writes everything of yours that has no file yet into `auto/`, and prints its CODEOWNERS lines |
 
-They exit with `0` when done, `3` when something waits for a person, and `4` when a file doesn't read,
-so a check on your pull requests can fail on a broken file.
+| Exit | Means |
+|---|---|
+| 0 | Done |
+| 1 | Couldn't run |
+| 2 | Mistyped |
+| 3 | Something waits on a Needs you card |
+| 4 | A file doesn't read |
+
+You need `ducter auto apply` when you add one or move one to your computer. After that, merged changes
+arrive by themselves within ten minutes.
 
 ## Seeing how each one runs
 
-On GitHub, each file's last commit carries a check named `auto/<name>`, written by the keeper's
-Ducter: it runs as written, it was changed in Ducter (with the pull request that carries the change), it
-waits for the keeper, a line doesn't read, or it is paused.
+On GitHub, each file's last commit carries a check named `auto/<name>`: it runs as written, it was
+changed in Ducter (with the pull request that carries it), it waits for its person, a line doesn't read,
+or it is paused.
 
 ## What never goes in the repository
 
-Passwords, keys and tokens; your conversations; and what an Auto read, found or asked. Those stay on the
-keeper's computer. Ducter itself writes only those checks and its own pull requests, and never commits to
-your main branch.
+Keys and passwords; your conversations; what an Auto read, found or asked. Those stay on your computer.
+Ducter writes only those checks and its own pull requests, and never commits to your main branch.
 
 ## When a file is deleted, or someone leaves
 
-Deleting an Auto's file pauses it on the keeper's computer and asks them once whether to end it. If the
-keeper's GitHub account loses the repository, their Autos pause too. To move an Auto to someone else,
-change `keeper` in a pull request; the new keeper runs `ducter auto apply`, and the old computer stops
-once the new one has it.
+Deleting a file pauses its Auto and asks its person once whether to end it. If that person's GitHub
+account loses the repository, theirs pause too. To move one to someone else, change `runs-on` in a pull
+request; the new person runs `ducter auto apply`, and the old computer stops once the new one has it.

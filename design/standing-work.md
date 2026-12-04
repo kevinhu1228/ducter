@@ -1,7 +1,7 @@
 # Auto (was 看守中 / Looking after): one object for work Ducter keeps on for the person
 
 > **D-PENDING (2026-12-04, designed, not built): the object is called Auto, in zh and en, and a team
-> keeps its Autos' rules in one repository, changed from Ducter or from git. The name, the two-way
+> keeps each Auto's rules in one repository, changed from Ducter or from git. The name, the two-way
 > mechanics, the CLI (`ducter auto plan | apply | pull | export`) and the team's method are in
 > [`auto-as-code.md`](auto-as-code.md); its words replace §5's section name, life chip and End below.**
 
@@ -188,7 +188,7 @@
   Its owner is the partner whose conversation made it (D631, #243): its receipt card, `[keeps]`
   line and `keep_list` are that partner's, and `keep_change` refuses another's in words. A start
   repairs an old Keep whose routine carries another partner, once, as `keep_owner_repaired`.
-- **D829 (research/266 phase 1), its rules in a file in a repository** (D-PENDING amends three parts, not built yet: talk and the page change a bound Auto at once and Ducter opens the pull request; a deleted file pauses; `auto: 1`, an open format other runtimes read too (`flow-repo/SPEC.md`), with an enforced keeper; see `auto-as-code.md`). A team's Keep (the PR
+- **D829 (research/266 phase 1), its rules in a file in a repository** (D-PENDING amends three parts, not built yet: talk and the page change a bound Auto at once and Ducter opens the pull request; a deleted file pauses; `auto: 1`, an open format other runtimes read too (`flow-repo/SPEC.md`), with an enforced `runs-on` and plain-English field names (`task`, `when`, `inbox`, `max-per-day`, `tells-you`, `never`, `accounts`) that replace the `keep/1` names below, which still read; see `auto-as-code.md`). A team's Keep (the PR
   babysitter) can follow a reviewed Markdown file, `keep/1` (`protocol/src/keep-spec.ts`): front matter for
   the rules (`title`, `run`, `keeper`, `until`, `speaks`, `limits`, `needs`; per-item `address`, `a-day`;
   same `every` or `watches`, `agent`, `where`; fresh `at` or `watches`, `agent`, `where`), the prose for the

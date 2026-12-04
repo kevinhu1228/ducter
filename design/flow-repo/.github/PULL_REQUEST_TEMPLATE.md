@@ -2,14 +2,14 @@
 
 **Auto:** `auto/<name>.md`
 
-**What changes:** <!-- a line or two, as you would say it to the keeper -->
+**What changes:** <!-- a line or two, as you would say it to the person in runs-on -->
 
 **`ducter auto plan`:**
 
 ```text
-(paste the plan: which fields do less and apply once merged, which let it do more and wait for the keeper's Go)
+(paste the plan: what does less and applies once merged, what does more and waits for the person in runs-on)
 ```
 
-- [ ] I ran `ducter auto pull` before editing.
-- [ ] The keeper reviews it (CODEOWNERS adds them).
-- [ ] No password, key, token, conversation or run history is in the diff.
+- [ ] (Ducter users) I ran `ducter auto pull` before editing.
+- [ ] The person in `runs-on` reviews it (CODEOWNERS adds them).
+- [ ] No secret, conversation or run history is in the diff.

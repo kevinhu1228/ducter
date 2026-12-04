@@ -21,18 +21,18 @@ line.
   `ducter auto pull`. Trigger: phase 1 merged.
 - [ ] **A second runtime on the same files:** Nowledge Mem's ai-now implementing `design/flow-repo/SPEC.md`
   (its `ai-now:` block, its keeper `ai-now:<space>/<agent>`, the same statuses and `auto/<name>` pull
-  requests), and a live hand-off between an ai-now Auto and a Ducter one by address, with the hop count
+  requests), and a live hand-off between an ai-now Auto and a Ducter one by address, under the hand-off limit
   carried in Bridge metadata (`auto-as-code.md` §9.1). Trigger: the Mem team takes it up; SPEC.md goes to
   them as the contract.
 - [ ] **The human test for the name** (research/268 §4, with Auto as the candidate): "is an Auto a thing
   that runs on its own, or a car?" for en readers; zh readers on a Latin word as a section name.
   Trigger: before the website names it.
 - [ ] **Phase 2:** `ducter auto try`; `auto: 2` with `hands-to`, `takes-from`, `skills` (`skills/<name>/SKILL.md`
-  in the repository); the hop cap (6) on hand-offs and Bridge mail, and the plan refusing a cycle; the plan
+  in the repository); the hand-off limit (6) on hand-offs and Bridge mail, and the plan refusing a cycle; the plan
   as one comment, edited in place, on a pull request that touches `auto/`; a commit status per PR an Auto
   holds (`ducter/<name>`). Trigger: a second teammate keeps an Auto, or a first chain between two.
 - [ ] **Later:** a dashboard issue listing every Auto; the doorbell rung on push, for an apply within
-  seconds; a lease for clock Autos and a team-held Mem identity for addresses (a Mem ask); a team home
+  seconds; a lease for clock-woken ones and a team-held Mem identity for addresses (a Mem ask); a team home
   with a bot sign-in. No Terraform provider (the author's call).
 
 ## A subagent's own conversation, after D813 (`workbench.md` "A subagent's own conversation")

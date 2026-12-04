@@ -1,13 +1,15 @@
 ---
 auto: 1
-# An Auto: work an agent keeps doing. Its keeper's runtime runs it; change it by pull request. See SPEC.md.
-title: Nowledge Mem PR Babysitter
-run: per-item
-keeper: wey-gu/hel
-address: Nowledge Mem PR Babysitter
-a-day: 10
-speaks: When a PR can merge, or when I'm needed.
-needs: [github]
+title: PR babysitter
+task: each-item
+runs-on: wey-gu/hel
+inbox: pr-babysitter
+max-per-day: 6
+tells-you: when a PR can merge, or when it is stuck
+accounts: [github]
+ducter:
+  agent: codex
 ---
 
-做一个 Codex 的 loop agent，叫 Nowledge Mem PR babysitter，放在 Nowledge Bridge 里：我的 agent 把 PR 交给它，它修 CI 和评审意见，一直跟到能合并，再通过 Bridge 回话。
+For each PR handed to you: fix failing CI and answer review comments, push, and keep going until it
+can merge. Never merge it yourself. Reply through Bridge when it can merge or when you're stuck.
