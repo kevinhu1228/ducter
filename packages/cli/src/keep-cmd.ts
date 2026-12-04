@@ -41,7 +41,7 @@ export const yes = async (q: string) => /^(y|yes|好|是)$/i.test((prompt(q) ?? 
 export async function cmdKeep(o: Opts): Promise<number> {
   const print = o.print ?? ((l: string) => console.log(l));
   const [verb, ...args] = o.rest;
-  // D-PENDING: `ducter keep …` stays an alias of `ducter auto …`; `keep export <name>` and
+  // D831: `ducter keep …` stays an alias of `ducter auto …`; `keep export <name>` and
   // `keep adopt` keep the code D829 built.
   if (verb === "plan" || verb === "apply" || verb === "pull" || (verb === "export" && (o.all || args[0] === "--all"))) return cmdAuto(o);
   const exporting = verb === "export" && args.length >= 1;

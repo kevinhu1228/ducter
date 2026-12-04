@@ -607,7 +607,7 @@ export function doneWords(question: string): string {
 }
 
 /**
- * D-PENDING (design/auto-as-code.md §4.1): the person's own words opened this turn. A channel
+ * D831 (design/auto-as-code.md §4.1): the person's own words opened this turn. A channel
  * message in their own conversation (a paired client's, or their own chat-app account's), never
  * forwarded, shared in, written in someone else's thread, or passed on by another partner; never a
  * Bridge message, a hand-off or a task report. A fact about the trigger, never the words.
@@ -2642,7 +2642,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const results = batch.filter((e) => e.kind === "report" && (e.body as Bodies["report"]).state === "done").length;
     if (core.noticedSources) core.noticedSources.links = core.noticedSources.whys = undefined; // D388: only a noticed call of this turn counts
     turn = { triggers: batch, subject: subjectOf(batch), userTexts, checked: new Set(), replyTo, pending: null, unboundAck: null, opensSeen: 0, opensHandled: 0, lang, quiet, internal, results, recalls: 0, noted: [], early: [] };
-    // D-PENDING: the hub stamps every partner call of this turn with who woke it (the person's own
+    // D831: the hub stamps every partner call of this turn with who woke it (the person's own
     // message or not), so a rule change on a bound Auto knows it is the keeper's own word.
     (core.mcp as typeof core.mcp & { setTurnPersonSaid?: (persona: string, said: boolean) => void }).setTurnPersonSaid?.(core.persona.id, personSaidOf(turn));
     const day = [...batch].reverse().find((e) => e.kind === "day_after");

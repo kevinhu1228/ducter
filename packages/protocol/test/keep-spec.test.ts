@@ -1,4 +1,4 @@
-// D829 (research/266), D-PENDING (design/auto-as-code.md): the auto/1 file: read strictly (an
+// D829 (research/266), D831 (design/auto-as-code.md): the auto/1 file: read strictly (an
 // unknown field, a field this kind of Auto doesn't have, a value outside the ranges keeps.change
 // checks, anything shaped like a secret: refused with its line), printed so it reads back equal,
 // and a new file's change sorted into what applies at once and what waits for the keeper's Go.

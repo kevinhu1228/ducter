@@ -1,4 +1,4 @@
-// D-PENDING (design/auto-as-code.md §4.1): whether the person's own message woke a partner turn, a
+// D831 (design/auto-as-code.md §4.1): whether the person's own message woke a partner turn, a
 // fact about the turn's triggers (never its words). Only then may the partner change a rule of an
 // Auto bound to a file; a task report, a Bridge message, another partner's pass, or someone else's
 // words in a chat app never count.

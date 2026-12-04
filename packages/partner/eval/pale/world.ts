@@ -1,4 +1,4 @@
-// Research 271 (D-PENDING, the personal-agent pack): the person's own world for scenarios shaped
+// Research 271 (D836, the personal-agent pack): the person's own world for scenarios shaped
 // like the personal-agent benchmarks' tasks (research/270). Mail, chats, calendar, notes, contacts
 // and files as typed data, never a real account: the runner serves them through a fake connection
 // (brief gap-0, `.shots/ops/dsh/gap-0-eval-world.md`) and grades what changed in them, not what the

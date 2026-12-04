@@ -23,7 +23,7 @@ interface Base {
   id: string;
   ref: Pointer;
   /**
-   * D-PENDING (research/271 §4.2): this fact is what Ducter itself asserted by acting for the
+   * D833 (research/271 §4.2): this fact is what Ducter itself asserted by acting for the
    * person (a send, a calendar change); its ref.id is the Done for you item, and the check in
    * acted.ts watches it against later facts. Absent: a fact read from a source.
    */
@@ -103,7 +103,7 @@ function identity(f: NewFact | Fact): string {
     case "service":
       return `${p}|service|${f.ref.id}|${f.name}|${f.start ?? ""}`;
     // D388: a calendar hold moved to another day is a new word on the plan; a web look's answer is one per page and time.
-    // D-PENDING: an action's facts are per item and per asserted plan (a mail may assert two).
+    // D833: an action's facts are per item and per asserted plan (a mail may assert two).
     case "plan":
       return f.source === "acted"
         ? `${p}|acted|${f.ref.id}|${f.name}|${f.day}|${f.time ?? ""}|${f.place ?? ""}`
@@ -125,7 +125,7 @@ export interface Ledger {
   /** #357: reads the file again (another core on this folder wrote it while this one stood by). */
   reload(): void;
   /**
-   * D-PENDING (research/271 §4.2): a Done for you item already read for what it asserted (its
+   * D833 (research/271 §4.2): a Done for you item already read for what it asserted (its
    * facts, possibly none). Kept beside the facts in findings.json so the cheapest model reads a
    * sent message once, never on every pass. undefined: not read yet.
    */

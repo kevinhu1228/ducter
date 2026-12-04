@@ -1,4 +1,4 @@
-// D-PENDING (research/271 §4.2): what changed since I acted. Motivation.md's aha turned on
+// D833 (research/271 §4.2): what changed since I acted. Motivation.md's aha turned on
 // Ducter's own actions: it told the organiser "Saturday 3pm" and put Saturday on the calendar; the
 // venue moves it to Sunday. D243's 之前说的有变 revisits only what Ducter *said*; this watches what
 // it *did* (Done for you, D300): a mail or message it sent, a calendar change it made.

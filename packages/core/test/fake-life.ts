@@ -1,4 +1,4 @@
-// Research 271 (D-PENDING, the personal-agent pack): the person's own world as a fake MCP
+// Research 271 (D836, the personal-agent pack): the person's own world as a fake MCP
 // connection, plus the fake oo calendar its events are served through. Never a real account: mail,
 // chats, calendar, notes, contacts and files are the pack's typed fixtures (partner/eval/pale),
 // and every date is moved so that PALE_DAY is today on the run's clock (as fake-oo-calendar's

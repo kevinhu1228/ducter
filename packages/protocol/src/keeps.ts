@@ -193,7 +193,7 @@ export interface KeepEditLine {
   by: "you" | "partner" | "file";
   edits: KeepEdit[];
   undo?: true;
-  /** D-PENDING: `note` is a line the file itself caused and the page says verbatim (a pause, a move
+  /** D831: `note` is a line the file itself caused and the page says verbatim (a pause, a move
    *  away, a closed pull request put back). */
   file?: { commit?: string; bound?: { repo: string; path: string }; gone?: true; note?: string };
 }
@@ -314,7 +314,7 @@ export interface KeepSpecFact {
   url: string;
   /** A newer version of the file waits: for the keeper's Go (it widens), or to be fixed (it doesn't read). */
   waits?: "go" | "broken";
-  /** D-PENDING: how this Auto stands against its file (design/auto-as-code.md §5.5). */
+  /** D831: how this Auto stands against its file (design/auto-as-code.md §5.5). */
   standing?: import("./auto.ts").AutoStanding;
 }
 
@@ -492,7 +492,7 @@ export interface KeepsApi {
   /** `already`: a Keep stood on the same `pr` and is returned (extended), not a second (D676). */
   make(input: KeepMakeInput): Promise<{ ok: true; keep: KeepBody; card: KeepCard; already?: true } | { ok: false; error: string }>;
   /** One path for the partner's keep_change and the person's edit on the page (D533): checked in code, recorded as a line among its rounds. */
-  change(id: string, c: KeepChange, o?: { by?: "you" | "partner" | "file"; undo?: boolean; /** by file: the commit it came from. */ commit?: string; /** D-PENDING: a partner turn that answers the person's own message. */ personSaid?: boolean }): Promise<KeepChanged>;
+  change(id: string, c: KeepChange, o?: { by?: "you" | "partner" | "file"; undo?: boolean; /** by file: the commit it came from. */ commit?: string; /** D831: a partner turn that answers the person's own message. */ personSaid?: boolean }): Promise<KeepChanged>;
   /**
    * D620: a ring from outside, by its secret token (a hash in the home's 0600 doorbells
    * file). It never reads a body: at most `label`, the caller's declared "about", is kept on the

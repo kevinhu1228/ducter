@@ -427,7 +427,7 @@ export function meetingPrep(ledger: Ledger, c: DetectCtx, withinMs = 12 * 60_000
 }
 
 /**
- * D-PENDING (research/271 §4.2): the facts read from sources. What Ducter itself asserted by
+ * D833 (research/271 §4.2): the facts read from sources. What Ducter itself asserted by
  * acting (source `acted`) is watched by acted.ts against these, never joined by the detectors as if
  * it were a source's word (its own Saturday beside the venue's Sunday is not a plan mismatch).
  */

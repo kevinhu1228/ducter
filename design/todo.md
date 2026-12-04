@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## Auto as code, after D829 and D-PENDING (`auto-as-code.md`, research/266, 267)
+## Auto as code, after D829 and D831 (`auto-as-code.md`, research/266, 267)
 
 - [ ] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
   verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
@@ -4655,7 +4655,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [x] **The X row names X**: built (D830).
 
 
-## Personal-agent jobs, after research/271 (the D-PENDING decisions of 2026-12-04)
+## Personal-agent jobs, after research/271 (D832–D836 of 2026-12-04)
 
 - [ ] **Wire the pack's world** (brief gap-0): a fake life connection (mail, chats, calendar, notes, contacts, files) in the partner eval, `life` steps, `expect.life` graded on state. *Trigger:* before any gap below is called done.
 - [ ] **Your own words are the Go** (brief gap-2): `core/src/own-words.ts`, the partner's `connection_call` claim, Done for you's `by: "words"` with the exact text; D175 eval. *Trigger:* now (wave A).

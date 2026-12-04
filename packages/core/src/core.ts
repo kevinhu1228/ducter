@@ -427,7 +427,7 @@ export interface CoreOptions {
   platform?: string;
   /** Work over time test seams (D112-D114): fake commands, a lower look floor, the judge. */
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
-  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D-PENDING: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D-PENDING: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined> };
+  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined> };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
   /** D661 demo/test seam: false leaves the old board (no derived truth, no gists), for a before shot. */
@@ -3690,7 +3690,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     ...(opts.proactive?.spotter ? { spotter: opts.proactive.spotter } : {}),
     ...(opts.proactive?.cross ? { cross: opts.proactive.cross } : {}),
-    // D-PENDING (research/271 §4.2): what changed since Ducter acted: Done for you's sends and
+    // D833 (research/271 §4.2): what changed since Ducter acted: Done for you's sends and
     // calendar changes, checked against later facts; a find's Go stages a move or a correction as cards.
     acted: {
       items: doneForYou(did, log),
@@ -3985,7 +3985,7 @@ export function startCore(opts: CoreOptions = {}): Core {
         ...(opts.proactive?.spotter ? {} : { spotter: modelSpotter(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "spot", timeoutMs: 90_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
         // D502: cross-source findings in shadow, once a day on the cheapest model (tool-less, its own folder).
         ...(opts.proactive?.cross ? {} : { cross: modelCross(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "cross", timeoutMs: 120_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
-        // D-PENDING (research/271 §4.2): Ducter's own sent words read once, and the acted check, on the cheapest model (tool-less, their own folders).
+        // D833 (research/271 §4.2): Ducter's own sent words read once, and the acted check, on the cheapest model (tool-less, their own folders).
         ...(opts.proactive?.actedExtract ? {} : { actedExtract: modelActedExtract(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "acted-facts", timeoutMs: 60_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
         ...(opts.proactive?.actedAsk ? {} : { actedAsk: modelActedAsk(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "acted", timeoutMs: 90_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
       });

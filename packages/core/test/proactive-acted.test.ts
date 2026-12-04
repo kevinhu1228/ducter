@@ -1,4 +1,4 @@
-// D-PENDING (research/271 §4.2): what changed since I acted. Ducter told the organiser "Saturday
+// D833 (research/271 §4.2): what changed since I acted. Ducter told the organiser "Saturday
 // 3pm" and put Saturday on the calendar; the venue moves it to Sunday. All on fakes: Done for you's
 // items are fixtures, the cheapest model is recorded (never called), the clock is the rig's.
 import { afterEach, expect, test } from "bun:test";

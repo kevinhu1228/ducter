@@ -290,7 +290,7 @@ file overlap): gap-0, gap-2, gap-1. Wave B after gap-2 merges: gap-3, then gap-4
 
 ## Implications for Ducter
 
-1. Record "your own words are the Go" (D-PENDING) with the five invariants; GQ1's people-send row
+1. Record "your own words are the Go" (D832) with the five invariants; GQ1's people-send row
    gains its one exception; the floor is untouched.
 2. Make Ducter's own actions facts in the ledger, and check them against later news: the field has
    nothing here, and it is the promise of the product.

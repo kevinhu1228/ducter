@@ -22,7 +22,7 @@ export const KIND_WORDS: Record<FindKind, { zh: string; en: string }> = {
   next_step: { zh: "接着可以做的", en: "A next step" },
   remembered: { zh: "记得的", en: "Remembered" },
   loose_end: { zh: "你提过的", en: "You mentioned" },
-  // D-PENDING (research/271 §4.2): what Ducter itself sent, booked or put on the calendar.
+  // D833 (research/271 §4.2): what Ducter itself sent, booked or put on the calendar.
   acted_changed: { zh: "我替你做的有变", en: "Something I did changed" },
 };
 

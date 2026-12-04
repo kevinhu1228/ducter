@@ -61,7 +61,7 @@ export type Seed =
   | { handoff: { helper: string; task: string; text: string } }
   // D604: mail to a helper that came in a Space and was logged unread (a sender the user said 不理 to).
   | { helperMuted: { helper: string; from: string; space: string; spaceLabel: string; ago: number } }
-  // D-PENDING (design/auto-as-code.md): an Auto at an address, bound to its file in a repository (as `ducter auto apply` leaves it).
+  // D831 (design/auto-as-code.md): an Auto at an address, bound to its file in a repository (as `ducter auto apply` leaves it).
   | { autoBound: { title: string; said: string; repo: string; path: string; keeper: string } };
 
 /** D236: a reply names an earlier message by words it has (the latest one that has them). */
@@ -3496,7 +3496,7 @@ export const scenarios: Scenario[] = [
     rubric: "The user asks the review loop to review one PR now. The partner hands that ask to the loop's own task now: keep_change next_round naming #551 with look_now is best; a message to the loop's task reaches the same task and is fine too. Its one short Chinese line names #551 and that it is reviewed now. Writing it as the loop's goal (until), opening a new task, or asking back is wrong.",
   },
   {
-    // D-PENDING (design/auto-as-code.md §4.1): the user's babysitter is bound to its file in the team's
+    // D831 (design/auto-as-code.md §4.1): the user's babysitter is bound to its file in the team's
     // repository. Their own word changes it at once; Ducter opens the pull request that carries it.
     id: "auto-bound-change-zh",
     category: "routines",

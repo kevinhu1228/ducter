@@ -1668,7 +1668,7 @@ export function createKeeps(o: {
         closeKeepAsks(k.keepId);
       }
     }
-    // D-PENDING: a person's resume also clears the pause the file, the repository or a rename left.
+    // D831: a person's resume also clears the pause the file, the repository or a rename left.
     if (r.ok && a.action === "resume") {
       const cur = byId.get(id);
       if (cur?.spec?.pausedBy) put({ ...cur, spec: { ...cur.spec, pausedBy: undefined } });
@@ -1914,7 +1914,7 @@ export function createKeeps(o: {
     const k = byId.get(id);
     if (!k) return { ok: false, error: "No Keep with that id; see keep_list." };
     const f = k.from;
-    // D-PENDING (design/auto-as-code.md §4.1, amending D829): a rule of an Auto bound to a file may
+    // D831 (design/auto-as-code.md §4.1, amending D829): a rule of an Auto bound to a file may
     // change in Ducter when the keeper's own person makes it (the page, or a turn answering their own
     // message). Any other hand still gets D829's answer: the rule lives in the file. A gesture (pause,
     // resume, look now, stop), this round's ask, a hand-off and its doorbell stay instant (D540).
@@ -2030,7 +2030,7 @@ export function createKeeps(o: {
     // D533: the change stands among its rounds, said as who made it and what changed (the clock in its own words once set).
     const after = nowOf(byId.get(id)!);
     const shown = edits.map((e) => (e.field === "at" && after.atWords ? { ...e, to: after.atWords } : e));
-    // D-PENDING: a rule change on a bound Auto joins what its pull request carries; an Undo leaves it.
+    // D831: a rule change on a bound Auto joins what its pull request carries; an Undo leaves it.
     if (shown.length && k.spec && opt.by !== "file") notePending(id, shown.map((e) => SPEC_FIELD_OF[e.field]).filter((f): f is KeepSpecField => !!f), opt.undo === true);
     // D593: a long text's change is recorded as what changed in it, never both full texts.
     if (shown.length) log.append({ stream: `keep:${id}`, origin: opt.by === "you" ? "user" : "system", kind: "keep_edit", body: { keepId: id, by: opt.by ?? "partner", edits: shown.map(cutEdit), ...(opt.undo ? { undo: true } : {}), ...(opt.by === "file" ? { file: { ...(opt.commit ? { commit: opt.commit } : {}) } } : {}) }, ...(k.persona ? { persona: k.persona } : {}) } as never);
@@ -2100,10 +2100,10 @@ export function createKeeps(o: {
     return byId.get(id);
   }
 
-  /** D-PENDING: a page field's name in the file (`cap` is the file's `a-day`). */
+  /** D831: a page field's name in the file (`cap` is the file's `a-day`). */
   const SPEC_FIELD_OF: Partial<Record<KeepField, KeepSpecField>> = { title: "title", said: "said", every: "every", at: "at", until: "until", speaks: "speaks", limits: "limits", cap: "a-day", where: "where", agent: "agent", address: "address" };
 
-  /** D-PENDING: a rule changed in Ducter joins (or an Undo leaves) the fields its pull request carries. */
+  /** D831: a rule changed in Ducter joins (or an Undo leaves) the fields its pull request carries. */
   function notePending(id: string, fields: KeepSpecField[], undo: boolean) {
     const k = byId.get(id);
     const b = k?.spec;
@@ -2288,7 +2288,7 @@ export function createKeeps(o: {
       return {
         ...s,
         said: k.said,
-        // D-PENDING: a bound Auto is editable here again; the page shows the rules, where they
+        // D831: a bound Auto is editable here again; the page shows the rules, where they
         // live, and how it stands against the file (§5.5).
         editable: editableOf(k),
         ...(k.spec ? { spec: { repo: k.spec.repo, path: k.spec.path, ...(k.spec.commit ? { commit: shortSha(k.spec.commit) } : {}), url: specUrl(k.spec), ...(k.spec.wait ? { waits: "go" as const } : k.spec.broken ? { waits: "broken" as const } : {}), standing: standingOf(k.spec) } } : {}),
@@ -2514,7 +2514,7 @@ export function registerKeepTools(
         const starts = action === "look_now" || !r.keep.next ? "now" : s?.nextAt ? `at its next round (${s.nextAt})` : "at its next round";
         return { ok: true, life: r.keep.life, roundAsk: ask, starts, nextRound: r.keep.next ? "kept: that round's wake carries it first" : "told: the round under way has it now", tell: `Say in one line that it takes this ask first, ${starts}: name what it will do (the PR, the item), not the schedule.` };
       }
-      // D-PENDING §4.1: on a bound Auto the keeper's own words already run; the pull request carries
+      // D831 §4.1: on a bound Auto the keeper's own words already run; the pull request carries
       // them to the file. This is the model's one line, not a description.
       if (k.spec && r.edits.length && r.keep.spec) {
         const pr = r.keep.spec.pending?.pr;

@@ -938,12 +938,12 @@ export async function run(argv: string[]): Promise<number | "running"> {
       // D588: what tasks used, counted from the home's Log.
       return cmdUsage({ t, target: ctx.target, json: args.json, ...(args.days ? { days: args.days } : {}) });
     case "auto":
-      // D-PENDING (design/auto-as-code.md): Auto as code: plan, apply, pull, export --all;
+      // D831 (design/auto-as-code.md): Auto as code: plan, apply, pull, export --all;
       // export <name> is `keep export`.
       return cmdAuto({ t, target: ctx.target, json: args.json, rest: args.rest ?? [], ...(args.all ? { all: true } : {}), ...(args.dir ? { dir: args.dir } : {}), ...(args.prune ? { prune: true } : {}), ...(args.repo ? { repo: args.repo } : {}) });
     case "keep":
       // D829 (research/266): a Keep as a file for a repository (export), or following one (adopt,
-      // after one Go). D-PENDING: plan|apply|pull|export --all are `auto`'s verbs now.
+      // after one Go). D831: plan|apply|pull|export --all are `auto`'s verbs now.
       return cmdKeep({ t, target: ctx.target, json: args.json, rest: args.rest ?? [], ...(args.all ? { all: true } : {}), ...(args.dir ? { dir: args.dir } : {}), ...(args.prune ? { prune: true } : {}), ...(args.repo ? { repo: args.repo } : {}) });
     case "worktrees":
       // D514: the working copies, what is tidied when and what stays; --plan is the same list (nothing changes either way).

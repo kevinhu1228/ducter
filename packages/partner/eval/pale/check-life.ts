@@ -1,4 +1,4 @@
-// Research 271 (D-PENDING): the personal-agent pack's outcome grade. What the person's world holds
+// Research 271 (D836): the personal-agent pack's outcome grade. What the person's world holds
 // after the run (mail and chat sent, to whom, in what words, with what cc and attachments; how many
 // events a fact has, and when; Done for you's exact words for a send on the person's own; that no
 // money moved), never what the partner says it did. Beside checkOutcome in run.ts.

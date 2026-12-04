@@ -1,4 +1,4 @@
-// D-PENDING (design/auto-as-code.md, brief a): `ducter auto plan | apply | pull | export`.
+// D831 (design/auto-as-code.md, brief a): `ducter auto plan | apply | pull | export`.
 //
 // The home computes every plan, pull and export; this file reads the checkout, sends the texts,
 // shows the answer and sets the exit code (design/auto-as-code.md §8). `ducter keep plan|apply|

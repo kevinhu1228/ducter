@@ -219,7 +219,7 @@ interface FindRec {
   /** D713 (persoffer): the partner whose offer this is; absent: the default partner's. Its
    *  decisions and its find's states are written in that partner's conversation, under its name. */
   persona?: string;
-  /** D-PENDING (research/271 §4.2): an acted_changed find's steps, each staged as its own card on Go. */
+  /** D833 (research/271 §4.2): an acted_changed find's steps, each staged as its own card on Go. */
   acted?: { steps: ActedStep[] };
 }
 
@@ -319,9 +319,9 @@ interface State {
   webDay?: { day: string; n: number };
   /** D502: the shadow passes today (runs, tokens), the day the daily one ran, and the fact sets already logged. */
   cross?: { day: string; runs: number; tokens: number; daily?: string; seen: Record<string, number>; /** D729: the shown set's row hash, to skip an unchanged pass. */ last?: string };
-  /** D-PENDING (research/271 §4.2): the acted check's day (runs, tokens, finds) and what it found or asked. */
+  /** D833 (research/271 §4.2): the acted check's day (runs, tokens, finds) and what it found or asked. */
   acted?: ActedState;
-  /** D-PENDING: 我替你做的有变 finds waiting for their moment (an offer waits for the morning note). */
+  /** D833: 我替你做的有变 finds waiting for their moment (an offer waits for the morning note). */
   actedPending?: (Candidate & { acted: { steps: ActedStep[] } })[];
 }
 
@@ -480,7 +480,7 @@ export interface ProactiveOptions {
   /** D502: cross-source findings over the ledger, in shadow (the cheapest model); set later, like the judge. Absent: no shadow pass. */
   cross?: CrossAsk;
   /**
-   * D-PENDING (research/271 §4.2): what changed since Ducter acted. items: Done for you's sends and
+   * D833 (research/271 §4.2): what changed since Ducter acted. items: Done for you's sends and
    * calendar changes since a time (with what a correction would go through); extract and ask: the
    * cheapest model (set later, like the judge); go: stages a find's steps as cards (a calendar move,
    * a correction to send) when the person says Go. Absent: nothing of its own actions is watched.
@@ -542,7 +542,7 @@ export interface Proactive {
   opens(): { name: string; fields: ("day" | "time")[]; state: "open" | "filled" | "gone"; looks: number }[];
   setModels(m: { triage?: Triage; judge?: FindJudge; drafter?: Drafter; spotter?: Spotter; cross?: CrossAsk; actedExtract?: ActedExtract; actedAsk?: ActedAsk }): void;
   /**
-   * D-PENDING (research/271 §4.2): one acted pass now (a watch pass and "anything for me?" run it
+   * D833 (research/271 §4.2): one acted pass now (a watch pass and "anything for me?" run it
    * on their own): its finds wait for their moment like any other. Returns how many it found.
    */
   actedNow(): Promise<number>;
@@ -1383,7 +1383,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
       const mineWide = why === "morning" && m !== "urgent" ? await wide() : [];
       const others = why === "morning" && m !== "urgent" ? (await Promise.all(otherPartners().map((p) => wide(p)))).flat() : [];
       const more = why === "morning" && m !== "urgent" ? [...mineWide, ...promoted(), ...others] : [];
-      // D-PENDING: what changed since Ducter acted, checked on a watch pass and the morning's.
+      // D833: what changed since Ducter acted, checked on a watch pass and the morning's.
       if (why !== "tick" && o.acted) await actedPass();
       kept = await judged([...detect(ledger, { ...dctx(), now: at }), ...actedWaiting(at), ...more], why === "morning" ? "morning" : "day");
     } finally {
@@ -2002,7 +2002,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
     }
   }
 
-  /** D-PENDING: an acted_changed find's Go: each step is staged as its own card (Ducter wrote it; nothing runs without its Go). */
+  /** D833: an acted_changed find's Go: each step is staged as its own card (Ducter wrote it; nothing runs without its Go). */
   async function actedGo(findId: string, f: FindRec): Promise<void> {
     const steps = f.acted?.steps ?? [];
     if (steps.length && o.acted?.go) {
@@ -2015,7 +2015,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
     o.log.append({ ...ofFind(f), origin: "system", kind: "find_state", body: { findId, kind: f.kind, state: "go" } });
   }
 
-  /** D-PENDING: the acted finds not past their day (said ones too: the judge skips them, "anything for me?" lists them as said). */
+  /** D833: the acted finds not past their day (said ones too: the judge skips them, "anything for me?" lists them as said). */
   function actedWaiting(at: number): NonNullable<State["actedPending"]> {
     const list = (st.actedPending ?? []).filter((c) => !(c.dueAt && daysUntil(c.dueAt, at, zone()) < 0)).slice(-20);
     if (list.length !== (st.actedPending ?? []).length) st.actedPending = list;
@@ -2023,7 +2023,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
   }
 
   /**
-   * D-PENDING (research/271 §4.2): one acted pass. The actions' facts (a calendar change's fields;
+   * D833 (research/271 §4.2): one acted pass. The actions' facts (a calendar change's fields;
    * a sent message's, read once by the cheapest model), then the check over the groups with newer
    * facts; its finds wait in actedPending until the judge and the lanes say them. Runs and tokens
    * count against the day's acted caps and the sources' month budget.
@@ -2144,7 +2144,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
           save();
           o.log.append({ ...ofFind(f), origin: "system", kind: "find_state", body: { findId, kind: f.kind, state: "unsent", decisionId } });
         }
-        // D-PENDING: an acted_changed find's Go stages its steps as cards (a move, a correction), never a task.
+        // D833: an acted_changed find's Go stages its steps as cards (a move, a correction), never a task.
         else if (f.acted) void Promise.resolve().then(() => actedGo(findId, f));
         else void Promise.resolve().then(() => follow(findId, f));
       } else if (r.option === "reply") {
@@ -2723,7 +2723,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
         const c = ownCandidate(r);
         items.push({ kind: "said", text: words(c.words, z), urgent: false, ...(c.dueAt ? { when: c.dueAt } : {}), how: c.how.map((h) => `${h.what} (${h.at.slice(0, 10)})`), said: false });
       }
-      // D-PENDING: "anything for me?" also checks what Ducter did; this answer has what is already found.
+      // D833: "anything for me?" also checks what Ducter did; this answer has what is already found.
       if (o.acted && leading) void serial(async () => void (await actedPass()));
       const cands = [...detect(ledger, { ...dctx(), now: at }), ...actedWaiting(at)]
         .filter((c) => !muted(c))

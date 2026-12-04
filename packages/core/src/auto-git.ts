@@ -1,4 +1,4 @@
-// D-PENDING (design/auto-as-code.md §4.2, §7): what the keeper's home writes to a repository, as
+// D831 (design/auto-as-code.md §4.2, §7): what the keeper's home writes to a repository, as
 // code: one branch per Auto, one pull request carrying the fields changed in Ducter, one commit
 // status saying how it runs. Never a task and never a model; all of it through the home's own
 // `gh` sign-in. Reads are cheap and ordinary (`gh api`); writes happen only behind the standing go

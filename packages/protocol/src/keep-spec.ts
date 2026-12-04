@@ -22,7 +22,7 @@ import { KEEP_CAP_MAX, KEEP_CAP_MIN, KEEP_RULE_MAX, KEEP_SAID_MAX, KEEP_TITLE_MA
 
 /** D829's schema: still read, as an alias for `auto/1` with its own meaning of `keeper`. */
 export const KEEP_SPEC_V1 = "keep/1";
-/** D-PENDING (design/auto-as-code.md): the schema Ducter writes, `keep/1` with `keeper` enforced. */
+/** D831 (design/auto-as-code.md): the schema Ducter writes, `keep/1` with `keeper` enforced. */
 export const AUTO_SPEC_V1 = "auto/1";
 /** The comment line under the version: what a teammate who never used Ducter reads first. */
 export const AUTO_SPEC_COMMENT = "# Ducter runs this on its keeper's computer. Change it by pull request; see README.md.";
@@ -105,19 +105,19 @@ export interface KeepSpecBinding {
   /** The file's version as applied: "keep/1" or auto/1 (absent: auto/1). */
   version?: "keep/1" | "auto/1";
   needs?: string[];
-  /** D-PENDING: the fields changed in Ducter and not merged yet (design/auto-as-code.md §5.1). */
+  /** D831: the fields changed in Ducter and not merged yet (design/auto-as-code.md §5.1). */
   pending?: import("./auto.ts").AutoPending;
-  /** D-PENDING: why it is paused by the file, the repository or this computer's rename (not by the person). */
+  /** D831: why it is paused by the file, the repository or this computer's rename (not by the person). */
   pausedBy?: "file" | "repo" | "home";
-  /** D-PENDING: a read failed while signed in, since when (the 24h pause counts from here). */
+  /** D831: a read failed while signed in, since when (the 24h pause counts from here). */
   unreadSince?: string;
-  /** D-PENDING: the last commit status this home wrote (written only when it changes). */
+  /** D831: the last commit status this home wrote (written only when it changes). */
   status?: { sha: string; state: string; description: string };
-  /** D-PENDING: the new keeper a file names while this copy still runs (until its success status). */
+  /** D831: the new keeper a file names while this copy still runs (until its success status). */
   moving?: string;
-  /** D-PENDING: the file's own rules when Ducter's pull request last read them (the both-changed baseline). */
+  /** D831: the file's own rules when Ducter's pull request last read them (the both-changed baseline). */
   prBase?: KeepSpec;
-  /** D-PENDING: the commit at which the file changed a field Ducter's pull request also carries (both changed). */
+  /** D831: the commit at which the file changed a field Ducter's pull request also carries (both changed). */
   bothChanged?: string;
   /** A newer file that widens it, waiting for the keeper's Go (one ask). */
   wait?: { sha: string; commit?: string; author?: string; decisionId: string; spec: KeepSpec };
@@ -493,7 +493,7 @@ function fieldLines(s: KeepSpec, k: KeepSpecField): string[] {
 }
 
 /**
- * D-PENDING (design/auto-as-code.md §4): an Auto's spec as its file: the rules first, then the
+ * D831 (design/auto-as-code.md §4): an Auto's spec as its file: the rules first, then the
  * person's words every round hears first. `auto/1` (or `keep/1` when the spec says so), and the
  * comment line that tells a teammate what the file is for. `parseKeepSpec` reads it back equal.
  */
@@ -553,7 +553,7 @@ function rekeyed(canonical: string[], old: string): string[] {
 }
 
 /**
- * D-PENDING: change only the named fields' lines in `text` (design/auto-as-code.md §5.2). A present
+ * D831: change only the named fields' lines in `text` (design/auto-as-code.md §5.2). A present
  * field keeps its key, indentation and trailing ` # comment`; an added one lands after the nearest
  * earlier field in the render order; a removed one takes its block list or `at:` sub-lines with it.
  * `said` replaces the words below the rules. The `ducter:` line, comments and every other byte stay.
@@ -592,7 +592,7 @@ export function patchSpecText(text: string, want: KeepSpec, fields: KeepSpecFiel
   return lines.join("\n");
 }
 
-/** D-PENDING: who a file runs on. auto/1: the login before `/` and the computer after; keep/1: a bare computer name. */
+/** D831: who a file runs on. auto/1: the login before `/` and the computer after; keep/1: a bare computer name. */
 export function keeperOf(s: KeepSpec): { login?: string; home?: string } {
   if (!s.keeper) return {};
   if (s.version === KEEP_SPEC_V1) return { home: s.keeper };
@@ -600,7 +600,7 @@ export function keeperOf(s: KeepSpec): { login?: string; home?: string } {
   return slash < 0 ? { login: s.keeper } : { login: s.keeper.slice(0, slash), home: s.keeper.slice(slash + 1) };
 }
 
-/** D-PENDING (D820's names): a computer's name as a keeper writes it: lower case, letters, digits and dashes. */
+/** D831 (D820's names): a computer's name as a keeper writes it: lower case, letters, digits and dashes. */
 export function homeSlug(name: string): string {
   return name
     .toLowerCase()

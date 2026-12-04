@@ -1,4 +1,4 @@
-// D-PENDING (design/auto-as-code.md): the contract between the home and `ducter auto …`.
+// D831 (design/auto-as-code.md): the contract between the home and `ducter auto …`.
 // Types only. Briefs a (the CLI) and b (the core) add this file byte for byte, so their branches
 // merge cleanly; change it only through the design note. The home computes every plan, pull and
 // export; the CLI reads the checkout, sends the texts, and shows the answer.

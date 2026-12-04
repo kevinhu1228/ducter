@@ -9,9 +9,9 @@
 //   - a change that widens it (or changes words its rounds read) waits for the keeper's Go: one ask
 //     naming the commit and who made it. Merge rights to a repository never skip a Go (D61);
 //   - a file that doesn't read keeps the last good one running, with one ask;
-//   - a deleted file pauses it; a restored one resumes it (D-PENDING, amending D829).
+//   - a deleted file pauses it; a restored one resumes it (D831, amending D829).
 //
-// D-PENDING (design/auto-as-code.md): the other direction too. A change the keeper makes in Ducter
+// D831 (design/auto-as-code.md): the other direction too. A change the keeper makes in Ducter
 // runs at once and joins `pending`; within two minutes, as code, the home writes one commit on
 // `ducter/auto/<stem>` changing only those fields' lines, opens or updates one pull request, and
 // writes a commit status saying how the Auto stands. Nothing here writes the default branch.
@@ -34,7 +34,7 @@ export interface SpecReader {
   read(repo: string, path: string): Promise<SpecText>;
 }
 
-/** D-PENDING: the one parse of a GitHub contents answer, shared by the reader and auto-git. */
+/** D831: the one parse of a GitHub contents answer, shared by the reader and auto-git. */
 export function specFromContents(j: { sha?: string; content?: string }, at: { commit?: string; author?: string } = {}): SpecText {
   if (!j.sha || typeof j.content !== "string") return { state: "error", why: "that path isn't a file" };
   return { state: "ok", sha: j.sha, text: Buffer.from(j.content, "base64").toString("utf8"), ...(at.commit ? { commit: at.commit } : {}), ...(at.author ? { author: at.author } : {}) };
@@ -64,13 +64,13 @@ export interface KeepSpecs {
   wake(id: string): void;
   /** This home as a keeper, `<login>/<home>` ("" for the login while gh is signed out). */
   me(): Promise<string>;
-  /** D-PENDING: the rows of a plan; changes nothing. */
+  /** D831: the rows of a plan; changes nothing. */
   planFiles(repo: string, head: string, files: { path: string; text: string | null; base: string | null }[]): Promise<AutoPlanRow[]>;
-  /** D-PENDING: `ducter auto apply` and its frame. */
+  /** D831: `ducter auto apply` and its frame. */
   apply(repo: string, opts: { paths?: string[]; go?: boolean; head?: string; prune?: boolean; terminal?: boolean }): Promise<{ ok: true; result: ApplyResult } | { ok: false; error: string }>;
-  /** D-PENDING: `ducter auto pull`: bring what runs into the checkout's files. */
+  /** D831: `ducter auto pull`: bring what runs into the checkout's files. */
   pull(repo: string, files: { path: string; text: string }[]): Promise<AutoPullFile[]>;
-  /** D-PENDING: `ducter auto export --all`: every unbound Auto on this home. */
+  /** D831: `ducter auto export --all`: every unbound Auto on this home. */
   exportAll(): Promise<{ ok: true; me: string; files: { stem: string; title: string; text: string }[] } | { ok: false; error: string }>;
   stop(): void;
 }
@@ -194,7 +194,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const ended = (k: KeepBody) => k.life === "done" || k.life === "stopped";
 const FIELD_OF: Record<string, KeepSpecField> = { title: "title", said: "said", every: "every", at: "at", until: "until", speaks: "speaks", limits: "limits", cap: "a-day", where: "where", agent: "agent", address: "address" };
 
-/** D-PENDING: one ask this module filed, remembered from the Log so a restart still knows what Go does. */
+/** D831: one ask this module filed, remembered from the Log so a restart still knows what Go does. */
 type AutoAsk =
   | { kind: "writes"; repo: string }
   | { kind: "gone"; keepId: string; commit?: string }
@@ -205,7 +205,7 @@ type AutoAsk =
 
 type Me = { login?: string; home: string };
 
-/** D-PENDING: this home is the file's keeper. auto/1: the login, and the home when one is named; keep/1: the bare home. */
+/** D831: this home is the file's keeper. auto/1: the login, and the home when one is named; keep/1: the bare home. */
 function isMine(spec: KeepSpec, me: Me): boolean {
   const k = keeperOf(spec);
   // keep/1 with no keeper: D829's rule, the home that adopts it keeps it.
@@ -229,7 +229,7 @@ function bindingMine(b: KeepSpecBinding, me: Me): boolean {
 /** The binding's home as it was applied (for telling a rename from a move). */
 const bindingHome = (b: KeepSpecBinding) => (b.keeper ?? "").includes("/") ? b.keeper!.split("/")[1] : b.keeper;
 
-/** D-PENDING: how an Auto stands against its file, from the binding (design/auto-as-code.md §5.5). */
+/** D831: how an Auto stands against its file, from the binding (design/auto-as-code.md §5.5). */
 export function standingOf(b: KeepSpecBinding): AutoStanding {
   if (b.pausedBy === "file") return { kind: "paused", why: "fileDeleted", ...(b.commit ? { commit: b.commit } : {}) };
   if (b.pausedBy === "repo") return { kind: "paused", why: "repoUnread" };
@@ -245,10 +245,10 @@ export function standingOf(b: KeepSpecBinding): AutoStanding {
   return { kind: "asWritten" };
 }
 
-/** D-PENDING: one field says something else in two specs (the words compared as text). */
+/** D831: one field says something else in two specs (the words compared as text). */
 const differs = (a: KeepSpec, b: KeepSpec, f: KeepSpecField) => (f === "said" ? a.said.trim() !== b.said.trim() : f === "at" ? JSON.stringify(a.at ?? null) !== JSON.stringify(b.at ?? null) : shortValue(a, f) !== shortValue(b, f));
 
-/** D-PENDING: the short value a plan or a word names for one field ("10", "45m", "github, slack"). */
+/** D831: the short value a plan or a word names for one field ("10", "45m", "github, slack"). */
 function shortValue(s: KeepSpec, f: KeepSpecField): string | undefined {
   switch (f) {
     case "ducter":
@@ -297,7 +297,7 @@ function lineCounts(from: string, to: string): { added: number; removed: number 
   return { added, removed };
 }
 
-/** D-PENDING: each field that differs, as the plan names it (move, short from/to, or the words' lines). */
+/** D831: each field that differs, as the plan names it (move, short from/to, or the words' lines). */
 export function fieldChanges(from: KeepSpec, to: KeepSpec): AutoFieldChange[] {
   return diffKeepSpec(from, to).fields.map(({ field, move }) => {
     if (field === "said") return { field, move, lines: lineCounts(from.said, to.said) };
@@ -307,7 +307,7 @@ export function fieldChanges(from: KeepSpec, to: KeepSpec): AutoFieldChange[] {
   });
 }
 
-/** D-PENDING: the file's fields put onto what runs, for applying only a few of them. */
+/** D831: the file's fields put onto what runs, for applying only a few of them. */
 function specWith(live: KeepSpec, from: KeepSpec, fields: KeepSpecField[]): KeepSpec {
   const s: KeepSpec = { ...live };
   for (const f of fields) {
@@ -364,7 +364,7 @@ function specWith(live: KeepSpec, from: KeepSpec, fields: KeepSpecField[]): Keep
   return s;
 }
 
-/** D-PENDING: a section of a plan/ask line, like `how many a day: 10 → 6`. */
+/** D831: a section of a plan/ask line, like `how many a day: 10 → 6`. */
 function changeWords(w: typeof W.zh, c: AutoFieldChange): string {
   if (c.field === "said" && c.lines) return `${w.field.said}${w.colon}${fill(w.saidLines, { a: String(c.lines.added), r: String(c.lines.removed) })}`;
   return `${w.field[c.field]}${w.colon}${c.from ?? "—"} → ${c.to ?? "—"}`;
@@ -626,7 +626,7 @@ export function createKeepSpecs(o: {
     ask(k, "file", fill(x.renamedAsk, { title: k.title, old, home }), x.renamedGo, x.renamedHold, { kind: "renamed", keepId: k.keepId, old, home });
   }
 
-  /** D-PENDING §4.6: one standing go per repository before Ducter writes anything to it. */
+  /** D831 §4.6: one standing go per repository before Ducter writes anything to it. */
   function askWrites(repo: string) {
     if (o.standing?.covers("auto_write", { taskId: "", repo })) return;
     if (o.standing && !o.standing.once(`auto_write:${repo}`)) return;
@@ -697,7 +697,7 @@ export function createKeepSpecs(o: {
     prTimers.delete(id);
   }
 
-  /** D-PENDING §4.2: a change made in Ducter waits two minutes (a newer change restarts it), then goes out once. */
+  /** D831 §4.2: a change made in Ducter waits two minutes (a newer change restarts it), then goes out once. */
   function schedule(id: string) {
     const p = keeps.get(id)?.spec?.pending;
     if (!p || p.state === "foreign" || p.state === "kept") return;

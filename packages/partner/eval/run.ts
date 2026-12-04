@@ -566,7 +566,7 @@ function openPrAnswer(argv: string[], open: Set<string>): { exitCode: number; st
  * command runs as before.
  */
 /**
- * D-PENDING (design/auto-as-code.md): an Auto bound to a file reads and writes its repository through
+ * D831 (design/auto-as-code.md): an Auto bound to a file reads and writes its repository through
  * the home's own gh. The eval's home does neither: every read is "not in this world", nothing is
  * written, and the keeper's login is a fixed fake one.
  */
@@ -1041,7 +1041,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       j.helpers = j.helpers.map((h) => (h.id === r.helper.id ? { ...h, mem: "ready", link: { context: `${h.agentId}-on-hel`, connectionId: "conn_eval", spaceId: "personal-eval" }, ...(s.helper.spaces ? { spaces: s.helper.spaces } : {}) } : h));
       writeFileSync(file, JSON.stringify(j, null, 2));
     } else if ("autoBound" in s) {
-      // D-PENDING: an Auto at an address, bound to its file (as `ducter auto apply` leaves it). Its
+      // D831: an Auto at an address, bound to its file (as `ducter auto apply` leaves it). Its
       // file is never read here: the eval's home reads and writes no repository (inertAutoSeams).
       const a = s.autoBound;
       const r = await core.keeps!.make({ title: a.title, said: a.said, brief: a.said, wake: { address: true } });

@@ -2190,7 +2190,7 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "auto_plan": {
-        // D-PENDING (design/auto-as-code.md §8.1): what merging the working tree would do, computed
+        // D831 (design/auto-as-code.md §8.1): what merging the working tree would do, computed
         // by the home; read-only, answered on this socket only.
         const s = deps.keepSpecs?.();
         if (!s) return send(ws, { t: "auto_plan_result", me: "", rows: [], error: "not available" });
@@ -2204,7 +2204,7 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "auto_apply": {
-        // D-PENDING: without go, the rows; with go and the head they were shown at, the keeper's
+        // D831: without go, the rows; with go and the head they were shown at, the keeper's
         // own act from their client (terminal true binds, applies what narrows and prunes; false
         // only looks and files the asks). Never applies a widening.
         const s = deps.keepSpecs?.();
@@ -2216,7 +2216,7 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "auto_pull": {
-        // D-PENDING §8.3: the keeper's pending changes brought into the checkout's files.
+        // D831 §8.3: the keeper's pending changes brought into the checkout's files.
         const s = deps.keepSpecs?.();
         if (!s) return send(ws, { t: "auto_pull_result", files: [], error: "not available" });
         try {
@@ -2228,7 +2228,7 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "auto_export_all": {
-        // D-PENDING §8.4: every unbound Auto on this home, keeper filled; writes nothing.
+        // D831 §8.4: every unbound Auto on this home, keeper filled; writes nothing.
         const s = deps.keepSpecs?.();
         if (!s) return send(ws, { t: "auto_export_all_result", me: "", files: [], error: "not available" });
         const r = await s.exportAll();

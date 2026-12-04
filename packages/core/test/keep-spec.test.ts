@@ -3,7 +3,7 @@
 // GitHub. Export prints a file that reads back as the same Keep; adopt binds it after one Go; then the
 // file is read one way: the same blob does nothing, a narrowing applies with a line naming the
 // commit, a widening asks the keeper's Go (D61: nothing else applies it), a broken file keeps the
-// last good one running with one ask, a deleted file pauses the Keep (D-PENDING). A talked rule
+// last good one running with one ask, a deleted file pauses the Keep (D831). A talked rule
 // change on a bound Keep that no person's own message asked for is answered with where the rule
 // lives and never applied; the person's own page edit applies (auto-two-way.test.ts has the rest).
 import { afterEach, describe, expect, test } from "bun:test";
@@ -151,7 +151,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const kept = core.keeps!.get(k.keepId)!;
     expect(kept.spec).toMatchObject({ repo: REPO, path: PATH, sha: github.blobSha(edited(ex.text, /a-day: 10/, "a-day: 6")), commit });
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBe(6);
-    // Its page: one fact, the file and the commit; its rules edit in place again (D-PENDING §4.1).
+    // Its page: one fact, the file and the commit; its rules edit in place again (D831 §4.1).
     expect(core.keeps!.page(k.keepId)!.editable.length).toBeGreaterThan(0);
     expect(core.keeps!.page(k.keepId)).toMatchObject({ spec: { repo: REPO, path: PATH, commit: commit.slice(0, 7), url: `https://github.com/${REPO}/blob/${commit}/${PATH}` } });
     expect(edits(core, k.keepId).map((e) => e.file)).toEqual([{ commit: commit.slice(0, 7), bound: { repo: REPO, path: PATH } }, { commit: commit.slice(0, 7) }]);
@@ -339,7 +339,7 @@ describe("reconcile: the file wins, one way", () => {
     expect(core.keeps!.get(k.keepId)!.spec!.broken).toBeUndefined();
   });
 
-  test("a deleted file pauses the Keep, with one line naming the commit and one ask (D-PENDING)", async () => {
+  test("a deleted file pauses the Keep, with one line naming the commit and one ask (D831)", async () => {
     const { core, k, github } = await bound();
     const commit = github.remove();
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("paused");

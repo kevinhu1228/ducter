@@ -20,7 +20,7 @@
  *   next_step        接着可以做的 / A next step (what finished work implies: a follow-up issue still open, something a task noticed, a failure whose cause is fixed now, a routine whose result changed)
  *   remembered       记得的 / Remembered (what Mem knows that is timely now: a preference meeting an event, a decision whose condition is met, a conversation with another tool left unfinished)
  *   loose_end        你提过的 / You mentioned (a thing the person said they'd get to, with no day and no reminder)
- * D-PENDING (research/271 §4.2): what Ducter itself did is watched like everything else:
+ * D833 (research/271 §4.2): what Ducter itself did is watched like everything else:
  *   acted_changed    我替你做的有变 / Something I did changed (a later fact contradicts a mail
  *                    it sent or a calendar change it made; an offer, a move or a correction behind Go)
  */

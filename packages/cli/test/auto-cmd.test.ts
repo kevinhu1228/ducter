@@ -1,4 +1,4 @@
-// D-PENDING (design/auto-as-code.md, brief a): `ducter auto plan | apply | pull | export`.
+// D831 (design/auto-as-code.md, brief a): `ducter auto plan | apply | pull | export`.
 // The home computes every plan, pull and export; these tests use a fake git, a fake connection
 // and a fake file writer, so nothing here reaches a real repository or a running Ducter.
 import { afterEach, expect, test } from "bun:test";
