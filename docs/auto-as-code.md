@@ -50,14 +50,17 @@ reply to whoever handed it to you through Bridge.
   never does that, not even their own.
 - **A change to the words** (`tells-you`, `until`, `never`, the instructions) **does more, even a typo
   fix or one that reads as quieter.** These words steer the agent, and an agent can open a pull request
-  as you. The one exception: adding a line to `never` does less. Batch wording fixes into one pull
+  as you. The one exception: adding an item to the `never` list does less. Batch wording fixes into one pull
   request, so there is one card.
-- **When it wakes:** a shorter rhythm or an added wake does more; a longer rhythm or a removed wake does
-  less; moving the clock (`09:00` → `08:30`, another zone) is neither and applies within ten minutes of
-  the merge, with nobody asked.
+- **When it wakes:** `every` (`day`, `week`, `month`, `2h`), `on` (`weekdays` or `[mon, thu]`),
+  `time`, and for an hourly rhythm `between: "09:00-19:00"`. More wakes do more; fewer do less; moving
+  the clock (`09:00` → `08:30`) is neither and applies within ten minutes of the merge, with nobody asked.
 - **The card** stays until its person answers. *Not now* is remembered for that commit and never asked
   again for it; the next change to the file asks afresh. Meanwhile it keeps running the last file its
   person said yes to.
+- **An account is only as narrow as its sign-in.** `github` as your full `gh` login can do anything
+  that login can; `never` is the brake. For a real lock, sign in with a narrower account under its own
+  name, such as `github-read`.
 - **Instructions, not locks.** `never`, `until` and `tells-you` are instructions to the agent; only
   `accounts` and Ducter's own rules are locks. So the repos an Auto works on are named in its
   instructions ("from any nowledge-co repo"), and what it *can* touch is set by `accounts`:

@@ -4,12 +4,14 @@ title: Bug triage
 task: each-wake
 runs-on: wey-gu
 when:
-  every: weekday
+  every: day
+  on: weekdays
   time: "09:00"
   zone: mine
 tells-you: only when a new bug looks urgent
-never: comment on, label, assign or close issues
-accounts: [github]
+never:
+  - comment on, label, assign or close issues
+accounts: [github-read]
 ---
 
 Read the issues opened in nowledge-co/mem since your last wake. For each bug report, say in one line

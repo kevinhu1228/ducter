@@ -1,8 +1,7 @@
 # flow
 
-**Status:** being built: this format, the `ducter auto` commands, the checks on GitHub and changing a
-file by talking. Today Ducter follows a file in its earlier format, one way (`ducter keep adopt`).
-ai-now (Nowledge Mem) is coming soon.
+**Status:** being built in Ducter; the command table says what works today. ai-now (Nowledge Mem) is
+coming soon.
 
 The work our agents keep doing for us, written down where the whole team can read it and change it.
 Each piece of work is an **Auto**: one file in [`auto/`](auto/), run by one person's Ducter. The section
@@ -19,9 +18,8 @@ Five words this page uses:
 
 ## Your first day
 
-- **No runtime yet.** Your `runs-on` is your GitHub login: if you can't run whoami yet, use that. You can write and review files today;
-  nothing of yours runs until your runtime is installed. Install Ducter, then run `ducter auto whoami`
-  to confirm it prints your login.
+- **No runtime yet.** Set `runs-on` to your GitHub login. You can write and review files today; nothing
+  of yours runs until your runtime is installed.
 - **Ducter user.** Run `ducter auto whoami`, read one example ([`bug-triage.md`](auto/bug-triage.md)),
   and add one ([Add one](#add-one)).
 - **Another runtime.** Read [`SPEC.md`](SPEC.md) and add your runtime's row to its registry by pull
@@ -56,13 +54,13 @@ The part between the `---` lines says when and where it runs. The words under it
 |---|---|
 | `title` | Its name, as people call it |
 | `runs-on` | Whose Ducter runs it: a GitHub login (`wey-gu`). `ducter auto whoami` prints yours. Someone who runs more than one Ducter adds its name (`wey-gu/<name>`); another runtime adds its prefix (`ai-now:<space>/<agent>`) |
-| `task` | `one`: one long task that wakes again and again · `each-wake`: a fresh task every wake · `each-item`: one task per thing handed to it, such as each PR |
-| `when` | When it wakes: `every` (`day`, `weekday` for Monday to Friday, `week`, `month`, or a rhythm like `3h`), `time` (`"09:00"`), `on` (`[mon, thu]`), `day` (of the month), `zone` (`mine`, your own zone wherever you are, or a zone like `Asia/Shanghai`) |
+| `task` | `one`: one long task that wakes again and again · `each-wake`: a fresh task every wake · `each-item`: one task per thing handed to it, such as each PR. Use `one` when it must remember across wakes ("tell me once per broken commit") |
+| `when` | When it wakes: `every` (`day`, `week`, `month`, or `2h`), `on` (`weekdays` or `[mon, thu]`; every day if left out), `time` (`"09:00"`), `between` (`"09:00-19:00"`, for `2h`), `day` (of the month), `zone` (`mine`, your own zone wherever you are, or `Asia/Shanghai`). Every 2h on weekdays, 09:00-19:00: `every: 2h`, `on: weekdays`, `between: "09:00-19:00"` |
 | `inbox` | The name other agents hand it work by (`each-item`) |
 | `max-per-day` | It starts at most this many a day; beyond that it asks you |
 | `until` | When it stops, in words |
 | `tells-you` | When it tells you, in words |
-| `never` | What it must not do, in words |
+| `never` | What it must not do: a list (`- comment on issues`) |
 | `accounts` | The accounts it uses, by name only ([`accounts.md`](accounts.md)) |
 | `ducter:` | Options only Ducter reads: `agent`, and `computer` (which of that person's computers does the work). Other runtimes skip this block |
 
@@ -73,6 +71,10 @@ Required: `auto`, `title`, `task`, `runs-on`; `when` for `one` and `each-wake`; 
 `accounts` and the runtime's own rules are locks. So the repos and places an Auto works on are named in
 its instructions ("from any nowledge-co repo", "the docs/ folder of nowledge-co/mem"), and what it *can*
 touch is set by its `accounts`. The full format is in [`SPEC.md`](SPEC.md).
+
+An account is only as narrow as its sign-in: `github` here is the full `gh` login, so it can do anything
+that login can; `never` is the brake. For a real lock, sign in with a narrower account and give it its
+own row (e.g. `github-read`) in [`accounts.md`](accounts.md).
 
 ## Who decides
 
@@ -85,10 +87,10 @@ touch is set by its `accounts`. The full format is in [`SPEC.md`](SPEC.md).
 
 **A change to the words** (`tells-you`, `until`, `never`, the instructions) **does more, even a typo
 fix or one that reads as quieter.** These words steer the agent, a quieter-looking line can carry a new
-instruction, and an agent can open a pull request as you. The one exception: adding a line to `never`
-does less. Batch wording fixes into one pull request, so there is one card.
+instruction, and an agent can open a pull request as you. The one exception: adding an item to
+`never` does less. Batch wording fixes into one pull request, so there is one card.
 
-**When it wakes:** a shorter rhythm or an added wake does more; a longer rhythm or a removed wake does
+**When it wakes:** more wakes do more (a shorter rhythm, added days, a wider `between`); fewer wakes do
 less; moving the clock (`09:00` → `08:30`, another zone, swapping one day for another) is neither and
 applies within ten minutes of the merge, with nobody asked.
 
@@ -100,13 +102,14 @@ its person said yes to.
 
 ### Commands
 
-| Command | Does |
-|---|---|
-| `ducter auto whoami` | Prints your `runs-on` value |
-| `ducter auto pull` | Brings `main`, and any change made in Ducter but not merged yet, into your clone |
-| `ducter auto plan` | Says, file by file and field by field, what a change does: less, or more |
-| `ducter auto apply` | Starts what `main` says on your Ducter, after one question |
-| `ducter auto export --all` | Writes each Auto you made by talking that has no file yet into `auto/`, and prints its CODEOWNERS lines |
+| Command | Does | Today |
+|---|---|---|
+| `ducter auto whoami` | Prints your `runs-on` value | coming soon |
+| `ducter auto pull` | Brings `main`, and any change made in Ducter but not merged yet, into your clone | coming soon |
+| `ducter auto plan` | Says, file by file and field by field, what a change does: less, or more | coming soon |
+| `ducter auto apply` | Starts what `main` says on your Ducter, after one question | coming soon |
+| `ducter auto export --all` | Writes each Auto you made by talking that has no file yet into `auto/`, and prints its CODEOWNERS lines | coming soon |
+| `ducter keep adopt` | Follows one file in the earlier format, one way | built |
 
 | Exit | Means |
 |---|---|
@@ -150,8 +153,9 @@ nowledge-co is a change to its instructions, so it does more.
 
 The file's person can just tell Ducter ("let the PR babysitter take 10 a day"). It applies at once and
 Ducter opens a pull request on the branch `auto/<name>` with only the changed lines. Merge it and the
-file catches up. Close it and the Auto goes back to what the file says. Never push to an `auto/…` branch
-yourself.
+file catches up. Close it and the Auto goes back to what the file says; if that would do more than what
+runs now, its person gets a Needs you card defaulting to *keep mine*, which reopens the pull request.
+Never push to an `auto/…` branch yourself.
 
 ### See how each one runs
 

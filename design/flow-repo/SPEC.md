@@ -43,13 +43,13 @@ what it starts next.
 | `auto` | 格式 | `1` | The format | — |
 | `title` | 名字 | text, ≤ 48 characters | Its name, as people call it | neutral |
 | `runs-on` | 在谁那儿跑 | §5.1 | The runtime and person that run it; that person decides any doing more | moves it (§5.3) |
-| `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it | can't change: write a new file |
+| `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it. Use `one` when it must remember across wakes (for example, "tell me once per broken commit"); `each-wake` starts fresh every time | can't change: write a new file |
 | `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | the `when` rule below |
 | `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | widens |
 | `max-per-day` | 每天最多 | 1 to 30 | Starts at most this many a day (`each-item`); beyond that it asks | higher widens, lower narrows |
 | `until` | 做到什么时候 | text, ≤ 200 | When it stops, in words | any change widens |
 | `tells-you` | 什么时候告诉你 | text, ≤ 200 | When it tells its person, in words | any change widens |
-| `never` | 绝不做 | text, ≤ 200 | What it must not do, in words | an added line narrows; removing or rewording one widens |
+| `never` | 绝不做 | a list, each item ≤ 200 (`- comment on issues`); a single string reads as one item | What it must not do, in words | adding an item, or the field, narrows; editing or removing one widens |
 | `accounts` | 用到的账号 | list of names, ≤ 12 | The accounts it uses, **by name only** (`github`, `slack`) | a new name widens, a dropped one narrows |
 | instructions | 要做的事 | text, ≤ 2000 | The person's words under the front matter | any change widens |
 
@@ -61,31 +61,46 @@ what it *can* touch is set by its `accounts`.
 **Prose fields** (`tells-you`, `until`, the instructions, and `never`): any change does more, even a
 typo fix or one that reads as quieter. These words steer the agent, a quieter-looking line can carry a
 new instruction, and an agent can open a pull request as its person. The one exception is `never`:
-adding a line to it does less; removing or rewording one does more. A runtime never otherwise decides
-from the text that a change to words does less.
+adding an item, or the field itself, does less; editing or removing an item does more. A runtime never
+otherwise decides from the text that a change to words does less.
+
+**An account is only as narrow as its sign-in.** `github` signed in as a person's full `gh` login can
+do anything that login can; `never` is the brake. For a real lock, sign in with a narrower account and
+give it its own name (`github-read`).
 
 ### `when`
 
+The keys combine freely: how often, on which days, at what time or in which window, in which zone.
+
 | Key | zh | Value |
 |---|---|---|
-| `every` | 每 | `day` · `weekday` (Monday to Friday) · `week` · `month` · a rhythm: `30m`, `3h`, `2d` (5m to 7d; for `each-wake`, whole hours up to `24h`) |
-| `time` | 几点 | `"HH:MM"`, quoted. Required for `day`, `weekday`, `week`, `month`; for a rhythm, the first wake of the day |
-| `on` | 星期几 | for `week`: `[mon, tue, wed, thu, fri, sat, sun]`, one or more |
-| `day` | 几号 | for `month`: 1 to 31; a shorter month uses its last day |
+| `every` | 每 | The rhythm: `day` · `week` · `month` · `<n>h` (1h to 24h) |
+| `on` | 哪几天 | Which days: `weekdays` (Monday to Friday) or a list like `[mon, thu]`. Default: every day. With `week`, the one day it wakes (default `mon`) |
+| `time` | 几点 | `"HH:MM"`, quoted, for `day`, `week` and `month`. Not used with `<n>h` |
+| `between` | 时段 | `"HH:MM-HH:MM"`, quoted, only with `<n>h`: the window it wakes in; the first wake is the window's start. Without it, the rhythm runs all day from midnight |
+| `day` | 几号 | With `month`: 1 to 31; a shorter month uses its last day |
 | `zone` | 时区 | `mine` (default): the person's own zone, wherever they are · or a fixed zone: `Asia/Shanghai`, `Europe/Berlin` |
 
-**The `when` rule.** A shorter rhythm or an added wake (a new `on` day, `every: 3h` → `1h`) does more. A
-longer rhythm or a removed wake does less. Moving the clock (`time`, `zone`, swapping one `on` day for
-another, `day`) is neither: it applies within ten minutes of the merge, with nobody asked. Example:
-`time: "09:00"` → `"08:30"` is neither; it applies within ten minutes.
+| Says | `when` |
+|---|---|
+| Weekdays at 09:00 | `every: day` · `on: weekdays` · `time: "09:00"` |
+| Every 2h on weekdays, 09:00-19:00 | `every: 2h` · `on: weekdays` · `between: "09:00-19:00"` |
+| Fridays at 16:00 in Shanghai | `every: week` · `on: [fri]` · `time: "16:00"` · `zone: Asia/Shanghai` |
+| The 15th of each month at 10:00 | `every: month` · `day: 15` · `time: "10:00"` |
 
 ```yaml
 when:
-  every: week
-  on: [mon, thu]
-  time: "09:30"
+  every: 2h
+  on: weekdays
+  between: "09:00-19:00"
   zone: mine
 ```
+
+**The `when` rule.** More wakes do more: a shorter rhythm (`every: 3h` → `1h`), added days (`[mon]` →
+`[mon, thu]`, `weekdays` → every day), a wider `between`. Fewer wakes do less: a longer rhythm, removed
+days, a narrower `between`. Moving the clock is neither: `time`, `zone`, `day`, swapping one day for
+another, or shifting `between` without widening it. It applies within ten minutes of the merge, with
+nobody asked. Example: `time: "09:00"` → `"08:30"` is neither; it applies within ten minutes.
 
 ## 4. Runtime blocks
 
@@ -191,7 +206,9 @@ change back to the file:
   the person's conversation;
 - later changes update the same branch; an undo that leaves nothing closes the pull request;
 - a runtime never rewrites a commit it didn't make; a branch with someone else's commit is left alone;
-- **merged:** the file says what runs. **Closed:** what runs goes back to the file through §5.4.
+- **merged:** the file says what runs. **Closed:** what runs goes back to the file. If the file does
+  more than what runs now, the person is asked (in Ducter, a Needs you card) with the default **keep
+  mine**, which reopens the pull request; otherwise it applies within ten minutes, with nobody asked.
 
 While that pull request is open, the changed fields hold as the person set them. `ducter auto pull`
 reads them from the open pull request into a clone.
@@ -238,6 +255,14 @@ a commit on the default branch.
 6. hands work by `inbox` under the hand-off limit (§7), if it has Bridge;
 7. reads the earlier names below.
 
+**Reading and writing, for a runtime not built by the team.**
+
+- Read the default branch within ten minutes of any merge: poll at most every 5 minutes, or use a
+  webhook.
+- Write with a GitHub App or token limited to this repository: `statuses: write`, `pull_requests:
+  write`, and `contents: write` used only for `auto/*` branches.
+- This repository is the team's own and private; access comes with team membership.
+
 ## 10. Move, remove, leave
 
 - **Move:** change `runs-on` in a pull request; after it merges, the new person runs `ducter auto apply`.
@@ -259,10 +284,11 @@ change carried back by pull request rewrites only the changed line, in the new n
 | `address` | `inbox` |
 | `a-day` | `max-per-day` |
 | `speaks` | `tells-you` |
-| `limits` | `never` |
+| `limits` | `never` (a single string reads as one item) |
 | `needs` | `accounts` |
-| `every: 45m` (top level) | `when: { every: 45m }` |
+| `every: 45m` (top level), `every: 30m` | read as a rhythm in minutes and run as before; a change writes `<n>h` |
 | `at:` with `every: hours` + `hours: 3` | `when:` with `every: 3h` |
+| `every: weekday` (in `at:` or `when:`) | `every: day` + `on: weekdays` |
 | `at:` `days: [1, 4]` (0 = Sunday) | `when:` `on: [mon, thu]` |
 | `at:` `day-of-month: 15` | `when:` `day: 15` |
 | `at:` `zone: personal` | `when:` `zone: mine` |

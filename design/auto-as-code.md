@@ -55,6 +55,21 @@
 > `never`, which does less. Required: `auto`, `title`, `task`, `runs-on`; `when` for `one` and
 > `each-wake`; `inbox` for `each-item`; `max-per-day` only on `each-item`. The README defines *wake* and
 > *Needs you card* and names nowledge-co as "our repos".
+>
+> **After a fourth cold read (6/10: the most common request couldn't be written).** Schedules are one
+> orthogonal model: `every` is the rhythm (`day`, `week`, `month`, `<n>h`), `on` the days (`weekdays` or
+> `[mon, thu]`, default every day), `time` the clock for day/week/month, and `between: "09:00-19:00"` an
+> optional window for `<n>h` whose start is the first wake. `every: weekday` is retired and read forever
+> as `every: day` + `on: weekdays`. More wakes (added days, a wider window, a shorter rhythm) do more;
+> fewer do less; moving the clock is neither. `never` is a list: adding an item or the field does less,
+> editing or removing one does more; a single string reads as one item. The `task` row says to use `one`
+> when it must remember across wakes, shown by a fourth example, `main-ci-watch` (`task: one`, every 2h
+> on weekdays, 09:00-19:00, once per broken commit). Closing Ducter's `auto/` pull request when the file
+> does more than what runs asks the person, default *keep mine* (reopens it). Accounts are honest: one
+> row per sign-in with what it **can** do; `github` is the full `gh` login and `never` is only the brake;
+> `github-read` is the lock the read-only examples use. SPEC §9 tells a third-party runtime how to read
+> (within ten minutes of a merge, polling at most every 5 minutes or by webhook) and write (an App or
+> token limited to this repository: statuses, pull requests, contents for `auto/*` only).
 
 ## User first: a teammate who uses ai-now, not Ducter
 
@@ -218,9 +233,9 @@ The format belongs to the team, not to Ducter. Its full contract for another run
 A newer common field (phase 2's `hands-to`, `takes-from`, `skills`) comes with `auto: 2`, so an older
 reader refuses the file by its header and keeps its last good version running.
 
-The three examples in flow are [`pr-babysitter.md`](flow-repo/auto/pr-babysitter.md) (`each-item`),
-[`bug-triage.md`](flow-repo/auto/bug-triage.md) (weekdays at 09:00, `zone: mine`) and
-[`weekly-papers.md`](flow-repo/auto/weekly-papers.md) (Fridays, in Chinese on purpose):
+The four examples in flow are [`pr-babysitter.md`](flow-repo/auto/pr-babysitter.md) (`each-item`),
+[`bug-triage.md`](flow-repo/auto/bug-triage.md) (weekdays at 09:00, `zone: mine`),
+[`weekly-papers.md`](flow-repo/auto/weekly-papers.md) (Fridays, in Chinese on purpose) and [`main-ci-watch.md`](flow-repo/auto/main-ci-watch.md) (`task: one`, every 2h on weekdays, 09:00-19:00):
 
 ```markdown
 ---
@@ -229,12 +244,14 @@ title: Bug triage
 task: each-wake
 runs-on: wey-gu
 when:
-  every: weekday
+  every: day
+  on: weekdays
   time: "09:00"
   zone: mine
 tells-you: only when a new bug looks urgent
-never: comment on, label, assign or close issues
-accounts: [github]
+never:
+  - comment on, label, assign or close issues
+accounts: [github-read]
 ---
 
 Read the issues opened in nowledge-co/mem since your last wake. …
