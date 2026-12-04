@@ -103,6 +103,32 @@ describe("D292: the language of each message, by name", () => {
     expect(ack?.text).toBe("On it: 회의록 정리");
   });
 
+  test("the code's own ack never quotes a title the person can't read in that line (eval mem-one-time-en)", async () => {
+    let fc!: ReturnType<typeof fakeCore>;
+    const s = setup(async (_i, sess) => {
+      await fc.callTool("task_open", { title: "HawDB 压测数据短文档", brief: "b" });
+      sess.end();
+    });
+    fc = s.fc;
+    s.user("Write up the HawDB load-test numbers from ~/dev/hawdb/bench as a short doc.");
+    await s.partner.idle();
+    const ack = s.fc.events.find((e) => e.kind === "ack")?.body as Bodies["ack"] | undefined;
+    expect(ack?.text).toBe("On it.");
+  });
+
+  test("a Latin title stays in a Chinese turn's ack (a product's name reads in any line)", async () => {
+    let fc!: ReturnType<typeof fakeCore>;
+    const s = setup(async (_i, sess) => {
+      await fc.callTool("task_open", { title: "HawDB release notes", brief: "b" });
+      sess.end();
+    });
+    fc = s.fc;
+    s.user("帮我写一下 HawDB 的发布说明");
+    await s.partner.idle();
+    const ack = s.fc.events.find((e) => e.kind === "ack")?.body as Bodies["ack"] | undefined;
+    expect(ack?.text).toBe("好，我去做：HawDB release notes");
+  });
+
   test("a report turn for a Korean user names Korean, and an English result is held back and asked again in Korean", async () => {
     const REPORT = "Installed standalone CLI 0.10.116 and native Codex plugin 0.1.49 with hooks enabled; all doctor checks pass.";
     let turn = 0;

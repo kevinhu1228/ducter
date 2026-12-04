@@ -873,9 +873,17 @@ const asksBrief = (words: string[]): string =>
 /** D67 (2): when a reversible ask's default applies if the model names no time. */
 const ASK_DEFAULT_MINUTES = 10;
 const generatedAck = (lang: LangTag | undefined, title: string) => said(lang, "ack", { title });
-/** D380: the ack the code writes; a turn handing on a quick web look that didn't settle it says so. */
-const ackFor = (t: Pick<TurnState, "lang" | "triggers">, title: string): string =>
-  t.triggers.some((e) => e.kind === "web_look" && (e.body as Bodies["web_look"]).state === "unsettled") ? said(t.lang, "lookAck", { title }) : generatedAck(t.lang, title);
+/**
+ * D380: the ack the code writes; a turn handing on a quick web look that didn't settle it says so.
+ * The code's own line is in the turn's language: a title the model wrote in a script the person
+ * doesn't read here (a Chinese title for an English message) is not quoted into it. A Latin title
+ * (a product's name, "HawDB release notes") reads in any line and stays.
+ */
+const ackFor = (t: Pick<TurnState, "lang" | "triggers">, title: string, mine?: readonly LangTag[]): string => {
+  const shown = !t.lang || detect(title)?.script === "Latn" || inYourLanguages(title, t.lang, mine);
+  if (!shown) return said(t.lang, "ackPlain");
+  return t.triggers.some((e) => e.kind === "web_look" && (e.body as Bodies["web_look"]).state === "unsettled") ? said(t.lang, "lookAck", { title }) : generatedAck(t.lang, title);
+};
 
 let idCounter = 0;
 function newId(prefix: string): string {
@@ -1832,7 +1840,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
    * the one ack; a later one gets its own job line and says nothing.
    */
   const openLine = (t: TurnState, title: string): { jobId: string } => {
-    const ack = claimAck(t) ?? (t.openAcked ? { jobId: newId("job") } : appendAck(t, ackFor(t, title)));
+    const ack = claimAck(t) ?? (t.openAcked ? { jobId: newId("job") } : appendAck(t, ackFor(t, title, mine())));
     t.openAcked = true;
     return ack;
   };
@@ -1988,7 +1996,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           // D462: the same task_open again this turn (a duplicate call) says nothing of its own.
           const again = typeof title === "string" && !!turn.ackedTitles?.has(title.trim());
           if (ack) turn.openAcked = true;
-          else if (!laterPart && !again && !turn.openAcked && typeof title === "string" && title.trim()) (turn.unboundAck = appendAck(turn, ackFor(turn, title.trim()))), (turn.openAcked = true);
+          else if (!laterPart && !again && !turn.openAcked && typeof title === "string" && title.trim()) (turn.unboundAck = appendAck(turn, ackFor(turn, title.trim(), mine()))), (turn.openAcked = true);
           if (typeof title === "string" && title.trim()) (turn.ackedTitles ??= new Set()).add(title.trim());
           // Title and place are written, the brief is still coming: start the task now (D120).
           const callId = (ev.raw as { callId?: string } | undefined)?.callId;
@@ -4188,7 +4196,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           await Bun.sleep(10);
           ack = claimAck(t);
         }
-        if (!ack) ack = appendAck(t, ackFor(t, r.card.title));
+        if (!ack) ack = appendAck(t, ackFor(t, r.card.title, mine()));
         t.unboundAck = null;
         t.opensHandled++;
         jobs.set(r.card.taskId, { jobId: ack.jobId, title: r.card.title, replyTo: replyToFor(t), state: "running" });

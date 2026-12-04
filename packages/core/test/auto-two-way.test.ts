@@ -86,7 +86,7 @@ const answer = (core: C, decisionId: string, option: "go" | "hold", by: Bodies["
 const talk = async (core: C, args: Record<string, unknown>, personSaid: boolean) => {
   (core.mcp as CoreMcpHub).setTurnPersonSaid("", personSaid);
   try {
-    return (await core.mcp.call({ role: "partner" }, "keep_change", args)) as { ok: boolean; tell?: string; pr?: number; file?: unknown; ruleLivesIn?: string };
+    return (await core.mcp.call({ role: "partner" }, "keep_change", args)) as { ok: boolean; tell?: string; pr?: number; file?: unknown; ruleLivesIn?: string; runsNow?: boolean; rulesFile?: string; carriedToFileBy?: string };
   } finally {
     (core.mcp as CoreMcpHub).setTurnPersonSaid("", false);
   }
@@ -141,6 +141,8 @@ describe("talk on a bound Auto (§4.1)", () => {
     expect(r).toMatchObject({ ok: true });
     expect(r.tell).toContain("pull request");
     expect(r.tell).toContain(REPO);
+    // The facts the line relays: it runs now, and the pull request being opened carries it to the file.
+    expect(r).toMatchObject({ runsNow: true, rulesFile: `${REPO}/${PATH}`, carriedToFileBy: `a pull request Ducter opens for it in ${REPO} (not open yet, so no number)` });
     expect(daily(core)).toBe(6);
     expect(binding(core, k.keepId).pending).toMatchObject({ fields: ["a-day"], state: "none", branch: BRANCH });
     // Within the window a second change joins the same commit.

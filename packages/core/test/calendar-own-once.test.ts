@@ -89,9 +89,13 @@ test("Ducter's own all-day event is yours; a create for the same thing is refuse
   const mv = await c.calendar.propose({ change: "move", ref: mine.ref, start: `${day}T15:00` }, "d_move");
   expect(mv.ok).toBe(true);
   if (!mv.ok) return;
+  // An all-day event given its hour: the card and the event are timed, the usual length, never the whole day.
+  expect(mv.cal.allDay).toBeUndefined();
+  expect(Date.parse(mv.cal.end) - Date.parse(mv.cal.start)).toBe(30 * 60_000);
   await go("d_move", mv.cal, mv.write);
   expect(events.filter((e) => e.title === title)).toHaveLength(1);
   expect(events.find((e) => e.title === title)!.start).toContain("T15:00");
+  expect(events.find((e) => e.title === title)!.allDay).toBeUndefined();
   expect(oo.runs.some((r) => r.action === "create_event")).toBe(false);
 
   // Only `again: true` makes a second, separate event.

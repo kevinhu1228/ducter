@@ -2523,14 +2523,20 @@ export function registerKeepTools(
       // D831 §4.1: on a bound Auto the keeper's own words already run; the pull request carries
       // them to the file. This is the model's one line, not a description.
       if (k.spec && r.edits.length && r.keep.spec) {
+        // The facts the line relays, as they are: it runs now, and which pull request carries it
+        // (its number once opened; before that, the one Ducter is opening).
         const pr = r.keep.spec.pending?.pr;
+        const carrier = pr ? `pull request #${pr} in ${k.spec.repo}` : `a pull request Ducter opens for it in ${k.spec.repo} (not open yet, so no number)`;
         return {
           ok: true,
           life: r.keep.life,
           ...(s?.nextAt ? { nextAt: s.nextAt } : {}),
           changed: r.edits,
+          runsNow: true,
+          rulesFile: `${k.spec.repo}/${k.spec.path}`,
+          carriedToFileBy: carrier,
           ...(pr ? { pr } : {}),
-          tell: `Say in one line that it is changed now, and that a pull request in ${k.spec.repo} puts it in the file once it merges (name it #n when the result has pr). Never paste the file or the diff.`,
+          tell: `It already runs this way. Its rules live in ${k.spec.repo}/${k.spec.path}, and ${carrier} puts this change in that file once it merges. Your one line says both: changed now, and that pull request${pr ? ` (#${pr})` : ""} in ${k.spec.repo}. Never paste the file or the diff.`,
         };
       }
       return { ok: true, life: r.keep.life, ...(s?.nextAt ? { nextAt: s.nextAt } : {}), ...(r.edits.length ? { changed: r.edits } : {}), say: keeps.say(k.keepId) };

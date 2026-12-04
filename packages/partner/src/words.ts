@@ -8,6 +8,8 @@ import { zhJoin } from "./bridge-out.ts";
 const W = {
   zh: {
     ack: "好，我去做：{title}",
+    // The ack when the task's title isn't in a language the person reads: it isn't quoted.
+    ackPlain: "好，我去做。",
     // D380: a quick web look didn't settle it, so a browsing task takes it (when the model wrote no line).
     lookAck: "网上一下没查准，我开个任务仔细查：{title}",
     trustedBrief: "（你的 {agent} 让我做的；你说过它的活直接接。）",
@@ -63,6 +65,7 @@ const W = {
   },
   en: {
     ack: "On it: {title}",
+    ackPlain: "On it.",
     lookAck: "A quick look didn't settle it, so a task is checking properly: {title}",
     trustedBrief: "(Your {agent} asked for this; you let its work start without asking.)",
     helperBrief: "(Your {agent} handed this to \"{helper}\"; making \"{helper}\" was your go for the work it takes.)",

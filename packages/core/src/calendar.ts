@@ -802,13 +802,15 @@ export function createCalendar(deps: CalendarDeps): Calendar {
           if (!cal.canEdit) return { ok: false, error: "That calendar is read-only for the user." };
           // The person's zone says nothing: the calendar's own zone reads and writes the new time.
           if (!saidZone && !personZoneKnown(zone) && isZone(h.cal.zone)) zone = h.cal.zone;
-          const t = span(p.start, p.end, p.minutes, { s: h.startMs, e: h.endMs });
+          // D834: an all-day event given its hour becomes a timed one: the usual length, never its whole day.
+          const t = span(p.start, p.end, p.minutes, h.ev.allDay ? undefined : { s: h.startMs, e: h.endMs });
           if (!t || t.allDay) return { ok: false, error: "Give the new start (and end or minutes) as ISO date-times in the user's zone." };
           const z = isZone(h.raw.start?.timeZone) ? h.raw.start!.timeZone : zone;
           action = "patch_event";
-          input = { calendarId, eventId: h.raw.id, sendUpdates: others.length ? "all" : "none", event: { start: when(t.s, false, z), end: when(t.e, false, z) } };
+          input = { calendarId, eventId: h.raw.id, sendUpdates: others.length ? "all" : "none", event: { start: { ...when(t.s, false, z), ...(h.ev.allDay ? { date: null } : {}) }, end: { ...when(t.e, false, z), ...(h.ev.allDay ? { date: null } : {}) } } };
           const clash = await clashAt(t.s, t.e, h.ev.ref);
-          change = { ...base, kind: "move", start: isoIn(t.s, zone), end: isoIn(t.e, zone), was: { start: h.ev.start, end: h.ev.end }, notify: others.map(nameOf), ...(clash ? { clash } : {}) };
+          const { allDay: _wasAllDay, ...timed } = base;
+          change = { ...timed, kind: "move", start: isoIn(t.s, zone), end: isoIn(t.e, zone), was: { start: h.ev.start, end: h.ev.end }, notify: others.map(nameOf), ...(clash ? { clash } : {}) };
         }
       }
       const z = theirZone;

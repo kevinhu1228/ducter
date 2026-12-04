@@ -48,6 +48,9 @@ export function fakeOoCalendar(o: { day: string; calendar?: boolean; listFails?:
   const runs: { service: string; action: string; input: Record<string, unknown>; connection?: string }[] = [];
   const conn = (label: string) => label.replace(/[@.]/g, "-");
   const life = o.events;
+  // Without `events`, what a Go creates on the main calendar is kept beside the fixture's, so a
+  // later read sees the event Ducter made (D834: the next create for it is refused as a move).
+  const kept: FakeOoEvent[] = [];
   const rawOf = (e: FakeOoEvent): Record<string, unknown> => ({
     id: e.id,
     iCalUID: `${e.id}@google.com`,
@@ -98,24 +101,25 @@ export function fakeOoCalendar(o: { day: string; calendar?: boolean; listFails?:
         const cid = String(input.calendarId ?? "primary");
         const lo = Date.parse(String(input.timeMin ?? "1970-01-01T00:00:00Z"));
         const hi = Date.parse(String(input.timeMax ?? "2100-01-01T00:00:00Z"));
-        const items = (life && onMain ? life.map(rawOf) : (fx.events[`${acc}|${cid}`] ?? [])).filter((e) => {
+        const items = (life && onMain ? life.map(rawOf) : [...(fx.events[`${acc}|${cid}`] ?? []), ...(onMain ? kept.map(rawOf) : [])]).filter((e) => {
           const s = e.start as { dateTime?: string; date?: string };
           const t = Date.parse(s.dateTime ?? `${s.date}T00:00:00Z`);
           return t < hi && t >= lo - DAY;
         });
         return { isError: false, data: { kind: "calendar#events", items } };
       }
-      if (life && action === "create_event" && onMain) {
+      if (action === "create_event" && onMain) {
+        const list = life ?? kept;
         const ev = (input.event ?? {}) as { summary?: unknown; start?: unknown; end?: unknown; location?: unknown };
         const start = whenOf(ev.start);
         if (!start) return { isError: true, data: { errorCode: "invalid_input", message: "create_event needs an event start" } };
         const end = whenOf(ev.end) ?? (start.allDay ? { at: nextDay(start.at), allDay: true } : { at: new Date(Date.parse(start.at) + 3_600_000).toISOString(), allDay: false });
         const id = `e-made-${++made}`;
-        life.push({ id, title: String(ev.summary ?? ""), start: start.at, end: end.at, ...(start.allDay ? { allDay: true as const } : {}), ...(typeof ev.location === "string" ? { where: ev.location } : {}) });
+        list.push({ id, title: String(ev.summary ?? ""), start: start.at, end: end.at, ...(start.allDay ? { allDay: true as const } : {}), ...(typeof ev.location === "string" ? { where: ev.location } : {}) });
         return { isError: false, data: { id, status: "confirmed", htmlLink: `https://www.google.com/calendar/event?eid=${id}` } };
       }
-      if (life && action === "patch_event" && onMain) {
-        const e = life.find((x) => x.id === String(input.eventId));
+      if (action === "patch_event" && onMain && (life || kept.some((x) => x.id === String(input.eventId)))) {
+        const e = (life ?? kept).find((x) => x.id === String(input.eventId));
         if (!e) return { isError: true, data: { errorCode: "not_found", message: "no event with that id" } };
         const ev = (input.event ?? {}) as { summary?: unknown; start?: unknown; end?: unknown; location?: unknown };
         if (typeof ev.summary === "string") e.title = ev.summary;
@@ -130,9 +134,10 @@ export function fakeOoCalendar(o: { day: string; calendar?: boolean; listFails?:
         if (typeof ev.location === "string") e.where = ev.location;
         return { isError: false, data: { id: e.id, status: "confirmed", htmlLink: `https://www.google.com/calendar/event?eid=${e.id}` } };
       }
-      if (life && action === "delete_event" && onMain) {
-        const i = life.findIndex((x) => x.id === String(input.eventId));
-        if (i >= 0) life.splice(i, 1);
+      if (action === "delete_event" && onMain && (life || kept.some((x) => x.id === String(input.eventId)))) {
+        const list = life ?? kept;
+        const i = list.findIndex((x) => x.id === String(input.eventId));
+        if (i >= 0) list.splice(i, 1);
         return { isError: false, data: {} };
       }
       if (action === "create_event" || action === "patch_event") return { isError: false, data: { id: "new1", status: "confirmed", htmlLink: "https://www.google.com/calendar/event?eid=bmV3MQ" } };
