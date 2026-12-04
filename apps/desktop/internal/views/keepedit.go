@@ -649,7 +649,7 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 					uiText(c.Key("takes-note:"+tr.ID), a.L.T("keep.takesFrom", tr.Who)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(a.leading(1.45))
 				}
 				r.foot = func() {
-					ui.Row(c.Key("takes-foot:"+tr.ID)).Width(a.ctlAvail).Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
+					ui.Row(c.Key("takes-foot:" + tr.ID)).Width(a.ctlAvail).Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
 						if a.quietDanger(c, "takes-rm:"+tr.ID, a.L.T("keep.takesFrom.remove"), tr.Who) {
 							a.keepSend(k, "takes:"+tr.ID, protocol.KeepChange{HandRuleRemove: tr.ID}, false)
 							e.open, e.err, e.errAt = "", "", ""

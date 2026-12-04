@@ -405,9 +405,9 @@ type Decision struct {
 // HandFromAsk (D837): who asked, and what they asked to hand: the chat app and the
 // teammate, and the Auto (its title) and the work (their words).
 type HandFromAsk struct {
-	Chat      string `json:"chat"`      // "slack", "feishu", "dingtalk", "wecom"
-	Who       string `json:"who"`       // the teammate's id in the chat app
-	Name      string `json:"name"`      // the teammate's name in the chat app
+	Chat      string `json:"chat"` // "slack", "feishu", "dingtalk", "wecom"
+	Who       string `json:"who"`  // the teammate's id in the chat app
+	Name      string `json:"name"` // the teammate's name in the chat app
 	Thread    string `json:"thread,omitempty"`
 	MessageID string `json:"messageId,omitempty"`
 	KeepID    string `json:"keepId"`
