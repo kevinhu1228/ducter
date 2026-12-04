@@ -230,7 +230,7 @@ export function fakeOwnMcp(o: { fail?: () => boolean; zh?: boolean } = {}): Fake
     { name: "add_task", description: "Add a task to my list", inputSchema: obj, annotations: own, run: (a) => (o.fail?.() ? { ok: false, error: { code: "bad", message: "list is full" } } : { id: "t9", title: a.title }) },
     { name: "complete_task", description: "Mark a task done", inputSchema: obj, annotations: own, _meta: { inverse: "reopen_task" }, run: (a) => ({ id: a.id, done: true }) },
     { name: "reopen_task", description: "Mark a task not done", inputSchema: obj, annotations: own, run: (a) => ({ id: a.id, done: false }) },
-    { name: "share_task", description: "Send a task to someone", inputSchema: obj, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true }, run: () => ({ shared: true }) },
+    { name: "share_task", description: "Share my task list with someone", inputSchema: obj, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true }, run: () => ({ shared: true }) },
     { name: "send_message", description: "Message someone", inputSchema: obj, annotations: own, run: () => ({ sent: true }) },
     { name: "clear_done", description: "Clear finished tasks", inputSchema: obj, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }, run: () => ({ cleared: 3 }) },
     { name: "tag_task", description: "Tag a task (no hints)", inputSchema: obj, run: () => ({ tagged: true }) },

@@ -1220,8 +1220,26 @@ export function openConnections(opts: {
             out.push({ connection: r.name, kind: "oo", actions: hits.slice(0, 12).map((t) => ({ id: t.name, description: clip(t.description ?? "", 300), op: opOf(t) })) });
           } else {
             const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-            const ts = (await tools(r)).filter((t) => !words.length || words.some((w) => `${t.name} ${t.description ?? ""}`.toLowerCase().includes(w)));
-            out.push({ connection: r.name, kind: "mcp", tools: ts.slice(0, 12).map((t) => ({ id: t.name, description: clip(t.description ?? "", 300), op: opFor(t, readOnlyServer(r)) })) });
+            // A plain MCP server's tools are named and described in its own words; the query is
+            // the partner's (often the person's language). Matches come first, then the rest,
+            // with a note, so a query that half-fits or fits nothing never reads as "no actions
+            // here" when the actions are right there (D843: a to-do ask in Chinese matched one
+            // of ten tools and add_task vanished).
+            const all = await tools(r);
+            const matched = (t: { name: string; description?: string }) => !words.length || words.some((w) => `${t.name} ${t.description ?? ""}`.toLowerCase().includes(w));
+            const hits = all.filter(matched);
+            const rest = all.filter((t) => !matched(t));
+            const shown = [...hits, ...rest].slice(0, 12);
+            out.push({
+              connection: r.name,
+              kind: "mcp",
+              tools: shown.map((t) => ({ id: t.name, description: clip(t.description ?? "", 300), op: opFor(t, readOnlyServer(r)) })),
+              ...(hits.length && hits.length < all.length
+                ? { note: `${hits.length} of ${all.length} actions matched those words; the rest of the connection's actions follow.` }
+                : !hits.length
+                  ? { note: `No action's name or description matches those words; all ${all.length} of the connection's actions follow.` }
+                  : {}),
+            });
           }
         } catch (e) {
           out.push({ connection: r.name, error: `can't reach it right now (${(e as LinkError).reason})` });
