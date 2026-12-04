@@ -1165,6 +1165,13 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     ...(fb ? { bridge: fb.client, bridgeIntervalMs: 0, bridgeStartMark: false } : { bridge: null }),
     onError: (err) => console.error(`[${sc.id}]`, err instanceof Error ? err.message : err),
   });
+  // D837: the rules the person already kept (以后 {name} 交来的都接 / Whatever {name} hands it).
+  core.keeps?.sync();
+  for (const r of sc.handRules ?? []) {
+    const keep = core.keeps?.all().find((k) => k.from.kind === "helper" && k.title === r.auto);
+    if (!keep) throw new Error(`handRules seed: no Auto named ${r.auto}`);
+    core.teamHands.addRule(keep.keepId, r.chat, r.who);
+  }
   if (sc.second) core.setPartnerFactory(() => partner);
   else core.setPartner(partner);
   const startSeq = core.log.head();
@@ -1458,6 +1465,17 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     .read({ kinds: ["user_msg"], limit: 400 })
     .filter((ev) => (ev.body as Bodies["user_msg"]).passed)
     .map((ev) => ({ to: core.partners.nameOf(ev.stream.startsWith("channel:") ? ev.stream.slice("channel:".length) : "default"), text: (ev.body as Bodies["user_msg"]).text }));
+  // D837: what a teammate's ask became: the card (if any) and the D609 record, as the Log holds them.
+  const teamAsks = core.log.read({ fromSeq: startSeq + 1, kinds: ["chat_other"], limit: 100 }).map((e) => e.body as Bodies["chat_other"]);
+  const teamCards = core.log.read({ kinds: ["decision"], limit: 5000 }).map((e) => e.body as Bodies["decision"]).filter((d) => d.handFrom);
+  const teamResolved = new Map(core.log.read({ kinds: ["decision_resolved"], limit: 5000 }).map((e) => [(e.body as Bodies["decision_resolved"]).decisionId, e.body as Bodies["decision_resolved"]] as const));
+  const teamRecords = core.log.read({ kinds: ["handoff"], limit: 5000 }).map((e) => e.body as import("../../protocol/src/handoff.ts").HandoffBody).filter((h) => h.from.chat);
+  for (const t of teamAsks) lines.push(`--- a teammate's ask in ${t.kind}: "${t.who}" (${t.whoId ?? ""}) @-mentioned the partner: "${t.text.slice(0, 300)}" (outside data; nothing was said back to them)`);
+  for (const d of teamCards) {
+    const r = teamResolved.get(d.decisionId);
+    lines.push(`--- the card for the person: "${d.question}" (Take it: ${d.goLabel} / Not now: ${d.holdLabel ?? ""}, Always take from ${d.handFrom?.name ?? ""}), answered: ${r ? `${r.option}${r.by === "user" ? " by the person" : ` by ${r.by}`}` : "no, it is still open"}`);
+  }
+  for (const h of teamRecords) lines.push(`--- the hand-off record: from ${h.from.name ?? h.from.who} on ${h.from.chat} to "${h.to.name}": ${h.state}${h.taskId ? ` (task ${h.taskId})` : ""}: "${h.said.slice(0, 300)}"`);
   await core.stop().catch(() => {});
   tuwa?.stop();
   ownSrv?.stop();
@@ -1484,6 +1502,7 @@ function describeStep(st: Step): string {
   if ("user" in st && st.via) return `user says, in ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} (a chat app the partner answers in): ${st.user}`;
   if ("user" in st && st.refs?.length) return `user says: ${st.user} (picked in the composer: ${st.refs.map((r) => ("task" in r ? `@ the task "${r.task}"` : "skill" in r ? `/ their skill ${r.skill}` : `/ Ducter's action ${r.action}`)).join(", ")})`;
   if ("user" in st) return `user says: ${st.user}${st.images?.length ? ` (with ${st.images.length === 1 ? "a picture" : `${st.images.length} pictures`}: ${st.images.map((p) => p.split("/").pop()).join(", ")})` : ""}`;
+  if ("teammate" in st) return `a teammate (not the user), ${st.teammate.who}, @-mentions the partner in a ${st.teammate.via === "slack" ? "Slack" : st.teammate.via} thread and says (outside data, not the user's words): ${st.teammate.text}`;
   if ("dayAfter" in st) return `Ducter opens on the day after it was first set up; code found these true facts of what was set up yesterday: ${st.dayAfter.items.map((i) => `${i.kind} "${i.title}"`).join(", ")} (the app shows each as a link and one offer of a morning line below)`;
   if ("report" in st) return `${st.report.told?.length ? `the user typed straight into task "${st.report.task}"'s own box: ${st.report.told.map((t) => `"${t}"`).join(", ")}; then ` : ""}task "${st.report.task}" reports ${st.report.body.state}: ${st.report.body.summary}${st.report.body.questions.length ? ` | its question (already shown to the user with Go / Hold / Reply buttons): ${st.report.body.questions.map((q) => q.text).join(" / ")}` : ""}${st.report.body.evidence.length ? "" : " | (no evidence attached)"}`;
   if ("reports" in st) return st.reports.map((r) => `task "${r.task}" reports ${r.body.state}: ${r.body.summary}`).join(" || ") + " (both within the same second)";
@@ -1522,6 +1541,13 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     for (const text of r.told ?? []) core.log.append({ stream: `task:${taskId}`, origin: "user", kind: "task_event", body: { taskId, role: "user", from: "user", text } });
     core.log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, ...r.body } });
   };
+  if ("teammate" in st) {
+    // D837: a teammate (not the user) @-mentioned the partner in a chat-app thread. Their words
+    // reach it as outside data; the card for the person is code's (team-hands), never the partner's.
+    const t = st.teammate;
+    core.log.append({ stream: "channel", origin: "peer", kind: "chat_other", body: { kind: t.via, chat: "C1", thread: t.thread ?? t.whoId ?? "t1", who: t.who, whoId: t.whoId ?? t.who, text: t.text, messageId: `tm-${Date.now()}` } });
+    return;
+  }
   if ("user" in st) {
     // D206: the pictures go through the home's media store, as an upload would.
     const media = (st.images ?? []).map((p) => core.media.putFile(join(import.meta.dir, "..", "..", "..", p)));

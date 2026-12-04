@@ -95,6 +95,7 @@ const HUB_WORDS = {
     alwaysPost: "以后直接发",
     often: "这类你已经点过两次了，以后直接做？",
     alwaysSaid: "你点了「{label}」，以后这类直接做",
+    takeFrom: "以后 {name} 交来的都接",
   },
   en: {
     linked: "Linked. Talk to me here any time.",
@@ -119,6 +120,7 @@ const HUB_WORDS = {
     alwaysPost: "Always post",
     often: "You've said go to this twice. Do it without asking from now on?",
     alwaysSaid: "You tapped “{label}”: this kind goes without asking from now on",
+    takeFrom: "Always take from {name}",
   },
 };
 
@@ -167,6 +169,9 @@ export interface Channels {
   claimed(key: string): boolean;
   /** Where the person last spoke to the partner. */
   lastRoute(): ChannelKind | "app";
+  /** D837: Ducter's own line into a chat where a teammate wrote (the taken line): never a card,
+   *  never a reply to the person. */
+  post(kind: ChannelKind, chat: string, text: string, replyTo?: string): void;
   onChange(fn: () => void): () => void;
   /** The partner's turn ended (core's activity went quiet): no more typing. */
   turnEnded(): void;
@@ -184,6 +189,9 @@ type Policy = "buttons" | "open" | "never";
 
 /** research/79 §6: which cards a chat app may answer with a button. */
 export function cardPolicy(d: Bodies["decision"]): Policy {
+  // D837: a teammate's ask to hand work to an Auto: Take it / Not now (and Always take from
+  // {name}) are safe here — the record is one like any hand-off, bound by the Auto's own file.
+  if (d.handFrom) return "buttons";
   if (d.pay || d.key || d.copyKey || d.fill || d.signIn || d.checkout) return "never"; // D436: paying is in the live view
   // D505 (rev.): where a sign-in happens widens access to their Chrome: answered in Ducter itself (and 我在这里登录 opens a live view).
   if (!d.reversible || d.signInWhere || d.phone || d.computer || d.handset || d.call || d.cal || d.anywhere || d.memPlugin || d.asker || d.trust || d.findId) return "open";
@@ -293,6 +301,7 @@ export function createChannels(deps: ChannelDeps): Channels {
     always: (d: Bodies["decision"]) => (d.always?.action === "pr_review" ? w().alwaysPost : w().always),
     often: () => w().often,
     alwaysSaid: (label: string) => fill(w().alwaysSaid, { label }),
+    takeFrom: (name: string) => fill(w().takeFrom, { name }),
   };
 
   // ---------- D516: several partners in one thread ----------
@@ -879,7 +888,10 @@ export function createChannels(deps: ChannelDeps): Channels {
       text = `${card.words}\n\n_${defaultLine(d, deps.lang(), clock.now(), buttoned && d.goLabel ? W.go(d.goLabel) : undefined)}_`;
       // No buttons there (WeChat): say which words answer it; the hub reads them (GO_WORDS).
       if (!buttoned) text += `\n\n${W.reply(d.goLabel)}`;
-      buttons = [{ label: W.go(d.goLabel), data: tapData("go", d.decisionId), style: "primary" }, ...(d.always && deps.always ? [{ label: W.always(d), data: tapData("always", d.decisionId) }] : []), { label: W.hold(), data: tapData("hold", d.decisionId) }];
+      // D837: a teammate's ask also offers 以后 {name} 交来的都接 / Always take from {name}
+      // (the tap keeps the rule and takes this one; core's always dep carries it out).
+      const second = d.always && deps.always ? { label: W.always(d), data: tapData("always", d.decisionId) } : d.handFrom && deps.always ? { label: W.takeFrom(d.handFrom.name), data: tapData("always", d.decisionId) } : undefined;
+      buttons = [{ label: W.go(d.goLabel), data: tapData("go", d.decisionId), style: "primary" }, ...(second ? [second] : []), { label: W.hold(), data: tapData("hold", d.decisionId) }];
     }
     text += hintOf(kind);
     void say(kind, text, { buttons, seq, who }).then((ids) => {
@@ -1134,10 +1146,19 @@ export function createChannels(deps: ChannelDeps): Channels {
     // D580: dropped unread; the thread notes it missed something, so the person's next words there bring it.
     if (thread && (!acc || m.from.id !== acc.id)) return missedIn(kind, m.chat, thread.ts, m.id), note(kind, "ignored: a thread reply, not from the linked person");
     if (m.mention && (!acc || m.from.id !== acc.id)) {
-      // Anyone else's mention gets nothing, in the channel or anywhere (the bot is one person's).
-      note(kind, acc ? "ignored: a mention, not from the linked person" : "ignored: a mention before an account is linked");
-      if (m.replyTo) missedIn(kind, m.chat, m.replyTo, m.id);
-      return void (acc && stranger(kind));
+      // D837: a teammate's @-mention is judged by the partner. A chat-app account is not a Space
+      // member, so their ask to hand work to an Auto can only become one line to the person (the
+      // card) — never a Go, and nothing is said back to the teammate. Other asks get nothing.
+      if (!acc) return note(kind, "ignored: a mention before an account is linked");
+      const t = m.replyTo ?? m.id; // Slack's own thread for the answer (D531: the thread it was in, else the mention)
+      const known = threadOf(kind, m.chat, t);
+      // The partner is reading these words now, so the person's next words there need not bring them again (D580).
+      if (known) keepThread(kind, m.chat, t, known.with, { caught: true });
+      const text = m.text.trim();
+      if (!text && !(m.files ?? []).length) return note(kind, "ignored: a mention from a teammate with no words");
+      log.append({ stream: "channel", origin: "peer", kind: "chat_other", body: { kind, chat: m.chat, thread: t, who: m.from.name || m.from.id, whoId: m.from.id, text, messageId: m.id } });
+      note(kind, "taken: a mention from a teammate, for the partner to judge");
+      return;
     }
     if (!acc) {
       // Not linked yet: only a live code links, and a wrong one gets silence.
@@ -1476,6 +1497,12 @@ export function createChannels(deps: ChannelDeps): Channels {
       for (const j of jobs.values()) if (j.timer) clock.clearTimeout(j.timer);
       for (const k of [...typing.keys()]) stopTyping(k);
       if (releaseTimer) clock.clearTimeout(releaseTimer);
+    },
+    /** D837: a line from Ducter's code into a chat where a teammate wrote (the taken line). It is
+     *  never a card, never a reply to the person, and answers nothing. */
+    post(kind, chat, text, replyTo) {
+      if (!live.get(kind)?.up) return;
+      void say(kind, text, { chat, ...(replyTo ? { replyTo } : {}) });
     },
     idle: () => (flushDeferredReplies(), outbox.idle()),
   };

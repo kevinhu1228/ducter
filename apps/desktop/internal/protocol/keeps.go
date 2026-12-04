@@ -204,6 +204,18 @@ type KeepPage struct {
 	Handoffs []HandoffLine `json:"handoffs"`
 	// D829: where its rules live (a file in a repository) and at which commit.
 	Spec *KeepSpecFact `json:"spec,omitempty"`
+	// D837: the quiet rules that take what one teammate in one chat app
+	// hands it, without asking again; removable here.
+	TakesFrom []TeamHandRule `json:"takesFrom,omitempty"`
+}
+
+// TeamHandRule (D837): an Auto takes what this teammate in this chat app hands it.
+type TeamHandRule struct {
+	ID   string `json:"id"`
+	Chat string `json:"chat"`
+	Who  string `json:"who"`
+	Text string `json:"text"`
+	At   string `json:"at"`
 }
 
 // CanEdit is whether the page lets the person change field in place.
@@ -239,6 +251,8 @@ type KeepChange struct {
 	Address      string  `json:"address,omitempty"`
 	// D620: on, off, or new (a fresh URL; the old one stops at once).
 	Bell string `json:"bell,omitempty"`
+	// D837: the page's 移除 / Remove on the quiet rule that takes what a teammate hands it.
+	HandRuleRemove string `json:"handRuleRemove,omitempty"`
 }
 
 // KeepChangeReq is keep_change: an edit on a Keep's page (Undo: it puts back

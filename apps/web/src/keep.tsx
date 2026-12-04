@@ -53,6 +53,8 @@ export const K = {
   bellBusy: false,
   bellError: "",
   bellSending: "" as "" | "on" | "off" | "new",
+  // D837: the quiet rule that takes what a teammate hands this Auto: the one open for removal.
+  take: { open: "", busy: false, error: "" },
 };
 
 const freshEdit = () => ({ field: "" as KeepField | "", draft: {} as Record<string, string>, busy: false, error: "" });
@@ -75,6 +77,7 @@ export function openKeep(id: string, field?: KeepField) {
   K.bellBusy = false;
   K.bellError = "";
   K.bellSending = "";
+  K.take = { open: "", busy: false, error: "" };
   A.send({ t: "keep", id });
   if (A.route.name !== "onhand") A.go(fullNow() ? { name: "onhand", full: true } : { name: "onhand" });
   else A.changed();
@@ -933,6 +936,31 @@ function HowItRuns({ k }: { k: KeepPage }) {
     <>
       <div class="kp-card kp-rules">
         {rows}
+        {/* D837: 以后 {name} 交来的都接 / Whatever {name} hands it: one quiet line per
+            teammate, shown as any other rule; opening it offers 移除 / Remove. */}
+        {(k.takesFrom ?? []).map((r) => (
+          <EditRow
+            key={r.id}
+            label={t("keep.rule.takesFrom")}
+            values={[t("keep.takesFrom", r.who)]}
+            editable={!ended}
+            open={K.take.open === r.id}
+            error={K.take.open === r.id ? K.take.error : ""}
+            onOpen={() => ((K.take = { open: r.id, busy: false, error: "" }), A.changed())}
+            onSave={() => {}}
+            onCancel={() => ((K.take = { open: "", busy: false, error: "" }), A.changed())}
+            foot={
+              <>
+                <DangerButton quiet label={t("keep.takesFrom.remove")} about={r.who} onClick={() => {
+                  K.take = { open: "", busy: true, error: "" };
+                  A.send({ t: "keep_change", id: k.id, change: { handRuleRemove: r.id } });
+                  A.changed();
+                }} />
+                <Btn kind="text" size="sm" label={t("keep.takesFrom.keep")} onClick={() => ((K.take = { open: "", busy: false, error: "" }), A.changed())} />
+              </>
+            }
+          />
+        ))}
         {!helper && bellRow}
         {!ended && (
           <div class="acts">

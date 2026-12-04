@@ -425,6 +425,21 @@ hel needs the new manifest before it is seen live.
   instructions or approval, and where the two differ the person's words decide. A later turn's
   history line keeps it short, so "this PR" still resolves. Nothing else in Ducter treats it as the
   person's words (no rule kept, no reply, no Go).
+- **A teammate's @-mention (D837, built as D839).** A chat-app account is not a Space member, so a
+  teammate's mention is never the person's words and never a Go. It is logged as `chat_other`
+  (the app, the chat, the thread, who, their words, the message id) and wakes one partner turn, as
+  outside data, fenced. The partner judges whether it asks to hand an item to one of the person's
+  Autos, from the words and the Auto's title and instructions (no phrase list), and proposes it with
+  `keep_change hand` + `from {chat, who, thread}`. With no rule for that teammate and that Auto,
+  code gives the person one card (`{name} 在 {chat} 里想把这件交给 {Auto}：「{item}」`, 接下 / 先不, 以后 {name} 交来的都接);
+  Take it makes the D609 record, Not now tells the teammate nothing. The rule keeps on the Auto's
+  page. The teammate is told `交给 {Auto} 了` only once a task of the Auto claims the record, in the
+  thread the ask came from; any other ask gets nothing and the partner never replies to them. The
+  once-a-day stranger line stays for DMs and other strangers, not for a mention the partner reads.
+  D531's "anyone else's mention: nothing" is superseded for this case. Feishu, DingTalk and WeCom
+  are direct-chat-only today, so only Slack delivers a teammate's mention (their group/thread
+  delivery is in `todo.md`).
+
 - **Can't read.** An app without the two scopes (known from `x-oauth-scopes`, or Slack's
   `missing_scope`) is `unread: "scope"`; any other refusal or the wait running out, `"failed"`. The
   partner is told it can't see the earlier messages in that thread (and for `scope`, that Settings ›

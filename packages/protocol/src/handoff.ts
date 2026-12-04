@@ -23,7 +23,24 @@ export interface HandoffItem {
   title?: string;
 }
 
-/** Who gave it: one of the person's tasks, another agent in a Space, or the person themselves. */
+/** D837: a teammate in a chat-app thread asked to hand work to an Auto. A chat-app account is
+ *  not a Space member: the record's from names the chat app and the teammate, and `thread` is
+ *  where the one line (交给 {auto} 了 once it is taken) goes back. */
+export interface HandoffFromChat {
+  /** The chat app the ask came from ("slack", "feishu", "dingtalk", "wecom"). */
+  chat: string;
+  /** The teammate's id as the chat app names it, the stable half of the rule's key. */
+  who: string;
+  /** The teammate's name in the chat app (what the person and the UI read). */
+  name: string;
+  /** The thread the ask was made in (Slack), where the taken line goes back. */
+  thread?: string;
+  /** The ask's message id in the chat app. */
+  messageId?: string;
+}
+
+/** Who gave it: one of the person's tasks, another agent in a Space, the person themselves, or a
+ *  teammate in a chat-app thread (D837). */
 export interface HandoffFrom {
   task?: string;
   agent?: string;
@@ -35,6 +52,22 @@ export interface HandoffFrom {
   taskTitle?: string;
   /** The message it came in on, for the answer back to a task or an agent. */
   messageId?: string;
+  /** D837: the chat app and the teammate, when a teammate in a chat-app thread handed it. */
+  chat?: string;
+  who?: string;
+  /** D837: the thread the ask was made in (where the taken line goes back). */
+  thread?: string;
+}
+
+/** D837: a standing rule that an Auto takes what one teammate in one chat app hands it, without
+ *  asking the person again. Kept on the Auto's page as a quiet line; removable there. */
+export interface TeamHandRule {
+  id: string;
+  chat: string;
+  who: string;
+  /** The words of the rule, as the page reads them (the person's own sentence). */
+  text: string;
+  at: string;
 }
 
 /** Who it is for: a helper's Keep on this home. */
@@ -89,7 +122,7 @@ export interface HandoffsApi {
   open(): HandoffBody[];
   ofTask(taskId: string): HandoffBody | undefined;
   ofHelper(helperId: string): HandoffBody[];
-  giveLocal(a: { helper: import("./helpers.ts").Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string }): { handoff: HandoffBody; created: boolean; message?: unknown };
+  giveLocal(a: { helper: import("./helpers.ts").Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread (its from, and where the taken line goes back). */ fromChat?: HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: unknown };
   givenAgent(a: { body: import("./index.ts").Bodies["bridge_msg"]; at: string; persona?: string }): HandoffBody | undefined;
   claim(messageId: string, taskId: string, at?: string): HandoffBody | undefined;
   finish(handoffId: string, state: "done" | "returned" | "declined" | "withdrawn", o?: { why?: string; outcome?: string; say?: boolean; at?: string }): Promise<HandoffBody | undefined>;
@@ -186,7 +219,9 @@ export function handoffItem(a: { text?: string; refs?: readonly { uri?: string; 
  * called it an issue or a PR; the kind stays on the record (`item.kind`) but not in the key.
  */
 export function handoffKey(from: HandoffFrom, to: HandoffTo, item: HandoffItem): string {
-  const who = from.task ? `task:${from.task}` : from.agent ? `agent:${from.agent}${from.space ? `@${from.space}` : ""}` : "you";
+  // D837: a teammate in a chat-app thread is its own sender (chat + who), so two teammates can
+  // hand the same item and each keeps its own record, and a teammate never merges into "you".
+  const who = from.task ? `task:${from.task}` : from.chat && from.who ? `chat:${from.chat}/${from.who.toLowerCase()}` : from.agent ? `agent:${from.agent}${from.space ? `@${from.space}` : ""}` : "you";
   const ref = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/.test(item.ref) ? item.ref.toLowerCase() : `${item.kind}:${item.ref}`;
   return `${who}|helper:${to.helper}|${ref}`;
 }

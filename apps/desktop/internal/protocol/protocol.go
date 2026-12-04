@@ -396,6 +396,24 @@ type Decision struct {
 	// Direct (D587): asked by a done made in a turn the person opened in the task; nobody relays
 	// it, so its own wording shows at once.
 	Direct bool `json:"direct,omitempty"`
+	// HandFrom (D837): a teammate in a chat-app thread asked to hand work to one of
+	// the person's Autos. With no rule nothing is handed: this card asks the person
+	// (Take it / Not now, and Always take from {name} keeps the rule); answered by code.
+	HandFrom *HandFromAsk `json:"handFrom,omitempty"`
+}
+
+// HandFromAsk (D837): who asked, and what they asked to hand: the chat app and the
+// teammate, and the Auto (its title) and the work (their words).
+type HandFromAsk struct {
+	Chat      string `json:"chat"`      // "slack", "feishu", "dingtalk", "wecom"
+	Who       string `json:"who"`       // the teammate's id in the chat app
+	Name      string `json:"name"`      // the teammate's name in the chat app
+	Thread    string `json:"thread,omitempty"`
+	MessageID string `json:"messageId,omitempty"`
+	KeepID    string `json:"keepId"`
+	Helper    string `json:"helper"`
+	Auto      string `json:"auto"` // the Auto's title
+	Text      string `json:"text"` // the work, in the teammate's words
 }
 
 // LoopAsk is the task a loop card is about, and the computer its Go moves it to.

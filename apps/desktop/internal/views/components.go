@@ -1026,7 +1026,7 @@ func (a *App) decideRowIn(c *ui.Context, d *store.DecisionState, about string, h
 			}
 			// D601: 以后这类直接做 / Always do this, the second choice beside Go
 			// (secondary, never the default): Go now and from now on.
-			if d.Always != nil && lead == nil && d.Key == nil {
+			if (d.Always != nil || d.HandFrom != nil) && lead == nil && d.Key == nil {
 				if a.buttonFor(c, a.alwaysLabel(d), about, btnSecondary, height, bg) {
 					a.DecideAlways(id)
 				}
@@ -1075,6 +1075,9 @@ func (a *App) decideRowIn(c *ui.Context, d *store.DecisionState, about string, h
 // alwaysLabel (D601) is the second choice's words: 以后直接发 / Always post on
 // a review round's card, else 以后这类直接做 / Always do this.
 func (a *App) alwaysLabel(d *store.DecisionState) string {
+	if d.HandFrom != nil {
+		return a.L.T("hand.takeAlways", d.HandFrom.Name) // D837: 以后 {name} 交来的都接
+	}
 	if d.Always != nil && d.Always.Action == "pr_review" {
 		return a.L.T("always.post")
 	}
@@ -1257,6 +1260,9 @@ func (a *App) goLabel(d *store.DecisionState) string {
 	}
 	if d.Handset != nil {
 		return a.L.T("handset.ask.go") // D238: 借给它 / Lend it
+	}
+	if d.HandFrom != nil && d.GoLabel != "" {
+		return d.GoLabel // D837: 接下 / Take it, whole
 	}
 	if d.Phone != nil && d.Phone.Kind == "user" && d.Phone.On != nil {
 		return a.L.T("handset.user.done") // D238: their own step on their own phone: 好了 / Done

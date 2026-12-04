@@ -630,6 +630,29 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				rules = append(rules, r)
 			}
 
+			// D837: 以后 {name} 交来的都接 / Whatever {name} hands it: one quiet row per
+			// teammate, opened to remove it (the same grammar as every rule here).
+			for _, tr := range k.TakesFrom {
+				tr := tr
+				r := rule{key: "takes:" + tr.ID, label: a.L.T("keep.rule.takesFrom"), values: []string{a.L.T("keep.takesFrom", tr.Who)}, can: k.Life != "done" && k.Life != "stopped"}
+				r.openIt = func() {}
+				r.editor = func() {
+					uiText(c.Key("takes-note:"+tr.ID), a.L.T("keep.takesFrom", tr.Who)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(a.leading(1.45))
+				}
+				r.foot = func() {
+					ui.Row(c.Key("takes-foot:"+tr.ID)).Width(a.ctlAvail).Justify(ui.SpaceBetween).AlignItems(ui.Center).Children(func() {
+						if a.quietDanger(c, "takes-rm:"+tr.ID, a.L.T("keep.takesFrom.remove"), tr.Who) {
+							a.keepSend(k, "takes:"+tr.ID, protocol.KeepChange{HandRuleRemove: tr.ID}, false)
+							e.open, e.err, e.errAt = "", "", ""
+						}
+						if a.buttonFor(c, a.L.T("keep.takesFrom.keep"), tr.Who, btnText, t.ControlSM, t.Surface) {
+							e.open, e.err, e.errAt = "", "", ""
+						}
+					})
+				}
+				rules = append(rules, r)
+			}
+
 			for i, r := range rules {
 				r := r
 				err := ""

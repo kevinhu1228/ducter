@@ -332,7 +332,7 @@ export type PastClientFrame =
   | { t: "keep"; id: string }
   | ({ t: "keep_action"; id: string; /** D715 (tapnow): the tap's own id, echoed in action_result. */ clientId?: string } & import("./keeps.ts").KeepAction)
   // D533: an edit on a Keep's page (the one path the partner's keep_change takes too), and edited words to read into rules.
-  | { t: "keep_change"; id: string; change: import("./keeps.ts").KeepChange; undo?: boolean }
+  | { t: "keep_change"; id: string; change: import("./keeps.ts").KeepChange & { /** D837: the page's 移除 / Remove on the quiet rule that takes what a teammate hands it (not a rule its file holds). */ handRuleRemove?: string }; undo?: boolean }
   | { t: "keep_words"; id: string; said: string }
   // D616: 手上的事's two actions on a hand-off nobody took: ask the helper to take it now (a fresh
   // arrival wakes its round), or stop following it (the record is withdrawn and the sender hears once).

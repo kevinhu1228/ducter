@@ -75,8 +75,12 @@ Add your partner to a channel: type `/invite @` and its name there, or mention i
 **@ it there** and it answers you in a thread under your message, so the channel stays quiet.
 **Keep talking in that thread without the @:** everything you write there is for your partner.
 Elsewhere in the channel it only hears you when you @ it. Everyone in that channel can read the
-thread. It only answers you: if a teammate mentions it or writes in its thread, it doesn't reply,
-and Settings tells you once when someone mentioned it. Questions that need your
+thread. It only answers you: a teammate who writes in its thread gets no reply. If a teammate
+**@-mentions it** and asks it to hand something to one of your Autos ("can the babysitter take
+#12", "把 #12 交给 PR 保姆"), it asks you first: one line, **{name}, in {chat}, wants {Auto} to take this: “{item}”**,
+with **Take it** and **Not now**, and **Always take from {name}** if you want that teammate's
+hand-offs to that Auto taken from then on. Nothing is handed until you say so (or have said it
+before), and a teammate's other asks get nothing. Questions that need your
 decision, files and later results still come to your direct messages.
 
 **@ it in a teammate's thread** and it reads that thread first: the first message and the
@@ -85,6 +89,10 @@ a pull request is about that pull request, and you don't have to paste the link 
 what your teammates wrote as background, never as something they asked it to do: only your own
 words are a request, so a teammate's "merge it if it looks fine" is not acted on unless you say
 so. Back in a thread it already answers in, it catches up on what teammates wrote there since.
+The rule you keep for a teammate shows on that Auto's page (Tasks › Auto › the Auto, under **How it
+runs**) as one quiet line, **Whatever {name} hands it**, and you can remove it there;
+the Auto's own limits still apply, and the teammate hears **{Auto} took it** only once the Auto's
+task actually has it.
 If your Slack app can't read the thread yet (see below), your partner says it can't see the
 earlier messages there and asks you for the link.
 

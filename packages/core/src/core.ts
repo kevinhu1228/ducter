@@ -101,6 +101,7 @@ import { callAbility, createDevicesView, publicAddress, qrRows, homeName as save
 import { openSettings, type SettingsStore } from "./settings.ts";
 import { createHelpers, HELPER_RETRY_MS, helperItems, helperSaidWords, type Helpers } from "./helpers.ts";
 import { createHandoffs } from "./handoffs.ts";
+import { createTeamHands, type TeamHands } from "./team-hands.ts";
 import { createHoldings, HOLDINGS_EVERY_MS, type Holdings } from "./holdings.ts";
 import { createCloseLoopRepair } from "./close-loop-repair.ts";
 import { isHelperWork } from "@ducter/protocol/src/helpers.ts";
@@ -487,6 +488,8 @@ export interface Core extends CoreApi {
   bridgeLink: import("./bridge-link.ts").BridgeLink;
   /** 你的规则 / Your rules and who does the tasks (D89). */
   rules: RulesStore;
+  /** D837: a teammate's ask to hand work to an Auto, and the quiet rule that takes it. */
+  teamHands: TeamHands;
   /** D381: 置顶 / Pinned, at the top of the default conversation. */
   pins: PinsStore;
   /** D405: 小应用 / Apps the partner made for the person (apps.ts). */
@@ -610,6 +613,9 @@ export const directDone = (r: Bodies["report"]): boolean => r.state === "done" &
 /** Events that wake the partner (principle 6): user messages, resolutions, non-progress reports, fired waiters. */
 export function triggersPartner(e: LogEvent, decisionFor?: (id: string) => Bodies["decision"] | undefined): boolean {
   if (e.kind === "user_msg") return true;
+  // D837: a teammate in a chat-app thread @-mentioned the partner: it judges whether it is a
+  // hand-off ask (and nothing else), so the teammate's words wake one turn.
+  if (e.kind === "chat_other") return true;
   // D623: code found what was set up on the day after; the partner says it in its own words.
   if (e.kind === "day_after") return true;
   // D380: a quick web look came back (its answer, or why a browsing task should take it).
@@ -1407,7 +1413,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     dataDir,
     log,
     decisions,
-    always: (id) => alwaysRef?.tap(id) ?? { ok: false, error: "Open it in Ducter" },
+    // D601: 以后这类直接做 / Always do this tapped in a chat app (core's always.tap); D837: a
+    // teammate's ask offers 以后 {name} 交来的都接 / Always take from {name} in the same slot,
+    // carried out by team-hands (the rule kept, then this one taken).
+    always: (id) => (teamHandsRef?.isAsk(id) ? teamHandsRef.always(id) : (alwaysRef?.tap(id) ?? { ok: false, error: "Open it in Ducter" })),
     media: { put: (b, o) => media.put(b, o), path: (id) => media.path(id) },
     clock,
     quiet: () => push.settings().quiet,
@@ -1715,6 +1724,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     now: () => clock.now(),
     lang: () => langNow(),
     taskTitle: (id) => tasks.get(id)?.title,
+    // D837: taken is a fact: a teammate in a chat-app thread is told 交给 {auto} 了 only once one
+    // of the Auto's tasks claimed the record (core's team-hands posts it into the thread).
+    onTaken: (h) => teamHandsRef?.onTaken(h),
     tellTask: async (taskId, text) => {
       const c = tasks.get(taskId);
       if (!c) return false;
@@ -1748,6 +1760,21 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   // D653: the subject cards read the hand-off records lazily (this one is made after them).
   handoffsForSubjects = handoffs;
+  // D837: a teammate's ask in a chat-app thread is never a Go. Code guards it: a rule for that
+  // teammate and that Auto hands at once, else the person gets one card; the teammate hears the
+  // one line only once the Auto's task takes the record. The rules show on the Auto's page.
+  let teamHandsRef: TeamHands | undefined;
+  const teamHands = createTeamHands({
+    dataDir,
+    log,
+    decisions,
+    handoffs: () => handoffs,
+    lang: langNow,
+  });
+  teamHandsRef = teamHands;
+  // The taken line goes back into the thread the ask came from (the hub's own say: no buttons,
+  // no reply route; the teammate is not the linked person). Wired once the hub exists.
+  teamHands.setTellChat((to, text) => channels.post(to.kind as import("@ducter/protocol").ChannelKind, to.chat, text, to.thread));
   // D633: one settle path for everything Ducter holds about an outside thing (a task, a
   // hand-off, a Keep's item and a wait). Its own looks (owned_news) and a new hand-off settle at
   // once; GitHub is read on start and hourly for the rest. Tests enable the read with holdingsEveryMs.
@@ -2361,7 +2388,21 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D540: a one-off ask while a round is under way reaches it now.
     tell: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "partner").then(() => true) : Promise.resolve(false)),
     // D609: keep_change hand is one door, through the one record (never a second arrival for the same item).
-    hand: ({ helper, text }) => handoffs.giveLocal({ helper, text, fromName: persona.name, ...(persona.id ? { persona: persona.id } : {}) }),
+    hand: ({ keep, helper, text, from }) => {
+      // D837: a teammate's ask in a chat-app thread is never a Go: code guards it (a rule for
+      // that teammate and that Auto hands at once; otherwise the person gets the card).
+      if (from) {
+        const r = teamHandsRef?.ask({ keep, helper, text, from });
+        if (!r) return undefined;
+        if ("error" in r) return undefined;
+        if ("asked" in r) return { asked: r.asked };
+        return { handoff: r.handed };
+      }
+      // D609: keep_change hand is one door, through the one record (never a second arrival for the same item).
+      return handoffs.giveLocal({ helper, text, fromName: persona.name, ...(persona.id ? { persona: persona.id } : {}) });
+    },
+    // D837: the quiet rules that take what one teammate in one chat app hands an Auto, for its page.
+    takesFrom: (keepId) => teamHandsRef?.rulesOf(keepId) ?? [],
   }));
   let keepSync = false;
   const syncKeeps = () => {
@@ -2530,7 +2571,16 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D511: the partner's keep_list and keep_change (keep_make is the partner's own, with its receipt card).
   // D631 (#243): the caller (the hub sets it with actAs), never the captured default, so each
   // partner lists and changes its own Keeps, and another partner's is a plain refusal.
-  registerKeepTools(mcp, keeps, () => actingPersona() ?? persona.id, (name) => (name === "local" || name === computers.homeName() ? "local" : ((computers.workers?.() ?? []).find((w) => w.name === name || w.id === name)?.id ?? (computers.nameOf(name) ? name : undefined))), { isOf, nameOf: keepOwnerName });
+  registerKeepTools(mcp, keeps, () => actingPersona() ?? persona.id, (name) => (name === "local" || name === computers.homeName() ? "local" : ((computers.workers?.() ?? []).find((w) => w.name === name || w.id === name)?.id ?? (computers.nameOf(name) ? name : undefined))), {
+    isOf,
+    nameOf: keepOwnerName,
+    // D837: 以后 {name} 交来的都接 / Whatever {name} hands it (one rule per teammate + Auto).
+    takesFrom: {
+      list: (keepId) => teamHandsRef?.rulesOf(keepId) ?? [],
+      add: (keepId, chat, who) => teamHandsRef?.addRule(keepId, chat, who) ?? { error: "not available here." },
+      remove: (keepId, id) => teamHandsRef?.removeRule(keepId, id) ?? false,
+    },
+  });
   // D407: an app given to a task (or taken back) changes what its Ongoing card opens.
   apps.onChange((c) => void (c.kind === "give" && setTimeout(() => ws.ongoingChanged(), 0)));
   // D422: an app's state has one truth each. Kept current: the Ongoing card of the task that keeps
@@ -2707,7 +2757,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     partners,
     customFigures,
     removePartner: (id: string) => removeOther(id),
-    core: api, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, standing, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, taskGroups: () => taskGroups, onHandAway, batchMs: opts.batchMs, autofill, keyCopy, ...(browser ? { browser } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
+    core: api, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, standing, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, taskGroups: () => taskGroups, onHandAway, batchMs: opts.batchMs, autofill, keyCopy, teamHands, ...(browser ? { browser } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
   handsets.onChange(() => (devicesView?.changed(), ws.onHandChanged()));
   onHandChanged = ws.onHandChanged;
   wsUp = true;
@@ -3947,6 +3997,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     marks,
     redo,
     changes,
+    teamHands,
     updates,
     release,
     agents,

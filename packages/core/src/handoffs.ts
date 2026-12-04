@@ -21,7 +21,7 @@ export interface Handoffs {
   ofTask(taskId: string): HandoffBody | undefined;
   ofHelper(helperId: string): HandoffBody[];
   /** A local door handed work to a helper: writes the record and (when it is new) the arrival that wakes it. */
-  giveLocal(a: { helper: Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string }): { handoff: HandoffBody; created: boolean; message?: LogEvent<"bridge_msg"> };
+  giveLocal(a: { helper: Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread. */ fromChat?: import("@ducter/protocol").HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: LogEvent<"bridge_msg"> };
   /** Bridge mail to a helper, already logged as bridge_msg: records it as work or merges it. */
   givenAgent(a: { body: Bodies["bridge_msg"]; at: string; persona?: string }): HandoffBody | undefined;
   /** A helper's task took the record one of its messages is the arrival of. */
@@ -54,6 +54,9 @@ export function createHandoffs(o: {
   tellTask?: (taskId: string, text: string) => Promise<boolean>;
   /** The partner's answer into the sender's Space; absent in a home with no partner. */
   tellAgent?: (h: HandoffBody, text: string) => Promise<boolean>;
+  /** D837: a record was taken by one of the receiver's tasks (the fact the teammate's one line
+   *  waits for). The teammate is told 交给 {auto} 了 only here, never before "taken". */
+  onTaken?: (h: HandoffBody) => void;
   /** The language a record's words read as, for the outcome said back to an agent. */
   lang?: () => string;
   /** A task's title, for the sender a view shows. */
@@ -169,7 +172,8 @@ export function createHandoffs(o: {
   };
 
   /** The record a new hand-off joins: the open one under its key, if any. */
-  const sameFrom = (x: HandoffFrom, y: HandoffFrom) => (x.task ? x.task === y.task : !y.task && x.agent === y.agent && (x.space ?? "") === (y.space ?? ""));
+  const sameFrom = (x: HandoffFrom, y: HandoffFrom) =>
+    x.task ? x.task === y.task : !y.task && x.agent === y.agent && (x.space ?? "") === (y.space ?? "") && (x.chat ?? "") === (y.chat ?? "") && (x.who ?? "") === (y.who ?? "");
   const join = (a: { from: HandoffFrom; to: HandoffTo; item: HandoffItem; said: string; ask?: string; messageId?: string; at: string; persona?: string; backfilled?: true }): { handoff: HandoffBody; created: boolean } => {
     // Words with no reference (a follow-up on the work: "只差 /lgtm 了") are the same item as the one
     // open record from this sender to this helper; only a reference makes a second item.
@@ -288,7 +292,13 @@ export function createHandoffs(o: {
       const messageId = `${LOCAL_MSG}${randomUUID()}`;
       const at = a.at ?? iso(o.now());
       const title = a.fromTaskTitle ?? (a.fromTask ? o.taskTitle?.(a.fromTask) : undefined);
-      const from: HandoffFrom = a.fromTask ? { task: a.fromTask, name: a.fromName, ...(title ? { taskTitle: title } : {}) } : { name: a.fromName };
+      // D837: a teammate in a chat-app thread is its own sender: the record's from names the chat
+      // app and the teammate, so the taken line can go back to their thread and the rule's key held.
+      const from: HandoffFrom = a.fromTask
+        ? { task: a.fromTask, name: a.fromName, ...(title ? { taskTitle: title } : {}) }
+        : a.fromChat
+          ? { name: a.fromChat.name, chat: a.fromChat.chat, who: a.fromChat.who, ...(a.fromChat.thread ? { thread: a.fromChat.thread } : {}), ...(a.fromChat.messageId ? { messageId: a.fromChat.messageId } : {}) }
+          : { name: a.fromName };
       const r = join({ from, to: { helper: helper.id, name: helper.name }, item, said: a.text, ...(a.ask ? { ask: a.ask } : {}), messageId, at, ...(a.persona ? { persona: a.persona } : {}) });
       if (!r.created) return { handoff: r.handoff, created: false };
       const message = log.append({
@@ -318,7 +328,11 @@ export function createHandoffs(o: {
       const id = byMessage.get(messageId);
       const h = id ? byId.get(id) : undefined;
       if (!h || h.state === "taken" || HANDOFF_TERMINAL.has(h.state)) return h;
-      return put({ ...h, state: "taken", taskId, at: at ?? iso(o.now()) });
+      // D837: taken is a fact: the teammate is told 交给 {auto} 了 only once one of the Auto's
+      // tasks claimed the record (the rule's whole point), never on the record being made.
+      const next = put({ ...h, state: "taken", taskId, at: at ?? iso(o.now()) });
+      if (h.from.chat) o.onTaken?.(next);
+      return next;
     },
     finish,
     wake(handoffId, at) {
