@@ -36,6 +36,10 @@ type autofillState struct {
 	keyVal  map[string]string
 	keyOnce map[string]bool
 	sentAt  time.Time
+	// D840: a proxy password form's address and password (the password
+	// goes once; editing shows only that one is kept).
+	proxyAddress  string
+	proxyPassword string
 	// missing is the field Save was tapped without (the Mac walk of
 	// 0.0.98: a Save that did nothing, silently), said under the form.
 	missing string
@@ -217,6 +221,7 @@ func (a *App) autofillPanel(c *ui.Context) {
 		})
 	})
 	a.keysGroup(c, f)
+	a.proxiesGroup(c, f) // D840: 出口的密码 / Exit passwords
 	// Batch E: an empty use history is the group's note under its title (D289), no card with an
 	// empty tile column.
 	if len(f.Uses) == 0 {
@@ -358,6 +363,7 @@ func (a *App) clearForm() {
 	s := &a.af
 	s.site, s.user, s.password, s.name, s.number, s.exp = "", "", "", "", "", ""
 	s.keyEnv, s.missing = "", ""
+	s.proxyAddress, s.proxyPassword = "", ""
 	s.details = nil
 }
 
@@ -708,4 +714,99 @@ func afWhy(n int, why string) string {
 		return ""
 	}
 	return why
+}
+
+// ---------- 出口的密码 / Exit passwords (D840) ----------
+
+// proxiesGroup is 出口的密码 / Exit passwords in Settings › 密码和银行卡:
+// the proxies the Ducter browser signs in to, each password kept only here.
+// A row shows the proxy's host:port and user name, never a password.
+func (a *App) proxiesGroup(c *ui.Context, f *protocol.ServerFrame) {
+	s := &a.af
+	a.group(c, "af-proxies", a.L.T("af.proxies"), a.L.T("af.proxies.note"), func() {
+		for _, x := range f.SavedProxies {
+			x := x
+			if s.editing == "proxy:"+x.ID {
+				a.proxyForm(c, &x)
+				continue
+			}
+			a.afRow(c, "proxy:"+x.ID, a.afMonogram(c, "proxy:"+x.ID, x.Host), x.Host+":"+strconv.Itoa(x.Port), x.Username, a.afUsed(x.UsedAt), "", func() { a.proxyEdit(&x) })
+		}
+		if s.editing == "proxy:new" {
+			a.proxyForm(c, nil)
+		} else {
+			help := ""
+			if len(f.SavedProxies) == 0 {
+				help = a.L.T("af.proxy.why")
+			}
+			if a.addRow(c, "proxy", a.L.T("af.proxy.add"), help) { // D289: D273's add row
+				a.proxyEdit(nil)
+			}
+		}
+	})
+}
+
+func (a *App) proxyEdit(x *protocol.ProxyView) {
+	s := &a.af
+	a.clearForm()
+	s.sure, s.sentAt = false, time.Time{}
+	if x == nil {
+		s.editing = "proxy:new"
+		return
+	}
+	s.editing = "proxy:" + x.ID
+	s.proxyAddress = x.Address
+}
+
+// proxyForm adds or changes one Exit password. The address holds the user
+// name, never the password; the password goes once and is never shown
+// again (editing says only that one is kept).
+func (a *App) proxyForm(c *ui.Context, x *protocol.ProxyView) {
+	t := a.T
+	s := &a.af
+	a.sep(c)
+	ui.Column(c.Key("af-proxy-form")).Gap(t.S3).Padding(t.S4, t.S5).Children(func() {
+		a.afInput(c, "proxy-address", a.L.T("af.proxy.address"), &s.proxyAddress, "http://me@proxy.example.com:8080", false)
+		keep := ""
+		if x != nil {
+			keep = a.L.T("af.keep")
+		}
+		a.afInput(c, "proxy-password", a.L.T("af.proxy.password"), &s.proxyPassword, keep, true)
+		uiText(c, a.L.T("af.proxy.note")).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(1.5)
+		ok := strings.TrimSpace(s.proxyAddress) != "" && (x != nil || strings.TrimSpace(s.proxyPassword) != "")
+		need := firstMissing(strings.TrimSpace(s.proxyAddress) == "", "af.proxy.address", x == nil && strings.TrimSpace(s.proxyPassword) == "", "af.proxy.password")
+		if f := a.savedFrame(); f != nil && !s.sentAt.IsZero() && f.Reason != "" {
+			uiText(c, a.L.T("af.err."+f.Reason)+" ("+f.Message+")").FontSize(t.SM).TextColor(t.Failed.Ink)
+		}
+		a.afMissing(c, need)
+		ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
+			if a.button(c, a.L.T("af.save"), btnPrimary, t.ControlSM, t.Surface) {
+				if !ok {
+					s.missing = need // the Mac walk of 0.0.98: never a Save that silently does nothing
+				} else {
+					in := protocol.SavedInput{Kind: "proxy", Address: strings.TrimSpace(s.proxyAddress), Password: s.proxyPassword}
+					if x != nil {
+						in.ID = x.ID
+					}
+					a.send(protocol.SavedPut{T: "saved_put", Item: in})
+					s.sentAt = a.Now()
+				}
+			}
+			if a.button(c, a.L.T("af.cancel"), btnSecondary, t.ControlSM, t.Surface) {
+				s.editing = ""
+				a.clearForm()
+			}
+			ui.Box(c).Grow(1)
+			if x != nil {
+				if s.sure {
+					if a.buttonFor(c, a.L.T("af.remove.go"), x.Host, btnSecondary, t.ControlSM, t.Surface) {
+						a.send(protocol.SavedRemove{T: "saved_remove", ID: x.ID})
+						s.sentAt = a.Now()
+					}
+				} else if a.buttonFor(c, a.L.T("af.remove"), x.Host, btnText, t.ControlSM, t.Surface) {
+					s.sure = true
+				}
+			}
+		})
+	})
 }

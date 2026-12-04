@@ -5,7 +5,7 @@
 // back only as a dot row.
 
 /** What a saved thing is. */
-export type SavedKind = "signin" | "card" | "detail";
+export type SavedKind = "signin" | "card" | "detail" | "proxy";
 
 /** The owner's details (你的资料 / Your details), one field each. */
 export type DetailKey =
@@ -51,7 +51,11 @@ export type SavedInput =
   | { kind: "detail"; values: Partial<Record<DetailKey, string>> }
   // D233: 密钥 / Keys. env: the variable a command reads (DO_TOKEN); a key saved under an env that
   // is already kept replaces that one's value. value: needed to add one; empty on an edit keeps it.
-  | { kind: "key"; id?: string; name: string; env: string; value?: string };
+  | { kind: "key"; id?: string; name: string; env: string; value?: string }
+  // D840: 出口的密码 / an Exit's password, as its proxy's address ("http://me@proxy.example.com:8080";
+  // never the password in it). The address is what the password is kept under. password: needed to
+  // add one; empty on an edit keeps it.
+  | { kind: "proxy"; id?: string; address: string; password?: string };
 
 /** D233: the name a key is used by: an environment variable, upper case. */
 export const KEY_ENV = /^[A-Z_][A-Z0-9_]{0,63}$/;
@@ -102,6 +106,22 @@ export interface SavedView {
   okSites?: string[]; // sites the owner said OK to (a sign-in's first use)
 }
 
+/**
+ * D840: a saved proxy password as clients see it: the proxy's address (never a password) and its
+ * user name. Chrome can't send a socks5 password, so only http and https appear here.
+ */
+export interface ProxyView {
+  id: string;
+  kind: "proxy";
+  handle: string; // "proxy:proxy.example.com:8080"
+  address: string; // "http://me@proxy.example.com:8080"
+  host: string;
+  port: number;
+  username: string;
+  addedAt: string;
+  usedAt?: string;
+}
+
 /** 你的资料 / Your details as clients see them: read fields with their value, fill fields only as kept. */
 export interface DetailView {
   key: DetailKey;
@@ -135,6 +155,8 @@ export interface SavedFrame {
   uses: SavedUse[];
   /** D233: 密钥 / Keys (absent from a home before it). */
   keys?: KeyView[];
+  /** D840: 出口的密码 / Exit passwords (absent from a home before it). */
+  proxies?: ProxyView[];
   /** D233: 让任务向我要密钥 / Let tasks ask me for keys; absent = on. */
   askKeys?: boolean;
   /** Where the secrets are kept, said plainly: keychain (the Mac's), file (a key file on this computer). */

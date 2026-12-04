@@ -93,10 +93,10 @@ type SavedPut struct {
 	Item SavedInput `json:"item"`
 }
 
-// SavedInput is a sign-in, a card or the details. Empty secret fields on
-// an edit keep what is saved.
+// SavedInput is a sign-in, a card, the details, or (D840) a proxy's
+// password. Empty secret fields on an edit keep what is saved.
 type SavedInput struct {
-	Kind     string            `json:"kind"` // signin | card | detail
+	Kind     string            `json:"kind"` // signin | card | detail | key | proxy
 	ID       string            `json:"id,omitempty"`
 	Site     string            `json:"site,omitempty"`
 	Username string            `json:"username,omitempty"`
@@ -106,6 +106,9 @@ type SavedInput struct {
 	ExpMonth int               `json:"expMonth,omitempty"`
 	ExpYear  int               `json:"expYear,omitempty"`
 	Values   map[string]string `json:"values,omitempty"`
+	// D840: a proxy's address ("http://me@proxy.example.com:8080"; never
+	// the password in it). The address is what its password is kept under.
+	Address string `json:"address,omitempty"`
 }
 
 // SavedRemove deletes one (an id, or a detail's key).
@@ -137,6 +140,21 @@ type KeyView struct {
 	// copied from, and when.
 	From string `json:"from,omitempty"`
 	At   string `json:"at,omitempty"`
+}
+
+// ProxyView (D840) is a saved 出口的密码 / Exit password as clients see it:
+// the proxy's address (never a password) and its user name. Chrome can't
+// send a socks5 password, so only http and https appear here.
+type ProxyView struct {
+	ID       string `json:"id"`
+	Kind     string `json:"kind"` // proxy
+	Handle   string `json:"handle"`
+	Address  string `json:"address"` // "http://me@proxy.example.com:8080"
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Username string `json:"username"`
+	AddedAt  string `json:"addedAt"`
+	UsedAt   string `json:"usedAt,omitempty"`
 }
 
 // KeyAsk is {task} 需要一个密钥 / {task} needs a key (D233).

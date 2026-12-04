@@ -1268,6 +1268,7 @@ func (a *App) abilitySpec(c *ui.Context, card string, dv *protocol.DeviceView, a
 				a.infoText(c, a.L.T(about))
 				a.tryRow(c, dv)    // D154: 试一下
 				a.sitesList(c, dv) // D151: the sites signed in to
+				a.exitBlock(c, dv) // D840: 出口 / Exit
 			}
 		}
 	case id == protocol.AbilityWeb && a.webNeedsSetup(dv) && dv.State == protocol.DeviceAwake:

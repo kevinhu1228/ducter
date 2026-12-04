@@ -54,6 +54,8 @@ export interface WorkerHello {
   held?: string[];
   /** D538: what that computer has and has free (its own look), updated on each heartbeat. */
   resources?: import("@ducter/protocol").DeviceResources;
+  /** D840 (issue #433): this computer's Exit, as it stores it (the home fills in the kept password). */
+  exit?: import("@ducter/protocol").ExitView;
   /** D204: its Ducter folder and why it is there (env means DUCTER_FOLDER is set there). */
   folder?: { path: string; why?: "env" | "chosen" | "data" | "default" | "fallback" };
 }
@@ -478,6 +480,11 @@ export function createWorkers(opts: {
         else if (f?.t === "abilities") {
           const entry = live.get(ws.data.device.id);
           if (entry?.hello && Array.isArray(f.abilities)) (entry.hello.abilities = f.abilities), changed();
+        }
+        // D840: its Exit changed (set from its card on the home, kept in its own file there).
+        else if (f?.t === "exit") {
+          const entry = live.get(ws.data.device.id);
+          if (entry?.hello && f.exit && typeof f.exit === "object") (entry.hello.exit = f.exit), changed();
         }
         // D366: Nowledge Mem there changed (installed, signed in, its agents connected).
         else if (f?.t === "mem") {

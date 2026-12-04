@@ -12,6 +12,8 @@ import type { BrowserAbout } from "@ducter/protocol";
 import { profileRoot } from "@ducter/protocol/src/browser-profile.ts";
 import { connectCdp, type CdpConn } from "./cdp.ts";
 import { findChrome, launchChrome, type LaunchOptions, type Launched } from "./chrome.ts";
+import { attachProxyAuth, type ProxyAuth } from "./proxy-auth.ts";
+import { exitProxyKey, type ExitProxy, type ExitSettings } from "@ducter/protocol/src/browser-exit.ts";
 
 export interface TaskBrowser {
   taskId: string;
@@ -86,6 +88,13 @@ export interface HostOptions {
   remote?: boolean;
   /** The page language Chrome asks for (zh-CN or en-US). */
   lang?: () => string;
+  /**
+   * D840: this computer's Exit (its own browser-exit.json), read at each start. Absent: direct,
+   * as before. A change applies at the next start; an idle browser is quit, so it reaches it soon.
+   */
+  exit?: () => ExitSettings;
+  /** D840: a proxy's password as kept in 密码和银行卡 / Passwords & cards, for the browser's launch only. */
+  proxyAuth?: (proxy: ExitProxy) => ProxyAuth | undefined;
 }
 
 export interface BrowserHost {
@@ -169,6 +178,18 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
   async function start(profile: string): Promise<RunningBrowser> {
     const chrome = find();
     if (!chrome) throw new Error("Ducter's browser isn't installed on this device: add Browse the web (上网) in Devices");
+    // D840: the Exit as this computer stores it. The password never goes near the flags: it rides
+    // this closure into the CDP auth handler.
+    const exit = o.exit?.() ?? { mode: "direct" as const };
+    const proxy = exit.mode === "proxy" ? exit.proxy : undefined;
+    let auth: ProxyAuth | undefined;
+    if (proxy) {
+      if (proxy.scheme === "socks5" && proxy.username) throw new Error("Chrome can't send a socks5 proxy's password: use the proxy without a user name, or an http or https proxy");
+      if (proxy.username) {
+        auth = o.proxyAuth?.(proxy);
+        if (!auth) throw new Error(`the Exit's proxy asks for a password and none is kept for ${exitProxyKey(proxy)}: save it in Passwords & cards (密码和银行卡)`);
+      }
+    }
     const dir = join(root, profile);
     mkdirSync(root, { recursive: true, mode: 0o700 });
     const launched = await launch({
@@ -178,6 +199,7 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       lang: o.lang?.() ?? "en-US",
       root: o.root ?? process.getuid?.() === 0,
       ...(o.platform ? { platform: o.platform } : {}),
+      ...(proxy ? { exit: proxy } : {}),
       // One flag per "--…", so a value may hold spaces (--host-resolver-rules=MAP a b).
       extra: ((o.env ?? process.env).DUCTER_CHROME_FLAGS ?? "").trim().split(/\s+(?=--)/).filter(Boolean),
     });
@@ -187,6 +209,7 @@ export function createBrowserHost(o: HostOptions): BrowserHost {
       throw new Error("Ducter's browser started but its DevTools port didn't answer");
     }
     const v = await cdp.send("Browser.getVersion", {}, undefined, 5_000).catch(() => undefined);
+    if (auth) await attachProxyAuth(cdp, auth);
     const b: RunningBrowser = { name: profile, dir, cdp, launched, sessions: new Map(), gen: ++gen };
     if (v?.product) b.product = String(v.product);
     cdp.onClose(() => forget(profile, b));

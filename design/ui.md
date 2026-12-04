@@ -639,6 +639,7 @@ A new control is added to the set (and to this table) before it is used.
 | A row whose whole body is the act (伙伴们's rows: the row opens that partner's edit in place; its stone and words, 正在聊 when it is, and the chevron at the trailing edge; Batch B) | `actRow` (`settings_rows.go`) | `RowAct` (`controls.tsx`) |
 | The one switch alone at a row's right edge, its words the row's own (Memory's head row, D295; 用我的声音打, D296); a bare switch in a pushed page keeps its 44 × 26 box (the finger's 44 square under coarse), never a 56-tall padded row (D644) | `switchControl` inside the row's control | `Switch` |
 | Words someone may edit in place before they go out (a reply already written in a find, D403) | `ui.TextArea` in a sunken well (`findDraft`) | `TextBox` |
+| Several lines that are data, not prose (the sites an Exit lists, D840): a sunken well from `min` to `max` lines, a hairline that becomes the one accent ring while typing, its spoken label the caller's visible one above | `wordsWell` (`components.go`) | `TextBox` |
 | One line of words someone types (a partner's name, what it looks after; D536): 44 tall, a hairline that becomes the one accent ring while typing, never a second focus ring outside it | `lineField` (`components.go`) | `Field` |
 | One part of a path's breadcrumb that steps back there (the folder browser, D457) | the crumbs in `folderBrowser` (`newtaskfind.go`) | `CrumbStep` |
 | A row of a list walked with ↑↓, the keys' row tinted, hover moving it (the folder browser, D457) | `browseRow` (`newtaskfind.go`) | `OptionRow` |

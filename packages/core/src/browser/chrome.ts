@@ -12,6 +12,7 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { whichNow } from "@ducter/protocol/src/which.ts";
+import { exitFlags, type ExitProxy } from "@ducter/protocol/src/browser-exit.ts";
 
 type Env = Record<string, string | undefined>;
 export type Exec = (argv: string[], opts?: { timeoutMs?: number; env?: Record<string, string>; signal?: AbortSignal }) => Promise<{ code: number; out: string }>;
@@ -307,6 +308,12 @@ export interface LaunchOptions {
   platform?: string;
   /** Show a window (debugging on a Mac); default headless. */
   headed?: boolean;
+  /**
+   * D840: this computer's Exit, as stored on it: a proxy for every site (`--proxy-server`) or
+   * only the listed ones (a `data:` PAC), plus the WebRTC policy. Never a password: a proxy
+   * password is answered over CDP (proxy-auth.ts), never a flag.
+   */
+  exit?: ExitProxy;
   /** More flags (DUCTER_CHROME_FLAGS: demos and tests, e.g. --host-resolver-rules). */
   extra?: string[];
 }
@@ -331,6 +338,8 @@ export function chromeArgs(o: LaunchOptions): string[] {
     ...((o.platform ?? process.platform) === "darwin" ? ["--use-mock-keychain"] : []),
     // Chrome refuses to run as root with its sandbox; Ducter run as a normal user keeps it.
     ...(o.root ? ["--no-sandbox"] : []),
+    // D840: the Exit, before the test hook, so DUCTER_CHROME_FLAGS still wins in a demo.
+    ...(o.exit ? exitFlags(o.exit) : []),
     ...(o.extra ?? []),
     "about:blank",
   ];

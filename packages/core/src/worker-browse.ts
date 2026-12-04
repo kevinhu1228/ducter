@@ -12,6 +12,8 @@ import { findChrome, installChrome, type InstallResult } from "./browser/chrome.
 import type { BrowserSetup } from "./browser/index.ts";
 import { workerBrowserOps } from "./browser/remote.ts";
 import { readAbilitySettings } from "@ducter/protocol/src/abilities.ts";
+import { checkExit, exitInputOf, exitView, type ExitProblem, type ExitView } from "@ducter/protocol/src/browser-exit.ts";
+import { exitProxyOf, readExitSettings, writeExitSettings } from "@ducter/protocol/src/browser-exit-file.ts";
 import { computerAbilityOf } from "./computer/ability.ts";
 import { defaultPermsProbe, localCuaCall, openGrantGuide, type CuaCall, type PermsProbe } from "./computer/driver.ts";
 import { blockedMacApp } from "./computer/gate.ts";
@@ -24,6 +26,8 @@ const COMPUTER_TOOLS = new Set(["list_apps", "list_windows", "get_window_state",
 export interface WorkerBrowse {
   /** 上网 here, now (probes again each time). */
   abilities(): Promise<DeviceAbility[]>;
+  /** D840: this computer's Exit, as it stores it (the home fills in whether its password is kept). */
+  exit(): ExitView;
   alwaysOn(kind: DeviceKind): boolean;
   /** The runner's browser options on this worker (Ducter's own browser, when it is the one). */
   ducter: DucterBrowserPort;
@@ -89,8 +93,15 @@ export function createWorkerBrowse(o: {
       void tell().catch(() => {});
     }, 1000);
   });
+  /** D840: the worker's own Exit view (passwordKept is the home's to fill: the password lives there). */
+  const exitNow = (): ExitView => {
+    const e = readExitSettings(o.dataDir);
+    return exitView(e, false);
+  };
+  const tellExit = () => o.send({ t: "exit", exit: exitNow() });
   return {
     abilities,
+    exit: exitNow,
     alwaysOn: alwaysOnKind,
     ducter: {
       async status() {
@@ -105,6 +116,21 @@ export function createWorkerBrowse(o: {
     ops: {
       ...remote.ops,
       ...(phoneOps?.ops ?? {}),
+      // D840: the home sets this computer's Exit; this computer checks it and keeps its own file.
+      async exitSet(a: { exit?: unknown }) {
+        // Never trust the wire: the setting is checked again here, then kept in this computer's own file.
+        const raw = (a.exit ?? {}) as { mode?: unknown; proxy?: unknown };
+        if (raw.mode === "proxy" && !exitProxyOf(raw.proxy)) return { ok: false, problem: "bad_address" satisfies ExitProblem };
+        const settings = raw.mode === "proxy" ? { mode: "proxy" as const, proxy: exitProxyOf(raw.proxy)! } : { mode: "direct" as const };
+        const checked = checkExit(exitInputOf(settings));
+        if (!checked.ok) return { ok: false, problem: checked.problem satisfies ExitProblem };
+        writeExitSettings(o.dataDir, checked.exit);
+        tellExit();
+        return { ok: true, exit: exitNow() };
+      },
+      async exitGet() {
+        return { exit: exitNow() };
+      },
       // D235: one cua-driver tool for a task of the home's, only while 用电脑 is on here.
       async computer_call(a: { tool?: unknown; args?: unknown }) {
         const tool = String(a.tool ?? "");

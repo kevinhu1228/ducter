@@ -8,7 +8,7 @@ import { PhoneBlock, PhoneInfo, startInstall } from "./phone-use.tsx";
 import { ComputerBlock, ComputerInfo } from "./computer-use.tsx";
 import { Guard, HandsetBody, HandsetChip } from "./handset.tsx";
 import { updatingWords } from "./agent-progress.ts";
-import type { DeviceHarness, DeviceUpdate, DeviceVia, DeviceView, ReachWay } from "@ducter/protocol";
+import type { DeviceHarness, DeviceUpdate, DeviceVia, DeviceView, ExitView, ReachWay } from "@ducter/protocol";
 import { inApp } from "./native.ts";
 import { AppUpdateRow, androidAppVersion } from "./app-update.tsx";
 import { clientShape, computerKey, computerName, moreAccounts, TRY_LIVE } from "@ducter/protocol";
@@ -17,7 +17,7 @@ import { tidySize } from "@ducter/protocol/src/tidy.ts";
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
-import { AddRow, BackRow, Btn, Chip, LinkBtn, CoinButton, DangerButton, Facts, Fold, ListRow, MoreButton, RenameTitle, SocketButton, Toggle } from "./controls.tsx";
+import { AddRow, BackRow, Btn, Chip, LinkBtn, CoinButton, DangerButton, Facts, Field, Fold, ListRow, MoreButton, RenameTitle, Seg, SocketButton, TextBox, Toggle, TextLink } from "./controls.tsx";
 import { Coin } from "./coin.tsx";
 import { noBrain } from "./partner-story.tsx";
 import { AboutComputer } from "./about-computer.tsx";
@@ -696,6 +696,7 @@ function Chips({ dv, go }: { dv: DeviceView; go: (id: string) => void }) {
           {elsewhere(info) ? t(`ability.${info}.elsewhere`, elsewhere(info)!.name) : t(about(info))}
           {info === "call" && <div class="small sub">{t(look("call") === "fail" ? "ability.call.signed_out" : "ability.call.where")}</div>}
           {info === "web" && web?.where === "ducter" && web.state === "on" && !web.setup && <Sites dv={dv} />}
+          {info === "web" && <ExitBlock dv={dv} />}
           {info === "phone" && !elsewhere(info) && look(info) !== "later" && <PhoneInfo dv={dv} />}
           {info === "computer" && !elsewhere(info) && <ComputerInfo dv={dv} />}
           {info === "remote" && dv.home && <AnywhereInfo dv={dv} />}
@@ -761,6 +762,97 @@ function Sites({ dv }: { dv: DeviceView }) {
           <Btn kind="text" size="sm" label={t("sites.clear")} onClick={() => setClearing(true)} />
         ))}
       <ChromeSites />
+    </div>
+  );
+}
+
+/**
+ * D840 (issue #433): 出口 / Exit, under 上网 / Browse's ⓘ. Direct (the default) or through a
+ * proxy, for every site or only the listed ones. The setting is this computer's own (its
+ * browser-exit.json), read at each start of its Chrome; a change says 下次打开时生效 while it is
+ * running. A proxy's password is never here: it lives in 密码和银行卡 / Passwords & cards.
+ */
+function ExitBlock({ dv }: { dv: DeviceView }) {
+  const web = dv.abilities.find((a) => a.id === "web");
+  const mine = A.exit && (A.exit.device ?? "local") === dv.id ? A.exit : undefined;
+  const view: ExitView | undefined = mine?.exit ?? dv.exit;
+  const [mode, setMode] = useState<"direct" | "proxy">(view?.mode === "proxy" ? "proxy" : "direct");
+  const [address, setAddress] = useState(view?.proxy?.address ?? "");
+  const [scope, setScope] = useState<"listed" | "all">(view?.proxy?.scope === "all" ? "all" : "listed");
+  const [sites, setSites] = useState((view?.proxy?.sites ?? []).join("\n"));
+  // Ask each time this card opens: the answer also says whether its browser is running now.
+  useEffect(() => {
+    A.send({ t: "browser_exit", device: dv.id });
+  }, [dv.id]);
+  // The computer's own setting as it stands: a save's answer (or someone else's change) reseeds the form.
+  const seed = view ? `${view.mode}\u0000${view.proxy?.address ?? ""}\u0000${view.proxy?.scope ?? ""}\u0000${(view.proxy?.sites ?? []).join(",")}` : "";
+  useEffect(() => {
+    if (!view) return;
+    setMode(view.mode === "proxy" ? "proxy" : "direct");
+    setAddress(view.proxy?.address ?? "");
+    setScope(view.proxy?.scope === "all" ? "all" : "listed");
+    setSites((view.proxy?.sites ?? []).join("\n"));
+  }, [seed]);
+  if (web?.where !== "ducter" || web.state !== "on" || web.setup) return null;
+  // The Mac's browser is started by cua-driver, which takes no flags: said plainly, never a dead end.
+  if ((dv.platform ?? "").startsWith("darwin")) return <div class="small sub exit-block">{t("exit.later")}</div>;
+  const answer = mine && typeof mine.ok === "boolean" ? mine : undefined;
+  const shown = view?.proxy;
+  const same = mode === (view?.mode ?? "direct") && (mode === "direct" || (address === (shown?.address ?? "") && scope === (shown?.scope ?? "listed") && sites === (shown?.sites ?? []).join("\n")));
+  const canSave = mode === "proxy" ? !!address.trim() && !same : view?.mode === "proxy";
+  const hasUser = address.includes("@");
+  const kept = hasUser && !!shown?.passwordKept && shown.address === address.trim();
+  const running = view?.running;
+  return (
+    <div class="dev-web exit-block">
+      <div class="dev-sub">{t("exit.title")}</div>
+      <div class="small">{t("exit.about")}</div>
+      <Seg
+        label={t("exit.title")}
+        value={mode}
+        options={[
+          { v: "direct", label: t("exit.direct") },
+          { v: "proxy", label: t("exit.proxy") },
+        ]}
+        onPick={(v) => setMode(v)}
+      />
+      {mode === "proxy" && (
+        <>
+          <div class="small">{t("exit.address")}</div>
+          <Field value={address} label={t("exit.address")} placeholder={t("exit.address.ph")} onInput={setAddress} />
+          <Seg
+            label={t("exit.scope")}
+            value={scope}
+            options={[
+              { v: "listed", label: t("exit.scope.listed") },
+              { v: "all", label: t("exit.scope.all") },
+            ]}
+            onPick={(v) => setScope(v)}
+          />
+          {scope === "listed" ? (
+            <>
+              <div class="small">{t("exit.sites")}</div>
+              <TextBox value={sites} label={t("exit.sites")} class="exit-sites" onInput={setSites} />
+              <div class="small sub">{t("exit.sites.note")}</div>
+            </>
+          ) : (
+            <div class="small sub">{t("exit.scope.all.note")}</div>
+          )}
+          {hasUser && (
+            <div class="small sub">
+              {kept ? t("exit.password.kept") : t("exit.password.need")}{" "}
+              <TextLink label={t("exit.password.open")} onClick={() => A.openSettings("autofill")} />
+            </div>
+          )}
+        </>
+      )}
+      <div class="acts">
+        <Btn kind="primary" size="sm" label={t("exit.save")} disabled={!canSave} onClick={() => A.send({ t: "browser_exit", device: dv.id, exit: { mode, ...(mode === "proxy" ? { address: address.trim(), scope, sites: sites.split(/\s+/).filter(Boolean) } : {}) } })} />
+      </div>
+      {running && <div class="small sub">{t("exit.next")}</div>}
+      {answer?.ok === true && <div class="small ok" role="status">{t("exit.saved")}</div>}
+      {answer?.ok === false && <div class="small warn" role="alert">{t(`exit.why.${answer.problem ?? "failed"}`)}</div>}
+      <div class="small sub">{t("exit.stays")}</div>
     </div>
   );
 }

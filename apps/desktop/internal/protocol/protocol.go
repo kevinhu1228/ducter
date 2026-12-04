@@ -3378,6 +3378,10 @@ const (
 )
 
 type DeviceView struct {
+	// Exit (D840, issue #433): 出口 / Exit on this computer, read from that
+	// computer's own setting (never another's): direct, or a proxy for every
+	// site or only the listed ones. Absent from an older Ducter.
+	Exit      *ExitView       `json:"exit,omitempty"`
 	ID        string          `json:"id"` // "local" for the machine Ducter runs on
 	Name      string          `json:"name"`
 	Kind      string          `json:"kind"` // laptop | mini | server | phone
@@ -4045,6 +4049,12 @@ type ServerFrame struct {
 	Licenses []PhoneLicense `json:"licenses,omitempty"`
 	Ready    bool           `json:"ready,omitempty"`
 	Sites    []SiteView     `json:"sites,omitempty"`
+	// D840 (issue #433): browser_exit: 出口 / Exit as it stands on that
+	// computer (Device says which; "" = the home), or why a change was
+	// refused (Problem, a code the client words from the glossary). OK=true
+	// after a save that went through; a mere read carries neither.
+	Exit    *ExitView `json:"exit,omitempty"`
+	Problem string    `json:"problem,omitempty"`
 	// D154: live (open) says which browser it is.
 	Browser *BrowserAbout `json:"browser,omitempty"`
 	// D190: live (open) and live_turn: whose turn (agent | you) and whether
@@ -4067,6 +4077,8 @@ type ServerFrame struct {
 	// D233: 密钥 / Keys, and 让任务向我要密钥 (nil = on).
 	SavedKeys []KeyView `json:"keys,omitempty"`
 	AskKeys   *bool     `json:"askKeys,omitempty"`
+	// D840: 出口的密码 / Exit passwords (absent from a home before it).
+	SavedProxies []ProxyView `json:"proxies,omitempty"`
 	// D539: kept_keys answers for Device (OK, Why, the names in SavedKeys);
 	// Removed names the one just removed.
 	Removed string `json:"removed,omitempty"`
@@ -4348,6 +4360,77 @@ type BrowserSitesReq struct {
 	Site string `json:"site,omitempty"`
 }
 
+// ---------- 出口 / Exit (D840, issue #433) ----------
+
+// ExitScheme is the proxy schemes Chrome takes: http, https or socks5
+// (socks5 can't carry a password). The mirror of packages/protocol/src/browser-exit.ts.
+type ExitScheme string
+
+const (
+	ExitModeDirect = "direct"
+	ExitModeProxy  = "proxy"
+	ExitScopeAll   = "all"
+	ExitScopeList  = "listed"
+)
+
+// ExitProxyView is one computer's proxy as a client sees it: the address
+// as saved without a password, its host and port, the user name that rides
+// in the address, what scope it covers, and whether a password for it is
+// kept in 密码和银行卡 / Passwords & cards. A password is never here.
+type ExitProxyView struct {
+	Scheme       string   `json:"scheme"` // http | https | socks5
+	Address      string   `json:"address"`
+	Host         string   `json:"host"`
+	Port         int      `json:"port"`
+	Username     string   `json:"username,omitempty"`
+	Scope        string   `json:"scope"` // all | listed
+	Sites        []string `json:"sites"`
+	PasswordKept bool     `json:"passwordKept"`
+}
+
+// ExitView is the Exit setting as a client sees it on a computer's card:
+// no password, only whether one is kept. Running: the browser on that
+// computer is running now, so a change applies the next time it opens.
+type ExitView struct {
+	Mode    string         `json:"mode"` // direct | proxy
+	Proxy   *ExitProxyView `json:"proxy,omitempty"`
+	Running bool           `json:"running,omitempty"`
+}
+
+// ExitInput is what a client sends to set the Exit on one computer.
+// Address may hold a user name, never a password.
+type ExitInput struct {
+	Mode    string   `json:"mode"` // direct | proxy
+	Address string   `json:"address,omitempty"`
+	Scope   string   `json:"scope,omitempty"` // all | listed
+	Sites   []string `json:"sites,omitempty"`
+}
+
+// ExitProblem is why an Exit can't be what was asked, in words the client
+// picks from the glossary; never the raw reason.
+type ExitProblem string
+
+const (
+	ExitBadAddress     ExitProblem = "bad_address"
+	ExitPasswordInAddr ExitProblem = "password_in_address"
+	ExitSocks5Password ExitProblem = "socks5_password"
+	ExitNoSites        ExitProblem = "no_sites"
+	ExitTooManySites   ExitProblem = "too_many_sites"
+	ExitWorkerOffline  ExitProblem = "worker_offline"
+	ExitWorkerOld      ExitProblem = "worker_old"
+	ExitNotBrowse      ExitProblem = "not_browse"
+)
+
+// BrowserExitReq asks for, or sets, 出口 / Exit on one computer (D840):
+// that computer's own setting, never another computer's. Without Exit: the
+// setting as it stands there. Answered to the same socket with a
+// browser_exit frame.
+type BrowserExitReq struct {
+	T      string     `json:"t"` // browser_exit
+	Device string     `json:"device,omitempty"`
+	Exit   *ExitInput `json:"exit,omitempty"`
+}
+
 // PartnerActivity is the step of a partner turn the user waits on (D104):
 // thinking | recalling | checking_task | opening_task | messaging_task |
 // planning | looking. Clients word it; tool names never reach them.
@@ -4432,7 +4515,7 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		"folder_change_result",
 		// D627: the move answers; only the CLI asks, the app decodes them so none is dropped.
 		"move_freeze_result", "move_status_result", "move_unfreeze_result",
-		"first_screen", "folder_changes", "close_result", "live", "live_frame", "live_turn", "live_doing", "phone_terms", "phone_install_result", "phone_erase_result", "phone_view", "phone_frame", "phone_doing", "browser_sites", "browser_check", "connection_reads", "proactive_day", "media_keys", "saved", "kept_keys", "phone_did",
+		"first_screen", "folder_changes", "close_result", "live", "live_frame", "live_turn", "live_doing", "phone_terms", "phone_install_result", "phone_erase_result", "phone_view", "phone_frame", "phone_doing", "browser_sites", "browser_exit", "browser_check", "connection_reads", "proactive_day", "media_keys", "saved", "kept_keys", "phone_did",
 		"connection_signin", "phone_voice_result", "own_phone_result", "wb", "file_open", "channels", "channel_result",
 		"handset_dial_result", "ways", "pong", "key_add_result", "partners", "task_index", "pins", "keep_result", "partner_peek":
 	case "past_result", "past_marked", "outside_adopted", "outside_hidden":

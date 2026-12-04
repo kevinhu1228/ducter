@@ -502,6 +502,8 @@ class AppState {
   folderFocus?: string;
   /** D151: the signed-in sites of Ducter's browser on the home, once asked for. */
   sites?: Extract<ServerFrame, { t: "browser_sites" }>;
+  /** D840 (issue #433): 出口 / Exit on the computer whose card is open: its setting, or the answer to a change. */
+  exit?: Extract<ServerFrame, { t: "browser_exit" }>;
   /** D191: 密码和银行卡 / Passwords & cards (D336; Autofill in code) (names, last four, where used; never a secret). */
   saved?: Extract<ServerFrame, { t: "saved" }>;
   /** D539: Ducter 存着的密钥 / Keys Ducter keeps, per computer (names only), as each last answered. */
@@ -1186,6 +1188,8 @@ class AppState {
       if (f.ok === false && f.message) this.toast(f.message);
       return void ((this.sites = f), this.changed());
     }
+    // D840: the Exit on one computer's card, as that computer stores it (or why a change was refused).
+    if (f.t === "browser_exit") return void ((this.exit = f), this.changed());
     if (f.t === "kept_keys") return void (this.keptKeys.set(f.device, f), this.changed());
     if (f.t === "saved") {
       this.saved = f;

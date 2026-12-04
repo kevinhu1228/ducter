@@ -2353,3 +2353,42 @@ one sign-in; the task carries on on the other account and says so once.
   (`agentAddRow`, `AddRow flush`): its ＋ centres on the account row's coin and its title starts on
   that row's name, held within 1px by `TestSecondAccountOfferGeometry` and
   `second-account-geometry.test.ts`. **Left:** workers have no other accounts yet.
+
+## 出口 / Exit on a computer's card (D840, issue #433)
+
+Under **上网 / Browse**'s ⓘ, after **Signed-in sites** and **Straight to your Chrome**, on every
+computer whose Browse is Ducter's own browser and on (a Linux home, a worker that browses with
+Ducter's own browser): one block, all shared controls, one left edge, a hairline rule above it
+(the `dev-web` column as the sites list's).
+
+- **The choice:** a segmented **直接 / Direct** · **走代理 / Through a proxy** (Direct the default,
+  as it was). Through a proxy, in order: **代理地址 / Proxy address** (the shared one-line field,
+  `http`, `https` or `socks5`; a user name may ride in it, `http://me@proxy.example.com:8080`),
+  a segmented **只走这些网站 / Only these sites** · **所有网站 / All sites**,
+  and for **Only these sites** the words box **这些网站 / Sites** (one domain per line,
+  `github.com`; subdomains count) with one line under it; for **All sites**, one line saying every
+  site goes through it. Then one **保存 / Save**.
+- **The password is never here.** When the address carries a user name, one small line: its
+  password is kept (**它的密码已经存在密码和银行卡里。 / Its password is kept in Passwords & cards.**)
+  or it needs one (**它要密码：在密码和银行卡里加上。**), with the quiet **打开密码和银行卡 /
+  Open Passwords & cards** that opens that pane. The password itself is typed only in 密码和银行卡,
+  where the group **出口的密码 / Exit passwords** (after 密钥 / Keys) keeps one row per proxy
+  (address, user name, last used) with add, edit (an empty password field keeps it) and Remove —
+  the same forms as the other saved things, never showing a value.
+- **Answers and states:** saved (**好了。 / Saved.**); a refusal in the failed ink with its own
+  words (a socks5 proxy with a password — Chrome can't send it; a password written in the address;
+  an empty or over-50 site list; a computer not connected; a Ducter too old there); while the
+  browser runs, one quiet line **浏览器开着，下次打开时生效。 / The browser is open, so this applies
+  the next time it opens.**; always one quiet line **这个设置只存在这台电脑上。 / This setting stays
+  on this computer.** On a Mac (cua-driver starts that browser and takes no flags) the whole block
+  is one line instead: **Mac 自己的浏览器以后支持出口。 / The Mac's own browser gets an Exit later.**
+  Nothing shows while Browse works in the person's own Chrome, is off, or is installing.
+- **How it is asked:** the block asks the home when it opens (`browser_exit`, at most once a
+  minute as the sites list); the answer carries the computer's own setting (a worker's, from that
+  worker), whether a password is kept, and whether its browser is running. A save sends
+  `browser_exit` with the whole choice; the setting is written on that computer only (a worker's
+  own Ducter writes its own file, through its socket).
+
+Shots: `.shots/d840/{web,mac}` — zh and en, light and dark, web 390 and 1180, Mac 1000 and 1400:
+direct, through a proxy with the recommended scope, all sites, saved, each refusal, the
+next-time line, the Mac's one line, and Passwords & cards' Exit passwords with one row and empty.

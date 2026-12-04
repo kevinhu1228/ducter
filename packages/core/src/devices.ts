@@ -10,6 +10,7 @@ import QRCode from "qrcode";
 import type { AnywhereCtl } from "./anywhere.ts";
 import { accountKey, deviceHarness, sameComputer, type AbilityId, type ClientShape, type AgentHow, type AbilityReason, type DeviceAbility, type DeviceHarness, type DeviceKind, type DeviceView, type Reach, type ServerFrame } from "@ducter/protocol";
 import { readAbilitySettings, writeAbilitySettings } from "@ducter/protocol/src/abilities.ts";
+import type { ExitView } from "@ducter/protocol/src/browser-exit.ts";
 import { claudeInChromeConnected, codexNative } from "@ducter/protocol/src/native-browser.ts";
 import { deviceForm, type DeviceAuth } from "./auth.ts";
 import type { Workers } from "./workers.ts";
@@ -115,6 +116,8 @@ export interface DevicesOptions {
   computer?: { ability(): Promise<DeviceAbility>; refresh(): void };
   /** D238: 用这台手机 / Use this phone on each Android phone's card (handset/index.ts). */
   handsets?: Pick<import("./handset/index.ts").Handsets, "view" | "onChange">;
+  /** D840: that computer's own Exit (出口), for its card under 上网. */
+  exitOf?: (device: string) => ExitView | undefined;
 }
 
 /**
@@ -447,6 +450,7 @@ export function createDevicesView(o: DevicesOptions): DevicesView {
       ...((t) => (t?.count ? { tidied: t } : {}))(o.tidied?.("local")),
       ...((r) => (r ? { resources: r } : {}))(o.resources?.()),
       ...((f) => (f ? { folder: f } : {}))(o.folderOf?.("local")),
+      ...((e) => (e ? { exit: e } : {}))(o.exitOf?.("local")),
     };
     const up = o.updates?.();
     const homeUpdate = o.self ? up?.view("local", o.self.version, o.self.how) : undefined;
@@ -518,6 +522,7 @@ export function createDevicesView(o: DevicesOptions): DevicesView {
           // D204: its Ducter folder: the home's chosen path when it has one, else what the worker
           // said in its hello. DUCTER_FOLDER there always wins (why env).
           ...((f) => (f ? { folder: f } : {}))(hello?.folder?.why === "env" ? hello.folder : (o.folderOf?.(d.id) ?? hello?.folder)),
+          ...((e) => (e ? { exit: e } : {}))(o.exitOf?.(d.id)),
         } satisfies DeviceView;
       });
     const devices = [home, ...workers];

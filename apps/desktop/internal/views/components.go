@@ -1616,6 +1616,20 @@ func (a *App) lineFieldW(c *ui.Context, key, label string, v *string, placeholde
 	return in
 }
 
+// wordsWell is the shared multi-line words box (D840; the web's TextBox):
+// a sunken well from `min` to `max` lines, a hairline that becomes the one
+// accent ring while typing in it. Its label is spoken (D536's field); the
+// caller draws the visible label above it.
+func (a *App) wordsWell(c *ui.Context, key, label string, v *string, placeholder string, min, max int) ui.Element {
+	t := a.T
+	in := ui.TextArea(c.Key("words:"+key), v).Lines(min, max).Placeholder(placeholder).Label(label).
+		FontSize(t.MD).LineHeight(a.leading(1.5)).Padding(t.S2+2, t.S3).Radius(t.RadiusSM).Background(t.Sunken).Border(1, t.LineSoft)
+	if in.Focused() {
+		in.Border(2, t.Accent)
+	}
+	return in
+}
+
 // ---------- the ask cards' kind marks (D642) ----------
 
 // kindMark is one drawn mark per kind of Go card: the same 20-grid family as Done for you's

@@ -680,6 +680,11 @@ type Store struct {
 	Live         *LiveView
 	LiveClosed   *protocol.ServerFrame
 	BrowserSites *protocol.ServerFrame
+	// BrowserExit (D840) is the last browser_exit answer: 出口 / Exit as it
+	// stands on the device it names (Device "", the home), or why a save
+	// was refused (Problem). The Exit block reads it only when its Device
+	// is the card's own.
+	BrowserExit *protocol.ServerFrame
 	// Phone is Ducter's phone (D217): its live view, install sheet and results.
 	Phone PhoneState
 	// Saved is 设置 › 密码和银行卡 / Passwords & cards (D191): names, last four, where used; never a secret.
@@ -1029,6 +1034,9 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 	case "browser_sites":
 		fc := f
 		s.BrowserSites = &fc
+	case "browser_exit": // D840
+		fc := f
+		s.BrowserExit = &fc
 	case "pair_code":
 		fc := f
 		s.PairCode = &fc

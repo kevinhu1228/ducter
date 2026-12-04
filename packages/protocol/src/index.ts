@@ -20,6 +20,8 @@ export * from "./device-signin.ts";
 export * from "./key-copy.ts";
 import type { CopyKeyAsk } from "./key-copy.ts";
 import type { FillAsk, KeyAsk, PayAsk, SavedFrame, SavedInput } from "./saved.ts";
+export * from "./browser-exit.ts";
+import type { ExitInput, ExitProblem, ExitView } from "./browser-exit.ts";
 export * from "./phone.ts";
 export * from "./media.ts";
 export * from "./page-view.ts";
@@ -2348,6 +2350,10 @@ export type ClientFrame =
   | { t: "live_point"; id: string; x: number; y: number; pin: string }
   // D151, 已登录的网站 / Signed-in sites in Ducter's browser: answered with a browser_sites frame.
   | { t: "browser_sites" }
+  // D840 (issue #433): 出口 / Exit on one computer's card, under 上网 / Browse. Without exit: the
+  // setting as it stands there. With exit: set it there (that computer's own file; never another
+  // computer's). Answered with a browser_exit frame.
+  | { t: "browser_exit"; device?: string; exit?: ExitInput }
   // D217: 用手机 / Use a phone (phone-use.ts).
   | PhoneClientFrame
   // D235: 用电脑 / Use the computer (computer-use.ts).
@@ -2750,6 +2756,9 @@ export type ServerFrame =
   | { t: "live_point"; id: string; pin: string; point?: import("./app-point.ts").AppPoint; box?: { x: number; y: number; w: number; h: number }; message?: string }
   // ready: Ducter's browser is installed here; sites: the ones signed in through a live view.
   | { t: "browser_sites"; ready: boolean; sites: SiteView[]; ok?: boolean; message?: string }
+  // D840: 出口 / Exit as it stands on that computer (running: a change waits for its next start),
+  // or why a change was refused (problem: a code the client words from the glossary).
+  | { t: "browser_exit"; device?: string; exit?: ExitView; ok?: boolean; problem?: ExitProblem; running?: boolean }
   | ({ t: "browser_check" } & BrowserCheck)
   | SavedFrame
   | PhoneServerFrame
@@ -3263,6 +3272,11 @@ export interface DeviceAbility {
 }
 
 export interface DeviceView {
+  /**
+   * D840: 出口 / Exit on this computer, read from that computer's own setting (never another's):
+   * direct, or a proxy for every site or only the listed ones. Absent from an older Ducter.
+   */
+  exit?: ExitView;
   id: string; // "local" for the machine Ducter runs on; else the paired device id
   name: string;
   kind: DeviceKind;
