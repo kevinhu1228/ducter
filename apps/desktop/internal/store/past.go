@@ -21,6 +21,8 @@ type PastState struct {
 	// PaletteID), kept apart from the place's so neither overwrites the other.
 	Palette     *protocol.PastFrame
 	PaletteMade *protocol.MadeFrame
+	// D838: the conversation find's answer to the palette's words, kept with them.
+	PaletteConv *protocol.ConvFindFrame
 	// Steps is each task's last past_steps_result, by task id.
 	Steps map[string]*protocol.PastStepsFrame
 	// Forked is the last past_forked.

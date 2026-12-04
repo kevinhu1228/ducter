@@ -2268,9 +2268,11 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       system's selection), Select text's sheet selects with the system's handles, Copy works over
       the home's plain http in both web views (the hidden-field fallback). Shots so far are
       Chromium with an iPhone UA and synthetic pointer events. Trigger: the next iOS/Android build.
-- [ ] **Find in the conversation** (⌘F on the Mac and the wide web, a magnifier in the phone's
-      header): matches in the loaded conversation, older ones through the home (the Log, and Mem's
-      recall for the gist). Trigger: the author or a user scrolling for something said last week.
+- [x] **Find in the conversation** (⌘F on the Mac and the wide web, a magnifier in the phone's
+      header): done as D838 (#437): the Log's search over the conversation streams (the words
+      either side said, task cards and reports shown), newest first 30 a page, the all-partners
+      switch, the ⌘K group, and open-at-seq. Left there: finding inside an opened task (its own
+      find), by meaning, and a live home with a real long Log.
 - [x] **Dynamic Type on the phone:** the web client sets its sizes in px; follow iOS's text size
       in the iPhone app. Done as D447: the app sets the page's text-size-adjust from the system's
       size (100–135%). D452 finished it: the type scale is in rem and the app sets the root from
@@ -2283,9 +2285,9 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       finished on the Mac would need the home to keep it. Trigger: asked for.
 - [x] **Older messages:** done as D509 (pages of 300 events as the reader nears the top, the
       place kept, a quiet line while one is on its way).
-- [ ] **A reply's imprint further back than what is held** (D236's toast "further back than this
-      screen goes"): page back to the original and land on it. Trigger: asked for, or the toast is
-      seen in use.
+- [x] **A reply's imprint further back than what is held** (D236's toast "further back than this
+      screen goes"): done as D838: the imprint uses the one open-at-seq path, pages back to the
+      original and lands on it.
 - [ ] **Older messages on a real iPhone and Android:** D509 was driven in WebKit and Chromium at
       phone width; a flick with momentum on a device (iOS's rubber band at the top) is not yet seen.
       Trigger: the next device pass.

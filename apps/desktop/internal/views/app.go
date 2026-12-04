@@ -543,11 +543,13 @@ type App struct {
 	infoTask   string
 	ctune      composerTuneState // D354: the model and effort chips under the task's composer
 	infoCopied time.Time
-	past       pastState // D285: 做过的事 / Past tasks (past.go)
-	pal        palState  // D391: 找任何东西 / Find anything, ⌘K (palette.go)
-	keysOpen   bool      // D456: 键盘 / Keyboard, ⌘/ (keymap.go)
-	did        didState  // D300: 替你做过的 / Done for you (did.go)
-	conv       convState // D573: ⌘W's layer, ⌘[ ⌘]'s places (conventions.go)
+	past       pastState     // D285: 做过的事 / Past tasks (past.go)
+	pal        palState      // D391: 找任何东西 / Find anything, ⌘K (palette.go)
+	cf         convFindState // D838: 在对话里找 / Find in the conversation (convfind.go)
+	openAt     *openAt       // D838: a message being paged back to
+	keysOpen   bool          // D456: 键盘 / Keyboard, ⌘/ (keymap.go)
+	did        didState      // D300: 替你做过的 / Done for you (did.go)
+	conv       convState     // D573: ⌘W's layer, ⌘[ ⌘]'s places (conventions.go)
 }
 
 // UndoWindow is how long a drop can be undone (D52).
@@ -768,6 +770,7 @@ func (a *App) View(c *ui.Context) {
 		a.newTaskCard(c)
 		a.addFolderSheet(c) // D455
 		a.switcher(c)       // D216: ⌘O, 打开任务
+		a.convFindSheet(c)  // D838: ⌘F, 在对话里找
 		a.keysSheet(c)      // D456: 键盘 / Keyboard
 		a.liveView(c)
 		a.phoneInstallSheet(c) // D217
@@ -1379,6 +1382,10 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	}
 	if f.T == "partner_peek" {
 		a.tookPeek(f)
+		return
+	}
+	if f.T == "conv_find_result" {
+		a.tookConvFind(f)
 		return
 	}
 	if a.S.Stale(f) {

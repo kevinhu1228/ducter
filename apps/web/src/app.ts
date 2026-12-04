@@ -197,7 +197,7 @@ export function morph(apply: () => void) {
 }
 /** Settings (D150) is a list of sections; page is the one pushed ("" is the list). */
 export type SettingsPage = "" | "partner" | "memory" | "peers" | "notify" | "accounts" | "todos" | "import" | "chats" | "autofill" | "devices" | "phone" | "plugins";
-export type Sheet = { kind: "decision"; id: string } | { kind: "settings"; page?: SettingsPage } | { kind: "newtask" } | { kind: "switch" } | { kind: "past" } | { kind: "did" } | { kind: "pins" } | { kind: "app"; id: string } | { kind: "apps" } | { kind: "recall"; seq: number } | { kind: "learned" } | { kind: "shadow" } | { kind: "pile" } | { kind: "hand" } | { kind: "review"; groupId: string } | { kind: "addfolder" } | { kind: "keys" } | null;
+export type Sheet = { kind: "decision"; id: string } | { kind: "settings"; page?: SettingsPage } | { kind: "newtask" } | { kind: "switch" } | { kind: "convfind" } | { kind: "past" } | { kind: "did" } | { kind: "pins" } | { kind: "app"; id: string } | { kind: "apps" } | { kind: "recall"; seq: number } | { kind: "learned" } | { kind: "shadow" } | { kind: "pile" } | { kind: "hand" } | { kind: "review"; groupId: string } | { kind: "addfolder" } | { kind: "keys" } | null;
 
 /**
  * D455: what is typed over the folder browser: a path (it starts with / or ~) names the folder to
@@ -1310,6 +1310,8 @@ class AppState {
     if (f.t === "usage_days_result") return onUsageFrame(f);
     // D391: the find-anything field asks with its own ids (k…): its answers are its own.
     if ((f.t === "made_result" || f.t === "past_result") && f.id?.startsWith("k")) return void this.palette?.frame(f);
+    if (f.t === "conv_find_result" && f.id?.startsWith("k")) return void this.palette?.frame(f);
+    if (f.t === "conv_find_result" && f.id?.startsWith("cf")) return void this.convFind?.frame(f);
     if (f.t === "made_result") return onMadeFrame(f);
     if (f.t === "past_result" || f.t === "past_marked" || f.t === "ongoing_result" || f.t === "outside_adopted" || f.t === "outside_hidden") return onPastFrame(f);
     if (f.t === "keep_result") return this.onKeepFrame?.(f);
@@ -1666,7 +1668,9 @@ class AppState {
   /** D244: opens the next (1) or the previous (-1) task in On hand's order (onhand.tsx sets it). */
   walk?: (by: number) => void;
   /** D391: the find-anything field's own answers and its reset (palette.tsx sets them; no import cycle). */
-  palette?: { frame: (f: Extract<ServerFrame, { t: "past_result" } | { t: "made_result" }>) => void; reset: () => void };
+  palette?: { frame: (f: Extract<ServerFrame, { t: "past_result" } | { t: "made_result" } | { t: "conv_find_result" }>) => void; reset: () => void };
+  /** D838: the conversation find's own answers (conv-find.tsx sets it; no import cycle). */
+  convFind?: { frame: (f: Extract<ServerFrame, { t: "conv_find_result" }>) => void; reset: () => void };
   /** D391: past.tsx registers its opener, so a link (#past, #past=words) opens Past tasks. */
   openPast?: (q?: string, tab?: "past" | "made" | "ongoing") => void;
   /** D535: set by keep.tsx: On hand was left, its Keep's page closes. */
@@ -4129,6 +4133,75 @@ class AppState {
 
   // ---------- actions ----------
 
+  /** D838 (#437): the find sheet, a fresh field each time. */
+  openConvFind() {
+    this.convFind?.reset();
+    this.sheet = { kind: "convfind" };
+    this.changed();
+  }
+
+  /**
+   * D838: open at a message: switch to its partner first (when another), then page back until the
+   * seq is held and land on it. The reply imprint's "further back than this screen goes" comes here.
+   */
+  openAtSeq(seq: number, partner?: string) {
+    this.landAt = { seq, ...(partner ? { partner } : {}), tries: 0, until: Date.now() + 12_000 };
+    if (partner && partner !== (this.S.persona || this.partnerShown)) this.switchPartner(partner);
+    this.tryLand();
+  }
+  /** The message being paged back to, until it is held (or the home has no older ones). */
+  private landAt?: { seq: number; partner?: string; tries: number; until: number };
+
+  private tryLand() {
+    const land = this.landAt;
+    if (!land) return;
+    const shown = this.S.persona || this.partnerShown;
+    // A switch's welcome has not landed yet: wait for it, never land in the partner we left.
+    if (land.partner && shown !== land.partner) return void this.landSoon();
+    const el = document.querySelector<HTMLElement>(`[data-seq="${land.seq}"]`) ?? document.querySelector<HTMLElement>(`[data-seqs~="${land.seq}"]`);
+    if (el) {
+      this.landAt = undefined;
+      this.convFound(el);
+      return;
+    }
+    if (this.S.older.asked) return void this.landSoon();
+    if (this.S.moreOlder()) {
+      this.moreOlder();
+      return void this.landSoon();
+    }
+    if (Date.now() < land.until && land.tries < 12) return void this.landSoon(); // the home had nothing older: let the page draw once, then say so
+    this.landAt = undefined;
+    this.toast(this.L.t("reply.gone"));
+  }
+
+  private landSoon() {
+    const land = this.landAt;
+    if (!land) return;
+    land.tries++;
+    setTimeout(() => this.tryLand(), 80);
+  }
+
+  /** The found tint, once (D236's jump; the same mark the find's results land with). */
+  private convFound(el: HTMLElement) {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+    el.classList.remove("found");
+    void el.offsetWidth;
+    el.classList.add("found");
+    setTimeout(() => el.classList.remove("found"), 1600);
+  }
+
+  /** D838: Esc / Back from the find comes back to the latest message. */
+  toLatestConversation() {
+    if (this.route.name !== "conv") return;
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(".scroll");
+      if (!el) return;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollTo({ top: el.scrollHeight, behavior: still ? "auto" : "smooth" });
+    });
+  }
+
   /** D236: reply to this message: its imprint slides into the composer and the field takes focus. */
   startReply(r: Replying) {
     this.replying = r;
@@ -4175,17 +4248,13 @@ class AppState {
    *  deepens once, and it settles). One no longer on this screen says so in a toast. */
   jumpTo(seq: number): boolean {
     const el = document.querySelector<HTMLElement>(`[data-seq="${seq}"]`) ?? document.querySelector<HTMLElement>(`[data-seqs~="${seq}"]`);
-    if (!el) {
-      this.toast(this.L.t("reply.gone"));
-      return false;
+    if (el) {
+      this.convFound(el);
+      return true;
     }
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
-    el.classList.remove("found");
-    void el.offsetWidth; // found twice: the animation starts again
-    el.classList.add("found");
-    setTimeout(() => el.classList.remove("found"), 1600);
-    return true;
+    // D838: not on this screen: page back until it is, instead of saying it can't be reached.
+    this.openAtSeq(seq);
+    return false;
   }
 
   /** D303: words a tap says for the person (a choice, a checklist's progress): sent as their reply,

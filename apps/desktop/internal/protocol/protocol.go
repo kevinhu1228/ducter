@@ -4098,6 +4098,8 @@ type ServerFrame struct {
 	PastSteps *PastStepsFrame `json:"-"`
 	// D383: made_result (made.go), decoded on its own.
 	Made *MadeFrame `json:"-"`
+	// D838: conv_find_result (convfind.go), decoded on its own.
+	ConvFind *ConvFindFrame `json:"-"`
 	// Mentions and Slash (D534): mention_list's and slash_list's own shapes.
 	Mentions *MentionList `json:"-"`
 	Slash    *SlashList   `json:"-"`
@@ -4443,6 +4445,8 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		return decodeOngoing(data, f)
 	case "made_result":
 		return decodeMade(data, f)
+	case "conv_find_result":
+		return decodeConvFind(data, f)
 	case "usage_days_result":
 		return decodeUsage(data, f)
 	case "did_result":

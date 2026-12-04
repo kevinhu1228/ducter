@@ -39,6 +39,7 @@ const (
 	palPast                   // an earlier task, from the home's search
 	palMadeRow                // something Ducter made
 	palOwnRow                 // a session the person ran outside Ducter
+	palConv                   // D838: a hit in the conversation
 	palGo                     // a place of the app
 	palSetting                // D663: a setting the words name
 	palTell                   // 跟 {name} 说
@@ -54,6 +55,7 @@ type palRow struct {
 	item  *protocol.PastItem
 	made  *protocol.MadeItem
 	own   *protocol.OutsideItem
+	conv  *protocol.ConvFindHit
 	place palPlace
 	set   *setEntry
 }
@@ -135,23 +137,28 @@ func (a *App) palAsk(c *ui.Context, q string) {
 	p.sent, p.wantID = q, fmt.Sprintf("%s%d", store.PaletteID, p.reqN)
 	a.send(protocol.PastReq{T: "past", ID: p.wantID, Query: protocol.PastQuery{Q: q, Limit: palEarlier + palOnHand}})
 	a.send(protocol.MadeReq{T: "made", ID: p.wantID, Query: protocol.MadeQuery{Q: q, Limit: palMade}})
+	a.send(protocol.ConvFindReq{T: "conv_find", ID: p.wantID, Q: q})
 }
 
 // palResults are the home's answers to the words now (nil while asking).
-func (a *App) palResults() (*protocol.PastFrame, *protocol.MadeFrame) {
+func (a *App) palResults() (*protocol.PastFrame, *protocol.MadeFrame, *protocol.ConvFindFrame) {
 	p := &a.pal
 	if p.wantID == "" || p.sent != strings.TrimSpace(a.oh.swQuery) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var past *protocol.PastFrame
 	var made *protocol.MadeFrame
+	var conv *protocol.ConvFindFrame
 	if r := a.S.Past.Palette; r != nil && r.ID == p.wantID {
 		past = r
 	}
 	if r := a.S.Past.PaletteMade; r != nil && r.ID == p.wantID {
 		made = r
 	}
-	return past, made
+	if r := a.S.Past.PaletteConv; r != nil && r.ID == p.wantID {
+		conv = r
+	}
+	return past, made, conv
 }
 
 // palRows are the rows for the words, in their groups' order.
@@ -177,7 +184,16 @@ func (a *App) palRows(q string) []palRow {
 		shown[x.ID] = true
 		rows = append(rows, palRow{kind: palTask, group: "onhand", key: "t:" + x.ID, task: x})
 	}
-	past, made := a.palResults()
+	past, made, conv := a.palResults()
+	if conv != nil {
+		for i := range conv.Hits {
+			if i == 3 {
+				break
+			}
+			h := &conv.Hits[i]
+			rows = append(rows, palRow{kind: palConv, group: "conv", key: fmt.Sprintf("c:%s:%d", h.Partner, h.Seq), conv: h})
+		}
+	}
 	if past != nil {
 		n := 0
 		for i := range past.Items {
@@ -274,6 +290,9 @@ func (a *App) palActs(r palRow, q string) []palAct {
 	case palMadeRow:
 		it := *r.made
 		return []palAct{{"open", a.L.T("pal.act.open"), "\r", func() { a.palClose(); a.madeOpen(&it, ui.Rect{}) }}}
+	case palConv:
+		h := *r.conv
+		return []palAct{{"open", a.L.T("pal.act.open"), "\r", func() { a.palClose(); a.OpenAtSeq(h.Seq, h.Partner) }}}
 	case palOwnRow:
 		return []palAct{{"open", a.L.T("pal.act.open"), "\r", func() { a.palClose(); a.OpenPast(q) }}}
 	case palSetting:
@@ -526,7 +545,7 @@ func (a *App) palPeekBody(c *ui.Context, id string, h float32) {
 // palHead is a group's name.
 func (a *App) palHead(c *ui.Context, group string) {
 	t := a.T
-	key := map[string]string{"recent": "pal.g.recent", "onhand": "pal.g.onhand", "earlier": "pal.g.earlier", "made": "pal.g.made", "own": "pal.g.own", "go": "pal.g.go", "set": "setfind.g"}[group]
+	key := map[string]string{"recent": "pal.g.recent", "onhand": "pal.g.onhand", "conv": "pal.g.conv", "earlier": "pal.g.earlier", "made": "pal.g.made", "own": "pal.g.own", "go": "pal.g.go", "set": "setfind.g"}[group]
 	uiText(c.Key("head:"+group), a.L.T(key)).FontSize(t.XS).FontWeight(600).TextColor(t.InkMuted).Padding(t.S3, t.S3, t.S1, t.S3).SingleLine()
 }
 
@@ -574,6 +593,11 @@ func (a *App) palRowView(c *ui.Context, r palRow, q string, on bool, pick func()
 		title = r.own.Title
 		line = r.own.Ask
 		parts = nonEmpty(r.own.Project, r.own.Branch, harnessName(r.own.Agent), a.pastDate(store.ParseTime(r.own.UpdatedAt)))
+	case palConv:
+		h := r.conv
+		title = a.convFindWho(*h)
+		hitField, line = "words", strings.Join(strings.Fields(h.Snippet), " ")
+		parts = []string{a.whenOf(h.TS)}
 	case palGo:
 		title = r.place.label
 	case palSetting:
@@ -604,7 +628,7 @@ func (a *App) palRowView(c *ui.Context, r palRow, q string, on bool, pick func()
 			kind := r.made.Kind
 			a.pastPebbleDraw(c, "art", "", 24, func(col ui.Color) func(*ui.Painter, ui.Rect) { return drawMadeKind(kind, col) })
 		default:
-			glyph := map[palKind]string{palGo: "look", palSetting: "look", palTell: "talk", palNew: "build"}[r.kind]
+			glyph := map[palKind]string{palGo: "look", palSetting: "look", palTell: "talk", palNew: "build", palConv: "look"}[r.kind]
 			a.pastPebble(c, "art", glyph, "", 24)
 		}
 		ui.Column(c.Key("main")).Grow(1).Shrink(1).MinWidth(0).Gap(2).Children(func() {
@@ -615,7 +639,10 @@ func (a *App) palRowView(c *ui.Context, r palRow, q string, on bool, pick func()
 			uiText(c.Key("t"), keepWords(autospace(shortTitle(title)))).FontSize(t.MD).FontWeight(w).TextColor(t.Ink).SingleLine().MinWidth(0).Tooltip(title)
 			if line != "" {
 				ui.Row(c.Key("l2")).Gap(t.S2).AlignItems(ui.Center).MinWidth(0).Children(func() {
-					if hitField != "" {
+					if r.kind == palConv {
+						// Who said it is the row's title: the line needs no 你说过 label.
+						ui.RichText(c, a.pastMarked(line, pastTerms(q), false)...).SingleLine().Shrink(1).MinWidth(0)
+					} else if hitField != "" {
 						uiText(c, a.L.T("past.hit."+pastHitKey(hitField))).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().Shrink(0)
 						ui.RichText(c, a.pastMarked(line, pastTerms(q), hitField == "file" || hitField == "branch")...).SingleLine().Shrink(1).MinWidth(0)
 					} else {

@@ -243,7 +243,8 @@ func (a *App) jumpTo(c *ui.Context, seq int64, findID string) bool {
 			return true
 		}
 	}
-	c.Toast(a.L.T("reply.gone"))
+	// D838: not on this screen: page back until it is held, instead of saying it can't be reached.
+	a.openAt = &openAt{seq: seq, findID: findID, until: a.Now().Add(12 * time.Second)}
 	return false
 }
 

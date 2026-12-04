@@ -512,7 +512,41 @@ the rules are pure functions in `apps/web/src/follow.ts` and `apps/desktop/inter
   the place.
 - **The draft is kept** when the app is closed, until it is sent.
 - **Not here:** editing a sent message (the partner already acted on it; say a correction), read
-  ticks, reactions. Find in the conversation is in `todo.md`.
+  ticks, reactions.
+
+## Find in the conversation (D838, #437)
+
+The conversation is a messaging app, so search is the gesture people already know: a field, a few
+words, the line with the words marked, a tap that lands on the message. It is built on the Log's
+own search, not a model turn: a summary is not the message, and asking costs a turn when the person
+only wants to re-read the exchange.
+
+- **Where it is.** ⌘F in the conversation on a computer, the magnifier in the phone's header, and
+  **对话里 / In the conversation** (the top three hits) inside 找什么都行 / Find anything (⌘K). ⌘F
+  outside the conversation keeps its own find (a file, Settings, the hand-over sheet), else Find
+  anything; inside the conversation it is this. In the shared find field: **在对话里找 / Find in the
+  conversation**, placeholder **找说过的话、任务卡片、报告 / Find words, task cards, reports**.
+- **What is found.** The Log's search over the conversation streams only: the words either side
+  said (a message, an ack, a question), plus the task cards and reports shown in the conversation
+  (their title and line). Never the inside of a task: its transcript, tools and files are the
+  task's own find (D242), not the conversation's. A report revised in place is found where it is
+  drawn, never in its superseded line.
+- **The answer.** `conv_find { id, q, partner?, beforeSeq? }` → `conv_find_result`: hits
+  `{ seq, ts, partner, who, snippet, marks }`, newest first, 30 a page; `marks` are code point
+  offsets into the snippet. `beforeSeq` asks the page before it. A hit points at the message that
+  draws it: a card's `msgSeq`, a living message's latest revision, one row one hit.
+- **Whose.** The one shown, by default. The switch **所有伙伴 / All partners** searches every one of
+  the person's own partners (D312: the home's list, never another person's), and each row says the
+  partner's name. A hit from another partner switches to that partner first, then lands.
+- **The look.** The shared find field and the shared rows: **你 / You** or the partner's name, when,
+  and the line with the words in the highlight ink. No new control, no ` · ` join, both themes.
+- **Landing and leaving.** A tap (or Enter) closes the find and pages back (D509) until the message
+  is held, scrolls to it and briefly deepens its own tint (D236's found tint); **回到最新 / Jump to
+  latest** still works. Esc or Back closes the find and comes back to the latest. The same open-at-seq
+  path is what the reply imprint now uses: "that message is further back than this screen goes"
+  pages to the original instead of saying it can't be reached.
+- **Not here.** Searching inside an opened task (its own find), finding by meaning ("the slow
+  one"), and a year-scale timeline are later; the partner's own `log_search` is unchanged.
 
 ## A task that didn't go (D473)
 
