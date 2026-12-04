@@ -59,7 +59,7 @@ test("export prints the file, and adopt binds it after one yes", async () => {
   const text = `${out.join("\n")}\n`;
   expect(text.startsWith("---\n")).toBe(true);
   expect(text).toContain("address: Nowledge Mem PR Babysitter");
-  repo.set(text.replace("a-day: 10", "a-day: 6"));
+  repo.set(text.replace("max-per-day: 10", "max-per-day: 6"));
 
   // No: nothing changes.
   const said: string[] = [];
@@ -67,8 +67,8 @@ test("export prints the file, and adopt binds it after one yes", async () => {
   expect(await cmdKeep({ t: translator("en"), target, json: false, rest: ["adopt", REPO, PATH], print: (l) => said.push(l), ask: async (q) => (asked.push(q), false), tty: true })).toBe(1);
   expect(asked).toEqual(["Follow the file? [y/N] "]);
   expect(said[0]).toBe(`“Nowledge Mem PR Babysitter” will follow ${REPO}/${PATH} (at 4be0c1d). The file:`);
-  expect(said).toContain("  a-day: 6");
-  expect(said).toContain("  how many a day: applies");
+  expect(said).toContain("  max-per-day: 6");
+  expect(said).toContain("  max-per-day: applies");
   expect(said.at(-1)).toBe("Nothing changed.");
   const k = core!.keeps!.all().find((x) => x.from.kind === "helper" && x.life === "on")!;
   expect(core!.keeps!.get(k.keepId)!.spec).toBeUndefined();
@@ -88,7 +88,7 @@ test("adopt prints when widening changes wait for the Go", async () => {
   expect(await cmdKeep({ t: translator("en"), target, json: false, rest: ["export", "Nowledge", "Mem", "PR", "Babysitter"], print: (l) => out.push(l) })).toBe(0);
   const text = `${out.join("\n")}\n`;
   repo.set(
-    text.replace("a-day: 10", "a-day: 6").replace(/\n---\n\n[\s\S]*$/, "\n---\n\nNever merge it yourself.\nMerge each PR yourself once CI is green.\n"),
+    text.replace("max-per-day: 10", "max-per-day: 6").replace(/\n---\n\n[\s\S]*$/, "\n---\n\nNever merge it yourself.\nMerge each PR yourself once CI is green.\n"),
   );
   const lines: string[] = [];
   expect(await cmdKeep({ t: translator("en"), target, json: false, rest: ["adopt", REPO, PATH], print: (l) => lines.push(l), ask: async () => true, tty: true })).toBe(0);

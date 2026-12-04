@@ -71,7 +71,6 @@ function width(s: string): number {
 }
 const pad = (s: string, w: number) => s + " ".repeat(Math.max(0, w - width(s)));
 const maxWidth = (cells: string[]) => cells.reduce((m, s) => Math.max(m, width(s)), 0);
-const wideCount = (s: string) => [...s].filter((c) => WIDE.test(c)).length;
 const baseName = (path: string) => path.split("/").pop() ?? path;
 
 /** What one checkout says: the top, the repository and the default branch. */
@@ -142,7 +141,7 @@ export async function cmdAuto(o: Opts): Promise<number> {
     const { cmdKeep } = await import("./keep-cmd.ts");
     return cmdKeep({ ...o, rest: ["export", ...args] });
   }
-  if (!(verb === "plan" || verb === "apply" || verb === "pull" || (verb === "export" && o.all))) {
+  if (!(verb === "plan" || verb === "apply" || verb === "pull" || verb === "whoami" || (verb === "export" && o.all))) {
     if (!o.json) print(t("auto.usage"));
     return done({}, AUTO_EXIT.usage);
   }
@@ -167,11 +166,11 @@ export async function cmdAuto(o: Opts): Promise<number> {
   // apply is the one verb that works without a checkout, named with --repo; export --all can
   // write to --dir without one. plan and pull compare or change a working tree: they need it.
   const needsCheckout = verb === "plan" || verb === "pull" || (verb === "export" && !o.dir);
-  if ((!root && needsCheckout) || !where.repo) {
+  if (verb !== "whoami" && ((!root && needsCheckout) || !where.repo)) {
     if (!o.json) print(t("auto.noCheckout"));
     return done({}, AUTO_EXIT.couldNot);
   }
-  const repo = where.repo;
+  const repo = where.repo ?? "";
   const folder = autoFolder(root, cwd, o.dir);
 
   const c = o.conn ?? (await connect(o.target));
@@ -183,6 +182,20 @@ export async function cmdAuto(o: Opts): Promise<number> {
     c.next((x: ServerFrame): x is Extract<ServerFrame, { t: K }> => x.t === kind, 60_000);
 
   try {
+    if (verb === "whoami") {
+      c.send({ t: "auto_whoami" } satisfies AutoClientFrame);
+      const p = await answer("auto_whoami_result");
+      if (!p?.runsOn) {
+        if (!o.json) print(t("auto.whoami.signed_out"));
+        return done({}, AUTO_EXIT.couldNot);
+      }
+      if (!o.json) {
+        print(t("auto.whoami", { value: p.runsOn }));
+        print(t("auto.whoami.hint", { value: p.runsOn }));
+      }
+      return done({ runsOn: p.runsOn }, AUTO_EXIT.done);
+    }
+
     if (verb === "plan") {
       const at = root!;
       // A failed fetch is fine offline: say so once and read the copy of origin/<default> there is.
@@ -449,9 +462,11 @@ function fieldDesc(t: T, c: AutoFieldChange, name: string): string {
 
 function moveText(t: T, c: AutoFieldChange, row: AutoPlanRow): string {
   if (c.move === "narrows") return t("auto.move.narrows");
+  if (c.move === "moves") return t("auto.move.moves");
+  if (c.move === "neither") return t("auto.move.neither");
   if (c.move === "cant") return t("auto.move.cant");
   const login = (row.keeper ?? "").split("/")[0] ?? "";
-  return row.whose === "mine" ? t("auto.move.widensHere") : t("auto.move.widens", { login });
+  return row.whose === "mine" ? t("auto.move.widensHere", { login }) : t("auto.move.widens", { login });
 }
 
 function unreadableText(t: T, error?: { line?: number; message: string }): string {
@@ -512,13 +527,15 @@ function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string, branch
     const name = KEEP_SPEC_FIELD_WORDS[t.lang][c.field];
     return { desc: fieldDesc(t, c, name), value: changeValue(t, c), move: moveText(t, c, row) };
   }));
-  // The description cell is the name column plus the widest value; CJK values take their width
-  // twice again, which is how the §8 samples line their two columns up.
-  const values = fielded.flat().map((x) => x.value);
-  const widest = values.reduce((a, b) => (width(b) > width(a) ? b : a), "");
-  const descW = nameW + maxWidth(values) + 2 * wideCount(widest);
+  // The description cell is the widest `field: value` cell plus the design's three spaces; every
+  // row's move words then start in one column, whatever its field name's width in either language.
+  const descW = maxWidth(fielded.flat().map((x) => x.desc)) + 3;
   rows.forEach((row, i) => {
     const name = names[i]!;
+    if (row.ambiguous) {
+      out.push("  " + pad(name, nameW) + t("auto.whose.ambiguous", { login: row.ambiguous.login }));
+      return;
+    }
     if (row.act === "unreadable" || row.error) {
       out.push("  " + pad(name, nameW) + unreadableText(t, row.error));
       return;
@@ -527,16 +544,20 @@ function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string, branch
     const stand = standingText(t, row);
     const fields = fielded[i]!;
     const inline = row.standing?.kind === "asWritten" || (!stand && !fields.length);
-    const whose = row.whose === "mine"
-      ? t("auto.whose.mine", { keeper })
-      : row.whose === "other"
-        ? t(inline ? "auto.whose.otherShort" : "auto.whose.other", { keeper })
-        : "";
+    const runtimeOther = !!row.runtime && row.runtime !== "ducter";
+    const whose = runtimeOther
+      ? t("auto.whose.runtime", { runtime: row.runtime! })
+      : row.whose === "mine"
+        ? t("auto.whose.mine", { keeper })
+        : row.whose === "other"
+          ? t(inline ? "auto.whose.otherShort" : "auto.whose.other", { keeper })
+          : "";
     if (inline) {
-      out.push("  " + pad(name, nameW) + pad(whose, nameW) + t("auto.act.none"));
+      out.push("  " + pad(name, nameW) + pad(whose, nameW) + (runtimeOther ? t("auto.act.runtime") : t("auto.act.none")));
       return;
     }
     out.push("  " + pad(name, nameW) + whose);
+    if (row.codeownersMissing) out.push("    " + t("auto.codeowners"));
     if (stand) out.push("    " + stand);
     for (const f of fields) out.push("    " + pad(f.desc, descW) + f.move);
   });
@@ -550,8 +571,16 @@ function applyLines(t: T, rows: AutoPlanRow[]): string[] {
   const nameW = maxWidth(names) + 3;
   const min = maxWidth(names) + 2;
   return rows.map((row, i) => {
+    if (row.ambiguous) return "  " + pad(names[i]!, nameW) + t("auto.whose.ambiguous", { login: row.ambiguous.login });
     const keeper = row.keeper ?? "";
-    const whose = row.whose === "mine" ? t("auto.whose.mine", { keeper }) : row.whose === "other" ? t("auto.whose.otherShort", { keeper }) : "";
+    const runtimeOther = !!row.runtime && row.runtime !== "ducter";
+    const whose = runtimeOther
+      ? t("auto.whose.runtime", { runtime: row.runtime! })
+      : row.whose === "mine"
+        ? t("auto.whose.mine", { keeper })
+        : row.whose === "other"
+          ? t("auto.whose.otherShort", { keeper })
+          : "";
     let act: string | undefined;
     switch (row.act) {
       case "none":
@@ -578,7 +607,7 @@ function applyLines(t: T, rows: AutoPlanRow[]): string[] {
         act = t("auto.act.paused");
         break;
       case "other":
-        act = t("auto.act.other");
+        act = runtimeOther ? t("auto.act.runtime") : t("auto.act.other");
         break;
       case "unreadable":
         act = unreadableText(t, row.error);

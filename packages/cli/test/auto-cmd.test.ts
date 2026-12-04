@@ -5,7 +5,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ClientFrame, ServerFrame } from "@ducter/protocol";
+import type { AutoPlanRow, ClientFrame, ServerFrame } from "@ducter/protocol";
 import { cmdAuto } from "../src/auto-cmd.ts";
 import { cmdKeep } from "../src/keep-cmd.ts";
 import type { Conn } from "../src/client.ts";
@@ -109,10 +109,10 @@ const PLAN_EN = [
   "nowledge-co/flow: your working tree against main at 7c41e0a",
   "",
   "  pr-babysitter.md     kept by wey-gu/hel (not this computer)",
-  "    how many a day: 10 → 6           does less: applies once merged",
-  "    its words: 1 line added          lets it do more: waits for wey-gu's Go after the merge",
+  "    max-per-day: 10 → 6          does less: applies once merged",
+  "    instructions: 1 line added   does more: after the merge, waits for wey-gu to say yes",
   "  marketing-scout.md   yours, wey-gu/hel",
-  "    changed in Ducter, waiting for PR #12: when it speaks",
+  "    changed in Ducter, waiting for PR #12: tells-you",
   "  daily-research.md    kept by wey-gu/hel   runs as written",
   "",
   "Nothing is applied from a working tree.",
@@ -122,10 +122,10 @@ const PLAN_ZH = [
   "nowledge-co/flow：你的工作区对比 main 上的 7c41e0a",
   "",
   "  pr-babysitter.md     由 wey-gu/hel 跑（不是这台）",
-  "    每天接几个：10 → 6                  收紧：合并后就生效",
-  "    说的话：多了 1 行                   放宽：合并后等 wey-gu 点头",
+  "    max-per-day（每天最多）：10 → 6   少做：合并后就生效",
+  "    要做的事：多了 1 行               多做：合并后等 wey-gu 点头",
   "  marketing-scout.md   你的，wey-gu/hel",
-  "    在 Ducter 里改了，等 PR #12 合并：什么时候出声",
+  "    在 Ducter 里改了，等 PR #12 合并：tells-you（什么时候告诉你）",
   "  daily-research.md    由 wey-gu/hel 跑     和文件一致",
   "",
   "工作区里的改动不会生效。",
@@ -360,4 +360,67 @@ test("--json prints exactly one JSON line", async () => {
   expect(parsed.ok).toBe(true);
   expect(parsed.exit).toBe(0);
   expect(parsed.rows).toHaveLength(3);
+});
+
+test("a file run by another runtime says so in plan and apply, en and zh", async () => {
+  const { root, git } = flowCheckout();
+  const row: AutoPlanRow = { path: "auto/release-notes.md", keeper: "ai-now:dev-team/release-agent", runtime: "ai-now", whose: "other", act: "other", fields: [] };
+  const langs = [
+    { lang: "en" as const, whose: "run by ai-now", act: "not Ducter" },
+    { lang: "zh" as const, whose: "由 ai-now 跑", act: "不是 Ducter" },
+  ];
+  for (const { lang, whose, act } of langs) {
+    const plan: ServerFrame = { t: "auto_plan_result", me: "wey-gu", rows: [row] };
+    const out: string[] = [];
+    expect(await cmdAuto({ t: translator(lang), target: { kind: "local", port: 1 }, json: false, rest: ["plan"], conn: fakeConn([plan]).conn, git, cwd: root, tty: false, print: (l) => out.push(l) })).toBe(0);
+    expect(out.join("\n")).toContain(whose);
+    expect(out.join("\n")).toContain(act);
+
+    const applied: ServerFrame = { t: "auto_apply_result", me: "wey-gu", head: FULL, rows: [row] };
+    const done: string[] = [];
+    expect(await cmdAuto({ t: translator(lang), target: { kind: "local", port: 1 }, json: false, rest: ["apply"], conn: fakeConn([applied]).conn, git, cwd: root, tty: false, print: (l) => done.push(l) })).toBe(0);
+    expect(done.join("\n")).toContain(whose);
+    expect(done.join("\n")).toContain(act);
+  }
+});
+
+test("whoami prints the runs-on value and its hint, its JSON, and exits 1 when signed out", async () => {
+  const git = fakeGit([]).git;
+  const base = { target: { kind: "local" as const, port: 1 }, json: false, rest: ["whoami"], git, tty: false };
+  const out: string[] = [];
+  const { conn, sent } = fakeConn([{ t: "auto_whoami_result", runsOn: "wey-gu" }]);
+  expect(await cmdAuto({ ...base, t: translator("en"), conn, print: (l) => out.push(l) })).toBe(0);
+  expect(sent[0]).toEqual({ t: "auto_whoami" });
+  expect(out).toEqual(["Your runs-on: wey-gu", "Put it in a file as: runs-on: wey-gu"]);
+
+  const zh: string[] = [];
+  expect(await cmdAuto({ ...base, t: translator("zh"), conn: fakeConn([{ t: "auto_whoami_result", runsOn: "wey-gu" }]).conn, print: (l) => zh.push(l) })).toBe(0);
+  expect(zh).toEqual(["你的 runs-on：wey-gu", "写进文件：runs-on: wey-gu"]);
+
+  const asJson: string[] = [];
+  expect(await cmdAuto({ ...base, t: translator("en"), json: true, conn: fakeConn([{ t: "auto_whoami_result", runsOn: "wey-gu" }]).conn, print: (l) => asJson.push(l) })).toBe(0);
+  expect(asJson).toHaveLength(1);
+  expect(asJson[0]).toContain('"runsOn":"wey-gu"');
+
+  const signedOut: string[] = [];
+  expect(await cmdAuto({ ...base, t: translator("en"), conn: fakeConn([{ t: "auto_whoami_result", reason: "signed_out" }]).conn, print: (l) => signedOut.push(l) })).toBe(1);
+  expect(signedOut).toEqual(["Not signed in to GitHub: run gh auth login first"]);
+});
+
+test("the plan says a widening change with the new field and direction words, en and zh", async () => {
+  const { root, git } = flowCheckout();
+  const row: AutoPlanRow = {
+    path: "auto/release-notes-followup.md",
+    keeper: "wey-gu",
+    whose: "other",
+    act: "other",
+    fields: [{ field: "a-day", move: "widens", from: "6", to: "10" }],
+  };
+  const plan: ServerFrame = { t: "auto_plan_result", me: "wey-gu", rows: [row] };
+  const en: string[] = [];
+  expect(await cmdAuto({ t: translator("en"), target: { kind: "local", port: 1 }, json: false, rest: ["plan"], conn: fakeConn([plan]).conn, git, cwd: root, tty: false, print: (l) => en.push(l) })).toBe(0);
+  expect(en).toContain("    max-per-day: 6 → 10   does more: after the merge, waits for wey-gu to say yes");
+  const zh: string[] = [];
+  expect(await cmdAuto({ t: translator("zh"), target: { kind: "local", port: 1 }, json: false, rest: ["plan"], conn: fakeConn([plan]).conn, git, cwd: root, tty: false, print: (l) => zh.push(l) })).toBe(0);
+  expect(zh).toContain("    max-per-day（每天最多）：6 → 10   多做：合并后等 wey-gu 点头");
 });

@@ -6,13 +6,17 @@
 // last good one running with one ask, a deleted file pauses the Keep (D831). A talked rule
 // change on a bound Keep that no person's own message asked for is answered with where the rule
 // lives and never applied; the person's own page edit applies (auto-two-way.test.ts has the rest).
+// D831 (brief e): the file is the open format (`auto: 1`), fields carry their new names
+// (`task: each-item`, `runs-on: wey-gu`, `max-per-day:`, `when:`), and the `when:` schedule is
+// one model read from a parsed file back into fires on the clock.
 import { afterEach, describe, expect, test } from "bun:test";
-import type { Bodies, KeepBody, TaskCard } from "@ducter/protocol";
+import type { Bodies, KeepBody, RoutineTrigger, TaskCard } from "@ducter/protocol";
 import { parseKeepSpec, renderKeepSpec } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
 import { ghSpecReader } from "../src/keep-specs.ts";
 import { createAutoGit } from "../src/auto-git.ts";
+import { nextFirings } from "../src/schedule.ts";
 import { blobSha, fakeGitHubWorld } from "./fixtures/fake-github.ts";
 import { tempDir } from "./helpers.ts";
 import { seedOld } from "./fixtures/keeps-old.ts";
@@ -37,8 +41,8 @@ export function fakeGitHub() {
   };
 }
 
-function boot(dir: string, github: ReturnType<typeof fakeGitHub>) {
-  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, keeps: { endAsk: async () => ({ none: true }), specRead: ghSpecReader(github.gh), specGit: createAutoGit({ gh: github.gh }), specEveryMs: 3_600_000 }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
+function boot(dir: string, github: ReturnType<typeof fakeGitHub>, o: { otherDucters?: () => string[] } = {}) {
+  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, keeps: { endAsk: async () => ({ none: true }), specRead: ghSpecReader(github.gh), specGit: createAutoGit({ gh: github.gh }), specEveryMs: 3_600_000, ...(o.otherDucters ? { specOtherDucters: o.otherDucters } : {}) }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
   core.setPartner({ onTrigger: () => {} });
   let n = 0;
   core.setRunner({
@@ -107,23 +111,38 @@ describe("export: a Keep as its file, read back equal", () => {
       if (!ex.ok) continue;
       const spec = keeps.specOf(k.keepId);
       expect(spec.ok).toBe(true);
-      // auto/1: the file names its keeper, this home as `<login>/<computer>`.
-      const me = await core.keepSpecs!.me();
-      expect(me.startsWith("wey-gu/")).toBe(true);
-      expect(parseKeepSpec(ex.text)).toEqual({ ok: true, spec: { ...((spec as { spec: object }).spec as object), keeper: me } as never });
+      // auto/1: the file names its keeper; this home knows of no other Ducter, so a bare login.
+      expect(parseKeepSpec(ex.text)).toEqual({ ok: true, spec: { ...((spec as { spec: object }).spec as object), keeper: "wey-gu" } as never });
       expect(renderKeepSpec((parseKeepSpec(ex.text) as { spec: never }).spec)).toBe(ex.text);
     }
     const helper = await core.keepSpecs!.exportText("Nowledge Mem PR Babysitter");
-    expect(helper.ok && helper.text).toContain("run: per-item");
-    expect(helper.ok && helper.text).toContain("address: Nowledge Mem PR Babysitter");
-    expect(helper.ok && helper.text).toContain("a-day: 10");
-    expect(helper.ok && helper.text).toContain("needs: [github]");
+    expect(helper.ok).toBe(true);
+    const helperText = helper.ok ? helper.text : "";
+    // The open format, new names throughout: an each-item Auto, a bare runs-on, its non-slug old
+    // address keeps the earlier `address:` name, the cap under `max-per-day`, the accounts.
+    expect(helperText).toContain("task: each-item");
+    expect(helperText).toContain("runs-on: wey-gu");
+    expect(helperText).toContain("address: Nowledge Mem PR Babysitter");
+    expect(helperText).toContain("max-per-day: 10");
+    expect(helperText).toContain("accounts: [github]");
+    expect(helperText).not.toContain("a-day:");
+    expect(helperText).not.toContain("needs:");
+    expect(helperText).not.toContain("keeper:");
+    expect(helperText).not.toContain("run: per-item");
+    // The seeded helper has no speaks (no tells-you) and no ducter: block.
+    expect(helperText).not.toContain("tells-you");
+    expect(helperText).not.toContain("ducter:");
     // What each PR it takes is told is in the file too, so a teammate reads the rule that matters.
-    expect(helper.ok && helper.text).toContain("Never merge it yourself.");
+    expect(helperText).toContain("Never merge it yourself.");
     const weekly = await core.keepSpecs!.exportText("rt_weekly");
-    expect(weekly.ok && weekly.text).toContain('  days: [1]\n  time: "09:00"');
+    expect(weekly.ok).toBe(true);
+    expect(weekly.ok && weekly.text).toContain('when:\n  every: week\n  on: [mon]\n  time: "09:00"\n  zone: mine');
     const review = await core.keepSpecs!.exportText("t_review");
-    expect(review.ok && review.text).toContain("every: 45m");
+    expect(review.ok).toBe(true);
+    // A plain task-in-rounds rhythm of 45 minutes renders as a `when:` block, and its agent and
+    // computer live in a `ducter:` block (the seeded review loop runs on codex).
+    expect(review.ok && review.text).toContain("when:\n  every: 45m");
+    expect(review.ok && review.text).toContain("ducter:\n  agent: codex\n  computer: local");
     expect(await core.keepSpecs!.exportText("nothing like it")).toMatchObject({ ok: false });
   });
 });
@@ -139,8 +158,9 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const k = babysitter(core);
     const ex = await core.keepSpecs!.exportText(k.keepId);
     if (!ex.ok) throw new Error(ex.error);
-    const commit = github.write(edited(ex.text, /a-day: 10/, "a-day: 6"));
+    const commit = github.write(edited(ex.text, /max-per-day: 10/, "max-per-day: 6"));
     const plan = await core.keepSpecs!.plan(REPO, PATH);
+    // The cap stays `a-day` internally, whatever the file calls it.
     expect(plan).toMatchObject({ ok: true, plan: { keepId: k.keepId, repo: REPO, path: PATH, commit, fields: [{ field: "a-day", move: "narrows" }] } });
     expect(core.keeps!.get(k.keepId)!.spec).toBeUndefined();
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBeUndefined();
@@ -149,7 +169,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const r = await core.keepSpecs!.adopt(REPO, PATH, undefined, (plan as { plan: { sha: string } }).plan.sha);
     expect(r.ok).toBe(true);
     const kept = core.keeps!.get(k.keepId)!;
-    expect(kept.spec).toMatchObject({ repo: REPO, path: PATH, sha: github.blobSha(edited(ex.text, /a-day: 10/, "a-day: 6")), commit });
+    expect(kept.spec).toMatchObject({ repo: REPO, path: PATH, sha: github.blobSha(edited(ex.text, /max-per-day: 10/, "max-per-day: 6")), commit });
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBe(6);
     // Its page: one fact, the file and the commit; its rules edit in place again (D831 §4.1).
     expect(core.keeps!.page(k.keepId)!.editable.length).toBeGreaterThan(0);
@@ -160,7 +180,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     // A file naming no Keep here, or one that doesn't read, binds nothing.
     github.write(ex.text.replaceAll("Nowledge Mem PR Babysitter", "Someone else"));
     expect(await core.keepSpecs!.plan(REPO, PATH)).toMatchObject({ ok: false, error: expect.stringContaining("--keep") });
-    github.write(`${ex.text.replace("run: per-item", "run: per-item\nmerge: true")}`);
+    github.write(`${ex.text.replace("task: each-item", "task: each-item\nmerge: true")}`);
     expect(await core.keepSpecs!.plan(REPO, PATH)).toMatchObject({ ok: false, error: expect.stringContaining("merge isn't a field") });
   });
 
@@ -175,7 +195,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const ex = await core.keepSpecs!.exportText(k.keepId);
     if (!ex.ok) throw new Error(ex.error);
     const before = k.said;
-    const text = edited(edited(ex.text, /a-day: 10/, "a-day: 6"), /\n---\n\n[\s\S]*$/, "\n---\n\nNever merge it yourself.\nMerge each PR yourself once CI is green.\n");
+    const text = edited(edited(ex.text, /max-per-day: 10/, "max-per-day: 6"), /\n---\n\n[\s\S]*$/, "\n---\n\nNever merge it yourself.\nMerge each PR yourself once CI is green.\n");
     const commit = github.write(text, "teammate");
     const plan = await core.keepSpecs!.plan(REPO, PATH);
     expect(plan).toMatchObject({ ok: true, plan: { keepId: k.keepId, commit } });
@@ -203,7 +223,8 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     expect(ask).toMatchObject({ keep: { id: k.keepId, ask: "file" }, defaultOption: "hold", reversible: false, goLabel: "Apply the file" });
     expect(ask!.question).toContain("teammate");
     expect(ask!.question).toContain(commit.slice(0, 7));
-    expect(ask!.question).toContain("its words");
+    // The words of said are called instructions now.
+    expect(ask!.question).toContain("instructions");
     expect(ask!.defaultAt).toBeUndefined();
     // Looking again finds the same wait, not a second ask.
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("waiting");
@@ -227,7 +248,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const ex = await core.keepSpecs!.exportText(k.keepId);
     if (!ex.ok) throw new Error(ex.error);
     const before = k.said;
-    const text = edited(edited(ex.text, /a-day: 10/, "a-day: 6"), /\n---\n\n[\s\S]*$/, "\n---\n\nNever merge it yourself.\nMerge each PR yourself once CI is green.\n");
+    const text = edited(edited(ex.text, /max-per-day: 10/, "max-per-day: 6"), /\n---\n\n[\s\S]*$/, "\n---\n\nNever merge it yourself.\nMerge each PR yourself once CI is green.\n");
     github.write(text);
     const plan = await core.keepSpecs!.plan(REPO, PATH);
     if (!plan.ok) throw new Error(plan.error);
@@ -259,7 +280,7 @@ describe("reconcile: the file wins, one way", () => {
 
   test("a change that only narrows applies at once, with one line naming the commit", async () => {
     const { core, k, github, text } = await bound();
-    const commit = github.write(edited(text, /a-day: 10/, "a-day: 5"));
+    const commit = github.write(edited(text, /max-per-day: 10/, "max-per-day: 5"));
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("applied");
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBe(5);
     expect(edits(core, k.keepId).at(-1)).toEqual({ keepId: k.keepId, by: "file", edits: [{ field: "cap", from: "10", to: "5" }], file: { commit: commit.slice(0, 7) } });
@@ -270,14 +291,14 @@ describe("reconcile: the file wins, one way", () => {
 
   test("a change that widens asks the keeper's Go and waits; Not now keeps the last good one", async () => {
     const { core, k, github, text, commit: first } = await bound();
-    const commit = github.write(edited(text, /a-day: 10/, "a-day: 20"), "teammate");
+    const commit = github.write(edited(text, /max-per-day: 10/, "max-per-day: 20"), "teammate");
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("asked");
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBeUndefined(); // still 10, the default
     const [ask] = asks(core, k.keepId);
     expect(ask).toMatchObject({ keep: { id: k.keepId, ask: "file" }, defaultOption: "hold", reversible: false, goLabel: "Apply the file" });
     expect(ask!.question).toContain("teammate");
     expect(ask!.question).toContain(commit.slice(0, 7));
-    expect(ask!.question).toContain("how many a day");
+    expect(ask!.question).toContain("max-per-day");
     expect(ask!.defaultAt).toBeUndefined(); // never on its own
     expect(core.keeps!.page(k.keepId)!.spec).toMatchObject({ commit: first.slice(0, 7), waits: "go" });
     // Looking again asks nothing more.
@@ -285,7 +306,7 @@ describe("reconcile: the file wins, one way", () => {
     expect(asks(core, k.keepId)).toHaveLength(1);
     answer(core, ask!.decisionId, "hold");
     await tick();
-    expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ sha: github.blobSha(text), declined: github.blobSha(edited(text, /a-day: 10/, "a-day: 20")) });
+    expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ sha: github.blobSha(text), declined: github.blobSha(edited(text, /max-per-day: 10/, "max-per-day: 20")) });
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("same");
     expect(asks(core, k.keepId)).toHaveLength(1);
   });
@@ -321,11 +342,11 @@ describe("reconcile: the file wins, one way", () => {
 
   test("a broken file keeps the last good one running, with one ask", async () => {
     const { core, k, github, text, commit: good } = await bound();
-    const bad = github.write(edited(text, /a-day: 10/, "a-day: 99"));
+    const bad = github.write(edited(text, /max-per-day: 10/, "max-per-day: 99"));
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
     expect(core.keeps!.get(k.keepId)!.life).toBe("on");
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBeUndefined();
-    expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ commit: good, broken: { commit: bad, line: expect.any(Number), error: "a-day is a whole number from 1 to 30" } });
+    expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ commit: good, broken: { commit: bad, line: expect.any(Number), error: "max-per-day is a whole number from 1 to 30, like 6" } });
     const [ask] = asks(core, k.keepId);
     expect(ask).toMatchObject({ keep: { ask: "fileBroken" }, goLabel: "Read it again" });
     expect(ask!.question).toContain(good.slice(0, 7));
@@ -333,7 +354,7 @@ describe("reconcile: the file wins, one way", () => {
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
     expect(asks(core, k.keepId)).toHaveLength(1);
     // Fixed in a later commit: it applies, and the broken one is gone.
-    github.write(edited(text, /a-day: 10/, "a-day: 8"));
+    github.write(edited(text, /max-per-day: 10/, "max-per-day: 8"));
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("applied");
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBe(8);
     expect(core.keeps!.get(k.keepId)!.spec!.broken).toBeUndefined();
@@ -385,5 +406,221 @@ describe("talk on a bound Keep", () => {
     expect(core.keeps!.get(k.keepId)!.life).toBe("on");
     const list = (await core.mcp.call({ role: "partner" }, "keep_list", {})) as { id: string; ruleLivesIn?: string }[];
     expect(list.find((x) => x.id === k.keepId)?.ruleLivesIn).toBe(`${REPO}/${PATH}`);
+  });
+});
+
+describe("who a bare runs-on matches (§3)", () => {
+  const fileOf = (text: string, runsOn: string) => text.replace(/runs-on: .*/, `runs-on: ${runsOn}`);
+  test("a bare login matches this home when it knows of no other Ducter of that person", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedOld(t.dir);
+    const github = fakeGitHub();
+    const core = boot(t.dir, github);
+    stops.push(() => core.stop());
+    const ex = await core.keepSpecs!.exportText("Nowledge Mem PR Babysitter");
+    if (!ex.ok) throw new Error(ex.error);
+    const [row] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: "auto/x.md", text: ex.text, base: ex.text }]);
+    expect(row).toMatchObject({ whose: "mine", runtime: "ducter" });
+    expect(github.calls.every((c) => c[0] === "api" && !c.includes("-X") && !c.includes("--method"))).toBe(true);
+  });
+
+  test("a bare login matches nothing when this home knows of a second Ducter of it", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedOld(t.dir);
+    const github = fakeGitHub();
+    const core = boot(t.dir, github, { otherDucters: () => ["box"] });
+    stops.push(() => core.stop());
+    const k = babysitter(core);
+    const ex = await core.keepSpecs!.exportText(k.keepId);
+    if (!ex.ok) throw new Error(ex.error);
+    // With a second Ducter known, export writes the named form; a bare login is the ambiguous one.
+    const [row] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: "auto/x.md", text: fileOf(ex.text, "wey-gu"), base: fileOf(ex.text, "wey-gu") }]);
+    expect(row).toMatchObject({ ambiguous: { login: "wey-gu" }, runtime: "ducter", whose: "none", act: "unreadable" });
+    // It never binds: the plan is read-only and nothing of the Auto is bound to any file.
+    expect(core.keeps!.get(k.keepId)!.spec).toBeUndefined();
+    expect(github.calls.every((c) => c[0] === "api" && !c.includes("-X") && !c.includes("--method"))).toBe(true);
+  });
+
+  test("a named Ducter is this home's only by its own name", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedOld(t.dir);
+    const github = fakeGitHub();
+    const core = boot(t.dir, github);
+    stops.push(() => core.stop());
+    const me = await core.keepSpecs!.me();
+    expect(me.startsWith("wey-gu/")).toBe(true);
+    const ex = await core.keepSpecs!.exportText("Nowledge Mem PR Babysitter");
+    if (!ex.ok) throw new Error(ex.error);
+    const [other] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: "auto/x.md", text: fileOf(ex.text, "wey-gu/work"), base: fileOf(ex.text, "wey-gu/work") }]);
+    expect(other).toMatchObject({ whose: "other", act: "other", runtime: "ducter" });
+    const [mine] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: "auto/x.md", text: fileOf(ex.text, me), base: fileOf(ex.text, me) }]);
+    expect(mine).toMatchObject({ whose: "mine", runtime: "ducter" });
+    expect(github.calls.every((c) => c[0] === "api" && !c.includes("-X") && !c.includes("--method"))).toBe(true);
+  });
+
+  test("another runtime's runs-on is shown read-only, never bound or written for", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedOld(t.dir);
+    const github = fakeGitHub();
+    const core = boot(t.dir, github);
+    stops.push(() => core.stop());
+    const ex = await core.keepSpecs!.exportText("Nowledge Mem PR Babysitter");
+    if (!ex.ok) throw new Error(ex.error);
+    const [row] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: "auto/x.md", text: fileOf(ex.text, "ai-now:dev-team/release-agent"), base: fileOf(ex.text, "ai-now:dev-team/release-agent") }]);
+    expect(row).toMatchObject({ runtime: "ai-now", whose: "other", act: "other" });
+    expect(github.calls.every((c) => c[0] === "api" && !c.includes("-X") && !c.includes("--method"))).toBe(true);
+  });
+});
+
+describe("the when schedule: wakes from a parsed file (brief e tests 23, 27, 28)", () => {
+  /** The wall clock of an instant in a zone, like schedule.ts's own. */
+  const wall = (ms: number, tz: string) => {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" }).formatToParts(new Date(ms));
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "0";
+    return { y: Number(get("year")), m: Number(get("month")), d: Number(get("day")), hh: Number(get("hour")), mm: Number(get("minute")), wd: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday")) };
+  };
+  const dayKey = (w: { y: number; m: number; d: number }) => `${w.y}-${String(w.m).padStart(2, "0")}-${String(w.d).padStart(2, "0")}`;
+  /** A month's nth weekday (n = 1..4, or -1 for the last), with the test's own Date code. */
+  const lastNth = (y: number, m: number, n: number, weekday: number) => {
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    if (n === -1) return last - ((new Date(Date.UTC(y, m - 1, last)).getUTCDay() - weekday + 7) % 7);
+    const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    return 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
+  };
+  /** Parse a hand-written open-format file; every schedule below must first read. */
+  const triggerOf = (text: string) => {
+    const r = parseKeepSpec(text);
+    expect(r.ok).toBe(true);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.spec.at).toBeDefined();
+    const at = r.spec.at!;
+    return { kind: "time", ...at, tz: at.tz ?? "UTC" } as Extract<RoutineTrigger, { kind: "time" }>;
+  };
+  /** The wall-clock times a run of firings wakes at, per day in `tz`. */
+  const byDayTimes = (firings: number[], tz: string) => {
+    const byDay = new Map<string, string[]>();
+    for (const ms of firings) {
+      const w = wall(ms, tz);
+      const key = dayKey(w);
+      byDay.set(key, [...(byDay.get(key) ?? []), `${String(w.hh).padStart(2, "0")}:${String(w.mm).padStart(2, "0")}`]);
+    }
+    return byDay;
+  };
+
+  test("every 2h on weekdays between 09:00-19:00 wakes at 09, 11, 13, 15, 17, 19, nothing on a Saturday (brief e test 23)", () => {
+    const trigger = triggerOf(`---
+auto: 1
+title: CI watch
+task: one
+runs-on: wey-gu
+when:
+  every: 2h
+  on: weekdays
+  between: "09:00-19:00"
+  zone: Asia/Shanghai
+---
+Watch CI across the week.
+`);
+    const firings = nextFirings(trigger, Date.UTC(2026, 0, 5, 0, 0), 200);
+    const byDay = byDayTimes(firings, "Asia/Shanghai");
+    // Monday 2026-01-05 to Friday 2026-01-09, and the next week too.
+    for (const d of ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15", "2026-01-16"]) expect(byDay.get(d)).toEqual(["09:00", "11:00", "13:00", "15:00", "17:00", "19:00"]);
+    for (const d of ["2026-01-10", "2026-01-11", "2026-01-17", "2026-01-18"]) expect(byDay.has(d)).toBe(false);
+    // Across the end-of-March DST change in Europe/Berlin (2026-03-29), the wall clock stays 09..19.
+    const berlin = nextFirings(trigger, Date.UTC(2026, 2, 23, 4), 200, "Europe/Berlin");
+    const byDayB = byDayTimes(berlin, "Europe/Berlin");
+    for (const d of ["2026-03-23", "2026-03-24", "2026-03-25", "2026-03-26", "2026-03-27", "2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02", "2026-04-03"]) expect(byDayB.get(d)).toEqual(["09:00", "11:00", "13:00", "15:00", "17:00", "19:00"]);
+    for (const d of ["2026-03-28", "2026-03-29", "2026-04-04", "2026-04-05"]) expect(byDayB.has(d)).toBe(false);
+  });
+
+  test("every 30m on weekdays between 09:00-18:00: 19 wakes a day (brief e test 27)", () => {
+    const trigger = triggerOf(`---
+auto: 1
+title: triage
+task: one
+runs-on: wey-gu
+when:
+  every: 30m
+  on: weekdays
+  between: "09:00-18:00"
+  zone: Asia/Shanghai
+---
+Triage what comes in.
+`);
+    const firings = nextFirings(trigger, Date.UTC(2026, 0, 5, 0, 30), 500);
+    const byDay = byDayTimes(firings, "Asia/Shanghai");
+    const expected = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00"];
+    for (const d of ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"]) expect(byDay.get(d)).toEqual(expected);
+    expect(byDay.get("2026-01-05")!.length).toBe(19);
+    for (const d of ["2026-01-10", "2026-01-11"]) expect(byDay.has(d)).toBe(false);
+  });
+
+  test("monthly day: last-fri and 2nd-tue (brief e test 28)", () => {
+    const last = triggerOf(`---
+auto: 1
+title: wrap up
+task: one
+runs-on: wey-gu
+when:
+  every: month
+  day: last-fri
+  time: "09:00"
+  zone: mine
+---
+Wrap up the month.
+`);
+    // One firing per month; a run looks up at most 400 days ahead, so 2026-01 through 2027-01
+    // come from a January 2026 start, and February–May 2027 from a later one.
+    const firings = nextFirings(last, Date.UTC(2026, 0, 1, 0, 0), 40);
+    const firstRun: number[] = [];
+    for (let m = 1; m <= 12; m++) firstRun.push(Date.UTC(2026, m - 1, lastNth(2026, m, -1, 5), 9, 0));
+    firstRun.push(Date.UTC(2027, 0, lastNth(2027, 1, -1, 5), 9, 0));
+    expect(firings.slice(0, firstRun.length)).toEqual(firstRun);
+    // 2026-07 ends on a Friday, so its last Friday IS the last day: firing index 6 is July.
+    expect(lastNth(2026, 7, -1, 5)).toBe(31);
+    expect(firstRun[6]).toBe(Date.UTC(2026, 6, 31, 9, 0));
+    // February 2027 (the 26th) and May 2027 (the 28th), each the last Friday, by name.
+    const later = nextFirings(last, Date.UTC(2027, 1, 1, 0, 0), 20);
+    expect(later.slice(0, 4)).toEqual([
+      Date.UTC(2027, 1, lastNth(2027, 2, -1, 5), 9, 0),
+      Date.UTC(2027, 2, lastNth(2027, 3, -1, 5), 9, 0),
+      Date.UTC(2027, 3, lastNth(2027, 4, -1, 5), 9, 0),
+      Date.UTC(2027, 4, lastNth(2027, 5, -1, 5), 9, 0),
+    ]);
+    expect(later[0]).toBe(Date.UTC(2027, 1, 26, 9, 0));
+    expect(later[3]).toBe(Date.UTC(2027, 4, 28, 9, 0));
+
+    const second = triggerOf(`---
+auto: 1
+title: team sync
+task: each-wake
+runs-on: wey-gu
+when:
+  every: month
+  day: 2nd-tue
+  time: "09:00"
+  zone: mine
+---
+Sync with the team.
+`);
+    const tuesdays = nextFirings(second, Date.UTC(2026, 4, 1, 0, 0), 12);
+    const firstFour = [
+      Date.UTC(2026, 4, lastNth(2026, 5, 2, 2), 9, 0),
+      Date.UTC(2026, 5, lastNth(2026, 6, 2, 2), 9, 0),
+      Date.UTC(2026, 6, lastNth(2026, 7, 2, 2), 9, 0),
+      Date.UTC(2026, 7, lastNth(2026, 8, 2, 2), 9, 0),
+    ];
+    expect(tuesdays.slice(0, 4)).toEqual(firstFour);
+    // May 2026: the second Tuesday is the 12th; July 2026: the 14th.
+    expect(firstFour[0]).toBe(Date.UTC(2026, 4, 12, 9, 0));
+    expect(firstFour[2]).toBe(Date.UTC(2026, 6, 14, 9, 0));
+    // February 2027: the second Tuesday is the 9th.
+    const feb = nextFirings(second, Date.UTC(2027, 1, 1, 0, 0), 4);
+    expect(feb[0]).toBe(Date.UTC(2027, 1, lastNth(2027, 2, 2, 2), 9, 0));
+    expect(feb[0]).toBe(Date.UTC(2027, 1, 9, 9, 0));
   });
 });

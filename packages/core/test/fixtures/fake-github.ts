@@ -92,7 +92,7 @@ export function fakeGitHubWorld(o: { repo: string; login?: string | null; now?: 
       return ok(p ? `${p.n}\n` : "null\n");
     }
     if ((r = /^commits\/([0-9a-f]{40})\/statuses$/.exec(rest))) {
-      return ok(JSON.stringify((statuses.get(r[1]!) ?? []).map((s) => ({ context: s.context, state: s.state, creator: s.creator, at: s.at }))));
+      return ok(JSON.stringify((statuses.get(r[1]!) ?? []).map((s) => ({ context: s.context, state: s.state, creator: s.creator, at: s.at, description: s.description }))));
     }
     if ((r = /^commits\/(.+)$/.exec(rest)) && method === "GET") {
       const sha = resolve(decodeURIComponent(r[1]!));

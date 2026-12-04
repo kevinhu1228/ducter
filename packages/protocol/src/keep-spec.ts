@@ -1,19 +1,26 @@
-// D829 (research/266): a Keep declared in a file in the person's or the team's repository,
-// `.ducter/keeps/<name>.md`. The front matter holds its rules, the prose below it the person's
-// words (`said`, which every round reads first). The file is the spec, the Log keeps the state:
-// what happened, rounds, asks, hand-offs, and which blob of the file this home applied
+// D829 (research/266), D831 (design/auto-as-code.md): an Auto declared in a file in a repository,
+// `.ducter/auto/<name>.md` (or `auto/<name>.md`). The front matter holds its rules, the prose below
+// it the person's words (`said`, which every round reads first). The file is the spec, the Log keeps
+// the state: what happened, rounds, asks, hand-offs, and which blob of the file this home applied
 // (`KeepBody.spec`). Nothing is written back to the repository and there is no state file.
 //
-// This module is pure (the web and the home both read it): it parses and checks a file, prints
-// one from a Keep's spec, and says what a new file would change and whether that widens what
-// the Keep may do (D61's floor: merge rights never skip the keeper's Go). Code checks shape and
-// ranges only; what the words mean is the model's (principle 21), so any change to words the
-// rounds read counts as widening and waits for the keeper's Go.
+// D831 (brief e): the file is open to any runtime. The first field names the format (`auto: 1`),
+// Ducter's own options sit in a `ducter:` block, and every other runtime's block is skipped whole.
+// Fields read as plain English (`runs-on`, `task`, `when`, `inbox`, `max-per-day`, `tells-you`,
+// `never`, `accounts`); the earlier names (`keeper`, `run`, `address`, `a-day`, `speaks`,
+// `limits`, `needs`, top-level `every` and `at:`) are read forever and never written by Ducter.
+//
+// This module is pure (the web and the home both read it): it parses and checks a file, prints one
+// from a Keep's spec, and says what a new file would change and whether that widens what the Auto
+// may do (D61's floor: merge rights never skip the keeper's Go). Code checks shape and ranges only;
+// what the words mean is the model's (principle 21), so any change to words the rounds read counts
+// as widening and waits for the keeper's Go.
 //
 // The front matter is a small, strict subset of YAML, read line by line: `key: value`, a quoted
 // string ("…" as JSON, '…' as YAML), a flow list `[a, b]` or a block list of `- a` lines, one
-// nested map (`at:`) of `sub: value` lines indented two spaces, and `#` comments. Anything else
-// is refused with its line, as an unknown field is: the last good version keeps running.
+// nested map (`when:`, `at:` or a runtime block) of `sub: value` lines indented two spaces, and
+// `#` comments. Anything else is refused with its line, as an unknown field is: the last good
+// version keeps running.
 
 import { HELPER_DAILY, HELPER_NAME_MAX } from "./helpers.ts";
 import { redactWith } from "./redact.ts";
@@ -22,52 +29,66 @@ import { KEEP_CAP_MAX, KEEP_CAP_MIN, KEEP_RULE_MAX, KEEP_SAID_MAX, KEEP_TITLE_MA
 
 /** D829's schema: still read, as an alias for `auto/1` with its own meaning of `keeper`. */
 export const KEEP_SPEC_V1 = "keep/1";
-/** D831 (design/auto-as-code.md): the schema Ducter writes, `keep/1` with `keeper` enforced. */
+/** D831 (design/auto-as-code.md): the older Ducter header, `ducter: auto/1`. */
 export const AUTO_SPEC_V1 = "auto/1";
-/** The comment line under the version: what a teammate who never used Ducter reads first. */
+/** The comment line under the old header: what a teammate who never used Ducter reads first. */
 export const AUTO_SPEC_COMMENT = "# Ducter runs this on its keeper's computer. Change it by pull request; see README.md.";
-/** An auto/1 keeper: a GitHub login, optionally / a computer's slug (wey-gu/hel). */
-const KEEPER_AUTO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\/[a-z0-9][a-z0-9-]{0,62})?$/;
+/** A Ducter `runs-on` (after an optional runtime prefix): a GitHub login, optionally / a name. */
+const RUNS_ON_DUCTER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\/[a-z0-9][a-z0-9-]{0,62})?$/;
+/** Another runtime's `runs-on`: <owner>/<instance>, anything but whitespace and #, at most 120. */
+const RUNS_ON_OTHER = /^[^\s#]+\/[^\s#]+$/;
 /** Where a repository keeps its Keeps (a convention; any path the person adopts works). */
 export const KEEP_SPEC_DIR = ".ducter/keeps/";
 /** How often a bound Keep's file is looked at besides each wake. */
 export const KEEP_SPEC_EVERY_MS = 10 * 60_000;
-/** A rhythm a file may set, in minutes: the range `keeps.change` checks. */
+/** A rhythm an old file may set, in minutes: the range `keeps.change` checks. */
 export const KEEP_EVERY_MIN = 5;
 export const KEEP_EVERY_MAX = 7 * 24 * 60;
 /** A spec file larger than this is refused unread (a Keep's file is a page, not a dataset). */
 export const KEEP_SPEC_BYTES_MAX = 32 * 1024;
-/** At most this many names under `needs`. */
+/** At most this many names under `accounts`. */
 export const KEEP_NEEDS_MAX = 12;
+/** A new `inbox`: lower-case letters, digits and dashes, never the title. */
+const INBOX = /^[a-z0-9][a-z0-9-]{0,47}$/;
 
 /** A Keep on the clock, as the file says it (RoutineTrigger "time" without a one-time date). */
 export interface KeepSpecAt {
-  every: "day" | "weekday" | "week" | "month" | "hours";
-  /** week: 0 = Sunday … 6. */
+  every: "day" | "weekday" | "week" | "month" | "hours" | "minutes";
+  /** The days it wakes on (0 = Sunday … 6): a day filter for hours/minutes, weekdays = [1..5]. */
   days?: number[];
+  /** A monthly wake's day: 1–31, or -1 for the last day. */
   dayOfMonth?: number;
   hours?: number;
-  /** "09:00". */
+  /** A rhythm of minutes (a new `every: 30m`). */
+  minutes?: number;
+  /** The window a rhythm runs in; the first wake is its start and the end is inclusive. */
+  window?: { from: string; to: string };
+  /** A monthly wake's nth weekday (`last-fri` → n: -1, weekday: 5). */
+  nth?: { n: 1 | 2 | 3 | 4 | -1; weekday: number };
+  /** "09:00". For a rhythm, the first wake of the day when it was written. */
   time: string;
   /** personal (default): follows the person's zone; world: pinned to `tz`. */
   zone: "personal" | "world";
   tz?: string;
+  /** Whether the file wrote `time` / `zone` (so a round-trip keeps the file as it was). */
+  timeGiven?: boolean;
+  zoneGiven?: boolean;
 }
 
-/** One Auto's rules and words, as a file declares them (auto/1, or keep/1 read as an alias). */
+/** One Auto's rules and words, as a file declares them (auto/1, or an older header read as an alias). */
 export interface KeepSpec {
-  /** "keep/1" only when the file says so; absent means auto/1 (so render writes auto/1). */
-  version?: "keep/1";
+  /** Absent: the `auto: 1` header. "auto/1": `ducter: auto/1`. "keep/1": D829's header. */
+  version?: "auto/1" | "keep/1";
   title: string;
   /** same: one task in rounds; fresh: a fresh task each round (a routine); perItem: a task per piece of work (a helper). */
   run: KeepRun;
   /** The person's words, the prose under the front matter. */
   said: string;
-  /** The home that runs it, by its name. Shown, not enforced, until another home can read it too. */
+  /** The runtime and person that run it (`runs-on`): `<login>`, `<login>/<name>` or `<runtime>:<owner>/<instance>`. */
   keeper?: string;
   /** A task in rounds: its rhythm in minutes. */
   every?: number;
-  /** A routine: its times on the clock. */
+  /** A routine's times on the clock (also a task in rounds' clock wake, read but not yet run). */
   at?: KeepSpecAt;
   /** A watch: the fact it looks at, in words (its look itself is code the partner built; it can't change by file). */
   watches?: string;
@@ -85,13 +106,15 @@ export interface KeepSpec {
   where?: string;
   /** The sign-ins and keys it uses, by name only (a value is never in the file). */
   needs?: string[];
+  /** The other runtimes' top-level blocks this file holds, skipped whole (for the plan). */
+  others?: string[];
 }
 
 /** What a home keeps of the file a Keep is bound to (`KeepBody.spec`). */
 export interface KeepSpecBinding {
   /** owner/repo on GitHub. */
   repo: string;
-  /** The file's path in it (".ducter/keeps/pr-babysitter.md"). */
+  /** The file's path in it (".ducter/auto/pr-babysitter.md"). */
   path: string;
   /** The blob this home applied last (the file as it stood). */
   sha: string;
@@ -102,7 +125,7 @@ export interface KeepSpecBinding {
   readAt?: string;
   /** The file's own keeper and needs as applied (not rules a Keep has elsewhere). */
   keeper?: string;
-  /** The file's version as applied: "keep/1" or auto/1 (absent: auto/1). */
+  /** The file's version as applied: "keep/1", "auto/1" or auto/1 (absent). */
   version?: "keep/1" | "auto/1";
   needs?: string[];
   /** D831: the fields changed in Ducter and not merged yet (design/auto-as-code.md §5.1). */
@@ -132,20 +155,27 @@ export type KeepSpecField = "ducter" | "title" | "run" | "keeper" | "every" | "a
 
 const RUN_IN: Record<string, KeepRun> = { same: "same", fresh: "fresh", "per-item": "perItem" };
 const RUN_OUT: Record<KeepRun, string> = { same: "same", fresh: "fresh", perItem: "per-item" };
-/** The fields each kind of Keep may have, besides ducter, title, run, keeper, until, speaks, needs. */
+const TASK_IN: Record<string, KeepRun> = { one: "same", "each-wake": "fresh", "each-item": "perItem" };
+const TASK_OUT: Record<KeepRun, string> = { same: "one", fresh: "each-wake", perItem: "each-item" };
+/** The fields each kind of Auto may have, besides ducter, title, run, keeper, until, speaks, needs. */
 const OWN: Record<KeepRun, KeepSpecField[]> = {
-  same: ["every", "watches", "limits", "agent", "where"],
+  same: ["every", "at", "watches", "limits", "agent", "where"],
   fresh: ["at", "watches", "limits", "agent", "where"],
-  perItem: ["address", "a-day"],
+  // b's helper kinds read D829's fields; a helper also holds `never` (words) and Ducter's own agent.
+  perItem: ["address", "a-day", "limits", "agent", "where"],
 };
 const COMMON: KeepSpecField[] = ["ducter", "title", "run", "keeper", "until", "speaks", "needs"];
-/** In the order a file prints them. */
+/** In the order a file prints them (old headers). */
 const ORDER: KeepSpecField[] = ["ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs"];
 const AT_KEYS = ["every", "days", "day-of-month", "hours", "time", "zone", "tz"] as const;
+const WHEN_KEYS = ["every", "on", "day", "time", "between", "zone"] as const;
+const DUCTER_KEYS = ["agent", "computer", "where", "watches"] as const;
 const AGENT = /^[a-z][a-z0-9-]{1,39}$/;
 const NEED = /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const BLOCK_NAME = /^[a-z][a-z0-9-]{1,31}$/;
+const DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
 export type KeepSpecRead = { ok: true; spec: KeepSpec } | { ok: false; error: string; line?: number };
 
@@ -159,7 +189,7 @@ class Bad extends Error {
 }
 
 type Scalar = { s: string; quoted: boolean };
-type Value = { line: number; scalar?: Scalar; list?: Scalar[]; map?: Map<string, { line: number; scalar?: Scalar; list?: Scalar[] }> };
+type Value = { line: number; scalar?: Scalar; list?: Scalar[]; map?: Map<string, { line: number; scalar?: Scalar; list?: Scalar[] }>; blockList?: boolean };
 
 /** A value's comment cut off: ` #…` outside quotes. */
 function uncomment(v: string): string {
@@ -254,6 +284,7 @@ function readFront(lines: string[], first: number): Map<string, Value> {
       const item = body.slice(1).trim();
       if (!item) throw new Bad("an empty list item", n);
       if (/^[A-Za-z][A-Za-z0-9-]*:(\s|$)/.test(item)) throw new Bad("a list item is one value, not a map", n);
+      open.v.blockList = true;
       (open.v.list ??= []).push(scalar(item, n));
       continue;
     }
@@ -270,10 +301,24 @@ function readFront(lines: string[], first: number): Map<string, Value> {
 
 const chars = (s: string) => [...s].length;
 const oneLine = (s: string) => !/[\p{Cc}\p{Cf}]/u.test(s.replace(/‍/g, ""));
+const validZone = (tz: string) => {
+  if (!/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(tz)) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** A field's name as a refusal says it: the new one, plus the old one the file used. */
+const named = (key: string, name: string) => (key === name ? name : `${name} (written ${key} here)`);
+
+const isBlock = (v: Value) => !v.scalar && !v.list;
 
 /**
- * D829: a keep/1 file read and checked whole. Unknown fields, a field this kind of Keep doesn't
- * have, a value out of the ranges `keeps.change` checks, and anything shaped like a secret are refused
+ * D829: a file read and checked whole. Unknown fields, a field this kind of Auto doesn't have, a
+ * value out of the ranges `keeps.change` checks, and anything shaped like a secret are refused
  * with their line; nothing in a refused file applies.
  */
 export function parseKeepSpec(text: string): KeepSpecRead {
@@ -285,6 +330,16 @@ export function parseKeepSpec(text: string): KeepSpecRead {
   }
 }
 
+/** Which of a field's two names the file used, refusing one that names both. */
+function oneName(f: Map<string, Value>, a: string, b: string, name: string): { key: string; v: Value } | undefined {
+  const va = f.get(a);
+  const vb = f.get(b);
+  if (va && vb) throw new Bad(`${name} and ${a === name ? b : a} are the same field: keep one`, Math.max(va.line, vb.line));
+  if (va) return { key: a, v: va };
+  if (vb) return { key: b, v: vb };
+  return undefined;
+}
+
 function readSpec(text0: string): KeepSpec {
   if (new TextEncoder().encode(text0).length > KEEP_SPEC_BYTES_MAX) throw new Bad(`the file is over ${KEEP_SPEC_BYTES_MAX / 1024} KB`);
   const text = text0.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
@@ -292,108 +347,351 @@ function readSpec(text0: string): KeepSpec {
   if (lines[0]?.trim() !== "---") throw new Bad("the file starts with a --- line, then its rules", 1);
   const end = lines.findIndex((l, i) => i > 0 && l.trim() === "---");
   if (end < 0) throw new Bad("the rules end with a --- line, then the words");
-  // Never a key in the file, anywhere: a secret is named under needs, its value stays on the home.
-  for (let i = 0; i < lines.length; i++) if (redactWith(lines[i]!, () => "", { strict: true }) !== lines[i]) throw new Bad("this line looks like a secret: name it under needs and keep its value on the home", i + 1);
+  // Never a key in the file, anywhere: a secret is named under accounts, its value stays on the home.
+  for (let i = 0; i < lines.length; i++) if (redactWith(lines[i]!, () => "", { strict: true }) !== lines[i]) throw new Bad("this line looks like a secret: name it under accounts and keep its value on the home", i + 1);
   const f = readFront(lines.slice(1, end), 2);
   const said = lines
     .slice(end + 1)
     .join("\n")
     .trim();
-  const lineOf = (k: string) => f.get(k)?.line;
-  const str = (k: string, max: number, o: { one?: boolean } = {}): string | undefined => {
-    const v = f.get(k);
+  // The first field is the format: `auto: 1` (D831's open file), or an older header read forever.
+  const keys = [...f.keys()];
+  const firstKey = keys[0];
+  if (!firstKey) throw new Bad("the first field is the format: auto: 1", 2);
+  const first = f.get(firstKey)!;
+  if (firstKey !== "auto" && firstKey !== "ducter") throw new Bad("the first field is the format: auto: 1", first.line);
+  let version: KeepSpec["version"];
+  if (firstKey === "auto") {
+    if (first.scalar?.s !== "1") throw new Bad("auto: 1 is the version this Ducter reads", first.line);
+    version = undefined;
+  } else {
+    const v = first.scalar?.s;
+    if (v !== AUTO_SPEC_V1 && v !== KEEP_SPEC_V1) throw new Bad(`ducter: ${AUTO_SPEC_V1} or ${KEEP_SPEC_V1} is the first field`, first.line);
+    version = v;
+  }
+  const newFormat = version === undefined;
+  const headerLine = first.line;
+
+  // The names, new or earlier: one field may not be named both ways.
+  const runName = oneName(f, "task", "run", "task");
+  const keeperName = oneName(f, "runs-on", "keeper", "runs-on");
+  const inboxName = oneName(f, "inbox", "address", "inbox");
+  const capName = oneName(f, "max-per-day", "a-day", "max-per-day");
+  const speaksName = oneName(f, "tells-you", "speaks", "tells-you");
+  const limitsName = oneName(f, "never", "limits", "never");
+  const needsName = oneName(f, "accounts", "needs", "accounts");
+  const whenName = oneName(f, "when", "every", "when");
+  const atAndWhen = f.get("at") && f.get("when") ? "when" : undefined;
+  if (atAndWhen) throw new Bad(`when and at are the same field: keep one`, f.get("at")!.line);
+  if (f.get("at") && f.get("every")) throw new Bad(`when and at are the same field: keep one`, f.get("every")!.line);
+  const whereName = oneName(f, "computer", "where", "computer");
+  if (newFormat && (f.has("agent") || f.has("computer") || f.has("where") || f.has("watches"))) {
+    const k = f.has("agent") ? "agent" : f.has("computer") ? "computer" : f.has("where") ? "where" : "watches";
+    throw new Bad(`${k} goes under ducter:`, f.get(k)!.line);
+  }
+  // Ducter's own block, and every other runtime's block skipped whole.
+  const ducterBlock = newFormat ? f.get("ducter") : undefined;
+  if (ducterBlock && (ducterBlock.scalar || ducterBlock.list)) throw new Bad("ducter is a block: agent, computer and watches go under it", ducterBlock.line);
+  const ducterSub = ducterBlock?.map;
+  if (ducterSub) for (const [k, v] of ducterSub) if (!(DUCTER_KEYS as readonly string[]).includes(k)) throw new Bad(`${k} isn't part of ducter`, v.line);
+
+  // Which top-level keys this file may have: the fields, its kind's own, and other runtimes' blocks.
+  const known = new Set<string>([
+    ...COMMON,
+    "task",
+    "run",
+    "runs-on",
+    "keeper",
+    "when",
+    "every",
+    "at",
+    "inbox",
+    "address",
+    "max-per-day",
+    "a-day",
+    "tells-you",
+    "speaks",
+    "never",
+    "limits",
+    "accounts",
+    "needs",
+    ...(newFormat ? ["ducter"] : ["agent", "computer", "where", "watches"]),
+  ]);
+  const others: string[] = [];
+  for (const [k, v] of f) {
+    if (k === firstKey) continue;
+    if (known.has(k)) continue;
+    if (isBlock(v) && BLOCK_NAME.test(k) && !(ORDER as string[]).includes(k)) {
+      if (v.blockList) throw new Bad(`${k} is another runtime's block: its lines are name: value, indented two spaces`, v.line);
+      if (!v.map && (v.scalar || v.list)) throw new Bad(`${k} isn't a field of an Auto`, v.line);
+      others.push(k);
+      continue;
+    }
+    throw new Bad(`${k} isn't a field of an Auto`, v.line);
+  }
+  const sub = (k: string) => ducterSub?.get(k);
+  const agentValue = newFormat ? sub("agent") : f.get("agent");
+  const whereValue = newFormat ? (sub("computer") ?? sub("where")) : whereName?.v;
+  if (newFormat && sub("computer") && sub("where")) throw new Bad(`computer and where are the same field: keep one`, Math.max(sub("computer")!.line, sub("where")!.line));
+  const watchesValue = newFormat ? sub("watches") : f.get("watches");
+  const agentKey = newFormat ? "agent" : "agent";
+  const whereKey = newFormat ? (sub("computer") ? "computer" : "where") : (whereName?.key ?? "where");
+  const watchesKey = "watches";
+
+  // The one value a field holds, checked for length and one line.
+  const str = (v: Value | undefined, name: string, key: string, max: number, o: { one?: boolean } = {}): string | undefined => {
     if (!v) return undefined;
-    if (!v.scalar) throw new Bad(`${k} is one value`, v.line);
+    if (!v.scalar) throw new Bad(`${name} is one value`, v.line);
     const s = v.scalar.s.trim();
-    if (!s) throw new Bad(`${k} is empty: leave it out to have none`, v.line);
-    if (chars(s) > max) throw new Bad(`${k} is at most ${max} characters`, v.line);
-    if (o.one !== false && !oneLine(s)) throw new Bad(`${k} is one line`, v.line);
+    if (!s) throw new Bad(`${named(key, name)} is empty: leave it out to have none`, v.line);
+    if (chars(s) > max) throw new Bad(`${named(key, name)} is at most ${max} characters`, v.line);
+    if (o.one !== false && !oneLine(s)) throw new Bad(`${named(key, name)} is one line`, v.line);
     return s;
   };
-  const int = (k: string, min: number, max: number): number | undefined => {
-    const v = f.get(k);
+  const int = (v: Value | undefined, name: string, key: string, min: number, max: number): number | undefined => {
     if (!v) return undefined;
     const s = v.scalar && !v.scalar.quoted ? v.scalar.s : "";
-    if (!/^\d+$/.test(s) || Number(s) < min || Number(s) > max) throw new Bad(`${k} is a whole number from ${min} to ${max}`, v.line);
+    if (!/^\d+$/.test(s) || Number(s) < min || Number(s) > max) throw new Bad(`${named(key, name)} is a whole number from ${min} to ${max}${name === "max-per-day" ? ", like 6" : ""}`, v.line);
     return Number(s);
   };
-  // Which fields this file may have: the common ones and its kind's own.
-  const version = str("ducter", 20);
-  if (version !== AUTO_SPEC_V1 && version !== KEEP_SPEC_V1) throw new Bad(`ducter: ${AUTO_SPEC_V1} or ${KEEP_SPEC_V1} is the first field`, lineOf("ducter") ?? 2);
-  const runWord = str("run", 20);
-  if (!runWord) throw new Bad("run is one of same, fresh, per-item", 2);
-  const run = RUN_IN[runWord];
-  if (!run) throw new Bad("run is one of same, fresh, per-item", lineOf("run"));
-  const allowed = new Set<string>([...COMMON, ...OWN[run]]);
-  for (const [k, v] of f) {
-    if (!(ORDER as string[]).includes(k)) throw new Bad(`${k} isn't a field of a Keep`, v.line);
-    if (!allowed.has(k)) throw new Bad(`${k} isn't a field of a ${runWord} Keep`, v.line);
+
+  // Its kind: `task` (one · each-wake · each-item), or the earlier `run`.
+  let run: KeepRun | undefined;
+  if (runName) {
+    const s = runName.v.scalar?.s.trim();
+    run = runName.key === "task" ? TASK_IN[s ?? ""] : RUN_IN[s ?? ""];
+    if (!run) throw new Bad(named(runName.key, "task") + " is one of one, each-wake, each-item", runName.v.line);
   }
-  const title = str("title", KEEP_TITLE_MAX);
-  if (!title) throw new Bad("title is its short name", 2);
+  if (!run) throw new Bad("task is one of one, each-wake, each-item", 1);
+  const allowed = new Set<string>([...COMMON, ...OWN[run]]);
+  const FIELD_OF_KEY: Record<string, KeepSpecField> = { title: "title", task: "run", run: "run", "runs-on": "keeper", keeper: "keeper", when: "every", every: "every", at: "at", "inbox": "address", address: "address", "max-per-day": "a-day", "a-day": "a-day", until: "until", "tells-you": "speaks", speaks: "speaks", never: "limits", limits: "limits", accounts: "needs", needs: "needs", agent: "agent", computer: "where", where: "where", watches: "watches" };
+  for (const [k, v] of f) {
+    if (k === firstKey) continue;
+    if (others.includes(k)) continue;
+    if (k === "ducter" && newFormat) continue;
+    let field = FIELD_OF_KEY[k];
+    if (k === "when") field = run === "same" ? "every" : "at";
+    // Its kind's own refusals (a when on each-item, a cap on a one) are said below, with their line.
+    if (run === "perItem" && (k === "when" || k === "at" || k === "every")) continue;
+    if (run !== "perItem" && (k === "max-per-day" || k === "a-day")) continue;
+    if (!field) continue;
+    if (!allowed.has(field)) {
+      const word = KEEP_SPEC_FIELD_WORDS.en[field];
+      throw new Bad(`${named(k, word)} isn't a field of a ${TASK_OUT[run]} Auto`, v.line);
+    }
+  }
+  const title = str(f.get("title"), "title", "title", KEEP_TITLE_MAX);
+  if (!title) throw new Bad("title is its short name", 1);
   if (!said) throw new Bad("the words under the rules are what every round hears first: they can't be empty");
   if (chars(said) > KEEP_SAID_MAX) throw new Bad(`the words are at most ${KEEP_SAID_MAX} characters`, end + 2);
-  const spec: KeepSpec = { ...(version === KEEP_SPEC_V1 ? { version: KEEP_SPEC_V1 } : {}), title, run, said };
-  const keeper = str("keeper", version === AUTO_SPEC_V1 ? 104 : 64);
-  if (version === AUTO_SPEC_V1) {
-    if (!keeper) throw new Bad("keeper is <github-login>/<computer>, like wey-gu/hel", lineOf("keeper") ?? 2);
-    if (!KEEPER_AUTO.test(keeper)) throw new Bad("keeper is <github-login>/<computer>, like wey-gu/hel", lineOf("keeper"));
-    spec.keeper = keeper;
-  } else if (keeper) spec.keeper = keeper;
-  for (const k of ["until", "speaks", "limits"] as const) {
-    const v = str(k, KEEP_RULE_MAX);
+  const spec: KeepSpec = { ...(version ? { version } : {}), title, run, said };
+  if (others.length) spec.others = others;
+
+  // `runs-on`: required in the open format; a bare login, a named Ducter, or another runtime.
+  let keeper: string | undefined;
+  if (keeperName) {
+    keeper = str(keeperName.v, "runs-on", keeperName.key, 120);
+    if (!keeper) throw new Bad("runs-on is <github-login>, like wey-gu", keeperName.v.line);
+    if (version === KEEP_SPEC_V1) {
+      // D829's bare computer name, shown and not checked.
+      spec.keeper = keeper;
+    } else {
+      const m = /^(?:([a-z][a-z0-9-]{1,31}):)?(.*)$/.exec(keeper);
+      const runtime = m?.[1];
+      const rest = m?.[2] ?? "";
+      if (!runtime || runtime === "ducter") {
+        if (!RUNS_ON_DUCTER.test(rest)) throw new Bad("runs-on is <github-login>, like wey-gu, or <github-login>/<name> for a second Ducter", keeperName.v.line);
+      } else if (!RUNS_ON_OTHER.test(rest) || rest.length > 120) {
+        throw new Bad(`runs-on is ${runtime}:<owner>/<instance>, like ai-now:space/agent`, keeperName.v.line);
+      }
+      spec.keeper = keeper;
+    }
+  } else if (newFormat || version === AUTO_SPEC_V1) {
+    throw new Bad("runs-on is <github-login>, like wey-gu, or <github-login>/<name> for a second Ducter", 1);
+  }
+
+  for (const k of ["until"] as const) {
+    const v = str(f.get(k), k, k, KEEP_RULE_MAX);
     if (v) spec[k] = v;
   }
-  const watches = str("watches", KEEP_RULE_MAX);
-  if (watches) spec.watches = watches;
-  // Its wake: what its kind wakes on, exactly one where there is a choice.
+  const speaksV = speaksName ? str(speaksName.v, "tells-you", speaksName.key, KEEP_RULE_MAX) : undefined;
+  if (speaksV) spec.speaks = speaksV;
+  const limitsV = limitsName ? readNever(limitsName.v) : undefined;
+  if (limitsV) spec.limits = limitsV;
+  const watchesV = watchesValue ? str(watchesValue, "watches", watchesKey, KEEP_RULE_MAX) : undefined;
+  if (watchesV) spec.watches = watchesV;
+
+  // Its wake: `when:` (new), the earlier top-level `every`, or `at:`.
+  let at: KeepSpecAt | undefined;
+  if (f.get("when")) at = readWhen(f.get("when")!);
+  else if (f.get("at")) at = readAt(f.get("at")!);
+  const everyV = f.get("every");
+  let every: number | undefined;
+  if (everyV) {
+    const s = everyV.scalar && !everyV.scalar.quoted ? everyV.scalar.s : "";
+    const m = /^(\d+)(m|h|d)$/.exec(s);
+    every = m ? Number(m[1]) * (m[2] === "d" ? 1440 : m[2] === "h" ? 60 : 1) : NaN;
+    if (!(every >= KEEP_EVERY_MIN && every <= KEEP_EVERY_MAX)) throw new Bad(`every is a rhythm from ${KEEP_EVERY_MIN}m to 7d (45m, 2h, 1d)`, everyV.line);
+  }
   if (run === "same") {
-    const ev = f.get("every");
-    if (ev) {
-      const s = ev.scalar && !ev.scalar.quoted ? ev.scalar.s : "";
-      const m = /^(\d+)(m|h|d)$/.exec(s);
-      const min = m ? Number(m[1]) * (m[2] === "d" ? 1440 : m[2] === "h" ? 60 : 1) : NaN;
-      if (!(min >= KEEP_EVERY_MIN && min <= KEEP_EVERY_MAX)) throw new Bad(`every is a rhythm from ${KEEP_EVERY_MIN}m to 7d (45m, 2h, 1d)`, ev.line);
-      spec.every = min;
-    }
-    if (!!spec.every === !!spec.watches) throw new Bad("a Keep in rounds wakes on every or watches, one of them", lineOf("every") ?? lineOf("watches") ?? 2);
+    if (at) {
+      if (at.window || at.days) spec.at = at;
+      else if (at.every === "hours") spec.every = (at.hours ?? 1) * 60;
+      else if (at.every === "minutes") spec.every = at.minutes ?? 15;
+      else spec.at = at;
+    } else if (every !== undefined) spec.every = every;
+    if ((spec.every !== undefined || spec.at) && spec.watches) throw new Bad("a task in rounds wakes on when or watches, one of them", watchesValue!.line);
+    if (spec.every === undefined && !spec.at && !spec.watches) throw new Bad("a task in rounds wakes on when or watches, one of them: when", 1);
   }
   if (run === "fresh") {
-    const a = f.get("at");
-    if (a) spec.at = readAt(a);
-    if (!!spec.at === !!spec.watches) throw new Bad("a routine wakes on at or watches, one of them", lineOf("at") ?? lineOf("watches") ?? 2);
+    if (at) spec.at = at;
+    if (spec.at && spec.watches) throw new Bad("an each-wake Auto wakes on when or watches, one of them", watchesValue!.line);
+    if (!spec.at && !spec.watches) throw new Bad("an each-wake Auto wakes on when or watches, one of them: when", 1);
   }
   if (run === "perItem") {
-    const address = str("address", HELPER_NAME_MAX);
-    if (!address) throw new Bad("address is its name in Bridge, the one other agents hand it work by", 2);
-    spec.address = address;
-    const cap = int("a-day", KEEP_CAP_MIN, KEEP_CAP_MAX);
+    if (at || everyV) throw new Bad("an each-item Auto wakes when work is handed to it", at ? (f.get("when")?.line ?? f.get("at")?.line ?? headerLine) : everyV!.line);
+    const inbox = inboxName ? str(inboxName.v, "inbox", inboxName.key, HELPER_NAME_MAX) : undefined;
+    if (!inbox) throw new Bad("inbox is its name in Bridge, the one other agents hand it work by", 1);
+    if (inboxName!.key === "inbox" && (!INBOX.test(inbox) || inbox === title)) throw new Bad(inbox === title ? "inbox is its name in Bridge, not its title" : "inbox is a slug: lower-case letters, digits and dashes, at most 48", inboxName!.v.line);
+    spec.address = inbox;
+    const cap = capName ? int(capName.v, "max-per-day", capName.key, KEEP_CAP_MIN, KEEP_CAP_MAX) : undefined;
     if (cap !== undefined) spec.aDay = cap;
+  } else if (capName) {
+    throw new Bad(`${named(capName.key, "max-per-day")} is for each-item only: work handed in has no natural bound`, capName.v.line);
   }
-  const agent = str("agent", 40);
+
+  const agent = agentValue ? str(agentValue, "agent", agentKey, 40) : undefined;
   if (agent) {
-    if (agent === "auto" ? run === "same" : !AGENT.test(agent)) throw new Bad(run === "same" && agent === "auto" ? "a Keep in rounds has one agent: name it" : "agent is an agent's id (codex, claude-code) or auto", lineOf("agent"));
+    if (agent === "auto" ? run === "same" : !AGENT.test(agent)) throw new Bad(run === "same" && agent === "auto" ? "a task in rounds has one agent: name it" : "agent is an agent's id (codex, claude-code) or auto", agentValue!.line);
     spec.agent = agent;
   }
-  const where = str("where", 64);
+  const where = whereValue ? str(whereValue, "computer", whereKey, 64) : undefined;
   if (where) {
-    if (where === "auto" && run === "same") throw new Bad("a Keep in rounds runs on one computer: name it", lineOf("where"));
-    if (/\s/.test(where)) throw new Bad("where is a computer's id (local for the keeper home) or auto", lineOf("where"));
+    if (where === "auto" && run === "same") throw new Bad("a task in rounds runs on one computer: name it", whereValue!.line);
+    if (/\s/.test(where)) throw new Bad("computer is a computer's id (local for the keeper home) or auto", whereValue!.line);
     spec.where = where;
   }
-  const nd = f.get("needs");
+  const nd = needsName?.v;
   if (nd) {
     const list = nd.list ?? (nd.scalar ? [nd.scalar] : []);
-    if (!list.length) throw new Bad("needs is a list of names", nd.line);
-    if (list.length > KEEP_NEEDS_MAX) throw new Bad(`needs names at most ${KEEP_NEEDS_MAX}`, nd.line);
+    if (!list.length) throw new Bad("accounts is a list of names", nd.line);
+    if (list.length > KEEP_NEEDS_MAX) throw new Bad(`accounts names at most ${KEEP_NEEDS_MAX}`, nd.line);
     const names = list.map((x) => x.s.trim());
-    for (const x of names) if (!NEED.test(x)) throw new Bad("needs names a sign-in or a key (github, key:OPENAI_API_KEY), never its value", nd.line);
-    if (new Set(names).size !== names.length) throw new Bad("needs names one twice", nd.line);
+    for (const x of names) if (!NEED.test(x)) throw new Bad("accounts names a sign-in or a key (github, key:OPENAI_API_KEY), never its value", nd.line);
+    if (new Set(names).size !== names.length) throw new Bad("accounts names one twice", nd.line);
     spec.needs = names;
   }
   return spec;
 }
 
+/** `never`: a list of items joined with a newline (an item never contains one), or one string. */
+function readNever(v: Value): string {
+  const list = v.list ?? (v.scalar ? [v.scalar] : []);
+  if (!list.length) throw new Bad("never is a list of things it must not do", v.line);
+  const items = list.map((x) => x.s.trim());
+  for (const x of items) {
+    if (!x) throw new Bad("never is a list of things it must not do", v.line);
+    if (chars(x) > KEEP_RULE_MAX) throw new Bad(`never's items are at most ${KEEP_RULE_MAX} characters`, v.line);
+  }
+  return items.join("\n");
+}
+
+const minutesOf = (s: string): number => {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(s);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+};
+
+/** `when:`: the orthogonal schedule (D831 (23)–(24), the fifth cold read). */
+function readWhen(w: Value): KeepSpecAt {
+  if (!w.map) throw new Bad("when is a few lines under it: every, on, time and the rest", w.line);
+  for (const [k, v] of w.map) if (!(WHEN_KEYS as readonly string[]).includes(k)) throw new Bad(`${k} isn't part of when`, v.line);
+  const one = (k: string) => {
+    const v = w.map!.get(k);
+    if (!v) return undefined;
+    if (!v.scalar) throw new Bad(`when's ${k} is one value`, v.line);
+    return { s: v.scalar.s.trim(), line: v.line, quoted: v.scalar.quoted };
+  };
+  const ev = one("every");
+  if (!ev) throw new Bad("when names its rhythm: every: day, week, month, 30m or 2h", w.line);
+  const zone = one("zone");
+  const time = one("time");
+  const between = one("between");
+  const day = one("day");
+  const on = w.map.get("on");
+  // every: day · week · month · <n>h · <n>m · the retired weekday (read as day + weekdays)
+  let every: KeepSpecAt["every"];
+  let hours: number | undefined;
+  let minutes: number | undefined;
+  let rhythm = false;
+  if (ev.s === "day" || ev.s === "week" || ev.s === "month") every = ev.s;
+  else if (ev.s === "weekday") every = "day";
+  else {
+    const m = /^(\d+)(m|h)$/.exec(ev.s);
+    if (!m) throw new Bad("every is day, week, month or a number of hours, like 2h", ev.line);
+    const n = Number(m[1]);
+    if (m[2] === "h" && n >= 1 && n <= 24) (every = "hours"), (hours = n), (rhythm = true);
+    else if (m[2] === "m" && n >= 15 && n <= 59) (every = "minutes"), (minutes = n), (rhythm = true);
+    else if (m[2] === "m") throw new Bad("every is 15m to 59m, or day, week, month or a number of hours, like 2h", ev.line);
+    else throw new Bad("every is day, week, month or a number of hours, like 2h", ev.line);
+  }
+  const weekdayAlias = ev.s === "weekday";
+  let days: number[] | undefined;
+  if (on) {
+    const list = on.list ?? (on.scalar ? [on.scalar] : []);
+    if (!list.length) throw new Bad("on names at least one day", on.line);
+    if (every === "month") throw new Bad("a monthly wake names its day: day: 15, last or last-fri", on.line);
+    const vals = list.map((x) => x.s.trim().toLowerCase());
+    if (vals.length === 1 && vals[0] === "weekdays") days = [1, 2, 3, 4, 5];
+    else {
+      for (const v of vals) if (!(DAY_NAMES as readonly string[]).includes(v)) throw new Bad("on names days: [mon, thu]", on.line);
+      const mapped = vals.map((v) => DAY_NAMES.indexOf(v as (typeof DAY_NAMES)[number]));
+      if (new Set(mapped).size !== mapped.length) throw new Bad("on names a day twice", on.line);
+      days = mapped;
+    }
+    if (every === "week" && days.length !== 1) throw new Bad("a weekly wake names one day: on: [fri]", on.line);
+  } else if (weekdayAlias) days = [1, 2, 3, 4, 5];
+  if (every === "week" && !days) days = [1];
+  if (rhythm && time) throw new Bad("time is for a day, a week or a month, not a rhythm", time.line);
+  if (!rhythm && !time) throw new Bad(`when's time is like "09:00"`, w.line);
+  if (!rhythm && time && !TIME.test(time.s)) throw new Bad('time is like "09:00"', time.line);
+  if (rhythm && between) {
+    const m = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/.exec(between.s);
+    if (!m) throw new Bad('between is like "09:00-19:00"', between.line);
+    if (minutesOf(between.s.slice(0, 5)) >= minutesOf(between.s.slice(6))) throw new Bad("between starts before it ends", between.line);
+  } else if (!rhythm && between) throw new Bad("between is for a rhythm like 2h", between.line);
+  if (day) {
+    if (every !== "month") throw new Bad("day is for a monthly wake", day.line);
+  } else if (every === "month") throw new Bad("a monthly wake names its day: day: 15, last or last-fri", w.line);
+  let z: Pick<KeepSpecAt, "zone"> & Partial<Pick<KeepSpecAt, "tz" | "zoneGiven">> = { zone: "personal" };
+  if (zone) {
+    if (zone.s === "mine") (z = { zone: "personal", zoneGiven: true });
+    else if (validZone(zone.s)) z = { zone: "world", tz: zone.s, zoneGiven: true };
+    else throw new Bad("zone is mine or a time zone like Asia/Shanghai", zone.line);
+  }
+  if (z.zone === "world" && !z.tz) throw new Bad("a world zone names its tz", zone!.line);
+  const out = { every, ...(days ? { days } : {}), time: time?.s ?? "00:00", ...z, ...(time ? { timeGiven: true } : {}) } as KeepSpecAt;
+  if (rhythm) {
+    if (hours !== undefined) out.hours = hours;
+    if (minutes !== undefined) out.minutes = minutes;
+    if (between) out.window = { from: between.s.slice(0, 5), to: between.s.slice(6) };
+  }
+  if (every === "month" && day) {
+    if (/^\d+$/.test(day.s)) {
+      const n = Number(day.s);
+      if (n < 1 || n > 31) throw new Bad("day is 1 to 31, last, or last-fri", day.line);
+      out.dayOfMonth = n;
+    } else if (day.s === "last") out.dayOfMonth = -1;
+    else {
+      const m = /^(1st|2nd|3rd|4th|last)-(mon|tue|wed|thu|fri|sat|sun)$/.exec(day.s);
+      if (!m) throw new Bad("day is 1 to 31, last, or last-fri", day.line);
+      const n = m[1] === "last" ? -1 : Number(m[1]![0]);
+      out.nth = { n: n as 1 | 2 | 3 | 4 | -1, weekday: DAY_NAMES.indexOf(m[2] as (typeof DAY_NAMES)[number]) };
+    }
+  }
+  return out;
+}
+
+/** `at:`: D829's clock, read forever (its `every: weekday` and many-day `week` become `on`). */
 function readAt(a: Value): KeepSpecAt {
   if (!a.map) throw new Bad("at is a few lines under it: every, time and the rest", a.line);
   for (const [k, v] of a.map) if (!(AT_KEYS as readonly string[]).includes(k)) throw new Bad(`${k} isn't part of at`, v.line);
@@ -409,7 +707,7 @@ function readAt(a: Value): KeepSpecAt {
   if (!tm || !TIME.test(tm.s)) throw new Bad('at\'s time is like "09:00"', tm?.line ?? a.line);
   const zone = one("zone");
   if (zone && zone.s !== "personal" && zone.s !== "world") throw new Bad("at's zone is personal or world", zone.line);
-  const out: KeepSpecAt = { every: ev.s as KeepSpecAt["every"], time: tm.s, zone: (zone?.s as KeepSpecAt["zone"]) ?? "personal" };
+  const out: KeepSpecAt = { every: ev.s as KeepSpecAt["every"], time: tm.s, zone: (zone?.s as KeepSpecAt["zone"]) ?? "personal", timeGiven: true, ...(zone ? { zoneGiven: true } : {}) };
   const tz = one("tz");
   if (tz) {
     if (!/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(tz.s)) throw new Bad("at's tz is a time zone (Asia/Shanghai)", tz.line);
@@ -423,11 +721,20 @@ function readAt(a: Value): KeepSpecAt {
     if (v.quoted || !/^\d+$/.test(v.s) || Number(v.s) < min || Number(v.s) > max) throw new Bad(what, v.line);
     return Number(v.s);
   };
-  if (out.every === "week") {
-    const list = days?.list ?? (days?.scalar ? [days.scalar] : undefined);
-    if (!list?.length) throw new Bad("a weekly time names its days (0 = Sunday … 6)", days?.line ?? a.line);
-    out.days = list.map((x) => num({ s: x.s.trim(), line: days!.line, quoted: x.quoted }, 0, 6, "days are 0 (Sunday) to 6"));
-    if (new Set(out.days).size !== out.days.length) throw new Bad("days names a day twice", days!.line);
+  if (out.every === "week" || out.every === "weekday") {
+    if (out.every === "weekday" && !days) out.days = [1, 2, 3, 4, 5];
+    else {
+      const list = days?.list ?? (days?.scalar ? [days.scalar] : undefined);
+      if (out.every === "week" && !list?.length) throw new Bad("a weekly time names its days (0 = Sunday … 6)", days?.line ?? a.line);
+      if (list?.length) {
+        const mapped = list.map((x) => num({ s: x.s.trim(), line: days!.line, quoted: x.quoted }, 0, 6, "days are 0 (Sunday) to 6"));
+        if (new Set(mapped).size !== mapped.length) throw new Bad("days names a day twice", days!.line);
+        out.days = mapped;
+      }
+    }
+    // The earlier `weekday` and a week with several days become one day filter (brief e §9).
+    if (out.every === "weekday") out.every = "day";
+    else if (out.every === "week" && (out.days?.length ?? 0) > 1) out.every = "day";
   } else if (days) throw new Bad("days is for a weekly time", days.line);
   if (out.every === "month") {
     if (!dom) throw new Bad("a monthly time names its day-of-month (1–31)", a.line);
@@ -449,9 +756,17 @@ function show(s: string): string {
   return PLAIN_BAD.test(s) || LOOKS_TYPED.test(s) || !oneLine(s) ? JSON.stringify(s) : s;
 }
 const rhythm = (min: number) => (min % 1440 === 0 ? `${min / 1440}d` : min % 60 === 0 ? `${min / 60}h` : `${min}m`);
+/** A plain rhythm as a `when` line, when the new grammar can say it; undefined for an old odd one. */
+function everyWord(min: number): string | undefined {
+  if (min >= 15 && min <= 59) return `${min}m`;
+  if (min % 60 === 0 && min / 60 >= 1 && min / 60 <= 24) return `${min / 60}h`;
+  return undefined;
+}
+const dayWord = (d: number) => DAY_NAMES[d] ?? "mon";
+const nthWord = (n: number, d: number) => `${n === -1 ? "last" : `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`}-${dayWord(d)}`;
 
-/** One field's lines exactly as `renderKeepSpec` prints them ([] when the spec leaves it out). */
-function fieldLines(s: KeepSpec, k: KeepSpecField): string[] {
+/** One field's lines exactly as an older header prints them ([] when the spec leaves it out). */
+function oldFieldLines(s: KeepSpec, k: KeepSpecField): string[] {
   switch (k) {
     case "ducter":
       return [`ducter: ${s.version === KEEP_SPEC_V1 ? KEEP_SPEC_V1 : AUTO_SPEC_V1}`];
@@ -492,16 +807,82 @@ function fieldLines(s: KeepSpec, k: KeepSpecField): string[] {
   }
 }
 
+/** The `when:` block as the open format writes it (new names, `zone` when the file had one). */
+function whenLines(s: KeepSpec): string[] {
+  const a = s.at;
+  if (!a) {
+    if (s.every === undefined) return [];
+    const ev = everyWord(s.every);
+    // An old rhythm the new grammar can't say (`5m`, `90m`, `2d`) stays in its earlier top-level form.
+    return ev ? ["when:", `  every: ${ev}`] : [`every: ${rhythm(s.every)}`];
+  }
+  const out = ["when:"];
+  let ev: string;
+  if (a.every === "hours") ev = `${a.hours ?? 1}h`;
+  else if (a.every === "minutes") ev = `${a.minutes ?? 15}m`;
+  else if (a.every === "weekday") ev = "day";
+  else ev = a.every;
+  out.push(`  every: ${ev}`);
+  const days = a.every === "weekday" ? [1, 2, 3, 4, 5] : a.days;
+  if (days?.length) {
+    const all = days.length === 7;
+    const weekdays = days.length === 5 && [1, 2, 3, 4, 5].every((d) => days.includes(d));
+    if (!all) out.push(`  on: ${weekdays && a.every !== "week" ? "weekdays" : `[${days.map(dayWord).join(", ")}]`}`);
+  }
+  if (a.every === "month") out.push(`  day: ${a.nth ? nthWord(a.nth.n, a.nth.weekday) : a.dayOfMonth === -1 ? "last" : String(a.dayOfMonth ?? 1)}`);
+  if (a.every !== "hours" && a.every !== "minutes") out.push(`  time: "${a.time}"`);
+  if (a.window) out.push(`  between: "${a.window.from}-${a.window.to}"`);
+  if (a.zone === "world") out.push(`  zone: ${a.tz}`);
+  else if (a.zoneGiven) out.push("  zone: mine");
+  return out;
+}
+
+/** Ducter's own block: the options only this runtime can honour. */
+function ducterLines(s: KeepSpec): string[] {
+  const out: string[] = [];
+  if (s.agent) out.push(`  agent: ${show(s.agent)}`);
+  if (s.where) out.push(`  computer: ${show(s.where)}`);
+  if (s.watches) out.push(`  watches: ${show(s.watches)}`);
+  return out.length ? ["ducter:", ...out] : [];
+}
+
+/** `never` as a block list; an item is a sentence, so it always gets its own line. */
+function neverLines(s: KeepSpec): string[] {
+  if (!s.limits) return [];
+  return ["never:", ...s.limits.split("\n").filter(Boolean).map((x) => `  - ${show(x)}`)];
+}
+
+/** The open format's front matter, field by field. */
+function newFrontLines(s: KeepSpec): string[] {
+  const out = ["auto: 1"];
+  out.push(`title: ${show(s.title)}`);
+  out.push(`task: ${TASK_OUT[s.run]}`);
+  if (s.keeper) out.push(`runs-on: ${show(s.keeper)}`);
+  for (const l of whenLines(s)) out.push(l);
+  // A new `inbox` must be a slug and not the title; an old non-slug address keeps its earlier name.
+  if (s.address) out.push(s.address !== s.title && INBOX.test(s.address) ? `inbox: ${show(s.address)}` : `address: ${show(s.address)}`);
+  if (s.aDay !== undefined) out.push(`max-per-day: ${s.aDay}`);
+  if (s.until) out.push(`until: ${show(s.until)}`);
+  if (s.speaks) out.push(`tells-you: ${show(s.speaks)}`);
+  for (const l of neverLines(s)) out.push(l);
+  if (s.needs?.length) out.push(`accounts: [${s.needs.map(show).join(", ")}]`);
+  for (const l of ducterLines(s)) out.push(l);
+  return out;
+}
+
 /**
  * D831 (design/auto-as-code.md §4): an Auto's spec as its file: the rules first, then the
- * person's words every round hears first. `auto/1` (or `keep/1` when the spec says so), and the
- * comment line that tells a teammate what the file is for. `parseKeepSpec` reads it back equal.
+ * person's words every round hears first. The open format writes `auto: 1` and the new names;
+ * an older header writes its own fields exactly as before (a file it already holds is unchanged).
  */
 export function renderKeepSpec(s: KeepSpec): string {
-  // The version first, then the one comment that says what the file is for (the reader skips it).
-  const out = ["---", ...fieldLines(s, "ducter"), AUTO_SPEC_COMMENT];
-  for (const k of ORDER) if (k !== "ducter") out.push(...fieldLines(s, k));
-  out.push("---", "", s.said.trim(), "");
+  if (s.version === KEEP_SPEC_V1 || s.version === AUTO_SPEC_V1) {
+    const out = ["---", ...oldFieldLines(s, "ducter"), AUTO_SPEC_COMMENT];
+    for (const k of ORDER) if (k !== "ducter") out.push(...oldFieldLines(s, k));
+    out.push("---", "", s.said.trim(), "");
+    return out.join("\n");
+  }
+  const out = ["---", ...newFrontLines(s), "---", "", s.said.trim(), ""];
   return out.join("\n");
 }
 
@@ -521,7 +902,7 @@ function commentAt(line: string): number {
   return -1;
 }
 
-/** Where a field's line is: its key line and the indented lines under it (its block list or at map). */
+/** Where a field's line is: its key line and the indented lines under it (its block list or map). */
 function fieldAt(lines: string[], key: string): { start: number; end: number } | undefined {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
@@ -542,6 +923,15 @@ function fieldAt(lines: string[], key: string): { start: number; end: number } |
   return undefined;
 }
 
+/** The `when:`-family field's place: `when:` (new), or the earlier top-level `at:` / `every:`. */
+function whenFieldAt(lines: string[]): { start: number; end: number; key: string } | undefined {
+  for (const key of ["when", "at", "every"]) {
+    const at = fieldAt(lines, key);
+    if (at) return { ...at, key };
+  }
+  return undefined;
+}
+
 /** A field's canonical lines, re-keyed to the line it replaces (its indent and its ` # comment` kept). */
 function rekeyed(canonical: string[], old: string): string[] {
   const comment = commentAt(old);
@@ -552,12 +942,52 @@ function rekeyed(canonical: string[], old: string): string[] {
   return [first, ...canonical.slice(1)];
 }
 
+/** A changed field's line under the open format's name (the earlier name never written there). */
+function newFieldLines(s: KeepSpec, f: KeepSpecField): string[] {
+  switch (f) {
+    case "title":
+      return [`title: ${show(s.title)}`];
+    case "run":
+      return [`task: ${TASK_OUT[s.run]}`];
+    case "keeper":
+      return s.keeper ? [`runs-on: ${show(s.keeper)}`] : [];
+    case "every":
+    case "at":
+      return whenLines(s);
+    case "address": {
+      if (!s.address) return [];
+      // A new `inbox` must be a slug and not the title; an old non-slug address keeps its earlier name.
+      return s.address !== s.title && INBOX.test(s.address) ? [`inbox: ${show(s.address)}`] : [`address: ${show(s.address)}`];
+    }
+    case "a-day":
+      return s.aDay !== undefined ? [`max-per-day: ${s.aDay}`] : [];
+    case "until":
+    case "speaks":
+      return s[f] ? [`${f === "speaks" ? "tells-you" : f}: ${show(s[f]!)}`] : [];
+    case "limits":
+      return neverLines(s);
+    case "needs":
+      return s.needs?.length ? [`accounts: [${s.needs.map(show).join(", ")}]`] : [];
+    case "agent":
+    case "where":
+    case "watches":
+    case "ducter":
+    case "said":
+      return [];
+  }
+}
+
+/** The top-level key an open-format field is written under. */
+const NEW_KEY: Partial<Record<KeepSpecField, string>> = { title: "title", run: "task", keeper: "runs-on", address: "inbox", "a-day": "max-per-day", until: "until", speaks: "tells-you", limits: "never", needs: "accounts" };
+const OLD_KEY: Partial<Record<KeepSpecField, string>> = { title: "title", run: "run", keeper: "keeper", every: "every", at: "at", address: "address", "a-day": "a-day", until: "until", speaks: "speaks", limits: "limits", agent: "agent", where: "where", watches: "watches", needs: "needs" };
+
 /**
  * D831: change only the named fields' lines in `text` (design/auto-as-code.md §5.2). A present
  * field keeps its key, indentation and trailing ` # comment`; an added one lands after the nearest
- * earlier field in the render order; a removed one takes its block list or `at:` sub-lines with it.
- * `said` replaces the words below the rules. The `ducter:` line, comments and every other byte stay.
- * `parseKeepSpec(patchSpecText(t, w, f))` gives `w` for those fields and `t` for the rest.
+ * earlier field in the render order; a removed one takes its block list or map sub-lines with it.
+ * In the open format the changed line is written under its new name; an earlier-named line that
+ * didn't change stays as it was. Ducter's own options live in the `ducter:` block, and every other
+ * runtime's block is left byte for byte. `said` replaces the words below the rules.
  */
 export function patchSpecText(text: string, want: KeepSpec, fields: KeepSpecField[]): string {
   let lines = text.split("\n");
@@ -565,25 +995,50 @@ export function patchSpecText(text: string, want: KeepSpec, fields: KeepSpecFiel
   if (open < 0) return text;
   const closeOf = () => lines.findIndex((l, i) => i > open && l.trim() === "---");
   if (closeOf() < 0) return text;
-  for (const f of new Set(fields)) {
+  const firstField = lines.slice(open + 1, closeOf()).find((l) => /^[A-Za-z][A-Za-z0-9-]*:/.test(l));
+  const newFormat = /^auto:/.test(firstField?.trim() ?? "");
+  const done = new Set<KeepSpecField>();
+  for (const f of fields) {
     if (f === "ducter" || f === "said") continue;
-    const at = fieldAt(lines.slice(0, closeOf()), f);
-    const wantLines = fieldLines(want, f);
+    if (done.has(f)) continue;
+    if (newFormat && (f === "every" || f === "at")) {
+      if (done.has("every") || done.has("at")) continue;
+      done.add("every");
+      done.add("at");
+      const at = whenFieldAt(lines.slice(0, closeOf()));
+      const wantLines = whenLines(want);
+      if (at) {
+        if (wantLines.length) lines.splice(at.start, at.end - at.start, ...rekeyed(wantLines, lines[at.start]!));
+        else lines.splice(at.start, at.end - at.start);
+      } else if (wantLines.length) {
+        insertTop(lines, fields, "every", wantLines, closeOf);
+      }
+      continue;
+    }
+    done.add(f);
+    if (newFormat && (f === "agent" || f === "where" || f === "watches")) {
+      lines = patchDucter(lines, want, f, closeOf);
+      continue;
+    }
+    const key = newFormat ? NEW_KEY[f] : OLD_KEY[f];
+    if (!key) continue;
+    // A file may use either name under either header; a changed line is written under this
+    // format's name for the field.
+    const alias = newFormat ? OLD_KEY[f] : NEW_KEY[f];
+    const keys = [...new Set([key, alias ?? "", f === "where" ? "computer" : ""])].filter((x): x is string => !!x);
+    let at: { start: number; end: number } | undefined;
+    for (const k of keys) {
+      at = fieldAt(lines.slice(0, closeOf()), k);
+      if (at) break;
+    }
+    const wantLines = newFormat ? newFieldLines(want, f) : oldFieldLines(want, f);
     if (at) {
       if (wantLines.length) lines.splice(at.start, at.end - at.start, ...rekeyed(wantLines, lines[at.start]!));
       else lines.splice(at.start, at.end - at.start);
       continue;
     }
     if (!wantLines.length) continue;
-    let insertAt = closeOf();
-    for (let i = ORDER.indexOf(f) - 1; i >= 0; i--) {
-      const earlier = fieldAt(lines.slice(0, closeOf()), ORDER[i]!);
-      if (earlier) {
-        insertAt = earlier.end;
-        break;
-      }
-    }
-    lines.splice(insertAt, 0, ...wantLines);
+    insertTop(lines, fields, f, wantLines, closeOf);
   }
   if (fields.includes("said")) {
     const close = closeOf();
@@ -592,12 +1047,73 @@ export function patchSpecText(text: string, want: KeepSpec, fields: KeepSpecFiel
   return lines.join("\n");
 }
 
-/** D831: who a file runs on. auto/1: the login before `/` and the computer after; keep/1: a bare computer name. */
-export function keeperOf(s: KeepSpec): { login?: string; home?: string } {
-  if (!s.keeper) return {};
-  if (s.version === KEEP_SPEC_V1) return { home: s.keeper };
-  const slash = s.keeper.indexOf("/");
-  return slash < 0 ? { login: s.keeper } : { login: s.keeper.slice(0, slash), home: s.keeper.slice(slash + 1) };
+/** Put a new field's lines after the nearest earlier field in the render order (at the end if none). */
+function insertTop(lines: string[], _fields: KeepSpecField[], f: KeepSpecField, wantLines: string[], closeOf: () => number) {
+  const order = ORDER.indexOf(f);
+  let insertAt = closeOf();
+  for (let i = order - 1; i >= 0; i--) {
+    const earlier = fieldAt(lines.slice(0, closeOf()), ORDER[i]!);
+    if (earlier) {
+      insertAt = earlier.end;
+      break;
+    }
+  }
+  lines.splice(insertAt, 0, ...wantLines);
+}
+
+/** Change one option inside the open format's `ducter:` block, creating it or dropping it when empty. */
+function patchDucter(lines: string[], want: KeepSpec, f: KeepSpecField, closeOf: () => number): string[] {
+  const subKey = f === "agent" ? "agent" : f === "where" ? "computer" : "watches";
+  // In the open format `where` was renamed `computer`; a file that still says `where` is patched
+  // to the new name (a changed line is always written under the new name).
+  const subKeys = f === "where" ? ["computer", "where"] : [subKey];
+  const value = f === "agent" ? want.agent : f === "where" ? want.where : want.watches;
+  const block = fieldAt(lines.slice(0, closeOf()), "ducter");
+  const canonical = value ? `  ${subKey}: ${show(value)}` : undefined;
+  if (!block) {
+    if (!canonical) return lines;
+    const tail = closeOf();
+    // The block goes last, after every other runtime's block.
+    lines.splice(tail, 0, "ducter:", canonical);
+    return lines;
+  }
+  const blockLines = lines.slice(block.start + 1, block.end);
+  let found = false;
+  for (let i = 0; i < blockLines.length; i++) {
+    const m = /^\s+([A-Za-z][A-Za-z0-9-]*):/.exec(blockLines[i]!);
+    if (!m?.[1] || !subKeys.includes(m[1])) continue;
+    found = true;
+    if (canonical) blockLines[i] = rekeyed([canonical.trim()], blockLines[i]!)[0]!;
+    else blockLines.splice(i, 1);
+    break;
+  }
+  if (!found && canonical) {
+    const order = ["agent", "computer", "watches"];
+    let at = blockLines.length;
+    for (let i = order.indexOf(subKey) - 1; i >= 0; i--) {
+      const j = blockLines.findIndex((l) => new RegExp(`^\\s+${order[i]}:`).test(l));
+      if (j >= 0) {
+        at = j + 1;
+        break;
+      }
+    }
+    blockLines.splice(at, 0, canonical);
+  }
+  if (!blockLines.length) lines.splice(block.start, block.end - block.start);
+  else lines.splice(block.start + 1, block.end - block.start - 1, ...blockLines);
+  return lines;
+}
+
+/** D831: who a file runs on: a runtime, and for Ducter a login and (for a second Ducter) its name. */
+export function keeperOf(s: KeepSpec): { runtime: string; login?: string; home?: string; rest?: string } {
+  if (!s.keeper) return { runtime: "ducter" };
+  if (s.version === KEEP_SPEC_V1) return { runtime: "ducter", home: s.keeper };
+  const m = /^(?:([a-z][a-z0-9-]{1,31}):)?(.*)$/.exec(s.keeper);
+  const runtime = m?.[1] ?? "ducter";
+  const rest = m?.[2] ?? s.keeper;
+  if (runtime !== "ducter") return { runtime, rest };
+  const slash = rest.indexOf("/");
+  return slash < 0 ? { runtime: "ducter", login: rest } : { runtime: "ducter", login: rest.slice(0, slash), home: rest.slice(slash + 1) };
 }
 
 /** D831 (D820's names): a computer's name as a keeper writes it: lower case, letters, digits and dashes. */
@@ -612,9 +1128,10 @@ export function homeSlug(name: string): string {
 
 // ---------- what a new file changes ----------
 
-/** What one field of a new file does: applies at once (it narrows, or changes nothing it may do),
- *  waits for the keeper's Go (it widens, or changes words the rounds read), or can't change by file. */
-export type KeepSpecMove = "narrows" | "widens" | "cant";
+/** What one field of a new file does: applies at once (it narrows or moves, or changes nothing it
+ *  may do), waits for the keeper's Go (it widens, or changes words the rounds read), or can't
+ *  change by file. */
+export type KeepSpecMove = "narrows" | "widens" | "moves" | "neither" | "cant";
 
 export interface KeepSpecDiff {
   /** The change through `keeps.change(by: "file")`, for the fields a Keep has. */
@@ -629,29 +1146,151 @@ export interface KeepSpecDiff {
 const sameList = (a: unknown[] | undefined, b: unknown[] | undefined) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 const sameAt = (a?: KeepSpecAt, b?: KeepSpecAt) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+/** A schedule as a week of wall-clock minutes (0 = Sunday 00:00 … 6 = Saturday 23:59). */
+type Week = { kind: "week"; set: Set<number>; zone: string; at: KeepSpecAt };
+type Month = { kind: "month"; count: number; zone: string; at: KeepSpecAt };
+type Every = { kind: "every"; minutes: number };
+
+function daysOf(a: KeepSpecAt): number[] {
+  if (a.every === "weekday") return [1, 2, 3, 4, 5];
+  if (a.every === "week") return a.days?.length ? a.days : [1];
+  if (a.every === "day") return a.days?.length ? a.days : [0, 1, 2, 3, 4, 5, 6];
+  return a.days?.length ? a.days : [0, 1, 2, 3, 4, 5, 6];
+}
+
+function weekOf(a: KeepSpecAt): Week {
+  const set = new Set<number>();
+  const days = daysOf(a);
+  const rhythm = a.every === "hours" || a.every === "minutes";
+  const start = minutesOf(a.window?.from ?? (rhythm ? "00:00" : a.time));
+  const end = rhythm ? (!a.window || a.window.to === "24:00" ? 1440 : minutesOf(a.window.to)) : start;
+  const step = a.every === "hours" ? (a.hours ?? 1) * 60 : a.every === "minutes" ? (a.minutes ?? 15) : 0;
+  for (const d of days) {
+    if (!step) {
+      set.add(d * 1440 + start);
+      continue;
+    }
+    for (let m = start; m <= end && m < 1440; m += step) set.add(d * 1440 + m);
+  }
+  return { kind: "week", set, zone: a.zone === "world" ? (a.tz ?? "") : "personal", at: a };
+}
+
+function schedOf(s: KeepSpec): Week | Month | Every | undefined {
+  if (s.at) {
+    if (s.at.every === "month") return { kind: "month", count: 1, zone: s.at.zone === "world" ? (s.at.tz ?? "") : "personal", at: s.at };
+    return weekOf(s.at);
+  }
+  if (s.every !== undefined) {
+    const set = new Set<number>();
+    for (let m = 0; m < 7 * 1440; m += s.every) set.add(m);
+    return { kind: "every", minutes: s.every };
+  }
+  return undefined;
+}
+
+const asWeek = (x: Week | Month | Every): Set<number> => (x.kind === "week" ? x.set : x.kind === "every" ? new Set(Array.from({ length: Math.ceil((7 * 1440) / x.minutes) }, (_, i) => i * x.minutes)) : new Set());
+const countOf = (x: Week | Month | Every) => (x.kind === "month" ? 1 / 4.35 : x.kind === "every" ? (7 * 1440) / x.minutes : x.set.size);
+
+/** Only these parts of an `at` differ: the fields whose change is a move, not more or less. */
+const sameExcept = (a: KeepSpecAt, b: KeepSpecAt, keys: (keyof KeepSpecAt)[]) => keys.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
+const MOVING_TIME: (keyof KeepSpecAt)[] = ["time", "zone", "tz", "timeGiven", "zoneGiven"];
+const MOVING_DAY: (keyof KeepSpecAt)[] = ["days", "dayOfMonth", "nth"];
+const STRUCTURE: (keyof KeepSpecAt)[] = ["every", "hours", "minutes", "window"];
+
+function atMove(oldA: KeepSpecAt, newA: KeepSpecAt): KeepSpecMove {
+  if (sameAt(oldA, newA)) return "neither";
+  if (oldA.every === "month" && newA.every === "month") return "moves";
+  if (oldA.every === "month" || newA.every === "month") return oldA.every === "month" ? "widens" : "narrows";
+  const o = weekOf(oldA);
+  const n = weekOf(newA);
+  const sameSet = o.set.size === n.set.size && [...n.set].every((m) => o.set.has(m));
+  const zoneMoved = o.zone !== n.zone;
+  const structureSame = sameExcept(oldA, newA, STRUCTURE);
+  const ALL: (keyof KeepSpecAt)[] = ["every", "days", "dayOfMonth", "hours", "minutes", "window", "nth", "time", "zone", "tz", "timeGiven", "zoneGiven"];
+  const timeMoved = sameExcept(oldA, newA, ALL.filter((k) => !MOVING_TIME.includes(k)));
+  const dayMoved = sameExcept(oldA, newA, ALL.filter((k) => !MOVING_DAY.includes(k)));
+  const step = (a: KeepSpecAt) => (a.every === "hours" ? (a.hours ?? 1) * 60 : a.every === "minutes" ? (a.minutes ?? 15) : 0);
+  const rhythmChanged = oldA.every !== newA.every || step(oldA) !== step(newA);
+  // A longer rhythm over the same days and window does less (the test says so), whatever the sets.
+  const daySame = JSON.stringify(oldA.days ?? null) === JSON.stringify(newA.days ?? null);
+  const clockSame = oldA.time === newA.time && oldA.zone === newA.zone && (oldA.tz ?? "") === (newA.tz ?? "");
+  const windowSame = oldA.window?.from === newA.window?.from && oldA.window?.to === newA.window?.to && (!!oldA.window) === (!!newA.window) && (oldA.every === "hours" || oldA.every === "minutes") && (newA.every === "hours" || newA.every === "minutes");
+  if (rhythmChanged && daySame && clockSame && windowSame) return step(newA) > step(oldA) ? "narrows" : "widens";
+  if (sameSet) return zoneMoved || timeMoved || dayMoved || !structureSame ? "moves" : "neither";
+  if (n.set.size > o.set.size) return "widens";
+  if (n.set.size < o.set.size) return [...n.set].every((m) => o.set.has(m)) ? "narrows" : "widens";
+  // The same number of wakes: a moved clock is nobody's ask; a shifted window covers new minutes.
+  if (structureSame && (timeMoved || dayMoved || zoneMoved)) return "moves";
+  return "widens";
+}
+
+/** What a change to its wake does (brief e §9/§10). */
+function whenMove(oldS: KeepSpec, newS: KeepSpec): KeepSpecMove | undefined {
+  const a = schedOf(oldS);
+  const b = schedOf(newS);
+  if (!a && !b) return undefined;
+  if (!a || !b) return "cant";
+  if (a.kind === "month" || b.kind === "month") {
+    if (a.kind === "month" && b.kind === "month") return sameAt(a.at, (b as Month).at) ? undefined : "moves";
+    return countOf(b) > countOf(a) ? "widens" : "narrows";
+  }
+  if (a.kind === "every" && b.kind === "every") return a.minutes === b.minutes ? undefined : b.minutes < a.minutes ? "widens" : "narrows";
+  if (a.kind === "every" || b.kind === "every") {
+    const o = asWeek(a);
+    const n = asWeek(b);
+    const same = o.size === n.size && [...n].every((m) => o.has(m));
+    if (same) return "neither";
+    if (n.size > o.size) return "widens";
+    if (n.size < o.size) return [...n].every((m) => o.has(m)) ? "narrows" : "widens";
+    return "moves";
+  }
+  const move = atMove(a.at, b.at);
+  return move === "neither" ? undefined : move;
+}
+
+/** `never`'s items, in order. */
+const neverItems = (s?: string) => (s ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
+
+/** Adding items to `never` (or the field) does less; editing or removing one does more. */
+function neverLess(oldS?: string, newS?: string): boolean {
+  const oldI = neverItems(oldS);
+  const newI = neverItems(newS);
+  if (!newI.length) return false;
+  if (!oldI.length) return true;
+  let i = 0;
+  for (const x of newI) if (x === oldI[i]) i++;
+  return i === oldI.length;
+}
+
 /**
  * D829: what a new file changes on a Keep whose spec is `now`, and whether each change widens what
- * it may do. Widening (the keeper's Go first, D61): a higher cap or a faster rhythm (it does more), a new
- * address or another agent or computer (it acts as or runs on something new), a new need, and any change
- * to words its rounds read (said, until, speaks, limits): code can't tell whether new words grant more,
- * so the person decides. Narrowing or neutral (at once): a lower cap, a slower rhythm, other times on the
- * clock, a title, a need dropped, the keeper's name. Its kind and what it watches can't change by file.
+ * it may do. Widening (the keeper's Go first, D61): a higher cap or a more frequent wake (it does
+ * more), a new inbox or another agent or computer (it acts as or runs on something new), a new
+ * account, a new watch, and any change to words its rounds read (said, until, tells-you, never
+ * except an added item): code can't tell whether new words grant more, so the person decides.
+ * Narrowing or neutral (at once): a lower cap, a longer or narrower wake, other times on the clock
+ * (a move: nobody asked), a title, an account dropped, the keeper's name. Its kind and what it
+ * watches' removal can't change by file.
  */
 export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
   const fields: KeepSpecDiff["fields"] = [];
   const change: KeepChange = {};
   const mark = (field: KeepSpecField, move: KeepSpecMove) => fields.push({ field, move });
   if (now.run !== want.run) mark("run", "cant");
-  if ((now.watches ?? "") !== (want.watches ?? "")) mark("watches", "cant");
+  if (now.watches || want.watches) {
+    if (!want.watches) mark("watches", "narrows");
+    else if ((now.watches ?? "") !== want.watches) mark("watches", "widens");
+  }
   if (now.title !== want.title) mark("title", "narrows"), (change.title = want.title);
   if (now.said.trim() !== want.said.trim()) mark("said", "widens"), (change.said = want.said.trim());
-  if ((now.every ?? 0) !== (want.every ?? 0)) {
-    if (!want.every || !now.every) mark("every", "cant");
-    else mark("every", want.every < now.every ? "widens" : "narrows"), (change.everyMinutes = want.every);
-  }
-  if (!sameAt(now.at, want.at)) {
-    if (!want.at || !now.at) mark("at", "cant");
-    else mark("at", "narrows"), (change.at = { kind: "time", ...want.at, tz: want.at.tz ?? now.at.tz ?? "" } as KeepChange["at"]);
+  const wake = whenMove(now, want);
+  if (wake) {
+    const field: KeepSpecField = want.at || now.at ? "at" : "every";
+    mark(field, wake);
+    if (wake !== "cant") {
+      if (want.every !== undefined && !want.at) change.everyMinutes = want.every;
+      if (want.at) change.at = { kind: "time", ...want.at, tz: want.at.tz ?? now.at?.tz ?? "" } as KeepChange["at"];
+    }
   }
   if ((now.address ?? "") !== (want.address ?? "")) {
     if (!want.address) mark("address", "cant");
@@ -663,11 +1302,16 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
     mark("a-day", to > (now.aDay ?? HELPER_DAILY) ? "widens" : "narrows");
     change.cap = to;
   }
-  for (const k of ["until", "speaks", "limits"] as const) if ((now[k] ?? "") !== (want[k] ?? "")) mark(k, "widens"), (change[k] = want[k] ?? "");
-  // Who and where: a file that names none leaves them as the keeper home has them.
+  for (const k of ["until", "speaks"] as const) if ((now[k] ?? "") !== (want[k] ?? "")) mark(k, "widens"), (change[k] = want[k] ?? "");
+  if ((now.limits ?? "") !== (want.limits ?? "")) {
+    const less = neverLess(now.limits, want.limits);
+    mark("limits", less ? "narrows" : "widens");
+    change.limits = want.limits ?? "";
+  }
+  // Who and where: a file that names none leaves them as the keeper home has them. Neither does more.
   for (const k of ["agent", "where"] as const)
     if (want[k] !== undefined && (now[k] ?? "auto") !== want[k]) {
-      mark(k, "widens");
+      mark(k, "neither");
       change[k] = want[k]!;
     }
   if (!sameList(now.needs, want.needs)) mark("needs", (want.needs ?? []).some((x) => !(now.needs ?? []).includes(x)) ? "widens" : "narrows");
@@ -677,8 +1321,8 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
 
 /** Each field of a file as a person says it, where a change to it is named (an ask, the CLI's plan). */
 export const KEEP_SPEC_FIELD_WORDS: { zh: Record<KeepSpecField, string>; en: Record<KeepSpecField, string> } = {
-  zh: { said: "说的话", until: "做到什么时候", speaks: "什么时候出声", limits: "上限", "a-day": "每天接几个", every: "多久一轮", address: "在 Bridge 的名字", agent: "谁来做", where: "在哪儿做", needs: "要用的登录", title: "名字", at: "什么时候醒", keeper: "在谁的电脑上跑", watches: "看什么", run: "怎么做", ducter: "版本" },
-  en: { said: "its words", until: "when it ends", speaks: "when it speaks", limits: "its limits", "a-day": "how many a day", every: "how often", address: "its name in Bridge", agent: "who does it", where: "where it runs", needs: "the sign-ins it uses", title: "its name", at: "when it wakes", keeper: "whose computer runs it", watches: "what it watches", run: "how it runs", ducter: "the version" },
+  zh: { said: "要做的事", until: "until（做到什么时候）", speaks: "tells-you（什么时候告诉你）", limits: "never（绝不做）", "a-day": "max-per-day（每天最多）", every: "when（什么时候醒）", address: "inbox（收件名）", agent: "ducter: agent（谁来做）", where: "ducter: computer（哪台电脑）", needs: "accounts（用到的账号）", title: "title（名字）", at: "when（什么时候醒）", keeper: "runs-on（在谁那儿跑）", watches: "ducter: watches（看什么）", run: "task（怎么开任务）", ducter: "auto（格式）" },
+  en: { said: "instructions", until: "until", speaks: "tells-you", limits: "never", "a-day": "max-per-day", every: "when", address: "inbox", agent: "ducter: agent", where: "ducter: computer", needs: "accounts", title: "title", at: "when", keeper: "runs-on", watches: "ducter: watches", run: "task", ducter: "auto" },
 };
 
 /** A repository as `owner/repo` (or its GitHub URL), or undefined. */
