@@ -5,6 +5,7 @@
 // `auto_write` the caller checks before it calls anything here.
 import type { Clock } from "./clock.ts";
 import { realClock } from "./clock.ts";
+import { autoBranch } from "@ducter/protocol";
 import { specFromContents, type SpecText } from "./keep-specs.ts";
 
 export type GhRun = { ok: boolean; exitCode?: number; output: string };
@@ -33,6 +34,8 @@ export interface AutoGit {
   lastCommit(repo: string, path: string, ref?: string): Promise<{ commit?: string; author?: string }>;
   /** The files in one repository directory at a ref (undefined when the directory doesn't exist). */
   listDir(repo: string, dir: string, ref: string): Promise<{ path: string; name: string; type: string }[] | undefined>;
+  /** Whether .github/CODEOWNERS has a line covering `path` (SPEC §9; a missing file is false). */
+  hasCodeowners(repo: string, path: string): Promise<boolean>;
   /** The number of the open pull request a merged commit came through, if one names it. */
   commitPulls(repo: string, sha: string): Promise<number | undefined>;
   /** The open pull request from one branch (the Auto's own), if any. */
@@ -46,7 +49,7 @@ export interface AutoGit {
   prState(repo: string, pr: number): Promise<{ state: "open" | "merged" | "closed"; head: string } | undefined>;
   closePr(repo: string, pr: number, comment: string): Promise<void>;
   setStatus(repo: string, sha: string, context: string, state: string, description: string, url: string): Promise<void>;
-  statuses(repo: string, sha: string): Promise<{ context: string; state: string; creator: string; at?: string }[]>;
+  statuses(repo: string, sha: string): Promise<{ context: string; state: string; creator: string; at?: string; description?: string }[]>;
 }
 
 function createCall(gh: GhApi) {
@@ -121,11 +124,38 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
     return r.exitCode === 0 && Number.isFinite(n) && n > 0 ? n : undefined;
   }
 
+  const codeownersCache = new Map<string, { at: number; ok: boolean }>();
+  async function hasCodeowners(repo: string, path: string): Promise<boolean> {
+    const at = clock.now();
+    const key = `${repo}\0${path}`;
+    const cached = codeownersCache.get(key);
+    if (cached && at - cached.at < 3600_000) return cached.ok;
+    const r = await call("GET", "repos/" + repo + "/contents/.github/CODEOWNERS", { jq: ".content", outputMax: 96 * 1024 });
+    let ok = false;
+    if (r.exitCode === 0) {
+      const j = json<{ content?: string }>(r.output);
+      const text = j?.content ? Buffer.from(j.content, "base64").toString("utf8") : "";
+      ok = text
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith("#"))
+        .some((l) => {
+          const pat = l.split(/\s+/)[0] ?? "";
+          const norm = pat.replace(/^\/+/, "");
+          if (norm === path) return true;
+          const dir = norm.replace(/\/\*+$/, "/");
+          return dir.length > 0 && path.startsWith(dir);
+        });
+    }
+    codeownersCache.set(key, { at, ok });
+    return ok;
+  }
   return {
     whoami,
     defaultHead,
     readFile,
     lastCommit,
+    hasCodeowners,
     async listDir(repo, dir, ref) {
       const r = await call("GET", `repos/${repo}/contents/${enc(dir.replace(/\/+$/, ""))}?ref=${encodeURIComponent(ref)}`, { jq: "[.[] | {path, name, type}]" });
       if (r.exitCode !== 0) return undefined;
@@ -139,7 +169,7 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
     },
     openPr: (repo, branch) => findPr(repo, branch),
     async writePending(repo, path, stem, text, prev, words) {
-      const branch = `ducter/auto/${stem}`;
+      const branch = autoBranch(stem);
       const head = await defaultHead(repo);
       const ref = await call("GET", `repos/${repo}/git/ref/heads/${branch.split("/").map(encodeURIComponent).join("/")}`, { jq: ".object.sha" });
       const exists = ref.exitCode === 0 && SHA.test(ref.output.trim());
@@ -191,11 +221,11 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
       });
     },
     async statuses(repo, sha) {
-      const r = await call("GET", `repos/${repo}/commits/${sha}/statuses`, { jq: "[.[] | {context, state, creator: .creator.login, at: .created_at}]" });
+      const r = await call("GET", `repos/${repo}/commits/${sha}/statuses`, { jq: "[.[] | {context, state, creator: .creator.login, at: .created_at, description}]" });
       if (r.exitCode !== 0) return [];
-      const j = json<{ context?: string; state?: string; creator?: string; at?: string }[]>(r.output);
+      const j = json<{ context?: string; state?: string; creator?: string; at?: string; description?: string }[]>(r.output);
       return Array.isArray(j)
-        ? j.filter((x): x is { context: string; state: string; creator: string; at?: string } => typeof x.context === "string" && typeof x.state === "string" && typeof x.creator === "string")
+        ? j.filter((x): x is { context: string; state: string; creator: string; at?: string; description?: string } => typeof x.context === "string" && typeof x.state === "string" && typeof x.creator === "string")
         : [];
     },
   };

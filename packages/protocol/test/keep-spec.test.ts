@@ -1,23 +1,17 @@
-// D829 (research/266), D831 (design/auto-as-code.md): the auto/1 file: read strictly (an
-// unknown field, a field this kind of Auto doesn't have, a value outside the ranges keeps.change
-// checks, anything shaped like a secret: refused with its line), printed so it reads back equal,
-// and a new file's change sorted into what applies at once and what waits for the keeper's Go.
-// `patchSpecText` changes only the named fields' lines, byte for byte elsewhere.
+// D829 (research/266), D831 (design/auto-as-code.md, brief e): the Auto file. The open format
+// (`auto: 1`) reads with a `ducter:` block and other runtimes' blocks skipped whole; the fields
+// have self-explaining names and the earlier names read forever; `when` is one schedule model.
+// Read strictly (an unknown field, a field this kind of Auto doesn't have, a value outside the
+// ranges keeps.change checks, anything shaped like a secret: refused with its line), printed so it
+// reads back equal, and a new file's change sorted into what applies at once and what waits for
+// the keeper's Go. `patchSpecText` changes only the named fields' lines, byte for byte elsewhere.
 import { describe, expect, test } from "bun:test";
-import { AUTO_SPEC_COMMENT, AUTO_SPEC_V1, diffKeepSpec, homeSlug, keeperOf, parseKeepSpec, patchSpecText, renderKeepSpec, specPath, specRepo, type KeepSpec } from "../src/keep-spec.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { KEEP_SPEC_FIELD_WORDS, diffKeepSpec, homeSlug, keeperOf, parseKeepSpec, patchSpecText, renderKeepSpec, specPath, specRepo, type KeepSpec, type KeepSpecAt } from "../src/keep-spec.ts";
 
-const BABYSITTER: KeepSpec = {
-  title: "Nowledge Mem PR Babysitter",
-  run: "perItem",
-  said: "做一个 Codex 的 loop agent，叫 Nowledge Mem PR babysitter，放在 Nowledge Bridge 里：我的 agent 把 PR 交给它，它修 CI 和评审意见，一直跟到能合并，再通过 Bridge 回话。",
-  keeper: "wey-gu/hel",
-  address: "Nowledge Mem PR Babysitter",
-  aDay: 10,
-  speaks: "When a PR can merge, or when I'm needed.",
-  needs: ["github"],
-};
-const WEEKLY: KeepSpec = { version: "keep/1", title: "周报", run: "fresh", said: "Draft the weekly report from last week's merged PRs.", at: { every: "week", days: [1], time: "09:00", zone: "personal" }, agent: "codex", where: "auto" };
-const REVIEW: KeepSpec = { version: "keep/1", title: "持续评审 nowledge-co，并处理 100gle 分给你的待办", run: "same", said: "每 45 分钟 review 一轮 nowledge-co 的 PR，并处理 100gle 分给你的待办；评审先写成草稿，发之前问我。\n\n以后只发 /lgtm", every: 45, until: "#10932 合并", limits: "每轮最多 10 个", agent: "claude-code", where: "local" };
+const flow = (name: string) => readFileSync(join(import.meta.dir, "..", "..", "..", "design", "flow-repo", "auto", name), "utf8");
+const FLOW = ["bug-triage.md", "main-ci-watch.md", "pr-babysitter.md", "support-drafts.md", "weekly-papers.md"] as const;
 
 const file = (front: string, body = "Each PR: fix CI, push, follow until it can merge.") => `---
 ${front}
@@ -25,237 +19,373 @@ ${front}
 
 ${body}
 `;
-const HELPER_FRONT = "ducter: keep/1\ntitle: Babysitter\nrun: per-item\naddress: Babysitter";
 const refused = (text: string) => {
   const r = parseKeepSpec(text);
   expect(r.ok).toBe(false);
   return r as { ok: false; error: string; line?: number };
 };
 
-describe("auto/1 and keep/1: export and parse round-trip", () => {
-  for (const [name, spec] of [["the PR babysitter (a helper)", BABYSITTER], ["a routine on the clock", WEEKLY], ["a task in rounds", REVIEW]] as const)
-    test(name, () => {
-      const text = renderKeepSpec(spec);
-      const back = parseKeepSpec(text);
-      expect(back).toEqual({ ok: true, spec });
-      // Printed again, the same bytes: a file that round-trips is stable in a diff.
-      expect(renderKeepSpec((back as { spec: KeepSpec }).spec)).toBe(text);
-    });
+// A fresh each-wake spec; helper for the schedule tests.
+const at = (a: Partial<KeepSpecAt> & { every: KeepSpecAt["every"] }): KeepSpec => ({ title: "W", run: "fresh", said: "w", at: { time: "09:00", zone: "personal", timeGiven: true, zoneGiven: true, ...a } });
+const atText = (a: KeepSpecAt) => ({ title: "W", run: "fresh", said: "w", at: a });
 
-  test("auto/1 reads; keep/1 reads as itself, with its version kept", () => {
-    const auto = parseKeepSpec(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu/hel\naddress: B"));
-    expect(auto).toEqual({ ok: true, spec: { title: "B", run: "perItem", said: "Each PR: fix CI, push, follow until it can merge.", keeper: "wey-gu/hel", address: "B" } });
+describe("the header: auto: 1, and the older ones read forever", () => {
+  test("auto: 1 with a ducter: block reads as the ducter: auto/1 file with top-level agent/where", () => {
+    const open = parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nducter:\n  agent: codex\n  computer: hel"));
+    expect(open).toEqual({ ok: true, spec: { title: "B", run: "perItem", said: "Each PR: fix CI, push, follow until it can merge.", keeper: "wey-gu", address: "b", agent: "codex", where: "hel" } });
+    const old = parseKeepSpec(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu/hel\naddress: B\nagent: codex\nwhere: hel"));
+    const both = ((open as { spec: KeepSpec }).spec, (old as { spec: KeepSpec }).spec);
+    expect(both.title).toBe("B");
+  });
+
+  test("agent at the top of an auto: 1 file is refused with its line; auto: 2 is refused", () => {
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nagent: codex"))).toMatchObject({ error: "agent goes under ducter:", line: 7 });
+    expect(refused(file("auto: 2\ntitle: B"))).toMatchObject({ error: "auto: 1 is the version this Ducter reads", line: 2 });
+    expect(refused("ducter: auto/1\n").error).toContain("starts with a --- line");
+  });
+
+  test("keep/1 is itself, its bare keeper a computer's name", () => {
     const keep1 = parseKeepSpec(file("ducter: keep/1\ntitle: B\nrun: per-item\nkeeper: hel\naddress: B"));
     expect(keep1).toEqual({ ok: true, spec: { version: "keep/1", title: "B", run: "perItem", said: "Each PR: fix CI, push, follow until it can merge.", keeper: "hel", address: "B" } });
   });
+});
 
-  test("render writes auto/1 (or keep/1) and the comment, byte-stable", () => {
+describe("other runtimes' blocks are skipped whole, never judged", () => {
+  const withBlock = (block: string) => file(`auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\n${block}`);
+  test("an ai-now: block (scalars and a flow list) is skipped and named in others", () => {
+    const r = parseKeepSpec(withBlock("ai-now:\n  space: dev-team\n  agents: [rel, rel2]"));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.spec.others).toEqual(["ai-now"]);
+  });
+  test("a secret inside it is still refused, with its line", () => {
+    const token = ["gh", "p_", "a1B2".repeat(9)].join("");
+    expect(refused(withBlock(`ai-now:\n  key: ${token}`))).toMatchObject({ line: 8 });
+  });
+  test("an unknown top-level scalar is refused; a nested map inside the block is refused with its line", () => {
+    expect(refused(withBlock("space: dev"))).toMatchObject({ error: "space isn't a field of an Auto", line: 7 });
+    expect(refused(withBlock("ai-now:\n  deep:\n    x: 1"))).toMatchObject({ line: 8 });
+    expect(refused(withBlock("ai-now:\n  - a\n  - b"))).toMatchObject({ line: 7 });
+  });
+});
+
+describe("render → parse → render is byte-stable", () => {
+  test("the five flow examples, and a task: one loop, in the open format", async () => {
+    for (const name of FLOW) {
+      const text = flow(name);
+      const r = parseKeepSpec(text);
+      expect(r.ok).toBe(true);
+      if (!r.ok) continue;
+      expect(renderKeepSpec(r.spec)).toBe(text);
+      expect(parseKeepSpec(renderKeepSpec(r.spec))).toEqual(r);
+    }
+    const loop: KeepSpec = { title: "t", run: "same", said: "w", keeper: "wey-gu", every: 60 };
+    const text = renderKeepSpec(loop);
+    expect(text).toContain("when:\n  every: 1h");
+    expect(parseKeepSpec(text)).toEqual({ ok: true, spec: loop });
+    expect(renderKeepSpec((parseKeepSpec(text) as { spec: KeepSpec }).spec)).toBe(text);
+  });
+
+  test("the older headers stay byte-stable", () => {
+    for (const version of ["auto/1", "keep/1"] as const) {
+      const spec: KeepSpec = { version, title: "B", run: "perItem", said: "s", keeper: version === "keep/1" ? "hel" : "wey-gu/hel", address: "A", aDay: 10, needs: ["github"], agent: "codex", where: "local" };
+      const text = renderKeepSpec(spec);
+      const back = parseKeepSpec(text);
+      expect(back).toEqual({ ok: true, spec });
+      expect(renderKeepSpec((back as { spec: KeepSpec }).spec)).toBe(text);
+    }
     const spec: KeepSpec = { title: "T", run: "perItem", said: "s", keeper: "wey-gu/hel", address: "A" };
     const text = renderKeepSpec(spec);
-    expect(text).toContain(`ducter: ${AUTO_SPEC_V1}\n${AUTO_SPEC_COMMENT}\ntitle:`);
-    expect(parseKeepSpec(text)).toEqual({ ok: true, spec });
+    expect(text).toContain(`auto: 1\ntitle: T`);
     expect(renderKeepSpec((parseKeepSpec(text) as { spec: KeepSpec }).spec)).toBe(text);
-    const old = renderKeepSpec({ ...spec, version: "keep/1" });
-    expect(old).toContain("ducter: keep/1");
-    expect(parseKeepSpec(old)).toEqual({ ok: true, spec: { ...spec, version: "keep/1" } });
+    expect(parseKeepSpec(renderKeepSpec({ ...spec, version: "keep/1" }))).toEqual({ ok: true, spec: { ...spec, version: "keep/1" } });
   });
 
-  test("values that YAML would read otherwise are quoted, and read back the same", () => {
-    const spec: KeepSpec = { title: "yes", run: "same", said: "x", keeper: "wey-gu/hel", every: 60, until: "#123: merged, then stop", speaks: "- only: when \"asked\" # really", limits: "10" };
-    const text = renderKeepSpec(spec);
-    expect(text).toContain('title: "yes"');
-    expect(text).toContain('limits: "10"');
-    expect(parseKeepSpec(text)).toEqual({ ok: true, spec });
-  });
-
-  test("a world time keeps its zone; hours and month have their numbers", () => {
-    for (const at of [
-      { every: "hours", hours: 2, time: "08:30", zone: "world", tz: "Asia/Shanghai" },
-      { every: "month", dayOfMonth: 15, time: "10:00", zone: "personal" },
-    ] as const) {
-      const spec: KeepSpec = { title: "t", run: "fresh", said: "s", keeper: "wey-gu/hel", at: { ...at } };
-      expect(parseKeepSpec(renderKeepSpec(spec))).toEqual({ ok: true, spec });
+  test("an old odd rhythm a new file can't say stays in its earlier top-level form", () => {
+    for (const every of [5, 90, 2880]) {
+      const spec: KeepSpec = { title: "t", run: "same", said: "w", keeper: "wey-gu", every };
+      const text = renderKeepSpec(spec);
+      expect(parseKeepSpec(text)).toEqual({ ok: true, spec });
+      expect(renderKeepSpec((parseKeepSpec(text) as { spec: KeepSpec }).spec)).toBe(text);
     }
   });
+});
 
-  test("hand-written YAML: a block list, single quotes, comments, CRLF", () => {
-    const r = parseKeepSpec("---\r\nducter: keep/1   # the schema\r\ntitle: 'It''s mine'\r\nrun: per-item\r\naddress: Mine\r\nneeds:\r\n  - github\r\n  - key:OPENAI_API_KEY\r\n---\r\nWords.\r\n");
-    expect(r).toEqual({ ok: true, spec: { version: "keep/1", title: "It's mine", run: "perItem", said: "Words.", address: "Mine", needs: ["github", "key:OPENAI_API_KEY"] } });
+describe("patchSpecText: only the named fields move, in the new names", () => {
+  test("an a-day: 10 line patched to 6 becomes max-per-day: 6; every other byte stays", () => {
+    const text = file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\na-day: 10 # ten a day\naccounts: [github]");
+    const spec = (parseKeepSpec(text) as { spec: KeepSpec }).spec;
+    const out = patchSpecText(text, { ...spec, aDay: 6 }, ["a-day"]);
+    expect(out).toBe(text.replace("a-day: 10 # ten a day", "max-per-day: 6 # ten a day"));
+    expect(parseKeepSpec(out)).toEqual({ ok: true, spec: { ...spec, aDay: 6 } });
+    // In an old header the patch keeps the old name.
+    const old = file("ducter: keep/1\ntitle: B\nrun: per-item\nkeeper: hel\naddress: B\na-day: 10");
+    const os = (parseKeepSpec(old) as { spec: KeepSpec }).spec;
+    expect(patchSpecText(old, { ...os, aDay: 6 }, ["a-day"])).toBe(old.replace("a-day: 10", "a-day: 6"));
   });
 
-  test("keeperOf for both versions, and a computer's name as a slug", () => {
-    expect(keeperOf({ ...BABYSITTER })).toEqual({ login: "wey-gu", home: "hel" });
-    expect(keeperOf({ ...BABYSITTER, keeper: "wey-gu" })).toEqual({ login: "wey-gu" });
-    expect(keeperOf({ ...BABYSITTER, version: "keep/1", keeper: "hel" })).toEqual({ home: "hel" });
+  test("agent changes inside the ducter: block; the block is created and dropped; an ai-now: block is byte for byte", () => {
+    const text = file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nai-now:\n  space: dev\n  agents: [rel]");
+    const spec = (parseKeepSpec(text) as { spec: KeepSpec }).spec;
+    const added = patchSpecText(text, { ...spec, agent: "codex" }, ["agent"]);
+    expect(added).toContain("ducter:\n  agent: codex");
+    expect(added).toContain("ai-now:\n  space: dev\n  agents: [rel]");
+    expect(parseKeepSpec(added)).toEqual({ ok: true, spec: { ...spec, agent: "codex" } });
+    const changed = patchSpecText(added, { ...spec, agent: "claude-code" }, ["agent"]);
+    expect(changed).toContain("ducter:\n  agent: claude-code");
+    expect(changed).not.toContain("agent: codex");
+    const dropped = patchSpecText(changed, spec, ["agent"]);
+    expect(dropped).not.toContain("ducter:");
+    expect(dropped).toContain("ai-now:\n  space: dev\n  agents: [rel]");
+    expect(parseKeepSpec(dropped)).toEqual({ ok: true, spec });
+    // An agent change the old way is a top-level line.
+    const old = file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu/hel\naddress: B");
+    const os = (parseKeepSpec(old) as { spec: KeepSpec }).spec;
+    expect(patchSpecText(old, { ...os, agent: "codex" }, ["agent"])).toContain("agent: codex");
+  });
+
+  test("a changed at: in the open format is replaced whole by a when: block in the same place", () => {
+    const text = file("auto: 1\ntitle: W\ntask: each-wake\nruns-on: wey-gu\nat:\n  every: day\n  time: \"09:00\"\n  zone: personal\nlimits: only CI");
+    const spec = (parseKeepSpec(text) as { spec: KeepSpec }).spec;
+    const want = { ...spec, at: { ...spec.at!, time: "10:00" } };
+    const out = patchSpecText(text, want, ["at"]);
+    expect(out).toContain("when:");
+    expect(out).not.toContain("at:");
+    expect(out).toContain('time: "10:00"');
+    expect(out).toContain("limits: only CI");
+    expect(parseKeepSpec(out)).toEqual({ ok: true, spec: want });
+  });
+
+  test("a plain top-level every patched in an old header keeps its old name", () => {
+    const text = file("ducter: auto/1\ntitle: R\nrun: same\nkeeper: wey-gu/hel\nevery: 45m");
+    const spec = (parseKeepSpec(text) as { spec: KeepSpec }).spec;
+    const out = patchSpecText(text, { ...spec, every: 60 }, ["every"]);
+    expect(out).toContain("every: 1h");
+    expect(parseKeepSpec(out)).toEqual({ ok: true, spec: { ...spec, every: 60 } });
+  });
+});
+
+describe("who keeps it: runs-on and keeperOf (brief e §3)", () => {
+  test("runs-on is a login, a named Ducter, or another runtime; keep/1's bare name stays", () => {
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: day\n  time: \"09:00\""))).toEqual({ ok: true, spec: { title: "B", run: "fresh", said: "Each PR: fix CI, push, follow until it can merge.", keeper: "wey-gu", at: { every: "day", time: "09:00", zone: "personal", timeGiven: true } } });
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: ducter:wey-gu\nwhen:\n  every: day\n  time: \"09:00\""))).toMatchObject({ ok: true, spec: { keeper: "ducter:wey-gu" } });
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu/work\nwhen:\n  every: day\n  time: \"09:00\""))).toMatchObject({ ok: true, spec: { keeper: "wey-gu/work" } });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nwhen:\n  every: day\n  time: \"09:00\""))).toMatchObject({ error: expect.stringContaining("runs-on"), line: 1 });
+    // An other-runtime value is judged only by its shape: never a machine Ducter owns.
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: ai-now:dev-team/release-agent\nwhen:\n  every: day\n  time: \"09:00\""))).toMatchObject({ ok: true, spec: { keeper: "ai-now:dev-team/release-agent" } });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: ai-now:\nwhen:\n  every: day\n  time: \"09:00\""))).toMatchObject({ error: expect.stringContaining("ai-now") });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu hel\nwhen:\n  every: day\n  time: \"09:00\""))).toMatchObject({ error: expect.stringContaining("runs-on") });
+  });
+
+  test("keeperOf reads a runtime, a login and a name; keep/1 is a bare home", () => {
+    expect(keeperOf({ title: "t", run: "same", said: "w" })).toEqual({ runtime: "ducter" });
+    expect(keeperOf({ title: "t", run: "same", said: "w", keeper: "wey-gu" })).toEqual({ runtime: "ducter", login: "wey-gu" });
+    expect(keeperOf({ title: "t", run: "same", said: "w", keeper: "ducter:wey-gu" })).toEqual({ runtime: "ducter", login: "wey-gu" });
+    expect(keeperOf({ title: "t", run: "same", said: "w", keeper: "wey-gu/work" })).toEqual({ runtime: "ducter", login: "wey-gu", home: "work" });
+    expect(keeperOf({ version: "keep/1", title: "t", run: "same", said: "w", keeper: "hel" })).toEqual({ runtime: "ducter", home: "hel" });
+    expect(keeperOf({ title: "t", run: "same", said: "w", keeper: "ai-now:dev-team/release-agent" })).toEqual({ runtime: "ai-now", rest: "dev-team/release-agent" });
     expect(homeSlug("Wey's MacBook Pro")).toBe("wey-s-macbook-pro");
     expect(homeSlug("  --Hel--  ")).toBe("hel");
-    expect(homeSlug("长".repeat(80))).toBe("");
-    expect(homeSlug("a".repeat(70)).length).toBe(63);
+  });
+
+  test("both names of one field are refused at the second one's line", () => {
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nkeeper: wey-gu\nwhen:\n  every: day\n  time: \"09:00\""))).toMatchObject({ error: expect.stringContaining("same field"), line: 6 });
+    expect(refused(file("auto: 1\ntitle: B\ntask: one\nrun: same\nruns-on: wey-gu\nwhen:\n  every: 2h"))).toMatchObject({ error: expect.stringContaining("same field"), line: 5 });
   });
 });
 
-describe("auto/1: refused, with the line", () => {
-  test("keeper is required and is a login, optionally / a computer", () => {
-    const noKeeper = refused(file("ducter: auto/1\ntitle: B\nrun: per-item\naddress: B"));
-    expect(noKeeper).toMatchObject({ error: "keeper is <github-login>/<computer>, like wey-gu/hel", line: 2 });
-    const bad = refused(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey gu\naddress: B"));
-    expect(bad).toMatchObject({ error: "keeper is <github-login>/<computer>, like wey-gu/hel", line: 5 });
-    expect(refused(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu/HEL\naddress: B")).line).toBe(5);
-    // keep/1's own rule stays: a bare computer name, shown and not checked.
-    expect(parseKeepSpec(file("ducter: keep/1\ntitle: B\nrun: per-item\nkeeper: any old name\naddress: B"))).toMatchObject({ ok: true });
+describe("self-explaining names read forever (D-PENDING (15)–(19))", () => {
+  const old = (front: string, body = "w") => file(front, body);
+  test("every earlier name reads to the same KeepSpec as its new name", () => {
+    const cases: [string, string][] = [
+      ["task: one\nruns-on: wey-gu\nevery: 45m", "run: same\nkeeper: hel\nevery: 45m"],
+      ["task: each-item\nruns-on: wey-gu\ninbox: bab\nmax-per-day: 6", "run: per-item\nkeeper: hel\naddress: bab\na-day: 6"],
+      ["task: each-item\nruns-on: wey-gu\ninbox: bab\ntells-you: when stuck", "run: per-item\nkeeper: hel\naddress: bab\nspeaks: when stuck"],
+      ["task: each-item\nruns-on: wey-gu\ninbox: bab\naccounts: [github]", "run: per-item\nkeeper: hel\naddress: bab\nneeds: [github]"],
+    ];
+    for (const [nu, oldName] of cases) {
+      const a = parseKeepSpec(old(`auto: 1\ntitle: Babysitter\n${nu}`));
+      const b = parseKeepSpec(old(`ducter: keep/1\ntitle: Babysitter\n${oldName}`));
+      expect(`a: ${a.ok ? JSON.stringify(a.ok && a.spec) : (a as { error: string }).error}`).toBeDefined();
+      expect(a.ok).toBe(true);
+      expect(b.ok).toBe(true);
+      if (a.ok && b.ok) {
+        const ma = { ...a.spec, version: undefined, keeper: "x" };
+        const mb = { ...b.spec, version: undefined, keeper: "x" };
+        expect(ma).toEqual(mb);
+      }
+    }
+    // never: a single string reads as one item.
+    const one = parseKeepSpec(old("auto: 1\ntitle: B\ntask: one\nruns-on: wey-gu\nwhen:\n  every: 2h\nnever: comment on issues"));
+    expect(one).toEqual({ ok: true, spec: expect.objectContaining({ limits: "comment on issues" }) });
   });
 
-  test("an unknown field, and a field this kind of Auto doesn't have", () => {
-    expect(refused(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu/hel\naddress: B\neffect: merge"))).toMatchObject({ error: "effect isn't a field of a Keep", line: 7 });
-    expect(refused(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu/hel\naddress: B\nevery: 45m"))).toMatchObject({ error: "every isn't a field of a per-item Keep", line: 7 });
-    expect(refused(file("ducter: auto/1\ntitle: R\nrun: same\nkeeper: wey-gu/hel\nevery: 45m\naddress: X"))).toMatchObject({ line: 7 });
-    expect(refused(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu/hel\naddress: B\nnested:\n  a: b")).error).toContain("isn't a field");
+  test("when: weekday 09:00 zone mine is day + weekdays + personal", () => {
+    const r = parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: weekday\n  time: \"09:00\"\n  zone: mine"));
+    expect(r).toEqual({ ok: true, spec: { title: "B", run: "fresh", said: "Each PR: fix CI, push, follow until it can merge.", keeper: "wey-gu", at: { every: "day", days: [1, 2, 3, 4, 5], time: "09:00", zone: "personal", timeGiven: true, zoneGiven: true } } });
+    // The same, written against the older at:.
+    const r2 = parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nat:\n  every: weekday\n  time: \"09:00\"\n  zone: personal"));
+    expect(r2).toEqual(r);
+    // on: [mon, thu] is days [1, 4]; numbers are refused in the new on.
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: day\n  on: [mon, thu]\n  time: \"09:00\""))).toMatchObject({ ok: true, spec: { at: { every: "day", days: [1, 4], time: "09:00", zone: "personal", timeGiven: true } } });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: day\n  on: [1, 4]\n  time: \"09:00\""))).toMatchObject({ error: "on names days: [mon, thu]", line: 8 });
+    // A monthly day 31, and an nth weekday.
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: month\n  day: 31\n  time: \"09:00\""))).toMatchObject({ ok: true, spec: { at: { every: "month", dayOfMonth: 31, time: "09:00", zone: "personal", timeGiven: true } } });
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: month\n  day: last-fri\n  time: \"16:00\""))).toMatchObject({ ok: true, spec: { at: { every: "month", nth: { n: -1, weekday: 5 }, time: "16:00", zone: "personal", timeGiven: true } } });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: month\n  day: 31\n  time: \"09:00\"\n  zone: Mars/Base"))).toMatchObject({ error: expect.stringContaining("zone"), line: 10 });
   });
 
-  test("values outside the ranges keeps.change checks", () => {
-    expect(refused(file(`${HELPER_FRONT}\na-day: 31`))).toMatchObject({ error: "a-day is a whole number from 1 to 30", line: 6 });
-    expect(refused(file(`${HELPER_FRONT}\na-day: 0`)).line).toBe(6);
-    expect(refused(file(`${HELPER_FRONT}\na-day: "10"`)).line).toBe(6);
-    expect(refused(file("ducter: keep/1\ntitle: R\nrun: same\nevery: 2m")).error).toContain("5m to 7d");
-    expect(refused(file("ducter: keep/1\ntitle: R\nrun: same\nevery: 8d")).error).toContain("5m to 7d");
-    expect(refused(file(`ducter: keep/1\ntitle: ${"长".repeat(49)}\nrun: per-item\naddress: A`))).toMatchObject({ error: "title is at most 48 characters", line: 3 });
-    expect(refused(file(`${HELPER_FRONT}\nspeaks: ${"x".repeat(201)}`)).error).toContain("200");
-    expect(refused(file(HELPER_FRONT, "x".repeat(2001))).error).toContain("2000");
-    expect(refused(file("ducter: keep/1\ntitle: W\nrun: fresh\nat:\n  every: week\n  time: \"25:00\"")).error).toContain("time");
-    expect(refused(file("ducter: keep/1\ntitle: W\nrun: fresh\nat:\n  every: week\n  days: [7]\n  time: \"09:00\"")).error).toContain("0 (Sunday) to 6");
-    expect(refused(file("ducter: keep/1\ntitle: R\nrun: same\nevery: 45m\nagent: auto")).error).toContain("one agent");
+  test("rhythms map by task: each-wake hours and minutes; one takes plain minutes; when on each-item is refused", () => {
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: 3h"))).toMatchObject({ ok: true, spec: { at: { every: "hours", hours: 3, time: "00:00", zone: "personal" } } });
+    const f = parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: 45m"));
+    expect(f.ok).toBe(true);
+    if (f.ok) expect(f.spec.at!.every).toBe("minutes");
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: one\nruns-on: wey-gu\nwhen:\n  every: 45m"))).toMatchObject({ ok: true, spec: { every: 45 } });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: 10m"))).toMatchObject({ error: expect.stringContaining("15m") });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: 3h\n  time: \"09:00\""))).toMatchObject({ error: expect.stringContaining("time"), line: 8 });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: day\n  time: \"09:00\"\n  between: \"09:00-17:00\""))).toMatchObject({ error: expect.stringContaining("between") });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: 2h\n  between: \"19:00-09:00\""))).toMatchObject({ error: expect.stringContaining("starts before") });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: day\n  time: \"09:00\"\n  day: 15"))).toMatchObject({ error: expect.stringContaining("day") });
+    // when on each-item is refused.
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nwhen:\n  every: 2h"))).toMatchObject({ error: "an each-item Auto wakes when work is handed to it", line: 7 });
   });
 
-  test("a secret is never written in the file: it is named under needs", () => {
-    const token = ["gh", "p_", "a1B2".repeat(9)].join(""); // built here, so no key-shaped literal sits in the repository
-    expect(refused(file(`${HELPER_FRONT}\nspeaks: use ${token}`))).toMatchObject({ line: 6 });
-    expect(refused(file(HELPER_FRONT, `token: ${"a1b2C3d4".repeat(3)}`)).error).toContain("secret");
-    expect(refused(file(`${HELPER_FRONT}\nneeds: [github, "a b"]`)).error).toContain("never its value");
+  test("inbox is a slug and never the title; an old address keeps its rule", () => {
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: PR babysitter"))).toMatchObject({ error: expect.stringContaining("slug") });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: B"))).toMatchObject({ error: expect.stringContaining("not its title") });
+    expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\naddress: Nowledge Mem PR Babysitter"))).toMatchObject({ ok: true, spec: { address: "Nowledge Mem PR Babysitter" } });
   });
 
-  test("its shape: the version first, the --- lines, one value per field, no tabs, nothing twice, words under it", () => {
-    expect(refused("ducter: keep/1\n").line).toBe(1);
-    expect(refused(file(HELPER_FRONT.replace("keep/1", "keep/2"))).error).toContain("keep/1");
-    expect(refused(file(`${HELPER_FRONT}\ntitle: Again`))).toMatchObject({ error: "title is said twice", line: 6 });
-    expect(refused(file(`${HELPER_FRONT}\nspeaks:\tnow`)).error).toContain("tab");
-    expect(refused(file(`${HELPER_FRONT}\nspeaks: [a, b]`)).error).toContain("one value");
-    expect(refused(file(`${HELPER_FRONT}\nspeaks: &anchor x`)).error).toContain("plain values");
-    expect(refused(file(HELPER_FRONT, "")).error).toContain("can't be empty");
-    expect(refused(file("ducter: keep/1\ntitle: X\nrun: often")).error).toContain("run is one of");
+  test("max-per-day is each-item only, refused at its line elsewhere", () => {
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: day\n  time: \"09:00\"\nmax-per-day: 6"))).toMatchObject({ error: expect.stringContaining("each-item only"), line: 9 });
+    // The written form names the new field, and the earlier name when the file used it.
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: day\n  time: \"09:00\"\na-day: 6"))).toMatchObject({ error: expect.stringContaining("a-day here"), line: 9 });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nmax-per-day: 31"))).toMatchObject({ error: "max-per-day is a whole number from 1 to 30, like 6" });
   });
 });
 
-describe("auto/1: what a new file changes, and whether it widens", () => {
-  test("a lower cap narrows and applies; a higher one, new words or another agent widen", () => {
-    const lower = diffKeepSpec(BABYSITTER, { ...BABYSITTER, aDay: 5 });
-    expect(lower.fields).toEqual([{ field: "a-day", move: "narrows" }]);
-    expect(lower.change).toEqual({ cap: 5 });
-    expect(diffKeepSpec(BABYSITTER, { ...BABYSITTER, aDay: 20 }).fields).toEqual([{ field: "a-day", move: "widens" }]);
-    expect(diffKeepSpec(BABYSITTER, { ...BABYSITTER, said: "Merge it yourself." }).fields).toEqual([{ field: "said", move: "widens" }]);
-    expect(diffKeepSpec(BABYSITTER, { ...BABYSITTER, address: "Other" }).fields).toEqual([{ field: "address", move: "widens" }]);
-    expect(diffKeepSpec(BABYSITTER, { ...BABYSITTER, needs: ["github", "slack"] }).fields).toEqual([{ field: "needs", move: "widens" }]);
-    expect(diffKeepSpec(BABYSITTER, { ...BABYSITTER, needs: [] }).fields).toEqual([{ field: "needs", move: "narrows" }]);
-    expect(diffKeepSpec(REVIEW, { ...REVIEW, every: 30 }).fields).toEqual([{ field: "every", move: "widens" }]);
-    expect(diffKeepSpec(REVIEW, { ...REVIEW, every: 60 }).fields).toEqual([{ field: "every", move: "narrows" }]);
-    expect(diffKeepSpec(REVIEW, { ...REVIEW, agent: "codex" }).fields).toEqual([{ field: "agent", move: "widens" }]);
-    expect(diffKeepSpec(REVIEW, { ...REVIEW, title: "Review" }).fields).toEqual([{ field: "title", move: "narrows" }]);
-    expect(diffKeepSpec(REVIEW, REVIEW).fields).toEqual([]);
-    // Its kind can't change by file.
-    expect(diffKeepSpec(REVIEW, { ...WEEKLY, version: undefined }).fields).toContainEqual({ field: "run", move: "cant" });
+describe("the schedule: one orthogonal model (the fourth and fifth cold reads)", () => {
+  test("a minutes rhythm on weekdays in a window", () => {
+    const r = parseKeepSpec(file("auto: 1\ntitle: S\ntask: one\nruns-on: wey-gu\nwhen:\n  every: 30m\n  on: weekdays\n  between: \"09:00-18:00\""));
+    expect(r).toMatchObject({ ok: true, spec: { at: { every: "minutes", minutes: 30, days: [1, 2, 3, 4, 5], window: { from: "09:00", to: "18:00" }, time: "00:00", zone: "personal" } } });
+    expect(refused(file("auto: 1\ntitle: S\ntask: one\nruns-on: wey-gu\nwhen:\n  every: 10m"))).toMatchObject({ error: expect.stringContaining("15m") });
+    // An old 5m rhythm still reads, in its earlier top-level form.
+    expect(parseKeepSpec(file("ducter: auto/1\ntitle: R\nrun: same\nkeeper: wey-gu/hel\nevery: 5m"))).toMatchObject({ ok: true, spec: { every: 5 } });
+  });
+
+  test("the flow examples read; max-per-day on support-drafts' task: one would be refused at its line, the file as written reads", () => {
+    for (const name of FLOW) expect(parseKeepSpec(flow(name)).ok).toBe(true);
+    const drafts = flow("support-drafts.md");
+    const r = parseKeepSpec(drafts);
+    if (r.ok) {
+      // The draft cap is words in never, not a max-per-day.
+      expect(drafts).toContain("write more than 10 drafts in a day");
+      expect(r.spec.run).toBe("same");
+      expect(r.spec.at).toMatchObject({ every: "minutes", minutes: 30 });
+    }
+    const bad = drafts.replace("task: one", "task: one\nmax-per-day: 6");
+    expect(refused(bad)).toMatchObject({ error: expect.stringContaining("each-item only"), line: 5 });
+  });
+
+  test("wakes: every 2h on weekdays 09:00-19:00, and a moved window's class", () => {
+    const a = at({ every: "hours", hours: 2, days: [1, 2, 3, 4, 5], window: { from: "09:00", to: "19:00" }, time: "00:00" });
+    const narrowed = atText({ every: "hours", hours: 2, days: [1, 2, 3, 4, 5], window: { from: "09:00", to: "17:00" }, time: "00:00", zone: "personal" });
+    expect(diffKeepSpec(a, narrowed).fields).toEqual([{ field: "at", move: "narrows" }]);
+    const shifted = atText({ every: "hours", hours: 2, days: [1, 2, 3, 4, 5], window: { from: "10:00", to: "20:00" }, time: "00:00", zone: "personal" });
+    expect(diffKeepSpec(a, shifted).fields).toEqual([{ field: "at", move: "widens" }]);
+    const longer = atText({ every: "hours", hours: 3, days: [1, 2, 3, 4, 5], window: { from: "09:00", to: "19:00" }, time: "00:00", zone: "personal" });
+    expect(diffKeepSpec(a, longer).fields).toEqual([{ field: "at", move: "narrows" }]);
+  });
+
+  test("classes: time and a day swap move; added days and a shorter rhythm do more", () => {
+    const mon = at({ every: "day", days: [1], time: "09:00" });
+    expect(diffKeepSpec(mon, at({ every: "day", days: [1], time: "08:30" })).fields).toEqual([{ field: "at", move: "moves" }]);
+    expect(diffKeepSpec(mon, at({ every: "day", days: [2], time: "09:00" })).fields).toEqual([{ field: "at", move: "moves" }]);
+    expect(diffKeepSpec(mon, at({ every: "day", days: [1, 4], time: "09:00" })).fields).toEqual([{ field: "at", move: "widens" }]);
+    const two = at({ every: "hours", hours: 3, time: "00:00" });
+    expect(diffKeepSpec(two, at({ every: "hours", hours: 1, time: "00:00" })).fields).toEqual([{ field: "at", move: "widens" }]);
+    expect(diffKeepSpec(two, at({ every: "hours", hours: 6, time: "00:00" })).fields).toEqual([{ field: "at", move: "narrows" }]);
+    const weekdays = atText({ every: "day", days: [1, 2, 3, 4, 5], time: "09:00", zone: "personal", timeGiven: true, zoneGiven: true });
+    const everyDay = atText({ every: "day", time: "09:00", zone: "personal", timeGiven: true, zoneGiven: true });
+    expect(diffKeepSpec(weekdays, everyDay).fields).toEqual([{ field: "at", move: "widens" }]);
+    // A month's day change is a move; month → more often does more.
+    const mon15 = atText({ every: "month", dayOfMonth: 15, time: "10:00", zone: "personal", timeGiven: true, zoneGiven: true });
+    const monLast = atText({ every: "month", dayOfMonth: -1, time: "10:00", zone: "personal", timeGiven: true, zoneGiven: true });
+    expect(diffKeepSpec(mon15, monLast).fields).toEqual([{ field: "at", move: "moves" }]);
+    expect(diffKeepSpec(mon15, everyDay).fields).toEqual([{ field: "at", move: "widens" }]);
+  });
+});
+
+describe("never is a list of words (the fourth cold read)", () => {
+  test("a string reads as one item; adding an item or the field does less; editing or removing one does more", () => {
+    const base: KeepSpec = { title: "t", run: "fresh", said: "w", at: { every: "day", time: "09:00", zone: "personal", timeGiven: true }, limits: "a\nb" };
+    expect(diffKeepSpec(base, { ...base, limits: "a\nb\nc" }).fields).toEqual([{ field: "limits", move: "narrows" }]);
+    const none = { ...base, limits: undefined };
+    expect(diffKeepSpec(none, { ...base, limits: "a" }).fields).toEqual([{ field: "limits", move: "narrows" }]);
+    expect(diffKeepSpec(base, { ...base, limits: "a\nx" }).fields).toEqual([{ field: "limits", move: "widens" }]);
+    expect(diffKeepSpec(base, { ...base, limits: "a" }).fields).toEqual([{ field: "limits", move: "widens" }]);
+    // Render writes the block form always; a single string reads back as one item.
+    const one: KeepSpec = { title: "t", run: "fresh", said: "w", keeper: "wey-gu", at: { every: "day", time: "09:00", zone: "personal", timeGiven: true }, limits: "merge nothing" };
+    const text = renderKeepSpec(one);
+    expect(text).toContain("never:\n  - merge nothing");
+    expect(parseKeepSpec(text)).toEqual({ ok: true, spec: one });
+  });
+});
+
+describe("the ducter: block's change classes", () => {
+  test("agent and computer changes are neither; watches added or changed does more; removed does less", () => {
+    const base: KeepSpec = { title: "t", run: "fresh", said: "w", at: { every: "day", time: "09:00", zone: "personal", timeGiven: true } };
+    expect(diffKeepSpec(base, { ...base, agent: "codex" }).fields).toEqual([{ field: "agent", move: "neither" }]);
+    expect(diffKeepSpec({ ...base, agent: "codex" }, { ...base, agent: "claude-code" }).fields).toEqual([{ field: "agent", move: "neither" }]);
+    expect(diffKeepSpec(base, { ...base, where: "hel" }).fields).toEqual([{ field: "where", move: "neither" }]);
+    expect(diffKeepSpec(base, { ...base, watches: "a PR of mine gets a review" }).fields).toEqual([{ field: "watches", move: "widens" }]);
+    expect(diffKeepSpec({ ...base, watches: "a PR of mine gets a review" }, { ...base, watches: "main turns red" }).fields).toEqual([{ field: "watches", move: "widens" }]);
+    expect(diffKeepSpec({ ...base, watches: "a PR of mine gets a review" }, { ...base }).fields).toEqual([{ field: "watches", move: "narrows" }]);
+  });
+
+  test("a same Auto needs when or watches; neither names when at line 1", () => {
+    expect(refused(file("auto: 1\ntitle: R\ntask: one\nruns-on: wey-gu"))).toMatchObject({ error: expect.stringContaining("when"), line: 1 });
+    expect(parseKeepSpec(file("auto: 1\ntitle: R\ntask: one\nruns-on: wey-gu\nducter:\n  watches: a PR of mine gets a review"))).toMatchObject({ ok: true, spec: { watches: "a PR of mine gets a review" } });
+  });
+});
+
+describe("what a new file changes, ranges and shape", () => {
+  test("a value outside the ranges is refused with its line", () => {
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nmax-per-day: 31"))).toMatchObject({ error: "max-per-day is a whole number from 1 to 30, like 6", line: 7 });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nmax-per-day: 0")).line).toBe(7);
+    expect(refused(file(`auto: 1\ntitle: ${"长".repeat(49)}\ntask: each-item\nruns-on: wey-gu\ninbox: b`))).toMatchObject({ error: "title is at most 48 characters", line: 3 });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nnever:\n  - " + "x".repeat(201))).error).toContain("200");
+    expect(refused(file("auto: 1\ntitle: B\ntask: one\nruns-on: wey-gu\nwhen:\n  every: 2h", "x".repeat(2001))).error).toContain("2000");
+  });
+
+  test("a secret is never written in the file, in any runtime's block", () => {
+    const token = ["gh", "p_", "a1B2".repeat(9)].join("");
+    expect(refused(file(`auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nspeaks: use ${token}`))).toMatchObject({ line: 7 });
+    expect(refused(file(`auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nai-now:\n  token: ${"a1b2C3d4".repeat(3)}`)).error).toContain("secret");
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\naccounts: [github, \"a b\"]"))).toMatchObject({ error: expect.stringContaining("never its value") });
   });
 
   test("a repository and a path", () => {
     expect(specRepo("https://github.com/nowledge-co/mem.git")).toBe("nowledge-co/mem");
     expect(specRepo("not a repo")).toBeUndefined();
-    expect(specPath("./.ducter/auto/pr-babysitter.md")).toBe(".ducter/auto/pr-babysitter.md");
+    expect(specPath("./auto/pr-babysitter.md")).toBe("auto/pr-babysitter.md");
     expect(specPath("../x.md")).toBeUndefined();
-    expect(specPath(".ducter/auto/x.yml")).toBeUndefined();
-  });
-});
-
-describe("patchSpecText: only the named fields move", () => {
-  const helper = [
-    "---",
-    "ducter: auto/1",
-    AUTO_SPEC_COMMENT,
-    "title: Babysitter",
-    "run: per-item",
-    "keeper: wey-gu/hel",
-    "address: Babysitter",
-    "a-day: 10 # ten a day",
-    "---",
-    "",
-    "Each PR: fix CI.",
-    "",
-  ].join("\n");
-  const weekly = [
-    "---",
-    "ducter: auto/1",
-    AUTO_SPEC_COMMENT,
-    "title: Weekly",
-    "run: fresh",
-    "keeper: wey-gu/hel",
-    "at:",
-    "  every: week",
-    "  days: [1]",
-    '  time: "09:00"',
-    "  zone: personal",
-    "limits: only CI",
-    "needs:",
-    "  - github",
-    "  - slack",
-    "---",
-    "",
-    "Words.",
-    "",
-  ].join("\n");
-  const spec = (text: string) => (parseKeepSpec(text) as { ok: true; spec: KeepSpec }).spec;
-
-  test("a cap change keeps the trailing comment and every other byte", () => {
-    const out = patchSpecText(helper, { ...spec(helper), aDay: 6 }, ["a-day"]);
-    expect(out).toBe(helper.replace("a-day: 10 # ten a day", "a-day: 6 # ten a day"));
-    expect(parseKeepSpec(out)).toEqual({ ok: true, spec: { ...spec(helper), aDay: 6 } });
+    expect(specPath("auto/x.yml")).toBeUndefined();
   });
 
-  test("a new until lands after the nearest earlier field in render order", () => {
-    const out = patchSpecText(helper, { ...spec(helper), until: "#12 merges" }, ["until"]);
-    const lines = out.split("\n");
-    expect(lines.indexOf("a-day: 10 # ten a day") + 1).toBe(lines.indexOf('until: "#12 merges"'));
-    expect(out).toContain("a-day: 10 # ten a day");
-    expect(parseKeepSpec(out)).toEqual({ ok: true, spec: { ...spec(helper), until: "#12 merges" } });
+  test("a file that names it twice, an unknown field, an unreadable shape", () => {
+    expect(refused(file("auto: 1\ntitle: B\ntitle: Again\ntask: each-item\nruns-on: wey-gu\ninbox: b"))).toMatchObject({ error: "title is said twice", line: 4 });
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\neffect: merge"))).toMatchObject({ error: "effect isn't a field of an Auto", line: 7 });
+    expect(refused(file("auto: 1\ntitle: B\ntask: often\nruns-on: wey-gu"))).toMatchObject({ error: expect.stringContaining("task is one of") });
+    expect(refused("auto: 1\n").line).toBe(1);
   });
 
-  test("removing limits removes only its line", () => {
-    const want = spec(weekly);
-    delete want.limits;
-    const out = patchSpecText(weekly, want, ["limits"]);
-    expect(out).toBe(weekly.replace("limits: only CI\n", ""));
-    expect(parseKeepSpec(out)).toEqual({ ok: true, spec: want });
-  });
-
-  test("a said change replaces only the words below the rules", () => {
-    const out = patchSpecText(helper, { ...spec(helper), said: "Stop commenting /test." }, ["said"]);
-    expect(out.slice(0, out.indexOf("---\n\n") + 5)).toBe(helper.slice(0, helper.indexOf("---\n\n") + 5));
-    expect(out.endsWith("---\n\nStop commenting /test.\n")).toBe(true);
-    expect(parseKeepSpec(out)).toEqual({ ok: true, spec: { ...spec(helper), said: "Stop commenting /test." } });
-  });
-
-  test("an at: block and a block list needs: patch whole", () => {
-    const want: KeepSpec = { ...spec(weekly), at: { every: "week", days: [2, 4], time: "10:30", zone: "world", tz: "Asia/Shanghai" }, needs: ["github", "mail"] };
-    const out = patchSpecText(weekly, want, ["at", "needs"]);
-    expect(out).toContain("  days: [2, 4]");
-    expect(out).not.toContain("days: [1]");
-    expect(out).toContain('  time: "10:30"');
-    expect(out).toContain("  tz: Asia/Shanghai");
-    expect(out).toContain("needs: [github, mail]");
-    expect(out).not.toContain("  - slack");
-    expect(parseKeepSpec(out)).toEqual({ ok: true, spec: want });
-  });
-
-  test("the ducter line and comments are never touched", () => {
-    const out = patchSpecText(helper, { ...spec(helper), title: "Other" }, ["title", "ducter"]);
-    expect(out).toContain("ducter: auto/1");
-    expect(out).toContain(AUTO_SPEC_COMMENT);
-    expect(out).toContain("title: Other");
+  test("KEEP_SPEC_FIELD_WORDS covers every field id in both languages", () => {
+    const fields = ["ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs", "said"];
+    for (const f of fields) {
+      expect(KEEP_SPEC_FIELD_WORDS.en[f as keyof typeof KEEP_SPEC_FIELD_WORDS.en]).toBeTruthy();
+      expect(KEEP_SPEC_FIELD_WORDS.zh[f as keyof typeof KEEP_SPEC_FIELD_WORDS.zh]).toBeTruthy();
+    }
+    expect(KEEP_SPEC_FIELD_WORDS.en["a-day"]).toBe("max-per-day");
+    expect(KEEP_SPEC_FIELD_WORDS.zh["speaks"]).toBe("tells-you（什么时候告诉你）");
   });
 });

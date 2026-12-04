@@ -13,7 +13,7 @@
 //
 // D831 (design/auto-as-code.md): the other direction too. A change the keeper makes in Ducter
 // runs at once and joins `pending`; within two minutes, as code, the home writes one commit on
-// `ducter/auto/<stem>` changing only those fields' lines, opens or updates one pull request, and
+// `auto/<stem>` changing only those fields' lines, opens or updates one pull request, and
 // writes a commit status saying how the Auto stands. Nothing here writes the default branch.
 import type { AutoFieldChange, AutoPending, AutoPlanRow, AutoPullFile, AutoStanding } from "@ducter/protocol";
 import type { AutoGit } from "./auto-git.ts";
@@ -64,6 +64,8 @@ export interface KeepSpecs {
   wake(id: string): void;
   /** This home as a keeper, `<login>/<home>` ("" for the login while gh is signed out). */
   me(): Promise<string>;
+  /** D831: the exact `runs-on` value to put in a file (a bare login, or login/name for a second Ducter). */
+  whoami(): Promise<{ runsOn?: string; reason?: "no_gh" | "signed_out" }>;
   /** D831: the rows of a plan; changes nothing. */
   planFiles(repo: string, head: string, files: { path: string; text: string | null; base: string | null }[]): Promise<AutoPlanRow[]>;
   /** D831: `ducter auto apply` and its frame. */
@@ -116,14 +118,14 @@ const W = {
     saidLines: "多了 {a} 行，少了 {r} 行",
     field: KEEP_SPEC_FIELD_WORDS.zh,
     status: {
-      success: "在 {keeper} 上照这个文件跑",
-      changed: "在 {keeper} 的 Ducter 里改了，PR #{n} 带着这个改动",
-      waiting: "等 {login} 点头：会让它做得更多",
+      success: "照这个文件跑",
+      changed: "在 Ducter 里改了，PR #{n} 带着这个改动",
+      waiting: "等 {login} 点头",
       notNow: "{login} 说先不，还按 {commit} 跑",
       unreadable: "第 {line} 行读不了，还按 {commit} 跑",
-      paused: "在 {keeper} 上暂停了：{why}",
-      moving: "正在换到 {new}，之前还在 {keeper} 上跑",
-      ended: "不在 {keeper} 上跑了",
+      paused: "暂停了：{why}",
+      moving: "正在换到 {new}，换好之前还在这里跑",
+      ended: "不再跑了",
       whyFile: "文件删掉了",
       whyRepo: "读不到仓库了",
       whyHome: "这台电脑改名了",
@@ -141,7 +143,7 @@ const W = {
     brokenHold: "Leave it",
     prTitle1: "{title}: {field} {from} → {to}",
     prTitleN: "{title}: {n} changes made in Ducter",
-    prBody: "Changed in Ducter on {keeper}; it already runs this way. Merge to keep it in the file; close it to go back to the file.",
+    prBody: "Changed in ducter on {keeper}; it already runs this way. Merge to keep it in the file; close it to go back to the file.",
     undone: "Undone in Ducter",
     carriedBy: "Carried into the file by #{n}",
     closedBack: "PR #{pr} was closed, so it's back to the file: {changes}",
@@ -170,14 +172,14 @@ const W = {
     saidLines: "{a} line(s) added, {r} removed",
     field: KEEP_SPEC_FIELD_WORDS.en,
     status: {
-      success: "Runs on {keeper} as this file says",
-      changed: "Changed in Ducter on {keeper}; PR #{n} carries it",
-      waiting: "Waiting for {login}'s Go: it lets it do more",
+      success: "runs as this file says",
+      changed: "changed in Ducter; PR #{n} carries it",
+      waiting: "waiting for {login} to say yes",
       notNow: "{login} said not now; still runs {commit}",
-      unreadable: "Line {line} doesn't read; still runs {commit}",
-      paused: "Paused on {keeper}: {why}",
-      moving: "Moving to {new}; runs on {keeper} until then",
-      ended: "Not run on {keeper} any more",
+      unreadable: "line {line} doesn't read; still runs {commit}",
+      paused: "paused: {why}",
+      moving: "moving to {new}; runs here until then",
+      ended: "not run any more",
       whyFile: "its file was deleted",
       whyRepo: "the repository doesn't read",
       whyHome: "this computer's name changed",
@@ -203,27 +205,32 @@ type AutoAsk =
   | { kind: "closed"; keepId: string; pr: number; sha: string; fields: KeepSpecField[]; spec: KeepSpec }
   | { kind: "new"; repo: string; path: string; sha: string; commit?: string; spec: KeepSpec; takeover?: string };
 
-type Me = { login?: string; home: string };
+type Me = { login?: string; home: string; others?: string[] };
 
-/** D831: this home is the file's keeper. auto/1: the login, and the home when one is named; keep/1: the bare home. */
-function isMine(spec: KeepSpec, me: Me): boolean {
+/**
+ * D831 (brief e §3): this home is the file's keeper. A named Ducter (`wey-gu/work`) matches its
+ * own name; a bare login (`wey-gu`) matches when this home knows of no other Ducter of the same
+ * login. Another runtime's file is never this home's, and nobody judges it.
+ */
+function mineState(spec: KeepSpec, me: Me): "mine" | "other" | "ambiguous" {
   const k = keeperOf(spec);
+  if (k.runtime !== "ducter") return "other";
   // keep/1 with no keeper: D829's rule, the home that adopts it keeps it.
-  if (spec.version === "keep/1") return !k.home || (!!me.home && k.home.toLowerCase() === me.home.toLowerCase());
-  if (!k.login || !me.login || k.login.toLowerCase() !== me.login.toLowerCase()) return false;
-  return !k.home || k.home.toLowerCase() === me.home.toLowerCase();
+  if (spec.version === "keep/1") return !k.home || (!!me.home && k.home.toLowerCase() === me.home.toLowerCase()) ? "mine" : "other";
+  if (!k.login || !me.login || k.login.toLowerCase() !== me.login.toLowerCase()) return "other";
+  if (k.home) return k.home.toLowerCase() === me.home.toLowerCase() ? "mine" : "other";
+  return me.others?.length ? "ambiguous" : "mine";
 }
+const isMine = (spec: KeepSpec, me: Me) => mineState(spec, me) === "mine";
 
 /** The binding's own keeper (for a file that has gone): the same check, without the current file. */
 function bindingMine(b: KeepSpecBinding, me: Me): boolean {
-  if (!b.keeper) return true; // keep/1 with no keeper: the old rule, it was adopted here
-  if (b.version === "keep/1" || !b.keeper.includes("/")) {
-    if (!me.home) return false;
-    return b.keeper.toLowerCase() === me.home.toLowerCase();
-  }
-  const [login, home] = b.keeper.split("/");
-  if (!login || !me.login || login.toLowerCase() !== me.login.toLowerCase()) return false;
-  return !home || home.toLowerCase() === me.home.toLowerCase();
+  const k = keeperOf({ ...(b.version === "keep/1" ? { version: "keep/1" } : {}), keeper: b.keeper ?? "" } as KeepSpec);
+  if (k.runtime !== "ducter") return false;
+  if (b.version === "keep/1") return !k.home || (!!me.home && k.home.toLowerCase() === me.home.toLowerCase());
+  if (!k.login) return !k.home;
+  if (!me.login || k.login.toLowerCase() !== me.login.toLowerCase()) return false;
+  return !k.home || k.home.toLowerCase() === me.home.toLowerCase();
 }
 
 /** The binding's home as it was applied (for telling a rename from a move). */
@@ -392,6 +399,8 @@ export function createKeepSpecs(o: {
   standing?: StandingStore;
   home: () => string;
   login?: () => Promise<string | undefined>;
+  /** The names of the other Ducters this home knows of (so a bare `runs-on` login is ambiguous). */
+  otherDucters?: () => string[];
   lang?: () => LangTag;
   clock?: Clock;
   onChange?: () => void;
@@ -412,9 +421,18 @@ export function createKeepSpecs(o: {
 
   async function meNow(): Promise<Me> {
     const login = await (o.login ? o.login() : git.whoami()).catch(() => undefined);
-    return { ...(login ? { login } : {}), home: homeSlug(o.home()) || "home" };
+    const home = homeSlug(o.home()) || "home";
+    const others = (o.otherDucters?.() ?? []).map((x) => homeSlug(x)).filter((x) => x && x !== home);
+    return { ...(login ? { login } : {}), home, ...(others.length ? { others } : {}) };
   }
   const meString = (me: Me) => `${me.login ?? ""}/${me.home}`;
+  /** D831 (brief e §3): a bare login is the default; a named one only for a second Ducter. */
+  const runsOnOf = (me: Me) => (me.login ? (me.others?.length ? `${me.login}/${me.home}` : me.login) : "");
+
+  async function whoami(): Promise<{ runsOn?: string; reason?: "no_gh" | "signed_out" }> {
+    const me = await meNow();
+    return me.login ? { runsOn: runsOnOf(me) } : { reason: "signed_out" };
+  }
   async function signedIn(): Promise<string | undefined> {
     return (await meNow()).login;
   }
@@ -435,7 +453,7 @@ export function createKeepSpecs(o: {
     if (!s.ok) return s;
     const me = await meNow();
     if (!me.login) return { ok: false, error: "GitHub isn't signed in on this computer." };
-    const spec: KeepSpec = { ...s.spec, keeper: `${me.login}/${me.home}`, version: undefined };
+    const spec: KeepSpec = { ...s.spec, keeper: runsOnOf(me), version: undefined };
     delete spec.version;
     const text = renderKeepSpec(spec);
     const back = parseKeepSpec(text);
@@ -491,7 +509,8 @@ export function createKeepSpecs(o: {
 
   /** A file's fields that may apply now: the ones that narrow, never one that widens. */
   function onlyNarrowing(now: KeepSpec, want: KeepSpec, fields: KeepSpecDiff["fields"]): KeepSpec {
-    return specWith(now, want, fields.filter((f) => f.move === "narrows").map((f) => f.field));
+    // What does less, moves (nobody asked) or is neither applies at once; only a widening waits.
+    return specWith(now, want, fields.filter((f) => f.move === "narrows" || f.move === "moves" || f.move === "neither").map((f) => f.field));
   }
 
   /** Apply a file's spec to its Auto through the one change path, and write what was applied. */
@@ -642,30 +661,32 @@ export function createKeepSpecs(o: {
 
   function statusOf(s: AutoStanding, me: Me, b: KeepSpecBinding): { state: string; description: string } | undefined {
     const x = w().status;
-    const keeper = meString(me);
+    const keeper = runsOnOf(me);
     const commit = shortSha(b.commit ?? b.sha);
+    const head = `ducter ${keeper}: `;
+    const status = (state: string, words: string) => ({ state, description: `${head}${words}` });
     switch (s.kind) {
       case "asWritten":
-        return { state: "success", description: fill(x.success, { keeper }) };
+        return status("success", fill(x.success, { keeper }));
       case "changedHere":
       case "keptAfterClose":
       case "bothChanged":
       case "foreign":
-        return s.pr ? { state: "pending", description: fill(x.changed, { keeper, n: String(s.pr) }) } : undefined;
+        return s.pr ? status("pending", fill(x.changed, { keeper, n: String(s.pr) })) : undefined;
       case "fileNewer":
-        if (s.waits === "go") return { state: "pending", description: fill(x.waiting, { login: me.login ?? keeper }) };
-        if (s.waits === "notNow") return { state: "pending", description: fill(x.notNow, { login: me.login ?? keeper, commit }) };
+        if (s.waits === "go") return status("pending", fill(x.waiting, { login: me.login ?? keeper }));
+        if (s.waits === "notNow") return status("pending", fill(x.notNow, { login: me.login ?? keeper, commit }));
         return undefined;
       case "unreadable":
-        return { state: "failure", description: fill(x.unreadable, { line: String(s.line ?? "?"), commit }) };
+        return status("failure", fill(x.unreadable, { line: String(s.line ?? "?"), commit }));
       case "paused": {
         const why = s.why === "fileDeleted" ? x.whyFile : s.why === "repoUnread" ? x.whyRepo : s.why === "renamedHome" ? x.whyHome : x.whyPerson;
-        return { state: "error", description: fill(x.paused, { keeper, why }) };
+        return status("error", fill(x.paused, { why }));
       }
       case "moving":
-        return { state: "pending", description: fill(x.moving, { new: s.to, keeper }) };
+        return status("pending", fill(x.moving, { new: s.to }));
       case "ended":
-        return { state: "error", description: fill(x.ended, { keeper }) };
+        return status("error", fill(x.ended, {}));
       default:
         return undefined;
     }
@@ -681,6 +702,7 @@ export function createKeepSpecs(o: {
     const standing = forceStanding ?? (ended(k) ? { kind: "ended" as const } : standingOf(b));
     const st = statusOf(standing, me, b);
     if (!st) return;
+    if (st.state === "success" && !(await git.hasCodeowners(b.repo, b.path).catch(() => false))) st.description += "; no CODEOWNERS line";
     const sha = b.commit ?? b.sha;
     if (!sha) return;
     if (b.status && b.status.sha === sha && b.status.state === st.state && b.status.description === st.description) return;
@@ -750,7 +772,7 @@ export function createKeepSpecs(o: {
     if (!parsed.ok) return;
     const baseStem = autoStem(b.path);
     let n = branchN.get(id) ?? (p.branch.match(/-(\d+)$/)?.[1] ? Number(p.branch.match(/-(\d+)$/)![1]) : 1);
-    const wordsForPr = prWords(w() as typeof W.zh, meString(await meNow()), live.title, liveChanges);
+    const wordsForPr = prWords(w() as typeof W.zh, runsOnOf(await meNow()), live.title, liveChanges);
     let out: { pr: number; head: string } | { foreign: number } | { error: string } | undefined;
     for (let tries = 0; tries < 10; tries++) {
       const stem = n <= 1 ? baseStem : `${baseStem}-${n}`;
@@ -810,7 +832,7 @@ export function createKeepSpecs(o: {
     const live = now.spec;
     const file = parsed.spec;
     const changes = fieldChanges(live, parsed.spec).filter((c) => p.fields.includes(c.field));
-    const narrow = changes.filter((c) => c.move === "narrows");
+    const narrow = changes.filter((c) => c.move === "narrows" || c.move === "moves" || c.move === "neither");
     const widen = changes.filter((c) => c.move === "widens");
     const other = changes.filter((c) => c.move === "cant");
     let cur = keeps.get(k.keepId)!;
@@ -915,9 +937,10 @@ export function createKeepSpecs(o: {
     }
     const spec = a.spec;
     const at = spec.at
-      ? ({ kind: "time", every: spec.at.every, ...(spec.at.days ? { days: spec.at.days } : {}), ...(spec.at.dayOfMonth ? { dayOfMonth: spec.at.dayOfMonth } : {}), ...(spec.at.hours ? { hours: spec.at.hours } : {}), time: spec.at.time, zone: spec.at.zone, tz: spec.at.tz ?? "UTC" } as const)
+      ? ({ kind: "time", every: spec.at.every, ...(spec.at.days ? { days: spec.at.days } : {}), ...(spec.at.dayOfMonth !== undefined ? { dayOfMonth: spec.at.dayOfMonth } : {}), ...(spec.at.hours ? { hours: spec.at.hours } : {}), ...(spec.at.minutes ? { minutes: spec.at.minutes } : {}), ...(spec.at.window ? { window: spec.at.window } : {}), ...(spec.at.nth ? { nth: spec.at.nth } : {}), time: spec.at.time, zone: spec.at.zone, tz: spec.at.tz ?? "UTC" } as const)
       : undefined;
-    const wake = spec.address && spec.run === "perItem" ? { address: true as const } : at ? { at } : undefined;
+    // A task in rounds starts from a task; a file starts a routine or a helper, and not a watch.
+    const wake = spec.address && spec.run === "perItem" ? { address: true as const } : spec.run === "fresh" && at ? { at } : undefined;
     if (!wake) return; // a watch can't be made from a file
     const r = await keeps.make({ title: spec.title, said: spec.said, brief: spec.said, wake, ...(spec.until ? { until: spec.until } : {}), ...(spec.speaks ? { speaks: spec.speaks } : {}), ...(spec.limits ? { limits: spec.limits } : {}) });
     if (!r.ok) return;
@@ -1044,8 +1067,11 @@ export function createKeepSpecs(o: {
         await writeStatus(id);
         return "broken";
       }
-      // 3. The keeper is enforced (design/auto-as-code.md §6.2).
-      if (!isMine(p.spec, me)) {
+      // 3. The keeper is enforced (design/auto-as-code.md §6.2). A bare login with more than one
+      // Ducter known names nobody: no verdict on which home runs it.
+      const owner = mineState(p.spec, me);
+      if (owner === "ambiguous") return "same";
+      if (owner !== "mine") {
         if (!me.login) return "same"; // signed out: never a verdict on a file
         const kp = keeperOf(p.spec);
         const old = bindingHome(k.spec);
@@ -1065,7 +1091,10 @@ export function createKeepSpecs(o: {
         const to = p.spec.keeper ?? "";
         if (k.spec.moving !== to || k.spec.commit !== f.commit) keeps.bind(id, { ...k.spec, moving: to, ...(f.commit ? { commit: f.commit } : {}), readAt: iso(clock.now()) });
         const statuses = f.commit ? await git.statuses(b.repo, f.commit).catch(() => []) : [];
-        const success = statuses.some((s) => s.context === autoContext(autoStem(b.path)) && s.state === "success" && (!kp.login || s.creator.toLowerCase() === kp.login.toLowerCase()));
+        // D831 (brief e §4): a Ducter keeper's status is its own; another runtime's says
+        // "<runtime> <rest>:" and Ducter takes its word for it.
+        const prefix = kp.runtime === "ducter" ? `ducter ${to}:` : `${kp.runtime} ${kp.rest}:`;
+        const success = statuses.some((s) => s.context === autoContext(autoStem(b.path)) && s.state === "success" && (s.description ?? "").startsWith(prefix) && (kp.runtime !== "ducter" || !kp.login || s.creator.toLowerCase() === kp.login.toLowerCase()));
         if (success) {
           await stopMoved(k, keeps.get(id)!.spec!, to, f.commit);
           return "moved";
@@ -1188,47 +1217,65 @@ export function createKeepSpecs(o: {
     const p = parseKeepSpec(file.text);
     if (!p.ok) return { path: file.path, whose: "none", act: "unreadable", fields: [], error: { ...(p.line ? { line: p.line } : {}), message: p.error } };
     const spec = p.spec;
-    const mine = isMine(spec, me);
-    if (!mine) {
+    const kp = keeperOf(spec);
+    const state = mineState(spec, me);
+    if (state === "ambiguous" && kp.login) {
+      // A bare login when this home knows more than one Ducter of that person: nothing binds.
+      return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "none", act: "unreadable", fields: [], ambiguous: { login: kp.login } };
+    }
+    if (state !== "mine" || kp.runtime !== "ducter") {
+      // Another runtime's file: shown read-only, never bound, asked about or written for.
       const base = file.base ? parseKeepSpec(file.base) : undefined;
       const fields = base?.ok ? fieldChanges(base.spec, spec) : [];
+      if (kp.runtime !== "ducter") return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: kp.runtime, whose: "other", act: "other", fields: [] };
       const last = await git.lastCommit(repo, file.path, head).catch(() => ({}) as { commit?: string });
       const standing = await statusFromGithub(repo, file.path, last.commit, spec);
-      return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), whose: "other", act: "other", fields, ...(standing ? { standing } : {}) };
+      return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "other", act: "other", fields, ...(standing ? { standing } : {}) };
     }
     const match = matchKeep(spec);
     const keep = "error" in match ? undefined : match;
     if (!keep) {
       const last = await git.lastCommit(repo, file.path, head).catch(() => ({}) as { commit?: string });
       const standing = await statusFromGithub(repo, file.path, last.commit, spec);
-      const act: AutoPlanRow["act"] = spec.run === "perItem" ? (spec.address ? "new" : "cantMake") : spec.at ? "new" : "cantMake";
-      return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), whose: "mine", act, fields: [], ...(standing ? { standing } : {}) };
+      const act: AutoPlanRow["act"] = spec.run === "perItem" ? (spec.address ? "new" : "cantMake") : spec.run === "fresh" && spec.at ? "new" : "cantMake";
+      return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "mine", act, fields: [], ...(standing ? { standing } : {}) };
     }
     const now = keeps.specOf(keep.keepId);
-    if (!now.ok) return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), whose: "mine", act: "unreadable", fields: [], error: { message: now.error }, keepId: keep.keepId };
+    if (!now.ok) return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "mine", act: "unreadable", fields: [], error: { message: now.error }, keepId: keep.keepId };
     const fields = fieldChanges(now.spec, spec).filter((x) => !(x.field === "keeper" && !now.spec.keeper) && x.field !== "ducter");
     const standing = keep.spec ? standingOf(keep.spec) : undefined;
     const bound = !!keep.spec && keep.spec.repo === repo && keep.spec.path === file.path;
     if (bound && keep.spec) {
-      if (keep.spec.pausedBy === "file") return { path: file.path, title: spec.title, keeper: spec.keeper, whose: "mine", act: "apply", fields, ...(standing ? { standing } : {}), keepId: keep.keepId };
-      const narrow = fields.some((x) => x.move === "narrows");
+      if (keep.spec.pausedBy === "file") return { path: file.path, title: spec.title, keeper: spec.keeper, runtime: "ducter", whose: "mine", act: "apply", fields, ...(standing ? { standing } : {}), keepId: keep.keepId };
+      const narrow = fields.some((x) => x.move === "narrows" || x.move === "moves" || x.move === "neither");
       const widen = fields.some((x) => x.move === "widens");
       const act: AutoPlanRow["act"] = !fields.length ? "none" : narrow ? "apply" : widen ? "ask" : "none";
-      return { path: file.path, title: spec.title, keeper: spec.keeper, whose: "mine", act, fields, ...(standing ? { standing } : {}), keepId: keep.keepId };
+      return { path: file.path, title: spec.title, keeper: spec.keeper, runtime: "ducter", whose: "mine", act, fields, ...(standing ? { standing } : {}), keepId: keep.keepId };
     }
     // Not bound to this path: an exact match is a rename or a first bind; a differing one is a takeover.
     const same = !!keep.spec && sameSpec(now.spec, spec);
     const elsewhere = !!keep.spec && (keep.spec.repo !== repo || keep.spec.path !== file.path);
     const takeover = elsewhere && !same;
     const act: AutoPlanRow["act"] = takeover ? "takeover" : "bind";
-    const newAct: AutoPlanRow["act"] = spec.run === "perItem" ? (spec.address ? "new" : "cantMake") : spec.at ? "new" : "cantMake";
-    return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), whose: "mine", act: keep ? (takeover ? "takeover" : act) : newAct, fields, ...(standing ? { standing } : {}), ...(keep ? { keepId: keep.keepId } : {}) };
+    const newAct: AutoPlanRow["act"] = spec.run === "perItem" ? (spec.address ? "new" : "cantMake") : spec.run === "fresh" && spec.at ? "new" : "cantMake";
+    return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "mine", act: keep ? (takeover ? "takeover" : act) : newAct, fields, ...(standing ? { standing } : {}), ...(keep ? { keepId: keep.keepId } : {}) };
+  }
+
+  /** SPEC §9: a file with no CODEOWNERS line is flagged on the plan, though the check stays success. */
+  async function codeownersFor(repo: string, row: AutoPlanRow): Promise<void> {
+    if (row.whose === "none" || row.ambiguous) return;
+    const covered = await git.hasCodeowners(repo, row.path).catch(() => false);
+    if (!covered) row.codeownersMissing = true;
   }
 
   async function planFiles(repo: string, head: string, files: { path: string; text: string | null; base: string | null }[]): Promise<AutoPlanRow[]> {
     const me = await meNow();
     const rows: AutoPlanRow[] = [];
-    for (const f of files) rows.push(await planOne(repo, head, f, me));
+    for (const f of files) {
+      const row = await planOne(repo, head, f, me);
+      await codeownersFor(repo, row);
+      rows.push(row);
+    }
     return rows;
   }
 
@@ -1366,7 +1413,7 @@ export function createKeepSpecs(o: {
       if (!s.ok) continue;
       const slug = homeSlug(s.spec.address ?? s.spec.title);
       const stem = slug || `auto-${k.keepId.replace(/^kp_/, "").slice(0, 4)}`;
-      const spec: KeepSpec = { ...s.spec, keeper: `${me.login}/${me.home}` };
+      const spec: KeepSpec = { ...s.spec, keeper: runsOnOf(me) };
       delete spec.version;
       files.push({ stem, title: k.title, text: renderKeepSpec(spec) });
     }
@@ -1416,6 +1463,7 @@ export function createKeepSpecs(o: {
     async me() {
       return meString(await meNow());
     },
+    whoami,
     planFiles,
     apply,
     pull,

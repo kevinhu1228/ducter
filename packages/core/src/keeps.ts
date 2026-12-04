@@ -2074,7 +2074,7 @@ export function createKeeps(o: {
       const t = r?.trigger;
       if (t?.kind === "time") {
         if (t.every === "once") return { ok: false, error: "It runs once: a one-time run isn't kept in a file." };
-        s.at = { every: t.every, ...(t.days ? { days: [...t.days] } : {}), ...(t.every === "month" && t.dayOfMonth ? { dayOfMonth: t.dayOfMonth } : {}), ...(t.every === "hours" && t.hours ? { hours: t.hours } : {}), time: t.time, zone: t.zone, ...(t.zone === "world" ? { tz: t.tz } : {}) };
+        s.at = { every: t.every, ...(t.days ? { days: [...t.days] } : {}), ...(t.every === "month" && t.dayOfMonth !== undefined ? { dayOfMonth: t.dayOfMonth } : {}), ...(t.every === "hours" && t.hours ? { hours: t.hours } : {}), ...(t.every === "minutes" && t.minutes ? { minutes: t.minutes } : {}), ...(t.window ? { window: t.window } : {}), ...(t.nth ? { nth: t.nth } : {}), time: t.time, zone: t.zone, timeGiven: true, zoneGiven: true, ...(t.zone === "world" ? { tz: t.tz } : {}) };
       } else if (watches || t?.kind === "condition") s.watches = [...(watches || (t as { condition: string }).condition)].slice(0, KEEP_RULE_MAX).join("");
     } else {
       s.address = n.address ?? k.title;

@@ -2234,11 +2234,19 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "auto_export_all": {
-        // D831 §8.4: every unbound Auto on this home, keeper filled; writes nothing.
+        // D831 §8.4: every unbound Auto on this home, runs-on filled; writes nothing.
         const s = deps.keepSpecs?.();
         if (!s) return send(ws, { t: "auto_export_all_result", me: "", files: [], error: "not available" });
         const r = await s.exportAll();
         send(ws, r.ok ? { t: "auto_export_all_result", me: r.me, files: r.files } : { t: "auto_export_all_result", me: "", files: [], error: r.error });
+        return;
+      }
+      case "auto_whoami": {
+        // D831 (brief e §7): the exact runs-on value this home writes in a file.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_whoami_result", reason: "signed_out" });
+        const r = await s.whoami().catch(() => ({ reason: "signed_out" as const }));
+        send(ws, { t: "auto_whoami_result", ...r });
         return;
       }
       case "worktrees_plan": {

@@ -1757,11 +1757,14 @@ export type RoutineTrigger =
   | {
       kind: "time";
       // once (D185): one firing on `date` at `time`; the routine ends after its run.
-      every: "day" | "weekday" | "week" | "month" | "hours" | "once";
+      every: "day" | "weekday" | "week" | "month" | "hours" | "minutes" | "once";
       date?: string; // once: "2026-11-12", a day on the zone's wall clock
-      days?: number[]; // week: 0 = Sunday ... 6
-      dayOfMonth?: number; // month
-      hours?: number; // hours: every n hours, starting at `time`
+      days?: number[]; // week, and the day filter of a rhythm: 0 = Sunday ... 6
+      dayOfMonth?: number; // month; -1 is its last day
+      hours?: number; // hours: every n hours
+      minutes?: number; // minutes: every n minutes
+      window?: { from: string; to: string }; // hours/minutes: the first wake and the last (inclusive)
+      nth?: { n: 1 | 2 | 3 | 4 | -1; weekday: number }; // month: the nth weekday (-1: the last)
       time: string; // "09:00"
       zone: "personal" | "world"; // personal follows the user; world stays pinned (D29)
       tz: string; // IANA zone; for personal, replaced by the user's current zone at each firing
