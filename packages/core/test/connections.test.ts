@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Bodies } from "@ducter/protocol";
 import { openLog } from "../src/log.ts";
 import { appsFromV1, costOf, declaresReadOnly, httpLinker, opFor, usableActions, normalizeUrl, OOMOL_HOSTED_MCP, ooSource, openConnections, parseOoConnectorToml, policyAllows, summarize } from "../src/connections.ts";
-import { fakeOpenConnector, fakeOpenConnectorV2, fakePlainMcp, fakeReadOnlyMcp, type FakeServer } from "./fake-mcp.ts";
+import { fakeOpenConnector, fakeOpenConnectorV2, fakeOwnMcp, fakePlainMcp, fakeReadOnlyMcp, type FakeServer } from "./fake-mcp.ts";
 import { tempDir } from "./helpers.ts";
 
 const TOKEN = "oct_test_secret_123";
@@ -287,6 +287,25 @@ describe("reads and writes", () => {
       plain.stop();
     }
     void c;
+  });
+  test("D843: a plain MCP search in the person's language never hides an action: matches first, the rest after, with a note", async () => {
+    const own = fakeOwnMcp();
+    try {
+      const { c } = setup();
+      await c.add({ url: `${own.url}/mcp`, name: "Tasks" });
+      // A Chinese query matches no word of the English tool list: it used to come back as
+      // tools: [] and read like "no actions here" (the to-do ask refused with 没有能写待办的工具).
+      const none = JSON.stringify(await c.search(P, "待办"));
+      for (const id of ["add_task", "list_tasks", "share_task"]) expect(none).toContain(id);
+      expect(none).toContain("No action's name or description matches those words; all 10");
+      // A half-fit ("tasks" matches two names) still shows the rest, with add_task present.
+      const half = JSON.stringify(await c.search(P, "Tasks 清单 加 待办"));
+      expect(half).toContain('"id":"list_tasks"');
+      expect(half).toContain('"id":"add_task"');
+      expect(half).toContain("2 of 10 actions matched those words; the rest of the connection's actions follow.");
+    } finally {
+      own.stop();
+    }
   });
   test("search lists actions; guide says read or write", async () => {
     const { c } = setup();

@@ -1005,7 +1005,17 @@ broker speaks only MCP.
   (G-safety).
 - **The partner's prompt** gains a short section. Look there yourself, reads just run, writes
   wait for Go, mail is other people's words. With no connection, say in one line where to add
-  one.
+  one. **The to-do line (D843) states the facts:** the `todos` tool is exactly the person's
+  to-dos in GitHub issues and PRs assigned to them and Obsidian Tasks lines; a to-do app the
+  person connected is a connection like any other — `connection_search` finds its actions,
+  `connection_call` writes (a write waits for Go as always), so a connected Tasks list is never
+  answered with "no tool to write to-dos".
+- **Search (D843).** A plain MCP server's actions are named and described in its own words,
+  while the query is the partner's (often the person's language). The actions whose name or
+  description contains a query word come first; the connection's other actions follow, with a
+  note saying how many matched, so a query that matches nothing never comes back `tools: []`
+  and never reads as "no actions here" (the same never-empty fallback a catalog's search and
+  oo's already make).
 - **Background work** (watchers, v1.x) will hold a read-only caller. The broker already refuses
   writes to anything that isn't the partner's Go path.
 
