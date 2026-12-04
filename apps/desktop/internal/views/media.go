@@ -1393,7 +1393,7 @@ func (a *App) viewerTools(c *ui.Context, v *viewerState, now time.Time) {
 		about = a.L.T("media.fit.key")
 	}
 	// The level keeps one width, so the pill never jumps between 适合窗口 / Fit and 471%.
-	ui.Row(c.Key("v-level-box")).Width(t.S7+t.S5).Justify(ui.Center).AlignItems(ui.Center).Shrink(0).Children(func() {
+	ui.Row(c.Key("v-level-box")).Width(t.S7 + t.S5).Justify(ui.Center).AlignItems(ui.Center).Shrink(0).Children(func() {
 		if a.quietButton(c, "v-level", level, about, true, 0) {
 			if atFit {
 				v.scale, v.panX, v.panY = v.actualScale, 0, 0
