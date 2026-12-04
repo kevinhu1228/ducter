@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.173 - 2026-12-04
+
+<!-- whats-new
+zh: Auto 的页面会说它和规则文件是否一致
+en: An Auto's page says whether it matches its rules file
+-->
+
+**Auto**
+- An Auto whose rules live in a file says on its page how it stands against that file: running as written, changed in Ducter and waiting for its pull request, waiting for your yes, a line that doesn't read, or paused because the file was deleted. The pull request opens from the line.
+- Deleting an Auto's file now pauses it and asks you once whether to end it; Resume brings it back.
+- An Auto that keeps one task going can wake on a full schedule from its file: weekdays only, between two times, at set times, or on a day of the month such as the last Friday.
+
 ## 0.1.172 - 2026-12-04
 
 <!-- whats-new
