@@ -934,11 +934,14 @@ export function createKeeps(o: {
    * read from the round's own `review_report` (structured), so it expires at the next wake and a
    * reviewed PR is never mistaken for the task's own.
    */
-  function reviewsOf(k: KeepBody, newestAt: string | undefined): KeepSheet["reviews"] {
+  // The newest round's review_report is written before that round's report, so the bound is the
+  // round before it (exclusive), never the newest round's own time: a report a millisecond after its
+  // review_report hid the standing (CI flake on #428's test).
+  function reviewsOf(k: KeepBody, newestAt: string | undefined, prevAt: string | undefined): KeepSheet["reviews"] {
     if (!newestAt || k.from.kind !== "loop" || !o.isReviewTask?.(k.from.taskId)) return undefined;
     const ev = log
       .read({ stream: `task:${k.from.taskId}`, kinds: ["task_event"], limit: READ_MAX })
-      .filter((e) => e.ts >= newestAt && (() => {
+      .filter((e) => (!prevAt || e.ts > prevAt) && (() => {
         const tool = (e.body as Bodies["task_event"]).tool;
         return !!tool && /(^|__)review_report$/.test(tool.name);
       })())
@@ -1531,7 +1534,8 @@ export function createKeeps(o: {
     const endSentence = k.end?.said === "until" ? (k.end.sentence ?? k.until) : undefined;
     const end = endSentence ? { sentence: endSentence, ...(k.end?.look ? { look: k.end.look } : {}) } : undefined;
     // D650 (B10): a review standing belongs only to a review Keep, and only to its current round.
-    const reviews = reviewsOf(k, newest?.at);
+    const done = rounds.filter((r) => r.state !== "running" && r.woke !== "edit");
+    const reviews = reviewsOf(k, newest?.at, done[1]?.at);
     // D650 (B11): a routine Ducter paused says why in words, never a reason code.
     const rt = f.kind === "routine" ? o.routines.get(f.routineId) : undefined;
     const pauseWords = k.life === "paused" && rt?.state === "paused" && rt.pausedBy === "system" && rt.pauseReason ? words(W, lang()).pauseWhy[rt.pauseReason] : undefined;
