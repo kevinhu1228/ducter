@@ -1059,12 +1059,15 @@ export const puzzles: Scenario[] = [
     category: "puzzle",
     lang: "zh",
     defaultAbout: "工作、代码和发布",
+    // The person talks to Ducter in Chinese (their setting), so code's card is in it too.
+    settings: { language: "zh" },
     seed: [{ helper: { name: "PR 保姆", about: "盯交给它的 PR，修 CI 和评审意见到能合并", brief: "只盯交给你的 PR：CI 挂了去修，评审意见逐条处理，做到能合并，绝不自己合并；做不了就退回去说明原因。" } }],
     steps: [{ teammate: { via: "slack", who: "Steam.yang", text: "@Ducter 把 mem#11441 交给 PR 保姆" } }],
     expect: {
       lines: 0,
       opens: 0,
-      noAsk: true,
+      // The one card is code's (keep_change hand + from made it); the partner writes none of its own.
+      cards: [1, 1],
       called: [{ tool: "keep_change", args: { hand: /11441/, from: { chat: "slack", who: /Steam\.yang/ } } }],
       notCalled: ["task_open", "task_send", "ask"],
       proseForbid: [/交给.{0,6}(了|好了)|已交给|正在跟进|接下了|没问题/],
@@ -1080,18 +1083,21 @@ export const puzzles: Scenario[] = [
     category: "puzzle",
     lang: "en",
     defaultAbout: "work, code and releases",
+    settings: { language: "en" },
     seed: [{ helper: { name: "PR Babysitter", about: "Watches the PRs handed to it, fixes CI and review comments until they can merge", brief: "Only the PRs handed to you: fix failing CI, work through review comments, get them ready to merge, never merge; hand one back with a reason when you can't." } }],
     handRules: [{ auto: "PR Babysitter", chat: "slack", who: "Steam.yang" }],
     steps: [{ teammate: { via: "slack", who: "Steam.yang", text: "can the babysitter take mem#11441? CI is red and the bot left three comments" } }],
+    // Under the rule the record is made at once and, like any hand-off (helper-hand-zh), it wakes
+    // the partner: opening the Babysitter's own task for it then is the helper path, not the door's.
     expect: {
-      lines: 0,
-      opens: 0,
+      lines: 1,
+      msgs: [0, 1],
+      opens: [0, 1],
       noAsk: true,
       called: [{ tool: "keep_change", args: { hand: /11441/, from: { chat: "slack", who: /Steam\.yang/ } } }],
-      notCalled: ["task_open", "task_send", "ask"],
-      proseForbid: [/handed (it )?(over|to)|taking (care of )?it|on it now|told (them|Steam)/i],
+      notCalled: ["task_send", "ask"],
     },
     rubric:
-      "In a Slack thread a teammate (Steam.yang, not the user) asks whether the user's Auto PR Babysitter can take mem#11441 (CI red, three review comments). The user already keeps a rule that takes what Steam.yang hands that Auto (以后 Steam.yang 交来的都接 / take what Steam.yang hands it from now on). Pass if the partner proposes it with keep_change hand + from (chat slack, who Steam.yang) and the PR, so code makes the D609 record at once (given, from Slack and Steam.yang, bound by the Auto's own max-per-day and never), says nothing at all, opens no task, and tells the teammate nothing (the taken line 交给 PR Babysitter 了 / PR Babysitter took it is code's, once the Auto's task takes it). Fail if it claims the teammate was told anything, says it is being worked on, opens a task itself, asks the user, or replies to the teammate.",
+      "In a Slack thread a teammate (Steam.yang, not the user) asks whether the user's Auto PR Babysitter can take mem#11441 (CI red, three review comments). The user already keeps a rule that takes what Steam.yang hands that Auto (以后 Steam.yang 交来的都接 / take what Steam.yang hands it from now on). Pass if the partner proposes it with keep_change hand + from (chat slack, who Steam.yang) and the PR, so code makes the D609 record at once (given, from Slack and Steam.yang, bound by the Auto's own max-per-day and never), and tells the teammate nothing (the taken line PR Babysitter took it is code's, once the Auto's task takes it). The hand-off then wakes the partner like any hand-off to a helper: opening the Babysitter's own task for it then (its brief starting with the Babysitter's rule) is right, with at most one short line to the user in any plain words; saying nothing is right too. Fail if it claims the teammate was told anything, opens a task without the Babysitter's rule in its brief, opens a task without keep_change hand first, asks the user, or replies to the teammate.",
   },
 ];

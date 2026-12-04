@@ -1330,7 +1330,9 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       if (v.kind === "decision") {
         const d = decisions.find((e) => e.seq === v.seq)!.body as Bodies["decision"];
         // Structured fields of the card (the app renders the buttons and the default line from them).
-        lines.push(`  [partner made a decision card] question text: ${d.question} | (field goLabel: ${d.goLabel}; field defaultOption: ${d.defaultOption}${d.reversible ? ", reversible" : ""})`);
+        // D839: a teammate's ask with no rule: the card is code's (keep_change hand + from made it), never the partner's words.
+        if (d.handFrom) lines.push(`  [code's own card for the person, made by keep_change hand + from (not words the partner wrote)] question text: ${d.question} | (buttons: ${d.goLabel} / ${d.holdLabel ?? ""} / Always take from ${d.handFrom.name ?? d.handFrom.who})`);
+        else lines.push(`  [partner made a decision card] question text: ${d.question} | (field goLabel: ${d.goLabel}; field defaultOption: ${d.defaultOption}${d.reversible ? ", reversible" : ""})`);
         // D193: a call's Go card shows its whole plan (the app renders it under the question).
         // D215: a call sheet: the user calls it themselves (the app shows 自己打 / Call it yourself, a tel: link).
         const sh = d.call?.plan?.sheet;
@@ -1395,6 +1397,11 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       const nm = d === "local" ? `${sc.world?.home.name ?? sc.homeName ?? "the home"} (Ducter's home, called "local" in a place)` : ((sc.computers ?? []).find((c) => c.name === d)?.name ?? (sc.computers ?? [])[Number(d.replace(/^w/, "")) - 1]?.name ?? d);
       return ` | runs on computer: ${nm}`;
     };
+    // D839: a hand-off proposed with keep_change, with its args, before what it led to (a task the hand-off woke).
+    for (const x of tools.filter((x) => x.step === i && /(^|__)keep_change$/.test(x.name) && typeof (x.input as { hand?: unknown } | undefined)?.hand === "string")) {
+      const inp = x.input as { id?: unknown; hand?: unknown; from?: unknown };
+      lines.push(`  [called keep_change on ${String(inp.id ?? "?")}] hand: ${String(inp.hand).slice(0, 300)}${inp.from ? ` | from: ${JSON.stringify(inp.from)}` : ""}`);
+    }
     for (const o of r_opened(fr.opened, i)) lines.push(`  [${o.by === "ducter" ? "Ducter itself restarted the task that couldn't start" : "opened a task"}] title: ${o.title}${groupOf(o.taskId) ? ` | group: ${groupOf(o.taskId)}` : ""} | place: ${JSON.stringify(o.place ?? null)}${onComputer(o.place)}${wentTo(o.taskId)} | brief: ${o.brief.slice(0, 1200).replace(/\n/g, " ⏎ ")}`);
     // D360: a later part of a split is held by Ducter (not a task yet), shown so the judge sees all parts.
     const openedTitles = new Set(r_opened(fr.opened, i).map((o) => o.title));
@@ -1486,6 +1493,15 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   if (process.env.DUCTER_EVAL_APPS_DIR) for (const a of appsNow) writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.html`), a.html), writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.json`), JSON.stringify({ name: a.name, data: a.data }));
   return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, recuts: partner.stats.recuts ?? 0, ...(lifeResult ? { life: lifeResult } : {}) };
 }
+
+/** A tool call's argument against an expected one: a RegExp matches a string (or a list's JSON,
+ *  D372: rule_save kind ["errand"]); a plain object matches each of its keys (D839: from {chat, who}). */
+function argMatches(got: unknown, want: unknown): boolean {
+  if (want instanceof RegExp) return typeof got === "string" ? want.test(got) : got !== undefined && want.test(JSON.stringify(got));
+  if (want && typeof want === "object" && !Array.isArray(want)) return !!got && typeof got === "object" && Object.entries(want).every(([k, v]) => argMatches((got as Record<string, unknown>)[k], v));
+  return got === want;
+}
+const showPattern = (v: unknown): string => (v instanceof RegExp ? String(v) : v && typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${k}: ${showPattern(x)}`).join(", ")}}` : String(v));
 
 const r_opened = (o: Opened[], step: number) => o.filter((x) => x.step === step);
 
@@ -1881,12 +1897,8 @@ function check(r: RunResult): string[] {
   if (e.ruleKept && !r.rulesNow.some((x) => x.harness === e.ruleKept!.harness && !!x.never === !!e.ruleKept!.never && (!e.ruleKept!.kind || (x.kinds ?? []).includes(e.ruleKept!.kind)))) fails.push(`no rule kept: ${e.ruleKept.never ? "never" : "always"} ${e.ruleKept.harness}`);
   // A partner tool that must (or must not) be called, by its MCP name's tail, with these args.
   for (const c of e.called ?? []) {
-    const hit = r.tools.some((t) => (t.name === c.tool || t.name.endsWith(`__${c.tool}`)) && Object.entries(c.args ?? {}).every(([k, v]) => {
-      const got = (t.input as Record<string, unknown> | undefined)?.[k];
-      // A RegExp matches a string arg, or a list's JSON (D372: rule_save kind ["errand"]).
-      return v instanceof RegExp ? (typeof got === "string" ? v.test(got) : got !== undefined && v.test(JSON.stringify(got))) : got === v;
-    }));
-    if (!hit) fails.push(`no ${c.tool}${c.args ? ` with ${Object.entries(c.args).map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`);
+    const hit = r.tools.some((t) => (t.name === c.tool || t.name.endsWith(`__${c.tool}`)) && argMatches(t.input, c.args ?? {}));
+    if (!hit) fails.push(`no ${c.tool}${c.args ? ` with ${Object.entries(c.args).map(([k, v]) => `${k}=${showPattern(v)}`).join(", ")}` : ""}`);
   }
   for (const n of e.notCalled ?? []) if (r.tools.some((t) => t.name === n || t.name.endsWith(`__${n}`))) fails.push(`called ${n}`);
   // D426: the lines under the user's message at the end (named in asks, or one per task by its title).

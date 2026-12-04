@@ -1919,6 +1919,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     if (ev.tool && BRINGS_BACK_RE.test(ev.tool.name) && (ev.tool.output !== undefined || ev.tool.ok !== undefined) && ev.tool.ok !== false && !/"ok"\s*:\s*false/.test(ev.tool.output ?? "")) turn.backed = true;
     // D462: a routine's proposal card speaks for itself, as an ask's does: a short line after it only restates it.
     if (ev.tool && /(^|__)routine_propose$/.test(ev.tool.name) && /"ok"\s*:\s*true/.test(ev.tool.output ?? "")) turn.asked = true;
+    // D839: a teammate's hand speaks through code, never the partner: with no rule its card is in front of
+    // the person (cardShown), under a rule the record is made and its task says the rest (byRule). A short
+    // line after it only retells that (0.1.174 eval, haiku: "好，这件事等你在卡片上定夺。" in 5 of 6 runs,
+    // whatever the answer said).
+    if (ev.tool && /(^|__)keep_change$/.test(ev.tool.name) && /"(cardShown|byRule)"\s*:\s*true/.test(ev.tool.output ?? "")) turn.asked = true;
     // D449: a finished tool call is one more model request this turn (a free key counts them).
     if (ev.tool && (ev.tool.output !== undefined || ev.tool.ok !== undefined)) turn.calls = (turn.calls ?? 0) + 1;
     // A task_open after its line: the ack goes out now and ends the waiting line (D120), so no
