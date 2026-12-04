@@ -4536,7 +4536,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   tools.register(
     "partner",
     "ask",
-    "Ask the user to choose, BEFORE any task exists (e.g. \"ask me before changing the public API\"). The user sees the question with Go / Hold / Reply buttons; never ask a choice in prose and never tell the user to type Go. Returns at once; end your turn. The answer arrives as a [your question answered: …] line, and then you act on it (e.g. open the task). Only refer to a choice the user can see if you created it with this tool.",
+    "Ask the user to choose, BEFORE any task exists (e.g. \"ask me before changing the public API\"). The user sees the question with Go / Hold / Reply buttons; never ask a choice in prose and never tell the user to type Go. Returns at once; end your turn. The answer arrives as a [your question answered: …] line, and then you act on it (e.g. open the task). Only refer to a choice the user can see if you created it with this tool. A write in one of the user's connections (send, share, change, delete) is NOT this tool: call connection_call with question and goLabel — its card is the ask, and its Go runs the write; this tool's Go only answers a choice of yours, it runs nothing.",
     () => ({
       type: "object",
       properties: {

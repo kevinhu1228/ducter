@@ -303,6 +303,15 @@ describe("reads and writes", () => {
       expect(half).toContain('"id":"list_tasks"');
       expect(half).toContain('"id":"add_task"');
       expect(half).toContain("2 of 10 actions matched those words; the rest of the connection's actions follow.");
+      // D844: a tool whose own schema declares no fields says `input: "none"` (a fact from the
+      // server's words), so the partner never invents an input for share_task (a recipient) or
+      // asks for one after the guide.
+      const share = await c.search(P, "share");
+      expect(JSON.stringify(share)).toContain('"id":"share_task"');
+      expect(JSON.stringify(share)).toContain('"input":"none"');
+      const g = await c.guide(P, "Tasks", "share_task");
+      expect(g).toMatchObject({ ok: true, op: "write" });
+      expect(JSON.stringify(g)).toContain("none: the schema declares no fields; nothing else is needed");
     } finally {
       own.stop();
     }
