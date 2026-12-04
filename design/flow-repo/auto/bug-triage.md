@@ -2,7 +2,7 @@
 auto: 1
 title: Bug triage
 task: each-wake
-runs-on: wey-gu/hel
+runs-on: wey-gu
 when:
   every: weekday
   time: "09:00"

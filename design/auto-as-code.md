@@ -55,7 +55,7 @@
 
 **One Auto, one file, one keeper.** Every Auto the team relies on is a file `auto/<name>.md` in flow:
 its rules at the top, the words every round hears below. The file names one **keeper**, a person and
-their runtime instance (`runs-on: wey-gu/hel`, a Ducter computer; later `ai-now:<space>/<agent>`). Only
+their runtime instance (`runs-on: wey-gu`, a Ducter computer; later `ai-now:<space>/<agent>`). Only
 that instance runs it, and only that person's tap lets it do more. Every teammate runs their own; nobody
 shares one. The format is open ([SPEC](flow-repo/SPEC.md)); Ducter is the first runtime that keeps it.
 
@@ -165,7 +165,7 @@ The format belongs to the team, not to Ducter. Its full contract for another run
 1. **The first field names the format: `auto: 1`.** Ducter also reads D829's `ducter: keep/1` and this
    note's earlier `ducter: auto/1` forever, and writes `auto: 1` on export. When it patches an older file
    it never rewrites the header line.
-2. **The fields read as plain English in a sentence** ("runs-on: wey-gu/hel", "max-per-day: 6", "never:
+2. **The fields read as plain English in a sentence** ("runs-on: wey-gu", "max-per-day: 6", "never:
    comment on issues"). The full list, with each one's zh word and whether a change does less or more,
    is [SPEC §3](flow-repo/SPEC.md#3-fields): `title`, `runs-on`, `task` (`one` / `each-wake` /
    `each-item`), `when` (`every`, `time`, `on`, `day`, `zone`), `inbox`, `max-per-day`, `until`,
@@ -176,9 +176,13 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    computers does the work, or `auto`) and `watches` (a look Ducter's code runs, so no other runtime can
    honour it). A runtime reads only its own block and skips every other block whole. Every line, inside
    any block, still passes the secret check (SPEC §8).
-4. **`runs-on` names a runtime instance: `[<runtime>:]<owner>/<instance>`.** A bare `<login>/<computer>`
-   (or a bare `<login>`) means Ducter; `ducter auto whoami` prints a person's exact value.
-   `ai-now:<space>/<agent>` is run by ai-now. A Ducter home applies only files whose login and computer
+4. **`runs-on` names a person's runtime, never a computer: `[<runtime>:]<owner>[/<instance>]`.** One
+   person runs one Ducter, so `runs-on: wey-gu` (a bare login) means wey-gu's Ducter: the default, and
+   every example's form. `wey-gu/<name>` only when that person runs more than one Ducter (a second
+   account, D820), with the Ducter's own name, never a machine's. Which computer does the work is
+   `ducter: computer`. The reader still accepts the older `<login>/<home>`; a home matches its own name,
+   or a bare login when it is its person's only Ducter. `ducter auto whoami` prints a person's exact value.
+   `ai-now:<space>/<agent>` is run by ai-now. A Ducter home applies only files whose login (and name, when given)
    match it (§6.2). Every other runtime's file shows on the plan as **run by {runtime}** (**由 {runtime}
    跑**) and is never bound, run, asked about or written for, with no override. A new runtime gets its
    prefix by a pull request adding its line to SPEC's registry.
@@ -199,7 +203,7 @@ The three examples in flow are [`pr-babysitter.md`](flow-repo/auto/pr-babysitter
 auto: 1
 title: Bug triage
 task: each-wake
-runs-on: wey-gu/hel
+runs-on: wey-gu
 when:
   every: weekday
   time: "09:00"
@@ -213,7 +217,7 @@ Read the issues opened in nowledge-co/mem since your last wake. …
 ```
 
 **Neutral names on GitHub.** The status context is `auto/<name>`, and its description starts with the
-runtime and the keeper (`ducter wey-gu/hel: runs as this file says`). The branch a runtime opens its own
+runtime and the keeper (`ducter wey-gu: runs as this file says`). The branch a runtime opens its own
 pull request from is `auto/<name>`. A file run by either runtime therefore looks alike in the checks, and
 `ducter auto pull` brings in an ai-now keeper's pending change the same way as a Ducter one, by reading
 the open pull request from `auto/<name>`.
@@ -373,7 +377,7 @@ login and its own name. When they stop matching (the file moved it, or the compu
 One commit status per kept file, context **`auto/<name>`** (the file name without `.md`), on the
 latest commit on the default branch that touched the file, written by the keeper's Ducter only when the
 state changes. The description is at most 140 characters, in the keeper's language, and starts with the
-runtime and its `runs-on` (`ducter wey-gu/hel: …`), so every runtime's check reads alike (SPEC §6.1); the
+runtime and its `runs-on` (`ducter wey-gu: …`), so every runtime's check reads alike (SPEC §6.1); the
 words below follow it. The
 target URL opens the file at that commit.
 
@@ -400,7 +404,7 @@ One verb set, `ducter auto …`. `ducter keep …` is accepted as an alias and `
 | `apply [<file>…] [--prune]` | On the keeper's computer: reads the default branch and binds, applies, starts and ends each Auto on this computer | The keeper's Ducter | Each Auto on this computer; files asks |
 | `pull [<file>…]` | Brings what runs into the checkout: fast-forward, then the keepers' pending changes | A checkout; your own Ducter | The working tree only |
 | `export <auto>` / `export --all` | One Auto to stdout as its file / every unbound Auto on this computer into `auto/` | The keeper's Ducter | Writes new files in the checkout only; never overwrites |
-| `whoami` | Prints this computer's exact `runs-on` value (`wey-gu/hel`), to paste into a file | Your own Ducter | Nothing |
+| `whoami` | Prints your exact `runs-on` value (`wey-gu`; `wey-gu/<name>` when you run more than one Ducter), to paste into a file | Your own Ducter | Nothing |
 | `try <file>` (phase 2) | One round on this computer, effects off | Any Ducter | Nothing outward |
 
 | Exit | Means (the same for every verb) |
@@ -412,7 +416,7 @@ One verb set, `ducter auto …`. `ducter keep …` is accepted as an alias and `
 | 4 | A file doesn't read (CI can fail on it) |
 
 `apply` is needed when you add an Auto or move one to your computer; after that, merged changes arrive
-by themselves within ten minutes. `whoami` in zh: **这台电脑的 runs-on：wey-gu/hel**; not signed in to
+by themselves within ten minutes. `whoami` in zh: **你的 runs-on：wey-gu**; not signed in to
 GitHub: **还没登录 GitHub：先运行 gh auth login / Not signed in to GitHub: run gh auth login first**, exit 1.
 
 **Asking.** Only `apply` asks, `[y/N]`, and only at a real terminal (stdin and stdout are TTYs, as D829
@@ -426,12 +430,12 @@ nothing to overwrite, and every difference resolves by a merge, a close, `pull` 
 $ ducter auto plan
 nowledge-co/flow: your working tree against main at 7c41e0a
 
-  pr-babysitter.md     wey-gu/hel's (not this computer)
+  pr-babysitter.md     wey-gu's (not yours)
     max-per-day: 6 → 10              does more: after the merge, waits for wey-gu to say yes
     never: added                     does more: after the merge, waits for wey-gu to say yes
-  bug-triage.md        wey-gu/hel's
+  bug-triage.md        wey-gu's
     changed in Ducter, carried by PR #12: tells-you
-  weekly-papers.md     wey-gu/hel's         runs as written
+  weekly-papers.md     wey-gu's         runs as written
 
 Nothing is applied from a working tree.
 ```
@@ -440,12 +444,12 @@ Nothing is applied from a working tree.
 $ ducter auto plan
 nowledge-co/flow：你的工作区对比 main 上的 7c41e0a
 
-  pr-babysitter.md     wey-gu/hel 的（不是这台）
+  pr-babysitter.md     wey-gu 的（不是你的）
     max-per-day（每天最多）：6 → 10       多做：合并后等 wey-gu 点头
     never（绝不做）：新加了               多做：合并后等 wey-gu 点头
-  bug-triage.md        wey-gu/hel 的
+  bug-triage.md        wey-gu 的
     在 Ducter 里改了，PR #12 带着：tells-you（什么时候告诉你）
-  weekly-papers.md     wey-gu/hel 的        和文件一致
+  weekly-papers.md     wey-gu 的        和文件一致
 
 工作区里的改动不会生效。
 ```
@@ -459,9 +463,9 @@ A file that doesn't read: `  weekly.md   line 7 doesn't read: max-per-day is a w
 $ ducter auto apply
 nowledge-co/flow, main at 7c41e0a, 4 files in auto/
 
-  pr-babysitter.md     yours, wey-gu/hel   the file says what it does today: binds, nothing changes
-  bug-triage.md        yours, wey-gu/hel   new: waits on a Needs you card in Ducter
-  weekly-papers.md     run by kai/kai-mbp  not this computer
+  pr-babysitter.md     yours, wey-gu   the file says what it does today: binds, nothing changes
+  bug-triage.md        yours, wey-gu   new: waits on a Needs you card in Ducter
+  weekly-papers.md     run by kai  not this computer
   release-notes.md     run by ai-now       not Ducter
 
 From now on their rules change in these files, or in Ducter, which opens the pull request.
@@ -473,9 +477,9 @@ Done: 1 follows its file. 1 waits on a Needs you card in Ducter.
 $ ducter auto apply
 nowledge-co/flow，main 上的 7c41e0a，auto/ 里 4 个文件
 
-  pr-babysitter.md     你的，wey-gu/hel    文件写的就是它现在做的：绑上，什么都不变
-  bug-triage.md        你的，wey-gu/hel    新的：在 Ducter 的待你处理里等你点头
-  weekly-papers.md     由 kai/kai-mbp 跑   不是这台
+  pr-babysitter.md     你的，wey-gu    文件写的就是它现在做的：绑上，什么都不变
+  bug-triage.md        你的，wey-gu    新的：在 Ducter 的待你处理里等你点头
+  weekly-papers.md     由 kai 跑   不是这台
   release-notes.md     由 ai-now 跑        不是 Ducter
 
 以后它们的规则在这些文件里改，或者在 Ducter 里改，Ducter 会开 PR。
@@ -534,7 +538,7 @@ pending changes onto that branch's files.
 
 ### 8.4 `ducter auto export`
 
-`export <auto>` prints one file, as D829 built (now `auto: 1`, with `runs-on` filled as `<login>/<home>`).
+`export <auto>` prints one file, as D829 built (now `auto: 1`, with `runs-on` filled as `<login>`, or `<login>/<name>` when that person runs more than one Ducter).
 `export --all` writes every Auto on this computer that isn't bound into `auto/` (or `--dir`), skips any
 file that exists, and prints what it wrote, then the suggested CODEOWNERS lines, which it never writes:
 
@@ -542,7 +546,7 @@ file that exists, and prints what it wrote, then the suggested CODEOWNERS lines,
 Wrote 2 files to auto/:
   pr-babysitter.md     PR babysitter
   bug-triage.md        Bug triage
-Each says runs-on: wey-gu/hel. Commit them in a pull request; once it merges, run ducter auto apply.
+Each says runs-on: wey-gu. Commit them in a pull request; once it merges, run ducter auto apply.
 So you review every change to them, add to .github/CODEOWNERS:
   auto/pr-babysitter.md     @wey-gu
   auto/bug-triage.md        @wey-gu
@@ -552,7 +556,7 @@ So you review every change to them, add to .github/CODEOWNERS:
 写好了 2 个文件，在 auto/ 里：
   pr-babysitter.md     PR babysitter
   bug-triage.md        Bug triage
-每个都写着 runs-on: wey-gu/hel。用一个 PR 提交；合并后运行 ducter auto apply。
+每个都写着 runs-on: wey-gu。用一个 PR 提交；合并后运行 ducter auto apply。
 想让以后对它们的每个改动都经你审，把这几行加进 .github/CODEOWNERS：
   （同上）
 ```
@@ -638,7 +642,7 @@ with the build (brief c), since a doc says only what is built.
 
 **11.1 First setup (the author, two computers, flow empty).** `git clone nowledge-co/flow`, then
 `ducter auto export --all`, which writes `auto/pr-babysitter.md` and `auto/bug-triage.md` with
-`runs-on: wey-gu/hel`. Copy flow's README template, add the CODEOWNERS lines, open a pull request and
+`runs-on: wey-gu`. Copy flow's README template, add the CODEOWNERS lines, open a pull request and
 merge it. Then on hel, `ducter auto apply`: both files equal what runs, so it binds them on `y` with no
 change, and files the standing go for writes. One tap allows it, and both files' statuses turn
 **runs as written**.
@@ -652,11 +656,11 @@ a sentence to the words, and runs `ducter auto plan`, which shows one line that 
 PR #13 merges. Ducter's PR #12 closes as carried by #13. The words wait for the author's tap, and the
 status says **waiting for wey-gu to say yes**. He taps **Apply the file**.
 
-**11.4 A new Auto.** Kai writes `auto/release-notes.md` with `runs-on: kai/kai-mbp` and opens a pull
+**11.4 A new Auto.** Kai writes `auto/release-notes.md` with `runs-on: kai` and opens a pull
 request, which merges. On Kai's computer, `ducter auto apply` shows "new: waits on a Needs you card in Ducter".
 Kai taps on the phone, and it runs.
 
-**11.5 The keeper is away; the work moves.** hel is down. A pull request changes `runs-on: kai/kai-mbp`.
+**11.5 The keeper is away; the work moves.** hel is down. A pull request changes `runs-on: kai`.
 Kai's `ducter auto apply` files the takeover. Kai taps, and the address moves, if it can (§6.2). When hel
 comes back, its first look sees the new keeper's status and ends its copy with one line.
 
@@ -680,7 +684,7 @@ says so.
 | `pull` overlays pending changes on the working tree | It writes files people didn't edit themselves | `gh pr checkout` of Ducter's PR: one PR at a time, and nothing when there is no PR |
 | Delete pauses (amends D829 (4)) | An Auto whose file was deleted lingers until ended | Stop at once: a teammate's PR would end someone's work for good |
 | A new Auto from a file waits for a tap | Starting one takes a tap after apply | A terminal `y`: any agent with a shell can type it (D829 amended) |
-| `<login>/<home>` keeper | Renaming a computer needs a one-line PR | A role (`on-call`): a rotation would silently change whose credentials act |
+| `runs-on` names a person's Ducter (`<login>`), not a computer | A person with two Ducters writes a name; moving work between their own computers needs no PR (`ducter: computer`) | A role (`on-call`): a rotation would silently change whose credentials act |
 | The name Auto (the author's call) | Research/268's raters preferred Helper; Auto says less about judgment and ends | Helper (268's pick): it collides with the address kind's existing word and reads as another AI to talk to |
 
 ## 13. Against the principles

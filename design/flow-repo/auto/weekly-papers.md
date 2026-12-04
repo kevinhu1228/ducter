@@ -2,7 +2,7 @@
 auto: 1
 title: 每周论文
 task: each-wake
-runs-on: wey-gu/hel
+runs-on: wey-gu
 when:
   every: week
   on: [fri]

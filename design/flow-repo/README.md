@@ -3,7 +3,7 @@
 **Status:** today Ducter follows a file in its earlier format, one way (`ducter keep adopt`). This format, the `ducter auto` commands, the checks on GitHub and changing a file by talking are being built. ai-now (Nowledge Mem) is coming.
 
 The work our agents keep doing for us, written down where the whole team can read it and change it.
-Each piece of work is an **Auto**: one file in [`auto/`](auto/), run on one person's computer. The section
+Each piece of work is an **Auto**: one file in [`auto/`](auto/), run by one person's Ducter. The section
 is called Auto; each one is called by its own name ("the PR babysitter").
 
 Three words this page uses:
@@ -20,7 +20,7 @@ Three words this page uses:
 auto: 1
 title: PR babysitter
 task: each-item
-runs-on: wey-gu/hel
+runs-on: wey-gu
 inbox: pr-babysitter
 max-per-day: 6
 tells-you: when a PR can merge, or when it is stuck
@@ -40,7 +40,7 @@ read at the start of every task, in whatever language its person thinks in
 | Field | Says |
 |---|---|
 | `title` | Its name, as people call it |
-| `runs-on` | Whose computer runs it: `<github-login>/<computer>`. Run `ducter auto whoami` to print yours. Another runtime adds its prefix: `ai-now:<space>/<agent>` |
+| `runs-on` | Whose Ducter runs it: a GitHub login (`wey-gu`). Run `ducter auto whoami` to print yours. Someone who runs more than one Ducter adds its name (`wey-gu/<name>`); another runtime adds its prefix (`ai-now:<space>/<agent>`) |
 | `task` | `one`: one long task that wakes again and again · `each-wake`: a fresh task every wake · `each-item`: one task per thing handed to it, such as each PR |
 | `when` | When it wakes: `every` (`day`, `weekday` for Monday to Friday, `week`, `month`, or a rhythm like `3h`), `time` (`"09:00"`), `on` (`[mon, thu]`), `day` (of the month), `zone` (`mine`, your own zone wherever you are, or a zone like `Asia/Shanghai`) |
 | `inbox` | The name other agents hand it work by (`each-item`) |
@@ -49,7 +49,7 @@ read at the start of every task, in whatever language its person thinks in
 | `tells-you` | When it tells you, in words |
 | `never` | What it must not do, in words |
 | `accounts` | The accounts it uses, by name only ([`accounts.md`](accounts.md)) |
-| `ducter:` | Options only Ducter reads: `agent`, `computer`. Other runtimes skip this block |
+| `ducter:` | Options only Ducter reads: `agent`, and `computer` (which of that person's computers does the work). Other runtimes skip this block |
 
 `never` instructs the agent; it is not a lock. The lock is `accounts`: an Auto can't touch an account it
 doesn't have. The full format is in [`SPEC.md`](SPEC.md).
@@ -82,7 +82,7 @@ doesn't have. The full format is in [`SPEC.md`](SPEC.md).
 | 3 | Something waits for you on a Needs you card in Ducter |
 | 4 | A file doesn't read; the message names its line |
 
-`ducter auto apply` is needed when you add an Auto or move one to your computer. After that, merged
+`ducter auto apply` is needed when you add an Auto or move one to you. After that, merged
 changes arrive by themselves within ten minutes.
 
 ### Add one
@@ -121,11 +121,11 @@ Each file's last commit on `main` carries a check named `auto/<name>`:
 
 | Check | Means |
 |---|---|
-| success: `ducter wey-gu/hel: runs as this file says` | In step |
-| pending: `ducter wey-gu/hel: changed in Ducter; PR #12 carries it` | Review PR #12 |
-| pending: `ducter wey-gu/hel: waiting for wey-gu to say yes` | Merged; on wey-gu's Needs you card |
-| failure: `ducter wey-gu/hel: line 7 doesn't read; still runs 3e9d2b1` | Fix the file |
-| error: `ducter wey-gu/hel: paused: its file was deleted` | Paused |
+| success: `ducter wey-gu: runs as this file says` | In step |
+| pending: `ducter wey-gu: changed in Ducter; PR #12 carries it` | Review PR #12 |
+| pending: `ducter wey-gu: waiting for wey-gu to say yes` | Merged; on wey-gu's Needs you card |
+| failure: `ducter wey-gu: line 7 doesn't read; still runs 3e9d2b1` | Fix the file |
+| error: `ducter wey-gu: paused: its file was deleted` | Paused |
 
 ### Hand work to an Auto
 
@@ -136,7 +136,7 @@ can still run the files here, but can't hand work. The hand-off limit applies.
 ### Move, remove, leave
 
 - **Move:** change `runs-on` in a pull request; after it merges, the new person runs `ducter auto apply`.
-  The old computer stops once the new one's check says it runs there.
+  The old Ducter stops once the new one's check says it runs there.
 - **Remove:** delete the file. It pauses, and its person is asked once whether to end it.
 - **Leaving the team:** move or delete yours in one pull request first. If you don't, each one pauses
   once your computer can no longer read this repository.

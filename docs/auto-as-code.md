@@ -29,7 +29,7 @@ shown in Ducter as run by it and never run here.
 auto: 1
 title: PR babysitter
 task: each-item
-runs-on: your-login/your-computer
+runs-on: your-login
 inbox: pr-babysitter
 max-per-day: 6
 tells-you: when a PR can merge, or when it is stuck
@@ -40,8 +40,8 @@ For each PR handed to you: fix failing CI and answer review comments, push, and 
 can merge. Never merge it yourself. Reply through Bridge when it can merge or when you're stuck.
 ```
 
-- **`runs-on`** is a GitHub login and a computer's name. `ducter auto whoami` prints yours. Only that
-  computer runs it; on anyone else's Ducter it is shown and never runs.
+- **`runs-on`** is your GitHub login: your Ducter runs it. `ducter auto whoami` prints yours. Only your
+  Ducter runs it; on anyone else's it is shown and never runs.
 - **Only that person's yes lets it do more.** Anyone can propose a change by pull request. A change that
   makes it do less (fewer a day, waking less often) applies once merged. A change that lets it do more
   (new instructions, a higher `max-per-day`, another computer) waits on a **Needs you** card in Ducter
@@ -77,7 +77,7 @@ edit, and run `ducter auto plan`: it says, field by field, what does less and wh
 | 3 | Something waits on a Needs you card |
 | 4 | A file doesn't read |
 
-You need `ducter auto apply` when you add one or move one to your computer. After that, merged changes
+You need `ducter auto apply` when you add one or move one to you. After that, merged changes
 arrive by themselves within ten minutes.
 
 ## Seeing how each one runs
@@ -95,4 +95,4 @@ Ducter writes only those checks and its own pull requests, and never commits to 
 
 Deleting a file pauses its Auto and asks its person once whether to end it. If that person's GitHub
 account loses the repository, theirs pause too. To move one to someone else, change `runs-on` in a pull
-request; the new person runs `ducter auto apply`, and the old computer stops once the new one has it.
+request; the new person runs `ducter auto apply`, and the old Ducter stops once the new one has it.

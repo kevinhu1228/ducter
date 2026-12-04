@@ -90,19 +90,28 @@ gets one by a pull request that adds its line here.
 
 | Runtime | Block and prefix | `runs-on` | Status |
 |---|---|---|---|
-| Ducter | `ducter` (no prefix needed) | `<github-login>/<computer>`, or `<github-login>` for someone with one computer | Today |
+| Ducter | `ducter` (no prefix needed) | `<github-login>`; `<github-login>/<name>` only for someone who runs more than one Ducter | Today |
 | ai-now (Nowledge Mem) | `ai-now` | `ai-now:<space>/<agent>` | Coming |
 
 ## 5. `runs-on`
 
 ### 5.1 The value
 
-`runs-on: [<runtime>:]<owner>/<instance>`. Exactly one per file. `wey-gu/hel` means Ducter, GitHub login
-`wey-gu`, the computer named `hel`. `ducter auto whoami` prints a Ducter user's exact value.
+`runs-on: [<runtime>:]<owner>[/<instance>]`. Exactly one per file. A runtime names a person's own
+instance of it, never a machine: which computer does the work is that runtime's own option (Ducter's
+`computer`, §4).
 
-A runtime runs only files whose `runs-on` names itself, checked by code against its own identity (for
-Ducter: its GitHub sign-in and its computer's name). Every other file it may show, read-only, as **run by
-{runs-on}**. It never runs, applies, asks about or writes for it.
+| Example | Means |
+|---|---|
+| `wey-gu` | Ducter: GitHub login `wey-gu`, their Ducter. The usual form: one person runs one Ducter |
+| `wey-gu/work` | Ducter: the one of wey-gu's Ducters named `work`, only when that person runs more than one (a second account) |
+| `ducter:wey-gu` | The same as `wey-gu`, spelled out |
+| `ai-now:<space>/<agent>` | ai-now (coming): that agent in that Mem Space |
+
+`ducter auto whoami` prints a Ducter user's exact value. A runtime runs only files whose `runs-on` names
+itself, checked by code against its own identity (for Ducter: its GitHub sign-in, and its own name when
+the file gives one; a bare login matches that person's only Ducter). Every other file it may show,
+read-only, as **run by {runs-on}**. It never runs, applies, asks about or writes for it.
 
 ### 5.2 Whose yes
 
@@ -136,7 +145,7 @@ latest commit of the default branch that touched the file.
 
 - **Context:** `auto/<name>`.
 - **Description** (≤ 140 characters, in its person's language): `<runtime> <runs-on>: <words>`, e.g.
-  `ducter wey-gu/hel: runs as this file says`.
+  `ducter wey-gu: runs as this file says`.
 
 | State | GitHub state | Words (en) |
 |---|---|---|

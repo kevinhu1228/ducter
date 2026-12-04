@@ -2,7 +2,7 @@
 auto: 1
 title: PR babysitter
 task: each-item
-runs-on: wey-gu/hel
+runs-on: wey-gu
 inbox: pr-babysitter
 max-per-day: 6
 tells-you: when a PR can merge, or when it is stuck
