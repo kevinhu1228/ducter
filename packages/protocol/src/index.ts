@@ -45,6 +45,7 @@ export * from "./helpers.ts";
 export * from "./handoff.ts";
 export * from "./keeps.ts";
 export * from "./keep-spec.ts";
+export * from "./auto.ts";
 export * from "./computer-use.ts";
 import type { ComputerAsk, ComputerClientFrame, ComputerPerms, ComputerServerFrame } from "./computer-use.ts";
 export * from "./reply.ts";
@@ -2212,6 +2213,7 @@ export type ClientFrame =
   | { t: "keep_export"; keep: string }
   // D829: `ducter keep adopt <repo> <path>`: without go, what binding would do (read-only); with go and the sha it showed, the person's Go: bind the Keep to that file, apply what narrows and file one ask for what widens. Answered with keep_adopt_result.
   | { t: "keep_adopt"; repo: string; path: string; keep?: string; go?: boolean; sha?: string }
+  | import("./auto.ts").AutoClientFrame
   // D242: fresh keys for media this client holds refs to (its keys ran out); answered with media_keys.
   | { t: "media_keys"; ids: string[] }
   // D193: the device sign-in (RFC 8628) a connection_add started: stop waiting for it; or sign in
@@ -2667,6 +2669,7 @@ export type ServerFrame =
   | { t: "worktrees_plan_result"; plan?: import("./tidy.ts").TidyPlan; error?: string }
   | { t: "keep_export_result"; id?: string; text?: string; error?: string }
   | { t: "keep_adopt_result"; plan?: import("./keep-spec.ts").KeepAdoptPlan; bound?: boolean; /** D829: bound, but the plan's widening fields wait for the person's Go. */ waitsForGo?: boolean; error?: string }
+  | import("./auto.ts").AutoServerFrame
   // D242: a fresh key per id the home holds (ids it doesn't hold are left out). Not "keys": the saved frame's.
   | { t: "media_keys"; mediaKeys: Record<string, string> }
   // readable (D158): what the added connection can read now; [] = connected, but no account there yet.
