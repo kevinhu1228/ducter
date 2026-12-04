@@ -76,7 +76,7 @@ import { benchable, openBenchAt, syncPreviewPoint } from "./workbench.tsx";
 import { PointChips } from "./point-chips.tsx";
 import { PhoneMore, ShareButton, taskPr } from "./task-sheet.tsx";
 import { TaskMenu } from "./task-menu.tsx";
-import { headPrs, PrChip, TaskHeadActs, TaskVerb } from "./task-head.tsx";
+import { barKey, headPrs, headVerb, PrChip, TaskHeadActs, TaskVerb, useBarTight } from "./task-head.tsx";
 import { prSaid } from "@ducter/protocol/src/pr-state.ts";
 import { NARROW, SETTINGS_PAGE, usePhone, useRoomy } from "./wide.ts";
 import { prNumber } from "./task-words.ts";
@@ -3290,6 +3290,9 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
   const wideNow = useWide();
   const compact = !phone || wideNow;
   const scroller = useRef<HTMLDivElement>(null);
+  // A narrow pane's bar (a foldable's half, an iPad's pane): its PR chip and verb stand in the
+  // head and the workbench is ⋯'s row, so ‹ Tasks, ⋯ and the fill always stay in the bar (D635).
+  const tight = useBarTight(scroller, barKey(task), compact && !column);
   // D716 (#306, amending D210 (9)) + D254: open at latest messages on first visit (or when
   // left at the end), finished or not, or at the last-read turn when left scrolled up; stay pinned
   // during streaming, index arrival, and sends.
@@ -3521,7 +3524,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
         // task are in the foot, D210, D213); D635: its own actions, the workbench included, are
         // in the one ⋯ menu.
         <FullTop task={task}>
-          <TaskHeadActs task={task} />
+          {!tight && <TaskHeadActs task={task} />}
           <TaskMenu task={task} state={stateSentence} />
         </FullTop>
       ) : (
@@ -3537,7 +3540,7 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
               // one ⋯ menu for its secondary actions, never a row of icons; D679: its PR,
               // the one verb and the workbench before it.
               <>
-                <TaskHeadActs task={task} />
+                {!tight && <TaskHeadActs task={task} />}
                 <TaskMenu task={task} state={stateSentence} />
               </>
             ) : (
@@ -3590,20 +3593,19 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
             {/* D279: a wait of its own says when it comes back in the state and the watch card. */}
             {a === "blocked" && !A.S.waiterFor(id) && taskNext(task) && <p class="waitnext">{taskNext(task)}</p>}
             {/* D679: a phone's one-column bar has no room for the PR: it stands here, its
-                chip and its verb; wider, the bar carries them (TaskHeadActs). */}
-            {!compact && headPrs(task) ? (
+                chip and its verb; wider, the bar carries them (TaskHeadActs), unless the bar is
+                too narrow for them beside ‹, ⋯ and the fill (a foldable's half, useBarTight). */}
+            {((!compact && headPrs(task)) || (tight && (headPrs(task) || headVerb(task)))) && (
               <div class="head-pr">
                 <PrChip task={task} />
                 <TaskVerb task={task} />
               </div>
-            ) : (
-              pr &&
-              !headPrs(task) && (
-                <a class="pr-link" href={pr} target="_blank" rel="noopener">
-                  <PrMark />
-                  <span>{prNumber(pr) ? t("pr.open", prNumber(pr)) : t("pr.open.bare")}</span>
-                </a>
-              )
+            )}
+            {pr && !headPrs(task) && (
+              <a class="pr-link" href={pr} target="_blank" rel="noopener">
+                <PrMark />
+                <span>{prNumber(pr) ? t("pr.open", prNumber(pr)) : t("pr.open.bare")}</span>
+              </a>
             )}
           </div>
           {headline && <p class="headline">{headline}</p>}

@@ -28812,9 +28812,19 @@ button.fd-link,
 }
 .top .info-btn.pr-chip .chev-g { display: inline-block; }
 @container bar (max-width: 560px) {
-  /* A pane's bar: the workbench's mark steps into ⋯ (it takes the whole screen from there). */
-  .top .acts > .bench-toggle { display: none; }
+  /* A pane's bar: the workbench's mark steps into ⋯ (it takes the whole screen from there), in the
+     whole screen's trail and beside the conversation alike. */
+  .top .acts > .bench-toggle,
+  .top > .bench-toggle { display: none; }
 }
+/* D635: the way up, ⋯ and the fill keep their 44 and their place at the bar's ends at every width.
+   A bar too narrow for the PR chip and its verb too (a foldable's half, an iPad's pane) hands them
+   to the task's head (useBarTight); nothing in the bar ever pushes the fill past the edge. */
+.top > .back,
+.top > .task-more,
+.top > .plus.fill,
+.top .acts > .task-more,
+.top .acts > .plus.fill { flex: none; }
 @container bar (max-width: 520px) {
   .top .info-btn.pr-chip .pr-w,
   .top .info-btn.pr-chip .pr-more { display: none; }

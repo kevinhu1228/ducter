@@ -153,7 +153,9 @@ first (D244, D252). Unfolded flat with no hinge gap the screen is plain wide, so
 whole screen with the same arrows (⌘2 too) and come back beside the conversation (D635). In a
 fold's half an opened task's bar is one leading ‹ Tasks, one ⋯ for its actions (the walk, the
 working copy, the workbench, Share, end) and one fill; the workbench is no longer a separate
-sidebar icon there (D635).
+sidebar icon there (D635). A half too narrow for a task's PR chip and its verb as well (most
+halves are 340–450 wide) puts them in the task's head, as a phone's one-column task does (D679);
+the bar measures itself, so ⋯ and the fill never leave it.
 
 ## Sharing into Ducter (D537)
 
