@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.177 - 2026-12-05
+
+<!-- whats-new
+zh: 伙伴、密码和卡、待办来源、导入四页更顺手
+zh: 每件事只说一遍，空着的时候也知道下一步
+en: Partner, Passwords & cards, To-do sources and Import, smoother
+en: Each thing said once, and a next step even when empty
+-->
+
+**Settings**
+- Partner: with no AI agent signed in, the pane says it once and what you get when you add one.
+- Passwords & cards: the proxy password row says what it is for.
+- To-do sources: an empty pane says what adding one does; the open count sits at the end of the source's head.
+- Import: the empty card says what it brings in, and a note shows only when there is something to choose.
+
+**Auto**
+- A review loop's page always shows its round's standing.
+
 ## 0.1.176 - 2026-12-05
 
 <!-- whats-new

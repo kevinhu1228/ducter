@@ -2472,7 +2472,7 @@ glossary's put-off verb.
 Left, noted: Slack's reinstall row is four lines (each a real step in Slack's own page); on the Mac the
 zh list joiner keeps a space before a Chinese name (**Telegram 和 微信**, the shared `list.and`).
 
-## The fifth pass (settings-pass5, D-PENDING, 2026-12-05)
+## The fifth pass (settings-pass5, D845, 2026-12-05)
 
 Partner, Passwords & cards, To-do sources and Import, every state a person meets, walked on the web at
 390 and 1000 and the Mac at 1000 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass5.ts`,
