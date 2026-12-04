@@ -4229,7 +4229,7 @@ function Accounts() {
         </form>
       )}
       {!adding && refusal && <AcctRefusal reason={refusal} hosted={false} />}
-      <div class="small sub">{t("acct.honest")}</div>
+      <div class="small sub acct-honest">{t("acct.honest")}</div>
       <Said k="acct-stop" />
       <Said k="acct-added" />
       {/* D193, D289: calls are their own section, in the same flow. */}

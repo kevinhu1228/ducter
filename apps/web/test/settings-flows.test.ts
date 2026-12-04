@@ -39,7 +39,7 @@ describe("Chat apps: set up, link, disconnect (D404)", () => {
     // The key pasted: the bot is on, the person not yet linked.
     expect((await rig.hub.connect("telegram", { token: rig.tg.token })).ok).toBe(true);
     expect(tg().state).toBe("unlinked");
-    expect(stateLine(tg())[0]).toBe("还差一步：连上你的账号");
+    expect(stateLine(tg())[0]).toBe("还差一步");
     expect(chatLinkedNow(seen, tg().state)).toBe(false);
     seen = tg().state;
 

@@ -38,7 +38,12 @@ and at the top of **Settings › Chat apps**.
 5. Press **Get a code**, then **Open in Telegram**, and press **Start** there. You can
    also send the bot `/start` and the code Settings shows.
 
-Your partner says **Linked. Talk to me here any time.** That's it.
+Your partner says **Linked. Talk to me here any time.** That's it. Changed your mind halfway? **Not now**
+folds the steps back until you press **Set up** again.
+
+If Telegram stops taking your bot's key (you made a new one in BotFather, say), the card says so and
+asks only for the new key: send BotFather `/mybots`, pick your bot, then **API Token**, and paste it.
+**Disconnect Telegram** is there too if you'd rather stop.
 
 ## Connect Slack
 

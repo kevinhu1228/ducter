@@ -2426,3 +2426,48 @@ Left, noted: a reply that didn't go (**发送失败**) has no way to send again 
 Mac's remembered rows carry a chevron the web's don't; on a phone, rows without art drop the tile
 column while plugin rows keep theirs (two text edges in Mem's group at 390).
 
+
+## Chat apps, Notifications and Accounts, one more pass (settings-pass4, 2026-12-05)
+
+Every state a person meets on the three panes, walked on the web at 390 and 1180 and the Mac at 1000 and
+1400, zh and en, light and dark (`apps/web/shot-settings-pass4.ts`, 18 states from the demo cores;
+the Mac's `TestD475Shots` against the same cores; `apps/web/demo-cnchats.ts` gained `DEMO_STATE=bad`:
+Telegram's key refused, DingTalk unreachable, WeCom linked; `.shots/settings-pass4/{before,after}`,
+the critique in `.shots/settings-pass4/CRITIQUE.md`). No new object or name: **以后再说 / Not now** is the
+glossary's put-off verb.
+
+- **Steps fold back.** An app's steps opened by **设置 / Set up** had no way back but a reload. The setup's
+  last line now has **以后再说 / Not now** (quiet) beside **连上**: the app rests in its row again. Hidden
+  while connecting; a refused key keeps the steps open as before. On a phone the two share one line (an
+  empty words column takes no room).
+- **A key that stopped working asks only for the new key.** A Telegram bot whose key was refused
+  showed the whole /newbot path and only **连上**, and its head said **重新贴一次就好** (a revoked key can't be
+  pasted again). Now its steps are the two that get a new key (**在 BotFather 里发 /mybots，选这个机器人，再点
+  API Token，拿到它现在的密钥。**, then the field) and the head **{app} 不认这个密钥了，在下面贴一个新的。/ {app}
+  no longer takes this key. Paste a new one below.** Every app that was connected and stopped working
+  keeps **断开 {app}** (asks in place) before **连上** in its last line: never a card whose only way out
+  is a new key. Telegram's two new-key steps carry no trust line, so **Telegram 会存一份你们的聊天记录。**
+  stays in that last line.
+- **One more step is said once:** the head says **还差一步 / One more step**; the row under it says
+  **连上你的账号 / Link your account**.
+- **No "also" with nothing in use:** opening one app's steps no longer turns the resting group's head into
+  **还能连上 / You can also connect**; it counts connected apps only (both clients).
+- **The head names apps as a sentence does:** **Telegram 和微信 / Telegram and WeChat** (`andList` on the web,
+  the Mac's shared `andList`), never **Telegram, WeChat**.
+- **One left edge on a phone** across cards: a card with only its head and last line (an app that
+  stopped working) puts that line on the card's inset, as its neighbours whose rows dropped the tile
+  column do (Batch E). A card with tiled rows keeps its note under their words.
+- **Quiet hours' pills share one line** (web): the generic `.pick` padding reached into them, so **23:00**
+  stood 6px above **08:00** and the row grew.
+- **Notifications says when once** (Mac): the switch's line repeated the lede (**有事要你定**); it now
+  says only where: **发到这台 Mac 和你连上的手机上。/ Sent to this Mac and the phones you connected.**
+- **Accounts says the trust promise once:** the empty pane said it in the head, again in the group's
+  note, and the note's first clause again on the add row. The note is now only what it can read:
+  **邮件、日历和 GitHub，我都能帮你看。/ Mail, calendar and GitHub: I can read them for you.**
+- **The calls offer in the partner's voice:** **让我替你打电话 / Let me make calls for you** (was 让 Ducter).
+- **No offer that can't work:** a source it can't reach no longer offers **在 OOMOL 里再连接一个**; its fix
+  is the head's **再试一次**. On the web **我读到的内容会给你的 AI 账号看** stands an S3 apart from the card
+  above it; the Mac's Tuwa card says **I turned these off for you on Tuwa** as the web does.
+
+Left, noted: Slack's reinstall row is four lines (each a real step in Slack's own page); on the Mac the
+zh list joiner keeps a space before a Chinese name (**Telegram 和 微信**, the shared `list.and`).

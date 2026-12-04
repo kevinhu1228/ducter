@@ -325,7 +325,8 @@ func (a *App) chatsSay() string {
 	if len(names) == 0 {
 		return a.L.T("say.chats")
 	}
-	return a.L.T("say.chats.n", a.listWords(names))
+	// Settings pass 4: said as a sentence says a few names (Telegram 和微信), never a list.
+	return a.L.T("say.chats.n", andList(a.L, names))
 }
 
 // autofillSay: what it keeps for the person, counted by kind.

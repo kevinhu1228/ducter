@@ -129,8 +129,8 @@ message. Telegram shows typing every 4 s while a turn started there waits for it
   minutes; 30 wrong tries from anyone void every pending code.
 - **Settings › 聊天软件 / Chat apps** (web `apps/web/src/channels.tsx`, Mac
   `apps/desktop/internal/views/chats.go`; the page's shape is D283, below): per chat app its state
-  (**还没连上 / Not connected**, **正在连… / Connecting…**, **还差一步：连上你的账号 / One more
-  step: link your account**, **在 {@bot or workspace} 等你 / Waiting for you at {…} (D296)**, why it can't
+  (**还没连上 / Not connected**, **正在连… / Connecting…**, **还差一步 / One more step**
+  (settings pass 4: the row under it says which, **连上你的账号**), **在 {@bot or workspace} 等你 / Waiting for you at {…} (D296)**, why it can't
   connect in words), the steps and fields, **连上 / Connect**, **连上你的账号 / Link your account**
   with **获得口令 / Get a code** (D531), then **在 Telegram 里打开 / Open in Telegram**, **在 Slack
   里打开 / Open in Slack** or **在飞书里打开 / Open in Feishu** and the code, **和 {name} 连着 /
@@ -139,7 +139,11 @@ message. Telegram shows typing every 4 s while a turn started there waits for it
   (**Telegram 会存一份你们的聊天记录。** · **这个工作区的管理员可能看得到你在这儿说的话。** · **这是你在飞书里
   自己的应用：你们的话经过飞书。**), and one line under the groups of what goes there. An app never
   connected rests as its first row with **设置 / Set up** and that one line until pressed; then its steps
-  open in place (D365, as D337's own number). A refused key or a connect on its way keeps them open.
+  open in place (D365, as D337's own number), with **以后再说 / Not now** beside **连上** to fold them
+  back. A refused key or a connect on its way keeps them open. An app that was connected and stopped
+  working keeps **断开 {app}** in its last line beside **连上**; a Telegram bot whose key was refused asks
+  only for the new key (/mybots → API Token in BotFather, then the field), never /newbot again
+  (settings pass 4).
 - **The page (D283).** D273's grid on the Mac and the web: the page's heading and a one-line lede;
   then one raised group per chat app, **Telegram**, **Slack**, **Feishu / Lark**, **WeChat**, then
   **iMessage** (D277, the last; on the web it says it is set up on a Mac). A group's first row is

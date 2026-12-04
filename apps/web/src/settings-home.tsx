@@ -136,9 +136,15 @@ function todosSay(): string {
 }
 
 
+/** Settings pass 4: a few names as a sentence says them (Telegram 和微信, Telegram, Slack and WeChat), as the Mac's andList. */
+export function andList(xs: readonly string[]): string {
+  if (xs.length < 2) return xs.join("");
+  return t("chats.and", xs.slice(0, -1).join(t("acct.sep")), xs[xs.length - 1]);
+}
+
 function chatsSay(): string {
   const names = linkedChats();
-  return names.length ? t("say.chats.n", names.join(t("acct.sep"))) : t("say.chats");
+  return names.length ? t("say.chats.n", andList(names)) : t("say.chats");
 }
 
 function autofillSay(): string {

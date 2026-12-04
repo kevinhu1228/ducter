@@ -18,7 +18,7 @@ var zhIA = Table{
 
 	// 它能看的账号 / Accounts it can read (D96); same keys as the phone.
 	"acct.title":                  "我能看的账号",
-	"acct.lede":                   "让我帮你看邮件、日历和 GitHub：你问起来，我自己去看。看没关系；要发出去或改东西，都先问你。",
+	"acct.lede":                   "邮件、日历和 GitHub，我都能帮你看。",
 	"acct.none":                   "还没有。加上以后，你问我邮件、日程的事，我自己去看。",
 	"acct.src.oomol":              "OOMOL 托管，邮件和登录经过 OOMOL 的服务器",
 	"acct.src.self":               "自己部署的，留在你自己的电脑或服务器上",
@@ -100,7 +100,7 @@ var zhIA = Table{
 
 	"partner.notify.title":    "什么时候找你",
 	"partner.notify.on":       "通知",
-	"partner.notify.on.note":  "有事要你定的时候，发通知到这台 Mac 和你连上的手机。",
+	"partner.notify.on.note":  "发到这台 Mac 和你连上的手机上。",
 	"partner.notify.off.note": "不发通知。有事要你定，就在对话和「任务」里等你。",
 	"partner.quiet":           "免打扰",
 	"partner.quiet.note":      "这段时间里不发通知，结束时一起告诉你。",
@@ -224,7 +224,7 @@ var zhIA = Table{
 var enIA = Table{
 	// Accounts it can read (D96); same keys as the phone.
 	"acct.title":                  "Accounts I can read",
-	"acct.lede":                   "Let me read your mail, calendar and GitHub, so when you ask, I look for myself. Reading is fine; sending or changing anything asks you first.",
+	"acct.lede":                   "Mail, calendar and GitHub: I can read them for you.",
 	"acct.none":                   "None yet. Once one is here, ask me about your mail or calendar and I look for myself.",
 	"acct.src.oomol":              "Hosted by OOMOL; your mail and sign-ins pass through OOMOL's servers",
 	"acct.src.self":               "Self-hosted; stays on your own computer or server",
@@ -314,7 +314,7 @@ var enIA = Table{
 
 	"partner.notify.title":    "When I come to you",
 	"partner.notify.on":       "Notifications",
-	"partner.notify.on.note":  "When something needs you, a notification on this Mac and on the phones you connected.",
+	"partner.notify.on.note":  "Sent to this Mac and the phones you connected.",
 	"partner.notify.off.note": "No notifications. What needs you waits in the conversation and in Tasks.",
 	"partner.quiet":           "Quiet hours",
 	"partner.quiet.note":      "No notifications in these hours; you hear about it all when they end.",

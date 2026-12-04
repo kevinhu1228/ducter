@@ -173,7 +173,12 @@ func (a *App) chatsPanel(c *ui.Context) {
 			}
 			a.saidLine(c, "chat:"+v.Kind)
 		}
-		a.chatsResting(c, resting, len(resting) < len(f.Channels))
+		// Settings pass 4: 还能连上 only once an app is in use; one being set up is not in use yet.
+		inUse := false
+		for _, v := range f.Channels {
+			inUse = inUse || v.State != "off"
+		}
+		a.chatsResting(c, resting, inUse)
 	}
 	a.imessageGroup(c)
 }
@@ -527,8 +532,42 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 		}
 		switch {
 		case v.State == "off" || (v.State == "cant_connect" && (v.Reason == "token" || ((v.Kind == "feishu" || v.Kind == "dingtalk" || v.Kind == "wecom") && v.Reason == "setup"))):
-			a.chatConnect(c, v.Kind, manifest, who)
-			a.chatFoot(c, "connect:"+v.Kind, "", func() { a.chatConnectButton(c, v.Kind) })
+			again := v.State == "cant_connect" && v.Reason == "token"
+			a.chatConnect(c, v.Kind, manifest, who, again)
+			if v.State == "cant_connect" {
+				// Settings pass 4: an app that was connected and stopped working can also be let go
+				// here, never a card whose only way out is a new key.
+				if a.chats.forgetting == v.Kind {
+					a.chatForgetAsk(c, v.Kind, name)
+					return
+				}
+				// Telegram's two new-key steps carry no trust line, so it stays in the last line, as on a
+				// connected app's card; the full steps say it in their first step.
+				footNote := ""
+				if again {
+					footNote = a.L.T(who)
+				}
+				a.chatFoot(c, "connect:"+v.Kind, footNote, func() {
+					// Only the last control ends on the right edge; the quiet one keeps its padding
+					// so it never touches 连上.
+					trail := a.settings.trailAlign
+					a.settings.trailAlign = false
+					if a.quietDanger(c, "chat-forget:"+v.Kind, a.L.T("chats.forget", name), name) {
+						a.chats.forgetting = v.Kind
+					}
+					a.settings.trailAlign = trail
+					a.chatConnectButton(c, v.Kind)
+				})
+				return
+			}
+			a.chatFoot(c, "connect:"+v.Kind, "", func() {
+				// Settings pass 4: steps opened by 设置 fold back to their row (以后再说 / Not now).
+				if !a.chats.busy[v.Kind] && a.buttonFor(c, a.L.T("chats.later"), name, btnText, t.ControlMD, t.Surface) {
+					delete(a.chats.open, v.Kind)
+					delete(a.chats.bad, v.Kind)
+				}
+				a.chatConnectButton(c, v.Kind)
+			})
 			return
 		}
 		if v.Reinstall {
@@ -567,15 +606,7 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 		}
 		// D289: a destructive action is quiet until hovered, and asks in place.
 		if a.chats.forgetting == v.Kind {
-			keep, forget := a.confirmRow(c, "chat-forget:"+v.Kind, a.L.T("chats.forget.ask", name), a.L.T("card.stop.keep"), a.L.T("chats.forget", name), name)
-			if keep {
-				a.chats.forgetting = ""
-			}
-			if forget {
-				a.chats.forgetting = ""
-				a.send(protocol.ChannelOpReq{T: "channel_forget", Kind: v.Kind})
-				a.say("chat:"+v.Kind, a.L.T("said.chats.off", name)) // D404
-			}
+			a.chatForgetAsk(c, v.Kind, name)
 			return
 		}
 		// D583: the link's quiet actions are one group in the foot, as a connection's on Accounts:
@@ -591,7 +622,22 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 	})
 }
 
-func (a *App) chatConnect(c *ui.Context, kind, manifest, who string) string {
+// chatForgetAsk is 断开 {app} asking in place (D289).
+func (a *App) chatForgetAsk(c *ui.Context, kind, name string) {
+	keep, forget := a.confirmRow(c, "chat-forget:"+kind, a.L.T("chats.forget.ask", name), a.L.T("card.stop.keep"), a.L.T("chats.forget", name), name)
+	if keep {
+		a.chats.forgetting = ""
+	}
+	if forget {
+		a.chats.forgetting = ""
+		a.send(protocol.ChannelOpReq{T: "channel_forget", Kind: kind})
+		a.say("chat:"+kind, a.L.T("said.chats.off", name)) // D404
+	}
+}
+
+// chatConnect is an app's steps. again: Telegram's bot is there and only its key stopped working,
+// so the steps are the two that get a new key (settings pass 4), never /newbot again.
+func (a *App) chatConnect(c *ui.Context, kind, manifest, who string, again bool) string {
 	t := a.T
 	s := &a.chats
 	tok, app := s.token[kind], s.app[kind]
@@ -606,7 +652,16 @@ func (a *App) chatConnect(c *ui.Context, kind, manifest, who string) string {
 		}
 	}
 	a.chatBody(c, "connect:"+kind, func() {
-		if kind == "telegram" {
+		if kind == "telegram" && again {
+			a.chatStep(c, 1, a.L.T("chats.tg.again"), func() {
+				if a.quietLink(c, "botfather", a.L.T("chats.tg.botfather"), a.L.T("chats.tg.botfather")) {
+					a.openLink(botFatherURL)
+				}
+			})
+			a.chatStep(c, 2, a.L.T("chats.tg.step3"), func() {
+				a.chatField(c, "chat-tg", a.L.T("chats.tg.key"), &tok, "123456789:AA…")
+			})
+		} else if kind == "telegram" {
 			a.chatStep(c, 1, a.L.T("chats.tg.step1"), func() {
 				ui.Row(c).Gap(t.S4).AlignItems(ui.Center).Children(func() {
 					a.chatChip(c, "/newbot", t.MonoSM)

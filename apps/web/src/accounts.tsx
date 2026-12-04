@@ -537,7 +537,8 @@ export function SourceCard({ c }: { c: ConnectionView }) {
         );
       })}
       <CalLines c={c} tiles={tiles} />
-      {(c.source === "oo" || c.source === "oomol") && <AddRow label={t(`tile.more.${c.source}`)} help={t("acct.more.line")} onClick={() => window.open(OOMOL_ACCOUNTS, "_blank", "noopener")} />}
+      {/* Settings pass 4: never offered while the source can't be reached: its fix is the head's Try again. */}
+      {(c.source === "oo" || c.source === "oomol") && !down(c) && <AddRow label={t(`tile.more.${c.source}`)} help={t("acct.more.line")} onClick={() => window.open(OOMOL_ACCOUNTS, "_blank", "noopener")} />}
       {/* D828 (#422): a service that bills per item read says what it costs, once, above the last line. */}
       {c.cost && <GFoot note={t(`card.cost.${c.cost}`)} />}
       {reads && (

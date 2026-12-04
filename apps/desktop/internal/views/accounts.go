@@ -429,7 +429,8 @@ func (a *App) sourceCard(c *ui.Context, cv protocol.ConnectionView) {
 		// D222: a calendar new to this client, or Gmail without one.
 		a.calFirstLine(c, cv)
 		a.calNudge(c, cv)
-		if cv.Source == "oo" || cv.Source == "oomol" {
+		// Settings pass 4: never offered while the source can't be reached (its fix is Try again above).
+		if (cv.Source == "oo" || cv.Source == "oomol") && cv.State != "unreachable" && cv.State != "unauthorized" {
 			if a.addRow(c, "more:"+cv.ID, a.L.T("tile.more."+cv.Source), a.L.T("acct.more.line")) {
 				a.openLink(oomolAccounts)
 			}

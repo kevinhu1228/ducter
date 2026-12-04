@@ -108,7 +108,9 @@ export function ChatAppsSettings() {
       {runs.map((r, i) =>
         r.rest ? (
           <Fragment key={r.items[0]!.kind}>
-            {i === runs.findIndex((x) => x.rest) && <SecHead title={t(runs.some((x) => !x.rest) ? "chats.more" : "chats.more.first")} />}
+            {/* Settings pass 4: 还能连上 / You can also connect only once an app is in use; an app being set
+                up is not one yet, so with none connected the head stays 可以连上这些. */}
+            {i === runs.findIndex((x) => x.rest) && <SecHead title={t(apps.some((v) => v.state !== "off") ? "chats.more" : "chats.more.first")} />}
             <Group label={t("chats.more")}>
               {r.items.map((v) => (
                 <RestRow key={v.kind} v={v} />
@@ -253,7 +255,7 @@ function Foot(p: { note?: string; children?: ComponentChildren }) {
  * D399: 断开 asks in place, as on the Mac (D289): a disconnect throws the key away, and getting it
  * back means the steps again.
  */
-function ForgetFoot(p: { kind: ChannelKind; name: string; note: string; label: string; children?: ComponentChildren }) {
+function ForgetFoot(p: { kind: ChannelKind; name: string; note: string; label: string; children?: ComponentChildren; after?: ComponentChildren }) {
   const [asking, setAsking] = useState(false);
   if (asking)
     return <GConfirm ask={t("chats.forget.ask", p.name)} keep={t("card.stop.keep")} go={p.label} about={p.name} onKeep={() => setAsking(false)} onGo={() => (setAsking(false), A.send({ t: "channel_forget", kind: p.kind }), say(`chat:${p.kind}`, t("said.chats.off", p.name)))} />;
@@ -264,6 +266,7 @@ function ForgetFoot(p: { kind: ChannelKind; name: string; note: string; label: s
       <span class="g-acts">
         {p.children}
         <DangerButton label={p.label} about={p.name} quiet onClick={() => setAsking(true)} />
+        {p.after}
       </span>
     </Foot>
   );
@@ -460,10 +463,25 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
   const ready = kind === "telegram" ? !!token.trim() : kind === "slack" ? !!token.trim() && !!app.trim() : !!appId.trim() && !!secret.trim();
   // The privacy line follows the console choice too, before anything is connected.
   const note = kind === "feishu" ? t(domain === "lark" ? "chats.fs.who.lark" : "chats.fs.who") : who;
+  const again = v.state === "cant_connect" && v.reason === "token";
+  const connectBtn = <Btn kind="primary" label={t(busy ? "chats.connecting" : "chats.connect")} about={nameOf(kind)} disabled={busy || !ready} onClick={go} />;
   return (
     <>
       <ol class="chat-steps">
-        {kind === "telegram" ? (
+        {kind === "telegram" && again ? (
+          // Settings pass 4: the bot is there and only its key stopped working, so the steps are the two
+          // that get a new key, never /newbot again.
+          <>
+            <Step n={1} text={t("chats.tg.again")}>
+              <span class="chat-aside">
+                <LinkBtn kind="text" size="sm" href={BOTFATHER} label={t("chats.tg.botfather")} />
+              </span>
+            </Step>
+            <Step n={2} text={t("chats.tg.step3")}>
+              <Field id="ch-telegram-a" label={t("chats.tg.key")} placeholder="123456789:AA…" value={token} onInput={setToken} wrong={bad === "token"} />
+            </Step>
+          </>
+        ) : kind === "telegram" ? (
           <>
             <Step n={1} text={t("chats.tg.step1")}>
               <span class="chat-aside">
@@ -510,9 +528,17 @@ function Connect({ v, manifest, who }: { v: ChannelView; manifest: string; who: 
         )}
         {bad && <li class="chat-bad">{t(bad === "token" ? "chats.bad.key" : bad === "setup" ? (kind === "dingtalk" ? "chats.bad.setup.dt" : "chats.bad.setup") : "chats.bad.network")}</li>}
       </ol>
-      <Foot>
-        <Btn kind="primary" label={t(busy ? "chats.connecting" : "chats.connect")} about={nameOf(kind)} disabled={busy || !ready} onClick={go} />
-      </Foot>
+      {v.state === "cant_connect" ? (
+        // Settings pass 4: an app that was connected and stopped working can also be let go here,
+        // never a card whose only way out is a new key.
+        <ForgetFoot kind={kind} name={nameOf(kind)} note={again ? note : ""} label={t("chats.forget", nameOf(kind))} after={connectBtn} />
+      ) : (
+        <Foot>
+          {/* Settings pass 4: steps opened by 设置 fold back to their row (以后再说 / Not now). */}
+          {!busy && <Btn kind="text" label={t("chats.later")} about={nameOf(kind)} onClick={() => (delete S.open[kind], delete S.bad[kind], A.changed())} />}
+          {connectBtn}
+        </Foot>
+      )}
     </>
   );
 }

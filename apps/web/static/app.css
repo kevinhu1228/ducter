@@ -30230,3 +30230,23 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
   .sheet-frame.conv-find-sheet > .grab { display: none; }
   .sheet-frame.conv-find-sheet .sheet { padding-top: calc(var(--safe-top) + 14px); }
 }
+
+/* ---------- Settings pass 4: Chat apps, Notifications, Accounts ---------- */
+/* Quiet hours' two time pills share one line: the generic .pick (a radio row's 12 of padding, none on
+   the last one) reached into them, so 23:00 stood 6 higher than 08:00 and the row grew. */
+.quiet-range .pick { padding: 0; }
+/* One left edge on a phone across Chat apps: a card with only its head and its last line (an app that
+   stopped working, or one that rests its steps) puts that line on the card's inset, as a card whose
+   rows dropped the tile column already does; a card with tiled rows keeps its note under their words. */
+@media (max-width: 480px) {
+  .chat-app:not(:has(> .chat-row.tiled)) > .chat-foot {
+    padding-left: var(--set-in, var(--s4));
+  }
+}
+/* A last line with no note (a setup's 以后再说 and 连上) keeps its buttons on one line on a phone: the
+   empty words column reserved its 12rem and pushed 连上 under 以后再说. */
+@media (max-width: 520px) {
+  .chat-foot > .grow:empty { flex: 1 1 0; min-width: 0; }
+}
+/* Accounts: the line on what happens to what it reads stands apart from the card above it. */
+.accounts > .acct-honest { margin-top: var(--s3); }

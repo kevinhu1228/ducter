@@ -67,7 +67,8 @@ describe("Chat apps: the ones never set up are one group", () => {
     // With nothing connected yet there is no "also" (as To-do sources' 可以加上这些, D589).
     expect(zh.t("chats.more.first")).toBe("可以连上这些");
     expect(en.t("chats.more.first")).toBe("You can connect these");
-    expect(src("channels.tsx")).toContain('runs.some((x) => !x.rest) ? "chats.more" : "chats.more.first"');
+    // Settings pass 4: an app being set up is not in use yet, so the head counts connected apps only.
+    expect(src("channels.tsx")).toContain('apps.some((v) => v.state !== "off") ? "chats.more" : "chats.more.first"');
     expect(zh.t("chats.im.mac.line")).toBe("在 Mac 上的 Ducter 里设置");
     expect(en.t("chats.im.mac.line")).toBe("Set up in Ducter on your Mac");
     expect(src("channels.tsx")).not.toContain('t("chats.im.mac")');
