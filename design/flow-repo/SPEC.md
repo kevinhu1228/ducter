@@ -35,18 +35,21 @@ An unknown key, a value out of range, or a secret (§8) refuses the whole file, 
 **neutral** and applies like doing less. Work already started keeps going; a lower `max-per-day` limits
 what it starts next.
 
+**Required:** `auto`, `title`, `task`, `runs-on`; `when` for `one` and `each-wake`; `inbox` for
+`each-item`. `max-per-day` is for `each-item` only; anywhere else the file is refused, naming its line.
+
 | Field | zh | Value | Meaning | A change |
 |---|---|---|---|---|
 | `auto` | 格式 | `1` | The format | — |
 | `title` | 名字 | text, ≤ 48 characters | Its name, as people call it | neutral |
 | `runs-on` | 在谁那儿跑 | §5.1 | The runtime and person that run it; that person decides any doing more | moves it (§5.3) |
 | `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it | can't change: write a new file |
-| `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | sooner or more often widens; later or less often narrows; a different time is neutral |
+| `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | the `when` rule below |
 | `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | widens |
 | `max-per-day` | 每天最多 | 1 to 30 | Starts at most this many a day (`each-item`); beyond that it asks | higher widens, lower narrows |
 | `until` | 做到什么时候 | text, ≤ 200 | When it stops, in words | any change widens |
 | `tells-you` | 什么时候告诉你 | text, ≤ 200 | When it tells its person, in words | any change widens |
-| `never` | 绝不做 | text, ≤ 200 | What it must not do, in words | any change widens |
+| `never` | 绝不做 | text, ≤ 200 | What it must not do, in words | an added line narrows; removing or rewording one widens |
 | `accounts` | 用到的账号 | list of names, ≤ 12 | The accounts it uses, **by name only** (`github`, `slack`) | a new name widens, a dropped one narrows |
 | instructions | 要做的事 | text, ≤ 2000 | The person's words under the front matter | any change widens |
 
@@ -55,9 +58,11 @@ the agent; only `accounts` and the runtime's own rules are locks. A runtime give
 accounts its file names. So the repos and places an Auto works on are named in its instructions, and
 what it *can* touch is set by its `accounts`.
 
-**A change to the words always does more, even a typo fix:** wording can change what an agent does,
-and an agent can open a pull request as its person. A runtime never decides from the text that a change
-to words does less.
+**Prose fields** (`tells-you`, `until`, the instructions, and `never`): any change does more, even a
+typo fix or one that reads as quieter. These words steer the agent, a quieter-looking line can carry a
+new instruction, and an agent can open a pull request as its person. The one exception is `never`:
+adding a line to it does less; removing or rewording one does more. A runtime never otherwise decides
+from the text that a change to words does less.
 
 ### `when`
 
@@ -68,6 +73,11 @@ to words does less.
 | `on` | 星期几 | for `week`: `[mon, tue, wed, thu, fri, sat, sun]`, one or more |
 | `day` | 几号 | for `month`: 1 to 31; a shorter month uses its last day |
 | `zone` | 时区 | `mine` (default): the person's own zone, wherever they are · or a fixed zone: `Asia/Shanghai`, `Europe/Berlin` |
+
+**The `when` rule.** A shorter rhythm or an added wake (a new `on` day, `every: 3h` → `1h`) does more. A
+longer rhythm or a removed wake does less. Moving the clock (`time`, `zone`, swapping one `on` day for
+another, `day`) is neither: it applies within ten minutes of the merge, with nobody asked. Example:
+`time: "09:00"` → `"08:30"` is neither; it applies within ten minutes.
 
 ```yaml
 when:
@@ -139,13 +149,13 @@ check on the file says it runs there (§6), then stops, with one line to its per
 | The same as what runs | Nothing |
 | Does less, or is neutral | Applies it within ten minutes of the merge, with nobody asked, naming the commit |
 | Does more in any field | Asks its person (in Ducter, a Needs you card), defaulting to *not now*; applies only on their yes |
+| Doesn't read, or changes `task` | Keeps the last good version running; tells its person once |
+| Deleted | Pauses, and asks its person once whether to end it |
+| Names another `runs-on` | §5.3 |
 
 **The ask** stays until its person answers. *Not now* is remembered for that commit and never asked
 again for it; the next change to the file asks afresh. Meanwhile the runtime keeps running the last file
 its person said yes to.
-| Doesn't read, or changes `task` | Keeps the last good version running; tells its person once |
-| Deleted | Pauses, and asks its person once whether to end it |
-| Names another `runs-on` | §5.3 |
 
 ## 6. On GitHub
 

@@ -37,8 +37,8 @@ accounts: [github]
 ---
 
 For each PR handed to you from any nowledge-co repo: fix failing CI and answer review comments, push,
-and keep going until it can merge. Never merge it yourself. Reply through Bridge when it can merge or
-when you're stuck.
+and keep going until it can merge. Never merge it yourself. When it can merge, or when it is stuck,
+reply to whoever handed it to you through Bridge.
 ```
 
 - **`runs-on`** is your GitHub login: your Ducter runs it. `ducter auto whoami` prints yours. Only your
@@ -48,9 +48,13 @@ when you're stuck.
   asked; work already started keeps going. A change that lets it do more (a higher `max-per-day`,
   another computer, new instructions) waits on a **Needs you** card in Ducter for that person. A merge
   never does that, not even their own.
-- **A change to the instructions always does more, even a typo fix.** Wording can change what an agent
-  does, and an agent can open a pull request as you. Batch wording fixes into one pull request, so there
-  is one card.
+- **A change to the words** (`tells-you`, `until`, `never`, the instructions) **does more, even a typo
+  fix or one that reads as quieter.** These words steer the agent, and an agent can open a pull request
+  as you. The one exception: adding a line to `never` does less. Batch wording fixes into one pull
+  request, so there is one card.
+- **When it wakes:** a shorter rhythm or an added wake does more; a longer rhythm or a removed wake does
+  less; moving the clock (`09:00` → `08:30`, another zone) is neither and applies within ten minutes of
+  the merge, with nobody asked.
 - **The card** stays until its person answers. *Not now* is remembered for that commit and never asked
   again for it; the next change to the file asks afresh. Meanwhile it keeps running the last file its
   person said yes to.

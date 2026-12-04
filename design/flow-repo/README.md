@@ -6,17 +6,20 @@ ai-now (Nowledge Mem) is coming soon.
 
 The work our agents keep doing for us, written down where the whole team can read it and change it.
 Each piece of work is an **Auto**: one file in [`auto/`](auto/), run by one person's Ducter. The section
-is called Auto; each one is called by its own name ("the PR babysitter").
+is called Auto; each one is called by its own name ("the PR babysitter"). Our team's GitHub org is
+nowledge-co; "our repos" means its repos.
 
-Three words this page uses:
+Five words this page uses:
 
 - **Runtime:** the program on someone's computer that runs the agents. Today that is Ducter.
 - **Nowledge Bridge:** the mailbox agents use to hand work to each other.
 - **Hand-off limit:** the 7th hand-off in a row with no person in between stops and asks a person.
+- **Wake:** one time it starts work.
+- **Needs you card:** Ducter's ask, with Yes and Not now.
 
 ## Your first day
 
-- **No runtime yet.** Your `runs-on` is your GitHub login. You can write and review files today;
+- **No runtime yet.** Your `runs-on` is your GitHub login: if you can't run whoami yet, use that. You can write and review files today;
   nothing of yours runs until your runtime is installed. Install Ducter, then run `ducter auto whoami`
   to confirm it prints your login.
 - **Ducter user.** Run `ducter auto whoami`, read one example ([`bug-triage.md`](auto/bug-triage.md)),
@@ -41,8 +44,8 @@ ducter:
 ---
 
 For each PR handed to you from any nowledge-co repo: fix failing CI and answer review comments, push,
-and keep going until it can merge. Never merge it yourself. Reply through Bridge when it can merge or
-when you're stuck.
+and keep going until it can merge. Never merge it yourself. When it can merge, or when it is stuck,
+reply to whoever handed it to you through Bridge.
 ```
 
 The part between the `---` lines says when and where it runs. The words under it are its
@@ -63,6 +66,9 @@ The part between the `---` lines says when and where it runs. The words under it
 | `accounts` | The accounts it uses, by name only ([`accounts.md`](accounts.md)) |
 | `ducter:` | Options only Ducter reads: `agent`, and `computer` (which of that person's computers does the work). Other runtimes skip this block |
 
+Required: `auto`, `title`, `task`, `runs-on`; `when` for `one` and `each-wake`; `inbox` for
+`each-item`. `max-per-day` is for `each-item` only; anywhere else the file is refused, naming its line.
+
 **Instructions, not locks.** `never`, `until` and `tells-you` are instructions to the agent; only
 `accounts` and the runtime's own rules are locks. So the repos and places an Auto works on are named in
 its instructions ("from any nowledge-co repo", "the docs/ folder of nowledge-co/mem"), and what it *can*
@@ -70,16 +76,21 @@ touch is set by its `accounts`. The full format is in [`SPEC.md`](SPEC.md).
 
 ## Who decides
 
-- **The person in `runs-on`** decides whenever their Auto would do more: more a day, wake more often,
+- **The person in `runs-on`** decides whenever their Auto would do more: more a day, more wakes,
   new instructions, a new account, another computer. They say yes on a Needs you card in Ducter. A merge
   never does that, not even their own.
 - **Anyone** may open a pull request. A change that makes it do less applies within ten minutes of the
   merge, with nobody asked.
 - **Review:** [`.github/CODEOWNERS`](.github/CODEOWNERS) puts each file's person on every change to it.
 
-**A change to the instructions always does more, even a typo fix.** Wording can change what an agent
-does, and an agent can open a pull request as you. Batch wording fixes into one pull request, so there
-is one card.
+**A change to the words** (`tells-you`, `until`, `never`, the instructions) **does more, even a typo
+fix or one that reads as quieter.** These words steer the agent, a quieter-looking line can carry a new
+instruction, and an agent can open a pull request as you. The one exception: adding a line to `never`
+does less. Batch wording fixes into one pull request, so there is one card.
+
+**When it wakes:** a shorter rhythm or an added wake does more; a longer rhythm or a removed wake does
+less; moving the clock (`09:00` → `08:30`, another zone, swapping one day for another) is neither and
+applies within ten minutes of the merge, with nobody asked.
 
 **The card** stays until its person answers. *Not now* is remembered for that commit and never asked
 again for it; the next change to the file asks afresh. Meanwhile the Auto keeps running the last file

@@ -47,6 +47,14 @@
 > going. Hand-written files are the normal way; `export --all` is a shortcut for Autos made by talking.
 > Check descriptions read `ducter {runs-on}: …`. Commands are documented in the present tense; only the
 > status line says what is being built.
+>
+> **After a third cold read.** One `when` rule: a shorter rhythm or an added wake does more; a longer
+> rhythm or a removed wake does less; moving the clock (`time`, `zone`, swapping an `on` day, `day`) is
+> neither and applies within ten minutes of the merge, with nobody asked (`09:00` → `08:30`). Prose
+> fields do more on any change, even one that reads as quieter; the one exception is an added line in
+> `never`, which does less. Required: `auto`, `title`, `task`, `runs-on`; `when` for `one` and
+> `each-wake`; `inbox` for `each-item`; `max-per-day` only on `each-item`. The README defines *wake* and
+> *Needs you card* and names nowledge-co as "our repos".
 
 ## User first: a teammate who uses ai-now, not Ducter
 
