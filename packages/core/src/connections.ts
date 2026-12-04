@@ -79,6 +79,15 @@ export class LinkError extends Error {
   }
 }
 
+/** Where a connection is, for a console line: the origin only (an address's path or query may carry a key). */
+function originOf(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "(bad address)";
+  }
+}
+
 function linkErrorOf(err: unknown): LinkError {
   if (err instanceof LinkError) return err;
   const m = String((err as Error)?.message ?? err);
@@ -1613,11 +1622,16 @@ export function openConnections(opts: {
       // D193: an OAuth token the owner already holds (JSON: a bridge's credentials or a token
       // answer), imported instead of a new device sign-in. Refreshed first when it has run out.
       if (input.token?.trim().startsWith("{")) {
+        // Each refusal says its cause on the console (the reason alone can't tell a server that
+        // never answered its sign-in metadata from a key it refused).
+        const t0 = Date.now();
         const s = await discover(url, oauthFetch).catch(() => undefined);
+        if (!s) console.warn(`[connections] add ${originOf(url)}: no sign-in metadata (no answer, or no device sign-in) after ${Date.now() - t0} ms`);
         let tok = s ? importedToken(input.token, s, now()) : undefined;
         if (!tok) return { ok: false, reason: "unauthorized" };
         if (!tok.access || stale(tok, now())) {
           const r = await refreshToken(tok, oauthFetch, now());
+          if (!r.ok) console.warn(`[connections] add ${originOf(url)}: the imported token couldn't be refreshed${r.gone ? " (refused)" : ""}`);
           if (!r.ok) return { ok: false, reason: "unauthorized" };
           tok = r.token;
         }
@@ -1627,7 +1641,9 @@ export function openConnections(opts: {
           const ts = await l.tools();
           return await saveNew(url, ts, tok, input, l.readOnly === true);
         } catch (e) {
-          return { ok: false, reason: linkErrorOf(e).reason };
+          const le = linkErrorOf(e);
+          console.warn(`[connections] add ${originOf(url)}: ${le.reason}: ${le.message.slice(0, 300)}`);
+          return { ok: false, reason: le.reason };
         } finally {
           await l?.close();
         }
@@ -1645,12 +1661,14 @@ export function openConnections(opts: {
         ts = await link.tools();
         ro = link.readOnly === true;
       } catch (e) {
-        const reason = linkErrorOf(e).reason;
+        const le = linkErrorOf(e);
+        const reason = le.reason;
         // D193: no key, and the server signs in on its own page (OAuth device code): start that.
         if (reason === "unauthorized" && !token) {
           const s = await discover(url, oauthFetch).catch(() => undefined);
           if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
         }
+        console.warn(`[connections] add ${originOf(url)}: ${reason}: ${le.message.slice(0, 300)}`);
         return { ok: false, reason };
       } finally {
         await link?.close();

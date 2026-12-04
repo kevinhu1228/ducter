@@ -200,6 +200,26 @@ export function widenAgentPath(o: Parameters<typeof agentPath>[0] & { env?: Reco
 }
 
 /**
+ * The other side of widenAgentPath, when a home stops: this data folder's own tools folders
+ * leave PATH. A process that starts many homes one after another (the partner eval, a test run)
+ * otherwise carries every one's folders on, and every later look and spawn walks them all.
+ */
+export function narrowAgentPath(o: { dataDir: string; env?: Record<string, string | undefined>; platform?: OsPlatform }): boolean {
+  const env = o.env ?? process.env;
+  const platform = o.platform ?? process.platform;
+  const w = platform === "win32" ? win32 : posix;
+  const tools = w.join(o.dataDir, "tools");
+  const norm = (d: string) => (platform === "win32" ? d.toLowerCase().replace(/[\\/]+$/, "") : d.replace(/\/+$/, ""));
+  const root = norm(tools);
+  const inside = (d: string) => norm(d) === root || norm(d).startsWith(`${root}${w.sep}`);
+  const dirs = pathDirs(env, platform);
+  const kept = dirs.filter((d) => !inside(d));
+  if (kept.length === dirs.length) return false;
+  envSet(env, "PATH", joinPathDirs(kept, platform), platform);
+  return true;
+}
+
+/**
  * A cheap fingerprint of this computer's agents (no process started): where each agent's command
  * is on the widened PATH and when it last changed, and when each sign-in file last changed. The
  * worker looks every few seconds and probes for real only when it moves, so an agent installed or

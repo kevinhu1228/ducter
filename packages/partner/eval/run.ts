@@ -674,12 +674,35 @@ function worldCoreOptions(sc: Scenario, dataDir: string) {
   };
 }
 
+/**
+ * One scenario. A setup that throws (a fake not added, a seed refused) stops what it had started
+ * (the fakes' servers, the core) and rethrows: `attempt` records it as that scenario's FAIL, and the
+ * run goes on with the next one.
+ */
 async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
+  const undo: (() => unknown)[] = [];
+  try {
+    return await runScenarioIn(sc, root, undo);
+  } catch (err) {
+    for (const f of undo.reverse()) await Promise.resolve().then(f).catch(() => {});
+    throw err;
+  }
+}
+
+/** A scenario whose setup threw: a FAIL with the reason, and nothing else to check or judge. */
+function setupFailed(sc: Scenario, err: unknown, ms: number): RunResult {
+  const error = `setup: ${err instanceof Error ? err.message : String(err)}`;
+  const usage: Usage = { inputTokens: 0, outputTokens: 0, cacheRead: 0, cacheWrite: 0 };
+  return { sc, visible: [], tools: [], opened: [], sent: [], keyOf: new Map(), idOf: new Map(), dataDir: "", usage, error, ms, transcript: `--- ${error}`, recalls: [], knownShown: false, threadSearches: [], remembered: [], memAttempts: [], sources: [], lists: [], retitles: [], bridgeSent: [], bodies: [], saidAsks: 0, wentOnWord: 0, rulesNow: [], handed: [] };
+}
+
+async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]): Promise<RunResult> {
   const t0 = Date.now();
   const dataDir = mkdtempSync(join(root, `ducter-eval-${sc.id}-`));
   const persona = { id: "default", name: sc.persona?.name ?? "Ducter", identity: sc.persona?.identity ?? "You are Ducter, Weyl's personal AI partner. Weyl builds Ducter (a self-deployed personal AI) and HawDB (an embedded database), and dogfoods them on his Mac. He prefers short answers." };
   // D193: a calling connection is the fake Tuwa (never the real one), imported with its token.
   const tuwa = sc.phone ? fakeTuwa() : undefined;
+  if (tuwa) undo.push(() => tuwa.stop());
   if (sc.quietNow) {
     // Quiet hours around now in this machine's zone: a call waits for the morning.
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -745,6 +768,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   // a fake MCP connection, and the calendar's events through the fake oo the `calendar` tool reads.
   // PALE_DAY is today on the run's clock; a later step's hoursLater moves both.
   const life = sc.life ? fakeLife(sc.life, { now: () => clock.now() }) : undefined;
+  if (life) undo.push(() => life.stop());
   // D222: two Google Calendar accounts (and Gmail) in a fake oo, on today's date here; never the real oo.
   const calOo = life ? life.calendar : sc.calendar ? fakeOoCalendar({ day: new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()), ...(sc.calendarDown ? { listFails: true } : {}) }) : undefined;
   // D391: a redo opens a repo task on fake repos: git answers as a checkout with main (never the machine's own repos).
@@ -768,6 +792,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     : async () => ({ missing: true as const });
   const core = startCore({ ...brainHome, memFiles: { run: memFilesRun }, ...(sc.id.startsWith("past-import-offer") ? { importsOffer: { mention() {}, offerLine: () => ({ app: "Lody", total: 2 }) } } : {}), ...(sc.world ? worldCoreOptions(sc, dataDir) : {}), dataDir, port: 0, persona, webLook, clock, keeps: inertAutoSeams(), work: { exec: ownedExec(sc) }, ...(sc.history ? { git: fakeGit } : {}), localAgents: createLocalAgents({ home: ownHome, env: {}, uid: null }), workingMemory: { run: async () => ({ code: 0, out: wmOut, err: "" }) }, // D341: never the machine's own gh (the person's real issues) nor its Obsidian vault list.
     taskSources: { ghRun: todoGh?.run ?? (async () => ({ code: 127, out: "", err: "", missing: true as const })), ghEnv: {}, home: join(dataDir, "no-home"), pollMs: 3_600_000, ask: sc.todosPile ? pileAsk : async () => ({ text: "[]", tokens: 1 }) }, ...(sc.second ? { partners: true } : {}), ownPhone: { platform: "darwin", arch: "arm64" }, ...(calOo ? { ooSource: calOo.source } : sc.phone ? { ooSource: { detect: () => ({ installed: false, account: false }), read: () => undefined } } : {}) });
+  undo.push(() => core.stop());
   // D376: the home's name as the records' computer: a fixed fake one, never this machine's own name.
   (core.outside as { computer: () => string | undefined }).computer = () => sc.homeName ?? "Weyl's Mac";
   // D377: a computer for tasks with the person's own sessions: its own scratch home and records ops,
@@ -796,6 +821,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   // with a go kept in their words for each action listed.
   const ownSrv = sc.ownTasks ? fakeOwnMcp() : undefined;
   if (ownSrv) {
+    undo.push(() => ownSrv.stop());
     const added = await core.connections.add({ url: `${ownSrv.url}/mcp`, name: "Tasks" });
     if (!added.ok) throw new Error("fake own tasks: not added");
     for (const a of sc.ownTasks!.go ?? []) {
@@ -835,8 +861,11 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     }
   }
   if (tuwa) {
+    const seen = tuwa.userAgents.length;
+    const t = Date.now();
     const added = await core.connections.add({ url: tuwa.url, token: JSON.stringify({ accessToken: tuwa.access(), refreshToken: tuwa.refresh(), expires_in: 3600 }) });
-    if (!added.ok) throw new Error(`fake Tuwa: ${JSON.stringify(added)}`);
+    // The fake's own count says whether the add's requests reached it at all (the cause is on the console too).
+    if (!added.ok) throw new Error(`fake Tuwa: ${JSON.stringify(added)} after ${Date.now() - t} ms; the fake answered ${tuwa.userAgents.length - seen} request(s)`);
   }
   for (const item of sc.saved ?? []) core.autofill.store.put(item);
   // D381: what the person pinned: the partner's earlier list, pinned by a tap, ticked on a phone.
@@ -2209,9 +2238,18 @@ async function main() {
 
   const attempts = new Map<string, Attempt[]>();
   const attempt = async (sc: Scenario) => {
-    const r = await runScenario(sc, root);
-    const det = check(r);
-    const j = NO_JUDGE ? undefined : await judge(r, root);
+    // A setup that throws fails this scenario only (with its reason), never the whole run.
+    const t = Date.now();
+    let r: RunResult;
+    let broken = false;
+    try {
+      r = await runScenario(sc, root);
+    } catch (err) {
+      r = setupFailed(sc, err, Date.now() - t);
+      broken = true;
+    }
+    const det = broken ? [r.error!] : check(r);
+    const j = NO_JUDGE || broken ? undefined : await judge(r, root);
     const pass = det.length === 0 && (j?.pass ?? true);
     attempts.set(sc.id, [...(attempts.get(sc.id) ?? []), { r, det, j, pass }]);
     // D579: DUCTER_EVAL_DUMP=<dir> keeps every attempt's transcript and verdict (the results file shows one per scenario).

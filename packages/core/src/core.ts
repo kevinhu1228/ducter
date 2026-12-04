@@ -201,7 +201,7 @@ import { CHALLENGE_PATH, STANDING_PATH } from "@ducter/protocol/src/reach.ts";
 import { proveHome } from "@ducter/protocol/src/reach-verify.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
 import { createAgentSetup, installAndWait, realAgentSetupSys } from "./agent-setup.ts";
-import { agentSignature, widenAgentPath } from "./agent-path.ts";
+import { agentSignature, narrowAgentPath, widenAgentPath } from "./agent-path.ts";
 
 declare const DUCTER_COMMIT: string | undefined; // set by packages/cli/build.sh via --define
 /** The build this core runs ("dev" from a checkout): /health says it, so Ducter.app can tell a background
@@ -2900,16 +2900,19 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D371: and the home looks again within seconds of a change made by hand, as a worker does (an
   // app installed or signed in since: DeepSeek Harness.app's dsh, its 登录): a cheap fingerprint
   // every 5 s (no process started), a real probe only when it moved.
+  // Cleared when the home stops (an eval starts hundreds of homes in one process: a look left
+  // running from each, over a PATH that kept growing, starved its event loop).
+  let agentLook: ReturnType<typeof setInterval> | undefined;
   if (!agentTesting) {
     let seen = agentSignature({ dataDir, which: (c) => whichNow(c) });
-    const t = setInterval(() => {
+    const t = (agentLook = setInterval(() => {
       widenAgentPath({ dataDir });
       const now = agentSignature({ dataDir, which: (c) => whichNow(c) });
       if (now === seen) return;
       seen = now;
       devicesView?.refresh();
       devicesView?.changed();
-    }, 5000);
+    }, 5000));
     (t as any).unref?.();
   }
   // D363: putting agents on the home itself and signing them in here (a worker has its own, the
@@ -4050,6 +4053,8 @@ export function startCore(opts: CoreOptions = {}): Core {
       keepSpecsRef?.stop();
       pluginDev.close(); // D741: its folder watch ends with the home
       clearInterval(homeLookTimer);
+      clearInterval(agentLook);
+      if (!agentTesting) narrowAgentPath({ dataDir });
       clearInterval(hintsTimer);
       ws.stop();
       agentLimits.stop();
