@@ -400,6 +400,9 @@ func (a *App) peersSay() string {
 		return a.L.T("say.peers.to", a.listWords(toolsOf(to)))
 	case len(talk) > 0:
 		return a.L.T("say.peers.talk", a.listWords(toolsOf(talk)))
+	case len(notYet) > 0 && allUnknown(notYet):
+		// mem-pane: none of them read yet: say so, never that they all need the plugin.
+		return a.L.T("say.peers.unknown")
 	case len(notYet) > 0:
 		return a.L.T("say.peers.notyet")
 	}
@@ -429,6 +432,16 @@ func toolsOf(rows []reachRow) []string {
 // unknown, relay (no Bridge in its Mem plugin; Ducter's tasks on it carry messages), none (no Bridge
 // in its Mem plugin: Mem's to add). D576, an agent whose plugin carries Bridge itself (pi): ask (it
 // reads the reply when the person asks it to look), talk (its plugin's update lets it pass messages at all).
+// allUnknown: every row's plugin is still unread (standing "unknown").
+func allUnknown(rs []reachRow) bool {
+	for _, r := range rs {
+		if standing(r) != "unknown" {
+			return false
+		}
+	}
+	return true
+}
+
 func standing(r reachRow) string {
 	if r.Can == "relay" || r.Can == "none" {
 		return r.Can

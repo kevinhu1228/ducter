@@ -50,7 +50,7 @@ describe("the steps, from the facts", () => {
   test("signed out: a first sign-in is next with the account link; a lapsed one fails with how to get a link", () => {
     const first = memSetup(undefined, b({ state: "sign_in", space: undefined }), O);
     expect(looks(first)).toEqual(["nmem:done", "signin:now", "name:later"]);
-    expect(next(first)).toMatchObject({ act: "sign_in", account: true, line: { key: "bridge.mem.signin", args: ["hel"] } });
+    expect(next(first)).toMatchObject({ act: "sign_in", account: true, line: { key: "bridge.mem.signin", args: [] } });
     expect(next(memSetup(undefined, b({ state: "sign_in", signIn: "used" }), O))).toMatchObject({ look: "failed", why: { key: "bridge.mem.signin.used" } });
     const lapsed = memSetup(mem({ health: { issue: "signed_out" } }), b(), O);
     expect(next(lapsed)).toMatchObject({ id: "signin", look: "failed", act: "sign_in", also: { key: "mem.health.resign.how" } });

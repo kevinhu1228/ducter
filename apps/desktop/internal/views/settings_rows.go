@@ -297,7 +297,9 @@ func (a *App) footRow(c *ui.Context, key, note string, actions func()) {
 	t := a.T
 	a.sep(c)
 	ui.Row(c.Key("foot:"+key)).Gap(t.S3).Padding(t.S3, t.S5, t.S4, t.S5).MinHeight(56).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(40).Shrink(0)
+		if !a.settings.bareCol {
+			ui.Box(c).Width(40).Shrink(0)
+		}
 		if actions == nil {
 			uiText(c, keepClauses(note)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Grow(1).Basis(0).MinWidth(0)
 			return
@@ -321,7 +323,9 @@ func (a *App) confirmRow(c *ui.Context, key, ask, keep, goLabel, about string) (
 	var k, g bool
 	a.sep(c)
 	ui.Row(c.Key("confirm:"+key)).Gap(t.S3).Padding(t.S3, t.S5, t.S4, t.S5).MinHeight(56).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(40).Shrink(0)
+		if !a.settings.bareCol {
+			ui.Box(c).Width(40).Shrink(0)
+		}
 		uiText(c, ask).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.Ink).Grow(1).Basis(0).MinWidth(0)
 		ui.Row(c).Shrink(0).Gap(t.S1).AlignItems(ui.Center).Children(func() {
 			k = a.quietButton(c, "confirm-keep:"+key, keep, about, false, 0)

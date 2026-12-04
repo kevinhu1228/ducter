@@ -154,8 +154,8 @@ function signinStep(mem: MemView | undefined, b: BridgeView | undefined, home: s
   if (b.state === "sign_in") {
     const said = b.signIn === "used" ? w("bridge.mem.signin.used") : b.signIn === "bad" ? w("bridge.mem.signin.bad") : b.signIn === "failed" ? w("bridge.mem.signin.failed", b.detail ?? "") : undefined;
     return said
-      ? { id, look: "failed", title: w("mem.step.signin"), line: w("bridge.mem.signin", home), why: said, act: "sign_in", label: "bridge.mem.signin.go" }
-      : { id, look: "now", title: w("mem.step.signin"), line: w("bridge.mem.signin", home), act: "sign_in", label: "bridge.mem.signin.go", ...(whereOf(b) === "server" ? {} : { account: true as const }) };
+      ? { id, look: "failed", title: w("mem.step.signin"), line: w("bridge.mem.signin"), why: said, act: "sign_in", label: "bridge.mem.signin.go" }
+      : { id, look: "now", title: w("mem.step.signin"), line: w("bridge.mem.signin"), act: "sign_in", label: "bridge.mem.signin.go", ...(whereOf(b) === "server" ? {} : { account: true as const }) };
   }
   if (b.state === "signing_in") return { id, look: "busy", title: w("mem.step.signin"), line: w("bridge.mem.signin.busy"), act: "none" };
   const sv = memStateView(mem, b, home, why);

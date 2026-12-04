@@ -127,6 +127,9 @@ type settingsState struct {
 	// trailAlign is true while a card's foot draws its actions: their text, not their padding,
 	// ends on the switches' right edge (D618; D582 keeps the padding).
 	trailAlign bool
+	// bareCol is true while a group with no art draws (mem-pane: Memory's rules): its foot and its
+	// asking-in-place line sit on the text edge with its rows (tileRowBare), never beside an empty column.
+	bareCol bool
 }
 
 // saidPendingWord is one word the home owes (D296): the state that proves the change, and when it

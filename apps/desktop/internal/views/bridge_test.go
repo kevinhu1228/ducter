@@ -68,7 +68,7 @@ func TestBridgeRow(t *testing.T) {
 			func(L *i18n.Strings) []string { return []string{L.T("bridge.mem.update.go")} }},
 		{"sign-in", TabMemory, protocol.BridgeView{State: "sign_in", Identity: "ducter", Home: "hel", Version: "0.10.118", SignIn: "used"},
 			func(L *i18n.Strings) []string {
-				return []string{L.T("bridge.mem.signin", "hel"), L.T("bridge.mem.signin.used"), L.T("bridge.mem.signin.go")}
+				return []string{L.T("bridge.mem.signin"), L.T("bridge.mem.signin.used"), L.T("bridge.mem.signin.go")}
 			}, nil},
 		{"local", TabMemory, protocol.BridgeView{State: "local_mem", Identity: "ducter", Home: "hel"},
 			func(L *i18n.Strings) []string { return []string{L.T("mem.app.kept.local", "hel")} },
