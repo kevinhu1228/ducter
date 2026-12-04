@@ -1270,11 +1270,14 @@ func (a *App) viewer(c *ui.Context) {
 				a.viewerStage(c, v, ref)
 				a.viewerArrow(c, v, 1)
 			})
-			// D842: the tools, a small clay pill of the shared controls, above the foot bar.
+			// D842: the tools, one small clay pill of the shared controls above the foot bar: the
+			// surface with its ledge and drop, ink on it, in every state and both themes (the web's
+			// .v-tools).
 			toolsRow := ui.Row(c.Key("v-tools-row")).Justify(ui.Center).AlignItems(ui.Center).Height(t.ControlMD + t.S2 + 2)
 			toolsRow.Children(func() {
-				tools := ui.Row(c.Key("v-tools")).Gap(t.S1).AlignItems(ui.Center).Padding(t.S1, t.S2).
-					Radius(t.RadiusMD).Background(t.LightboxInk.Alpha(0.10)).Shadow(0, 1, 0, 0, t.LightboxInk.Alpha(0.18)).
+				tools := ui.Row(c.Key("v-tools")).Gap(2).AlignItems(ui.Center).Padding(t.S1).
+					Radius(t.Pill).Background(t.Surface).Shadow(0, 3, 0, 0, t.Line).
+					Shadow(0, t.DropPressed.Y, t.DropPressed.Blur, 0, t.DropPressed.Color).
 					Role(ui.RoleToolbar).Label(a.L.T("media.tools"))
 				tools.IgnoreInput(!v.tools).AccessHidden(!v.tools)
 				fade := float32(0)
@@ -1379,7 +1382,7 @@ func (a *App) viewerZoomBy(v *viewerState, factor float32, now time.Time) {
 func (a *App) viewerTools(c *ui.Context, v *viewerState, now time.Time) {
 	t := a.T
 	atFit := v.scale < 1.001
-	if a.iconButtonTip(c, "v-out", a.L.T("media.zoomOut"), a.L.T("media.zoomOut.key"), t.ControlMD, btnText, drawZoomMinus) {
+	if a.iconButtonTip(c, "v-out", a.L.T("media.zoomOut"), a.L.T("media.zoomOut.key"), t.ControlSM, btnText, drawZoomMinus) {
 		if v.scale > v.minZoom+0.001 {
 			a.viewerZoomBy(v, 1/1.5, now)
 		}
@@ -1389,18 +1392,22 @@ func (a *App) viewerTools(c *ui.Context, v *viewerState, now time.Time) {
 		level = fmt.Sprintf("%d%%", int(math.Round(float64(v.scale/max(0.0001, v.actualScale))*100)))
 		about = a.L.T("media.fit.key")
 	}
-	if a.quietButton(c, "v-level", level, about, true, 0) {
-		if atFit {
-			v.scale, v.panX, v.panY = v.actualScale, 0, 0
-		} else {
-			v.scale, v.panX, v.panY = 1, 0, 0
+	// The level keeps one width, so the pill never jumps between 适合窗口 / Fit and 471%.
+	ui.Row(c.Key("v-level-box")).Width(t.S7+t.S5).Justify(ui.Center).AlignItems(ui.Center).Shrink(0).Children(func() {
+		if a.quietButton(c, "v-level", level, about, true, 0) {
+			if atFit {
+				v.scale, v.panX, v.panY = v.actualScale, 0, 0
+			} else {
+				v.scale, v.panX, v.panY = 1, 0, 0
+			}
+			v.touch(now)
 		}
-		v.touch(now)
-	}
-	if a.iconButtonTip(c, "v-in", a.L.T("media.zoomIn"), a.L.T("media.zoomIn.key"), t.ControlMD, btnText, drawZoomPlus) {
+	})
+	if a.iconButtonTip(c, "v-in", a.L.T("media.zoomIn"), a.L.T("media.zoomIn.key"), t.ControlSM, btnText, drawZoomPlus) {
 		a.viewerZoomBy(v, 1.5, now)
 	}
-	if a.iconButtonTip(c, "v-rot", a.L.T("media.rotate"), a.L.T("media.rotate.key"), t.ControlMD, btnText, drawRotate) {
+	ui.Box(c).Size(1, t.S4).Margin(0, 3).Background(t.Line).AccessHidden(true)
+	if a.iconButtonTip(c, "v-rot", a.L.T("media.rotate"), a.L.T("media.rotate.key"), t.ControlSM, btnText, drawRotate) {
 		v.rot = float32((int(v.rot) + 90) % 360)
 		v.scale, v.panX, v.panY = 1, 0, 0
 		v.touch(now)
@@ -1425,15 +1432,28 @@ func drawZoomPlus(fg ui.Color) func(p *ui.Painter, r ui.Rect) {
 	}
 }
 
-// drawRotate is a quarter turn's circling arrow.
+// drawRotate is a quarter turn clockwise: a circle open at three o'clock, the arrow at its upper
+// end turning right. The web's RotateMark, point for point (its 20-unit box drawn at 18).
 func drawRotate(fg ui.Color) func(p *ui.Painter, r ui.Rect) {
 	return func(p *ui.Painter, r ui.Rect) {
+		u := float32(0.9)
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
-		arc := ringFromTop(cx, cy, 5.5)
-		arc.Trim(0.08, 0.78)
+		ox, oy, rad := cx, cy+0.5*u, 6*u
+		// From just below three o'clock round the bottom, left and top to just above it.
+		const from, to = 14.0, 338.0
+		var arc ui.Path
+		for i := 0; i <= 40; i++ {
+			d := (from + (to-from)*float64(i)/40) * math.Pi / 180
+			x, y := ox+rad*float32(math.Cos(d)), oy+rad*float32(math.Sin(d))
+			if i == 0 {
+				arc.MoveTo(x, y)
+			} else {
+				arc.LineTo(x, y)
+			}
+		}
 		p.StrokePath(&arc, 1.8, fg)
 		var head ui.Path
-		head.MoveTo(cx+6.2, cy-6.2).LineTo(cx+6.6, cy-2.4).LineTo(cx+2.8, cy-2.6)
+		head.MoveTo(cx+6.2*u, cy-5.6*u).LineTo(cx+6.2*u, cy-1.4*u).LineTo(cx+2*u, cy-1.4*u)
 		p.StrokePath(&head, 1.8, fg)
 	}
 }
@@ -1485,6 +1505,11 @@ func drawPicChevron(col ui.Color, d int) func(p *ui.Painter, r ui.Rect) {
 // viewerStage is the box the picture and its navigator sit in.
 func (a *App) viewerStage(c *ui.Context, v *viewerState, ref protocol.MediaRef) {
 	box := ui.Box(c.Key("v-pic")).Grow(1).MinWidth(0).Fill()
+	// Zoomed, the picture stays inside its stage: never under the bar at the top, the tools or the
+	// foot bar's words (while it flies back to its tile on close it goes free again).
+	if v.scale > 1.001 && v.closing.IsZero() {
+		box.Clip()
+	}
 	box.Children(func() { a.viewerPicture(c, v, ref, box.Bounds()) })
 }
 
@@ -1558,8 +1583,10 @@ func (a *App) viewerPicture(c *ui.Context, v *viewerState, ref protocol.MediaRef
 func (a *App) viewerNavigator(c *ui.Context, v *viewerState, bmp *ui.Bitmap, box ui.Rect, bboxW, bboxH float32) {
 	t := a.T
 	navW, navH := float32(148), float32(104)
+	// A small framed card on the viewer: the clay radius, its own hairline, ledge and drop.
 	nav := ui.Box(c.Key("v-nav")).Absolute().Right(t.S4).Bottom(t.S4).Size(navW, navH).Radius(t.RadiusMD).
-		Background(t.Surface).Shadow(0, 2, 0, 0, t.Line).Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color).
+		Background(t.Surface).Border(1, t.Line).Clip().Shadow(0, 2, 0, 0, t.Line).
+		Shadow(0, t.DropPressed.Y, t.DropPressed.Blur, 0, t.DropPressed.Color).
 		Role(ui.RoleGroup).Label(a.L.T("media.navigator"))
 	if v.navDrag {
 		nav.Cursor(ui.CursorGrabbing)
@@ -1574,8 +1601,8 @@ func (a *App) viewerNavigator(c *ui.Context, v *viewerState, bmp *ui.Bitmap, box
 		left := max(0, min(1-vw, cx-vw/2))
 		top := max(0, min(1-vh, cy-vh/2))
 		ui.Box(c.Key("v-nav-eye")).Absolute().Left(left*navW).Top(top*navH).
-			Width(max(7, vw*navW)).Height(max(7, vh*navH)).Radius(2).
-			Background(t.Accent.Alpha(0.14)).Border(1.5, t.Accent).IgnoreInput(true).AccessHidden(true)
+			Width(max(7, vw*navW)).Height(max(7, vh*navH)).Radius(3).
+			Background(t.Accent.Alpha(0.12)).Border(2, t.Accent).IgnoreInput(true).AccessHidden(true)
 	})
 	navTo := func(x, y float32) {
 		fx, fy := max(0, min(1, x/navW)), max(0, min(1, y/navH))

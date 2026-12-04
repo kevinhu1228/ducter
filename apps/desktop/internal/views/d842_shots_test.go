@@ -89,13 +89,11 @@ func TestViewer842Shots(t *testing.T) {
 				tag := func(s string) string { return fmt.Sprintf("mac-%d-%s-%s", w, l, s) }
 				v := app.med().viewer
 				save(tt.Image(), tag("fit"))
-				tools := func() (ui.Rect, bool) {
-					a, okA := tt.Find(app.L.T("media.zoomOut"))
-					b, okB := tt.Find(app.L.T("media.rotate"))
-					if !okA || !okB {
-						return ui.Rect{}, false
-					}
-					return ui.Rect{X: a.X - 6, Y: a.Y - 6, W: b.X + b.W - a.X + 12, H: a.H + 12}, true
+				tools := func() (ui.Rect, bool) { return tt.Find(app.L.T("media.tools")) }
+				// The pointer leaves the tools before a shot, so no button shows its hover.
+				away := func() {
+					tt.Move(float32(w)/2, 300)
+					tt.Frame()
 				}
 				if r, ok := tools(); ok {
 					saveCrop(cropAt(tt, r, 12, w), tag("toolbar")+"@2x")
@@ -104,6 +102,7 @@ func TestViewer842Shots(t *testing.T) {
 				for i := 0; i < 3; i++ {
 					click(t, tt, app.L.T("media.zoomIn"))
 				}
+				away()
 				settle()
 				save(tt.Image(), tag("zoomed"))
 				if r, ok := tt.Find(app.L.T("media.navigator")); ok {
@@ -118,6 +117,7 @@ func TestViewer842Shots(t *testing.T) {
 				click(t, tt, app.L.T("media.zoomOut"))
 				settle()
 				click(t, tt, app.L.T("media.fit"))
+				away()
 				settle()
 				save(tt.Image(), tag("actual"))
 				// A quarter turn fits again.
@@ -129,6 +129,7 @@ func TestViewer842Shots(t *testing.T) {
 					settle()
 				}
 				click(t, tt, app.L.T("media.rotate"))
+				away()
 				settle()
 				save(tt.Image(), tag("rotated"))
 				// Back to 0°, the fit, then idle: the toolbar fades.

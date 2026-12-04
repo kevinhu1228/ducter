@@ -221,8 +221,10 @@ again.
   (**上一张 / Previous picture**, **下一张 / Next picture**) and a sideways two-finger swipe slide
   too. Pinch, ⌘/Ctrl and the wheel zoom where the fingers or the pointer are (up to max(5×, 2× the
   actual size)); a zoomed picture pans, lets go with its speed and comes back inside its edges; a
-  double tap zooms where it was tapped. The tools (D842) are a small clay pill over the foot of
-  the picture, built only from the shared controls: **缩小 / Zoom out** (-), the level (**适合窗口 /
+  double tap zooms where it was tapped; zoomed, it stays inside its stage, never under the top
+  or foot bar. The tools (D842) are one small clay pill (the surface, its ledge and drop, ink on
+  it, in every state and both themes) over the foot of the picture, built only from the shared
+  controls, the level at one width so the pill never jumps: **缩小 / Zoom out** (-), the level (**适合窗口 /
   Fit** at the fit, else the share of actual pixels, **100%** at actual size; a tap toggles Fit and
   Actual size, its tooltip says which it will do, with the key), **放大 / Zoom in** (+), and
   **旋转 / Rotate** (R, a quarter turn, view only, back to 0° when the picture is left, and every
@@ -232,7 +234,9 @@ again.
   to one device pixel, so a screenshot reads crisp. The cursor is `grab` whenever the picture is
   larger than the view and `grabbing` while dragging; at the fit it is the normal cursor with a
   zoom-in hint. While zoomed, on a wide screen (≥ 700 px) or the Mac, a navigator sits in a
-  corner: the whole picture with the visible part outlined, dragged or clicked to move there.
+  corner: a small framed card (the clay radius, its own hairline and drop) holding the whole
+  picture, the visible part outlined in the accent, dragged or clicked to move there. Rotate is a
+  drawn clockwise arrow, the same shape on every platform.
   Zoom from the buttons and the keys centres on the view and glides (instant under reduced
   motion). Swipe down or Esc shrinks it back into its tile. Bottom bar:
   **保存 / Save** (the share sheet on a phone), **分享 / Share** where the device can,

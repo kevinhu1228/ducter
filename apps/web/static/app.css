@@ -8717,6 +8717,11 @@ dl.call-summary dd { margin: 0; }
   inset: calc(var(--safe-top) + 56px) 0 calc(var(--safe-bottom) + 64px);
   overflow: visible;
 }
+/* Zoomed, the picture stays inside its stage: never under the top bar or the foot bar's words
+   (D842; at fit it may spill for the open and close flight and the pull to close). */
+.viewer.zoomed .stage {
+  overflow: hidden;
+}
 .viewer.zoomed .stage,
 .viewer .stage.can-pan {
   cursor: grab;
@@ -8769,11 +8774,13 @@ dl.call-summary dd { margin: 0; }
   position: absolute;
   z-index: 2;
   right: max(16px, var(--safe-right));
-  bottom: calc(var(--safe-bottom) + 88px);
+  bottom: calc(var(--safe-bottom) + 64px + var(--s6));
+  box-sizing: border-box;
   width: 148px;
   height: 104px;
   overflow: hidden;
-  border-radius: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: 0 2px 0 var(--line), var(--drop-pressed);
   cursor: grab;
