@@ -28,6 +28,9 @@ short version for people.
 Lists of short names are written flow-style (`[mon, thu]`, `[github]`); lists of sentences block-style
 (`never`, one `- item` per line). A reader accepts either.
 
+**Common mistakes:** an unquoted time (`time: 09:00`; write `"09:00"`), a tab for indent, a string
+over several lines, and a value that looks like a secret (§8).
+
 An unknown key, a value out of range, or a secret (§8) refuses the whole file, with its line number.
 
 ## 3. Fields
@@ -36,7 +39,7 @@ An unknown key, a value out of range, or a secret (§8) refuses the whole file, 
 (§5.2); otherwise it applies within ten minutes of the merge, with nobody asked. Work already started
 keeps going; a lower `max-per-day` limits what it starts next.
 
-**Required:** `auto`, `title`, `task`, `runs-on`; `when` for `one` and `each-wake`; `inbox` for
+**Required:** `auto`, `title`, `task`, `runs-on`; `when` (or `ducter.watches`) for `one` and `each-wake`; `inbox` for
 `each-item`. `max-per-day` on `one` or `each-wake` refuses the file, naming its line.
 
 | Field | zh | Value | Meaning | A change |
@@ -115,10 +118,15 @@ or neither.
 
 ```yaml
 ducter:
-  agent: codex      # claude-code · codex · pi · opencode · cursor · auto (Ducter picks; not for task: one)
-  computer: auto    # which of that person's computers does the work: a computer's name, or auto
-  watches: …        # instead of when: the fact a Ducter watch looks at, in words (made in Ducter only)
+  agent: codex
+  computer: auto
 ```
+
+| Key | Value | A change |
+|---|---|---|
+| `agent` | `claude-code` · `codex` · `pi` · `opencode` · `cursor` · `auto` (Ducter picks the agent each time; not for `task: one`) | neither |
+| `computer` | Which of that person's computers does the work: a computer's name, or `auto` | neither |
+| `watches` | A fact Ducter checks to decide when to wake, e.g. "a PR of mine gets a review"; set up by talking in Ducter, so it is never hand-written. Instead of `when` | added or changed: does more; removed: does less |
 
 **The runtime registry.** A runtime's name is its block's name and its `runs-on` prefix. A new runtime
 gets one by a pull request that adds its line here.
@@ -272,7 +280,8 @@ a commit on the default branch.
 
 **Who reviews what.** `.github/CODEOWNERS` gives each file to its person, and `.github/`, `SPEC.md`,
 `accounts.md` and `README.md` to `@nowledge-co/flow-maintainers`. With branch protection on, GitHub
-enforces it. The real guard is §5.4: a file runs only after its own person's yes.
+enforces it. `ducter auto plan` and the file's `auto/` check flag a file with no CODEOWNERS line. The
+real guard is §5.4: a file runs only after its own person's yes.
 
 ## 10. Move, remove, leave
 

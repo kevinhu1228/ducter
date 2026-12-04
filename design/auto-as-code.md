@@ -85,6 +85,17 @@
 > too. Lists of names are flow-style, lists of sentences block-style. pr-babysitter's "never merge"
 > moves into `never`. A fifth example, `support-drafts` (`task: one`, every 30m on weekdays 09:00-18:00,
 > `never: write more than 10 drafts in a day`, `gmail-drafts`, never sends). flow's README is under 150 lines; detail lives in SPEC.
+>
+> **Last fixes (the final cold read, 7/10, every task answered).** `max-per-day` stays `each-item` only
+> (work handed in has no natural bound; a timed Auto is bounded by `when`; support-drafts caps its drafts
+> in `never`). SPEC gives the `ducter:` block its own change table: `agent` and `computer` neither,
+> `watches` added or changed does more and removed does less; `watches` is a fact Ducter checks to
+> decide when to wake, set up by talking, never hand-written; `agent: auto` lets Ducter pick each time.
+> Required: `when` (or `ducter.watches`) for `one` and `each-wake`. SPEC §2 lists the common mistakes.
+> The README defines *Mem Space*, names ai-now only in its status line (and SPEC's registry), and says
+> `/name` is only for a second Ducter. Each rule is stated in full once, in SPEC; the README says it
+> once short; the PR template links. `ducter auto plan` and the `auto/` check flag a file with no
+> CODEOWNERS line.
 
 ## User first: a teammate who uses ai-now, not Ducter
 

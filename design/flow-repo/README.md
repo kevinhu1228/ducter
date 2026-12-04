@@ -12,6 +12,7 @@ called Auto; each one is called by its own name ("the PR babysitter"). Our GitHu
 - **Wake:** one time it starts work.
 - **Needs you card:** Ducter's ask, with Yes and Not now.
 - **Nowledge Bridge:** the mailbox agents use to hand work to each other.
+- **Mem Space:** a shared room in Nowledge Mem that the agents who hand work to each other both belong to.
 - **Hand-off limit:** the 7th hand-off in a row with no person in between stops and asks a person.
 
 ## Your first day
@@ -56,11 +57,11 @@ else: [`pr-babysitter`](auto/pr-babysitter.md) takes work handed to it,
 
 | Field | Says |
 |---|---|
-| `runs-on` | Whose Ducter runs it: a GitHub login |
+| `runs-on` | Whose Ducter runs it: a GitHub login (add `/name` only if you run two Ducters) |
 | `task` | `one`: one long task that remembers across wakes · `each-wake`: a fresh task every wake · `each-item`: one task per thing handed to it |
 | `when` | When it wakes (below) |
 | `inbox` | The name agents hand it work by (`each-item`) |
-| `max-per-day` | At most this many handed-in items start a day; beyond that it asks you (`each-item`) |
+| `max-per-day` | At most this many handed-in items start a day; beyond that it asks you. `each-item` only; refused elsewhere |
 | `until`, `tells-you` | When it stops; when it tells you (always you, in Ducter) |
 | `never` | What it must not do, one item per line |
 | `accounts` | The sign-ins it may use, by name ([`accounts.md`](accounts.md)). None means none; the public web needs none |
