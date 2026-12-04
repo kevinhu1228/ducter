@@ -2,7 +2,7 @@
 
 **Status:** being built: this format, the `ducter auto` commands, the checks on GitHub and changing a
 file by talking. Today Ducter follows a file in its earlier format, one way (`ducter keep adopt`).
-ai-now (Nowledge Mem) is coming.
+ai-now (Nowledge Mem) is coming soon.
 
 The work our agents keep doing for us, written down where the whole team can read it and change it.
 Each piece of work is an **Auto**: one file in [`auto/`](auto/), run by one person's Ducter. The section
@@ -161,22 +161,10 @@ Agents hand work to an Auto's `inbox` through Nowledge Bridge ("hand this PR to 
 to someone's computer. The sender hears whether it was taken, done or returned. A runtime without Bridge
 can still run the files here, but can't hand work. The hand-off limit applies.
 
-### Move, remove, leave
+### Move, remove, leave, and what never goes here
 
-- **Move:** change `runs-on` in a pull request; after it merges, the new person runs `ducter auto apply`.
-  The old Ducter stops once the new one's check says it runs there.
-- **Remove:** delete the file. It pauses, and its person is asked once whether to end it.
-- **Leaving the team:** move or delete yours in one pull request first. If you don't, each one pauses
-  once your Ducter can no longer read this repository.
-
-## Never in this repository
-
-- **A secret.** The check refuses a line holding a known key format (`ghp_`, `sk-`, `xoxb-` and the
-  like followed by its characters), a JWT, a private key block, a password inside a URL, or a long mixed
-  letters-and-digits value after a name like `token:` or `password=`. So
-  `api_key: 9f8e7d6c5b4a3f2e1d0c` is refused; the words "uses a GitHub token" are fine.
-- Anyone's conversation, or what an Auto read or found. That stays with its person's Ducter.
-- Generated files. A runtime writes only checks and its own `auto/<name>` pull requests.
+Moving an Auto to someone else, removing one, leaving the team: [SPEC §10](SPEC.md#10-move-remove-leave).
+What never goes in this repository, and exactly what the secret check refuses: [SPEC §8](SPEC.md#8-never-in-a-file).
 
 ## Layout
 

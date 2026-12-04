@@ -1,6 +1,6 @@
 # The Auto file, version 1
 
-**Status:** designed; Ducter is building it (today it reads the earlier names in the appendix, one way). ai-now (Nowledge Mem) is coming.
+**Status:** designed; Ducter is building it (today it reads the earlier names in the appendix, one way). ai-now (Nowledge Mem) is coming soon.
 
 An **Auto** is work an agent keeps doing for one person without being asked again. This page is the
 contract for any **runtime** (the program on someone's computer that runs the agents) that runs files
@@ -97,8 +97,8 @@ gets one by a pull request that adds its line here.
 
 | Runtime | Block and prefix | `runs-on` | Status |
 |---|---|---|---|
-| Ducter | `ducter` (no prefix needed) | `<github-login>`; `<github-login>/<name>` only for someone who runs more than one Ducter | Today |
-| ai-now (Nowledge Mem) | `ai-now` | `ai-now:<space>/<agent>` | Coming |
+| Ducter | `ducter` (no prefix needed) | `<github-login>`; `<github-login>/<name>` only for someone who runs more than one Ducter | today |
+| ai-now (Nowledge Mem) | `ai-now` | `ai-now:<space>/<agent>` | coming soon |
 
 ## 5. `runs-on`
 
@@ -113,7 +113,7 @@ instance of it, never a machine: which computer does the work is that runtime's 
 | `wey-gu` | Ducter: GitHub login `wey-gu`, their Ducter. The usual form: one person runs one Ducter |
 | `wey-gu/work` | Ducter: the one of wey-gu's Ducters named `work`, only when that person runs more than one (a second account) |
 | `ducter:wey-gu` | The same as `wey-gu`, spelled out |
-| `ai-now:<space>/<agent>` | ai-now (coming): that agent in that Mem Space |
+| `ai-now:<space>/<agent>` | ai-now (coming soon): that agent in that Mem Space |
 
 `ducter auto whoami` prints a Ducter user's exact value. A runtime runs only files whose `runs-on` names
 itself, checked by code against its own identity (for Ducter: its GitHub sign-in, and its own name when
@@ -227,6 +227,14 @@ a commit on the default branch.
 5. writes §6.1's checks and §6.2's pull requests, and nothing else, to the repository;
 6. hands work by `inbox` under the hand-off limit (§7), if it has Bridge;
 7. reads the earlier names below.
+
+## 10. Move, remove, leave
+
+- **Move:** change `runs-on` in a pull request; after it merges, the new person runs `ducter auto apply`.
+  The old Ducter stops once the new one's check says it runs there.
+- **Remove:** delete the file. It pauses, and its person is asked once whether to end it.
+- **Leaving the team:** move or delete yours in one pull request first. If you don't, each one pauses
+  once your Ducter can no longer read this repository.
 
 ## Appendix: earlier names
 
