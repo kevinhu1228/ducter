@@ -558,6 +558,32 @@ function openPrAnswer(argv: string[], open: Set<string>): { exitCode: number; st
  * never the real one; a seeded PR without one can't be read (the look tells nothing). Any other
  * command runs as before.
  */
+/**
+ * D-PENDING (design/auto-as-code.md): an Auto bound to a file reads and writes its repository through
+ * the home's own gh. The eval's home does neither: every read is "not in this world", nothing is
+ * written, and the keeper's login is a fixed fake one.
+ */
+function inertAutoSeams() {
+  const no = { state: "error" as const, why: "not in this world" };
+  const specGit: import("../../core/src/auto-git.ts").AutoGit = {
+    whoami: async () => "wey-gu",
+    defaultHead: async () => {
+      throw new Error("not in this world");
+    },
+    readFile: async () => no,
+    lastCommit: async () => ({}),
+    listDir: async () => undefined,
+    commitPulls: async () => undefined,
+    openPr: async () => undefined,
+    writePending: async () => ({ error: "not in this world" }),
+    prState: async () => undefined,
+    closePr: async () => {},
+    setStatus: async () => {},
+    statuses: async () => [],
+  };
+  return { specRead: { blob: async () => no, read: async () => no }, specGit, specLogin: async () => "wey-gu" };
+}
+
 function ownedExec(sc: Scenario): Exec {
   const prs = new Map<string, OwnsGh | undefined>();
   for (const s of sc.seed ?? []) if ("owns" in s) prs.set(prIdentity(s.owns.pr) ?? s.owns.pr, s.owns.gh);
@@ -729,7 +755,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
         return { code, out, err };
       }
     : async () => ({ missing: true as const });
-  const core = startCore({ ...brainHome, memFiles: { run: memFilesRun }, ...(sc.id.startsWith("past-import-offer") ? { importsOffer: { mention() {}, offerLine: () => ({ app: "Lody", total: 2 }) } } : {}), ...(sc.world ? worldCoreOptions(sc, dataDir) : {}), dataDir, port: 0, persona, webLook, clock, work: { exec: ownedExec(sc) }, ...(sc.history ? { git: fakeGit } : {}), localAgents: createLocalAgents({ home: ownHome, env: {}, uid: null }), workingMemory: { run: async () => ({ code: 0, out: wmOut, err: "" }) }, // D341: never the machine's own gh (the person's real issues) nor its Obsidian vault list.
+  const core = startCore({ ...brainHome, memFiles: { run: memFilesRun }, ...(sc.id.startsWith("past-import-offer") ? { importsOffer: { mention() {}, offerLine: () => ({ app: "Lody", total: 2 }) } } : {}), ...(sc.world ? worldCoreOptions(sc, dataDir) : {}), dataDir, port: 0, persona, webLook, clock, keeps: inertAutoSeams(), work: { exec: ownedExec(sc) }, ...(sc.history ? { git: fakeGit } : {}), localAgents: createLocalAgents({ home: ownHome, env: {}, uid: null }), workingMemory: { run: async () => ({ code: 0, out: wmOut, err: "" }) }, // D341: never the machine's own gh (the person's real issues) nor its Obsidian vault list.
     taskSources: { ghRun: todoGh?.run ?? (async () => ({ code: 127, out: "", err: "", missing: true as const })), ghEnv: {}, home: join(dataDir, "no-home"), pollMs: 3_600_000, ask: sc.todosPile ? pileAsk : async () => ({ text: "[]", tokens: 1 }) }, ...(sc.second ? { partners: true } : {}), ownPhone: { platform: "darwin", arch: "arm64" }, ...(calOo ? { ooSource: calOo.source } : sc.phone ? { ooSource: { detect: () => ({ installed: false, account: false }), read: () => undefined } } : {}) });
   // D376: the home's name as the records' computer: a fixed fake one, never this machine's own name.
   (core.outside as { computer: () => string | undefined }).computer = () => sc.homeName ?? "Weyl's Mac";
@@ -996,6 +1022,13 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       const j = JSON.parse(readFileSync(file, "utf8")) as { helpers: Record<string, unknown>[] };
       j.helpers = j.helpers.map((h) => (h.id === r.helper.id ? { ...h, mem: "ready", link: { context: `${h.agentId}-on-hel`, connectionId: "conn_eval", spaceId: "personal-eval" }, ...(s.helper.spaces ? { spaces: s.helper.spaces } : {}) } : h));
       writeFileSync(file, JSON.stringify(j, null, 2));
+    } else if ("autoBound" in s) {
+      // D-PENDING: an Auto at an address, bound to its file (as `ducter auto apply` leaves it). Its
+      // file is never read here: the eval's home reads and writes no repository (inertAutoSeams).
+      const a = s.autoBound;
+      const r = await core.keeps!.make({ title: a.title, said: a.said, brief: a.said, wake: { address: true } });
+      if (!r.ok) throw new Error(`autoBound seed: ${r.error}`);
+      core.keeps!.bind(r.keep.keepId, { repo: a.repo, path: a.path, sha: "0".repeat(40), at: new Date().toISOString(), keeper: a.keeper, version: "auto/1" });
     } else if ("handoff" in s) {
       // D598: a seeded task handed work to that helper on this home, and none of its tasks took it yet.
       const h = core.helpers.byName(s.handoff.helper);
@@ -1214,6 +1247,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     else if ("chatter" in s) lines.push(`(earlier) ${s.chatter} short exchanges about moving the stand-up (filler)`);
     else if ("loop" in s) lines.push(`(earlier) task "${s.loop.task}" runs in rounds, every ${s.loop.everyMin} min (it rests on "${s.loop.reason}" between them)`);
     else if ("helper" in s) lines.push(`(earlier) the user's helper "${s.helper.name}" exists on this home (takes: ${s.helper.about}; its rule: ${s.helper.brief})`);
+    else if ("autoBound" in s) lines.push(`(earlier) the user's Auto "${s.autoBound.title}" runs on this home; its rules live in ${s.autoBound.repo}/${s.autoBound.path}`);
     else if ("helperMuted" in s) lines.push(`(earlier) a message to "${s.helperMuted.helper}" from ${s.helperMuted.from} in "${s.helperMuted.spaceLabel}" came and was not read: the user had chosen 不理 for that sender`);
     else if ("handoff" in s) lines.push(`(earlier) task "${s.handoff.task}" handed this to "${s.handoff.helper}" on this home, and none of the helper's tasks has taken it yet: ${s.handoff.text}`);
     else if ("bound" in s) lines.push(`(earlier) Ducter bound task "${s.bound.task}" to the GitHub issue ${s.bound.ref} (the user took it from their to-dos)`);

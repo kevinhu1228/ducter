@@ -20,8 +20,14 @@ import { redactWith } from "./redact.ts";
 import type { KeepChange, KeepRun } from "./keeps.ts";
 import { KEEP_CAP_MAX, KEEP_CAP_MIN, KEEP_RULE_MAX, KEEP_SAID_MAX, KEEP_TITLE_MAX } from "./keeps.ts";
 
-/** The schema's name and version, the file's first field. */
+/** D829's schema: still read, as an alias for `auto/1` with its own meaning of `keeper`. */
 export const KEEP_SPEC_V1 = "keep/1";
+/** D-PENDING (design/auto-as-code.md): the schema Ducter writes, `keep/1` with `keeper` enforced. */
+export const AUTO_SPEC_V1 = "auto/1";
+/** The comment line under the version: what a teammate who never used Ducter reads first. */
+export const AUTO_SPEC_COMMENT = "# Ducter runs this on its keeper's computer. Change it by pull request; see README.md.";
+/** An auto/1 keeper: a GitHub login, optionally / a computer's slug (wey-gu/hel). */
+const KEEPER_AUTO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\/[a-z0-9][a-z0-9-]{0,62})?$/;
 /** Where a repository keeps its Keeps (a convention; any path the person adopts works). */
 export const KEEP_SPEC_DIR = ".ducter/keeps/";
 /** How often a bound Keep's file is looked at besides each wake. */
@@ -48,8 +54,10 @@ export interface KeepSpecAt {
   tz?: string;
 }
 
-/** One Keep's rules and words, as a file declares them (keep/1). */
+/** One Auto's rules and words, as a file declares them (auto/1, or keep/1 read as an alias). */
 export interface KeepSpec {
+  /** "keep/1" only when the file says so; absent means auto/1 (so render writes auto/1). */
+  version?: "keep/1";
   title: string;
   /** same: one task in rounds; fresh: a fresh task each round (a routine); perItem: a task per piece of work (a helper). */
   run: KeepRun;
@@ -94,7 +102,23 @@ export interface KeepSpecBinding {
   readAt?: string;
   /** The file's own keeper and needs as applied (not rules a Keep has elsewhere). */
   keeper?: string;
+  /** The file's version as applied: "keep/1" or auto/1 (absent: auto/1). */
+  version?: "keep/1" | "auto/1";
   needs?: string[];
+  /** D-PENDING: the fields changed in Ducter and not merged yet (design/auto-as-code.md §5.1). */
+  pending?: import("./auto.ts").AutoPending;
+  /** D-PENDING: why it is paused by the file, the repository or this computer's rename (not by the person). */
+  pausedBy?: "file" | "repo" | "home";
+  /** D-PENDING: a read failed while signed in, since when (the 24h pause counts from here). */
+  unreadSince?: string;
+  /** D-PENDING: the last commit status this home wrote (written only when it changes). */
+  status?: { sha: string; state: string; description: string };
+  /** D-PENDING: the new keeper a file names while this copy still runs (until its success status). */
+  moving?: string;
+  /** D-PENDING: the file's own rules when Ducter's pull request last read them (the both-changed baseline). */
+  prBase?: KeepSpec;
+  /** D-PENDING: the commit at which the file changed a field Ducter's pull request also carries (both changed). */
+  bothChanged?: string;
   /** A newer file that widens it, waiting for the keeper's Go (one ask). */
   wait?: { sha: string; commit?: string; author?: string; decisionId: string; spec: KeepSpec };
   /** A newer file the keeper said no to: not asked again until the file changes again. */
@@ -295,7 +319,7 @@ function readSpec(text0: string): KeepSpec {
   };
   // Which fields this file may have: the common ones and its kind's own.
   const version = str("ducter", 20);
-  if (version !== KEEP_SPEC_V1) throw new Bad(`ducter: ${KEEP_SPEC_V1} is the first field`, lineOf("ducter") ?? 2);
+  if (version !== AUTO_SPEC_V1 && version !== KEEP_SPEC_V1) throw new Bad(`ducter: ${AUTO_SPEC_V1} or ${KEEP_SPEC_V1} is the first field`, lineOf("ducter") ?? 2);
   const runWord = str("run", 20);
   if (!runWord) throw new Bad("run is one of same, fresh, per-item", 2);
   const run = RUN_IN[runWord];
@@ -309,9 +333,13 @@ function readSpec(text0: string): KeepSpec {
   if (!title) throw new Bad("title is its short name", 2);
   if (!said) throw new Bad("the words under the rules are what every round hears first: they can't be empty");
   if (chars(said) > KEEP_SAID_MAX) throw new Bad(`the words are at most ${KEEP_SAID_MAX} characters`, end + 2);
-  const spec: KeepSpec = { title, run, said };
-  const keeper = str("keeper", 64);
-  if (keeper) spec.keeper = keeper;
+  const spec: KeepSpec = { ...(version === KEEP_SPEC_V1 ? { version: KEEP_SPEC_V1 } : {}), title, run, said };
+  const keeper = str("keeper", version === AUTO_SPEC_V1 ? 104 : 64);
+  if (version === AUTO_SPEC_V1) {
+    if (!keeper) throw new Bad("keeper is <github-login>/<computer>, like wey-gu/hel", lineOf("keeper") ?? 2);
+    if (!KEEPER_AUTO.test(keeper)) throw new Bad("keeper is <github-login>/<computer>, like wey-gu/hel", lineOf("keeper"));
+    spec.keeper = keeper;
+  } else if (keeper) spec.keeper = keeper;
   for (const k of ["until", "speaks", "limits"] as const) {
     const v = str(k, KEEP_RULE_MAX);
     if (v) spec[k] = v;
@@ -422,30 +450,164 @@ function show(s: string): string {
 }
 const rhythm = (min: number) => (min % 1440 === 0 ? `${min / 1440}d` : min % 60 === 0 ? `${min / 60}h` : `${min}m`);
 
+/** One field's lines exactly as `renderKeepSpec` prints them ([] when the spec leaves it out). */
+function fieldLines(s: KeepSpec, k: KeepSpecField): string[] {
+  switch (k) {
+    case "ducter":
+      return [`ducter: ${s.version === KEEP_SPEC_V1 ? KEEP_SPEC_V1 : AUTO_SPEC_V1}`];
+    case "title":
+      return [`title: ${show(s.title)}`];
+    case "run":
+      return [`run: ${RUN_OUT[s.run]}`];
+    case "keeper":
+      return s.keeper ? [`keeper: ${show(s.keeper)}`] : [];
+    case "every":
+      return s.every !== undefined ? [`every: ${rhythm(s.every)}`] : [];
+    case "at": {
+      if (!s.at) return [];
+      const out = ["at:", `  every: ${s.at.every}`];
+      if (s.at.days) out.push(`  days: [${s.at.days.join(", ")}]`);
+      if (s.at.dayOfMonth !== undefined) out.push(`  day-of-month: ${s.at.dayOfMonth}`);
+      if (s.at.hours !== undefined) out.push(`  hours: ${s.at.hours}`);
+      out.push(`  time: "${s.at.time}"`, `  zone: ${s.at.zone}`);
+      if (s.at.tz) out.push(`  tz: ${s.at.tz}`);
+      return out;
+    }
+    case "watches":
+      return s.watches ? [`watches: ${show(s.watches)}`] : [];
+    case "address":
+      return s.address ? [`address: ${show(s.address)}`] : [];
+    case "a-day":
+      return s.aDay !== undefined ? [`a-day: ${s.aDay}`] : [];
+    case "until":
+    case "speaks":
+    case "limits":
+    case "agent":
+    case "where":
+      return s[k] ? [`${k}: ${show(s[k]!)}`] : [];
+    case "needs":
+      return s.needs?.length ? [`needs: [${s.needs.map(show).join(", ")}]`] : [];
+    case "said":
+      return [];
+  }
+}
+
 /**
- * D829: a Keep's spec as its file: the rules first, then the person's words. The first line
- * after `---` says what the file is, for whoever opens it on GitHub. `parseKeepSpec` reads it back
- * equal (the round trip `ducter keep export` promises).
+ * D-PENDING (design/auto-as-code.md §4): an Auto's spec as its file: the rules first, then the
+ * person's words every round hears first. `auto/1` (or `keep/1` when the spec says so), and the
+ * comment line that tells a teammate what the file is for. `parseKeepSpec` reads it back equal.
  */
 export function renderKeepSpec(s: KeepSpec): string {
-  const out = ["---", "# A Keep for Ducter: these rules, then the words every round hears first. Merged to the default branch, it applies.", `ducter: ${KEEP_SPEC_V1}`, `title: ${show(s.title)}`, `run: ${RUN_OUT[s.run]}`];
-  if (s.keeper) out.push(`keeper: ${show(s.keeper)}`);
-  if (s.every !== undefined) out.push(`every: ${rhythm(s.every)}`);
-  if (s.at) {
-    out.push("at:", `  every: ${s.at.every}`);
-    if (s.at.days) out.push(`  days: [${s.at.days.join(", ")}]`);
-    if (s.at.dayOfMonth !== undefined) out.push(`  day-of-month: ${s.at.dayOfMonth}`);
-    if (s.at.hours !== undefined) out.push(`  hours: ${s.at.hours}`);
-    out.push(`  time: "${s.at.time}"`, `  zone: ${s.at.zone}`);
-    if (s.at.tz) out.push(`  tz: ${s.at.tz}`);
-  }
-  if (s.watches) out.push(`watches: ${show(s.watches)}`);
-  if (s.address) out.push(`address: ${show(s.address)}`);
-  if (s.aDay !== undefined) out.push(`a-day: ${s.aDay}`);
-  for (const k of ["until", "speaks", "limits", "agent", "where"] as const) if (s[k]) out.push(`${k}: ${show(s[k]!)}`);
-  if (s.needs?.length) out.push(`needs: [${s.needs.map(show).join(", ")}]`);
+  // The version first, then the one comment that says what the file is for (the reader skips it).
+  const out = ["---", ...fieldLines(s, "ducter"), AUTO_SPEC_COMMENT];
+  for (const k of ORDER) if (k !== "ducter") out.push(...fieldLines(s, k));
   out.push("---", "", s.said.trim(), "");
   return out.join("\n");
+}
+
+// ---------- changing only some fields of a file ----------
+
+/** A line's ` # comment`, outside quotes: its start index, or -1. */
+function commentAt(line: string): number {
+  let q: string | undefined;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]!;
+    if (q) {
+      if (c === "\\" && q === '"') i++;
+      else if (c === q) q = undefined;
+    } else if (c === '"' || c === "'") q = c;
+    else if (c === "#" && (i === 0 || /\s/.test(line[i - 1]!))) return i;
+  }
+  return -1;
+}
+
+/** Where a field's line is: its key line and the indented lines under it (its block list or at map). */
+function fieldAt(lines: string[], key: string): { start: number; end: number } | undefined {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const m = /^([A-Za-z][A-Za-z0-9-]*):(?:\s|$)/.exec(line);
+    if (!m || m[1] !== key) continue;
+    let end = i + 1;
+    for (let j = i + 1; j < lines.length; j++) {
+      const next = lines[j]!;
+      const t = next.trim();
+      if (!t) break;
+      if (!/^\s/.test(next)) break;
+      // Never a comment line: a comment is not ours to remove or replace.
+      if (t.startsWith("#")) break;
+      end = j + 1;
+    }
+    return { start: i, end };
+  }
+  return undefined;
+}
+
+/** A field's canonical lines, re-keyed to the line it replaces (its indent and its ` # comment` kept). */
+function rekeyed(canonical: string[], old: string): string[] {
+  const comment = commentAt(old);
+  const trailing = comment >= 0 ? `${/\s*$/.exec(old.slice(0, comment))?.[0] ?? " "}${old.slice(comment)}` : "";
+  const indent = /^\s*/.exec(old)![0];
+  const colon = canonical[0]!.indexOf(":");
+  const first = `${indent}${canonical[0]!.slice(0, colon)}${canonical[0]!.slice(colon)}${trailing}`;
+  return [first, ...canonical.slice(1)];
+}
+
+/**
+ * D-PENDING: change only the named fields' lines in `text` (design/auto-as-code.md §5.2). A present
+ * field keeps its key, indentation and trailing ` # comment`; an added one lands after the nearest
+ * earlier field in the render order; a removed one takes its block list or `at:` sub-lines with it.
+ * `said` replaces the words below the rules. The `ducter:` line, comments and every other byte stay.
+ * `parseKeepSpec(patchSpecText(t, w, f))` gives `w` for those fields and `t` for the rest.
+ */
+export function patchSpecText(text: string, want: KeepSpec, fields: KeepSpecField[]): string {
+  let lines = text.split("\n");
+  const open = lines.findIndex((l) => l.trim() === "---");
+  if (open < 0) return text;
+  const closeOf = () => lines.findIndex((l, i) => i > open && l.trim() === "---");
+  if (closeOf() < 0) return text;
+  for (const f of new Set(fields)) {
+    if (f === "ducter" || f === "said") continue;
+    const at = fieldAt(lines.slice(0, closeOf()), f);
+    const wantLines = fieldLines(want, f);
+    if (at) {
+      if (wantLines.length) lines.splice(at.start, at.end - at.start, ...rekeyed(wantLines, lines[at.start]!));
+      else lines.splice(at.start, at.end - at.start);
+      continue;
+    }
+    if (!wantLines.length) continue;
+    let insertAt = closeOf();
+    for (let i = ORDER.indexOf(f) - 1; i >= 0; i--) {
+      const earlier = fieldAt(lines.slice(0, closeOf()), ORDER[i]!);
+      if (earlier) {
+        insertAt = earlier.end;
+        break;
+      }
+    }
+    lines.splice(insertAt, 0, ...wantLines);
+  }
+  if (fields.includes("said")) {
+    const close = closeOf();
+    lines = [...lines.slice(0, close + 1), "", ...want.said.trim().split("\n"), ""];
+  }
+  return lines.join("\n");
+}
+
+/** D-PENDING: who a file runs on. auto/1: the login before `/` and the computer after; keep/1: a bare computer name. */
+export function keeperOf(s: KeepSpec): { login?: string; home?: string } {
+  if (!s.keeper) return {};
+  if (s.version === KEEP_SPEC_V1) return { home: s.keeper };
+  const slash = s.keeper.indexOf("/");
+  return slash < 0 ? { login: s.keeper } : { login: s.keeper.slice(0, slash), home: s.keeper.slice(slash + 1) };
+}
+
+/** D-PENDING (D820's names): a computer's name as a keeper writes it: lower case, letters, digits and dashes. */
+export function homeSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 63)
+    .replace(/-+$/g, "");
 }
 
 // ---------- what a new file changes ----------
@@ -515,8 +677,8 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
 
 /** Each field of a file as a person says it, where a change to it is named (an ask, the CLI's plan). */
 export const KEEP_SPEC_FIELD_WORDS: { zh: Record<KeepSpecField, string>; en: Record<KeepSpecField, string> } = {
-  zh: { said: "说的话", until: "做到什么时候", speaks: "什么时候出声", limits: "上限", "a-day": "每天接几个", every: "多久一轮", address: "在 Bridge 的名字", agent: "谁来做", where: "在哪儿做", needs: "要用的登录", title: "名字", at: "什么时候醒", keeper: "由谁看守", watches: "看什么", run: "怎么做", ducter: "版本" },
-  en: { said: "its words", until: "when it ends", speaks: "when it speaks", limits: "its limits", "a-day": "how many a day", every: "how often", address: "its name in Bridge", agent: "who does it", where: "where it runs", needs: "the sign-ins it uses", title: "its name", at: "when it wakes", keeper: "who keeps it", watches: "what it watches", run: "how it runs", ducter: "the version" },
+  zh: { said: "说的话", until: "做到什么时候", speaks: "什么时候出声", limits: "上限", "a-day": "每天接几个", every: "多久一轮", address: "在 Bridge 的名字", agent: "谁来做", where: "在哪儿做", needs: "要用的登录", title: "名字", at: "什么时候醒", keeper: "在谁的电脑上跑", watches: "看什么", run: "怎么做", ducter: "版本" },
+  en: { said: "its words", until: "when it ends", speaks: "when it speaks", limits: "its limits", "a-day": "how many a day", every: "how often", address: "its name in Bridge", agent: "who does it", where: "where it runs", needs: "the sign-ins it uses", title: "its name", at: "when it wakes", keeper: "whose computer runs it", watches: "what it watches", run: "how it runs", ducter: "the version" },
 };
 
 /** A repository as `owner/repo` (or its GitHub URL), or undefined. */

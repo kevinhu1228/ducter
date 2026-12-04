@@ -12,7 +12,7 @@ import { createFreshLook, diffFromWorkbench } from "./fresh-look.ts";
 import { createDocCheck } from "./doc-check.ts";
 import { createMediaStore } from "./media.ts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir, hostname as osHostname, tmpdir } from "node:os";
 import { thisComputer } from "./this-computer.ts";
 import { basename, join, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -106,6 +106,7 @@ import { isHelperWork } from "@ducter/protocol/src/helpers.ts";
 import { helperQuestions } from "@ducter/protocol/src/handoff.ts";
 import { createKeeps, keepEndAsk, keepRoundAsk, keepRulesAsk, nextRoundLine, registerKeepTools, type Keeps } from "./keeps.ts";
 import { createKeepSpecs, ghSpecReader } from "./keep-specs.ts";
+import { createAutoGit } from "./auto-git.ts";
 import { createBridgeLink, lastArrivalIn, nmemCall, type NmemCall } from "./bridge-link.ts";
 import { connectLinkFrom } from "./mem-cli.ts";
 import { createMemGlance } from "./mem-glance.ts";
@@ -425,7 +426,7 @@ export interface CoreOptions {
   platform?: string;
   /** Work over time test seams (D112-D114): fake commands, a lower look floor, the judge. */
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
-  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number };
+  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D-PENDING: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D-PENDING: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined> };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
   /** D661 demo/test seam: false leaves the old board (no derived truth, no gists), for a before shot. */
@@ -2357,19 +2358,23 @@ export function startCore(opts: CoreOptions = {}): Core {
   api.keeps = keeps;
   // D829 (research/266): a Keep bound to a file in a repository reads it at each wake and every
   // 10 minutes, through the home's own gh (read-only; nothing is written to the repository).
+  const ghLook = async (args: string[], outputMax?: number) => {
+    const r = await work.look({ argv: ["gh", ...args], succeedWhen: { exitCode: 0 } }, "", outputMax);
+    return { ok: r.ok, ...(r.exitCode !== undefined ? { exitCode: r.exitCode } : {}), output: r.output ?? r.error ?? "" };
+  };
+  const specGit = opts.keeps?.specGit ?? createAutoGit({ gh: ghLook, clock });
   const keepSpecs = (keepSpecsRef = createKeepSpecs({
     keeps,
     log,
     clock,
+    git: specGit,
+    standing,
+    home: () => savedHomeName(dataDir) ?? osHostname(),
+    ...(opts.keeps?.specLogin ? { login: opts.keeps.specLogin } : {}),
     lang: () => langNow(),
     onChange: () => (onHandChanged(), wsUp && ws.ongoingChanged()),
     ...(opts.keeps?.specEveryMs ? { everyMs: opts.keeps.specEveryMs } : {}),
-    read:
-      opts.keeps?.specRead ??
-      ghSpecReader(async (args, outputMax) => {
-        const r = await work.look({ argv: ["gh", ...args], succeedWhen: { exitCode: 0 } }, "", outputMax);
-        return { ok: r.ok, ...(r.exitCode !== undefined ? { exitCode: r.exitCode } : {}), output: r.output ?? r.error ?? "" };
-      }),
+    read: opts.keeps?.specRead ?? ghSpecReader(ghLook),
   }));
   log.subscribe((e) => {
     // A Keep's wake (a round's timer or look fired, a routine's run, work at a helper's address, a ring): its file is looked at.

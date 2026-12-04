@@ -1,0 +1,106 @@
+// D-PENDING (design/auto-as-code.md): the contract between the home and `ducter auto …`.
+// Types only. Briefs a (the CLI) and b (the core) add this file byte for byte, so their branches
+// merge cleanly; change it only through the design note. The home computes every plan, pull and
+// export; the CLI reads the checkout, sends the texts, and shows the answer.
+import type { KeepSpecField } from "./keep-spec.ts";
+
+/** Where a repository keeps its Autos, looked for in this order (the first that exists wins). */
+export const AUTO_DIRS = ["auto/", ".ducter/auto/", ".ducter/keeps/"] as const;
+/** The branch Ducter's own pull request for one Auto comes from. */
+export const autoBranch = (stem: string) => `ducter/auto/${stem}`;
+/** The commit status context for one Auto's file. */
+export const autoContext = (stem: string) => `ducter/auto:${stem}`;
+/** A file's stem: its name without the folder and `.md`. */
+export const autoStem = (path: string) => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
+/** Exit codes of every `ducter auto` verb. */
+export const AUTO_EXIT = { done: 0, couldNot: 1, usage: 2, waits: 3, unreadable: 4 } as const;
+
+/** What the keeper's Ducter runs that the file doesn't say yet (on the binding, in the Log). */
+export interface AutoPending {
+  /** The fields changed in Ducter and not merged (`said` counts). */
+  fields: KeepSpecField[];
+  /** The pull request carrying them, once opened. */
+  pr?: number;
+  /** Ducter's own branch, autoBranch(stem). */
+  branch: string;
+  /** The last commit Ducter made on it; a different head means someone else pushed. */
+  head?: string;
+  /** open: in an open pull request; none: not written yet (no standing go); kept: its pull request
+   *  closed and the person kept theirs; foreign: the pull request has commits Ducter didn't make. */
+  state: "open" | "none" | "kept" | "foreign";
+  /** When the last change was made in Ducter (changes within two minutes go in one commit). */
+  at: string;
+}
+
+/** How one Auto stands against its file (design/auto-as-code.md §5.5). */
+export type AutoStanding =
+  | { kind: "asWritten" }
+  | { kind: "changedHere"; pr?: number; fields: KeepSpecField[] }
+  | { kind: "keptAfterClose"; pr: number; fields: KeepSpecField[] }
+  | { kind: "foreign"; pr: number }
+  | { kind: "fileNewer"; waits: "look" | "go" | "notNow"; commit: string }
+  | { kind: "bothChanged"; pr?: number; fields: KeepSpecField[] }
+  | { kind: "unreadable"; commit: string; line?: number; error: string }
+  | { kind: "paused"; why: "fileDeleted" | "repoUnread" | "renamedHome" | "person"; commit?: string }
+  | { kind: "moving"; to: string }
+  | { kind: "quiet"; days: number }
+  | { kind: "ended" };
+
+/** One field that differs, as a plan names it. */
+export interface AutoFieldChange {
+  field: KeepSpecField;
+  move: "narrows" | "widens" | "cant";
+  /** Short display values ("10", "6"); absent for the words. */
+  from?: string;
+  to?: string;
+  /** The words: lines added and removed. */
+  lines?: { added: number; removed: number };
+}
+
+/** One file in a plan or an apply. */
+export interface AutoPlanRow {
+  path: string;
+  title?: string;
+  /** The file's keeper as written ("wey-gu/hel"); absent when the file doesn't read. */
+  keeper?: string;
+  /** mine: this home is its keeper; other: someone else's; none: it doesn't read. */
+  whose: "mine" | "other" | "none";
+  /** What apply does with it on this home. */
+  act: "none" | "bind" | "apply" | "ask" | "new" | "cantMake" | "takeover" | "prune" | "paused" | "unreadable" | "other";
+  /** Against what runs (mine) or against the default branch (other). */
+  fields: AutoFieldChange[];
+  standing?: AutoStanding;
+  error?: { line?: number; message: string };
+  keepId?: string;
+}
+
+/** One file `ducter auto pull` looked at. */
+export interface AutoPullFile {
+  path: string;
+  /** same: nothing to bring; brought: `text` holds the file with the pending change; unreadable. */
+  state: "same" | "brought" | "unreadable";
+  text?: string;
+  brought?: AutoFieldChange[];
+  pr?: number;
+  error?: { line?: number; message: string };
+}
+
+/** Client → home. Each is answered by its `_result`. */
+export type AutoClientFrame =
+  /** The working tree's files and the default branch's, as the CLI read them (null: absent). */
+  | { t: "auto_plan"; repo: string; head: string; files: { path: string; text: string | null; base: string | null }[] }
+  /** Without go: the plan (reads the default branch through the home's gh; changes nothing).
+   *  With go and the head the plan showed: terminal true binds, applies what narrows, prunes and files
+   *  the asks; terminal false only looks now and files the asks. No frame ever applies a widening. */
+  | { t: "auto_apply"; repo: string; paths?: string[]; go?: boolean; head?: string; prune?: boolean; terminal?: boolean }
+  /** The working tree's clean files; the home answers each with the keeper's pending change brought in. */
+  | { t: "auto_pull"; repo: string; files: { path: string; text: string }[] }
+  /** Every Auto on this home that isn't bound, as its file with `keeper` filled. */
+  | { t: "auto_export_all" };
+
+/** Home → client. `me` is this home as a keeper, "<login>/<home>" ("" for the login when gh is signed out). */
+export type AutoServerFrame =
+  | { t: "auto_plan_result"; me: string; rows: AutoPlanRow[]; error?: string }
+  | { t: "auto_apply_result"; me: string; head: string; rows: AutoPlanRow[]; done?: { bound: number; applied: number; asks: number; ended: number }; error?: string }
+  | { t: "auto_pull_result"; files: AutoPullFile[]; error?: string }
+  | { t: "auto_export_all_result"; me: string; files: { stem: string; title: string; text: string }[]; error?: string };

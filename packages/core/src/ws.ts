@@ -2173,7 +2173,7 @@ export function createWsHandler(deps: WsDeps) {
         // D829 (research/266): read-only; answered on this socket only.
         const s = deps.keepSpecs?.();
         if (!s) return send(ws, { t: "keep_export_result", error: "not available" });
-        const r = s.exportText(String(f.keep ?? "").slice(0, 200));
+        const r = await s.exportText(String(f.keep ?? "").slice(0, 200)).catch((err: Error) => ({ ok: false as const, error: err.message.slice(0, 200) }));
         send(ws, r.ok ? { t: "keep_export_result", id: r.id, text: r.text } : { t: "keep_export_result", error: r.error });
         return;
       }
@@ -2187,6 +2187,52 @@ export function createWsHandler(deps: WsDeps) {
         const keep = typeof f.keep === "string" && f.keep.trim() ? f.keep.slice(0, 200) : undefined;
         const r = f.go === true && typeof f.sha === "string" ? await s.adopt(repo, path, keep, f.sha) : await s.plan(repo, path, keep);
         send(ws, r.ok ? { t: "keep_adopt_result", plan: r.plan, ...(f.go === true ? { bound: true } : {}), ...("waitsForGo" in r && r.waitsForGo ? { waitsForGo: true } : {}) } : { t: "keep_adopt_result", error: r.error });
+        return;
+      }
+      case "auto_plan": {
+        // D-PENDING (design/auto-as-code.md §8.1): what merging the working tree would do, computed
+        // by the home; read-only, answered on this socket only.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_plan_result", me: "", rows: [], error: "not available" });
+        const me = await s.me().catch(() => "");
+        try {
+          const rows = await s.planFiles(String(f.repo ?? "").slice(0, 200), String(f.head ?? "").slice(0, 80), (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: typeof x.text === "string" ? x.text.slice(0, 64 * 1024) : null, base: typeof x.base === "string" ? x.base.slice(0, 64 * 1024) : null })));
+          send(ws, { t: "auto_plan_result", me, rows });
+        } catch (err) {
+          send(ws, { t: "auto_plan_result", me, rows: [], error: (err as Error).message.slice(0, 200) });
+        }
+        return;
+      }
+      case "auto_apply": {
+        // D-PENDING: without go, the rows; with go and the head they were shown at, the keeper's
+        // own act from their client (terminal true binds, applies what narrows and prunes; false
+        // only looks and files the asks). Never applies a widening.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_apply_result", me: "", head: "", rows: [], error: "not available" });
+        const me = await s.me().catch(() => "");
+        const paths = (f.paths ?? []).map((x) => String(x ?? "").slice(0, 400)).filter(Boolean);
+        const r = await s.apply(String(f.repo ?? "").slice(0, 200), { ...(paths.length ? { paths } : {}), ...(f.go === true ? { go: true as const } : {}), ...(typeof f.head === "string" ? { head: f.head.slice(0, 80) } : {}), ...(f.prune === true ? { prune: true as const } : {}), ...(f.terminal === true ? { terminal: true as const } : {}) });
+        send(ws, r.ok ? { t: "auto_apply_result", me, head: r.result.head, rows: r.result.rows, ...(r.result.done ? { done: r.result.done } : {}) } : { t: "auto_apply_result", me, head: "", rows: [], error: r.error });
+        return;
+      }
+      case "auto_pull": {
+        // D-PENDING §8.3: the keeper's pending changes brought into the checkout's files.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_pull_result", files: [], error: "not available" });
+        try {
+          const files = await s.pull(String(f.repo ?? "").slice(0, 200), (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: String(x.text ?? "").slice(0, 64 * 1024) })));
+          send(ws, { t: "auto_pull_result", files });
+        } catch (err) {
+          send(ws, { t: "auto_pull_result", files: [], error: (err as Error).message.slice(0, 200) });
+        }
+        return;
+      }
+      case "auto_export_all": {
+        // D-PENDING §8.4: every unbound Auto on this home, keeper filled; writes nothing.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_export_all_result", me: "", files: [], error: "not available" });
+        const r = await s.exportAll();
+        send(ws, r.ok ? { t: "auto_export_all_result", me: r.me, files: r.files } : { t: "auto_export_all_result", me: "", files: [], error: r.error });
         return;
       }
       case "worktrees_plan": {
@@ -2938,7 +2984,7 @@ export function createWsHandler(deps: WsDeps) {
       case "keep": {
         // D511: one Keep's page.
         const k = deps.past?.keeps;
-        if (!k) throw new Error("looking after is not available");
+        if (!k) throw new Error("Auto is not available");
         const id = String(f.id ?? "").slice(0, 64);
         const page = k.page(id);
         // D620: a URL a partner turned on is revealed to the page once (the plaintext is not
@@ -2951,7 +2997,7 @@ export function createWsHandler(deps: WsDeps) {
       case "keep_change": {
         // D533: an edit on a Keep's page: the same path as the partner's keep_change, checked in core.
         const k = deps.past?.keeps;
-        if (!k) throw new Error("looking after is not available");
+        if (!k) throw new Error("Auto is not available");
         const kid = String(f.id ?? "").slice(0, 64);
         const c0 = (f.change ?? {}) as Record<string, unknown>;
         const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 2400) : undefined);
@@ -3009,7 +3055,7 @@ export function createWsHandler(deps: WsDeps) {
       case "keep_words": {
         // D533: edited words read once into the rules they change; nothing applies until the person's Go.
         const k = deps.past?.keeps;
-        if (!k) throw new Error("looking after is not available");
+        if (!k) throw new Error("Auto is not available");
         const kid = String(f.id ?? "").slice(0, 64);
         const proposal = await k.propose(kid, String(f.said ?? "").slice(0, 2400)).catch((err: Error) => ({ ok: false as const, said: String(f.said ?? ""), error: err.message }));
         send(ws, { t: "keep_proposal", id: kid, proposal });
@@ -3017,7 +3063,7 @@ export function createWsHandler(deps: WsDeps) {
       }
       case "keep_action": {
         const k = deps.past?.keeps;
-        if (!k) throw new Error("looking after is not available");
+        if (!k) throw new Error("Auto is not available");
         const { t: _t, id, ...a } = f;
         const kid = String(id ?? "").slice(0, 64);
         const act = a.action === "pause" ? { action: "pause" as const, ...(typeof a.until === "string" ? { until: a.until } : {}) } : a.action === "resume" || a.action === "look_now" || a.action === "stop" ? { action: a.action } : undefined;

@@ -11,10 +11,11 @@
 //   - Code guards facts and invariants: what woke a round, what it reported, whether it asked, what
 //     the person did (pause, resume, stop). Whether a goal holds or a round is news is the model's
 //     to judge (principle 21); nothing here reads meaning from words.
-import type { KeepEditLine, KeepSpec, KeepSpecBinding } from "@ducter/protocol";
-import { shortSha, specUrl } from "@ducter/protocol/src/keep-spec.ts";
+import type { AutoPending, KeepEditLine, KeepSpec, KeepSpecBinding, KeepSpecField } from "@ducter/protocol";
+import { autoBranch, autoStem, keeperOf, shortSha, specUrl } from "@ducter/protocol";
 import type { Bodies, HelperItem, KeepAction, KeepsApi, KeepMakeInput, KeepChange, KeepChanged, KeepBody, KeepCard, KeepEdit, KeepEnd, KeepAskRound, KeepEndLook, KeepField, KeepFrom, KeepItem, KeepPage, KeepProposal, KeepRound, KeepSheet, KeepWake, LangTag, LogEvent, OngoingItem, Place, RoutineTrigger, RoutineView, TaskCard, TaskLoopBody } from "@ducter/protocol";
 import { actingPersona } from "./acting.ts";
+import { standingOf } from "./keep-specs.ts";
 import { BELL_ABOUT_MAX, BELL_COALESCE_MS, BELL_JOIN_MS, BELL_RATE_MAX, BELL_RATE_WINDOW_MS, fill, prWakeOf, words, KEEP_CAP_MAX, KEEP_CAP_MIN, KEEP_RULE_MAX, KEEP_SAID_MAX, KEEP_TITLE_MAX, type KeepBellUrl, type PrWake } from "@ducter/protocol";
 import { detect } from "@ducter/protocol/src/lang.ts";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -60,7 +61,7 @@ const W = {
     paused: "「{title}」暂停了。",
     pausedUntil: "「{title}」暂停了，{until} 恢复。",
     done: "「{title}」做完了。",
-    heldElsewhere: "「{title}」已经由「{holder}」在跟了，单独为它开的看守到此结束；以后的轮次都记在「{holder}」名下。",
+    heldElsewhere: "「{title}」已经由「{holder}」在跟了，单独为它开的 Auto 到此结束；以后的轮次都记在「{holder}」名下。",
     stopped: "「{title}」停下了。",
     untilLine: "一直做到：{until}。哪一轮看到它成立了，就在报告的第一句说出来，并写明凭什么。",
     speaksLine: "什么时候出声：{speaks}。其余时候不出声，没有变化就不用说。",
@@ -104,7 +105,7 @@ const W = {
     paused: "“{title}” is paused.",
     pausedUntil: "“{title}” is paused; it resumes {until}.",
     done: "“{title}” is done.",
-    heldElsewhere: "“{title}” is already looked after by “{holder}”; its separate Keep ends here, and every later round belongs to “{holder}”.",
+    heldElsewhere: "“{title}” is already looked after by “{holder}”; its separate Auto ends here, and every later round belongs to “{holder}”.",
     stopped: "“{title}” is stopped.",
     untilLine: "Keep at it until: {until}. When a round sees that it holds, say so in the report's first line, with what shows it.",
     speaksLine: "When to speak: {speaks}. Otherwise stay silent; nothing new needs no word.",
@@ -1667,6 +1668,11 @@ export function createKeeps(o: {
         closeKeepAsks(k.keepId);
       }
     }
+    // D-PENDING: a person's resume also clears the pause the file, the repository or a rename left.
+    if (r.ok && a.action === "resume") {
+      const cur = byId.get(id);
+      if (cur?.spec?.pausedBy) put({ ...cur, spec: { ...cur.spec, pausedBy: undefined } });
+    }
     sync();
     o.onChange?.();
     return r;
@@ -1904,13 +1910,16 @@ export function createKeeps(o: {
     return u;
   }
 
-  async function change(id: string, c0: KeepChange, opt: { by?: "you" | "partner" | "file"; undo?: boolean; commit?: string } = {}): Promise<KeepChanged> {
+  async function change(id: string, c0: KeepChange, opt: { by?: "you" | "partner" | "file"; undo?: boolean; commit?: string; personSaid?: boolean } = {}): Promise<KeepChanged> {
     const k = byId.get(id);
     if (!k) return { ok: false, error: "No Keep with that id; see keep_list." };
     const f = k.from;
-    // D829 (research/266): a Keep bound to a file takes its rules from the file only. A gesture
-    // (pause, resume, look now, stop), this round's ask, a hand-off and its doorbell stay instant (D540).
-    if (k.spec && opt.by !== "file" && (Object.keys(c0) as (keyof KeepChange)[]).some((key) => c0[key] !== undefined && !STATE_KEYS.has(key)))
+    // D-PENDING (design/auto-as-code.md §4.1, amending D829): a rule of an Auto bound to a file may
+    // change in Ducter when the keeper's own person makes it (the page, or a turn answering their own
+    // message). Any other hand still gets D829's answer: the rule lives in the file. A gesture (pause,
+    // resume, look now, stop), this round's ask, a hand-off and its doorbell stay instant (D540).
+    const ruleChange = (Object.keys(c0) as (keyof KeepChange)[]).some((key) => c0[key] !== undefined && !STATE_KEYS.has(key));
+    if (k.spec && opt.by !== "file" && ruleChange && !(opt.by === "you" || (opt.by === "partner" && opt.personSaid === true)))
       return { ok: false, error: `This rule lives in its file, ${k.spec.repo}/${k.spec.path}: it changes there, by a pull request.`, file: k.spec };
     // D598: a piece of work handed to it: mail at its address on this home, never an edit of its rules.
     if (c0.hand !== undefined) {
@@ -2021,6 +2030,8 @@ export function createKeeps(o: {
     // D533: the change stands among its rounds, said as who made it and what changed (the clock in its own words once set).
     const after = nowOf(byId.get(id)!);
     const shown = edits.map((e) => (e.field === "at" && after.atWords ? { ...e, to: after.atWords } : e));
+    // D-PENDING: a rule change on a bound Auto joins what its pull request carries; an Undo leaves it.
+    if (shown.length && k.spec && opt.by !== "file") notePending(id, shown.map((e) => SPEC_FIELD_OF[e.field]).filter((f): f is KeepSpecField => !!f), opt.undo === true);
     // D593: a long text's change is recorded as what changed in it, never both full texts.
     if (shown.length) log.append({ stream: `keep:${id}`, origin: opt.by === "you" ? "user" : "system", kind: "keep_edit", body: { keepId: id, by: opt.by ?? "partner", edits: shown.map(cutEdit), ...(opt.undo ? { undo: true } : {}), ...(opt.by === "file" ? { file: { ...(opt.commit ? { commit: opt.commit } : {}) } } : {}) }, ...(k.persona ? { persona: k.persona } : {}) } as never);
     if (c.act) {
@@ -2052,7 +2063,7 @@ export function createKeeps(o: {
       for (const tail of [k.speaks ? fill(w.speaksLine, { speaks: k.speaks }) : "", k.until ? fill(w.untilLine, { until: k.until }) : ""]) if (tail && own.endsWith(tail)) own = own.slice(0, -tail.length).trim();
     }
     const said = own && !k.said.includes(own) ? `${k.said.trim()}\n\n${own}` : k.said.trim();
-    const s: KeepSpec = { title: k.title, run: k.run, said: [...said].slice(0, KEEP_SAID_MAX).join("") };
+    const s: KeepSpec = { ...(k.spec?.version === "keep/1" ? { version: "keep/1" as const } : {}), title: k.title, run: k.run, said: [...said].slice(0, KEEP_SAID_MAX).join("") };
     if (k.spec?.keeper) s.keeper = k.spec.keeper;
     if (f.kind === "loop") {
       if (n.every && !o.loops.get(f.taskId)?.look) s.every = n.every;
@@ -2087,6 +2098,32 @@ export function createKeeps(o: {
     put({ ...k, spec: b });
     o.onChange?.();
     return byId.get(id);
+  }
+
+  /** D-PENDING: a page field's name in the file (`cap` is the file's `a-day`). */
+  const SPEC_FIELD_OF: Partial<Record<KeepField, KeepSpecField>> = { title: "title", said: "said", every: "every", at: "at", until: "until", speaks: "speaks", limits: "limits", cap: "a-day", where: "where", agent: "agent", address: "address" };
+
+  /** D-PENDING: a rule changed in Ducter joins (or an Undo leaves) the fields its pull request carries. */
+  function notePending(id: string, fields: KeepSpecField[], undo: boolean) {
+    const k = byId.get(id);
+    const b = k?.spec;
+    if (!k || !b || !fields.length) return;
+    const cur = b.pending;
+    const at = iso(clock.now());
+    if (undo) {
+      if (!cur) return;
+      const left = cur.fields.filter((f) => !fields.includes(f));
+      if (left.length) put({ ...k, spec: { ...b, pending: { ...cur, fields: left, at } } });
+      else if (cur.pr) put({ ...k, spec: { ...b, pending: { ...cur, fields: [], at } } });
+      else put({ ...k, spec: { ...b, pending: undefined } });
+      return;
+    }
+    const next = [...new Set([...(cur?.fields ?? []), ...fields])];
+    // A pull request already open keeps carrying its fields; a foreign head or a kept-after-close
+    // change starts a new one (never touching a commit Ducter didn't make, never re-opening a kept ask).
+    const keepsPr = !!cur && cur.state === "open" && !!cur.pr;
+    const pending: AutoPending = { fields: next, branch: autoBranch(autoStem(b.path)), state: keepsPr ? "open" : "none", at, ...(keepsPr ? { pr: cur!.pr } : {}), ...(keepsPr && cur!.head ? { head: cur!.head } : {}) };
+    put({ ...k, spec: { ...b, pending } });
   }
 
   /** One line among its rounds about its file: bound to it, or the file was deleted. */
@@ -2251,9 +2288,10 @@ export function createKeeps(o: {
       return {
         ...s,
         said: k.said,
-        // D829: a Keep bound to a file changes there; its page shows the rules and where they live.
-        editable: k.spec ? [] : editableOf(k),
-        ...(k.spec ? { spec: { repo: k.spec.repo, path: k.spec.path, ...(k.spec.commit ? { commit: shortSha(k.spec.commit) } : {}), url: specUrl(k.spec), ...(k.spec.wait ? { waits: "go" as const } : k.spec.broken ? { waits: "broken" as const } : {}) } } : {}),
+        // D-PENDING: a bound Auto is editable here again; the page shows the rules, where they
+        // live, and how it stands against the file (§5.5).
+        editable: editableOf(k),
+        ...(k.spec ? { spec: { repo: k.spec.repo, path: k.spec.path, ...(k.spec.commit ? { commit: shortSha(k.spec.commit) } : {}), url: specUrl(k.spec), ...(k.spec.wait ? { waits: "go" as const } : k.spec.broken ? { waits: "broken" as const } : {}), standing: standingOf(k.spec) } } : {}),
         ...(n.at ? { at: n.at } : {}),
         ...(n.cap !== undefined ? { cap: n.cap } : {}),
         ...(n.device ? { device: n.device } : {}),
@@ -2371,7 +2409,7 @@ export function registerKeepTools(
   mcp.register(
     "partner",
     "keep_list",
-    "What Ducter looks after for the user (照看): reviews every 45 min, routines, watches, helpers other agents hand work to. Always call it for \"这个循环怎么样了\", \"is my review loop still running?\" (never answer from memory). Each has say: its ready line in the user's language; reply with that line word for word.",
+    "The user's Autos (what Ducter keeps doing for them; they see them under Auto and call each by its own name, never \"Keep\"): reviews every 45 min, routines, watches, helpers other agents hand work to. Always call it for \"这个循环怎么样了\", \"is my review loop still running?\" (never answer from memory). Each has say: its ready line in the user's language; reply with that line word for word.",
     { type: "object", properties: {} },
     async () => {
       // D631 (#243): only the caller's own Keeps.
@@ -2402,7 +2440,7 @@ export function registerKeepTools(
   mcp.register(
     "partner",
     "keep_change",
-    "One Keep's settings, named by its id in [keeps] or keep_list, or its task's id: stop, pause or change one thing Ducter looks after (a loop in rounds, a routine, a watch, a helper), on their word; never by task_send to its task, never rule_save. action stop is an END, never a pause: \"别跑了\", \"别看了\", \"不用跟了\" all stop it for good (its card reads ended, its rounds stop); pause (until ISO, else until resumed) is only when they say 先停一下 / pause, and resume, look_now, every (minutes: \"改成每小时\" → 60); or set speaks / title in their words, cap (a helper's pieces a day), computer and agent (a [devices] name, an agent, or \"auto\"; \"以后让 Codex 来做\" is agent), address (a helper's name in Bridge). Their words, how long they hold: this round only (\"这轮先审 #551\") is next_round (look_now starts it now); from now on (\"以后只发 /lgtm\") is also; an end Ducter can test (\"盯到 #10932 合并\" → a PR that merges) is until, which stops it for good: never a rule (\"绝不手动合并\") and never a one-round ask. A piece of work for a helper (an issue to triage, mail to answer, a PR to watch) is hand: one of its tasks takes it. A doorbell (\"给这个看守一个 webhook\") is doorbell true: a secret URL a CI or a script rings to wake a round now; false turns it off. Never say the URL in chat: it is on its page. Then one line.",
+    "One Auto's settings, named by its id in [keeps] or keep_list, or its task's id: stop, pause or change one thing Ducter looks after (a loop in rounds, a routine, a watch, a helper), on their word; never by task_send to its task, never rule_save. action stop is an END, never a pause: \"别跑了\", \"别看了\", \"不用跟了\" all stop it for good (its card reads ended, its rounds stop); pause (until ISO, else until resumed) is only when they say 先停一下 / pause, and resume, look_now, every (minutes: \"改成每小时\" → 60); or set speaks / title in their words, cap (a helper's pieces a day), computer and agent (a [devices] name, an agent, or \"auto\"; \"以后让 Codex 来做\" is agent), address (a helper's name in Bridge). Their words, how long they hold: this round only (\"这轮先审 #551\") is next_round (look_now starts it now); from now on (\"以后只发 /lgtm\") is also; an end Ducter can test (\"盯到 #10932 合并\" → a PR that merges) is until, which stops it for good: never a rule (\"绝不手动合并\") and never a one-round ask. A piece of work for a helper (an issue to triage, mail to answer, a PR to watch) is hand: one of its tasks takes it. A doorbell (\"给这个看守一个 webhook\") is doorbell true: a secret URL a CI or a script rings to wake a round now; false turns it off. Never say the URL in chat: it is on its page. An Auto whose rules live in a repository file changes at once too, when the user said it; Ducter opens the pull request. Then one line.",
     {
       type: "object",
       properties: {
@@ -2424,7 +2462,7 @@ export function registerKeepTools(
       },
       required: ["id"],
     },
-    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; doorbell?: boolean }) => {
+    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; doorbell?: boolean }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
       const me = persona();
       const k = find(String(a.id ?? ""));
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
@@ -2456,8 +2494,8 @@ export function registerKeepTools(
         ...(typeof a.agent === "string" ? { agent: a.agent } : {}),
         ...(typeof a.address === "string" ? { address: a.address } : {}),
         ...(bell ? { bell } : {}),
-      }, { by: "partner" });
-      // D829 (research/266): a rule of a Keep bound to a file changes in the file, reviewed, never here.
+      }, { by: "partner", personSaid: ctx?.personSaid === true });
+      // D829 (research/266): a rule of an Auto bound to a file changes in the file, reviewed, never here.
       if (!r.ok && r.file)
         return {
           ok: false,
@@ -2475,6 +2513,19 @@ export function registerKeepTools(
       if (ask) {
         const starts = action === "look_now" || !r.keep.next ? "now" : s?.nextAt ? `at its next round (${s.nextAt})` : "at its next round";
         return { ok: true, life: r.keep.life, roundAsk: ask, starts, nextRound: r.keep.next ? "kept: that round's wake carries it first" : "told: the round under way has it now", tell: `Say in one line that it takes this ask first, ${starts}: name what it will do (the PR, the item), not the schedule.` };
+      }
+      // D-PENDING §4.1: on a bound Auto the keeper's own words already run; the pull request carries
+      // them to the file. This is the model's one line, not a description.
+      if (k.spec && r.edits.length && r.keep.spec) {
+        const pr = r.keep.spec.pending?.pr;
+        return {
+          ok: true,
+          life: r.keep.life,
+          ...(s?.nextAt ? { nextAt: s.nextAt } : {}),
+          changed: r.edits,
+          ...(pr ? { pr } : {}),
+          tell: `Say in one line that it is changed now, and that a pull request in ${k.spec.repo} puts it in the file once it merges (name it #n when the result has pr). Never paste the file or the diff.`,
+        };
       }
       return { ok: true, life: r.keep.life, ...(s?.nextAt ? { nextAt: s.nextAt } : {}), ...(r.edits.length ? { changed: r.edits } : {}), say: keeps.say(k.keepId) };
     },
