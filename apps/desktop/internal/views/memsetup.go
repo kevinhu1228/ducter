@@ -220,7 +220,7 @@ func memStepSignin(m *protocol.MemView, b *protocol.BridgeView, home, why string
 	}
 	switch b.State {
 	case "sign_in":
-		s.Title, s.Line, s.Act, s.Label = mw("mem.step.signin"), mwp("bridge.mem.signin", home), "sign_in", "bridge.mem.signin.go"
+		s.Title, s.Line, s.Act, s.Label = mw("mem.step.signin"), mwp("bridge.mem.signin"), "sign_in", "bridge.mem.signin.go"
 		switch b.SignIn {
 		case "used":
 			s.Why = mwp("bridge.mem.signin.used")
@@ -673,7 +673,7 @@ func (a *App) memSetupAct(c *ui.Context, s setupStepView) {
 		a.memSignInRow(c, b, label, home)
 		if s.Account {
 			// D554: a fresh user learns here that this needs a Nowledge Mem account.
-			a.note(c, a.L.T("mem.step.account", home))
+			a.note(c, a.L.T("mem.step.account.none"))
 			if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), a.L.T("mem.step.account.go")) {
 				a.openLink(memSite)
 			}

@@ -64,7 +64,7 @@ function SignIn({ s, b }: { s: Step; b: BridgeView | undefined }) {
       </span>
       {s.account && (
         <>
-          <small>{t("mem.step.account", home)}</small>
+          <small>{t("mem.step.account.none")}</small>
           <LinkBtn kind="text" size="sm" href={MEM_SITE} label={t("mem.step.account.go")} />
         </>
       )}

@@ -495,7 +495,7 @@ function MemRules() {
   return (
     <section class="set mem-sec">
       <h3>{t("mem.rules.title")}</h3>
-      <Group class="mem-g" label={t("mem.rules.title")}>
+      <Group class="mem-g bare" label={t("mem.rules.title")}>
         {rules.map((r) =>
           asking === r.id ? (
             <GConfirm key={r.id} ask={t("mem.rules.off.ask", r.title)} keep={t("mem.forget.keep")} go={t("mem.rules.off")} about={r.title} onKeep={() => setAsking("")} onGo={() => (setAsking(""), A.memSettle(r.id, "not"), say("mem-rules", t("said.mem.rules.off", r.title)))} />
@@ -591,7 +591,8 @@ function MemUpdateRow({ u, b }: { u: MemUpdate; b: BridgeView }) {
   } else {
     title = u.newer ? t("mem.update.newer", u.newer) : t("mem.update.newer.any");
     line = u.kind === "app" ? t("mem.update.app.body", home) : u.version ? t("mem.update.newer.body", home, u.version) : t("mem.update.newer.body.any");
-    if (u.kind === "newer") go = <Btn kind="primary" size="sm" label={retry(t("bridge.mem.update.go"))} about={home} onClick={() => A.installBridgeMem()} />;
+    // mem-pane: a newer version is a choice, not a fix: secondary, as an agent plugin's 更新 beside it.
+    if (u.kind === "newer") go = <Btn kind="secondary" size="sm" label={retry(t("bridge.mem.update.go"))} about={home} onClick={() => A.installBridgeMem()} />;
   }
   return (
     <>
@@ -653,6 +654,8 @@ function MemLink({ b }: { b: BridgeView | undefined }) {
         <>
           {/* D773: the update the page's head names, first in the group, right under it. */}
           {lead && <MemPluginRows />}
+          {/* mem-pane: Mem's own update sits with the other things to do, before the facts (it sat under eight rows). */}
+          {row && b && <MemUpdateRow u={row} b={b} />}
           <MemPluginOffer />
           {!stepsShown && where && <GRow title={t("mem.app.kept.title")} line={where} />}
           {!stepsShown && mem?.keptUnder && <GRow title={t("mem.app.name.title")} line={t("mem.app.name.line", mem.keptUnder)} />}
@@ -674,7 +677,6 @@ function MemLink({ b }: { b: BridgeView | undefined }) {
             </GRow>
           )}
           {/* D664: an update Mem needs before it works is the setup's first step, not a row here. */}
-          {row && b && <MemUpdateRow u={row} b={b} />}
           {/* D466: an agent's Nowledge Mem with a newer version out, or in more than once: one row each, asked in place. */}
           {!lead && <MemPluginRows />}
           {more && b && (
@@ -988,6 +990,8 @@ export function peersSay(): string {
   if (both.length) return t("say.peers.both", tools(both));
   if (to.length) return t("say.peers.to", tools(to));
   if (talk.length) return t("say.peers.talk", tools(talk));
+  // mem-pane: none of them read yet: say so, never that they all need the plugin.
+  if (notYet.length && notYet.every((r) => standing(r) === "unknown")) return t("say.peers.unknown");
   if (notYet.length) return t("say.peers.notyet");
   return t("say.peers");
 }

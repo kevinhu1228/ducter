@@ -1532,7 +1532,8 @@ group (web `MemSetup` in `mem-setup.tsx`, Mac `memSetup` in `views/memsetup.go`)
   sign-in field in place, Check again, Connect, or, D705 #284, the places as a choice); every step
   after it is muted and claims nothing.
 - **The sign-in step goes to Mem and comes back (D816, research/258 item 4).** Its line says where in
-  Mem the link is made (**在它的 Connectors 里选 Any AI agent，点「生成连接链接并复制提示」，再回到这里登录。**).
+  Mem the link is made (**在 Nowledge Mem 的 Connectors 里选 Any AI agent，点「生成连接链接并复制提示」，再回到这里贴上。**;
+  that Mem is on the home is step 1's line, never said again here).
   Its first action, a secondary button, is **去 Nowledge Mem 拿连接链接 / Get a connect link from Nowledge Mem**.
   It opens Mem's own page for where Mem is: Cloud's Connectors, the person's server's `/app`, or the app on
   the home (`bridge.md` "Signing in without pasting"). The field and **登录** follow. On the Mac only, when the
@@ -2392,3 +2393,36 @@ Ducter's own browser): one block, all shared controls, one left edge, a hairline
 Shots: `.shots/d840/{web,mac}` — zh and en, light and dark, web 390 and 1180, Mac 1000 and 1400:
 direct, through a proxy with the recommended scope, all sites, saved, each refusal, the
 next-time line, the Mac's one line, and Passwords & cards' Exit passwords with one row and empty.
+
+## Memory and Agent messaging, one more pass (mem-pane, 2026-12-05)
+
+Every state a person meets, walked on the web at 390 and 1180 and the Mac at 1000 and 1400, zh and en,
+light and dark (`apps/web/shot-mem-pane.ts`, `TestMemStateShots` with `DUCTER_SHOTS_WIDTHS`,
+`DUCTER_SHOTS_TABS`, `DUCTER_SHOTS_SCALE`; `.shots/mem-pane/{before,after}`). No new object or name.
+
+- **Install says its button's word:** the step's line said 点「装上」 beside **安装**; now 点「安装」.
+- **The sign-in step said it three times:** its line opened with Mem being on the home (step 1's line)
+  and then 还要登录 (the step's title), and under the field **这一步要一个 Nowledge Mem 账号（在 {home}
+  上登录）** a third time. Now the line is only where in Mem the link is made; under the field **还没有
+  Nowledge Mem 账号？ / No Nowledge Mem account yet?** with **去注册 Nowledge Mem**. A step still waiting
+  its turn keeps **这一步要一个 Nowledge Mem 账号（在 {home} 上登录）**.
+- **Mem's own update sits with the things to do:** **Nowledge Mem 有新版本 {v}** stood under eight rows,
+  after the facts and the switches, with a primary **更新** while an agent plugin's **更新** near the top
+  was secondary. It now follows the plugin rows the head names (D773), before 记在哪儿; a newer version
+  is a choice, so its **更新** is secondary like theirs. **Needed** (Mem too old to work) keeps primary.
+- **One right edge:** a row's and a group head's trailing quiet action (**查看 ›**, **每一步 ›**, **停用**)
+  stood 10px in from where the switches, the dates and the foot's **详情 ›** end (web; D618's end-pad,
+  extended from the foot to rows and heads). The Mac already ended them there.
+- **Rules on the text edge:** **你的 AI 都照着做的** has nothing to draw, yet its rows and foot sat beside
+  an empty tile column; now bare like the memory list (D589 #3), on both (Mac `settings.bareCol`).
+- **Agent messaging doesn't claim what it hasn't seen:** with every agent's plugin still unread (each row
+  **还不知道它有没有安装 Nowledge Mem 插件**) the head said they all had to install it first. Now
+  **你的 agent 装没装 Nowledge Mem 插件，我还没看到；看到了就写在下面。** Once a row is read, the head is
+  D470's as before. **say.peers.next** reads **你下次打开它** (whose next session), as its row does.
+- **A long step button stays in the step** (web): **Get a connect link from Nowledge Mem** at 390 ran
+  past the field's edge; it now wraps inside it.
+
+Left, noted: a reply that didn't go (**发送失败**) has no way to send again from Agent messaging; the
+Mac's remembered rows carry a chevron the web's don't; on a phone, rows without art drop the tile
+column while plugin rows keep theirs (two text edges in Mem's group at 390).
+

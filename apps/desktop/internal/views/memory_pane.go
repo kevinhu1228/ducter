@@ -683,6 +683,11 @@ func (a *App) memLink(c *ui.Context, b *protocol.BridgeView) {
 		if lead {
 			a.memPluginRows(c) // D773: the update the head names, first in the group
 		}
+		// mem-pane: Mem's own update sits with the other things to do, before the facts (it sat under
+		// eight rows). D664: an update Mem needs before it works is the setup's first step, not a row here.
+		if u := memUpdateRowOf(b); u != nil {
+			a.memUpdateRow(c, u, b)
+		}
 		a.memPluginOffer(c)
 		if w := a.memWhere(b); w != "" && !stepsShown {
 			a.tileRow(c, "mem-where", nil, a.L.T("mem.app.kept.title"), w, nil)
@@ -718,10 +723,6 @@ func (a *App) memLink(c *ui.Context, b *protocol.BridgeView) {
 					}
 				})
 			}
-		}
-		// D664: an update Mem needs before it works is the setup's first step, not a row here.
-		if u := memUpdateRowOf(b); u != nil {
-			a.memUpdateRow(c, u, b)
 		}
 		// D466: an agent's Nowledge Mem with a newer version out, or in more
 		// than once: one row each, asked in place (memplugin.go).
@@ -928,7 +929,8 @@ func (a *App) memUpdateRow(c *ui.Context, u *memUpd, b *protocol.BridgeView) {
 			line = a.L.T("mem.update.newer.body.any")
 		}
 		if u.Kind == "newer" {
-			control = tap(retry(a.L.T("bridge.mem.update.go")), btnPrimary)
+			// mem-pane: a newer version is a choice, not a fix: secondary, as an agent plugin's 更新 beside it.
+			control = tap(retry(a.L.T("bridge.mem.update.go")), btnSecondary)
 		}
 	}
 	if u.Detail != "" {
