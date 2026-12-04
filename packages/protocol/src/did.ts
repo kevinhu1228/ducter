@@ -51,10 +51,12 @@ export interface DidWho {
  * its own folder).
  */
 export interface DidGo {
-  /** D413: said = under a standing permission the person said (不用问我的), with their words. */
-  by: "you" | "default" | "before" | "said" | "paid"; // paid (D436): the person paid it themselves and said so at `at`
+  /** D413: said = under a standing permission the person said (不用问我的), with their words.
+   *  words (D832, research/271 §4.1): the person said what to send and to whom in this turn,
+   *  so those words were the Go for one send; `words` is their quote. */
+  by: "you" | "default" | "before" | "said" | "paid" | "words"; // paid (D436): the person paid it themselves and said so at `at`
   at?: string;
-  /** said: the person's own words that allowed it. */
+  /** said: the person's own words that allowed it. words: the quote they grounded the send on. */
   words?: string;
   /** D774 (#353): said, but the go was a tap on Always do this: `words` is the button's label (你点过「…」). */
   tapped?: true;
@@ -80,6 +82,10 @@ export interface DidItem {
   /** The action itself as it was said then (the card's sentence, a message's start, an event's
    *  title), at most DID_LINE characters. Never a secret, never a read's content. */
   line?: string;
+  /** D832 (research/271 §4.1): a send in the person's own words: the whole text that went
+   *  out, unclipped, so they can see what the partner made of their words and correct it. Only
+   *  for that kind; `line` keeps its 140-character start. */
+  text?: string;
   /** filled, detail: which of the person's details went (D443): clients name it in their own
    *  language (电话, not the store's "Phone"); `line` keeps the store's words for older clients. */
   detail?: import("./saved.ts").DetailKey;
@@ -144,3 +150,11 @@ export type DidServerFrame = {
 
 /** The kinds that reach outside: what "nothing sent or paid" means. */
 export const DID_OUTWARD: readonly DidKind[] = ["sent", "paid", "called"];
+
+/**
+ * D832 (research/271 §4.1): a recipient of a send in the person's own words as it is shown:
+ * the name their words used first when code traced one (王先生 <wang@…>), else the address alone.
+ */
+export function wordsRecipient(r: { address: string; name?: string }): string {
+  return r.name ? `${r.name} <${r.address}>` : r.address;
+}

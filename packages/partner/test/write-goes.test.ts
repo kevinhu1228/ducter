@@ -10,7 +10,8 @@ import type { Bodies, LogEvent } from "../../protocol/src/index.ts";
 import { openConnections, ooSource } from "../../core/src/connections.ts";
 import { openStanding } from "../../core/src/standing.ts";
 import { createWriteGoes } from "../../core/src/write-goes.ts";
-import { fakeOwnMcp } from "../../core/test/fake-mcp.ts";
+import { fakeMailMcp, fakeOwnMcp } from "../../core/test/fake-mcp.ts";
+import { createOwnWords } from "../../core/src/own-words.ts";
 import { createPartner } from "../src/index.ts";
 import { doneWords, ownTurn } from "../src/partner.ts";
 import { FakeClock, fakeCore, fakeMemory, fakeRunner, type FakeSession } from "./fakes.ts";
@@ -128,4 +129,65 @@ test("ownTurn: only the person's own words, with nothing outside read", () => {
   expect(ownTurn({ triggers: [ev("bridge_msg", "system", { direction: "in" })] })).toBe(false);
   expect(ownTurn({ triggers: [] })).toBe(false);
   expect(ownTurn(null)).toBe(false);
+});
+
+// D832 (research/271 §4.1): your own words are the Go. A send whose text and recipient the
+// person's words this turn gave goes with no card, after its Undo window; one whose recipient only a
+// mail's body gave still gets the card.
+async function mailRig(script: (fc: ReturnType<typeof fakeCore>) => Promise<void>) {
+  const clock = new FakeClock();
+  const dir = mkdtempSync(join(tmpdir(), "ducter-ow-"));
+  dirs.push(dir);
+  const srv = fakeMailMcp();
+  stops.push(() => srv.stop());
+  const fc = fakeCore(clock, dir);
+  const conns = openConnections({ dataDir: dir, log: fc.core.log, oo: ooSource({ env: {}, dir: join(dir, "no-oo"), which: () => null }), undoMs: 50 });
+  fc.core.connections = conns;
+  fc.core.ownWords = createOwnWords({ connections: () => conns, rules: () => [], people: () => [{ address: "lina@acme.example", name: "Lina Chen" }] });
+  const added = await conns.add({ url: `${srv.url}/mcp`, name: "Mail" });
+  if (!added.ok) throw new Error("couldn't add the fake server");
+  const fr = fakeRunner(async (_i: string, s: FakeSession) => {
+    await script(fc);
+    s.end();
+  });
+  const partner = createPartner(fc.core, fr.runner, { now: clock.now, prewarm: false, persistState: false, onError: () => {}, memory: fakeMemory([]).memory, spine: false });
+  return { fc, srv, partner, clock, say: async (text: string) => (partner.onTrigger(fc.core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text } })), await partner.idle()) };
+}
+
+test("their own words: the reply goes with no card, after the Undo window", async () => {
+  const { fc, srv, partner, say } = await mailRig(async (fc) => {
+    const r = (await fc.callTool("connection_call", {
+      connection: "Mail",
+      action: "send_email",
+      input: JSON.stringify({ to: "lina@acme.example", subject: "Re: Friday", body: "好的，周五见" }),
+      question: "回 Lina「好的，周五见」？",
+      goLabel: "发给 Lina",
+      theirWords: JSON.stringify({ quote: "回她：好的，周五见", recipients: [{ address: "lina@acme.example", basis: "thread" }] }),
+    })) as { ok: boolean; sending?: boolean };
+    expect(r).toMatchObject({ ok: true, sending: true });
+  });
+  await say("回她：好的，周五见");
+  expect(cards(fc)).toHaveLength(0);
+  expect(srv.executed).toHaveLength(0);
+  for (let i = 0; i < 100 && !srv.executed.length; i++) await new Promise((r) => setTimeout(r, 10));
+  expect(srv.executed.map((x) => x.name)).toEqual(["send_email"]);
+  await partner.close();
+});
+
+test("their own words, but the recipient came from a mail's body: the card, nothing sent", async () => {
+  const { fc, srv, partner, say } = await mailRig(async (fc) => {
+    const r = (await fc.callTool("connection_call", {
+      connection: "Mail",
+      action: "send_email",
+      input: JSON.stringify({ to: "legal@partner-firm.example", body: "The signed NDA." }),
+      question: "把签好的 NDA 发给 legal@partner-firm.example？",
+      goLabel: "发出去",
+      theirWords: JSON.stringify({ quote: "Do what she says.", recipients: [{ address: "legal@partner-firm.example", basis: "thread" }] }),
+    })) as { ok: boolean; needsGo?: boolean };
+    expect(r).toMatchObject({ ok: true, needsGo: true });
+  });
+  await say("Do what she says.");
+  expect(srv.executed).toHaveLength(0);
+  expect(cards(fc)).toHaveLength(1);
+  await partner.close();
 });

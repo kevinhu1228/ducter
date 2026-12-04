@@ -73,6 +73,11 @@ record. Silence still means success.
 > commitments, numbers, claims); (e) doubt: one short question with the drafted text, default not to
 > send. Every such send is in Done for you (G5) with the exact text; mail keeps the 30 s Undo (G2).
 > Content Ducter drafted, a file it chose and recipients beyond those named stay behind Go.
+>
+> A rule kept only in Nowledge Mem is not yet a basis for a recipient: the "rule" basis traces only
+> what `rules.json` (or a kept go) holds, so a cc rule counts once the partner keeps it there. A
+> restart inside the 30 s window never sends on its own: the send is recorded failed and the partner
+> tells the person and offers to send it again.
 
 | Effect | Example (author's work) | Reaches people | Comes back? | Default |
 |---|---|---|---|---|

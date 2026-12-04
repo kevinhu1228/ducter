@@ -62,13 +62,15 @@ type DidUndo struct {
 
 // DidItem is one outward action.
 type DidItem struct {
-	ID     string    `json:"id"`
-	Kind   string    `json:"kind"`
-	Sub    string    `json:"sub"`
-	At     string    `json:"at"`
-	To     string    `json:"to,omitempty"`
-	Via    string    `json:"via,omitempty"`
-	Line   string    `json:"line,omitempty"`
+	ID   string `json:"id"`
+	Kind string `json:"kind"`
+	Sub  string `json:"sub"`
+	At   string `json:"at"`
+	To   string `json:"to,omitempty"`
+	Via  string `json:"via,omitempty"`
+	Line string `json:"line,omitempty"`
+	// Text (D832, research/271 §4.1): a send in the person's own words: the whole text that went.
+	Text   string    `json:"text,omitempty"`
 	Detail string    `json:"detail,omitempty"` // D443: filled detail's key (name, phone, …), named by the client
 	Cal    string    `json:"cal,omitempty"`    // create | move | respond | cancel
 	Amount string    `json:"amount,omitempty"`

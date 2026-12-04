@@ -30,7 +30,7 @@ import { AliveLine } from "./alive.tsx";
 import { aliveFace, aliveMotion, aliveSub, aliveWords } from "@ducter/protocol/src/alive.ts";
 import { A, candKey, effortWord, HANDHELD, placeKey, type SettingsPage, type Wear } from "./app.ts";
 import { FirstMeetLine } from "./first-meet.tsx";
-import { HARNESSES, isHarnessId, ownAgentSelf, splitRefs, TRY_LIVE, type HeldMsg } from "@ducter/protocol";
+import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE, wordsRecipient, type HeldMsg } from "@ducter/protocol";
 import type { PingGroup } from "./store.ts";
 import { keyHint } from "./keys-label.ts";
 import { closingWords, computerApart, computerOf, computers, computerState, manyComputers, whereAsk, watchesBrowser, whereCandReason } from "./where.ts";
@@ -1979,7 +1979,34 @@ function EntryBody({ e, chipOwner, livingItems, join, prevUser, nextIsQuestion }
       </>
     );
   }
+  if (e.words) return <WordsLine c={e.words} />;
   return null;
+}
+
+/**
+ * D832 (research/271 §4.1): a send the person's own words allowed: one quiet line in D403's
+ * words, 「%s 秒后发出」 with 撤回 / Undo inside the window, then 已发给 … or 撤回了. A failed one
+ * says nothing here: it wakes the partner, which says so.
+ */
+function WordsLine({ c }: { c: Bodies["connection_call"] }) {
+  const now = A.S.wordsSends.get(c.callId);
+  const [, tick] = useState(0);
+  const until = now ? Date.parse(now.at) + SEND_UNDO_MS : 0;
+  const sending = now?.state === "sending" && until > Date.now();
+  useEffect(() => {
+    if (!sending) return;
+    const h = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(h);
+  }, [sending]);
+  const to = (c.words?.recipients ?? []).map(wordsRecipient).join(", ");
+  if (now?.state === "failed") return null;
+  const undone = now?.state === "denied";
+  return (
+    <div class="peerline" role="status" aria-live="polite">
+      <span>{undone ? t("did.undone") : sending ? t("draft.sending", Math.max(0, Math.ceil((until - Date.now()) / 1000))) : t("draft.sent", to)}</span>
+      {sending && <Btn kind="text" size="sm" label={t("draft.undo")} about={to} onClick={() => A.send({ t: "words_undo", callId: c.callId })} />}
+    </div>
+  );
 }
 
 /** D321: the first time another agent reaches the partner: who, how, and where the answers go. Shown once, by place. */

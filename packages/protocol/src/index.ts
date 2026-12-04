@@ -1192,7 +1192,9 @@ export interface Bodies {
     connection: string; // its name, for display
     action: string; // an OpenConnector action id (gmail.search_threads) or an MCP tool name
     op: "read" | "write";
-    state: "done" | "failed" | "denied" | "needs_go" | "held";
+    // sending (D832, research/271 §4.1): a send the person's own words allowed, waiting its
+    // SEND_UNDO_MS window (words set); then done or failed as any write, or denied when undone.
+    state: "done" | "failed" | "denied" | "needs_go" | "held" | "sending";
     taskId?: string;
     decisionId?: string;
     input?: unknown; // writes only: what Go runs
@@ -1215,6 +1217,13 @@ export interface Bodies {
     what?: string;
     /** D774 (#353): a write done without asking whose service names its inverse: that action (same input). */
     inverse?: string;
+    /**
+     * D832 (research/271 §4.1): a send the person's own words in this turn allowed (no card):
+     * their quote, each recipient with the basis code checked it by, and the exact text that goes
+     * out. On the sending record and its outcome; Done for you shows the quote as the Go and the
+     * text whole (DidItem.text), with 撤回 / Undo inside the SEND_UNDO_MS window.
+     */
+    words?: { quote: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule"; /** named: the name the person's words used for them, as their contact says it. */ name?: string }[]; text: string };
   };
   // D189/D193: one snapshot of a phone call per change (core/src/phone.ts); the latest per callId
   // wins. On the channel, origin "system". Ended states wake the partner, which says the outcome once.
@@ -2236,6 +2245,9 @@ export type ClientFrame =
   | { t: "find_react"; findId: string; reaction: "useful" | "mute" }
   // D403: 撤回 / Undo on a drafted reply inside its window: nothing is sent, the card asks again.
   | { t: "find_undo"; findId: string }
+  // D832 (research/271 §4.1): 撤回 / Undo on a send the person's own words allowed, inside
+  // its SEND_UNDO_MS window: nothing is sent, Done for you says 撤回了 / Undone. A no-op after.
+  | { t: "words_undo"; callId: string }
   // D464: the person opened 怎么知道的 under a find, or 还有几条 (the finds it brought into view).
   | { t: "find_open"; findIds: string[]; what: import("./proactive.ts").FindOpenWhat }
   | { t: "proactive_answer"; noteId: string; ask: ProactiveYesNo; yes: boolean }

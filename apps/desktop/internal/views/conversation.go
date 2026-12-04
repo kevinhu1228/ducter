@@ -862,6 +862,8 @@ func (a *App) entry(c *ui.Context, e *store.Entry) {
 		if d := a.S.Decisions[e.Decision.DecisionID]; d != nil {
 			a.ask(c, d, "")
 		}
+	case e.Words != nil:
+		a.wordsLine(c, e.Words)
 	case e.Peer != nil:
 		// research/244 §5.2: Ducter's own partner/task/helper traffic is not conversation.
 		if !peerInConversation(e.Peer) {

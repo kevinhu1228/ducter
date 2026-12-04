@@ -47,6 +47,8 @@ export interface Entry {
   asks?: Bodies["asks"];
   /** D653: the living cards of the work that message started, latest per subject. */
   cards?: SubjectCard[];
+  /** D832 (research/271 §4.1): a send the person's own words allowed: its quiet line, Undo inside the window (latest state by callId in wordsSends). */
+  words?: Bodies["connection_call"];
 }
 
 export type DecisionState = Bodies["decision"] & {
@@ -382,6 +384,8 @@ export class Store {
   actionResults: Extract<ServerFrame, { t: "action_result" }>[] = [];
   /** D222: what a Go on a change card ran (the connection_call with its decision id), the latest by seq. */
   calRuns = new Map<string, { state: Bodies["connection_call"]["state"]; link?: string; error?: string; seq: number }>();
+  /** D832 (research/271 §4.1): each send in the person's own words, its latest state, by callId (sending until ts + SEND_UNDO_MS). */
+  wordsSends = new Map<string, { state: Bodies["connection_call"]["state"]; at: string; error?: string; seq: number }>();
   /** D539: what a copy card's Go did: the computers that got the key, and those that didn't (why). */
   keyCopies = new Map<string, Bodies["key_copy"]>();
 
@@ -635,6 +639,15 @@ export class Store {
       const c = ev.body as Bodies["connection_call"];
       const had = c.decisionId ? this.calRuns.get(c.decisionId) : undefined;
       if (c.decisionId && c.op === "write" && (!had || had.seq <= ev.seq)) this.calRuns.set(c.decisionId, { state: c.state, ...(c.link ? { link: c.link } : {}), ...(c.error ? { error: c.error } : {}), seq: ev.seq });
+      // D832 (research/271 §4.1): a send in their own words is one quiet line, from its sending record on.
+      if (c.words && ev.stream === "channel") {
+        const was = this.wordsSends.get(c.callId);
+        if (!was || was.seq <= ev.seq) this.wordsSends.set(c.callId, { state: c.state, at: was?.at ?? ev.ts, ...(c.error ? { error: c.error } : {}), seq: ev.seq });
+        if (this.bySeq.has(ev.seq)) return;
+        if (c.state === "sending" && !was) return void this.add({ ev, firstSeq: ev.seq, revision: 0, words: c });
+        for (const e of this.channel) if (e.words?.callId === c.callId) e.revision++;
+        return void this.bySeq.set(ev.seq, null);
+      }
     }
     if (ev.kind === "key_copy") {
       const b = ev.body as Bodies["key_copy"];

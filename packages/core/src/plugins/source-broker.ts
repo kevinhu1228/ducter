@@ -91,6 +91,17 @@ export function withSources(store: ConnectionsStore, sources: SourcesStore, log:
       if (s) return { ok: false, error: NEVER_WRITES(s.name) };
       return store.runCovered!(key, action, input, account, go, stream);
     },
+    async runWords(key, action, input, account, go, stream) {
+      const s = find(key);
+      if (s) return { ok: false, error: NEVER_WRITES(s.name) };
+      return store.runWords!(key, action, input, account, go, stream);
+    },
+    recoverWords() {
+      return store.recoverWords?.() ?? 0;
+    },
+    undoWords(callId) {
+      return store.undoWords?.(callId) ?? false;
+    },
     setNever(key, action, on) {
       return find(key) ? false : (store.setNever?.(key, action, on) ?? false);
     },

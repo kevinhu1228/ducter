@@ -95,6 +95,8 @@ export function didOwn(it: DidItem): string | undefined {
 
 export function lineOf(it: DidItem): string {
   const app = it.via || t("did.app");
+  // D832 (research/271 §4.1): a send in their words taken back in its window: it never went.
+  if (it.undone && it.text !== undefined) return t(it.sub === "mail" ? "did.never.mail" : "did.never.message", it.to ?? "");
   switch (`${it.kind}.${it.sub}`) {
     case "sent.mail":
     case "sent.agent":
@@ -134,6 +136,7 @@ function goOf(it: DidItem): string {
   // D774 (#353): a go kept by a tap is said as a tap, never as their words.
   if (it.go.by === "said") return t(it.go.tapped ? "did.go.tapped" : "did.go.said", it.go.words ?? "");
   if (it.go.by === "paid") return t("did.go.paid", it.go.at ? clock(it.go.at) : ""); // D436
+  if (it.go.by === "words") return t(it.undone ? "did.go.words.never" : "did.go.words", it.go.words ?? ""); // D832 (research/271 §4.1): not sent, only their words
   return t(`did.go.${it.go.by}`);
 }
 
@@ -173,7 +176,7 @@ function Card({ it }: { it: DidItem }) {
   const undoable = folderUndo || (!!it.undoWrite && !D.undoing.has(it.id));
   const tint = TINT[it.kind];
   return (
-    <div class={`pcard did ${it.kind}`} data-id={it.id}>
+    <div class={`pcard did ${it.kind}${it.undone && it.text !== undefined ? " never" : ""}`} data-id={it.id}>
       <div class="pmain did-main">
         <span class="did-time">{clock(it.at)}</span>
         <span class={`pebble${tint ? ` own tint-${tint}` : " guess"}`} style={{ width: 36, height: 36 }} aria-hidden="true">
@@ -185,6 +188,7 @@ function Card({ it }: { it: DidItem }) {
             {it.amount && <span class="did-amount">{it.amount}</span>}
           </span>
           {didOwn(it) && <span class="pl2 did-what">{didOwn(it)}</span>}
+          {it.text && <span class="did-text">{it.text}</span>}
           <Facts
             class="did-facts"
             items={[
@@ -245,7 +249,8 @@ function EmptyDay({ items }: { items: DidItem[] }) {
 
 function DayHead({ start, items }: { start: number; items: DidItem[] }) {
   const l = dayLabel(start);
-  const n = DID_KINDS.map((k) => [k, items.filter((i) => i.kind === k).length] as const).filter(([, c]) => c > 0);
+  // D832 (research/271 §4.1): a send in their words taken back in its window never went: not counted.
+  const n = DID_KINDS.map((k) => [k, items.filter((i) => i.kind === k && !(i.undone && i.text !== undefined)).length] as const).filter(([, c]) => c > 0);
   return (
     <div class="did-dayhead">
       <h3>

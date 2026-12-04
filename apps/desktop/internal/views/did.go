@@ -390,6 +390,10 @@ func (a *App) didDaySection(c *ui.Context, g didDayGroup, now time.Time) {
 	t := a.T
 	counts := map[string]int{}
 	for _, it := range g.items {
+		// D832 (research/271 §4.1): a send in their words taken back in its window never went.
+		if it.Undone && it.Text != "" {
+			continue
+		}
 		counts[it.Kind]++
 	}
 	outward := counts["sent"] + counts["paid"] + counts["called"]
@@ -467,6 +471,13 @@ func didTint(kind string) string { return didTints[kind] }
 func (a *App) didLine(it *protocol.DidItem) string {
 	l := a.L
 	k, s := it.Kind, it.Sub
+	// D832 (research/271 §4.1): a send in their words taken back in its window never went.
+	if it.Undone && it.Text != "" {
+		if s == "mail" {
+			return l.T("did.never.mail", it.To)
+		}
+		return l.T("did.never.message", it.To)
+	}
 	switch {
 	case k == "changed" && s == "calendar":
 		return l.T("did.l.changed.calendar." + firstNonEmpty(it.Cal, "create"))
@@ -535,6 +546,12 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 			} else {
 				out = append(out, l.T("did.go.said", g.Words))
 			}
+		case "words": // D832 (research/271 §4.1): their own words this turn were the Go
+			if it.Undone { // taken back in its window: not sent, only their words
+				out = append(out, l.T("did.go.words.never", g.Words))
+			} else {
+				out = append(out, l.T("did.go.words", g.Words))
+			}
 		case "paid": // D436: the person paid it themselves at the checkout
 			at := store.ParseTime(g.At)
 			if at.IsZero() {
@@ -587,11 +604,19 @@ func (a *App) didCard(c *ui.Context, it *protocol.DidItem) {
 		Background(t.Surface).Role(ui.RoleGroup).Label(line)
 	card.Shadow(0, 2, 6, -2, t.Ink.Alpha(0.04)).Shadow(0, 2, 0, 0, t.Line)
 	card.Children(func() {
-		a.pastPebbleDraw(c, "art", didTint(it.Kind), pastPebble, drawDidGlyph(it.Kind, it.Sub))
+		tint := didTint(it.Kind)
+		if it.Undone && it.Text != "" { // D832: never went out, the pebble faded to the sunken ground (D374)
+			tint = ""
+		}
+		a.pastPebbleDraw(c, "art", tint, pastPebble, drawDidGlyph(it.Kind, it.Sub))
 		ui.Column(c.Key("main")).Grow(1).Shrink(1).MinWidth(0).Gap(t.S1 + 1).Children(func() {
 			// The line, the amount beside it, the time at the end.
 			ui.Row(c.Key("l1")).Gap(t.S2).AlignItems(ui.Center).MinWidth(0).MinHeight(22).Children(func() {
-				uiText(c, keepWords(autospace(line))).FontSize(t.MD).FontWeight(600).TextColor(t.Ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(line)
+				ink := t.Ink
+				if it.Undone && it.Text != "" { // D832: never went out, faded by colour (D374)
+					ink = t.InkMuted
+				}
+				uiText(c, keepWords(autospace(line))).FontSize(t.MD).FontWeight(600).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(line)
 				if it.Amount != "" {
 					uiText(c.Key("amount"), it.Amount).FontSize(t.SM).FontWeight(700).TextColor(t.Ink).FontFeatures("tnum").
 						Padding(1, t.S2).Radius(t.RadiusXS).Background(t.SurfaceSunken).SingleLine().Shrink(0)
@@ -605,6 +630,11 @@ func (a *App) didCard(c *ui.Context, it *protocol.DidItem) {
 			})
 			if s := strings.TrimSpace(a.didOwn(it)); s != "" {
 				uiText(c.Key("own"), keepWords(autospace(s))).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(leadingFor(s, 1.45)).MaxLines(2).MinWidth(0)
+			}
+			// D832 (research/271 §4.1): a send in their own words: the whole text that went, a quiet block.
+			if s := strings.TrimSpace(it.Text); s != "" {
+				uiText(c.Key("text"), autospace(s)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(leadingFor(s, 1.5)).MinWidth(0).
+					Padding(t.S2, t.S3).Radius(t.RadiusSM).Background(t.SurfaceSunken).Margin(t.S1, 0, 0, 0)
 			}
 			// The facts, then the card's ways on at the row's end.
 			facts := a.didFacts(it)

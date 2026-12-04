@@ -265,3 +265,19 @@ export function fakeStrictMcp(): FakeServer {
     },
   ]);
 }
+
+/**
+ * D832 (research/271 §4.1): a plain mail server for "your own words are the Go": one send
+ * (it reaches people, not destructive), a forward, a payment and a delete (the floor), and one write
+ * that says nothing of itself (destructive by MCP's default).
+ */
+export function fakeMailMcp(): FakeServer {
+  const send = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
+  return serve([
+    { name: "search_email", description: "Search my mail", inputSchema: obj, annotations: { readOnlyHint: true }, run: () => ({ threads: [] }) },
+    { name: "send_email", description: "Send an email", inputSchema: obj, annotations: send, run: (a) => ({ id: "m1", to: a.to }) },
+    { name: "pay_invoice", description: "Pay an invoice", inputSchema: obj, annotations: send, run: () => ({ paid: true }) },
+    { name: "delete_email", description: "Delete an email", inputSchema: obj, annotations: send, run: () => ({ deleted: true }) },
+    { name: "send_raw", description: "Send anything (no hints)", inputSchema: obj, run: () => ({ sent: true }) },
+  ]);
+}

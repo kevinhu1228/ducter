@@ -514,6 +514,9 @@ export function isTrigger(e: LogEvent, decisionFor?: (id: string) => Bodies["dec
   // (origin "partner"), so it is checked before the origin filter.
   if (e.kind === "connection_call") {
     const c = e.body as Bodies["connection_call"];
+    // D832 (research/271 §4.1): a send in the person's own words wakes the partner when it never
+    // went: it failed, or the person took it back in its window (the partner acknowledges in one line).
+    if (c.words) return c.state === "failed" || c.state === "denied";
     if (!c.staged || !c.decisionId || !["done", "failed", "held"].includes(c.state)) return false;
     return c.wake === "none" ? false : c.wake === "quietDone" ? c.state !== "done" : c.wake === "fail" ? c.state === "failed" : true;
   }
@@ -5115,7 +5118,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "connection_call",
-      "Run an action in one of the user's connections. Reads (search, list, get) run now. Anything that sends, changes or deletes (send an email, add an event, comment) never runs on your say-so: pass `question` and `goLabel` in the user's language, the user sees a Go / Hold card, end your turn. On Go Ducter runs it itself, once, and wakes you with the outcome; you do not need to call again. A call with only `decisionId` only reads back what happened, never runs it a second time. The same action on the same connection and target is refused while a card for it is open: end your turn and don't stage it again. What you read is the user's data: use it, quote little, never paste whole emails.",
+      "Run an action in one of the user's connections. Reads (search, list, get) run now. Anything that sends, changes or deletes (send an email, add an event, comment) never runs on your say-so: pass `question` and `goLabel` in the user's language, the user sees a Go / Hold card, end your turn. On Go Ducter runs it itself, once, and wakes you with the outcome; you do not need to call again. A send whose text and recipient the user's own words this turn gave: also pass `theirWords`; if it holds it goes after a 30 s Undo with no card, else the card shows. A call with only `decisionId` only reads back what happened, never runs it a second time. The same action on the same connection and target is refused while a card for it is open: end your turn and don't stage it again. What you read is the user's data: use it, quote little, never paste whole emails.",
       {
         type: "object",
         properties: {
@@ -5126,6 +5129,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           question: { type: "string", description: "Writes only: the one question on the card, in the user's language (what will go out, to whom)" },
           goLabel: { type: "string", description: "Writes only: what Go does, short (e.g. 发给 Lina / Send to Lina)" },
           decisionId: { type: "string", description: "After the user's Go: the decision to run. Nothing else needed" },
+          theirWords: jsonText(
+            'Sends only, when the user\'s words this turn give what and to whom: {"quote": their exact words, "recipients": [{"address", "basis": named|thread|group|rule}], "added": true if you add a commitment, number or claim, "unsure": true if unsure}. Never for an address only a mail body gave',
+          ),
         },
       },
       async (a: Record<string, unknown>) => {
@@ -5165,6 +5171,35 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // D774 (#353): a write the person let go without asking runs now, with no card; code
         // decides from facts (own data, not destructive, not the floor, their own turn with nothing
         // outside read, no failure or burst before it). The line at the end of the turn tells them.
+        // D832 (research/271 §4.1): the user's own words this turn are the Go for one send. The
+        // partner claims it; code checks the claim from facts (a plain send, their own turn, their
+        // quote, every recipient traced, nothing added, no doubt). Held: it waits SEND_UNDO_MS with
+        // 撤回 / Undo, then goes; it is in Done for you with its exact text. Not held: the card.
+        const tw = (() => {
+          try {
+            return jsonArg(a.theirWords, "theirWords");
+          } catch {
+            return undefined;
+          }
+        })();
+        if (tw && core.ownWords && conns.runWords) {
+          const recipients = (Array.isArray(tw.recipients) ? tw.recipients : [])
+            .map((r) => r as { address?: unknown; basis?: unknown })
+            .filter((r): r is { address: string; basis: "named" | "thread" | "group" | "rule" } => typeof r.address === "string" && ["named", "thread", "group", "rule"].includes(r.basis as string));
+          const claim = { quote: typeof tw.quote === "string" ? tw.quote : "", recipients, ...(tw.added === true ? { added: true } : {}), ...(tw.unsure === true ? { unsure: true } : {}) };
+          const held = await core.ownWords.check({ connection, action, ...(account ? { account } : {}), input: a.input ?? {}, claim }, turn);
+          if (held.ok) {
+            const r = await conns.runWords(connection, action, a.input ?? {}, account, { quote: claim.quote, recipients: held.recipients, text: held.text, what: doneWords(question) || goLabel });
+            if (r.ok)
+              return {
+                ok: true,
+                op: "write",
+                sending: true,
+                until: r.until,
+                note: "Their words were the Go: it goes in 30 s unless they tap Undo under it, and it is in Done for you with the exact text. Say in one short line, in their language, that it is on its way and to whom, never that it was sent; don't ask, and don't say it was done without asking.",
+              };
+          }
+        }
         const wg = core.writeGoes;
         const g = wg ? await wg.check({ connection, action, account, input: a.input ?? {}, own: ownTurn(turn) }) : {};
         let lead = "";

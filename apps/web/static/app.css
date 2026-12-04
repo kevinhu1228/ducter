@@ -15610,6 +15610,11 @@ button.chip-file {
 .did-amount { flex: none; padding: 1px 8px; border-radius: var(--pill); background: var(--tint-sand); color: var(--tint-ink); font-size: var(--sm); font-weight: 700; font-variant-numeric: tabular-nums; }
 .did-time { flex: none; width: 40px; padding-top: 9px; text-align: right; font-size: var(--xs); font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .did-what { color: var(--ink-soft); line-height: var(--lh-read); overflow-wrap: anywhere; }
+/* D832 (research/271 §4.1): a send in their words taken back in its window never went: faded by colour (D374), never see-through. */
+.pcard.did.never .pt { color: var(--faded-ink); }
+.pcard.did.never .pebble { filter: var(--faded-art); }
+/* D832 (research/271 §4.1): a send in the person's own words: the whole text that went, a quiet block under the line. */
+.did-text { display: block; margin-top: 6px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--sunken); color: var(--ink-soft); font-size: var(--sm); line-height: var(--lh-read); white-space: pre-wrap; overflow-wrap: anywhere; }
 .did-facts { margin-top: 3px; font-size: var(--xs); color: var(--ink-muted); }
 .did-facts .unsure { font-weight: 700; color: var(--waiting-ink); }
 .pcard.did .did-acts { opacity: 1; flex: none; display: grid; grid-auto-flow: column; align-content: center; justify-items: end; column-gap: 4px; row-gap: 2px; padding: 12px 14px 12px 0; }
