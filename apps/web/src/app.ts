@@ -2956,7 +2956,7 @@ class AppState {
 
   /** D541: each partner's conversation this page has shown (or peeked), held aside with its draft,
    *  its staged attachments, its unsent messages and its reply, by partner. */
-  private convs = new Map<string, { S: Store; kept: Map<number, LogEvent>; pending: AppState["pending"]; draft: string; picks?: Pic[]; refs?: import("@ducter/protocol").Ref[]; replying?: Replying; quotes?: QuoteDraft[] }>();
+  private convs = new Map<string, { S: Store; kept: Map<number, LogEvent>; pending: AppState["pending"]; draft: string; picks?: Pic[]; refs?: import("@ducter/protocol").Ref[]; replying?: Replying; quotes?: QuoteDraft[]; readSent?: number }>();
   /** D541: the partner a switch's hello went for, until its welcome: frames of the conversation it
    *  left that were already on their way are dropped. */
   private switchTo?: string;
@@ -2983,7 +2983,7 @@ class AppState {
     savePartner((this.partnerShown = id));
     const fromPicks = this.picks.get("");
     const fromRefs = this.refsFor.get("");
-    this.convs.set(from, { S: this.S, kept: this.kept, pending: this.pending, draft: this.draft, ...(fromPicks?.length ? { picks: fromPicks } : {}), ...(fromRefs?.length ? { refs: fromRefs } : {}), replying: this.replying, quotes: this.quotes });
+    this.convs.set(from, { S: this.S, kept: this.kept, pending: this.pending, draft: this.draft, ...(fromPicks?.length ? { picks: fromPicks } : {}), ...(fromRefs?.length ? { refs: fromRefs } : {}), replying: this.replying, quotes: this.quotes, readSent: this.readSent });
     const next = this.convs.get(id);
     this.convs.delete(id);
     const S = next?.S ?? new Store();
@@ -3005,6 +3005,10 @@ class AppState {
       for (const ev of g.events) this.kept.set(ev.seq, ev);
     }
     this.pending = next?.pending ?? [];
+    // #407: how far a read was sent is this conversation's own. Seqs are global across the Log, so
+    // the last partner's (often higher) number kept here would hold back every read of this one,
+    // and its dot in the list would never clear (the Mac keeps it per partner the same way).
+    this.readSent = next?.readSent ?? 0;
     if (next?.picks?.length) this.picks.set("", next.picks);
     else this.picks.delete("");
     if (next?.refs?.length) this.refsFor.set("", next.refs);
