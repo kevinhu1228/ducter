@@ -51,8 +51,8 @@ you through Bridge.
   with nobody asked, and work already started keeps going. A merge never says yes, not even their own.
 - **A new file runs only after its person's yes**, on a Needs you card or at `ducter auto apply`; one
   yes is enough. A file someone else wrote for you never runs by itself.
-- **`max-per-day`** caps what starts in a day: items handed to it, fresh wakes, or rounds of one long
-  task. Beyond it, it asks you.
+- **`max-per-day`** caps how many handed-in items start in a day (`each-item` only); beyond it, it asks
+  you. A timed Auto is bounded by its `when`; a cap on what one run produces goes in `never`.
 - **A change to the words** (`tells-you`, `until`, `never`, the instructions) **does more, even a typo
   fix or one that reads as quieter.** These words steer the agent, and an agent can open a pull request
   as you. The one exception: adding an item to the `never` list does less. Batch wording fixes into one pull

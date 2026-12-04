@@ -37,7 +37,7 @@ An unknown key, a value out of range, or a secret (§8) refuses the whole file, 
 keeps going; a lower `max-per-day` limits what it starts next.
 
 **Required:** `auto`, `title`, `task`, `runs-on`; `when` for `one` and `each-wake`; `inbox` for
-`each-item`.
+`each-item`. `max-per-day` on `one` or `each-wake` refuses the file, naming its line.
 
 | Field | zh | Value | Meaning | A change |
 |---|---|---|---|---|
@@ -47,7 +47,7 @@ keeps going; a lower `max-per-day` limits what it starts next.
 | `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it. Use `one` when it must remember across wakes ("tell me once per broken commit"); `each-wake` starts fresh every time | can't change: write a new file |
 | `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | the `when` rule below |
 | `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | more |
-| `max-per-day` | 每天最多 | 1 to 30 | At most this many start a day: items for `each-item`, wakes for `each-wake`, rounds for `one` (a wake that finds nothing to do doesn't count); beyond that it asks its person. A cap on what one run produces belongs in `never` or the instructions | higher does more, lower does less |
+| `max-per-day` | 每天最多 | 1 to 30 | `each-item` only: at most this many items start a day; beyond that it asks its person. Work handed in has no natural bound; a timed Auto is already bounded by its `when`. A cap on what one run produces is words, in `never` or the instructions | higher does more, lower does less |
 | `until` | 做到什么时候 | text, ≤ 200 | When it stops, in words | any change does more |
 | `tells-you` | 什么时候告诉你 | text, ≤ 200 | When it tells its person, in words. Always to its person, in their runtime (in Ducter), wherever they are | any change does more |
 | `never` | 绝不做 | a list, each item ≤ 200; a single string reads as one item | What it must not do | adding an item, or the field, does less; editing or removing one does more |

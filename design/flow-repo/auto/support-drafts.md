@@ -7,11 +7,11 @@ when:
   every: 30m
   on: weekdays
   between: "09:00-18:00"
-max-per-day: 10
 tells-you: once a batch of drafts is ready
 never:
   - send, forward or delete any mail
   - promise a refund, a date or a feature
+  - write more than 10 drafts in a day
 accounts: [gmail-drafts]
 ---
 

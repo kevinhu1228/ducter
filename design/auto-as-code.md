@@ -74,8 +74,8 @@
 > **After a fifth cold read (6/10: gaps in what can be said).** `every` also takes `<n>m` (15m to 59m),
 > written, not only read. With `month`, `day` takes 1–31, `last` or `<nth>-<weekday>` (`last-fri`); `on`
 > isn't used with `month`. `between`'s last wake is at or before its end, and a window that covers any
-> new time does more. `max-per-day` applies to every task (items, wakes, rounds; a wake that finds
-> nothing doesn't count); a cap inside one run belongs in `never` or the instructions. `tells-you` is
+> new time does more. `max-per-day` stays `each-item` only (work handed in has no natural
+> bound; a timed Auto is bounded by its `when`); a cap inside one run is words, in `never`. `tells-you` is
 > always to its person in Ducter; a send to others is an outward action named in the instructions, with
 > an account, asking first as every send does. No `accounts` means no sign-ins. A new file naming you is
 > a Needs you card (or the same ask at `ducter auto apply`; one yes), so a file someone else wrote for
@@ -84,7 +84,7 @@
 > that does any more waits; otherwise it applies within ten minutes." SPEC says more / less / neither
 > too. Lists of names are flow-style, lists of sentences block-style. pr-babysitter's "never merge"
 > moves into `never`. A fifth example, `support-drafts` (`task: one`, every 30m on weekdays 09:00-18:00,
-> `max-per-day: 10`, `gmail-drafts`, never sends). flow's README is under 150 lines; detail lives in SPEC.
+> `never: write more than 10 drafts in a day`, `gmail-drafts`, never sends). flow's README is under 150 lines; detail lives in SPEC.
 
 ## User first: a teammate who uses ai-now, not Ducter
 
@@ -250,7 +250,7 @@ reader refuses the file by its header and keeps its last good version running.
 
 The five examples in flow are [`pr-babysitter.md`](flow-repo/auto/pr-babysitter.md) (`each-item`),
 [`bug-triage.md`](flow-repo/auto/bug-triage.md) (weekdays at 09:00, `zone: mine`),
-[`weekly-papers.md`](flow-repo/auto/weekly-papers.md) (Fridays, in Chinese on purpose) and [`main-ci-watch.md`](flow-repo/auto/main-ci-watch.md) (`task: one`, every 2h on weekdays, 09:00-19:00) and [`support-drafts.md`](flow-repo/auto/support-drafts.md) (`task: one`, every 30m, `max-per-day`, drafts only):
+[`weekly-papers.md`](flow-repo/auto/weekly-papers.md) (Fridays, in Chinese on purpose) and [`main-ci-watch.md`](flow-repo/auto/main-ci-watch.md) (`task: one`, every 2h on weekdays, 09:00-19:00) and [`support-drafts.md`](flow-repo/auto/support-drafts.md) (`task: one`, every 30m, a draft cap in `never`, drafts only):
 
 ```markdown
 ---

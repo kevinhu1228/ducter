@@ -60,7 +60,7 @@ else: [`pr-babysitter`](auto/pr-babysitter.md) takes work handed to it,
 | `task` | `one`: one long task that remembers across wakes · `each-wake`: a fresh task every wake · `each-item`: one task per thing handed to it |
 | `when` | When it wakes (below) |
 | `inbox` | The name agents hand it work by (`each-item`) |
-| `max-per-day` | At most this many start a day; beyond that it asks you |
+| `max-per-day` | At most this many handed-in items start a day; beyond that it asks you (`each-item`) |
 | `until`, `tells-you` | When it stops; when it tells you (always you, in Ducter) |
 | `never` | What it must not do, one item per line |
 | `accounts` | The sign-ins it may use, by name ([`accounts.md`](accounts.md)). None means none; the public web needs none |
