@@ -33,28 +33,34 @@ runs-on: your-login
 inbox: pr-babysitter
 max-per-day: 6
 tells-you: when a PR can merge, or when it is stuck
+never:
+  - merge a PR
 accounts: [github]
 ---
 
 For each PR handed to you from any nowledge-co repo: fix failing CI and answer review comments, push,
-and keep going until it can merge. Never merge it yourself. When it can merge, or when it is stuck,
-reply to whoever handed it to you through Bridge.
+and keep going until it can merge. When it can merge, or when it is stuck, reply to whoever handed it to
+you through Bridge.
 ```
 
 - **`runs-on`** is your GitHub login: your Ducter runs it. `ducter auto whoami` prints yours. Only your
   Ducter runs it; on anyone else's it is shown and never runs.
 - **Only that person's yes lets it do more.** Anyone can propose a change by pull request. A change that
-  makes it do less (fewer a day, waking less often) applies within ten minutes of the merge, with nobody
-  asked; work already started keeps going. A change that lets it do more (a higher `max-per-day`,
-  another computer, new instructions) waits on a **Needs you** card in Ducter for that person. A merge
-  never does that, not even their own.
+  does any more (a higher `max-per-day`, more wakes, another computer, new instructions) waits on a
+  **Needs you** card in Ducter for that person; otherwise it applies within ten minutes of the merge,
+  with nobody asked, and work already started keeps going. A merge never says yes, not even their own.
+- **A new file runs only after its person's yes**, on a Needs you card or at `ducter auto apply`; one
+  yes is enough. A file someone else wrote for you never runs by itself.
+- **`max-per-day`** caps what starts in a day: items handed to it, fresh wakes, or rounds of one long
+  task. Beyond it, it asks you.
 - **A change to the words** (`tells-you`, `until`, `never`, the instructions) **does more, even a typo
   fix or one that reads as quieter.** These words steer the agent, and an agent can open a pull request
   as you. The one exception: adding an item to the `never` list does less. Batch wording fixes into one pull
   request, so there is one card.
-- **When it wakes:** `every` (`day`, `week`, `month`, `2h`), `on` (`weekdays` or `[mon, thu]`),
-  `time`, and for an hourly rhythm `between: "09:00-19:00"`. More wakes do more; fewer do less; moving
-  the clock (`09:00` → `08:30`) is neither and applies within ten minutes of the merge, with nobody asked.
+- **When it wakes:** `every` (`day`, `week`, `month`, `30m`, `2h`), `on` (`weekdays` or `[mon, thu]`),
+  `time`, `between: "09:00-18:00"` for a rhythm, and for a month `day: 15`, `last` or `last-fri`.
+  Waking at any new time does more; fewer wakes do less; moving the clock (`09:00` → `08:30`) is
+  neither and applies within ten minutes of the merge, with nobody asked.
 - **The card** stays until its person answers. *Not now* is remembered for that commit and never asked
   again for it; the next change to the file asks afresh. Meanwhile it keeps running the last file its
   person said yes to.
@@ -64,7 +70,10 @@ reply to whoever handed it to you through Bridge.
 - **Instructions, not locks.** `never`, `until` and `tells-you` are instructions to the agent; only
   `accounts` and Ducter's own rules are locks. So the repos an Auto works on are named in its
   instructions ("from any nowledge-co repo"), and what it *can* touch is set by `accounts`:
-  `accounts: [github]` means "use this computer's GitHub sign-in". A file holding a key, such as
+  `accounts: [github]` means "use this computer's GitHub sign-in"; no `accounts` means no sign-ins, and
+  reading the public web needs none. `tells-you` is always to you, in Ducter; anything sent to others
+  (a channel, a mail) is named in the instructions, uses an account, and asks first like every send in
+  Ducter. A file holding a key, such as
   `api_key: 9f8e7d6c5b4a3f2e1d0c`, is refused; the words "uses a GitHub token" are fine.
 
 ## Your first day
