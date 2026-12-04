@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.172 - 2026-12-04
+
+<!-- whats-new
+zh: 你说清发什么、发给谁，就直接发，30 秒内可撤回；看守中改名为 Auto
+en: Say what to send and to whom, and it goes, with 30 seconds to undo; Looking after is now Auto
+-->
+
+**Your own words are the Go**
+- When you say what to send and who gets it, Ducter sends it without a second card. For 30 seconds it shows Undo; an undone send says so, with your words beside it.
+- Paying, signing in, deleting, attachments, and anyone it can't trace to your words still come as a card.
+
+**Auto**
+- What Ducter keeps doing on its own is now called Auto, in every app and both languages. Each one keeps its own name, like "PR babysitter".
+
+**What I did, kept true**
+- When something changes after Ducter acted for you, such as a meeting it put on your calendar moving, it tells you once, as Something I did changed.
+- Ducter keeps one calendar event per thing. Correcting a time moves the event it made, never adds a second. A message it sent that went stale gets a correction offered behind Go. Both show in Done for you.
+
+**Fixes**
+- With more than one partner, a finished task's notification opens that partner first, and the web's unread dot clears for each partner on its own (thanks @kikko-me).
+- A home with a task source, an app tied to an Auto and a running loop no longer fails to start (thanks @HamsteRider-m).
+- On Windows, Pi tasks from Pi's own installer start again (thanks @HamsteRider-m).
+- An English acknowledgement no longer carries a Chinese task title.
+
 ## 0.1.171 - 2026-12-04
 
 <!-- whats-new
