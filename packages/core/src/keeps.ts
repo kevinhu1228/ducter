@@ -11,7 +11,7 @@
 //   - Code guards facts and invariants: what woke a round, what it reported, whether it asked, what
 //     the person did (pause, resume, stop). Whether a goal holds or a round is news is the model's
 //     to judge (principle 21); nothing here reads meaning from words.
-import type { AutoPending, KeepEditLine, KeepSpec, KeepSpecBinding, KeepSpecField } from "@ducter/protocol";
+import type { AutoPending, KeepEditLine, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecField } from "@ducter/protocol";
 import { autoBranch, autoStem, keeperOf, shortSha, specUrl } from "@ducter/protocol";
 import type { Bodies, HelperItem, KeepAction, KeepsApi, KeepMakeInput, KeepChange, KeepChanged, KeepBody, KeepCard, KeepEdit, KeepEnd, KeepAskRound, KeepEndLook, KeepField, KeepFrom, KeepItem, KeepPage, KeepProposal, KeepRound, KeepSheet, KeepWake, LangTag, LogEvent, OngoingItem, Place, RoutineTrigger, RoutineView, TaskCard, TaskLoopBody } from "@ducter/protocol";
 import { actingPersona } from "./acting.ts";
@@ -599,7 +599,8 @@ export function createKeeps(o: {
   const fromLoop = (b: TaskLoopBody): Shape => {
     const c = tasks.get(b.taskId);
     const every = b.everyMs ?? b.look?.everyMs;
-    const wakes: KeepWake[] = b.look ? [{ kind: "changes", words: b.reason }] : every ? [{ kind: "every", everyMs: every }] : [{ kind: "changes", words: b.reason }];
+    // D831 brief f: a file-driven `when` schedule is its wake, said in words.
+    const wakes: KeepWake[] = b.at ? [{ kind: "at", words: b.atWords ?? describeTrigger(b.at, lang()) }] : b.look ? [{ kind: "changes", words: b.reason }] : every ? [{ kind: "every", everyMs: every }] : [{ kind: "changes", words: b.reason }];
     const ended = b.state === "ended";
     const done = ended && b.endedBy === "condition";
     return {
@@ -1781,6 +1782,7 @@ export function createKeeps(o: {
     const h = f.kind === "helper" ? o.helpers?.()?.get(f.helperId) : undefined;
     const c = f.kind === "loop" ? tasks.get(f.taskId) : undefined;
     const ev = (k.wakes.find((w) => w.kind === "every") as { everyMs?: number } | undefined)?.everyMs;
+    const lb = f.kind === "loop" ? o.loops.get(f.taskId) : undefined;
     return {
       said: k.said,
       title: k.title,
@@ -1788,6 +1790,7 @@ export function createKeeps(o: {
       ...(k.speaks ? { speaks: k.speaks } : {}),
       ...(k.limits ? { limits: k.limits } : {}),
       ...(f.kind === "loop" && ev ? { every: Math.round(ev / 60_000) } : {}),
+      ...(f.kind === "loop" && lb?.at ? { at: lb.at, atWords: lb.atWords ?? describeTrigger(lb.at, lang()) } : {}),
       ...(r?.trigger.kind === "time" ? { at: r.trigger, atWords: r.triggerWords } : {}),
       ...(h ? { cap: h.daily ?? HELPER_DAILY, address: h.name } : {}),
       ...(r?.place?.device ? { device: r.place.device } : c ? { device: c.place.device || "local" } : {}),
@@ -1800,8 +1803,10 @@ export function createKeeps(o: {
     if (k.life === "done" || k.life === "stopped") return [];
     const f = k.from;
     const r = f.kind === "routine" ? o.routines.get(f.routineId) : undefined;
+    const lb = f.kind === "loop" ? o.loops.get(f.taskId) : undefined;
     const out: KeepField[] = ["said", "title", "until", "speaks"];
-    if (f.kind === "loop" && k.wakes.some((w) => w.kind === "every") && !o.loops.get(f.taskId)?.look) out.push("every");
+    // D831 brief f: a file-driven `when` schedule is changed as times on the clock; a plain rhythm as before.
+    if (f.kind === "loop" && lb && !lb.look) (lb.at ? out.push("at") : out.push("every"));
     if (r?.trigger.kind === "time" && r.trigger.every !== "once") out.push("at");
     if (f.kind === "helper") out.push("cap", "address");
     else {
@@ -1839,7 +1844,10 @@ export function createKeeps(o: {
       if (key === "act" || key === "next" || key === "hand" || key === "bell" || c[key] === undefined) continue;
       const field = FIELD_OF[key as Exclude<keyof KeepChange, "act" | "next" | "hand" | "bell">];
       if (!field) return `${String(key)} isn't something a Keep has.`;
-      if (!ed.has(field)) return k.life === "done" || k.life === "stopped" ? "It has ended; nothing on it changes now." : NOT_HERE[field];
+      // D831 brief f: a task in rounds' wake is one thing whether it is a rhythm or a full `when`;
+      // the code checks each below, so either change is legal on a loop whatever its page shows.
+      const loopWhen = k.from.kind === "loop" && (field === "every" || field === "at");
+      if (!ed.has(field) && !loopWhen) return k.life === "done" || k.life === "stopped" ? "It has ended; nothing on it changes now." : NOT_HERE[field];
     }
     if (c.title !== undefined && (!c.title.trim() || [...c.title.trim()].length > KEEP_TITLE_MAX)) return `A title is 1 to ${KEEP_TITLE_MAX} characters.`;
     if (c.address !== undefined && (!c.address.trim() || [...c.address.trim()].length > KEEP_TITLE_MAX)) return `A name is 1 to ${KEEP_TITLE_MAX} characters.`;
@@ -1851,9 +1859,12 @@ export function createKeeps(o: {
     if (c.cap !== undefined && (!Number.isInteger(c.cap) || c.cap < KEEP_CAP_MIN || c.cap > KEEP_CAP_MAX)) return `It takes ${KEEP_CAP_MIN} to ${KEEP_CAP_MAX} a day.`;
     if (c.at) {
       const r = k.from.kind === "routine" ? o.routines.get(k.from.routineId) : undefined;
-      if (r?.trigger.kind !== "time") return "Only a Keep on the clock changes its times.";
+      const lb = k.from.kind === "loop" ? o.loops.get(k.from.taskId) : undefined;
+      const base = r?.trigger.kind === "time" ? r.trigger : lb?.at;
+      // D831 brief f: a loop may take a full `when` even off a plain rhythm (the change says it all).
+      if (!base && k.from.kind !== "loop") return "Only a Keep on the clock changes its times.";
       if (c.at.every === "once") return "It repeats; a one-time run is a task of its own.";
-      const bad = validateTimeTrigger({ ...r.trigger, ...c.at } as Extract<RoutineTrigger, { kind: "time" }>);
+      const bad = validateTimeTrigger({ ...(base ?? { tz: "UTC" }), ...c.at } as Extract<RoutineTrigger, { kind: "time" }>);
       if (bad) return bad;
     }
     if (c.where !== undefined) {
@@ -1951,6 +1962,12 @@ export function createKeeps(o: {
       const r = await o.ongoing()?.act("routine", f.routineId, { action: "retime", trigger: c.at });
       if (!r?.ok) return { ok: false, error: r?.message ?? "Its times didn't change." };
     }
+    // D831 brief f: the `when` change of a task in rounds (its page, talking, or its file): the
+    // next wake follows the new schedule at once.
+    if (c.at && f.kind === "loop" && JSON.stringify(c.at) !== JSON.stringify(before.at)) {
+      const merged = { ...(before.at ?? {}), ...c.at } as Extract<RoutineTrigger, { kind: "time" }>;
+      if (!o.loops.schedule(f.taskId, merged, describeTrigger(merged, lang()))) return { ok: false, error: "Its times didn't change." };
+    }
     const moveTo = { ...(c.where !== undefined && c.where !== (before.device ?? "auto") ? { device: c.where } : {}), ...(c.agent !== undefined && c.agent !== (before.agent ?? "auto") ? { harness: c.agent } : {}) };
     if (Object.keys(moveTo).length) {
       if (f.kind === "routine") {
@@ -1969,6 +1986,23 @@ export function createKeeps(o: {
     if (c.until !== undefined && f.kind === "loop") o.loops.setUntil(f.taskId, c.until);
     const cur = byId.get(id)!;
     const r0 = f.kind === "routine" ? o.routines.get(f.routineId) : undefined;
+    // D831 brief f: a task in rounds' wake follows its loop (a rhythm or a full `when`), so a change
+    // of either rewrites the wake; a routine's is its trigger's words.
+    const wakesNow: KeepWake[] | undefined =
+      c.at || c.everyMinutes !== undefined
+        ? f.kind === "loop"
+          ? (() => {
+              const lb = o.loops.get(f.taskId);
+              return lb?.at
+                ? [{ kind: "at" as const, words: lb.atWords ?? describeTrigger(lb.at, lang()) }]
+                : lb?.everyMs
+                  ? [{ kind: "every" as const, everyMs: lb.everyMs }]
+                  : cur.wakes;
+            })()
+          : c.at
+            ? cur.wakes.map((w) => (w.kind === "at" ? { kind: "at" as const, words: r0?.triggerWords ?? w.words } : w))
+            : cur.wakes
+        : undefined;
     const patch: Partial<KeepBody> = {
       ...(c.title?.trim() ? { title: c.title.trim().slice(0, 80) } : {}),
       ...(c.address?.trim() && hs ? { title: hs.get(hid)?.name ?? cur.title } : {}),
@@ -1978,8 +2012,7 @@ export function createKeeps(o: {
         : {}),
       ...(c.speaks !== undefined ? { speaks: c.speaks.trim() || undefined } : {}),
       ...(c.limits !== undefined ? { limits: c.limits.trim() || undefined } : {}),
-      ...(c.at ? { wakes: cur.wakes.map((w) => (w.kind === "at" ? { kind: "at" as const, words: r0?.triggerWords ?? w.words } : w)) } : {}),
-      ...(c.everyMinutes !== undefined ? { wakes: cur.wakes.map((w) => (w.kind === "every" ? { kind: "every" as const, everyMs: Math.round(c.everyMinutes!) * 60_000 } : w)) } : {}),
+      ...(wakesNow ? { wakes: wakesNow } : {}),
       ...(edits.length ? { editedAt: iso(clock.now()) } : {}),
     };
     // D540: a one-off ask for its next round (a task in rounds): kept on the Keep for that round's
@@ -2045,6 +2078,15 @@ export function createKeeps(o: {
 
   // ---------- D829 (research/266): a Keep declared in a file ----------
 
+  /** D831 brief f: a time trigger as the file's `when:` block (its fields' values, as parsing reads them back). */
+  function atOf(t: Extract<RoutineTrigger, { kind: "time" }>): KeepSpecAt {
+    // A loop's schedule is never `once` (code refuses one-time rounds on a Keep), so the field maps 1:1.
+    const every = t.every === "once" ? "day" : t.every;
+    // The `when:` of a rhythm writes no `time:` (the first wake is the window's start or midnight), so one read back has none.
+    const rhythm = every === "hours" || every === "minutes";
+    return { every, ...(t.days ? { days: [...t.days] } : {}), ...(t.every === "month" && t.dayOfMonth !== undefined ? { dayOfMonth: t.dayOfMonth } : {}), ...(t.every === "hours" && t.hours ? { hours: t.hours } : {}), ...(t.every === "minutes" && t.minutes ? { minutes: t.minutes } : {}), ...(t.window ? { window: t.window } : {}), ...(t.nth ? { nth: t.nth } : {}), time: t.time, zone: t.zone, ...(rhythm ? {} : { timeGiven: true }), zoneGiven: true, ...(t.zone === "world" ? { tz: t.tz } : {}) };
+  }
+
   /** Its rules and words as a keep/1 file declares them, from the Keep and its mechanism's record. */
   function specOf(id: string): { ok: true; spec: KeepSpec } | { ok: false; error: string } {
     const k = byId.get(id);
@@ -2066,13 +2108,16 @@ export function createKeeps(o: {
     const s: KeepSpec = { ...(k.spec?.version === "keep/1" ? { version: "keep/1" as const } : {}), title: k.title, run: k.run, said: [...said].slice(0, KEEP_SAID_MAX).join("") };
     if (k.spec?.keeper) s.keeper = k.spec.keeper;
     if (f.kind === "loop") {
-      if (n.every && !o.loops.get(f.taskId)?.look) s.every = n.every;
+      const bound = o.loops.get(f.taskId);
+      // D831 brief f: a full `when` schedule reads back into the file's `when:`; a plain rhythm keeps the top-level `every`.
+      if (bound?.at) s.at = atOf(bound.at);
+      else if (n.every && !bound?.look) s.every = n.every;
       else if (watches) s.watches = [...watches].slice(0, KEEP_RULE_MAX).join("");
     } else if (f.kind === "routine") {
       const t = r?.trigger;
       if (t?.kind === "time") {
         if (t.every === "once") return { ok: false, error: "It runs once: a one-time run isn't kept in a file." };
-        s.at = { every: t.every, ...(t.days ? { days: [...t.days] } : {}), ...(t.every === "month" && t.dayOfMonth !== undefined ? { dayOfMonth: t.dayOfMonth } : {}), ...(t.every === "hours" && t.hours ? { hours: t.hours } : {}), ...(t.every === "minutes" && t.minutes ? { minutes: t.minutes } : {}), ...(t.window ? { window: t.window } : {}), ...(t.nth ? { nth: t.nth } : {}), time: t.time, zone: t.zone, timeGiven: true, zoneGiven: true, ...(t.zone === "world" ? { tz: t.tz } : {}) };
+        s.at = atOf(t);
       } else if (watches || t?.kind === "condition") s.watches = [...(watches || (t as { condition: string }).condition)].slice(0, KEEP_RULE_MAX).join("");
     } else {
       s.address = n.address ?? k.title;
@@ -2137,7 +2182,7 @@ export function createKeeps(o: {
   /** Its rules now, as the cheap model is shown them. */
   function rulesNow(k: KeepBody): KeepRulesNow {
     const n = nowOf(k);
-    const kind: KeepRulesNow["kind"] = k.from.kind === "helper" ? "helper" : k.from.kind === "loop" ? "rounds" : n.at ? "clock" : "watch";
+    const kind: KeepRulesNow["kind"] = k.from.kind === "helper" ? "helper" : k.from.kind === "loop" ? (n.at ? "clock" : "rounds") : n.at ? "clock" : "watch";
     return { kind, ...(n.every ? { everyMinutes: n.every } : {}), ...(n.at ? { at: { every: n.at.every, time: n.at.time, words: n.atWords ?? "" } } : {}), ...(n.until ? { until: n.until } : {}), ...(n.speaks ? { speaks: n.speaks } : {}), ...(n.limits ? { limits: n.limits } : {}), ...(n.cap !== undefined ? { cap: n.cap } : {}) };
   }
 

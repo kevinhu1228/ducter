@@ -2392,6 +2392,21 @@ export function startCore(opts: CoreOptions = {}): Core {
     onChange: () => (onHandChanged(), wsUp && ws.ongoingChanged()),
     ...(opts.keeps?.specEveryMs ? { everyMs: opts.keeps.specEveryMs } : {}),
     read: opts.keeps?.specRead ?? ghSpecReader(ghLook),
+    // D831 brief f: a file's `task: one` becomes one long task, woken by its file's `when`.
+    startRounds: async ({ title, brief, at, atWords, everyMs }) => {
+      if (!runner) return { ok: false, error: "The agent harness isn't connected yet: try again in a moment." };
+      let card;
+      try {
+        card = await runner.openTask({ persona: persona.id, title, brief, place: { kind: "none" }, language: langNow(), unattended: true });
+      } catch (err) {
+        return { ok: false, error: (err as Error).message };
+      }
+      const loopOk = at ? work.loops.startFile(card.taskId, { at, atWords }) : work.loops.startFile(card.taskId, { everyMs: everyMs ?? 45 * 60_000 });
+      if (!loopOk) return { ok: false, error: "Its rounds couldn't start." };
+      keeps.sync();
+      const k = keeps.all().find((x) => x.from.kind === "loop" && x.from.taskId === card.taskId);
+      return k ? { ok: true, keepId: k.keepId } : { ok: false, error: "The Auto didn't start." };
+    },
   }));
   log.subscribe((e) => {
     // A Keep's wake (a round's timer or look fired, a routine's run, work at a helper's address, a ring): its file is looked at.
