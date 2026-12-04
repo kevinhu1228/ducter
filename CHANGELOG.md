@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.174 - 2026-12-05
+
+<!-- whats-new
+zh: 对话里可以搜索了，⌘F 或手机上的放大镜
+zh: 聊天群里的同事可以把事交给你的 Auto
+en: Search the conversation with ⌘F or the magnifier on the phone
+en: A teammate in a group chat can hand work to your Auto
+-->
+
+**Search the conversation**
+- ⌘F on the Mac and the web, or the magnifier on the phone, finds words anywhere in the conversation and jumps to each match. On the Mac a switch looks across all your partners.
+
+**Teammates in chat apps**
+- A teammate in Slack or another chat app can @-mention Ducter and ask one of your Autos to take something. You get one card to take it or not; "Always take from" them makes it a rule. Nothing is said back to the teammate on your behalf.
+
+**Fixes**
+- On a foldable or narrow pane, a task's top bar no longer pushes the full-screen button out of sight; the bar gives way in a fixed order.
+
 ## 0.1.173 - 2026-12-04
 
 <!-- whats-new
