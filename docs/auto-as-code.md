@@ -7,7 +7,7 @@ order: 6.5
 # Auto as code, for teams
 
 > **Coming soon.** This page describes how a team will keep this work in a repository. Today the things
-> Ducter keeps doing on its own are under **Tasks › Looking after**, and what works now is one file per
+> Ducter keeps doing on its own are under **Tasks › Auto**, and what works now is one file per
 > helper or routine, read one way: see
 > [Its rules in a file your team reviews](on-hand.md#its-rules-in-a-file-your-team-reviews).
 > The `ducter auto` commands, changing a file by talking, and the checks on GitHub are not built yet.
