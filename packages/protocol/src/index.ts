@@ -1790,6 +1790,10 @@ export interface TaskLoopBody {
   reason: string;
   /** A timer loop's rhythm: from one round's wake to the next. */
   everyMs?: number;
+  /** D831 brief f: a file-driven `task: one`'s full `when` (days, window, clock, zone); its rounds wake on its firings (schedule.ts). */
+  at?: Extract<RoutineTrigger, { kind: "time" }>;
+  /** The `when` in words, as the page and its rounds call it. */
+  atWords?: string;
   /** Who set the rhythm last: the task's own waits, or the person ("改成每小时"), which the task's waits then follow. */
   rhythmBy?: "task" | "user";
   /** A condition loop: the wait it re-arms between rounds (a check, an event, a judge, how often to look). */

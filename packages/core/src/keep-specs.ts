@@ -17,8 +17,9 @@
 // writes a commit status saying how the Auto stands. Nothing here writes the default branch.
 import type { AutoFieldChange, AutoPending, AutoPlanRow, AutoPullFile, AutoStanding } from "@ducter/protocol";
 import type { AutoGit } from "./auto-git.ts";
-import type { Bodies, KeepAdoptPlan, KeepBody, KeepSpec, KeepSpecBinding, KeepSpecDiff, KeepSpecField, LangTag } from "@ducter/protocol";
+import type { Bodies, KeepAdoptPlan, KeepBody, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecDiff, KeepSpecField, LangTag, RoutineTrigger } from "@ducter/protocol";
 import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBranch, autoContext, autoStem, diffKeepSpec, fill, homeSlug, keeperOf, parseKeepSpec, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
+import { describeTrigger } from "./schedule.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import type { Keeps } from "./keeps.ts";
@@ -371,6 +372,20 @@ function specWith(live: KeepSpec, from: KeepSpec, fields: KeepSpecField[]): Keep
   return s;
 }
 
+/** D831 brief f: a new file this home can make from its `when`: each-item needs its inbox, a timed
+ *  one or each-wake needs its `when` (a watch is set up by talking, so a watch-only file can't be made). */
+function newActOf(spec: KeepSpec): AutoPlanRow["act"] {
+  if (spec.run === "perItem") return spec.address ? "new" : "cantMake";
+  if (spec.run === "fresh") return spec.at ? "new" : "cantMake";
+  if (spec.run === "same") return spec.every !== undefined || spec.at ? "new" : "cantMake";
+  return "cantMake";
+}
+
+/** D831 brief f: a file's `when` as the time trigger the schedule code wakes on. */
+function triggerOfWhen(when: KeepSpecAt): Extract<RoutineTrigger, { kind: "time" }> {
+  return { kind: "time", every: when.every, ...(when.days ? { days: when.days } : {}), ...(when.dayOfMonth !== undefined ? { dayOfMonth: when.dayOfMonth } : {}), ...(when.hours ? { hours: when.hours } : {}), ...(when.minutes ? { minutes: when.minutes } : {}), ...(when.window ? { window: when.window } : {}), ...(when.nth ? { nth: when.nth } : {}), time: when.time, zone: when.zone, tz: when.tz ?? "UTC" } as const;
+}
+
 /** D831: a section of a plan/ask line, like `how many a day: 10 → 6`. */
 function changeWords(w: typeof W.zh, c: AutoFieldChange): string {
   if (c.field === "said" && c.lines) return `${w.field.said}${w.colon}${fill(w.saidLines, { a: String(c.lines.added), r: String(c.lines.removed) })}`;
@@ -405,6 +420,8 @@ export function createKeepSpecs(o: {
   clock?: Clock;
   onChange?: () => void;
   everyMs?: number;
+  /** D831 brief f: open a file's `task: one` as a task in rounds on its `when` (core wires the runner and the loop). */
+  startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
 }): KeepSpecs {
   const { keeps, log, git } = o;
   const clock = o.clock ?? realClock;
@@ -936,23 +953,41 @@ export function createKeepSpecs(o: {
       return;
     }
     const spec = a.spec;
-    const at = spec.at
-      ? ({ kind: "time", every: spec.at.every, ...(spec.at.days ? { days: spec.at.days } : {}), ...(spec.at.dayOfMonth !== undefined ? { dayOfMonth: spec.at.dayOfMonth } : {}), ...(spec.at.hours ? { hours: spec.at.hours } : {}), ...(spec.at.minutes ? { minutes: spec.at.minutes } : {}), ...(spec.at.window ? { window: spec.at.window } : {}), ...(spec.at.nth ? { nth: spec.at.nth } : {}), time: spec.at.time, zone: spec.at.zone, tz: spec.at.tz ?? "UTC" } as const)
-      : undefined;
-    // A task in rounds starts from a task; a file starts a routine or a helper, and not a watch.
-    const wake = spec.address && spec.run === "perItem" ? { address: true as const } : spec.run === "fresh" && at ? { at } : undefined;
-    if (!wake) return; // a watch can't be made from a file
-    const r = await keeps.make({ title: spec.title, said: spec.said, brief: spec.said, wake, ...(spec.until ? { until: spec.until } : {}), ...(spec.speaks ? { speaks: spec.speaks } : {}), ...(spec.limits ? { limits: spec.limits } : {}) });
-    if (!r.ok) return;
-    const now = keeps.specOf(r.keep.keepId);
+    // D831 brief f: a `task: one` is one long task whose rounds wake on its `when` (the full
+    // schedule, or a plain rhythm as before); each-wake and each-item go through keeps.make.
+    let keepId: string | undefined;
+    if (spec.run === "same") {
+      if (!o.startRounds) return;
+      const at = spec.at ? triggerOfWhen(spec.at) : undefined;
+      const everyMs = !at && spec.every !== undefined ? spec.every * 60_000 : undefined;
+      const made = at
+        ? await o.startRounds({ title: spec.title, brief: spec.said, at, atWords: describeTrigger(at, lang()) })
+        : everyMs !== undefined
+          ? await o.startRounds({ title: spec.title, brief: spec.said, everyMs })
+          : undefined;
+      if (!made?.ok) return;
+      keepId = made.keepId;
+    } else {
+      const at = spec.at ? triggerOfWhen(spec.at) : undefined;
+      // A task in rounds starts from a task; a file starts a routine or a helper, and not a watch.
+      const wake = spec.address && spec.run === "perItem" ? { address: true as const } : spec.run === "fresh" && at ? { at } : undefined;
+      if (!wake) return; // a watch can't be made from a file
+      const r = await keeps.make({ title: spec.title, said: spec.said, brief: spec.said, wake, ...(spec.until ? { until: spec.until } : {}), ...(spec.speaks ? { speaks: spec.speaks } : {}), ...(spec.limits ? { limits: spec.limits } : {}) });
+      if (!r.ok) return;
+      keepId = r.keep.keepId;
+    }
+    const now = keeps.specOf(keepId);
     if (now.ok) {
       const d = diffKeepSpec(now.spec, spec);
       const change = { ...d.change };
       delete (change as { keeper?: string }).keeper;
-      if (Object.keys(change).length) await keeps.change(r.keep.keepId, change, { by: "file" });
+      // The loop was made with the file's `when` already: nothing to re-apply for it.
+      delete (change as { at?: unknown }).at;
+      delete (change as { everyMinutes?: number }).everyMinutes;
+      if (Object.keys(change).length) await keeps.change(keepId, change, { by: "file" });
     }
-    const cur = keeps.get(r.keep.keepId)!;
-    keeps.bind(r.keep.keepId, {
+    const cur = keeps.get(keepId)!;
+    keeps.bind(keepId, {
       ...(cur.spec ?? {}),
       repo: a.repo,
       path: a.path,
@@ -964,7 +999,7 @@ export function createKeepSpecs(o: {
       version: spec.version ?? "auto/1",
       ...(spec.needs ? { needs: spec.needs } : {}),
     });
-    await writeStatus(r.keep.keepId);
+    await writeStatus(keepId);
   }
 
   // ---------- one look ----------
@@ -1237,7 +1272,7 @@ export function createKeepSpecs(o: {
     if (!keep) {
       const last = await git.lastCommit(repo, file.path, head).catch(() => ({}) as { commit?: string });
       const standing = await statusFromGithub(repo, file.path, last.commit, spec);
-      const act: AutoPlanRow["act"] = spec.run === "perItem" ? (spec.address ? "new" : "cantMake") : spec.run === "fresh" && spec.at ? "new" : "cantMake";
+      const act: AutoPlanRow["act"] = newActOf(spec);
       return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "mine", act, fields: [], ...(standing ? { standing } : {}) };
     }
     const now = keeps.specOf(keep.keepId);
@@ -1257,7 +1292,7 @@ export function createKeepSpecs(o: {
     const elsewhere = !!keep.spec && (keep.spec.repo !== repo || keep.spec.path !== file.path);
     const takeover = elsewhere && !same;
     const act: AutoPlanRow["act"] = takeover ? "takeover" : "bind";
-    const newAct: AutoPlanRow["act"] = spec.run === "perItem" ? (spec.address ? "new" : "cantMake") : spec.run === "fresh" && spec.at ? "new" : "cantMake";
+    const newAct: AutoPlanRow["act"] = newActOf(spec);
     return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "mine", act: keep ? (takeover ? "takeover" : act) : newAct, fields, ...(standing ? { standing } : {}), ...(keep ? { keepId: keep.keepId } : {}) };
   }
 

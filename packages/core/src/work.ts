@@ -404,7 +404,7 @@ export function createWork(o: WorkOptions): Work {
       return new Date(ms).toISOString().slice(11, 16);
     }
   };
-  const loops = createLoops({ log, tasks, waiters, runner: o.runner, workers: o.workers, clock: o.clock, lang: o.lang, zone: () => o.zone?.() ?? o.defaultZone, ...(o.loopsWhere ? { where: o.loopsWhere } : {}), ...(o.roundOf ? { roundOf: o.roundOf } : {}) });
+  const loops = createLoops({ log, tasks, waiters, runner: o.runner, workers: o.workers, clock: o.clock, lang: o.lang, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), zoneKnown: () => (o.zone ? (() => { try { return typeof o.zone() === "string"; } catch { return false; } })() : true), ...(o.loopsWhere ? { where: o.loopsWhere } : {}), ...(o.roundOf ? { roundOf: o.roundOf } : {}) });
 
   /** D483: what a wait's last looks saw (they are logged only when what they saw changed), oldest first. */
   const looksOf = (w: Bodies["waiter"]): string => {

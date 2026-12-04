@@ -22,11 +22,12 @@
 //     itself once that is no longer so (D481). A round that only runs long is never said from the
 //     time alone (D481, principle 21): the partner gets its facts (its steps, what it waits on, how
 //     long its earlier rounds took) on a `mend` hand-over of class "round", looks, and judges.
-import type { Bodies, LangTag, LogEvent, OngoingHealth, RoundFacts, TaskLoopBody, WaiterView } from "@ducter/protocol";
+import type { Bodies, LangTag, LogEvent, OngoingHealth, RoundFacts, RoutineTrigger, TaskLoopBody, WaiterView } from "@ducter/protocol";
 import { fill, words } from "@ducter/protocol";
 import type { LogStore, Runner, WorkerLinks } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import { intlLocale } from "./lang.ts";
+import { describeTrigger, nextFirings } from "./schedule.ts";
 import type { CoreRegistry } from "./registry.ts";
 import { kindOf, type Waiters } from "./waiters.ts";
 
@@ -122,6 +123,10 @@ export interface Loops {
   every(taskId: string, minutes: number, by: "user" | "partner"): { ok: boolean; message?: string; nextAt?: string };
   /** D533: its end in the person's words, as they changed it on its Keep (empty: none). */
   setUntil(taskId: string, until: string): boolean;
+  /** D831 brief f: a file-driven Auto's full `when` (or a change of it): its rounds wake on its firings. */
+  schedule(taskId: string, at: Extract<RoutineTrigger, { kind: "time" }>, atWords?: string): boolean;
+  /** D831 brief f: start a task in rounds from its file (`when`'s rhythm, or its full `when`). */
+  startFile(taskId: string, o: { at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }): boolean;
   pause(taskId: string): boolean;
   resume(taskId: string): boolean;
   end(taskId: string, by: "user" | "partner" | "condition"): boolean;
@@ -176,6 +181,10 @@ export function createLoops(o: {
   lang?: () => LangTag;
   /** The person's zone, for times on the cards. */
   zone?: () => string | undefined;
+  /** The server's own zone when no person or Settings zone is known (as routines read it). */
+  defaultZone?: string;
+  /** D805: whether the person's own zone is known (a `zone: mine` schedule never waits in another zone). */
+  zoneKnown?: () => boolean;
   /** D429: the computers: a name by device id ("local" is the home), another one awake that can take a task's rounds, and the move itself. */
   where?: LoopWhere;
   /** D711: a task that is one round of a Keep Ducter already keeps on its own clock (a
@@ -225,6 +234,10 @@ export function createLoops(o: {
   };
   const titleOf = (taskId: string) => tasks.get(taskId)?.title ?? taskId;
   const lang = (): LangTag => o.lang?.() ?? "en";
+  // D805, as routines read it: a 「跟着你的时区」 schedule is never read in the server's zone; it
+  // waits for the person's zone (a client's or Settings'), and a home with no zone source keeps defaultZone.
+  const zoneKnown = o.zoneKnown ?? (() => (o.zone ? (() => { try { return typeof o.zone?.() === "string"; } catch { return false; } })() : true));
+  const personalZone = () => o.zone?.() ?? o.defaultZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const hm = (ms: number) => new Date(ms).toLocaleTimeString(intlLocale(lang()), { hour: "2-digit", minute: "2-digit", hour12: false, ...(o.zone?.() ? { timeZone: o.zone() } : {}) });
 
   const ownWaits = (taskId: string): WaiterView[] => waiters.views().filter((v) => v.state === "armed" && own(v, taskId));
@@ -265,6 +278,15 @@ export function createLoops(o: {
     try {
       if (b.look && !s.spent) {
         armOwn({ reason: b.reason, taskId: b.taskId, ...b.look });
+      } else if (b.at) {
+        // D831 brief f: a file-driven `when` (days, window, clock, zone): the next firing after the
+        // last wake (or now), on the person's wall clock. No firing in the year: the sweep looks again.
+        if (b.at.zone === "personal" && !zoneKnown()) return;
+        const tz = b.at.zone === "personal" ? personalZone() : b.at.tz;
+        const next = nextFirings(b.at, Math.max(now, s.lastFire ?? now), 1, tz)[0];
+        if (next === undefined) return;
+        at = iso(Math.max(now + 1000, next));
+        armOwn({ reason: b.reason, taskId: b.taskId, at, wakes: "task" });
       } else {
         // D483: a look that ran out or couldn't be read is the task's to re-arm (it was told what its
         // looks saw); the promise of rounds is kept by a round at its rhythm, which wakes the task.
@@ -349,11 +371,15 @@ export function createLoops(o: {
         if (!s && !firedSeen.has(taskId) && !repeatsIn(briefOf(taskId)) && !keepsGoing(taskId)) return;
         s = start(taskId, w, at, s ? s.b.by : firedSeen.has(taskId) ? "rounds" : "brief");
       } else if (s.b.state === "on") {
-        const spec = specOf(w, at);
-        // The task's own pace, unless the person set one (its timers follow theirs, work.ts).
-        const keepRhythm = s.b.rhythmBy === "user" && spec.everyMs !== undefined;
-        const changed = (spec.everyMs !== undefined && spec.everyMs !== s.b.everyMs && !keepRhythm) || (spec.look && JSON.stringify(spec.look) !== JSON.stringify(s.b.look)) || w.reason !== s.b.reason;
-        if (changed) write(s, { ...(keepRhythm ? {} : spec), reason: w.reason });
+        // D831 brief f: a file-driven schedule loop's `when` is the promise; the task's own waits
+        // never re-pace it (an extra wake of its own is its doing, never a new rhythm).
+        if (!s.b.at) {
+          const spec = specOf(w, at);
+          // The task's own pace, unless the person set one (its timers follow theirs, work.ts).
+          const keepRhythm = s.b.rhythmBy === "user" && spec.everyMs !== undefined;
+          const changed = (spec.everyMs !== undefined && spec.everyMs !== s.b.everyMs && !keepRhythm) || (spec.look && JSON.stringify(spec.look) !== JSON.stringify(s.b.look)) || w.reason !== s.b.reason;
+          if (changed) write(s, { ...(keepRhythm ? {} : spec), reason: w.reason });
+        }
       }
       // It rests on its next round: a card that a round's report ended comes back to it (hel, 06:01).
       if (s.b.state === "on") queueMicrotask(() => rest(taskId, w.reason));
@@ -689,6 +715,8 @@ export function createLoops(o: {
       const m = Math.round(Number(minutes));
       if (!Number.isFinite(m) || m < 5 || m > 7 * 24 * 60) return { ok: false, message: "A rhythm is between 5 minutes and a week." };
       if (s.b.look) return { ok: false, message: "It runs when something changes, not on a clock." };
+      // D831 brief f: a change of its `when` to a rhythm is a change of the same wake: the schedule drops, the rhythm takes over.
+      if (s.b.at) write(s, { at: undefined, atWords: undefined });
       write(s, { everyMs: m * MIN, rhythmBy: "user" });
       if (s.b.state !== "on") return { ok: true };
       // The round waiting now moves to the new rhythm, counted from its last wake (or now).
@@ -700,6 +728,51 @@ export function createLoops(o: {
         if (cur) waiters.cancel(cur.waiterId, { by: "user", replacedBy: w.waiterId });
       }
       return { ok: true, nextAt: iso(due) };
+    },
+    /**
+     * D831 brief f: a file-driven Auto's `when`, or a change of it: its rounds wake on the schedule's
+     * firings (days, window, clock, zone). A change from a plain rhythm drops the rhythm.
+     */
+    schedule(taskId, at, atWords) {
+      const c = tasks.get(taskId);
+      if (!c || GONE.has(c.attention)) return false;
+      let s = loops.get(taskId);
+      if (!s || s.b.state === "ended") {
+        s = { b: { taskId, state: "on", reason: atWords ?? describeTrigger(at, lang()), since: iso(clock.now()), by: "brief" }, fails: 0 };
+        loops.set(taskId, s);
+      }
+      const words = atWords ?? describeTrigger(at, lang());
+      s.wakeFail = undefined;
+      s.spent = false;
+      write(s, { ...(s.b.state !== "on" ? { state: "on" as const } : {}), reason: words, at: { ...at }, atWords: words, everyMs: undefined, look: undefined, rhythmBy: undefined });
+      const cur = ownWaits(taskId).find((v) => kindOf(v) === "timer");
+      armNext(s);
+      // D831 brief f (item 1): the change's next wake follows the new `when`; an old timer never wakes it first.
+      if (cur) waiters.cancel(cur.waiterId, { by: "system" });
+      return true;
+    },
+    /** D831 brief f: start a task in rounds from its file: a plain rhythm, or the full `when`. */
+    startFile(taskId, o) {
+      const c = tasks.get(taskId);
+      if (!c || GONE.has(c.attention)) return false;
+      const words = o.atWords ?? (o.at ? describeTrigger(o.at, lang()) : "each round on its when");
+      let s = loops.get(taskId);
+      if (!s || s.b.state === "ended") {
+        s = { b: { taskId, state: "on", reason: words, since: iso(clock.now()), by: "brief" }, fails: 0 };
+        loops.set(taskId, s);
+      }
+      s.wakeFail = undefined;
+      s.spent = false;
+      write(s, {
+        ...(s.b.state !== "on" ? { state: "on" as const } : {}),
+        reason: words,
+        ...(o.at
+          ? { at: { ...o.at }, atWords: words, everyMs: undefined, look: undefined, rhythmBy: undefined }
+          : { everyMs: Math.max(MIN, o.everyMs ?? 45 * MIN), at: undefined, atWords: undefined, look: undefined }),
+      });
+      // The first firing (or, when the person's zone isn't known yet, the sweep's next pass).
+      armNext(s);
+      return true;
     },
     setUntil(taskId, until) {
       const s = loops.get(taskId);

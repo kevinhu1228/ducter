@@ -570,7 +570,8 @@ describe("auto apply (§5; the home never trusts the client's terminal flag)", (
     expect(daily(core)).toBe(10);
     const rows = soft.ok ? soft.result.rows : [];
     expect(rows.find((x) => x.path === "auto/fare-check.md")).toMatchObject({ act: "new" });
-    expect(rows.find((x) => x.path === "auto/review.md")).toMatchObject({ act: "cantMake" });
+    // D831 brief f: a `task: one` with a `when` is made from its file too (a watch still can't).
+    expect(rows.find((x) => x.path === "auto/review.md")).toMatchObject({ act: "new" });
     expect(decisions(core).filter((d) => d.question === "Start “Fare check” from acme/autos?")).toHaveLength(1);
     // From a terminal too: the new Auto is still only an ask; nothing is made until the person's tap.
     const hard = await core.keepSpecs!.apply(REPO, { go: true, head: github.head(), terminal: true });
