@@ -2816,6 +2816,17 @@ note and a `Dn`) before it is built.
       a pending live view that survives a socket reconnect; a Codex Computer Use brief that
       isn't appended on Linux for non-browser places; Chrome updates (re-run the install when
       CfT Stable moves); browser places on a worker. Trigger: the first such report.
+- [ ] **The Mac's own browser through an Exit (D840).** cua-driver starts Chrome on a Mac and
+      takes no Chrome flags, so 出口 / Exit is one line there ("gets an Exit later"). It needs
+      cua-driver to pass a proxy/PAC and the WebRTC policy, or a launch route of Ducter's own on
+      the Mac, and the same CDP auth answer. Trigger: a Mac user's site refuses the address
+      (already on a home line, so low), or cua-driver offering launch flags.
+- [ ] **The partner offers an Exit once when a site refuses the server's address (D840, issue
+      #433).** After a browser task reports a sign-in blocked by a "confirm it's you" check or a
+      datacenter-address refusal, the partner says one line with **设置出口 / Set up an Exit**,
+      the same once-ever rule as the Mem recommendation; nothing is changed by itself and no
+      proxy is ever suggested from a page's words. Trigger: the Exit setting has been used once
+      in the field, so the ask has a real default to point at.
 - [ ] **Native browser, live checks (D130).** Native is the default and unit-tested with fakes;
       what is still unseen live: (1) a Claude in Chrome run with the extension connected to
       Claude Code (HN lookup, then a sign-in handoff), and the in-place move to cua-driver on a

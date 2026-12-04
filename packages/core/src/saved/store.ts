@@ -21,10 +21,12 @@ import {
   type DetailKey,
   type DetailView,
   type KeyView,
+  type ProxyView,
   type SavedInput,
   type SavedUse,
   type SavedView,
 } from "@ducter/protocol/src/saved.ts";
+import { exitAddress, exitProxyKey, parseExitAddress } from "@ducter/protocol/src/browser-exit.ts";
 import { HIDDEN, redactWith } from "@ducter/protocol/src/redact.ts";
 import { keySource, type KeptIn, type KeySource } from "./key.ts";
 
@@ -70,6 +72,18 @@ interface Key {
   usedAt?: string;
 }
 
+/** D840: 出口的密码 / an Exit's password, under its proxy's host:port. Chrome can't send a socks5 password. */
+interface ProxyItem {
+  id: string;
+  scheme: "http" | "https" | "socks5";
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+  addedAt: string;
+  usedAt?: string;
+}
+
 /**
  * D233: a key given to one task, until the task ends. keyId: a kept key (its value is read from
  * there, so an edit or a removal reaches the task too); value: one given just this once (kept
@@ -91,11 +105,13 @@ interface Vault {
   uses: SavedUse[];
   keys: Key[];
   grants: Grant[];
+  /** D840: 出口的密码 / Exit passwords (absent from a vault before it). */
+  proxies?: ProxyItem[];
   /** D233: 让任务向我要密钥 / Let tasks ask me for keys; absent = on. */
   askKeys?: boolean;
 }
 
-const empty = (): Vault => ({ v: 1, signins: [], cards: [], details: {}, uses: [], keys: [], grants: [] });
+const empty = (): Vault => ({ v: 1, signins: [], cards: [], details: {}, uses: [], keys: [], grants: [], proxies: [] });
 
 /** D233: a key's hint per D152: a recognisable head ("dop_v1_") then ••••••; none for a key without one. */
 export function keyHint(value: string): string | undefined {
@@ -120,7 +136,8 @@ const USES_KEPT = 300;
 export type Resolved =
   | { kind: "signin"; handle: string; label: string; site: string; item: SignIn }
   | { kind: "card"; handle: string; label: string; item: Card }
-  | { kind: "detail"; handle: string; label: string; key: DetailKey; item: Detail };
+  | { kind: "detail"; handle: string; label: string; key: DetailKey; item: Detail }
+  | { kind: "proxy"; handle: string; label: string; item: ProxyItem };
 
 /** The parts a fill may name, per kind. */
 export const SIGNIN_PARTS = ["username", "password"] as const;
@@ -137,8 +154,8 @@ export class SavedError extends Error {
 
 export interface SavedStore {
   keptIn: KeptIn;
-  view(): { items: SavedView[]; details: DetailView[]; uses: SavedUse[]; keys: KeyView[]; askKeys: boolean };
-  put(input: SavedInput, now?: Date): SavedView | DetailView[] | KeyView;
+  view(): { items: SavedView[]; details: DetailView[]; uses: SavedUse[]; keys: KeyView[]; proxies: ProxyView[]; askKeys: boolean };
+  put(input: SavedInput, now?: Date): SavedView | DetailView[] | KeyView | ProxyView;
   /** D233: the kept key a task may read under this variable. */
   keyFor(env: string): KeyView | undefined;
   /** D233: give a key to a task (a kept one by id, or a value just this once) and list the use. */
@@ -153,6 +170,10 @@ export interface SavedStore {
   setAskKeys(on: boolean): void;
   /** D233: every key value (kept or given once), to keep out of the Log. */
   keyValues(): string[];
+  /** D840: the saved Exit password for a proxy (its host:port), for the computer that runs Chrome only. */
+  proxyPassword(proxyKey: string): string | undefined;
+  /** D840: whether a password is kept for this proxy (its host:port), for its card. */
+  proxyKept(proxyKey: string): boolean;
   remove(id: string): void;
   forgetSite(id: string, site: string): void;
   resolve(handle: string): Resolved | undefined;
@@ -206,8 +227,8 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
     d.setAuthTag(Buffer.from(f.tag, "base64"));
     const plain = Buffer.concat([d.update(Buffer.from(f.data, "base64")), d.final()]).toString("utf8");
     const v = JSON.parse(plain) as Vault;
-    // A vault from before D233 has no keys or grants.
-    return (cache = { ...empty(), ...v, keys: v.keys ?? [], grants: v.grants ?? [] });
+    // A vault from before D233 has no keys or grants; before D840, no proxy passwords.
+    return (cache = { ...empty(), ...v, keys: v.keys ?? [], grants: v.grants ?? [], proxies: v.proxies ?? [] });
   };
 
   const save = (v: Vault) => {
@@ -267,6 +288,18 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
     };
   };
 
+  const proxyView = (p: ProxyItem): ProxyView => ({
+    id: p.id,
+    kind: "proxy",
+    handle: `proxy:${exitProxyKey(p)}`,
+    address: exitAddress(p),
+    host: p.host,
+    port: p.port,
+    username: p.username,
+    addedAt: p.addedAt,
+    ...(p.usedAt ? { usedAt: p.usedAt } : {}),
+  });
+
   const keyView = (k: Key): KeyView => {
     const hint = keyHint(k.value);
     return { id: k.id, kind: "key", handle: `key:${k.env}`, env: k.env, name: k.name, ...(hint ? { hint } : {}), addedAt: k.addedAt, ...(k.usedAt ? { usedAt: k.usedAt } : {}) };
@@ -289,6 +322,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         details: DETAIL_KEYS.map((k) => detailView(k, v.details[k])),
         uses: [...v.uses].reverse(),
         keys: v.keys.map(keyView),
+        proxies: (v.proxies ?? []).map(proxyView),
         askKeys: v.askKeys !== false,
       };
     },
@@ -312,6 +346,23 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         if (was && was.env !== env) for (const g of v.grants) if (g.keyId === was.id) g.env = env;
         save(v);
         return keyView(k);
+      }
+      if (input.kind === "proxy") {
+        const a = parseExitAddress(input.address);
+        if (!a.ok) throw new SavedError("invalid", a.problem === "socks5_password" ? "Chrome can't send a socks5 proxy's password" : a.problem === "password_in_address" ? "the address must not hold the password: keep it here instead" : "that proxy address doesn't look right");
+        const password = String(input.password ?? "");
+        if (/[\r\n\0]/.test(password)) throw new SavedError("invalid", "a password is one line");
+        if (password.length > 1024) throw new SavedError("invalid", "that password is too long to keep");
+        const was = input.id ? (v.proxies ?? []).find((x) => x.id === input.id) : (v.proxies ?? []).find((x) => exitProxyKey(x) === exitProxyKey(a.proxy));
+        if (input.id && !was) throw new SavedError("not_found", "that Exit password is gone");
+        if (!was && !password) throw new SavedError("invalid", "paste the password to keep it");
+        if (!a.proxy.username) throw new SavedError("invalid", "the address needs a user name, as in http://me@proxy.example.com:8080");
+        const p: ProxyItem = was
+          ? { ...was, scheme: a.proxy.scheme, host: a.proxy.host, port: a.proxy.port, username: a.proxy.username, ...(password ? { password } : {}) }
+          : { id: newId(), scheme: a.proxy.scheme, host: a.proxy.host, port: a.proxy.port, username: a.proxy.username, password, addedAt: at };
+        v.proxies = was ? (v.proxies ?? []).map((x) => (x.id === was.id ? p : x)) : [...(v.proxies ?? []), p];
+        save(v);
+        return proxyView(p);
       }
       if (input.kind === "signin") {
         const site = siteOf(input.site);
@@ -376,13 +427,14 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       const k = id.replace(/^me\./, "") as DetailKey;
       if (k in DETAIL_CLASS) delete v.details[k];
       else {
-        const n = v.signins.length + v.cards.length + v.keys.length;
+        const n = v.signins.length + v.cards.length + v.keys.length + (v.proxies?.length ?? 0);
         v.signins = v.signins.filter((s) => s.id !== id);
         v.cards = v.cards.filter((c) => c.id !== id);
         v.keys = v.keys.filter((x) => x.id !== id);
+        v.proxies = (v.proxies ?? []).filter((x) => x.id !== id);
         // D233: a removed key is gone from every task holding it too (their key files are rewritten).
         v.grants = v.grants.filter((g) => g.keyId !== id);
-        if (v.signins.length + v.cards.length + v.keys.length === n) throw new SavedError("not_found", "nothing saved by that name");
+        if (v.signins.length + v.cards.length + v.keys.length + (v.proxies?.length ?? 0) === n) throw new SavedError("not_found", "nothing saved by that name");
       }
       save(v);
     },
@@ -435,6 +487,17 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       const v = load();
       return [...new Set([...v.keys.map((k) => k.value), ...v.grants.flatMap((g) => (g.value ? [g.value] : []))])];
     },
+    proxyPassword(key) {
+      const p = (load().proxies ?? []).find((x) => exitProxyKey(x) === key);
+      if (!p) return undefined;
+      const w = structuredClone(load());
+      const hit = (w.proxies ?? []).find((x) => x.id === p.id);
+      if (hit && !hit.usedAt) (hit.usedAt = new Date().toISOString()), save(w);
+      return p.password;
+    },
+    proxyKept(key) {
+      return (load().proxies ?? []).some((x) => exitProxyKey(x) === key);
+    },
     forgetSite(id, site) {
       const v = structuredClone(load());
       const s = siteOf(site);
@@ -457,12 +520,18 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       if (s) return { kind: "signin", handle: h, label: `${s.label || s.site} (${s.username})`, site: s.site, item: s };
       const c = v.cards.find((x) => x.handle === h);
       if (c) return { kind: "card", handle: h, label: c.label || cardLabel(cardBrand(c.number), c.number.slice(-4)), item: c };
+      const p = (v.proxies ?? []).find((x) => `proxy:${exitProxyKey(x)}` === h);
+      if (p) return { kind: "proxy", handle: h, label: `Exit ${exitProxyKey(p)}`, item: p };
       return undefined;
     },
     secret(handle, part) {
       const r = store.resolve(handle);
       if (!r) throw new SavedError("not_found", `nothing saved as ${handle}`);
       if (r.kind === "detail") return r.item.value;
+      if (r.kind === "proxy") {
+        if (part === "password" || !part) return r.item.password;
+        throw new SavedError("invalid", `a proxy password fills password, not ${part}`);
+      }
       if (r.kind === "signin") {
         if (part === "password") return r.item.password;
         if (part === "username" || !part) return r.item.username;
@@ -547,6 +616,8 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       // D233: keys, kept or given once.
       for (const k of v.keys) out.add(k.value);
       for (const g of v.grants) if (g.value) out.add(g.value);
+      // D840: Exit passwords (never logged either, but belt and braces).
+      for (const p of v.proxies ?? []) out.add(p.password);
       return [...out].filter((x) => x && x.length >= 6).sort((a, b) => b.length - a.length);
     },
     onChange(fn) {

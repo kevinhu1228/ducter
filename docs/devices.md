@@ -414,6 +414,33 @@ there. **Sign out** forgets one site's sign-in on the server; **Clear all** forg
 Good to know: sites see a server's address, which some treat with suspicion; you may get a
 "confirm it's you" check or a puzzle the first time. Solve it in the same live view.
 
+### Going out through your own address
+
+If a site refuses the server's address (it may keep asking for checks, or not let you sign in),
+Ducter's browser can leave through an address you already have: your home connection, or a
+proxy. Open the computer's card, tap the **i** on **Browse**, and under **Exit** choose
+**Through a proxy**; **Direct** is the default and means what happens today.
+
+- **Proxy address**: the address you were given, starting with `http://`, `https://` or
+  `socks5://`. If it needs a user name, put it in the address, as in
+  `http://me@proxy.example.com:8080`.
+- **Only these sites** (recommended) sends just the sites you list through the proxy, one per
+  line, such as `github.com`; their subdomains count too, and every other site connects
+  directly. **All sites** sends everything through it.
+- **Its password** lives in [Passwords & cards](passwords-and-cards.md), under **Exit passwords**; the
+  card's Exit line takes you there. It is never kept in the setting, a log or the command that
+  starts the browser. A socks5 proxy can't take a password (Chrome can't send one), so use
+  socks5 without a user name, or an http or https proxy.
+- **Save**, and the change applies the next time the browser opens. If a task is using it now,
+  the card says so; the task carries on as it was.
+- **This setting stays on this computer.** Another computer's Exit is its own, even when the
+  same Ducter runs both.
+- A proxy only changes the address sites see. A site that also looks for automation may still
+  refuse, and you may be asked to confirm it's you once after the address changes.
+
+On a Mac, Ducter's browser is started by a helper that doesn't take these settings yet, so the
+card says an Exit comes later there. Your own Chrome is never changed.
+
 ## Which computer a task runs on
 
 With one computer, nothing changes: every task runs there. Once a second computer does tasks

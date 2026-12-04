@@ -12,6 +12,9 @@ import type { BrowserAbout, BrowserCheck, MediaRef, TaskNeeds } from "@ducter/pr
 import { profileName } from "@ducter/protocol/src/browser-profile.ts";
 import type { WorkerLinks } from "@ducter/protocol/src/internal.ts";
 import { remoteBrowserHost, routedHost, splitProfile } from "./remote.ts";
+import { exitProxyKey, type ExitProxy, type ExitView } from "@ducter/protocol/src/browser-exit.ts";
+import { readExitSettings } from "@ducter/protocol/src/browser-exit-file.ts";
+import type { ProxyAuth } from "./proxy-auth.ts";
 import { createBrowserNotes } from "./notes.ts";
 import type { OnHand } from "@ducter/protocol";
 
@@ -66,10 +69,14 @@ export interface DucterBrowserOptions extends HostOptions {
   signInElsewhere?: SignInElsewhere;
   /** D505 (rev.): the sites whose sign-ins go straight to the person's own Chrome (Settings' chromeSites). */
   chromeSites?: BrowserToolsDeps["chromeSites"];
+  /** D840: a proxy's password kept on the home (Passwords & cards), for the browser's launch only. */
+  proxyAuth?: (proxy: ExitProxy) => ProxyAuth | undefined;
+  /** D840: a worker's own Exit as it last said it (its hello), so its launch gets the password it needs. */
+  workerExit?: (deviceId: string) => ExitView | undefined;
 }
 
 export function createDucterBrowser(o: DucterBrowserOptions): DucterBrowser {
-  const home = createBrowserHost(o);
+  const home = createBrowserHost({ ...o, exit: () => readExitSettings(o.dataDir), ...(o.proxyAuth ? { proxyAuth: o.proxyAuth } : {}) });
   // D157: each worker's own browser, driven over its socket; made the first time it's needed.
   const remotes = new Map<string, BrowserHost>();
   const host = routedHost(home, (deviceId) => {
@@ -77,7 +84,15 @@ export function createDucterBrowser(o: DucterBrowserOptions): DucterBrowser {
     if (have) return have;
     const link = o.workers?.()?.link(deviceId);
     if (!link) return undefined;
-    const h = remoteBrowserHost(link, { dataDir: o.dataDir, ...(o.lang ? { lang: o.lang } : {}), ...(o.idleMs ? { idleMs: o.idleMs } : {}), version: () => o.workerBrowserVersion?.(deviceId) });
+    const h = remoteBrowserHost(link, {
+      dataDir: o.dataDir,
+      ...(o.lang ? { lang: o.lang } : {}),
+      ...(o.idleMs ? { idleMs: o.idleMs } : {}),
+      version: () => o.workerBrowserVersion?.(deviceId),
+      // D840: the worker's own Exit (never the home's), and the password the home keeps for it.
+      exitOf: () => o.workerExit?.(deviceId),
+      ...(o.proxyAuth ? { proxyAuth: o.proxyAuth } : {}),
+    });
     remotes.set(deviceId, h);
     return h;
   });

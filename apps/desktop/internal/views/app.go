@@ -449,6 +449,7 @@ type App struct {
 	wr         workerRecordsState // D377: the person's own agents' records on a computer for tasks
 	cu         computerUseState   // D235: 用电脑
 	sites      sitesState
+	exit       exitState                    // D840: 出口 / Exit forms, and when each card was asked
 	af         autofillState                // D191: 设置 › 密码和银行卡
 	chats      chatsState                   // D276: 设置 › 聊天软件
 	todos      todosState                   // D341: 设置 › 待办来源, and New task's pick

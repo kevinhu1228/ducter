@@ -3,7 +3,7 @@
 // never comes back: a sign-in shows its site and user name, a card its last four, a private detail
 // only that it is kept. Edit replaces; there is no reveal. Also the 付款 / Pay card (the security
 // code typed on it goes with the Go and nowhere else) and the first-use OK card.
-import type { DetailKey, DetailView, FillAsk, KeyView, SavedInput, SavedUse, SavedView } from "@ducter/protocol";
+import type { DetailKey, DetailView, FillAsk, KeyView, ProxyView, SavedInput, SavedUse, SavedView } from "@ducter/protocol";
 import { DETAIL_CLASS, KEY_ENV } from "@ducter/protocol";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
@@ -15,7 +15,7 @@ import { TABLES } from "./i18n.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
-type Editing = { kind: "signin"; item?: SavedView } | { kind: "card"; item?: SavedView } | { kind: "key"; item?: KeyView } | { kind: "details" } | null;
+type Editing = { kind: "signin"; item?: SavedView } | { kind: "card"; item?: SavedView } | { kind: "key"; item?: KeyView } | { kind: "proxy"; item?: ProxyView } | { kind: "details" } | null;
 
 /** The details form, in the order a booking asks for them. */
 const DETAIL_ORDER: DetailKey[] = ["name", "email", "phone", "birthday", "address", "passport_number", "passport_country", "passport_expiry", "known_traveler", "loyalty", "seat", "meal"];
@@ -134,6 +134,28 @@ function KeyForm({ item, done }: { item?: KeyView; done: () => void }) {
         <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
         <span class="grow" />
         {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.name} onClick={() => A.savedRemove(item.id, done)} /> : <Btn kind="text" label={t("af.remove")} about={item.name} onClick={() => setSure(true)} />)}
+      </div>
+    </div>
+  );
+}
+
+/** D840: add or change one Exit password. Its address holds the user name, never the password. */
+function ProxyForm({ item, done }: { item?: ProxyView; done: () => void }) {
+  const [address, setAddress] = useState(item?.address ?? "");
+  const [pw, setPw] = useState("");
+  const [sure, setSure] = useState(false);
+  const save = () => A.savedPut({ kind: "proxy", ...(item ? { id: item.id } : {}), address: address.trim(), ...(pw ? { password: pw } : {}) }, done);
+  return (
+    <div class="acct-form af-form">
+      <Field id="af-proxy-address" label={t("af.proxy.address")} value={address} onInput={setAddress} mode="url" placeholder="http://me@proxy.example.com:8080" first={!item} />
+      <Field id="af-proxy-pw" label={t("af.proxy.password")} value={pw} onInput={setPw} type="password" auto="new-password" placeholder={item ? t("af.keep") : ""} />
+      <div class="small sub">{t("af.proxy.note")}</div>
+      <AfError />
+      <div class="row">
+        <Btn kind="primary" label={t("af.save")} disabled={!address.trim() || (!item && !pw)} onClick={save} />
+        <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
+        <span class="grow" />
+        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.handle} onClick={() => A.savedRemove(item.id, done)} /> : <Btn kind="text" label={t("af.remove")} about={item.handle} onClick={() => setSure(true)} />)}
       </div>
     </div>
   );
@@ -390,6 +412,50 @@ export function AutofillSettings() {
               <span class="grow">
                 <b>{t("af.key.add")}</b>
                 {!(f.keys ?? []).length && <small>{t("af.key.why")}</small>}
+              </span>
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section class="set">
+        <h3>{t("af.proxies")}</h3>
+        <p class="g-note">{t("af.proxies.note")}</p>
+        <div class="set-card">
+          {(f.proxies ?? []).map((x) =>
+            editing?.kind === "proxy" && editing.item?.id === x.id ? (
+              <div class="set-item" key={x.id}>
+                <ProxyForm item={x} done={done} />
+              </div>
+            ) : (
+              <button class="set-row" key={x.id} onClick={() => edit({ kind: "proxy", item: x })} aria-label={`${x.host}:${x.port} ${x.username}`}>
+                <span class="af-mark" aria-hidden="true">
+                  {Array.from(x.host)[0]!.toUpperCase()}
+                </span>
+                <span class="grow">
+                  <b>
+                    {x.host}:{x.port}
+                  </b>
+                  <small>{x.username}</small>
+                </span>
+                {x.usedAt && <span class="g-state">{usedLine(x)}</span>}
+              </button>
+            ),
+          )}
+          {editing?.kind === "proxy" && !editing.item ? (
+            <div class="set-item">
+              <ProxyForm done={done} />
+            </div>
+          ) : (
+            <button class="set-row af-add" onClick={() => edit({ kind: "proxy" })}>
+              <span class="af-plus" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 14 14">
+                  <path d="M7 2.5v9M2.5 7h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </span>
+              <span class="grow">
+                <b>{t("af.proxy.add")}</b>
+                {!(f.proxies ?? []).length && <small>{t("af.proxy.why")}</small>}
               </span>
             </button>
           )}

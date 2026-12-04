@@ -122,6 +122,8 @@ export interface WsDeps {
   runner: () => Runner | undefined;
   /** Your devices and abilities (devices.ts); absent in tests that don't need it. */
   devices?: () => DevicesView | undefined;
+  /** D840 (issue #433): 出口 / Exit on one computer's card, kept on that computer. */
+  exit?: () => import("./browser/exit.ts").ExitApi | undefined;
   /** D651 (private research, 2026-11-28): `ducter import`'s reader stream, appended by core's import service. */
   imports?: (data: string) => Promise<import("@ducter/protocol").ImportAnswer>;
   /** D655 (private research, 2026-11-28): Settings › 导入 / Import's one source, the offer and removal. */
@@ -3558,6 +3560,15 @@ export function createWsHandler(deps: WsDeps) {
         const ok = deps.computer ? await deps.computer.stop(String(f.taskId ?? "")) : false;
         send(ws, { t: "computer_stop_result", taskId: String(f.taskId ?? ""), ok });
         send(ws, { t: "on_hand", onHand: tasks.onHand() });
+        return;
+      }
+      case "browser_exit": {
+        // D840: the Exit on one computer's card. It is that computer's own setting; the browser
+        // there reads it at its next start (said while it is running).
+        const e = deps.exit?.();
+        if (!e) throw new Error("Ducter's browser isn't available here");
+        const r = f.exit ? await e.set(f.device, f.exit) : e.view(f.device);
+        send(ws, { t: "browser_exit", ...(f.device ? { device: f.device } : {}), ...(r.exit ? { exit: r.exit } : {}), ...(f.exit ? { ok: !!(r as { ok?: boolean }).ok } : {}), ...(r.problem ? { problem: r.problem } : {}) });
         return;
       }
       case "browser_check": {

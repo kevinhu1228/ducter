@@ -323,6 +323,8 @@ export async function cmdWorker(o: {
     arch: arch(),
     kind,
     abilities: await browse.abilities(),
+    // D840: this computer's own Exit (出口), as it stores it; the home fills in whether its password is kept.
+    exit: browse.exit(),
     alwaysOn: browse.alwaysOn(kind),
     version: pkg.version,
     // D204: where this computer's Ducter folder is (Settings › Where it runs reads it from the

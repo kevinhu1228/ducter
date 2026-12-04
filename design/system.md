@@ -1546,6 +1546,25 @@ so the main process holds one.
 - **Sites (`sites.ts`):** the remembered sites with their cookie counts (`Storage.getCookies`),
   sign-out by `Network.deleteCookies` + `Storage.clearDataForOrigin`, clear all by
   `Storage.clearCookies`.
+- **Exit (D840, issue #433):** how this computer's browser leaves it, on its card under 上网 —
+  直接 / Direct (the default) or 走代理 / Through a proxy for all sites (`--proxy-server`) or only
+  the listed domains (`--proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,…`, never a
+  `file://` PAC: Chrome 157 ignores it), plus `--force-webrtc-ip-handling-policy=
+  disable_non_proxied_udp` whenever a proxy is set. The setting is that computer's own
+  (`<dataDir>/browser-exit.json`, 0600, atomic, like abilities.json): the home's host reads its own
+  (`host.ts`), a worker's own Ducter reads its own in `chromeLaunch` and the home only carries the
+  request and the hello's copy back — the home's `DUCTER_CHROME_FLAGS` and Exit never travel down
+  (issue #433's `127.0.0.1` bug). A change applies at the next start; while the browser runs the
+  card says 下次打开时生效. A proxy password is never in the file, the flags or a log: it lives in
+  Passwords & cards (the saved vault's `kind: "proxy"`, under the proxy's `host:port`) and is
+  handed only to the computer that runs Chrome, at launch — the home's launch reads it, a worker's
+  `chromeLaunch` call carries it once — and answered over CDP (`proxy-auth.ts`):
+  `Fetch.enable({handleAuthRequests: true})` only then, every `Fetch.requestPaused` continued, and
+  `Fetch.authRequired` answered with `continueWithAuth` only for `authChallenge.source === "Proxy"`
+  (a page's own challenge gets `Default`, never the proxy's password; 20 answers at most). A
+  socks5 proxy with a user name or password is refused with words that say why (Chrome can't send
+  it); so is a password written in the address, an empty list, or more than 50 sites. The Mac's
+  own browser (cua-driver starts it, no flags) is later; the person's own Chrome is untouched.
 - **Which browser, and the check (D154, `check.ts`):** `host.about(profile)` is
   `{device, name, version, profile}`: the machine as Devices names it, "Chrome for Testing"
   (Ducter's install), "Chrome" (`DUCTER_CHROME`) or "system Chrome", the version CDP's

@@ -235,3 +235,19 @@ Away: **它现在没连上，连上后能看到。** Too old: **这台电脑上�
 **Not in v1.** Copying a key pasted into Passwords & cards › Keys on the home to a worker (the
 D233 paste card still serves home tasks only), a config file's entry as a source (an MCP config's
 literal header), and rotating a key everywhere it was copied (`todo.md`).
+
+## 10. An Exit's password (D840, issue #433)
+
+A proxy's password for one computer's 出口 / Exit is a saved thing like the others, kept under the
+proxy's `host:port` in the same vault (`kind: "proxy"`), shown in 设置 › 密码和银行卡 as the group
+**出口的密码 / Exit passwords** after 密钥 / Keys: one row per proxy (its address with the user
+name in it, the user name under it, last used), **添加代理密码 / Add a proxy password** (its why
+while none), the form **代理地址 / Proxy address** + **密码 / Password** (an empty password field
+keeps it on an edit), and **删掉 / Remove** as everywhere. It is added there or pointed at from a
+computer's card (the Exit block's quiet line opens the pane). The rules it shares: never in a
+settings file (`browser-exit.json` holds the address and scope only, never a password), never in
+a Chrome flag (visible in `ps`), never in a log; every value is scrubbed from what models read;
+it goes out only to the computer that runs Chrome, at its browser's launch, answered over CDP
+(`system.md` "Exit", `proxy-auth.ts`). A socks5 proxy can't have one (Chrome can't send it), so
+the form refuses that address; http and https only. Nothing fills it into a page: it is a
+proxy's sign-in, not a site's, so `browser_fill` never reaches it.

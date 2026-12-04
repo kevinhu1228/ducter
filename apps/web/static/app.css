@@ -6803,6 +6803,10 @@ button.dev-name {
 .chrome-site + .chrome-site { border-top: 1px solid var(--line-soft); }
 .chrome-site .dev-site-name { flex: 1; min-width: 0; }
 .chrome-site .danger-text { margin-right: -8px; }
+/* D840 (issue #433): 出口 / Exit under 上网 in the device card: one rule over it, its controls on the note's own left edge. */
+.exit-block { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line-soft); }
+.exit-block .textbox { box-sizing: border-box; width: 100%; min-height: calc(2 * 1.5em + 2 * var(--s2)); max-height: calc(8 * 1.5em + 2 * var(--s2)); padding: var(--s2) var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-md); background: var(--bg); color: var(--ink); font: inherit; font-size: var(--md); line-height: 1.5; resize: none; overflow-y: auto; field-sizing: content; }
+.exit-block .textbox:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---------- D161: the device card as a character sheet (design/prototypes/device-card.html) ---------- */
 .plist { display: flex; flex-direction: column; padding: 6px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--base); }

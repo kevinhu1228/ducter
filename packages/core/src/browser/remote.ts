@@ -15,6 +15,9 @@ import type { CdpConn, CdpEvent } from "./cdp.ts";
 import { connectCdp } from "./cdp.ts";
 import { findChrome, launchChrome, type Launched } from "./chrome.ts";
 import { createBrowserHost, type BrowserHost, type HostOptions } from "./host.ts";
+import { attachProxyAuth, type ProxyAuth } from "./proxy-auth.ts";
+import { exitProxyKey, type ExitProxy, type ExitSettings, type ExitView } from "@ducter/protocol/src/browser-exit.ts";
+import { readExitSettings } from "@ducter/protocol/src/browser-exit-file.ts";
 
 /** A worker's profile as the main names it. Profile names are [A-Za-z0-9_-], so "@" and ":" never collide. */
 export const workerProfile = (deviceId: string, profile: string) => `@${deviceId}:${profile}`;
@@ -54,6 +57,10 @@ export interface WorkerBrowserOptions {
   find?: () => { path: string; version?: string } | undefined;
   launch?: (o: Parameters<typeof launchChrome>[0]) => Promise<Launched>;
   connect?: (url: string) => Promise<CdpConn | undefined>;
+  /** D840: this computer's own Exit (default: its browser-exit.json). */
+  exit?: () => ExitSettings;
+  /** D840: its proxy's password, handed up by the home at launch (never stored here). */
+  proxyAuth?: (proxy: ExitProxy) => ProxyAuth | undefined;
 }
 
 /** The ops a worker adds to its host so the main can drive Ducter's browser there. */
@@ -74,11 +81,25 @@ export function workerBrowserOps(o: WorkerBrowserOptions): { ops: Record<string,
   };
   return {
     ops: {
-      async chromeLaunch(a: { profile?: unknown; lang?: unknown; extra?: unknown }) {
+      async chromeLaunch(a: { profile?: unknown; lang?: unknown; password?: unknown }) {
         const profile = String(a.profile ?? "");
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(profile)) throw new Error("not a browser profile name");
         const chrome = find();
         if (!chrome) throw new Error("Ducter's browser isn't installed on this computer: add Browse the web (上网) on its card in Devices");
+        // D840: this computer's own Exit, read from its own file here; the home's flags and its
+        // Exit never come down. The password (when the home has one for this proxy) arrives only
+        // in this launch call and stays in memory, to answer the proxy's CDP auth challenge.
+        const exit = (o.exit ?? (() => readExitSettings(o.dataDir)))();
+        const proxy = exit.mode === "proxy" ? exit.proxy : undefined;
+        let auth: ProxyAuth | undefined;
+        if (proxy) {
+          if (proxy.scheme === "socks5" && proxy.username) throw new Error("Chrome can't send a socks5 proxy's password: use the proxy without a user name, or an http or https proxy");
+          if (proxy.username) {
+            const given = typeof a.password === "string" && a.password ? { username: proxy.username, password: a.password } : o.proxyAuth?.(proxy);
+            if (!given) throw new Error(`the Exit's proxy asks for a password and none is kept for ${exitProxyKey(proxy)}: save it in Passwords & cards (密码和银行卡)`);
+            auth = given;
+          }
+        }
         const launched = await launch({
           chrome: chrome.path,
           profileDir: join(profileRoot(o.dataDir), profile),
@@ -86,13 +107,16 @@ export function workerBrowserOps(o: WorkerBrowserOptions): { ops: Record<string,
           lang: typeof a.lang === "string" ? a.lang : "en-US",
           root: process.getuid?.() === 0,
           ...(o.platform ? { platform: o.platform } : {}),
-          extra: Array.isArray(a.extra) ? a.extra.map(String).filter((f) => f.startsWith("--")) : [],
+          ...(proxy ? { exit: proxy } : {}),
+          // This computer's own test hook, never the home's.
+          extra: (o.env?.DUCTER_CHROME_FLAGS ?? "").trim().split(/\s+(?=--)/).filter(Boolean),
         });
         const conn = await connect(launched.wsUrl);
         if (!conn) {
           launched.proc.kill();
           throw new Error("Ducter's browser started but its DevTools port didn't answer");
         }
+        if (auth) await attachProxyAuth(conn, auth);
         const key = "cdp_" + randomBytes(6).toString("hex");
         running.set(key, { conn, launched, profile });
         conn.on((e: CdpEvent) => o.send({ t: "cdp", key, msg: e }));
@@ -177,7 +201,16 @@ export function tunnelCdp(link: WorkerLink, key: string): CdpConn {
  * The browser host for one worker: the home's own host code, with Chrome started there and its
  * DevTools reached through the worker's socket. Profiles here carry the worker prefix.
  */
-export function remoteBrowserHost(link: WorkerLink, o: Pick<HostOptions, "dataDir" | "lang" | "idleMs" | "env"> & { version?: () => string | undefined }): BrowserHost {
+export function remoteBrowserHost(
+  link: WorkerLink,
+  o: Pick<HostOptions, "dataDir" | "lang" | "idleMs" | "env"> & {
+    version?: () => string | undefined;
+    /** D840: the worker's own Exit as it last said it (its hello): its launch gets the password for that proxy. */
+    exitOf?: () => ExitView | undefined;
+    /** D840: the password kept on the home for that proxy, handed down at launch only. */
+    proxyAuth?: (proxy: ExitProxy) => ProxyAuth | undefined;
+  },
+): BrowserHost {
   const conns = new Map<string, { key: string; exited: Promise<number>; done: (n: number) => void }>();
   return createBrowserHost({
     dataDir: o.dataDir,
@@ -189,7 +222,12 @@ export function remoteBrowserHost(link: WorkerLink, o: Pick<HostOptions, "dataDi
     find: () => ({ path: "worker", ...(o.version?.() ? { version: o.version()! } : {}), source: "ducter" }),
     async launch(lo) {
       const p = splitProfile(basename(lo.profileDir));
-      const r = await link.call<{ key: string }>("chromeLaunch", { profile: p?.profile ?? basename(lo.profileDir), lang: lo.lang, extra: lo.extra ?? [] }, 90_000);
+      // D840: the worker reads its own Exit; the home only hands it the password that Exit needs,
+      // for this launch. The home's own DUCTER_CHROME_FLAGS stay on the home (issue #433).
+      const ex = o.exitOf?.();
+      const px = ex?.mode === "proxy" ? ex.proxy : undefined;
+      const password = px?.username ? o.proxyAuth?.(px)?.password : undefined;
+      const r = await link.call<{ key: string }>("chromeLaunch", { profile: p?.profile ?? basename(lo.profileDir), lang: lo.lang, ...(password ? { password } : {}) }, 90_000);
       let done!: (n: number) => void;
       const exited = new Promise<number>((res) => (done = res));
       conns.set(r.key, { key: r.key, exited, done });
