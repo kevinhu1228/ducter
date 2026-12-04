@@ -210,6 +210,9 @@ export interface WsDeps {
   autofill?: import("./saved/index.ts").Autofill;
   /** D539: keys copied between the person's computers (the card's Go, Settings' lists). */
   keyCopy?: import("./key-copy.ts").KeyCopy;
+  /** D837: a teammate's ask to hand work to an Auto, and the quiet rule that takes it (the card's
+   *  Always take tap, and the Auto page's 移除 / Remove). */
+  teamHands?: import("./team-hands.ts").TeamHands;
   /** D165/D166: what Ducter notices in the accounts; absent in tests that don't need it. */
   proactive?: () => import("./proactive/engine.ts").Proactive | undefined;
   /** D388: `ducter proactive replay`: a dry engine over the last days of the real accounts. */
@@ -1151,6 +1154,13 @@ export function createWsHandler(deps: WsDeps) {
         }
         // D601: 以后这类直接做 / Always do this: the permission kept where the card acted, and Go once.
         if (f.always === true && f.option === "go") {
+          // D837: on a teammate's ask, the same tap keeps the rule for that teammate and that Auto
+          // (以后 {name} 交来的都接 / Always take from {name}) and takes this one.
+          if (deps.teamHands?.isAsk(f.decisionId)) {
+            const r = deps.teamHands.always(f.decisionId);
+            if (!r.ok) throw new Error(r.error ?? "That card was answered already.");
+            return;
+          }
           const r = deps.core.always?.tap(f.decisionId);
           if (!r) throw new Error("This one is asked each time.");
           if (!r.ok) throw new Error(r.error);
@@ -3017,6 +3027,15 @@ export function createWsHandler(deps: WsDeps) {
         const c0 = (f.change ?? {}) as Record<string, unknown>;
         const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 2400) : undefined);
         const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+        // D837: the Auto page's 移除 / Remove on a quiet rule that takes what a teammate hands it.
+        const handRuleRemove = typeof c0.handRuleRemove === "string" ? c0.handRuleRemove.slice(0, 64) : undefined;
+        if (handRuleRemove) {
+          deps.teamHands?.removeRule(kid, handRuleRemove);
+          send(ws, { t: "keep_changed", id: kid, ok: true, edits: [] });
+          const fresh = k.page(kid);
+          send(ws, { t: "keep_result", id: kid, ...(fresh ? { keep: fresh } : {}) });
+          return;
+        }
         const at = c0.at && typeof c0.at === "object" ? (c0.at as KeepChange["at"]) : undefined;
         const change: KeepChange = Object.fromEntries(
           Object.entries({ title: str(c0.title), until: str(c0.until), speaks: str(c0.speaks), limits: str(c0.limits), said: str(c0.said), where: str(c0.where), agent: str(c0.agent), address: str(c0.address), everyMinutes: num(c0.everyMinutes), cap: num(c0.cap), at, bell: str(c0.bell) }).filter(([, v]) => v !== undefined),

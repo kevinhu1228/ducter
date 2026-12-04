@@ -210,6 +210,11 @@ var zhKeep = Table{
 	"keep.edit.cap.range":   "1 到 30 个",
 	"keep.edit.address.ph":  "别的 agent 用这个名字找它",
 	"keep.cap":              "每天最多接 %d 个，再多先问你",
+	"hand.takeAlways":       "以后 %s 交来的都接",
+	"keep.rule.takesFrom":   "谁交来的都接",
+	"keep.takesFrom":        "以后 %s 交来的都接",
+	"keep.takesFrom.remove": "移除",
+	"keep.takesFrom.keep":   "留着",
 	"keep.limits.none":      "没有上限",
 	"keep.speaks.news":      "有新进展就说一句",
 	"keep.speaks.every":     "每一轮都说一声",
@@ -455,6 +460,11 @@ var enKeep = Table{
 	"keep.edit.cleared":                       "%s removed: %s",
 	"keep.edit.said":                          "%s changed the words",
 	"keep.edit.added":                         "%s added: %s",
+	"hand.takeAlways":                         "Always take from %s",
+	"keep.rule.takesFrom":                     "Takes work from",
+	"keep.takesFrom":                          "Whatever %s hands it",
+	"keep.takesFrom.remove":                   "Remove",
+	"keep.takesFrom.keep":                     "Keep it",
 }
 
 func init() {

@@ -26,6 +26,9 @@ export function answerWakesPartner(d: Bodies["decision"] | undefined): boolean {
   // D808: a drawn partner's Add it / Not now: Ducter carries it out by code (the new partner
   // walks into its own conversation); nobody is woken to say it again.
   if (d.partnerDraft) return false;
+  // D837: a teammate's ask to hand work to an Auto: Ducter hands the record by code (or not, on
+  // Not now) and says nothing to anyone; no partner turn.
+  if (d.handFrom) return false;
   // The partner's own ask: the answer is for the partner to act on.
   if (!d.taskId) return true;
   // Answers Ducter carries out itself, by code, in the partner: they must still reach it.

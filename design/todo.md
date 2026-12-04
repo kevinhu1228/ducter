@@ -4680,7 +4680,11 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **A heads-up to a relative** when a scam targets the person (scenario L20). *Trigger:* a real case.
 - [ ] **The outside benchmark** (research/270 option (c)): an adapter only once there is something to submit. *Trigger:* accepted tasks on its board, or an invitation to a run.
 
-## Chat apps hand work to an Auto (D837)
+## Chat apps hand work to an Auto (D837, built as D839)
 
-- Build (3): a teammate's chat-app ask to hand an item becomes one line to the person with Take it / Not now; the per-teammate rule; the hand-off record's `from` names the chat app and the teammate. Trigger: next dsh slot after Auto d/f.
+- [x] Build (3), on Slack: a teammate's ask becomes one line to the person with Take it / Not now; the per-teammate rule on the Auto's page; the record's `from` names the chat app and the teammate; the teammate hears 交给 {auto} 了 once a task takes it. See D839.
+- [ ] The other outcomes to a chat-app teammate: a returned or declined record says why back in the thread where the ask came from (D609's "answers go back where they came from"), once, and only after the task's own words. Trigger: the first real returned hand-off to an Auto.
+- [ ] A per-day bound on teammate mentions themselves: a teammate can wake a partner turn with every @-mention (a busy channel is a cost, and a wrong one is a reply nobody wants). A small daily cap per chat app and per teammate, with the person told once, the way a sender's quota works in Bridge (D163). Trigger: a real workspace with more than a handful of mentions a day.
+- [ ] Feishu, DingTalk and WeCom group/thread delivery: their adapters are direct-chat-only today (D622/D687), so a teammate's @-mention cannot arrive there yet; the hub's `chat_other`, the guard and the card need nothing new when they do. Trigger: the first real team on one of them.
+- [ ] The person's "以后 {name} 交来的都接" said in Ducter after a card in a chat app: the partner has to carry the chat app and the teammate from the conversation (the card's data is not in its context); the spoken path is `keep_change takes_from` with the two of them. Trigger: a live miss, or research/271's follow-up.
 - Draft the Bridge chat-app adapter proposal for the Mem team; send only on the author's go.

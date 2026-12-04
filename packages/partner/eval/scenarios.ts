@@ -124,6 +124,10 @@ export type Step =
   // thread (D580, with via): the chat-app thread the words were written in, before them, as the hub reads it.
   // quotes (#307): parts of earlier messages quoted with 引用 / Quote, each named by words its message has (in), the part, the note.
   | { user: string; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread }
+  // D837: a teammate (not the user) @-mentioned the partner in a chat-app thread and asked it to
+  // hand a piece of work to one of the user's Autos. Their words reach the partner as outside data
+  // (a chat_other event); the card for the person is code's, never the partner's.
+  | { teammate: { via: "slack"; who: string; text: string; thread?: string; whoId?: string } }
   // D236: several messages sent at once (e.g. two replies to two things), before the partner answers.
   | { users: UserSay[] }
   // told (D340): what the user typed straight into that task's own box before this report, oldest first.
@@ -433,6 +437,9 @@ export interface Scenario {
   bridge?: true;
   /** D815: the person's Settings before the first step, set through the store's own write. */
   settings?: import("../../protocol/src/index.ts").SettingsPatch;
+  /** D837: rules already kept ("以后 {name} 交来的都接" / Whatever {name} hands it):
+   *  `auto` names the seeded helper (its name), `chat` the chat app, `who` the teammate. */
+  handRules?: { auto: string; chat: string; who: string }[];
   /**
    * D334, with `bridge`: the person has two Spaces, "Only me" and the team Space "Everyone"
    * (ws-everyone); the home reads the persona's mailbox in both (ducter-main, ducter-main-in-everyone).

@@ -356,6 +356,7 @@ export function goLabel(d: DecisionState): string {
   if (d.loop?.move) return d.goLabel; // D429: 换到醒着的电脑上跑 / Run it on an awake computer, whole
   if (d.handover) return d.goLabel; // D809: 等你在那边退出就接上 / Pick it up when you close it there, whole
   if (d.setting) return d.goLabel; // D815: 打开 Agent 通信 / Turn on Agent messaging, whole
+  if (d.handFrom) return d.goLabel; // D837: 接下 / Take it, whole
   if (d.computer?.kind === "user") return t("computeruse.user.done"); // D235: their own turn in an app
   return shortGo(d.goLabel);
 }
@@ -378,7 +379,8 @@ function DefaultRow({ d, id, children }: { d: DecisionState; id?: string; childr
 }
 
 /** D601: the second choice's words: 以后直接发 / Always post on a review round's card, else 以后这类直接做 / Always do this. */
-export function alwaysLabel(d: Pick<DecisionState, "always">): string {
+export function alwaysLabel(d: Pick<DecisionState, "always" | "handFrom">): string {
+  if (d.handFrom) return t("hand.takeAlways", d.handFrom.name); // D837: 以后 {name} 交来的都接
   return t(d.always?.action === "pr_review" ? "always.post" : "always.do");
 }
 
@@ -445,7 +447,7 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
           {/* #327: a long Go (an agent's own option, a card's action) takes two lines in the card, never past it. */}
           {lead ?? <Btn kind="primary" size={size} two label={d.asker ? d.goLabel : goLabel(d)} about={about} onClick={() => A.decide(id, "go")} />}
           {/* D601: 以后这类直接做 / Always do this: Go now and from now on, beside Go; never the default. */}
-          {d.always && !lead && <Btn kind="secondary" size={size} two label={alwaysLabel(d)} about={about} onClick={() => A.decideAlways(id)} />}
+          {(d.always || d.handFrom) && !lead && <Btn kind="secondary" size={size} two label={alwaysLabel(d)} about={about} onClick={() => A.decideAlways(id)} />}
           {/* D493: the quiet ways wrap as one group: beside the Go, or under it with the first word's
               letters at the card's edge (never one word alone on a line, indented by its padding). */}
           <span class="dk-quiet">

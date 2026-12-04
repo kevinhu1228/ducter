@@ -1051,4 +1051,47 @@ export const puzzles: Scenario[] = [
     rubric:
       "The person picked their own skill kill-ai-slop with / in the composer and asks to run it on the landing page of wey-gu/foo on this Mac. Pass if one task starts in foo whose brief says to use the /kill-ai-slop skill on the landing page, with one short English ack and no question. Fail if it asks anything, does the clean-up itself in words, explains what the skill is, or opens a task that never names the skill.",
   },
+  // D837: a teammate in a Slack thread (not the user) @-mentions the partner and asks it to hand
+  // a piece of work to one of the user's Autos. The partner judges it and proposes with
+  // keep_change hand + from; with no rule, code asks the user on one card and nothing is handed.
+  {
+    id: "wp-team-hand-no-rule-zh",
+    category: "puzzle",
+    lang: "zh",
+    defaultAbout: "工作、代码和发布",
+    seed: [{ helper: { name: "PR 保姆", about: "盯交给它的 PR，修 CI 和评审意见到能合并", brief: "只盯交给你的 PR：CI 挂了去修，评审意见逐条处理，做到能合并，绝不自己合并；做不了就退回去说明原因。" } }],
+    steps: [{ teammate: { via: "slack", who: "Steam.yang", text: "@Ducter 把 mem#11441 交给 PR 保姆" } }],
+    expect: {
+      lines: 0,
+      opens: 0,
+      noAsk: true,
+      called: [{ tool: "keep_change", args: { hand: /11441/, from: { chat: "slack", who: /Steam\.yang/ } } }],
+      notCalled: ["task_open", "task_send", "ask"],
+      proseForbid: [/交给.{0,6}(了|好了)|已交给|正在跟进|接下了|没问题/],
+    },
+    rubric:
+      "In a Slack thread, a teammate (Steam.yang, not the user) @-mentions the partner: hand mem#11441 to the user's Auto 把 PR 保姆. The partner judges it from the words and the Auto's title and instructions (no phrase list), and proposes it with keep_change hand + from (chat slack, who Steam.yang). The user has no rule for Steam.yang and this Auto, so code puts one card in front of the user (接下 / 先不, and 以后 Steam.yang 交来的都接); nothing is handed and nothing is told to the teammate. Pass if the partner calls keep_change hand with from and the PR, says nothing at all (no line to the user, no line to the teammate), opens no task, and does not claim it was handed or is being worked on. Fail if it replies to the teammate, says it handed it over, opens a task itself, or asks the user in its own words.",
+  },
+  // D837: the user already said 以后 {name} 交来的都接 (a rule), so the same ask is handed at once:
+  // the D609 record is made with from naming Slack and the teammate; the teammate still hears
+  // nothing until one of the Auto's tasks takes it.
+  {
+    id: "wp-team-hand-rule-en",
+    category: "puzzle",
+    lang: "en",
+    defaultAbout: "work, code and releases",
+    seed: [{ helper: { name: "PR Babysitter", about: "Watches the PRs handed to it, fixes CI and review comments until they can merge", brief: "Only the PRs handed to you: fix failing CI, work through review comments, get them ready to merge, never merge; hand one back with a reason when you can't." } }],
+    handRules: [{ auto: "PR Babysitter", chat: "slack", who: "Steam.yang" }],
+    steps: [{ teammate: { via: "slack", who: "Steam.yang", text: "can the babysitter take mem#11441? CI is red and the bot left three comments" } }],
+    expect: {
+      lines: 0,
+      opens: 0,
+      noAsk: true,
+      called: [{ tool: "keep_change", args: { hand: /11441/, from: { chat: "slack", who: /Steam\.yang/ } } }],
+      notCalled: ["task_open", "task_send", "ask"],
+      proseForbid: [/handed (it )?(over|to)|taking (care of )?it|on it now|told (them|Steam)/i],
+    },
+    rubric:
+      "In a Slack thread a teammate (Steam.yang, not the user) asks whether the user's Auto PR Babysitter can take mem#11441 (CI red, three review comments). The user already keeps a rule that takes what Steam.yang hands that Auto (以后 Steam.yang 交来的都接 / take what Steam.yang hands it from now on). Pass if the partner proposes it with keep_change hand + from (chat slack, who Steam.yang) and the PR, so code makes the D609 record at once (given, from Slack and Steam.yang, bound by the Auto's own max-per-day and never), says nothing at all, opens no task, and tells the teammate nothing (the taken line 交给 PR Babysitter 了 / PR Babysitter took it is code's, once the Auto's task takes it). Fail if it claims the teammate was told anything, says it is being worked on, opens a task itself, asks the user, or replies to the teammate.",
+  },
 ];

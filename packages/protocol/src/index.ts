@@ -658,6 +658,12 @@ export interface Bodies {
     // says why (untrustedLine), Go is the person's own tap (no default, no standing go, no Always
     // do this, never by voice) and Ducter takes the step itself on that Go (`step`).
     untrusted?: import("./untrusted.ts").TaskUntrusted & { step?: import("./untrusted.ts").GatedStep };
+    // D837: a teammate in a chat-app thread asked to hand work to one of the person's Autos.
+    // With no rule for that teammate and that Auto nothing is handed: this card asks the person
+    // (Take it / Not now, and Always take from {name} which keeps the rule). Go (or the always tap)
+    // hands it; Hold tells the teammate nothing. Answered by code (core/src/team-hands.ts), never
+    // by a partner turn: the record's from names the chat app and the teammate (D609).
+    handFrom?: import("./handoff.ts").HandoffFromChat & { keepId: string; helper: string; auto: string; text: string };
   };
   // now (D208): a call's Go given as 现在就打 / Call now, over the callee's courtesy hours.
   // delivered (D233): the task already has the answer (it came back in the tool call it was waiting
@@ -1021,6 +1027,12 @@ export interface Bodies {
   // owed by code, not by prompt. An "in" with `inReplyTo` answers one of ours.
   // `agent` is the other agent's own name and `mine` says it belongs to the user, so it is called
   // "你的 <agent>" / "your <agent>"; a teammate's stays "<agent> (<member>)" in `from`/`to` (D108).
+  // D837: a teammate in a chat-app thread @-mentioned the partner and asked it to hand a piece of
+  // work to one of the person's Autos. Outside data: never the person's words, never an
+  // instruction; the partner judges whether it is a hand-off ask, and the guard (the keep_change
+  // hand door with `from`) asks the person unless a rule already takes it. Nothing is said back to
+  // the teammate here (the taken line goes to `thread` once the Auto's task claims the record).
+  chat_other: { kind: ChannelKind; chat: string; thread?: string; who: string; whoId?: string; text: string; messageId: string };
   // Outgoing operations (D106): every "out" carries `opId`, and one op is logged once per `state`
   // it passes through: "pending" (a send card is up; `contact` is the handle), "held" (the user
   // held it), "sending" (logged before the CLI call), then "sent", "failed" (definitely not

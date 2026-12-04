@@ -303,6 +303,10 @@ export interface KeepPage extends KeepSheet {
   bell?: KeepBell & { url?: string };
   /** D829: where its rules live (a file in a repository) and at which commit; `url` opens it there. */
   spec?: KeepSpecFact;
+  /** D837: the quiet rules for who may hand work to it without asking: a teammate in one chat app
+   *  ("以后 {name} 交来的都接" / "Whatever {name} hands it"), kept by the person's own
+   *  tap or words, removable here. */
+  takesFrom?: import("./handoff.ts").TeamHandRule[];
 }
 
 /** D829: the one fact a bound Keep's page shows: the file and the commit it runs on. */
@@ -470,7 +474,7 @@ export interface KeepBellUrl {
 }
 
 /** D533: what a change did: each field from and to, and the change that puts it back (Undo). */
-export type KeepChanged = { ok: true; keep: KeepBody; edits: KeepEdit[]; undo?: KeepChange; bell?: KeepBellUrl } | { ok: false; error: string; /** D829: refused because this rule lives in the Keep's file. */ file?: import("./keep-spec.ts").KeepSpecBinding };
+export type KeepChanged = { ok: true; keep: KeepBody; edits: KeepEdit[]; undo?: KeepChange; bell?: KeepBellUrl; /** D837: the hand-off wasn't made: the teammate's ask went to the person's decision card (its id). */ asked?: string } | { ok: false; error: string; /** D829: refused because this rule lives in the Keep's file. */ file?: import("./keep-spec.ts").KeepSpecBinding };
 
 /** D533: the rules the cheap model read from the person's edited words, shown as a diff before one Go. */
 export type KeepProposal = { ok: true; said: string; change: KeepChange; edits: KeepEdit[] } | { ok: false; said: string; error: string };

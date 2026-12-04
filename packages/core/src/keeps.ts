@@ -515,9 +515,11 @@ export function createKeeps(o: {
   /** D540: tell a task in rounds something now, while its round is under way (the runner's send). */
   tell?: (taskId: string, text: string) => Promise<boolean>;
   /** D609: the one door a piece of work for a helper goes through (core's hand-off store). */
-  hand?: (a: { keep: KeepBody; helper: Helper; text: string; at?: string }) => { handoff: HandoffBody } | undefined;
+  hand?: (a: { keep: KeepBody; helper: Helper; text: string; at?: string; /** D837: the work came from a teammate in a chat-app thread (code guards: rule, else the person's card). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string } }) => { handoff: HandoffBody } | { asked: string; handed?: never } | { error: string } | undefined;
   /** D609: every hand-off record (a helper's page groups them by state). */
   handoffs?: () => HandoffsApi | undefined;
+  /** D837: the Quiet rules that take what one teammate in one chat app hands this Auto, for its page. */
+  takesFrom?: (keepId: string) => import("@ducter/protocol").TeamHandRule[];
   /** D620: the home's address the person already uses (its primary way), for a doorbell URL. */
   homeBase?: () => string | undefined;
   /** D650: the read a testable end runs (the home's own gh); absent in a test that never ends by a look. */
@@ -1923,7 +1925,7 @@ export function createKeeps(o: {
     return u;
   }
 
-  async function change(id: string, c0: KeepChange, opt: { by?: "you" | "partner" | "file"; undo?: boolean; commit?: string; personSaid?: boolean } = {}): Promise<KeepChanged> {
+  async function change(id: string, c0: KeepChange, opt: { by?: "you" | "partner" | "file"; undo?: boolean; commit?: string; personSaid?: boolean; /** D837: the work came from a teammate in a chat-app thread (keep_change hand from). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string } } = {}): Promise<KeepChanged> {
     const k = byId.get(id);
     if (!k) return { ok: false, error: "No Keep with that id; see keep_list." };
     const f = k.from;
@@ -1942,8 +1944,13 @@ export function createKeeps(o: {
       if (k.life !== "on") return { ok: false, error: k.life === "paused" ? "It is paused: resume it first (action resume), or open a task for this yourself." : "It has ended; open a task for this yourself." };
       const h = o.helpers?.()?.get(f.helperId);
       if (!h) return { ok: false, error: "That helper isn't here any more." };
-      o.hand?.({ keep: k, helper: h, text });
+      // D837: a teammate's ask in a chat-app thread is never a Go: the code hands it at once only
+      // under the person's rule, else the person gets the card (asked). Either way nothing is said
+      // to the teammate here ("taken" is a fact; the taken line is core's on the claim).
+      const r = o.hand?.({ keep: k, helper: h, text, ...(opt.from ? { from: opt.from } : {}) });
       o.onChange?.();
+      if (r && "error" in r) return { ok: false, error: r.error };
+      if (r && "asked" in r && r.asked) return { ok: true, keep: k, edits: [], asked: r.asked };
       return { ok: true, keep: k, edits: [] };
     }
     const bad = guard(k, c0);
@@ -2355,6 +2362,8 @@ export function createKeeps(o: {
         decisions,
         ...(og?.app ? { app: og.app } : {}),
         ...(k.from.kind === "helper" && k.life !== "done" && k.life !== "stopped" ? { handoffs: (o.handoffs?.()?.ofHelper(k.from.helperId) ?? []).map(handoffLine) } : {}),
+        // D837: the quiet rules that take what one teammate in one chat app hands it (its page line, removable there).
+        ...(o.takesFrom ? { takesFrom: o.takesFrom(k.keepId) } : {}),
       };
     },
     act,
@@ -2450,6 +2459,8 @@ export function registerKeepTools(
     isOf?: (keepPersona: string | undefined, persona: string) => boolean;
     /** The name to say for an owner (the model relays a plain refusal). */
     nameOf?: (keepPersona: string | undefined) => string;
+    /** D837: the quiet rules that take what one teammate in one chat app hands this Auto (its page line, removable there). */
+    takesFrom?: { list(keepId: string): import("@ducter/protocol").TeamHandRule[]; add(keepId: string, chat: string, who: string): { id: string } | { error: string }; remove(keepId: string, id: string): boolean };
   } = {},
 ) {
   const owns = o.isOf ?? ((p, want) => p === want);
@@ -2491,7 +2502,7 @@ export function registerKeepTools(
   mcp.register(
     "partner",
     "keep_change",
-    "One Auto's settings, named by its id in [keeps] or keep_list, or its task's id: stop, pause or change one thing Ducter looks after (a loop in rounds, a routine, a watch, a helper), on their word; never by task_send to its task, never rule_save. action stop is an END, never a pause: \"别跑了\", \"别看了\", \"不用跟了\" all stop it for good (its card reads ended, its rounds stop); pause (until ISO, else until resumed) is only when they say 先停一下 / pause, and resume, look_now, every (minutes: \"改成每小时\" → 60); or set speaks / title in their words, cap (a helper's pieces a day), computer and agent (a [devices] name, an agent, or \"auto\"; \"以后让 Codex 来做\" is agent), address (a helper's name in Bridge). Their words, how long they hold: this round only (\"这轮先审 #551\") is next_round (look_now starts it now); from now on (\"以后只发 /lgtm\") is also; an end Ducter can test (\"盯到 #10932 合并\" → a PR that merges) is until, which stops it for good: never a rule (\"绝不手动合并\") and never a one-round ask. A piece of work for a helper (an issue to triage, mail to answer, a PR to watch) is hand: one of its tasks takes it. A doorbell (\"给这个看守一个 webhook\") is doorbell true: a secret URL a CI or a script rings to wake a round now; false turns it off. Never say the URL in chat: it is on its page. An Auto whose rules live in a repository file changes at once too, when the user said it; Ducter opens the pull request. Then one line.",
+    "One Auto's settings, named by its id in [keeps] or keep_list, or its task's id: stop, pause or change one thing Ducter looks after (a loop in rounds, a routine, a watch, a helper), on their word; never by task_send to its task, never rule_save. action stop is an END, never a pause: \"别跑了\", \"别看了\", \"不用跟了\" all stop it for good (its card reads ended, its rounds stop); pause (until ISO, else until resumed) is only when they say 先停一下 / pause, and resume, look_now, every (minutes: \"改成每小时\" → 60); or set speaks / title in their words, cap (a helper's pieces a day), computer and agent (a [devices] name, an agent, or \"auto\"; \"以后让 Codex 来做\" is agent), address (a helper's name in Bridge). Their words, how long they hold: this round only (\"这轮先审 #551\") is next_round (look_now starts it now); from now on (\"以后只发 /lgtm\") is also; an end Ducter can test (\"盯到 #10932 合并\" → a PR that merges) is until, which stops it for good: never a rule (\"绝不手动合并\") and never a one-round ask. A piece of work for a helper (an issue to triage, mail to answer, a PR to watch) is hand: one of its tasks takes it. A teammate's ask to hand it work in a chat-app thread (their @-mention: \"把 #12 交给 PR 保姆\" / \"can the babysitter take #12\") is hand with from (the chat app and their name, from the thread): with no rule for that teammate and this Auto nothing is handed and the user gets the card, so tell the teammate nothing and end your turn; the user's \"以后 {name} 交来的都接\" / \"Whatever {name} hands it\" is takes_from, one rule per teammate + Auto shown on its page (removable there), and the next one is handed at once. A doorbell (\"给这个看守一个 webhook\") is doorbell true: a secret URL a CI or a script rings to wake a round now; false turns it off. Never say the URL in chat: it is on its page. An Auto whose rules live in a repository file changes at once too, when the user said it; Ducter opens the pull request. Then one line.",
     {
       type: "object",
       properties: {
@@ -2508,22 +2519,39 @@ export function registerKeepTools(
         computer: { type: "string" },
         agent: { type: "string" },
         address: { type: "string" },
-        hand: { type: "string", description: "a helper: the work handed to it, the user's words" },
+        hand: { type: "string", description: "a helper: the work handed to it, the user's words; a teammate in a chat app asked it to take a piece of work: their words, with from" },
+        from: { type: "object", description: "D837: this hand came from a teammate in a chat-app thread (their @-mention), not from the user. With no rule for them and this Auto nothing is handed: the user gets a card (Take it / Not now, or 以后 {name} 交来的都接), never the teammate a line. Only a teammate's own ask in a chat app, never the user's words.", properties: { chat: { type: "string", description: "the chat app: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in the chat app, as the thread showed it" }, thread: { type: "string" }, messageId: { type: "string" } }, required: ["chat", "who"] },
+        takes_from: { type: "object", description: "D837: the user said 以后 {name} 交来的都接 / Whatever {name} hands it, for this Auto: keep it (one rule per teammate + Auto) and say so in one line. Their words only, never offered.", properties: { chat: { type: "string", description: "the chat app the ask comes from: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in that chat app" } }, required: ["chat", "who"] },
         doorbell: { type: "boolean", description: "true: a secret URL that wakes a round now (the URL is on its page, never in chat); false: turn it off" },
       },
       required: ["id"],
     },
-    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; doorbell?: boolean }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
+    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
       const me = persona();
       const k = find(String(a.id ?? ""));
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
       // D631 (#243): a partner changes its own Keeps only. The person's own page calls
       // keeps.change directly, so this guard never takes their hand off any Keep.
       if (!owns(k.persona, me)) return { ok: false, error: `that one is ${ownerName(k.persona)}'s; ask in its conversation` };
+      // D837: 以后 {name} 交来的都接 / Whatever {name} hands it: the person's own
+      // words keep the rule for this teammate and this Auto (shown on its page, removable there).
+      const tf = a.takes_from;
+      if (tf && (tf.chat || tf.who)) {
+        if (typeof tf.chat !== "string" || !tf.chat.trim() || typeof tf.who !== "string" || !tf.who.trim()) return { ok: false, error: "takes_from: the chat app and the teammate's name." };
+        const r = o.takesFrom?.add(k.keepId, tf.chat.trim(), tf.who.trim());
+        if (!r) return { ok: false, error: "taking from a teammate isn't available here." };
+        if ("error" in r) return { ok: false, error: r.error };
+        return { ok: true, rule: { id: r.id, auto: k.title }, tell: `Say in one line that from now on what ${tf.who.trim()} hands "${k.title}" is taken at once (以后 ${tf.who.trim()} 交来的都接 / take what ${tf.who.trim()} hands it from now on), and the next one is handed without asking. Say nothing to the teammate.` };
+      }
       // D598: handed, not taken: the line says it is handed over and waits to be taken, never that it is on it.
       if (typeof a.hand === "string") {
-        const r = await keeps.change(k.keepId, { hand: a.hand }, { by: "partner" });
+        const from = a.from && typeof a.from.chat === "string" && a.from.chat.trim() && typeof a.from.who === "string" && a.from.who.trim() ? { chat: a.from.chat.trim(), who: a.from.who.trim(), ...(typeof a.from.thread === "string" && a.from.thread ? { thread: a.from.thread } : {}), ...(typeof a.from.messageId === "string" && a.from.messageId ? { messageId: a.from.messageId } : {}) } : undefined;
+        const r = await keeps.change(k.keepId, { hand: a.hand }, { by: "partner", ...(from ? { from } : {}) });
         if (!r.ok) return { ok: false, error: r.error };
+        // D837: a teammate's ask with no rule: the user's card is on screen; nothing is handed,
+        // and nothing is said to the teammate (Not now tells them nothing; even a Go waits for taken).
+        if (r.asked) return { ok: true, handed: false, asked: true, requestedBy: from?.who ?? "", tell: "Code already asks the user on a card (Take it / Not now). Say nothing more to anyone and end your turn: the teammate is told nothing until the Auto's task actually takes it (not even then by you; code sends the one line 交给 {auto} 了 / {auto} took it)." };
+        if (from) return { ok: true, handed: true, taken: false, tell: `Say nothing to anyone and end your turn: the person's rule takes what ${from.who} hands "${k.title}", so it is handed and waits to be taken; the teammate is told 交给 ${k.title} 了 only once a task of its takes it, and that line is code's, never yours.` };
         return { ok: true, handed: true, taken: false, tell: `Say in one line that you handed it to "${k.title}" and it is waiting to be taken (交给了，等它接手), never that it is on it yet: [helpers] says when one of its tasks took it.` };
       }
       const action = String(a.action ?? "");

@@ -1128,7 +1128,7 @@ func (a *App) decideRefused() {
 // keeps a standing permission where the card acted and says Go once.
 func (a *App) DecideAlways(id string) {
 	d := a.S.Decisions[id]
-	if d == nil || d.Always == nil {
+	if d == nil || (d.Always == nil && d.HandFrom == nil) {
 		return
 	}
 	d.Pending, d.AnsweredAt = "go", a.Now()

@@ -522,6 +522,9 @@ export function isTrigger(e: LogEvent, decisionFor?: (id: string) => Bodies["dec
   }
   if (e.origin === "partner") return false;
   if (e.kind === "user_msg") return true;
+  // D837: a teammate in a chat-app thread @-mentioned the partner (outside data): it judges
+  // whether it is a hand-off ask for one of the person's Autos, and says nothing otherwise.
+  if (e.kind === "chat_other") return true;
   // D236: a question answered by a reply wakes it through the reply, which says so.
   // D481: a question closed by what happened (by "ended") wakes nobody.
   // D499: one Ducter said Go to for them (by "said") came from the partner's own turn: it wakes nobody.
@@ -7550,7 +7553,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const from = handledSeq + 1;
     const wanted = (e: LogEvent) => isTrigger(e, (id) => ctx.decision(id)) && (!core.mine || core.mine.event(e));
     const missed = core.log
-      .read({ fromSeq: from, limit: 200, kinds: ["user_msg", "decision_resolved", "report", "waiter", "until", "routine", "bridge_msg", "web_look"] })
+      .read({ fromSeq: from, limit: 200, kinds: ["user_msg", "chat_other", "decision_resolved", "report", "waiter", "until", "routine", "bridge_msg", "web_look"] })
       .filter(wanted);
     // #267: a staged write's outcome is read on its own, never in the one window of the person's
     // messages: a day of background connection reads can't crowd it out. Pages, so the outcome is

@@ -72,7 +72,8 @@ handoff  { id, from: {task | agent+Space}, to: helper, item: {kind: pr|issue|tas
   - a Ducter task's `hand_to`;
   - the partner's `keep_change hand`;
   - D596's `open_pr` hand-off;
-  - a teammate's ask in a chat-app thread, once the person took it or made it a rule (D837);
+  - a teammate's ask in a chat-app thread, once the person took it or made it a rule (D837, built as
+    D839: the partner proposes it with `keep_change hand` + `from {chat, who}`; code guards it);
   - Bridge mail to a helper, in **any** Space the helper is reachable in, whether or not
     Bridge threaded it under an old message.
 
@@ -102,6 +103,29 @@ handoff  { id, from: {task | agent+Space}, to: helper, item: {kind: pr|issue|tas
   mem-backbone#378, #11389, #11408). Nothing is written to GitHub: the read is a read. The person hears
   one quiet summary (`ai_msg.settled`) when holders actually changed, never one line per item.
 
+## 3a. A teammate in a chat-app thread (D837, built as D839)
+
+A chat-app account is not a Space member, so a teammate's @-mention is never a Go. The partner reads
+it (a `chat_other` event, outside data) and judges whether it asks to hand an item to one of the
+person's Autos, from their words and the Auto's title and instructions — no phrase list.
+
+- **With no rule for that teammate and that Auto:** nothing is handed. The person gets one card,
+  `{name} 在 {chat} 里想把这件交给 {Auto}：「{item}」` / `{name}, in {chat}, wants {Auto} to take this: “{item}”`, with 接下 / Take it,
+  先不 / Not now, and 以后 {name} 交来的都接 / Always take from {name}. Take it makes the record
+  (`from` names the chat app, the teammate and the thread); Not now tells the teammate nothing.
+- **The rule:** the second choice, or the person's words (`takes_from`), keeps one rule per teammate
+  and Auto in the home (`hand-rules.json`, 0600). It shows on the Auto's page as one quiet line
+  (谁交来的都接 › 以后 {name} 交来的都接) and is removed there. The next one is a record at once.
+- **What arrives is work:** the record goes through this store like any other (given → taken only by
+  a claim from one of the Auto's tasks); the Auto's `max-per-day` and `never` are untouched, and the
+  teammate door opens no task.
+- **The teammate hears one line, once it is true:** on the claim, core posts `交给 {Auto} 了` /
+  `{Auto} took it` into the thread the ask came from. Nothing before it; nothing on Not now.
+- **The person's own words are unchanged:** their mention is their words, and their partner hands
+  with no `from` (one record at once). Their own "把 #12 交给 PR 保姆" needs no card.
+- Deferred: returned/declined said back to a chat-app teammate, a per-day bound on teammate mentions
+  themselves, and Feishu/DingTalk/WeCom group/thread delivery (their adapters are direct-only today).
+
 ## 4. What the person sees
 
 - **On the helper's Keep:** 手上的事 is one card. Inside it, a small section head (the shared
@@ -130,6 +154,7 @@ handoff  { id, from: {task | agent+Space}, to: helper, item: {kind: pr|issue|tas
 | A replay test over hel's real 11-24→26 sequence: every row of §1 ends taken or said | built (D614): `packages/partner/test/handoff-d609-replay.test.ts` (the muted dev-team hand-off, the two 3× resends, the 11-25 one, and the 10-minute line) |
 | **A PR's hand-off settles when the PR merges or closes; the task that gave it is done, its timers cancelled** | built (D628, now the one path in D633's `core/src/holdings.ts`): `core/test/waits-truth.test.ts`, the `settled` state and words on both clients |
 | **Everything held about an outside thing settles when it ends; the person hears one quiet summary** | built (D633): `core/src/holdings.ts` (`settleRef`), `core/src/handoffs.ts` `observeGithub`, `core/test/close-loop-dpending.test.ts` |
+| **A teammate in a chat-app thread hands an item to an Auto, on the person's rule or one Go; one line to the teammate once taken** | built (D839): core's `team-hands.ts` (the door, the card, the rule, `hand-rules.json`), `keep_change` `from`/`takes_from`, the hub's `chat_other` and `post`, the Auto's page line on both clients; `core/test/team-hand-d837.test.ts`, the partner eval's `wp-team-hand-no-rule-zh` and `wp-team-hand-rule-en` (written, not run) |
 
 **Alternative not taken:** keep mail, and add more heuristics for "is this work". That's the
 path that failed five times. The record makes the failure state visible by construction.

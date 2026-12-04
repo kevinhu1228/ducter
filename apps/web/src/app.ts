@@ -4903,7 +4903,7 @@ class AppState {
    */
   decideAlways(id: string) {
     const d = this.S.decisions.get(id);
-    if (!d?.always) return;
+    if (!d?.always && !d?.handFrom) return;
     if (!this.linkUp()) return this.askAgainLater();
     d.pending = "go";
     this.replyOpen.delete(id);
