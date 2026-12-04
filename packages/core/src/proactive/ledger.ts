@@ -22,6 +22,12 @@ export interface Pointer {
 interface Base {
   id: string;
   ref: Pointer;
+  /**
+   * D-PENDING (research/271 §4.2): this fact is what Ducter itself asserted by acting for the
+   * person (a send, a calendar change); its ref.id is the Done for you item, and the check in
+   * acted.ts watches it against later facts. Absent: a fact read from a source.
+   */
+  source?: "acted";
   /** How I know, in one line (a header: "Your domain renews soon"), ≤ 80 chars. */
   label: string;
   /** Who it came from ("Cloudflare"), its own fact (D291); absent for a calendar's own items. */
@@ -97,8 +103,11 @@ function identity(f: NewFact | Fact): string {
     case "service":
       return `${p}|service|${f.ref.id}|${f.name}|${f.start ?? ""}`;
     // D388: a calendar hold moved to another day is a new word on the plan; a web look's answer is one per page and time.
+    // D-PENDING: an action's facts are per item and per asserted plan (a mail may assert two).
     case "plan":
-      return `${p}|plan|${f.ref.id}|${f.day}|${f.time ?? ""}`;
+      return f.source === "acted"
+        ? `${p}|acted|${f.ref.id}|${f.name}|${f.day}|${f.time ?? ""}|${f.place ?? ""}`
+        : `${p}|plan|${f.ref.id}|${f.day}|${f.time ?? ""}`;
     default:
       return `${p}|${f.type}|${f.ref.id}`;
   }
@@ -115,25 +124,42 @@ export interface Ledger {
   size(): number;
   /** #357: reads the file again (another core on this folder wrote it while this one stood by). */
   reload(): void;
+  /**
+   * D-PENDING (research/271 §4.2): a Done for you item already read for what it asserted (its
+   * facts, possibly none). Kept beside the facts in findings.json so the cheapest model reads a
+   * sent message once, never on every pass. undefined: not read yet.
+   */
+  actedMark(itemId: string): { at: number; facts: string[] } | undefined;
+  markActed(itemId: string, facts: string[], at: number, connectionId?: string): void;
 }
 
 export function openLedger(dataDir: string): Ledger {
   const path = join(dataDir, FINDINGS_FILE);
   let facts: Fact[] = [];
+  let marks: Record<string, { at: number; facts: string[]; connectionId?: string }> = {};
   const load = () => {
     facts = [];
+    marks = {};
     if (!existsSync(path)) return;
     try {
-      const raw = JSON.parse(readFileSync(path, "utf8")) as { facts?: Fact[] };
+      const raw = JSON.parse(readFileSync(path, "utf8")) as { facts?: Fact[]; acted?: Record<string, { at?: unknown; facts?: unknown; connectionId?: unknown }> };
       facts = Array.isArray(raw.facts) ? raw.facts.map(splitSender) : [];
+      for (const [id, m] of Object.entries(raw.acted ?? {})) {
+        if (!m || typeof m !== "object") continue;
+        const at = Number(m.at);
+        const list = Array.isArray(m.facts) ? m.facts.filter((x): x is string => typeof x === "string") : [];
+        if (!id || !Number.isFinite(at)) continue;
+        marks[id] = { at, facts: list, ...(typeof m.connectionId === "string" ? { connectionId: m.connectionId } : {}) };
+      }
     } catch {
       facts = [];
+      marks = {};
     }
   };
   load();
   const save = () => {
     const tmp = `${path}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ facts }), { mode: 0o600 });
+    writeFileSync(tmp, JSON.stringify({ facts, ...(Object.keys(marks).length ? { acted: marks } : {}) }), { mode: 0o600 });
     chmodSync(tmp, 0o600);
     renameSync(tmp, path);
   };
@@ -166,10 +192,19 @@ export function openLedger(dataDir: string): Ledger {
     drop(connectionId) {
       const before = facts.length;
       facts = facts.filter((f) => f.ref.connectionId !== connectionId);
+      for (const [id, m] of Object.entries(marks)) if (m.connectionId === connectionId) delete marks[id];
       if (facts.length !== before) save();
       return before - facts.length;
     },
     size: () => facts.length,
+    actedMark: (itemId) => {
+      const m = marks[itemId];
+      return m ? { at: m.at, facts: [...m.facts] } : undefined;
+    },
+    markActed(itemId, list, at, connectionId) {
+      marks[itemId] = { at, facts: [...list], ...(connectionId ? { connectionId } : {}) };
+      save();
+    },
   };
 }
 
@@ -199,7 +234,7 @@ export function sanitize(fact: Fact): Fact | undefined {
   const at = iso(f.at);
   const date = iso(f.date);
   if (!ref.connectionId || !ref.id || !at || !date) return;
-  const base = { id: f.id, ref, label: s80(f.label) ?? "", ...(s80(f.sender) ? { sender: s80(f.sender) } : {}), at, date };
+  const base = { id: f.id, ref, label: s80(f.label) ?? "", ...(s80(f.sender) ? { sender: s80(f.sender) } : {}), at, date, ...(f.source === "acted" ? { source: "acted" as const } : {}) };
   switch (f.type) {
     case "booking": {
       const start = iso(f.start);

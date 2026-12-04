@@ -72,6 +72,7 @@ import { modelJudge, type FindJudge } from "./proactive/judge.ts";
 import { gatherLeads, modelSpotter } from "./proactive/wider.ts";
 import { briefReader, talkFromLog } from "./proactive/talk-facts.ts";
 import { modelCross } from "./proactive/cross.ts";
+import { actedStager, doneForYou, modelActedAsk, modelActedExtract } from "./proactive/acted.ts";
 import { registerProactiveTools } from "./proactive/tools.ts";
 import { createWsHandler, type WsData } from "./ws.ts";
 import { createKeyCopy } from "./key-copy.ts";
@@ -435,7 +436,7 @@ export interface CoreOptions {
   branchAsk?: (prompt: string) => Promise<string>;
   work?: { exec?: import("@ducter/protocol/src/checks-run.ts").Exec; /** D429 test seam: the move of a late loop to an awake computer (the real one is task_switch's). */ loopsMove?: import("./loops.ts").LoopWhere["move"]; minEveryMs?: number; judgeMinMs?: number; restartLookMs?: number; ownedEveryMs?: number; /** D633: how often outside things are read from GitHub (0/absent in tests: none). */ holdingsEveryMs?: number; defaultZone?: string; judge?: import("./waiters.ts").Judge; connectionFetch?: (url: string, init: RequestInit) => Promise<Response> };
   /** D165 test seams: the cheap triage and the bar (faked in tests; real ones need the runner's harness), the month's budget. */
-  proactive?: { triage?: Triage; judge?: FindJudge; drafter?: import("./proactive/reply.ts").Drafter; spotter?: import("./proactive/wider.ts").Spotter; cross?: import("./proactive/cross.ts").CrossAsk; monthTokens?: number; zone?: string };
+  proactive?: { triage?: Triage; judge?: FindJudge; drafter?: import("./proactive/reply.ts").Drafter; spotter?: import("./proactive/wider.ts").Spotter; cross?: import("./proactive/cross.ts").CrossAsk; actedExtract?: import("./proactive/acted.ts").ActedExtract; actedAsk?: import("./proactive/acted.ts").ActedAsk; monthTokens?: number; zone?: string };
   /** D458 test seam: a fake Mem the offers read (the partner sets the real one with setMemLook). */
   memLook?: MemLookPort;
   /** D276 test seams for 聊天软件 / Chat apps: the adapters against fake servers, the outbox's sleep. */
@@ -3689,6 +3690,14 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     ...(opts.proactive?.spotter ? { spotter: opts.proactive.spotter } : {}),
     ...(opts.proactive?.cross ? { cross: opts.proactive.cross } : {}),
+    // D-PENDING (research/271 §4.2): what changed since Ducter acted: Done for you's sends and
+    // calendar changes, checked against later facts; a find's Go stages a move or a correction as cards.
+    acted: {
+      items: doneForYou(did, log),
+      ...(opts.proactive?.actedExtract ? { extract: opts.proactive.actedExtract } : {}),
+      ...(opts.proactive?.actedAsk ? { ask: opts.proactive.actedAsk } : {}),
+      go: actedStager({ calendar, connections, log, newId: () => `d_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}` }),
+    },
   });
   proactiveRef = proactive;
   // D805: a zone kept across the restart (the person's last app, from disk) arms a personal
@@ -3976,6 +3985,9 @@ export function startCore(opts: CoreOptions = {}): Core {
         ...(opts.proactive?.spotter ? {} : { spotter: modelSpotter(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "spot", timeoutMs: 90_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
         // D502: cross-source findings in shadow, once a day on the cheapest model (tool-less, its own folder).
         ...(opts.proactive?.cross ? {} : { cross: modelCross(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "cross", timeoutMs: 120_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
+        // D-PENDING (research/271 §4.2): Ducter's own sent words read once, and the acted check, on the cheapest model (tool-less, their own folders).
+        ...(opts.proactive?.actedExtract ? {} : { actedExtract: modelActedExtract(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "acted-facts", timeoutMs: 60_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
+        ...(opts.proactive?.actedAsk ? {} : { actedAsk: modelActedAsk(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "acted", timeoutMs: 90_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
       });
       // D359: the pile is sorted and PRs pre-read on the cheapest model of the harness the partner thinks with.
       if (!opts.taskSources?.ask) taskSources.setAsk(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "pile", timeoutMs: 120_000 }));

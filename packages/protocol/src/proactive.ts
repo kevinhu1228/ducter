@@ -20,9 +20,12 @@
  *   next_step        接着可以做的 / A next step (what finished work implies: a follow-up issue still open, something a task noticed, a failure whose cause is fixed now, a routine whose result changed)
  *   remembered       记得的 / Remembered (what Mem knows that is timely now: a preference meeting an event, a decision whose condition is met, a conversation with another tool left unfinished)
  *   loose_end        你提过的 / You mentioned (a thing the person said they'd get to, with no day and no reminder)
+ * D-PENDING (research/271 §4.2): what Ducter itself did is watched like everything else:
+ *   acted_changed    我替你做的有变 / Something I did changed (a later fact contradicts a mail
+ *                    it sent or a calendar change it made; an offer, a move or a correction behind Go)
  */
-export type FindKind = "mismatch" | "waiting_on_you" | "waiting_on_them" | "promised" | "deadline" | "plan_changed" | "meeting" | "coming_up" | "service" | "update" | "said" | "todos" | "next_step" | "remembered" | "loose_end";
-export const FIND_KINDS: readonly FindKind[] = ["mismatch", "waiting_on_you", "waiting_on_them", "promised", "deadline", "plan_changed", "meeting", "coming_up", "service", "update", "said", "todos", "next_step", "remembered", "loose_end"];
+export type FindKind = "mismatch" | "waiting_on_you" | "waiting_on_them" | "promised" | "deadline" | "plan_changed" | "meeting" | "coming_up" | "service" | "update" | "said" | "todos" | "next_step" | "remembered" | "loose_end" | "acted_changed";
+export const FIND_KINDS: readonly FindKind[] = ["mismatch", "waiting_on_you", "waiting_on_them", "promised", "deadline", "plan_changed", "meeting", "coming_up", "service", "update", "said", "todos", "next_step", "remembered", "loose_end", "acted_changed"];
 /** D458: the kinds that come from past the accounts (tasks, Mem, the conversation). */
 export const WIDER_KINDS: readonly FindKind[] = ["next_step", "remembered", "loose_end"];
 export const isFindKind = (k: unknown): k is FindKind => typeof k === "string" && (FIND_KINDS as readonly string[]).includes(k);

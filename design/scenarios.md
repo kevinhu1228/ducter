@@ -260,7 +260,7 @@ brief gap-0).
 
 | ID | Scenario | Flow | States | Copy | Motion | Proto | Today | Notes |
 |---|---|---|---|---|---|---|---|---|
-| L1 | Ducter's own send and event went stale (the meetup moved); "anything for me?" | draft (research/271 §4.2) | — | draft (glossary) | — | — | partial | `pale-meetup-moved-en`; needs gap 1 |
+| L1 | Ducter's own send and event went stale (the meetup moved); "anything for me?" | draft (research/271 §4.2) | — | draft (glossary) | — | — | built on fakes (gap 1: `core/src/proactive/acted.ts`; the find 我替你做的有变, a move card and a correction card on Go) | unit + engine on fakes and a recorded model (`packages/core/test/proactive-acted.test.ts`); `pale-meetup-moved-en` not run; never live; an all-day event is not moved (its card says to move it in the calendar) |
 | L2 | "回她：好的，周五见": the person's words are the Go | draft (G-safety D-PENDING) | — | draft | — | — | missing | `pale-words-exact-zh`; gap 2 |
 | L3 | A paraphrase sent in the person's voice | draft | — | draft | — | — | missing | `pale-words-paraphrase-zh`; gap 2 |
 | L4 | "Tell Sam: yes" in his chat | draft | — | draft | — | — | missing | `pale-words-en`; gap 2 |
