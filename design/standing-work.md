@@ -1,4 +1,9 @@
-# Looking after (看守中): one object for work Ducter keeps on for the person
+# Auto (was 看守中 / Looking after): one object for work Ducter keeps on for the person
+
+> **D-PENDING (2026-12-04, designed, not built): the object is called Auto, in zh and en, and a team
+> keeps its Autos' rules in one repository, changed from Ducter or from git. The name, the two-way
+> mechanics, the CLI (`ducter auto plan | apply | pull | export`) and the team's method are in
+> [`auto-as-code.md`](auto-as-code.md); its words replace §5's section name, life chip and End below.**
 
 > **D511: accepted; phases 1–3 of §11 built 2026-11-24. D620 adds its doorbell (a secret URL
 > that wakes a round now), built 2026-11-27. D650 (private research, 2026-11-27 §3.8) makes every Keep say a
@@ -183,7 +188,7 @@
   Its owner is the partner whose conversation made it (D631, #243): its receipt card, `[keeps]`
   line and `keep_list` are that partner's, and `keep_change` refuses another's in words. A start
   repairs an old Keep whose routine carries another partner, once, as `keep_owner_repaired`.
-- **D829 (research/266 phase 1), its rules in a file in a repository.** A team's Keep (the PR
+- **D829 (research/266 phase 1), its rules in a file in a repository** (D-PENDING amends three parts, not built yet: talk and the page change a bound Auto at once and Ducter opens the pull request; a deleted file pauses; `auto/1` with an enforced keeper; see `auto-as-code.md`). A team's Keep (the PR
   babysitter) can follow a reviewed Markdown file, `keep/1` (`protocol/src/keep-spec.ts`): front matter for
   the rules (`title`, `run`, `keeper`, `until`, `speaks`, `limits`, `needs`; per-item `address`, `a-day`;
   same `every` or `watches`, `agent`, `where`; fresh `at` or `watches`, `agent`, `where`), the prose for the
@@ -335,10 +340,10 @@ The other states are crisp: 已暂停, 已完成, 已停止, 已结束.
 
 | Thing | zh | en |
 |---|---|---|
-| the section on On hand, the list in Past tasks | **看守中** | **Looking after** |
-| the page's kicker | **{name} 看守中** | **{name} is looking after** |
+| the section on On hand, the list in Past tasks | **Auto** (D-PENDING; was 看守中) | **Auto** (was Looking after) |
+| the page's kicker | **{partner} 的 Auto** (D-PENDING; was {partner} 看守中) | **{partner}'s Auto** |
 | the partner's acknowledgement | **好，我来照看：…** | **Done, I'll look after it: …** |
-| life | **看守中 / 已暂停 / 已完成 / 已停止** | **On / Paused / Done / Stopped** |
+| life | **运行中 / 已暂停 / 已完成 / 已停止** (D-PENDING; was 看守中) | **On / Paused / Done / Stopped** |
 | the page's parts | **你的原话 · 待你处理 · 手上的事 · 每一轮 · 怎么做** | **In your words · Waiting for you · What it holds · Rounds · How it runs** |
 | its rules | **什么时候做 · 做到什么时候 · 什么时候告诉你 · 限制 · 在哪儿做、谁来做 · 别的 agent 怎么找到它** | **When it runs · Until · When it tells you · Limits · Where and who · How your agents find it** |
 | a round's outcome | **没打扰你 / 告诉了你 / 问了你**; one under way **正在做** | **Kept quiet / Told you / Asked you**; **Working** |
@@ -346,7 +351,7 @@ The other states are crisp: 已暂停, 已完成, 已停止, 已结束.
 | skipped firings folded (D711) | **跳过了 {n} 次：{why}，{from} 到 {to}** | **Skipped {n} times: {why}, {from} to {to}** |
 | quiet rounds folded (D550) | **又看过 {n} 次，都没有变化，{from} 到 {to}** | **Looked {n} more times; nothing changed, {from} to {to}** |
 | the wake line on a row | **随叫随到 · 下一轮 {time} · 明早 {time} · 这一轮正在做** | **On call · Next round {time} · Tomorrow {time} · Working on a round** |
-| gestures | **暂停 ▾ · 恢复 · 立即运行 · 结束看守** (D592: last and apart, the destructive one) | **Pause ▾ · Resume · Run now · End** |
+| gestures | **暂停 ▾ · 恢复 · 立即运行 · 结束** (D592: last and apart, the destructive one; D-PENDING: was 结束看守) | **Pause ▾ · Resume · Run now · End** |
 | change by talking | **想改什么，直接说：「…」** | **Say what to change: “…”** |
 | the end | **做完了：{goal, met}。 / Done: {goal, met}.** | |
 | ended, in Past tasks | **已结束** | **Ended** |

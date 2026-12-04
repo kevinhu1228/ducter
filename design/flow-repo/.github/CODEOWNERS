@@ -1,0 +1,5 @@
+# Each Auto's keeper reviews every change to it. `ducter auto export --all` prints these lines.
+# One line per file; a file moved to another keeper moves its line in the same pull request.
+auto/pr-babysitter.md     @wey-gu
+auto/marketing-scout.md   @wey-gu
+README.md                 @wey-gu

@@ -9,22 +9,26 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## A Keep's rules in a file, after D829 (`standing-work.md`, research/266 §5)
+## Auto as code, after D829 and D-PENDING (`auto-as-code.md`, research/266, 267)
 
-- [ ] **Live:** the author's PR babysitter exported, merged to `nowledge-co/mem`, adopted on hel; one
-  narrowing and one widening commit seen through. Trigger: the author's merge of the first file.
-- [ ] **Phase 2, the plan and status on GitHub** behind one standing go named once: the plan (what
-  following the file would change, narrows / widens per field, the same code as `adopt`) as one comment,
-  edited in place, on any PR that touches a kept file; a commit status per held PR (`ducter/<name>`);
-  `ducter plan <file>`, read-only. First step: the comment, from the same `diffKeepSpec`.
-- [ ] **Phase 3, the keeper:** `keeper:` enforced (only that person's Go applies a widening; another home
-  that knows the repo shows 由 {keeper} 看守, read-only); the partner drafts the spec PR for a page edit too.
-- [ ] **Phase 4, discovery:** a home offers to adopt `.ducter/keeps/` files naming it as keeper, in the
-  projects it knows; an offer, never an interruption. Making a new Keep from a file (adopt binds only one
-  that exists today).
-- [ ] The doorbell rung on push, for an apply within seconds instead of ten minutes.
-- [ ] A team's ask only: a lease through Bridge for address Keeps; `runtime: managed-agents` for clock
-  Keeps. No Terraform provider (the author's call).
+- [ ] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d}.md`: (a) `auto/1` and the CLI
+  verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
+  status, pause on delete, keeper moves) with the D175 eval; (c) the rename to Auto on every client and in
+  `docs/`; (d) the page's lines for each difference and the pause, with shots. Merge order a → b → c, then d.
+- [ ] **Flow set up live:** the README template (`design/flow-repo/`) reviewed by the author and committed
+  to `nowledge-co/flow`; the author's PR babysitter and marketing scout exported, merged and applied on
+  hel; one change by talking seen through to a merged pull request, one closed, one teammate edit after
+  `ducter auto pull`. Trigger: phase 1 merged.
+- [ ] **The human test for the name** (research/268 §4, with Auto as the candidate): "is an Auto a thing
+  that runs on its own, or a car?" for en readers; zh readers on a Latin word as a section name.
+  Trigger: before the website names it.
+- [ ] **Phase 2:** `ducter auto try`; `auto/2` with `hands-to`, `takes-from`, `skills` (`skills/<name>/SKILL.md`
+  in the repository); the hop cap (6) on hand-offs and Bridge mail, and the plan refusing a cycle; the plan
+  as one comment, edited in place, on a pull request that touches `auto/`; a commit status per PR an Auto
+  holds (`ducter/<name>`). Trigger: a second teammate keeps an Auto, or a first chain between two.
+- [ ] **Later:** a dashboard issue listing every Auto; the doorbell rung on push, for an apply within
+  seconds; a lease for clock Autos and a team-held Mem identity for addresses (a Mem ask); a team home
+  with a bot sign-in. No Terraform provider (the author's call).
 
 ## A subagent's own conversation, after D813 (`workbench.md` "A subagent's own conversation")
 

@@ -1,0 +1,621 @@
+# Auto as code: the team's automations in one repository, changed from either side
+
+> **D-PENDING (the author's calls, 2026-12-04), designed, not built.** The work Ducter keeps on for the
+> person (the Keep, D511) is called **Auto** from now on, in zh and en. A team keeps every Auto's rules
+> in one repository, `nowledge-co/flow` ("Agentic automation as Code"), one file each. A change made in
+> Ducter applies at once and goes to the file as a pull request; a change made in git applies when it
+> merges, behind the keeper's Go when it lets the Auto do more. `ducter auto plan | apply | pull |
+> export` is the whole verb set. Builds on D829 (a Keep's rules in a file, `keep/1`, read one way) and
+> research/266, 267 and 268; amends D829's refusal of talk on a bound Keep, its stop on a deleted file
+> and its schema name. The repository's own README is drafted in [`flow-repo/README.md`](flow-repo/README.md).
+> Builders' briefs: `.shots/ops/dsh/auto-{a,b,c,d}.md` (gitignored).
+
+## The method in one page
+
+**One Auto, one file, one keeper.** Every Auto the team relies on is a file `auto/<name>.md` in flow:
+its rules at the top, the words every round hears below. The file names one **keeper**, a person and
+their computer (`keeper: wey-gu/hel`). Only that computer runs it, and only that person's tap lets it do
+more. Every teammate has their own Ducter; nobody shares one.
+
+**The file is the truth for the rules; the keeper's Ducter is the truth for what happened.** Rules,
+words, limits and who runs it live in the file. Rounds, items, asks and replies stay in the keeper's own
+Ducter and never go into the repository.
+
+**Change it where you are.**
+
+- *In Ducter*, if you are its keeper: say it ("每天最多接 6 个") or change it on its page. It applies at
+  once, because it is your own Go, and Ducter opens a pull request in flow carrying the change. Merge it
+  and the file catches up. Close it and the Auto goes back to the file.
+- *In git*, anyone: run `ducter auto pull` first, so your checkout holds what Ducter is really running.
+  Then branch, edit, run `ducter auto plan`, and open a pull request. The keeper reviews it (CODEOWNERS).
+  Once it merges, what does less applies within ten minutes; what lets the Auto do more waits for the
+  keeper's tap.
+
+**Start one** by writing its file (or making it by talking and running `ducter auto export`), merging it,
+and having its keeper run `ducter auto apply`. **See how each one runs** on GitHub: the check
+`ducter/auto:<name>` on the file's last commit says whether it runs as written, waits for a Go, or was
+changed in Ducter (and which pull request carries that change).
+
+**Never in the repository:** a password, a key, a token, an account's value of any kind (name it under
+`needs`, and each computer resolves it), anyone's conversation, and run history.
+
+The rest of this note is how that holds.
+
+## 1. Who, and what they feel (User first)
+
+| Who | The moment | Before → after (D36) | How it starts |
+|---|---|---|---|
+| **H**, the author | Tells Ducter "the babysitter takes at most 6 a day" from his phone at night | D829: 不放心 or 不顺滑. Either the rule lives only in his Log, which no teammate sees, or Ducter refuses and offers a pull request he has to merge before anything changes. → 顺滑: it applies now, and a PR with exactly that line is waiting in flow when he wakes. 放心: the team sees it before it is the file | Saying it, as today |
+| **H′**, a teammate with their own Ducter | Wants the babysitter to stop commenting `/test` on their PRs | 找不到 and 不放心: no idea what it's told, or whether the file they read is what runs. → 好用: `ducter auto pull` puts what really runs in their checkout; the plan says what their change does and whose Go it needs. 惊喜: the PR's checks say how it runs | `git clone`, `ducter auto pull`, a PR |
+| **The lead rolling it out** | Wants the whole team to work one way | → one page (flow's README) that a teammate reads once | Reading the README |
+| **C**, the consumer, and **F**, the fresh user | — | Nothing changes. Their Autos have no file. They meet one new word, **Auto**, as the section name in Tasks, with no concept to learn: it is the things that run on their own | Opening Tasks |
+
+## 2. First principles
+
+1. **Two kinds of fact, two homes.** A *rule* (what the Auto is told, how often, how many, who runs
+   it) is something a team wants to review, version and read. A *happening* (a round, an item held, an
+   ask, a reply) is one computer's record, private, unbounded and append-only. Rules go in git, and
+   happenings stay in the keeper's Log (principle 1). This is the whole meaning of "state in flow": the
+   desired state of every Auto, kept in git; the live state, kept by the computer that runs it and
+   shown back to the team as a status.
+2. **One truth per fact, and every difference named.** Two places that hold the same rules will differ
+   at times. Pretending they can't (D829's refusal of talk) costs the person the convenience the author
+   asked for. Letting them differ silently costs the team its trust. So they may differ only in named
+   ways, each visible on both sides: changed in Ducter (and here is its pull request), the file is newer
+   (and here is what waits), or both.
+3. **A Go is one person's, for their own computer** (D61, principle 18). A keeper's change in Ducter is
+   their Go. Nobody else's act makes an Auto do more on the keeper's computer, whether a merge, a GitHub
+   approval, `--yes`, an agent typing `y`, or a closed pull request. Anything that does less may apply
+   at once, from anyone.
+4. **Code, not a model, keeps the two in step** (principles 16 and 21). Reading a blob, comparing
+   fields, opening a pull request and writing a status are code. The model judges what words mean,
+   so any change to words counts as "does more" and waits for the person.
+5. **Git conventions win over inventions.** A file per thing, a pull request per change, CODEOWNERS
+   for who reviews, a commit status for live state. No lockfile, no state file, no Terraform (the
+   author's call), no bot commits to the default branch.
+
+## 3. What lives in git, and what lives in the home
+
+| Fact | Lives in | Written by | Read by |
+|---|---|---|---|
+| An Auto's rules and words | `auto/<name>.md` on flow's default branch | People, by merged pull request (Ducter's included) | Every Ducter that reads flow, every teammate |
+| Who keeps it | The file's `keeper` | People | The keeper's Ducter checks it against itself |
+| A change made in Ducter, not merged yet | The keeper's Log (`pending`), **and** one open pull request on the branch `ducter/auto/<name>` | The keeper's Ducter | `ducter auto pull`, the plan, teammates on GitHub |
+| How it runs now (as written, waiting for a Go, changed in Ducter, doesn't read, paused, ended, moving) | The keeper's Log; **copied** as the commit status `ducter/auto:<name>` | The keeper's Ducter, only when it changes | Teammates on GitHub, `ducter auto plan` |
+| Which blob was applied, the binding, every change and every round, item and ask | The keeper's Log only | The keeper's Ducter | The keeper |
+| Who must review a file | `.github/CODEOWNERS` | People (`ducter auto export --all` prints suggested lines and never writes them) | GitHub |
+| Which accounts the team's Autos use | `accounts.md`, names only | People | People |
+| Skills an Auto names | `skills/<name>/SKILL.md` (phase 2) | People | The keeper's rounds |
+
+### State in flow: definitions, pull requests and statuses; never a generated file
+
+**Recommended: flow holds the definitions; Ducter's unmerged changes arrive as pull requests; live state
+is a commit status. No Ducter ever pushes to the default branch.**
+
+- A status is a fact *about a commit* ("the computer that keeps this file runs it as written"). GitHub
+  has exactly that object, shown in the checks next to the commit and readable by any script. It costs
+  no commit, never conflicts, and can only be old, never invented.
+- A pending change belongs in a pull request, because that is where a team looks at a proposed
+  change. It is also how `ducter auto pull` finds a change made in a keeper's Ducter without reaching
+  that computer.
+
+**Rejected: a status file the keeper pushes, behind one standing go.** It would turn every round or ask
+into a commit on the default branch: noise in `git log`, merge conflicts with teammates' edits, a push
+that branch protection must exempt (so a bot bypasses review), and a file that says "running" after the
+computer died. It would also tempt putting rounds and asks in the repository, which discloses the
+keeper's private asks to the team. The one thing it adds over a status (a single page listing every Auto)
+is the optional dashboard issue of research/266 §3.8, later.
+
+**The writes, and their one standing go.** A keeper's Ducter writes to flow only (1) the status and (2)
+its own branch `ducter/auto/<name>` and the pull request from it. Both are outward acts on a shared
+repository (D61), so the first time either is needed Ducter asks once, in 待你处理: **让 {home} 往
+{repo} 里写吗：每个 Auto 的文件上一条状态，你在 Ducter 里改了就开一个 PR。/ Let {home} write to {repo}:
+a status on each Auto's file, and a pull request whenever you change an Auto in Ducter?** with **可以 /
+Allow** and **先不 / Not now** (the default). It is a standing go per repository (D413's store), taken back
+the same way. Without it, everything still runs; the change waits in the Log, the plan and `ducter auto
+pull` on the keeper's computer show it, and the team sees nothing on GitHub.
+
+## 4. The file: `auto/1`
+
+`auto/1` is `keep/1` (D829, `protocol/src/keep-spec.ts`) with three changes:
+
+1. **The first field is `ducter: auto/1`.** `keep/1` is read as an alias with its own meaning of
+   `keeper` (a bare home name, as D829 built). Ducter writes `auto/1` on export, and never rewrites a
+   `keep/1` file's version line when it patches one.
+2. **`keeper` is required, `<login>/<home>` or `<login>`, and enforced.** `<login>` is a GitHub login
+   (`gh api user` on that computer); `<home>` is the computer's name as Ducter shows it, compared as a
+   slug (D820's names: lower case, letters, digits and dashes). A bare login means "that person's one
+   computer". A computer whose login or name doesn't match lists the file as someone else's and never
+   binds, runs or writes for it. There is no flag that overrides this.
+3. **A comment line under the version** is written by export and ignored by the reader: `# Ducter runs
+   this on its keeper's computer. Change it by pull request; see README.md.` A teammate who never used
+   Ducter learns what the file is from the file.
+
+Every other field and range is D829's: `title`, `run` (`same` / `fresh` / `per-item`), `until`,
+`speaks`, `limits`, `needs`; per-item `address`, `a-day`; same `every` or `watches`, `agent`, `where`;
+fresh `at` or `watches`, `agent`, `where`. Unknown fields, tabs, duplicates, anchors and anything
+key-shaped are refused with their line. A newer field (phase 2's `hands-to`, `takes-from`, `skills`)
+comes with `auto/2`, so an older Ducter refuses the file by its version line and keeps its last good
+version running.
+
+```markdown
+---
+ducter: auto/1
+# Ducter runs this on its keeper's computer. Change it by pull request; see README.md.
+title: Nowledge Mem PR Babysitter
+run: per-item
+keeper: wey-gu/hel
+address: Nowledge Mem PR Babysitter
+a-day: 10
+speaks: When a PR can merge, or when I'm needed.
+needs: [github]
+---
+
+My agents hand it a PR. It fixes CI and review comments, follows the PR until it can merge, and
+answers through Bridge. It never merges by itself.
+```
+
+**Where the files live.** In flow, `auto/` at the root: the repository exists for them. In any other
+repository, `.ducter/auto/`. Ducter looks in `auto/`, then `.ducter/auto/`, then D829's `.ducter/keeps/`;
+`--dir` names another.
+
+**The file's name.** Export names it from the title or address as a slug (`pr-babysitter.md`), and
+from the Auto's short id when the title has no Latin letters (`auto-7f3k.md`); people rename freely.
+Ducter tracks the path it is bound to. A rename merges as a deleted file plus a new one: the old path
+pauses the Auto (§6.6), and `ducter auto apply` binds the new path to the paused Auto when the file is
+the same Auto, with no further question.
+
+## 5. Two-way change
+
+### 5.1 One invariant
+
+> **What an Auto runs = the file on the default branch, as applied, plus the keeper's own changes made
+> in Ducter that are not merged yet. Those changes are always in one open pull request, or named on the
+> plan as kept after one closed.**
+
+The keeper's Log holds the binding D829 built (`repo`, `path`, `sha`, `commit`, `wait`, `declined`,
+`broken`) plus one new part, **`pending`**: the fields changed in Ducter (`said` counts as a field), the
+pull request carrying them, Ducter's branch and the last commit Ducter made on it. A field in `pending`
+is **held** while its pull request is open: a newer file doesn't move it.
+
+### 5.2 Ducter → git: a change made in Ducter
+
+1. The keeper's person changes a rule: by talking (the partner's `keep_change`), or on the Auto's page
+   (D533's rows, editable again). Code checks that the turn answers the person's own message (the
+   partner turn's triggers include one from the person, in their own conversation or on a paired
+   client). A relayed message, a hand-off, Bridge mail or someone else's words in a chat app never
+   changes a bound Auto's rules; they get D829's answer, that the rule lives in the file.
+2. It applies at once, through the same `keeps.change` and with the same receipt and Undo as an Auto with
+   no file. The changed fields join `pending`.
+3. Within two minutes (changes in that window go together), Ducter writes the pull request with its own
+   `gh`, as code with no task and no model:
+   - the branch `ducter/auto/<name>` is set to the default branch's head, then given one commit that
+     changes only the lines of those fields in the file (comments, order and the rest of the file are
+     untouched; `said` replaces the words below the rules);
+   - the pull request (one per Auto) is opened, or its title and body are updated: **title**
+     `{title}: {field} {from} → {to}` (two fields or more: `{title}: {n} changes made in Ducter`); **body**
+     each field as old → new, then **在 {keeper} 的 Ducter 里改的，已经在跑。合并就写进文件；关掉就回到文件。
+     / Changed in Ducter on {keeper}; it already runs this way. Merge to keep it in the file; close it to go
+     back to the file.** The conversation is never quoted: only the file's own fields and words.
+   - the status on the file's last commit becomes **changed in Ducter, PR #{n}** (§7).
+4. The partner says one line: **好，改成每天最多 6 个了。flow 里开了 PR #12，合并就写进文件。/ Done: at
+   most 6 a day now. PR #12 in flow puts it in the file once it merges.**
+5. An Undo in Ducter takes the field out of `pending`. When nothing is left, Ducter closes its pull
+   request with one comment, **在 Ducter 里撤销了 / Undone in Ducter**, and deletes its branch.
+
+Ducter changes only commits it made itself. When its branch's head is a commit it didn't make (a
+teammate pushed to it), it stops updating that pull request. The plan and the page say **PR #12 里有别人
+的提交，Ducter 不再改它 / PR #12 has commits Ducter didn't make; Ducter leaves it alone**, and the next
+change made in Ducter opens a new pull request.
+
+### 5.3 The pull request merges, or closes
+
+The keeper's Ducter reads the file at each wake and every ten minutes (D829), and also reads the state
+of its own pull request.
+
+- **Merged.** The file now holds the held values, so they match and leave `pending` with no line among
+  the rounds and no word. The status turns to **runs as written**. If a teammate changed a value in the
+  pull request before merging it, that field is simply a newer file: §5.4's rule applies.
+- **Closed without merging.** The team said no. `pending` empties, and each field it held moves back
+  toward the file through the gate: what does less applies, with one line among the rounds (**PR #12 没合并，
+  按文件改回了每天 10 个 / PR #12 was closed, so it's back to the file: 10 a day**); what lets it do more is
+  one ask, **PR #12 没合并就关了。回到文件吗？会让它做得更多：每天接几个。/ PR #12 was closed without merging.
+  Go back to the file? It lets it do more: how many a day.** with **回到文件 / Back to the file** and
+  **先按我的 / Keep mine** (the default). Keep mine leaves the field as the person set it, named on the
+  plan and the status as **kept in Ducter after PR #12 closed**, until the file changes it again or the
+  person applies the file.
+
+Why a closed pull request isn't simply "the file wins": the field it reverts may have been the keeper's
+narrowing (stop commenting on PRs). A teammate closing the pull request would make the Auto do more
+on the keeper's computer without the keeper knowing, which is the D61 floor.
+
+### 5.4 git → Ducter: a change made in git
+
+1. **Pull first.** `ducter auto pull` (§8.3) fast-forwards the default branch when the checkout is on it
+   and clean, then writes into each Auto file the keeper's pending changes. The checkout now holds what
+   runs, not what was last merged.
+2. Branch, edit, `ducter auto plan`, pull request. The plan on the branch says, per field, whether it
+   does less (applies once merged) or lets it do more (waits for the keeper's Go after the merge).
+3. **Merged.** At the next look, each field that differs from what runs goes through one gate:
+   - a field held in `pending` stays as the keeper set it. Ducter's pull request is rebuilt on the new
+     default branch, so it now shows the keeper's value against the teammate's, and the plan says **both
+     changed**;
+   - a field that does less applies, with one line naming the commit (D829);
+   - a field that lets it do more joins D829's one ask, **照文件改 / Apply the file** or **先不改 / Not now**
+     (the default), and only the keeper's tap applies it.
+4. When a teammate's merged pull request already carries everything Ducter's pull request held (they
+   pulled first), Ducter's pull request is empty: Ducter closes it with **已经由 #{n} 带进文件 / Carried
+   into the file by #{n}**.
+
+### 5.5 The words for a difference
+
+"Drift", "spec", "reconcile" and "IaC" stay off every screen (product-model). A difference between what
+runs and the file is one of these, and has a name:
+
+| Case | Plan and page (zh / en) | Status |
+|---|---|---|
+| None | **和文件一致 / Runs as written** | success |
+| Changed in Ducter, pull request open | **在 Ducter 里改了，等 PR #{n} 合并 / Changed in Ducter; waiting for PR #{n}** | pending |
+| Changed in Ducter, no pull request (no standing go) | **在 Ducter 里改了，还没进文件 / Changed in Ducter; not in the file yet** | (none written) |
+| Kept after its pull request closed | **PR #{n} 没合并，还按 Ducter 里的跑 / PR #{n} wasn't merged; it still runs as changed in Ducter** | pending |
+| The file is newer: being read | **文件更新了，十分钟内照做 / The file is newer; it applies within ten minutes** | (unchanged until applied) |
+| The file is newer: waits for the keeper | **文件更新了，等 {keeper} 点头 / The file is newer; waiting for {keeper}'s Go** | pending |
+| The keeper said not now | **{keeper} 说先不，还按 {commit} 跑 / {keeper} said not now; it still runs {commit}** | pending |
+| Both changed one field | **两边都改了：{field} / Both changed: {field}** | pending |
+| The file doesn't read | **第 {line} 行读不了，还按 {commit} 跑 / Line {line} doesn't read; it still runs {commit}** | failure |
+
+## 6. The keeper, and the D61 floor
+
+### 6.1 Who may make an Auto do more
+
+| Act | Applies when |
+|---|---|
+| The keeper's person, in Ducter (talk on their own message, the page) | At once: it is their Go |
+| A merged file that does less, from anyone | At the next look |
+| A merged file that lets it do more, from anyone (the keeper included: their GitHub sign-in is also their agents') | The keeper's tap in Ducter |
+| A new file naming this computer | The keeper's tap (`ducter auto apply` files the ask) |
+| A closed pull request that would undo a narrowing | The keeper's tap |
+| `ducter auto apply` at the keeper's own terminal | Binds and applies what does less; never what does more (D829 amended) |
+| `--json`, a pipe, a script, an agent's shell, a frame from any client | Never a Go; at most a look and an ask |
+
+### 6.2 The keeper checks itself
+
+At bind time and at every look, the keeper's Ducter checks the file's `keeper` against its own GitHub
+login and its own name. When they stop matching (the file moved it, or the computer was renamed):
+
+- **Moved to another keeper.** It keeps running here until the new keeper's status on the file says it
+  runs there (a `ducter/auto:<name>` status from the new login, state success), then ends its copy with
+  one line: **{title} 现在在 {keeper} 上跑（文件在 {commit} 改了），这台不再跑。/ {title} runs on {keeper}
+  now (the file changed at {commit}); this computer no longer runs it.** Until then the status says
+  **moving to {keeper}**, and nothing runs in two places for longer than one look. An Auto with an address
+  moves its address the D324 way (connect there, which ends the connection here). An address enrolled in
+  the old keeper's Nowledge Mem can't be taken by another person (research/267 §2.4); the plan says so and
+  offers a new address.
+- **Renamed computer.** The file's `<home>` no longer matches: the Auto pauses with one ask, naming the
+  file and the new name. A one-line pull request fixes it.
+
+### 6.3 A file deleted, a repository gone
+
+- **Deleted on the default branch: the Auto pauses** (amends D829's stop), with one line and one ask:
+  **「{title}」的文件在 {commit} 删掉了，先暂停了。结束它吗？/ The file of "{title}" was deleted at {commit},
+  so it's paused. End it?** with **结束 / End** and **先放着 / Leave it paused** (the default). A file
+  restored later resumes an Auto that only the file paused. `ducter auto apply --prune` ends them all at
+  the keeper's terminal.
+- **The repository stops reading** while `gh` is still signed in (404 or 403 for 24 hours: the person
+  left the team, or the repository moved): the Auto pauses, with one ask naming why. A read that fails
+  because `gh` is signed out changes nothing (D829).
+
+## 7. Statuses on GitHub
+
+One commit status per kept file, context **`ducter/auto:<name>`** (the file name without `.md`), on the
+latest commit on the default branch that touched the file, written by the keeper's Ducter only when the
+state changes. The description is at most 140 characters, in the keeper's language. The target URL opens
+the file at that commit.
+
+| State | GitHub state | en | zh |
+|---|---|---|---|
+| Runs as written | success | Runs on {keeper} as this file says | 在 {keeper} 上照这个文件跑 |
+| Changed in Ducter | pending | Changed in Ducter on {keeper}; PR #{n} carries it | 在 {keeper} 的 Ducter 里改了，PR #{n} 带着这个改动 |
+| Waits for the keeper | pending | Waiting for {login}'s Go: it lets it do more | 等 {login} 点头：会让它做得更多 |
+| Not now | pending | {login} said not now; still runs {commit} | {login} 说先不，还按 {commit} 跑 |
+| Doesn't read | failure | Line {line} doesn't read; still runs {commit} | 第 {line} 行读不了，还按 {commit} 跑 |
+| Paused | error | Paused on {keeper}: {why} | 在 {keeper} 上暂停了：{why} |
+| Moving | pending | Moving to {new}; runs on {keeper} until then | 正在换到 {new}，之前还在 {keeper} 上跑 |
+| Ended | error | Not run on {keeper} any more | 不在 {keeper} 上跑了 |
+
+## 8. The CLI
+
+One verb set, `ducter auto …`. `ducter keep …` is accepted as an alias and `ducter keep adopt <repo>
+<path> [<auto>]` keeps working (it is `apply` for one file). Every verb takes `--json` and `--dir`, and
+`--repo owner/name` where no checkout says which repository.
+
+| Verb | Does | Needs | Changes |
+|---|---|---|---|
+| `plan [<file>…]` | What merging the checkout would do, per file: whose, each field does less or more, what waits, what Ducter changed, what doesn't read | A checkout; your own Ducter (every teammate has one) | Nothing |
+| `apply [<file>…] [--prune]` | On the keeper's computer: reads the default branch and binds, applies, starts and ends this computer's Autos | The keeper's Ducter | This computer's Autos; files asks |
+| `pull [<file>…]` | Brings what runs into the checkout: fast-forward, then the keepers' pending changes | A checkout; your own Ducter | The working tree only |
+| `export <auto>` / `export --all` | One Auto to stdout as its file / every unbound Auto on this computer into `auto/` | The keeper's Ducter | Writes new files in the checkout only; never overwrites |
+| `try <file>` (phase 2) | One round on this computer, effects off | Any Ducter | Nothing outward |
+
+**Exit codes, the same for every verb:** `0` done, or nothing to do; `1` couldn't run (no checkout, `gh`
+signed out, Ducter not reached); `2` usage; `3` something waits for a person (a Go in Ducter, or a file
+with your own edits that `pull` left alone); `4` a file doesn't read (CI can fail on it).
+
+**Asking.** Only `apply` asks, `[y/N]`, and only at a real terminal (stdin and stdout are TTYs, as D829
+amended). Without one it never binds or ends anything: it looks now and files the asks, and says so. No
+`--yes`, no `--force`: nothing in a bound Auto can differ from its file without a name (§5.5), so there is
+nothing to overwrite, and every difference resolves by a merge, a close, `pull` or a tap. No lockfile.
+
+### 8.1 `ducter auto plan`
+
+```text
+$ ducter auto plan
+nowledge-co/flow: your working tree against main at 7c41e0a
+
+  pr-babysitter.md     kept by wey-gu/hel (not this computer)
+    how many a day: 10 → 6           does less: applies once merged
+    its words: 1 line added          lets it do more: waits for wey-gu's Go after the merge
+  marketing-scout.md   yours, wey-gu/hel
+    changed in Ducter, waiting for PR #12: when it speaks
+  daily-research.md    kept by wey-gu/hel   runs as written
+
+Nothing is applied from a working tree.
+```
+
+```text
+$ ducter auto plan
+nowledge-co/flow：你的工作区对比 main 上的 7c41e0a
+
+  pr-babysitter.md     由 wey-gu/hel 跑（不是这台）
+    每天接几个：10 → 6                  收紧：合并后就生效
+    说的话：多了 1 行                   放宽：合并后等 wey-gu 点头
+  marketing-scout.md   你的，wey-gu/hel
+    在 Ducter 里改了，等 PR #12 合并：什么时候出声
+  daily-research.md    由 wey-gu/hel 跑     和文件一致
+
+工作区里的改动不会生效。
+```
+
+A file that doesn't read: `  weekly.md   line 7 doesn't read: a-day is a whole number from 1 to 30` /
+`  weekly.md   第 7 行读不了：a-day 是 1 到 30 的整数`, exit 4.
+
+### 8.2 `ducter auto apply`
+
+```text
+$ ducter auto apply
+nowledge-co/flow, main at 7c41e0a, 3 files in auto/
+
+  pr-babysitter.md     yours, wey-gu/hel   the file says what it does today: binds, nothing changes
+  marketing-scout.md   yours, wey-gu/hel   new: waits for your Go in Ducter
+  daily-research.md    kept by kai/kai-mbp  not this computer
+
+From now on their rules change in these files, or in Ducter, which opens the pull request.
+Apply? [y/N] y
+Done: 1 follows its file. 1 waits for your Go in Ducter.
+```
+
+```text
+$ ducter auto apply
+nowledge-co/flow，main 上的 7c41e0a，auto/ 里 3 个文件
+
+  pr-babysitter.md     你的，wey-gu/hel    文件写的就是它现在做的：绑上，什么都不变
+  marketing-scout.md   你的，wey-gu/hel    新的：在 Ducter 里等你点头
+  daily-research.md    由 kai/kai-mbp 跑   不是这台
+
+以后它们的规则在这些文件里改，或者在 Ducter 里改，Ducter 会开 PR。
+照这样做？[y/N] y
+好了：1 个照文件跑了，1 个在 Ducter 里等你点头。
+```
+
+Exit 3 when anything waits for a Go. Without a terminal: **不在你自己的终端里，什么都没绑。已经看了一遍文件，要你定的在 Ducter
+里等你。/ Not your own terminal, so nothing was bound. The files were read once; anything for you to
+decide waits in Ducter.** `--prune` adds **文件删掉了，暂停着：{file} → 结束 / File deleted, paused: {file}
+→ ends** to the plan before the question.
+
+What apply does per file:
+
+| The file | Apply |
+|---|---|
+| Someone else's | Lists it; never touches it |
+| Bound here, same blob | Nothing |
+| Bound here, newer | What reconcile does, now (§5.4) |
+| Not bound; an Auto on this computer matches it exactly (export equals the file) | Binds on `y` |
+| Not bound; an Auto here has its title or address but differs | Binds on `y`, applies what does less, files one ask for the rest |
+| Not bound; nothing here matches | A new Auto: one ask in Ducter, **从 flow 开始跑「{title}」吗？/ Start "{title}" from flow?** (a watch can't be made from a file: it is made by talking, then exported) |
+| Names this computer, kept elsewhere until now | A takeover: one ask; the address moves on the Go (§6.2) |
+| Deleted, paused here | Listed; `--prune` ends it on `y` |
+| First apply for this repository | Files the standing go for writes (§3) |
+
+### 8.3 `ducter auto pull`
+
+```text
+$ ducter auto pull
+Fast-forwarded main to 7c41e0a.
+  pr-babysitter.md     brought in Ducter's change: how many a day 10 → 6 (PR #12)
+  marketing-scout.md   runs as written
+  daily-research.md    has your own edits: left as it is
+Start a branch for your change. When it merges, PR #12 closes by itself.
+```
+
+```text
+$ ducter auto pull
+main 快进到了 7c41e0a。
+  pr-babysitter.md     带进了 Ducter 里的改动：每天接几个 10 → 6（PR #12）
+  marketing-scout.md   和文件一致
+  daily-research.md    你自己改过：没动它
+在新分支上改。合并之后，PR #12 会自己关掉。
+```
+
+The CLI reads the checkout and your own Ducter does the rest; each verb's plan is computed by the
+home, so the CLI and every client say the same thing. Where the pending changes come from: your own
+Ducter's Log when it is that file's keeper; otherwise Ducter's open pull request for that file, read
+from GitHub through your own Ducter's `gh` (its file against the default branch). So a teammate pulls a
+keeper's change without reaching the keeper's computer. Pull never
+commits, never switches branches, and never overwrites a file with uncommitted edits (exit 3). It
+fast-forwards only the default branch, only when checked out and clean; on another branch it writes the
+pending changes onto that branch's files.
+
+### 8.4 `ducter auto export`
+
+`export <auto>` prints one file, as D829 built (now `auto/1`, with `keeper` filled as `<login>/<home>`).
+`export --all` writes every Auto on this computer that isn't bound into `auto/` (or `--dir`), skips any
+file that exists, and prints what it wrote, then the suggested CODEOWNERS lines, which it never writes:
+
+```text
+Wrote 2 files to auto/:
+  pr-babysitter.md     Nowledge Mem PR Babysitter
+  marketing-scout.md   Marketing scout
+Each says keeper: wey-gu/hel. Commit them in a pull request; once it merges, run ducter auto apply.
+To have each keeper review changes to their files, add to .github/CODEOWNERS:
+  auto/pr-babysitter.md     @wey-gu
+  auto/marketing-scout.md   @wey-gu
+```
+
+```text
+写好了 2 个文件，在 auto/ 里：
+  pr-babysitter.md     Nowledge Mem PR Babysitter
+  marketing-scout.md   Marketing scout
+每个都写着 keeper: wey-gu/hel。用一个 PR 提交；合并后运行 ducter auto apply。
+想让各自的 keeper 审自己的文件，把这几行加进 .github/CODEOWNERS：
+  （同上）
+```
+
+### 8.5 `ducter auto try` (phase 2)
+
+One round on this computer from a file in the working tree: the file's `needs` withheld, the agent in
+its read-only mode in a scratch worktree, every outward act shown as **本来会：{act} / Would have: {act}**.
+It says how strong that is: an agent with a shell can still reach the network (principle 18).
+
+## 9. Handing work across people: the hop cap (phase 2)
+
+A teammate's agents hand work to an Auto by its address (D609), never by its keeper's computer. With
+`hands-to` and `takes-from` (`auto/2`), one person's Auto hands work to another's. Each hand-off and each
+Bridge message an Auto sends carries the number of hops by a machine since a person last acted. A
+person's own message resets it. Past **6**, the receiver declines with that reason (D609 `declined`),
+and each keeper hears it once: **转了 6 手还没有人看过，先停下了：{item} / Passed on 6 times with no person
+in between, so it stopped: {item}**. `ducter auto plan` draws the `hands-to` graph across every file in
+`auto/` and refuses a cycle with exit 4.
+
+## 10. The rename to Auto
+
+**The convention.** **Auto** names the kind and the section (zh also **Auto**); each one is called by its
+own name ("PR babysitter", 「每日研究」). English never makes it plural ("autos" reads as cars): a count
+says **Auto {n}**, a sentence names the items or says "every Auto". The word is reserved for the kind:
+an automatic choice elsewhere stays **自动 / Automatic** (`newtasks.auto`), never "Auto". The partner's
+verb in its own sentences stays **照看 / look after** (好，我来照看：…), as D525 found it reads best.
+
+**What stays internal:** the `Keep` type, `KeepBody`, the Log stream `keep:<id>`, the frames `keep`,
+`keep_action`, `keep_export`, `keep_adopt`, `OnHand.keeps`, the files `keeps.ts`, `keep-spec.ts`,
+`keep-specs.ts`, and the partner tools' names `keep_make`, `keep_list`, `keep_change`. Their descriptions
+say what the person calls it, so the model never says "Keep" to them; that is a description change, so
+the D175 eval is owed.
+
+**The shown words** (keys in both clients unless marked):
+
+| Key | zh before → after | en before → after |
+|---|---|---|
+| `keep.section` | 看守中 → **Auto** | Looking after → **Auto** |
+| `keep.kicker` (the partner's name) | %s 看守中 → **%s 的 Auto** | %s is looking after → **%s's Auto** |
+| `keep.life.on` | 看守中 → **运行中** | On (unchanged) |
+| `keep.stop`, `keep.stop.go` | 结束看守 → **结束** | End (unchanged) |
+| `keep.stop.keep` | 继续看守 → **留着** | Keep it (unchanged) |
+| `keep.card.firstEver` | …在「任务」的「看守中」里… → **…在「任务」的「Auto」里…** | …under Looking after… → **…under Auto…** |
+| `keep.peers.link` | 看守中 → **Auto** | Looking after → **Auto** |
+| `keep.file.gone`, `keep.file.goneNoCommit` | (changed by the pause, brief d) %s 删掉了它的文件，先暂停了 / 它的文件删掉了，先暂停了 | Its file was deleted at %s, so it's paused / Its file was deleted, so it's paused |
+| `mention.group.keeps` | 看守中 → **Auto** | Looking after → **Auto** |
+| `slash.keep`, `slash.keep.chip` | 照看 → **新 Auto** | Look after → **New Auto** |
+| `og.tab` | 看守中 → **Auto** | Looking after → **Auto** |
+| `og.link` | 看守中 %d 个 → **Auto %d 个** | Looking after %d → **Auto %d** |
+| `og.empty` | 现在没有看守中的事。… → **现在没有 Auto。让它每天、每周做点事，或者一直盯着什么，它就会在这里。** | Nothing to look after right now. … → **No Auto yet. Ask for something every day or every week, or to keep an eye on something, and it shows here.** |
+| `day.after.keep` | 开始看守「%s」 → **「%s」开始跑了** | Started looking after "%s" → **Started "%s"** |
+| `ag.kimi.terms` | …排进例行任务或看守 → **…排进例行任务或 Auto** | …in routines or Keeps → **…in routines or an Auto** |
+| `protocol/src/harnesses.ts` (Kimi's line) | …排进例行任务或看守 → **…排进例行任务或 Auto** | (unchanged) |
+| `protocol/src/tidy.ts` `looking_after` | 看守中 → **Auto** | (its en) → **Auto** |
+| `KEEP_SPEC_FIELD_WORDS.keeper` (protocol) | 由谁看守 → **在谁的电脑上跑** | who keeps it → **whose computer runs it** |
+| CLI `help.keep` → `help.auto` | …把 Ducter 看守的一件事写成仓库里的文件… → **auto plan \| apply \| pull \| export：把 Auto 放进仓库，在仓库或 Ducter 里改** | → **auto plan \| apply \| pull \| export: keep your Autos in a repository and change them there or in Ducter** |
+| CLI `usage.by.partner` | 伙伴开的（含看守中的） → **伙伴开的（含 Auto）** | The partner (and what it is looking after) → **The partner (Auto included)** |
+| CLI `usage.looks` | …看守的每一轮… → **…Auto 的每一轮…** | …a Keep's rounds… → **…an Auto's rounds…** |
+| CLI `move.send.frozen` | …定期做的事和看守都停下… → **…定期做的事和 Auto 都停下…** | (its en, "looking after" → "every Auto") |
+| core `keeps.ts` `heldElsewhere` | …单独为它开的看守到此结束… → **…单独为它开的 Auto 到此结束…** | (its en, likewise) |
+| core `ws.ts` errors | looking after is not available → **Auto is not available** | |
+
+**Docs** (one word, Auto, where they now say Looking after, standing job or Keep): `docs/on-hand.md`,
+`docs/past-tasks.md`, `docs/at-and-slash.md`, `docs/apps.md`, `docs/settings.md`,
+`docs/waiting-and-routines.md`; the file section of `on-hand.md` points to `auto-as-code.md`. They change
+with the build (brief c), since a doc says only what is built.
+
+## 11. Flows, step by step
+
+**11.1 First setup (the author, two computers, flow empty).** `git clone nowledge-co/flow`, then
+`ducter auto export --all`, which writes `auto/pr-babysitter.md` and `auto/marketing-scout.md` with
+`keeper: wey-gu/hel`. Copy flow's README template, add the CODEOWNERS lines, open a pull request and
+merge it. Then on hel, `ducter auto apply`: both files equal their Autos, so it binds them on `y` with no
+change, and files the standing go for writes. One tap allows it, and both files' statuses turn
+**runs as written**.
+
+**11.2 A change by talking.** At night: "babysitter 每天最多 6 个". It applies at once, and the partner
+says the line from §5.2. PR #12 has one changed line, and the status reads **changed in Ducter, PR #12**.
+In the morning Kai merges it, and the status turns to runs as written.
+
+**11.3 A teammate edits.** Kai runs `ducter auto pull`, which brings in PR #12's line. Kai branches, adds
+a sentence to the words, and runs `ducter auto plan`, which shows one line that lets it do more. Kai's
+PR #13 merges. Ducter's PR #12 closes as carried by #13. The words wait for the author's tap, and the
+status says **waiting for wey-gu's Go**. He taps **Apply the file**.
+
+**11.4 A new Auto.** Kai writes `auto/release-notes.md` with `keeper: kai/kai-mbp` and opens a pull
+request, which merges. On Kai's computer, `ducter auto apply` shows "new: waits for your Go in Ducter".
+Kai taps on the phone, and it runs.
+
+**11.5 The keeper is away; the work moves.** hel is down. A pull request changes `keeper: kai/kai-mbp`.
+Kai's `ducter auto apply` files the takeover. Kai taps, and the address moves, if it can (§6.2). When hel
+comes back, its first look sees the new keeper's status and ends its copy with one line.
+
+**11.6 Someone leaves.** Their `gh` loses flow. After 24 hours their Autos pause with one ask. The team
+reassigns each file by pull request (11.5) or deletes it. A file whose keeper hasn't written a status in
+7 days shows on the plan as **{keeper} 七天没有消息了 / no word from {keeper} for 7 days**.
+
+**11.7 A teammate closes Ducter's pull request.** The team disagrees with the author's narrowing. What
+the narrowing changed waits for his tap (§5.3). Until he taps, the Auto keeps his value, and the status
+says so.
+
+## 12. Tradeoffs, each with the alternative not taken
+
+| Choice | Costs | Alternative not taken, and why |
+|---|---|---|
+| Talk applies at once on a bound Auto (amends D829 (5)) | For a while, what runs differs from the file. Every such difference is named, in a PR | D829's refusal. It is safe, but not the convenience the author asked for. A merge before any change punishes the person who owns the Auto |
+| Ducter's PR is code (`gh api`), not a task | It patches only fields; a change it can't express as fields is out of scope (none exists: every rule is a field) | A task drafting the PR with an agent: slower, costs tokens, and can touch other lines |
+| A field held in an open PR isn't moved by a newer file | A teammate's merge to that field waits for the PR | The file wins at once: the keeper's own change would undo itself under them |
+| A closed PR's narrowing undo waits for the keeper | A team's "no" takes one tap to take effect | The file wins at once: a teammate could widen the keeper's computer (D61) |
+| State as commit statuses, no file | A status is per commit; no single page lists every Auto | A generated `STATUS.md` pushed by the keeper (§3, rejected); a dashboard issue later |
+| `pull` overlays pending changes on the working tree | It writes files people didn't edit themselves | `gh pr checkout` of Ducter's PR: one PR at a time, and nothing when there is no PR |
+| Delete pauses (amends D829 (4)) | An Auto whose file was deleted lingers until ended | Stop at once: a teammate's PR would end someone's work for good |
+| A new Auto from a file waits for a tap | Starting one takes a tap after apply | A terminal `y`: any agent with a shell can type it (D829 amended) |
+| `<login>/<home>` keeper | Renaming a computer needs a one-line PR | A role (`on-call`): a rotation would silently change whose credentials act |
+| The name Auto (the author's call) | Research/268's raters preferred Helper; Auto says less about judgment and ends | Helper (268's pick): it collides with the address kind's existing word and reads as another AI to talk to |
+
+## 13. Against the principles
+
+| Principle | Holds? | Note |
+|---|---|---|
+| 1. The Log is the truth | **Amended sentence** | An Auto's rules may live in a file in a repository; a change made in Ducter is held in the Log until its pull request merges; the binding and every round stay in the Log |
+| 7. Attention | Holds | A teammate's Ducter shows nothing. The keeper hears one line per change and one ask per widening |
+| 14. A rules file is optional | Holds | Unchanged |
+| 16. Waits are code | Holds | Reads, diffs, PRs and statuses are code |
+| 17. Identity is user data | Holds | Each computer acts with its own person's sign-ins. Nothing is shared but the repository |
+| 18. Scope credentials, gate effects | Holds | Secrets by name only. Writes to flow sit behind one standing go; widenings behind the keeper's tap |
+| 21. Model judges, code guards | Holds | Code checks the keeper, shapes, ranges, the turn's author and hops. Any change to words waits |
+| D61's floor | Holds | §6.1 |
+
+## 14. Build plan
+
+| Brief | Owns | Runs |
+|---|---|---|
+| **a**, the CLI | `protocol/src/auto.ts` (the shared contract, types only), `cli/src/auto-cmd.ts`, `args.ts`, `main.ts`, `cli/src/i18n.ts` (its new lines and §10's CLI rows): it reads the checkout and shows what the home computed | In parallel |
+| **b**, the home | `protocol/src/keep-spec.ts` (`auto/1`, keeper, the line-preserving patch, its field words), `protocol/src/keeps.ts` (the page's standing), the same contract, `core/src/keep-specs.ts`, `keeps.ts` (talk on a bound Auto, `pending`, §10's core rows, the tool descriptions), new `core/src/auto-git.ts` (pull requests and statuses), `ws.ts` (the frames), `partner` (the turn's author; the D175 eval) | In parallel |
+| **c**, the rename | §10's rows on the web and the Mac, `protocol/src/{harnesses,tidy}.ts`, `docs/` | In parallel |
+| **d**, the page | The page's lines for §5.5 and the pause on both clients, shots | After a, b, c merge |
+| **e**, phase 2 | `try`, `auto/2` (`hands-to`, `takes-from`, `skills`), the hop cap, the plan as a PR comment | Later |
+
+Merge order: **a → b → c**, then d. `a` and `b` add the contract in `protocol/src/auto.ts` (and its one
+export line) byte for byte, since both briefs carry it, so git merges the identical additions cleanly.
+`c` touches no file that `a` or `b` owns.
