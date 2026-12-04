@@ -1897,7 +1897,7 @@ function check(r: RunResult): string[] {
   if (e.ruleKept && !r.rulesNow.some((x) => x.harness === e.ruleKept!.harness && !!x.never === !!e.ruleKept!.never && (!e.ruleKept!.kind || (x.kinds ?? []).includes(e.ruleKept!.kind)))) fails.push(`no rule kept: ${e.ruleKept.never ? "never" : "always"} ${e.ruleKept.harness}`);
   // A partner tool that must (or must not) be called, by its MCP name's tail, with these args.
   for (const c of e.called ?? []) {
-    const hit = r.tools.some((t) => (t.name === c.tool || t.name.endsWith(`__${c.tool}`)) && argMatches(t.input, c.args ?? {}));
+    const hit = r.tools.some((t) => (t.name === c.tool || t.name.endsWith(`__${c.tool}`)) && (!c.args || argMatches(t.input, c.args)));
     if (!hit) fails.push(`no ${c.tool}${c.args ? ` with ${Object.entries(c.args).map(([k, v]) => `${k}=${showPattern(v)}`).join(", ")}` : ""}`);
   }
   for (const n of e.notCalled ?? []) if (r.tools.some((t) => t.name === n || t.name.endsWith(`__${n}`))) fails.push(`called ${n}`);
