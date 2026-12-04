@@ -482,9 +482,11 @@ ducter keep export "Nowledge Mem PR Babysitter" > .ducter/keeps/pr-babysitter.md
 ducter keep adopt your-org/your-repo .ducter/keeps/pr-babysitter.md
 ```
 
-`adopt` shows the file and what following it changes, and asks once. Ducter only reads the file
-(through `gh`, signed in on that computer); it never writes to your repository. From then on, its page
-says **Rules live in**, with the repository, the file and the commit, and opens the file when you tap it.
+`adopt` shows the file and what following it changes, and asks once. Ducter reads the file through
+`gh`, signed in on that computer. From then on, its page says **Rules live in**, with the repository,
+the file and the commit, and opens the file when you tap it. Under it, the page says how it stands
+against the file: in step with it, changed in Ducter while a pull request waits, a newer file waiting
+for your yes, or both changed.
 
 When a change to the file is merged, Ducter reads it within ten minutes:
 
@@ -493,7 +495,7 @@ When a change to the file is merged, Ducter reads it within ten minutes:
 - a change that lets it do more (new words, a higher limit, a new end) waits under **Needs you** until
   you tap **Apply the file**; nothing else applies it;
 - a file that doesn't read keeps it running on the last good version, and asks you once;
-- a deleted file ends it.
+- a deleted file pauses it, with one ask to end it; putting the file back resumes it.
 
 While its rules live in the file, saying a new rule to your partner gets you a reply that the rule lives
 in the file, and an offer to draft the pull request. **Pause**, **Run now**, a one-round ask and handing

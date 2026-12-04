@@ -353,16 +353,25 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 			cancel := func() { e.open, e.err, e.errAt = "", "", "" }
 			var rules []rule
 			// D829 (research/266): where its rules live and at which commit; the row opens the file.
+			// D831 (§5.5): one more quiet line under it says how it stands against that file.
 			if s := k.Spec; s != nil {
 				vals := []string{s.Repo, s.Path}
 				if s.Commit != "" {
 					vals = append(vals, a.L.T("keep.file.at", s.Commit))
 				}
+				note := a.specStanding(s)
 				muted := a.L.T("keep.file.how")
-				if s.Waits != "" {
+				if len(note) == 0 && s.Standing == nil && s.Waits != "" {
 					muted = a.L.T("keep.file.waits." + s.Waits)
 				}
-				a.editRow(c, editRowOpts{key: "file", label: a.L.T("keep.rule.file"), values: vals, muted: muted, about: a.L.T("keep.rule.file"), href: s.URL})
+				// A deleted file holds no rules to change: the standing line says so alone.
+				if st := s.Standing; st != nil && st.Kind == "paused" && st.Why == "fileDeleted" {
+					muted = ""
+				}
+				a.editRow(c, editRowOpts{key: "file", label: a.L.T("keep.rule.file"), values: vals, muted: muted, about: a.L.T("keep.rule.file"), href: s.URL, last: len(note) > 0})
+				if len(note) > 0 {
+					a.specNote(c, "file", note)
+				}
 			}
 
 			// 什么时候醒: a rhythm in minutes, or a clock (every day or weekday at a time).

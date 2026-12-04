@@ -1,6 +1,6 @@
-// D-PENDING (design/auto-as-code.md §10): the Keep is called Auto. No shown value in the web's
-// Keep, mention, past, conversation or agent-setup tables keeps the old words, except the two
-// keep.file.gone keys (brief d owns their rows). The same constrains the Mac's Go tables, and the
+// D831 (design/auto-as-code.md §10): the Keep is called Auto. No shown value in the web's Keep,
+// mention, past, conversation or agent-setup tables keeps the old words — the two keep.file.gone
+// rows say a deleted file pauses now (brief d). The same constrains the Mac's Go tables, and the
 // read the person meets is in the render test (full-screen-header.test.tsx).
 import { describe, expect, test } from "bun:test";
 import { keepWords } from "../src/i18n-keep.ts";
@@ -44,11 +44,10 @@ test("the section, tab, group, kicker, stop, receipt and day line say Auto and t
   expect(agentSetupWords.en["ag.kimi.terms"]).toContain("routines or an Auto");
 });
 
-test("no value in the five tables keeps 看守 or Looking after / looking after, except keep.file.gone*", () => {
+test("no value in the five tables keeps 看守 or Looking after / looking after", () => {
   for (const table of curated) {
     for (const lang of ["zh", "en"] as const) {
       for (const [key, value] of Object.entries(table[lang])) {
-        if (/^keep\.file\.gone/.test(key)) continue;
         expect(`${key} = ${value}`).not.toMatch(/看守|Looking after|looking after/);
       }
     }

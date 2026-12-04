@@ -27,10 +27,14 @@ export interface PageOpts {
   phone?: boolean;
 }
 
+// One port per launch in this process: a just-closed Chrome may still hold its port, and the next
+// launch would then talk to a debugger with no page and wait forever.
+let nextPort = 9300 + Math.floor(Math.random() * 400);
 export async function openPage(o: PageOpts): Promise<Page> {
   if (!CHROME) throw new Error("no Chrome (set DUCTER_CHROME)");
   const profile = mkdtempSync(join(tmpdir(), "cdp-lite-"));
-  const port = 9300 + Math.floor(Math.random() * 600);
+  const port = nextPort++;
+  if (nextPort > 9900) nextPort = 9300;
   const chrome: ChildProcess = spawn(
     CHROME,
     ["--headless=new", "--disable-gpu", "--no-sandbox", "--disable-crash-reporter", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--force-color-profile=srgb", `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, "about:blank"],
@@ -47,8 +51,9 @@ export async function openPage(o: PageOpts): Promise<Page> {
   if (!list.length) throw new Error("Chrome did not open its debugger");
   const ws = new WebSocket(list[0]!.webSocketDebuggerUrl);
   await new Promise<void>((ok, bad) => {
-    ws.addEventListener("open", () => ok());
-    ws.addEventListener("error", () => bad(new Error("debugger socket failed")));
+    const timer = setTimeout(() => bad(new Error("debugger socket did not open")), 5000);
+    ws.addEventListener("open", () => (clearTimeout(timer), ok()));
+    ws.addEventListener("error", () => (clearTimeout(timer), bad(new Error("debugger socket failed"))));
   });
   let id = 0;
   const waiters = new Map<number, (v: any) => void>();
@@ -102,7 +107,8 @@ export async function openPage(o: PageOpts): Promise<Page> {
         ws.close();
       } catch {}
       chrome.kill();
-      await sleep(150);
+      for (let i = 0; i < 100 && chrome.exitCode === null; i++) await sleep(20);
+      if (chrome.exitCode === null) chrome.kill("SIGKILL");
       try {
         rmSync(profile, { recursive: true, force: true });
       } catch {}

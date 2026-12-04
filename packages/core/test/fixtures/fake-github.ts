@@ -11,7 +11,7 @@ type Status = { context: string; state: string; description: string; creator: st
 
 export const blobSha = (text: string) => createHash("sha1").update(`blob ${Buffer.byteLength(text)}\0${text}`).digest("hex");
 
-export function fakeGitHubWorld(o: { repo: string; login?: string | null; now?: () => number }) {
+export function fakeGitHubWorld(o: { repo: string; login?: string | null; now?: () => number; /** The number the first pull request gets (a demo wants a known one). */ prStart?: number }) {
   const repo = o.repo;
   const owner = repo.split("/")[0]!;
   let login: string | null = o.login === undefined ? "wey-gu" : o.login;
@@ -23,7 +23,7 @@ export function fakeGitHubWorld(o: { repo: string; login?: string | null; now?: 
   const comments: { pr: number; body: string }[] = [];
   const calls: string[][] = [];
   let n = 0;
-  let prN = 40;
+  let prN = o.prStart ?? 40;
   let readable = true;
   const nextSha = () => createHash("sha1").update(`commit ${++n}`).digest("hex");
 
