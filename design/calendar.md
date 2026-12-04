@@ -128,6 +128,13 @@ is an all-day event on the 3rd; a flight at a known hour in another zone is time
 zone as `theirZone`): the day's shape comes from what the person said, and code keeps the
 all-day boundary and the zone.
 
+**One event per fact** (D-PENDING, research/271 §4.3; designed, not built): `agenda` and `propose`
+mark the events Ducter itself created (`yours`, from Done for you and the staged write's event id).
+A time or place for something already on the calendar is a **move** of that event. Code refuses a
+`create` whose title and day match an event Ducter made in the last 30 days, with the event's ref
+and a word to move it instead, unless the partner passes `again` because the person wants a second
+one. The partner judges sameness; code checks only ids and days.
+
 Actions (VERIFIED in oo's catalog, research/65): `list_calendars`, `list_events`
 (`singleEvents`, `orderBy=startTime`, `timeZone`), `create_event` (`sendUpdates` all when there
 are guests, else none), `patch_event` (move: start and end in the event's own zone; answer: the

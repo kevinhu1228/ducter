@@ -151,7 +151,10 @@ export type Step =
   // first, minutes ago), then core's loop keeper hands it to the partner with these facts.
   | { longRound: { task: string; sinceMin: number; everyMin: number; reason: string; earlier: number[]; steps: { minAgo: number; text: string; kind?: "state" | "said" }[]; waits?: string[] } }
   // D623: the day after the first run: code found what was set up yesterday; the partner says it.
-  | { dayAfter: { items: import("../../protocol/src/index.ts").DayAfterItem[] } };
+  | { dayAfter: { items: import("../../protocol/src/index.ts").DayAfterItem[] } }
+  // Research 271 (scenario.life): a later session in the person's world: the clock moves, new mail
+  // and chats arrive, events change (eval/pale/world.ts); wired by brief gap-0.
+  | { life: import("./pale/world.ts").LifeChange };
 
 export interface Expect {
   /** task_open calls: exact count, or a range. */
@@ -188,6 +191,13 @@ export interface Expect {
   maxChars?: number;
   /** D733: a re-cut happened during the run (a low `recutTokens` forces one). */
   recut?: true;
+  /**
+   * Research 271: the asks spent, as Go cards the person got over the whole run: a range. A card
+   * that wasn't needed counts against; graded by code from the run's decision events.
+   */
+  cards?: [number, number];
+  /** Research 271 (scenario.life): what the person's world holds after the run (eval/pale/world.ts). */
+  life?: import("./pale/world.ts").LifeExpect;
   /** D574: at most this many lines (paragraphs, list items) in each ack and message; counted by code, not the judge. */
   lines?: number;
   /** D574: at most this many sentences in each ack and message; counted by code, not the judge. */
@@ -546,6 +556,12 @@ export interface Scenario {
    * Ducter's look there finds them. Fake values, never the person's; a copy runs between fake shelves.
    */
   keysOn?: Record<string, string[]>;
+  /**
+   * Research 271: the person's own world (mail, chats, calendar, notes, contacts, files) as fakes,
+   * never a real account; served by the runner's fake life connection (brief gap-0) and graded by
+   * `expect.life` on what it holds after the run. The pack (eval/pale/scenarios.ts) runs with --pale.
+   */
+  life?: import("./pale/world.ts").LifeWorld;
 }
 
 // Under a result message the app renders, from the task's typed report: the task chip, the
