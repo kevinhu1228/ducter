@@ -13187,6 +13187,18 @@ button.chip-file {
   height: 40px;
   color: var(--ink-soft);
 }
+/* D-PENDING-G4: an allowed folder's path, in the source tiles (the shared Field and buttons). */
+.lib-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--d-s3);
+  padding: var(--d-s3) 0 0;
+}
+.lib-add .field { flex: 1 1 220px; min-width: 0; }
+.lib-add-btns { display: inline-flex; gap: var(--d-s2); }
+.lib-add > .small { flex-basis: 100%; }
+
 .set-add b {
   font-size: var(--md);
   font-weight: 700;

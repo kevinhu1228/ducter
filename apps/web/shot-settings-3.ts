@@ -46,6 +46,8 @@ const sectionWith = (words: string[]) => `[...document.querySelectorAll('.set-pa
 const SPOTS: Record<string, Record<string, string>> = {
   memory: { "mem-talk": sectionWith(["让你别的 AI 也能找到", "Let your other AI tools find"]) },
   notify: { quiet: sectionWith(["免打扰", "Quiet hours"]) },
+  // D-PENDING-G4: the three source tiles (通讯录 / 笔记 / 文件夹) under the account sources.
+  accounts: { library: sectionWith(["通讯录、笔记和文件夹", "Contacts, notes and folders"]) },
 };
 const rectOf = (expr: string) => `(()=>{const e=${expr};if(!e)return null;const r=e.getBoundingClientRect();return {x:Math.max(0,r.x-12),y:Math.max(0,r.y-12+scrollY),width:r.width+24,height:r.height+24}})()`;
 

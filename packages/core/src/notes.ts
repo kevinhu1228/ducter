@@ -76,6 +76,8 @@ export interface Notes {
   taken(until: number): void;
   /** Where the watch's checkpoint stands (ms; 0 the first pass reads nothing old). */
   since(): number;
+  /** How many notes the allowed sources hold now (for Settings; the files are not re-read). */
+  count(): number;
 }
 
 const norm = (s: string) => s.normalize("NFKC").replace(/\s+/g, " ").trim();
@@ -274,6 +276,7 @@ export function createNotes(o: { dataDir: string; roots?: () => string[]; extraR
       return;
     },
     since: () => sinceAt,
+    count: () => files().length + macNotes().length,
     async changed(limit = NOTES_PER_PASS) {
       const picked = new Set(roots());
       const changed: { note: NoteCard; text: string; at: number; id: string }[] = [];

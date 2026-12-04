@@ -49,7 +49,7 @@ export const ALIVE = {
 } as const;
 
 /** Where the partner looks when the step is `looking` (D425): named, never what it found. */
-export type AliveSource = "calendar" | "todos" | "accounts" | "contacts" | "notes";
+export type AliveSource = "calendar" | "todos" | "accounts" | "contacts" | "notes" | "files";
 
 const MOTION: Record<ActivityStep | "result" | "relay", AliveMotion> = {
   thinking: "think",

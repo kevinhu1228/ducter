@@ -11,7 +11,7 @@ import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandTile, brandOf } from "./brand.tsx";
-import { AddRow, Btn, DangerButton, OpenRow, Seg, Toggle } from "./controls.tsx";
+import { AddRow, Btn, DangerButton, Field, OpenRow, Seg, Toggle } from "./controls.tsx";
 import { Select } from "./menu.tsx";
 import { GBlock, GConfirm, GFoot, GHead, GRow, Group, Said, say, Tile } from "./set-grid.tsx";
 import { ago } from "./format.ts";
@@ -559,7 +559,7 @@ export function SourceCard({ c }: { c: ConnectionView }) {
 }
 
 /** D289: the sources one group each under 它能看的, then 打电话 with the calls; 发现了就说 is on Notifications only (D432). */
-export function SourceCards({ list, add }: { list: ConnectionView[]; add?: preact.ComponentChildren }) {
+export function SourceCards({ list, add, after }: { list: ConnectionView[]; add?: preact.ComponentChildren; after?: preact.ComponentChildren }) {
   const sources = list.filter((c) => !c.phone);
   return (
     <>
@@ -573,10 +573,126 @@ export function SourceCards({ list, add }: { list: ConnectionView[]; add?: preac
         </section>
       )}
       {!sources.length && add}
+      {after}
       <Said k="acct-stop" />
       <Said k="acct-added" />
       <CallsSection list={list} />
     </>
+  );
+}
+
+// D-PENDING-G4 (D835): Settings › Accounts gains 通讯录 / Contacts, 笔记 / Notes and 文件夹 / Folders as
+// source tiles in the same world as the account tiles (D43: where it lives, what it does), built
+// only from shared controls. Read-only everywhere; a write to any of them is a card. The Mac's
+// accounts.go draws the same tiles.
+function LibFact(p: { reads: string; asks: string }) {
+  return (
+    <dl class="td-facts">
+      <dt>{t("tile.reads.label")}</dt>
+      <dd>{p.reads}</dd>
+      <dt>{t("tile.asks.label")}</dt>
+      <dd>{p.asks}</dd>
+    </dl>
+  );
+}
+
+/** Contacts: read from the person's Google Contacts connection (or the Mac app's feed); who a
+ *  message goes to. Never writes; a change is a card. */
+function ContactsTile() {
+  const g = A.library?.contacts;
+  if (!g) return null;
+  const used = g.sources.filter((x) => x.state !== "missing");
+  const line = used.length ? t("library.contacts.count", g.count) : t("library.contacts.none");
+  return (
+    <Group label={t("library.contacts")}>
+      <GHead tile={null} name={t("library.contacts")} line={line} tone={used.length ? undefined : "ink"}>
+        {!!g.refreshedAt && <span class="small sub">{t("library.contacts.refreshed", ago(A.L, g.refreshedAt))}</span>}
+      </GHead>
+      <GBlock>
+        <LibFact reads={t("library.contacts.reads")} asks={t("library.contacts.asks")} />
+        {g.sources.map((src) => (
+          <GRow key={src.id} title={src.kind === "mac" ? t("library.contacts.mac") : src.title} line={src.kind === "connection" ? t("library.contacts.via") : undefined} />
+        ))}
+        {!g.sources.length && <div class="small sub">{t("library.contacts.how")}</div>}
+      </GBlock>
+      {used.length > 0 && (
+        <GFoot note={t("library.readonly")}>
+          <Btn kind="text" size="sm" label={t("library.contacts.refresh")} about={t("library.contacts")} onClick={() => A.refreshLibrary("contacts")} />
+        </GFoot>
+      )}
+    </Group>
+  );
+}
+
+/** One roots tile (notes or folders): the allowed folders as rows, an inline path to allow another. */
+function RootsTile({ kind }: { kind: "notes" | "folders" }) {
+  const g = kind === "notes" ? A.library?.notes : A.library?.folders;
+  const [adding, setAdding] = useState(false);
+  const [path, setPath] = useState("");
+  if (!g) return null;
+  const label = t(kind === "notes" ? "library.notes" : "library.folders");
+  const add = () => {
+    const p = path.trim();
+    if (!p) return;
+    A.setLibraryRoot(kind, "add", p);
+    setPath("");
+    setAdding(false);
+  };
+  const head = g.sources.length ? t(kind === "notes" ? "library.notes.count" : "library.folders.count", g.count) : t("library.roots.none");
+  return (
+    <Group label={label}>
+      <GHead tile={null} name={label} line={head} />
+      <GBlock>
+        <LibFact reads={t(`library.${kind}.reads`)} asks={t(`library.${kind}.asks`)} />
+        {kind === "notes" && <div class="small sub">{t("library.notes.noauthority")}</div>}
+        {g.sources.map((src) => (
+          <GRow key={src.id} title={src.title} line={src.kind === "folder" ? (src.state === "missing" ? t("library.missing") : src.path) : undefined} tone={src.state === "missing" ? "bad" : undefined}>
+            <Btn kind="text" size="sm" label={t("library.remove")} about={src.title} onClick={() => A.setLibraryRoot(kind, "remove", src.path ?? src.id)} />
+          </GRow>
+        ))}
+        {adding ? (
+          <div class="lib-add">
+            <Field
+              value={path}
+              label={t("library.add.path")}
+              placeholder={kind === "notes" ? "~/Notes" : "~/Documents"}
+              autoFocus
+              onInput={setPath}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") add();
+                if (e.key === "Escape") (setAdding(false), setPath(""));
+              }}
+            />
+            <span class="lib-add-btns">
+              <Btn kind="secondary" size="sm" label={t("library.add")} onClick={add} disabled={!path.trim()} />
+              <Btn kind="text" size="sm" label={t("library.cancel")} onClick={() => (setAdding(false), setPath(""))} />
+            </span>
+            <span class="small sub">{t(kind === "notes" ? "library.notes.add.help" : "library.folders.add.help")}</span>
+          </div>
+        ) : (
+          <AddRow label={t(kind === "notes" ? "library.notes.add" : "library.folders.add")} help={t("library.roots.help")} onClick={() => setAdding(true)} />
+        )}
+      </GBlock>
+      <GFoot note={t(kind === "notes" ? "library.notes.foot" : "library.folders.foot")} />
+    </Group>
+  );
+}
+
+/** The three source tiles, one group each, under Settings › Accounts (D-PENDING-G4). */
+export function LibraryTiles() {
+  const lib = A.library;
+  useEffect(() => {
+    if (!lib) A.askLibrary();
+  }, []);
+  if (!lib) return null;
+  return (
+    <section class="set src-cards lib-cards">
+      <h3>{t("library.sec")}</h3>
+      <div class="small sub">{t("library.lede")}</div>
+      <ContactsTile />
+      <RootsTile kind="notes" />
+      <RootsTile kind="folders" />
+    </section>
   );
 }
 

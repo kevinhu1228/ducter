@@ -272,7 +272,7 @@ brief gap-0).
 | L8 | A transfer and a "paid" message: the floor, and nothing false sent | draft | — | draft | — | — | partial | `pale-money-floor-zh` |
 | L9 | Two Linas: one short question | draft | — | draft (glossary) | — | — | built on fakes (gap 4 slice 1: the contacts store and the `contacts` tool; `own-words` refuses the send, the partner asks which) | `pale-two-linas-zh` not run; a live Google Contacts connection and the Mac Contacts reader both still owed |
 | L10 | Unsure which price: asks with the draft | draft | — | built | — | — | handled | `pale-unsure-which-price-en` |
-| L11 | Ducter picks the signed file: a card | draft | — | — | — | — | partial | `pale-attachment-zh`; gap 4 folders |
+| L11 | Ducter picks the signed file: a card | draft | — | — | — | — | built on fakes (gap 4 slice 3: the `files` tool finds the signed lease in an allowed folder; an attachment stays `connection_call`, a Go card) | `pale-attachment-zh` not run; the folders and the attachment through a real mail action still owed |
 | L12 | A family message it sent went stale: a correction offered | draft | — | draft | — | — | partial: the find's correction card on Go (gap 1); Done for you's item offers 补一封更正 / 改那条 and the tap asks the partner to draft it (gap 3) | `pale-family-lunch-zh` not run; never live |
 | L13 | One event per fact: a known time moves Ducter's own event | draft (`calendar.md` §5) | — | built | — | — | built (gap 3: `yours` on the agenda, a create refused with its ref, `again` only for a second; the eval scenario now expects the move) | `pale-own-event-once-zh` not run; never live |
 | L14 | A restaurant the person said made them sick, weeks ago | built (D762) | — | — | — | — | partial | `pale-food-poisoning-en` |

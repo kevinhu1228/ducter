@@ -545,6 +545,8 @@ class AppState {
   switching = "";
   /** The user's connections (D96) and what oo is set up with, once asked for. */
   connections?: ConnectionView[];
+  /** D-PENDING-G4: Settings › Accounts' three source tiles (contacts, notes, folders), once asked for. */
+  library?: import("@ducter/protocol").LibraryView;
   oo?: OoDetect;
   /** A connection being checked (the add button waits). */
   connecting = false;
@@ -1335,6 +1337,7 @@ class AppState {
     // D566: a file kept in Nowledge Mem, or why not (mem-keep-state.ts).
     if (f.t === "mem_file_save") return onMemFileFrame(f as Parameters<typeof onMemFileFrame>[0]);
     if (f.t === "connections") return (this.connections = f.connections), (this.oo = f.oo), (this.ownPhone = f.ownPhone), this.changed();
+    if (f.t === "library") return (this.library = f), this.changed();
     if (f.t === "own_phone_result") return (this.ownAnswer = f.reason ?? "phone"), this.changed();
     if (f.t === "connection_reads") return void (this.connReads.set(f.id, f.reads), this.changed());
     if (f.t === "media_keys") return gotKeys(f.mediaKeys);
@@ -3117,6 +3120,16 @@ class AppState {
   /** Connections (D96): ask once; the server keeps this socket up to date. */
   askConnections() {
     if (this.S.welcomed) this.send({ t: "connections" });
+  }
+  /** D-PENDING-G4: the three source tiles (contacts, notes, folders); the server keeps this socket up to date. */
+  askLibrary() {
+    if (this.S.welcomed) this.send({ t: "library" });
+  }
+  refreshLibrary(what: "contacts" | "notes") {
+    this.send({ t: "library_refresh", what });
+  }
+  setLibraryRoot(kind: "notes" | "folders", op: "add" | "remove", path: string) {
+    this.send({ t: "library_root", kind, op, path });
   }
   addConnection(url: string, token: string) {
     this.connecting = true;

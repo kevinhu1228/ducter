@@ -263,6 +263,8 @@ export interface Contacts {
   refresh(): Promise<void>;
   /** Refreshes only when the cache is older than the TTL; a read path may await it. */
   refreshIfStale(): Promise<void>;
+  /** When the cache was last read (ms; undefined: never), for Settings. */
+  refreshedAt(): number | undefined;
 }
 
 /**
@@ -342,6 +344,7 @@ export function createContacts(o: { dataDir: string; sources: () => ContactsSour
     people: () => (cache?.contacts ?? []).filter((c) => c.name && c.addresses.length).flatMap((c) => c.addresses.map((address) => ({ address, name: c.name }))),
     sources,
     refresh: () => (refreshing ??= run().finally(() => (refreshing = undefined))),
+    refreshedAt: () => cache?.at,
     async refreshIfStale() {
       if (cache && now() - cache.at < CONTACTS_TTL_MS) return;
       await this.refresh();
