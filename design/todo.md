@@ -18,10 +18,10 @@ line.
 
 ## Auto as code, after D829 and D831 (`auto-as-code.md`, research/266, 267)
 
-- [ ] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
+- [x] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
   verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
   status, pause on delete, keeper moves) with the D175 eval; (c) the rename to Auto on every client and in
-  `docs/`; (e) the open format `auto: 1` with its `ducter:` block, the `[<runtime>:]` keeper and neutral `auto/<name>` names; (d) the page's lines for each difference and the pause, with shots. Merge order a → b → c → e, then d.
+  `docs/`; (e) the open format `auto: 1` with its `ducter:` block, the `[<runtime>:]` keeper and neutral `auto/<name>` names; (d) the page's lines for each difference and the pause, with shots (built; `.shots/auto-d/`). Merge order a → b → c → e, then d.
 - [ ] **Flow set up live:** the README template (`design/flow-repo/`) reviewed by the author and committed
   to `nowledge-co/flow`; the author's PR babysitter and marketing scout exported, merged and applied on
   hel; one change by talking seen through to a merged pull request, one closed, one teammate edit after

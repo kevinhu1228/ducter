@@ -1,6 +1,6 @@
 # Auto as code: the team's automations in one repository, changed from either side
 
-> **D831 (the author's calls, 2026-12-04), designed, not built.** The work Ducter keeps on for the
+> **D831 (the author's calls, 2026-12-04), built in part: briefs a–e (the home on a fake GitHub in its tests; phase 2 and the hand-offs between runtimes are described only).** The work Ducter keeps on for the
 > person (the Keep, D511) is called **Auto** from now on, in zh and en. A team keeps every Auto's rules
 > in one repository, `nowledge-co/flow` ("Agentic automation as Code"), one file each. A change made in
 > Ducter applies at once and goes to the file as a pull request; a change made in git applies when it

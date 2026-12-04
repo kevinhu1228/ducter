@@ -254,3 +254,22 @@ func TestChineseNameSitsFlush(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// D831: every field of an Auto's file names itself in both languages, as the
+// web's KEEP_SPEC_FIELD_WORDS does (packages/protocol/src/keep-spec.ts).
+func TestAutoFieldWords(t *testing.T) {
+	fields := []string{"ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs", "said"}
+	for _, lang := range []Lang{ZH, EN} {
+		for _, f := range fields {
+			if KeepSpecFieldWords[lang][f] == "" {
+				t.Errorf("%s: field %q has no words", lang, f)
+			}
+		}
+		if got := New(lang).FieldWord("a-day"); got == "" || got == "a-day" {
+			t.Errorf("%s: a-day reads %q", lang, got)
+		}
+	}
+	if got := New(ZH).FieldWord("unheard-of"); got != "unheard-of" {
+		t.Errorf("an unknown field says %q, not its own name", got)
+	}
+}

@@ -103,15 +103,36 @@ type KeepSpecWhere struct {
 	Path string `json:"path"`
 }
 
+// AutoStanding is how one Auto stands against its file (D831,
+// design/auto-as-code.md §5.5): the contract's own fields and JSON names
+// (packages/protocol/src/auto.ts). Kind picks what the page says; PR is the
+// pull request it names, Fields what differs, Waits what a newer file waits
+// for, Commit and Line what it runs and what doesn't read, and Why: the
+// pause's reason.
+type AutoStanding struct {
+	Kind   string   `json:"kind"`
+	PR     int      `json:"pr,omitempty"`
+	Fields []string `json:"fields,omitempty"`
+	Waits  string   `json:"waits,omitempty"`
+	Commit string   `json:"commit,omitempty"`
+	Line   int      `json:"line,omitempty"`
+	Error  string   `json:"error,omitempty"`
+	Why    string   `json:"why,omitempty"`
+	To     string   `json:"to,omitempty"`
+	Days   int      `json:"days,omitempty"`
+}
+
 // KeepSpecFact is the one fact a bound Keep's page shows: where its rules
 // live and at which commit; Waits: a newer version waits ("go": for the
-// keeper's Go, "broken": it doesn't read).
+// keeper's Go, "broken": it doesn't read); Standing: how it stands against
+// the file now (D831, design/auto-as-code.md §5.5).
 type KeepSpecFact struct {
-	Repo   string `json:"repo"`
-	Path   string `json:"path"`
-	Commit string `json:"commit,omitempty"`
-	URL    string `json:"url"`
-	Waits  string `json:"waits,omitempty"`
+	Repo     string        `json:"repo"`
+	Path     string        `json:"path"`
+	Commit   string        `json:"commit,omitempty"`
+	URL      string        `json:"url"`
+	Waits    string        `json:"waits,omitempty"`
+	Standing *AutoStanding `json:"standing,omitempty"`
 }
 
 // KeepLine is a Keep's last change in one sentence.
