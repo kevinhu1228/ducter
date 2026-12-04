@@ -120,6 +120,7 @@ import { Palette } from "./palette.tsx";
 import { PV, RedoSheet } from "./past-preview.tsx";
 import { DidSheet } from "./did.tsx";
 import { PinsSheet, PinStrip } from "./pins.tsx";
+import { ConvFindSheet } from "./conv-find.tsx";
 import { AppCardView, AppRefGlyph, appNameNow, AppSheet, openApp, openShelf, ShelfCard } from "./apps.tsx";
 import { closeKeep, K, KeepReceipt, openKeep } from "./keep.tsx";
 import { AppsShelf, PinnedApps } from "./apps-shelf.tsx";
@@ -2258,6 +2259,8 @@ export function Top({ back, plus, level, extra, own, up }: { back?: string; plus
           <Counts />
         </span>
       </div>
+      {/* D838 (#437): the phone's header has the magnifier; wide, ⌘F is the way. */}
+      {phoneBar && <NavBtn label={t("convfind.open")} about={t("convfind.open")} glyph={<FindMark />} onClick={() => A.openConvFind()} icon />}
       <Places onHand={!wide} />
     </header>
   );
@@ -2626,6 +2629,16 @@ function NotifyAsk() {
         <Btn kind="secondary" label={t("notify.later")} onClick={dismiss} />
       </div>
     </div>
+  );
+}
+
+/** The drawn lens of 在对话里找 / Find in the conversation (D838): the same 16-grid as the shared find field. */
+function FindMark() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+      <circle cx="7" cy="7" r="4.4" />
+      <path d="M10.3 10.3 13.5 13.5" />
+    </svg>
   );
 }
 
@@ -3676,9 +3689,10 @@ export function TaskView({ id, full, column }: { id: string; full?: boolean; /**
 
 // ---------- sheets ----------
 
-function Sheet({ children, label, frameClass, resetKey }: { children: preact.ComponentChildren; label: string; frameClass?: string; resetKey?: string }) {
+export function Sheet({ children, label, frameClass, resetKey, onClose }: { children: preact.ComponentChildren; label: string; frameClass?: string; resetKey?: string; onClose?: () => void }) {
   // D290: it goes back down the way it came, and on a phone follows the finger down to close.
-  const { sheet, body, scrim, close } = useSheetMotion(() => ((A.sheet = null), A.changed()));
+  const shut = () => (onClose?.(), (A.sheet = null), A.changed());
+  const { sheet, body, scrim, close } = useSheetMotion(shut);
   // D644: Settings is a place, and every pane opens at its own head. The body is the one scroller
   // across the list and its pages; a list scrolled to its last row must not leave the next pane
   // opened half-way down (the full-height phone sheet made that certain).
@@ -4559,6 +4573,7 @@ function SheetsMain() {
   if (A.sheet.kind === "newtask") return <NewTaskSheet />;
   if (A.sheet.kind === "addfolder") return <AddFolderSheet />;
   if (A.sheet.kind === "switch") return <Palette />;
+  if (A.sheet.kind === "convfind") return <ConvFindSheet />;
   if (A.sheet.kind === "keys") return <KeysSheet />;
   if (A.sheet.kind === "past") return <PastSheet />;
   if (A.sheet.kind === "did") return <DidSheet />;

@@ -179,6 +179,7 @@ func (a *App) conversation(c *ui.Context) {
 		}
 	}
 	a.noteRows(rows)     // D236: for the jump and the answer tab
+	a.landOpen(c, rows)  // D838: a hit or an imprint pages back to its message
 	a.takePlanJump(c)    // D385: 看方案 from Tasks
 	a.followBefore(rows) // D254: the divider, what is new since the reader left the end
 	a.header(c)

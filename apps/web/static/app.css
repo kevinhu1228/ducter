@@ -30037,3 +30037,64 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 /* D830: a public site's drawn mark in the Sites shelf's rows (the importer rows' tile column). */
 .site-mark { display: block; flex: none; }
 .site-mark text { font-family: var(--head); }
+
+/* ---------- D838 (#437): 在对话里找 / Find in the conversation ---------- */
+.sheet-frame.conv-find-sheet { max-width: 720px; }
+.conv-find-sheet .sheet { gap: 14px; }
+.cf-head { display: flex; flex-direction: column; gap: 12px; }
+.cf-title { margin: 0; font-size: var(--t20); line-height: 1.3; }
+.cf-field { width: 100%; box-sizing: border-box; }
+.cf-all { display: flex; align-items: flex-start; }
+.cf-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(58vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -6px;
+  padding: 0 6px 6px;
+}
+.cf-hit {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cf-hit.at { background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line-soft); }
+.cf-meta { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.cf-who { font-size: var(--sm); font-weight: 700; color: var(--ink); }
+.cf-when { font-size: var(--xs); color: var(--ink-muted); }
+.cf-line { display: block; font-size: var(--sm); line-height: 1.5; color: var(--ink-soft); overflow-wrap: anywhere; }
+.cf-line mark, .palette .k-l1 .cf-when { background: var(--highlight); color: var(--highlight-ink); border-radius: 4px; padding: 0 2px; }
+.palette .k-l1 .cf-when { background: transparent; color: var(--ink-muted); padding: 0; font-weight: 600; }
+.cf-hint { margin: 14px 8px; font-size: var(--sm); color: var(--ink-muted); }
+.cf-none { padding: 18px 8px; }
+.cf-none-say { margin: 0 0 4px; font-size: var(--md); color: var(--ink); }
+.cf-none-hint { margin: 0; font-size: var(--sm); color: var(--ink-muted); }
+@media (max-width: 699px) {
+  .sheet-frame.conv-find-sheet {
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .sheet-frame.conv-find-sheet > .grab { display: none; }
+  .sheet-frame.conv-find-sheet .sheet { padding-top: calc(var(--safe-top) + 14px); }
+}

@@ -62,7 +62,7 @@ test("an old database is migrated: the bigram index is back-filled and the spine
   expect(log.spine.list()).toEqual([]);
   log.close();
   const v = new Database(path);
-  expect((v.query("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(1);
+  expect((v.query("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(2);
   v.close();
   // Reopening does not migrate (or back-fill) twice.
   const again = openLog({ path, persona: "default" });

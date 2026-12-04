@@ -35,6 +35,7 @@ import type { DucterBrowser } from "./browser/index.ts";
 import type { LiveSink } from "./browser/live.ts";
 import { profileName } from "@ducter/protocol/src/browser-profile.ts";
 import { DEFAULT_PARTNER, channelOf, partnerOfStream } from "@ducter/protocol/src/partners.ts";
+import { findConversation } from "./conv-find.ts";
 import type { Partners } from "./partners.ts";
 import { actAs } from "./acting.ts";
 import { cleanRefs, liveRefs, refsFence, withRefs } from "@ducter/protocol/src/mentions.ts";
@@ -3198,6 +3199,25 @@ export function createWsHandler(deps: WsDeps) {
           apps++;
         }
         send(ws, { t: "open_result", taskId: f.taskId, ok: true, apps });
+        return;
+      }
+      case "conv_find": {
+        // D838 (#437): find in the conversation. The shown partner by default; "all" scopes to
+        // the person's own partners (D312), never another partner's when a partner asks (a partner
+        // has no socket of its own: these frames are the person's clients).
+        const id = typeof f.id === "string" ? f.id.slice(0, 80) : "";
+        const q = String(f.q ?? "").slice(0, 200);
+        const shown = ws.data.partner ?? DEFAULT_PARTNER;
+        const own = deps.partners?.list().map((p) => p.id) ?? [shown];
+        let scope: string[];
+        if (f.partner === "all") scope = own.length ? own : [shown];
+        else if (typeof f.partner === "string" && f.partner !== "") {
+          if (f.partner !== DEFAULT_PARTNER && !deps.partners?.has(f.partner)) throw new Error("no such partner");
+          scope = [f.partner];
+        } else scope = [shown];
+        const beforeSeq = typeof f.beforeSeq === "number" && Number.isFinite(f.beforeSeq) && f.beforeSeq > 0 ? Math.floor(f.beforeSeq) : undefined;
+        const { hits, more } = findConversation(log, { q, partners: scope, ...(beforeSeq != null ? { beforeSeq } : {}) });
+        send(ws, { t: "conv_find_result", id, q, hits, more, ...(beforeSeq != null ? { beforeSeq } : {}), partner: f.partner === "all" ? "all" : scope[0]!, all: f.partner === "all" });
         return;
       }
       case "channel_history": {

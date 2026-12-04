@@ -19,6 +19,7 @@ import { Board, Rail } from "./board.tsx";
 import { openKey, ROOMY, ROOMY_BENCH, useRoomy } from "./wide.ts";
 import { PartnerList, clayFilter, partnerKey } from "./partners.tsx";
 import { backOne, escUp, layerUp, phoneNow, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
+import { convFindKey } from "./conv-find.tsx";
 import { benchKey, benchOpen, benchShown, Workbench } from "./workbench.tsx";
 import { TaskColumns, useColumnWidth } from "./task-cols.tsx";
 import { liveInBench } from "./live.tsx";
@@ -456,6 +457,7 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   addEventListener("keydown", (e) => void benchKey(e));
   addEventListener("keydown", escUp);
   addEventListener("keydown", openKey);
+  addEventListener("keydown", convFindKey); // D838 (#437): ⌘F in the conversation, never the browser's
   addEventListener("keydown", walkKey);
   addEventListener("keydown", nthKey);
   addEventListener("keydown", partnerKey); // D497, D787: ⌥⌘1–⌥⌘8

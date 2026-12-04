@@ -247,6 +247,14 @@ In our own runs, a small "fix the failing tests" task came back done in under a 
   messages came; tap it to read from the first of them. When you open Ducter after a while, a
   **New messages** line shows where you left off. On a Mac, ⌘ with the down arrow key goes to the newest message, and
   what you were typing is still there if you close the app before sending.
+- **Find something said weeks ago.** Press ⌘F in the conversation, or tap the magnifier in the
+  phone's header. Type a few words, in Chinese or English: it finds what you and your partner said,
+  and the task cards and reports shown in the conversation, never the inside of a task. Results
+  come newest first; each says who said it, when, and the line with your words marked. Tap one and
+  Ducter opens that message, loading older pages if it has to, and marks it for a moment. Esc or
+  Back closes the find and takes you back to the latest message. With more than one partner, turn
+  on **All partners** to search every conversation of yours; opening a hit switches to its partner
+  first. 找什么都行 / Find anything (⌘K) also lists the top three under **In the conversation**.
 - **Tasks** shows every task at a glance and what's waiting for you. Open any task to read
   *What it did*, see its changes, and talk to it directly.
 - **Work beside it.** In a task that changes files or runs a web page, **Workbench** in the task's
