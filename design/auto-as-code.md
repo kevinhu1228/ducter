@@ -27,10 +27,26 @@
 > so briefs a and b need no redo; brief e carries the reader. People's words say *do less / do more*;
 > *narrows / widens* appear only in SPEC's table. The tap is one phrase: **a Needs you card in Ducter**
 > (**Ducter 里的待你处理**). The new verb `ducter auto whoami` prints a person's exact `runs-on`. "Hop"
-> is gone: the **hand-off limit** (6 hand-offs between agents with no person in between). The
+> is gone: the **hand-off limit** (the 7th hand-off in a row with no person in between stops and asks a
+> person). The
 > examples are a team's: `pr-babysitter`, `bug-triage`, `weekly-papers` (in Chinese on purpose).
 > Below, *the keeper* is builders' shorthand for the person and computer in `runs-on`; no person ever
 > sees the word.
+>
+> **After a second cold read (7/10), the lead's decisions, same day.** `runs-on` names a person's
+> Ducter (`wey-gu`; `wey-gu/<name>` only for a second Ducter), never a computer. flow's README opens
+> with **Your first day** in three paths (no runtime yet: your `runs-on` is your login and you can write
+> and review today; a Ducter user: whoami, read one, add one; another runtime: SPEC and a registry row,
+> reviewing by the diff against SPEC §3). One sentence everywhere: `never`, `until` and `tells-you` are
+> instructions; only `accounts` and the runtime's own rules are locks, so an Auto's scope (repos,
+> folders) is named in its instructions and what it *can* touch is set by `accounts`. A change to the
+> instructions always does more, even a typo fix (wording changes behaviour, and an agent can open a PR
+> as you); batch wording fixes into one PR, one card. The card stays until answered; *not now* holds
+> for that commit only; meanwhile the last file its person said yes to keeps running. One timing
+> phrase: "applies within ten minutes of the merge, with nobody asked"; work already started keeps
+> going. Hand-written files are the normal way; `export --all` is a shortcut for Autos made by talking.
+> Check descriptions read `ducter {runs-on}: …`. Commands are documented in the present tense; only the
+> status line says what is being built.
 
 ## User first: a teammate who uses ai-now, not Ducter
 
@@ -70,7 +86,7 @@ Ducter and never go into the repository.
   and the file catches up. Close it and the Auto goes back to the file.
 - *In git*, anyone: run `ducter auto pull` first, so your checkout holds what Ducter is really running.
   Then branch, edit, run `ducter auto plan`, and open a pull request. The keeper reviews it (CODEOWNERS).
-  Once it merges, what does less applies within ten minutes; what lets the Auto do more waits for the
+  Once it merges, what does less applies within ten minutes of the merge, with nobody asked; what lets the Auto do more waits for the
   keeper's tap.
 
 **Start one** by writing its file (or making it by talking and running `ducter auto export`), merging it,
@@ -302,7 +318,7 @@ on the keeper's computer without the keeper knowing, which is the D61 floor.
    and clean, then writes into each Auto file the keeper's pending changes. The checkout now holds what
    runs, not what was last merged.
 2. Branch, edit, `ducter auto plan`, pull request. The plan on the branch says, per field, whether it
-   does less (applies once merged) or lets it do more (waits for the keeper's Go after the merge).
+   does less (applies within ten minutes of the merge, with nobody asked) or lets it do more (waits for the keeper's Go after the merge).
 3. **Merged.** At the next look, each field that differs from what runs goes through one gate:
    - a field held in `pending` stays as the keeper set it. Ducter's pull request is rebuilt on the new
      default branch, so it now shows the keeper's value against the teammate's, and the plan says **both
@@ -415,8 +431,8 @@ One verb set, `ducter auto …`. `ducter keep …` is accepted as an alias and `
 | 3 | Something waits for a person: a Needs you card in Ducter, or a file with your own edits that `pull` left alone |
 | 4 | A file doesn't read (CI can fail on it) |
 
-`apply` is needed when you add an Auto or move one to your computer; after that, merged changes arrive
-by themselves within ten minutes. `whoami` in zh: **你的 runs-on：wey-gu**; not signed in to
+`apply` is needed when you add an Auto or move one to you; after that, a merged change that does less
+applies within ten minutes of the merge, with nobody asked. `whoami` in zh: **你的 runs-on：wey-gu**; not signed in to
 GitHub: **还没登录 GitHub：先运行 gh auth login / Not signed in to GitHub: run gh auth login first**, exit 1.
 
 **Asking.** Only `apply` asks, `[y/N]`, and only at a real terminal (stdin and stdout are TTYs, as D829

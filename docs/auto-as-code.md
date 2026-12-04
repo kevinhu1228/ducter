@@ -36,19 +36,36 @@ tells-you: when a PR can merge, or when it is stuck
 accounts: [github]
 ---
 
-For each PR handed to you: fix failing CI and answer review comments, push, and keep going until it
-can merge. Never merge it yourself. Reply through Bridge when it can merge or when you're stuck.
+For each PR handed to you from any nowledge-co repo: fix failing CI and answer review comments, push,
+and keep going until it can merge. Never merge it yourself. Reply through Bridge when it can merge or
+when you're stuck.
 ```
 
 - **`runs-on`** is your GitHub login: your Ducter runs it. `ducter auto whoami` prints yours. Only your
   Ducter runs it; on anyone else's it is shown and never runs.
 - **Only that person's yes lets it do more.** Anyone can propose a change by pull request. A change that
-  makes it do less (fewer a day, waking less often) applies once merged. A change that lets it do more
-  (new instructions, a higher `max-per-day`, another computer) waits on a **Needs you** card in Ducter
-  for that person. A merge never does that, not even their own.
-- **`never` is an instruction, not a lock.** The lock is `accounts`: `accounts: [github]` means "use
-  this computer's GitHub sign-in", and an Auto gets only the accounts its file names. A file holding a
-  key, such as `api_key: 9f8e7d6c5b4a3f2e1d0c`, is refused; the words "uses a GitHub token" are fine.
+  makes it do less (fewer a day, waking less often) applies within ten minutes of the merge, with nobody
+  asked; work already started keeps going. A change that lets it do more (a higher `max-per-day`,
+  another computer, new instructions) waits on a **Needs you** card in Ducter for that person. A merge
+  never does that, not even their own.
+- **A change to the instructions always does more, even a typo fix.** Wording can change what an agent
+  does, and an agent can open a pull request as you. Batch wording fixes into one pull request, so there
+  is one card.
+- **The card** stays until its person answers. *Not now* is remembered for that commit and never asked
+  again for it; the next change to the file asks afresh. Meanwhile it keeps running the last file its
+  person said yes to.
+- **Instructions, not locks.** `never`, `until` and `tells-you` are instructions to the agent; only
+  `accounts` and Ducter's own rules are locks. So the repos an Auto works on are named in its
+  instructions ("from any nowledge-co repo"), and what it *can* touch is set by `accounts`:
+  `accounts: [github]` means "use this computer's GitHub sign-in". A file holding a key, such as
+  `api_key: 9f8e7d6c5b4a3f2e1d0c`, is refused; the words "uses a GitHub token" are fine.
+
+## Your first day
+
+- **No Ducter yet:** your `runs-on` is your GitHub login. You can write and review files; nothing of
+  yours runs until Ducter is installed. Then run `ducter auto whoami` to confirm.
+- **Ducter user:** run `ducter auto whoami`, read one file, and add one. Write it by hand, or, for
+  something you already made by talking, let `ducter auto export --all` write it for you.
 
 ## Change it where you are
 
@@ -67,7 +84,7 @@ edit, and run `ducter auto plan`: it says, field by field, what does less and wh
 | `ducter auto pull` | Brings into your checkout what each one really runs. Never commits, never touches a file you've edited |
 | `ducter auto plan` | Says what merging your branch would do, and whose yes it needs. Changes nothing |
 | `ducter auto apply` | Starts following the files on your computer, after one question |
-| `ducter auto export --all` | Writes everything of yours that has no file yet into `auto/`, and prints its CODEOWNERS lines |
+| `ducter auto export --all` | A shortcut: writes each Auto you made by talking that has no file yet into `auto/`, and prints its CODEOWNERS lines |
 
 | Exit | Means |
 |---|---|
@@ -77,14 +94,18 @@ edit, and run `ducter auto plan`: it says, field by field, what does less and wh
 | 3 | Something waits on a Needs you card |
 | 4 | A file doesn't read |
 
-You need `ducter auto apply` when you add one or move one to you. After that, merged changes
-arrive by themselves within ten minutes.
+You need `ducter auto apply` when you add one or move one to you. After that, a merged change that does
+less applies within ten minutes of the merge, with nobody asked.
 
 ## Seeing how each one runs
 
-On GitHub, each file's last commit carries a check named `auto/<name>`: it runs as written, it was
-changed in Ducter (with the pull request that carries it), it waits for its person, a line doesn't read,
-or it is paused.
+On GitHub, each file's last commit carries a check named `auto/<name>`, described as
+`ducter {runs-on}: {state}`, for example:
+
+`ducter wey-gu: runs as this file says`
+
+The state says it runs as written, it was changed in Ducter (with the pull request that carries it), it
+waits for its person, a line doesn't read, or it is paused.
 
 ## What never goes in the repository
 

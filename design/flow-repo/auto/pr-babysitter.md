@@ -11,5 +11,6 @@ ducter:
   agent: codex
 ---
 
-For each PR handed to you: fix failing CI and answer review comments, push, and keep going until it
-can merge. Never merge it yourself. Reply through Bridge when it can merge or when you're stuck.
+For each PR handed to you from any nowledge-co repo: fix failing CI and answer review comments, push,
+and keep going until it can merge. Never merge it yourself. Reply through Bridge when it can merge or
+when you're stuck.

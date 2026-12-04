@@ -30,8 +30,10 @@ An unknown key, a value out of range, or a secret (§8) refuses the whole file, 
 ## 3. Fields
 
 **Doing less and doing more.** Every change is one or the other. *Doing less* (the table says
-**narrows**) applies once merged, from anyone. *Doing more* (**widens**) waits for a yes from the person
-in `runs-on` (§5.2). A change that is neither is **neutral** and applies once merged.
+**narrows**), from anyone, applies within ten minutes of the merge, with nobody asked. *Doing more*
+(**widens**) waits for a yes from the person in `runs-on` (§5.2). A change that is neither is
+**neutral** and applies like doing less. Work already started keeps going; a lower `max-per-day` limits
+what it starts next.
 
 | Field | zh | Value | Meaning | A change |
 |---|---|---|---|---|
@@ -48,9 +50,14 @@ in `runs-on` (§5.2). A change that is neither is **neutral** and applies once m
 | `accounts` | 用到的账号 | list of names, ≤ 12 | The accounts it uses, **by name only** (`github`, `slack`) | a new name widens, a dropped one narrows |
 | instructions | 要做的事 | text, ≤ 2000 | The person's words under the front matter | any change widens |
 
-`never` and the instructions **instruct the agent; they are not a lock.** The lock is `accounts`: a
-runtime gives a task only the accounts its file names. Only a person can judge what new words allow, so
-a runtime never decides from the text that a change to words does less.
+**Instructions, not locks.** `never`, `until`, `tells-you` and the instructions are instructions to
+the agent; only `accounts` and the runtime's own rules are locks. A runtime gives a task only the
+accounts its file names. So the repos and places an Auto works on are named in its instructions, and
+what it *can* touch is set by its `accounts`.
+
+**A change to the words always does more, even a typo fix:** wording can change what an agent does,
+and an agent can open a pull request as its person. A runtime never decides from the text that a change
+to words does less.
 
 ### `when`
 
@@ -130,8 +137,12 @@ check on the file says it runs there (§6), then stops, with one line to its per
 | The new file | The runtime in `runs-on` |
 |---|---|
 | The same as what runs | Nothing |
-| Does less, or is neutral | Applies it at its next look (within ten minutes), naming the commit |
-| Does more in any field | Asks its person once, defaulting to *not now*; applies only on their yes |
+| Does less, or is neutral | Applies it within ten minutes of the merge, with nobody asked, naming the commit |
+| Does more in any field | Asks its person (in Ducter, a Needs you card), defaulting to *not now*; applies only on their yes |
+
+**The ask** stays until its person answers. *Not now* is remembered for that commit and never asked
+again for it; the next change to the file asks afresh. Meanwhile the runtime keeps running the last file
+its person said yes to.
 | Doesn't read, or changes `task` | Keeps the last good version running; tells its person once |
 | Deleted | Pauses, and asks its person once whether to end it |
 | Names another `runs-on` | §5.3 |
@@ -144,8 +155,9 @@ One commit status per file, written by the runtime in `runs-on` only when its st
 latest commit of the default branch that touched the file.
 
 - **Context:** `auto/<name>`.
-- **Description** (≤ 140 characters, in its person's language): `<runtime> <runs-on>: <words>`, e.g.
-  `ducter wey-gu: runs as this file says`.
+- **Description** (≤ 140 characters, in its person's language): `{runtime} {runs-on}: {words}`. Filled:
+
+  `ducter wey-gu: runs as this file says`
 
 | State | GitHub state | Words (en) |
 |---|---|---|
@@ -181,9 +193,10 @@ reads them from the open pull request into a clone.
   without Bridge can still run files from this repository, but can't hand or take work.
 - The receiver records it as given → taken → done, returned or declined, and the outcome goes back as
   mail to the sender. Work that can't be taken is declined with a reason, never dropped.
-- **The hand-off limit:** each hand-off carries, in its metadata, how many hand-offs between agents
-  came before it with no person in between; a person's own message sets it back to 0. The 7th is
-  declined with that reason, and each person in `runs-on` hears it once.
+- **The hand-off limit:** the 7th hand-off in a row with no person in between stops and asks a person.
+  Each hand-off carries, in its metadata, how many came before it with no person in between; a person's
+  own message sets it back to 0. The receiver declines the 7th with that reason, and each person in
+  `runs-on` hears it once.
 
 ## 8. Never in a file
 
