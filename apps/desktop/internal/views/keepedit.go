@@ -305,7 +305,7 @@ func (a *App) keepPickers(k *protocol.KeepPage) (where []string, whereIDs []stri
 }
 
 // keepRules is 怎么照看 / How it runs: each rule a row that opens its own
-// control in place (D533), then 暂停 ▾, 立即运行 and 结束看守 (D592).
+// control in place (D533), then 暂停 ▾, 立即运行 and 结束 / End (D592).
 func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 	t := a.T
 	w := a.oh.keep.sideW
@@ -726,7 +726,7 @@ func (a *App) keepStatusLong(s string, w float32) bool {
 	return width > 2*w
 }
 
-// keepGestures are 暂停 ▾ (or 恢复), 立即运行 and, last and apart, 结束看守 with its ask (D592).
+// keepGestures are 暂停 ▾ (or 恢复), 立即运行 and, last and apart, 结束 / End with its ask (D592).
 func (a *App) keepGestures(c *ui.Context, k *protocol.KeepPage, onlyArrives bool) {
 	t := a.T
 	ks := &a.oh.keep
@@ -761,7 +761,7 @@ func (a *App) keepGestures(c *ui.Context, k *protocol.KeepPage, onlyArrives bool
 		if !busy && k.Life == "on" && !onlyArrives {
 			a.actKeepButton(c, "keep:"+k.ID+":look", a.L.T("keep.look"), a.L.T("keep.act.looking"), k.Title, btnSecondary, t.ControlSM, t.Surface, k.ID, "look_now", "")
 		}
-		// D592: 结束看守 ends it for good, so it is the destructive one, last, apart (D289, D583).
+		// D592: 结束 / End ends it for good, so it is the destructive one, last, apart (D289, D583).
 		ui.Box(c.Key("gap")).Grow(1)
 		if !busy && !ks.stop && a.quietDanger(c, "keep-stop", a.L.T("keep.stop"), k.Title) {
 			ks.stop = true

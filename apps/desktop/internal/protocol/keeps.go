@@ -2,7 +2,7 @@ package protocol
 
 import "encoding/json"
 
-// D511: 照看 / Looking after (packages/protocol/src/keeps.ts). A Keep is
+// D511: Auto (packages/protocol/src/keeps.ts). A Keep is
 // something the person asked Ducter to look after over time: a routine, a task
 // in rounds and a helper are each one. On hand gives each Keep on or paused
 // its own sheet (OnHand.Keeps); a tap opens its page (keep → keep_result).

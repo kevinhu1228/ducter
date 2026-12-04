@@ -9,12 +9,12 @@ order: 2.6
 A task you finished doesn't disappear. Tasks shows what is going on now; everything you had
 before stays in **做过的事 / Past tasks**, ready to find and pick up again; what it made for you is
 in **给你做的 / Made for you**. Next to them,
-**看守中 / Looking after** keeps what runs on its own: things you asked for every day or every week,
+**Auto** keeps what runs on its own: things you asked for every day or every week,
 and tasks that keep looking for something.
 
 ## Opening it
 
-- At the end of Tasks, tap **做过的事 ›** (or **看守中 n 个 ›**).
+- At the end of Tasks, tap **做过的事 ›** (or **Auto n 个 ›**).
 - In Tasks' search, when nothing there matches, tap **在做过的事里找「…」** to look for the
   same words in every earlier task.
 - In the Mac app: **做过的事… / Past Tasks…** in the menu, or ⌘Y.
@@ -176,7 +176,7 @@ conversation; nothing else on that computer is read for it.
 
 If the conversation keeps going on its own ("every 30 minutes, check CI"), it says so with
 `--ongoing "every 30 min: check CI on the open PRs"`, and Ducter keeps that rhythm for it under
-**看守中 / Looking after**. A very long conversation (hundreds of MB) carries on from its own latest
+**Auto**. A very long conversation (hundreds of MB) carries on from its own latest
 summary and the note rather than reloading every word; what was said earlier stays readable in the
 task.
 
@@ -188,9 +188,9 @@ would if you had continued it yourself. A conversation whose folder is gone is s
 continued. Conversations on your other computers are found when you ask in the conversation (after
 your yes on that computer), but are not listed in Past tasks yet.
 
-## Looking after: pause, resume, run now
+## Auto: pause, resume, run now
 
-Each card in **看守中 / Looking after** says when it ends, how many rounds it has run and how
+Each card in **Auto** says when it ends, how many rounds it has run and how
 long it has been going, says when it runs next, and shows its recent runs as small pebbles: green
 for done, red for didn't work, yellow for "looked, nothing yet", an outline for skipped. Tap a
 pebble to open that run. When nothing has changed for six rounds it asks once under **Needs you**:

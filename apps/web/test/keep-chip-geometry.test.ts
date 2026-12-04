@@ -32,7 +32,7 @@ html,body{margin:0;background:var(--bg)}
 <div id="probe" class="board">
   <div class="board-wrap">
     <aside class="kp-rail" id="rail">
-      <div class="sec-head">看守中</div>
+      <div class="sec-head">Auto</div>
       <button class="k on">
         <span class="kp-rtx"><span class="t">Nowledge Mem PR Babysitter</span><span class="l">随叫随到</span></span>
       </button>
@@ -43,10 +43,10 @@ html,body{margin:0;background:var(--bg)}
           <header class="kp-ph">
             <span class="kp-mark" aria-hidden="true" style="width:64px;height:64px"></span>
             <div>
-              <p class="kick">Nowledge Mem PR Babysitter 看守中</p>
+              <p class="kick">Nowledge Mem PR Babysitter 的 Auto</p>
               <h1>Nowledge Mem PR Babysitter</h1>
               <p class="kp-life" id="life">
-                <span class="tag on">看守中</span>
+                <span class="tag on">运行中</span>
                 <span class="tag needs">1 个待你处理</span>
                 <span class="tag" id="goal">${END[lang]}</span>
                 <span class="tag">第 3 轮</span>

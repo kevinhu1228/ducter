@@ -108,6 +108,56 @@ func TestNoCourtVocabulary(t *testing.T) {
 	}
 }
 
+// D-PENDING (design/auto-as-code.md §10): the Keep is called Auto. The Mac's
+// shown values for the Keep's own words, the mention group and slash entry,
+// Past tasks' tab and link, the day line and Kimi's terms never keep the old
+// words, except keep.file.gone* (brief d owns their rows).
+func TestKeepsCalledAuto(t *testing.T) {
+	old := []string{"看守", "Looking after", "looking after"}
+	keys := map[string]bool{}
+	for k := range zhKeep {
+		if !strings.HasPrefix(k, "keep.file.gone") {
+			keys[k] = true
+		}
+	}
+	for k := range zhMentions {
+		if strings.HasPrefix(k, "mention.group.keeps") || strings.HasPrefix(k, "slash.keep") {
+			keys[k] = true
+		}
+	}
+	keys["og.tab"] = true
+	keys["og.link"] = true
+	keys["og.empty"] = true
+	keys["day.after.keep"] = true
+	keys["ag.kimi.terms"] = true
+	for _, table := range []Table{zh, en} {
+		for k := range keys {
+			v, ok := table[k]
+			if !ok {
+				t.Errorf("%q missing from the tables", k)
+				continue
+			}
+			for _, o := range old {
+				if strings.Contains(v, o) {
+					t.Errorf("%q = %q keeps %q", k, v, o)
+				}
+			}
+		}
+		// The words the person reads, exactly.
+		if table["keep.section"] != "Auto" || table["keep.peers.link"] != "Auto" {
+			t.Errorf("keep.section / keep.peers.link = %q / %q, want Auto", table["keep.section"], table["keep.peers.link"])
+		}
+	}
+	if zh["keep.kicker"] != "%s 的 Auto" || zh["keep.life.on"] != "运行中" || zh["keep.stop"] != "结束" || zh["keep.stop.keep"] != "留着" ||
+		zh["og.link"] != "Auto %d 个" || zh["day.after.keep"] != "「%s」开始跑了" {
+		t.Errorf("zh Auto words drifted: kicker=%q life.on=%q stop=%q keep=%q og.link=%q day=%q",
+			zh["keep.kicker"], zh["keep.life.on"], zh["keep.stop"], zh["keep.stop.keep"], zh["og.link"], zh["day.after.keep"])
+	}
+	if en["keep.kicker"] != "%s's Auto" || en["og.link"] != "Auto %d" || en["day.after.keep"] != "Started “%s”" {
+		t.Errorf("en Auto words drifted: kicker=%q og.link=%q day=%q", en["keep.kicker"], en["og.link"], en["day.after.keep"])
+	}
+}
+
 func TestDetect(t *testing.T) {
 	t.Setenv("DUCTER_LOCALE", "")
 	t.Setenv("LANG", "")

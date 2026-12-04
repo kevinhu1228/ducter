@@ -1,5 +1,5 @@
-// D511: 照看 / Looking after (design/standing-work.md §6, the prototype apps/web/demo-standing-work.html).
-// A Keep on On hand is one sheet under 看守中: its mark, its title, its facts each its own element
+// D511: Auto (design/standing-work.md §6, the prototype apps/web/demo-standing-work.html).
+// A Keep on On hand is one sheet under Auto: its mark, its title, its facts each its own element
 // (D291), its last change, when it wakes next at the right, and the tasks at work on it set in under
 // it. What waits for the person stands in 等你 once; the sheet only says how many. A tap opens the
 // Keep's own page in the board's place (never Settings, never Bridge): its life, 你说的, 在等你,
@@ -288,7 +288,7 @@ const prNum = (pr?: string) => (pr ? pr.replace(/^.*#/, "#") : "");
 
 // ---------- On hand: one sheet ----------
 
-/** One Keep under 看守中: its head opens its page; its tasks at work nest under it (up to three). */
+/** One Keep under Auto: its head opens its page; its tasks at work nest under it (up to three). */
 /** D602: a held item's quiet ⋯ on On hand's sheet: 不用跟了 / Stop following asks in place on the
  *  Keep's page; 打开任务 opens its task. */
 function ItemMore({ keepId, x }: { keepId: string; x: KeepItem }) {
@@ -960,7 +960,7 @@ function HowItRuns({ k }: { k: KeepPage }) {
                   {k.life === "on" && !k.wakes.every((w) => w.kind === "arrives" || (w.kind === "changes" && !w.words)) && (looking ? (
                     <Btn kind="secondary" size="sm" grow busy label={t("keep.act.looking")} onClick={() => {}} />
                   ) : !busy && <Btn kind="secondary" size="sm" grow label={t("keep.look")} onClick={() => act(k.id, { action: "look_now" })} />)}
-                  {/* D592: 结束看守 ends it for good: the destructive one, last, apart, asking in place (D289, D583). */}
+                  {/* D592: 结束 / End ends it for good: the destructive one, last, apart, asking in place (D289, D583). */}
                   {!K.stop && !stopping && (
                     <span class="end">
                       <DangerButton quiet label={t("keep.stop")} about={k.title} onClick={() => ((K.stop = true), (K.pause = false), A.changed())} />
