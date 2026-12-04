@@ -11,18 +11,23 @@ line.
 
 ## Auto as code, after D829 and D-PENDING (`auto-as-code.md`, research/266, 267)
 
-- [ ] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d}.md`: (a) `auto/1` and the CLI
+- [ ] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
   verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
   status, pause on delete, keeper moves) with the D175 eval; (c) the rename to Auto on every client and in
-  `docs/`; (d) the page's lines for each difference and the pause, with shots. Merge order a → b → c, then d.
+  `docs/`; (e) the open format `auto: 1` with its `ducter:` block, the `[<runtime>:]` keeper and neutral `auto/<name>` names; (d) the page's lines for each difference and the pause, with shots. Merge order a → b → c → e, then d.
 - [ ] **Flow set up live:** the README template (`design/flow-repo/`) reviewed by the author and committed
   to `nowledge-co/flow`; the author's PR babysitter and marketing scout exported, merged and applied on
   hel; one change by talking seen through to a merged pull request, one closed, one teammate edit after
   `ducter auto pull`. Trigger: phase 1 merged.
+- [ ] **A second runtime on the same files:** Nowledge Mem's ai-now implementing `design/flow-repo/SPEC.md`
+  (its `ai-now:` block, its keeper `ai-now:<space>/<agent>`, the same statuses and `auto/<name>` pull
+  requests), and a live hand-off between an ai-now Auto and a Ducter one by address, with the hop count
+  carried in Bridge metadata (`auto-as-code.md` §9.1). Trigger: the Mem team takes it up; SPEC.md goes to
+  them as the contract.
 - [ ] **The human test for the name** (research/268 §4, with Auto as the candidate): "is an Auto a thing
   that runs on its own, or a car?" for en readers; zh readers on a Latin word as a section name.
   Trigger: before the website names it.
-- [ ] **Phase 2:** `ducter auto try`; `auto/2` with `hands-to`, `takes-from`, `skills` (`skills/<name>/SKILL.md`
+- [ ] **Phase 2:** `ducter auto try`; `auto: 2` with `hands-to`, `takes-from`, `skills` (`skills/<name>/SKILL.md`
   in the repository); the hop cap (6) on hand-offs and Bridge mail, and the plan refusing a cycle; the plan
   as one comment, edited in place, on a pull request that touches `auto/`; a commit status per PR an Auto
   holds (`ducter/<name>`). Trigger: a second teammate keeps an Auto, or a first chain between two.

@@ -1,14 +1,19 @@
 # flow
 
-Our team's Autos: work that Ducter keeps doing for one of us, written down where everyone can read it
-and change it. One file per Auto, in [`auto/`](auto/). Each of us runs our own Ducter. A file says whose
-computer runs it, and only that computer does.
+Our team's Autos: work an agent keeps doing for one of us, written down where everyone can read it and
+change it. One file per Auto, in [`auto/`](auto/). Each of us runs our own runtime, and a file says which
+one runs it; only that one does.
+
+**Runtimes.** Ducter is the first runtime that keeps Autos from this repository, and the commands below
+are Ducter's. Nowledge Mem's ai-now is coming. The file format belongs to the team, not to a runtime:
+[`SPEC.md`](SPEC.md) is the contract every runtime follows, so the method on this page holds whichever
+one keeps a file.
 
 Read this page once. It is how we work.
 
 ## What an Auto is
 
-An Auto is something Ducter keeps doing without being asked again. It might take each PR it is handed
+An Auto is something an agent keeps doing without being asked again. It might take each PR it is handed
 and follow it until it can merge, look somewhere every morning, or run in rounds until a goal is met.
 We call each one by its own name ("the PR babysitter"). "Auto" is the kind, and it is never made plural.
 
@@ -16,27 +21,30 @@ Its file has two parts:
 
 ```markdown
 ---
-ducter: auto/1
-# Ducter runs this on its keeper's computer. Change it by pull request; see README.md.
+auto: 1
+# An Auto: work an agent keeps doing. Its keeper's runtime runs it; change it by pull request. See SPEC.md.
 title: Nowledge Mem PR Babysitter
 run: per-item               # same: one task in rounds · fresh: a new task each time · per-item: a task per piece of work
-keeper: wey-gu/hel          # GitHub login / the computer's name in Ducter
+keeper: wey-gu/hel          # a Ducter computer: GitHub login / its name; ai-now:<space>/<agent> later
 address: Nowledge Mem PR Babysitter
 a-day: 10
 speaks: When a PR can merge, or when I'm needed.
 needs: [github]             # names only, never a value
+ducter:                     # options only Ducter reads; other runtimes skip this block
+  agent: codex
 ---
 
 The words every round reads first, as you would say them to a person.
 ```
 
-Ducter reads the file with its own strict reader. An unknown field, a tab, or anything that looks like
-a key is refused with its line number, and the Auto keeps running on its last good version.
+Every runtime reads the file strictly ([SPEC.md](SPEC.md) §2). An unknown field, a tab, or anything that
+looks like a key is refused with its line number, and the Auto keeps running on its last good version.
+Options only one runtime understands go in that runtime's own block (`ducter:`, later `ai-now:`).
 
 ## Who decides
 
-- **The keeper** is the person in `keeper`. Only their computer runs the Auto. Only their tap in Ducter
-  lets it do more: more a day, a shorter rhythm, new words, a new account, another computer. A merge
+- **The keeper** is the person and the runtime instance in `keeper`. Only that instance runs the Auto.
+  Only that person's tap lets it do more: more a day, a shorter rhythm, new words, a new account, another computer. A merge
   never does that, not even the keeper's own merge.
 - **Anyone** may propose a change by pull request, and anything that makes the Auto do less applies
   once merged.
@@ -72,38 +80,38 @@ You rarely need it after setup, since a merged change is read within ten minutes
 ### Change it by talking
 
 If you are the keeper, just say it to your partner, or change it on the Auto's page. It applies at once,
-because it is your own decision. Ducter then opens a pull request here, on the branch
-`ducter/auto/<name>`, with only the changed lines. Merge it and the file catches up. Close it and the
+because it is your own decision. Your runtime then opens a pull request here, on the branch
+`auto/<name>`, with only the changed lines (Ducter does this; any runtime that follows SPEC.md does too). Merge it and the file catches up. Close it and the
 Auto goes back to the file; anything that would make it do more asks you first.
 
-Never push to a `ducter/auto/…` branch yourself. Ducter leaves alone a pull request that has someone
+Never push to an `auto/…` branch yourself. A runtime leaves alone a pull request that has someone
 else's commits on it.
 
 ### Pull before you edit
 
-Ducter may be running a change that is not merged yet. Always start with:
+A keeper's runtime may be running a change that is not merged yet. Always start with:
 
 ```sh
 ducter auto pull
 ```
 
-It fast-forwards `main`, then writes into each file whatever its keeper changed in Ducter, so you edit
+It fast-forwards `main`, then writes into each file whatever its keeper changed in their runtime (read from the open `auto/<name>` pull request), so you edit
 what really runs. It never commits and never touches a file you have already edited. Then branch, edit,
-`ducter auto plan`, and open a pull request. When yours merges, Ducter's own pull request for the same
-change closes by itself.
+`ducter auto plan`, and open a pull request. When yours merges, the runtime's own pull request for the
+same change closes by itself.
 
 ### See how each one runs
 
-On GitHub, each file's last commit carries a check named `ducter/auto:<name>`, written by its keeper's
-Ducter:
+On GitHub, each file's last commit carries a check named `auto/<name>`, written by its keeper's
+runtime. It starts with the runtime and the keeper, so every runtime's check reads alike:
 
 | Check | Means |
 |---|---|
-| success: Runs on wey-gu/hel as this file says | All in step |
-| pending: Changed in Ducter on wey-gu/hel; PR #12 carries it | The keeper changed it in Ducter; review PR #12 |
-| pending: Waiting for wey-gu's Go: it lets it do more | Merged; waits for the keeper's tap |
-| failure: Line 7 doesn't read; still runs 3e9d2b1 | Fix the file |
-| error: Paused on wey-gu/hel | Its file was deleted, or the keeper paused it |
+| success: ducter wey-gu/hel: runs as this file says | All in step |
+| pending: ducter wey-gu/hel: changed in ducter; PR #12 carries it | The keeper changed it in Ducter; review PR #12 |
+| pending: ducter wey-gu/hel: waiting for wey-gu's Go: it lets it do more | Merged; waits for the keeper's tap |
+| failure: ducter wey-gu/hel: line 7 doesn't read; still runs 3e9d2b1 | Fix the file |
+| error: ducter wey-gu/hel: paused: its file was deleted | Its file was deleted, or the keeper paused it |
 
 `ducter auto plan` shows the same for every file at once.
 
@@ -111,7 +119,10 @@ Ducter:
 
 Hand it to the Auto's address (its `address`, in Nowledge Bridge), never to its keeper's computer. Your
 agents do this already when they say "hand this PR to the PR Babysitter". The work is taken, done or
-returned on the keeper's side, and your task hears which.
+returned on the keeper's side, and your task hears which. The same holds across runtimes: an Auto kept by
+ai-now and one kept by Ducter hand each other work by address, in a Mem Space both are in, never by
+calling each other's computer (SPEC.md §7). After six hand-offs with no person in between, the next one
+is declined and each keeper hears why.
 
 ### Move an Auto to another keeper
 
@@ -123,7 +134,7 @@ Nowledge Mem needs a new address, and the plan says so.
 ### Leave the team
 
 Before you go, open one pull request that moves each of your Autos to someone else, or deletes them. If
-you don't, your Ducter pauses them once it can no longer read this repository. Your own rounds stay on
+you don't, your runtime pauses them once it can no longer read this repository. Your own rounds stay on
 your own computer. A file whose keeper has said nothing for seven days shows up in `ducter auto plan`.
 
 ### Remove an Auto
@@ -138,12 +149,14 @@ them once whether to end it. Running `ducter auto apply --prune` ends it from th
 - Anyone's conversation, or what an Auto read or found: rounds, results and asks stay on the keeper's
   computer.
 - Personal data of anyone outside the team.
-- Generated files. Ducter writes only checks and its own pull requests here, never a commit on `main`.
+- Generated files. A runtime writes only checks and its own `auto/<name>` pull requests here, never a
+  commit on `main`.
 
 ## Layout
 
 ```text
 README.md                    this page
+SPEC.md                      the file format every runtime follows
 auto/<name>.md               one Auto per file
 accounts.md                  the account names Autos use, never their values
 .github/CODEOWNERS           each file's keeper reviews it

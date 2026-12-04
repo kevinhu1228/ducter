@@ -18,7 +18,9 @@ handed and follows it until it can merge, looks somewhere every morning, or keep
 works. Each one has its own name, like "PR babysitter".
 
 When a team relies on some of them, it can keep them in one repository: one file per Auto, which
-everyone can read and change by pull request. Each person still runs their own Ducter.
+everyone can read and change by pull request. Each person still runs their own Ducter. The file format
+isn't Ducter's own: other tools that keep Autos can read the same files (Nowledge Mem's ai-now is
+coming), and a file one of them keeps is shown in Ducter as kept by it and never run.
 
 ## One file, one keeper
 
@@ -26,7 +28,7 @@ Each file says what the Auto does and whose computer runs it:
 
 ```markdown
 ---
-ducter: auto/1
+auto: 1
 title: Nowledge Mem PR Babysitter
 run: per-item
 keeper: your-login/your-computer
@@ -38,7 +40,7 @@ needs: [github]
 The words every round reads first, as you'd say them to a person.
 ```
 
-- **The keeper** is a GitHub login and a computer's name. Only that computer runs the Auto. On anyone
+- **The keeper** is a GitHub login and a computer's name (`ducter:` in front says the same thing; another tool's keeper starts with its own name). Only that computer runs the Auto. On anyone
   else's Ducter it is shown as someone else's and never runs.
 - **Only the keeper's tap lets it do more.** Anyone can propose a change by pull request. A change that
   makes it do less (fewer a day, a longer wait) applies once merged. A change that lets it do more (new
@@ -73,7 +75,7 @@ so a check on your pull requests can fail on a broken file.
 
 ## Seeing how each one runs
 
-On GitHub, each file's last commit carries a check named `ducter/auto:<name>`, written by the keeper's
+On GitHub, each file's last commit carries a check named `auto/<name>`, written by the keeper's
 Ducter: it runs as written, it was changed in Ducter (with the pull request that carries the change), it
 waits for the keeper, a line doesn't read, or it is paused.
 

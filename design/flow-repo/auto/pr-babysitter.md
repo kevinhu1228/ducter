@@ -1,6 +1,6 @@
 ---
-ducter: auto/1
-# Ducter runs this on its keeper's computer. Change it by pull request; see README.md.
+auto: 1
+# An Auto: work an agent keeps doing. Its keeper's runtime runs it; change it by pull request. See SPEC.md.
 title: Nowledge Mem PR Babysitter
 run: per-item
 keeper: wey-gu/hel
