@@ -2466,7 +2466,7 @@ glossary's put-off verb.
   **邮件、日历和 GitHub，我都能帮你看。/ Mail, calendar and GitHub: I can read them for you.**
 - **The calls offer in the partner's voice:** **让我替你打电话 / Let me make calls for you** (was 让 Ducter).
 - **No offer that can't work:** a source it can't reach no longer offers **在 OOMOL 里再连接一个**; its fix
-  is the head's **再试一次**. On the web **我读到的内容会给你的 AI 账号看** stands an S3 apart from the card
+  is the head's **再试一次**. On the web **我读到的内容会给你的 AI 账号看** stands apart from the card
   above it; the Mac's Tuwa card says **I turned these off for you on Tuwa** as the web does.
 
 Left, noted: Slack's reinstall row is four lines (each a real step in Slack's own page); on the Mac the
