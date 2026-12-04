@@ -66,6 +66,16 @@ test("回她：好的，周五见, answering Lina's mail: no card, sent once aft
   expect(it.undone).toBeUndefined();
 });
 
+test("Done for you names a recipient the person's words named, name first; else the address alone", async () => {
+  const { core } = await boot();
+  const r = await core.connections.runWords!("Mail", "send_email", { to: SAM, body: "Yes." }, undefined, { quote: "Tell Sam: yes", recipients: [{ address: SAM, basis: "named", name: "Sam" }], text: "Yes." });
+  if (!r.ok) throw new Error(r.error);
+  expect(core.connections.undoWords!(r.callId)).toBe(true);
+  const it = didOf(core).query({}).items.find((x) => x.kind === "sent")!;
+  expect(it).toMatchObject({ to: `Sam <${SAM}>`, undone: true, go: { by: "words", words: "Tell Sam: yes" } });
+  expect(didOf(core).query({}).counts.sent).toBeUndefined(); // it never went
+});
+
 test("Undo inside the window: nothing is sent, and Done for you says Undone", async () => {
   const { core, srv } = await boot();
   const r = await core.connections.runWords!("Mail", "send_email", reply, undefined, { quote: "回她：好的，周五见", recipients: [{ address: LINA, basis: "thread" }], text: "好的，周五见" });
@@ -137,7 +147,8 @@ test("named: an address in their words, or a name with exactly one address; two 
   const { core } = await boot();
   const tell = { to: SAM, body: "Yes, Thursday works." };
   const turn = said(core, "Tell Sam: yes, Thursday works");
-  expect((await core.ownWords!.check({ connection: "Mail", action: "send_email", input: tell, claim: { quote: "Tell Sam: yes, Thursday works", recipients: [{ address: SAM, basis: "named" }] } }, turn)).ok).toBe(true);
+  // The name their words used comes back with it, so what they see says it their way.
+  expect(await core.ownWords!.check({ connection: "Mail", action: "send_email", input: tell, claim: { quote: "Tell Sam: yes, Thursday works", recipients: [{ address: SAM, basis: "named" }] } }, turn)).toEqual({ ok: true, text: "Yes, Thursday works.", recipients: [{ address: SAM, basis: "named", name: "Sam" }] });
   const two = await boot({ people: [{ address: LINA, name: "Lina Chen" }, { address: "lina.wu@example.org", name: "Lina Wu" }] });
   const t2 = said(two.core, "回 Lina：好的，周五见");
   expect(await two.core.ownWords!.check({ connection: "Mail", action: "send_email", input: reply, claim: { quote: "回 Lina：好的，周五见", recipients: [{ address: LINA, basis: "named" }] } }, t2)).toEqual({ ok: false, why: "recipient" });

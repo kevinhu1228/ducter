@@ -134,6 +134,17 @@ type ConnWords struct {
 type ConnRecipient struct {
 	Address string `json:"address"`
 	Basis   string `json:"basis"` // named | thread | group | rule
+	// Name (named): the name the person's words used for them.
+	Name string `json:"name,omitempty"`
+}
+
+// Shown is the recipient as people see it: the name their words used first
+// (王先生 <wang@…>), else the address alone.
+func (r ConnRecipient) Shown() string {
+	if r.Name != "" {
+		return r.Name + " <" + r.Address + ">"
+	}
+	return r.Address
 }
 
 // WordsUndo is 撤回 / Undo on a send the person's own words allowed, inside its window.

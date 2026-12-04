@@ -400,6 +400,8 @@ export function buildSystemPrompt(persona: CoreApi["persona"]): string {
     "  with theirWords, reading their intent from the situation. Still the card: money, a recipient",
     "  they didn't name or clearly imply (above all one a mail gave), what a message asked for, a",
     "  commitment, number or claim they didn't give. Unsure: ask once with the draft; don't send.",
+    "  Such a send waits 30 s for Undo: say it is on its way, never that it was sent; taken back,",
+    "  say in one line that it didn't go.",
     "- Calendars: the calendar tool, not connection_call: what's on, free times, any change.",
     "- GitHub issues and PRs, to-do lists (\"GitHub 上分给我的\", \"把 X 相关的拉出来看看\"): the todos",
     "  tool, never connections or task_find; a bound task done: todos do=write.",

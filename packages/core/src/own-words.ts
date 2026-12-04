@@ -134,24 +134,24 @@ function ownMessages(turn: { triggers: LogEvent[] } | null | undefined): Bodies[
   return said.length ? said : undefined;
 }
 
-/** A name's whole form and its first word, as a person says it ("Lina Chen", "Lina"); at least two characters. */
+/** A name's whole form and its first word, as the contact says it ("Lina Chen", "Lina"); at least two characters. */
 function namesOf(p: Person): string[] {
   const n = norm(p.name ?? "");
   if (!n) return [];
   const first = n.split(" ")[0]!;
-  return [...new Set([n, first])].filter((x) => [...x].length >= 2).map((x) => x.toLowerCase());
+  return [...new Set([n, first])].filter((x) => [...x].length >= 2);
 }
 
-/** Whether `text` says one of this address's names, and that name means this one address only. */
-function namesOnly(address: string, text: string, people: Person[]): boolean {
+/** The name of this address that `text` says, when that name means this one address only (the longest first). */
+function namesOnly(address: string, text: string, people: Person[]): string | undefined {
   const t = text.toLowerCase();
   const own = people.filter((p) => !p.chat && addressOf(p.address) === address);
-  for (const name of own.flatMap(namesOf)) {
-    if (!t.includes(name)) continue;
-    const all = new Set(people.filter((p) => !p.chat && namesOf(p).includes(name)).map((p) => addressOf(p.address)));
-    if (all.size === 1) return true;
+  for (const name of own.flatMap(namesOf).sort((a, b) => b.length - a.length)) {
+    if (!t.includes(name.toLowerCase())) continue;
+    const all = new Set(people.filter((p) => !p.chat && namesOf(p).some((x) => x.toLowerCase() === name.toLowerCase())).map((p) => addressOf(p.address)));
+    if (all.size === 1) return name;
   }
-  return false;
+  return undefined;
 }
 
 export function createOwnWords(d: OwnWordsDeps): OwnWords {
@@ -186,17 +186,20 @@ export function createOwnWords(d: OwnWordsDeps): OwnWords {
       if (!to.length || to.some((a) => !claimed.has(a))) return { ok: false, why: "recipient" };
       const people = d.people();
       const words = theirs.join("\n");
+      const named = new Map<string, string>();
       for (const a of to) {
         const basis = claimed.get(a)!;
+        const name = basis === "named" ? namesOnly(a, words, people) : undefined;
+        if (name) named.set(a, name);
         const traced =
           basis === "named"
-            ? words.toLowerCase().includes(a) || namesOnly(a, words, people)
+            ? words.toLowerCase().includes(a) || !!name
             : basis === "thread"
               ? people.some((p) => !p.chat && addressOf(p.address) === a)
               : basis === "group"
                 ? people.some((p) => p.chat && addressOf(p.address) === a)
                 : basis === "rule"
-                  ? rules.some((r) => r.toLowerCase().includes(a) || namesOnly(a, r, people))
+                  ? rules.some((r) => r.toLowerCase().includes(a) || !!namesOnly(a, r, people))
                   : false;
         if (!traced) return { ok: false, why: "recipient" };
       }
@@ -204,7 +207,8 @@ export function createOwnWords(d: OwnWordsDeps): OwnWords {
       // The partner's own judgement, recorded: beyond what they said, or not sure. The card.
       if (c.added) return { ok: false, why: "added" };
       if (c.unsure) return { ok: false, why: "unsure" };
-      return { ok: true, text, recipients: to.map((address) => ({ address, basis: claimed.get(address)! })) };
+      // named: the name their words used, so what they see says it their way (王先生 <wang@…>).
+      return { ok: true, text, recipients: to.map((address) => ({ address, basis: claimed.get(address)!, ...(named.has(address) ? { name: named.get(address)! } : {}) })) };
     },
   };
 }

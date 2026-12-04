@@ -21,11 +21,11 @@ func didWordsItems(lang i18n.Lang) []protocol.DidItem {
 	w := func(zh, en string) string { return pastWord(lang, zh, en) }
 	home := &protocol.DidWhere{Kind: "home", Name: "Gmail"}
 	return []protocol.DidItem{
-		{ID: "e950", Kind: "sent", Sub: "mail", At: didAt(0, 16, 50), To: w("wang.landlord@mail.example", "wang.landlord@mail.example"), Via: "Gmail", Where: home,
+		{ID: "e950", Kind: "sent", Sub: "mail", At: didAt(0, 16, 50), To: w("王先生 <wang.landlord@mail.example>", "wang.landlord@mail.example"), Via: "Gmail", Where: home,
 			Line: w("回王先生：续租下周再定", "Reply to Mr Wang: renewal next week"),
 			Text: w("王先生您好，续租的事我下周再和您确认，谢谢。", "Hi Mr Wang, I'll get back to you about the renewal next week. Thanks."),
 			Who:  protocol.DidWho{By: "you"}, Go: &protocol.DidGo{By: "words", Words: w("告诉王先生续租的事我下周再定", "Reply to the landlord: I'll decide on the renewal next week")}, Undone: true},
-		{ID: "e940", Kind: "sent", Sub: "mail", At: didAt(0, 16, 42), To: w("lina.chen@acme.example", "sam.park@acme.example"), Via: "Gmail", Where: home,
+		{ID: "e940", Kind: "sent", Sub: "mail", At: didAt(0, 16, 42), To: w("lina.chen@acme.example", "Sam <sam.park@acme.example>"), Via: "Gmail", Where: home,
 			Line: w("回 Lina：周五见", "Reply to Sam: Thursday at 3pm"),
 			Text: w("好的，周五见！地点你定就好，定了告诉我。", "Hi Sam, yes, Thursday works for me. 3pm is fine. See you then!"),
 			Who:  protocol.DidWho{By: "you"}, Go: &protocol.DidGo{By: "words", Words: w("回她：好的，周五见，地点她定", "Tell Sam: yes, Thursday works, 3pm is fine")}, NoUndo: true},

@@ -683,6 +683,8 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
     case "connection_call": {
       const c = e.body as Bodies["connection_call"];
       // D-PENDING (research/271 §4.1): a send in the user's own words that never went (a failure, or a restart inside its Undo window).
+      if (c.words && c.state === "denied")
+        return `[the user took back the send in their own words with Undo: ${c.action} on ${c.connection} to ${c.words.recipients.map((r) => r.address).join(", ")}; nothing was sent. Acknowledge it in one short line in their language; don't send it again unless they ask.]`;
       if (c.words && c.state === "failed")
         return `[the send in the user's own words did not go: ${c.action} on ${c.connection} to ${c.words.recipients.map((r) => r.address).join(", ")}: ${c.error ?? "no reason"}. Its text: "${clip(c.words.text, 300)}". Tell them plainly in one short line, in their language, and offer to send it again; never send it again unasked.]`;
       if (c.op !== "write" || !c.decisionId || c.state === "needs_go") return "";

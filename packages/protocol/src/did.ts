@@ -150,3 +150,11 @@ export type DidServerFrame = {
 
 /** The kinds that reach outside: what "nothing sent or paid" means. */
 export const DID_OUTWARD: readonly DidKind[] = ["sent", "paid", "called"];
+
+/**
+ * D-PENDING (research/271 §4.1): a recipient of a send in the person's own words as it is shown:
+ * the name their words used first when code traced one (王先生 <wang@…>), else the address alone.
+ */
+export function wordsRecipient(r: { address: string; name?: string }): string {
+  return r.name ? `${r.name} <${r.address}>` : r.address;
+}

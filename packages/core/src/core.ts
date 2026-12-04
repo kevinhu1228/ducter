@@ -616,8 +616,9 @@ export function triggersPartner(e: LogEvent, decisionFor?: (id: string) => Bodie
   // arrives before the write runs). Done, failed and held all carry what actually happened.
   if (e.kind === "connection_call") {
     const c = e.body as Bodies["connection_call"];
-    // D-PENDING (research/271 §4.1): a send in the person's own words wakes the partner only when it failed.
-    if (c.words) return c.state === "failed";
+    // D-PENDING (research/271 §4.1): a send in the person's own words wakes the partner when it never
+    // went: it failed, or the person took it back in its window (the partner acknowledges in one line).
+    if (c.words) return c.state === "failed" || c.state === "denied";
     if (!c.staged || !c.decisionId || !["done", "failed", "held"].includes(c.state)) return false;
     return c.wake === "none" ? false : c.wake === "quietDone" ? c.state !== "done" : c.wake === "fail" ? c.state === "failed" : true;
   }

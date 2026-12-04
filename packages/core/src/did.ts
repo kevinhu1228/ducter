@@ -7,7 +7,7 @@
 // message's whole text (DID_LINE characters of its start), except a send in the person's own words
 // (D-PENDING, research/271 §4.1): its whole text, so they can see what went in their name.
 import type { Bodies, CalChange, EventKind, DidGo, DidItem, DidKind, DidQuery, DidSub, DidWhere, DidWho, DetailKey, FolderSummary, LogEvent, SavedUse } from "@ducter/protocol";
-import { DETAIL_KEYS, DID_KINDS, DID_LINE, OWN_PHONE } from "@ducter/protocol";
+import { DETAIL_KEYS, DID_KINDS, DID_LINE, OWN_PHONE, wordsRecipient } from "@ducter/protocol";
 import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
 
 const isDetailKey = (k: string): k is DetailKey => (DETAIL_KEYS as string[]).includes(k);
@@ -181,7 +181,7 @@ export function createDid(d: DidDeps): Did {
             if ((b.state !== "done" && !undoneWords) || !inRange(e.ts)) break;
             if (b.words) {
               const k = writeKind(b.action, b.connection);
-              const to = b.words.recipients.map((r) => r.address).join(", ") || addressee(b.input);
+              const to = b.words.recipients.map(wordsRecipient).join(", ") || addressee(b.input);
               const line = clip(b.what ?? b.words.text);
               items.push({ id: `e${e.seq}`, ...k, at: e.ts, via: b.connection, who: who(b.taskId), where: { kind: "home", name: b.connection }, go: { by: "words", at: e.ts, words: b.words.quote }, ...(to ? { to: clip(to, 80) } : {}), ...(line ? { line } : {}), text: b.words.text, ...(undoneWords ? { undone: true as const } : { noUndo: true as const }), ...(b.taskId ? { taskId: b.taskId } : {}) });
               break;

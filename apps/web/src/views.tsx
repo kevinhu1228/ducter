@@ -30,7 +30,7 @@ import { AliveLine } from "./alive.tsx";
 import { aliveFace, aliveMotion, aliveSub, aliveWords } from "@ducter/protocol/src/alive.ts";
 import { A, candKey, effortWord, HANDHELD, placeKey, type SettingsPage, type Wear } from "./app.ts";
 import { FirstMeetLine } from "./first-meet.tsx";
-import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE, type HeldMsg } from "@ducter/protocol";
+import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE, wordsRecipient, type HeldMsg } from "@ducter/protocol";
 import type { PingGroup } from "./store.ts";
 import { keyHint } from "./keys-label.ts";
 import { closingWords, computerApart, computerOf, computers, computerState, manyComputers, whereAsk, watchesBrowser, whereCandReason } from "./where.ts";
@@ -1998,7 +1998,7 @@ function WordsLine({ c }: { c: Bodies["connection_call"] }) {
     const h = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(h);
   }, [sending]);
-  const to = (c.words?.recipients ?? []).map((r) => r.address).join(", ");
+  const to = (c.words?.recipients ?? []).map(wordsRecipient).join(", ");
   if (now?.state === "failed") return null;
   const undone = now?.state === "denied";
   return (

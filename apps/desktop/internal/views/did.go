@@ -471,6 +471,13 @@ func didTint(kind string) string { return didTints[kind] }
 func (a *App) didLine(it *protocol.DidItem) string {
 	l := a.L
 	k, s := it.Kind, it.Sub
+	// D-PENDING (research/271 §4.1): a send in their words taken back in its window never went.
+	if it.Undone && it.Text != "" {
+		if s == "mail" {
+			return l.T("did.never.mail", it.To)
+		}
+		return l.T("did.never.message", it.To)
+	}
 	switch {
 	case k == "changed" && s == "calendar":
 		return l.T("did.l.changed.calendar." + firstNonEmpty(it.Cal, "create"))
@@ -540,7 +547,11 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 				out = append(out, l.T("did.go.said", g.Words))
 			}
 		case "words": // D-PENDING (research/271 §4.1): their own words this turn were the Go
-			out = append(out, l.T("did.go.words", g.Words))
+			if it.Undone { // taken back in its window: not sent, only their words
+				out = append(out, l.T("did.go.words.never", g.Words))
+			} else {
+				out = append(out, l.T("did.go.words", g.Words))
+			}
 		case "paid": // D436: the person paid it themselves at the checkout
 			at := store.ParseTime(g.At)
 			if at.IsZero() {
@@ -593,7 +604,11 @@ func (a *App) didCard(c *ui.Context, it *protocol.DidItem) {
 		Background(t.Surface).Role(ui.RoleGroup).Label(line)
 	card.Shadow(0, 2, 6, -2, t.Ink.Alpha(0.04)).Shadow(0, 2, 0, 0, t.Line)
 	card.Children(func() {
-		a.pastPebbleDraw(c, "art", didTint(it.Kind), pastPebble, drawDidGlyph(it.Kind, it.Sub))
+		tint := didTint(it.Kind)
+		if it.Undone && it.Text != "" { // D-PENDING: never went out, the pebble faded to the sunken ground (D374)
+			tint = ""
+		}
+		a.pastPebbleDraw(c, "art", tint, pastPebble, drawDidGlyph(it.Kind, it.Sub))
 		ui.Column(c.Key("main")).Grow(1).Shrink(1).MinWidth(0).Gap(t.S1 + 1).Children(func() {
 			// The line, the amount beside it, the time at the end.
 			ui.Row(c.Key("l1")).Gap(t.S2).AlignItems(ui.Center).MinWidth(0).MinHeight(22).Children(func() {

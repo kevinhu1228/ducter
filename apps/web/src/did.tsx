@@ -95,6 +95,8 @@ export function didOwn(it: DidItem): string | undefined {
 
 export function lineOf(it: DidItem): string {
   const app = it.via || t("did.app");
+  // D-PENDING (research/271 §4.1): a send in their words taken back in its window: it never went.
+  if (it.undone && it.text !== undefined) return t(it.sub === "mail" ? "did.never.mail" : "did.never.message", it.to ?? "");
   switch (`${it.kind}.${it.sub}`) {
     case "sent.mail":
     case "sent.agent":
@@ -134,7 +136,7 @@ function goOf(it: DidItem): string {
   // D774 (#353): a go kept by a tap is said as a tap, never as their words.
   if (it.go.by === "said") return t(it.go.tapped ? "did.go.tapped" : "did.go.said", it.go.words ?? "");
   if (it.go.by === "paid") return t("did.go.paid", it.go.at ? clock(it.go.at) : ""); // D436
-  if (it.go.by === "words") return t("did.go.words", it.go.words ?? ""); // D-PENDING (research/271 §4.1)
+  if (it.go.by === "words") return t(it.undone ? "did.go.words.never" : "did.go.words", it.go.words ?? ""); // D-PENDING (research/271 §4.1): not sent, only their words
   return t(`did.go.${it.go.by}`);
 }
 

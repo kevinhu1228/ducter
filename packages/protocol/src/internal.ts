@@ -727,7 +727,7 @@ export interface ConnectionsApi {
    * with the same callId. `until`: when its window ends, ISO. The check (core/src/own-words.ts)
    * has already said the claim holds; this guards the floor again by the write's own facts.
    */
-  runWords?(connection: string, action: string, input: unknown, account: string | undefined, go: { quote: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule" }[]; text: string; what?: string }, stream?: string): Promise<{ ok: true; callId: string; until: string } | { ok: false; error: string; op?: "read" | "write" }>;
+  runWords?(connection: string, action: string, input: unknown, account: string | undefined, go: { quote: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule"; name?: string }[]; text: string; what?: string }, stream?: string): Promise<{ ok: true; callId: string; until: string } | { ok: false; error: string; op?: "read" | "write" }>;
   /**
    * D-PENDING (research/271 §4.1): at start, every send in the person's own words still "sending"
    * (a restart inside its window) is recorded failed, never sent on its own; how many.
@@ -758,7 +758,7 @@ export type OwnWordsWhy = "floor" | "not_a_send" | "quote" | "turn" | "recipient
  * it) and every recipient as checked. Not held: why, and the write takes the card.
  */
 export type OwnWordsCheck =
-  | { ok: true; text: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule" }[] }
+  | { ok: true; text: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule"; name?: string }[] }
   | { ok: false; why: OwnWordsWhy };
 
 /** D774 (#353): one connection write, as its service declares it and as Ducter classifies it. */

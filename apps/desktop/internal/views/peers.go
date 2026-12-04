@@ -411,7 +411,7 @@ func (a *App) wordsLine(c *ui.Context, first *protocol.ConnectionCall) {
 	var to []string
 	if first.Words != nil {
 		for _, r := range first.Words.Recipients {
-			to = append(to, r.Address)
+			to = append(to, r.Shown())
 		}
 	}
 	who := strings.Join(to, ", ")

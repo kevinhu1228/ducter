@@ -1222,7 +1222,7 @@ export interface Bodies {
      * out. On the sending record and its outcome; Done for you shows the quote as the Go and the
      * text whole (DidItem.text), with 撤回 / Undo inside the SEND_UNDO_MS window.
      */
-    words?: { quote: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule" }[]; text: string };
+    words?: { quote: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule"; /** named: the name the person's words used for them, as their contact says it. */ name?: string }[]; text: string };
   };
   // D189/D193: one snapshot of a phone call per change (core/src/phone.ts); the latest per callId
   // wins. On the channel, origin "system". Ended states wake the partner, which says the outcome once.
