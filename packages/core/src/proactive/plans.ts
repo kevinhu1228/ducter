@@ -257,11 +257,13 @@ export function saysOf(cl: Claim): { zh: string; en: string } {
 
 const SRC_OF: Record<Claim["role"], FindSrc> = { hold: "calendar", event: "calendar", confirm: "mail", mention: "mail", said: "you", page: "web" };
 export function howOfClaim(cl: Claim): FindHow {
-  return { what: cl.label || cl.name, ...(cl.sender ? { from: cl.sender } : {}), at: cl.at, src: SRC_OF[cl.role], ...(cl.url ? { url: cl.url } : {}) };
+  // D835: a note's word on a plan says 笔记 / Notes (its source), not "mail" by its role.
+  const src = cl.src === "notes" ? "notes" : SRC_OF[cl.role];
+  return { what: cl.label || cl.name, ...(cl.sender ? { from: cl.sender } : {}), at: cl.at, src, ...(cl.url ? { url: cl.url } : {}) };
 }
 
-const SRC_ZH: Record<FindSrc, string> = { calendar: "日历", mail: "邮件", chat: "聊天", github: "GitHub", you: "你说的", web: "网上", task: "任务", mem: "记忆" };
-const SRC_EN: Record<FindSrc, string> = { calendar: "your calendar", mail: "a mail", chat: "a chat", github: "GitHub", you: "you said", web: "the web", task: "a task", mem: "your memory" };
+const SRC_ZH: Record<FindSrc, string> = { calendar: "日历", mail: "邮件", chat: "聊天", github: "GitHub", you: "你说的", web: "网上", task: "任务", mem: "记忆", notes: "笔记", contacts: "通讯录", files: "文件" };
+const SRC_EN: Record<FindSrc, string> = { calendar: "your calendar", mail: "a mail", chat: "a chat", github: "GitHub", you: "you said", web: "the web", task: "a task", mem: "your memory", notes: "a note", contacts: "your contacts", files: "a file" };
 
 /**
  * D388: the answer to "how did you know?", composed by code from a find's own lines, in the order

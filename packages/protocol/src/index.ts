@@ -2956,7 +2956,7 @@ export interface PartnerActivity {
    */
   about?: string;
   /** D425: where a `looking` step looks, named without what it finds. */
-  source?: "calendar" | "todos" | "accounts";
+  source?: "calendar" | "todos" | "accounts" | "contacts" | "notes";
 }
 
 export type Delivery = "steered" | "prompted" | "queued";

@@ -138,7 +138,7 @@ interface OoAction {
 const ACCOUNT_AUTH = new Set(["oauth2", "custom_credential", "api_key", "basic"]);
 
 const TITLES: Record<string, string> = {
-  gmail: "Gmail", googlecalendar: "Google Calendar", google_calendar: "Google Calendar", googledrive: "Google Drive", google_drive: "Google Drive",
+  gmail: "Gmail", googlecalendar: "Google Calendar", google_calendar: "Google Calendar", googledrive: "Google Drive", google_drive: "Google Drive", googlecontacts: "Google Contacts", google_contacts: "Google Contacts",
   github: "GitHub", slack: "Slack", slackbot: "Slack bot", discord: "Discord", discordbot: "Discord bot", notion: "Notion", linear: "Linear",
   outlook: "Outlook", wecom_bot: "WeCom bot", feishu: "Feishu", lark: "Lark", dingtalk: "DingTalk", telegram: "Telegram", jira: "Jira",
   // D830: X's service is `twitter` in OpenConnector (`x` in a catalog that says so); its row says X, never the account.

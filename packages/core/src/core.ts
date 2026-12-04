@@ -136,6 +136,8 @@ import { hostAlias } from "./bound.ts";
 import { readRepairEvents, repairReport, repairSince, REPAIR_WEEKS_DEFAULT, REPAIR_WEEKS_MAX } from "./mend-week.ts";
 import { usageDays } from "./usage-days.ts";
 import { openConnections, type ConnectionsStore, type Linker, type OoSource } from "./connections.ts";
+import { connectionContactsSource, createContacts, isContactsService, macContactsSource, MAC_CONTACTS_FILE, type Contacts, type ContactsSource } from "./contacts.ts";
+import { createNotes, type Notes } from "./notes.ts";
 import { openSources, type SourcesStore } from "./plugins/source.ts";
 import { withSources } from "./plugins/source-broker.ts";
 import { callWakes, neverCall, openPhone, type Phone } from "./phone.ts";
@@ -447,6 +449,11 @@ export interface CoreOptions {
   memLook?: MemLookPort;
   /** D276 test seams for 聊天软件 / Chat apps: the adapters against fake servers, the outbox's sleep. */
   channels?: Pick<ChannelDeps, "make" | "sleep" | "gapMs" | "openUrl" | "wechat" | "dingtalk" | "wecom">;
+  /**
+   * D835 (research/271 §4.4) notes seams (tests pass a scratch vault's folder; the real roots come
+   * from Settings and from the Obsidian vaults D341 already reads, joined by core).
+   */
+  notes?: { roots?: string[] };
 }
 
 export interface Core extends CoreApi {
@@ -907,6 +914,22 @@ export function startCore(opts: CoreOptions = {}): Core {
     void connections.runApproved(r.decisionId).catch((err) => console.warn(`[connections] Go on ${r.decisionId}: ${(err as Error).message}`));
   });
   registerConnectionTools(mcp, connections);
+  // D835 (research/271 §4.4): the person's contacts, read-only. One source per contacts app the
+  // person has (a Google Contacts connection, read through the broker as the watch caller), plus
+  // the Mac app's feed file when the Mac-side reader wrote it. Cached, refreshed on a TTL; never
+  // a write: writing a contact stays connection_call (a card).
+  const macContacts = macContactsSource(dataDir);
+  const contactsSources = () => {
+    const out: ContactsSource[] = [];
+    for (const c of connections.view()) for (const a of connections.apps(c.id)) {
+      if (a.excluded || !isContactsService(a.service)) continue;
+      out.push(connectionContactsSource({ connections, connectionId: c.id, title: a.title, ...(a.account ? { account: a.account } : {}) }));
+    }
+    if (existsSync(join(dataDir, MAC_CONTACTS_FILE))) out.push(macContacts);
+    return out;
+  };
+  let contactsRef: Contacts | undefined;
+  contactsRef = createContacts({ dataDir, sources: contactsSources, now: () => clock.now() });
   let workersRef: Workers | undefined;
   // D511: 照看 / Looking after: every routine, task in rounds and helper is a Keep (keeps.ts).
   // Declared before the work, because the loop keeper asks it which tasks are a Keep's own rounds
@@ -2193,11 +2216,14 @@ export function startCore(opts: CoreOptions = {}): Core {
   api.always = always;
   // D774 (#353): Without asking for connection writes: a kept go runs a covered write now, under code's guards.
   api.writeGoes = createWriteGoes({ log, standing, connections: () => connections, always: () => always, now: () => clock.now() });
+  api.contacts = contactsRef;
   // D832 (research/271 §4.1): your own words are the Go for one send; code checks the partner's claim from facts.
   api.ownWords = createOwnWords({
     connections: () => connections,
     rules: () => [...rules.list().map((r) => r.text), ...standing.list().map((g) => g.text)],
     people: () => peopleOfLedger(proactiveRef?.ledger),
+    // D835: a name a send traces resolves through the person's contacts too (contacts.ts).
+    contacts: () => contactsRef?.people() ?? [],
   });
   // D528: the person's zone for a task's brief (a server's own clock is often UTC).
   api.zone = () => zone();
@@ -3709,6 +3735,25 @@ export function startCore(opts: CoreOptions = {}): Core {
     (ctx) => !!ctx.taskId && tasks.get(ctx.taskId)?.place.kind === "repo" && !!prOpenGo(ctx.taskId),
   );
   taskSourcesRef = taskSources;
+  // D835 (research/271 §4.4): the person's notes, read-only. The folders the person picked in
+  // Settings (notes.json) joined with the Obsidian vaults the to-do sources already read, plus the
+  // Mac app's Apple Notes feed when its reader wrote one. Searched by the partner on demand and
+  // read by the watch into the ledger as facts; a note's text never reaches rules or standing.
+  let notesRef: Notes | undefined;
+  notesRef = createNotes({
+    dataDir,
+    extraRoots: () => [
+      ...new Set(
+        taskSourcesRef
+          ?.view()
+          .sources.filter((x) => x.kind === "obsidian" && x.path)
+          .map((x) => x.path!),
+      ),
+    ],
+    now: () => clock.now(),
+  });
+  if (opts.notes?.roots?.length) notesRef.setRoots(opts.notes.roots);
+  api.notes = notesRef;
   // D413: a standing permission kept: every draft that waits inside it goes now (its card shrinks or
   // settles), and the review task hears that Ducter posts from now on.
   standing.onGrant(() => {
@@ -3724,6 +3769,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   if (opts.taskSources?.ask) taskSources.setAsk(opts.taskSources.ask);
   const proactive = createProactive({
+    // D835: the watch reads changed notes into the ledger through the same triage (source "notes").
+    notes: { changed: (limit) => notesRef!.changed(limit), taken: (until) => notesRef!.taken(until) },
     calendarIds: (a) => calendar.seenIds(a),
     dataDir,
     log,

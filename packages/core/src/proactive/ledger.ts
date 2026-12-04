@@ -56,7 +56,7 @@ export type Fact = Base &
     // (an all-day hold in the calendar). src: the calendar's own hold, a mail that mentions it (not
     // its confirmation: that is a booking), or a public page a web look read (url). doors: the time
     // is when the doors open, not when the person's part starts.
-    | { type: "plan"; name: string; day: string; time?: string; place?: string; tbd?: boolean; src: "calendar" | "mail" | "web"; url?: string; doors?: boolean }
+    | { type: "plan"; name: string; day: string; time?: string; place?: string; tbd?: boolean; src: "calendar" | "mail" | "web" | "notes"; url?: string; doors?: boolean }
   );
 
 export type FactType = Fact["type"];
@@ -285,7 +285,7 @@ export function sanitize(fact: Fact): Fact | undefined {
       if (!day || !s80(f.name)) return;
       const time = typeof f.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(f.time) ? f.time : undefined;
       const url = typeof f.url === "string" && /^https?:\/\/[^\s<>"'`]+$/i.test(f.url) && f.url.length <= 300 ? f.url : undefined;
-      const src = f.src === "calendar" || f.src === "web" ? f.src : "mail";
+      const src = f.src === "calendar" || f.src === "web" || f.src === "notes" ? f.src : "mail";
       return { ...base, type: "plan", name: s80(f.name)!, day, ...(time ? { time } : {}), ...(s80(f.place) ? { place: s80(f.place) } : {}), ...(f.tbd && !time ? { tbd: true } : {}), src, ...(url ? { url } : {}), ...(f.doors && time ? { doors: true } : {}) };
     }
     default:

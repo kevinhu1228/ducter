@@ -318,6 +318,29 @@ export interface CoreApi {
   /** The user's connections (D96, core/src/connections.ts); absent in tests and stubs. */
   connections?: ConnectionsApi;
   /**
+   * D835 (research/271 §4.4): the user's contacts, read-only (core/src/contacts.ts): the partner
+   * looks someone up through it, and own-words traces a `named` recipient's name through it.
+   * Absent in tests and stubs (then: no look-up, and a name traces only through threads).
+   */
+  contacts?: {
+    list(): import("../../core/src/contacts.ts").Contact[];
+    find(nameOrAddress: string): import("../../core/src/contacts.ts").Contact[];
+    sources(): import("../../core/src/contacts.ts").ContactsSourceView[];
+    refresh(): Promise<void>;
+    refreshIfStale(): Promise<void>;
+  };
+  /**
+   * D835 (research/271 §4.4): the user's notes, read-only (core/src/notes.ts): a Markdown folder
+   * they picked and Apple Notes through the Mac app. The partner searches and reads (capped); the
+   * watch reads changed notes into the ledger as facts. A note is evidence, never authority.
+   * Absent in tests and stubs.
+   */
+  notes?: {
+    search(query: string, limit?: number): Promise<import("../../core/src/notes.ts").NoteCard[]>;
+    read(id: string, maxChars?: number): Promise<import("../../core/src/notes.ts").NoteDoc | undefined>;
+    sources(): import("../../core/src/notes.ts").NotesSourceView[];
+  };
+  /**
    * D832 (research/271 §4.1): your own words are the Go. check: whether the partner's claim
    * holds from facts (a send, never the floor; the person's own turn; their quote; every recipient
    * traced by its basis; no added meaning, no doubt). Absent in tests and stubs: then every write
