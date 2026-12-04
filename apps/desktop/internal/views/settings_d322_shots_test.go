@@ -178,8 +178,10 @@ func TestD322PartnerStory(t *testing.T) {
 		must(tt, "two", L.T("loadout.tasks.override"))
 		// Nothing signed in: one empty row, the add block, no tasks or hand-off.
 		tt, _ = frame(cases["none"])
-		must(tt, "none", L.T("loadout.brain.none"), L.T("loadout.add.none"), L.T("loadout.add.signin.go"), L.T("loadout.add.install.go"))
+		must(tt, "none", L.T("loadout.brain.none"), L.T("loadout.brain.none.line"), L.T("loadout.add.signin.go"), L.T("loadout.add.install.go"))
 		never(tt, "none", L.T("loadout.tasks.title"), L.T("handoff.title"))
+		// Settings pass 5: what adding one does is said once, in the thinks group, never again over the add rows.
+		never(tt, "none", L.T("loadout.add.none"))
 		// A key only: said as a key, paid per use.
 		tt, _ = frame(cases["key-only"])
 		must(tt, "key", "DeepSeek Harness", L.T("loadout.brain.key"))

@@ -583,7 +583,7 @@ func (a *App) todoAddGroup(c *ui.Context, v *protocol.SourcesView) {
 			a.tileRowOneLine(c, "add-vault:"+p, a.brandTile(c, "obsidian", false), vault.Name, a.L.T("todos.add.vault"),
 				addButton(p, vault.Name, func() { a.send(protocol.SourceAddReq{T: "source_add", Kind: "obsidian", Path: p}) }))
 		}
-		if a.addRow(c, "add-path", a.L.T("todos.add.path"), "") {
+		if a.addRow(c, "add-path", a.L.T("todos.add.path"), a.L.T("todos.add.path.help")) {
 			s.pathOpen, s.addErr = !s.pathOpen, ""
 		}
 		if s.pathOpen {

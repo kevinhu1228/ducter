@@ -1288,6 +1288,10 @@ func (a *App) addGroup(c *ui.Context) {
 	case 1:
 		note = a.L.T("loadout.add.one")
 	}
+	// Pass 5: with no AI agent yet, the thinks group above already says what adding one does; said once.
+	if a.noBrain() {
+		note = ""
+	}
 	onName := a.homeName()
 	if on != nil {
 		onName = on.Name

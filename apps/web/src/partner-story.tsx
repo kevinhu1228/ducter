@@ -523,7 +523,8 @@ export function AddSection() {
   return (
     <section class="set">
       <h3>{title}</h3>
-      <p class="g-note">{note}</p>
+      {/* Pass 5: with no AI agent yet, 想事情用's card above already says what adding one does; said once. */}
+      {!noBrain() && <p class="g-note">{note}</p>}
       <Group label={title}>
         {missing.map((h) => {
           const agent = harnessName(h.harness);

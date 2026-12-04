@@ -17587,6 +17587,19 @@ svg .wave.w2.on {
   padding: 0 4px;
   min-height: 32px;
 }
+/* Settings pass 5: the count at the head's right end, as on the Mac; its words end on the card's
+   right text edge (the link's own 4px pad hangs outside), and it never wraps or gives way. */
+.chat-head .todo-count-link {
+  flex: none;
+  margin-right: -4px;
+  min-height: 44px;
+  font-size: var(--sm);
+  font-weight: 600;
+}
+.chat-head .todo-count-none {
+  flex: none;
+  margin-top: 0;
+}
 .room-phone .todo-chips {
   flex-wrap: nowrap;
   overflow-x: auto;

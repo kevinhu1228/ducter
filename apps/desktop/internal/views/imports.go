@@ -199,7 +199,13 @@ func (a *App) importsPanel(c *ui.Context) {
 	}
 	// Batch E: Import lists the importers itself, the same rows Plugins shows, each with 安装.
 	if len(v.Available) > 0 {
-		a.group(c, "imports-avail", a.L.T("imports.avail.title"), a.L.T("imports.avail.note"), func() {
+		// Settings pass 5: "choosing one shows what it reads first" only when one can be chosen; with every
+		// importer's app missing here, each row already says so.
+		note := ""
+		if _, n := a.canInstall(); n > 0 {
+			note = a.L.T("imports.avail.note")
+		}
+		a.group(c, "imports-avail", a.L.T("imports.avail.title"), note, func() {
 			for _, p := range v.Available {
 				a.availableImporterRow(c, p)
 			}

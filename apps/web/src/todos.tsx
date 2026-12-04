@@ -10,7 +10,7 @@ import { ago, spoken } from "./format.ts";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandMark, BrandTile } from "./brand.tsx";
-import { AddRow, Btn, Chev, DangerButton, Facts, KindMark, OpenRow, Seg } from "./controls.tsx";
+import { AddRow, Btn, Chev, DangerButton, KindMark, OpenRow, Seg } from "./controls.tsx";
 import { GBlock, Said, say, SecHead, Tile, Waiting } from "./set-grid.tsx";
 import { GhSignIn } from "./gh-signin.tsx";
 import { onPileFrame, openRead, ReadLine } from "./pile.tsx";
@@ -371,7 +371,9 @@ function CountLink({ v }: { v: SourceView }) {
       <Chev />
     </button>
   );
-  return <Facts class="todo-counts" items={[(v.open ?? 0) > 0 ? door : open]} />;
+  // Settings pass 5: the count stands at the head's right end, as on the Mac, never a row of its own
+  // under the head (it sat 4px off the text edge, on a hairline of its own).
+  return (v.open ?? 0) > 0 ? door : <small class="muted todo-count-none">{open}</small>;
 }
 
 /** 再试一次 / Try again: asking for the sources again makes the home look now. */
@@ -395,7 +397,7 @@ export function TodoSourcesSettings() {
   return (
     <>
       {/* D365: who owns what, close under the lede, as on the Mac. */}
-      <p class="small todo-own">{t("todos.own")}</p>
+      <p class="small lede-note todo-own">{t("todos.own")}</p>
       {f.sources.map((v) => (
         <SourceCard key={v.id} v={v} />
       ))}
@@ -447,7 +449,7 @@ function VaultPath() {
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState("");
   // D365: the group's add row, as the Mac's (a plus in the tile column, the title on the text edge).
-  if (!open) return <AddRow label={t("todos.add.path")} onClick={() => setOpen(true)} />;
+  if (!open) return <AddRow label={t("todos.add.path")} help={t("todos.add.path.help")} onClick={() => setOpen(true)} />;
   const go = () => {
     if (!path.trim()) return;
     TS.busy.path = true;
@@ -493,6 +495,7 @@ function SourceCard({ v }: { v: SourceView }) {
           <SourceName name={name} />
           <small class={bad ? "tone-bad" : v.kind === "github" && A.ghConnected ? "tone-done" : undefined}>{bad ?? (v.kind === "github" && A.ghConnected ? t("todos.connected", A.ghConnected) : subOf(v))}</small>
         </span>
+        {count === "counted" && <CountLink v={v} />}
       </div>
       {count === "looking" && <small class="muted todo-counts">{t("todos.looking")}</small>}
       {v.state === "error" && (
@@ -509,7 +512,6 @@ function SourceCard({ v }: { v: SourceView }) {
         </GBlock>
       )}
       {v.kind === "github" && bad && A.ghTodo && <GhSignIn which="todos" inline />}
-      {count === "counted" && <CountLink v={v} />}
       <div class="chat-row">
         <span class="grow">
           <b>{t("todos.new")}</b>

@@ -2471,3 +2471,47 @@ glossary's put-off verb.
 
 Left, noted: Slack's reinstall row is four lines (each a real step in Slack's own page); on the Mac the
 zh list joiner keeps a space before a Chinese name (**Telegram 和 微信**, the shared `list.and`).
+
+## The fifth pass (settings-pass5, D-PENDING, 2026-12-05)
+
+Partner, Passwords & cards, To-do sources and Import, every state a person meets, walked on the web at
+390 and 1000 and the Mac at 1000 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass5.ts`,
+13 states from the demo cores: a home with no AI agent, a first home, the author's heavy home with
+partners and usage, More open, Passwords & cards empty and full, To-do sources empty, without gh,
+the demo sources and the author's 558; Import empty and with importers whose apps are away; the Mac's
+`TestD475Shots` against the same cores; `.shots/settings-pass5/{before,after}`). No new object or name.
+
+- **Partner with no AI agent says what to do once.** The hero said there was none, the thinks card said
+  so and **在下面登录一个，或者贴一个 API 密钥。**, and the add group's note said it a third time with the
+  payoff. The thinks card's line now carries the payoff (**在下面登录一个，或者贴一个 API 密钥，我就能想事情、
+  做事了。 / Sign one in below or paste an API key, and I can think and do tasks.**); the add group has no
+  note while nothing can think (both clients).
+- **The tasks card's title is a title:** **每个任务我挑最合适、额度最够的那个** and **现在每个任务都由 {agent}
+  来做** lost the full stop that stood before their chevron (the thinks card's title never had one).
+- **Exit passwords says where once:** the note says the password stays here; the add row says what it is
+  for: **代理问用户名和密码时，我替浏览器填上。 / When a proxy asks for a user name and password, I fill them
+  in for the browser.**
+- **Your details says "only for forms" once** (web): the row's other facts read **还存着住址。 / Also kept:
+  address.**, as on the Mac; the group's note already says they are only for filling in.
+- **To-do sources with nothing added says why to add one:** under **可以加上这些** the note was **还没有加上的。
+  在下面挑一个。** (the head again). Now **加上一个，那里的待办就会出现在「任务」里。 / Add one, and its to-dos
+  show up in Tasks.**
+- **The vault row says what it adds:** **Obsidian 库…** stood alone under GitHub's two-line row; it now
+  has **库里没勾掉的待办，按文件夹加上 / The unticked to-dos in a vault, added by its folder**.
+- **The count stands at the head's right end** (web): **558 个没做完 ›** had a row of its own under the
+  source's head, 4px off the text edge, on a hairline of its own. It now ends the head, as on the Mac;
+  its words end on the card's right text edge, 44 tall.
+- **One left edge under the lede** (web): **待办还是那个软件的，我只管做完。** sat on the page edge while
+  Passwords & cards' and Import's line sat on the lede's text edge; it is a `lede-note` now.
+- **Import says its card once:** with nothing brought in, the head said **还没从别的 app 带进来什么。** and
+  the card under it **从别的 app 带进来**. The card's title is now the value: **把以前的对话带进来 / Bring
+  your past conversations in**. **在这台电脑上读…** shows only once something was read (web, as the Mac).
+- **No promise with nothing to choose:** over importers whose apps aren't on this computer (each row
+  **这台电脑上还没有它**), **选了会先给你看它读什么、运行什么。** promised a choice none offered; it shows only
+  when one can be installed (both clients).
+- **The foot line matches its link:** **插件仓库在「插件」里。** sat beside **插件市场 ›**; it now asks
+  **还有别的 app 要带进来？ / Another app to bring in?** with the same link.
+
+Left, noted: the partner list's row for a partner whose agent isn't signed in reads **想事情用 Claude Code
+还没登录** (the hero and the thinks card already say so); the details form's **怎么做到的 ›** sits between
+the group's note and its card on a phone; the hero repeats the thinks card's model.

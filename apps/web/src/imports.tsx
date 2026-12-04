@@ -648,7 +648,8 @@ export function ImportSettings() {
   return (
     <section class="set imports">
       {/* D666: the head (PaneSays) says what was brought in; what is true of the whole pane is its note. */}
-      <p class="small lede-note import-where">{t("imports.where")}</p>
+      {/* Settings pass 5: as on the Mac, where it reads is said once something was read. */}
+      {f.sources.length > 0 && <p class="small lede-note import-where">{t("imports.where")}</p>}
       {f.sources.map((r) => (
         <ImportRow key={r.id} r={r} />
       ))}
@@ -657,7 +658,8 @@ export function ImportSettings() {
       {(f.available ?? []).length > 0 && (
         <section class="set">
           <h3>{t("imports.avail.title")}</h3>
-          <p class="g-note">{t("imports.avail.note")}</p>
+          {/* Settings pass 5: only when one can be chosen; a row whose app is missing here says so itself. */}
+          {(f.available ?? []).some(importerCanInstall) && <p class="g-note">{t("imports.avail.note")}</p>}
           <div class="set-card chat-app g-group plug-rows">
             {(f.available ?? []).map((a) => (
               <AvailableImportRow key={a.id} a={a} />

@@ -184,7 +184,7 @@ export const pluginWords: { zh: Record<string, string>; en: Record<string, strin
     "plugins.imp.count.one": "带进来 1 段对话",
     "plugins.imp.none": "还没带进来",
     "plugins.imp.bring": "带进来",
-    "imports.more.plugins": "插件仓库在「插件」里。",
+    "imports.more.plugins": "还有别的 app 要带进来？",
     "imports.more.plugins.go": "插件市场",
   },
   en: {
@@ -368,7 +368,7 @@ export const pluginWords: { zh: Record<string, string>; en: Record<string, strin
     "plugins.imp.count.one": "1 conversation brought in",
     "plugins.imp.none": "Nothing brought in yet",
     "plugins.imp.bring": "Bring them in",
-    "imports.more.plugins": "Plugin repositories are in Plugins.",
+    "imports.more.plugins": "Another app to bring in?",
     "imports.more.plugins.go": "Plugin marketplace",
   },
 };
