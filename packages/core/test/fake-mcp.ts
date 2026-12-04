@@ -20,7 +20,7 @@ export interface FakeServer {
   stop(): void;
 }
 
-type ToolDef = { name: string; description: string; inputSchema: object; annotations?: object; _meta?: Record<string, unknown>; run: (args: Record<string, unknown>) => unknown };
+export type ToolDef = { name: string; description: string; inputSchema: object; annotations?: object; _meta?: Record<string, unknown>; run: (args: Record<string, unknown>) => unknown };
 
 /**
  * Options that make it look like OOMOL Hosted (research/44): its MCP endpoint at /v1/mcp, a gateway
@@ -92,7 +92,7 @@ export function fakeOpenConnectorV2(actions: FakeAction[], token?: string, opts:
   );
 }
 
-function serve(tools: ToolDef[], token?: string, opts: ServeOpts = {}): FakeServer {
+export function serve(tools: ToolDef[], token?: string, opts: ServeOpts = {}): FakeServer {
   const executed: FakeServer["executed"] = [];
   const authSeen: string[] = [];
   const mcpPath = opts.path ?? "/mcp";

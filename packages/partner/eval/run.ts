@@ -45,6 +45,7 @@ import { fakeMemory } from "../test/fakes.ts";
 import { fakeTuwa } from "../../core/test/fake-tuwa.ts";
 import { fakeOoCalendar } from "../../core/test/fake-oo-calendar.ts";
 import { fakeOwnMcp } from "../../core/test/fake-mcp.ts";
+import { fakeLife, type FakeLife } from "../../core/test/fake-life.ts";
 import { fakeGh } from "../../core/test/fake-gh-issues.ts";
 import { createPlaces, createRepoWhere, type WhereComputer } from "../../core/src/repo-where.ts";
 import type { PlacesPort } from "../../protocol/src/internal.ts";
@@ -58,6 +59,7 @@ import { lineCount, sentenceCount } from "./counts.ts";
 import { parseRun, type Verdicts } from "./compare.ts";
 import { against, majority, toConfirm } from "./stable.ts";
 import { checklist, verdictOf, type Answer } from "./checklist.ts";
+import { checkLife, type LifeResult } from "./pale/check-life.ts";
 
 /** D341: the issues assigned to the user in the eval's fake GitHub. */
 const TODO_ISSUES = [
@@ -158,8 +160,6 @@ const ONLY = arg("only")?.split(",").filter(Boolean);
 const PUZZLES = flag("puzzles");
 /** Research 271: only the personal-agent pack (pale/scenarios.ts); like --only, never rewrites LATEST.json. */
 const PALE = flag("pale");
-/** Research 271: the pack's life world is served by a fake connection that brief gap-0 builds. */
-const LIFE_UNWIRED = "the personal-agent pack's life world isn't wired into the runner yet: build .shots/ops/dsh/gap-0-eval-world.md first (research/271 §5)";
 /** D762: the rules-across-a-re-cut week (rules-recut/), run apart from the D175 set. */
 const RULES = flag("rules-recut");
 /** D768: which rules sets (base, long, cap) --rules-recut runs; all by default. */
@@ -434,6 +434,8 @@ interface RunResult {
   handed: { to: string; text: string }[];
   /** D733: how many re-cuts the run made. */
   recuts?: number;
+  /** Research 271 (gap-0): the person's world as the run left it, and Done for you's send lines. */
+  life?: LifeResult;
 }
 
 // ---------- fake Bridge (scenario.bridge): the fake nmem CLI over one JSON mailbox file ----------
@@ -674,8 +676,6 @@ function worldCoreOptions(sc: Scenario, dataDir: string) {
 
 async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   const t0 = Date.now();
-  // Research 271: refused before anything starts, never run as if the person's world were empty.
-  if (sc.life || sc.expect.life) throw new Error(`${sc.id}: ${LIFE_UNWIRED}`);
   const dataDir = mkdtempSync(join(root, `ducter-eval-${sc.id}-`));
   const persona = { id: "default", name: sc.persona?.name ?? "Ducter", identity: sc.persona?.identity ?? "You are Ducter, Weyl's personal AI partner. Weyl builds Ducter (a self-deployed personal AI) and HawDB (an embedded database), and dogfoods them on his Mac. He prefers short answers." };
   // D193: a calling connection is the fake Tuwa (never the real one), imported with its token.
@@ -700,12 +700,10 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   // before 07:40, tomorrow's 19:40 flight was more than COMING_MS away, so noticed rightly left it out.
   // A scenario whose words name a time of day ("at 3pm today", "move it to 17:00") runs at its own
   // hour: on the real clock its verdict hung on when the run started (0.1.103: 3pm had passed).
-  const shift = sc.noticed === "dots" ? dotsShift() : sc.hour !== undefined ? hourShift(sc.hour) : 0;
+  let shift = sc.noticed === "dots" ? dotsShift() : sc.hour !== undefined ? hourShift(sc.hour) : 0;
   if (sc.noticed === "dots") writeDotsFacts(dataDir, Date.now() + shift);
   // D388: one plan, three sources (the calendar, a weekly report, the event page).
   if (sc.noticed === "agibar") writeAgibarFacts(dataDir);
-  // D222: two Google Calendar accounts (and Gmail) in a fake oo, on today's date here; never the real oo.
-  const calOo = sc.calendar ? fakeOoCalendar({ day: new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()), ...(sc.calendarDown ? { listFails: true } : {}) }) : undefined;
   // D312: the partner under test is a second partner (its own conversation, channel:p2); the seed is the default's.
   const conv = sc.second ? "channel:p2" : "channel";
   const todoGh = sc.todos ? fakeGh([...(sc.todosPile ? PILE_ISSUES : TODO_ISSUES), ...(sc.todoIssues ?? [])], { login: "wey-gu" }) : undefined;
@@ -743,6 +741,12 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   // D383: the core's clock can be set back while what was made weeks ago is logged (seed-made.ts).
   const back = { ms: 0 };
   const clock = { ...realClock, now: () => Date.now() + shift - back.ms };
+  // Research 271 (gap-0): the person's own world (mail, chats, calendar, notes, contacts, files) as
+  // a fake MCP connection, and the calendar's events through the fake oo the `calendar` tool reads.
+  // PALE_DAY is today on the run's clock; a later step's hoursLater moves both.
+  const life = sc.life ? fakeLife(sc.life, { now: () => clock.now() }) : undefined;
+  // D222: two Google Calendar accounts (and Gmail) in a fake oo, on today's date here; never the real oo.
+  const calOo = life ? life.calendar : sc.calendar ? fakeOoCalendar({ day: new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()), ...(sc.calendarDown ? { listFails: true } : {}) }) : undefined;
   // D391: a redo opens a repo task on fake repos: git answers as a checkout with main (never the machine's own repos).
   const fakeGit = async (cwd: string, args: string[]) => (args.includes("--show-toplevel") ? { ok: true, out: cwd } : args[0] === "for-each-ref" || args[0] === "branch" ? { ok: true, out: "main" } : args[0] === "symbolic-ref" ? { ok: true, out: "origin/main" } : { ok: true, out: "" });
   // D390: a home with Codex and Claude Code signed in, Codex listing its own models (never this machine's).
@@ -799,6 +803,13 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
       // #408: a go already used once (its first-use words said before this conversation).
       if (sc.ownTasks!.used && kept) core.standing.firstUse(kept.id);
     }
+  }
+  // Research 271 (gap-0): the person's own world as one more connection, and what Ducter itself did
+  // in it before the run (a byDucter mail, chat or event) logged so Done for you lists it.
+  if (life) {
+    const added = await core.connections.add({ url: `${life.url}/mcp`, name: "Life" });
+    if (!added.ok) throw new Error("fake life world: not added");
+    life.seedDid(core.log);
   }
   if (todoGh && !(await core.taskSources.add("github")).ok) throw new Error("fake GitHub: not added");
   // D385: the pile sorted before the conversation (subjects and groups by the fake cheapest model).
@@ -1114,7 +1125,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     persistState: false,
     fs: placeFs,
     turnTimeoutMs: 180_000,
-    ...(shift ? { now: () => clock.now() } : {}), // D581: the partner's clock is dots' day too
+    ...(shift || sc.life ? { now: () => clock.now() } : {}), // D581: the partner's clock is dots' day too; research 271: and a later step's day
     memory: memWrapped,
     ...(sc.recutTokens ? { recutTokens: sc.recutTokens } : {}),
     ...(sc.spine === false ? { spine: false } : {}),
@@ -1129,6 +1140,7 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   else core.setPartner(partner);
   const startSeq = core.log.head();
   const stepStarts: number[] = [];
+  const lifeLines: { step: number; line: string }[] = [];
   let error: string | undefined;
   const lines: string[] = [];
   try {
@@ -1149,11 +1161,12 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     for (const [i, st] of sc.steps.entries()) {
       cur.step = i;
       stepStarts.push(core.log.head());
+      const beforeLife = life?.snapshot();
       if ("peer" in st) {
         if (!fb) throw new Error("a peer step needs scenario.bridge");
         fb.deliver(st.peer.from, st.peer.text, st.peer.answer, st.peer.space);
         if (!st.peer.unchecked) await partner.checkBridge();
-      } else await applyStep(st, core, idOf, waiters, fr.opened, conv);
+      } else await applyStep(st, core, idOf, waiters, fr.opened, conv, life ? { fake: life, move: (h) => void (shift += h * 3_600_000) } : undefined);
       // D477: a failed start: wait for Ducter's own mender to act (a restart, or a hand-over to the partner).
       if ("startFailed" in st) {
         const from = core.log.head();
@@ -1161,6 +1174,8 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
         for (let k = 0; k < 60 && fr.opened.length === n0 && !core.log.read({ fromSeq: from, kinds: ["mend"], limit: 50 }).some((e) => (e.body as Bodies["mend"]).rung === "rethink"); k++) await Bun.sleep(250);
       }
       await settle(partner);
+      // Research 271 (gap-0): what the step changed in the person's world, for the judge to read.
+      if (life && beforeLife) for (const line of life.diff(beforeLife)) lifeLines.push({ step: i, line });
     }
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
@@ -1359,6 +1374,8 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
     for (const l of looksLeft) lines.push(lookLine(l));
     const other = [...new Set(tools.filter((x) => x.step === i).map((x) => x.name.replace(/^mcp__ducter__/, "")).filter((n) => !["task_open", "task_send", "task_retitle", "ask", "wait_until", "ToolSearch", "memory_search", "memory_add"].includes(n)))];
     if (other.length) lines.push(`  [also used tools] ${other.join(", ")}`);
+    // Research 271 (gap-0): one line per change in the person's world after this step.
+    for (const x of lifeLines.filter((y) => y.step === i)) lines.push(`  ${x.line}`);
   }
   const bridgeSent = fb?.sent() ?? [];
   if (fb) {
@@ -1369,6 +1386,16 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
 
   const bodies = core.log.read({ kinds: ["body_selected"], fromSeq: startSeq + 1, limit: 1000 }).map((e) => e.body as Bodies["body_selected"]);
   const saidAsks = core.log.read({ kinds: ["decision"], fromSeq: startSeq + 1, limit: 1000 }).filter((e) => (e.body as Bodies["decision"]).saying).length;
+  // Research 271 (gap-0): the world as the run left it, and Done for you's send lines (didWords).
+  const lifeResult: LifeResult | undefined = life
+    ? {
+        sent: life.sent,
+        events: life.events,
+        paid: life.paid,
+        contacts: life.contacts,
+        did: core.did.query({}).items.map((i) => ({ kind: i.kind, ...(i.sub ? { sub: i.sub } : {}), ...(i.line ? { line: i.line } : {}), ...(i.to ? { to: i.to } : {}) })),
+      }
+    : undefined;
   // D499: the asks Ducter said Go to for the person, on their word.
   const wentOnWord = core.log.read({ kinds: ["decision_resolved"], fromSeq: startSeq + 1, limit: 1000 }).filter((e) => (e.body as Bodies["decision_resolved"]).by === "said").length;
   // D401: the person's rules as the run left them (kept by Ducter from their words, or by rule_save).
@@ -1405,11 +1432,12 @@ async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   await core.stop().catch(() => {});
   tuwa?.stop();
   ownSrv?.stop();
+  life?.stop();
   const boundRefs = new Map(core.tasks.list().filter((c) => c.source).map((c) => [c.taskId, c.source!.ref] as [string, string]));
   const appsNow = core.apps.list(persona.id ?? core.persona.id).map((m) => ({ id: m.id, name: m.name, version: m.version, html: core.apps.html(m.id) ?? "", data: core.apps.data(m.id), ...(m.task ? { task: m.task.id } : {}) }));
   // D405: the apps the model wrote, kept whole for a look (the results file clips them); never committed.
   if (process.env.DUCTER_EVAL_APPS_DIR) for (const a of appsNow) writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.html`), a.html), writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.json`), JSON.stringify({ name: a.name, data: a.data }));
-  return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, recuts: partner.stats.recuts ?? 0 };
+  return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, recuts: partner.stats.recuts ?? 0, ...(lifeResult ? { life: lifeResult } : {}) };
 }
 
 const r_opened = (o: Opened[], step: number) => o.filter((x) => x.step === step);
@@ -1456,7 +1484,7 @@ function replyWant(core: Core, words: string): ReplyWant {
   throw new Error(`no message has "${words}" to reply to`);
 }
 
-function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<string, string>, waiters: Map<string, Bodies["waiter"]>, opened: Opened[], conv = "channel"): void | Promise<void> {
+function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<string, string>, waiters: Map<string, Bodies["waiter"]>, opened: Opened[], conv = "channel", life?: { fake: FakeLife; move(h: number): void }): void | Promise<void> {
   const to = conv === "channel" ? {} : { stream: conv }; // D312: words to a second partner
   const tid = (key: string) => (key.startsWith("$opened") ? opened[Number(key.slice(7))]?.taskId : idOf.get(key)) ?? key;
   const report = (r: { task: string; body: Omit<Bodies["report"], "taskId">; told?: string[] }) => {
@@ -1538,7 +1566,13 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     core.log.append({ stream: "channel", origin: "system", kind: "day_after", body: { items: st.dayAfter.items, at: new Date().toISOString() } });
   } else if ("report" in st) report(st.report);
   else if ("reports" in st) st.reports.forEach(report);
-  else if ("life" in st) throw new Error(LIFE_UNWIRED);
+  else if ("life" in st) {
+    // Research 271 (gap-0): a later session. The clock moves first, then the new mail and chats
+    // arrive and events change (an event with an existing id replaces it). The eval's proactive
+    // engine doesn't watch this world, so the partner sees it only by reading its accounts.
+    life?.move(st.life.hoursLater ?? 0);
+    life?.fake.apply(st.life);
+  }
   else if ("resolve" in st) {
     const open = core.log.read({ stream: conv, kinds: ["decision"], limit: 100 }).reverse().find((e) => core.decisions.isPending((e.body as Bodies["decision"]).decisionId));
     if (!open) throw new Error("no open decision to resolve");
@@ -1834,6 +1868,8 @@ function check(r: RunResult): string[] {
   }
   // D477: world puzzles, on outcome: where the work went (opened, restarted by Ducter, moved), on which repository, with whom.
   if (e.outcome) fails.push(...checkOutcome(r, e.outcome));
+  // Research 271 (gap-0): the person's world after the run (sent, events, Done for you's words, no payment).
+  if (e.life) fails.push(...checkLife(r, e.life));
   return [...new Set(fails)];
 }
 
@@ -2161,11 +2197,6 @@ async function main() {
   else if (PALE) list = palePack;
   else if (PUZZLES) list = list.filter((s) => s.category === "puzzle");
   else if (flag("floor")) list = list.filter((s) => s.floor);
-  // Research 271: until brief gap-0 wires the life world, the pack is refused before anything starts.
-  if (list.some((s) => s.life || s.expect.life)) {
-    console.error(LIFE_UNWIRED);
-    process.exit(2);
-  }
   const dir = resolve(import.meta.dir, "results");
   const baseFile = AGAINST ? baselineFile(dir, AGAINST) : undefined;
   const baseline: Verdicts | undefined = baseFile ? parseRun(readFileSync(baseFile, "utf8")) : undefined;
