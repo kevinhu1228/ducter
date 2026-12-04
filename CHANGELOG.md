@@ -3,8 +3,10 @@
 ## 0.1.172 - 2026-12-04
 
 <!-- whats-new
-zh: 你说清发什么、发给谁，就直接发，30 秒内可撤回；看守中改名为 Auto
-en: Say what to send and to whom, and it goes, with 30 seconds to undo; Looking after is now Auto
+zh: 说清发什么、发给谁，就直接发出，30 秒内可撤回
+zh: 看守中改名为 Auto
+en: Say what to send and to whom, and it goes, with 30 seconds to undo
+en: Looking after is now called Auto
 -->
 
 **Your own words are the Go**
