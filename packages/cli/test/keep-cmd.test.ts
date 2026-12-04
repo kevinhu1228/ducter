@@ -45,6 +45,11 @@ function boot() {
   return { core, repo, target: { kind: "local" as const, port: core.port } };
 }
 
+/** The seeded helper is read in by the home's own start, not at once: wait for it (a fixed sleep raced on CI). */
+async function ready(c: typeof core): Promise<void> {
+  for (let i = 0; i < 250 && !c?.helpers?.get("nowledge-mem-pr-babysitter"); i++) await Bun.sleep(20);
+}
+
 test("usage", async () => {
   const lines: string[] = [];
   expect(await cmdKeep({ t: translator("en"), target: { kind: "local", port: 1 }, json: false, rest: ["adopt", REPO], print: (l) => lines.push(l) })).toBe(2);
@@ -53,7 +58,7 @@ test("usage", async () => {
 
 test("export prints the file, and adopt binds it after one yes", async () => {
   const { repo, target } = boot();
-  await Bun.sleep(20);
+  await ready(core);
   const out: string[] = [];
   expect(await cmdKeep({ t: translator("en"), target, json: false, rest: ["export", "Nowledge", "Mem", "PR", "Babysitter"], print: (l) => out.push(l) })).toBe(0);
   const text = `${out.join("\n")}\n`;
@@ -83,7 +88,7 @@ test("export prints the file, and adopt binds it after one yes", async () => {
 
 test("adopt prints when widening changes wait for the Go", async () => {
   const { repo, target } = boot();
-  await Bun.sleep(20);
+  await ready(core);
   const out: string[] = [];
   expect(await cmdKeep({ t: translator("en"), target, json: false, rest: ["export", "Nowledge", "Mem", "PR", "Babysitter"], print: (l) => out.push(l) })).toBe(0);
   const text = `${out.join("\n")}\n`;
