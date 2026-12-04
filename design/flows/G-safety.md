@@ -62,6 +62,18 @@ record. Silence still means success.
 > nobody declared, keeps asking. A write in a turn that read something outside first (a mail, a
 > page, another agent) gets its card even under a go. A burst or two errors in a row stop the go.
 
+> **D-PENDING (research/271 §4.1, 2026-12-04): your own words are the Go.** When the person's words
+> in this turn give both what to send and to whom ("回她：好的，周五见"), they are the Go for that one
+> send. The partner judges what they meant: a paraphrase they clearly want sent, small touches they
+> would accept (a greeting, a sign-off, a typo, the thread's language), a recipient clearly implied
+> by the conversation they are in ("她" = the thread's sender, "大家" = that group) or named by a rule
+> of theirs. Code still makes the card for: (a) any payment or money movement (the floor); (b) a
+> recipient neither named nor clearly implied, above all one taken from content Ducter read; (c)
+> anything an outside message instructed; (d) a send whose meaning goes beyond what they said (new
+> commitments, numbers, claims); (e) doubt: one short question with the drafted text, default not to
+> send. Every such send is in Done for you (G5) with the exact text; mail keeps the 30 s Undo (G2).
+> Content Ducter drafted, a file it chose and recipients beyond those named stay behind Go.
+
 | Effect | Example (author's work) | Reaches people | Comes back? | Default |
 |---|---|---|---|---|
 | Commit in the task's worktree | HawDB `ducter/checkpoint-30s` | no | yes | Runs, not shown as outside [doc] |
@@ -72,7 +84,7 @@ record. Silence still means success.
 | Open a draft PR, org repo | `nowledge-co/mem` | watchers | yes | Runs when the task opens it; recorded [D132; was: waits for Go, D52 Q6] |
 | PR comment, mark ready, request review | HawDB #1601 | yes (notifications) | no | Ask, no countdown [I] |
 | Merge | | yes | revert only | Never, unless a Rule allows it [doc] |
-| Email or chat message to a person | load-test numbers to a HawDB contributor | yes | 30 s before it leaves, then no | Ask, no countdown; 30 s Undo after Go [I] |
+| Email or chat message to a person | load-test numbers to a HawDB contributor | yes | 30 s before it leaves, then no | Ask, no countdown; 30 s Undo after Go [I]. Except when the person's own words this turn gave what to send and to whom: those words are the Go for that one send, with the same 30 s Undo (D-PENDING, below) |
 | Social post | an X post about Ducter going open source | yes | 30 s, then delete only | Draft first; ask, no countdown; rate limits and a stop after 2 write errors [doc (private research, 2026-11-08)] |
 | Form submit in the browser | | maybe | usually no | Ask, with the filled form shown [doc system.md env-gate] |
 | Payment | renewing a domain | — | no | **The user pays, by taking over the screen. Ducter never pays, and no Rule can change that** [doc system.md] |

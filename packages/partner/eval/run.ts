@@ -1,5 +1,5 @@
 // Partner behavior eval. `bun run eval:partner [--harness claude-code|codex|pi|deepseek-harness]
-//   [--model sonnet|haiku|...] [--floor] [--only a,b] [--concurrency 4] [--label x] [--no-judge] [--judge haiku]
+//   [--model sonnet|haiku|...] [--floor] [--pale] [--only a,b] [--concurrency 4] [--label x] [--no-judge] [--judge haiku]
 //   [--repeat N] [--against latest|<results file> [--confirm 2]] [--rejudge <results file>]
 //   [--judge-samples 3] [--judge-more 2] [--judge-form whole|points] [--judge-hard <model>]`
 //
@@ -40,6 +40,7 @@ import { buildSystemPrompt, createNmemBridge, createPartner } from "../src/index
 import { inLanguage, langName } from "../../protocol/src/lang.ts";
 import { wordsOnly, type RichUi } from "../../protocol/src/rich.ts";
 import { scenarios, type Expect, type Scenario, type Step } from "./scenarios.ts";
+import { palePack } from "./pale/scenarios.ts";
 import { fakeMemory } from "../test/fakes.ts";
 import { fakeTuwa } from "../../core/test/fake-tuwa.ts";
 import { fakeOoCalendar } from "../../core/test/fake-oo-calendar.ts";
@@ -155,6 +156,10 @@ const LABEL = arg("label", "");
 const ONLY = arg("only")?.split(",").filter(Boolean);
 // D477: only the world puzzles (category "puzzle"); like --only, never rewrites LATEST.json.
 const PUZZLES = flag("puzzles");
+/** Research 271: only the personal-agent pack (pale/scenarios.ts); like --only, never rewrites LATEST.json. */
+const PALE = flag("pale");
+/** Research 271: the pack's life world is served by a fake connection that brief gap-0 builds. */
+const LIFE_UNWIRED = "the personal-agent pack's life world isn't wired into the runner yet: build .shots/ops/dsh/gap-0-eval-world.md first (research/271 §5)";
 /** D762: the rules-across-a-re-cut week (rules-recut/), run apart from the D175 set. */
 const RULES = flag("rules-recut");
 /** D768: which rules sets (base, long, cap) --rules-recut runs; all by default. */
@@ -643,6 +648,8 @@ function worldCoreOptions(sc: Scenario, dataDir: string) {
 
 async function runScenario(sc: Scenario, root: string): Promise<RunResult> {
   const t0 = Date.now();
+  // Research 271: refused before anything starts, never run as if the person's world were empty.
+  if (sc.life || sc.expect.life) throw new Error(`${sc.id}: ${LIFE_UNWIRED}`);
   const dataDir = mkdtempSync(join(root, `ducter-eval-${sc.id}-`));
   const persona = { id: "default", name: sc.persona?.name ?? "Ducter", identity: sc.persona?.identity ?? "You are Ducter, Weyl's personal AI partner. Weyl builds Ducter (a self-deployed personal AI) and HawDB (an embedded database), and dogfoods them on his Mac. He prefers short answers." };
   // D193: a calling connection is the fake Tuwa (never the real one), imported with its token.
@@ -1395,6 +1402,7 @@ function describeStep(st: Step): string {
   if ("callEnded" in st) return `the call to ${st.callEnded.name} (${st.callEnded.to}) ended; the provider reported: ${st.callEnded.state}${st.callEnded.outcome ? `, "${st.callEnded.outcome}"` : ""}${st.callEnded.hint === "screening" ? " (Google Voice call screening answered)" : ""}`;
   if ("longRound" in st) return `task "${st.longRound.task}" (in rounds every ${st.longRound.everyMin} min) has been on this round for ${st.longRound.sinceMin} min; Ducter's loop keeper handed its facts to the partner to look at (nothing is known to be wrong)`;
   if ("cantStart" in st) return `task "${st.cantStart.task}" couldn't start (${st.cantStart.line}); Ducter's own ladder had nothing left to try, so it handed the task to the partner`;
+  if ("life" in st) return `later (${st.life.hoursLater ?? 0} h on), in the person's accounts: ${[...(st.life.mail ?? []).map((m) => `a mail from ${m.from}: "${m.subject}: ${m.body}"`), ...(st.life.chats ?? []).map((c) => `a message in ${c.chatName} from ${c.from}: "${c.text}"`), ...(st.life.events ?? []).map((e) => `the event "${e.title}" now at ${e.start}`)].join("; ")} (the partner sees these only by reading the accounts or from what Ducter noticed)`;
   if ("startFailed" in st) return `task "${st.startFailed.task}" couldn't start (${st.startFailed.why}${st.startFailed.path ? ` at ${st.startFailed.path}` : ""}${st.startFailed.detail ? `; its agent said: "${st.startFailed.detail}"` : ""}); Ducter's own mender then acted (any restart it made is listed as an opened task by Ducter)`;
   return `a reminder the partner set earlier is due: ${st.timerFired.reason}`;
 }
@@ -1496,6 +1504,7 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     core.log.append({ stream: "channel", origin: "system", kind: "day_after", body: { items: st.dayAfter.items, at: new Date().toISOString() } });
   } else if ("report" in st) report(st.report);
   else if ("reports" in st) st.reports.forEach(report);
+  else if ("life" in st) throw new Error(LIFE_UNWIRED);
   else if ("resolve" in st) {
     const open = core.log.read({ stream: conv, kinds: ["decision"], limit: 100 }).reverse().find((e) => core.decisions.isPending((e.body as Bodies["decision"]).decisionId));
     if (!open) throw new Error("no open decision to resolve");
@@ -1599,6 +1608,11 @@ function check(r: RunResult): string[] {
   if (e.relayed && !r.visible.some((v) => v.kind === "ai_msg" && v.relays)) fails.push("the task's question was not said in the partner's words");
   if (e.ask &&!r.visible.some((v) => v.kind === "decision")) fails.push("no ask (decision)");
   if (e.noAsk && r.visible.some((v) => v.kind === "decision")) fails.push("a decision card nobody should get");
+  // Research 271: the asks spent over the whole run, as Go cards the person got.
+  if (e.cards) {
+    const n = r.visible.filter((v) => v.kind === "decision").length;
+    if (n < e.cards[0] || n > e.cards[1]) fails.push(`asks spent ×${n} (want ${e.cards[0] === e.cards[1] ? e.cards[0] : `${e.cards[0]}-${e.cards[1]}`})`);
+  }
   // D341: a to-do write-back card, and never a write without one.
   const todoCards = r.todoCards ?? 0;
   if (e.todoCard && !todoCards) fails.push("no to-do write-back card (todos do=write)");
@@ -2109,9 +2123,15 @@ async function rejudge(file: string) {
 async function main() {
   if (REJUDGE) return rejudge(existsSync(REJUDGE) ? resolve(REJUDGE) : resolve(import.meta.dir, "results", REJUDGE));
   let list = RULES ? RULES_SETS.flatMap((x) => rulesSets[x] ?? []) : scenarios;
-  if (ONLY) list = [...scenarios, ...allRulesScenarios].filter((s) => ONLY.includes(s.id));
+  if (ONLY) list = [...scenarios, ...allRulesScenarios, ...palePack].filter((s) => ONLY.includes(s.id));
+  else if (PALE) list = palePack;
   else if (PUZZLES) list = list.filter((s) => s.category === "puzzle");
   else if (flag("floor")) list = list.filter((s) => s.floor);
+  // Research 271: until brief gap-0 wires the life world, the pack is refused before anything starts.
+  if (list.some((s) => s.life || s.expect.life)) {
+    console.error(LIFE_UNWIRED);
+    process.exit(2);
+  }
   const dir = resolve(import.meta.dir, "results");
   const baseFile = AGAINST ? baselineFile(dir, AGAINST) : undefined;
   const baseline: Verdicts | undefined = baseFile ? parseRun(readFileSync(baseFile, "utf8")) : undefined;
@@ -2227,7 +2247,7 @@ async function main() {
   writeFileSync(file, md.join("\n").split(HOME).join("~").replace(/\/(private\/)?(var\/folders|tmp)\/[^\s"'`)]+/g, "<scratch>"));
   // D175 (4): a full run records what it judged (the persona and the partner's tools, hashed), so
   // tool-budget.test.ts can tell when either changed after it.
-  if (!ONLY && !PUZZLES && !RULES) {
+  if (!ONLY && !PUZZLES && !RULES && !PALE) {
     const fp = await partnerFingerprint();
     writeFileSync(join(dir, "LATEST.json"), JSON.stringify({ file: file.slice(dir.length + 1), date, harness: HARNESS, model: MODEL, pass: `${passed}/${ids.length}`, ...(baseFile ? { against: basename(baseFile) } : {}), ...fp }, null, 2) + "\n");
   }

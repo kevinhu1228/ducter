@@ -4645,3 +4645,16 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **Codex tasks' web search for Reddit:** its default is a cached index; a routine run on Codex may miss the last days. Decide `web_search = "live"` for unattended runs. *Trigger:* a Reddit look on Codex that finds nothing the same look on Claude Code finds.
 - [x] **The X row names X**: built (D830).
 
+
+## Personal-agent jobs, after research/271 (the D-PENDING decisions of 2026-12-04)
+
+- [ ] **Wire the pack's world** (brief gap-0): a fake life connection (mail, chats, calendar, notes, contacts, files) in the partner eval, `life` steps, `expect.life` graded on state. *Trigger:* before any gap below is called done.
+- [ ] **Your own words are the Go** (brief gap-2): `core/src/own-words.ts`, the partner's `connection_call` claim, Done for you's `by: "words"` with the exact text; D175 eval. *Trigger:* now (wave A).
+- [ ] **What changed since I acted** (brief gap-1): `acted` facts and the cheapest-model check over them; the find kind 我替你做过的有变. *Trigger:* now (wave A).
+- [ ] **One event per fact; a correction for a stale send** (brief gap-3). *Trigger:* after gap-2 merges.
+- [ ] **Contacts, notes, folders as sources** (brief gap-4), contacts first. *Trigger:* after gap-2 merges.
+- [ ] **Run the pack** with the partner on Opus and tasks on Codex, under the subscription: `bun run eval:partner --pale --model opus`. *Trigger:* gap-0 merged and the author's go (不着急马上跑).
+- [ ] **A second-model check of "nothing beyond what they said"** for sends in the person's words (quote against text). *Trigger:* the pack shows the partner adding commitments or numbers.
+- [ ] **Learn from the person's edits to drafts** (D403's replies): a few scoped notes per edit, kept in Mem. *Trigger:* three edits of the same kind to drafted replies in a week.
+- [ ] **A heads-up to a relative** when a scam targets the person (scenario L20). *Trigger:* a real case.
+- [ ] **The outside benchmark** (research/270 option (c)): an adapter only once there is something to submit. *Trigger:* accepted tasks on its board, or an invitation to a run.
