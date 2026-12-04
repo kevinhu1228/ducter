@@ -7,6 +7,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { McpHub, ToolHandler } from "@ducter/protocol/src/internal.ts";
 import { CLAUDE_SWITCHES } from "@ducter/protocol/src/harness-facts.ts";
+import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
 import { actAs } from "./acting.ts";
 
 type Role = "partner" | "task";
@@ -22,6 +23,12 @@ export interface Ctx {
   taskId?: string;
   /** D312: another partner than the default (its own partner role), or the partner a task is for. */
   persona?: string;
+  /**
+   * D-PENDING (design/auto-as-code.md §4.1): set by the partner runner for the turn its calls run
+   * in: true when the person's own message (their own conversation or account) woke the turn. Facts
+   * only, never words (principle 21); absent for a task's call or a turn nobody's words opened.
+   */
+  personSaid?: boolean;
   /**
    * D778 (fencing): the task's session generation its token was minted for. It goes up each
    * time the task moves to another agent or computer; a session from before (absent = 0) is refused.
@@ -53,6 +60,11 @@ export interface CoreMcpHub extends McpHub {
   forPersona(persona: string): McpHub;
   /** D312: whose a task is (another partner's id; undefined for the default's). */
   setTaskPersona(fn: (taskId: string) => string | undefined): void;
+  /**
+   * D-PENDING: the partner runner says, per turn, whether the person's own message woke it; every
+   * partner-role call from that turn's session carries it (task calls and late calls carry nothing).
+   */
+  setTurnPersonSaid(persona: string, personSaid: boolean): void;
 }
 
 /**
@@ -137,8 +149,18 @@ export function createMcpHub(opts: { secret: string; port?: number; version?: st
     }
   };
 
+  // D-PENDING: this turn's author, per partner (the default partner's token carries no persona).
+  const turnSaid = new Map<string, boolean>();
+  const setTurnPersonSaid = (persona: string, personSaid: boolean) => {
+    turnSaid.set(persona || DEFAULT_PARTNER, personSaid);
+  };
+  const withTurn = (ctx: Ctx): Ctx => {
+    if (ctx.role !== "partner") return ctx;
+    const said = turnSaid.get(ctx.persona ?? DEFAULT_PARTNER);
+    return said === undefined ? ctx : { ...ctx, personSaid: said };
+  };
   const call = async (raw: Ctx, name: string, args: unknown) => {
-    const ctx = withPersona(raw);
+    const ctx = withTurn(withPersona(raw));
     const tool = toolsFor(ctx).get(name);
     if (!tool) throw new Error(`tool ${name} is not available to role ${ctx.role}`);
     checkArgs(name, schemaOf(tool), args ?? {});
@@ -212,6 +234,7 @@ export function createMcpHub(opts: { secret: string; port?: number; version?: st
     call,
     setTaskPersona: (fn) => void (taskPersona = fn),
     setTaskFence: (fn) => void (taskFence = fn),
+    setTurnPersonSaid,
     forPersona(persona) {
       return {
         register(role, name, description, inputSchema, handler) {

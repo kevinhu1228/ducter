@@ -35,8 +35,8 @@
  *   something read (a mail, a page, another agent), and a burst or two errors in a row stop it.
  * Never here: merging, paying, passwords and sign-ins, deleting, anything an untrusted source asked.
  */
-export type StandingAction = "pr_review" | "issue_comment" | "ci_rerun" | "pr_comment" | "branch_push" | "pr_open" | "connection_write";
-export const STANDING_ACTIONS: readonly StandingAction[] = ["pr_review", "issue_comment", "ci_rerun", "pr_comment", "branch_push", "pr_open", "connection_write"];
+export type StandingAction = "pr_review" | "issue_comment" | "ci_rerun" | "pr_comment" | "branch_push" | "pr_open" | "connection_write" | "auto_write";
+export const STANDING_ACTIONS: readonly StandingAction[] = ["pr_review", "issue_comment", "ci_rerun", "pr_comment", "branch_push", "pr_open", "connection_write", "auto_write"];
 /** D499: the steps a task's own ask can be answered under (pr_review goes through review_report). */
 export const TASK_STEP_ACTIONS: readonly StandingAction[] = ["ci_rerun", "pr_comment", "branch_push", "issue_comment", "pr_open"];
 /** D596: a kept go for one action that also covers another (opening the PR needs its branch pushed). */
@@ -51,6 +51,7 @@ export const STEP_WORDS: Record<StandingAction, string> = {
   branch_push: "pushing its own branch (never the base or a protected branch, never a delete or a merge)",
   pr_open: "once its work is verified, pushing its branch, opening its PR and handing the PR to the helper or person named (never a merge, never the base branch, never a force-push)",
   connection_write: "one write on one of the user's connections, in their own data only",
+  auto_write: "writing an Auto's status to its repository and opening the pull request that carries a change made in Ducter",
 };
 
 /**

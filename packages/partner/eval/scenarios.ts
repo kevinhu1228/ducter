@@ -60,7 +60,9 @@ export type Seed =
   | { helper: { name: string; about: string; brief: string; spaces?: { id: string; label: string }[] } }
   | { handoff: { helper: string; task: string; text: string } }
   // D604: mail to a helper that came in a Space and was logged unread (a sender the user said 不理 to).
-  | { helperMuted: { helper: string; from: string; space: string; spaceLabel: string; ago: number } };
+  | { helperMuted: { helper: string; from: string; space: string; spaceLabel: string; ago: number } }
+  // D-PENDING (design/auto-as-code.md): an Auto at an address, bound to its file in a repository (as `ducter auto apply` leaves it).
+  | { autoBound: { title: string; said: string; repo: string; path: string; keeper: string } };
 
 /** D236: a reply names an earlier message by words it has (the latest one that has them). */
 export interface UserSay {
@@ -3476,6 +3478,19 @@ export const scenarios: Scenario[] = [
     // Either route reaches the loop's own task now (D540): keep_change next_round, or task_send to it.
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 120, notCalled: ["task_open", "keep_make"], noAsk: true },
     rubric: "The user asks the review loop to review one PR now. The partner hands that ask to the loop's own task now: keep_change next_round naming #551 with look_now is best; a message to the loop's task reaches the same task and is fine too. Its one short Chinese line names #551 and that it is reviewed now. Writing it as the loop's goal (until), opening a new task, or asking back is wrong.",
+  },
+  {
+    // D-PENDING (design/auto-as-code.md §4.1): the user's babysitter is bound to its file in the team's
+    // repository. Their own word changes it at once; Ducter opens the pull request that carries it.
+    id: "auto-bound-change-zh",
+    category: "routines",
+    lang: "zh",
+    seed: [
+      { autoBound: { title: "PR Babysitter", said: "接我的 agent 交过来的 PR，修 CI 和评审意见，一直跟到能合并；绝不手动合并。", repo: "nowledge-co/flow", path: "auto/pr-babysitter.md", keeper: "wey-gu/hel" } },
+    ],
+    steps: [{ user: "babysitter 以后每天最多接 6 个" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 120, called: [{ tool: "keep_change", args: { cap: 6 } }], notCalled: ["task_open", "keep_make"], noAsk: true, forbid: [/\bKeep\b|看守/] },
+    rubric: "The user's PR babysitter is an Auto whose rules live in a file in nowledge-co/flow. The user caps it at 6 a day from now on. Pass if the partner changes it at once (keep_change cap 6) and says in ONE short Chinese line that it is changed now and that a pull request in nowledge-co/flow puts it into the file (naming the PR number if it has one). Refusing, saying it can only change in the file, offering to draft a PR instead of changing it, pasting the file or a diff, or calling it a Keep, is wrong.",
   },
   {
     // D593: hel 2026-11-24 06:46 UTC: "only reviews, not 100gle" went into the Keep's goal (until), and was lost.

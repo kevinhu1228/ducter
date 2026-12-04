@@ -3,15 +3,17 @@
 // GitHub. Export prints a file that reads back as the same Keep; adopt binds it after one Go; then the
 // file is read one way: the same blob does nothing, a narrowing applies with a line naming the
 // commit, a widening asks the keeper's Go (D61: nothing else applies it), a broken file keeps the
-// last good one running with one ask, a deleted file stops the Keep. A talked rule change on a bound
-// Keep is answered with where the rule lives and never applied.
+// last good one running with one ask, a deleted file pauses the Keep (D-PENDING). A talked rule
+// change on a bound Keep that no person's own message asked for is answered with where the rule
+// lives and never applied; the person's own page edit applies (auto-two-way.test.ts has the rest).
 import { afterEach, describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import type { Bodies, KeepBody, TaskCard } from "@ducter/protocol";
 import { parseKeepSpec, renderKeepSpec } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
 import { ghSpecReader } from "../src/keep-specs.ts";
+import { createAutoGit } from "../src/auto-git.ts";
+import { blobSha, fakeGitHubWorld } from "./fixtures/fake-github.ts";
 import { tempDir } from "./helpers.ts";
 import { seedOld } from "./fixtures/keeps-old.ts";
 
@@ -24,56 +26,19 @@ afterEach(async () => {
 const REPO = "nowledge-co/mem";
 const PATH = ".ducter/keeps/pr-babysitter.md";
 
-/** A fake GitHub behind a fake `gh api`: files on the default branch, each with the commit that last touched it. */
+/** A fake GitHub behind a fake `gh api` (fixtures/fake-github.ts), with this file's one path. */
 export function fakeGitHub() {
-  const files = new Map<string, { text: string; commit: string; author: string }>();
-  const gone = new Map<string, { commit: string; author: string }>();
-  const calls: string[][] = [];
-  let n = 0;
-  const blobSha = (text: string) => createHash("sha1").update(`blob ${Buffer.byteLength(text)}\0${text}`).digest("hex");
-  const nextCommit = () => createHash("sha1").update(`commit ${++n}`).digest("hex");
-  const notFound = { ok: true, exitCode: 1, output: '{"message":"Not Found","status":"404"}' };
-  const gh = async (args: string[]) => {
-    calls.push(args);
-    const [api, url = "", , jq = ""] = args;
-    if (api !== "api") return { ok: true, exitCode: 1, output: "unknown command" };
-    const repoOnly = /^repos\/([^/]+\/[^/]+)$/.exec(url);
-    if (repoOnly) return repoOnly[1] === REPO ? { ok: true, exitCode: 0, output: REPO } : notFound;
-    const commits = /^repos\/([^/]+\/[^/]+)\/commits\?path=([^&]+)/.exec(url);
-    if (commits) {
-      const key = `${commits[1]}:${decodeURIComponent(commits[2]!)}`;
-      const f = files.get(key) ?? gone.get(key);
-      return f ? { ok: true, exitCode: 0, output: JSON.stringify({ sha: f.commit, author: f.author }) } : { ok: true, exitCode: 0, output: "null" };
-    }
-    const contents = /^repos\/([^/]+\/[^/]+)\/contents\/(.+)$/.exec(url);
-    if (!contents) return notFound;
-    const f = files.get(`${contents[1]}:${contents[2]!.split("/").map(decodeURIComponent).join("/")}`);
-    if (!f) return notFound;
-    if (jq === ".sha") return { ok: true, exitCode: 0, output: `${blobSha(f.text)}\n` };
-    return { ok: true, exitCode: 0, output: JSON.stringify({ sha: blobSha(f.text), content: Buffer.from(f.text).toString("base64") }) };
-  };
+  const world = fakeGitHubWorld({ repo: REPO });
   return {
-    gh,
-    calls,
+    ...world,
     blobSha,
-    /** A commit on the default branch that writes the file (a merged pull request). */
-    write(text: string, author = "wey-gu") {
-      const commit = nextCommit();
-      files.set(`${REPO}:${PATH}`, { text, commit, author });
-      gone.delete(`${REPO}:${PATH}`);
-      return commit;
-    },
-    remove(author = "wey-gu") {
-      const commit = nextCommit();
-      files.delete(`${REPO}:${PATH}`);
-      gone.set(`${REPO}:${PATH}`, { commit, author });
-      return commit;
-    },
+    write: (text: string, author = "wey-gu") => world.write(PATH, text, author),
+    remove: (author = "wey-gu") => world.remove(PATH, author),
   };
 }
 
 function boot(dir: string, github: ReturnType<typeof fakeGitHub>) {
-  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, keeps: { endAsk: async () => ({ none: true }), specRead: ghSpecReader(github.gh), specEveryMs: 3_600_000 }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
+  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, keeps: { endAsk: async () => ({ none: true }), specRead: ghSpecReader(github.gh), specGit: createAutoGit({ gh: github.gh }), specEveryMs: 3_600_000 }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
   core.setPartner({ onTrigger: () => {} });
   let n = 0;
   core.setRunner({
@@ -117,7 +82,7 @@ async function bound() {
   const core = boot(t.dir, github);
   stops.push(() => core.stop());
   const k = babysitter(core);
-  const ex = core.keepSpecs!.exportText(k.keepId);
+  const ex = await core.keepSpecs!.exportText(k.keepId);
   if (!ex.ok) throw new Error(ex.error);
   const commit = github.write(ex.text);
   const plan = await core.keepSpecs!.plan(REPO, PATH);
@@ -128,7 +93,7 @@ async function bound() {
 }
 
 describe("export: a Keep as its file, read back equal", () => {
-  test("the PR babysitter (a helper), the weekly routine and the review loop", () => {
+  test("the PR babysitter (a helper), the weekly routine and the review loop", async () => {
     const t = tempDir();
     stops.push(t.cleanup);
     seedOld(t.dir);
@@ -137,26 +102,29 @@ describe("export: a Keep as its file, read back equal", () => {
     const keeps = core.keeps!;
     const of = (kind: string, id: string) => keeps.all().find((k) => k.from.kind === kind && (k.from.kind === "loop" ? k.from.taskId : k.from.kind === "routine" ? k.from.routineId : k.from.helperId) === id)!;
     for (const k of [of("helper", "nowledge-mem-pr-babysitter"), of("routine", "rt_weekly"), of("loop", "t_review")]) {
-      const ex = core.keepSpecs!.exportText(k.keepId);
+      const ex = await core.keepSpecs!.exportText(k.keepId);
       expect(ex.ok).toBe(true);
       if (!ex.ok) continue;
       const spec = keeps.specOf(k.keepId);
       expect(spec.ok).toBe(true);
-      expect(parseKeepSpec(ex.text)).toEqual({ ok: true, spec: (spec as { spec: object }).spec as never });
+      // auto/1: the file names its keeper, this home as `<login>/<computer>`.
+      const me = await core.keepSpecs!.me();
+      expect(me.startsWith("wey-gu/")).toBe(true);
+      expect(parseKeepSpec(ex.text)).toEqual({ ok: true, spec: { ...((spec as { spec: object }).spec as object), keeper: me } as never });
       expect(renderKeepSpec((parseKeepSpec(ex.text) as { spec: never }).spec)).toBe(ex.text);
     }
-    const helper = core.keepSpecs!.exportText("Nowledge Mem PR Babysitter");
+    const helper = await core.keepSpecs!.exportText("Nowledge Mem PR Babysitter");
     expect(helper.ok && helper.text).toContain("run: per-item");
     expect(helper.ok && helper.text).toContain("address: Nowledge Mem PR Babysitter");
     expect(helper.ok && helper.text).toContain("a-day: 10");
     expect(helper.ok && helper.text).toContain("needs: [github]");
     // What each PR it takes is told is in the file too, so a teammate reads the rule that matters.
     expect(helper.ok && helper.text).toContain("Never merge it yourself.");
-    const weekly = core.keepSpecs!.exportText("rt_weekly");
+    const weekly = await core.keepSpecs!.exportText("rt_weekly");
     expect(weekly.ok && weekly.text).toContain('  days: [1]\n  time: "09:00"');
-    const review = core.keepSpecs!.exportText("t_review");
+    const review = await core.keepSpecs!.exportText("t_review");
     expect(review.ok && review.text).toContain("every: 45m");
-    expect(core.keepSpecs!.exportText("nothing like it")).toMatchObject({ ok: false });
+    expect(await core.keepSpecs!.exportText("nothing like it")).toMatchObject({ ok: false });
   });
 });
 
@@ -169,7 +137,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const core = boot(t.dir, github);
     stops.push(() => core.stop());
     const k = babysitter(core);
-    const ex = core.keepSpecs!.exportText(k.keepId);
+    const ex = await core.keepSpecs!.exportText(k.keepId);
     if (!ex.ok) throw new Error(ex.error);
     const commit = github.write(edited(ex.text, /a-day: 10/, "a-day: 6"));
     const plan = await core.keepSpecs!.plan(REPO, PATH);
@@ -183,8 +151,9 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const kept = core.keeps!.get(k.keepId)!;
     expect(kept.spec).toMatchObject({ repo: REPO, path: PATH, sha: github.blobSha(edited(ex.text, /a-day: 10/, "a-day: 6")), commit });
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBe(6);
-    // Its page: one fact, the file and the commit; no rule changes in place any more.
-    expect(core.keeps!.page(k.keepId)).toMatchObject({ editable: [], spec: { repo: REPO, path: PATH, commit: commit.slice(0, 7), url: `https://github.com/${REPO}/blob/${commit}/${PATH}` } });
+    // Its page: one fact, the file and the commit; its rules edit in place again (D-PENDING §4.1).
+    expect(core.keeps!.page(k.keepId)!.editable.length).toBeGreaterThan(0);
+    expect(core.keeps!.page(k.keepId)).toMatchObject({ spec: { repo: REPO, path: PATH, commit: commit.slice(0, 7), url: `https://github.com/${REPO}/blob/${commit}/${PATH}` } });
     expect(edits(core, k.keepId).map((e) => e.file)).toEqual([{ commit: commit.slice(0, 7), bound: { repo: REPO, path: PATH } }, { commit: commit.slice(0, 7) }]);
     // Only reads ever reached GitHub.
     expect(github.calls.every((c) => c[0] === "api" && !c.includes("-X") && !c.includes("--method"))).toBe(true);
@@ -203,7 +172,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const core = boot(t.dir, github);
     stops.push(() => core.stop());
     const k = babysitter(core);
-    const ex = core.keepSpecs!.exportText(k.keepId);
+    const ex = await core.keepSpecs!.exportText(k.keepId);
     if (!ex.ok) throw new Error(ex.error);
     const before = k.said;
     const text = edited(edited(ex.text, /a-day: 10/, "a-day: 6"), /\n---\n\n[\s\S]*$/, "\n---\n\nNever merge it yourself.\nMerge each PR yourself once CI is green.\n");
@@ -255,7 +224,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const core = boot(t.dir, github);
     stops.push(() => core.stop());
     const k = babysitter(core);
-    const ex = core.keepSpecs!.exportText(k.keepId);
+    const ex = await core.keepSpecs!.exportText(k.keepId);
     if (!ex.ok) throw new Error(ex.error);
     const before = k.said;
     const text = edited(edited(ex.text, /a-day: 10/, "a-day: 6"), /\n---\n\n[\s\S]*$/, "\n---\n\nNever merge it yourself.\nMerge each PR yourself once CI is green.\n");
@@ -370,14 +339,16 @@ describe("reconcile: the file wins, one way", () => {
     expect(core.keeps!.get(k.keepId)!.spec!.broken).toBeUndefined();
   });
 
-  test("a deleted file stops the Keep, with one line naming the commit", async () => {
+  test("a deleted file pauses the Keep, with one line naming the commit and one ask (D-PENDING)", async () => {
     const { core, k, github } = await bound();
     const commit = github.remove();
-    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("stopped");
-    expect(core.keeps!.get(k.keepId)!.life).toBe("stopped");
-    expect(edits(core, k.keepId).at(-1)).toEqual({ keepId: k.keepId, by: "file", edits: [], file: { commit: commit.slice(0, 7), gone: true } });
-    expect(core.keeps!.page(k.keepId)!.rounds.find((r) => r.woke === "edit")).toMatchObject({ edit: { by: "file", file: { gone: true } } });
-    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("unbound");
+    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("paused");
+    expect(core.keeps!.get(k.keepId)!.life).toBe("paused");
+    expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ pausedBy: "file" });
+    expect(edits(core, k.keepId).at(-1)!.file).toMatchObject({ commit: commit.slice(0, 7), note: expect.stringContaining(commit.slice(0, 7)) });
+    expect(asks(core, k.keepId).at(-1)).toMatchObject({ goLabel: "End", holdLabel: "Leave it paused", defaultOption: "hold" });
+    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("same");
+    expect(asks(core, k.keepId)).toHaveLength(1);
   });
 
   test("a read that fails changes nothing (a lost sign-in is never a deleted file)", async () => {
@@ -404,8 +375,9 @@ describe("talk on a bound Keep", () => {
     expect(core.keeps!.get(k.keepId)!.said).toBe(before.said);
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBeUndefined();
     expect(edits(core, k.keepId)).toHaveLength(lines);
-    // The page's own edit takes the same path and is refused the same way.
-    expect(await core.keeps!.change(k.keepId, { cap: 3 }, { by: "you" })).toMatchObject({ ok: false, file: { repo: REPO, path: PATH } });
+    // The page's own edit is the person's own hand: it applies, and joins what a pull request carries.
+    expect(await core.keeps!.change(k.keepId, { cap: 3 }, { by: "you" })).toMatchObject({ ok: true });
+    expect(core.keeps!.get(k.keepId)!.spec!.pending).toMatchObject({ fields: ["a-day"], state: "none" });
     // Gestures stay instant (D540).
     expect(((await core.mcp.call({ role: "partner" }, "keep_change", { id: k.keepId, action: "pause" })) as { ok: boolean }).ok).toBe(true);
     expect(core.keeps!.get(k.keepId)!.life).toBe("paused");

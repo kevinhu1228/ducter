@@ -606,6 +606,22 @@ export function doneWords(question: string): string {
   return question.trim().replace(/[?？]+$/u, "").replace(/(吗|么|嘛)$/u, "").trim();
 }
 
+/**
+ * D-PENDING (design/auto-as-code.md §4.1): the person's own words opened this turn. A channel
+ * message in their own conversation (a paired client's, or their own chat-app account's), never
+ * forwarded, shared in, written in someone else's thread, or passed on by another partner; never a
+ * Bridge message, a hand-off or a task report. A fact about the trigger, never the words.
+ */
+export function personSaidOf(t: Pick<TurnState, "triggers"> | null): boolean {
+  if (!t) return false;
+  return t.triggers.some((e) => {
+    if (e.kind !== "user_msg" || e.origin !== "user") return false;
+    if (e.stream !== "channel" && !e.stream.startsWith("channel:")) return false;
+    const b = e.body as Bodies["user_msg"];
+    return !b.forwarded && !b.shared && !b.thread && !b.passed;
+  });
+}
+
 export function ownTurn(t: Pick<TurnState, "triggers" | "readOutside"> | null): boolean {
   if (!t || t.readOutside || !t.triggers.length) return false;
   let said = false;
@@ -2626,6 +2642,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const results = batch.filter((e) => e.kind === "report" && (e.body as Bodies["report"]).state === "done").length;
     if (core.noticedSources) core.noticedSources.links = core.noticedSources.whys = undefined; // D388: only a noticed call of this turn counts
     turn = { triggers: batch, subject: subjectOf(batch), userTexts, checked: new Set(), replyTo, pending: null, unboundAck: null, opensSeen: 0, opensHandled: 0, lang, quiet, internal, results, recalls: 0, noted: [], early: [] };
+    // D-PENDING: the hub stamps every partner call of this turn with who woke it (the person's own
+    // message or not), so a rule change on a bound Auto knows it is the keeper's own word.
+    (core.mcp as typeof core.mcp & { setTurnPersonSaid?: (persona: string, said: boolean) => void }).setTurnPersonSaid?.(core.persona.id, personSaidOf(turn));
     const day = [...batch].reverse().find((e) => e.kind === "day_after");
     if (day) turn.dayAfter = { items: (day.body as Bodies["day_after"]).items };
     // D830: the newest report in the turn that picked places for the person: its picks go under
@@ -2762,6 +2781,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       for (const e of turn?.early ?? []) if (!e.used) e.brief.reject(new Error("task_open never arrived"));
       flushFailedOpens(turn);
       endWaiting();
+      (core.mcp as typeof core.mcp & { setTurnPersonSaid?: (persona: string, said: boolean) => void }).setTurnPersonSaid?.(core.persona.id, false);
       turn = null;
       inflight = undefined;
       lastActivity = now();
@@ -3666,7 +3686,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "keep_make",
-      "Ducter looks after something from now on, once: a time (\"每天早上 8 点看一次票价\", \"每周一 9 点给我周报\") or an address their other agents hand one kind of work to (a helper: issues, mail, PRs; a \"loop agent\" in Bridge). On at once: rounds only read and draft, anything outward still waits for their Go. title (short, their language; an address's name), said (their words, verbatim), brief (what each round does, self-contained), at or address, until (the goal that ends it, their words), speaks (when it speaks, their words). pr: owner/repo#n when it is about one PR or issue (one already on it is returned). Then one short line, 好，我来照看：… / Done, I'll look after it: …; its card shows the rest.",
+      "Ducter looks after something from now on, once: a time (\"每天早上 8 点看一次票价\", \"每周一 9 点给我周报\") or an address their other agents hand one kind of work to (a helper: issues, mail, PRs; a \"loop agent\" in Bridge). The user sees it under Auto. On at once: rounds only read and draft, anything outward still waits for their Go. title (short, their language; an address's name), said (their words, verbatim), brief (what each round does, self-contained), at or address, until (the goal that ends it, their words), speaks (when it speaks, their words). pr: owner/repo#n when it is about one PR or issue (one already on it is returned). Then one short line, 好，我来照看：… / Done, I'll look after it: …; its card shows the rest.",
       {
         type: "object",
         properties: {
