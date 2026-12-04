@@ -213,20 +213,38 @@ again.
   **正在打开… / Opening…**; a refusal is one line (`file.link.{missing,outside,too_big,offline,
   unsupported}`), Retry for offline and failed; Esc or × goes back. The Mac with the Ducter on
   this Mac opens a link to a file here as before (`file://`, `onThisMachine`).
-- **The viewer:** a tap grows the picture out of its tile, clipped to the tile's own crop and
-  round corners so it is one continuous picture (the tile stays empty while it flies; a fade under
-  reduced motion), onto the theme's paper; the tile's rendition shows under the full picture while
-  it loads. The pictures sit on a strip: a swipe shows the next one peeking in and lets go into it
-  (an end gives a little); ←/→, the side buttons on a wide screen (**上一张 / Previous picture**,
-  **下一张 / Next picture**) and a sideways two-finger swipe slide too. Pinch, ⌘/Ctrl and the
-  wheel zoom where the fingers or the pointer are (up to 5×); a zoomed picture pans, lets go with
-  its speed and comes back inside its edges; a double tap zooms where it was tapped. Swipe down or
-  Esc shrinks it back into its tile. Bottom bar: **保存 / Save** (the share sheet on a phone),
-  **分享 / Share** where the device can, **拷贝 / Copy**, and **来自「{task}」/ From {task}** to
-  the task that made it. The Mac: Space opens and closes, ←/→ (the next picture comes in from that
-  side), Esc, ⌘C copies, a pinch, ⌘ and the wheel or a mouse wheel zoom at the pointer, a
-  two-finger scroll pans or steps, a double click zooms, drag out to Finder; it grows from the
-  tile and shrinks back into it.
+- **The viewer (D206, D286, D842):** a tap grows the picture out of its tile, clipped to the
+  tile's own crop and round corners so it is one continuous picture (the tile stays empty while it
+  flies; a fade under reduced motion), onto the theme's paper; the tile's rendition shows under the
+  full picture while it loads. The pictures sit on a strip: a swipe shows the next one peeking in
+  and lets go into it (an end gives a little); ←/→, the side buttons on a wide screen
+  (**上一张 / Previous picture**, **下一张 / Next picture**) and a sideways two-finger swipe slide
+  too. Pinch, ⌘/Ctrl and the wheel zoom where the fingers or the pointer are (up to max(5×, 2× the
+  actual size)); a zoomed picture pans, lets go with its speed and comes back inside its edges; a
+  double tap zooms where it was tapped; zoomed, it stays inside its stage, never under the top
+  or foot bar. The tools (D842) are one small clay pill (the surface, its ledge and drop, ink on
+  it, in every state and both themes) over the foot of the picture, built only from the shared
+  controls, the level at one width so the pill never jumps: **缩小 / Zoom out** (-), the level (**适合窗口 /
+  Fit** at the fit, else the share of actual pixels, **100%** at actual size; a tap toggles Fit and
+  Actual size, its tooltip says which it will do, with the key), **放大 / Zoom in** (+), and
+  **旋转 / Rotate** (R, a quarter turn, view only, back to 0° when the picture is left, and every
+  turn fits again). With a pointer the pill shows on open and on pointer move and fades after
+  about two seconds idle (never while the pointer is on it or while zooming); on touch a tap on
+  the picture shows or hides the pill and the foot bar together. Actual size is one picture pixel
+  to one device pixel, so a screenshot reads crisp. The cursor is `grab` whenever the picture is
+  larger than the view and `grabbing` while dragging; at the fit it is the normal cursor with a
+  zoom-in hint. While zoomed, on a wide screen (≥ 700 px) or the Mac, a navigator sits in a
+  corner: a small framed card (the clay radius, its own hairline and drop) holding the whole
+  picture, the visible part outlined in the accent, dragged or clicked to move there. Rotate is a
+  drawn clockwise arrow, the same shape on every platform.
+  Zoom from the buttons and the keys centres on the view and glides (instant under reduced
+  motion). Swipe down or Esc shrinks it back into its tile. Bottom bar:
+  **保存 / Save** (the share sheet on a phone), **分享 / Share** where the device can,
+  **拷贝 / Copy**, and **来自「{task}」/ From {task}** to the task that made it. The Mac: Space
+  opens and closes, ←/→ (the next picture comes in from that side), the arrows pan while zoomed,
+  Esc, ⌘C copies, a pinch, ⌘ and the wheel or a mouse wheel zoom at the pointer, a two-finger
+  scroll pans or steps, a double click zooms, drag out to Finder; it grows from the tile and
+  shrinks back into it.
 - **A file card (D286)** is drawn as the thing it is. Its badge is a little page whose band is
   the family's colour and says the extension (PDF, TS, DOCX, ZIP, M4A, MP4), the family's mark on
   it (`fileFamily`, `fileBadge`: pdf, code, text, doc, sheet, slides, archive, audio, video,

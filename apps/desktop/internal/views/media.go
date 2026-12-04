@@ -102,6 +102,9 @@ type mediaState struct {
 	// filled stands in for this Mac's local prefs (D567: the kinds read
 	// filling the window) when there are none (tests).
 	filled map[string]bool
+	// pixelRatio is the window's backing scale, read while painting (D842: actual size is one
+	// picture pixel to one device pixel).
+	pixelRatio float32
 	// D578 (fileonmac.go): where files are on this Mac when there are no
 	// local prefs (tests), the last look at each, and the copies fetched
 	// for a drag out.
@@ -1043,7 +1046,6 @@ type viewerState struct {
 	open  bool
 	items []protocol.MediaRef
 	i     int
-	zoom  bool
 	// D286: the tile it grew out of (once), the way it last stepped (the
 	// next picture slides in from that side), when it started closing (it
 	// shrinks back into its tile), and the zoom and pan of the picture.
@@ -1053,6 +1055,23 @@ type viewerState struct {
 	scale   float32
 	panX    float32
 	panY    float32
+	// D842: the quarter turn, the box and the picture's own size last frame (the tools zoom
+	// around the view's centre and the navigator maps a tap), the actual size and its limits, and
+	// the toolbar's calm.
+	rot         float32
+	box         ui.Rect
+	bboxW       float32
+	bboxH       float32
+	actualScale float32
+	minZoom     float32
+	maxZoom     float32
+	tools       bool
+	activeAt    time.Time
+	hold        bool
+	dragging    bool
+	navDrag     bool
+	lastX       float32
+	lastY       float32
 }
 
 // mediaOf is every picture of a scope, in order: "conv" or "task:<id>".
@@ -1120,7 +1139,7 @@ func (a *App) OpenViewer(scope, id string) {
 	if len(items) == 0 {
 		return
 	}
-	a.med().viewer = &viewerState{open: true, items: items, i: i}
+	a.med().viewer = &viewerState{open: true, items: items, i: i, tools: true, activeAt: a.Now(), minZoom: 1, maxZoom: 5}
 }
 
 // viewerStep moves through the pictures (no wrap).
@@ -1130,8 +1149,8 @@ func (v *viewerState) step(d int) {
 		v.dir = d
 	}
 	v.i = n
-	v.zoom = false
 	v.scale, v.panX, v.panY = 1, 0, 0
+	v.rot = 0
 }
 
 // viewer is the picture over the dimmed page, fitted; its bar: where it
@@ -1167,17 +1186,70 @@ func (a *App) viewer(c *ui.Context) {
 			bp = ui.Pose{Fade: 1}
 		}
 		back.AnimatePose(bp, t.Snappy)
+		now := a.Now()
+		if v.activeAt.IsZero() {
+			v.activeAt = now
+		}
+		if v.tools && !v.hold && now.Sub(v.activeAt) > 2*time.Second {
+			v.tools = false
+		}
 		switch {
 		case c.Shortcut(0, ui.KeyLeft):
-			v.step(-1)
+			if v.scale > 1.001 {
+				v.panX += 72
+				v.clampPan()
+				v.touch(now)
+			} else {
+				v.step(-1)
+			}
 		case c.Shortcut(0, ui.KeyRight):
-			v.step(1)
+			if v.scale > 1.001 {
+				v.panX -= 72
+				v.clampPan()
+				v.touch(now)
+			} else {
+				v.step(1)
+			}
+		case c.Shortcut(0, ui.KeyUp) && v.scale > 1.001:
+			v.panY += 72
+			v.clampPan()
+			v.touch(now)
+		case c.Shortcut(0, ui.KeyDown) && v.scale > 1.001:
+			v.panY -= 72
+			v.clampPan()
+			v.touch(now)
 		case c.Shortcut(0, ui.KeySpace):
 			a.closeViewer(c, v)
 		case c.Shortcut(ui.Cmd, ui.KeyC):
 			a.copyPicture(c, ref)
+		// D842: + / =, -, 0, 1 and R.
+		case c.Shortcut(0, ui.KeyEqual), c.Shortcut(ui.Shift, ui.KeyEqual):
+			a.viewerZoomBy(v, 1.5, now)
+		case c.Shortcut(0, ui.KeyMinus):
+			a.viewerZoomBy(v, 1/1.5, now)
+		case c.Shortcut(0, ui.Key0):
+			v.scale, v.panX, v.panY = 1, 0, 0
+			v.touch(now)
+		case c.Shortcut(0, ui.Key1):
+			v.scale, v.panX, v.panY = v.actualScale, 0, 0
+			v.touch(now)
+		case c.Shortcut(0, ui.KeyR):
+			v.rot = float32((int(v.rot) + 90) % 360)
+			v.scale, v.panX, v.panY = 1, 0, 0
+			v.touch(now)
+		}
+		if v.tools {
+			c.After(500 * time.Millisecond)
 		}
 		ui.Column(c.Key("viewer")).Fill().Children(func() {
+			// D842: actual size is one picture pixel to one device pixel. The backing scale is
+			// read while painting, so the next frame shows it at its own pixels.
+			ui.Box(c).Size(1, 1).AccessHidden(true).IgnoreInput(true).Draw(func(p *ui.Painter, _ ui.Rect) {
+				if m.pixelRatio != p.Scale() {
+					m.pixelRatio = p.Scale()
+					c.Invalidate()
+				}
+			})
 			// Top: the count, then Close.
 			// The window's own bar: the count clear of the traffic lights (a full-window sheet keeps their room).
 			bl, br := chromeInset(c)
@@ -1195,8 +1267,26 @@ func (a *App) viewer(c *ui.Context) {
 			// The picture, fitted (a double-click shows it at its own size).
 			ui.Row(c.Key("v-stage")).Grow(1).MinHeight(0).Padding(t.S2, t.S5).AlignItems(ui.Center).Gap(t.S3).Children(func() {
 				a.viewerArrow(c, v, -1)
-				ui.Box(c.Key("v-pic")).Grow(1).MinWidth(0).Fill().Children(func() { a.viewerPicture(c, v, ref) })
+				a.viewerStage(c, v, ref)
 				a.viewerArrow(c, v, 1)
+			})
+			// D842: the tools, one small clay pill of the shared controls above the foot bar: the
+			// surface with its ledge and drop, ink on it, in every state and both themes (the web's
+			// .v-tools).
+			toolsRow := ui.Row(c.Key("v-tools-row")).Justify(ui.Center).AlignItems(ui.Center).Height(t.ControlMD + t.S2 + 2)
+			toolsRow.Children(func() {
+				tools := ui.Row(c.Key("v-tools")).Gap(2).AlignItems(ui.Center).Padding(t.S1).
+					Radius(t.Pill).Background(t.Surface).Shadow(0, 3, 0, 0, t.Line).
+					Shadow(0, t.DropPressed.Y, t.DropPressed.Blur, 0, t.DropPressed.Color).
+					Role(ui.RoleToolbar).Label(a.L.T("media.tools"))
+				tools.IgnoreInput(!v.tools).AccessHidden(!v.tools)
+				fade := float32(0)
+				if !v.tools {
+					fade = 1
+				}
+				tools.AnimatePose(ui.Pose{Fade: fade}, t.Snappy)
+				tools.Children(func() { a.viewerTools(c, v, now) })
+				v.hold = tools.Hovered() || toolsRow.Hovered()
 			})
 			// Bottom: where it came from, Copy, Save.
 			ui.Row(c).Padding(t.S3, t.S5, t.S5, t.S5).Gap(t.S3).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
@@ -1248,6 +1338,126 @@ func (a *App) closeViewer(c *ui.Context, v *viewerState) {
 	c.Invalidate()
 }
 
+// touch wakes the toolbar and starts its idle count again (D842).
+func (v *viewerState) touch(now time.Time) {
+	v.activeAt = now
+	v.tools = true
+}
+
+// clampPan keeps a zoomed picture's edges outside the view's.
+func (v *viewerState) clampPan() {
+	if v.box.W <= 0 {
+		return
+	}
+	bx := max(0, (v.bboxW*v.scale-v.box.W)/2)
+	by := max(0, (v.bboxH*v.scale-v.box.H)/2)
+	v.panX = max(-bx, min(bx, v.panX))
+	v.panY = max(-by, min(by, v.panY))
+}
+
+// zoomTo sets the scale keeping the point (x, y) of the picture's own box in place (D842).
+func (v *viewerState) zoomTo(s, x, y float32) {
+	s = max(v.minZoom, min(v.maxZoom, s))
+	switch {
+	case s <= v.minZoom+0.001:
+		v.scale, v.panX, v.panY = v.minZoom, 0, 0
+	case s <= 1.001:
+		v.scale, v.panX, v.panY = s, 0, 0
+	default:
+		cx, cy := x-v.box.W/2, y-v.box.H/2
+		k := s / v.scale
+		v.panX, v.panY = cx-(cx-v.panX)*k, cy-(cy-v.panY)*k
+		v.scale = s
+		v.clampPan()
+	}
+}
+
+// viewerZoomBy zooms from the buttons or the keys, around the view's centre (D842).
+func (a *App) viewerZoomBy(v *viewerState, factor float32, now time.Time) {
+	v.zoomTo(v.scale*factor, v.box.W/2, v.box.H/2)
+	v.touch(now)
+}
+
+// viewerTools is the toolbar: Zoom out, the level (Fit ↔ Actual size), Zoom in, Rotate.
+func (a *App) viewerTools(c *ui.Context, v *viewerState, now time.Time) {
+	t := a.T
+	atFit := v.scale < 1.001
+	if a.iconButtonTip(c, "v-out", a.L.T("media.zoomOut"), a.L.T("media.zoomOut.key"), t.ControlSM, btnText, drawZoomMinus) {
+		if v.scale > v.minZoom+0.001 {
+			a.viewerZoomBy(v, 1/1.5, now)
+		}
+	}
+	level, about := a.L.T("media.fit"), a.L.T("media.actual.key")
+	if !atFit {
+		level = fmt.Sprintf("%d%%", int(math.Round(float64(v.scale/max(0.0001, v.actualScale))*100)))
+		about = a.L.T("media.fit.key")
+	}
+	// The level keeps one width, so the pill never jumps between 适合窗口 / Fit and 471%.
+	ui.Row(c.Key("v-level-box")).Width(t.S7+t.S5).Justify(ui.Center).AlignItems(ui.Center).Shrink(0).Children(func() {
+		if a.quietButton(c, "v-level", level, about, true, 0) {
+			if atFit {
+				v.scale, v.panX, v.panY = v.actualScale, 0, 0
+			} else {
+				v.scale, v.panX, v.panY = 1, 0, 0
+			}
+			v.touch(now)
+		}
+	})
+	if a.iconButtonTip(c, "v-in", a.L.T("media.zoomIn"), a.L.T("media.zoomIn.key"), t.ControlSM, btnText, drawZoomPlus) {
+		a.viewerZoomBy(v, 1.5, now)
+	}
+	ui.Box(c).Size(1, t.S4).Margin(0, 3).Background(t.Line).AccessHidden(true)
+	if a.iconButtonTip(c, "v-rot", a.L.T("media.rotate"), a.L.T("media.rotate.key"), t.ControlSM, btnText, drawRotate) {
+		v.rot = float32((int(v.rot) + 90) % 360)
+		v.scale, v.panX, v.panY = 1, 0, 0
+		v.touch(now)
+	}
+}
+
+// drawZoomMinus and drawZoomPlus are the tools' drawn marks.
+func drawZoomMinus(fg ui.Color) func(p *ui.Painter, r ui.Rect) {
+	return func(p *ui.Painter, r ui.Rect) {
+		var m ui.Path
+		m.MoveTo(r.X+r.W/2-5, r.Y+r.H/2).LineTo(r.X+r.W/2+5, r.Y+r.H/2)
+		p.StrokePath(&m, 2, fg)
+	}
+}
+
+func drawZoomPlus(fg ui.Color) func(p *ui.Painter, r ui.Rect) {
+	return func(p *ui.Painter, r ui.Rect) {
+		var m ui.Path
+		m.MoveTo(r.X+r.W/2-5, r.Y+r.H/2).LineTo(r.X+r.W/2+5, r.Y+r.H/2)
+		m.MoveTo(r.X+r.W/2, r.Y+r.H/2-5).LineTo(r.X+r.W/2, r.Y+r.H/2+5)
+		p.StrokePath(&m, 2, fg)
+	}
+}
+
+// drawRotate is a quarter turn clockwise: a circle open at three o'clock, the arrow at its upper
+// end turning right. The web's RotateMark, point for point (its 20-unit box drawn at 18).
+func drawRotate(fg ui.Color) func(p *ui.Painter, r ui.Rect) {
+	return func(p *ui.Painter, r ui.Rect) {
+		u := float32(0.9)
+		cx, cy := r.X+r.W/2, r.Y+r.H/2
+		ox, oy, rad := cx, cy+0.5*u, 6*u
+		// From just below three o'clock round the bottom, left and top to just above it.
+		const from, to = 14.0, 338.0
+		var arc ui.Path
+		for i := 0; i <= 40; i++ {
+			d := (from + (to-from)*float64(i)/40) * math.Pi / 180
+			x, y := ox+rad*float32(math.Cos(d)), oy+rad*float32(math.Sin(d))
+			if i == 0 {
+				arc.MoveTo(x, y)
+			} else {
+				arc.LineTo(x, y)
+			}
+		}
+		p.StrokePath(&arc, 1.8, fg)
+		var head ui.Path
+		head.MoveTo(cx+6.2*u, cy-5.6*u).LineTo(cx+6.2*u, cy-1.4*u).LineTo(cx+2*u, cy-1.4*u)
+		p.StrokePath(&head, 1.8, fg)
+	}
+}
+
 func (a *App) viewerButton(c *ui.Context, label string) bool {
 	t := a.T
 	b := uiText(c.Key("vb:"+label), label).FontSize(t.SM).FontWeight(700).TextColor(t.LightboxInk).Padding(t.S2, t.S3).
@@ -1292,9 +1502,21 @@ func drawPicChevron(col ui.Color, d int) func(p *ui.Painter, r ui.Rect) {
 	}
 }
 
+// viewerStage is the box the picture and its navigator sit in.
+func (a *App) viewerStage(c *ui.Context, v *viewerState, ref protocol.MediaRef) {
+	box := ui.Box(c.Key("v-pic")).Grow(1).MinWidth(0).Fill()
+	// Zoomed, the picture stays inside its stage: never under the bar at the top, the tools or the
+	// foot bar's words (while it flies back to its tile on close it goes free again).
+	if v.scale > 1.001 && v.closing.IsZero() {
+		box.Clip()
+	}
+	box.Children(func() { a.viewerPicture(c, v, ref, box.Bounds()) })
+}
+
 // viewerPicture is the picture itself: the full one when it is here, the
-// tile (then the preview) while it comes; it drags out to Finder.
-func (a *App) viewerPicture(c *ui.Context, v *viewerState, ref protocol.MediaRef) {
+// tile (then the preview) while it comes; it drags out to Finder. D842:
+// sized at its own shape for the quarter turn, at actual size or the fit.
+func (a *App) viewerPicture(c *ui.Context, v *viewerState, ref protocol.MediaRef, box ui.Rect) {
 	full := a.picture(ref.Path())
 	bmp := full.bmp
 	if bmp == nil {
@@ -1307,15 +1529,30 @@ func (a *App) viewerPicture(c *ui.Context, v *viewerState, ref protocol.MediaRef
 	if bmp == nil {
 		return
 	}
-	fit := ui.Contain
-	if v.zoom {
-		fit = ui.ScaleDown
+	if box.W <= 1 || box.H <= 1 {
+		w, h := c.Size()
+		box = a.stageGuess(w, h)
 	}
-	if v.scale < 1 {
+	elW, elH, bboxW, bboxH := viewerFit(ref, box, v.rot)
+	ratio := a.med().pixelRatio
+	if ratio <= 0 {
+		ratio = 1
+	}
+	aw, ah := float32(ref.W)/ratio, float32(ref.H)/ratio
+	if v.rot == 90 || v.rot == 270 {
+		aw, ah = ah, aw
+	}
+	v.box, v.bboxW, v.bboxH = box, bboxW, bboxH
+	v.actualScale = aw / max(1, bboxW)
+	v.minZoom = min(1, v.actualScale)
+	v.maxZoom = max(5, v.actualScale*2)
+	if v.scale <= 0 {
 		v.scale = 1
 	}
-	img := ui.Image(c.Key("v-img:"+ref.ID), bmp).Fill().Fit(fit).Label(a.L.T("media.image"))
-	a.viewerPose(c, v, ref, img)
+	v.scale = max(v.minZoom, min(v.maxZoom, v.scale))
+	img := ui.Image(c.Key("v-img:"+ref.ID), bmp).Size(elW, elH).Fit(ui.Contain).
+		Absolute().Left((box.W - elW) / 2).Top((box.H - elH) / 2).Label(a.L.T("media.image"))
+	a.viewerPose(c, v, ref, img, box, bboxW, bboxH)
 	if full.data != nil {
 		data, name := full.data, fileName(ref)
 		img.DragDataFrom(func() transfer.Data {
@@ -1330,8 +1567,67 @@ func (a *App) viewerPicture(c *ui.Context, v *viewerState, ref protocol.MediaRef
 		})
 	}
 	if img.DoubleClicked() {
-		v.zoom = !v.zoom
+		if v.scale > 1.001 {
+			v.scale, v.panX, v.panY = 1, 0, 0
+		} else {
+			v.zoomTo(2.5, box.W/2, box.H/2)
+		}
+		v.touch(a.Now())
 	}
+	if v.scale > 1.001 {
+		a.viewerNavigator(c, v, bmp, box, bboxW, bboxH)
+	}
+}
+
+// viewerNavigator is the whole picture in a corner with the visible part outlined (D842).
+func (a *App) viewerNavigator(c *ui.Context, v *viewerState, bmp *ui.Bitmap, box ui.Rect, bboxW, bboxH float32) {
+	t := a.T
+	navW, navH := float32(148), float32(104)
+	// A small framed card on the viewer: the clay radius, its own hairline, ledge and drop.
+	nav := ui.Box(c.Key("v-nav")).Absolute().Right(t.S4).Bottom(t.S4).Size(navW, navH).Radius(t.RadiusMD).
+		Background(t.Surface).Border(1, t.Line).Clip().Shadow(0, 2, 0, 0, t.Line).
+		Shadow(0, t.DropPressed.Y, t.DropPressed.Blur, 0, t.DropPressed.Color).
+		Role(ui.RoleGroup).Label(a.L.T("media.navigator"))
+	if v.navDrag {
+		nav.Cursor(ui.CursorGrabbing)
+	} else {
+		nav.Cursor(ui.CursorGrab)
+	}
+	nav.Children(func() {
+		ui.Image(c, bmp).Size(navW, navH).Fit(ui.Contain).Opacity(0.82).IgnoreInput(true)
+		bw, bh := max(1, bboxW*v.scale), max(1, bboxH*v.scale)
+		vw, vh := min(1, box.W/bw), min(1, box.H/bh)
+		cx, cy := float32(0.5)-v.panX/bw, float32(0.5)-v.panY/bh
+		left := max(0, min(1-vw, cx-vw/2))
+		top := max(0, min(1-vh, cy-vh/2))
+		ui.Box(c.Key("v-nav-eye")).Absolute().Left(left*navW).Top(top*navH).
+			Width(max(7, vw*navW)).Height(max(7, vh*navH)).Radius(3).
+			Background(t.Accent.Alpha(0.12)).Border(2, t.Accent).IgnoreInput(true).AccessHidden(true)
+	})
+	navTo := func(x, y float32) {
+		fx, fy := max(0, min(1, x/navW)), max(0, min(1, y/navH))
+		v.panX = -(fx - 0.5) * bboxW * v.scale
+		v.panY = -(fy - 0.5) * bboxH * v.scale
+		v.clampPan()
+		v.touch(a.Now())
+	}
+	nav.HandleInput(func(ev ui.InputEvent) bool {
+		switch ev.Kind {
+		case ui.InputPointerDown:
+			v.navDrag = true
+			navTo(ev.X, ev.Y)
+			return true
+		case ui.InputPointerMove:
+			if v.navDrag {
+				navTo(ev.X, ev.Y)
+				return true
+			}
+		case ui.InputPointerUp:
+			v.navDrag = false
+			return true
+		}
+		return false
+	})
 }
 
 // fileName is what a picture is called when saved or dragged out.

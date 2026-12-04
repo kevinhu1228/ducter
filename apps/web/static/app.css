@@ -8721,11 +8721,98 @@ dl.call-summary dd { margin: 0; }
   inset: calc(var(--safe-top) + 56px) 0 calc(var(--safe-bottom) + 64px);
   overflow: visible;
 }
+/* Zoomed, the picture stays inside its stage: never under the top bar or the foot bar's words
+   (D842; at fit it may spill for the open and close flight and the pull to close). */
 .viewer.zoomed .stage {
+  overflow: hidden;
+}
+.viewer.zoomed .stage,
+.viewer .stage.can-pan {
   cursor: grab;
 }
-.viewer.zoomed .stage:active {
+.viewer.zoomed .stage:active,
+.viewer .stage.panning {
   cursor: grabbing;
+}
+.viewer:not(.zoomed) .v-slide img {
+  cursor: zoom-in;
+}
+/* D842: the tools sit in a small clay pill over the foot of the picture; the navigator, where
+   there is room, in the corner. Both fade as the pointer goes quiet. */
+.viewer .v-tools {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 86px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: 0 3px 0 var(--line), var(--drop-pressed);
+  transition: opacity var(--t-fast) linear;
+}
+.viewer .v-tools.off,
+.viewer.chrome-off .v-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+.viewer .v-tools .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+.viewer .v-tools .v-level {
+  min-width: 68px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.viewer .v-tools .v-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--line-2);
+}
+.viewer .v-nav {
+  position: absolute;
+  z-index: 2;
+  right: max(16px, var(--safe-right));
+  bottom: calc(var(--safe-bottom) + 64px + var(--s6));
+  box-sizing: border-box;
+  width: 148px;
+  height: 104px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--line), var(--drop-pressed);
+  cursor: grab;
+  touch-action: none;
+}
+.viewer .v-nav:active {
+  cursor: grabbing;
+}
+.viewer .v-nav img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.82;
+  pointer-events: none;
+  user-select: none;
+}
+.viewer .v-nav-eye {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer .v-tools {
+    transition: none;
+  }
 }
 .viewer .v-strip {
   position: absolute;

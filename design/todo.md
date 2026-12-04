@@ -460,6 +460,9 @@ line.
 - [ ] **D543: pictures picked while the link is down** wait in memory with their words (D206's
   upload needs the link); keep the picture's bytes in IndexedDB too, so a reload keeps them.
   *Trigger:* a person who loses one.
+- [ ] **Point at part of a picture** (D842's "later, not now"): circle or mark part of the picture
+  in the viewer and send it back to the partner or a task. *Trigger:* the first time a person
+  wants to point at part of a screenshot.
 - [ ] **D543: a picture never seen offline** is a broken box (media needs the token, so the shell
   doesn't keep it); keep the conversation's recent thumbnails with the glance. *Trigger:* the author
   reading on a train.
