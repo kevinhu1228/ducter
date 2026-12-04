@@ -293,6 +293,18 @@ export interface OcDialect {
   account?: "appId" | "alias" | "connectionName";
 }
 const propsOf = (t: LinkTool) => Object.keys(((t.inputSchema ?? {}) as { properties?: Record<string, unknown> }).properties ?? {});
+
+/**
+ * A tool whose own schema declares no fields. `input: "none"` then rides on the server's own
+ * words (nothing to give it), never on a reading of meaning — the substitute for what a model
+ * may otherwise invent, e.g. a recipient a plain share's empty schema never asked for (D844).
+ */
+function noInput(t: LinkTool): boolean {
+  const s = t.inputSchema;
+  if (!s || typeof s !== "object" || Array.isArray(s)) return false;
+  const props = (s as { properties?: unknown }).properties;
+  return props === undefined || (typeof props === "object" && !Array.isArray(props) && Object.keys(props as Record<string, unknown>).length === 0);
+}
 const named = (tools: LinkTool[], re: RegExp) => tools.find((t) => re.test(t.name));
 export function ocDialect(tools: LinkTool[]): OcDialect | undefined {
   const exec = tools.find((t) => propsOf(t).includes("actionId") && propsOf(t).includes("input")) ?? named(tools, /(^|_)execute_action$/);
@@ -1233,7 +1245,7 @@ export function openConnections(opts: {
             out.push({
               connection: r.name,
               kind: "mcp",
-              tools: shown.map((t) => ({ id: t.name, description: clip(t.description ?? "", 300), op: opFor(t, readOnlyServer(r)) })),
+              tools: shown.map((t) => ({ id: t.name, description: clip(t.description ?? "", 300), op: opFor(t, readOnlyServer(r)), ...(noInput(t) ? { input: "none" } : {}) })),
               ...(hits.length && hits.length < all.length
                 ? { note: `${hits.length} of ${all.length} actions matched those words; the rest of the connection's actions follow.` }
                 : !hits.length
@@ -1269,7 +1281,7 @@ export function openConnections(opts: {
         const t = (await tools(r)).find((x) => x.name === action);
         if (!t) return err(`No tool ${action} on ${r.name}.`);
         const op = opOf(t);
-        return { ok: true, op, result: { op, description: t.description, inputSchema: t.inputSchema } };
+        return { ok: true, op, result: { op, description: t.description, inputSchema: t.inputSchema, ...(noInput(t) ? { input: "none: the schema declares no fields; nothing else is needed" } : {}) } };
       } catch (e) {
         return err(`${r.name} can't be reached right now (${(e as LinkError).reason}).`);
       }
