@@ -72,6 +72,7 @@ handoff  { id, from: {task | agent+Space}, to: helper, item: {kind: pr|issue|tas
   - a Ducter task's `hand_to`;
   - the partner's `keep_change hand`;
   - D596's `open_pr` hand-off;
+  - a teammate's ask in a chat-app thread, once the person took it or made it a rule (D837);
   - Bridge mail to a helper, in **any** Space the helper is reachable in, whether or not
     Bridge threaded it under an old message.
 

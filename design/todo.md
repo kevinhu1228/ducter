@@ -4677,3 +4677,8 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **Learn from the person's edits to drafts** (D403's replies): a few scoped notes per edit, kept in Mem. *Trigger:* three edits of the same kind to drafted replies in a week.
 - [ ] **A heads-up to a relative** when a scam targets the person (scenario L20). *Trigger:* a real case.
 - [ ] **The outside benchmark** (research/270 option (c)): an adapter only once there is something to submit. *Trigger:* accepted tasks on its board, or an invitation to a run.
+
+## Chat apps hand work to an Auto (D837)
+
+- Build (3): a teammate's chat-app ask to hand an item becomes one line to the person with Take it / Not now; the per-teammate rule; the hand-off record's `from` names the chat app and the teammate. Trigger: next dsh slot after Auto d/f.
+- Draft the Bridge chat-app adapter proposal for the Mem team; send only on the author's go.
