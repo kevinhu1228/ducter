@@ -9,6 +9,7 @@
 //     the repository. From then on the file wins at each wake.
 import { KEEP_SPEC_FIELD_WORDS, shortSha, type ServerFrame } from "@ducter/protocol";
 import { connect, type Conn } from "./client.ts";
+import { cmdAuto } from "./auto-cmd.ts";
 import type { T } from "./i18n.ts";
 import type { Target } from "./home.ts";
 import { notReached } from "./talk.ts";
@@ -24,13 +25,25 @@ interface Opts {
   ask?: (q: string) => Promise<boolean>;
   /** Test seam: whether this run has a real terminal (default: stdin and stdout are TTYs). */
   tty?: boolean;
+  /** Seams passed through to `ducter auto …` (the alias); see auto-cmd.ts. */
+  git?: (args: string[], cwd?: string) => Promise<{ code: number; out: string }>;
+  cwd?: string;
+  writeFile?: (path: string, text: string) => void;
+  readFile?: (path: string) => string | null;
+  all?: boolean;
+  dir?: string;
+  prune?: boolean;
+  repo?: string;
 }
 
-const yes = async (q: string) => /^(y|yes|好|是)$/i.test((prompt(q) ?? "").trim());
+export const yes = async (q: string) => /^(y|yes|好|是)$/i.test((prompt(q) ?? "").trim());
 
 export async function cmdKeep(o: Opts): Promise<number> {
   const print = o.print ?? ((l: string) => console.log(l));
   const [verb, ...args] = o.rest;
+  // D-PENDING: `ducter keep …` stays an alias of `ducter auto …`; `keep export <name>` and
+  // `keep adopt` keep the code D829 built.
+  if (verb === "plan" || verb === "apply" || verb === "pull" || (verb === "export" && (o.all || args[0] === "--all"))) return cmdAuto(o);
   const exporting = verb === "export" && args.length >= 1;
   const adopting = verb === "adopt" && args.length >= 2 && args.length <= 3;
   if (!exporting && !adopting) {
