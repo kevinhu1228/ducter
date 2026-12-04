@@ -41,7 +41,7 @@ function boot() {
   dir = mkdtempSync(join(tmpdir(), "ducter-cli-keep-"));
   seedOld(dir);
   const repo = fakeRepo();
-  core = startCore({ dataDir: dir, port: 0, push: false, platform: "linux", keeps: { endAsk: async () => ({ none: true }), specRead: repo.read, specEveryMs: 3_600_000 } });
+  core = startCore({ dataDir: dir, port: 0, push: false, platform: "linux", keeps: { endAsk: async () => ({ none: true }), specRead: repo.read, specLogin: async () => "wey-gu", specEveryMs: 3_600_000 } }); // a fixed login: the test never asks this computer's gh
   return { core, repo, target: { kind: "local" as const, port: core.port } };
 }
 
