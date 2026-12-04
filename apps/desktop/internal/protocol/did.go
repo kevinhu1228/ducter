@@ -60,6 +60,12 @@ type DidUndo struct {
 	Until  string `json:"until"`
 }
 
+// DidCorrect (D834, research/271 §4.3) is a send that can be corrected from the newer fact,
+// behind Go: a correction, or an edit where the service declares one for its own messages.
+type DidCorrect struct {
+	Kind string `json:"kind"` // send | edit
+}
+
 // DidItem is one outward action.
 type DidItem struct {
 	ID   string `json:"id"`
@@ -70,19 +76,21 @@ type DidItem struct {
 	Via  string `json:"via,omitempty"`
 	Line string `json:"line,omitempty"`
 	// Text (D832, research/271 §4.1): a send in the person's own words: the whole text that went.
-	Text   string    `json:"text,omitempty"`
-	Detail string    `json:"detail,omitempty"` // D443: filled detail's key (name, phone, …), named by the client
-	Cal    string    `json:"cal,omitempty"`    // create | move | respond | cancel
-	Amount string    `json:"amount,omitempty"`
-	Count  int       `json:"count,omitempty"`
-	Files  *DidFiles `json:"files,omitempty"`
-	Unsure string    `json:"unsure,omitempty"` // no_answer | unconfirmed | uncertain
-	Who    DidWho    `json:"who"`
-	Go     *DidGo    `json:"go,omitempty"`
-	Where  *DidWhere `json:"where,omitempty"`
-	TaskID string    `json:"taskId,omitempty"`
-	Link   string    `json:"link,omitempty"`
-	Undo   *DidUndo  `json:"undo,omitempty"`
+	Text string `json:"text,omitempty"`
+	// Correct (D834, research/271 §4.3): a send that is no longer true offers a correction.
+	Correct *DidCorrect `json:"correct,omitempty"`
+	Detail  string      `json:"detail,omitempty"` // D443: filled detail's key (name, phone, …), named by the client
+	Cal     string      `json:"cal,omitempty"`    // create | move | respond | cancel
+	Amount  string      `json:"amount,omitempty"`
+	Count   int         `json:"count,omitempty"`
+	Files   *DidFiles   `json:"files,omitempty"`
+	Unsure  string      `json:"unsure,omitempty"` // no_answer | unconfirmed | uncertain
+	Who     DidWho      `json:"who"`
+	Go      *DidGo      `json:"go,omitempty"`
+	Where   *DidWhere   `json:"where,omitempty"`
+	TaskID  string      `json:"taskId,omitempty"`
+	Link    string      `json:"link,omitempty"`
+	Undo    *DidUndo    `json:"undo,omitempty"`
 	// UndoWrite (D774, #353): a connection write done without asking
 	// whose inverse exists: Undo sends write_undo with its CallID. NoUndo:
 	// done without asking and nothing takes it back here. Undone: its Undo ran.

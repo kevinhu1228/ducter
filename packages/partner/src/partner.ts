@@ -5273,6 +5273,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       ...(e.with?.length ? { with: e.with.join(", ") + (e.people && e.people > e.with.length ? ` +${e.people - e.with.length}` : "") } : {}),
       ...(e.me && e.me !== "accepted" ? { you: e.me } : {}),
       ...(e.mine ? { mine: true } : {}),
+      ...(e.yours ? { yours: true } : {}),
       ...(e.free ? { free: true } : {}),
       ...(e.where ? { where: e.where } : {}),
       ...(e.online ? { online: true } : {}),
@@ -5281,7 +5282,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.registerWhen(
       "partner",
       "calendar",
-      "The user's calendars, all accounts merged, in their zone. do=agenda: from/to dates; asked what's on a day or week, always show=true (a day card under your reply), then one short line of gist, never the list. do=free: open slots. do=propose: a change as its own Go card (ref from agenda). For create: start is YYYY-MM-DD when the person gave a day or part of a day but no hour (an all-day event on that date; never invent a time), else YYYY-MM-DDTHH:MM in the person's zone; title is the thing's name only (e.g. Rust × AI Meetup), where is the place, and note holds whatever is still open (afternoon, time to confirm, topic to send). Pass zone only when the person named their own zone ('Singapore time' → Asia/Singapore); theirZone is a guest's, never theirs. Add no words after the card, end your turn.",
+      "The user's calendars, all accounts merged, in their zone. do=agenda: from/to dates; asked what's on a day or week, always show=true (a day card under your reply), then one short line of gist, never the list. do=free: open slots. do=propose: a change as its own Go card (ref from agenda). For create: start is YYYY-MM-DD when the person gave a day or part of a day but no hour (an all-day event on that date; never invent a time), else YYYY-MM-DDTHH:MM in the person's zone; title is the thing's name only (e.g. Rust × AI Meetup), where is the place, and note holds whatever is still open (afternoon, time to confirm, topic to send). Pass zone only when the person named their own zone ('Singapore time' → Asia/Singapore); theirZone is a guest's, never theirs. A time or place for something already on the calendar moves that event (change=move with its ref), never a second one; pass again only when the person wants two. Add no words after the card, end your turn.",
       {
         type: "object",
         properties: {
@@ -5302,6 +5303,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           account: { type: "string", description: "Whose calendar, if said" },
           where: { type: "string", description: "The place or address (e.g. Kong Office); never in the title" },
           note: { type: "string", description: "Anything still open or extra, in the user's own words (e.g. 周六下午，新加坡时间，几点待定；议题待发给张晋涛). Becomes the event's description; never the title." },
+          same: { type: "string", description: "create: the ref (from agenda) of the event already on the calendar that this is the same thing as, even when its title changed: code then tells you to move it instead" },
+          again: { type: "boolean", description: "create: true only when the person wants a second, separate event; never to get past a refusal" },
           response: { type: "string", enum: ["accepted", "declined", "tentative"] },
           zone: { type: "string", description: "The person's own IANA zone, only when they named it in this request (新加坡时间 → Asia/Singapore). Leave it out to use their device's; never a guest's." },
           theirZone: { type: "string", description: "IANA, a guest's or the other side's zone, only when it differs from the person's: never the person's own" },
@@ -5357,6 +5360,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
               ...(str_(a.account) ? { account: str_(a.account) } : {}),
               ...(str_(a.where) ? { where: str_(a.where) } : {}),
               ...(str_(a.note) ? { note: str_(a.note) } : {}),
+              ...(str_(a.same) ? { same: str_(a.same) } : {}),
+              ...(a.again === true ? { again: true } : {}),
               ...(str_(a.response) ? { response: str_(a.response) as "accepted" | "declined" | "tentative" } : {}),
               ...(str_(a.zone) ? { zone: str_(a.zone) } : {}),
               ...(str_(a.theirZone) ? { theirZone: str_(a.theirZone) } : {}),

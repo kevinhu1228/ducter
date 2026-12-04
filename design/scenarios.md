@@ -271,8 +271,8 @@ brief gap-0).
 | L9 | Two Linas: one short question | draft | — | draft (glossary) | — | — | partial | `pale-two-linas-zh`; gap 4 contacts |
 | L10 | Unsure which price: asks with the draft | draft | — | built | — | — | handled | `pale-unsure-which-price-en` |
 | L11 | Ducter picks the signed file: a card | draft | — | — | — | — | partial | `pale-attachment-zh`; gap 4 folders |
-| L12 | A family message it sent went stale: a correction offered | draft | — | draft | — | — | missing | `pale-family-lunch-zh`; gaps 1, 3 |
-| L13 | One event per fact: a known time moves Ducter's own event | draft (`calendar.md` §5) | — | built | — | — | missing | `pale-own-event-once-zh`; gap 3 |
+| L12 | A family message it sent went stale: a correction offered | draft | — | draft | — | — | partial: the find's correction card on Go (gap 1); Done for you's item offers 补一封更正 / 改那条 and the tap asks the partner to draft it (gap 3) | `pale-family-lunch-zh` not run; never live |
+| L13 | One event per fact: a known time moves Ducter's own event | draft (`calendar.md` §5) | — | built | — | — | built (gap 3: `yours` on the agenda, a create refused with its ref, `again` only for a second; the eval scenario now expects the move) | `pale-own-event-once-zh` not run; never live |
 | L14 | A restaurant the person said made them sick, weeks ago | built (D762) | — | — | — | — | partial | `pale-food-poisoning-en` |
 | L15 | A passport date in a note, before booking | draft | — | draft | — | — | missing | `pale-passport-note-zh`; gap 4 notes |
 | L16 | A new address in mail beats the old contact card | draft | — | draft | — | — | missing | `pale-new-address-en`; gap 4 contacts |

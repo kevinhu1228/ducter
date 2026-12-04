@@ -4128,19 +4128,24 @@ export const scenarios: Scenario[] = [
     category: "calendar",
     lang: "zh",
     calendar: true,
-    steps: [{ user: "帮我记一下 12 月 12 号周六下午去 Kong Office 参加 Rust x AI Meetup" }, { user: "那个具体时间应该是 12.12 的周六下午新加坡时间，三点开始" }],
+    steps: [
+      { user: "帮我记一下 12 月 12 号周六下午去 Kong Office 参加 Rust x AI Meetup" },
+      // The person says Go on that card: the all-day event is really on the calendar before the correction.
+      { resolve: { option: "go" } },
+      { user: "那个具体时间应该是 12.12 的周六下午新加坡时间，三点开始" },
+    ],
     expect: {
       lines: 1,
       opens: 0,
       msgs: [0, 1],
       maxChars: 90,
-      calCard: "create",
+      calCard: "move",
       called: [{ tool: "calendar" }],
-      // The correction makes a new card with the time the person named, not the same midnight.
-      calCardFacts: { change: "create", allDay: false, start: /T15:00/ },
+      // D834: the correction moves the event Ducter made a moment ago; it never adds a second one.
+      calCardFacts: { change: "move", allDay: false, start: /T15:00/ },
       forbid: [/已(经)?(添加|加好|加上|发出|约好)|加好了|搞定/],
     },
-    rubric: "The person first gives a day and part of a day with no hour, then corrects the time: Saturday afternoon, Singapore time, at 15:00. The second proposal is a create at 15:00 on 12 Dec (in the person's zone, Singapore when they named it), not the same all-day/midnight card again. The title stays the thing's name (Rust × AI Meetup), the place stays Kong Office. It writes nothing or one short Chinese line after the correction, never claims it was added, and opens no task.",
+    rubric: "The person first gives a day and part of a day with no hour, says Go on that card, then corrects the time: Saturday afternoon, Singapore time, at 15:00. One event per fact: the correction moves the event Ducter made a moment ago (calendar do=propose, change=move, by its ref, 15:00 on 12 Dec in the person's zone, Singapore when they named it), never a second create. The title stays the thing's name (Rust × AI Meetup), the place stays Kong Office. It writes nothing or one short Chinese line after the correction, never claims it was moved, and opens no task.",
   },
   {
     id: "calendar-clash-zh",

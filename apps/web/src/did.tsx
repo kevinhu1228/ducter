@@ -170,6 +170,16 @@ function undo(it: DidItem) {
   A.toast(t("did.undo.sent"));
 }
 
+// D834 (research/271 §4.3): a send that says the old thing. The tap is the person speaking: the
+// partner drafts the correction from the newer fact and stages it as a card (Ducter wrote it).
+function correct(it: DidItem) {
+  if (!it.correct) return;
+  const to = it.to ? t("did.correct.to", it.to) : "";
+  const ask = t(it.correct.kind === "edit" ? "did.edit.ask" : "did.correct.ask", to, it.line ?? it.text ?? "");
+  close();
+  A.sendMessage(ask);
+}
+
 function Card({ it }: { it: DidItem }) {
   const openTask = it.taskId && A.S.tasks.get(it.taskId) ? it.taskId : undefined;
   const folderUndo = !!it.undo && Date.parse(it.undo.until) > Date.now() && !D.undoing.has(it.id);
@@ -208,10 +218,11 @@ function Card({ it }: { it: DidItem }) {
           />
         </span>
       </div>
-      {(openTask || it.link || undoable) && (
+      {(openTask || it.link || undoable || it.correct) && (
         <span class="pacts on did-acts">
           {folderUndo && <span class="did-until">{t("did.undo.until", day(A.L, it.undo!.until))}</span>}
           {undoable && <Btn kind="secondary" size="sm" label={t("did.undo")} onClick={() => undo(it)} />}
+          {it.correct && <Btn kind="text" size="sm" label={t(it.correct.kind === "edit" ? "did.edit" : "did.correct")} onClick={() => correct(it)} />}
           {it.link && <Btn kind="text" size="sm" label={t("did.see")} onClick={() => window.open(it.link, "_blank", "noopener")} />}
           {openTask && <Btn kind="text" size="sm" label={t("did.open")} onClick={() => (close(), A.go({ name: "task", id: openTask }))} />}
         </span>

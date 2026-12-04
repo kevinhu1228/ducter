@@ -660,7 +660,7 @@ func (a *App) didActs(c *ui.Context, it *protocol.DidItem) {
 	t := a.T
 	task := firstNonEmpty(it.TaskID, it.Who.TaskID)
 	undo := a.didUndoable(it)
-	if task == "" && it.Link == "" && !undo {
+	if task == "" && it.Link == "" && !undo && it.Correct == nil {
 		return
 	}
 	about := a.didLine(it)
@@ -675,6 +675,17 @@ func (a *App) didActs(c *ui.Context, it *protocol.DidItem) {
 				})
 			} else if a.buttonFor(c, a.L.T("did.undo"), about, btnSecondary, t.ControlSM, t.Surface) {
 				a.didUndo(it)
+			}
+		}
+		// D834 (research/271 §4.3): a send that says the old thing: the tap is the person
+		// speaking, and the partner drafts the correction and puts it on a card.
+		if it.Correct != nil {
+			label := a.L.T("did.correct")
+			if it.Correct.Kind == "edit" {
+				label = a.L.T("did.edit")
+			}
+			if a.buttonFor(c, label, about, btnText, t.ControlSM, t.Surface) {
+				a.didCorrect(it)
 			}
 		}
 		if task != "" && a.buttonFor(c, a.L.T("did.open"), about, btnText, t.ControlSM, t.Surface) {
@@ -694,6 +705,26 @@ func (a *App) didUndoable(it *protocol.DidItem) bool {
 		return true
 	}
 	return it.Undo != nil && it.Undo.TaskID != "" && store.ParseTime(it.Undo.Until).After(a.Now())
+}
+
+// didCorrect (D834, research/271 §4.3): a send that is no longer true. It asks the partner,
+// in the person's own voice, to draft the correction from the newer fact and show it before
+// anything goes; the tap itself sends nothing.
+func (a *App) didCorrect(it *protocol.DidItem) {
+	if it.Correct == nil {
+		return
+	}
+	to := ""
+	if it.To != "" {
+		to = a.L.T("did.correct.to", it.To)
+	}
+	line := firstNonEmpty(it.Line, it.Text)
+	key := "did.correct.ask"
+	if it.Correct.Kind == "edit" {
+		key = "did.edit.ask"
+	}
+	a.Route = RouteConversation
+	a.SendMessage(a.L.T(key, to, line))
 }
 
 // didUndo is 改回去 / Undo: the existing task_action undo for the folder
