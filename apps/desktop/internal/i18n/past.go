@@ -4,12 +4,12 @@ package i18n
 // same keys and words as the web client (apps/web/src/i18n-past.ts).
 
 var zhPast = Table{
-	"og.tab":                "看守中",
+	"og.tab":                "Auto",
 	"og.sec.next":           "等下一次",
 	"og.sec.paused":         "已暂停",
 	"past.tab":              "做过的事",
-	"og.link":               "看守中 %d 个",
-	"og.empty":              "现在没有看守中的事。让它每天、每周做点事，或者一直盯着什么，它就会在这里。",
+	"og.link":               "Auto %d 个",
+	"og.empty":              "现在没有 Auto。让它每天、每周做点事，或者一直盯着什么，它就会在这里。",
 	"og.s.running":          "进行中",
 	"og.s.needs_you":        "待你处理",
 	"og.s.proposed":         "还没开始",
@@ -164,12 +164,12 @@ var zhPast = Table{
 }
 
 var enPast = Table{
-	"og.tab":                "Looking after",
+	"og.tab":                "Auto",
 	"og.sec.next":           "Up next",
 	"og.sec.paused":         "Paused",
 	"past.tab":              "Past",
-	"og.link":               "Looking after %d",
-	"og.empty":              "Nothing to look after right now. Ask for something every day or every week, or to keep an eye on something, and it shows here.",
+	"og.link":               "Auto %d",
+	"og.empty":              "No Auto yet. Ask for something every day or every week, or to keep an eye on something, and it shows here.",
 	"og.s.running":          "Running",
 	"og.s.needs_you":        "Needs you",
 	"og.s.proposed":         "Not started",

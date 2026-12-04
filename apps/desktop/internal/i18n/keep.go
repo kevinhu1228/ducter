@@ -1,15 +1,15 @@
 package i18n
 
-// D511: 照看 / Looking after (design/standing-work.md §5): the section on On
+// D511: Auto (design/standing-work.md §5): the section on On
 // hand, a Keep's sheet, its page, its gestures and the receipt card under the
 // partner's words. The same keys and words as the web client's
 // (apps/web/src/i18n-keep.ts).
 
 var zhKeep = Table{
-	"keep.section":            "看守中",
+	"keep.section":            "Auto",
 	"keep.ended.section":      "已结束",
-	"keep.kicker":             "%s 看守中",
-	"keep.life.on":            "看守中",
+	"keep.kicker":             "%s 的 Auto",
+	"keep.life.on":            "运行中",
 	"keep.life.paused":        "已暂停",
 	"keep.life.done":          "已完成",
 	"keep.life.stopped":       "已结束",
@@ -151,10 +151,10 @@ var zhKeep = Table{
 	"keep.pause.resume":      "一直暂停，直到我恢复",
 	"keep.resume":            "恢复",
 	"keep.look":              "立即运行",
-	"keep.stop":              "结束看守",
+	"keep.stop":              "结束",
 	"keep.stop.ask":          "结束后不再开始新的一轮，正在做的会做完。",
-	"keep.stop.go":           "结束看守",
-	"keep.stop.keep":         "继续看守",
+	"keep.stop.go":           "结束",
+	"keep.stop.keep":         "留着",
 	"keep.gone":              "找不到它了。",
 	"keep.loading":           "正在打开…",
 	"keep.card.when":         "什么时候",
@@ -167,8 +167,8 @@ var zhKeep = Table{
 	"keep.card.undo":         "撤销",
 	"keep.card.undone":       "已撤销，它不会再运行。",
 	"keep.card.change.fill":  "把「%s」改成",
-	"keep.card.firstEver":    "它在「任务」的「看守中」里，一直亮着灯。平时不出声，有变化才说一句，要你定的时候才问你。",
-	"keep.peers.link":        "看守中",
+	"keep.card.firstEver":    "它在「任务」的「Auto」里，一直亮着灯。平时不出声，有变化才说一句，要你定的时候才问你。",
+	"keep.peers.link":        "Auto",
 	// D533: a Keep changed in place (apps/web/src/i18n-keep.ts, the same keys and words).
 	"keep.edit":             "修改",
 	"keep.edit.about":       "修改「%s」",
@@ -217,9 +217,9 @@ var zhKeep = Table{
 }
 
 var enKeep = Table{
-	"keep.section":            "Looking after",
+	"keep.section":            "Auto",
 	"keep.ended.section":      "Ended",
-	"keep.kicker":             "%s is looking after",
+	"keep.kicker":             "%s's Auto",
 	"keep.life.on":            "On",
 	"keep.life.paused":        "Paused",
 	"keep.life.done":          "Done",
@@ -377,8 +377,8 @@ var enKeep = Table{
 	"keep.card.undo":          "Undo",
 	"keep.card.undone":        "Undone; it won't run again.",
 	"keep.card.change.fill":   "Change “%s”: ",
-	"keep.card.firstEver":     "It's in Tasks under Looking after, its light on. It stays silent, says a line when something changes, and asks only when you need to decide.",
-	"keep.peers.link":         "Looking after",
+	"keep.card.firstEver":     "It's in Tasks under Auto, its light on. It stays silent, says a line when something changes, and asks only when you need to decide.",
+	"keep.peers.link":         "Auto",
 	"keep.edit":               "Edit",
 	"keep.edit.about":         "Edit “%s”",
 	"keep.edit.save":          "Save",

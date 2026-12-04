@@ -96,7 +96,7 @@ Below that, the rest:
 - **Waiting**: tasks waiting for something, such as a check to pass, an email, or a computer to
   wake up. A question you put off with **Ask me later** waits here too, saying when it
   will ask you again; **Decide now** brings it back at once.
-- **Looking after**: what Ducter keeps on for you, such as a review every 45 minutes, a fare it
+- **Auto**: what Ducter keeps on for you, such as a review every 45 minutes, a fare it
   checks every morning, or a helper your agents hand pull requests to. Each is one card with a
   lantern: what it holds, how many wait for you, how often it wakes, its last change, and when it
   wakes next. Whatever needs you from it is under **Needs you**, once, with its name.
@@ -351,8 +351,8 @@ in your browser, where pointing is coming soon.
   more of the work on screen) and back. If you open the **Workbench** and the window is too narrow for all three, the
   Workbench takes the list's place until you close it. The Workbench belongs to the task you
   opened it in: the next task you open starts at its conversation, with the list back beside it.
-- In the list beside a task, something under **Looking after** that runs in rounds opens its own page, with
-  the others under Looking after at its left. On a touch screen, a tap anywhere on a row opens it.
+- In the list beside a task, something under **Auto** that runs in rounds opens its own page, with
+  the others under Auto at its left. On a touch screen, a tap anywhere on a row opens it.
 - In the list beside a task, a row says only its title and a small picture of your partner while
   something is going on: raising a flag when it needs you, reading while it works, smiling with
   its phone when it has a **New result** you haven't opened yet. Open the task and the picture
@@ -443,14 +443,14 @@ The same: the projects as a row of names you can swipe, the four numbers, and th
 row to open it: the row grows into the task's page. To go back, tap **‹** at the top left, or, in
 the app, swipe in from the left edge. A sheet (Settings, a new task) closes when you pull it down.
 
-## Looking after
+## Auto
 
 Ask once, in a sentence, and Ducter keeps at it: "keep an eye on the Dec 20 Tokyo fare every morning,
 tell me under ¥2,000, stop once I book", "every Monday at 9, draft my weekly report", or "make a
 helper my agents hand PRs to, and watch them until they can merge". Your partner says it in one line
 and puts a card under it: when it runs, when it tells you, until when, and **Open**, **Edit**, **Undo**.
 
-Each one is a card under **Looking after**. Its lantern is lit while it is on and dim while paused.
+Each one is a card under **Auto**. Its lantern is lit while it is on and dim while paused.
 Its head says when it ends, how many rounds it has run and how long it has been going ("#11230 merges, round 5, running for 40 minutes"); when your words gave no end it says **No end was given**, and
 **Change the end** on its page is where you add one. The tasks at work on it are listed under it;
 one that needs you (a question, a pull request ready to merge) is under **Needs you** instead, with
@@ -497,7 +497,8 @@ When a change to the file is merged, Ducter reads it within ten minutes:
 
 While its rules live in the file, saying a new rule to your partner gets you a reply that the rule lives
 in the file, and an offer to draft the pull request. **Pause**, **Run now**, a one-round ask and handing
-it work still happen at once.
+it work still happen at once. [Auto as code, for teams](auto-as-code.md) tells how the same rules can
+live in one repository your team changes from either side, once that is built.
 
 ## Groups
 

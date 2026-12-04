@@ -256,7 +256,7 @@ func (a *App) actTaskDanger(c *ui.Context, key, label, busyLabel, about string, 
 	return true
 }
 
-// actKeepDanger is actKeepButton for a destructive text control (结束看守's Go).
+// actKeepDanger is actKeepButton for a destructive text control (结束 / End's Go).
 func (a *App) actKeepDanger(c *ui.Context, key, label, busyLabel, about string, height float32, onSurface ui.Color, keepID, action string) bool {
 	if a.actBusy(key) {
 		a.actBusyControl(c, key, busyLabel, about, height, onSurface)

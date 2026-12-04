@@ -183,7 +183,7 @@ export function KindGlyph({ kind, size = 16 }: { kind: RefKind | "native" | "ski
   const d: Record<string, JSX.Element> = {
     // A task: the clay pebble with its line of work.
     task: <><rect x="2.5" y="3.5" width="11" height="9" rx="3" {...STROKE} /><path d="M5.5 8h5" {...STROKE} /></>,
-    // Looking after: an open eye.
+    // Auto: an open eye.
     keep: <><path d="M1.8 8c1.6-2.8 3.7-4.2 6.2-4.2s4.6 1.4 6.2 4.2c-1.6 2.8-3.7 4.2-6.2 4.2S3.4 10.8 1.8 8z" {...STROKE} /><circle cx="8" cy="8" r="1.7" {...STROKE} /></>,
     // A partner: a face.
     partner: <><circle cx="8" cy="8" r="5.8" {...STROKE} /><path d="M5.8 9.4c.6.8 1.3 1.2 2.2 1.2s1.6-.4 2.2-1.2" {...STROKE} /><path d="M6 6.4v.2M10 6.4v.2" {...STROKE} /></>,

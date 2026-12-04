@@ -12,8 +12,8 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
 )
 
-// D511: 照看 / Looking after (design/standing-work.md §6), as the web's
-// keep.tsx. A Keep on On hand is one sheet under 看守中: its mark, its
+// D511: Auto (design/standing-work.md §6), as the web's
+// keep.tsx. A Keep on On hand is one sheet under Auto: its mark, its
 // title, its facts each its own element (D291), its last change, when it
 // wakes next at the right, and the tasks at work on it set in under it. What
 // waits for the person stands in 等你 once; the sheet says how many. A tap
@@ -322,7 +322,7 @@ func (a *App) waitsForYou(task *store.Task) bool {
 	return false
 }
 
-// keepSheet is one Keep under 看守中: its head opens its page; its tasks at
+// keepSheet is one Keep under Auto: its head opens its page; its tasks at
 // work nest under it (up to three).
 func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 	t := a.T
@@ -479,7 +479,7 @@ func (a *App) keepItemWords(x protocol.KeepItem) (string, ui.Color) {
 	return a.L.T("keep.item.rest"), t.InkMuted
 }
 
-// keepsSection is 看守中 / Looking after on On hand.
+// keepsSection is Auto on On hand.
 func (a *App) keepsSection(c *ui.Context, ks []protocol.KeepSheet) {
 	w := a.oh.listW
 	if w <= 0 {

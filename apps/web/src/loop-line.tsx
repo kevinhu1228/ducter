@@ -2,7 +2,7 @@
 // its long transcript is read. Its head says it at the top; once the head is out of view (and a
 // task in rounds opens at its end, so it is out at once), a slim line under the bar holds what the
 // person needs at a glance while reading round 302's words: that it is a Keep (its lantern and
-// 看守中), when the next round comes or that one runs now (live), and which round this is. Each fact
+// Auto), when the next round comes or that one runs now (live), and which round this is. Each fact
 // its own element (D291). A tap opens the Keep's page, where every round and its rules are; a task in
 // rounds without a Keep goes back to its head. Ordinary tasks get nothing.
 import { useEffect, useState } from "preact/hooks";

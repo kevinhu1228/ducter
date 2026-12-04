@@ -248,7 +248,7 @@ the family. With one partner, **Your partners** is the last group on the Partner
 more, it comes first. Each has its own name, look, colour, conversation and memory, and none of them sees the
 others' conversations. Your computers, accounts and **Tasks** are shared, and **Needs you**
 counts for all of them. Tasks shows every partner's tasks, whichever partner you're talking to:
-each task, routine and standing job carries the small figure of the partner that started it, in
+each task, routine and Auto carries the small figure of the partner that started it, in
 that partner's shape and colour, and an opened task says which partner gave it the work.
 
 - **Make one.** Tell your partner ("make me another partner for things at home, call it Home"), or
@@ -592,7 +592,7 @@ If Nowledge Mem says your partner's mailbox needs sorting out on its side, one q
 nothing here needs doing: **Details** shows Mem's own code for when you ask for help, and your partner
 picks up again by itself once Mem sorts it.
 
-**Your helpers** lists each helper's address, with **Open** to its page under **Tasks › Looking after**. A helper is a name of yours in Nowledge Mem that your
+**Your helpers** lists each helper's address, with **Open** to its page under **Tasks › Auto**. A helper is a name of yours in Nowledge Mem that your
 agents hand one kind of work to, for example "Nowledge Mem PR babysitter": your agents pass it a pull
 request, and it watches the checks and the reviews, fixes and pushes what it may, and tells the agent
 that sent it when the work can merge. If it can't take something, it says why back to that agent, where

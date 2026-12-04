@@ -61,7 +61,7 @@ const controls = (
     {C("CrumbStep", <CrumbStep label="项目 Projects" onClick={no} />)}
     {C("OptionRow", <OptionRow at={true} onClick={no}>修好登录 Fix the sign-in</OptionRow>)}
     {C("SectionHead", <SectionHead label="正在做 Working" />)}
-    {C("Tag", <Tag text="看守中 Looking after" />)}
+    {C("Tag", <Tag text="Auto" />)}
     {C("ChipButton", <ChipButton label="hel" onClick={no} />)}
     {C("BackstoryLine", <BackstoryLine quote="修好 CI" open={false} label="来龙去脉" onToggle={no} />)}
     {C("BackstoryStep", <BackstoryStep lead="你说" words="把 CI 修好" onClick={no} />)}

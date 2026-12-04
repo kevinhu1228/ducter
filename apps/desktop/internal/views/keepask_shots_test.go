@@ -39,8 +39,8 @@ func keepDoneWorld(lang i18n.Lang) []protocol.LogEvent {
 	}
 	title := keepDoneTitle(lang)
 	report := w(
-		"Ducter：test_sync_retry 的竞态已修（#11418 加了锁），#11412、#11415、#11418 三轮 CI 全绿，没有再出现 flaky。可以结束看守。",
-		"Ducter: the race in test_sync_retry is fixed (#11418 adds the lock); CI on #11412, #11415 and #11418 is green, with no flake since. The Keep can end.",
+		"Ducter：test_sync_retry 的竞态已修（#11418 加了锁），#11412、#11415、#11418 三轮 CI 全绿，没有再出现 flaky。可以结束了。",
+		"Ducter: the race in test_sync_retry is fixed (#11418 adds the lock); CI on #11412, #11415 and #11418 is green, with no flake since. You can end it.",
 	)
 	return []protocol.LogEvent{
 		protocol.NewEvent(1, at(-90), "default", "channel", protocol.OriginUser, protocol.KindUserMsg, protocol.UserMsg{Text: w("mem 那个 test_sync_retry 老是 flaky，帮我修好，盯到 CI 连续三轮全绿为止", "test_sync_retry in mem keeps flaking. Fix it and watch until CI is green three times in a row")}),
