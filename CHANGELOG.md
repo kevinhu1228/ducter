@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.176 - 2026-12-05
+
+<!-- whats-new
+zh: 让 Ducter 分享待办清单，按 Go 就真的分享
+zh: 聊天软件、通知、账户设置更顺手
+en: Ask Ducter to share a to-do list and Go really shares it
+en: Chat apps, Notifications and Accounts settings, smoother
+-->
+
+**Connections**
+- Asking Ducter to share or change something in an app you connected puts one card in front of you; its Go does the change itself.
+
+**Settings**
+- Chat apps: an app's setup folds away with Not now. When Telegram stops taking the bot's key, the pane says so and shows only the steps to paste a new one.
+- Notifications: the quiet-hours buttons line up.
+- Accounts: the privacy promise is said once, and a connection that's down no longer offers to add one more.
+
 ## 0.1.175 - 2026-12-05
 
 <!-- whats-new
