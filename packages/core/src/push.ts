@@ -326,7 +326,7 @@ export interface PushMessage {
   title: string;
   body: string;
   tag: string; // one notification per item; a newer push about it replaces the old one
-  url: string; // relative to the app's base: app#d=<id> or app#task=<id>
+  url: string; // relative to the app's base: app#d=<id> or app#task=<id>, each maybe after p=<partner>/ (D497)
   decisionId?: string;
   actions?: { action: "go" | "hold"; title: string }[];
   /** D165 (Apple's interruption levels, research/46): passive = no sound; time-sensitive may come through. */
@@ -403,10 +403,11 @@ function goTitle(d: Bodies["decision"], c: (typeof COPY)["zh"]): string {
   return d.goLabel ? fill(c.goWith, { label: d.goLabel }) : c.go;
 }
 
-export function doneMessage(t: { taskId: string; title: string; summary?: string; failed?: boolean }, o: { persona: string; locale: LangTag; who?: string }): PushMessage {
+export function doneMessage(t: { taskId: string; title: string; summary?: string; failed?: boolean }, o: { persona: string; locale: LangTag; who?: string; /** D497: another partner's own task: its tap shows that partner behind the task. */ pid?: string }): PushMessage {
   const c = copy(o.locale);
   const line = (t.summary ?? "").split("\n")[0]!.trim().slice(0, 140) || t.title;
-  return { title: partnerTitle(t.title, o.who, o.locale) || o.who || o.persona, body: t.failed ? c.failed(line) : c.done(line), tag: `t:${t.taskId}`, url: `app#task=${encodeURIComponent(t.taskId)}` };
+  const at = `app#${o.pid && o.who ? `p=${encodeURIComponent(o.pid)}/` : ""}task=${encodeURIComponent(t.taskId)}`;
+  return { title: partnerTitle(t.title, o.who, o.locale) || o.who || o.persona, body: t.failed ? c.failed(line) : c.done(line), tag: `t:${t.taskId}`, url: at };
 }
 
 export function coalescedMessage(n: number, o: { persona: string; locale: LangTag; morning?: boolean }): PushMessage {
@@ -492,7 +493,7 @@ interface Item {
   done?: { taskId: string; title: string; summary?: string; failed?: boolean };
   /** D309: whose it is, said only on a home with more than one partner. */
   who?: string;
-  /** D497: a question in another partner's conversation: its tap shows that conversation first. */
+  /** D497: a question in, or a task of, another partner's conversation: its tap shows that partner first. */
   pid?: string;
   /** #407: the conversation stream it is seen in (that conversation's own read_receipt decides). */
   conv: string;
@@ -597,7 +598,7 @@ export function createPusher(opts: {
         else if (list[0]!.kind === "decision") {
           const d = list[0]!.decision!;
           msg = decisionMessage(d, { persona, task: d.taskId ? opts.taskTitle(d.taskId) : undefined, locale: s.locale, platform: s.platform, now: clock.now(), ...(list[0]!.who ? { who: list[0]!.who } : {}), ...(list[0]!.pid ? { pid: list[0]!.pid } : {}) });
-        } else msg = doneMessage(list[0]!.done!, { persona, locale: s.locale, ...(list[0]!.who ? { who: list[0]!.who } : {}) });
+        } else msg = doneMessage(list[0]!.done!, { persona, locale: s.locale, ...(list[0]!.who ? { who: list[0]!.who } : {}), ...(list[0]!.pid ? { pid: list[0]!.pid } : {}) });
         return sendPush(s, msg, v, opts.fetcher, "high", opts.apns);
       }),
     );
@@ -714,11 +715,16 @@ export function createPusher(opts: {
         const before = opts.log.read({ stream: e.stream, kinds: ["task_state"], beforeSeq: e.seq, limit: 1 }).at(-1);
         if (before && (before.body as Bodies["task_state"]).attention === s.attention) return;
         const who = opts.partnerOf?.(e);
+        // D497: a task's owner is the partner whose conversation it is seen in; another than the
+        // default's names it in the link, so the tap shows that partner, not the one last shown.
+        const conv = convOf(e);
+        const pid = isOtherChannel(conv) ? partnerOfStream(conv) : undefined;
         add({
           ...(who ? { who } : {}),
+          ...(who && pid ? { pid } : {}),
           key: `t:${s.taskId}`,
           seq: e.seq,
-          conv: convOf(e),
+          conv,
           kind: "done",
           done: { taskId: s.taskId, title: opts.taskTitle(s.taskId) ?? s.taskId, summary: opts.lastSummary?.(s.taskId), failed: s.attention === "failed" },
         });
