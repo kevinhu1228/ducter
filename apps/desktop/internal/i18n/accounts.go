@@ -68,6 +68,7 @@ var zhAccounts = Table{
 	"kind.next_step":       "接着可以做的",
 	"kind.remembered":      "记得的",
 	"kind.loose_end":       "你提过的",
+	"kind.acted_changed":   "我替你做过的有变",
 
 	"first.go":       "好，看一眼",
 	"first.no":       "以后再说",
@@ -255,6 +256,7 @@ var enAccounts = Table{
 	"kind.next_step":       "A next step",
 	"kind.remembered":      "Remembered",
 	"kind.loose_end":       "You mentioned",
+	"kind.acted_changed":   "Something I did for you changed",
 
 	"first.go":       "Take a look",
 	"first.no":       "Not now",
