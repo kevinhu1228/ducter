@@ -82,7 +82,7 @@ its own element (D291: never joined with " · "):
    an inverse exists (the service names it, or the person did when allowing; `write_undo` runs it
    once, then **撤回了 / Undone**); with none it says **这里撤不回 / Can't be undone here**.
 7. **A send in the person's own words** (D832, research/271 §4.1; built: the go, the whole text,
-   撤回了 / Undone when taken back in its window; the correction below is gap-3's, not built): its
+   撤回了 / Undone when taken back in its window; the correction below is D834's, built): its
    go is **按你的原话发的：「…」 / Sent in your words: "…"** (their quote), and the item carries the
    exact text that went out, whole, not clipped to 140 characters, so they can see what the partner
    made of their words and correct it. A send offers **补一封更正 / Send a correction** (and

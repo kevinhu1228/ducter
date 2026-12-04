@@ -183,7 +183,10 @@ export function createDid(d: DidDeps): Did {
               const k = writeKind(b.action, b.connection);
               const to = b.words.recipients.map(wordsRecipient).join(", ") || addressee(b.input);
               const line = clip(b.what ?? b.words.text);
-              items.push({ id: `e${e.seq}`, ...k, at: e.ts, via: b.connection, who: who(b.taskId), where: { kind: "home", name: b.connection }, go: { by: "words", at: e.ts, words: b.words.quote }, ...(to ? { to: clip(to, 80) } : {}), ...(line ? { line } : {}), text: b.words.text, ...(undoneWords ? { undone: true as const } : { noUndo: true as const }), ...(b.taskId ? { taskId: b.taskId } : {}) });
+              // D834: a send that still says the old thing can be corrected; on a service that
+              // declares an edit action for its own messages, edited instead.
+              const correct = !undoneWords && k.kind === "sent" && (k.sub === "mail" || k.sub === "message") ? { correct: { kind: (b.edit ? "edit" : "send") as "send" | "edit" } } : {};
+              items.push({ id: `e${e.seq}`, ...k, at: e.ts, via: b.connection, who: who(b.taskId), where: { kind: "home", name: b.connection }, go: { by: "words", at: e.ts, words: b.words.quote }, ...(to ? { to: clip(to, 80) } : {}), ...(line ? { line } : {}), text: b.words.text, ...correct, ...(undoneWords ? { undone: true as const } : { noUndo: true as const }), ...(b.taskId ? { taskId: b.taskId } : {}) });
               break;
             }
             if (b.op === "read") {
@@ -211,7 +214,9 @@ export function createDid(d: DidDeps): Did {
             const k = writeKind(b.action, b.connection);
             const to = k.kind === "sent" ? addressee(b.input) : undefined;
             const line = clip(b.what ?? b.summary);
-            items.push({ ...base, ...k, ...(to ? { to } : {}), ...(line ? { line } : {}) });
+            // D834: a send (mail or message) offers a correction; edit it where the service declares an edit action.
+            const correct = k.kind === "sent" && (k.sub === "mail" || k.sub === "message") ? { correct: { kind: (b.edit ? "edit" : "send") as "send" | "edit" } } : {};
+            items.push({ ...base, ...k, ...(to ? { to } : {}), ...(line ? { line } : {}), ...correct });
             break;
           }
           case "decision": {

@@ -86,6 +86,12 @@ export interface DidItem {
    *  out, unclipped, so they can see what the partner made of their words and correct it. Only
    *  for that kind; `line` keeps its 140-character start. */
   text?: string;
+  /**
+   * D834 (research/271 §4.3): a send (mail or message) now says something no longer true, and
+   * offers a correction drafted from the newer fact, behind Go. `edit` only when the service
+   * declares an action that edits a message it sent (the connection's own catalog).
+   */
+  correct?: { kind: "send" | "edit" };
   /** filled, detail: which of the person's details went (D443): clients name it in their own
    *  language (电话, not the store's "Phone"); `line` keeps the store's words for older clients. */
   detail?: import("./saved.ts").DetailKey;

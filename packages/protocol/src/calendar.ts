@@ -53,6 +53,8 @@ export interface CalEvent {
   me?: CalResponse;
   /** The person organizes it. */
   mine?: boolean;
+  /** D834: Ducter added it for the person (Done for you), so a new time moves this one. */
+  yours?: boolean;
   /** It shows as free (the person marked it so): never busy, never a clash. */
   free?: boolean;
   recurring?: boolean;

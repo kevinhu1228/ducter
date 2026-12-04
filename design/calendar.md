@@ -128,7 +128,7 @@ is an all-day event on the 3rd; a flight at a known hour in another zone is time
 zone as `theirZone`): the day's shape comes from what the person said, and code keeps the
 all-day boundary and the zone.
 
-**One event per fact** (D834, research/271 §4.3; designed, not built): `agenda` and `propose`
+**One event per fact** (D834, research/271 §4.3; built): `agenda` and `propose`
 mark the events Ducter itself created (`yours`, from Done for you and the staged write's event id).
 A time or place for something already on the calendar is a **move** of that event. Code refuses a
 `create` whose title and day match an event Ducter made in the last 30 days, with the event's ref

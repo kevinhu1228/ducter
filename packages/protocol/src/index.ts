@@ -1218,6 +1218,13 @@ export interface Bodies {
     /** D774 (#353): a write done without asking whose service names its inverse: that action (same input). */
     inverse?: string;
     /**
+     * D834 (research/271 §4.3): a send whose service also declares an action that edits a message
+     * it sent, on the same medium (chat.update_message for chat.send_message): its name, so Done
+     * for you offers 改那条 / Edit that message instead of only a correction. A catalog fact,
+     * recorded when the send ran.
+     */
+    edit?: string;
+    /**
      * D832 (research/271 §4.1): a send the person's own words in this turn allowed (no card):
      * their quote, each recipient with the basis code checked it by, and the exact text that goes
      * out. On the sending record and its outcome; Done for you shows the quote as the Go and the

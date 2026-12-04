@@ -454,6 +454,25 @@ const FLOOR_ACTION = /(^|[._\-/])(pay|pays|payment|payments|charge|charges|purch
 /** Services where any write is seen by other people (chat, social), beside Done for you's sends. */
 const SOCIAL_SERVICES = new Set(["twitter", "x", "bluesky", "mastodon", "linkedin", "facebook", "instagram", "threads", "weibo", "reddit", "xiaohongshu"]);
 
+// D834 (research/271 §4.3): a sent message can be corrected, and on the services whose catalog
+// declares an action to edit one, edited instead. The action names are the catalog's own words
+// split into tokens, never a phrase pattern: an edit verb on the same medium the send used.
+const SEND_VERBS = new Set(["send", "reply", "forward", "post", "message", "mail", "email", "text", "tweet", "dm", "chat"]);
+const EDIT_VERBS = new Set(["edit", "update"]);
+const tokensOf = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+/** The action a connection declares to edit a message it sent (the same medium), from its catalog. */
+export function editActionOf(tools: LinkTool[], action: string): string | undefined {
+  const was = new Set(tokensOf(action));
+  if (![...was].some((x) => SEND_VERBS.has(x))) return;
+  const medium = [...was].filter((x) => SEND_VERBS.has(x));
+  return tools.find((t) => {
+    if (t.name === action) return false;
+    const is = new Set(tokensOf(t.name));
+    return [...is].some((x) => EDIT_VERBS.has(x)) && medium.some((m) => is.has(m));
+  })?.name;
+}
+
 /**
  * D774 (#353): one write as the service declares it and as Ducter's effect ladder classifies it
  * (code, never the model). It stays in the person's own data only when the service says so (MCP
@@ -871,6 +890,25 @@ export function openConnections(opts: {
     toolCache.set(r.id, { ...got, at: now() });
     return got.tools;
   }
+  /** D834: the action this service declares to edit what it just sent, if any (asked once, cached). */
+  const editCache = new Map<string, { at: number; edit?: string }>();
+  async function declaredEdit(r: Record_, action: string): Promise<string | undefined> {
+    if (!tokensOf(action).some((x) => SEND_VERBS.has(x))) return;
+    const ck = `${r.id} ${action}`;
+    const hit = editCache.get(ck);
+    if (hit && now() - hit.at < RECHECK_MS) return hit.edit;
+    let edit: string | undefined;
+    if (r.source === "oo") {
+      // oo's catalog is searched for this one service, never every service's whole list.
+      edit = await withLink(r, async (l) => editActionOf((await l.search?.("edit update", action.split(".")[0])) ?? [], action)).catch(() => undefined);
+    } else {
+      // A plain MCP server's tools are its whole catalog, already read when the connection was added.
+      const ts = toolCache.get(r.id)?.tools;
+      edit = ts ? editActionOf(ts, action) : undefined;
+    }
+    editCache.set(ck, { at: now(), ...(edit ? { edit } : {}) });
+    return edit;
+  }
   /** D828 (#422): whether the server declared this connection read-only when it was last asked. */
   const readOnlyServer = (r: Record_) => r.source === "mcp" && toolCache.get(r.id)?.readOnly === true;
 
@@ -984,7 +1022,8 @@ export function openConnections(opts: {
         record({ ...w.base, callId, state: "failed", error: errorText(res) }, false, w.stream);
         return;
       }
-      record({ ...w.base, callId, state: "done", summary: summarize(res.data) }, false, w.stream);
+      const edit = await declaredEdit(r, w.base.action);
+      record({ ...w.base, callId, state: "done", summary: summarize(res.data), ...(edit ? { edit } : {}) }, false, w.stream);
     } catch (e) {
       // Not retried: a send whose answer was lost may have happened (research/34, G-safety).
       record({ ...w.base, callId, state: "failed", error: (e as LinkError).reason ?? "unreachable" }, false, w.stream);
@@ -1369,7 +1408,8 @@ export function openConnections(opts: {
             /* the summary is the record; the wake will say only that */
           }
         }
-        record({ ...base, state: "done", summary: summarize(res.data), ...(link ? { link } : {}) }, false, home);
+        const edit = await declaredEdit(r, s.action);
+        record({ ...base, state: "done", summary: summarize(res.data), ...(link ? { link } : {}), ...(edit ? { edit } : {}) }, false, home);
         return { ok: true, op: "write", result: forModel(payloadOf(res.data)) };
       } catch (e) {
         // Not retried: a write whose answer was lost may have happened (research/34, G-safety).
@@ -1446,7 +1486,8 @@ export function openConnections(opts: {
         }
         const summary = summarize(res.data);
         const inverse = f?.inverse ?? go.inverse;
-        const callId = record({ ...base, state: "done", summary, ...(inverse ? { inverse } : {}) }, false, stream);
+        const edit = await declaredEdit(r, action);
+        const callId = record({ ...base, state: "done", summary, ...(inverse ? { inverse } : {}), ...(edit ? { edit } : {}) }, false, stream);
         return { ok: true, op: "write", result: forModel(payloadOf(res.data)), callId, summary };
       } catch (e) {
         // Not retried: a write whose answer was lost may have happened (research/34, G-safety).
