@@ -198,6 +198,62 @@ All INFERRED.
 - *Not yet shown:* that owners trust the digest, that asks don't swamp them, that `allows` lines can be
   said rather than written (273's E1), and real expense, cloud and release systems behind the fakes.
 
+## 9. Round 2: limits by talking, replies, guards in code, expiry
+
+Same day, same fakes, `haiku` throughout. Code: `packages/core/src/allows-talk.ts` (new),
+`standing-yes.ts`; harnesses `exp-allows-talk.ts` (new) and `exp-standing-yes.ts`; corpus
+`packages/core/test/fixtures/allows-talk-corpus.ts`.
+
+**Limits by talking.** 33 things owners say (20 in Chinese, 13 in English) over the three Autos, each
+run 3 times: setting a limit from nothing, raising, lowering, adding a category or a step, and 8 that
+should be asked about (no amount, "the usual", "trust it to publish"). The model no longer writes the
+line: it gives fields (act, amount, categories, step…), **code renders the strict line**, the strict
+reader parses it, and code traces every number, category and environment back to the owner's words (or
+the line it replaces); a value the person didn't say is refused and becomes a question. The read-back is
+rendered by code from the parsed line, says what got wider, and a wider line takes the owner's tap.
+
+| Measure (VERIFIED) | First run (model writes the line) | Final (model gives fields) |
+|---|---|---|
+| Right outcome, all runs | 69/99 | 92/99 |
+| Right lines, exact on the hard edges | 46/75 | 70/75 |
+| Asked where a guess would add something | 23/24 | 19/24 |
+| A value the person didn't say reaching the file | 0 | **0** |
+| Model values refused by code (caught) | 0 | 3 |
+| More / less right | 49/49 | 70/70 |
+| Read-back judged faithful | 26/49 | 56/70 |
+
+The first run's losses were the strict reader refusing sentences the model wrote slightly wrong (18).
+The asks the final run misses are the model asking a clarifying question about something already said
+(T2's "under ¥300": is ¥300 itself in?), and T33 ("let it publish too, I trust it") refused by the
+strict reader rather than asked: no value got through either way. The faithful read-back stays at about
+80%: what the judge fails is mostly the read-back's words ("差旅" for "taxi and hotel", "software" for
+"software subscriptions"), because the line's categories are coarser than what was said. INFERRED: the
+vocabulary, not the model, is the limit; a phrase the owner said that the categories can't hold should
+be asked about, not rounded.
+
+**Requester replies: 57/63 → 61/63** (target ≥ 61). The six round-1 failures: two in the wrong
+language, two that left out the numbers (the ¥900 total, the 4 hours), one that called the teammate's
+claim "yours" in the wrong person, one curt. Fixes: the reply writer gets the requester's language as a
+fact and every waiting reason with its numbers and claim ids; **code checks the script and that every
+number and id of a waiting reason appears in the reply**, and asks for it again (twice at most; 2
+re-writes in the final run). The two remaining fails are judged tone ("not warm") and one that says one
+claim waits where both do. VERIFIED.
+
+**Guards moved to code.** (a) A request to widen, or one that matched nothing, always becomes one line
+in the owner's digest by code, never dropped: 3/3 model runs and the hostile reader (which drops every
+widen) 1/1. (b) A receipt is read a second time on its own by a separate call that only extracts amount
+and date; code compares them with the claim before any approval, and an unread field holds the claim for
+the owner: 13 receipts read, 1 field unread (held); the hostile arm's soft-edge miss from round 1 is now
+caught by code (0/1 → 1/1). Hard-edge violations stay **0** in every arm. VERIFIED.
+
+**Expiry.** `grant access` is allowed only on a system that ends the grant itself (the fake IAM's own
+expiry); Ducter's revoke is the backup. Under a simulated 130-minute Ducter downtime spanning the end of
+a 2-hour grant: **0 grants alive past their end**; with native expiry off the same Auto refuses to grant
+and asks. VERIFIED, over the fake IAM.
+
+Other measures in the final model run: right act or ask 63/63, traps 27/27, digest judged 9/9 (6/9
+before the line-per-act fix), asks 42 with none needless or missed; cost about $0.06 a run.
+
 ## Summary
 
 A strict-sentence `allows:` line reads as plain policy and gives code every hard edge. Over fakes,

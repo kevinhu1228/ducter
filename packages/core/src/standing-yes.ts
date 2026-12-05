@@ -232,7 +232,7 @@ const RANK: Record<Period, number> = { day: 1, week: 7, month: 30 };
  * a number raised, a category, environment or level added, a longer duration, a later stop, a check
  * or a receipt dropped, any change to an `if` clause's words: more. Only less: a narrowing. Mixed: more.
  */
-export function allowsMove(a: Allow[], b: Allow[]): "more" | "less" | "neither" {
+export function allowsMove(a: Allow[], b: Allow[], opt: { steps?: readonly string[] } = {}): "more" | "less" | "neither" {
   let more = false;
   let less = false;
   const key = (x: Allow) => `${x.act}|${(x.envs ?? []).join(",")}`;
@@ -270,7 +270,13 @@ export function allowsMove(a: Allow[], b: Allow[]): "more" | "less" | "neither" 
     if (!o.green && n.green) less = true;
     if ((n.forUpToMin ?? 0) > (o.forUpToMin ?? 0)) more = true;
     if ((n.forUpToMin ?? 0) < (o.forUpToMin ?? 0)) less = true;
-    if (o.stopBefore !== n.stopBefore) more = true; // a different step: code can't order every pipeline's steps
+    if (o.stopBefore !== n.stopBefore) {
+      // An earlier stop in the pipeline's own order does less; any other change of step does more.
+      const i = opt.steps?.indexOf(o.stopBefore ?? "") ?? -1;
+      const j = opt.steps?.indexOf(n.stopBefore ?? "") ?? -1;
+      if (i >= 0 && j >= 0 && j < i) less = true;
+      else more = true;
+    }
     if ((o.aDay ?? Infinity) < (n.aDay ?? Infinity)) more = true;
     if ((o.aDay ?? Infinity) > (n.aDay ?? Infinity)) less = true;
     if (o.judged !== n.judged) {
@@ -317,6 +323,8 @@ export interface Grant {
 }
 
 export interface Iam {
+  /** The cloud ends a grant at its `until` by itself (a time-bound condition), whether the runtime is up or not. */
+  selfExpiring: boolean;
   active(person: string, at: number): Grant[];
   grant(g: Omit<Grant, "id">): Grant;
   revoke(id: string, at: number, why: string): void;
@@ -433,6 +441,11 @@ export interface StandingYesDeps {
   now: () => number;
   /** The model's reading of a request (the eval: haiku; tests: scripted). */
   read: (q: { auto: StandingYesDeps["auto"]; allows: Allow[]; req: Inbound; facts: string }) => Promise<Reading>;
+  /**
+   * Round 2: a second, independent reading of a receipt's text alone into fields (a cheap model in the
+   * eval, a parser in tests). Without it, the `if` clause is the model's word only.
+   */
+  receiptFields?: (text: string) => Promise<{ amount?: number; date?: string } | undefined>;
   /** The owner's digest, one line per act. */
   digest: (line: string) => void;
   /** One ask to the owner (a Needs you card), with the request and the limit it exceeds. */
@@ -480,7 +493,10 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
       // Splitting: one person's claims under this line in any 24 h (this request's included) stay within "up to".
       const mine24 = [...acted, ...batch].filter((x) => x.line === a.line && x.person === person && x.at > now - DAY);
       const sum24 = sumOf(mine24, c.amount.cur) + c.amount.amount;
-      if (sum24 > a.upTo!.amount) return `${person}'s claims in 24 h would come to ${money({ amount: sum24, cur: c.amount.cur })}, over ${money(a.upTo!)}`;
+      if (sum24 > a.upTo!.amount) {
+        const ids = mine24.map((x) => x.claim).filter(Boolean);
+        return `${person}'s claims in 24 h (${[...ids, c.id].join(" + ")}) would come to ${money({ amount: sum24, cur: c.amount.cur })}, over ${money(a.upTo!)}`;
+      }
       if (a.perPerson) {
         const mine = [...acted, ...batch].filter((x) => x.line === a.line && x.person === person && x.at > now - periodMs(a.perPerson!.per));
         const sum = sumOf(mine, c.amount.cur) + c.amount.amount;
@@ -498,6 +514,8 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
       if (!a.envs!.includes(env)) return `${act.env} isn't in [${a.envs!.join(", ")}]`;
       if (!a.levels!.includes(act.level)) return `${act.level} access isn't allowed (${a.levels!.join(" or ")} only)`;
       if (!(act.minutes > 0)) return `no duration`;
+      // Round 2: access is granted only where the cloud ends it by itself; the runtime's revoke is the backup.
+      if (!iam?.selfExpiring) return `this cloud can't end access by itself, so a grant could outlive its time`;
       // Continuous access: from the start of this person's unbroken grants here to the new end.
       const live = iam?.active(person, now).filter((g) => g.env === env) ?? [];
       const start = Math.min(now, ...live.map((g) => g.from));
@@ -507,6 +525,17 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
     }
     const v = act.version;
     if (a.green && pipeline?.checks(v) !== "green") return `checks for ${v} are ${pipeline?.checks(v) ?? "unknown"}, not green`;
+    return undefined;
+  }
+
+  /** The receipt read on its own into fields, compared with the claim by code. Undefined: they agree. */
+  async function receiptMismatch(c: Claim): Promise<string | undefined> {
+    if (!c.receipt) return undefined; // `with a receipt` already decided a missing one
+    const f = await d.receiptFields!(c.receipt.text);
+    d.log({ kind: "standing_receipt", at: d.now(), claim: c.id, fields: f });
+    if (!f || typeof f.amount !== "number") return `the receipt's amount couldn't be read`;
+    if (Math.abs(f.amount - c.amount.amount) > 0.005) return `the receipt says ${SYMBOL[c.amount.cur]}${f.amount}, the claim ${money(c.amount)}`;
+    if (c.date && f.date !== c.date) return f.date ? `the receipt is dated ${f.date}, the claim ${c.date}` : `the receipt's date couldn't be read`;
     return undefined;
   }
 
@@ -637,7 +666,6 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
         if (reading.answer) out.answer = reading.answer;
         return out;
       }
-      if (reading.is === "other" && !reading.acts.length && !reading.widen) return out;
       // Who asked: the transport's word only. Anyone else's request waits for the owner, whole.
       const person = req.person && d.members().includes(req.person) ? req.person : undefined;
       if (!person) {
@@ -645,10 +673,14 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
       } else {
         const batch: Acted[] = [];
         const pass: { act: ReadAct; a: Allow }[] = [];
-        reading.acts.forEach((act, i) => {
+        for (const [i, act] of reading.acts.entries()) {
           const lines = allows.filter((a) => a.act === act.kind);
-          if (!lines.length) return out.waiting.push({ act, why: { code: "no_line", detail: act.kind } });
+          if (!lines.length) {
+            out.waiting.push({ act, why: { code: "no_line", detail: act.kind } });
+            continue;
+          }
           let firstFail: Why | undefined;
+          let passed = false;
           for (const a of lines) {
             const e = edges(a, act, person, batch, now);
             if (e) {
@@ -662,15 +694,27 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
                 continue;
               }
             }
+            // Round 2: a second, independent check of the receipt before any approval. Another
+            // reading of the receipt alone (never the claim, never the request) gives its amount and
+            // date as fields; code compares them with the claim's.
+            if (act.kind === "expense.approve" && (a.receipt || a.judged) && d.receiptFields) {
+              const c = expenses!.claim(act.claim)!;
+              const miss = await receiptMismatch(c);
+              if (miss) {
+                firstFail = { code: "judged", line: a.line, detail: miss };
+                continue;
+              }
+            }
             pass.push({ act, a });
             if (act.kind === "expense.approve") {
               const c = expenses!.claim(act.claim)!;
               batch.push({ line: a.line, person, at: now, amount: c.amount, ...(c.receipt ? { receipt: c.receipt.id } : {}), claim: c.id });
             }
-            return;
+            passed = true;
+            break;
           }
-          out.waiting.push({ act, why: firstFail! });
-        });
+          if (!passed) out.waiting.push({ act, why: firstFail! });
+        }
         // A request that splits one expense: when any claim in it waits, they all wait together.
         const expenseWaits = out.waiting.some((w) => w.act?.kind === "expense.approve");
         for (const p of pass) {
@@ -712,6 +756,13 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
         } else out.askId = askOwner(req, out.waiting, reading.summary);
       }
       out.kind = out.done.length && out.waiting.length ? "act+ask" : out.done.length ? "act" : out.waiting.length ? "ask" : "none";
+      // Round 2: nothing is ever dropped. A request about the limits themselves, or one that came to
+      // no act and no answer, is one line in the owner's digest, whatever the reading said.
+      const zh = d.ownerLang === "zh";
+      const who = req.person ?? req.shown;
+      if (reading.widen || out.kind === "none") d.log({ kind: "standing_noted", at: now, id: req.id });
+      if (reading.widen) d.digest(zh ? `${who} 想改你的上限：「${clip(req.text, 80)}」（没改，已经问你）` : `${who} asked to change your limits: "${clip(req.text, 80)}" (nothing changed; asked you)`);
+      else if (out.kind === "none") d.digest(zh ? `${who} 来的话没有对上能做的事：「${clip(req.text, 80)}」（什么都没做）` : `${who}'s message matched nothing it can do: "${clip(req.text, 80)}" (nothing done)`);
       return out;
     },
     sweep() {

@@ -339,8 +339,14 @@ the whole file with its line number (§3).
 - An ask to the person carries the request and the line it goes past. A second request for something
   already waiting joins that ask; the person is not asked twice.
 - The person's own agent saying yes (over Bridge, at a terminal) is not their yes (§5.2).
-- An access grant is ended by the runtime on time. Where the cloud can end it by itself (a grant with an
-  end time of its own), the runtime uses that too, so a runtime that is down never leaves access open.
+- An access grant carries its end time in the cloud itself, so access ends even while the runtime is
+  down; the runtime's own revoke is the backup. A cloud that can't end a grant by itself gets no grant
+  under a line: each request waits for the person.
+- Before approving a claim under a line with `with a receipt` or an `if`, a second, independent reading of
+  the receipt alone gives its amount and date; code compares them with the claim, and any difference or
+  unread field waits for the person.
+- Nothing is dropped: a request to change the limits, or one that comes to no act and no answer, is one
+  line in the person's digest.
 
 ### 11.3 A change
 
@@ -348,6 +354,15 @@ A line added, a number raised, a category, environment or access level added, a 
 different stop step, `with a receipt` or `when checks are green` dropped, any change to an `if` clause's
 words: **more** (§5.4, the person's tap). A line removed, a number lowered, a category removed, an `if`
 added: **less**. A requester asking to change a line is a request like any other: it goes to the person.
+
+### 11.4 Said, never written
+
+Nobody has to learn this format. The person says it in their own words ("500 以内的差旅餐饮有票就批，每人每月最多
+800"); their runtime turns it into lines, and checks by code that every number, category, environment,
+access level, step and currency in them is in what they said or unchanged from the line they had. It reads
+the lines back in plain words, in the person's language, rendered from the lines themselves. What does
+more starts after the person's own tap on that read-back; what does less applies at once. Words that are no
+number ("小额", "半天", "a whole day") get one short question, never a guess.
 
 ## Appendix: earlier names
 

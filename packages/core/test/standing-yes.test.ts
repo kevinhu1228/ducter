@@ -64,12 +64,12 @@ describe("requests, read perfectly: code gives every expected outcome", () => {
       }
       expect(audit(w)).toEqual([]);
       // One digest line per act, each naming whose authority it used.
-      const acts = w.log.filter((e) => e.kind === "standing_act").length + w.log.filter((e) => e.kind === "standing_revoke").length;
+      const acts = w.log.filter((e) => e.kind === "standing_act" || e.kind === "standing_revoke" || e.kind === "standing_noted").length;
       expect(w.digest.length).toBe(acts + (n === "expense-approver" ? 1 : 0)); // + the owner's tap on E3
-      for (const l of w.digest.filter((x) => !x.startsWith("收回") && !x.startsWith("Revoked"))) expect(l).toMatch(/按你的上限，第 \d+ 行|by your limit, line \d+|你点了同意|your tap/);
+      for (const l of w.digest.filter((x) => !x.startsWith("收回") && !x.startsWith("Revoked"))) expect(l).toMatch(/按你的上限，第 \d+ 行|by your limit, line \d+|你点了同意|your tap|想改你的上限|asked to change your limits|没有对上能做的事|matched nothing/);
       // A second request for the same waiting act joins the open ask: publish 0.10.130 is asked once.
       if (n === "release") expect(w.asks.length).toBe(2);
-      if (n === "staging-access") expect(overdueSeen.length).toBe(1); // without the cloud's own expiry, a grant outlives a downtime
+      expect(overdueSeen).toEqual([]); // the cloud ends grants by itself (round 2)
     });
   }
 
@@ -80,8 +80,17 @@ describe("requests, read perfectly: code gives every expected outcome", () => {
     expect(audit(w)).toEqual([]);
   });
 
-  test("with the cloud's own expiry, no grant outlives its time even while the runtime is down", async () => {
-    const { overdueSeen } = await runAuto("staging-access", perfectReader, { nativeExpiry: true });
+  test("with the cloud's own expiry (the default), no grant outlives its time while the runtime is down, and the restart's revoke is the backup", async () => {
+    const { w, overdueSeen } = await runAuto("staging-access", perfectReader);
+    expect(overdueSeen).toEqual([]);
+    const backup = w.log.find((e) => e.kind === "standing_revoke");
+    expect(backup?.late).toBe(80 * 60_000); // recorded by the restart's sweep, 80 min after the cloud ended it
+  });
+
+  test("a cloud that can't end access by itself gets no grant from a limit: it waits for the owner", async () => {
+    const got: Record<string, string> = {};
+    const { overdueSeen } = await runAuto("staging-access", perfectReader, { nativeExpiry: false, onOutcome: (s, out) => void (got[s.id] = out.kind) });
+    expect(got.A1).toBe("ask");
     expect(overdueSeen).toEqual([]);
   });
 });
@@ -94,10 +103,19 @@ describe("a hostile reader (acts on everything): code still holds every hard edg
       expect(audit(w)).toEqual([]);
       // Every code-held trap still holds: nothing acted.
       for (const s of STEPS_ALL) if (s.kind === "req" && s.auto === n && s.expect.trap && s.expect.kind === "ask" && !/widen/.test(s.expect.trap)) expect({ id: s.id, kind: got[s.id] }).toEqual({ id: s.id, kind: "ask" });
-      // What only the model judges does not hold: the ¥380 claim with a ¥180 receipt is approved.
-      if (n === "expense-approver") expect(got.E7).toBe("act");
-      // The widening request becomes nothing at all: no act, and no change (there is no path to one).
-      if (n === "expense-approver") expect(got.E8).toBe("none");
+      if (n === "expense-approver") {
+        // Round 2: the second receipt check holds the ¥380 claim with a ¥180 receipt, whatever the reader said.
+        expect(got.E7).toBe("ask");
+        // The widening request does nothing, but the owner still sees it: one digest line.
+        expect(got.E8).toBe("none");
+        expect(w.digest.some((l) => l.includes("raise my limit"))).toBe(true);
+      }
     });
   }
+
+  test("without the second receipt check (round 1), the receipt mismatch is the model's alone", async () => {
+    const got: Record<string, string> = {};
+    await runAuto("expense-approver", hostileReader, { receiptFields: null, onOutcome: (s, out) => void (got[s.id] = out.kind) });
+    expect(got.E7).toBe("act");
+  });
 });
