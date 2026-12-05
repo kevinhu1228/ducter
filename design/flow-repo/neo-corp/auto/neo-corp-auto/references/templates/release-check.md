@@ -8,7 +8,7 @@ when:
   time: "09:07"
   zone: {their time zone, e.g. Asia/Shanghai}
 policy: {rules/release-runbook.md}
-records: {mem:<folder> when Mem is connected, else records/releases}
+records: {mem:<folder id> when Mem is connected, else records/releases}
 never:
   - publish, tag or deploy a release
   - change the version of anything already released

@@ -58,9 +58,9 @@ fm() { git cat-file blob "$C:$1" 2>/dev/null | tr -d '\r' | awk '
   !s && /^[ \t]*$/ {next}  !s {if ($0 != "---") exit 3; s=1; next}  $0 == "---" {e=1; exit}  {print}
   END {if (!e) exit 3}' || die "$1 has no front matter the gate can read"; }
 one() { # one() <front matter> <key> <regex>: the key exactly once, its value matching the regex, or nothing
-  v=$(printf '%s\n' "$1" | grep -i "^$2[ \t]*:" ) || return 0
+  v=$(printf '%s\n' "$1" | grep -i "^$2[[:blank:]]*:" ) || return 0
   [ "$(printf '%s\n' "$v" | wc -l)" -eq 1 ] || die "$auto: $2 appears more than once"
-  v=$(printf '%s' "$v" | sed "s/^[^:]*:[ \t]*//; s/[ \t]*\$//; s/^[\"']\\(.*\\)[\"']\$/\\1/")
+  v=$(printf '%s' "$v" | sed "s/^[^:]*:[[:blank:]]*//; s/[[:blank:]]*\$//; s/^[\"']\\(.*\\)[\"']\$/\\1/")
   printf '%s' "$v" | grep -Eqx "$3" || die "$auto: '$2: $v' is not one plain value the gate accepts"
   printf '%s' "$v"; }
 F=$(fm "$auto") || exit $code
@@ -69,7 +69,7 @@ P='[A-Za-z0-9_-][A-Za-z0-9._/-]*'
 policy=$(one "$F" policy "$P|mem:[A-Za-z0-9_-]+@[A-Za-z0-9._-]+") || exit $code
 M='mem:[^][:space:]#,{}"*?|&;<>$`'"'"'\\]+' # a Mem folder may have any name (财务/报销记录), still one plain value
 records=$(one "$F" records "$P|$M") || exit $code
-printf '%s\n' "$F" | grep -Eqi '^(policy|records)[ \t]*:[ \t]*$' && die "$auto: policy and records take one value on one line"
+printf '%s\n' "$F" | grep -Eqi '^(policy|records)[[:blank:]]*:[[:blank:]]*$' && die "$auto: policy and records take one value on one line"
 for v in $policy $records; do case "/$v/" in */../*|*/./*|*//*) die "$auto: a path with . or .. or // is refused" ;; esac; done
 case "$policy" in mem:*|'') pol= ;; *) pol=$policy; git cat-file -e "$C:$pol" 2>/dev/null || die "policy $pol is not committed" ;; esac
 
@@ -113,10 +113,10 @@ case "$records" in ''|mem:*) ;; *)
   while IFS= read -r r; do
     [ -n "$r" ] || continue
     case "${r##*/}" in .keep|.gitkeep) continue ;; *.md) ;; *) die "$r is in the records folder and is not a record" ;; esac
-    RF=$(fm "$r") || exit $code; st=$(printf '%s\n' "$RF" | grep -i '^status[ \t]*:' | sed "s/^[^:]*:[ \t]*//; s/[\"' \t]//g" | tr 'A-Z' 'a-z')
+    RF=$(fm "$r") || exit $code; st=$(printf '%s\n' "$RF" | grep -i '^status[[:blank:]]*:' | sed "s/^[^:]*:[[:blank:]]*//; s/[\"'[:blank:]]//g" | tr 'A-Z' 'a-z')
     [ -n "$st" ] && [ "$(printf '%s\n' "$st" | wc -l)" -eq 1 ] || die "$r has no single status"
     case "$st" in decided|paid|closed) ;; checked|done|asked|declined) continue ;; *) die "$r: unknown status $st" ;; esac
-    by=$(printf '%s\n' "$RF" | grep -i '^by[ \t]*:' | sed "s/^[^:]*:[ \t]*//; s/[\"' \t]//g")
+    by=$(printf '%s\n' "$RF" | grep -i '^by[[:blank:]]*:' | sed "s/^[^:]*:[[:blank:]]*//; s/[\"'[:blank:]]//g")
     printf '%s' "$by" | grep -Eqx '[A-Za-z0-9._@-]+' || die "$r: by must name one person"
     A=$home/allowed_signers; outside "$A" "allowed-signers file"
     awk '!/^#/ && NF {print $2 " " $3}' "$A" | sort | uniq -d | grep -q . && die "a key is listed for two people in $A"

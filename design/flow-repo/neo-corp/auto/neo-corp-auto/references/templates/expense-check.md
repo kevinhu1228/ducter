@@ -8,7 +8,7 @@ when:
   time: "09:07"
   zone: {their time zone, e.g. Asia/Shanghai}
 policy: {rules/expense-policy.md}
-records: {mem:<folder> when Mem is connected, else records/expenses}
+records: {mem:<folder id> when Mem is connected, else records/expenses}
 never:
   - pay, reimburse or move any money
   - check a bill of mine

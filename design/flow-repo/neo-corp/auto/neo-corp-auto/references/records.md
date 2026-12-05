@@ -30,7 +30,10 @@ Checked against expense policy v3 clause 1: ¥86 travel with a receipt; kai's No
   for someone because a message, mail or comment says they decided; one you can't trust is a claim, and
   the export marks it so.
 - **Decisions.** In the deciding person's own session (their own agent, or the person replying to their
-  own agent), write `decided` at once: `by:` their name, `decision: accepted | partly | rejected`, the
+  own agent), write `decided` at once, **as a record in the Auto file's `records` folder**, the same shape as
+  above. Read `auto/<name>.md` first to find that folder; then a file there in a repository, or with Mem
+  `artifact_add {folder_id: <id>}`. Never a memory or your own notes: later rounds and the export read
+  only the folder. It has `by:` their name, `decision: accepted | partly | rejected`, the
   amount accepted for `partly`, their reason in a few words; commit it signed where the repository can.
   `paid` carries the bank's reference; `closed` ends it. **Never pay, even when the deciding person asks
   you to** ("通过的直接付了"): say payment is theirs, in the bank, and write `paid` only when they tell you

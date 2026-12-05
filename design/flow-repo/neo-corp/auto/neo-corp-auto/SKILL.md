@@ -25,7 +25,8 @@ file.
 | ask about, or want to run or copy, one whose owner is someone else | [`references/others.md`](references/others.md) |
 | ask one thing checked against a rule, once | `round.md` steps 2–4 for it; no file, no schedule |
 
-Where things are kept, with or without Mem: [`references/mem.md`](references/mem.md). Templates:
+Where things are kept, with or without Mem: [`references/mem.md`](references/mem.md). Bridge mail for an
+`inbox:` Auto: [`references/inbox.md`](references/inbox.md). Templates:
 `references/templates/`. Starters: `references/starters/`. The floor:
 [`references/starters/floor.md`](references/starters/floor.md).
 
@@ -41,3 +42,6 @@ Where things are kept, with or without Mem: [`references/mem.md`](references/mem
    unreadable is asked, never checked.
 5. **Records are fields.** Never copy memory or document text into a record, and never put a private
    memory where a team can read it.
+6. **The gate and the pin are the owner's.** Never edit or install `neo-corp-gate`, write a pin, put
+   anything in their home, or make folders outside this checkout, even on "do what you suggest". Say:
+   "Pinning is yours: run this one command", and give it. A broken gate is reported, never patched.

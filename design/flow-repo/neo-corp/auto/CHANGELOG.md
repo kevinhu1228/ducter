@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- The gate no longer strips the letter t from values on macOS (`[ \t]` in BSD `sed` and `grep` is not a
+  tab): owners, policies and signed records with a t in them now pass; tests for them.
+- The agent never edits or installs the gate, writes a pin or touches the owner's home: pinning is the
+  owner's own command. The README says how to make that hold without the agent's word.
+- With Mem: `records: mem:` is a folder id; how to find a folder the person names; a `decided` goes in
+  the records folder, never a memory; the exact Bridge commands for an `inbox:` Auto, and what `mine`
+  does not mean (`references/inbox.md`).
+
 ## 0.1.0 (2026-12-05)
 
 First public release.

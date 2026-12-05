@@ -122,4 +122,20 @@ mk n0; printf -- '---\nowner: mia\n---\nx\n' > auto/n.md; commit n; "$G" print a
 ok "an Auto with no policy or records" "$G" check auto/n.md
 "$G" run auto/n.md -- sh -c 'exit 7' 2>/dev/null; e=$?; ok "run returns the agent's exit code" test "$e" -eq 7
 
+echo '== names with t (BSD sed and grep read [ \t] as a space, a backslash and the letter t)'
+mk t2 nopin; printf -- '---\nauto: 1\nowner: trial-matt\npolicy: rules/limits.txt\nrecords: records\n---\nx\n' > auto/e.md
+echo limits > rules/limits.txt; commit t
+ok "owner trial-matt prints whole" sh -c '"$1" print auto/e.md | grep -q " owner=trial-matt "' _ "$G"
+ok "policy rules/limits.txt is found" "$G" print auto/e.md
+pin; ok "pinned with names that have t" C
+printf -- '---\nauto: 1\nowner: tt\n---\nx\n' > auto/t.md; commit tt
+ok "owner tt prints whole" sh -c '"$1" print auto/t.md | grep -q " owner=tt "' _ "$G"
+mk t3; for k in matt evil; do ssh-keygen -q -t ed25519 -N '' -f "$t/$k"; done
+printf 'matt %s\n' "$(cut -d' ' -f1,2 "$t/matt.pub")" > "$NEO_CORP_HOME/allowed_signers"; chmod 600 "$NEO_CORP_HOME/allowed_signers"
+printf -- '---\nitem: r\nstatus: decided\nby: matt\n---\n' > records/a.md; sgn matt ok; ok "decided by matt, signed by matt" C
+mk t4; for k in matt evil; do ssh-keygen -q -t ed25519 -N '' -f "$t/$k"; done
+printf 'matt %s\n' "$(cut -d' ' -f1,2 "$t/matt.pub")" > "$NEO_CORP_HOME/allowed_signers"; chmod 600 "$NEO_CORP_HOME/allowed_signers"
+printf -- '---\nitem: r\nstatus: decided\nby: matt\n---\n' > records/a.md; sgn evil u; no "decided by matt, signed by another key" C
+printf -- '---\nitem: r\nstatus: "\tdecided "\nby: matt\n---\n' > records/b.md; commit tab; no "a tab around the status still counts" C
+
 echo "gate tests: $pass pass, $fail fail"; [ "$fail" -eq 0 ]

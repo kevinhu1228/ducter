@@ -168,6 +168,14 @@ There are two ways to run an Auto, and they allow different work:
 Expenses and anything near money run only on the gated way. The pin proves that this account on this
 computer said yes. It does not prove who that person is, so keep that computer to yourself.
 
+**Install the gate and write the pin yourself.** The gate can't tell a pin you wrote from one your agent
+wrote: both are the same account on the same computer. So the pin is only as good as the rule that you
+run the command (`neo-corp-gate print auto/<name>.md >> ~/.config/neo-corp/pins`) and your agent never
+does. The skill tells the agent exactly that: it never edits or installs the gate, never writes a pin,
+and never touches your home folder, even when you say "do what you suggest". For more than the agent's
+word, install the gate and the pin file as another account (`sudo install -o root -m 755` for the gate,
+a root-owned `pins` with mode 644), so your own agent can read them but not change them.
+
 ## Safety
 
 - **The floor.** No Auto, by itself, pays or moves money; publishes, releases, deploys or changes

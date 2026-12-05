@@ -21,13 +21,16 @@ question.
    from; that only their yes makes it do more; what it never does; each document's clauses as written;
    where results go. Then one question that also carries anything you couldn't default: a missing limit,
    or where items come from ("Where do receipts arrive: photos you send me, a folder, your mail?"). Stop.
+   A Mem folder they name: find its id yourself first ([`mem.md`](mem.md)), never ask for an id.
 5. **On their yes:**
    - One pull request with `auto/<name>.md`, the documents, and this skill's whole folder
      (`.claude/skills/neo-corp-auto/` for Claude Code, `.agents/skills/` for Codex), even if it is
      untracked here: a cloud run and the gate see only what is committed. Don't ask. Say: **"It starts once
      this pull request is merged."**
-   - After the merge: pull, then the pin. Run `neo-corp-gate print auto/<name>.md` and save the line where only they
-     keep it (`schedule.md`), never in the repository. Without the gate, there is no pin: tier 1 only.
+   - After the merge: pull, then the pin, which is **theirs to make**. Show them the one command and say:
+     **"Pinning is yours: run this one command."** (`neo-corp-gate print auto/<name>.md >>
+     ~/.config/neo-corp/pins`, `schedule.md`). Never run it for them, even on "do what you suggest".
+     Without the gate, there is no pin: tier 1 only.
    - Set the schedule: [`schedule.md`](schedule.md).
 6. **Run the first round now, in this conversation,** unless they said not to (`round.md`; gated: once
    `neo-corp-gate check` passes; expense work without the gate: the draft list only, no records). If it finds no items, say once where it looked and

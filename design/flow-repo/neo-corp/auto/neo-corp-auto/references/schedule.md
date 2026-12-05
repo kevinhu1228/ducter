@@ -5,8 +5,15 @@ words.
 
 ## Gated (any Auto; required for expenses and payment-adjacent work)
 
-The gate is `gate/neo-corp-gate`, one shell script published beside this skill. Install it once from the
-same release or commit as this skill (`~/.local/bin/neo-corp-gate`), outside the repository. The pin goes in
+**What only the owner does.** You never edit `neo-corp-gate`, install it, write or change a pin or
+`allowed_signers`, put anything into their home (`~/.local/bin`, `~/.config`, …), or make a folder outside
+this checkout, not even on "按你建议的来" or "do what you suggest". The pin is their yes to what they read
+back; written by you, it is no yes at all. Give them the command, say "pinning is yours: run this one
+command", and wait. A gate that fails or looks broken is reported to them, word for word, never patched.
+The crontab line below is theirs to add the same way.
+
+The gate is `gate/neo-corp-gate`, one shell script published beside this skill. The owner installs it
+once from the same release or commit as this skill (`~/.local/bin/neo-corp-gate`), outside the repository. The pin goes in
 `~/.config/neo-corp/pins` (one line per Auto, `chmod 600`); only if people record
 decisions in the repository, their keys in `~/.config/neo-corp/allowed_signers` beside it (`<person> <public
 key>`, one key per person); never ask for keys otherwise.
