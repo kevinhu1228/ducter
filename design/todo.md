@@ -4740,11 +4740,10 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **Settings pass 8 leftovers (D857; D855's three closed there).** (1) Import's head **可以带进来的**
-  stands over importers whose apps are all away. (2) At 320 **了解 Nowledge Mem** breaks before the name.
-  (3) More's **你的 AI agent 留下的记录** line ends with a stop where its neighbours' lines don't. (4) More's
-  two colleague switches (D846) describe what they do while no Auto is live at the home. (5) Least walked:
-  a computer's card in Your devices, Passwords & cards' add and edit forms, a partner's edit in 伙伴们
-  (the coverage map in `settings.md`). Trigger: the next settings pass.
+- **Settings pass 9 leftovers (D858; D857's five closed there).** (1) The Mac names only the first
+  empty field after a Save; the web names each. (2) A sign-in's or card's own name (**United MileagePlus**,
+  **招商银行信用卡**) can't be set or changed in the forms; only the partner or a fill sets it. (3) The Exit
+  password's note and its address error both show the example address. (4) Least walked now: Overview,
+  To-do sources and Plugins (the coverage map in `settings.md`). Trigger: the next settings pass.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.

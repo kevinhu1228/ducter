@@ -817,10 +817,13 @@ func (a *App) moreGroup(c *ui.Context, st *protocol.Settings) {
 		}
 		// D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you: one
 		// switch, off by default; questions only, never asks to act (the web's NightAsksRow).
-		a.nightAsksRow(c, st)
-		// D850: 准则以内的同事请求，直接替你办 / Handle colleagues' requests your
-		// rules cover: one switch, off by default (the web's StandingYesRow).
-		a.standingYesRow(c, st)
+		// Settings pass 9: both only with an Auto's inbox here, or while on (colleaguesShown).
+		if a.colleaguesShown() {
+			a.nightAsksRow(c, st)
+			// D850: 准则以内的同事请求，直接替你办 / Handle colleagues' requests your
+			// rules cover: one switch, off by default (the web's StandingYesRow).
+			a.standingYesRow(c, st)
+		}
 		// D332: your own agents handing work over — one quiet row to 和你的其他 agent 通信.
 		peersShown := false
 		for _, tab := range a.visibleTabs() {

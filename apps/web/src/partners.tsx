@@ -543,8 +543,15 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
         <span class="partner-top">
           <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
           <span class="grow partner-words">
-            <Field strong value={draft} maxLength={PARTNER_NAME_MAX} label={t("partners.rename")} autoFocus onInput={setDraft} onKeyDown={keys} />
-            <Field value={aboutDraft} maxLength={PARTNER_ABOUT_MAX} label={t("partners.about")} placeholder={t("partners.about.placeholder")} onInput={setAboutDraft} onKeyDown={keys} />
+            {/* Settings pass 9: each field says what it is, as in 添加一个伙伴 (the about field was only a placeholder). */}
+            <label class="acct-field">
+              <span class="small">{t("partners.add.name")}</span>
+              <Field strong value={draft} maxLength={PARTNER_NAME_MAX} label={t("partners.add.name")} autoFocus onInput={setDraft} onKeyDown={keys} />
+            </label>
+            <label class="acct-field">
+              <span class="small">{t("partners.about")}</span>
+              <Field value={aboutDraft} maxLength={PARTNER_ABOUT_MAX} label={t("partners.about")} placeholder={t("partners.about.placeholder")} onInput={setAboutDraft} onKeyDown={keys} />
+            </label>
             {p.id === DEFAULT_PARTNER && (A.partners?.length ?? 0) > 1 && <small class="partner-default-note">{t("partners.thinks.default.line")}</small>}
           </span>
         </span>
@@ -596,6 +603,8 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
       {editing && (
         <span class="partner-acts">
           <Btn kind="primary" size="sm" label={t("partners.rename.save")} onClick={save} />
+          {/* Settings pass 9: a way out that keeps nothing typed, on a phone too (Esc was the only one). */}
+          <Btn kind="text" size="sm" label={t("partners.add.cancel")} onClick={() => setEditing(false)} />
           {p.id !== DEFAULT_PARTNER && (
             <span class="partner-remove">
               <DangerButton quiet label={t("partners.remove")} about={p.name} onClick={() => (setEditing(false), setRemoving(true))} />

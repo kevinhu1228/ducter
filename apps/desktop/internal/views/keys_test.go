@@ -185,12 +185,13 @@ func TestKeysInSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !hasText(tt, "「变量名」还没填好。") {
+	// Settings pass 9: said under the field itself, with what a name looks like.
+	if !hasText(tt, "变量名用大写字母、数字和下划线，比如 DO_TOKEN") {
 		t.Errorf("a Save that can't go says nothing: %q", tt.Texts())
 	}
 	app.af.keyEnv = "HCLOUD_TOKEN"
 	tt.Frame()
-	if hasText(tt, "「变量名」还没填好。") {
+	if hasText(tt, "变量名用大写字母、数字和下划线，比如 DO_TOKEN") {
 		t.Error("the line stays once the field is filled")
 	}
 }

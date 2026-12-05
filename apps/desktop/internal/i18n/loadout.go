@@ -221,7 +221,7 @@ var zhLoadout = Table{
 	"loadout.add.signin":          "装好了，在 %s 上登录就能用",
 	"loadout.add.signin.go":       "去登录",
 	"partner.header.none":         "在 %s 上运行，还没有能用的 AI agent",
-	"handoff.one":                 "现在只有一个 AI agent 能做事：额度用完时，等它恢复再接着做。",
+	"handoff.one":                 "只有一个 AI agent 能做事，额度用完就等它恢复",
 
 	// D387 (D354's chips made one): the chip under the task's composer, its card, and the line after a choice.
 	"tune.reset":        "回到默认",
@@ -440,7 +440,7 @@ var enLoadout = Table{
 	"loadout.add.signin":             "Installed; sign in on %s to use it",
 	"loadout.add.signin.go":          "Sign in",
 	"partner.header.none":            "Runs on %s, with no AI agent to use yet",
-	"handoff.one":                    "Only one AI agent does tasks now, so when its limit runs out the task waits for it to come back.",
+	"handoff.one":                    "Only one AI agent does tasks, so I wait for its limit to come back",
 
 	// D387 (D354's chips made one): the chip under the task's composer, its card, and the line after a choice.
 	"tune.reset":        "Back to default",
