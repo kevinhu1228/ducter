@@ -131,7 +131,7 @@ test("a reaction in the thread is a follow-up naming the message it is on", asyn
   expect(told).toHaveLength(1);
 });
 
-test("the Auto's reply goes into the thread as 「{Auto} · {owner} 的 Auto」, after Slack's Retry-After", async () => {
+test("the Auto's reply goes into the thread as 「{Auto}（{owner} 的 Auto）」, after Slack's Retry-After", async () => {
   const { rig, bind, handoffs, told } = setup();
   await rig.linked("slack");
   const root = rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
@@ -141,7 +141,7 @@ test("the Auto's reply goes into the thread as 「{Auto} · {owner} 的 Auto」,
   expect(await bind.reply(act.messageId, "核对好了：打车 86 元，等你的 :ok:")).toBe(true);
   expect(rig.sleeps).toContain(7000);
   const post = rig.sl.sent("chat.postMessage").at(-1)!;
-  expect(post).toMatchObject({ channel: CLAIM, thread_ts: root, username: "报销核对 · wey-gu 的 Auto", text: "核对好了：打车 86 元，等你的 :ok:" });
+  expect(post).toMatchObject({ channel: CLAIM, thread_ts: root, username: "报销核对（wey-gu 的 Auto）", text: "核对好了：打车 86 元，等你的 :ok:" });
   // No face of its own: the app's icon, never a partner's.
   expect(post.icon_url).toBeUndefined();
   // A reaction on the Auto's own reply is a follow-up on the same conversation too.
@@ -229,5 +229,5 @@ test("to an Auto on another runtime it is real Bridge mail; that Auto's answer i
   expect(boundMsgs()).toEqual([]);
   expect(bind.answers("bm_1")).toBe(true);
   expect(await bind.relay("bm_1", "计划：先打 tag，等你的 :ok:")).toBe(true);
-  expect(rig.sl.sent("chat.postMessage").at(-1)).toMatchObject({ channel: RELEASE, thread_ts: root, username: "Mem release · wey-gu 的 Auto" });
+  expect(rig.sl.sent("chat.postMessage").at(-1)).toMatchObject({ channel: RELEASE, thread_ts: root, username: "Mem release（wey-gu 的 Auto）" });
 });

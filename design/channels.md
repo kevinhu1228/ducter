@@ -751,8 +751,8 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   partner's Bridge client sends real Bridge mail to the contact Mem lists by that exact inbox name;
   that Auto's answer is posted into the thread and wakes nobody.
 - **The reply.** The Auto's reply on that conversation (the partner's `bridge_reply`, a hand-off's
-  outcome) is posted into the thread with `chat:write.customize` as **{Auto} · {owner} 的 Auto /
-  {Auto} · {owner}'s Auto**, with the app's own icon (an Auto has no clay icon yet). It never goes
+  outcome) is posted into the thread with `chat:write.customize` as **{Auto}（{owner} 的 Auto） /
+  {Auto} ({owner}'s Auto)**, with the app's own icon (an Auto has no clay icon yet). It never goes
   through Mem.
 - **Never twice.** Each event has one key (a message's ts; a reaction's message, person, name and
   time); the keys are kept in `<data>/channel-binding.json` (0600) and read back from the Log, so

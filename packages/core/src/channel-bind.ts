@@ -13,7 +13,7 @@
 //  - To an Auto this home runs, it arrives exactly as Bridge mail to its inbox does (a bridge_msg in,
 //    at the Auto's helper, recorded by the one hand-off store), so the Auto can't tell the difference.
 //    To an Auto on another runtime, it goes as real Bridge mail (the partner's client sends it).
-//  - The Auto's reply on that conversation is posted into the thread under 「{Auto} · {owner} 的 Auto」.
+//  - The Auto's reply on that conversation is posted into the thread under 「{Auto}（{owner} 的 Auto）」.
 //  - Never twice: each event has one key, kept here (a resend after a restart is dropped), and a mail
 //    whose outcome is unknown is never sent again (D106). Slack's 429 is the hub's outbox's.
 //
@@ -131,8 +131,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { as: "{auto} · {owner} 的 Auto", said: "{who} 在 #{channel}：{text}", reacted: "{who} 在 #{channel} 点了 :{reaction}:", unknown: "（auto/people.md 里没有这个人）", file: "附件" },
-  en: { as: "{auto} · {owner}'s Auto", said: "{who} in #{channel}: {text}", reacted: "{who} reacted :{reaction}: in #{channel}", unknown: "(not in auto/people.md)", file: "attachment" },
+  zh: { as: "{auto}（{owner} 的 Auto）", said: "{who} 在 #{channel}：{text}", reacted: "{who} 在 #{channel} 点了 :{reaction}:", unknown: "（auto/people.md 里没有这个人）", file: "附件" },
+  en: { as: "{auto} ({owner}'s Auto)", said: "{who} in #{channel}: {text}", reacted: "{who} reacted :{reaction}: in #{channel}", unknown: "(not in auto/people.md)", file: "attachment" },
 };
 const wordsOf = (lang: LangTag) => (String(lang).toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "");
