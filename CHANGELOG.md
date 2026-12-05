@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.180 - 2026-12-05
+
+<!-- whats-new
+zh: 设置更顺：更新原因只说一次，旁边就是要运行的那行
+zh: 笔记本不再说一直开着；找设置时左栏不乱亮
+en: Settings, smoother: why to update said once, with the line to run
+en: A laptop is never called always on; Find a setting lights no tab
+-->
+
+**Settings**
+- About and Your devices: when a computer needs one update by hand, the reason is said once, next to the line to run and its Copy; each computer's row just says a new version is there.
+- A laptop home is no longer called always on; only a server, or a computer that says it stays on, is.
+- The Settings rail fades at its scrolled edge instead of cutting a tab under the version.
+- Find a setting lights no tab while its results fill the pane; tapping Overview brings the Overview back.
+- Memory's Nowledge Mem card has one text edge on a phone.
+- The page-reload note sits next to Update; on the Mac, Needs you lines up with its sentence.
+- Plugins no longer mentions kinds you can't install yet.
+
 ## 0.1.179 - 2026-12-05
 
 <!-- whats-new
