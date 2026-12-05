@@ -11,6 +11,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { Item } from "./proactive/items.ts";
 import { SNIPPET_MAX } from "./proactive/items.ts";
+import type { NoteCard, NoteDoc, NotesSourceView } from "@ducter/protocol/src/sources.ts";
+export type { NoteCard, NoteDoc, NotesSourceView };
 
 export const NOTES_FILE = "notes.json";
 export const NOTES_STATE_FILE = "notes-watch.json";
@@ -25,22 +27,6 @@ export const NOTES_READ_MAX = 12_000;
 export const NOTES_PER_PASS = 12;
 const SNIPPET = 240;
 
-export interface NoteCard {
-  id: string;
-  title: string;
-  /** The folder and file it is in, or "Apple Notes". */
-  where: string;
-  source: "folder" | "mac";
-  updatedAt?: string;
-  snippet?: string;
-}
-
-export interface NoteDoc extends NoteCard {
-  text: string;
-  /** The note is longer than the read gave. */
-  truncated?: boolean;
-}
-
 /** One note as the Mac app's reader sends it (typed fields only). */
 export interface MacNote {
   id: string;
@@ -48,13 +34,6 @@ export interface MacNote {
   folder?: string;
   body: string;
   updatedAt?: string;
-}
-
-export interface NotesSourceView {
-  id: string;
-  title: string;
-  kind: "folder" | "mac";
-  state: "ok" | "missing";
 }
 
 export interface Notes {

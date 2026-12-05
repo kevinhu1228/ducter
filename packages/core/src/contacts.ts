@@ -17,27 +17,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import { dirname, join } from "node:path";
 import type { Person } from "./own-words.ts";
 import type { ConnectionsStore } from "./connections.ts";
-
-/** One contact card, as its source says it: typed fields only, never a whole payload. */
-export interface Contact {
-  id: string;
-  name?: string;
-  /** Mail (and chat) addresses on the card, in the card's own order. */
-  addresses: string[];
-  phones?: string[];
-  /** The postal address, as the card says it. */
-  address?: string;
-  /** The person's own note on the card (clipped). */
-  note?: string;
-}
-
-/** A contacts source's state for Settings and the partner's word when it couldn't read. */
-export interface ContactsSourceView {
-  id: string;
-  title: string;
-  kind: "connection" | "mac";
-  state: "ok" | "missing" | "error";
-}
+import type { Contact, ContactsSourceView } from "@ducter/protocol/src/sources.ts";
+export type { Contact, ContactsSourceView };
 
 export interface ContactsSource {
   id: string;

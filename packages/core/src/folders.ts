@@ -8,6 +8,8 @@
 // FILES_MAX_FILES walked, FILES_MAX_BYTES read, FILES_LIMIT results, FILES_READ_MAX characters.
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
+import type { FileCard, FoldersSourceView } from "@ducter/protocol/src/sources.ts";
+export type { FileCard, FoldersSourceView };
 
 export const FOLDERS_FILE = "folders.json";
 export const FILES_MAX_FILES = 4000;
@@ -15,26 +17,6 @@ export const FILES_MAX_BYTES = 2_000_000;
 export const FILES_LIMIT = 10;
 export const FILES_READ_MAX = 12_000;
 const SNIPPET = 200;
-
-/** A file the partner found: its path (what a send attaches) and how to show it. */
-export interface FileCard {
-  id: string; // the absolute path: what connection_call attaches
-  name: string;
-  /** The allowed folder it is in, then its folder inside it ("续租/2027"). */
-  in: string;
-  where: string; // the folder inside the allowed root ("" at its top)
-  ext: string;
-  size: number;
-  updatedAt: string;
-  snippet?: string;
-}
-
-export interface FoldersSourceView {
-  path: string;
-  name: string;
-  count: number;
-  state: "ok" | "missing";
-}
 
 export interface Folders {
   roots(): string[];

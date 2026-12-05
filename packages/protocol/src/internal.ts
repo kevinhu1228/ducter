@@ -323,9 +323,9 @@ export interface CoreApi {
    * Absent in tests and stubs (then: no look-up, and a name traces only through threads).
    */
   contacts?: {
-    list(): import("../../core/src/contacts.ts").Contact[];
-    find(nameOrAddress: string): import("../../core/src/contacts.ts").Contact[];
-    sources(): import("../../core/src/contacts.ts").ContactsSourceView[];
+    list(): import("./sources.ts").Contact[];
+    find(nameOrAddress: string): import("./sources.ts").Contact[];
+    sources(): import("./sources.ts").ContactsSourceView[];
     refresh(): Promise<void>;
     refreshIfStale(): Promise<void>;
   };
@@ -338,9 +338,9 @@ export interface CoreApi {
   notes?: {
     roots(): string[];
     setRoots(list: string[]): void;
-    search(query: string, limit?: number): Promise<import("../../core/src/notes.ts").NoteCard[]>;
-    read(id: string, maxChars?: number): Promise<import("../../core/src/notes.ts").NoteDoc | undefined>;
-    sources(): import("../../core/src/notes.ts").NotesSourceView[];
+    search(query: string, limit?: number): Promise<import("./sources.ts").NoteCard[]>;
+    read(id: string, maxChars?: number): Promise<import("./sources.ts").NoteDoc | undefined>;
+    sources(): import("./sources.ts").NotesSourceView[];
     count(): number;
   };
   /**
@@ -351,9 +351,9 @@ export interface CoreApi {
   folders?: {
     roots(): string[];
     setRoots(list: string[]): void;
-    sources(): import("../../core/src/folders.ts").FoldersSourceView[];
-    find(query: string, limit?: number): Promise<import("../../core/src/folders.ts").FileCard[]>;
-    read(id: string, maxChars?: number): Promise<{ card: import("../../core/src/folders.ts").FileCard; text: string; truncated?: boolean } | undefined>;
+    sources(): import("./sources.ts").FoldersSourceView[];
+    find(query: string, limit?: number): Promise<import("./sources.ts").FileCard[]>;
+    read(id: string, maxChars?: number): Promise<{ card: import("./sources.ts").FileCard; text: string; truncated?: boolean } | undefined>;
     allow(id: string): string | undefined;
   };
   /** D847: what Settings › Accounts' three source tiles show (library.ts); absent in tests and stubs. */
