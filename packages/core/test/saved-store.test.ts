@@ -177,3 +177,35 @@ describe("where the key lives", () => {
     expect(calls[0]!.find((a) => a.startsWith("dataDir-"))).toMatch(/^dataDir-[0-9a-f]{16}$/);
   });
 });
+
+// Settings pass 9: a refusal carries its check's code (each client says it in its own words at the
+// field), and an edit that doesn't send the name a sign-in or card goes by keeps it.
+describe("Settings pass 9", () => {
+  test("a refusal names the check it failed", () => {
+    const s = open(tempDir().dir);
+    const code = (f: () => unknown) => {
+      try {
+        f();
+      } catch (e) {
+        return [(e as { code?: string }).code, (e as { arg?: string }).arg];
+      }
+      return undefined;
+    };
+    expect(code(() => s.put({ kind: "card", name: "Wey Gu", number: "4242424242424241", expMonth: 8, expYear: 2099 }))?.[0]).toBe("card_number");
+    expect(code(() => s.put({ kind: "card", name: "Wey Gu", number: "4242424242424242", expMonth: 8, expYear: 2020 }))?.[0]).toBe("card_expired");
+    expect(code(() => s.put({ kind: "signin", site: "github.com", username: "" }))?.[0]).toBe("user_missing");
+    expect(code(() => s.put({ kind: "key", env: "PATH", value: "x" }))).toEqual(["key_env_denied", "PATH"]);
+    expect(code(() => s.put({ kind: "proxy", address: "http://proxy.example.com:8080", password: "x" }))?.[0]).toBe("proxy_user");
+  });
+  test("an edit without the name keeps it; an empty name clears it", () => {
+    const s = open(tempDir().dir);
+    const a = s.put({ kind: "signin", site: "united.com", username: "w@x.com", password: "p", label: "United MileagePlus" }) as { id: string };
+    s.put({ kind: "signin", id: a.id, site: "united.com", username: "w2@x.com" });
+    expect(s.view().items[0]!.label).toBe("United MileagePlus");
+    const c = s.put({ kind: "card", name: "Wey Gu", label: "招商银行信用卡", number: "4000000000000002", expMonth: 8, expYear: 2099 }) as { id: string };
+    s.put({ kind: "card", id: c.id, name: "Wey Gu", expMonth: 9, expYear: 2099 });
+    expect(s.view().items.find((x) => x.id === c.id)!.label).toBe("招商银行信用卡");
+    s.put({ kind: "card", id: c.id, name: "Wey Gu", expMonth: 9, expYear: 2099, label: "" });
+    expect(s.view().items.find((x) => x.id === c.id)!.label).not.toBe("招商银行信用卡");
+  });
+});

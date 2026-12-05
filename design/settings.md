@@ -2623,19 +2623,19 @@ once; D697 and earlier are above). A later pass starts from the shortest lines.
 | Pane or sheet | Walked by |
 |---|---|
 | 概览 / Overview | D817, D851, D855 |
-| 伙伴 / Partner | D817, D818, D845; another account D820 |
-| 伙伴 › 更多 / More | D817, D818, pass 8 |
-| 记忆 / Memory | D817, D818, D826, mem-pane, D851 |
+| 伙伴 / Partner | D817, D818, D845; another account D820; a partner's edit pass 9 |
+| 伙伴 › 更多 / More | D817, D818, pass 8, pass 9 |
+| 记忆 / Memory | D817, D818, D826, mem-pane, D851; the setup at 320 pass 9 |
 | Agent 通信 / Agent messaging | D817, mem-pane, D855, pass 8 |
 | 通知 / Notifications | D817, pass 4, D851, D855 |
 | 账号 / Accounts | D817, pass 4, D855, pass 8 |
 | 待办来源 / To-do sources | D817, D845, pass 8 |
-| 导入 / Import | D817, D845, pass 8 |
+| 导入 / Import | D817, D845, pass 8, pass 9 |
 | 聊天软件 / Chat apps | D817, pass 4, D851; Slack's bound channels (D856) pass 8 |
-| 密码和银行卡 / Passwords & cards | D817, D826, D845; Exit passwords D840 |
+| 密码和银行卡 / Passwords & cards | D817, D826, D845; Exit passwords D840; every form pass 9 |
 | 外观和声音 / This computer | D817, D851, D855, pass 8 |
 | 插件 / Plugins | D817, D851, pass 8 |
-| 在哪儿运行 / Your devices | D817, D826, D851; a computer's Exit D840 |
+| 在哪儿运行 / Your devices | D817, D826, D851; a computer's Exit D840; a computer's card pass 9 |
 | 关于 / About (Mac) | D817, D818, D826, D851, D855 |
 | 找设置 / Find a setting | D851, pass 8 |
 
@@ -2673,3 +2673,59 @@ Left, noted: Import's head **可以带进来的** stands over importers whose ap
 Nowledge Mem** breaks before the name; More's **你的 AI agent 留下的记录** line ends with a stop where its
 neighbours' lines don't; More's two colleague switches (D846) describe what they do while no Auto is live
 at the home.
+
+## The ninth pass (settings-pass9, D-PENDING-S9, 2026-12-06)
+
+The panes the coverage map listed as least walked, in every state (empty, first time, real data, long
+values, many items, error), then D857's four leftovers: the web at 320, 390, 1000 and 1400 and the Mac at
+1000, 1150 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass9.ts`, 22 states from the
+demo cores; the Mac's `TestSettingsPass9Shots` against `demo-settings-real.ts`; `.shots/settings-pass9/`).
+No new object, state or name.
+
+After this pass the shortest lines in the coverage map are Overview, To-do sources and Plugins (three passes
+each); the next pass starts there.
+
+What it changed, most felt first:
+
+- **Changing a sign-in or a card keeps the name it goes by** (the home; both clients). The edit forms never
+  send the name (**United MileagePlus**, **招商银行信用卡**), and the home read a missing name as "clear it":
+  a new user name or expiry turned the card back into **Visa •••• 0002**. Now a field the form doesn't send
+  is kept, and an empty one clears it (the postcode too).
+- **What is wrong is said under the field, in the person's words** (both). A refusal read **格式不对 (that
+  card has expired)**, the home's English in a Chinese form, under the whole form. The home now names the
+  check it failed (`code`, `SavedErrorCode`: 19 of them, from **site_missing** to
+  **proxy_password_in_address**) and each client says it at its field: **这张卡已经过期了**, **卡号对不上，再核对一下**,
+  **PATH 会改变程序怎么启动，放不了密钥；换个名字，比如 PATH_KEY**. A refusal no field owns says **没能保存** or
+  **这一项已经不在了**, never the English. The form's own checks speak as the person types: a card number
+  once it has 16 digits and its check digit fails (the home's Luhn), an expiry once it has four digits
+  (**写成 08/29 这样**, or expired). On the web **Save is never a grey button that says nothing**: a tap names
+  every field still empty under it (**写上用户名或邮箱**), as the Mac named the first one.
+- **A form's Save and Cancel stand on the form's edge** (web): they took the generic clay `.row`, so every
+  Passwords & cards form (and Accounts' form for adding an account) held a card inside its card, the buttons 18 in from
+  the fields.
+- **A partner's edit labels its fields and has a Cancel** (both). The name field had no label and the second
+  field only a placeholder (**比如：家里的事、看病、孩子**), so a person couldn't tell what it was once typed in;
+  now **叫它什么** and **它管什么** stand over them, as in the add form, the stone beside the name, and
+  **取消 / Cancel** leaves without keeping what was typed (Esc was the only way out, none on a phone).
+- **A computer's card keeps one text edge** (both): its **Ducter 文件夹** row stood on the card's inner
+  edge while **或者，贴一个 API 密钥**, **关于这台** and **Ducter 存着的密钥** stand a fold row's inset in, and its
+  chevron ended further right than theirs.
+- **D857's leftovers.** (1) Import's head over importers whose apps are all away says **装上这些 app 后能带进来的 /
+  Can come in once their apps are here** (both). (2) At 320 and below, the Nowledge Mem setup's **查看** drops
+  under **了解 Nowledge Mem**'s words, so the title is one line (web). (3) More's closed lines end without a
+  stop, as their neighbours do: **它们的对话在「做过的事」里，点一下就能接着做**, and with one agent **只有一个 AI
+  agent 能做事，额度用完就等它恢复** (both). (4) **The two colleague switches (D846, D850) show once an Auto has
+  an inbox here** (a Keep with an address, or an older home's helper), or while either is on so it can be
+  turned off; Find a setting finds them only then (both, `colleaguesShown`). Before, a person with no Auto
+  read two switches about colleagues' partners that could do nothing. Saying 停 still turns standing yes off.
+
+Looked at and kept: a computer's card for a worker and for a fresh home (the hero, the coins, the chips,
+the guard, the folds); the details form (twelve fields, private ones say only that they are kept); the
+lock line (**锁着存在 … 上，不会同步到别处**) and 怎么做到的; every payment still asks on its Go card (the
+security code is never kept); the remove pair (删除, then 删除 in the failed ink); a partner's figures and
+colours, which take at once.
+
+Left, noted: the Mac names only the first empty field after a Save (the web names each); a sign-in's or
+card's own name (**United MileagePlus**) can't be set or changed in the forms yet; the Exit password's
+note and its address error both show the example address.
+

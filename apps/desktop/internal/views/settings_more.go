@@ -92,6 +92,32 @@ func (a *App) handoffRows(c *ui.Context, st *protocol.Settings) {
 	a.saidLine(c, "handoff")
 }
 
+// colleaguesShown is whether the two colleague switches (D846, D850) are
+// drawn (Settings pass 9, D857's leftover): they are about an Auto that
+// colleagues hand work to, so they show once one has an inbox here (a Keep
+// with an address, or an older home's helper), or while either is on (so it
+// can be turned off). The web's colleaguesShown.
+func (a *App) colleaguesShown() bool {
+	if st := a.S.Settings; st != nil {
+		if p := st.Peers; p != nil && p.KnowledgeAsks != nil && *p.KnowledgeAsks {
+			return true
+		}
+		if p := st.Autos; p != nil && p.StandingYes != nil && *p.StandingYes {
+			return true
+		}
+	}
+	oh := a.S.OnHand
+	if oh == nil {
+		return false
+	}
+	for _, k := range oh.Keeps {
+		if k.Address != nil {
+			return true
+		}
+	}
+	return len(oh.Helpers) > 0
+}
+
 // nightAsksRow is 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for
 // you (D846, peers.knowledgeAsks): the person's tasks may ask teammates'
 // partners questions at night without a tap; asking them to act still waits.

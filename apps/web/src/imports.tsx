@@ -657,7 +657,8 @@ export function ImportSettings() {
           one place for "bring my history in". */}
       {(f.available ?? []).length > 0 && (
         <section class="set">
-          <h3>{t("imports.avail.title")}</h3>
+          {/* Settings pass 9 (D857's leftover): with every importer's app away the head says they come in once their apps are here. */}
+          <h3>{(f.available ?? []).some(importerCanInstall) ? t("imports.avail.title") : t("imports.avail.title.away")}</h3>
           {/* Settings pass 5: only when one can be chosen; a row whose app is missing here says so itself. */}
           {(f.available ?? []).some(importerCanInstall) && <p class="g-note">{t("imports.avail.note")}</p>}
           <div class="set-card chat-app g-group plug-rows">

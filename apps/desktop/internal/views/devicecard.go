@@ -115,7 +115,13 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 		a.workerGuard(c, dv)
 		a.ducterLine(c, dv)
 		// D611: this computer's Ducter folder, a rule row like every other (D592).
-		a.folderRuleRow(c, dv, false)
+		// Settings pass 9: on the card's one text edge, a fold row's inset in, as 或者，贴一个 API 密钥,
+		// 关于这台 and Ducter 存着的密钥 stand (it stood on the card's inner edge, its chevron further out).
+		// Its own hairline is gone (last): the fold under it draws the one rule, as on the web,
+		// never two lines 17 apart.
+		ui.Column(c.Key("dev-folder")).Padding(0, t.S2).Children(func() {
+			a.folderRuleRow(c, dv, true)
+		})
 		// D514: what Ducter tidied away here, one quiet line; nothing before the first.
 		if dv.Tidied != nil && dv.Tidied.Count > 0 {
 			a.statusLine(c, a.L.T("card.tidied", dv.Tidied.Count, tidySize(dv.Tidied.Bytes)), a.T.InkMuted, false)

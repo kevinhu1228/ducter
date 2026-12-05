@@ -1283,8 +1283,8 @@ export function createWsHandler(deps: WsDeps) {
           else if (f.t === "saved_forget_site") af.store.forgetSite(String(f.id ?? ""), String(f.site ?? ""));
           send(ws, af.frame(f.t === "saved" ? {} : { ok: true }));
         } catch (err) {
-          const e = err as Error & { reason?: "invalid" | "not_found" | "failed" };
-          send(ws, af.frame({ ok: false, reason: e.reason ?? "failed", message: e.message }));
+          const e = err as Error & { reason?: "invalid" | "not_found" | "failed"; code?: import("@ducter/protocol").SavedErrorCode; arg?: string };
+          send(ws, af.frame({ ok: false, reason: e.reason ?? "failed", ...(e.code ? { code: e.code } : {}), ...(e.arg ? { arg: e.arg } : {}), message: e.message }));
         }
         return;
       }

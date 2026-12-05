@@ -567,6 +567,19 @@ function HandoffRows() {
   );
 }
 
+/**
+ * Settings pass 9 (D857's leftover): the two colleague switches (D846, D850) are about an Auto that
+ * colleagues hand work to, so they show once one has an inbox here (a Keep with an address, or an
+ * older home's helper), or while either is on (so it can be turned off). Before, a person with no
+ * Auto and no colleagues read two switches about colleagues' partners that could do nothing.
+ */
+export function colleaguesShown(): boolean {
+  const s = A.settings;
+  if (s?.peers?.knowledgeAsks || s?.autos?.standingYes) return true;
+  const oh = A.S.onHand;
+  return !!oh?.keeps?.some((k) => k.address) || !!oh?.helpers?.length;
+}
+
 /** D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (peers.knowledgeAsks). */
 export function NightAsksRow() {
   const s = A.settings;
@@ -870,9 +883,9 @@ export function MoreTier(p: { peers?: boolean }) {
         )}
         {/* D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you: one switch, off by
             default; questions only, never asks to act (the Mac's more-nightasks). */}
-        <NightAsksRow />
+        {colleaguesShown() && <NightAsksRow />}
         {/* D850: one switch, off by default; "停" / stop turns it off (the Mac's more-standingyes). */}
-        <StandingYesRow />
+        {colleaguesShown() && <StandingYesRow />}
         {/* D332: the quiet way to 和你的其他 agent 通信, when someone has agents of their own and
             the tab isn't already in the rail (as the Mac's moreGroup checks its tabs). */}
         {p.peers !== false && (

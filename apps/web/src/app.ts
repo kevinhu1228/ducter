@@ -510,6 +510,8 @@ class AppState {
   keptKeys = new Map<string, Extract<ServerFrame, { t: "kept_keys" }>>();
   /** The last save or remove from this window failed (its form shows why). */
   savedFailed = false;
+  /** Settings pass 9: the kind the last put was, so a refusal speaks under that form's field. */
+  savedKind = "";
   private savedDone?: () => void;
   reach?: Reach;
   /** D293: the ways to reach the home and its key, as it last said them (right after every welcome). */
@@ -4839,6 +4841,7 @@ class AppState {
   /** D191: save one sign-in, card or the details; `done` runs when the home says it is saved. */
   savedPut(item: import("@ducter/protocol").SavedInput, done?: () => void) {
     this.savedFailed = false;
+    this.savedKind = item.kind;
     this.savedDone = done;
     this.send({ t: "saved_put", item });
   }

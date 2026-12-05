@@ -509,12 +509,19 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 				ui.Column(c.Key("partner-row:" + id)).Children(func() {
 					if ps.editing == id {
 						ui.Column(c).Gap(t.S2).Padding(t.S3, t.S5).Children(func() {
-							ui.Row(c).Gap(t.S3).AlignItems(ui.Center).MinWidth(0).Children(func() {
-								a.stoneOf(c, "row-"+id, a.speakerFor(id), 40)
+							ui.Row(c).Gap(t.S3).AlignItems(ui.Start).MinWidth(0).Children(func() {
+								// Settings pass 9: the stone stands beside the name field, under its label.
+								ui.Column(c).Padding(t.SM*1.5+t.S1+2, 0, 0, 0).Children(func() {
+									a.stoneOf(c, "row-"+id, a.speakerFor(id), 40)
+								})
 								ui.Column(c).Grow(1).MinWidth(0).Gap(t.S1).Children(func() {
 									// D536: the shared field, both at the control height (the line used
 									// to be a small font in a 260-wide box that cut its words off).
-									a.lineField(c, "partner-name:"+id, a.L.T("partners.rename"), &ps.editName, "", true, save)
+									// Settings pass 9: each field says what it is, as in the add form
+									// (the about field was only a placeholder).
+									uiText(c, a.L.T("partners.add.name")).FontSize(t.SM).TextColor(t.InkMuted)
+									a.lineField(c, "partner-name:"+id, a.L.T("partners.add.name"), &ps.editName, "", true, save)
+									uiText(c, a.L.T("partners.about")).FontSize(t.SM).TextColor(t.InkMuted)
 									a.lineField(c, "partner-about:"+id, a.L.T("partners.about"), &ps.editAbout, a.L.T("partners.about.placeholder"), false, save)
 									if id == protocol.DefaultPartner && a.manyPartners() {
 										uiText(c, a.L.T("partners.thinks.default.line")).FontSize(t.SM).TextColor(t.InkMuted)
@@ -550,6 +557,10 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 							ui.Row(c).Gap(t.S2).Wrap().AlignItems(ui.Center).Padding(0, 0, 0, 52).Children(func() {
 								if a.button(c, a.L.T("partners.rename.save"), btnPrimary, t.ControlSM, t.Surface) {
 									save()
+								}
+								// Settings pass 9: a way out that keeps nothing typed (Esc was the only one).
+								if a.button(c, a.L.T("partners.add.cancel"), btnText, t.ControlSM, t.Surface) {
+									ps.editing = ""
 								}
 								// D583: 移除 rests with the rest of 改一下, the shared quiet destructive
 								// action (D289) at the far end, asking in place.

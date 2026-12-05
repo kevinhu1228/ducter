@@ -4816,6 +4816,13 @@ textarea,
 .acct-field input.wrong {
   border-color: var(--failed-ink);
 }
+/* Settings pass 9: what is wrong, under the field in the failed ink, in the person's words. */
+.acct-field .af-field-err {
+  color: var(--failed-ink);
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
 .acct-key .qlink {
   flex: none;
   min-height: 44px;
@@ -30371,3 +30378,24 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
   .chat-head > .todo-count-none { margin-left: calc(40px + var(--s3)); margin-right: 0; }
   .chat-head > .todo-count-link { padding: 0; }
 }
+
+/* ---------- Settings pass 9 (D-PENDING-S9) ---------- */
+/* A computer's card keeps one text edge: its Ducter folder row (the shared rule row, D592) stood on
+   the card's inner edge while 或者，贴一个 API 密钥, 关于这台 and Ducter 存着的密钥 stand a fold row's
+   8 in, and its chevron ended 8 further right than theirs. */
+.dc > .edit-row { padding-inline: 8px; }
+/* The Nowledge Mem setup's 了解 Nowledge Mem on the narrowest phones: beside 查看 its words column was
+   about 140 wide, so the title broke before the name (了解 / Nowledge Mem). There the button drops
+   under the words at the right edge (D618's rule), and the title stays one line. */
+@media (max-width: 360px) {
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-row:not(.tiled):has(> .btn) { flex-wrap: wrap; }
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-row:not(.tiled):has(> .btn) > .grow { flex-basis: 100%; }
+}
+/* A form's Save and Cancel stand on the form's own edge, under its fields. They took the generic
+   `.row` look (a clay card with its own ledge and an 18 inset), so every Passwords & cards form (and
+   Accounts' form for adding an account) held a card inside its card with the buttons standing in from the fields. */
+.acct-form > .row { padding: var(--s2) 0 0; background: none; box-shadow: none; border-radius: 0; }
+/* A partner's edit: its stone stands beside the name it is called, not centred between the two
+   fields now that each says what it is (叫它什么, 它管什么). */
+.partners-set .partner-editing .partner-top { align-items: flex-start; }
+.partners-set .partner-editing .partner-top > .stone { margin-top: calc(var(--sm) * 1.5 + 6px + 2px); }

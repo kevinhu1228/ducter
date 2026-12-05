@@ -163,8 +163,35 @@ export interface SavedFrame {
   keptIn: "keychain" | "file";
   ok?: boolean;
   reason?: "invalid" | "not_found" | "failed";
+  /** Settings pass 9: which check failed, said by the client in its own words at the field. */
+  code?: SavedErrorCode;
+  /** The name those words carry (a key's variable name). */
+  arg?: string;
+  /** The home's own English words, for a log; a client shows its own words for `code`. */
   message?: string;
 }
+
+/** Settings pass 9: the checks a saved_put can fail, one word each (the Mac's af.err.<code>). */
+export type SavedErrorCode =
+  | "site_missing"
+  | "user_missing"
+  | "password_missing"
+  | "password_line"
+  | "password_long"
+  | "card_number"
+  | "card_exp"
+  | "card_expired"
+  | "card_name"
+  | "key_env"
+  | "key_env_denied"
+  | "key_taken"
+  | "key_long"
+  | "key_line"
+  | "key_missing"
+  | "proxy_address"
+  | "proxy_user"
+  | "proxy_socks5"
+  | "proxy_password_in_address";
 
 /** D191: 付款 / Pay: a Go card for one payment (set by Ducter's browser_ask_to_pay, never by a task's words). */
 export interface PayAsk {
