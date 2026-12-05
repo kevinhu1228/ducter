@@ -3872,7 +3872,7 @@ export interface Settings {
    */
   brain: Brain;
   /** Which signed-in accounts tasks may use; a missing entry means enabled. */
-  taskAccounts?: Partial<Record<HarnessId, { enabled: boolean }>>;
+  taskAccounts?: Partial<Record<HarnessId, TaskAccount>>;
   /** D135: the context windows the partner and tasks run on (settings.json + env; no UI yet). */
   windows?: ContextWindows;
   /** D148: update Ducter and its computers at night, in quiet hours, when nothing is working. Off by default. */
@@ -4056,7 +4056,19 @@ export interface BrainHeld {
   free?: import("./free-budget.ts").FreeProvider;
 }
 
-export type SettingsPatch = Omit<Partial<Settings>, "languages" | "memTalkOffer"> & {
+export interface TaskAccount {
+  enabled: boolean;
+  /**
+   * Explicit opt-in for harnesses marked `noWebTasks` (D416/D241): allow this agent to take
+   * browser/web tasks even though OAR cannot exclude the user's own config/MCP/skills for the
+   * session (or cannot deny individual tools). Off (absent) by default so D241's isolation
+   * boundary stays intact unless the user deliberately opts in.
+   */
+  web?: boolean;
+}
+
+export type SettingsPatch = Omit<Partial<Settings>, "languages" | "memTalkOffer" | "taskAccounts"> & {
+  taskAccounts?: Partial<Record<HarnessId, Partial<TaskAccount>>>;
   /** D750: the person's languages as they chose them; [] goes back to inferring them. */
   languages?: LangTag[];
   /** D822: 不用了 / No thanks on memTalk's one offer: it is never offered again. */

@@ -3111,8 +3111,26 @@ class AppState {
   setSettings(patch: SettingsPatch) {
     if (this.settings) {
       // Issue #340: languages go as a list and come back as the person's (chosen, else inferred again).
-      const { languages, ...rest } = patch;
-      this.settings = { ...this.settings, ...rest, ...(languages?.length ? { languages: { tags: languages, by: "chosen" as const } } : {}) };
+      const { languages, taskAccounts, ...rest } = patch;
+      const mergedTa = taskAccounts
+        ? Object.entries(taskAccounts).reduce(
+            (acc, [k, v]) => {
+              if (!v) return acc;
+              const prev = acc[k as keyof typeof acc];
+              const enabled = typeof v.enabled === "boolean" ? v.enabled : (prev?.enabled ?? true);
+              const web = typeof v.web === "boolean" ? v.web : prev?.web === true;
+              (acc as Record<string, { enabled: boolean; web?: boolean }>)[k] = web ? { enabled, web: true } : { enabled };
+              return acc;
+            },
+            { ...(this.settings.taskAccounts ?? {}) },
+          )
+        : this.settings.taskAccounts;
+      this.settings = {
+        ...this.settings,
+        ...rest,
+        ...(mergedTa ? { taskAccounts: mergedTa } : {}),
+        ...(languages?.length ? { languages: { tags: languages, by: "chosen" as const } } : {}),
+      };
     }
     if (patch.name && this.showsDefault()) this.S.personaName = patch.name;
     this.send({ t: "settings_set", patch });

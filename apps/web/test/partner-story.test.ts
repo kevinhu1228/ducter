@@ -91,12 +91,18 @@ test("issue #365: turning off the last agent that can work on web pages says so,
     expect(saidTasksOff("pi", { "deepseek-harness": { enabled: false } }, [mac(web, "unreachable")])).toBe(A.L.t("said.tasks.off", "pi"));
   }
   A.L = was;
+  // Opting Antigravity into web tasks counts it as web-capable and keeps pi-off quiet while Antigravity is on.
+  expect(webAgents(devices, { antigravity: { enabled: true, web: true } }, true)).toEqual(["antigravity", "pi", "deepseek-harness"]);
+  const was2 = A.L;
+  A.L = (await import("../src/i18n.ts")).strings("en");
+  expect(saidTasksOff("pi", { "deepseek-harness": { enabled: false }, antigravity: { enabled: true, web: true } }, devices)).toBe(A.L.t("said.tasks.off", "pi"));
+  A.L = was2;
 });
 
 test("issue #365: Doing work and an agent's detail say the web-page limit beside Use it for tasks", () => {
-  // The same words as the switch sheet's (switch.cant.webpages), from the protocol's noWebTasks.
-  expect(src("partner-story.tsx")).toMatch(/if \(h\.noWebTasks\) lines\.push\(t\("switch\.cant\.webpages"\)\)/);
-  expect(src("devcard.tsx")).toMatch(/label=\{t\("loadout\.acct\.tasks"\)\} help=\{h\.noWebTasks \? t\("switch\.cant\.webpages"\) : undefined\}/);
+  // The same words as the switch sheet's (switch.cant.webpages), from the protocol's noWebTasks (hidden when opted in via web: true).
+  expect(src("partner-story.tsx")).toMatch(/if \(h\.noWebTasks && !webOptIn\(h\.harness\)\) lines\.push\(t\("switch\.cant\.webpages"\)\)/);
+  expect(src("devcard.tsx")).toMatch(/label=\{t\("loadout\.acct\.tasks"\)\} help=\{h\.noWebTasks && !webOptIn\(h\.harness\) \? t\("switch\.cant\.webpages"\) : undefined\}/);
   expect(strings("zh").t("switch.cant.webpages")).toBe("不在网页上做事");
   expect(strings("en").t("switch.cant.webpages")).toBe("Doesn't work on web pages");
 });

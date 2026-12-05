@@ -138,6 +138,16 @@ export interface CandidateInput {
   moves?: true;
 }
 
+/**
+ * Whether this agent may take web/browser tasks: agents with verified clean-setup isolation always
+ * can; agents marked `noWebTasks` (D416/D241) require an explicit per-agent opt-in
+ * (`settings.taskAccounts[harness].web === true`) so D241's default boundary stays intact.
+ */
+export function webAllowed(harness: string, s: CandidateInput["settings"]): boolean {
+  if (!isHarnessId(harness) || !HARNESSES[harness].noWebTasks) return true;
+  return s.taskAccounts?.[harness]?.web === true;
+}
+
 /** Why this agent can't take a task now, if it can't. */
 export function blockOf(h: DeviceHarness | undefined, s: CandidateInput["settings"]): CandidateBlock | undefined {
   if (!h || !h.installed) return "not_installed";
@@ -283,16 +293,26 @@ function rank(inp: CandidateInput): { rows: Row[]; multi: boolean } {
       // D206: a picture to make goes only to an agent that makes pictures. D416: web pages only to
       // an agent whose session can be held to the browser's rules (D241).
       const browses = browsing(inp);
-      const work0 = (b: CandidateBlock | undefined) =>
+      const work0 = (b: CandidateBlock | undefined, s: CandidateInput["settings"] = inp.settings) =>
         b ??
-        (browses && info?.noWebTasks ? ("no_web" as const) : undefined) ??
+        (browses && !webAllowed(h.harness, s) ? ("no_web" as const) : undefined) ??
         f.block ??
         (inp.needs?.draw && !info?.draws ? ("no_draw" as const) : undefined) ??
         // D770: a run nobody asked for in the moment never goes to an agent that works only when asked (D594).
         (inp.unattended && directOnly(h.harness) ? ("direct_only" as const) : undefined);
       const blocked0 = work0(blockOf(h, inp.settings));
-      // D777 (#365): what would stop it with its Use it for tasks switch on.
-      const switchedOn = blocked0 === "off" ? work0(blockOf(h, { ...inp.settings, taskAccounts: { ...inp.settings.taskAccounts, [h.harness]: { enabled: true } } })) : "off";
+      // D777 (#365): what would stop it with its Use it for tasks switch on (preserving opt-ins such as web).
+      const switchedSettings =
+        blocked0 === "off"
+          ? {
+              ...inp.settings,
+              taskAccounts: {
+                ...inp.settings.taskAccounts,
+                [h.harness]: { ...(isHarnessId(h.harness) ? inp.settings.taskAccounts?.[h.harness] : undefined), enabled: true },
+              },
+            }
+          : inp.settings;
+      const switchedOn = blocked0 === "off" ? work0(blockOf(h, switchedSettings), switchedSettings) : "off";
       for (const t of rows(h)) {
         const out = nevers.find((r) => rulesOut(r, t));
         const blocked = blocked0 ?? (out ? ("ruled_out" as const) : undefined);
@@ -314,7 +334,11 @@ function rank(inp: CandidateInput): { rows: Row[]; multi: boolean } {
         // Strongest (D372: the tier for this kind of work); plan before pay-per-use; then the most
         // limit left (the agent's own rank, D89).
         // D416: an agent that is picked, never chosen, comes after every other one that can take it.
-        const agent = tierScore(t, inp.work.kind) + (h.billing === "usage" ? -30 : 0) + (left ?? 0.5) * 20 - (info?.pickOnly ? 1000 : 0);
+        // An opted-in unisolated agent on a browsing task still ranks after isolated agents by
+        // default; explicit user choices (pin, rule, partner default, New tasks start) rank above
+        // STEP.agent and win cleanly.
+        const unisolatedWeb = browses && info?.noWebTasks && info.isolation === "none" ? 500 : 0;
+        const agent = tierScore(t, inp.work.kind) + (h.billing === "usage" ? -30 : 0) + (left ?? 0.5) * 20 - (info?.pickOnly ? 1000 : 0) - unisolatedWeb;
         // D510: New tasks start, under the person's word in the moment and their rules, and under
         // what the task needs (least access): their computer, then their agent. D770: this
         // partner's own task default comes before New tasks start's agent (its computer still holds).

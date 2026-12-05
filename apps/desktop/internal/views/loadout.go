@@ -817,7 +817,8 @@ func (a *App) tasksGroup(c *ui.Context) {
 							if a.S.Settings.TaskAccounts == nil {
 								a.S.Settings.TaskAccounts = map[string]protocol.TaskAccount{}
 							}
-							a.S.Settings.TaskAccounts[key] = protocol.TaskAccount{Enabled: v}
+							prev := a.S.Settings.TaskAccounts[key]
+							a.S.Settings.TaskAccounts[key] = protocol.TaskAccount{Enabled: v, Web: prev.Web}
 						}
 						a.SetSettings(protocol.SettingsPatch{TaskAccounts: map[string]protocol.TaskAccount{key: {Enabled: v}}})
 						switch {
@@ -882,7 +883,7 @@ func webAgents(devices []protocol.DeviceView, accounts map[string]protocol.TaskA
 			continue
 		}
 		for _, h := range d.Harnesses {
-			if !h.Installed || !h.LoggedIn || h.NoWebTasks || (h.Trouble != nil && h.Trouble.Kind == "root") {
+			if !h.Installed || !h.LoggedIn || (h.NoWebTasks && !accounts[h.Harness].WebAllowed()) || (h.Trouble != nil && h.Trouble.Kind == "root") {
 				continue
 			}
 			if ta, ok := accounts[h.Harness]; onlyOn && ok && !ta.Enabled {
@@ -905,7 +906,8 @@ func (a *App) saidTasksOff(harness string, accounts map[string]protocol.TaskAcco
 	if next == nil {
 		next = map[string]protocol.TaskAccount{}
 	}
-	next[harness] = protocol.TaskAccount{Enabled: false}
+	prev := next[harness]
+	next[harness] = protocol.TaskAccount{Enabled: false, Web: prev.Web}
 	if len(webAgents(a.S.Devices, accounts, true)) == 0 || len(webAgents(a.S.Devices, next, true)) > 0 {
 		return a.L.T("said.tasks.off", agent)
 	}

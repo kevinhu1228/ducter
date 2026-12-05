@@ -29,9 +29,16 @@ type Brain struct {
 	Effort string `json:"effort,omitempty"`
 }
 
-// TaskAccount is one account's 用它做事 / Use it for tasks switch.
+// TaskAccount is one account's 用它做事 / Use it for tasks switch, plus an optional
+// explicit opt-in (`Web`) letting a `noWebTasks` harness run browser/web tasks.
 type TaskAccount struct {
-	Enabled bool `json:"enabled"`
+	Enabled bool  `json:"enabled"`
+	Web     *bool `json:"web,omitempty"`
+}
+
+// WebAllowed reports whether the user explicitly opted this account into web/browser tasks.
+func (t TaskAccount) WebAllowed() bool {
+	return t.Web != nil && *t.Web
 }
 
 // HarnessModel is one model an account offers.

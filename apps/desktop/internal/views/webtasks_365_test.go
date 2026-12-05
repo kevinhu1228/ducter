@@ -150,6 +150,16 @@ func TestSaidTasksOffWebPages365(t *testing.T) {
 	if got := zh.T("said.tasks.off.noweb", "pi", "pi"+zh.T("said.tasks.web.or")+"DeepSeek Harness"); got != "好，pi 先不接新的事了。这样网页上的事就没有 AI agent 能做了，需要的话再打开 pi 或 DeepSeek Harness。" {
 		t.Errorf("zh: %q", got)
 	}
+	// Opting Antigravity into web tasks makes it count as web-capable, so turning pi off stays plain.
+	app.Receive(protocol.ServerFrame{T: "devices", Devices: webTasksDevices(true)})
+	webOn := true
+	optIn := map[string]protocol.TaskAccount{
+		"deepseek-harness": {Enabled: false},
+		"antigravity":      {Enabled: true, Web: &webOn},
+	}
+	if got := app.saidTasksOff("pi", optIn); got != app.L.T("said.tasks.off", "pi") {
+		t.Errorf("Antigravity opted into web tasks: %q", got)
+	}
 }
 
 // The refused web-page task's line in the conversation, as the home writes it in the person's

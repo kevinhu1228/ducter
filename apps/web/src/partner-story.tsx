@@ -30,17 +30,19 @@ export function homeAccounts(): DeviceHarness[] {
   return (A.devices ?? []).find((d) => d.home)?.accounts ?? [];
 }
 
+export const webOptIn = (h: string) => (isHarnessId(h) ? A.settings?.taskAccounts?.[h]?.web === true : false);
+
 /**
  * D777 (issue #365): the signed-in AI agents that can work on web pages, on a computer that
  * browses and can be reached; with `onlyOn`, only those whose Use it for tasks is on in `accounts`.
  * The same two gates the home's ranking holds a web-page task to (D416, D296).
  */
-export function webAgents(devices: DeviceView[], accounts: Record<string, { enabled: boolean } | undefined>, onlyOn: boolean): string[] {
+export function webAgents(devices: DeviceView[], accounts: Record<string, { enabled: boolean; web?: boolean } | undefined>, onlyOn: boolean): string[] {
   const out: string[] = [];
   for (const d of devices) {
     if (d.kind === "phone" || d.state === "unreachable" || d.abilities.find((a) => a.id === "web")?.state !== "on") continue;
     for (const h of d.harnesses) {
-      if (!h.installed || !h.loggedIn || h.noWebTasks || h.trouble?.kind === "root") continue;
+      if (!h.installed || !h.loggedIn || (h.noWebTasks && accounts[h.harness]?.web !== true) || h.trouble?.kind === "root") continue;
       if (onlyOn && accounts[h.harness]?.enabled === false) continue;
       if (!out.includes(h.harness)) out.push(h.harness);
     }
@@ -52,9 +54,9 @@ export function webAgents(devices: DeviceView[], accounts: Record<string, { enab
  * D777 (#365): the partner's word when Use it for tasks goes off for `harness`: the plain one,
  * or, when that leaves no AI agent that can work on web pages, that, and which to turn back on.
  */
-export function saidTasksOff(harness: string, accounts: Record<string, { enabled: boolean } | undefined>, devices: DeviceView[] = A.devices ?? []): string {
+export function saidTasksOff(harness: string, accounts: Record<string, { enabled: boolean; web?: boolean } | undefined>, devices: DeviceView[] = A.devices ?? []): string {
   const agent = harnessName(harness);
-  const next = { ...accounts, [harness]: { enabled: false } };
+  const next = { ...accounts, [harness]: { ...accounts[harness], enabled: false } };
   if (!webAgents(devices, accounts, true).length || webAgents(devices, next, true).length) return t("said.tasks.off", agent);
   const names = webAgents(devices, next, false).map(harnessName);
   const list = names.length > 1 ? names.slice(0, -1).join(t("said.tasks.web.sep")) + t("said.tasks.web.or") + names[names.length - 1] : names[0] ?? agent;
@@ -305,7 +307,7 @@ export function TasksSection() {
               const takes = h.slot ? [] : (A.partners ?? []).filter((p) => p.taskAgent === h.harness).map((p) => p.name);
               if (takes.length) lines.push(t("partners.tasks.acct", takes.join(t("partners.thinks.and"))));
               // D777 (#365): an agent that never takes web-page work says so beside its switch (D43).
-              if (h.noWebTasks) lines.push(t("switch.cant.webpages"));
+              if (h.noWebTasks && !webOptIn(h.harness)) lines.push(t("switch.cant.webpages"));
               const on = accounts[key]?.enabled !== false;
               return (
                 <GRow key={key} tile={<AgentTile harness={h.harness} />} title={agent} line={lines.join("\n") || undefined}>
