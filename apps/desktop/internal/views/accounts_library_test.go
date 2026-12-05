@@ -150,3 +150,19 @@ func TestLibraryAddFolderRow(t *testing.T) {
 		t.Fatalf("no inline path field after 允许一个文件夹: %q", tt.Texts())
 	}
 }
+
+// ios-0178: a tile holding one thing says it in the singular ("1 note", never "1 notes").
+func TestLibraryCountOfOne(t *testing.T) {
+	en := i18n.New(i18n.EN)
+	for key, want := range map[string]string{"library.contacts.count": "1 card", "library.notes.count": "1 note", "library.folders.count": "1 file"} {
+		if got := en.N(key, 1, 1); got != want {
+			t.Errorf("%s: %q, want %q", key, got, want)
+		}
+	}
+	if got := en.N("library.notes.count", 3, 3); got != "3 notes" {
+		t.Errorf("3 notes: %q", got)
+	}
+	if got := i18n.New(i18n.ZH).N("library.notes.count", 1, 1); got != "1 篇笔记" {
+		t.Errorf("zh: %q", got)
+	}
+}

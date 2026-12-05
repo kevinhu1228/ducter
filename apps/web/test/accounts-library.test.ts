@@ -3,7 +3,7 @@
 // an allowed folder answer with the same frame. Frames only (no DOM).
 import { describe, expect, test } from "bun:test";
 import { A } from "../src/app.ts";
-import { TABLES } from "../src/i18n.ts";
+import { TABLES, strings } from "../src/i18n.ts";
 import type { LibraryView } from "@ducter/protocol";
 
 const view: LibraryView = {
@@ -73,5 +73,14 @@ describe("the three source tiles", () => {
     for (const k of ["library.contacts.count", "library.notes.count", "library.folders.count", "library.contacts.refreshed", "library.roots.none", "library.add.path", "library.remove"]) {
       expect({ k, zh: zh[k] !== undefined, en: en[k] !== undefined }).toEqual({ k, zh: true, en: true });
     }
+  });
+
+  test("a count of one reads as one, never 1 notes (ios-0178)", () => {
+    const en = strings("en");
+    expect(en.n("library.notes.count", 1)).toBe("1 note");
+    expect(en.n("library.contacts.count", 1)).toBe("1 card");
+    expect(en.n("library.folders.count", 1)).toBe("1 file");
+    expect(en.n("library.notes.count", 3)).toBe("3 notes");
+    expect(strings("zh").n("library.notes.count", 1)).toBe("1 篇笔记");
   });
 });

@@ -614,12 +614,14 @@ export function libPath(p: string, home?: string): string {
   return `${r.slice(0, 14).join("")}…${r.slice(-20).join("")}`;
 }
 
-function LibFact(p: { reads: string; asks: string }) {
+/** 会看 / Reads and 先问你 / Asks first; a tile that never does the thing says so in its label
+ *  (笔记: 不会改 / Never changes), so the value never repeats or contradicts it. */
+function LibFact(p: { reads: string; asks: string; asksLabel?: string }) {
   return (
     <dl class="td-facts lib-facts">
       <dt>{t("tile.reads.label")}</dt>
       <dd>{p.reads}</dd>
-      <dt>{t("tile.asks.label")}</dt>
+      <dt>{p.asksLabel ?? t("tile.asks.label")}</dt>
       <dd>{p.asks}</dd>
     </dl>
   );
@@ -631,7 +633,7 @@ function ContactsTile() {
   const g = A.library?.contacts;
   if (!g) return null;
   const used = g.sources.filter((x) => x.state !== "missing");
-  const line = used.length ? t("library.contacts.count", g.count) : t("library.contacts.none");
+  const line = used.length ? A.L.n("library.contacts.count", g.count) : t("library.contacts.none");
   const refreshed = g.refreshedAt ? t("library.contacts.refreshed", ago(A.L, g.refreshedAt)) : "";
   return (
     <Group label={t("library.contacts")}>
@@ -666,12 +668,12 @@ function RootsTile({ kind }: { kind: "notes" | "folders" }) {
     setPath("");
     setAdding(false);
   };
-  const head = g.sources.length ? t(kind === "notes" ? "library.notes.count" : "library.folders.count", g.count) : t("library.roots.none");
+  const head = g.sources.length ? A.L.n(kind === "notes" ? "library.notes.count" : "library.folders.count", g.count) : t("library.roots.none");
   const onRemove = g.sources.find((x) => x.id === removing);
   return (
     <Group label={label}>
       <GHead tile={<LibTile kind={kind} />} name={label} line={head} />
-      <LibFact reads={t(`library.${kind}.reads`)} asks={t(`library.${kind}.asks`)} />
+      <LibFact reads={t(`library.${kind}.reads`)} asks={t(`library.${kind}.asks`)} asksLabel={kind === "notes" ? t("library.notes.never.label") : undefined} />
       {g.sources.map((src) => (
           <GRow
             key={src.id}

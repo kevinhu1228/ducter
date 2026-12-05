@@ -31,6 +31,7 @@ enum NativeFeelProbe {
         case "paper": paper(shell)
         case "top": top(shell)
         case "talk": talk(shell)
+        case "js": js(shell)
         case let other?: report("scenario", false, "unknown \(other)")
         case nil: break
         }
@@ -40,6 +41,17 @@ enum NativeFeelProbe {
         let line = "DUCTER_PROBE \(name) \(pass ? "PASS" : "FAIL") \(detail)"
         print(line)
         NSLog("%@", line)
+    }
+
+    // MARK: a shot's setup (`-probeJS64 <base64 expression>`, run once the page is ready)
+
+    private static func js(_ shell: Shell) {
+        // Base64, as the argument domain reads a bare "(…)" as a property list.
+        let expr = UserDefaults.standard.string(forKey: "probeJS64").flatMap { Data(base64Encoded: $0) }.flatMap { String(data: $0, encoding: .utf8) } ?? "1"
+        let wait = UserDefaults.standard.double(forKey: "probeWait")
+        DispatchQueue.main.asyncAfter(deadline: .now() + (wait > 0 ? wait : 2.5)) {
+            shell.web.evaluateJavaScript(expr) { r, e in report("js", e == nil, String(describing: r ?? e)) }
+        }
     }
 
     // MARK: the keyboard's accessory bar
