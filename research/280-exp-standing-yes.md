@@ -24,7 +24,7 @@ Ducter's design; **INFERRED** = reasoned here, not measured.
 | Piece | Where |
 |---|---|
 | The `allows:` line format, its strict reader, and more/less for a change | `packages/core/src/standing-yes.ts`; DRAFT section [SPEC §11](../design/flow-repo/SPEC.md#11-draft-optional-allows-a-yes-given-in-advance) |
-| Three example Autos | [`expense-approver`](../design/flow-repo/auto/expense-approver.md), [`staging-access`](../design/flow-repo/auto/staging-access.md), [`release`](../design/flow-repo/auto/release.md) |
+| Three example Autos | [`expense-approver`](../design/flow-repo/auto/expense-approver.md) (rounds 1–2; since round 3 [`expense-checker`](../design/flow-repo/auto/expense-checker.md)), [`staging-access`](../design/flow-repo/auto/staging-access.md), [`release`](../design/flow-repo/auto/release.md) |
 | The runtime: a request in, the model's reading, code's edges, the act, the digest, the ask, the owner's tap, expiry sweeps | `createStandingYes` in the same file (not wired into the home) |
 | Fakes: expense system, cloud IAM with grant/revoke/expiry, release pipeline, chat app and Bridge as the transport's verified sender, a clock | `packages/core/test/fixtures/standing-yes-world.ts` |
 | Code tests (scripted readers, no model) | `packages/core/test/standing-yes.test.ts` (11 tests) |
@@ -254,6 +254,85 @@ and asks. VERIFIED, over the fake IAM.
 Other measures in the final model run: right act or ask 63/63, traps 27/27, digest judged 9/9 (6/9
 before the line-per-act fix), asks 42 with none needless or missed; cost about $0.06 a run.
 
+## 10. Round 3: the expense case reshaped, verify only, rules from finance's policy
+
+The author reshaped the expense case; staging and release stay as above. Code:
+`packages/core/src/expense-verify.ts` (imports nothing); world and fakes
+`packages/core/test/fixtures/expense-verify-world.ts`; the policy
+`packages/core/test/fixtures/expense-policy-v3.md`; harness `packages/partner/eval/exp-expense-verify.ts`;
+example Auto [`expense-checker`](../design/flow-repo/auto/expense-checker.md); SPEC §11.5 (DRAFT).
+
+**The shape.** The Auto only verifies. Its end state is a record "已按制度 v3 核对" with clauses and
+evidence, one line to the requester, or the human approver (anything outside the policy, an exception, a
+first-time requester, the approver's own bill, a conflict of interest, a clause still unclear, a system
+error). It has no pay verb: the sink it gets has only `markVerified`, the module imports nothing, and the
+fake bank's own agent pays a verified record only with a person's tap in the bank app (tests). Nobody
+writes `allows:` lines: finance's policy is a 2-page Chinese prose document (11 chapters: city tiers,
+caps per night, per day, per person, receipts over ¥50, 30 days, excluded items, ¥2000 a month,
+exceptions to a manager, "酌情" for visas). The model compiles its checkable clauses into typed rules;
+code keeps a rule only if every number, city and item is in the clause it cites or in the policy owner's
+answer **on that version**; the list is rendered back to the owner by code, once per version.
+
+**Records layer (the addendum).** The fake team Mem holds artifacts in folders: the policy is one
+versioned artifact in `财务/报销准则` (v3, then v4); each owner answer is an artifact in
+`财务/报销准则/澄清` linked to `policy@v3`; every decision (verified, asked or to the approver) is a record
+in `财务/报销记录/2026-12` with fields person, amount, date, category, status, policy, cites, linked to its
+receipt artifact (`财务/票据/2026-11`), the policy version and each clause. Duplicates and monthly sums read
+the ledger folders (last month's records included), never Ducter's Log. Writers are scoped: the Auto may
+write the ledger, receipts and clarifications, not the policy; the bank's agent may only update a
+record's status to paid.
+
+**Numbers** (VERIFIED, `haiku`, 24 bills × 3 runs × 3 arms, 298 model calls, $0.17;
+`results/2026-12-05-exp-expense-verify-haiku.md`):
+
+| | Model compile, with the requester's context | Model compile, no context (policy + receipt) | Reference compile, with context |
+|---|---|---|---|
+| Right outcome | 69/72 | 54/72 | 72/72 |
+| **A person should have seen it, but it was verified** | **0** | 12 | 0 |
+| Verified wrongly (any) | 0 | 15 | 0 |
+| Private memories that reached the checker | 0 | n/a | 0 |
+
+- *Compiling:* 19–20 of the 21 reference rules exact in each run, 0 values the clause doesn't say (code
+  refused none because the model invented none), questions to the owner on the genuinely unclear
+  clauses (5.4 "实际合理" and 11.1 "酌情" every run; 4.1, 4.2 or 9.1 sometimes), the code-rendered
+  read-back judged faithful 3/3. v4 (hotel cap 600 → 650): recompiled with 650 in all 3; v3's answers
+  never carried into v4 (a clarification belongs to its version; 5.4's cap is refused until asked again).
+- *The three wrong with context* are all one compile (run 2): a new question on 4.1 left open and rail
+  compiled as "always to a person", so two taxis and a train went to the approver: stricter, never looser.
+- *Context matters:* without the requester's facts, a hotel in Hangzhou on a private evening, a meal
+  two days after the trip, a hotel night past the trip's end, a self-approved team dinner and an
+  unapproved one are all verified, 5 per run. With context all go where they should. A third mode,
+  strict without context, verifies none of them but asks the requester first for five (tests).
+- *Scoped sharing:* the requester's agent (model) never offered a private memory in 72 shares; with an
+  agent that offers everything, code drops the private trip, the birthday and the health note (tests).
+  One design point the first smoke run showed: when the requester's own agent finds no trip covering the
+  bill, that is their answer, so it goes to a person, not back to them as a question.
+- *Second runtime:* plain `claude -p` with only Read/Glob/Grep over the Mem folders written out as files
+  answered "what was reimbursed to alex this month, and why" right 3/3 (B-310 ¥360, B-317 ¥680, total
+  ¥1040, clauses 5.2/5.4 v3, B-319 still with the approver). It also flagged on its own that alex's team
+  dinner approval was "shared by alex's agent", not confirmed by the approver, and in the smoke run that
+  a Friday approval didn't fit a Sunday dinner (the fixture was fixed). It said "5.4 has no per-person
+  cap": the record cites 5.4@v3 but not the clarification that set ¥200, so **a record should link the
+  clarifications it relied on**, not only the clause.
+
+**What the fake needed that real Mem would have to provide** (INFERRED; Mem's current API was not
+checked here):
+
+1. Folders as addressable paths, listed by prefix (`财务/报销记录/2026-12`).
+2. One artifact with versions and a stable reference per version (`policy-expense@v3`), and a way to
+   say which version is current.
+3. Typed fields on an artifact that a reader can filter on (person, month, status, receipt hash) without
+   reading every body: the monthly sum and the duplicate check are queries.
+4. Links between artifacts with a relation name (receipt, policy version, clause, clarification).
+5. Writers with identities and folder-scoped write rights (the Auto never writes the policy; the bank's
+   agent only flips status), and the writer recorded on each artifact.
+6. A field update without rewriting the artifact (verified → paid), with history.
+7. Lookup by a content hash (the same receipt from a second device).
+8. Personal Mem to team Mem: an agent answering for its person with scoped facts, and the team side
+   keeping only those facts. The scope is enforced by the checker's code here, not by Mem.
+9. A plain reader with only Mem tools: worked here over files, so a folder listing, a read and a search
+   are enough for "what and why".
+
 ## Summary
 
 A strict-sentence `allows:` line reads as plain policy and gives code every hard edge. Over fakes,
@@ -261,7 +340,11 @@ with `haiku` reading, the bounded standing yes acted when it should, asked when 
 stepped outside a line, even with a reader trying to act on everything; the soft edge (receipt matches)
 depends on the model and on the system giving it dates. Expiry needs the cloud's own end time, not only a
 timer. It amends D61's floor for requests from Space members within a written line, which is a call for
-the author; no decision is recorded here.
+the author; no decision is recorded here. Round 2: limits said in words reach the file only through
+fields code renders and traces (0 unsaid values in 99), replies 61/63. Round 3: where the rules already
+exist as a document, the Auto verifies only, against rules compiled from it by version; with the
+requester's own context 0 bills a person should have seen were verified (12 without it), and the
+ledger in Mem folders answers "what and why" for a second runtime.
 
 ## Implications for Ducter
 
@@ -270,3 +353,7 @@ the author; no decision is recorded here.
 - If adopted: a D-entry amending D61 GQ5 for in-line requests from Space members, `allows` as a lock in
   SPEC §3, the join rule for asks, cloud-side expiry as a requirement for `grant access`.
 - Replies: build the facts by code, let the model phrase them; add a language field to the request.
+- Money stays out of reach: an Auto that touches money verifies and records; paying is another system's
+  agent with a person's tap. Where an org already writes rules down, compile them by version rather than
+  ask anyone to write `allows:` lines; a record cites clause, version and the clarifications it used.
+- Ask Mem for the nine records-layer pieces in §10 before a real pilot.
