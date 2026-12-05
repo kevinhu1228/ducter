@@ -1,6 +1,5 @@
 ---
 auto: 1
-spec: neo-corp.co/auto/1
 title: Answers while I'm away
 owner: {owner}
 task: each-wake
@@ -9,7 +8,6 @@ when:
   between: "09:00-19:00"
   zone: mine
 policy:
-  - {floor}
   - {keeper-words}
 records: {records-folder, e.g. Records/answers}
 until: {the date they're back}

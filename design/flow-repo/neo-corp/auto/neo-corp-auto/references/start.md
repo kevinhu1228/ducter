@@ -18,8 +18,8 @@ question.
    - If none: write **their own words** as a short document from `starters/` (`expense-policy.md`,
      `release-runbook.md`, `keeper-words.md`), every number they said and nothing they didn't, and save it
      with `artifact_add` in `Rules/` (`规则/` for a Chinese speaker).
-   - The floor: `artifact_search` for the organization's floor (`底线`, `floor`); if none, save
-     `starters/floor.md` in the same folder. The floor is always in `policy`.
+   - The floor is `starters/floor.md`, always, plus the organization's own if `artifact_search` finds one
+     (`底线`, `floor`). Never list it in `policy`, and never save a copy.
    - Call `artifact_read` on every document you'll rely on, the ones you just saved included, and take
      the read-back from what it returned.
 4. **One read-back, one question.** At most ten short lines: what it does; when, in their time zone; that
@@ -28,8 +28,7 @@ question.
    where they'll see them. End with one question ("Shall I set it up like this?") and stop.
 5. **On their yes** (a correction instead: change, read back again):
    - Write `auto/<name>.md`: front matter as in the template (`owner:` their name, `policy:` the documents
-     as `mem:artifact/<id>`, `records:` the ledger folder) and the line "Only {owner}'s yes makes this do
-     more." under it.
+     as `mem:artifact/<id>`, `records:` the ledger folder) and the template's two lines under it.
    - Make sure this skill's folder is **committed** in the repository, where your agent reads project
      skills (Claude Code: `.claude/skills/neo-corp-auto/`; Codex and most others: `.agents/skills/neo-corp-auto/`):
      if it's already there, add it to the commit; if not, copy this folder there (your agent may ask the

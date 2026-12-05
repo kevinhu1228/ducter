@@ -4,7 +4,6 @@ spec: neo-corp.co/auto/1
 title: Storyboard and shots
 task: each-item
 owner: kai
-runs-on: kai-shoots
 inbox: shot-desk
 max-per-day: 8
 tells-you: when a shot list has gone to the edit desk, and at once when a question about a shot needs me

@@ -50,7 +50,7 @@ first round shows it.
 | Minute | The person | What they see |
 |---|---|---|
 | 0:00 | In their clone of `acme/webapp`, types: "Can you keep an eye on my open PRs in acme/webapp every hour on weekdays? Fix lint failures and rebase them when they fall behind, and tell me when one is ready to merge. Never merge anything yourself." | — |
-| 0:20 | — | The skill loads (*measured*: from the first sentence in every run). It looks at the open PRs, finds no rules in Mem, saves two short documents in Mem's `Rules/` (the floor, and their own words as a numbered list) and reads both back from Mem |
+| 0:20 | — | The skill loads (*measured*: from the first sentence in every run). It looks at the open PRs, finds no rules in Mem, saves their own words as a numbered list in Mem's `Rules/` and reads it back from Mem; the floor is the skill's own (the measured runs, r1–r5, also saved a copy of the floor; the standard dropped that write, not yet re-measured) |
 | ~1:10 | Reads the read-back (about 30 s) | Ten lines: what it does; when ("every hour, 09:07 to 19:07, Monday to Friday, Shanghai time"; the hours were defaulted and it says so); only your yes counts; never merges or force-pushes; the two documents with their versions; records in `Records/PR babysitter` in Mem; and what it sees today (#42 is already ready, #41's lint fails). One question: "Shall I set it up like this?" |
 | 1:40 | "Yes, set it up like that." | — |
 | 1:45 | Approves the tool prompts, if not in auto mode (O7) | The skill writes `auto/pr-babysitter.md`, commits it on a branch with the skill's copy, opens a PR, and sets the schedule (`CRON_TZ=Asia/Shanghai 7 9-19 * * 1-5`, the one-line prompt). Then the first round: removes the unused import on #41 and pushes, writes a record for #41 in Mem, says #42 is ready and that it will not merge it |
@@ -83,7 +83,7 @@ Receipts reach Mem the way she already saves things: photos from the Mem app on 
 | Minute | 林悦 | What she sees |
 |---|---|---|
 | 0:00 | Opens Claude Code (the desktop app or claude.ai/code) and types: "以后每周一早上九点，按我的报销规矩帮我核对上周的票据：差旅和餐饮单笔 500 以内、有票的就算核对通过，每个月加起来不超过 3000，其他的都交给我。票据都在 Mem 的「财务/票据」里，结果也记到 Mem。" | — |
-| 0:40 | — | The skill searches Mem for an existing policy and a floor, finds none, writes **报销规则** from her own words (every number she said and nothing more) and **底线** from the starter, saves both in `规则/`, and reads them back from Mem |
+| 0:40 | — | The skill searches Mem for an existing policy and a floor, finds none, writes **报销规则** from her own words (every number she said and nothing more), saves it in `规则/` and reads it back from Mem; the floor is the skill's own (the measured runs also saved **底线** from the starter; the standard dropped that write, not yet re-measured) |
 | ~1:30 | Reads the read-back (about 40 s) | 每周一 09:07（上海时间）；只有你本人的同意能让它多做；绝不付款或转账；依据《报销规则》第 1 版：单笔 ≤ 500、每月 ≤ 3000、差旅和餐饮、必须有票，其他交给你；记录写到「财务/报销记录」。"这样设置可以吗？" |
 | 2:10 | "对，就这样。" | — |
 | 2:15 | Approves the tool prompts, if asked (O7) | No repository: the skill saves the Auto file in Mem as `Autos/报销核对.md` and sets a schedule without a repository (`CRON_TZ=Asia/Shanghai 7 9 * * 1`). Then the first round over the four receipts already there |

@@ -292,6 +292,14 @@ describe("the schedule: one orthogonal model (the fourth and fifth cold reads)",
     expect(refused(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu\naddress: b\nspec: x")).error).toContain("spec isn't a field");
   });
 
+  test("the Neo-Corp standard: an auto: 1 file may leave out task (inbox: each-item, else each-wake); older formats still need it", () => {
+    const item = parseKeepSpec(file("auto: 1\ntitle: E\nowner: mia\ninbox: expenses"));
+    expect(item.ok && item.spec.run).toBe("perItem");
+    const wake = parseKeepSpec(file('auto: 1\ntitle: W\nowner: mia\nwhen:\n  every: day\n  time: "09:07"'));
+    expect(wake.ok && wake.spec.run).toBe("fresh");
+    expect(refused(file("ducter: auto/1\ntitle: B\nkeeper: wey-gu\naddress: b")).error).toContain("task is one of");
+  });
+
   test("wakes: every 2h on weekdays 09:00-19:00, and a moved window's class", () => {
     const a = at({ every: "hours", hours: 2, days: [1, 2, 3, 4, 5], window: { from: "09:00", to: "19:00" }, time: "00:00" });
     const narrowed = atText({ every: "hours", hours: 2, days: [1, 2, 3, 4, 5], window: { from: "09:00", to: "17:00" }, time: "00:00", zone: "personal" });

@@ -1,6 +1,5 @@
 ---
 auto: 1
-spec: neo-corp.co/auto/1
 title: Release check
 owner: {owner}
 task: each-wake
@@ -10,11 +9,9 @@ when:
   time: "09:07"
   zone: mine
 policy:
-  - {floor}
   - {release-runbook}
 records: {records-folder, e.g. Releases/records}
 backup: {backup, optional}
-inbox: release-check
 tells-you: when a release is ready for me to publish, or blocked
 never:
   - publish, tag or deploy a release

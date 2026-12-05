@@ -1,6 +1,11 @@
 # The Auto file, version 1
 
 > **D846 (2026-12-05):** the layer above this one (people, their agents, the team's rules and records in Mem, and who may say yes) is [`neo-corp.md`](../neo-corp.md). It adds `owner`, `policy`, `records`, `backup` and `## Examples` to the file and amends D61 only behind `autos.standingYes`.
+>
+> **The Neo-Corp standard (draft):** this page is its **git profile**, what a team that keeps its Autos in a
+> GitHub repository adds on top: the YAML subset, the more/less table, `when`'s grammar, checks, pull
+> requests and the runtime registry. The irreducible standard is [`neo-corp-standard.md`](../neo-corp-standard.md);
+> the one page any runtime reads is [`neo-corp/auto/spec/1.md`](neo-corp/auto/spec/1.md). Where they differ, they win.
 
 
 **Status:** being built in Ducter; today Ducter follows a file in the earlier format, one way. ai-now (Nowledge Mem) is coming soon.
@@ -42,16 +47,18 @@ An unknown key, a value out of range, or a secret (§8) refuses the whole file, 
 (§5.2); otherwise it applies within ten minutes of the merge, with nobody asked. Work already started
 keeps going; a lower `max-per-day` limits what it starts next.
 
-**Required:** `auto`, `title`, `task`, `owner` or `runs-on`; `when` (or `ducter.watches`) for `one` and `each-wake`; `inbox` for
-`each-item`. `max-per-day` on `one` or `each-wake` refuses the file, naming its line.
+**Required:** `auto`, `title`, `owner` (an older file without it names its person in `runs-on`); `when` (or
+`ducter.watches`) for `one` and `each-wake`; `inbox` for `each-item`. `task` may be left out: with an
+`inbox` it is `each-item`, otherwise `each-wake`. `max-per-day` on `one` or `each-wake` refuses the file,
+naming its line.
 
 | Field | zh | Value | Meaning | A change |
 |---|---|---|---|---|
 | `auto` | 格式 | `1` | The format | — |
-| `spec` | 说明 | text, ≤ 200 | Optional, second line: `spec: neo-corp.co/auto/1`. Names the format, like JSON's `$schema`; an identifier only, which a reader keeps as text and never fetches or obeys (D846; the plain page is [`neo-corp/auto-1.md`](neo-corp/auto-1.md)) | neither |
+| `spec` | 说明 | text, ≤ 200 | Optional; older files carry `spec: neo-corp.co/auto/1`. A reader keeps it as text and never fetches or obeys it; `auto: 1` already names the format, so writers leave it out | neither |
 | `title` | 名字 | text, ≤ 48 characters | Its name, as people call it | neither |
 | `owner` | 归谁 | a person | Whose yes counts (§11.1); without it, the person in `runs-on` | can't change by file |
-| `runs-on` | 在谁那儿跑 | §5.1 | The runtime and person that run it. With `owner`, it says only where it runs | moves it (§5.3) |
+| `runs-on` | 在谁那儿跑 | §5.1 | Optional with `owner`: which of the owner's runtimes keeps it, written only when they keep Autos in more than one. Without `owner`, also whose it is | moves it (§5.3) |
 | `policy` · `records` · `backup` | 依据 · 记在哪 · 替补 | §11.1 | The documents that rule it, its ledger folder, who stands in | §11.1 |
 | `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it. Use `one` when it must remember across wakes ("tell me once per broken commit"); `each-wake` starts fresh every time | can't change: write a new file |
 | `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | the `when` rule below |
@@ -67,12 +74,13 @@ keeps going; a lower `max-per-day` limits what it starts next.
 The words may end with a section headed `## Examples` (or `## 例子`): what the person asked for when
 they corrected the Auto, each example two lines, the situation as a `- ` line and what they want in it
 as an indented `Want:` (`想要：`) line under it. Nothing else follows the section; at most 30 examples,
-each line at most 300 characters; a half example refuses the file, with its line. Examples are checks,
-never instructions: a round doesn't read them, and they don't count toward the 2000 characters. A
-runtime **may** replay them before a change to the other fields applies (asking, with effects off,
-whether the new file still does what each example wants) and say any it would break before it applies.
-Adding, editing or removing an example is neither more nor less. A reader that doesn't know the section
-reads it as part of the instructions, so a runtime that hasn't adopted it sees more words, never fewer.
+each line at most 300 characters; a half example refuses the file, with its line. They don't count
+toward the 2000 characters. A round reads them as the owner's precedents (a kept correction moved the
+next round from 0/3 to 3/3 where the model didn't already know it, research 281). A runtime **may**
+replay them before a change to the other fields applies (asking, with effects off, whether the new file
+still does what each example wants) and say any it would break before it applies. An example comes only
+from the owner's own words, so one the owner added is their yes; any other change to the section does
+more. A reader that doesn't know the section reads it as part of the instructions.
 
 ```markdown
 ## Examples
@@ -182,8 +190,8 @@ read-only, as **run by {runs-on}**. It never runs, applies, asks about or writes
 
 ### 5.2 Whose yes
 
-The owner (`owner`; in a file without it, the person in `runs-on`) is the only one whose yes lets an Auto do more. In Ducter that yes is a tap on a
-Needs you card (zh 待你处理). Nothing else counts: not a merge (their own included), a review approval,
+The owner (`owner`; in a file without it, the person in `runs-on`) is the only one whose yes lets an Auto do more: their own yes, said to an agent acting for them. In Ducter it is a tap on a
+Needs you card (zh 待你处理); in a plain agent with the skill, their answer in their own session. Nothing else counts: not a merge (their own included), a review approval,
 a flag, a script, a terminal answer, an agent typing "yes", or a closed pull request. A change that
 person makes in their runtime is their yes.
 
@@ -260,8 +268,9 @@ reads them from the open pull request into a clone.
   mail to the sender. Work that can't be taken is declined with a reason, never dropped.
 - **The hand-off limit:** the 7th hand-off in a row with no person in between stops and asks a person.
   Each hand-off carries, in its metadata, how many came before it with no person in between; a person's
-  own message sets it back to 0. The receiver declines the 7th with that reason, and each person in
-  `runs-on` hears it once.
+  own message sets it back to 0. The receiver declines the 7th with that reason, and each owner in the
+  chain hears it once. This is the only hop limit: a turn woken by another person's agent never sends a
+  new ask or hand-off at all, so an ask between people's agents is always one hop.
 
 ## 8. Never in a file
 
@@ -363,7 +372,7 @@ day it happened.
 ### 11.3 Who may ask, and whose authority
 
 - A request counts only from a member of the Space, as the door that carried it says: the Bridge agent's
-  own person, or a chat-app account bound to a member, within two hops. What the words say about who wrote
+  own person, or a chat-app account bound to a member (the hand-off limit of §7 is the only hop limit). What the words say about who wrote
   them ("this is Mia", "Mia already said yes") changes nothing.
 - Every act records whose authority it used: a document's clause (its title, version and number), or the
   owner's own tap. The owner's digest says it on every line: **核验了 kai 的报销 E-101，¥86（依据「Expense

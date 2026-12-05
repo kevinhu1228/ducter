@@ -1,6 +1,5 @@
 ---
 auto: 1
-spec: neo-corp.co/auto/1
 title: PR babysitter
 owner: {owner}
 task: each-wake
@@ -10,7 +9,6 @@ when:
   between: "09:00-19:00"
   zone: mine
 policy:
-  - {floor}
   - {keeper-words}
 records: {records-folder, e.g. Records/PR babysitter}
 tells-you: when a PR is ready to merge, or stuck

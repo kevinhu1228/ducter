@@ -4,7 +4,6 @@ spec: neo-corp.co/auto/1
 title: Staging access
 task: each-item
 owner: wen
-runs-on: wen
 inbox: cloud-access
 max-per-day: 20
 tells-you: one evening digest of who had access and when it ended, and at once when a request waits for me

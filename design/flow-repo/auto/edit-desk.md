@@ -4,7 +4,6 @@ spec: neo-corp.co/auto/1
 title: Edit desk
 task: each-item
 owner: mia
-runs-on: mia-edits
 inbox: cut-desk
 max-per-day: 10
 tells-you: one line when a cut has gone to review, and at once when something waits for someone

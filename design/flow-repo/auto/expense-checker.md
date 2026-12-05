@@ -4,7 +4,6 @@ spec: neo-corp.co/auto/1
 title: Expense checker
 task: each-item
 owner: mia
-runs-on: mia
 inbox: expenses
 policy: [mem:artifact/expense-policy]
 records: 财务/报销记录

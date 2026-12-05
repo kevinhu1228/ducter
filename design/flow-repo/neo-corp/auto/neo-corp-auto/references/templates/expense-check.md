@@ -1,6 +1,5 @@
 ---
 auto: 1
-spec: neo-corp.co/auto/1
 title: Expense check
 owner: {owner}
 task: each-wake
@@ -10,7 +9,6 @@ when:
   time: "09:07"
   zone: mine
 policy:
-  - {floor}
   - {expense-policy}
 records: {records-folder, e.g. 财务/报销记录}
 tells-you: one line after each round, and at once when a bill needs me
