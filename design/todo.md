@@ -4732,9 +4732,10 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **D851 leftovers (Settings, the sixth pass).** (1) On a phone 发现了就说's pill drops under its
-  words while 够用多久's stays beside (D618's 12rem rule; the wider pill); one rule for a row's pill on a
-  phone. (2) The Overview list's To-do sources line breaks after **GitHub、Obsidian** at 390.
-  (3) Notifications' preview caption sits close under the second bubble. Trigger: the next settings pass.
+- **D-PENDING-S7 leftovers (Settings, the seventh pass).** (1) The Mac's `keepClauses` doesn't keep a
+  short 「…」 quote whole as the web's does (no break seen at the Mac's widths). (2) This computer's second
+  card on the web (浅色和深色 to 对话里的细节) has no heading; the Mac titles 外观 and 语言和对话.
+  (3) On a phone Agent messaging's and Accounts' notes cards keep two text edges (Batch E drops the tile
+  column; the steps' number tiles stay). Trigger: the next settings pass.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.

@@ -351,13 +351,35 @@ const keepAllRun = 10
 // caller already kept.
 func keepClauses(s string) string {
 	rs := []rune(keepTokens(keepCounts(unjoin(s))))
-	out := joinRuns(string(rs), keepAllRun)
+	out := keepLatinHan(joinRuns(string(rs), keepAllRun))
 	// D564: only a sentence (it ends in its stop) keeps its last two Latin words: a row's title
 	// has none, and joined it broke as "When I / notice something".
 	if n := len(rs); n > 1 && !isHan(rs[n-2]) && strings.ContainsRune(".!?", rs[n-1]) {
 		return keepTail(out)
 	}
 	return out
+}
+
+// keepLatinHan (D-PENDING-S7) keeps a Latin word with the Chinese that follows it (「Obsidian 里」,
+// 「ducter.ai 的」): the one space between them becomes a no-break space, so a line ends at its clause's
+// punctuation rather than on a bare name whose particle starts the next line. As the web's keepClauses.
+func keepLatinHan(s string) string {
+	rs := []rune(s)
+	changed := false
+	for i := 1; i+1 < len(rs); i++ {
+		if rs[i] != ' ' || !isHan(rs[i+1]) {
+			continue
+		}
+		p := rs[i-1]
+		if p < 0x80 && (unicode.IsLetter(p) || unicode.IsDigit(p) || strings.ContainsRune(".)]'\"%+", p)) || p == '’' {
+			rs[i] = '\u00a0'
+			changed = true
+		}
+	}
+	if !changed {
+		return s
+	}
+	return string(rs)
 }
 
 // keepTail keeps a question's last few characters together (D493), so a

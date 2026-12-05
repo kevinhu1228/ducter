@@ -176,6 +176,7 @@ var setIndex = []setEntry{
 	{id: "autoupdate", tab: TabAbout, key: "settings.versions.night", near: "settings.versions.title", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.AutoUpdate) })},
 	{id: "docs", tab: TabAbout, key: "settings.about.docs"},
 	{id: "report", tab: TabAbout, key: "settings.about.report"},
+	{id: "welcome", tab: TabAbout, key: "settings.about.title_replay"},
 }
 
 // ---------- matching (the web's setFind, word for word) ----------

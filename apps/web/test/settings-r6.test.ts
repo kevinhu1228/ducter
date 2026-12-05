@@ -151,6 +151,8 @@ const phone =
   `<section class="set-card chat-app" style="width:358px">` +
   `<div class="chat-row pro-row"><span class="grow"><b>发现了就说</b><small>早上一起说，最多 3 条；急的随时说。</small></span>` +
   `<span class="pro-pick"><span class="dselect"><button type="button" class="dselect-btn"><span class="dselect-v">每天最多 3 条</span><svg class="dselect-caret" viewBox="0 0 10 10"></svg></button></span></span></div>` +
+  `<div class="chat-row pro-row"><span class="grow"><b>够用多久</b><small>每个账号一个月用来读信和判断的用量；到上限后，只替你看急事。</small></span>` +
+  `<span class="pro-pick"><span class="dselect"><button type="button" class="dselect-btn"><span class="dselect-v">平常</span><svg class="dselect-caret" viewBox="0 0 10 10"></svg></button></span></span></div>` +
   `</section>` +
   `</div>`;
 
@@ -172,9 +174,7 @@ const page = (body: string) =>
     const last = acts[acts.length - 1];
     return { edge, text: last ? (last.classList.contains("btn") ? textRight(last.querySelector(".lbl") || last) : textRight(last)) : 0, btn: last ? q(last).right : 0 };
   });
-  const grow = document.querySelector(".pro-row .grow");
-  const pick = document.querySelector(".pro-row .pro-pick");
-  out.phone = { grow: grow ? q(grow) : null, pick: pick ? q(pick) : null, growMin: grow ? getComputedStyle(grow).minWidth : "" };
+  out.pills = [...document.querySelectorAll(".pro-row")].map((r) => ({ row: q(r), pad: parseFloat(getComputedStyle(r).paddingRight), b: q(r.querySelector("b")), small: q(r.querySelector("small")), pick: q(r.querySelector(".pro-pick")) }));
   document.getElementById("result").textContent = JSON.stringify(out);
 }
 </script></body></html>`;
@@ -228,15 +228,17 @@ if (!browser) {
     for (const f of got.footEdge) expect(Math.abs(f.text - f.edge)).toBeLessThanOrEqual(0.6);
   });
 
-  test("a phone row keeps its words at 160 or drops the control under them", () => {
+  // D-PENDING-S7: one rule for a row's pill on a phone: it stands on its title's line, at the row's
+  // right edge, and the note runs under both at the row's whole width, the wide pill and the short alike.
+  test("a phone row's pill stands on its title's line and the note runs under both", () => {
     const got = render(phone, "500,900");
-    expect(got.phone.growMin).toBe("192px");
-    expect(got.phone.grow.w).toBeGreaterThanOrEqual(192);
-    if (got.phone.pick.y < got.phone.grow.bottom - 1) {
-      // Beside: the words kept their 160, and the control is at the row's right edge.
-      expect(got.phone.grow.w).toBeGreaterThanOrEqual(192);
-    } else {
-      expect(got.phone.pick.y).toBeGreaterThanOrEqual(got.phone.grow.bottom - 1);
+    expect(got.pills.length).toBe(2);
+    for (const p of got.pills) {
+      expect(p.pick.y).toBeLessThan(p.b.bottom);
+      expect(p.pick.bottom).toBeGreaterThan(p.b.y);
+      expect(Math.abs(p.pick.right - (p.row.right - p.pad))).toBeLessThanOrEqual(1);
+      expect(p.small.y).toBeGreaterThanOrEqual(p.b.bottom - 1);
+      expect(p.small.right).toBeGreaterThan(p.pick.x);
     }
   });
 }

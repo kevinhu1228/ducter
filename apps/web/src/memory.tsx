@@ -797,8 +797,9 @@ function MemFirst({ b }: { b: BridgeView | undefined }) {
   return (
     <MemSetup
       intro={
-        /* D552: what Nowledge Mem is, before any step (a fresh user meets the steps cold). D583: act-under. */
-        <GRow cls="act-under" title={t("mem.app.learn")} line={t("mem.app.what")}>
+        /* D552: what Nowledge Mem is, before any step (a fresh user meets the steps cold). D-PENDING-S7: its
+           button is a short 查看 now, so the shared 12rem rule keeps it beside the line (D583 dropped a long one). */
+        <GRow title={t("mem.app.learn")} line={t("mem.app.what")}>
           <LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("mem.app.open")} />
         </GRow>
       }
@@ -1422,7 +1423,7 @@ export function PeersPage() {
         <MemSetup
           mailbox
           intro={
-            <GRow cls="act-under" title={t("mem.app.learn")} line={t("peers.mem.what")}>
+            <GRow title={t("mem.app.learn")} line={t("peers.mem.what")}>
               <LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("mem.app.open")} />
             </GRow>
           }

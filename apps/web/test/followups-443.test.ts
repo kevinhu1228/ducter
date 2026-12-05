@@ -37,5 +37,6 @@ test("the Agent messaging pane: a state row's long fix drops under its words on 
   // D582: and Nowledge Mem's count and its agents' row on Memory; D583: and 了解 Nowledge Mem;
   // D697: and the 拿不定 row, whose title needs the whole line at 390.
   // D757: and the mailbox health's unread place, one quiet row with its 再试一次.
-  expect((src("src/memory.tsx").match(/cls="act-under"/g) ?? []).length).toBe(8);
+  // D-PENDING-S7: not 了解 Nowledge Mem any more (Memory and Agent messaging): its 查看 is short.
+  expect((src("src/memory.tsx").match(/cls="act-under"/g) ?? []).length).toBe(6);
 });

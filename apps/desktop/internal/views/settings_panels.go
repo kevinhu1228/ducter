@@ -111,10 +111,6 @@ func (a *App) lookPanel(c *ui.Context) {
 		if v, ch := a.soundRow(c, playing); ch {
 			a.Local.SetSound(v)
 		}
-		if a.linkRow(c, "replay", a.L.T("settings.about.title_replay"), "", false) {
-			a.stopPreview()
-			a.ShowTitle()
-		}
 	})
 	a.voiceSettings(c) // D305
 }
@@ -653,6 +649,12 @@ func (a *App) aboutPanel(c *ui.Context) {
 	a.group(c, "help", a.L.T("settings.help.group"), "", func() {
 		if a.linkRow(c, "docs", a.L.T("settings.about.docs"), "", true) {
 			a.openLink(DocsURL)
+		}
+		// D-PENDING-S7: the welcome is the product's own first moment, so it is found with the docs,
+		// not under 声音 (whose row only plays the sound, 试听).
+		if a.linkRow(c, "replay", a.L.T("settings.about.title_replay"), "", false) {
+			a.stopPreview()
+			a.ShowTitle()
 		}
 		if a.linkRow(c, "report", a.L.T("settings.about.report"), "", a.ReportProblem == nil) {
 			if a.ReportProblem != nil {
