@@ -560,6 +560,9 @@ function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string, branch
     if (row.codeownersMissing) out.push("    " + t("auto.codeowners"));
     if (stand) out.push("    " + stand);
     for (const f of fields) out.push("    " + pad(f.desc, descW) + f.move);
+    // Experiment (research/277): an example the keeper gave that this change would break, one line each.
+    for (const b of row.breaks ?? []) out.push("    " + t("auto.plan.breaks", { want: b.want, situation: b.situation }));
+    if (row.breaks?.length && row.replayed?.capped) out.push("    " + t("auto.plan.capped", { n: row.replayed.n, rest: row.replayed.capped }));
   });
   out.push("", t("auto.plan.foot"));
   return out;

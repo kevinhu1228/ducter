@@ -79,6 +79,10 @@ export interface AutoPlanRow {
   standing?: AutoStanding;
   error?: { line?: number; message: string };
   keepId?: string;
+  /** Experiment (research/277): the keeper's examples the new file would break, as the dry replay read them. */
+  breaks?: { situation: string; want: string; why: string }[];
+  /** How many examples were replayed, and how many the cap left out. */
+  replayed?: { n: number; capped: number };
 }
 
 /** One file `ducter auto pull` looked at. */

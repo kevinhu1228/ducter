@@ -120,6 +120,29 @@ export interface KeepBody {
    *  adopted it: which blob this home applied, and what waits (a widening's Go, a broken file). The
    *  file is the truth of what is wanted; the Log stays the truth of what happened. */
   spec?: import("./keep-spec.ts").KeepSpecBinding;
+  /** Experiment (research/277): the keeper's corrections kept as examples (situation → what they
+   *  want), replayed against a rule change before it applies. Checks, never read by a round. */
+  examples?: KeepExample[];
+}
+
+/** Experiment (research/277): one correction kept as an example. `from` is what made it: the
+ *  keeper's own words (quoted), their act on a round's ask (declined or edited), or its file. */
+export interface KeepExample {
+  id: string;
+  situation: string;
+  want: string;
+  from: { kind: "words" | "act" | "file"; text?: string };
+  at: string;
+}
+
+/** Experiment (research/277): an example a rule change would break, as the cheap judge read it. */
+export interface KeepExampleBreak {
+  id: string;
+  situation: string;
+  want: string;
+  why: string;
+  /** How many of the judge's answers said it breaks, of how many. */
+  votes: [number, number];
 }
 
 /** One thing a Keep holds now: a task at work on it, with the PR it owns and where that PR stands. */
@@ -474,10 +497,10 @@ export interface KeepBellUrl {
 }
 
 /** D533: what a change did: each field from and to, and the change that puts it back (Undo). */
-export type KeepChanged = { ok: true; keep: KeepBody; edits: KeepEdit[]; undo?: KeepChange; bell?: KeepBellUrl; /** D837: the hand-off wasn't made: the teammate's ask went to the person's decision card (its id). */ asked?: string } | { ok: false; error: string; /** D829: refused because this rule lives in the Keep's file. */ file?: import("./keep-spec.ts").KeepSpecBinding };
+export type KeepChanged = { ok: true; keep: KeepBody; edits: KeepEdit[]; undo?: KeepChange; bell?: KeepBellUrl; /** D837: the hand-off wasn't made: the teammate's ask went to the person's decision card (its id). */ asked?: string } | { ok: false; error: string; /** D829: refused because this rule lives in the Keep's file. */ file?: import("./keep-spec.ts").KeepSpecBinding; /** Experiment (research/277): not applied, because it would break these examples (keep_anyway applies it). */ breaks?: KeepExampleBreak[]; /** How many examples were replayed, and how many were left out by the cap. */ replayed?: { n: number; capped: number } };
 
 /** D533: the rules the cheap model read from the person's edited words, shown as a diff before one Go. */
-export type KeepProposal = { ok: true; said: string; change: KeepChange; edits: KeepEdit[] } | { ok: false; said: string; error: string };
+export type KeepProposal = { ok: true; said: string; change: KeepChange; edits: KeepEdit[]; /** Experiment (research/277): examples the edit would break, said before its Go. */ breaks?: KeepExampleBreak[] } |{ ok: false; said: string; error: string };
 
 export interface KeepsApi {
   /** Every Keep, ended ones too. */
@@ -496,7 +519,7 @@ export interface KeepsApi {
   /** `already`: a Keep stood on the same `pr` and is returned (extended), not a second (D676). */
   make(input: KeepMakeInput): Promise<{ ok: true; keep: KeepBody; card: KeepCard; already?: true } | { ok: false; error: string }>;
   /** One path for the partner's keep_change and the person's edit on the page (D533): checked in code, recorded as a line among its rounds. */
-  change(id: string, c: KeepChange, o?: { by?: "you" | "partner" | "file"; undo?: boolean; /** by file: the commit it came from. */ commit?: string; /** D831: a partner turn that answers the person's own message. */ personSaid?: boolean }): Promise<KeepChanged>;
+  change(id: string, c: KeepChange, o?: { by?: "you" | "partner" | "file"; undo?: boolean; /** by file: the commit it came from. */ commit?: string; /** D831: a partner turn that answers the person's own message. */ personSaid?: boolean; /** Experiment (research/277): the keeper heard which examples it breaks and keeps the change anyway. */ keepAnyway?: boolean }): Promise<KeepChanged>;
   /**
    * D620: a ring from outside, by its secret token (a hash in the home's 0600 doorbells
    * file). It never reads a body: at most `label`, the caller's declared "about", is kept on the

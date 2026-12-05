@@ -108,7 +108,24 @@ export interface KeepSpec {
   needs?: string[];
   /** The other runtimes' top-level blocks this file holds, skipped whole (for the plan). */
   others?: string[];
+  /** Experiment (research/277): the keeper's corrections kept as examples, the optional
+   *  `## Examples` / `## 例子` section at the end of the words. Checks, never instructions: a
+   *  round never reads them; a rule change is replayed against them before it applies. */
+  examples?: KeepSpecExample[];
 }
+
+/** Experiment (research/277): one example, two lines: the situation, and what the keeper wants in it. */
+export interface KeepSpecExample {
+  situation: string;
+  want: string;
+}
+
+/** At most this many examples in one file, each line at most this many characters. */
+export const KEEP_EXAMPLES_MAX = 30;
+export const KEEP_EXAMPLE_LINE_MAX = 300;
+const EXAMPLES_HEAD = /^##\s+(examples|例子)\s*$/i;
+const WANT_LINE = /^\s+(want|想要)\s*[:：]\s*(.*)$/i;
+const CJK = /[㐀-鿿]/;
 
 /** What a home keeps of the file a Keep is bound to (`KeepBody.spec`). */
 export interface KeepSpecBinding {
@@ -188,7 +205,55 @@ class Bad extends Error {
   }
 }
 
-type Scalar = { s: string; quoted: boolean };
+/**
+ * Experiment (research/277): the words split from their `## Examples` (or `## 例子`) section, which,
+ * when present, is the last part of the file. Each example is a `- ` line (the situation) and an
+ * indented `Want:` / `想要：` line under it. `first` is the 1-based line of the words' first line
+ * in the file, so a refusal names the file's own line.
+ */
+export function splitExamples(body: string, first = 1): { said: string; examples: KeepSpecExample[] } {
+  const lines = body.split("\n");
+  const head = lines.findIndex((l) => EXAMPLES_HEAD.test(l.trim()));
+  if (head < 0) return { said: body.trim(), examples: [] };
+  const examples: KeepSpecExample[] = [];
+  let cur: { situation: string; want?: string; line: number } | undefined;
+  const close = () => {
+    if (!cur) return;
+    if (!cur.want) throw new Bad("an example is a - line (the situation) and a Want: line under it", cur.line);
+    examples.push({ situation: cur.situation, want: cur.want });
+    cur = undefined;
+  };
+  for (let i = head + 1; i < lines.length; i++) {
+    const l = lines[i]!;
+    const n = first + i;
+    if (!l.trim()) continue;
+    const item = /^[-*]\s+(.*)$/.exec(l);
+    const want = WANT_LINE.exec(l);
+    if (item) {
+      close();
+      cur = { situation: item[1]!.trim(), line: n };
+    } else if (want && cur && !cur.want) cur.want = want[2]!.trim();
+    else if (cur && /^\s+/.test(l)) {
+      if (cur.want) cur.want = `${cur.want} ${l.trim()}`;
+      else cur.situation = `${cur.situation} ${l.trim()}`;
+    } else throw new Bad("under Examples, each example is a - line and a Want: line; nothing else follows them", n);
+    if (cur && (chars(cur.situation) > KEEP_EXAMPLE_LINE_MAX || chars(cur.want ?? "") > KEEP_EXAMPLE_LINE_MAX)) throw new Bad(`an example's line is at most ${KEEP_EXAMPLE_LINE_MAX} characters`, n);
+  }
+  close();
+  if (examples.length > KEEP_EXAMPLES_MAX) throw new Bad(`at most ${KEEP_EXAMPLES_MAX} examples`, first + head);
+  return { said: lines.slice(0, head).join("\n").trim(), examples };
+}
+
+/** Experiment (research/277): the examples as the file's last section, in the language of the words. */
+export function examplesSection(examples: KeepSpecExample[], said = ""): string[] {
+  if (!examples.length) return [];
+  const zh = CJK.test(said) || examples.some((e) => CJK.test(e.situation + e.want));
+  const out = ["", zh ? "## 例子" : "## Examples", ""];
+  for (const e of examples) out.push(`- ${e.situation.trim()}`, `  ${zh ? "想要：" : "Want: "}${e.want.trim()}`);
+  return out;
+}
+
+type Scalar ={ s: string; quoted: boolean };
 type Value = { line: number; scalar?: Scalar; list?: Scalar[]; map?: Map<string, { line: number; scalar?: Scalar; list?: Scalar[] }>; blockList?: boolean };
 
 /** A value's comment cut off: ` #…` outside quotes. */
@@ -350,10 +415,8 @@ function readSpec(text0: string): KeepSpec {
   // Never a key in the file, anywhere: a secret is named under accounts, its value stays on the home.
   for (let i = 0; i < lines.length; i++) if (redactWith(lines[i]!, () => "", { strict: true }) !== lines[i]) throw new Bad("this line looks like a secret: name it under accounts and keep its value on the home", i + 1);
   const f = readFront(lines.slice(1, end), 2);
-  const said = lines
-    .slice(end + 1)
-    .join("\n")
-    .trim();
+  // Experiment (research/277): an `## Examples` section at the end is checks, not words a round reads.
+  const { said, examples } = splitExamples(lines.slice(end + 1).join("\n"), end + 2);
   // The first field is the format: `auto: 1` (D831's open file), or an older header read forever.
   const keys = [...f.keys()];
   const firstKey = keys[0];
@@ -486,6 +549,7 @@ function readSpec(text0: string): KeepSpec {
   if (chars(said) > KEEP_SAID_MAX) throw new Bad(`the words are at most ${KEEP_SAID_MAX} characters`, end + 2);
   const spec: KeepSpec = { ...(version ? { version } : {}), title, run, said };
   if (others.length) spec.others = others;
+  if (examples.length) spec.examples = examples;
 
   // `runs-on`: required in the open format; a bare login, a named Ducter, or another runtime.
   let keeper: string | undefined;
@@ -879,10 +943,10 @@ export function renderKeepSpec(s: KeepSpec): string {
   if (s.version === KEEP_SPEC_V1 || s.version === AUTO_SPEC_V1) {
     const out = ["---", ...oldFieldLines(s, "ducter"), AUTO_SPEC_COMMENT];
     for (const k of ORDER) if (k !== "ducter") out.push(...oldFieldLines(s, k));
-    out.push("---", "", s.said.trim(), "");
+    out.push("---", "", s.said.trim(), ...examplesSection(s.examples ?? [], s.said), "");
     return out.join("\n");
   }
-  const out = ["---", ...newFrontLines(s), "---", "", s.said.trim(), ""];
+  const out = ["---", ...newFrontLines(s), "---", "", s.said.trim(), ...examplesSection(s.examples ?? [], s.said), ""];
   return out.join("\n");
 }
 
@@ -1042,7 +1106,10 @@ export function patchSpecText(text: string, want: KeepSpec, fields: KeepSpecFiel
   }
   if (fields.includes("said")) {
     const close = closeOf();
-    lines = [...lines.slice(0, close + 1), "", ...want.said.trim().split("\n"), ""];
+    // Experiment (research/277): the examples section below the words stays as the file has it.
+    const head = lines.findIndex((l, i) => i > close && EXAMPLES_HEAD.test(l.trim()));
+    const tail = head >= 0 ? ["", ...lines.slice(head)] : [""];
+    lines = [...lines.slice(0, close + 1), "", ...want.said.trim().split("\n"), ...tail];
   }
   return lines.join("\n");
 }
