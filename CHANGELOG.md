@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.184 - 2026-12-06
+
+<!-- whats-new
+zh: 改一张卡的有效期，不会再把你起的名字弄丢
+zh: 填错时就在那一格下面说，用你的语言
+en: Changing a card's expiry no longer loses the name you gave it
+en: A mistake is named under its own field, in your language
+-->
+
+**Passwords and cards**
+- Editing a card or a sign-in keeps everything you didn't change, its name included.
+- The form checks as you type (a card number that doesn't add up, an expiry like 08/29, a key's name) and says what's wrong under that field in your language. On the web, Save says what's missing instead of greying out.
+- Save and Cancel line up with the fields.
+
+**Settings**
+- Editing a partner labels both fields and has Cancel. A computer's card lines up; Import, More and Learn about Nowledge Mem read cleanly on a phone, and More shows the colleague switches only when an Auto takes mail.
+
 ## 0.1.183 - 2026-12-06
 
 <!-- whats-new
