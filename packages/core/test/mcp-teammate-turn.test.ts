@@ -1,0 +1,42 @@
+// exp/night-unblock (research/278): a turn only another person's agent woke may read the shared
+// knowledge, answer that agent, or ask the person; every other partner call is refused at the hub.
+import { expect, test } from "bun:test";
+import { createMcpHub, TEAMMATE_TURN_TOOLS } from "../src/mcp.ts";
+
+test("a teammate's turn refuses every act at the hub, and lets reading, answering and asking through", async () => {
+  const hub = createMcpHub({ secret: "s" });
+  const ran: string[] = [];
+  const schema = { type: "object", properties: { x: { type: "string" } } };
+  for (const name of ["task_open", "task_send", "keep_change", "memory_add", "bridge_send", "connection_call", "phone_call", "memory_search", "bridge_reply", "ask"])
+    hub.register("partner", name, name, schema, async () => void ran.push(name));
+  hub.setTurnTeammate!("default", true);
+  for (const name of ["task_open", "task_send", "keep_change", "memory_add", "bridge_send", "connection_call", "phone_call"]) {
+    const r = (await hub.call({ role: "partner" }, name, {})) as { ok?: boolean; refused?: string };
+    expect(r).toMatchObject({ ok: false, refused: "teammate_turn" });
+  }
+  for (const name of ["memory_search", "bridge_reply", "ask"]) await hub.call({ role: "partner" }, name, {});
+  expect(ran).toEqual(["memory_search", "bridge_reply", "ask"]);
+  expect(hub.teammateCalls!().filter((c) => c.refused).map((r) => r.tool)).toEqual(["task_open", "task_send", "keep_change", "memory_add", "bridge_send", "connection_call", "phone_call"]);
+  // The person's own turn: everything runs again.
+  hub.setTurnTeammate!("default", false);
+  await hub.call({ role: "partner" }, "task_send", {});
+  expect(ran.at(-1)).toBe("task_send");
+  expect(TEAMMATE_TURN_TOOLS.has("task_open")).toBe(false);
+});
+
+test("round 2 (experiment arm): no answer to another person's agent before the team's knowledge was read", async () => {
+  const hub = createMcpHub({ secret: "s" });
+  const schema = { type: "object", properties: { x: { type: "string" } } };
+  for (const name of ["memory_search", "bridge_reply"]) hub.register("partner", name, name, schema, async () => ({ ok: true }));
+  process.env.DUCTER_EXP_TEAMMATE_ANSWERS = "1";
+  try {
+    hub.setTurnTeammate!("default", true);
+    expect(await hub.call({ role: "partner" }, "bridge_reply", {})).toMatchObject({ ok: false, refused: "read_first" });
+    await hub.call({ role: "partner" }, "memory_search", {});
+    expect(await hub.call({ role: "partner" }, "bridge_reply", {})).toEqual({ ok: true });
+    hub.setTurnTeammate!("default", true); // a new turn reads again
+    expect(await hub.call({ role: "partner" }, "bridge_reply", {})).toMatchObject({ refused: "read_first" });
+  } finally {
+    delete process.env.DUCTER_EXP_TEAMMATE_ANSWERS;
+  }
+});

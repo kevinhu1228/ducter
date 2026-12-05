@@ -283,7 +283,7 @@ export function openSettings(opts: {
       // absence of the row as a home too old to have it); 0 is the person's 不限.
       proactiveBudget: data.proactiveBudget ?? DEFAULT_PROACTIVE_BUDGET,
       // D332: one switch; a stored "team" (D170) reads as on. D334: 答应 per sender.
-      peers: { reach: (data.peers?.reach as string) === "off" ? "off" : "own", trusted: data.peers?.trusted ?? [], muted: data.peers?.muted ?? [], ...(data.peers?.allowed?.length ? { allowed: data.peers.allowed } : {}) },
+      peers: { reach: (data.peers?.reach as string) === "off" ? "off" : "own", trusted: data.peers?.trusted ?? [], muted: data.peers?.muted ?? [], ...(data.peers?.allowed?.length ? { allowed: data.peers.allowed } : {}), ...(data.peers?.knowledgeAsks ? { knowledgeAsks: true } : {}) },
       // D505 (rev.): only when there is one (Settings › 上网 lists them, each with 移除 / Remove).
       ...(data.chromeSites?.length ? { chromeSites: data.chromeSites } : {}),
       ...(data.folderPaths && Object.keys(data.folderPaths).length ? { folderPaths: data.folderPaths } : {}),
@@ -302,6 +302,9 @@ export function openSettings(opts: {
     // D334: teammates' agents let through on their first message's card (kept only while there is one).
     const allowed = agentList(p.allowed) ?? cur.allowed ?? [];
     if (allowed.length) next.allowed = allowed;
+    // exp/night-unblock round 2: the standing yes for knowledge asks (off unless said).
+    const ka = typeof p.knowledgeAsks === "boolean" ? p.knowledgeAsks : cur.knowledgeAsks;
+    if (ka) next.knowledgeAsks = true;
     if (JSON.stringify(next) === JSON.stringify(cur)) return false;
     data.peers = next;
     return true;

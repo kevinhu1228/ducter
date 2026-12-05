@@ -3902,6 +3902,12 @@ export interface PeersSettings {
    * under the teammate rules. 不理 / Ignore puts the sender in muted instead. Absent: none yet.
    */
   allowed?: string[];
+  /**
+   * exp/night-unblock round 2 (research/278): the person's own tasks may ask teammates' partners for
+   * knowledge (and leave them a note for their person's morning) without the person's tap. Asking a
+   * teammate to act still needs it. Off (absent) by default.
+   */
+  knowledgeAsks?: boolean;
 }
 
 /**
