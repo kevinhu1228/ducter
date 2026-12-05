@@ -1,14 +1,14 @@
 ---
 auto: 1
 title: Expense check
-owner: {owner}
+owner: {their login, e.g. linyue}
 when:
   every: week
   on: [mon]
   time: "09:07"
   zone: {their time zone, e.g. Asia/Shanghai}
 policy: {rules/expense-policy.md}
-records: {records folder, e.g. records/expenses}
+records: {mem:<folder> when Mem is connected, else records/expenses}
 never:
   - pay, reimburse or move any money
   - check a bill of mine

@@ -1,14 +1,14 @@
 ---
 auto: 1
 title: Release check
-owner: {owner}
+owner: {their login, e.g. linyue}
 when:
   every: day
   on: weekdays
   time: "09:07"
   zone: {their time zone, e.g. Asia/Shanghai}
 policy: {rules/release-runbook.md}
-records: {records folder, e.g. records/releases}
+records: {mem:<folder> when Mem is connected, else records/releases}
 never:
   - publish, tag or deploy a release
   - change the version of anything already released

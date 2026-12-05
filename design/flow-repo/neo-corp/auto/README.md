@@ -37,7 +37,7 @@ Write your policy the way you would anyway, and give it to whoever sets this up;
 with you named as its owner, and only you change it. You get the checked list where you already read
 messages (your chat app or email). You decide there, by replying to your own AI assistant ("accept 1 and
 2, reject 3: no receipt"); your decision is recorded as yours, and the monthly export shows whether each
-decision could be confirmed as coming from you. Payment stays in your bank.
+decision could be confirmed as coming from you. Payment stays in your bank: your assistant gets the `neo-corp-auto` skill from your organization and no payment tool.
 
 **I'm just trying it.** Same sentence as the cloud one, and add "don't schedule it, just run it once".
 

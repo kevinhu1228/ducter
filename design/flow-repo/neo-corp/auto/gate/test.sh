@@ -60,6 +60,12 @@ for form in 'policy: ["rules/p.md"] # c' 'policy: [rules/p.md]' 'policy:\n  - ru
   mk a3; printf -- "---\nauto: 1\nowner: mia\n$form\n---\nx\n" > auto/e.md; commit f
   no "policy form: $(printf '%s' "$form" | tr '\n' ' ')" "$G" print auto/e.md
 done
+for form in 'records: mem:[x]' 'records: mem:a b' 'records: mem:x # c' 'records: mem:x,y'; do
+  mk a3m; printf -- "---\nauto: 1\nowner: mia\n$form\n---\nx\n" > auto/e.md; commit f
+  no "records form: $form" "$G" print auto/e.md
+done
+mk a3n; printf -- '---\nauto: 1\nowner: mia\nrecords: mem:财务/报销记录\n---\nx\n' > auto/e.md; commit f
+ok "records in a Mem folder with a non-ASCII name" "$G" print auto/e.md
 mk a3r nopin; printf -- '---\r\nauto: 1\r\nowner: mia\r\npolicy: rules/p.md\r\n---\r\nx\r\n' > auto/e.md; commit crlf; pin
 ok "CRLF Auto file pinned" C; echo changed >> rules/p.md; commit t; no "CRLF Auto file, policy edited" C
 mk a2b; b=$(echo 'evil' | git hash-object -w --stdin); git read-tree HEAD

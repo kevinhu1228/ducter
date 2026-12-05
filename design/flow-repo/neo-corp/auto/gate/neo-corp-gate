@@ -47,7 +47,8 @@ F=$(fm "$auto") || exit $code
 owner=$(one "$F" owner '[A-Za-z0-9._@-]+') || exit $code; [ -n "$owner" ] || die "$auto has no owner"
 P='[A-Za-z0-9_-][A-Za-z0-9._/-]*'
 policy=$(one "$F" policy "$P|mem:[A-Za-z0-9_-]+@[A-Za-z0-9._-]+") || exit $code
-records=$(one "$F" records "$P|mem:[A-Za-z0-9_/-]+") || exit $code
+M='mem:[^][:space:]#,{}"*?|&;<>$`'"'"'\\]+' # a Mem folder may have any name (财务/报销记录), still one plain value
+records=$(one "$F" records "$P|$M") || exit $code
 printf '%s\n' "$F" | grep -Eqi '^(policy|records)[ \t]*:[ \t]*$' && die "$auto: policy and records take one value on one line"
 for v in $policy $records; do case "/$v/" in */../*|*/./*|*//*) die "$auto: a path with . or .. or // is refused" ;; esac; done
 case "$policy" in mem:*|'') pol= ;; *) pol=$policy; git cat-file -e "$C:$pol" 2>/dev/null || die "policy $pol is not committed" ;; esac

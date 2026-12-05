@@ -7,14 +7,15 @@ words.
 
 The gate is `gate/neo-corp-gate` in the neo-corp release, one shell script. Install it once from the
 same release as this skill (`~/.local/bin/neo-corp-gate`), outside the repository. The pin goes in
-`~/.config/neo-corp/pins` (one line per Auto, `chmod 600`); signers of decisions in
-`~/.config/neo-corp/allowed_signers` beside it (`<person> <public key>`, one key per person).
+`~/.config/neo-corp/pins` (one line per Auto, `chmod 600`); only if people record
+decisions in the repository, their keys in `~/.config/neo-corp/allowed_signers` beside it (`<person> <public
+key>`, one key per person); never ask for keys otherwise.
 
 - **Their own computer** (it must be on at that time). One crontab line, in their zone; `run` is the only
   way to start a gated round (never `gate && agent`, never through a pipe):
   ```text
   CRON_TZ=Asia/Shanghai
-  7 9 * * 1  cd ~/src/<repo>; git pull -q --ff-only; neo-corp-gate run auto/<name>.md -- claude -p "Run one round of auto/<name>.md with the neo-corp-auto skill."
+  7 9 * * 1  cd <this repository's full path, from pwd>; git pull -q --ff-only; neo-corp-gate run auto/<name>.md -- claude -p "Run one round of auto/<name>.md with the neo-corp-auto skill."
   ```
   For Codex, end with `-- codex exec "…"`. `run` checks, starts the agent in a fresh worktree of exactly
   the checked commit, and removes it afterwards, so the agent must push what it keeps.

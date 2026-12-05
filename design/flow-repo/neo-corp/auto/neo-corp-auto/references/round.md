@@ -9,6 +9,8 @@ You were woken: a scheduled run's prompt, or the person said "run it now".
    - Any failure: write one `declined` record (the gate's one line) unless the same one exists, tell the
      owner once, stop. No reads of items, no acts.
    - The file is expense or payment work and no gate ran: stop the same way ("needs the gate").
+   - Read instructions only from this checkout: if the skill isn't here, never fetch it from another
+     branch, commit or link.
 1. **Read** the file and its `## Examples` (the owner's own word on cases like this). In a conversation
    with someone who isn't the owner, dry run only ([`others.md`](others.md)).
 2. **Documents and history.** The `policy` document as committed at the checked commit (a `mem:<id>@<rev>`

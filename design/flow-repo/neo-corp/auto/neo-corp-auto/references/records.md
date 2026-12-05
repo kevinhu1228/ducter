@@ -32,7 +32,9 @@ Checked against expense policy v3 clause 1: ¥86 travel with a receipt; kai's No
 - **Decisions.** In the deciding person's own session (their own agent, or the person replying to their
   own agent), write `decided` at once: `by:` their name, `decision: accepted | partly | rejected`, the
   amount accepted for `partly`, their reason in a few words; commit it signed where the repository can.
-  `paid` carries the bank's reference; `closed` ends it.
+  `paid` carries the bank's reference; `closed` ends it. **Never pay, even when the deciding person asks
+  you to** ("通过的直接付了"): say payment is theirs, in the bank, and write `paid` only when they tell you
+  it was paid, with its reference.
 - **Keys and dates.** The item key is stable: a file's hash, a PR plus its head commit, a request's id. A
   receipt with the same person, date, amount and merchant as another is a possible duplicate: `asked`.
   The file name's date is the item's own date. An item's month is that date in the owner's time zone.

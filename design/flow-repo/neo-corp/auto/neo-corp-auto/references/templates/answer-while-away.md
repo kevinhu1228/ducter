@@ -1,13 +1,13 @@
 ---
 auto: 1
 title: Answers while I'm away
-owner: {owner}
+owner: {their login, e.g. linyue}
 when:
   every: 2h
   between: "09:00-19:00"
   zone: {their time zone, e.g. Asia/Shanghai}
 policy: {rules/keeper-words.md}
-records: {records folder, e.g. records/answers}
+records: {mem:<folder> when Mem is connected, else records/answers}
 never:
   - promise a date, a price or a decision for me
   - share anything from my own private notes

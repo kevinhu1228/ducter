@@ -1,14 +1,14 @@
 ---
 auto: 1
 title: PR babysitter
-owner: {owner}
+owner: {their login, e.g. linyue}
 when:
   every: 1h
   on: weekdays
   between: "09:00-19:00"
   zone: {their time zone, e.g. Asia/Shanghai}
 policy: {rules/keeper-words.md}
-records: {records folder, e.g. records/pr-babysitter}
+records: {mem:<folder> when Mem is connected, else records/pr-babysitter}
 never:
   - merge a pull request
   - force-push, or rebase a branch others can see
