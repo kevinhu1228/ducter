@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.178 - 2026-12-05
+
+<!-- whats-new
+zh: 账号里有了通讯录、笔记和文件夹，伙伴先查再问
+zh: 夜里可替你问同事的伙伴；可发给你命名的会话
+en: Contacts, Notes and Folders in Accounts: your partner looks first, then asks
+en: Night asks to colleagues' partners, if you want; send to a session you named
+-->
+
+**Accounts**
+- Settings › Accounts has tiles for Contacts (from Google Contacts), Notes (a notes folder or an Obsidian vault) and Folders (the ones you allow). The Mac's own Contacts and Notes apps are coming soon. With one on, your partner looks a name up before asking who you mean, checks your own note first, and finds a file in a folder you allowed. It only reads; a file goes out through a card you send.
+
+**Partner**
+- Settings › Partner has **At night, ask colleagues' partners for you**, off by default. On, a task stuck at night asks a colleague's partner a question (never asks them to do anything), and the morning tells you what was asked and answered.
+
+**Nowledge Bridge**
+- If you named a Claude Code or Codex session in its own terminal, your partner can send to that exact session; the card calls it by your name for it. When Nowledge Mem says it can't receive right now, the card says so before you tap Send.
+
 ## 0.1.177 - 2026-12-05
 
 <!-- whats-new
