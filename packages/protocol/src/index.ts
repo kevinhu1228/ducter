@@ -675,7 +675,7 @@ export interface Bodies {
     // Do this from now on, after a Go on an ask: the question is the one-line read-back of the person's
     // own words saved as the next version of their document (`version`); Go puts that version in force,
     // Hold leaves the rules as they were. Set by code only.
-    standing?: { kind: "ask"; auto: string; ask: string } | { kind: "offer"; auto: string; ask: string; version: string };
+    standing?: { kind: "ask"; auto: string; ask: string; who?: string; about?: string } | { kind: "offer"; auto: string; ask: string; version: string };
   };
   // now (D208): a call's Go given as 现在就打 / Call now, over the callee's courtesy hours.
   // delivered (D233): the task already has the answer (it came back in the tool call it was waiting
@@ -1002,7 +1002,10 @@ export interface Bodies {
   // person's own tap on its ask card (by "tap"). `did` is the line in the person's language, the clause
   // included ("核对了 kai 的报销 E-101，¥86，travel（依据「报销准则」第 3 版第 1 条）"); `request` the Bridge
   // message it answered. Done for you lists each one (changed, allowed before or your Go; no Undo here).
-  standing_act: { auto: string; title: string; did: string; by: "clause" | "tap"; cite?: string; ask?: string; person: string; request: string };
+  /** D-PENDING-NC2: `state` is where the act ended (core's LAST_STEP): `decided` leaves the step that can't be
+   *  undone (paying, publishing) to a person in its own system; never `paid`. `rule` is the document version
+   *  the clause came from (a tap has none). */
+  standing_act: { auto: string; title: string; did: string; by: "clause" | "tap"; state: "decided" | "done"; rule?: { title: string; version: string }; cite?: string; ask?: string; person: string; request: string };
   // D652: the person said a memory is wrong, and what Ducter did with that. Mem's feedback verb
   // (memory_feedback, MCP only today) is where it goes; until nmem has one this is the record of the
   // intent (sent false), replayed when the CLI grows the verb (design/todo.md's trigger). Never a

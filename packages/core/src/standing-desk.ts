@@ -20,7 +20,7 @@ import type { Bodies, LangTag, LogEvent } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import type { TalkOut } from "./allows-talk.ts";
 import { compileRuleDoc, keyOf, wordsDocument, type RuleBook, type RuleDoc } from "./rule-docs.ts";
-import { createStandingYes, type Allow, type Authority, type Done, type Inbound, type Outcome, type Reading, type StandingState, type StandingYes, type StandingYesDeps, type Systems, type Waiting } from "./standing-yes.ts";
+import { createStandingYes, LAST_STEP, type Allow, type Authority, type Done, type Inbound, type Outcome, type Reading, type StandingState, type StandingYes, type StandingYesDeps, type Systems, type Waiting } from "./standing-yes.ts";
 import { fill, standingWords } from "./standing-words.ts";
 
 /** One of the person's Autos that may act for teammates: its file, its owner and the documents its policy names. */
@@ -129,7 +129,8 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
   function record(a: DeskAuto, x: Done, person: string, request: string) {
     const cite = citeOf(x.authority, lang2(d.lang()));
     const did = cite ? fill(standingWords(d.lang()).didUnder, { did: x.did, cite }) : x.did;
-    const body: Bodies["standing_act"] = { auto: a.name, title: a.title, did, by: x.authority.via === "tap" ? "tap" : "clause", ...(cite ? { cite } : {}), ...(x.authority.via === "tap" ? { ask: x.authority.ask } : {}), person, request };
+    const doc = x.authority.via === "limit" ? x.authority.doc : undefined;
+    const body: Bodies["standing_act"] = { auto: a.name, title: a.title, did, by: x.authority.via === "tap" ? "tap" : "clause", state: LAST_STEP[x.act.kind].state, ...(doc ? { rule: { title: doc.title, version: doc.version } } : {}), ...(cite ? { cite } : {}), ...(x.authority.via === "tap" ? { ask: x.authority.ask } : {}), person, request };
     d.log.append({ stream: "channel", origin: "system", kind: "standing_act", body });
   }
 
@@ -139,9 +140,17 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
       stream: "channel",
       origin: "system",
       kind: "decision",
-      body: { decisionId: DECISION_ID(), question: ask.text, goLabel: W.askGo, holdLabel: W.holdLabel, defaultOption: "hold", reversible: false, standing: { kind: "ask", auto: a.name, ask: ask.id } },
+      body: { decisionId: DECISION_ID(), question: ask.text, goLabel: W.askGo, holdLabel: W.holdLabel, defaultOption: "hold", reversible: false, standing: { kind: "ask", auto: a.name, ask: ask.id, who: whoOf(ask.req, d.lang()), about: aboutOf(ask.waiting.map((w) => w.act), W.list) } },
     });
   }
+
+  /** The asker as the glossary names a teammate's agent: {member} 的 {agent} / {member}'s {agent}. */
+  function whoOf(req: Inbound, lang: LangTag | undefined): string {
+    const W = standingWords(lang);
+    return req.person ? (req.agent ? fill(W.whoBridge, { person: req.person, agent: req.agent }) : req.person) : fill(W.whoStranger, { shown: req.shown });
+  }
+  /** What was asked about, by its own ids: claims, environments, versions. */
+  const aboutOf = (acts: Waiting["act"][], join: string) => [...new Set(acts.flatMap((x) => (!x ? [] : [x.kind === "expense.approve" ? x.claim : x.kind === "access.grant" ? x.env : x.version])))].join(join);
 
   /** What the sender hears, in their language: done under which clauses, and what waits for the owner. */
   function replyFor(a: DeskAuto, out: Outcome, lang: "zh" | "en"): string {
@@ -195,8 +204,12 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
     const text = current ? `${current.text}\n${drafted.words.trim()}` : drafted.words.trim();
     const doc = wordsDocument(a.owner, text, current);
     const r = compileRuleDoc(doc, drafted.out, before?.confirmed ? before : undefined);
-    // Code guards what goes in force: a number or a name the words don't say is never offered.
+    // Code guards what goes in force: a number or a name the words don't say is never offered,
     if (!r.ok) return;
+    // and no number the owner didn't see: every amount, count and length comes from the case they just said
+    // yes to (its request, what was done, why it waited) or from their own words so far.
+    const seen = numbersIn([held.req.text, ...done.map((y) => y.did), ...held.waiting.map((w) => ("detail" in w.why ? w.why.detail : "")), current?.text ?? ""].join(" "));
+    if (!numbersOf(r.compiled.allows).every((n) => n.some((v) => seen.has(v)))) return;
     const W = standingWords(lang);
     // One line: the clauses and what stays with the owner. The card is itself the tap a wider rule waits for.
     const lines = r.compiled.readBack.split("\n").slice(1).join(W.linesJoin);
@@ -295,3 +308,21 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
 }
 
 export type { Reading };
+
+/** Every number a text says ("¥1,200" is 1200). */
+export function numbersIn(text: string): Set<number> {
+  return new Set([...text.replace(/(\d),(?=\d{3})/g, "$1").matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0])));
+}
+
+/** The numbers a set of clauses rests on, each with the ways it may be said (a length in hours or minutes). */
+export function numbersOf(allows: Allow[]): number[][] {
+  const out: number[][] = [];
+  for (const a of allows) {
+    if (a.upTo) out.push([a.upTo.amount]);
+    if (a.perPerson) out.push([a.perPerson.max.amount]);
+    if (a.inAll) out.push([a.inAll.max.amount]);
+    if (a.forUpToMin) out.push([a.forUpToMin, a.forUpToMin / 60]);
+    if (a.aDay) out.push([a.aDay]);
+  }
+  return out;
+}

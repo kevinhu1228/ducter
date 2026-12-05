@@ -401,6 +401,17 @@ export type Why =
   /** Gate 6: the requester wrote the document the clause comes from (asked of the backup, D846 §4.2). */
   | { code: "conflict"; line: number; detail: string };
 
+/** Where each kind of act ends (`neo-corp.md` §4.3): an outward act whose last step can't be undone ends at the
+ *  last step that can be checked, and a person does the rest in its own system. The record says which:
+ *  `decided` (the owner's rule or tap decided it; the irreversible step is a person's, named by `rest`) or
+ *  `done` (the act itself happened and undoes itself, as a grant the cloud takes back). A new kind says its
+ *  own end here; nothing downstream knows any kind by name. */
+export const LAST_STEP: Record<ReadAct["kind"], { state: "decided" | "done"; rest?: "pay" | "publish" }> = {
+  "expense.approve": { state: "decided", rest: "pay" },
+  "access.grant": { state: "done" },
+  "release.run": { state: "done", rest: "publish" },
+};
+
 export interface Done {
   act: ReadAct;
   authority: Authority;
@@ -569,7 +580,7 @@ export function createStandingYes(d: StandingYesDeps, from?: StandingState): Sta
 
   function digestLine(did: string, auth: Authority, req: Inbound | undefined): string {
     const who = req?.person ?? "?";
-    const via = fill(req?.via === "bridge" ? W.viaBridge : W.viaChat, { who });
+    const via = req?.via === "bridge" && req.agent ? fill(W.whoBridge, { person: who, agent: req.agent }) : fill(req?.via === "bridge" ? W.viaBridge : W.viaChat, { who });
     if (auth.via === "tap") return fill(W.digestTap, { did, via });
     return fill(W.digestClause, { did, via, cite: cite({ line: auth.line, ...(auth.doc ? { doc: auth.doc } : {}) }) });
   }

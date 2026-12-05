@@ -8,7 +8,7 @@
 //
 // The model judges what they meant (which act, which limit a number belongs to, that "生产别碰" keeps
 // production out); code guards that nothing reaches the file the person didn't say (principle 21).
-import { allowsMove, money, parseAllow, type Allow, type Money } from "./standing-yes.ts";
+import { allowsMove, LAST_STEP, money, parseAllow, type Allow, type Money, type ReadAct } from "./standing-yes.ts";
 import { fill, standingWords } from "./standing-words.ts";
 
 /** The systems' own names for things, in both languages: the expense system's categories, the cloud's environments, the pipeline's steps. */
@@ -242,7 +242,9 @@ export function readBack(a: Allow, lang: "zh" | "en", o: { before?: Allow; vocab
   if (b?.green && !a.green) parts.push(W.notGreen);
   // The `if` words are quoted only when new or changed: kept words are said to be kept, in the person's language.
   const cond = !a.judged ? "" : o.before?.judged === a.judged ? W.condKept : fill(W.condNew, { if: a.judged });
-  return W.line(verb, parts.join(W.partsJoin), cond);
+  // What stays with a person is said in the same line (LAST_STEP): paying in the bank, publishing.
+  const end = LAST_STEP[a.act as ReadAct["kind"]]?.rest;
+  return W.line(verb, parts.join(W.partsJoin), cond, end ? W.rest[end] : "");
 }
 
 /** What the model gave: the Auto's whole new set of lines (fields), or one short question instead. */

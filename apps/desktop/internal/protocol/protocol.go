@@ -412,6 +412,9 @@ type DecisionStanding struct {
 	Auto    string `json:"auto"`
 	Ask     string `json:"ask"`
 	Version string `json:"version,omitempty"`
+	// Who and About (an ask): the colleague as the glossary names them, and the ids asked about.
+	Who   string `json:"who,omitempty"`
+	About string `json:"about,omitempty"`
 }
 
 // HandFromAsk (D837): who asked, and what they asked to hand: the chat app and the

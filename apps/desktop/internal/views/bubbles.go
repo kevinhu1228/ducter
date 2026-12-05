@@ -195,6 +195,13 @@ func (a *App) answeredWordsAbout(d *store.DecisionState, named string) string {
 	case opt == "go" && d.Resolved != nil && d.Resolved.Always: // D601: Go, and Always do this
 		return a.L.T("always.resolved", a.goLabel(d))
 	}
+	// D-PENDING-NC2: a colleague's ask names the colleague and what they asked about, one quote level.
+	if st := d.Standing; named != "" && st != nil && st.Kind == "ask" && st.Who != "" {
+		if st.About != "" {
+			return a.L.T("colleague.said.about", st.Who, answer, st.About)
+		}
+		return a.L.T("colleague.said", st.Who, answer)
+	}
 	if named != "" && d.Where == nil {
 		return a.L.T("decision.resolved.named", named, answer)
 	}

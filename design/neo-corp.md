@@ -285,10 +285,10 @@ third home exist only in the harness and fixtures; `autos.examples` is read when
 `autos.standingYes`, off; unit tests over a fake Bridge, Mem and clock; never live):**
 - A Space member's agent asking over Bridge goes to the standing desk (`standing-desk.ts`) before the
   partner: read by the cheapest model (`standing-read.ts`), checked by code, done and recorded inside every
-  limit (`standing_act`, in Done for you with its clause), or held as one card for the owner, default Not
-  now. A question, an unrelated message or a backup's conflict goes to the partner.
+  limit (`standing_act`, in Done for you with its clause; its state `decided` for money, a person pays in the
+  bank, per §4.3), or held as one card for the owner, default Not now. A question, an unrelated message or a backup's conflict goes to the partner.
 - After a Go on a held ask: the act is done as the owner's, then 以后这类都照这样办 / Do this from now on,
-  the kind drafted in the owner's words, compiled as their next words document, read back in one line,
+  the kind drafted in the owner's words with only numbers from the case just answered, compiled as their next words document, read back in one line,
   saved and confirmed only on that Go.
 - The stop word is setting talk's `standingyes` (停 / stop); the Settings › Partner row, web and Mac.
 - "Checked against policy vN", never "verified"; the engine's words in tables, the guard's allowance gone.

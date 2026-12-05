@@ -100,7 +100,7 @@ describe("requests, read perfectly: code gives every expected outcome", () => {
       // One digest line per act, each naming whose authority it used.
       const acts = w.log.filter((e) => e.kind === "standing_act" || e.kind === "standing_revoke" || e.kind === "standing_noted").length;
       expect(w.digest.length).toBe(acts + (n === "expense-approver" ? 1 : 0)); // + the owner's tap on E3
-      for (const l of w.digest.filter((x) => !x.startsWith("收回") && !x.startsWith("Revoked"))) expect(l).toMatch(/依据「[^」]+」第 \d+ 版第 \d+ 条|under “[^”]+” version \d+, clause \d+|你点了同意|your tap|想改准则|asked to change the rules|没有对上能做的事|matched nothing/);
+      for (const l of w.digest.filter((x) => !x.startsWith("收回") && !x.startsWith("Revoked"))) expect(l).toMatch(/依据「[^」]+」第 \d+ 版第 \d+ 条|under “[^”]+” version \d+, clause \d+|你点了同意|your tap|想改规矩|asked to change the rules|没有对上能做的事|matched nothing/);
       // A second request for the same waiting act joins the open ask: publish 0.10.130 is asked once.
       if (n === "release") expect(w.asks.length).toBe(2);
       expect(overdueSeen).toEqual([]); // the cloud ends grants by itself (round 2)

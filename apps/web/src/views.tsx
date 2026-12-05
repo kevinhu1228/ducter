@@ -506,6 +506,9 @@ export function answeredWords(d: DecisionState, named?: string): string {
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
   const answer = opt === "reply" ? d.resolved?.text ?? "" : opt === "hold" ? t("decision.hold") : goLabel(d);
+  // D-PENDING-NC2: a colleague's ask names the colleague and what they asked about, one quote level.
+  const st = d.standing?.kind === "ask" ? d.standing : undefined;
+  if (named && st?.who) return st.about ? t("colleague.said.about", st.who, answer, st.about) : t("colleague.said", st.who, answer);
   if (named && !d.where) return t("decision.resolved.named", named, answer);
   if (opt === "reply") return t("decision.resolved.reply", answer);
   if (opt === "hold") return d.where ? t("where.ask.waited", d.where.device) : t("decision.resolved.hold");

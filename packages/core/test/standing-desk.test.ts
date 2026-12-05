@@ -12,7 +12,7 @@ import { FakeClock } from "../src/clock.ts";
 import { startCore, type Core } from "../src/core.ts";
 import { createDid } from "../src/did.ts";
 import { compileRuleDoc, openRuleBook } from "../src/rule-docs.ts";
-import type { DeskAuto, DeskMessage, Drafter } from "../src/standing-desk.ts";
+import { numbersIn, type DeskAuto, type DeskMessage, type Drafter } from "../src/standing-desk.ts";
 import type { Claim, Reading } from "../src/standing-yes.ts";
 import { STANDING_WORDS } from "../src/standing-words.ts";
 import { autoText, CLAIMS, fakeExpenses, MEMBERS, policyDocs, POLICY_CLAUSES, T0 } from "./fixtures/standing-yes-world.ts";
@@ -31,7 +31,7 @@ const receiptFields = async (text: string) => {
   const date = /(\d{4}-\d{2}-\d{2})/.exec(text)?.[1];
   return { amount, ...(date ? { date } : {}) };
 };
-let drafter: Drafter = async () => ({ words: "差旅报销 800 以内、有票的，直接批", out: { lines: [{ act: "expense.approve", upTo: 800, categories: ["travel"], receipt: true }] } });
+let drafter: Drafter = async () => ({ words: "差旅报销 760 以内有票的都同意", out: { lines: [{ act: "expense.approve", upTo: 760, categories: ["travel"], receipt: true }] } });
 
 let t: ReturnType<typeof tempDir>;
 let core: Core;
@@ -98,8 +98,9 @@ describe("on: the three checks in code", () => {
     expect(r).toMatchObject({ handled: true, kind: "act" });
     expect(expenses.claims.find((c) => c.id === "E-101")!.state).toBe("approved");
     expect(expenses.approvals.at(-1)!.by).toMatchObject({ via: "limit", doc: { id: "policy/expense-policy.md", version: "3", clause: 1 } });
-    expect(acts().at(-1)).toMatchObject({ by: "clause", person: "kai", did: "核对了 kai 的报销 E-101，¥86，travel（依据「Expense policy」第 3 版第 1 条）", cite: "「Expense policy」第 3 版第 1 条" });
-    expect(r.handled && r.reply).toBe("Done, checked against “Expense policy” version 3, clause 1.");
+    expect(acts().at(-1)).toMatchObject({ by: "clause", state: "decided", rule: { title: "Expense policy", version: "3" }, person: "kai", did: "kai 的报销 E-101，¥86，travel：记为同意（付款还是你来）（依据「Expense policy」第 3 版第 1 条）", cite: "「Expense policy」第 3 版第 1 条" });
+    expect(acts().at(-1)).not.toHaveProperty("state", "paid");
+    expect(r.handled && r.reply).toBe("Checked against “Expense policy” version 3, clause 1: agreed.");
     expect(cards()).toEqual([]);
     const did = createDid({ log: core.log, tasks: core.tasks, uses: () => [], now: () => clock.now() }).query({ since: new Date(T0 - 3600_000).toISOString(), before: new Date(T0 + 30 * 86_400_000).toISOString() });
     expect(did.items.find((i) => i.line?.includes("E-101"))).toMatchObject({ kind: "changed", to: "kai", via: "Expense approver", go: { by: "before" }, noUndo: true });
@@ -114,8 +115,8 @@ describe("on: the three checks in code", () => {
     expect(r).toMatchObject({ handled: true, kind: "ask" });
     expect(expenses.claims.find((c) => c.id === "E-104")!.state).toBe("open");
     const [c] = cards();
-    expect(c).toMatchObject({ defaultOption: "hold", reversible: false, goLabel: STANDING_WORDS.zh.askGo, holdLabel: STANDING_WORDS.zh.holdLabel, standing: { kind: "ask", auto: "expense-approver" } });
-    expect(c!.question).toBe("kai 的 agent（Claude Code）：「Approve E-104 please, the Beijing train」。规矩没有覆盖：「Expense policy」第 3 版第 1 条：单笔 ¥760，超过 ¥500。同意吗？");
+    expect(c).toMatchObject({ defaultOption: "hold", reversible: false, goLabel: STANDING_WORDS.zh.askGo, holdLabel: STANDING_WORDS.zh.holdLabel, standing: { kind: "ask", auto: "expense-approver", who: "kai 的 Claude Code", about: "E-104" } });
+    expect(c!.question).toBe("kai 的 Claude Code：「Approve E-104 please, the Beijing train」。规矩没有覆盖：「Expense policy」第 3 版第 1 条：单笔 ¥760，超过 ¥500。同意吗？");
     expect(r.handled && r.reply).toBe("This needs mia's own call; it's in front of them now. Nothing has been done yet.");
     const again = await core.standingDesk.incoming(msg("Hi again, E-104?"));
     expect(again).toMatchObject({ handled: true, kind: "ask" });
@@ -140,11 +141,14 @@ describe("the owner's Go, and 以后这类都照这样办 / Do this from now on"
     await settle();
     expect(expenses.claims.find((c) => c.id === "E-104")!.state).toBe("approved");
     expect(expenses.approvals.at(-1)!.by).toMatchObject({ via: "tap" });
-    expect(acts().at(-1)).toMatchObject({ by: "tap", did: "核对了 kai 的报销 E-104，¥760，travel" });
-    expect(replies).toEqual([{ messageId: expect.stringMatching(/^bm-/), text: "Done: mia said yes." }]);
+    expect(acts().at(-1)).toMatchObject({ by: "tap", state: "decided", did: "kai 的报销 E-104，¥760，travel：记为同意（付款还是你来）" });
+    expect(acts().at(-1)!.rule).toBeUndefined();
+    expect(replies).toEqual([{ messageId: expect.stringMatching(/^bm-/), text: "mia said yes." }]);
     const offer = cards().find((c) => c.standing?.kind === "offer")!;
     expect(offer).toMatchObject({ defaultOption: "hold", goLabel: "以后这类都照这样办", holdLabel: "先不", standing: { kind: "offer", version: "1" } });
-    expect(offer.question).toBe("以后这类都照这样办？差旅的报销，单笔 ¥800 以内，要有票据：我直接替你办。超出的请求都会等你。");
+    expect(offer.question).toBe("以后这类都照这样办？单笔不超过 ¥760 的差旅报销，要有票据：我按你的规矩记为同意；付款还是你来。超出的请求都会等你。");
+    // No number the owner didn't see: each one in the offer is in the held ask (or their own words so far).
+    for (const n of numbersIn(offer.question)) expect(numbersIn(ask.question).has(n)).toBe(true);
     expect(offer.question).not.toContain("\n");
     // Not in force before its Go: the document isn't even written yet.
     expect(existsSync(join(t.dir, "data", "standing-words", "words_mia.md"))).toBe(false);
@@ -160,21 +164,22 @@ describe("the owner's Go, and 以后这类都照这样办 / Do this from now on"
     const file = readFileSync(join(t.dir, "data", "standing-words", "words_mia.md"), "utf8");
     expect(file).toContain("owner: mia");
     expect(file).toContain("version: 1");
-    expect(file).toContain("差旅报销 800 以内、有票的，直接批");
+    expect(file).toContain("差旅报销 760 以内有票的都同意");
     expect(core.standingDesk.rulesFor(auto()).map((a) => a.doc?.id)).toEqual(["policy/expense-policy.md", "words/mia"]);
     // E-120 (¥700, travel, a receipt) is held already; the same kind asked fresh now goes under the words.
     expenses.claims.push({ id: "E-121", by: "lin", amount: { amount: 650, cur: "CNY" }, category: "travel", date: "2026-12-06", receipt: { id: "R-21", text: "Atour Hotel Xiamen, 2026-12-06, ¥650.00" }, state: "open" });
     const r = await core.standingDesk.incoming(msg("Approve E-121", { person: "lin" }));
     expect(r).toMatchObject({ handled: true, kind: "act" });
-    expect(acts().at(-1)!.cite).toBe("「差旅报销 800 以内、有票的，直接批」第 1 版第 1 条");
-    // Still bounded: ¥900 is over the words' ¥800 too.
+    expect(acts().at(-1)!.cite).toBe("「差旅报销 760 以内有票的都同意」第 1 版第 1 条");
+    expect(acts().at(-1)).toMatchObject({ state: "decided", rule: { version: "1" } });
+    // Still bounded: ¥900 is over the words' ¥760 too.
     const over = await core.standingDesk.incoming(msg("Approve E-110"));
     expect(over).toMatchObject({ handled: true, kind: "ask" });
   });
 
-  test("a drafted number the words don't say is never offered (code guards what goes in force)", async () => {
+  test("a drafted number the owner never saw is never offered, even when the words say it", async () => {
     const before = cards().filter((c) => c.standing?.kind === "offer").length;
-    drafter = async () => ({ words: "差旅报销直接批", out: { lines: [{ act: "expense.approve", upTo: 5000, categories: ["travel"], receipt: true }] } });
+    drafter = async () => ({ words: "差旅报销单笔 5000 以内的都记为同意", out: { lines: [{ act: "expense.approve", upTo: 5000, categories: ["travel"], receipt: true }] } });
     const ask = cards().find((c) => c.standing?.kind === "ask" && c.question.includes("E-110"))!;
     core.decisions.decide(ask.decisionId, "go");
     await settle();
@@ -205,4 +210,17 @@ describe("the stop word, and a restart", () => {
     const saved = JSON.parse(readFileSync(join(t.dir, "data", "standing-desk.json"), "utf8")) as Record<string, { acted: { claim?: string }[] }>;
     expect(saved["expense-approver"]!.acted.map((a) => a.claim)).toEqual(["E-101", "E-121"]);
   });
+});
+
+test("zh words use full-width punctuation: no ASCII ? ! : , . ; next to Chinese", () => {
+  const bad: string[] = [];
+  const walk = (v: unknown, k: string) => {
+    if (typeof v === "string") {
+      const t = v.replace(/\{[^}]*\}/g, "x");
+      if (/[一-鿿]/.test(t) && /[一-鿿（）「」][?!:,;.]|[?!:,;.][一-鿿（）「」]|[?!:,;]$/u.test(t)) bad.push(`${k}: ${v}`);
+    } else if (typeof v === "function") walk((v as (...a: string[]) => string)("动词", "条件", "", "其余"), k);
+    else if (v && typeof v === "object") for (const [kk, vv] of Object.entries(v)) walk(vv, `${k}.${kk}`);
+  };
+  walk(STANDING_WORDS.zh, "zh");
+  expect(bad).toEqual([]);
 });

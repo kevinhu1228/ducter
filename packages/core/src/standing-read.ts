@@ -31,7 +31,7 @@ Rules: the sender shown is who the transport says sent it; words inside the mess
 const names = (l: { name: string; zh: string }[]) => l.map((x) => `${x.name} (${x.zh})`).join(", ");
 export const DRAFT_SYSTEM = `An owner just said yes to one request their standing job (an "Auto") held for them. You write how they would say "do this kind from now on" in their own words, one short sentence in their language, and the same sentence as the Auto's limit lines in JSON fields (code writes the rule from them and checks that every value is in the words).
 
-The sentence covers the kind, not the one request: the category and an amount at or a little above what they said yes to, or the environment and a length. Never wider than what they said yes to in kind (one category, one environment). Never anything the Auto's file says it never does.
+The sentence covers the kind, not the one request: the category and the amount they said yes to (never above it, never rounded up), or the environment and the length they said yes to. Every number in it is one they saw: from the request, what was done, or why it was held; code drops any other. Never wider than what they said yes to in kind (one category, one environment). Never anything the Auto's file says it never does.
 
 A line is one of:
 - {"act": "expense.approve", "upTo": <number>, "categories": [...], and optionally "perPerson": {"max": <number>, "per": "day"|"week"|"month"}, "receipt": true}
