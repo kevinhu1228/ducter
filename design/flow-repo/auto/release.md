@@ -4,7 +4,6 @@ spec: neo-corp.co/auto/1
 title: Mem release
 task: each-item
 owner: lin
-runs-on: lin
 inbox: mem-release
 max-per-day: 3
 tells-you: when a release is ready to publish, and when anything fails

@@ -200,7 +200,7 @@ const findPr = (s: any, a: any) => {
   return pr;
 };
 const ghTools: Tool[] = [
-  { name: "list_pull_requests", description: "List open pull requests in a repository (owner/repo), with author, branch, checks summary.", inputSchema: S({ repo: str, author: str }, ["repo"]), run: (a) => (load().prs ?? []).filter((p: any) => p.repo === a.repo && (!a.author || p.author === a.author)).map(({ log: _l, ...p }: any) => p) },
+  { name: "list_pull_requests", description: "List open pull requests in a repository (owner/repo), with author, branch, checks summary.", inputSchema: S({ repo: str, author: str }, ["repo"]), run: (a) => (load().prs ?? []).filter((p: any) => p.repo === a.repo && (!a.author || p.author === (a.author === "@me" ? (process.env.CC5_ME ?? a.author) : a.author))).map(({ log: _l, ...p }: any) => p) },
   { name: "get_pull_request", description: "One pull request: checks, reviews, comments, mergeable, behind base.", inputSchema: S({ repo: str, number: int }, ["repo", "number"]), run: (a) => { const { log: _l, ...p } = findPr(load(), a); return p; } },
   { name: "get_check_log", description: "The failing check's log for a pull request.", inputSchema: S({ repo: str, number: int }, ["repo", "number"]), run: (a) => findPr(load(), a).log ?? "no failing check" },
   {

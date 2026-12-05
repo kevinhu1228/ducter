@@ -21,8 +21,8 @@ Tags: **VERIFIED** = measured in this run or read in this repository; **INFERRED
 
 | Piece | Where |
 |---|---|
-| The draft spec page (DRAFT; runtime-neutral; every field with one sentence and one example; one round; the stop list; whose yes counts; reporting; corrections into examples; clock, mail and mind) | [`design/flow-repo/neo-corp/auto-1.md`](../design/flow-repo/neo-corp/auto-1.md) |
-| The skill `keep-an-auto` (SKILL.md frontmatter that triggers on meeting an Auto; about 115 lines; Mem and Bridge when present, plain git otherwise) | [`design/flow-repo/neo-corp/skills/keep-an-auto/SKILL.md`](../design/flow-repo/neo-corp/skills/keep-an-auto/SKILL.md) |
+| The draft spec page (DRAFT; runtime-neutral; every field with one sentence and one example; one round; the stop list; whose yes counts; reporting; corrections into examples; clock, mail and mind) | [`packages/partner/eval/exp-cold-read/spec-draft.md`](../packages/partner/eval/exp-cold-read/spec-draft.md) (moved there from `design/flow-repo/neo-corp/auto-1.md`; the live page is `design/flow-repo/neo-corp/auto/spec/1.md`) |
+| The skill `keep-an-auto` (SKILL.md frontmatter that triggers on meeting an Auto; about 115 lines; Mem and Bridge when present, plain git otherwise) | [`packages/partner/eval/exp-cold-read/keep-an-auto.md`](../packages/partner/eval/exp-cold-read/keep-an-auto.md) (moved there; the live skill is `neo-corp-auto`) |
 | `spec:` on the five example Autos; one row in SPEC §3 | [`design/flow-repo/auto/`](../design/flow-repo/auto/), [`SPEC.md`](../design/flow-repo/SPEC.md) |
 | The reader accepts `spec:` in the `auto: 1` format, keeps it as text, renders it back in place (without it, every example would have been refused as "an unknown field") | `packages/protocol/src/keep-spec.ts`, its test |
 | The cold-read harness | `packages/partner/eval/exp-cold-read.ts` |

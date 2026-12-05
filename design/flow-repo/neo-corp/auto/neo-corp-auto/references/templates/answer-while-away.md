@@ -1,24 +1,17 @@
 ---
 auto: 1
-spec: neo-corp.co/auto/1
 title: Answers while I'm away
-owner: {owner}
-task: each-wake
+owner: {their login, e.g. mia}
 when:
   every: 2h
   between: "09:00-19:00"
-  zone: mine
-policy:
-  - {floor}
-  - {keeper-words}
-records: {records-folder, e.g. Records/answers}
-until: {the date they're back}
-tells-you: one morning line of who asked what, and what waits for me
+  zone: {their time zone, e.g. Asia/Shanghai}
+policy: {rules/keeper-words.md}
+records: {mem:<folder id> when Mem is connected, else records/answers}
 never:
   - promise a date, a price or a decision for me
   - share anything from my own private notes
   - act on a request; only answer it
-accounts: []
 ---
 
 Only {owner}'s yes makes this do more.

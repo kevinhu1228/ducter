@@ -1,25 +1,17 @@
 ---
 auto: 1
-spec: neo-corp.co/auto/1
 title: Release check
-owner: {owner}
-task: each-wake
+owner: {their login, e.g. mia}
 when:
   every: day
   on: weekdays
   time: "09:07"
-  zone: mine
-policy:
-  - {floor}
-  - {release-runbook}
-records: {records-folder, e.g. Releases/records}
-backup: {backup, optional}
-inbox: release-check
-tells-you: when a release is ready for me to publish, or blocked
+  zone: {their time zone, e.g. Asia/Shanghai}
+policy: {rules/release-runbook.md}
+records: {mem:<folder id> when Mem is connected, else records/releases}
 never:
   - publish, tag or deploy a release
   - change the version of anything already released
-accounts: [github-read]
 ---
 
 Only {owner}'s yes makes this do more.

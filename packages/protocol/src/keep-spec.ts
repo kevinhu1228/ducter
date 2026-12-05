@@ -555,6 +555,8 @@ function readSpec(text0: string): KeepSpec {
     run = runName.key === "task" ? TASK_IN[s ?? ""] : RUN_IN[s ?? ""];
     if (!run) throw new Bad(named(runName.key, "task") + " is one of one, each-wake, each-item", runName.v.line);
   }
+  // The Neo-Corp standard: `task` may be left out of an `auto: 1` file; an `inbox` makes it each-item, else each-wake.
+  if (!run && newFormat) run = f.has("inbox") ? "perItem" : "fresh";
   if (!run) throw new Bad("task is one of one, each-wake, each-item", 1);
   const allowed = new Set<string>([...COMMON, ...OWN[run]]);
   const FIELD_OF_KEY: Record<string, KeepSpecField> = { title: "title", task: "run", run: "run", "runs-on": "keeper", keeper: "keeper", when: "every", every: "every", at: "at", "inbox": "address", address: "address", "max-per-day": "a-day", "a-day": "a-day", until: "until", "tells-you": "speaks", speaks: "speaks", never: "limits", limits: "limits", accounts: "needs", needs: "needs", agent: "agent", computer: "where", where: "where", watches: "watches" };
