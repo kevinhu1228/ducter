@@ -82,7 +82,7 @@ var zhSettings = Table{
 	"settings.lang.group":    "语言和对话",
 	"settings.lang.help":     "只改这个窗口；回你用的语言在「伙伴」里。",
 	"settings.sound.row":     "打开时的声音",
-	"settings.sound.play":    "再看一遍欢迎",
+	"settings.sound.play":    "试听",
 	"settings.sound.stop":    "停止",
 	"settings.preview":       "预览",
 	"settings.preview.user":  "明天早上提醒我看 PR",
@@ -131,7 +131,7 @@ var zhSettings = Table{
 
 	"settings.help.group":       "帮助",
 	"settings.credits":          "素材和致谢",
-	"settings.credits.help":     "开场的声音用到的录音和混响",
+	"settings.credits.help":     "打开时的声音用到的录音和混响",
 	"settings.update.auto.help": "下次退出 Ducter 时装好，后台的任务接着做。",
 }
 
@@ -212,7 +212,7 @@ var enSettings = Table{
 	"settings.lang.group":    "Language and conversation",
 	"settings.lang.help":     "This window only; the language I reply in is under Partner.",
 	"settings.sound.row":     "Sound on open",
-	"settings.sound.play":    "Watch the welcome again",
+	"settings.sound.play":    "Play",
 	"settings.sound.stop":    "Stop",
 	"settings.preview":       "Preview",
 	"settings.preview.user":  "Remind me about the PR tomorrow morning",
@@ -261,7 +261,7 @@ var enSettings = Table{
 
 	"settings.help.group":       "Help",
 	"settings.credits":          "Credits",
-	"settings.credits.help":     "The recordings and reverb in the intro's sound",
+	"settings.credits.help":     "The recordings and reverb in the sound on open",
 	"settings.update.auto.help": "It installs the next time you quit Ducter; tasks in the background carry on.",
 }
 
