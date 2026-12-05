@@ -95,8 +95,10 @@ function boot(dir: string, github: ReturnType<typeof fakeGitHubWorld>, clock: Fa
 }
 
 type Boot = ReturnType<typeof boot>;
-const flush = async (n = 6) => {
-  for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 10));
+/** Let the core's promises settle. Macrotask yields, never real sleeps: the clock is fake, and the
+ * first test runs ~60 flushes, so 60 ms of real sleep each broke its 5 s budget on a loaded machine. */
+const flush = async (n = 30) => {
+  for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 };
 const decisions = (core: Boot["core"]) => core.log.read({ stream: "channel", kinds: ["decision"], limit: 500 }).map((e) => e.body as Bodies["decision"]);
 const answer = (core: Boot["core"], decisionId: string, option: "go" | "hold") => core.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId, option, by: "user" } } as never);
