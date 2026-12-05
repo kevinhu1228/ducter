@@ -143,6 +143,16 @@ export const SETTABLE: Record<string, Settable> = {
     card: { zh: ["夜里让我替你问同事的伙伴？只问问题，不请他们做事。", "打开"], en: ["Let me ask colleagues' partners for you at night? Questions only, never asks to act.", "Turn it on"] },
     undo: (s) => ({ peers: { knowledgeAsks: !!s.peers?.knowledgeAsks } as PeersSettings }),
   },
+  standingyes: {
+    what: "colleagues' partners may ask one of their Autos to do something (check an expense claim, open staging access) and it is done without asking them, only inside rules they confirmed; anything beyond asks them as one card, and each act is in Done for you. Their stop word: \"停\" or \"stop\" said alone, or \"别替我办了\", turns it off",
+    now: (s) => onOff(s.autos?.standingYes),
+    values: "on | off",
+    patch: (v) => (bool(v) === undefined ? undefined : { autos: { standingYes: bool(v)! } }),
+    // On, a teammate's request is done with no tap: the person's own, on a card. Off (the stop) is at once.
+    floor: (p, s) => p.autos?.standingYes === true && !s.autos?.standingYes,
+    card: { zh: ["让我按你的规矩直接替你办同事的请求？超出的还是先问你。", "打开"], en: ["Let me handle colleagues' requests your rules cover, without asking you? Anything beyond still asks you.", "Turn it on"] },
+    undo: (s) => ({ autos: { standingYes: !!s.autos?.standingYes } }),
+  },
 };
 
 const WHY_WORDS: Record<string, string> = {

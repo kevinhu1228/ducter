@@ -54,6 +54,8 @@ export const SETTING_TALK: Record<string, TalkEntry> = {
   peers: { how: "set" },
   // D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (on: a card the person taps).
   nightasks: { how: "set" },
+  // D-PENDING-NC2: 准则以内的同事请求，直接替你办 / Handle colleagues' requests your rules cover (on: a card; 停 / stop: off at once).
+  standingyes: { how: "set" },
   peerrules: { how: "verb", verb: "peer_rule" },
   // 通知 / Notifications
   notify: { how: "set" },

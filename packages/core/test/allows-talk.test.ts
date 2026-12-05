@@ -22,7 +22,7 @@ test("a faithful line is ready, read back by code in the person's language; more
   if (s.kind !== "ready") return;
   expect(s.move).toBe("more");
   expect(s.applies).toBe("tap");
-  expect(s.readBack).toBe("这比现在放得宽，你点「好」之后才这样做：差旅、餐饮的报销，单笔 ¥500 以内，每人每月合计不超过 ¥800，要有票据：我直接替你批。超出的请求都会等你。");
+  expect(s.readBack).toBe("这比现在放得宽，你点「好」之后才这样做：差旅、餐饮的报销，单笔 ¥500 以内，每人每月合计不超过 ¥800，要有票据：我直接替你办。超出的请求都会等你。");
 });
 
 test("anything the person didn't say is refused by code: a guessed category, a guessed duration, write access, a period", () => {

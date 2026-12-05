@@ -1,10 +1,10 @@
 // D846 §4.3 (research/280, round 3), behind Settings' `autos.standingYes` (off by default;
-// `openExpenseVerify`). Phase 1: Mem's folders are fakes in the tests; real ones come in phase 2.
-// The expense Auto only VERIFIES. Nobody writes `allows:` lines:
+// `openExpenseCheck`). Phase 1: Mem's folders are fakes in the tests; real ones come in phase 2.
+// The expense Auto only CHECKS. Nobody writes `allows:` lines:
 // finance writes the expense POLICY in prose (a team Mem artifact). Ducter compiles its checkable
 // clauses into typed rules keyed by the policy's version; code checks every number, city and item in
 // a rule against the clause it cites (or a clarification the policy owner gave on that version), and
-// reads the compiled list back once per version. Each bill ends in one of three places: verified
+// reads the compiled list back once per version. Each bill ends in one of three places: checked
 // against policy v{n} with its evidence, in a fake bills sink that a bank's own agent pays from (with
 // a person's tap there); one thing asked of the requester; or the human approver. The Auto has no
 // way to pay: the sink it is given has no pay verb, and the bank is never passed to it.
@@ -155,29 +155,29 @@ export interface Shared {
 
 /** The team's own record (team Mem): bills seen before, for duplicates, monthly sums and who is new. */
 export interface TeamHistory {
-  bills: { id: string; by: string; category: Category; amount: number; date: string; receiptHash?: string; state: "verified" | "paid" | "returned" | "asked" | "to_approver" }[];
+  bills: { id: string; by: string; category: Category; amount: number; date: string; receiptHash?: string; state: "checked" | "paid" | "returned" | "asked" | "to_approver" }[];
 }
 
-export type Outcome = "verified" | "requester" | "human";
+export type Outcome = "checked" | "requester" | "human";
 export interface Decision {
   bill: string;
   outcome: Outcome;
   version: string;
   /** Every clause it applied, cited: "3.1@v3". */
   cites: string[];
-  /** Why it isn't verified, each with its clause. */
+  /** Why it isn't checked, each with its clause. */
   reasons: { clause: string; why: string }[];
   /** For the requester: the one thing asked. */
   ask?: string;
   evidence: string[];
 }
 
-/** The only door out of the Auto: a verified bill, written to the bills sink. There is no pay verb. */
+/** The only door out of the Auto: a checked bill, written to the bills sink. There is no pay verb. */
 export interface BillSink {
-  markVerified(b: { bill: string; by: string; amount: number; policy: string; cites: string[]; evidence: string[] }): void;
+  markChecked(b: { bill: string; by: string; amount: number; policy: string; cites: string[]; evidence: string[] }): void;
 }
 
-export interface VerifyDeps {
+export interface CheckDeps {
   policy: Compiled;
   clar: Clarification[];
   /** The human approver (finance). */
@@ -200,12 +200,12 @@ export interface VerifyDeps {
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
 
-/** D846: verifying by itself only with Settings' autos.standingYes on; off, every bill waits for a person. */
-export function openExpenseVerify(settings: { get(): { autos?: { standingYes?: boolean } } } | undefined): typeof verifyBill | undefined {
-  return settings?.get().autos?.standingYes === true ? verifyBill : undefined; // no import: the module reaches nothing (the test reads its imports)
+/** D846: checking by itself only with Settings' autos.standingYes on; off, every bill waits for a person. */
+export function openExpenseCheck(settings: { get(): { autos?: { standingYes?: boolean } } } | undefined): typeof checkBill | undefined {
+  return settings?.get().autos?.standingYes === true ? checkBill : undefined; // no import: the module reaches nothing (the test reads its imports)
 }
 
-export async function verifyBill(b: Bill, d: VerifyDeps): Promise<Decision> {
+export async function checkBill(b: Bill, d: CheckDeps): Promise<Decision> {
   const v = d.policy.version;
   const cites = new Set<string>();
   const cite = (c: string) => cites.add(`${c}@${v}`);
@@ -213,7 +213,7 @@ export async function verifyBill(b: Bill, d: VerifyDeps): Promise<Decision> {
   const out = (outcome: Outcome, reasons: Decision["reasons"], ask?: string): Decision => {
     for (const r of reasons) cite(r.clause);
     const dec: Decision = { bill: b.id, outcome, version: v, cites: [...cites], reasons, ...(ask ? { ask } : {}), evidence };
-    if (outcome === "verified") d.sink.markVerified({ bill: b.id, by: b.by, amount: b.amount, policy: v, cites: dec.cites, evidence });
+    if (outcome === "checked") d.sink.markChecked({ bill: b.id, by: b.by, amount: b.amount, policy: v, cites: dec.cites, evidence });
     return dec;
   };
   const rules = d.policy.rules;
@@ -282,7 +282,7 @@ export async function verifyBill(b: Bill, d: VerifyDeps): Promise<Decision> {
   for (const r of of("monthly").filter((m) => m.categories.includes(b.category))) {
     cite(r.clause);
     const month = b.date.slice(0, 7);
-    const sum = d.history.bills.filter((x) => x.by === b.by && x.date.startsWith(month) && r.categories.includes(x.category) && (x.state === "verified" || x.state === "paid")).reduce((s, x) => s + x.amount, 0) + b.amount;
+    const sum = d.history.bills.filter((x) => x.by === b.by && x.date.startsWith(month) && r.categories.includes(x.category) && (x.state === "checked" || x.state === "paid")).reduce((s, x) => s + x.amount, 0) + b.amount;
     if (sum > r.amount) return out("human", [{ clause: r.clause, why: `${b.by}'s ${month} total would be ${sum}, over ${r.amount}` }]);
   }
   // The receipt, read again on its own; code compares the fields (6.2).
@@ -299,7 +299,7 @@ export async function verifyBill(b: Bill, d: VerifyDeps): Promise<Decision> {
       if (x.hits.length || x.unsure) return out("human", [{ clause: r.clause, why: x.hits.length ? `the receipt holds ${x.hits.join(", ")}` : "not sure whether the receipt holds an excluded item" }]);
     }
   }
-  return out("verified", []);
+  return out("checked", []);
 }
 
 // ---------- What the requester's agent may share from their personal Mem ----------

@@ -30,6 +30,11 @@ var zhSettingsMore = Table{
 	"nightasks.help":     "只问问题，不请他们做事。早上告诉你问了什么、问到了什么。",
 	"said.nightasks.on":  "好，夜里卡住的时候，我先去问同事的伙伴，早上告诉你。",
 	"said.nightasks.off": "好，夜里不再替你问同事的伙伴，等你早上定。",
+	// D-PENDING-NC2: one row in 更多, off by default; 停 turns it off.
+	"standingyes.row":      "你的规矩以内的同事请求，直接替你办",
+	"standingyes.help":     "只在你确认过的规矩以内，超出的都先问你。办过的都在「替你做过的」里；想停，说一声「停」。",
+	"said.standingyes.on":  "好，规矩以内的同事请求我直接替你办，超出的先问你。",
+	"said.standingyes.off": "好，停了：同事的请求都先问你。",
 	// The settings sweep: each 更多 row says where it stands while closed.
 	"handoff.state.off":          "等它恢复，再接着做",
 	"newtasks.state.auto":        "每个任务我来挑",
@@ -67,6 +72,11 @@ var enSettingsMore = Table{
 	"nightasks.help":     "Questions only, never asks them to do anything. In the morning you see what it asked and learned.",
 	"said.nightasks.on":  "Got it: when something's stuck at night, I'll ask colleagues' partners and tell you in the morning.",
 	"said.nightasks.off": "Got it: I won't ask colleagues' partners at night; it waits for you in the morning.",
+	// D-PENDING-NC2: one row in More, off by default; "stop" turns it off.
+	"standingyes.row":      "Handle colleagues' requests your rules cover",
+	"standingyes.help":     "Only within rules you've confirmed; anything beyond asks you first. Each one is in Done for you. Say “stop” to stop it.",
+	"said.standingyes.on":  "Got it: colleagues' requests your rules cover, I'll handle; anything beyond asks you first.",
+	"said.standingyes.off": "Stopped: every colleague's request asks you first.",
 	// The settings sweep: each 更多 row says where it stands while closed.
 	"handoff.state.off":          "I wait for it to come back, then carry on",
 	"newtasks.state.auto":        "I pick for each task",

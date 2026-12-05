@@ -357,6 +357,7 @@ export function goLabel(d: DecisionState): string {
   if (d.handover) return d.goLabel; // D809: 等你在那边退出就接上 / Pick it up when you close it there, whole
   if (d.setting) return d.goLabel; // D815: 打开 Agent 通信 / Turn on Agent messaging, whole
   if (d.handFrom) return d.goLabel; // D837: 接下 / Take it, whole
+  if (d.standing?.kind === "offer") return d.goLabel; // D-PENDING-NC2: 以后这类都照这样办 / Do this from now on, whole
   if (d.computer?.kind === "user") return t("computeruse.user.done"); // D235: their own turn in an app
   return shortGo(d.goLabel);
 }

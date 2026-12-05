@@ -400,6 +400,18 @@ type Decision struct {
 	// the person's Autos. With no rule nothing is handed: this card asks the person
 	// (Take it / Not now, and Always take from {name} keeps the rule); answered by code.
 	HandFrom *HandFromAsk `json:"handFrom,omitempty"`
+	// Standing (D-PENDING-NC2): the standing desk's own card: a colleague's ask past the
+	// owner's rules ("ask"), or 以后这类都照这样办 / Do this from now on ("offer"),
+	// whose Go label is said whole.
+	Standing *DecisionStanding `json:"standing,omitempty"`
+}
+
+// DecisionStanding (D-PENDING-NC2): which Auto and which held ask a standing-desk card is for.
+type DecisionStanding struct {
+	Kind    string `json:"kind"`
+	Auto    string `json:"auto"`
+	Ask     string `json:"ask"`
+	Version string `json:"version,omitempty"`
 }
 
 // HandFromAsk (D837): who asked, and what they asked to hand: the chat app and the
@@ -2471,6 +2483,8 @@ type Settings struct {
 	// LimitHandoff (D297): hand a task to another agent right away when a
 	// usage limit runs out (chosen on the task's limit card).
 	LimitHandoff bool `json:"limitHandoff,omitempty"`
+	// Autos (D846): what Autos may do beyond D61, each off by default.
+	Autos *Autos `json:"autos,omitempty"`
 	// MemFiles (D566): 做好的文件也存进 Nowledge Mem, a finished task's
 	// reports and documents kept in Mem by themselves (off by default).
 	MemFiles bool `json:"memFiles,omitempty"`
@@ -2541,6 +2555,7 @@ type SettingsPatch struct {
 	ProactiveBudget *int64 `json:"proactiveBudget,omitempty"`
 	Peers           *Peers `json:"peers,omitempty"`
 	LimitHandoff    *bool  `json:"limitHandoff,omitempty"`
+	Autos           *Autos `json:"autos,omitempty"`          // D846: only the keys set change
 	MemFiles        *bool  `json:"memFiles,omitempty"`       // D566
 	MemTalk         *bool  `json:"memTalk,omitempty"`        // D822
 	MemTalkDecline  bool   `json:"memTalkDecline,omitempty"` // D822: 不用了 on the one offer
@@ -2573,6 +2588,13 @@ type Peers struct {
 }
 
 // MarshalJSON writes Quiet only when it is set or cleared.
+// Autos (D846): standingYes (D-PENDING-NC2: 准则以内的同事请求，直接替你办 /
+// Handle colleagues' requests your rules cover) and examples, each absent until on.
+type Autos struct {
+	StandingYes *bool `json:"standingYes,omitempty"`
+	Examples    *bool `json:"examples,omitempty"`
+}
+
 func (p SettingsPatch) MarshalJSON() ([]byte, error) {
 	type plain SettingsPatch
 	b, err := json.Marshal(plain(p))

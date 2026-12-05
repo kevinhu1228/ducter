@@ -584,6 +584,23 @@ export function NightAsksRow() {
   );
 }
 
+/** D-PENDING-NC2: 准则以内的同事请求，直接替你办 / Handle colleagues' requests your rules cover (autos.standingYes). */
+export function StandingYesRow() {
+  const s = A.settings;
+  if (!s) return null;
+  return (
+    <>
+      <Toggle
+        label={t("standingyes.row")}
+        help={t("standingyes.help")}
+        checked={!!s.autos?.standingYes}
+        onChange={(v) => (A.setSettings({ autos: { ...s.autos, standingYes: v } }), say("standingyes", t(v ? "said.standingyes.on" : "said.standingyes.off")))}
+      />
+      <Said k="standingyes" />
+    </>
+  );
+}
+
 /** D300/D327: an outside agent's familiar name (the Mac's agentName: the thirds are its words). */
 const AGENT_NAMES: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex", pi: "pi" };
 const agentNameOf = (a: string) => AGENT_NAMES[a] ?? a;
@@ -854,6 +871,8 @@ export function MoreTier(p: { peers?: boolean }) {
         {/* D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you: one switch, off by
             default; questions only, never asks to act (the Mac's more-nightasks). */}
         <NightAsksRow />
+        {/* D-PENDING-NC2: one switch, off by default; "停" / stop turns it off (the Mac's more-standingyes). */}
+        <StandingYesRow />
         {/* D332: the quiet way to 和你的其他 agent 通信, when someone has agents of their own and
             the tab isn't already in the rail (as the Mac's moreGroup checks its tabs). */}
         {p.peers !== false && (

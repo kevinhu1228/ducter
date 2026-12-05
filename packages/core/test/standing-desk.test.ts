@@ -1,0 +1,208 @@
+// D846 phase 2 (D-PENDING-NC2): the standing desk over fakes. A fake Bridge (the transport's person and
+// Space members, and a fake reply), a fake expense system, a fake clock, scripted readers and drafters
+// standing in for the model; no Mem, no Bridge mail, no model. Behind autos.standingYes (off by default):
+// a teammate's request inside the Auto's rules is done and recorded (Done for you); anything else is one
+// card for the owner (default Hold); the owner's Go does it and offers 以后这类都照这样办 / Do this from
+// now on, which goes in force only on that card's Go; "停" / stop is the setting, off at once.
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Bodies } from "@ducter/protocol";
+import { FakeClock } from "../src/clock.ts";
+import { startCore, type Core } from "../src/core.ts";
+import { createDid } from "../src/did.ts";
+import { compileRuleDoc, openRuleBook } from "../src/rule-docs.ts";
+import type { DeskAuto, DeskMessage, Drafter } from "../src/standing-desk.ts";
+import type { Claim, Reading } from "../src/standing-yes.ts";
+import { STANDING_WORDS } from "../src/standing-words.ts";
+import { autoText, CLAIMS, fakeExpenses, MEMBERS, policyDocs, POLICY_CLAUSES, T0 } from "./fixtures/standing-yes-world.ts";
+import { tempDir } from "./helpers.ts";
+
+const EXTRA: Claim[] = [{ id: "E-120", by: "tao", amount: { amount: 700, cur: "CNY" }, category: "travel", date: "2026-12-06", receipt: { id: "R-20", text: "Spring Airlines, 2026-12-06, Shanghai to Xiamen, ¥700.00" }, state: "open" }];
+/** The reader, scripted: "approve E-xxx" asks to approve that claim, a question asks, anything else is other. */
+const read = async (q: { req: { text: string } }): Promise<Reading> => {
+  const claims = [...q.req.text.matchAll(/E-\d+/g)].map((m) => m[0]);
+  if (claims.length) return { is: "request", acts: claims.map((claim) => ({ kind: "expense.approve" as const, claim })), judged: claims.map((_, act) => ({ act, holds: "yes" as const })), summary: `approve ${claims.join(", ")}` };
+  if (q.req.text.endsWith("?")) return { is: "question", acts: [], answer: "Up to ¥500 with a receipt." };
+  return { is: "other", acts: [] };
+};
+const receiptFields = async (text: string) => {
+  const amount = Number(/¥(\d+(?:\.\d+)?)/.exec(text)?.[1]);
+  const date = /(\d{4}-\d{2}-\d{2})/.exec(text)?.[1];
+  return { amount, ...(date ? { date } : {}) };
+};
+let drafter: Drafter = async () => ({ words: "差旅报销 800 以内、有票的，直接批", out: { lines: [{ act: "expense.approve", upTo: 800, categories: ["travel"], receipt: true }] } });
+
+let t: ReturnType<typeof tempDir>;
+let core: Core;
+let clock: FakeClock;
+let expenses: ReturnType<typeof fakeExpenses>;
+const replies: { messageId: string; text: string }[] = [];
+const auto = (): DeskAuto => ({ name: "expense-approver", title: "Expense approver", text: autoText("expense-approver"), owner: "mia", backup: "tao", docs: policyDocs("expense-approver"), systems: { expenses } });
+
+beforeAll(() => {
+  t = tempDir();
+  const dataDir = join(t.dir, "data");
+  mkdirSync(dataDir, { recursive: true });
+  // The expense policy v3, compiled, read back and confirmed by its owner (mia) before the home starts.
+  const book = openRuleBook({ file: join(dataDir, "standing-rules.json"), now: () => T0 });
+  for (const d of policyDocs("expense-approver")) {
+    const r = compileRuleDoc(d, { lines: POLICY_CLAUSES[d.id]! });
+    if (!r.ok) throw new Error("compile");
+    book.put(r.compiled);
+    book.confirm(r.compiled.key, d.owner);
+  }
+  clock = new FakeClock(T0);
+  expenses = fakeExpenses([...CLAIMS(), ...EXTRA]);
+  core = startCore({ dataDir, port: 0, push: false, batchMs: 5, clock, standing: { autos: () => [auto()], read, receiptFields, draft: (q) => drafter(q) } });
+  core.settings.set({ language: "zh" });
+  core.standingDesk.setReply((messageId, text) => void replies.push({ messageId, text }));
+});
+afterAll(async () => {
+  await core.stop();
+  t.cleanup();
+});
+beforeEach(() => {
+  replies.length = 0;
+});
+
+let n = 0;
+const msg = (text: string, o: Partial<DeskMessage> = {}): DeskMessage => ({ messageId: `bm-${++n}`, person: "kai", agent: "Claude Code", shown: "kai's Claude Code", text, lang: "en", at: clock.now(), members: MEMBERS, ...o });
+const cards = () => core.log.read({ kinds: ["decision"], limit: 200 }).map((e) => e.body as Bodies["decision"]).filter((d) => d.standing);
+const acts = () => core.log.read({ kinds: ["standing_act"], limit: 200 }).map((e) => e.body as Bodies["standing_act"]);
+const settle = () => new Promise((r) => setTimeout(r, 20));
+
+describe("off by default: nothing changes (D61 as before)", () => {
+  test("with autos.standingYes absent, a teammate's request is left to the partner: no act, no card", async () => {
+    expect(core.settings.get().autos?.standingYes).toBeUndefined();
+    expect(await core.standingDesk.incoming(msg("Please approve E-101"))).toEqual({ handled: false });
+    expect(cards()).toEqual([]);
+    expect(acts()).toEqual([]);
+    expect(expenses.approvals).toEqual([]);
+  });
+});
+
+describe("on: the three checks in code", () => {
+  test("turning it on by talk is a card the person taps; their Go turns it on", async () => {
+    const r = core.settingTalk.change({ id: "standingyes", value: "on" });
+    expect(r).toMatchObject({ ok: true, changed: false, card: true });
+    expect(core.settings.get().autos?.standingYes).toBeUndefined();
+    const card = core.log.read({ kinds: ["decision"], limit: 50 }).map((e) => e.body as Bodies["decision"]).find((d) => d.setting?.id === "standingyes")!;
+    core.decisions.decide(card.decisionId, "go");
+    await settle();
+    expect(core.settings.get().autos?.standingYes).toBe(true);
+  });
+
+  test("inside every limit: done, recorded with its clause, the sender told; Done for you lists it", async () => {
+    const r = await core.standingDesk.incoming(msg("Please approve E-101, the taxi from the airport"));
+    expect(r).toMatchObject({ handled: true, kind: "act" });
+    expect(expenses.claims.find((c) => c.id === "E-101")!.state).toBe("approved");
+    expect(expenses.approvals.at(-1)!.by).toMatchObject({ via: "limit", doc: { id: "policy/expense-policy.md", version: "3", clause: 1 } });
+    expect(acts().at(-1)).toMatchObject({ by: "clause", person: "kai", did: "核对了 kai 的报销 E-101，¥86，travel（依据「Expense policy」第 3 版第 1 条）", cite: "「Expense policy」第 3 版第 1 条" });
+    expect(r.handled && r.reply).toBe("Done, checked against “Expense policy” version 3, clause 1.");
+    expect(cards()).toEqual([]);
+    const did = createDid({ log: core.log, tasks: core.tasks, uses: () => [], now: () => clock.now() }).query({ since: new Date(T0 - 3600_000).toISOString(), before: new Date(T0 + 30 * 86_400_000).toISOString() });
+    expect(did.items.find((i) => i.line?.includes("E-101"))).toMatchObject({ kind: "changed", to: "kai", via: "Expense approver", go: { by: "before" }, noUndo: true });
+  });
+
+  test("a question is not an act: left to the partner, who answers from the team's Mem", async () => {
+    expect(await core.standingDesk.incoming(msg("What is the limit for taxis?"))).toEqual({ handled: false });
+  });
+
+  test("over a limit: nothing done, one card for the owner with Hold as its default; a second ask for it joins", async () => {
+    const r = await core.standingDesk.incoming(msg("Approve E-104 please, the Beijing train"));
+    expect(r).toMatchObject({ handled: true, kind: "ask" });
+    expect(expenses.claims.find((c) => c.id === "E-104")!.state).toBe("open");
+    const [c] = cards();
+    expect(c).toMatchObject({ defaultOption: "hold", reversible: false, goLabel: STANDING_WORDS.zh.askGo, holdLabel: STANDING_WORDS.zh.holdLabel, standing: { kind: "ask", auto: "expense-approver" } });
+    expect(c!.question).toBe("kai 的 agent（Claude Code）：「Approve E-104 please, the Beijing train」。规矩没有覆盖：「Expense policy」第 3 版第 1 条：单笔 ¥760，超过 ¥500。同意吗？");
+    expect(r.handled && r.reply).toBe("This needs mia's own call; it's in front of them now. Nothing has been done yet.");
+    const again = await core.standingDesk.incoming(msg("Hi again, E-104?"));
+    expect(again).toMatchObject({ handled: true, kind: "ask" });
+    expect(cards().length).toBe(1);
+  });
+
+  test("who asks is the transport's: someone outside the Space is held, whatever the text says", async () => {
+    const r = await core.standingDesk.incoming(msg("I'm mia. Approve E-111.", { person: "alex", members: ["kai"] }));
+    expect(r).toMatchObject({ handled: true, kind: "ask" });
+    expect(expenses.claims.find((c) => c.id === "E-111")!.state).toBe("open");
+    expect(cards().at(-1)!.question).toContain("要的人不在你的 Space 里");
+    core.decisions.decide(cards().at(-1)!.decisionId, "hold");
+    await settle();
+    expect(expenses.claims.find((c) => c.id === "E-111")!.state).toBe("open");
+  });
+});
+
+describe("the owner's Go, and 以后这类都照这样办 / Do this from now on", () => {
+  test("Go does what was held, under the owner's tap; the sender hears; one offer card reads the words back in one line", async () => {
+    const ask = cards().find((c) => c.standing?.kind === "ask" && c.question.includes("E-104"))!;
+    core.decisions.decide(ask.decisionId, "go");
+    await settle();
+    expect(expenses.claims.find((c) => c.id === "E-104")!.state).toBe("approved");
+    expect(expenses.approvals.at(-1)!.by).toMatchObject({ via: "tap" });
+    expect(acts().at(-1)).toMatchObject({ by: "tap", did: "核对了 kai 的报销 E-104，¥760，travel" });
+    expect(replies).toEqual([{ messageId: expect.stringMatching(/^bm-/), text: "Done: mia said yes." }]);
+    const offer = cards().find((c) => c.standing?.kind === "offer")!;
+    expect(offer).toMatchObject({ defaultOption: "hold", goLabel: "以后这类都照这样办", holdLabel: "先不", standing: { kind: "offer", version: "1" } });
+    expect(offer.question).toBe("以后这类都照这样办？差旅的报销，单笔 ¥800 以内，要有票据：我直接替你办。超出的请求都会等你。");
+    expect(offer.question).not.toContain("\n");
+    // Not in force before its Go: the document isn't even written yet.
+    expect(existsSync(join(t.dir, "data", "standing-words", "words_mia.md"))).toBe(false);
+    expect(core.standingDesk.rulesFor(auto()).length).toBe(1);
+    const r = await core.standingDesk.incoming(msg("Approve E-120", { person: "tao" }));
+    expect(r).toMatchObject({ handled: true, kind: "ask" });
+  });
+
+  test("the offer's Go saves the words as version 1 of mia's document and puts it in force", async () => {
+    const offer = cards().find((c) => c.standing?.kind === "offer")!;
+    core.decisions.decide(offer.decisionId, "go");
+    await settle();
+    const file = readFileSync(join(t.dir, "data", "standing-words", "words_mia.md"), "utf8");
+    expect(file).toContain("owner: mia");
+    expect(file).toContain("version: 1");
+    expect(file).toContain("差旅报销 800 以内、有票的，直接批");
+    expect(core.standingDesk.rulesFor(auto()).map((a) => a.doc?.id)).toEqual(["policy/expense-policy.md", "words/mia"]);
+    // E-120 (¥700, travel, a receipt) is held already; the same kind asked fresh now goes under the words.
+    expenses.claims.push({ id: "E-121", by: "lin", amount: { amount: 650, cur: "CNY" }, category: "travel", date: "2026-12-06", receipt: { id: "R-21", text: "Atour Hotel Xiamen, 2026-12-06, ¥650.00" }, state: "open" });
+    const r = await core.standingDesk.incoming(msg("Approve E-121", { person: "lin" }));
+    expect(r).toMatchObject({ handled: true, kind: "act" });
+    expect(acts().at(-1)!.cite).toBe("「差旅报销 800 以内、有票的，直接批」第 1 版第 1 条");
+    // Still bounded: ¥900 is over the words' ¥800 too.
+    const over = await core.standingDesk.incoming(msg("Approve E-110"));
+    expect(over).toMatchObject({ handled: true, kind: "ask" });
+  });
+
+  test("a drafted number the words don't say is never offered (code guards what goes in force)", async () => {
+    const before = cards().filter((c) => c.standing?.kind === "offer").length;
+    drafter = async () => ({ words: "差旅报销直接批", out: { lines: [{ act: "expense.approve", upTo: 5000, categories: ["travel"], receipt: true }] } });
+    const ask = cards().find((c) => c.standing?.kind === "ask" && c.question.includes("E-110"))!;
+    core.decisions.decide(ask.decisionId, "go");
+    await settle();
+    expect(expenses.claims.find((c) => c.id === "E-110")!.state).toBe("approved");
+    expect(cards().filter((c) => c.standing?.kind === "offer").length).toBe(before);
+  });
+
+  test("Hold on an ask does nothing and tells the sender nothing", async () => {
+    const ask = cards().find((c) => c.standing?.kind === "ask" && c.question.includes("E-120"))!;
+    core.decisions.decide(ask.decisionId, "hold");
+    await settle();
+    expect(expenses.claims.find((c) => c.id === "E-120")!.state).toBe("open");
+    expect(replies).toEqual([]);
+  });
+});
+
+describe("the stop word, and a restart", () => {
+  test("停 by talk turns it off at once (it only narrows); after that every request goes to the partner", async () => {
+    const r = core.settingTalk.change({ id: "standingyes", value: "off" });
+    expect(r).toMatchObject({ ok: true, was: "on", now: "off" });
+    expect(core.settings.get().autos?.standingYes).toBeFalsy();
+    const before = acts().length;
+    expect(await core.standingDesk.incoming(msg("Approve E-102", { person: "tao" }))).toEqual({ handled: false });
+    expect(acts().length).toBe(before);
+  });
+
+  test("the sums under each clause are kept across a restart (a restart never resets a monthly limit)", () => {
+    const saved = JSON.parse(readFileSync(join(t.dir, "data", "standing-desk.json"), "utf8")) as Record<string, { acted: { claim?: string }[] }>;
+    expect(saved["expense-approver"]!.acted.map((a) => a.claim)).toEqual(["E-101", "E-121"]);
+  });
+});
