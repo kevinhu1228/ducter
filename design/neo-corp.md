@@ -58,8 +58,38 @@ lever, research 278 and 281):
 Auto from Ducter to Claude Code loses nothing, and any agent with only the Mem tools can answer "what
 was reimbursed to Alex this month, and under which clause" from the records alone.
 
-**Editions.** Team work runs on Mem Cloud (a Team workspace). Mem Vault is personal only: one person's
-own Autos and records on their own devices; it never joins team work and needs nothing from §5.
+**Two forms, both Neo-Corp.** A **team** runs on Mem Cloud (a Team workspace). A **one-person
+company** runs on Mem Vault (on the person's own devices) or Mem Personal Plus (in the cloud): one
+person and their agents hold every desk (§2.1). A Vault never joins a team's workspace.
+
+### 2.1 The one-person company
+
+One person is the founder, finance, release, support and marketing; their agents hold the desks. It
+is the same way of working with one person in every seat, and it is where Neo-Corp is most needed:
+nobody else carries the load, and the person's attention is the one scarce thing.
+
+What stays the same: rules are documents (their own expense policy for the books, their release
+runbook, their brand guide), records go to ledger folders, every Auto has an owner and ends at the
+last checkable step, corrections become examples, and the suites (§10) apply.
+
+What changes:
+- **The owner is always the same person**, so the yes rule's guard against one person approving
+  their own claim (gate 6) becomes a guard of time and of outside parties: the Auto verifies and files,
+  the person pays later in the bank's own system, and the accountant or the tax filing reads the
+  records. A conflict-of-interest ask is never sent to a backup who does not exist.
+- **The colleagues are the person's own Autos and outside people.** The edit desk asks the shoot
+  desk's records, not a teammate's partner; an outside person (an accountant, a customer, a
+  contractor) is reached in the person's own mail or chat app, always behind a Go (the D61 floor).
+  No Bridge is needed between one person's own desks: hand-offs between their Autos are the runtime's
+  own hand-off records (`handoff.md`), and the shared state is the ledger.
+- **Attention is batched harder.** One person cannot be asked by every desk: asks from all their Autos
+  arrive as one morning digest, ordered by what blocks the most, each with its default, and
+  以后这类都照这样办 matters most here.
+- **The night has no colleague.** A stuck task asks Mem and the person's own records, then leaves one
+  morning line; it never wakes the person except for the floor's own reasons.
+- **The records are the company's memory.** When the company hires its first person, they join a Team
+  workspace and the ledgers, rules and examples move with it (Vault's import to Cloud keeps Spaces,
+  nowledge-co/mem#11641): the one-person company grows into the team form without starting over.
 
 ## 3. The Auto file: what changes in version 1
 
@@ -194,6 +224,7 @@ before the gap, 5/6) was not the one the limit had in mind (a past shot, 0/17 in
 | A night stuck on staging | the team's Mem, the colleague's partner | morning notes | knowledge at night; acts in the morning | experiment (research 278) |
 | A marketing pipeline | the brand guide, the shot list | 素材记录 (each shot's action, rights, uses) | each desk's owner; the story: the writer | experiment (research 281) |
 | Mem's own release | Mem's release runbook across its repositories | 发版记录 | the release owner | next, live on Ducter |
+| A one-person company's month | their expense policy, release runbook, brand guide | each desk's ledger | the person; payment in the bank; the books by the accountant | next: the same suites with one owner (§2.1) |
 
 ## 10. One runtime is not enough: the conformance suites
 
