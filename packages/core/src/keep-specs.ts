@@ -426,7 +426,7 @@ export function createKeepSpecs(o: {
   clock?: Clock;
   onChange?: () => void;
   everyMs?: number;
-  /** D-PENDING-BIND: the channel bindings, given the repository's channels.md and people.md on apply. */
+  /** D856: the channel bindings, given the repository's channels.md and people.md on apply. */
   binding?: () => { load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number }; repo(): string | undefined } | undefined;
   /** D831 brief f: open a file's `task: one` as a task in rounds on its `when` (core wires the runner and the loop). */
   startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
@@ -1244,7 +1244,7 @@ export function createKeepSpecs(o: {
 
   async function sweep() {
     for (const k of keeps.all()) if (k.spec && !ended(k)) await reconcile(k.keepId).catch(() => "unread");
-    // D-PENDING-BIND: a channel binding follows its file: a row removed there unbinds within the look.
+    // D856: a channel binding follows its file: a row removed there unbinds within the look.
     const repo = o.binding?.()?.repo();
     if (repo) {
       const head = await git.defaultHead(repo).catch(() => undefined);
@@ -1253,7 +1253,7 @@ export function createKeepSpecs(o: {
   }
 
   /**
-   * D-PENDING-BIND: the repository's channels.md (a table of Slack channel → Auto inbox; also read at
+   * D856: the repository's channels.md (a table of Slack channel → Auto inbox; also read at
    * doors/channels.md and doors/slack.md, its earlier name) and its people (auto/tables/people.md, else people.md, else every file
    * in people/), with the Autos' titles and owners by inbox from the files read with them.
    */
@@ -1463,7 +1463,7 @@ export function createKeepSpecs(o: {
       }
     }
     if (opts.terminal) askWrites(repo);
-    // D-PENDING-BIND: the keeper's own apply binds the channels its channels.md names.
+    // D856: the keeper's own apply binds the channels its channels.md names.
     if (opts.terminal) await readBinding(repo, head.sha, files).catch(() => undefined);
     await git.defaultHead(repo).catch(() => head);
     return { ok: true, result: { head: (await git.defaultHead(repo).catch(() => head)).sha, me: meString(me), rows, done } };

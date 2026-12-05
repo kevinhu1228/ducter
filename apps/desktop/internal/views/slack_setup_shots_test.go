@@ -38,7 +38,7 @@ func slackSetupApp(t *testing.T, lang i18n.Lang, dark bool, w, h int, state stri
 	case "reinstall":
 		v = protocol.ChannelView{Kind: "slack", State: "linked", Bot: bot, Linked: &protocol.ChannelLinked{Name: "Wey Gu", At: at}, Reinstall: true}
 	case "bound":
-		// D-PENDING-BIND: the team's channels.md binds two channels (real titles and lengths).
+		// D856: the team's channels.md binds two channels (real titles and lengths).
 		v = protocol.ChannelView{Kind: "slack", State: "linked", Bot: bot, Linked: &protocol.ChannelLinked{Name: "Wey Gu", At: at}, Bound: []protocol.ChannelBound{{ID: "b1", Channel: "#claim", Auto: "报销核对"}, {ID: "b2", Channel: "#release", Auto: "Mem release"}}}
 	}
 	app.Receive(protocol.ServerFrame{T: "channels", Channels: []protocol.ChannelView{v, {Kind: "telegram", State: "off"}, {Kind: "wechat", State: "off"}}, SlackManifest: slackShotManifest})
@@ -101,7 +101,7 @@ func TestSlackSetupShots(t *testing.T) {
 	}
 }
 
-// D-PENDING-BIND: each bound channel is one plain line with 解除 / Unbind,
+// D856: each bound channel is one plain line with 解除 / Unbind,
 // which sends channel_unbind for that line only.
 func TestSlackBoundLines(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {

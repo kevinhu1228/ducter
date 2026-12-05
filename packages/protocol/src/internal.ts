@@ -264,7 +264,7 @@ export interface CoreApi {
     setReply(fn: (messageId: string, text: string) => void): void;
   };
   /**
-   * D-PENDING-BIND: a Slack channel bound to an Auto's inbox. A reply to a message it delivered goes into
+   * D856: a Slack channel bound to an Auto's inbox. A reply to a message it delivered goes into
    * the thread (never through Mem); for an Auto on another runtime the partner's Bridge client sends the
    * mail, and that Auto's answer is posted into the thread.
    */

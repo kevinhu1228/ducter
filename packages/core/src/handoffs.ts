@@ -23,7 +23,7 @@ export interface Handoffs {
   /** A local door handed work to a helper: writes the record and (when it is new) the arrival that wakes it. */
   giveLocal(a: { helper: Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread. */ fromChat?: import("@ducter/protocol").HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: LogEvent<"bridge_msg"> };
   /** Bridge mail to a helper, already logged as bridge_msg: records it as work or merges it. */
-  givenAgent(a: { body: Bodies["bridge_msg"]; at: string; persona?: string; /** D-PENDING-BIND: the item's title when the words aren't it. */ title?: string }): HandoffBody | undefined;
+  givenAgent(a: { body: Bodies["bridge_msg"]; at: string; persona?: string; /** D856: the item's title when the words aren't it. */ title?: string }): HandoffBody | undefined;
   /** A helper's task took the record one of its messages is the arrival of. */
   claim(messageId: string, taskId: string, at?: string): HandoffBody | undefined;
   /** Done, returned, declined or withdrawn; `say` sends the outcome back to the sender (default true). */
@@ -43,7 +43,7 @@ export interface Handoffs {
 }
 
 const newId = () => `ho_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
-/** D-PENDING-BIND: a bound channel's thread is one item, named by its first words, whatever they link. */
+/** D856: a bound channel's thread is one item, named by its first words, whatever they link. */
 const boundItem = (b: Bodies["bridge_msg"], title?: string): HandoffItem => ({ kind: "text", ref: `bound:${b.binding!.conversation}`, title: title ?? handoffItem({ text: b.text }).title ?? b.binding!.via.channel });
 const iso = (ms: number) => new Date(ms).toISOString();
 const DAY = 86_400_000;
@@ -322,7 +322,7 @@ export function createHandoffs(o: {
       if (!helper) return undefined;
       const questions = helperQuestions(log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }));
       if (!isHelperWork(b, questions)) return undefined;
-      // D-PENDING-BIND: a bound channel's thread is one item, named by its first words, whatever they link.
+      // D856: a bound channel's thread is one item, named by its first words, whatever they link.
       const item = b.binding ? boundItem(b, a.title) : handoffItem({ text: b.text, refs: b.refs });
       const from: HandoffFrom = b.fromTask
         ? { task: b.fromTask, ...(b.from ? { name: b.from } : {}), ...(o.taskTitle?.(b.fromTask) ? { taskTitle: o.taskTitle(b.fromTask) } : {}) }

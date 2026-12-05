@@ -4725,7 +4725,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] The person's "以后 {name} 交来的都接" said in Ducter after a card in a chat app: the partner has to carry the chat app and the teammate from the conversation (the card's data is not in its context); the spoken path is `keep_change takes_from` with the two of them. Trigger: a live miss, or research/271's follow-up.
 - Draft the Bridge chat-app adapter proposal for the Mem team; send only on the author's go.
 
-## Channel binding (D-PENDING-BIND, `channels.md` §18)
+## Channel binding (D856, `channels.md` §18)
 
 - [ ] Live: one test thread in #claim on the author's workspace after the manifest update (`reactions:read`, `channels:read`, `reaction_added`), watched in the journal (`[channel-binding]`). Trigger: the author reinstalls the app.
 - [x] Catch up events missed while the home was down: history after the last read `ts`, replies and `reactions.get` in threads under 14 days old, on start and every reconnect, each once (`channels.md` §18).

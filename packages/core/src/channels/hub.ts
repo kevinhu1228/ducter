@@ -172,14 +172,14 @@ export interface Channels {
   /** D837: Ducter's own line into a chat where a teammate wrote (the taken line): never a card,
    *  never a reply to the person. */
   post(kind: ChannelKind, chat: string, text: string, replyTo?: string): void;
-  /** D-PENDING-BIND: the channel bindings (core's channel-bind.ts): what a bound channel's messages
+  /** D856: the channel bindings (core's channel-bind.ts): what a bound channel's messages
    *  and reactions go to, and the lines Settings shows. */
   setBinding(d: ChannelBinding | undefined): void;
-  /** D-PENDING-BIND: an Auto's reply into the thread it answers, under its own name; the message's ts. */
+  /** D856: an Auto's reply into the thread it answers, under its own name; the message's ts. */
   postAs(kind: ChannelKind, chat: string, text: string, thread: string, as: { name: string; icon?: string }): Promise<string | undefined>;
-  /** D-PENDING-BIND: a channel's name without the #, when the chat app says. */
+  /** D856: a channel's name without the #, when the chat app says. */
   chatName(kind: ChannelKind, chat: string): Promise<string | undefined>;
-  /** D-PENDING-BIND: Settings' 解除 / Unbind on one bound channel's line. */
+  /** D856: Settings' 解除 / Unbind on one bound channel's line. */
   unbind(kind: ChannelKind, id: string): boolean;
   onChange(fn: () => void): () => void;
   /** The partner's turn ended (core's activity went quiet): no more typing. */
@@ -196,7 +196,7 @@ export interface Channels {
 
 type Policy = "buttons" | "open" | "never";
 
-/** D-PENDING-BIND: what the hub needs of the channel bindings. */
+/** D856: what the hub needs of the channel bindings. */
 export interface ChannelBinding {
   incoming(e: BoundEvent): Promise<boolean>;
   lines(): { id: string; channel: string; auto: string }[];
@@ -300,7 +300,7 @@ export function createChannels(deps: ChannelDeps): Channels {
   let lastUser: { seq: number; via?: ChannelKind; at: number } | undefined;
   let fromChat = 0; // >0 while the hub itself logs a message or a decision (synchronous appends)
   let paused = false;
-  let binding: ChannelBinding | undefined; // D-PENDING-BIND
+  let binding: ChannelBinding | undefined; // D856
   const w = () => wordsIn(HUB_WORDS, deps.lang());
   const W = {
     linked: () => w().linked,
@@ -596,10 +596,10 @@ export function createChannels(deps: ChannelDeps): Channels {
       if (l?.trouble) return { ...base, state: "cant_connect", reason: l.trouble };
       if (!l?.up) return { ...base, state: "starting" };
       const until = rec.linked ? openUntil(kind) : undefined;
-      // D-PENDING-BIND: the channels bound to an Auto's inbox, one line each (Slack only).
+      // D856: the channels bound to an Auto's inbox, one line each (Slack only).
       const bound = kind === "slack" ? (binding?.lines() ?? []) : [];
       // D531: a Slack app made before chat:write.customize: Settings asks for a reinstall.
-      // D-PENDING-BIND: and one without reactions:read or channels:read, while a channel is bound.
+      // D856: and one without reactions:read or channels:read, while a channel is bound.
       const reinstall = l.ch.caps.as && (l.bot?.customize === false || l.bot?.reinstall === true || (bound.length > 0 && l.bot?.bindScopes === false));
       return { ...base, state: rec.linked ? "linked" : "unlinked", ...(until ? { openUntil: new Date(until).toISOString() } : {}), ...(reinstall ? { reinstall: true } : {}), ...(bound.length ? { bound } : {}) };
     });
@@ -1337,7 +1337,7 @@ export function createChannels(deps: ChannelDeps): Channels {
         tap: (t) => tap(kind, t),
         trouble: (t) => live.get(kind) === l && setTrouble(kind, t),
         changed: () => live.get(kind) === l && changed(),
-        // D-PENDING-BIND: a bound channel's messages and reactions go to the Auto, before the partner's rules.
+        // D856: a bound channel's messages and reactions go to the Auto, before the partner's rules.
         ...(kind === "slack" ? { bound: (e: BoundEvent) => (binding && !paused ? binding.incoming(e) : Promise.resolve(false)) } : {}),
         ...(kind === "slack"
           ? {

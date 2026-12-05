@@ -1,4 +1,4 @@
-// D-PENDING-BIND (design/channels.md §18): 频道绑定 / channel binding. A team's flow repository says,
+// D856 (design/channels.md §18): 频道绑定 / channel binding. A team's flow repository says,
 // in channels.md, which Slack channel feeds which Auto's inbox; `ducter auto apply` reads it, and this
 // home's own Slack app (the one the partner talks through) carries the channel to the Auto. Slack
 // splits Socket Mode events across every connection on one app token, so a second program on the

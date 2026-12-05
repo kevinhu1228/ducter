@@ -6026,7 +6026,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       logOut(op, "sent", { messageId: `${LOCAL_MSG}${crypto.randomUUID()}` });
       return "sent";
     }
-    // D-PENDING-BIND: the answer to what a bound Slack channel delivered goes into its thread, under the
+    // D856: the answer to what a bound Slack channel delivered goes into its thread, under the
     // Auto's name, never through Nowledge Mem. A post that didn't go is said as failed, never retried here.
     if (kind === "reply" && base.inReplyTo?.startsWith(BOUND_MSG) && core.channelBind?.owns(base.inReplyTo)) {
       const op = { ...base, opId: base.opId ?? newId("bo") };
@@ -6096,7 +6096,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   function recoverOutbox(): Promise<void> {
     if (!bridge || closed) return Promise.resolve();
     return (recovering ??= (async () => {
-      // D-PENDING-BIND: a post into a bound channel's thread is never Mem's to recover (nor sent twice).
+      // D856: a post into a bound channel's thread is never Mem's to recover (nor sent twice).
       const ops = [...foldOut(loggedBridge()).values()].filter((o) => (o.state === "unknown" || o.state === "sending") && !inFlight.has(o.opId) && !o.last.inReplyTo?.startsWith(BOUND_MSG));
       let outbox: BridgeOp[] | undefined;
       let complete = false; // D418: Mem said its outbox is the whole of it (`outcome_unknown: false`, no next page)
@@ -7113,7 +7113,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(m.refs?.length ? { refs: await readRefs(m.refs) } : {}),
         };
         first = false;
-        // D-PENDING-BIND: an Auto on another runtime answering what a bound Slack channel sent it: its
+        // D856: an Auto on another runtime answering what a bound Slack channel sent it: its
         // words go into that thread, and they wake nobody.
         if (m.inReplyTo && core.channelBind?.answers(m.inReplyTo)) {
           const ok = await core.channelBind.relay(m.inReplyTo, body.text).catch((err) => (onError(err), false));
@@ -7179,7 +7179,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   function startBridge(b0: BridgeClient) {
     if (bridgeStarted) return;
     bridgeStarted = true;
-    // D-PENDING-BIND: a bound Slack channel's mail to an Auto on another runtime goes from here, to the
+    // D856: a bound Slack channel's mail to an Auto on another runtime goes from here, to the
     // contact Mem lists by that inbox (an exact name only: never a guessed recipient).
     core.channelBind?.setMail(async (inbox, text) => {
       const b1 = bridge;

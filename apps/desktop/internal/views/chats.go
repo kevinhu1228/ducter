@@ -604,7 +604,7 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 			}
 			a.chatRow(c, "linked:"+v.Kind, whoLine, goes, nil)
 		}
-		// D-PENDING-BIND: each channel the team's channels.md binds to an Auto, one plain line.
+		// D856: each channel the team's channels.md binds to an Auto, one plain line.
 		for _, b := range v.Bound {
 			b := b
 			line := a.L.T("chats.sl.bound", b.Channel, b.Auto)

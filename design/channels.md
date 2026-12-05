@@ -707,7 +707,7 @@ Cloud's creation guide, and the `@wecom/aibot-node-sdk` README (read only).
   home (fakes only; the live checks in `todo.md` cover chat apps as a whole). Text fixtures per
   surface: `.shots/memlines/`.
 
-## 18. A channel bound to an Auto's inbox (D-PENDING-BIND)
+## 18. A channel bound to an Auto's inbox (D856)
 
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.

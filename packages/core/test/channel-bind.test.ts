@@ -1,4 +1,4 @@
-// D-PENDING-BIND: a Slack channel bound to an Auto's inbox, through Ducter's own Slack app, against the
+// D856: a Slack channel bound to an Auto's inbox, through Ducter's own Slack app, against the
 // fake Slack and the fake clock the channel tests use. The binding comes from a flow repository's
 // channels.md and auto/tables/people.md; what arrives is Bridge mail to the Auto's inbox; its reply goes into the thread.
 import { afterEach, expect, test } from "bun:test";

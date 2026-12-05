@@ -26,7 +26,7 @@ export const SLACK_CUSTOMIZE = "chat:write.customize";
 /** D531: what the current manifest adds to an older app; one missing means a reinstall. */
 export const SLACK_NEWER_SCOPES = [SLACK_CUSTOMIZE, "app_mentions:read", "channels:history", "groups:history"];
 /**
- * D-PENDING-BIND: what a channel bound to an Auto's inbox needs beyond D571's: the reactions people add
+ * D856: what a channel bound to an Auto's inbox needs beyond D571's: the reactions people add
  * there (reaction_added), and a channel's name for a binding that names it (#claim). Asked for (the
  * "needs an update" line) only while this home has a binding.
  */
@@ -50,7 +50,7 @@ export const isSlackAppToken = (t: string) => /^xapp-[A-Za-z0-9-]{20,}$/.test(t.
  * in a thread the partner answered in reach it without an @ (Slack sends a channel's messages only
  * with these; the hub takes only the linked person's, only in such a thread). D580: the same scopes
  * let it read a thread it is @-mentioned in (conversations.replies), on the person's words there only.
- * D-PENDING-BIND: reactions:read with reaction_added, and channels:read, for a channel bound to an
+ * D856: reactions:read with reaction_added, and channels:read, for a channel bound to an
  * Auto's inbox (a reaction there is a follow-up; a binding may name the channel instead of its id).
  */
 export function slackManifest(name: string): string {
@@ -198,7 +198,7 @@ export function createSlack(o: SlackOpts): Channel {
   /** D531: what came in and why it was dropped, at info level, so a silent bot can be diagnosed (never the words). */
   const note = (what: string) => console.info(`[slack] ${what}`);
   /**
-   * D-PENDING-BIND: a channel's message or reaction as a channel binding reads it: people's own words
+   * D856: a channel's message or reaction as a channel binding reads it: people's own words
    * only (no bot, no edit, no deletion, nothing of its own), and never a message that @-mentions it
    * (that one is the partner's, as today).
    */
@@ -215,7 +215,7 @@ export function createSlack(o: SlackOpts): Channel {
     const files = (ev.files ?? []).map(fileOf);
     return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(ev.text ?? ""), ...(files.length ? { files } : {}) };
   };
-  /** D-PENDING-BIND: one Web API read, waiting Slack's Retry-After on a 429 (a few times at most). */
+  /** D856: one Web API read, waiting Slack's Retry-After on a 429 (a few times at most). */
   const read = async <T extends Record<string, unknown>>(method: string, body: Record<string, unknown>): Promise<T> => {
     for (let n = 1; ; n++) {
       try {
@@ -325,7 +325,7 @@ export function createSlack(o: SlackOpts): Channel {
           } catch {
             return;
           }
-          // D-PENDING-BIND: each (re)connect reads back what a bound channel said meanwhile.
+          // D856: each (re)connect reads back what a bound channel said meanwhile.
           if (env.type === "hello") return on.trouble(undefined), on.connected?.();
           if (env.type === "disconnect") return ws.close();
           const ack = () => env.envelope_id && ws.readyState === 1 && ws.send(JSON.stringify({ envelope_id: env.envelope_id }));
@@ -427,7 +427,7 @@ export function createSlack(o: SlackOpts): Channel {
       return up.file_id;
     },
     missed,
-    // D-PENDING-BIND: a channel's name, for a binding that names it (#claim) rather than its id.
+    // D856: a channel's name, for a binding that names it (#claim) rather than its id.
     async chatName(chat) {
       try {
         const r = await call<{ channel?: { name?: string } }>("conversations.info", { channel: chat });
@@ -490,7 +490,7 @@ export function createSlack(o: SlackOpts): Channel {
   };
 }
 
-/** D-PENDING-BIND: at most this many pages (200 a page) read back for one channel or thread. */
+/** D856: at most this many pages (200 a page) read back for one channel or thread. */
 const MISSED_PAGES = 10;
 /** D580: at most this many pages of conversations.replies (200 a page) for one thread. */
 const THREAD_PAGES = 5;

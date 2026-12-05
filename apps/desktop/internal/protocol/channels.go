@@ -27,7 +27,7 @@ type ChannelView struct {
 	// D622, Feishu: the open platform the app was made on (feishu.cn or
 	// larksuite.com).
 	Domain string `json:"domain,omitempty"`
-	// D-PENDING-BIND, Slack: the channels a team's channels.md binds to an
+	// D856, Slack: the channels a team's channels.md binds to an
 	// Auto's inbox, one plain line each; channel_unbind ends one.
 	Bound []ChannelBound `json:"bound,omitempty"`
 }

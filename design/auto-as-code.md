@@ -674,7 +674,7 @@ and each keeper hears it once: **转了 6 手还没有人看过，先停下了�
 in between, so it stopped: {item}**. `ducter auto plan` draws the `hands-to` graph across every file in
 `auto/` and refuses a cycle with exit 4.
 
-### 9.0 A chat channel bound to an inbox (D-PENDING-BIND)
+### 9.0 A chat channel bound to an inbox (D856)
 
 A team may bind a Slack channel to an Auto's `inbox` in the repository's `channels.md` (`| Channel |
 Channel id | Feeds inbox | Auto |`), with people by Slack id in `auto/tables/people.md`. The keeper's `ducter

@@ -104,12 +104,12 @@ export interface BotInfo {
   customize?: boolean;
   /** D531, Slack: the app lacks a scope the current manifest has (made before it): Settings asks for a reinstall. */
   reinstall?: boolean;
-  /** D-PENDING-BIND, Slack: false when the app lacks a scope a channel binding needs (reactions:read, channels:read). */
+  /** D856, Slack: false when the app lacks a scope a channel binding needs (reactions:read, channels:read). */
   bindScopes?: boolean;
 }
 
 /**
- * D-PENDING-BIND: what happened in a channel the chat app reads, before the partner's own rules: a
+ * D856: what happened in a channel the chat app reads, before the partner's own rules: a
  * message (a thread's first one, or a reply in it) or a reaction someone added. A channel bound to an
  * Auto's inbox takes it (true); anything else goes on as today (false).
  */
@@ -137,9 +137,9 @@ export interface ChannelEvents {
   trouble(t: Trouble | undefined): void;
   /** D531: what the adapter knows of the bot changed (Slack: it can't post as each partner). */
   changed?(): void;
-  /** D-PENDING-BIND: a channel's message or reaction, offered to a channel binding first (true: taken there). */
+  /** D856: a channel's message or reaction, offered to a channel binding first (true: taken there). */
   bound?(e: BoundEvent): Promise<boolean>;
-  /** D-PENDING-BIND: the socket is (re)connected: what a binding missed meanwhile is read back. */
+  /** D856: the socket is (re)connected: what a binding missed meanwhile is read back. */
   connected?(): void;
 }
 
@@ -163,13 +163,13 @@ export interface Channel {
    * service didn't answer). Absent: the chat app has no threads to read.
    */
   thread?(chat: string, ts: string, o: { before: string; after?: string; max: number }): Promise<{ said: ThreadSaid[]; more: number } | { unread: "scope" | "failed" }>;
-  /** D-PENDING-BIND, Slack: a channel's name without the # (channels:read), for a binding that names it. */
+  /** D856, Slack: a channel's name without the # (channels:read), for a binding that names it. */
   chatName?(chat: string): Promise<string | undefined>;
-  /** D-PENDING-BIND, Slack: what a bound channel said while nobody read it, as the binding reads it. */
+  /** D856, Slack: what a bound channel said while nobody read it, as the binding reads it. */
   missed?: MissedSource;
 }
 
-/** D-PENDING-BIND: reading back what a bound channel missed (paged; Slack's 429 waits Retry-After). */
+/** D856: reading back what a bound channel missed (paged; Slack's 429 waits Retry-After). */
 export interface MissedSource {
   /** The channel's top-level messages after `oldest` (conversations.history), oldest first. */
   history(chat: string, oldest: string): Promise<BoundEvent[]>;

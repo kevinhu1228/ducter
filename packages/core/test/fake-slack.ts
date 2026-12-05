@@ -6,7 +6,7 @@ import type { ServerWebSocket } from "bun";
  * scopes: the bot token's scopes as Slack lists them in x-oauth-scopes (D531; absent: no header).
  * A post with a username or icon_url without chat:write.customize answers missing_scope.
  */
-export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D-PENDING-BIND: channel names by id (conversations.info). */ channels?: Record<string, string> } = {}) {
+export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D856: channel names by id (conversations.info). */ channels?: Record<string, string> } = {}) {
   const botToken = o.botToken ?? "xoxb-1111-2222-abcdefghijklmnopqrst";
   const appToken = o.appToken ?? "xapp-1-A111-2222-abcdefghijklmnopqrst";
   const calls: { method: string; body: Record<string, any>; ts?: string }[] = [];
@@ -21,7 +21,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
   let scopes = o.scopes;
   /** D580: every message in a channel (people's and the bot's), for conversations.replies. */
   const history: Record<string, any>[] = [];
-  /** D-PENDING-BIND: the reactions standing on each message ("<channel>/<ts>" → name → users), for reactions.get. */
+  /** D856: the reactions standing on each message ("<channel>/<ts>" → name → users), for reactions.get. */
   const reactionsOn = new Map<string, Map<string, string[]>>();
   const react = (channel: string, on: string, user: string, name: string) => {
     const m = reactionsOn.get(`${channel}/${on}`) ?? new Map<string, string[]>();
@@ -101,7 +101,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
         case "chat.update":
           return ok({ ts: body.ts, channel: body.channel });
         case "conversations.history": {
-          // D-PENDING-BIND: a channel's top-level messages after oldest, newest first, paged like Slack.
+          // D856: a channel's top-level messages after oldest, newest first, paged like Slack.
           const all = history.filter((m) => m.channel === body.channel && (!m.thread_ts || m.thread_ts === m.ts) && (!body.oldest || Number(m.ts) > Number(body.oldest))).sort((a, b) => Number(b.ts) - Number(a.ts));
           const from = Number(body.cursor ?? 0);
           const size = Number(body.limit ?? 100);
@@ -191,7 +191,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
       keep({ type: "message", channel, user, text, ts: t, ...extra });
       return t;
     },
-    /** D-PENDING-BIND: user adds a reaction to a message in a channel (reaction_added). */
+    /** D856: user adds a reaction to a message in a channel (reaction_added). */
     reacts(user: string, channel: string, on: string, reaction: string) {
       const t = nextTs();
       react(channel, on, user, reaction);

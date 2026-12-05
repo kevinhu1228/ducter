@@ -599,7 +599,7 @@ export interface Core extends CoreApi {
   settingTalk: SettingTalk;
   /** D850: a teammate's request for an act in one of the person's Autos, behind autos.standingYes. */
   standingDesk: import("./standing-desk.ts").StandingDesk;
-  /** D-PENDING-BIND: a Slack channel bound to an Auto's inbox (channel-bind.ts). */
+  /** D856: a Slack channel bound to an Auto's inbox (channel-bind.ts). */
   channelBind: ChannelBind;
   /** #374: validated custom clay figure packs under <dataDir>/figures/. */
   customFigures: CustomFigures;
@@ -979,7 +979,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // (D711: one owner of the cadence; a routine's run task is never a loop of its own).
   let keepsRef: Keeps | undefined;
   let channelBindRef: ChannelBind | undefined;
-  let bindingMemFiles: MemFiles | undefined; // D-PENDING-BIND: a bound channel's attachments, once memFiles exists
+  let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
   let autoChecksRef: import("./auto-check.ts").AutoChecks | undefined;
   // D234, D235: an ability as a worker last said it (its hello, then its abilities frames).
@@ -1817,7 +1817,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D837: taken is a fact: a teammate in a chat-app thread is told 交给 {auto} 了 only once one
     // of the Auto's tasks claimed the record (core's team-hands posts it into the thread).
     onTaken: (h) => teamHandsRef?.onTaken(h),
-    // D-PENDING-BIND: a bound channel's follow-ups wait for the task that takes their conversation.
+    // D856: a bound channel's follow-ups wait for the task that takes their conversation.
     tellTask: async (taskId, text) => {
       const c = tasks.get(taskId);
       if (!c) return false;
@@ -1866,7 +1866,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // The taken line goes back into the thread the ask came from (the hub's own say: no buttons,
   // no reply route; the teammate is not the linked person). Wired once the hub exists.
   teamHands.setTellChat((to, text) => channels.post(to.kind as import("@ducter/protocol").ChannelKind, to.chat, text, to.thread));
-  // D-PENDING-BIND: a Slack channel a team's flow repository binds to an Auto's inbox, carried by this
+  // D856: a Slack channel a team's flow repository binds to an Auto's inbox, carried by this
   // home's own Slack app (Slack splits an app's events across its readers: a second one would take
   // them). What arrives is Bridge mail to the Auto's inbox, as any agent's; its reply goes into the thread.
   const channelBind = (channelBindRef = createChannelBind({
@@ -2056,7 +2056,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.importsGit ? { git: opts.importsGit } : {}),
   });
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
-  api.channelBind = channelBind; // D-PENDING-BIND: the partner's way into a bound channel's thread
+  api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
   // D654 (private research, 2026-11-27 §3.2): a place's project identity, the one derivation every surface reads.
   api.projectKeyFor = async (place) => {
     const id = await projectIdentities.read(place);

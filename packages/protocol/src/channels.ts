@@ -59,7 +59,7 @@ export interface ChannelView {
   /** D622, Feishu: the open platform the app was made on (feishu.cn or larksuite.com). */
   domain?: "feishu" | "lark";
   /**
-   * D-PENDING-BIND, Slack: the channels a team's flow repository binds to an Auto's inbox (its
+   * D856, Slack: the channels a team's flow repository binds to an Auto's inbox (its
    * channels.md, read by `ducter auto apply`), one plain line each: 「#claim 里的帖子交给 报销核对」.
    * `auto` is the Auto's title (its inbox when the file isn't read). channel_unbind ends one here.
    */
@@ -82,7 +82,7 @@ export type ChannelClientFrame =
   | { t: "channel_unlink"; kind: ChannelKind }
   // 断开 / Disconnect: the tokens are forgotten too.
   | { t: "channel_forget"; kind: ChannelKind }
-  // D-PENDING-BIND: 解除 / Unbind one bound channel (its messages go back to being the channel's own).
+  // D856: 解除 / Unbind one bound channel (its messages go back to being the channel's own).
   | { t: "channel_unbind"; kind: ChannelKind; id: string };
 
 /** D323: a Mac carrying iMessage for the home, as the home last heard from its app. */
