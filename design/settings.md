@@ -252,8 +252,10 @@ notes and folders (the Mac's 用访达选 when this Mac is the home, later). Rea
 write to any of them is a card, an attachment is content Ducter chose, and a note is evidence, never
 a permission — the tiles say so in their own words. The frame is a view only (`library` in
 `packages/protocol/src/library.ts`): sources, states and counts, never a contact's note, a note's
-text or a file's words. The tiles are literal rows so far (no new art until a mark passes the
-metaphor bar).
+text or a file's words. Each tile's head wears the one clay family as the accounts (the lead's
+`set_contacts` and `set_folders`, the partner's `notebook` for Notes), so its title, the 会看 /
+先问你 labels and its rows share one text edge; 只读 is said once, in the section's note. A folder's path shows with ~ for home, folded in the middle when long, the whole
+path in its tooltip.
 
 ## 待办来源 / To-do sources (D341)
 

@@ -37,6 +37,8 @@ type LibraryFrame struct {
 	Contacts LibraryContacts `json:"contacts"`
 	Notes    LibraryGroup    `json:"notes"`
 	Folders  LibraryGroup    `json:"folders"`
+	// Home (D-PENDING-G4): the home computer's home folder, so a path shows with ~.
+	Home string `json:"home,omitempty"`
 }
 
 // LibraryReq asks for the three tiles and keeps this socket subscribed.

@@ -3763,12 +3763,13 @@ export function startCore(opts: CoreOptions = {}): Core {
   api.notes = notesRef;
   api.folders = foldersRef;
   api.library = () => ({
+    home: opts.taskSources?.home ?? homedir(),
     contacts: {
       sources: contactsRef!.sources().map((x) => ({ id: x.id, title: x.title, kind: x.kind, state: x.state })),
       count: contactsRef!.list().length,
       ...(contactsRef!.refreshedAt() ? { refreshedAt: new Date(contactsRef!.refreshedAt()!).toISOString() } : {}),
     },
-    notes: { sources: notesRef!.sources().map((x) => ({ id: x.id, title: x.title, kind: x.kind, state: x.state })), count: notesRef!.count() },
+    notes: { sources: notesRef!.sources().map((x) => ({ id: x.id, title: x.title, kind: x.kind, state: x.state, ...(x.id.startsWith("folder:") ? { path: x.id.slice("folder:".length) } : {}) })), count: notesRef!.count() },
     folders: { sources: foldersRef.sources().map((x) => ({ id: x.path, title: x.name, kind: "folder" as const, state: x.state, count: x.count, path: x.path })), count: foldersRef.sources().reduce((n, x) => n + x.count, 0) },
   });
   // D413: a standing permission kept: every draft that waits inside it goes now (its card shrinks or

@@ -90,7 +90,7 @@ const tuwa = fakeTuwa();
 // GitHub with the author's load; an Obsidian vault with a long name.
 const gh = fakeGh(pileIssues(), { login: "wey-gu" });
 const home = join(scratch, "home");
-const vault = join(scratch, zh ? "个人知识库（工作、生活和读书笔记）" : "Second Brain — work, life and reading notes");
+const vault = join(home, zh ? "个人知识库（工作、生活和读书笔记）" : "Second Brain — work, life and reading notes");
 mkdirSync(join(vault, "Inbox"), { recursive: true });
 writeFileSync(join(vault, "Inbox", zh ? "这周.md" : "This week.md"), (zh ? ["- [ ] 给房东回邮件，问暖气什么时候修", "- [ ] 整理 11 月的报销单", "- [ ] 订下周去上海的高铁票"] : ["- [ ] Reply to the landlord about the heating", "- [ ] Sort November's expense receipts", "- [ ] Book the train to Shanghai next week"]).join("\n") + "\n");
 const cfg = join(home, ".config", "obsidian");
@@ -286,14 +286,15 @@ await ts.look();
 // D-PENDING-G4: the three source tiles at a real shape — a Mac Contacts feed, a notes folder with the
 // Bali passport note and a lease note, and one allowed papers folder with the signed lease. The
 // readers themselves are the Mac slice; the feed files are the seam they write.
-const libRoot = join(scratch, "library");
-mkdirSync(join(libRoot, "notes"), { recursive: true });
-mkdirSync(join(libRoot, "papers", "2026"), { recursive: true });
-writeFileSync(join(libRoot, "notes", "巴厘岛.md"), zh ? "# 巴厘岛\n订机票之前：Mia 的护照 2027-05-10 到期。\n酒店想在海边。\n" : "# Bali\nBefore booking: Mia's passport expires 2027-05-10.\nA hotel by the sea.\n");
-writeFileSync(join(libRoot, "notes", "续租.md"), zh ? "# 续租\n房东说押金下个月退。\n合同已经签好了。\n" : "# Lease\nThe landlord says the deposit comes back next month.\nThe contract is signed.\n");
-writeFileSync(join(libRoot, "papers", "2026", "签好的续租合同.pdf"), "%PDF-1.4\n");
-writeFileSync(join(libRoot, "papers", "2026", "11 月房租收据.pdf"), "%PDF-1.4\n");
-writeFileSync(join(libRoot, "papers", "房屋交接清单.md"), zh ? "# 交接清单\n钥匙两把、门禁卡一张。\n" : "# Handover\nTwo keys, one door card.\n");
+const notesRoot = join(home, zh ? "我的笔记" : "Notes");
+const papersRoot = join(home, zh ? "合同和票据" : "Contracts");
+mkdirSync(notesRoot, { recursive: true });
+mkdirSync(join(papersRoot, "2026"), { recursive: true });
+writeFileSync(join(notesRoot, "巴厘岛.md"), zh ? "# 巴厘岛\n订机票之前：Mia 的护照 2027-05-10 到期。\n酒店想在海边。\n" : "# Bali\nBefore booking: Mia's passport expires 2027-05-10.\nA hotel by the sea.\n");
+writeFileSync(join(notesRoot, "续租.md"), zh ? "# 续租\n房东说押金下个月退。\n合同已经签好了。\n" : "# Lease\nThe landlord says the deposit comes back next month.\nThe contract is signed.\n");
+writeFileSync(join(papersRoot, "2026", zh ? "签好的续租合同.pdf" : "signed lease.pdf"), "%PDF-1.4\n");
+writeFileSync(join(papersRoot, "2026", zh ? "11 月房租收据.pdf" : "rent receipt 11.pdf"), "%PDF-1.4\n");
+writeFileSync(join(papersRoot, zh ? "房屋交接清单.md" : "handover checklist.md"), zh ? "# 交接清单\n钥匙两把、门禁卡一张。\n" : "# Handover\nTwo keys, one door card.\n");
 const feed = [
   { id: "ab1", name: zh ? "陈丽娜" : "Lina Chen", addresses: ["lina.chen@acme.example"], phones: ["+86 138 0000 0111"], note: zh ? "旧同事" : "former colleague" },
   { id: "ab2", name: zh ? "吴丽娜" : "Lina Wu", addresses: ["lina.wu@example.org"], phones: ["+86 139 0000 0222"] },
@@ -308,8 +309,8 @@ const feed = [
 ];
 writeFileSync(join(dataDir, "contacts-mac.json"), JSON.stringify({ at: new Date().toISOString(), contacts: feed }));
 await core.contacts?.refresh();
-core.notes?.setRoots([join(libRoot, "notes"), vault]);
-core.folders?.setRoots([join(libRoot, "papers")]);
+core.notes?.setRoots([notesRoot, vault]);
+core.folders?.setRoots([papersRoot]);
 
 // Passwords & cards at a traveller's count.
 const S = core.autofill.store;

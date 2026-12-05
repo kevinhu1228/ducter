@@ -630,7 +630,7 @@ A new control is added to the set (and to this table) before it is used.
 | A group's name that folds it, with its count (By project; D244) | `foldHead` (`shared.go`) | the folding `Section` in `onhand.tsx` |
 | Back to the list | the chrome's crumb | `BackRow` |
 | A system notice above the composer (the app speaking: a long outage of the link to the home, D532; see "Notices") | `notice`, `aboveComposer` (`components.go`) | `Notice` |
-| A group's add row: a drawn ＋ in the tile column, title, one line (D273); under an agent's own rows, on the agent row's geometry (no side inset, the ＋ centred on the coin's 36 column, the title on the agent's name; D820, another account) | `addRow`, `agentAddRow`, both by `addRowIn` (`settings_rows.go`) | `AddRow`, `AddRow flush` |
+| A group's add row: a drawn ＋ in the tile column, title, one line (D273); under an agent's own rows, on the agent row's geometry (no side inset, the ＋ centred on the coin's 36 column, the title on the agent's name; D820, another account); in Accounts' source tiles, the ＋ fills the tile column and the words sit on the group's text edge (`addRowEdge`, D-PENDING-G4) | `addRow`, `agentAddRow`, `addRowEdge`, all by `addRowIn` (`settings_rows.go`) | `AddRow`, `AddRow flush` |
 | A destructive action before it is confirmed (停用 OOMOL, 断开 Tuwa, 断开 Telegram; D289): quiet text, the failed ink only under the pointer; it asks in place, and the confirmation is `dangerText`; in a card's foot its words, not its tap padding, end on the switches' edge (D618; D582 keeps the padding) | `quietDanger` (`settings_rows.go`; the ask is `confirmRow`) | `DangerButton` with `quiet`; `.chat-foot`'s last action pulls its `--end-pad` |
 | A row's or a group's last line's several actions as one group (换个账号 with 断开 Telegram, 看看我读了什么 with 停用 OOMOL, 去 Tuwa 录 with 录好了; D583): they share a line when they fit, the destructive one last; on a phone the group drops under the words at the right edge as one, and wraps inside itself only when even it alone can't fit; the last action's words end on the switches' edge (D618) | the control `Row` of `chatRow` / `chatFoot` | `g-acts` (`GFoot`, or a `span.g-acts` in `GRow` / the chat apps' foot) |
 | A rare destructive action of something a row opens (移除 a partner; D583): inside the open row, at the far end of its actions line, across from the primary, as `quietDanger`; the row at rest shows only what is done often. Not a ⋯ menu: a menu of one item is a menu for nothing (D421) | `quietDanger` after a growing spacer | `DangerButton quiet` in `.partner-remove` |
@@ -1092,6 +1092,13 @@ One vocabulary on every tab:
 - **To-do sources / 待办来源** (D341; D348): its rail mark `set_todos`, a cream clay note page with one box
   ticked in mint and one still open (made like `set_chats`: `design/art/assets/batch_todos.json`,
   `prompts/set_todos.md`; Mac `art/clay/set_todos@256.png`, web `art/set_todos.webp`). Each source's
+- **Accounts' source tiles 通讯录 / 笔记 / 文件夹** (D-PENDING-G4): one clay family, as the rail's:
+  `set_contacts` (a person and a card; master `design/art/assets/alpha/set_contacts.png`, Mac
+  `art/clay/set_contacts@256.png`, web `art/set_contacts.webp`), the partner's own `notebook` for Notes
+  (the mark Memory's page carries), and `set_folders` (contracts in a folder; same three files as
+  `set_contacts`). One text edge per tile: the head's title, the 会看 / 先问你 labels, every row and the
+  add row start on the same edge, never behind an empty slot (rows keep the tile column even without
+  a mark of their own).
   filters are labelled fields like Chat apps' (label 13/700 over a 44-tall white input with a hairline).
   `design/task-sources.md`.
 - **The pile / 你的待办 on On hand** (D359, research/130): the partner in clay beside a stack of cream

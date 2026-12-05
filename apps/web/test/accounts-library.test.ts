@@ -45,6 +45,15 @@ describe("the three source tiles", () => {
     A.send = old;
   });
 
+  test("a folder's path shows ~ for home and folds its middle; the row keeps the whole one", async () => {
+    const { libPath } = await import("../src/accounts.tsx");
+    expect(libPath("/Users/wei/我的笔记", "/Users/wei")).toBe("~/我的笔记");
+    const long = libPath("/Users/wei/Documents/2026 年的合同和票据/租约/续租/签好的续租合同/扫描件", "/Users/wei");
+    expect([long.startsWith("~/Documents"), long.includes("…"), long.endsWith("扫描件"), [...long].length <= 38]).toEqual([true, true, true, true]);
+    const outside = libPath("/var/folders/1m/dzk8wjnx6lbd5p6rq2c_q1xc0000gn/T/ducter-demo/library/papers", "/Users/wei");
+    expect([outside.startsWith("/var"), outside.includes("…"), outside.endsWith("papers"), [...outside].length <= 38]).toEqual([true, true, true, true]);
+  });
+
   test("the tiles' words are in both languages, with the same slots", () => {
     const zh = TABLES.zh;
     const en = TABLES.en;

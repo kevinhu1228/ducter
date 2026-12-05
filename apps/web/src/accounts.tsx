@@ -17,6 +17,7 @@ import { GBlock, GConfirm, GFoot, GHead, GRow, Group, Said, say, Tile } from "./
 import { ago } from "./format.ts";
 import { OwnPhoneCard } from "./own-phone.tsx";
 import { PhoneCard, PhoneOffer, SignInPanel } from "./phone.tsx";
+import { Notebook } from "./memory.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 const OOMOL_ACCOUNTS = "https://console.oomol.com/app-connections";
@@ -581,13 +582,40 @@ export function SourceCards({ list, add, after }: { list: ConnectionView[]; add?
   );
 }
 
-// D-PENDING-G4 (D835): Settings › Accounts gains 通讯录 / Contacts, 笔记 / Notes and 文件夹 / Folders as
-// source tiles in the same world as the account tiles (D43: where it lives, what it does), built
-// only from shared controls. Read-only everywhere; a write to any of them is a card. The Mac's
+// D-PENDING-G4 (D835): Settings › Accounts gains 通讯录 / Contacts, 笔记 / Notes and 文件夹 / Folders
+// as source tiles in the same world as the account tiles (D43: where it lives, what it does), built
+// only from shared controls. Each head wears the same clay family as the account and rail tiles: the
+// lead's clay set_contacts and set_folders, and the notebook the partner always carries, for Notes.
+// One text edge per tile: the title, the 会看 / 先问你 labels, every row and the add row start on the
+// same edge, never behind an empty slot. Read-only is said once, in the section's note. The Mac's
 // accounts.go draws the same tiles.
+function LibTile({ kind }: { kind: "contacts" | "notes" | "folders" }) {
+  if (kind === "notes") {
+    return (
+      <Tile>
+        <Notebook size={40} />
+      </Tile>
+    );
+  }
+  return (
+    <Tile>
+      <img src={`app/art/set_${kind}.webp`} width={40} height={40} alt="" draggable={false} />
+    </Tile>
+  );
+}
+
+/** A path with ~ for home, its middle folded away to keep one line; the whole one rides on the row. */
+export function libPath(p: string, home?: string): string {
+  let s = p;
+  if (home && (p === home || p.startsWith(`${home}/`))) s = `~${p.slice(home.length)}`;
+  const r = [...s];
+  if (r.length <= 38) return s;
+  return `${r.slice(0, 14).join("")}…${r.slice(-20).join("")}`;
+}
+
 function LibFact(p: { reads: string; asks: string }) {
   return (
-    <dl class="td-facts">
+    <dl class="td-facts lib-facts">
       <dt>{t("tile.reads.label")}</dt>
       <dd>{p.reads}</dd>
       <dt>{t("tile.asks.label")}</dt>
@@ -603,20 +631,17 @@ function ContactsTile() {
   if (!g) return null;
   const used = g.sources.filter((x) => x.state !== "missing");
   const line = used.length ? t("library.contacts.count", g.count) : t("library.contacts.none");
+  const refreshed = g.refreshedAt ? t("library.contacts.refreshed", ago(A.L, g.refreshedAt)) : "";
   return (
     <Group label={t("library.contacts")}>
-      <GHead tile={null} name={t("library.contacts")} line={line} tone={used.length ? undefined : "ink"}>
-        {!!g.refreshedAt && <span class="small sub">{t("library.contacts.refreshed", ago(A.L, g.refreshedAt))}</span>}
-      </GHead>
-      <GBlock>
-        <LibFact reads={t("library.contacts.reads")} asks={t("library.contacts.asks")} />
-        {g.sources.map((src) => (
-          <GRow key={src.id} title={src.kind === "mac" ? t("library.contacts.mac") : src.title} line={src.kind === "connection" ? t("library.contacts.via") : undefined} />
-        ))}
-        {!g.sources.length && <div class="small sub">{t("library.contacts.how")}</div>}
-      </GBlock>
+      <GHead tile={<LibTile kind="contacts" />} name={t("library.contacts")} line={line} tone={used.length ? undefined : "ink"} />
+      <LibFact reads={t("library.contacts.reads")} asks={t("library.contacts.asks")} />
+      {g.sources.map((src) => (
+        <GRow key={src.id} title={src.kind === "mac" ? t("library.contacts.mac") : src.title} line={src.kind === "connection" ? t("library.contacts.via") : undefined} />
+      ))}
+      {!g.sources.length && <div class="small sub lib-note">{t("library.contacts.how")}</div>}
       {used.length > 0 && (
-        <GFoot note={t("library.readonly")}>
+        <GFoot note={refreshed}>
           <Btn kind="text" size="sm" label={t("library.contacts.refresh")} about={t("library.contacts")} onClick={() => A.refreshLibrary("contacts")} />
         </GFoot>
       )}
@@ -627,8 +652,10 @@ function ContactsTile() {
 /** One roots tile (notes or folders): the allowed folders as rows, an inline path to allow another. */
 function RootsTile({ kind }: { kind: "notes" | "folders" }) {
   const g = kind === "notes" ? A.library?.notes : A.library?.folders;
+  const home = A.library?.home;
   const [adding, setAdding] = useState(false);
   const [path, setPath] = useState("");
+  const [removing, setRemoving] = useState("");
   if (!g) return null;
   const label = t(kind === "notes" ? "library.notes" : "library.folders");
   const add = () => {
@@ -639,15 +666,21 @@ function RootsTile({ kind }: { kind: "notes" | "folders" }) {
     setAdding(false);
   };
   const head = g.sources.length ? t(kind === "notes" ? "library.notes.count" : "library.folders.count", g.count) : t("library.roots.none");
+  const onRemove = g.sources.find((x) => x.id === removing);
   return (
     <Group label={label}>
-      <GHead tile={null} name={label} line={head} />
-      <GBlock>
-        <LibFact reads={t(`library.${kind}.reads`)} asks={t(`library.${kind}.asks`)} />
-        {kind === "notes" && <div class="small sub">{t("library.notes.noauthority")}</div>}
-        {g.sources.map((src) => (
-          <GRow key={src.id} title={src.title} line={src.kind === "folder" ? (src.state === "missing" ? t("library.missing") : src.path) : undefined} tone={src.state === "missing" ? "bad" : undefined}>
-            <Btn kind="text" size="sm" label={t("library.remove")} about={src.title} onClick={() => A.setLibraryRoot(kind, "remove", src.path ?? src.id)} />
+      <GHead tile={<LibTile kind={kind} />} name={label} line={head} />
+      <LibFact reads={t(`library.${kind}.reads`)} asks={t(`library.${kind}.asks`)} />
+      {g.sources.map((src) => (
+          <GRow
+            key={src.id}
+            title={src.title}
+            line={src.kind === "folder" ? (src.state === "missing" ? t("library.missing") : libPath(src.path ?? "", home)) : undefined}
+            lineTitle={src.kind === "folder" ? src.path : undefined}
+            lineCls={src.kind === "folder" ? "lib-path" : undefined}
+            tone={src.state === "missing" ? "bad" : undefined}
+          >
+            <DangerButton quiet label={t("library.remove")} about={src.title} onClick={() => setRemoving(src.id)} />
           </GRow>
         ))}
         {adding ? (
@@ -667,13 +700,26 @@ function RootsTile({ kind }: { kind: "notes" | "folders" }) {
               <Btn kind="secondary" size="sm" label={t("library.add")} onClick={add} disabled={!path.trim()} />
               <Btn kind="text" size="sm" label={t("library.cancel")} onClick={() => (setAdding(false), setPath(""))} />
             </span>
-            <span class="small sub">{t(kind === "notes" ? "library.notes.add.help" : "library.folders.add.help")}</span>
           </div>
         ) : (
-          <AddRow label={t(kind === "notes" ? "library.notes.add" : "library.folders.add")} help={t("library.roots.help")} onClick={() => setAdding(true)} />
+          <AddRow label={t(kind === "notes" ? "library.notes.add" : "library.folders.add")} help={t(`library.${kind}.add.help`)} onClick={() => setAdding(true)} />
         )}
-      </GBlock>
-      <GFoot note={t(kind === "notes" ? "library.notes.foot" : "library.folders.foot")} />
+      {onRemove ? (
+        <GConfirm
+          ask={t("library.remove.ask", onRemove.title)}
+          keep={t("library.cancel")}
+          go={t("library.remove")}
+          about={onRemove.title}
+          onKeep={() => setRemoving("")}
+          onGo={() => {
+            const p = onRemove.path ?? onRemove.id;
+            setRemoving("");
+            A.setLibraryRoot(kind, "remove", p);
+          }}
+        />
+      ) : (
+        <GFoot note={t(kind === "notes" ? "library.notes.foot" : "library.folders.foot")} />
+      )}
     </Group>
   );
 }

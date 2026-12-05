@@ -26,6 +26,8 @@ export interface LibraryView {
   contacts: LibraryGroup & { /** When the cache was last read (ISO). */ refreshedAt?: string };
   notes: LibraryGroup;
   folders: LibraryGroup;
+  /** The home computer's home folder, so a path shows with ~ (display only). */
+  home?: string;
 }
 
 /** The three tiles, in their order. */

@@ -96,5 +96,45 @@ func TestLibraryShots(t *testing.T) {
 		} else {
 			t.Logf("%s: library section %q not found after the wheel", name, L.T("library.sec"))
 		}
+		// The two interactive states: 移除 asks in place, and the add row opens its path field.
+		shoot := func(suffix string) {
+			f, err := os.Create(filepath.Join(dir, name+"-"+suffix+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := png.Encode(f, h.tt.Image()); err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
+		if r, ok := h.tt.Find(L.T("library.remove")); ok {
+			h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+			for i := 0; i < 3; i++ {
+				h.tt.Advance(140 * time.Millisecond)
+				h.tt.Frame()
+			}
+			shoot("remove")
+			if r, ok := h.tt.Find(L.T("library.cancel")); ok {
+				h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+			}
+			for i := 0; i < 3; i++ {
+				h.tt.Advance(140 * time.Millisecond)
+				h.tt.Frame()
+			}
+		} else {
+			t.Logf("%s: no 移除 found", name)
+		}
+		if r, ok := h.tt.Find(L.T("library.notes.add")); ok {
+			h.tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+			for i := 0; i < 3; i++ {
+				h.tt.Advance(140 * time.Millisecond)
+				h.tt.Frame()
+			}
+			shoot("add")
+			h.app.library.adding, h.app.library.path = false, ""
+			h.tt.Frame()
+		} else {
+			t.Logf("%s: no add row found", name)
+		}
 	}
 }
