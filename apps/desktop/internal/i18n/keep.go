@@ -487,13 +487,14 @@ var KeepSpecFieldWords = map[Lang]map[string]string{
 		"address": "inbox（收件名）", "agent": "ducter: agent（谁来做）", "where": "ducter: computer（哪台电脑）",
 		"needs": "accounts（用到的账号）", "title": "title（名字）", "at": "when（什么时候醒）",
 		"keeper": "runs-on（在谁那儿跑）", "watches": "ducter: watches（看什么）", "run": "task（怎么开任务）",
-		"ducter": "auto（格式）",
+		"ducter": "auto（格式）", "owner": "owner（归谁）", "policy": "policy（依据）",
 	},
 	EN: {
 		"said": "instructions", "until": "until", "speaks": "tells-you", "limits": "never",
 		"a-day": "max-per-day", "every": "when", "address": "inbox", "agent": "ducter: agent",
 		"where": "ducter: computer", "needs": "accounts", "title": "title", "at": "when",
 		"keeper": "runs-on", "watches": "ducter: watches", "run": "task", "ducter": "auto",
+		"owner": "owner", "policy": "policy",
 	},
 }
 

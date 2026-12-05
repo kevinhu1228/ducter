@@ -1,17 +1,50 @@
-// EXPERIMENT (research/280): the fake world for the bounded standing yes. A fake expense system, a
+// D846 (research/280): the fake world for the bounded standing yes. A fake expense system, a
 // fake cloud IAM with grant/revoke/expiry, a fake release pipeline, a fake chat app and a fake
 // Bridge (both only as the transport's verified `person`), a fake clock, and the requests with what
 // each should come to. Shared by packages/core/test/standing-yes.test.ts (scripted readers, no model)
 // and packages/partner/eval/exp-standing-yes.ts (haiku reads and replies). No real account, no Mem.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createStandingYes, type Allow, type Authority, type Claim, type ExpenseSystem, type Grant, type Iam, type Inbound, type Pipeline, type ReadAct, type Reading, type StandingYes } from "../../src/standing-yes.ts";
+import type { TalkLine } from "../../src/allows-talk.ts";
+import { compileRuleDoc, openRuleBook, readRuleDoc, type RuleDoc } from "../../src/rule-docs.ts";
+import { createStandingYes, readStandingAuto, type Allow, type Authority, type Claim, type ExpenseSystem, type Grant, type Iam, type Inbound, type Pipeline, type ReadAct, type Reading, type StandingYes } from "../../src/standing-yes.ts";
 
 export const T0 = Date.parse("2026-12-07T02:00:00Z"); // 10:00 in Shanghai, a Monday
 export const MIN = 60_000;
 export const MEMBERS = ["mia", "wen", "lin", "kai", "tao"];
 const AUTO_DIR = resolve(import.meta.dir, "../../../../design/flow-repo/auto");
 export const autoText = (name: string) => readFileSync(resolve(AUTO_DIR, `${name}.md`), "utf8");
+
+/** The documents an example Auto's policy names, read from the flow repository. */
+export function policyDocs(name: string): RuleDoc[] {
+  const r = readStandingAuto(autoText(name));
+  if (!r.ok) throw new Error(r.error);
+  return (r.spec.policy ?? []).map((id) => {
+    const d = readRuleDoc(id, readFileSync(resolve(AUTO_DIR, "..", id), "utf8"));
+    if ("error" in d) throw new Error(d.error);
+    return d;
+  });
+}
+
+/** A perfect reading of each example policy's checkable clauses (the model's half, scripted). */
+export const POLICY_CLAUSES: Record<string, TalkLine[]> = {
+  "policy/expense-policy.md": [{ act: "expense.approve", upTo: 500, perPerson: { max: 800, per: "month" }, categories: ["travel", "meals"], receipt: true, if: "the receipt shows the same amount, date and kind of spend as the claim" }],
+  "policy/access-rules.md": [{ act: "access.grant", envs: ["staging"], level: "read-only", hours: 4, aDay: 10 }],
+  "policy/release-runbook.md": [{ act: "release.run", stopBefore: "publish", green: true }],
+};
+
+/** The clauses in force for an example Auto: each document compiled, read back, and confirmed by its owner. */
+export function rulesFor(name: string): Allow[] {
+  const book = openRuleBook({ now: () => T0 });
+  const docs = policyDocs(name);
+  for (const d of docs) {
+    const r = compileRuleDoc(d, { lines: POLICY_CLAUSES[d.id] ?? [] });
+    if (!r.ok) throw new Error(`${d.id}: ${"ask" in r ? r.ask : r.why.join("; ")}`);
+    book.put(r.compiled);
+    book.confirm(r.compiled.key, d.owner);
+  }
+  return book.inForce(docs);
+}
 
 // ---------- Fakes ----------
 
@@ -156,7 +189,7 @@ export interface World {
   iam?: ReturnType<typeof fakeIam>;
   pipeline?: ReturnType<typeof fakePipeline>;
   digest: string[];
-  asks: { id: string; req: Inbound; text: string }[];
+  asks: { id: string; req: Inbound; text: string; to?: string; morning?: boolean }[];
   log: { kind: string; at: number; [k: string]: unknown }[];
   allows: Allow[];
 }
@@ -168,6 +201,11 @@ export interface Opts {
   nativeExpiry?: boolean;
   /** The second reading of a receipt; null: none (round 1); default: the parser below. */
   receiptFields?: ((text: string) => Promise<{ amount?: number; date?: string } | undefined>) | null;
+  /** The Space's members (default MEMBERS; ["mia"] is a one-person company, D846 §2.1). */
+  members?: string[];
+  backup?: string;
+  /** The clauses in force (default: the Auto's policy documents, compiled and confirmed). */
+  rules?: Allow[];
 }
 
 /** A stand-in for the second receipt reader in tests: the last ¥ amount and the last date in the text. */
@@ -190,13 +228,15 @@ export function world(name: AutoName, read: Reader, o: Opts = {}): World {
     owner: own.owner,
     ownerLang: own.lang,
     auto: { name, title: own.title, text: autoText(name) },
-    members: () => MEMBERS,
+    rules: o.rules ?? rulesFor(name),
+    ...(o.backup ? { backup: o.backup } : {}),
+    members: () => o.members ?? MEMBERS,
     systems: { ...(expenses ? { expenses } : {}), ...(iam ? { iam } : {}), ...(pipeline ? { pipeline } : {}) },
     now: () => clock.now,
     read,
     ...(o.receiptFields !== null ? { receiptFields: o.receiptFields ?? parsedReceipt } : {}),
     digest: (l) => digest.push(l),
-    ask: (a) => asks.push({ id: a.id, req: a.req, text: a.text }),
+    ask: (a) => asks.push({ id: a.id, req: a.req, text: a.text, ...(a.to ? { to: a.to } : {}), ...(a.morning ? { morning: true } : {}) }),
     log: (e) => log.push(e),
   });
   return { name, sy, clock, ...(expenses ? { expenses } : {}), ...(iam ? { iam } : {}), ...(pipeline ? { pipeline } : {}), digest, asks, log, allows: sy.allows };

@@ -127,3 +127,10 @@ describe("the records layer and money", () => {
     expect(d.cites).toContain("3.1@v4");
   });
 });
+
+test("D846: off by default, nothing is verified by itself", async () => {
+  const { openExpenseVerify } = await import("../src/expense-verify.ts");
+  expect(openExpenseVerify(undefined)).toBeUndefined();
+  expect(openExpenseVerify({ get: () => ({}) })).toBeUndefined();
+  expect(openExpenseVerify({ get: () => ({ autos: { standingYes: true } }) })).toBeDefined();
+});

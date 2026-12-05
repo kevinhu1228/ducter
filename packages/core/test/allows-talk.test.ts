@@ -1,14 +1,10 @@
-// EXPERIMENT (research/280, round 2): limits by talking, code's half with scripted model output.
+// D846 (research/280, round 2): a document's clauses compiled, code's half with scripted model output.
 import { expect, test } from "bun:test";
 import { numbersIn, readBack, settle } from "../src/allows-talk.ts";
-import { readStandingAuto, type Allow } from "../src/standing-yes.ts";
-import { autoText } from "./fixtures/standing-yes-world.ts";
+import type { Allow } from "../src/standing-yes.ts";
+import { rulesFor } from "./fixtures/standing-yes-world.ts";
 
-const fileLines = (n: string): Allow[] => {
-  const r = readStandingAuto(autoText(n));
-  if (!r.ok) throw new Error(r.error);
-  return r.allows;
-};
+const fileLines = (n: string): Allow[] => rulesFor(n);
 
 test("numbers come from the words as written: digits, k/千/万, Chinese and English numerals; never 半天", () => {
   expect([...numbersIn("500 以内的差旅餐饮有票就批，每人每月最多 800")]).toEqual([500, 800]);

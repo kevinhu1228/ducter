@@ -79,8 +79,16 @@ export interface KeepSpecAt {
 export interface KeepSpec {
   /** Absent: the `auto: 1` header. "auto/1": `ducter: auto/1`. "keep/1": D829's header. */
   version?: "auto/1" | "keep/1";
-  /** Experiment (research/279): the `spec:` line, an identifier of the plain-language spec the file follows. Carried, never fetched. */
+  /** D846: the `spec:` line, an identifier of the plain-language spec the file follows (research/279). Carried, never fetched or obeyed. */
   spec?: string;
+  /** D846 `owner` (归谁): the person whose yes counts, by their Mem identity. Absent in an older file: `ownerOf` reads `runs-on`'s person. */
+  owner?: string;
+  /** D846 `policy` (依据): the documents that rule it, Mem Artifacts (`mem:artifact/<id>`) or files in the repository. Never a rule written in the file. */
+  policy?: string[];
+  /** D846 `records` (记在哪): the ledger folder it writes one record into per outcome. */
+  records?: string;
+  /** D846 `backup` (替补): who is asked when the owner is away; nothing widens. */
+  backup?: string;
   title: string;
   /** same: one task in rounds; fresh: a fresh task each round (a routine); perItem: a task per piece of work (a helper). */
   run: KeepRun;
@@ -170,7 +178,7 @@ export interface KeepSpecBinding {
 }
 
 /** The fields a file holds, by their names in the file. */
-export type KeepSpecField = "ducter" | "title" | "run" | "keeper" | "every" | "at" | "watches" | "address" | "a-day" | "until" | "speaks" | "limits" | "agent" | "where" | "needs" | "said";
+export type KeepSpecField = "ducter" | "title" | "run" | "keeper" | "every" | "at" | "watches" | "address" | "a-day" | "until" | "speaks" | "limits" | "agent" | "where" | "needs" | "said" | "owner" | "policy";
 
 const RUN_IN: Record<string, KeepRun> = { same: "same", fresh: "fresh", "per-item": "perItem" };
 const RUN_OUT: Record<KeepRun, string> = { same: "same", fresh: "fresh", perItem: "per-item" };
@@ -190,6 +198,13 @@ const AT_KEYS = ["every", "days", "day-of-month", "hours", "time", "zone", "tz"]
 const WHEN_KEYS = ["every", "on", "day", "time", "between", "zone"] as const;
 const DUCTER_KEYS = ["agent", "computer", "where", "watches"] as const;
 const AGENT = /^[a-z][a-z0-9-]{1,39}$/;
+/** D846: the open format's fields above the runtime's own (owner, the documents, the ledger, the stand-in). */
+const NEO_KEYS = ["spec", "owner", "policy", "records", "backup"] as const;
+/** A person by their Mem identity (a login-like name, optionally the team's: mia, wey-gu, nowledge/mia). */
+const PERSON = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$/;
+/** A document a policy line names: a Mem Artifact, or a path in the repository (no spaces, no ..). */
+const POLICY_DOC = /^(mem:artifact\/[A-Za-z0-9_-]{1,80}|(?!.*\.\.)(?!\/)[^\s:]{1,200})$/;
+export const KEEP_POLICY_MAX = 8;
 const NEED = /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -388,6 +403,17 @@ const isBlock = (v: Value) => !v.scalar && !v.list;
  * value out of the ranges `keeps.change` checks, and anything shaped like a secret are refused
  * with their line; nothing in a refused file applies.
  */
+/**
+ * D846: whose yes counts. `owner` when the file says it; an older file falls back to `runs-on`'s
+ * person (`wey-gu`, `wey-gu/night` and `ai-now:wey-gu/agent` are all wey-gu's).
+ */
+export function ownerOf(s: Pick<KeepSpec, "owner" | "keeper">): string | undefined {
+  if (s.owner) return s.owner;
+  if (!s.keeper) return undefined;
+  const rest = s.keeper.replace(/^[a-z][a-z0-9-]{1,31}:/, "");
+  return rest.split("/")[0] || undefined;
+}
+
 export function parseKeepSpec(text: string): KeepSpecRead {
   try {
     return { ok: true, spec: readSpec(text) };
@@ -480,7 +506,7 @@ function readSpec(text0: string): KeepSpec {
     "limits",
     "accounts",
     "needs",
-    ...(newFormat ? ["ducter", "spec"] : ["agent", "computer", "where", "watches"]),
+    ...(newFormat ? ["ducter", ...NEO_KEYS] : ["agent", "computer", "where", "watches"]),
   ]);
   const others: string[] = [];
   for (const [k, v] of f) {
@@ -554,6 +580,31 @@ function readSpec(text0: string): KeepSpec {
   // The `spec:` line names the spec the file follows, like JSON's $schema: kept as text, never fetched.
   const specId = newFormat ? str(f.get("spec"), "spec", "spec", 200) : undefined;
   if (specId) spec.spec = specId;
+  // D846: whose yes counts, the documents that rule it, where its records go, and who stands in.
+  if (newFormat) {
+    const owner = str(f.get("owner"), "owner", "owner", 120);
+    if (owner) {
+      if (!PERSON.test(owner)) throw new Bad("owner is a person, by their Mem identity, like mia or wey-gu", f.get("owner")!.line);
+      spec.owner = owner;
+    }
+    const pv = f.get("policy");
+    if (pv) {
+      const list = pv.list ?? (pv.scalar ? [pv.scalar] : []);
+      const docs = list.map((x) => x.s.trim());
+      if (!docs.length) throw new Bad("policy is a list of documents: mem:artifact/<id> or a file in the repository", pv.line);
+      if (docs.length > KEEP_POLICY_MAX) throw new Bad(`policy names at most ${KEEP_POLICY_MAX} documents`, pv.line);
+      for (const d of docs) if (!POLICY_DOC.test(d)) throw new Bad("policy names documents, never rules: mem:artifact/<id> or a file in the repository, like policy/expenses.md", pv.line);
+      if (new Set(docs).size !== docs.length) throw new Bad("policy names one document twice", pv.line);
+      spec.policy = docs;
+    }
+    const records = str(f.get("records"), "records", "records", 120);
+    if (records) spec.records = records;
+    const backup = str(f.get("backup"), "backup", "backup", 120);
+    if (backup) {
+      if (!PERSON.test(backup) || backup === spec.owner) throw new Bad(backup === spec.owner ? "backup is someone other than the owner" : "backup is a person, by their Mem identity", f.get("backup")!.line);
+      spec.backup = backup;
+    }
+  }
   if (examples.length) spec.examples = examples;
 
   // `runs-on`: required in the open format; a bare login, a named Ducter, or another runtime.
@@ -575,7 +626,7 @@ function readSpec(text0: string): KeepSpec {
       }
       spec.keeper = keeper;
     }
-  } else if (newFormat || version === AUTO_SPEC_V1) {
+  } else if ((newFormat && !spec.owner) || version === AUTO_SPEC_V1) {
     throw new Bad("runs-on is <github-login>, like wey-gu, or <github-login>/<name> for a second Ducter", 1);
   }
 
@@ -927,7 +978,11 @@ function newFrontLines(s: KeepSpec): string[] {
   if (s.spec) out.push(`spec: ${show(s.spec)}`);
   out.push(`title: ${show(s.title)}`);
   out.push(`task: ${TASK_OUT[s.run]}`);
+  if (s.owner) out.push(`owner: ${show(s.owner)}`);
   if (s.keeper) out.push(`runs-on: ${show(s.keeper)}`);
+  if (s.policy?.length) out.push(`policy: [${s.policy.map(show).join(", ")}]`);
+  if (s.records) out.push(`records: ${show(s.records)}`);
+  if (s.backup) out.push(`backup: ${show(s.backup)}`);
   for (const l of whenLines(s)) out.push(l);
   // A new `inbox` must be a slug and not the title; an old non-slug address keeps its earlier name.
   if (s.address) out.push(s.address !== s.title && INBOX.test(s.address) ? `inbox: ${show(s.address)}` : `address: ${show(s.address)}`);
@@ -1389,13 +1444,17 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
     }
   if (!sameList(now.needs, want.needs)) mark("needs", (want.needs ?? []).some((x) => !(now.needs ?? []).includes(x)) ? "widens" : "narrows");
   if ((now.keeper ?? "") !== (want.keeper ?? "")) mark("keeper", "narrows");
+  // D846: whose yes counts never changes by a file (the owner moves it themselves); a document added
+  // or swapped can rule more, so any change to policy waits for the owner's Go; one dropped is less.
+  if ((now.owner ?? "") !== (want.owner ?? "") && (now.owner || ownerOf(now) !== want.owner)) mark("owner", "cant");
+  if (!sameList(now.policy, want.policy)) mark("policy", (want.policy ?? []).some((x) => !(now.policy ?? []).includes(x)) ? "widens" : "narrows");
   return { change, fields, ...(want.keeper ? { keeper: want.keeper } : {}), ...(want.needs ? { needs: want.needs } : {}) };
 }
 
 /** Each field of a file as a person says it, where a change to it is named (an ask, the CLI's plan). */
 export const KEEP_SPEC_FIELD_WORDS: { zh: Record<KeepSpecField, string>; en: Record<KeepSpecField, string> } = {
-  zh: { said: "要做的事", until: "until（做到什么时候）", speaks: "tells-you（什么时候告诉你）", limits: "never（绝不做）", "a-day": "max-per-day（每天最多）", every: "when（什么时候醒）", address: "inbox（收件名）", agent: "ducter: agent（谁来做）", where: "ducter: computer（哪台电脑）", needs: "accounts（用到的账号）", title: "title（名字）", at: "when（什么时候醒）", keeper: "runs-on（在谁那儿跑）", watches: "ducter: watches（看什么）", run: "task（怎么开任务）", ducter: "auto（格式）" },
-  en: { said: "instructions", until: "until", speaks: "tells-you", limits: "never", "a-day": "max-per-day", every: "when", address: "inbox", agent: "ducter: agent", where: "ducter: computer", needs: "accounts", title: "title", at: "when", keeper: "runs-on", watches: "ducter: watches", run: "task", ducter: "auto" },
+  zh: { said: "要做的事", until: "until（做到什么时候）", speaks: "tells-you（什么时候告诉你）", limits: "never（绝不做）", "a-day": "max-per-day（每天最多）", every: "when（什么时候醒）", address: "inbox（收件名）", agent: "ducter: agent（谁来做）", where: "ducter: computer（哪台电脑）", needs: "accounts（用到的账号）", title: "title（名字）", at: "when（什么时候醒）", keeper: "runs-on（在谁那儿跑）", watches: "ducter: watches（看什么）", run: "task（怎么开任务）", ducter: "auto（格式）", owner: "owner（归谁）", policy: "policy（依据）" },
+  en: { said: "instructions", until: "until", speaks: "tells-you", limits: "never", "a-day": "max-per-day", every: "when", address: "inbox", agent: "ducter: agent", where: "ducter: computer", needs: "accounts", title: "title", at: "when", keeper: "runs-on", watches: "ducter: watches", run: "task", ducter: "auto", owner: "owner", policy: "policy" },
 };
 
 /** A repository as `owner/repo` (or its GitHub URL), or undefined. */

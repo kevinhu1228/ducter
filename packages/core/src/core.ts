@@ -2609,7 +2609,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   registerKeepTools(mcp, keeps, () => actingPersona() ?? persona.id, (name) => (name === "local" || name === computers.homeName() ? "local" : ((computers.workers?.() ?? []).find((w) => w.name === name || w.id === name)?.id ?? (computers.nameOf(name) ? name : undefined))), {
     isOf,
     nameOf: keepOwnerName,
-    // Experiment (research/277): the person's own latest messages, the words an example's want is checked against.
+    // D846 §7: examples and the replay before a change, behind Settings' autos.examples (off by default).
+    examples: settings.get().autos?.examples === true,
+    // The person's own latest messages, the words an example's want is checked against.
     userTexts: () =>
       log
         .read({ kinds: ["user_msg"], limit: 200 })
@@ -4077,8 +4079,8 @@ export function startCore(opts: CoreOptions = {}): Core {
       // D533: the person's edited words read once into the rules they change, shown as a diff before one Go.
       if (!opts.keeps?.rulesAsk)
         keepsRef?.setRulesAsk(keepRulesAsk(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-rules", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })));
-      // Experiment (research/277): a Keep's examples replayed against a rule change, dry, on the cheapest model.
-      if (!opts.keeps?.exampleJudge && process.env.NODE_ENV !== "test")
+      // D846 §7: a Keep's examples replayed against a rule change, dry, on the cheapest model (autos.examples only).
+      if (!opts.keeps?.exampleJudge && process.env.NODE_ENV !== "test" && settings.get().autos?.examples === true)
         keepsRef?.setExampleJudge(keepExampleJudge(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-examples", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })));
       // D522: a new task's branch words, once per task, on the cheapest model (tool-less, its own folder).
       // Not in tests (a fake agent would take it for a task's session): they pass a fake or get the fallback.

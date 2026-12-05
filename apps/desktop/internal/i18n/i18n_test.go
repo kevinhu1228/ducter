@@ -258,7 +258,7 @@ func TestChineseNameSitsFlush(t *testing.T) {
 // D831: every field of an Auto's file names itself in both languages, as the
 // web's KEEP_SPEC_FIELD_WORDS does (packages/protocol/src/keep-spec.ts).
 func TestAutoFieldWords(t *testing.T) {
-	fields := []string{"ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs", "said"}
+	fields := []string{"ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs", "said", "owner", "policy"}
 	for _, lang := range []Lang{ZH, EN} {
 		for _, f := range fields {
 			if KeepSpecFieldWords[lang][f] == "" {

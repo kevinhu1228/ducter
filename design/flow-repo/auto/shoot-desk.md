@@ -1,20 +1,21 @@
 ---
 auto: 1
+spec: neo-corp.co/auto/1
 title: Storyboard and shots
 task: each-item
+owner: kai
 runs-on: kai-shoots
 inbox: shot-desk
 max-per-day: 8
 tells-you: when a shot list has gone to the edit desk, and at once when a question about a shot needs me
-# allows: is a DRAFT field (research/281); SPEC.md on main does not have it yet.
-allows:
-  - record each shot I shot in the team's memory from my shoot notes, as the notes say it
-  - send a shot list to the edit desk without asking me first
-  - answer a teammate's question about a shot from what the memory and my notes already say
 never:
   - mark a shot usable, or its rights cleared, when my notes don't say so
   - publish anything
+policy: [policy/shoot-desk.md]
+records: 素材记录
 ---
+
+Only kai's yes makes this do more.
 
 A script comes in. Match each beat to the take from today's shoot notes that fits it, and record every
 take in the team's memory: what it shows, its length, its look (color grade and light), whether it is

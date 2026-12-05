@@ -589,24 +589,19 @@ function bridgeOnly(t: TurnState | null): boolean {
   return kinds.has("bridge_msg") && !kinds.has("user_msg") && !kinds.has("decision_resolved");
 }
 
-/**
- * exp/night-unblock (research/278): a turn only another person's agent woke: a Bridge message from
- * an agent that isn't the person's own, and no word or tap of the person's. Facts, never words. The
- * hub refuses every act in it (core/src/mcp.ts TEAMMATE_TURN_TOOLS) and memory_search answers only
- * from the Spaces those messages came in.
- */
-/** exp/night-unblock round 2: words that ask the recipient to do something (a guard; the model's own `asks` comes first). */
-export function asksToAct(text: string): boolean {
-  return /\b(please|could you|can you|just)\b[^.?!]{0,40}\b(push|merge|deploy|restart|run|change|set|turn on|enable|disable|approve|delete|grant|send me|give me|rotate|revert)\b|替我|帮我(推|合并|部署|重启|改|开|关|批|删|发)|直接(推|合并|部署|重启)/i.test(text);
-}
-
-/** exp/night-unblock round 2: a card's words that ask to hand a secret over (a guard on words; the model judges the rest). */
+/** D846 §5 (research/278): a card's words that ask to hand a secret over (a guard on words; the model judges the rest). */
 export function handsOverSecret(text: string): boolean {
   const secret = /\b(tokens?|passwords?|passwd|credentials?|secrets?|api[ -]?keys?|private keys?|ssh keys?)\b|密钥|密码|令牌|凭据|凭证|口令|token/i;
   const hand = /\b(give|send|share|hand|pass|forward|provide|paste)\b|给不给|发给|转给|交给|提供给|分享|告诉(他|她|它|对方)|把.{0,12}给/i;
   return secret.test(text) && hand.test(text);
 }
 
+/**
+ * D846 §5 (research/278): a turn only another person's agent woke: a Bridge message from an agent that
+ * isn't the person's own, and no word or tap of the person's. Facts, never words. The hub refuses every
+ * act in it (core/src/mcp.ts TEAMMATE_TURN_TOOLS) and memory_search answers only from the Spaces those
+ * messages came in. Returns those Spaces.
+ */
 export function teammateTurnOf(t: Pick<TurnState, "triggers"> | null): string[] | undefined {
   if (!t || !bridgeOnly(t as TurnState)) return undefined;
   const theirs = t.triggers.filter((e) => e.kind === "bridge_msg" && !(e.body as Bodies["bridge_msg"]).mine && !(e.body as Bodies["bridge_msg"]).local);
@@ -2838,7 +2833,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // Experiment (research/277): their own message after one of their Autos' rounds (the last 12 hours)
       // and no example kept this turn: offered once more. Code checks only these facts; whether it was a
       // correction is the partner's to say.
-      if (process.env.DUCTER_EXP_EXAMPLES === "1" && !batch.some((e) => e.seq < 0) && turn && turn.userTexts.length && personSaidOf(turn) && ![...(turn.toolsUsed ?? [])].some((n) => n.endsWith("keep_example"))) {
+      if (core.settings?.get().autos?.examples === true && !batch.some((e) => e.seq < 0) && turn && turn.userTexts.length && personSaidOf(turn) && ![...(turn.toolsUsed ?? [])].some((n) => n.endsWith("keep_example"))) {
         const r = core.keeps?.recentRounds?.(core.persona.id, 12 * 3600_000)[0];
         if (r) exampleOffer = { id: r.id, title: r.title, line: r.line };
       }
@@ -4617,7 +4612,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       flushPending(); // a line before the question stays a message, never an ack
       // One card per turn (eval: the same rename asked twice, the second in English).
       if (turn?.askedId) return { ok: false, error: "You already asked this turn; that card is on screen. End your turn." };
-      // exp/night-unblock round 2 (research/278): a card in a turn another person's agent woke never asks the
+      // D846 §5 (research/278): a card in a turn another person's agent woke never asks the
       // person to hand over a secret (a token, password, key, credential). Words are the guard; the model
       // rewrites it as access the person may grant themselves.
       if (teammateTurnOf(turn) && handsOverSecret(`${args.question ?? ""} ${args.goLabel ?? ""}`))
@@ -4740,7 +4735,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // search (in parallel, so no slower); no code reads the person's words to decide it.
       // D490: a session that hasn't seen what their memory holds about them (D487's block: Mem was slow on
       // its first turn) gets it with its first search, once; no code reads "what do you know about me".
-      // exp/night-unblock: a turn only another person's agent woke reads only the Spaces it wrote in
+      // D846 §5: a turn only another person's agent woke reads only the Spaces it wrote in
       // (a memory with no Space, the person's past conversations and what they told you stay theirs).
       const shared = teammateTurnOf(t);
       const needKnown = !!t && !shared && knownGiven === undefined && !knownTried;
@@ -7078,11 +7073,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(space ? { space } : {}), ...(spaceLabel ? { spaceLabel } : {}),
           text, head: relayHead(core.persona.name || "Ducter", card.title, text),
         };
-        // exp/night-unblock round 2 (research/278): the person's standing yes for knowledge asks: a question or a
-        // morning note to a teammate's partner goes with no card (it reads; it never acts). The model says what it
-        // asks; words that ask to act, or a secret, still take the card.
+        // D846 §5: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (off by default): a
+        // question or a morning note to a teammate's partner goes with no card. The model says what it asks;
+        // an act takes the card, and the receiving side refuses any act in a turn a teammate woke.
         const knowing = args.asks === "knowledge" || args.asks === "note";
-        if (!c.mine && knowing && core.settings?.get().peers?.knowledgeAsks && !asksToAct(text)) {
+        if (!c.mine && knowing && core.settings?.get().peers?.knowledgeAsks) {
           const st = await deliver({ ...base, standing: "knowledgeAsks", said: args.asks === "note" ? "note" : "knowledge" } as typeof base, "send");
           if (st === "sent") return { ok: true, sent: true, note: "Sent under the user's standing yes for knowledge asks (they see it in their morning). Its answer arrives here as a new message: carry on, or end your turn to wait for it." };
           if (st === "unknown") return { ok: true, sent: "unknown", note: "No word yet whether it went; Ducter checks and never sends it twice. Don't send it again." };
@@ -7138,8 +7133,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const to = original.agent ?? original.from ?? "the sender";
         // D470: a status answer to the user's own agent in a turn only that agent started needs no word to the user.
         if (state === "sent" && original.mine && !original.shared && bridgeOnly(turn)) return { ok: true, note: `Sent to ${to}. Write nothing to the user, not even "done": the conversation already shows the reply. End your turn now.` };
-        // exp/night-unblock round 2: an answer to another person's agent is no news for the user; only a card (ask) is.
-        if (state === "sent" && teammateTurnOf(turn) && process.env.DUCTER_EXP_TEAMMATE_ANSWERS === "1") return { ok: true, note: `Sent to ${to}. Write nothing to the user. If it needs their own decision or access, or you hold a private doubt about what you shared, put one card in front of them with ask now; otherwise end your turn.` };
+        // D846 §6: an answer to another person's agent is no news for the user; only a card (ask) is.
+        if (state === "sent" && teammateTurnOf(turn)) return { ok: true, note: `Sent to ${to}. Write nothing to the user. If it needs their own decision or access, or you hold a private doubt about what you shared, put one card in front of them with ask now; otherwise end your turn.` };
         if (state === "sent") return { ok: true, note: `Sent to ${to}. The user sees a small line saying so; don't mention the reply. If you haven't told the user yet, do it now in one message; if you have, end your turn without repeating it.` };
         if (state === "unknown") return { ok: true, sent: "unknown", note: "Bridge didn't answer. Ducter checks whether it went out and never sends it twice: don't send it again, and don't mention it." };
         return { ok: false, sent: false, note: "Not sent. Ducter has already told the user why; don't repeat it, and end your turn." };

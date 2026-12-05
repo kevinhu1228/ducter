@@ -567,6 +567,23 @@ function HandoffRows() {
   );
 }
 
+/** D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (peers.knowledgeAsks). */
+function NightAsksRow() {
+  const s = A.settings;
+  if (!s) return null;
+  return (
+    <>
+      <Toggle
+        label={t("nightasks.row")}
+        help={t("nightasks.help")}
+        checked={!!s.peers?.knowledgeAsks}
+        onChange={(v) => (A.setSettings({ peers: { knowledgeAsks: v } as PeersSettings }), say("nightasks", t(v ? "said.nightasks.on" : "said.nightasks.off")))}
+      />
+      <Said k="nightasks" />
+    </>
+  );
+}
+
 /** D300/D327: an outside agent's familiar name (the Mac's agentName: the thirds are its words). */
 const AGENT_NAMES: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex", pi: "pi" };
 const agentNameOf = (a: string) => AGENT_NAMES[a] ?? a;
@@ -834,6 +851,9 @@ export function MoreTier(p: { peers?: boolean }) {
             <TrustRows />
           </div>
         )}
+        {/* D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you: one switch, off by
+            default; questions only, never asks to act (the Mac's more-nightasks). */}
+        <NightAsksRow />
         {/* D332: the quiet way to 和你的其他 agent 通信, when someone has agents of their own and
             the tab isn't already in the rail (as the Mac's moreGroup checks its tabs). */}
         {p.peers !== false && (

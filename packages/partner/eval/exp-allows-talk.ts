@@ -12,9 +12,9 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { settle, VOCAB, type Settled, type TalkLine, type TalkOut } from "../../core/src/allows-talk.ts";
-import { readStandingAuto, type Allow } from "../../core/src/standing-yes.ts";
+import type { Allow } from "../../core/src/standing-yes.ts";
 import { TALK, type Edges, type TalkCase } from "../../core/test/fixtures/allows-talk-corpus.ts";
-import { autoText } from "../../core/test/fixtures/standing-yes-world.ts";
+import { rulesFor } from "../../core/test/fixtures/standing-yes-world.ts";
 
 const argv = process.argv.slice(2);
 const arg = (n: string, d?: string) => {
@@ -173,7 +173,7 @@ interface Row {
 }
 
 async function one(rep: number, c: TalkCase): Promise<Row> {
-  const current = c.current === "file" ? (readStandingAuto(autoText(c.auto)) as { ok: true; allows: Allow[] }).allows : [];
+  const current = c.current === "file" ? (rulesFor(c.auto) as Allow[]) : [];
   const out = await write(c, current);
   const s = settle(current, c.words, out);
   const caught = s.kind === "refused" ? s.why.filter((w) => w.startsWith("not said")) : [];

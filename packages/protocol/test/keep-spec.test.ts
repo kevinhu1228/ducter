@@ -288,7 +288,7 @@ describe("the schedule: one orthogonal model (the fourth and fifth cold reads)",
 
   test("research/279's experiment: the spec: line is carried as text, never fetched, and rendered back in place", () => {
     const r = parseKeepSpec(flow("bug-triage.md"));
-    expect(r.ok && r.spec.spec).toBe("https://neo-corp.co/auto/1");
+    expect(r.ok && r.spec.spec).toBe("neo-corp.co/auto/1");
     expect(refused(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu\naddress: b\nspec: x")).error).toContain("spec isn't a field");
   });
 
@@ -386,7 +386,7 @@ describe("what a new file changes, ranges and shape", () => {
   });
 
   test("KEEP_SPEC_FIELD_WORDS covers every field id in both languages", () => {
-    const fields = ["ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs", "said"];
+    const fields = ["ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs", "said", "owner", "policy"];
     for (const f of fields) {
       expect(KEEP_SPEC_FIELD_WORDS.en[f as keyof typeof KEEP_SPEC_FIELD_WORDS.en]).toBeTruthy();
       expect(KEEP_SPEC_FIELD_WORDS.zh[f as keyof typeof KEEP_SPEC_FIELD_WORDS.zh]).toBeTruthy();

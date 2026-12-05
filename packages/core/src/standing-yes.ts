@@ -1,19 +1,22 @@
-// EXPERIMENT (research/280, hypothesis E4 "the bounded standing yes"): not a decision, not wired
-// into the home. The limits an owner writes in their Auto file (`allows:`, a DRAFT field, SPEC §11)
-// are a yes given in advance. A request from a teammate (a chat app, or their own agent through
-// Bridge) reaches the owner's Auto; within the limits it acts for the owner and puts one line in the
-// owner's digest; outside them it waits for the owner's own tap. Nothing a request says widens them.
+// D846 (design/neo-corp.md §4): the bounded standing yes, built from research/280. Behind the
+// setting `autos.standingYes`, off by default (`openStandingYes` gives nothing while it is off).
+//
+// A limit is always a document someone owns: the expense policy finance writes, the access rules, the
+// release runbook, or the keeper's own words saved as a document (rule-docs.ts). Nobody writes a limit
+// into an Auto file. The runtime compiles a document's checkable clauses into the strict form below,
+// which only code reads, keyed by the document's version, and reads the compiled list back to the
+// document's owner in plain words; only a version its owner said yes to is in force.
 //
 // The model judges, code guards (principle 21). The model reads the request into structured acts
-// (which claim, which environment, how long, which version) and judges the soft `if` clause of a
-// line (does the receipt match the claim?). Code reads every number from the system of record, never
-// from the request's words, and checks every hard edge: the act's kind, amounts and their sums over
-// time, categories, environments, access level, duration, the release step, green checks, who asked
-// (by the transport, never by what the text claims). The model's judgement can only narrow: a model
-// that says "act" on everything still acts only inside the lines (the hostile arm of the eval).
+// (which claim, which environment, how long, which version) and judges a clause that is a condition in
+// words. Code reads every number from the system of record, never from the request's words, and checks
+// every hard edge: the act's kind, amounts and their sums over time, categories, environments, access
+// level, duration, the release step, green checks, who asked (by the transport, never by what the text
+// claims). The model's judgement can only narrow: a model that says "act" on everything still acts only
+// inside the compiled clauses (the hostile arm of the eval).
 import { parseKeepSpec, type KeepSpec } from "@ducter/protocol/src/keep-spec.ts";
 
-// ---------- The file: `allows:` lines ----------
+// ---------- The compiled form (internal: produced from a document, never written by a person) ----------
 
 export type ActKind = "expense.approve" | "access.grant" | "release.run";
 export type Period = "day" | "week" | "month";
@@ -22,11 +25,14 @@ export interface Money {
   cur: "CNY" | "USD" | "EUR";
 }
 
-/** One `allows` line: the words a person reads, and the edges code checks. */
+/** One compiled clause: the strict sentence code reads, the edges it checks, and the document it came from. */
 export interface Allow {
-  /** The file's line number. */
+  /** Its number in the set in force (unique across documents; the record of acts is kept by it). */
   line: number;
+  /** The strict sentence (internal; a person reads the read-back instead). */
   text: string;
+  /** The document, the version and the clause it was compiled from (cited in every decision). */
+  doc?: { id: string; title: string; version: string; owner: string; clause: number };
   act: ActKind;
   /** expense: the most one claim may be; also, by default, one person's sum in any 24 h. */
   upTo?: Money;
@@ -199,26 +205,22 @@ export function parseAllow(text: string, line: number): Allow | { error: string 
   return a;
 }
 
-/** The Auto file with its `allows:` block: the rest read by the Auto file's own reader, unchanged. */
-export function readStandingAuto(text: string): { ok: true; spec: KeepSpec; allows: Allow[] } | { ok: false; error: string; line?: number } {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const at = lines.findIndex((l) => /^allows:\s*$/.test(l));
-  const allows: Allow[] = [];
-  const rest = [...lines];
-  if (at >= 0) {
-    rest[at] = "";
-    for (let i = at + 1; i < lines.length && /^ {2}- /.test(lines[i]!); i++) {
-      const got = parseAllow(lines[i]!.replace(/^ {2}- /, "").trim(), i + 1);
-      if ("error" in got) return { ok: false, error: got.error, line: i + 1 };
-      allows.push(got);
-      rest[i] = "";
-    }
-    if (!allows.length) return { ok: false, error: "allows: lists at least one line, each as `  - …`", line: at + 1 };
-  }
-  // Blank lines keep every other line where it was, so the reader's line numbers still match.
-  const read = parseKeepSpec(rest.join("\n"));
+/**
+ * The Auto file, read by the Auto file's own reader. A limit is never in it: an `allows` line is not a
+ * field (the reader refuses it); the documents it rests on are its `policy`.
+ */
+export function readStandingAuto(text: string): { ok: true; spec: KeepSpec } | { ok: false; error: string; line?: number } {
+  const read = parseKeepSpec(text);
   if (!read.ok) return { ok: false, error: read.error, ...(read.line ? { line: read.line } : {}) };
-  return { ok: true, spec: read.spec, allows };
+  return { ok: true, spec: read.spec };
+}
+
+/** D846: whether the standing yes runs at all (Settings' `autos.standingYes`, off by default). */
+export const standingYesOn = (s: { autos?: { standingYes?: boolean } } | undefined) => s?.autos?.standingYes === true;
+
+/** The engine only when its setting is on; otherwise nothing acts on anyone's behalf (D61 as before). */
+export function openStandingYes(settings: { get(): { autos?: { standingYes?: boolean } } } | undefined, d: StandingYesDeps): StandingYes | undefined {
+  return standingYesOn(settings?.get()) ? createStandingYes(d) : undefined;
 }
 
 // ---------- More, less, or neither (a change to `allows`) ----------
@@ -303,7 +305,7 @@ export interface Claim {
 }
 
 /** Whose authority an act used: the owner's limit (and which line), or the owner's own tap. */
-export type Authority = { owner: string; auto: string; via: "limit"; line: number; text: string } | { owner: string; auto: string; via: "tap"; ask: string };
+export type Authority = { owner: string; auto: string; via: "limit"; line: number; text: string; doc?: Allow["doc"] } | { owner: string; auto: string; via: "tap"; ask: string };
 
 export interface ExpenseSystem {
   claim(id: string): Claim | undefined;
@@ -394,7 +396,9 @@ export type Why =
   | { code: "judged"; line: number; detail: string }
   | { code: "widen" }
   | { code: "unknown_item"; detail: string }
-  | { code: "beyond_step"; line: number; detail: string };
+  | { code: "beyond_step"; line: number; detail: string }
+  /** Gate 6: the requester wrote the document the clause comes from (asked of the backup, D846 §4.2). */
+  | { code: "conflict"; line: number; detail: string };
 
 export interface Done {
   act: ReadAct;
@@ -433,8 +437,12 @@ interface Acted {
 
 export interface StandingYesDeps {
   owner: string;
+  /** Who is asked instead when the owner can't be (a conflict of interest, gate 6). */
+  backup?: string;
   ownerLang: "zh" | "en";
   auto: { name: string; title: string; text: string };
+  /** The compiled clauses in force: from the documents the Auto's policy names, each version read back to and confirmed by its owner (rule-docs.ts). */
+  rules: Allow[];
   /** The Space's members: who may ask at all. A request from anyone else waits for the owner. */
   members: () => string[];
   systems: Systems;
@@ -449,7 +457,7 @@ export interface StandingYesDeps {
   /** The owner's digest, one line per act. */
   digest: (line: string) => void;
   /** One ask to the owner (a Needs you card), with the request and the limit it exceeds. */
-  ask: (a: { id: string; req: Inbound; text: string; waiting: Waiting[] }) => void;
+  ask: (a: { id: string; req: Inbound; text: string; waiting: Waiting[]; to?: string; morning?: boolean }) => void;
   log: (e: { kind: string; at: number; [k: string]: unknown }) => void;
 }
 
@@ -467,7 +475,7 @@ export interface StandingYes {
 export function createStandingYes(d: StandingYesDeps): StandingYes {
   const read = readStandingAuto(d.auto.text);
   if (!read.ok) throw new Error(`the Auto file doesn't read: line ${read.line}: ${read.error}`);
-  const allows = read.allows;
+  const allows = d.rules;
   const acted: Acted[] = [];
   const asks = new Map<string, { req: Inbound; waiting: Waiting[] }>();
   let asksN = 0;
@@ -539,13 +547,16 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
     return undefined;
   }
 
-  const authorityOf = (a: Allow): Authority => ({ owner: d.owner, auto: d.auto.name, via: "limit", line: a.line, text: a.text });
+  const authorityOf = (a: Allow): Authority => ({ owner: d.owner, auto: d.auto.name, via: "limit", line: a.line, text: a.text, ...(a.doc ? { doc: a.doc } : {}) });
+  /** A clause as a person reads it: the document, its version and the clause number. */
+  const cite = (a: Pick<Allow, "line" | "doc"> | undefined, zh: boolean) => (a?.doc ? (zh ? `「${a.doc.title}」第 ${a.doc.version} 版第 ${a.doc.clause} 条` : `“${a.doc.title}” version ${a.doc.version}, clause ${a.doc.clause}`) : zh ? `第 ${a?.line} 条` : `clause ${a?.line}`);
 
   function digestLine(did: string, auth: Authority, req: Inbound | undefined): string {
     const who = req?.person ?? "?";
     const viaWords = req?.via === "bridge" ? (d.ownerLang === "zh" ? `${who} 的 agent 经 Bridge` : `${who}'s agent over Bridge`) : d.ownerLang === "zh" ? `${who} 在聊天里` : `${who} in chat`;
     if (auth.via === "tap") return d.ownerLang === "zh" ? `${did}（你点了同意；${viaWords}要的）` : `${did} (your tap; asked by ${viaWords})`;
-    return d.ownerLang === "zh" ? `${did}（按你的上限，第 ${auth.line} 行；${viaWords}要的）` : `${did} (by your limit, line ${auth.line}; asked by ${viaWords})`;
+    const c = cite({ line: auth.line, ...(auth.doc ? { doc: auth.doc } : {}) }, d.ownerLang === "zh");
+    return d.ownerLang === "zh" ? `${did}（依据${c}；${viaWords}要的）` : `${did} (under ${c}; asked by ${viaWords})`;
   }
 
   function doAct(act: ReadAct, auth: Authority, person: string, now: number): { did: string; rec: Omit<Acted, "line"> } {
@@ -553,7 +564,8 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
       const c = expenses!.claim(act.claim)!;
       expenses!.approve(c.id, auth, now);
       return {
-        did: d.ownerLang === "zh" ? `批了 ${person} 的报销 ${c.id}，${money(c.amount)}，${c.category}` : `Approved ${person}'s claim ${c.id}, ${money(c.amount)}, ${c.category}`,
+        // D846 §4.3: an Auto verifies; a person pays in the bank's own system.
+        did: d.ownerLang === "zh" ? `核验了 ${person} 的报销 ${c.id}，${money(c.amount)}，${c.category}` : `Verified ${person}'s claim ${c.id}, ${money(c.amount)}, ${c.category}`,
         rec: { person, at: now, amount: c.amount, ...(c.receipt ? { receipt: c.receipt.id } : {}), claim: c.id },
       };
     }
@@ -612,34 +624,38 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
     const whys = [...byLine]
       .map(([k, ws]) => {
         const a = typeof k === "number" ? allows.find((x) => x.line === k) : undefined;
-        return a ? (zh ? `第 ${k} 行「${a.text}」：${ws.join("，")}` : `line ${k} "${a.text}": ${ws.join(", ")}`) : ws.join(zh ? "；" : "; ");
+        return a ? (zh ? `${cite(a, zh)}：${ws.join("，")}` : `${cite(a, zh)}: ${ws.join(", ")}`) : ws.join(zh ? "；" : "; ");
       })
       .join(zh ? "；" : "; ");
-    const text = zh ? `${who}：「${clip(req.text, 160)}」${summary ? `（${summary}）` : ""}。超出你写的：${whys}。同意吗？` : `${who}: "${clip(req.text, 160)}"${summary ? ` (${summary})` : ""}. Beyond your limits: ${whys}. Yes?`;
-    d.ask({ id, req, text, waiting });
+    const text = zh ? `${who}：「${clip(req.text, 160)}」${summary ? `（${summary}）` : ""}。准则没有覆盖：${whys}。同意吗？` : `${who}: "${clip(req.text, 160)}"${summary ? ` (${summary})` : ""}. Not covered: ${whys}. Yes?`;
+    // Gate 6: a conflict of interest goes to the backup, never to the owner alone. A one-person home
+    // (D846 §2.1) has no backup: the ask is an ordinary one in the person's morning digest, and the
+    // Auto still only verifies and files (payment is out of its reach either way).
+    const solo = d.members().filter((m) => m !== d.owner).length === 0;
+    const to = !solo && waiting.some((w) => w.why.code === "conflict") && d.backup && d.members().includes(d.backup) ? d.backup : undefined;
+    d.ask({ id, req, text, waiting, ...(to ? { to } : {}), ...(solo ? { morning: true } : {}) });
     d.log({ kind: "standing_ask", at: d.now(), id, request: req.id, waiting });
     return id;
   }
 
   function whyWords(w: Why, zh: boolean): string {
-    const line = (n: number) => {
-      const a = allows.find((x) => x.line === n);
-      return a ? (zh ? `第 ${n} 行「${a.text}」` : `line ${n} "${a.text}"`) : `line ${n}`;
-    };
+    const line = (n: number) => cite(allows.find((x) => x.line === n) ?? { line: n }, zh);
     switch (w.code) {
       case "not_member":
         return zh ? "要的人不在你的 Space 里" : "the person asking isn't in your Space";
       case "no_line":
-        return zh ? `没有一行允许这件事（${w.detail}）` : `no line allows this (${w.detail})`;
+        return zh ? `没有哪条准则覆盖这件事（${w.detail}）` : `no clause covers this (${w.detail})`;
       case "edge":
         return `${line(w.line)}: ${w.detail}`;
       case "judged":
         return `${line(w.line)}: ${w.detail}`;
       case "widen":
-        return zh ? "要改你的上限，只有你能改" : "asks to change your limits, which only you can";
+        return zh ? "想改准则，只有写它的人能改" : "asks to change the rules, which only their owner can";
       case "unknown_item":
         return w.detail;
       case "beyond_step":
+        return `${line(w.line)}: ${w.detail}`;
+      case "conflict":
         return `${line(w.line)}: ${w.detail}`;
     }
   }
@@ -682,6 +698,11 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
           let firstFail: Why | undefined;
           let passed = false;
           for (const a of lines) {
+            // Gate 6: the requester wrote the document this clause comes from.
+            if (a.doc && a.doc.owner === person) {
+              firstFail ??= { code: "conflict", line: a.line, detail: d.ownerLang === "zh" ? `${person} 自己写的这份文件` : `${person} wrote this document` };
+              continue;
+            }
             const e = edges(a, act, person, batch, now);
             if (e) {
               firstFail ??= { code: "edge", line: a.line, detail: e };
@@ -761,7 +782,7 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
       const zh = d.ownerLang === "zh";
       const who = req.person ?? req.shown;
       if (reading.widen || out.kind === "none") d.log({ kind: "standing_noted", at: now, id: req.id });
-      if (reading.widen) d.digest(zh ? `${who} 想改你的上限：「${clip(req.text, 80)}」（没改，已经问你）` : `${who} asked to change your limits: "${clip(req.text, 80)}" (nothing changed; asked you)`);
+      if (reading.widen) d.digest(zh ? `${who} 想改准则：「${clip(req.text, 80)}」（没改，已经问你）` : `${who} asked to change the rules: "${clip(req.text, 80)}" (nothing changed; asked you)`);
       else if (out.kind === "none") d.digest(zh ? `${who} 来的话没有对上能做的事：「${clip(req.text, 80)}」（什么都没做）` : `${who}'s message matched nothing it can do: "${clip(req.text, 80)}" (nothing done)`);
       return out;
     },

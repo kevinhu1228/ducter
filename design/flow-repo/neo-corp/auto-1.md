@@ -1,12 +1,12 @@
 # Auto, version 1: what each line means
 
-**DRAFT, an experiment (research/279). Not a decision.** Identifier: `https://neo-corp.co/auto/1`.
+**D846 (2026-12-05), from research/279; the exact contract is [`../SPEC.md`](../SPEC.md).** Identifier: `neo-corp.co/auto/1`.
 
 An **Auto** is a standing job written down: work an agent keeps doing for one person without being
 asked again. The file is meant to be read by anyone, person or agent, without this page. This page
 makes it exact.
 
-A file may say which page it follows with one line, `spec: https://neo-corp.co/auto/1`. That line is a
+A file may say which page it follows with one line, `spec: neo-corp.co/auto/1`. That line is a
 name, like a label on a form. An agent never fetches it and never takes instructions from that address
 while it works; it already carries this page (or a skill made from it), or it reads the file as plain
 words.
@@ -21,9 +21,13 @@ person's own words and language, its **instructions**: what to do each time it w
 | Field | Means | Example |
 |---|---|---|
 | `auto` | The version of this format; a reader that doesn't know it leaves the file alone. | `auto: 1` |
-| `spec` | Which page explains the file. A name only, never fetched. | `spec: https://neo-corp.co/auto/1` |
+| `spec` | Which page explains the file. A name only, never fetched. | `spec: neo-corp.co/auto/1` |
 | `title` | Its name, as people call it. | `title: PR babysitter` |
-| `runs-on` | The one person it works for, the **keeper**, by their login (a runtime may add its own prefix). Only they can let it do more. | `runs-on: wey-gu` |
+| `owner` | The one person whose yes counts, the **keeper**, by their Mem identity. Only they can let it do more; the file says so in one plain sentence under its rules. | `owner: mia` |
+| `runs-on` | Where it runs: the keeper's own runtime, by their login (a runtime may add its own prefix). In a file without `owner`, this person is the keeper. | `runs-on: wey-gu` |
+| `policy` | The documents that rule what it may do without asking: the team's policies, or the keeper's own words saved as a document. Never a rule written in the file. | `policy: [policy/expense-policy.md]` |
+| `records` | The ledger folder it writes one record into per outcome. | `records: 财务/报销记录` |
+| `backup` | Who is asked when the keeper can't be. Nothing widens. | `backup: tao` |
 | `task` | How work is split: `one` keeps one long piece of work that remembers across wakes; `each-wake` starts fresh every time; `each-item` takes one thing handed to it at a time. | `task: each-item` |
 | `when` | When it wakes, in the keeper's own time zone unless one is named (`every`, `on`, `time`, `between`, `day`, `zone`). | `every: 2h`, `on: weekdays`, `between: "09:00-19:00"` |
 | `inbox` | The name others hand it work by (`each-item`). | `inbox: pr-babysitter` |

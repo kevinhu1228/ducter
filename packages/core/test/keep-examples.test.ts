@@ -1,7 +1,9 @@
-// Experiment (research/277): a correction in the keeper's own words becomes an example on the Auto;
+// D846 §7 (research/277): a correction in the keeper's own words becomes an example on the Auto;
 // a later rule change is replayed against it (dry, a fake judge here) and, if it breaks one, is said
 // before anything applies; keep_anyway applies it. Only the keeper's own message makes one.
 import { afterEach, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { KeepBody, TaskCard } from "@ducter/protocol";
 import { parseKeepSpec, renderKeepSpec, patchSpecText } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
@@ -25,15 +27,9 @@ const fakeJudge: ExampleJudge = async (w) => {
 };
 
 function boot(dir: string) {
-  // The experiment's tools are listed only with this on, read once at registration.
-  process.env.DUCTER_EXP_EXAMPLES = "1";
-  const core = (() => {
-    try {
-      return startCore({ dataDir: dir, port: 0, batchMs: 5, keeps: { endAsk: async () => ({}), rulesAsk: async () => ({}), exampleJudge: fakeJudge }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
-    } finally {
-      delete process.env.DUCTER_EXP_EXAMPLES;
-    }
-  })();
+  // D846: examples are listed only with Settings' autos.examples on (read once at start).
+  writeFileSync(join(dir, "settings.json"), JSON.stringify({ autos: { examples: true } }));
+  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, keeps: { endAsk: async () => ({}), rulesAsk: async () => ({}), exampleJudge: fakeJudge }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
   core.setPartner({ onTrigger: () => {} });
   let n = 0;
   core.setRunner({

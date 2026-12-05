@@ -2573,8 +2573,6 @@ const kindWord = { same: "task in rounds", fresh: "routine", perItem: "helper" }
  * receipt card): "我的循环任务都怎么样了" (keep_list), and "把 review 改成每小时" / "先停一下" /
  * "降到 1800 再告诉我" / "别看了" (keep_change). They replace routine_list and routine_change (D427).
  */
-/** Experiment (research/277): the examples tools are listed only when this is on (read at registration). */
-export const examplesOn = () => process.env.DUCTER_EXP_EXAMPLES === "1";
 
 export function registerKeepTools(
   mcp: import("@ducter/protocol/src/internal.ts").McpHub,
@@ -2588,11 +2586,14 @@ export function registerKeepTools(
     nameOf?: (keepPersona: string | undefined) => string;
     /** D837: the quiet rules that take what one teammate in one chat app hands this Auto (its page line, removable there). */
     takesFrom?: { list(keepId: string): import("@ducter/protocol").TeamHandRule[]; add(keepId: string, chat: string, who: string): { id: string } | { error: string }; remove(keepId: string, id: string): boolean };
-    /** Experiment (research/277): the person's own latest messages (an example's words must be one of them). */
+    /** D846 §7 (research/277): the person's own latest messages (an example's words must be one of them). */
     userTexts?: () => string[];
+    /** D846: Settings' `autos.examples` (off by default), read once here: keep_example and keep_anyway are listed only when it is on. */
+    examples?: boolean;
   } = {},
 ) {
   const owns = o.isOf ?? ((p, want) => p === want);
+  const examplesOn = () => o.examples === true;
   const ownerName = o.nameOf ?? ((p) => p || persona());
   // D533: a computer the partner names (its [devices] name) as the id an edit on the page sends.
   const devices = (name: string) => (name === "auto" ? "auto" : (deviceId(name) ?? name));
@@ -2756,8 +2757,8 @@ export function registerKeepTools(
       return { ok: true, life: r.keep.life, ...(s?.nextAt ? { nextAt: s.nextAt } : {}), ...(r.edits.length ? { changed: r.edits } : {}), say: keeps.say(k.keepId) };
     },
   );
-  // Experiment (research/277): a correction in the keeper's own words becomes an example on the Auto.
-  // Listed only with DUCTER_EXP_EXAMPLES=1: an experiment costs no turn of anyone else's partner.
+  // D846 §7 (research/277): a correction in the keeper's own words becomes an example on the Auto.
+  // Listed only with Settings' autos.examples on (off by default): it costs no turn of anyone else's partner.
   if (examplesOn()) mcp.register(
     "partner",
     "keep_example",

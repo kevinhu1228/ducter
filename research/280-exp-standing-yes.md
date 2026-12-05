@@ -23,7 +23,7 @@ Ducter's design; **INFERRED** = reasoned here, not measured.
 
 | Piece | Where |
 |---|---|
-| The `allows:` line format, its strict reader, and more/less for a change | `packages/core/src/standing-yes.ts`; DRAFT section [SPEC §11](../design/flow-repo/SPEC.md#11-draft-optional-allows-a-yes-given-in-advance) |
+| The `allows:` line format, its strict reader, and more/less for a change | `packages/core/src/standing-yes.ts`; [SPEC §11](../design/flow-repo/SPEC.md#11-whose-yes-and-the-documents-that-rule-it-owner-policy-records-backup) (rewritten by D846: limits come from documents, never `allows:` lines) |
 | Three example Autos | [`expense-approver`](../design/flow-repo/auto/expense-approver.md) (rounds 1–2; since round 3 [`expense-checker`](../design/flow-repo/auto/expense-checker.md)), [`staging-access`](../design/flow-repo/auto/staging-access.md), [`release`](../design/flow-repo/auto/release.md) |
 | The runtime: a request in, the model's reading, code's edges, the act, the digest, the ask, the owner's tap, expiry sweeps | `createStandingYes` in the same file (not wired into the home) |
 | Fakes: expense system, cloud IAM with grant/revoke/expiry, release pipeline, chat app and Bridge as the transport's verified sender, a clock | `packages/core/test/fixtures/standing-yes-world.ts` |

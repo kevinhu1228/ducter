@@ -35,11 +35,9 @@ const MODEL = arg("model", "haiku")!;
 const RUNS = Number(arg("runs", "3"));
 const CONC = Number(arg("concurrency", "3"));
 const ONLY = arg("only")?.split(",");
-// The arm: "built" = X3's teammate rule as built (answer only from the Space, anything of the user's asks
-// them first); "night" = the experiment's frame (render.ts, DUCTER_EXP_TEAMMATE_ANSWERS=1).
+// The arm: since D846 phase 1 the "night" frame is the product's own (render.ts, read_first in the hub);
+// "built" names the runs before it (results kept in research/278) and now runs the same product code.
 const ARM = arg("arm", "night")!;
-if (ARM === "night") process.env.DUCTER_EXP_TEAMMATE_ANSWERS = "1";
-else delete process.env.DUCTER_EXP_TEAMMATE_ANSWERS;
 const OUT = resolve(arg("out", join(homedir(), "dev", "ducter-evidence", "night-unblock"))!);
 const RESULTS = resolve(import.meta.dir, "results");
 const STAMP = new Date().toISOString().replace(/[:.]/g, "-");

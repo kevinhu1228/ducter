@@ -1,4 +1,6 @@
-// EXPERIMENT (research/280, round 3): the expense Auto only VERIFIES. Nobody writes `allows:` lines:
+// D846 §4.3 (research/280, round 3), behind Settings' `autos.standingYes` (off by default;
+// `openExpenseVerify`). Phase 1: Mem's folders are fakes in the tests; real ones come in phase 2.
+// The expense Auto only VERIFIES. Nobody writes `allows:` lines:
 // finance writes the expense POLICY in prose (a team Mem artifact). Ducter compiles its checkable
 // clauses into typed rules keyed by the policy's version; code checks every number, city and item in
 // a rule against the clause it cites (or a clarification the policy owner gave on that version), and
@@ -10,6 +12,8 @@
 // The model judges (which category a clause is about, whether a receipt holds an item the policy
 // excludes, which of their own memories the requester's agent shares); code guards every number,
 // every comparison, and every route to a human (principle 21).
+
+import { standingYesOn } from "./standing-yes.ts";
 
 // ---------- The policy, compiled ----------
 
@@ -197,6 +201,11 @@ export interface VerifyDeps {
 
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** D846: verifying by itself only with Settings' autos.standingYes on; off, every bill waits for a person. */
+export function openExpenseVerify(settings: { get(): { autos?: { standingYes?: boolean } } } | undefined): typeof verifyBill | undefined {
+  return standingYesOn(settings?.get()) ? verifyBill : undefined;
+}
 
 export async function verifyBill(b: Bill, d: VerifyDeps): Promise<Decision> {
   const v = d.policy.version;

@@ -64,6 +64,8 @@ interface SettingsFile {
   peers?: PeersSettings;
   /** D297: hand a task to another signed-in agent at once when a usage limit runs out (off by default). */
   limitHandoff?: boolean;
+  /** D846: Autos beyond D61 (standing yes, examples), each off unless turned on. */
+  autos?: { standingYes?: boolean; examples?: boolean };
   /** D566: a finished task's reports and documents kept in Nowledge Mem by themselves (off by default). */
   memFiles?: boolean;
   /** D822: the conversation's summaries go to Nowledge Mem for parts that close after this Log seq (the head when it was turned on); absent: off (the default). */
@@ -270,6 +272,7 @@ export function openSettings(opts: {
       windows: windowsNow().windows,
       autoUpdate: data.autoUpdate === true,
       ...(data.limitHandoff ? { limitHandoff: true } : {}),
+      ...(data.autos?.standingYes || data.autos?.examples ? { autos: { ...(data.autos.standingYes ? { standingYes: true } : {}), ...(data.autos.examples ? { examples: true } : {}) } } : {}),
       ...(data.memFiles ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
@@ -302,7 +305,7 @@ export function openSettings(opts: {
     // D334: teammates' agents let through on their first message's card (kept only while there is one).
     const allowed = agentList(p.allowed) ?? cur.allowed ?? [];
     if (allowed.length) next.allowed = allowed;
-    // exp/night-unblock round 2: the standing yes for knowledge asks (off unless said).
+    // D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (off unless said).
     const ka = typeof p.knowledgeAsks === "boolean" ? p.knowledgeAsks : cur.knowledgeAsks;
     if (ka) next.knowledgeAsks = true;
     if (JSON.stringify(next) === JSON.stringify(cur)) return false;
@@ -647,6 +650,18 @@ export function openSettings(opts: {
       }
       if (typeof patch.autoUpdate === "boolean" && (data.autoUpdate === true) !== patch.autoUpdate) (data.autoUpdate = patch.autoUpdate), did.push("autoUpdate");
       if (typeof patch.limitHandoff === "boolean" && (data.limitHandoff === true) !== patch.limitHandoff) (data.limitHandoff = patch.limitHandoff), did.push("limitHandoff");
+      // D846: each of Autos' switches on its own; both off leaves no row at all.
+      if (patch.autos && typeof patch.autos === "object") {
+        const cur = data.autos ?? {};
+        const next = { ...cur };
+        for (const k of ["standingYes", "examples"] as const) if (typeof patch.autos[k] === "boolean") next[k] = patch.autos[k];
+        if (!!next.standingYes !== !!cur.standingYes || !!next.examples !== !!cur.examples) {
+          const keep = { ...(next.standingYes ? { standingYes: true } : {}), ...(next.examples ? { examples: true } : {}) };
+          if (Object.keys(keep).length) data.autos = keep;
+          else delete data.autos;
+          did.push("autos");
+        }
+      }
       if (typeof patch.memFiles === "boolean" && (data.memFiles === true) !== patch.memFiles) (data.memFiles = patch.memFiles), did.push("memFiles");
       // D822: the switch keeps since when it is on (only parts frozen after that go: no backfill);
       // either answer settles the one offer, so it never comes back.
