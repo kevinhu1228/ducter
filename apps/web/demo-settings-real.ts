@@ -307,10 +307,22 @@ const feed = [
   { id: "ab9", name: "Noah Williams", addresses: ["noah@example.com"] },
   { id: "ab10", name: "Priya Shah", addresses: ["priya@example.in"] },
 ];
-writeFileSync(join(dataDir, "contacts-mac.json"), JSON.stringify({ at: new Date().toISOString(), contacts: feed }));
-await core.contacts?.refresh();
-core.notes?.setRoots([notesRoot, vault]);
-core.folders?.setRoots([papersRoot]);
+// DEMO_LIBRARY=empty: none of the three set up yet; DEMO_LIBRARY=missing: the allowed papers folder
+// and a notes folder gone from the disk (the rows' 找不到了 / missing state).
+const library = process.env.DEMO_LIBRARY ?? "";
+if (library !== "empty") {
+  writeFileSync(join(dataDir, "contacts-mac.json"), JSON.stringify({ at: new Date().toISOString(), contacts: feed }));
+  await core.contacts?.refresh();
+  core.notes?.setRoots([notesRoot, vault]);
+  core.folders?.setRoots([papersRoot]);
+  if (library === "missing") {
+    const gone = join(home, zh ? "旧电脑上的合同" : "Contracts from the old laptop");
+    core.notes?.setRoots([notesRoot, vault, join(home, zh ? "旧笔记" : "Old notes")]);
+    core.folders?.setRoots([papersRoot, gone]);
+  }
+}
+// DEMO_NIGHTASKS=1: D846's night asks to colleagues' partners switched on.
+if (process.env.DEMO_NIGHTASKS === "1") core.settings.set({ peers: { reach: "own", trusted: [], muted: [], knowledgeAsks: true } } as never);
 
 // Passwords & cards at a traveller's count.
 const S = core.autofill.store;
