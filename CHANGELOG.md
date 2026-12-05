@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.183 - 2026-12-06
+
+<!-- whats-new
+zh: 手机上的设置更整齐：长地址不再压住开关，文字对齐
+zh: 这台电脑多了「语言和对话」，和 Mac 上一样
+en: Tidier Settings on a phone: long addresses wrap, text lines up
+en: This computer gains Language and talk, the same as on the Mac
+-->
+
+**Settings**
+- Accounts on a narrow phone: a long address wraps inside its row instead of pushing its arrow over the switch; every card's lines start on one edge.
+- To-do sources: the count of what's undone sits under its source's name.
+- This computer on the web has a Language and talk card; Light and dark and Open tasks sit under Look, as on the Mac.
+- Slack's bound channels: Unbind is quiet, like Disconnect Slack. A short quote stays whole on the Mac.
+
 ## 0.1.182 - 2026-12-06
 
 <!-- whats-new
