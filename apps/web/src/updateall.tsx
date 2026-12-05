@@ -9,7 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { isSlow, keepWaiting, updatingWords } from "./agent-progress.ts";
 import { Btn, Toggle } from "./controls.tsx";
-import { harnessName } from "./format.ts";
+import { harnessName, keepClauses } from "./format.ts";
 import { CopyLine } from "./lend.tsx";
 import { nativeInfo } from "./native.ts";
 import { installerLines } from "./update-lines.ts";
@@ -200,6 +200,9 @@ function Row({ i, words, onWait, marker = true }: { i: UpdateAllItem; words?: bo
   );
 }
 
+/** A few names as a sentence says them (MacBook Pro 和 MacBook Air), as settings-home's andList. */
+const sayNames = (xs: string[]) => (xs.length < 2 ? xs.join("") : t("chats.and", xs.slice(0, -1).join(t("acct.sep")), xs[xs.length - 1]));
+
 /** What the apps do themselves at the end: the phone page reloads, the Android app checks. */
 function clientLine(v: UpdateAllView): string {
   const items = v.plan?.items ?? v.offer;
@@ -246,22 +249,24 @@ export function UpdateAllCard() {
         {/* Settings pass 3: the one 更新 comes after what it updates and in which order (it stood
             above them: a button before its object), and before what it can't reach, which is the
             person's own step. As the Mac's About hero. */}
+        {/* D-PENDING-S6: what the page does at the end of this 更新 is said with it, before the line
+            to run elsewhere (after that line it read as what running the line does). */}
+        {foot && <div class="ua-note quiet">{foot}</div>}
         <div class="ua-act go">
           <Btn kind="primary" grow label={t(n === 1 ? "upall.button.one" : "upall.button")} onClick={() => A.startUpdateAll()} />
         </div>
         {/* A Mac the block below names isn't said twice: its line to run says it (said once). */}
-        {notNowNotes(v.notNow.filter((x) => !(x.why === "app_old" && installers.some((g) => g.names.includes(x.deviceName))))).map((line) => (
+        {notNowNotes(v.notNow.filter((x) => x.why === "offline" || !installers.some((g) => g.names.includes(x.deviceName) && (x.why === "app_old" || !!g.why)))).map((line) => (
           <div class="ua-note quiet" key={line}>
             {line}
           </div>
         ))}
         {installers.map((g) => (
           <div class="ua-install" key={g.line}>
-            <div class="ua-note quiet">{t(g.names.length === 1 ? "upall.run.one" : "upall.run.many", g.names.join(t("acct.sep")))}</div>
+            <div class="ua-note quiet">{g.why ? keepClauses(t(g.why, sayNames(g.names))) : t(g.names.length === 1 ? "upall.run.one" : "upall.run.many", g.names.join(t("acct.sep")))}</div>
             <CopyLine text={g.line} kind="line" />
           </div>
         ))}
-        {foot && <div class="ua-note quiet">{foot}</div>}
       </section>
     );
   }

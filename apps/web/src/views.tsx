@@ -4537,6 +4537,9 @@ function SettingsRail({ page, go, close }: { page: SettingsPage; go: (p: Setting
   const homeArt = home ? deviceArt(home).replace(/^app\/art\//, "").replace(/\.webp$/, "") : HOME_SECTION.art;
   const rows = [{ ...HOME_SECTION, art: homeArt }, ...SECTIONS.filter((x) => x.page !== "peers" || peersPageShown())];
   const at = Math.max(0, rows.findIndex((x) => (x.page || "") === (page || "")));
+  // D-PENDING-S6: while Find a setting's rows stand in the pane, 概览 isn't lit (the pane isn't it);
+  // a tap on 概览 puts the words away and shows it, as any other tab shows its pane.
+  const finding = !page && !!SF.q.trim();
   const badge = (p: string) => (p === "memory" ? memWaiting() : p === "devices" ? updatesWaiting() : "");
   return (
     <aside class="settings-rail" aria-label={t("nav.settings")}>
@@ -4552,9 +4555,9 @@ function SettingsRail({ page, go, close }: { page: SettingsPage; go: (p: Setting
       </div>
       <div class="sr-tabs">
         {/* The chosen tab's knob slides to it on Across's spring, as the Mac's rail knob (D296). */}
-        <span class="sr-knob" style={{ transform: `translateY(${at * 64}px)` }} aria-hidden="true" />
+        <span class={`sr-knob${finding ? " off" : ""}`} style={{ transform: `translateY(${at * 64}px)` }} aria-hidden="true" />
         {rows.map((x) => (
-          <RailTab key={x.page || "home"} art={<SectionArt art={x.art} size={40} />} label={t(x.page === "peers" ? "settings.short.peers" : x.title)} on={(x.page || "") === (page || "")} badge={badge(x.page)} onClick={() => go(x.page)} />
+          <RailTab key={x.page || "home"} art={<SectionArt art={x.art} size={40} />} label={t(x.page === "peers" ? "settings.short.peers" : x.title)} on={!finding && (x.page || "") === (page || "")} badge={badge(x.page)} onClick={() => (finding && !x.page ? ((SF.q = ""), A.changed()) : go(x.page))} />
         ))}
       </div>
       <div class="sr-version">Ducter {DUCTER_VERSION}</div>

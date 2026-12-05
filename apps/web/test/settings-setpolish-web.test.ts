@@ -199,7 +199,9 @@ describe("Updates are said once (Batch C)", () => {
       dv({ id: "m2", name: "MacBook Air", update: { ...at, how: "app" } }),
       dv({ id: "h", name: "Hetzner Server", update: { ...at, how: "self" } }),
     ]);
-    expect(groups).toEqual([{ line: "curl -fsSL https://ducter.ai/install.sh | sh", names: ["MacBook Pro M3", "MacBook Air"] }]);
+    // D-PENDING-S6: the block says why once for both (the same reason), in place of 在…上各运行一次.
+    expect(groups).toEqual([{ line: "curl -fsSL https://ducter.ai/install.sh | sh", names: ["MacBook Pro M3", "MacBook Air"], why: "devup.how.app.many" }]);
+    expect(installerLines([dv({ id: "m1", name: "MacBook Air", update: { ...at, how: "app" } })])[0]?.why).toBe("devup.how.app.one");
     // The offer card renders them once each, on the shared code-block control.
     const body = src("updateall.tsx");
     expect(body).toContain("installerLines(");

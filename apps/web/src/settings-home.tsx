@@ -171,8 +171,9 @@ export function paneSay(page: SettingsPage): string {
       return watched ? t("say.accounts", watched) : t("say.accounts.ask", total);
     }
     case "devices":
-      // The web is always a window on the home.
-      return homeName() ? t("say.run.remote", homeName()) : "";
+      // The web is always a window on the home. D-PENDING-S6: "always on" only when it is (a server,
+      // or a computer that says so); a laptop home sleeps, and the sentence never claims otherwise.
+      return homeName() ? t(homeAlwaysOn() ? "say.run.remote" : "say.run.remote.plain", homeName()) : "";
     case "memory": {
       if (!A.settings) return "";
       // D552: Mem down or signed out is said by its need alone, never 「我都记在 Nowledge Mem 里」.
@@ -263,11 +264,17 @@ export function homeLead(needs: SetNeed[]): string {
   return t("home.lead.ok");
 }
 
-function homeLives(): string {
+/** The home is known to stay on: a server, or a computer that says it is always on (D-PENDING-S6:
+ *  never claimed for a home whose kind isn't known yet). */
+function homeAlwaysOn(): boolean {
   const h = A.devices?.find((d) => d.home);
+  return !!h && (!!h.alwaysOn || h.kind === "server");
+}
+
+function homeLives(): string {
   const name = homeName();
   if (!name) return "";
-  return h && !(h.alwaysOn || h.kind === "server") ? name : t("home.lives.on", name);
+  return homeAlwaysOn() ? t("home.lives.on", name) : name;
 }
 
 /** D568: what the partner you are talking with thinks with: its own agent when it has one, else the default's. */

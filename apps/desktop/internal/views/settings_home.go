@@ -174,7 +174,11 @@ func (a *App) paneSay(tab, lede string) string {
 		return a.L.T("say.accounts", watched)
 	case TabRun:
 		if home := a.homeElsewhere(); home != "" {
-			return a.L.T("say.run.remote", home)
+			// D-PENDING-S6: "always on" only when it is; a laptop home elsewhere sleeps.
+			if a.homeAlwaysOn() {
+				return a.L.T("say.run.remote", home)
+			}
+			return a.L.T("say.run.remote.plain", home)
 		}
 		return a.L.T("say.run.mac")
 	case TabMemory:
@@ -555,7 +559,17 @@ func (a *App) homePanel(c *ui.Context) {
 			ui.Column(c.Key("lines")).Gap(t.S2 + 2).Children(func() {
 				if len(needs) > 0 {
 					ui.Row(c.Key("needs")).Gap(t.S3).AlignItems(ui.Start).Children(func() {
-						uiText(c.Key("label"), a.L.T("lane.needs_you")).FontSize(t.SM).FontWeight(700).TextColor(t.NeedsYou.Ink).Width(labelW).Shrink(0).SingleLine().Padding(4, 0, 0, 0)
+						// D-PENDING-S6: the label stands on the first need's line: that line is centred on its
+						// button (ControlSM tall), so the label is too (it sat 7pt above the words).
+						first := needs[0]
+						asked := first.dv != nil && a.devState().card.memAsk == "need:"+first.dv.ID+":"+first.h.Harness
+						lb := ui.Row(c.Key("label-box")).Width(labelW).Shrink(0).AlignItems(ui.Center)
+						if !asked {
+							lb.Height(t.ControlSM)
+						}
+						lb.Children(func() {
+							uiText(c.Key("label"), a.L.T("lane.needs_you")).FontSize(t.SM).FontWeight(700).TextColor(t.NeedsYou.Ink).SingleLine().Padding(padIf(asked, 4), 0, 0, 0)
+						})
 						ui.Column(c.Key("body")).Gap(t.S2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 							for _, n := range needs {
 								n := n
@@ -606,9 +620,20 @@ func (a *App) homePanel(c *ui.Context) {
 	})
 }
 
+// padIf is v when on, else 0 (a padding kept only in one state).
+func padIf(on bool, v float32) float32 {
+	if on {
+		return v
+	}
+	return 0
+}
+
 // homeLives is where the partner lives, as it would say it.
 func (a *App) homeLives() string {
 	if home := a.homeElsewhere(); home != "" {
+		if !a.homeAlwaysOn() {
+			return home
+		}
 		return a.L.T("home.lives.on", home)
 	}
 	if h := a.homeDevice(); h != nil && !(a.onThisMac() && (h.Kind == "laptop" || h.Kind == "mini")) {
@@ -618,6 +643,13 @@ func (a *App) homeLives() string {
 		return h.Name
 	}
 	return a.L.T("home.lives.mac")
+}
+
+// homeAlwaysOn: the home is known to stay on (a server, or a computer that says it is always on).
+// D-PENDING-S6: never claimed for a laptop home, nor one whose kind isn't known yet.
+func (a *App) homeAlwaysOn() bool {
+	h := a.homeDevice()
+	return h != nil && (h.AlwaysOn || h.Kind == "server")
 }
 
 // homeElsewhere is the name of the home this window talks to when it isn't this Mac (D469 round
