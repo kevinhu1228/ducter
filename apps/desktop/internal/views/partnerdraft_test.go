@@ -157,7 +157,7 @@ func TestPartnerDraftCard(t *testing.T) {
 	}
 }
 
-// TestPartnerDraftRedraw (D852): a redraw of a partner the person already
+// TestPartnerDraftRedraw (D858): a redraw of a partner the person already
 // has. Its own question and Wear it, no cap line even in a full home, and
 // wearing it changes that partner's look without a conversation of its own
 // opening (a partner is not added).
@@ -174,8 +174,8 @@ func TestPartnerDraftRedraw(t *testing.T) {
 		GoLabel: app.L.T("pdraft.redraw.go"), HoldLabel: app.L.T("pdraft.hold"), DefaultOption: "hold",
 		PartnerDraft: &protocol.PartnerDraftAsk{
 			TaskID: "t_draw", Name: name, Look: "sky", Figure: pdraftFig,
-			About: appWords(lang, "研究资料、读论文、整理笔记", "Research, papers and notes"),
-			Style: appWords(lang, "安静，条理清楚，先说结论", "Quiet and orderly; it leads with the answer."),
+			About:  appWords(lang, "研究资料、读论文、整理笔记", "Research, papers and notes"),
+			Style:  appWords(lang, "安静，条理清楚，先说结论", "Quiet and orderly; it leads with the answer."),
 			Target: &protocol.PartnerDraftTarget{ID: "p2", Name: name},
 		},
 	}))
