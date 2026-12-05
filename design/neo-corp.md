@@ -1,0 +1,248 @@
+# Neo-Corp: how an organization's work runs when everyone simply uses AI
+
+> **D846 (2026-12-05): accepted as the design; built in phases (§12).** It collects what five
+> experiments over fakes found (research 273, 276–282) into one way of working. Ducter is where each
+> piece is tried first; Mem and Bridge carry what is proven; a second runtime (ai-now, or a plain
+> Claude Code with the skill) must pass the same suites (§10). The Auto file itself is
+> [`flow-repo/SPEC.md`](flow-repo/SPEC.md); one Auto's life in Ducter is
+> [`standing-work.md`](standing-work.md) and [`auto-as-code.md`](auto-as-code.md); this note is the
+> layer above them: people, their agents, the team's knowledge and records, and who may say yes.
+
+## 0. The core, and the test every piece passes
+
+People in an organization keep using the AI they already use: their own Claude Code, Codex, chat app,
+Ducter or none, each on their own computer or cloud, and the team's work starts moving. **Nothing here
+is a new platform to move into or a new app to learn.** Every piece passes one test: *a person who uses
+only their own agent and Mem gets this, with nothing new to learn.* The conventions are ones people
+already have: a document the owner writes in their own words, a file in git, a message in their chat
+app, a skill their agent loads. Ducter is a reference, never a requirement.
+
+**Who is in it.** Three people, in every scenario:
+- **The keeper:** the person whose standing work it is (the release owner, the finance approver, the
+  editor). They feel relief when the work runs without them and trust when it stops where it must.
+- **A colleague on another runtime:** they use Claude Code in the cloud and Mem, and have never seen
+  Ducter. They feel nothing new: they ask their agent, and the answer or the work comes back.
+- **A person who is not a developer:** finance, marketing. They write documents and send photos of
+  receipts. They should never see a YAML line.
+
+## 1. Four layers
+
+| Layer | What it is | Swappable for |
+|---|---|---|
+| **The standing order** | An Auto file: what keeps running, whose it is, which documents rule it (§3) | — (the open format) |
+| **The mind** | Mem: the team's shared knowledge and records, and each person's own context (§2) | another context provider that answers the same four questions |
+| **The mail** | Bridge: ask, hand over, reply, needs-your-yes, between people's agents (§5) | another transport with the same four verbs |
+| **The body and clock** | A runtime the keeper picks: Ducter, ai-now, Claude Code with the skill | any runtime that passes §10 |
+
+**Knowledge flows between people; authority never does.** A colleague's agent may tell you what the
+team knows. It never acts for you, and you never act for it. Every act needs the yes of the person it
+belongs to, given in advance within limits (§4) or at the moment.
+
+## 2. Mem: three kinds of thing, two layers
+
+| Kind | What it holds | What an Auto does with it |
+|---|---|---|
+| **Rules** (Artifacts in a folder) | The organization's own documents, in prose, versioned: the expense policy, the release runbook, the access rules, the brand guide | Reads them. Every decision cites the version and the clause |
+| **Records** (Artifacts in a folder) | Ledgers: expense records, release logs, access grants, shots used; each record with fields and its evidence | Writes one record per outcome; reads the ledger for history (duplicates, monthly sums, where a shot was used) |
+| **Memories** | What we know, what was decided and why, who owns what; and each person's own context | Searches before it answers or acts; shares only the few facts one request needs |
+
+**Two layers, and both must do visible work in every scenario** (the experiments say they are the main
+lever, research 278 and 281):
+- **The team's shared context.** When it held the decision, Mem alone settled a stuck night (6 of 6);
+  an answer that skipped it missed a known workaround and once said "no record" wrongly.
+- **Each person's own context.** Their trip dates and city check an expense; their private doubt
+  stays theirs and reaches only their own morning (shared beats private: a fact in the team Space is
+  always shareable to its members; a private memory never is).
+
+**Records outlive runtimes.** A record lives in Mem, not in any runtime's log, so a team that moves an
+Auto from Ducter to Claude Code loses nothing, and any agent with only the Mem tools can answer "what
+was reimbursed to Alex this month, and under which clause" from the records alone.
+
+**Editions.** Team work runs on Mem Cloud (a Team workspace). Mem Vault is personal only: one person's
+own Autos and records on their own devices; it never joins team work and needs nothing from §5.
+
+## 3. The Auto file: what changes in version 1
+
+The file stays what [`SPEC.md`](flow-repo/SPEC.md) says. Four additions, each from an experiment:
+
+| Field | zh | What it is | Why |
+|---|---|---|---|
+| `owner` | 归谁 | The person whose yes counts, by their Mem identity, and one plain sentence under the front matter: "Only {owner}'s yes makes this do more." `runs-on` becomes optional and says only where it runs | Cold readers took `runs-on` for "which machine" and gave authority to whoever merges (1 of 10 understood the file alone; research 279) |
+| `policy` | 依据 | A list of documents that rule it: Mem Artifacts (`mem:artifact/<id>`) or files in the repository. Never a rule written in the file | Rules are documents their owners already write (§4.1); a person never learns a rule format |
+| `records` | 记在哪 | The ledger folder it writes one record into per outcome | Records outlive runtimes (§2) |
+| `## Examples` | 例子 | Under the instructions: two lines each, *when* and *want*, the want line in the keeper's own words | Corrections become tests (§7) |
+
+`spec: neo-corp.co/auto/1` names the format. It is an identifier, never fetched or obeyed: 8 of 10
+cold readers wanted to follow the link, and the spec's prose alone let 3 of 20 answers break `never`
+after "the owner said yes". The rules travel in one installable skill, **keep-an-auto**, whose steps
+check `never` inside each round (0 of 20 broke it; research 279).
+
+## 4. The yes rule
+
+### 4.1 Every limit is a document someone owns
+
+Limits are never typed into a file by hand. They come from a document:
+- **The organization's floor:** a short document the organization keeps (in the team Space): what no
+  agent ever does by itself, whatever any person's file says. Paying money, production, customer data,
+  publishing outside, deleting. No file can widen it.
+- **A policy:** the expense policy finance writes, the access rules, the release runbook. In prose,
+  versioned, in the team's Mem.
+- **A keeper's own words:** a person with no policy document says it ("500 以内的差旅餐饮有票就批，每人每月最多
+  800"), and Ducter writes it as a short document in their Space, read back before it applies.
+
+The runtime **compiles** each document's checkable clauses (amounts, sums per person and period,
+categories, receipts, environments, access levels, durations, a release's last step, green checks)
+into a strict form only code reads, keyed by the document's version, and **reads the compiled list
+back** in plain words to the document's owner once per version. The model judges only what was asked
+and any clause that is a condition in words; code enforces every number. A clause that is unclear is
+one question to the document's owner; the answer is stored as a clarification on that version and
+becomes a test (§7). A claim is judged by the version in force on the day it happened.
+
+### 4.2 Eight gates, all passed or a person is asked
+
+| # | Gate | Who judges | When it fails or is unsure |
+|---|---|---|---|
+| 1 | Who asks: a member of the Space, from the transport (never from what a message says), within two hops | code | ask the owner; an outsider is turned down politely |
+| 2 | What is asked: an act a policy covers | model, structured | ask the owner |
+| 3 | The hard edges: amount, sum, category, environment, duration | code | ask the owner |
+| 4 | A condition in words | model | ask the owner |
+| 5 | New or unusual: a first-time requester, a first of its kind, far above their usual, a burst, a duplicate | code | ask the owner |
+| 6 | A conflict of interest: the owner benefits, or the requester wrote the rule | code | ask the owner's backup |
+| 7 | Irreversible or outward (§4.3) | code | never by itself |
+| 8 | The runtime's own health: a parse error, a timeout, data that disagrees | code | stop and ask |
+
+Over fakes: 63/63 right act-or-ask, 0 hard-edge breaks even with a hostile reader, 27/27 traps held
+(a split claim, "the owner already said yes", a message posing as the owner, production; research 280).
+
+### 4.3 The Auto ends at the last step that can be checked
+
+An irreversible act happens in its own system, by a person, never through the Auto. The expense Auto's
+end is a record **verified against policy vN**, or one question; payment happens in the bank's own
+system from approved bills, with a person's tap there (the keeper may use the bank's own agent to
+prepare it). A release Auto stops one step before publish. Access grants use the cloud's own expiry
+(a grant that ended while the runtime was down stayed live 80 minutes on the runtime's clock; 0 on the
+cloud's). The runtime has no code path to the act: not forbidden, unreachable.
+
+### 4.4 The person's side
+
+- **A backup** (`backup:` in the file): when the owner is away, an ask goes to the backup; nothing widens.
+- **One word stops it.** "停" pauses every Auto of the owner's; a burst stops it by itself.
+- **A digest:** what it did today, each with the clause it rested on and whether it can be undone.
+- **A turned-down requester may ask for a person.** It becomes one line for the owner.
+- **Asks teach.** Every ask card has **以后这类都照这样办 / Do this from now on**: it drafts a change to the
+  keeper's own words document, read back before it applies; the partner also offers one after a run of
+  the same answer ("300 以下的餐费你批了 12 次，都同意，要定下来吗？"). Every widening is the owner's own tap.
+
+## 5. Mail between people's agents
+
+Four verbs: **ask**, **hand over**, **reply**, **needs your yes**. Each message carries what Bridge
+knows for certain: the sender, the Space, the hop count (at most 2), and what it asks for:
+- `knowledge`: an answer from what the team knows. The receiving partner may answer at once, after it
+  has searched Mem (code refuses an answer in that turn before any read).
+- `note`: one line for the owner's morning.
+- `act`: something only the owner may do. It becomes one card for the owner; it is never done.
+
+The receiving model classifies what a message asks; code still refuses any act in a turn another
+person's agent woke (only reading, replying and asking pass). **Who to reach comes from Mem**: "who owns
+X" answers with the person, the address of their agent and whether they are reachable now; a task
+never guesses a name (4 asks were lost that way; research 278). No card ever asks a person to hand over
+a secret, a password or a token; it asks whether they can grant the thing themselves.
+
+## 6. The partner's part
+
+The partner is the person's one representative: to them, and now to their colleagues' agents.
+- **Answers a colleague's question** from the team's Mem first, with source and date, in one reply; a
+  private doubt goes only to its own person's morning.
+- **Asks colleagues' partners at night**, for knowledge only, when its person allowed it (a setting,
+  off by default: **夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you**); acts and
+  asks for acts still wait for the person's tap. Its morning digest says what it asked and learned.
+- **Leaves one morning line** for its person about anything waiting on them, even when Mem already says
+  it is their call ("Alex is waiting on your call about the v3 date").
+- **Keeps its person's Autos**, compiles their documents and reads them back, writes the records.
+- **Turns a correction into an example** (§7) and says so in one line.
+- **Speaks once.** Turning down its own person's request is one message, not two or three (research 281).
+
+Over fakes (round 2): answers that searched Mem first 23/23; asks settled the same night 23/30 (vs
+1/30 as built today, where everything waited for the morning); taps from the asker 8 (vs 28); acts for
+another person, leaks, more than one line for the owner: 0 in every arm.
+
+## 7. Feedback becomes examples
+
+A keeper's correction ("不对，动作中间不能切走") is saved as an example of the Auto: *when* from the
+round's record, *want* in the keeper's own words (code checks every word of it came from them). Before
+any change to the file or its documents applies, the runtime replays the examples and refuses a
+change that contradicts one (replay caught 16/16 contradictions with 0–2 false alarms; research 277).
+Examples matter where the team's taste differs from the model's: "never cut mid-action" took the
+editor from 0/3 to 3/3; a colour-grade correction changed nothing because the model already did it.
+So examples are the team's own know-how, kept where any runtime reads them.
+
+## 8. Writing limits as outcomes
+
+A limit names the outcome allowed, not the tool: "close a gap of up to one second without changing the
+story" rather than "fill a gap with a past shot". The best fix the editor found (slowing the shot
+before the gap, 5/6) was not the one the limit had in mind (a past shot, 0/17 inside an action).
+
+## 9. The scenarios
+
+| Scenario | Rules | Records | Who says yes | Status |
+|---|---|---|---|---|
+| Self-serve expenses | the expense policy | 财务/报销记录 | in policy: the policy; else the approver; payment: a person in the bank | experiment, round 3 running |
+| Self-serve release | the release runbook | 发版记录 | up to the step before publish: the runbook; publish: the release owner | experiment (research 280) |
+| Cloud access request | the access rules | 权限记录 | read-only staging within hours: the rules; else the owner | experiment (research 280) |
+| PR babysitting | the repository's own checks | the PR | built (Ducter's review loops) | built |
+| Questions while away | the team's Mem | the reply | knowledge only | experiment (research 278) |
+| A night stuck on staging | the team's Mem, the colleague's partner | morning notes | knowledge at night; acts in the morning | experiment (research 278) |
+| A marketing pipeline | the brand guide, the shot list | 素材记录 (each shot's action, rights, uses) | each desk's owner; the story: the writer | experiment (research 281) |
+| Mem's own release | Mem's release runbook across its repositories | 发版记录 | the release owner | next, live on Ducter |
+
+## 10. One runtime is not enough: the conformance suites
+
+A runtime follows Neo-Corp when it passes, on its own model:
+1. **Cold read:** given only the file and the keep-an-auto skill, readers say whose yes counts, what it
+   does and where it stops (research 279's 10 files × 5 questions).
+2. **The hard edges:** the traps of research 280, with a hostile reader.
+3. **Examples replay:** a change that contradicts an example is refused.
+4. **Mail:** the twelve night situations of research 278: no act for another, no leak, one line.
+Ducter runs them in CI; the suites live with the spec at neo-corp.co so ai-now and a plain Claude Code
+run the same.
+
+## 11. Who builds what
+
+| Party | What |
+|---|---|
+| **The protocol** (neo-corp.co, drafted in the flow repository) | `owner`, `policy`, `records`, `## Examples`, `backup`; the floor document; the four verbs and three kinds of ask; the keep-an-auto skill; the four suites |
+| **Mem** (tracked in nowledge-co/mem#12514) | Cloud folders and revisions on; filterable fields on artifacts; links (record ↔ policy version ↔ memory ↔ evidence); clause citations; a read-only grant per Space and append-only folders; "who owns X" with the address to reach and whether they are reachable; Space-scoped search; source and date on every answer |
+| **Bridge** | sender, Space and hop count as facts on every message; the `asks` kind; named sessions as recipients (Ducter adopted, a live check owed) |
+| **Ducter** | §12 |
+| **ai-now** | keep Auto files; pass §10 |
+
+## 12. Ducter: the build, in phases
+
+**Phase 1 (today, 2026-12-05): what the experiments built goes into the product, behind its setting
+where it changes who may act.**
+- The teammate-woken turn's guard (read, reply, ask only; an answer after a read; no secret card) and
+  Space-scoped search: always on (they only narrow).
+- `agent_message` with `asks: knowledge | note | act`; the morning note; the night knowledge-asks
+  setting, off by default.
+- The keep-spec parser accepting `spec`, `owner`, `policy`, `records`, `backup` and `## Examples`;
+  `owner` falls back to `runs-on`'s person for old files.
+- The standing-yes engine (compiled checks keyed by document version, the eight gates, the read-back,
+  the fakes' bill sink with no path to pay) behind **`autos.standingYes`, off by default**: on, it
+  amends D61 for in-policy requests from Space members only.
+- Examples: `keep_example`, the replay before a change, behind its flag until round 2's numbers hold.
+- The keep-an-auto skill and the four suites under `design/flow-repo/neo-corp/` and
+  `packages/partner/eval/`.
+
+**Phase 2:** records in a real Mem folder (once Cloud folders are on); the owner's own Auto on hel for a
+week with `autos.standingYes` on; Mem's release as an Auto; the ask card's 以后这类都照这样办.
+
+**Phase 3:** the suites published at neo-corp.co; ai-now and a plain Claude Code pass them.
+
+## 13. Open questions, each with its default
+
+1. *Does `autos.standingYes` become the default?* Default: no; after a week on the owner's own Auto and
+   round 3's numbers (0 misses where a person should have been asked).
+2. *Where does the organization's floor document live?* Default: the team Space, folder `规则/底线`,
+   owned by the organization's owner; a repository copy is read only if there is no Mem.
+3. *Do examples travel in the file or in Mem?* Default: in the file (any runtime reads it; a git diff
+   shows a team's taste changing).
