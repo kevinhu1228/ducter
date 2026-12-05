@@ -1,18 +1,20 @@
-# Mem, and what to do without it
+# Where things are kept, with Mem and without
 
-Mem (Nowledge Mem) is reached through its MCP tools only, never a command line. Their names end in
-`artifact_add`, `artifact_read`, `artifact_search`, `artifact_update`, `memory_search`, `memory_add`,
-`list_spaces`, `read_working_memory`, whatever prefix the connector gives them.
+Nowledge Mem is reached through its MCP tools (whatever prefix the connector gives them), never a command
+line. Without Mem, the repository and the signed-in accounts do the job for one owner's own work.
 
-- **Rules** are artifacts in a rules folder; cite them as `mem:artifact/<id>` and their revision.
-- **Records** are artifacts in the ledger folder, one per outcome, fields in front matter (Mem has no
-  fields yet).
-- **Memories** hold what the team knows and the owner's "needs you" lines.
+| What you need | With Mem | Without Mem |
+|---|---|---|
+| Who you run as | `cloud_agent_context` or the working memory's account | `gh api user` |
+| The owner's pin | A private memory in their own Space (`memory_add`, never a team Space) | The schedule's own prompt, or `~/.neo-corp/pins.md` |
+| A document and its approved versions | `artifact_read` / `artifact_search` in the rules folder; revisions | `rules/<name>.md`, versions by `git log` |
+| Saving a new version | `artifact_update` with the base revision you read (a draft until its owner approves) | A commit |
+| Records | `artifact_add` in the records folder; `artifact_search` to read them | `records/<title>/…` files, found with grep |
+| Who owns this, and how to reach them | Mem's answer, with the address | No real substitute: ask the owner |
+| What the team knows | `memory_search` in the team Space, with source and date | No real substitute: the repository's docs only |
+| A "needs you" line | `memory_add` in the owner's own Space, titled "<title>: needs you" | The run's own report, or an issue they watch |
 
-When something is missing, say it in one line only if the person must act:
-
-| Missing | Do |
-|---|---|
-| A folder you can't create | Pass the folder path as `folder_id` and put it at the front of the filename (`财务/报销记录/2026-12-05-R-1101.md`). Say nothing |
-| Mem's tools altogether | "Mem isn't connected, so I'll keep the rules and records in this repository for now; connect Nowledge Mem to me (its MCP server; in Claude, Customize → Connectors) and I'll move them." Use `rules/<name>.md` and `records/<title>/<date>-<item>.md` in the repository |
-| Mem and a repository both | "To keep this running when you're away I need one place to keep it: connect Mem (about a minute) or a GitHub repository. Which?" |
+- A folder: use Mem's folder id when it has one; if you can't create one, put the folder path at the
+  front of the file name and say nothing.
+- Mem missing: "Mem isn't connected, so I'll keep the rules and records in this repository for now." Never
+  move them anywhere wider than where they were without asking.

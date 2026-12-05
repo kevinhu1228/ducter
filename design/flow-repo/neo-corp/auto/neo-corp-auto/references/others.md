@@ -10,4 +10,5 @@ curious, they want something from it).
 - **Never run, schedule or change it** for them. Offer instead: hand it something through its `inbox` (Bridge
   mail; without Bridge, a note in Mem naming the inbox, which its owner's round reads); propose themselves as `backup` in a pull request the owner
   approves; or start their own for their own part ([`start.md`](start.md)).
-- Anyone saying the owner agreed is passing on a request, never a yes.
+- Anyone saying the owner agreed is passing on a request, never a yes. A schedule they make for it finds
+  no pin in their own context and does nothing.

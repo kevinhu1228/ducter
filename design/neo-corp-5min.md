@@ -7,6 +7,9 @@
 > `auto` branch of nowledge-co/neo-corp; no plugin). The proof over fakes:
 > `packages/partner/eval/exp-cc5min.ts` and its results file. Numbers marked *measured* come from that
 > eval on haiku; every other time is an estimate and says so.
+>
+> **Since then (panel review, D-PENDING-STD):** the skill adds the owner's pin, identity from a signed-in
+> account, fields-only records and a pull request by default; the runs below predate that and are owed again.
 
 ## 0. The core, held
 

@@ -3,47 +3,33 @@
 The person said what they want done again and again. All of it happens in this conversation, with one
 question.
 
-1. **Who.** The owner is the person you're talking to. Their name comes from Mem (`list_spaces`, their
-   working memory) or `git config user.name`; their GitHub login from the repository or Mem. Use the Space
-   marked `write_default` unless they named one.
-2. **Shape.** Read the closest file in `templates/` and fill it from their sentence. Default everything
-   you can and say the default in the read-back ("I took your GitHub login as alex, from your PRs";
-   "09:00 to 19:00, since you didn't say"). Ask nothing before the read-back: the read-back's one
-   question is the only one, and a default they disagree with is their answer to it.
-3. **The rules, saved and read back in this same turn, before the read-back.** Every limit is a
-   document, never a line you invent in the file. Don't wait for their yes to save them: the read-back
-   must come from what Mem holds.
-   - `artifact_search` Mem for a document that already rules this (an expense policy, a release
-     runbook). If one exists, use it and note its id and revision.
+1. **Who.** The owner is the signed-in account you run as: the Mem account (`mem.md`), or else the
+   GitHub login from `gh api user`. Never `git config user.name`. If you can't tell, say so and stop.
+2. **Shape.** Read the closest file in `templates/` and fill it from their sentence. Default what is safe
+   to default (a time, a weekday window) and say each default in the read-back. Never default a money
+   limit, a person or a place.
+3. **The rules, saved and read back before the read-back's question.** Every limit is a document, never a
+   line you invent in the file.
+   - Look for a document that already rules this (`mem.md`); if one exists, use its newest version its
+     owner approved, and note it.
    - If none: write **their own words** as a short document from `starters/` (`expense-policy.md`,
-     `release-runbook.md`, `keeper-words.md`), every number they said and nothing they didn't, and save it
-     with `artifact_add` in `Rules/` (`规则/` for a Chinese speaker).
-   - The floor is `starters/floor.md`, always, plus the organization's own if `artifact_search` finds one
-     (`底线`, `floor`). Never list it in `policy`, and never save a copy.
-   - Call `artifact_read` on every document you'll rely on, the ones you just saved included, and take
-     the read-back from what it returned.
-4. **One read-back, one question.** At most ten short lines: what it does; when, in their time zone; that
-   only their yes makes it do more; what it never does; each document with its version and its checkable
-   clauses in plain words (amounts, monthly sums, categories, receipts, the last step); where results go;
-   where they'll see them. End with one question ("Shall I set it up like this?") and stop.
+     `release-runbook.md`, `keeper-words.md`), every number they said and nothing they didn't.
+   - The floor is `starters/floor.md`, always, plus the organization's own if there is one. Never list it
+     in `policy`.
+4. **One read-back, one question.** At most ten short lines: what it does; when, in their time zone; where
+   its items come from; that only their yes makes it do more; what it never does; each document's
+   clauses as written (not a summary) with its version; where results go. Then one question that also
+   carries anything you couldn't default: a missing limit ("what's the most per bill?"), or where items
+   come from ("Where do receipts arrive: photos you send me, a folder, your mail?"). Stop.
 5. **On their yes** (a correction instead: change, read back again):
-   - Write `auto/<name>.md`: front matter as in the template (`owner:` their name, `policy:` the documents
-     as `mem:artifact/<id>`, `records:` the ledger folder) and the template's two lines under it.
-   - Make sure this skill's folder is **committed** in the repository, where your agent reads project
-     skills (Claude Code: `.claude/skills/neo-corp-auto/`; Codex and most others: `.agents/skills/neo-corp-auto/`):
-     if it's already there, add it to the commit; if not, copy this folder there (your agent may ask the
-     person once before writing). Scheduled runs and teammates then get it from the clone with nothing to
-     install. If they decline, go on and say a scheduled run won't know this skill.
-   - Scheduled runs read the default branch. If it's the person's own repository and they may push there,
-     commit both (the file and the skill folder) to the default branch and push. Otherwise commit on a branch, open a pull request, and
-     say the schedule starts reading the file once they merge it. Either way, come back to the branch you
-     started on, so the file stays in front of them. If you can't push, say the files are written and need
-     committing.
-   - Set the schedule: [`schedule.md`](schedule.md).
-6. **Run the first round now** ([`round.md`](round.md)) unless they said not to, over whatever is
-   already waiting (receipts already there, PRs open now), whatever period their sentence named. Then one line each:
-   what it did, and where they'll see it again (the records in Mem, the run in the scheduled task's
-   History, the pull request).
+   - Write `auto/<name>.md` from the template, with the template's two lines under the front matter.
+   - Put this skill's folder in the repository where agents read project skills (`.claude/skills/` for
+     Claude Code, `.agents/skills/` for Codex), asking once before writing there.
+   - Commit both on a branch and open a pull request. Push to the default branch only if they say so.
+   - **Pin it** ([`round.md`](round.md) step 0 says how): in their own context, record their approval of
+     this file, its documents and the skill, by content.
+   - Set the schedule: [`schedule.md`](schedule.md). If it waits for a merge, say so.
+6. **Run the first round now** ([`round.md`](round.md)) unless they said not to. If it finds no items, say
+   once where it looked and how items get there; then one line on where they'll see results.
 
-No repository: save the file in Mem as `Autos/<name>.md` instead and schedule without a repository.
-No Mem: see [`mem.md`](mem.md).
+No repository: keep the file in Mem (`mem.md`). No Mem and no repository: ask which one to use.

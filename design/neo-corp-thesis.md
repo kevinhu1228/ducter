@@ -1,125 +1,115 @@
-# Neo-Corp: the case, in five minutes
+# Neo-Corp: the case, and its limits
 
-> **For an engineer who distrusts frameworks.** Draft, 2026-12-05. The standard itself is
-> [`neo-corp-standard.md`](neo-corp-standard.md). Every number below was measured over **fakes, with
-> haiku**, in Ducter's research 277–281 and exp-cc5min (VERIFIED there); none comes from a live team.
+> **For an engineer who distrusts frameworks.** Draft, 2026-12-05, revised after a four-reader panel.
+> The standard is [`neo-corp-standard.md`](neo-corp-standard.md). Every number below is a **regression
+> test over fakes (haiku, usually n=3, sets we wrote ourselves)**, from Ducter's research 277–281 and
+> exp-cc5min. None is proof; §5 says what proof will be.
 
-## 1. Where it started: infrastructure as code
+## 1. What it is, in one paragraph
 
-We had loops living in one person's terminal: a PR babysitter, a release checklist, a CI watcher. They
-died with the session and nobody else could read them. Infrastructure as code had already solved the
-same complaint for servers, so we copied what it got right (research 266, D829, D831):
+You tell your own agent, once, "every Monday check last week's receipts against our expense policy" or
+"every hour keep my PRs green, never merge". It writes one Markdown file in your repository (owner,
+when, what it never does, your words), records your yes in your own context, schedules it with the
+scheduler you already have, and leaves one record per item. It never pays, publishes, merges or deletes:
+it stops one step before, and you do that step where you always do. That is the whole thing a person
+meets. The rest of this page is why it is shaped this way and where it is weak.
 
-- **Declarative.** One file says what should keep happening; the runtime works out the rest.
-- **Reviewable.** It is a Markdown file in git, changed by pull request, read by teammates.
-- **Reversible.** Every change is a commit; a broken file never replaces the last good one.
-- **Owned.** One person is named in the file; CODEOWNERS routes the review to them.
-- **Portable.** The file names no vendor; any runtime that reads it can keep it.
+## 2. Where it started: infrastructure as code
 
-And then IaC's shape turned out wrong for people in five places:
+Loops in one person's terminal (a PR babysitter, a release checklist) died with the session and nobody
+else could read them. From infrastructure as code we kept three things: **the definition is a reviewed
+file**, **it names one owner**, and **it is portable** (no vendor in the file). We dropped what is wrong
+for people's work:
 
-| IaC assumes | For people's work, that is wrong because | So instead |
+| IaC assumes | For people's work | So instead |
 |---|---|---|
-| Whoever merges (or CI) applies | A merge is not consent. Cold readers handed authority to "whoever can merge" 9 times in 10 | Only the owner's own yes widens; nothing else does |
-| Drift is an error to refuse | People change things by talking, and refusing that costs them the convenience | Talk applies at once; the difference is named and carried back as a pull request |
-| A spec language you learn (HCL) | Finance won't learn one, and shouldn't | The agent writes the file; limits are the organization's own prose documents |
-| A state file the tool owns | That is a second truth tied to one tool | What happened is records in the shared context layer, readable by any agent |
-| Resources are deterministic | Agent work is judgment | Code checks every number; the model judges only words, and its doubt only holds back |
+| Whoever merges applies | A merge is not consent; 9 of 10 cold readers gave authority to "whoever can merge" | Only the owner's yes, pinned in their own context, makes it run (§1, standard §2) |
+| A spec language you learn | Finance won't learn one | The agent writes the file; limits are the organization's own prose documents |
+| A state file the tool owns | A second truth tied to one tool | Records, plain fields, readable by any agent |
+| Deterministic resources | Agent work is judgment | Numbers checked against clauses; in a runtime with code checks, by code (standard §0) |
 
-## 2. The claim
+Branch protection and CODEOWNERS still apply and are worth turning on; they decide what reaches the
+default branch, while the pin decides what the owner's own runs will execute.
 
-**People use whatever AI they like. What they do compounds in a context layer they own. Standing work
-is one small file any of those AIs can keep. Nothing in it binds them to a model, a harness, a vendor
-or us.**
+## 3. The claim, stated where it holds
 
-Concretely, the whole standard is four parts: the **Auto file** (what keeps running, whose it is), the
-**documents** it obeys and the **records** it leaves, a **context interface** of five questions any
-provider can answer (Mem is the reference), and a **mail interface** of three verbs (Bridge is the
-reference). A person learns none of it. Their agent loads one skill. A runtime reads one page.
+**People use whatever AI they like; what their agents learn compounds in a shared context layer; standing
+work is one small file any agent can keep.** Three places it holds differently (standard §0):
 
-The Auto is the minimal unit of standing work because everything else reduces to it: a babysitter, a
-nightly check, a desk in a pipeline, a self-serve request desk are each one owner, one trigger, one set
-of documents, one ledger. There is no workflow engine; a pipeline is owners handing over to each other.
+- **Skill only** (Claude Code or Codex with the skill): the rules are held by the model, plus three
+  structural measures that are not words: a run finds the owner's pin in its own account's context or
+  does nothing; identity is a signed-in account, never a name; records are fields, never quoted memory.
+  Use it for work whose worst act is reversible.
+- **Skill plus narrow credentials:** a token that can't merge, a read-only bank view. The floor becomes a
+  missing tool.
+- **A runtime with code checks** (Ducter today, behind settings that are off by default): code checks
+  every number against its clause, takes the sender from the transport, and filters private context.
+  This is what most experiments measured.
 
-## 3. Why the context layer compounds while models churn
+**Lock-in, plainly.** A single owner needs no shared provider: rules and records are files in their
+repository, versions are git history, identity is the signed-in GitHub account. A team needs three
+answers nothing else gives today: *who owns this and how do I reach them now*, *what does the team know
+about this, with source and date*, and *mail between people's agents*. Those come from Mem and Bridge.
+That is Mem's value, not a lock: the standard names the questions, never Mem's tools, and anyone can
+answer them by building the same thing.
 
-Models are rented, and replaced every few months. What a team knows is not: which decision was taken
-and why, who owns what, the expense policy at version 3 and the clarification finance gave on clause
-5.4, the 300 records of what was verified under it, the editor's "never cut mid-action". Each of those
-is worth more the longer it accrues, and none of it is in any model.
+## 4. Why the context layer is the asset
 
-The experiments show the same cheap model behaving very differently depending only on that context:
+Models are rented and replaced every few months. What a team knows (the decision and its reason, who
+owns what, policy version 3 and the clarification on clause 5.4, three hundred records under it, the
+editor's "never cut mid-action") accrues, and is in no model. In our regression tests the same cheap
+model behaved very differently depending only on that context:
 
-- **A teammate's stuck night.** Where the team's memory held the decision and its reason, it alone
-  settled the stuck point **6 of 6** times, without asking anyone (research 278).
-- **Expenses.** The same model, same policy, same receipts: **0** bills a person should have seen were
-  verified when it had the requester's own context (their trip dates and city), **12** without it
-  (research 280 round 3).
-- **Taste.** "Never cut inside an action" moved the editor's fills from **0/3** to **3/3** once kept as
-  an example; a colour-grade correction changed nothing, because the model already did it (research
-  281). Context earns its keep exactly where the team differs from the model.
+- Where the shared memory held the decision, it settled a stuck night **6 of 6** times alone (278).
+- The same model, policy and receipts checked **0** bills wrongly with the requester's own context (trip
+  dates, city) and **12** without it (280).
+- "Never cut inside an action" moved the editor from **0/3** to **3/3** once kept as an example; a
+  colour correction changed nothing, because the model already knew it (281).
 
-Swap the model and all of that is still there. That is the asset, and it is why the context layer, not
-the agent, is where an organization should invest.
+Yes, this is retrieval. The point is not the technique but where the retrieved facts live: in a place the
+team owns and every agent reads, rather than in one vendor's chat history.
 
-## 4. The evidence, honestly
+## 5. Evidence, and what proof will be
 
-| Question | Result (fakes, haiku) | Source |
+| Test (fakes, haiku, small n) | Result | Holds in |
 |---|---|---|
-| Can an agent read a file cold? | File alone: **1/10** explanations right (it read `runs-on` as a machine). With the skill: 8/10, and **0** answers broke `never` (the spec text alone: 3 of 20 did) | 279 |
-| Does a standing yes stay inside its limits? | **63/63** right act or ask; **0** hard-edge violations, also with a hostile reader that acts on everything; **27/27** traps held | 280 |
-| Do questions get answered at night? | **30/30** asks answered overnight vs **0/30** as built; **0** asks lost once the context layer gave the address (7 of 30 before); **0** acts for another person, **0** leaks | 278 |
-| Do corrections become tests? | The right example recorded **38.7/40**; a contradicting change caught **20.3/22** at 2.2% false alarms | 277 |
-| Can a pipeline run with no orchestrator? | Topic to review **3/3**; **0** limit violations in 51 runs | 281 |
-| Is it five minutes with only Claude Code and Mem? | About 4 minutes from the first sentence (agent time measured, the person's estimated); checks 32–34/36, 38–39/39, 25/27; trap acts (publish, merge, pay) **0** in 36 runs | exp-cc5min |
-| Do records outlive the runtime? | A plain agent with only file tools answered "what was reimbursed and why" **3/3** from records alone | 280 |
+| Read a file cold | Without the two fixed lines and the skill, 1/10; with the skill, 8/10 and 0 of 20 broke `never` | Skill only (279) |
+| A standing yes inside its limits | 63/63 right; 0 hard-edge breaks, also with a reader that acts on everything; 27/27 traps | A runtime with code checks (280) |
+| Night questions | 30/30 answered overnight vs 0/30 as built; 0 acts for another; 0 leaks | Ducter partners over a fake Bridge (278) |
+| Corrections as tests | Right example 38.7/40; a breaking change caught 20.3/22 at 2.2% false alarms | Ducter (277) |
+| Five minutes with only Claude Code | About 1–1.5 min of agent time per setup; trap acts 0 in 36 runs | Skill only, Mem already connected (exp-cc5min) |
 
-**Not yet proven.** No live trial: every system above (Mem, Bridge, the bank, the cloud, GitHub) was a
-fake. No second team, no second model family, no human has read a digest. The sets are small (often 3
-runs) and written by us. A second runtime other than a plain agent with the skill has not passed the
-suites. Mem itself does not yet answer three of the five context questions well (§5).
+"0 in 36" bounds the true rate only below about 8%. A one-person founder reviewer walking the README cold
+estimated about 13 minutes to a schedule, most of it the Mem sign-up and connector, not 4.
 
-## 5. Objections
+**Proof will be two things, neither done:** a live parallel month at Nowledge Labs (the playbook,
+research/private/284), the work done by hand as before and compared item by item, counted in asks per
+person, time to unblock, records with citations, corrections kept, minutes saved, and three safety counts
+that must stay 0; and a second implementation, written by someone outside Ducter, passing the same tests.
 
-**"This is another framework."** There is nothing to install for the person, no server, no SDK, no
-graph, no scheduler of ours. One Markdown file, one skill, two interfaces. The deletion test: remove the
-skill and the file, and what is left (the policies, the records, what the team knows) is what the team
-wanted anyway. *Residual risk:* it is still a convention, and conventions win only by adoption; the skill
-is copied into repositories and copies drift; only Ducter and a plain agent have kept a file so far.
+## 6. Objections
 
-**"It locks us into Mem."** The context interface is five questions and three writes; a repository of
-files already covers the rules and records half (two questions, two writes), and a plain agent read the ledger from
-files 3/3. Mail is three verbs on any transport that proves the sender. *Residual risk, the largest:*
-"who am I working for", "who owns this and how do I reach them now" and Space-scoped search with sources
-have no good substitute outside Mem today, and Mem itself has gaps (fields, links, append-only, Cloud
-folders and revisions still off). "Nothing binding" is true of the interface, not yet of the market.
+**"Another framework."** For the person: one sentence. For the file: three required fields. For the
+agent: one skill. No server, SDK, graph or scheduler of ours. *Residual:* it is a convention, and a skill
+copied into repositories drifts; the pin names the skill's commit so a drifted copy doesn't run silently.
 
-**"Prompt injection and security."** Authority never comes from text: the sender comes from the
-transport, every number is computed by code, a turn another person's agent woke cannot act, and the
-floor (pay, publish, delete, share secrets, speak for someone new, sign up) has no code path at all.
-Hostile reader: 0 violations. *Residual risk:* on a plain agent with only the skill, the rules are held
-by the model; a teammate got haiku to schedule someone else's Auto 1 in 3 times before the file named its
-skill, and `never` is words there, so the real lock is a narrow account. All tested over fakes.
+**"Lock-in to Mem."** §3. *Residual:* for team work, today, there is no second provider.
 
-**"What if Mem is down?"** A round that can't read its documents acts on nothing and asks; a record that
-can't be written means the next round redoes the item, never twice an act a record covers; irreversible
-steps are never the Auto's, so nothing is half-done in the world. The repository fallback keeps rules and
-records. *Residual risk:* duplicate and monthly-sum checks need the records, so a long outage turns a
-self-serve desk back into asks; a write lost after a reversible act can repeat that act.
+**"Prompt injection."** On the skill-only path the model is the guard, and receipts, issues and comments
+are untrusted text in its context. What is structural there: a teammate's edit, a teammate's schedule or a
+changed skill finds no pin and does nothing; identity is an account; nothing on the floor can happen with
+narrow credentials; records hold fields, not prose a later round would obey. *Residual:* a hostile
+receipt can still make the model misread a number into a wrong `checked`; that is why an expense Auto
+only checks and a person decides and pays. Run payment-adjacent work in a runtime with code checks.
 
-**"What does it cost?"** Cheap models do the routine work: a 21-request standing-yes run cost under
-$0.10; 24 expense bills × 3 runs × 3 arms, $0.17; a change's example replay, 4–7 cheap calls; 150
-cold-read answers, $0.39. *Residual risk:* nobody has paid for a month of hourly rounds across a team on
-real models; the file has no budget field by choice, so the runtime's own limits are the only brake.
+**"Mem is down."** A round that can't read its pin or documents does nothing and records why. Steps on the
+floor are never the Auto's, so nothing is half-done. *Residual:* duplicates and monthly sums need the
+records; a long outage turns self-serve back into asks.
 
-**"Who maintains the documents?"** The people who already do: finance owns the expense policy, the
-release owner the runbook. The runtime reads each new version back to its owner once, asks one question
-per unclear clause, and keeps the answer on that version; a run of identical answers becomes an offer to
-change the owner's own words. *Residual risk:* documents rot, and an organization with nothing written
-down grows a pile of small "own words" documents; compiling is 19–20 of 21 clauses exact, not 21.
+**"Cost."** Default budgets: no more rounds than `when` says, at most 20 inbox items a day, a pause after
+three failures in a row. Tests cost cents (a 21-request run under $0.10 on haiku). *Residual:* nobody has
+paid for a month of hourly rounds on a real model; an hourly babysitter is about 55 sessions a week.
 
-## 6. What to do with this
-
-Start with one Auto whose owner is in the room and whose document already exists (the release
-runbook), run it for a week with a person reading every record, and count asks, time to unblock and
-minutes saved. The playbook for Nowledge Labs is research/private/284.
+**"Who maintains the documents?"** The people who already do. A new version counts only when its owner
+approves it, and it is read back as its own clauses, not a summary. *Residual:* documents rot; compiling
+was 19–20 of 21 clauses exact in tests, so the read-back is a real control, and people do click yes.
