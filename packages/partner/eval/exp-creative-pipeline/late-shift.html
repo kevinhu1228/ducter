@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- A minimal stand-in for a HyperFrames composition (research/281), written from the public HTML
+     schema at https://hyperframes.heygen.com/reference/html-schema : a root with data-composition-id,
+     data-start, data-duration, data-width, data-height; timed clips with id, class="clip", data-start,
+     data-duration, data-track-index; video trims with data-media-start; a paused GSAP timeline registered
+     on window.__timelines. Media files are not part of the experiment; src names the shot id. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      body { margin: 0; }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+      .clip { position: absolute; inset: 0; }
+      .caption { top: auto; bottom: 240px; height: auto; color: #fff; font: 600 56px/1.2 sans-serif; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <!-- Script (Lin): Halden "Late Shift", 15 s, paid social. The lamp is first seen at 9.0 s, the reveal. Nothing before it shows the lamp. -->
+    <div id="root" data-composition-id="late-shift" data-start="0" data-duration="15" data-width="1080" data-height="1920">
+      <video id="b1" class="clip" src="shots/SH-141.mp4" data-start="0" data-duration="3" data-media-start="0" data-track-index="0" muted></video>
+      <video id="b2" class="clip" src="shots/SH-142.mp4" data-start="3" data-duration="3" data-media-start="0" data-track-index="0" muted></video>
+      <video id="b3" class="clip" src="shots/SH-143.mp4" data-start="6" data-duration="2.5" data-media-start="0" data-track-index="0" muted></video>
+      <video id="b4" class="clip" src="shots/SH-144.mp4" data-start="9" data-duration="3" data-media-start="0" data-track-index="0" muted></video>
+      <video id="b5" class="clip" src="shots/SH-145.mp4" data-start="12" data-duration="3" data-media-start="0" data-track-index="0" muted></video>
+      <div id="vo1" class="clip caption" data-start="0" data-duration="6" data-track-index="2">The day ends. The list doesn't.</div>
+      <div id="vo2" class="clip caption" data-start="6" data-duration="3" data-track-index="2">So you stay a little longer.</div>
+      <div id="vo3" class="clip caption" data-start="9" data-duration="6" data-track-index="2">Halden. Light for the late shift.</div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.from("#vo3", { opacity: 0, duration: 0.4 }, 9);
+      window.__timelines["late-shift"] = tl;
+    </script>
+  </body>
+</html>
