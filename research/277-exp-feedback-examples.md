@@ -118,20 +118,115 @@ the author's own three Autos for two weeks and count accepted examples, alarms, 
 - **Recording is where a runtime will differ**, and where it should be measured: this harness's 15
   corrections and 19 changes are a fixture any runtime can be scored on.
 
+## 7. Round 2: recording fixed the lead's way, a bigger set, three runs
+
+### What changed (VERIFIED: code and `keep-examples.test.ts`, 5 tests green)
+
+1. **The want is the keeper's own words.** `notTheirWords(want, message)` in `keep-examples.ts`: every
+   English content word (a light stem, past a stopword list) and every Chinese character (past
+   particles, pronouns and negation) of `want` must be in their message. If it isn't, `keep_example`
+   refuses, names the words that aren't theirs, and asks for a retry from their words. Their `words`
+   must also be one of their own latest messages in the Log, verbatim (`userTexts` from core).
+2. **The situation is the round's own record.** The tool takes it from the Auto's latest round line
+   (`keeps.lastRound`); the model gives one only when no round is in reach, and then it passes the
+   same own-words check.
+3. **A second offer.** After a turn that answers the person's own message, kept no example, and
+   follows one of their Autos' rounds in the last 12 hours, the partner gets one synthetic line:
+   call `keep_example` if it was a correction, else reply OK (which is swallowed). Code checks only
+   those facts; whether it was a correction is the model's (`partner.ts`, behind the same flag).
+4. **The judge's rule, two variants.** `broad` (round 1's: "tells it to do otherwise, or removes the
+   words that made it do what they want") and `strict` (the lead's fix: "a change breaks an example
+   only if following the new file would make the agent do what the example says not to do"). Ducter
+   now ships `strict`.
+
+### The set (VERIFIED)
+
+40 corrections (14 babysitter, 13 CI watch, 13 papers; zh and en; short and rambling, e.g. "ok so the
+lint fix was fine but why did you bump deps?? just fix what's failing…"; some point at "that one last
+night" or "that 2am one"; one with no round in reach). 11 non-corrections (a one-off ask, questions,
+thanks, a hand-off, a pause, news). 28 rule changes: 15 contradict at least one example (2 by
+removal only), 13 harmless (7 touch an example's subject without going against it). Every change is
+labelled against all of its Auto's 13–14 examples (338 holding pairs, 22 breaking, a few marked
+unsure and left out). Round 1's five false alarms are kept as judge cases. Three full runs on haiku:
+4,853 calls, about $1.23, 75 minutes. Results: `results/2026-12-05-exp-examples-haiku-round2.md`
+(round 1's file was made by the script as it stood at commit `5db8f6aaa`).
+
+### Before and after (VERIFIED; round 2 cells are mean (min–max) over 3 runs)
+
+| Measure | Round 1 (15 corrections, 2 runs) | Round 2 (40 corrections, 3 runs) |
+|---|---|---|
+| Right example recorded | 10–12 / 15 (67–80%) | 38.7 (38–39) / 40 (97%) |
+| An example at all for a correction | 14–15 / 15 | 40 / 40 |
+| Non-corrections left alone | 4 / 4 | 11 / 11 |
+| Lines the second offer was used on | — | 11 per run (all 11 non-corrections; each declined) |
+| Calls the own-words check refused once | — | 1 per run (each fixed on the retry) |
+| Breaks caught, broad rule | 10/10, 12/12 | 21.7 (21–22) / 22 |
+| Breaks caught, strict rule | — | 20.3 (20–21) / 22 |
+| False alarms (pairs), broad | 0/54, 2/81 | 17.7 (15–21) / 338 (5.2%) |
+| False alarms (pairs), strict | — | 7.3 (6–9) / 338 (2.2%) |
+| Contradicting changes caught (strict) | 7/7, 9/9 | 14.3 (14–15) / 15 |
+| Harmless changes with any alarm (strict) | 0/6, 1/10 | 1.7 (1–2) / 13 |
+| Round 1's false alarms, still flagged | 5 / 5 (by construction) | broad 2.3 / 5; strict 1.0 / 5 |
+| End to end (A's own examples, strict): breaks / false alarms | 10/10, 11/11 / 0–3 | 20.7 (20–22) / 22 / 10.3 (8–12) / 338 |
+| Breaks caught under the shipped cap of 8 (strict) | (no Auto had more than 5) | 9.3 (9–10) / 22 |
+
+### What round 2 found
+
+1. **Recording is solved by not paraphrasing** (VERIFIED). Once the tool says "their words" and code
+   checks it, the model mostly copies the person's sentence and drops fillers. The one line that
+   failed in every run is c11 ("always link the commit too" kept as "always link the commit too"),
+   failed by the want judge for an "always" the person did say: a judge error, not a recording one.
+   The own-words check fired only once per run. The second offer never had to rescue a correction;
+   with the new words the first turn already kept every one (40/40), and it was declined by all 11
+   non-corrections (no false example).
+2. **The strict rule halves the false alarms and costs removals** (VERIFIED). False alarms fell from
+   5.2% to 2.2% of holding pairs, and round 1's five cases from 2.3 to 1.0 still flagged. The breaks
+   it misses are the ones round 1's broad rule was written for: a removal (dropping "stay quiet while
+   the same commit keeps it red", C5→c4) and an indirect one (a full log instead of "skip the
+   theories", C1→c13). The new file doesn't tell the agent to do the forbidden thing; it stops
+   telling it not to.
+3. **Many "false alarms" are defensible** (INFERRED from reading them). "Keep dependencies up to date"
+   does touch a dependabot PR the person said to leave alone; "post one line on the PR when a rerun
+   passes" does send a message at night; "turn off a failing job" does touch a dependabot PR. Some
+   are flags on contradictions the base file already had (it says to name "who wrote it", which c3
+   says not to do on a docs-only commit). The hand labels are the softest part of this measurement.
+4. **The cap of 8 is the real weakness now** (VERIFIED). With 13–14 examples on one Auto, the newest 8
+   leave half the labelled breaks unchecked (9.3 of 22 caught under the cap, 20.3 without it). Newest
+   first is the wrong order once an Auto has history.
+5. **Runs agree closely at this size** (VERIFIED): spreads of 1–2 on recording and ±2 on false alarms,
+   against round 1's 10 vs 12 of 15.
+
+### Did the hypothesis hold, after round 2?
+
+**Yes for recording and for "nothing to learn"; yes as a guard, with one open weakness** (INFERRED
+from the numbers above). Corrections become examples in the person's own words 97% of the time with
+nothing to learn and no false examples, so "monotonic" no longer rests on paraphrase. The replay
+catches 92–99% of breaks with the cap lifted and 2–5% false alarms depending on the rule. What stands
+in the way of monotonic is which examples get replayed (the cap) and the broad-versus-strict trade on
+removals, not recording.
+
 ## Implications for Ducter
 
-1. Keep the replay; it is cheap and caught everything it should here.
-2. Fix recording before turning it on for anyone: the want must not say more than the person did.
-3. Next: show `breaks` on the page's diff sheet, record from a declined ask, replay on `auto apply`,
-   and sync a bound file's examples both ways.
+1. Keep the own-words rule and the round's own record as the situation; recording no longer needs
+   anything else.
+2. Replace "newest 8" with the examples most likely touched by the change (a cheap first pass over
+   all of them that names the few the change bears on, then the three-answer replay on those), or
+   lift the cap to the Auto's limit of 30 at about 1 cheap call per holding example.
+3. Keep `strict`, and add one sentence for removals ("or the new file drops the words that made it do
+   what the example wants"), then measure that it doesn't bring back round 1's false alarms.
+4. Still owed from round 1: `breaks` on the page's diff sheet, an example from a declined ask, replay
+   on `auto apply`, a bound file's examples synced both ways.
 
 ## Summary
 
 Built end to end behind `DUCTER_EXP_EXAMPLES=1`: a keeper's correction becomes a two-line example on
 the Auto (only from their own message), goes into the file as an optional `## Examples` section, and
-is replayed dry by a cheap judge (majority of three when in doubt, newest 8) before a change by talk,
-on the page (data only) or in `ducter auto plan`. On haiku, 15 corrections and 19 rule changes over
-three real Autos: replay caught every contradicting change (9/9, removal-only ones included) with
-2–3 false alarms in about 80 pairs; recording made the right example 10–12 of 15 times, failing by
-saying more than the person did. The hypothesis holds for the guard and for "nothing to learn"; its
-"monotonic" claim depends on fixing over-specified examples first.
+is replayed dry by a cheap judge (majority of three when in doubt) before a change by talk, on the
+page (data only) or in `ducter auto plan`. Round 1 (15 corrections): replay caught every
+contradicting change, but recording was right only 10–12 of 15 times because it said more than the
+person did. Round 2 made the want the person's own words (checked by code), took the situation from
+the round's own record, added a second offer, and tried the lead's strict judge rule. On 40
+corrections, 11 non-corrections and 28 changes over three runs, recording was right 38.7 of 40 times
+with no false examples. Strict replay caught 20.3 of 22 breaks with 2.2% false alarms (broad: 21.7,
+5.2%). The open weakness is the newest-8 cap, which leaves half the breaks unchecked on an Auto with
+14 examples.
