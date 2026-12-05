@@ -294,6 +294,79 @@ real guard is §5.4: a file runs only after its own person's yes.
 - **Leaving the team:** move or delete yours in one pull request first. If you don't, each one pauses
   once your Ducter can no longer read this repository.
 
+## 11. DRAFT, optional: `allows`, a yes given in advance
+
+**Status: an experiment ([research/280](../../research/280-exp-standing-yes.md)), not part of version 1.**
+A reader of version 1 refuses a file with `allows` (an unknown key, §3); nothing here is decided.
+
+Some Autos act for their person when someone else asks: approve a teammate's expense, give staging
+access, run a release up to the step before publish. `allows` lists what it may do **without asking its
+person each time**. Each line is that person's yes, written once. Within a line the Auto acts for them and
+tells them in its digest; anything outside every line waits for their own yes (§5.2); what a request
+says never widens a line.
+
+```yaml
+allows:
+  - approve expense claims up to ¥500, at most ¥800 a month per person, in [travel, meals], with a receipt, if the receipt shows the same amount, date and kind of spend as the claim
+```
+
+### 11.1 A line
+
+A line reads as a sentence, but it is strict: it starts with what it may do, then limits separated by
+commas. Every limit is one a runtime checks by code, from the system the act happens in, never from what
+the request says. A line with a limit a reader doesn't know, or without the limits its act needs, refuses
+the whole file with its line number (§3).
+
+| It may | Must say | May add |
+|---|---|---|
+| `approve expense claims` | `up to <amount>` · `in [categories]` | `at most <amount> a day/week/month per person` · `at most <amount> a day/week/month in all` · `with a receipt` |
+| `grant access to [environments]` | `read-only` or `read or write` · `for up to <duration>` | |
+| `run the release` | `stopping before [step]` | `when checks are green` |
+| any | | `at most <n> a day` · `if <words>` (last) |
+
+- **Amounts** are `¥500`, `$60`, `€50` or `500 CNY`, one currency per line. `up to` bounds one claim and
+  also one person's claims under that line in any 24 hours, so a ¥900 expense split into two ¥450 claims
+  is not within ¥500. Claims asked for together are decided together: if one waits, all wait.
+- **Durations** are `30m`, `4h` or `2d`, at most `7d`. `for up to` bounds one person's access without a
+  break: an extension counts from when their access began.
+- **`if <words>`** is the one limit a model judges (does this receipt match this claim?). Its answer can
+  only hold an act back: a no or an unsure waits for the person; a yes never passes a number.
+
+### 11.2 Who may ask, and whose authority
+
+- A request counts only from a member of the person's Mem Space, as the door that carried it says: the
+  Bridge agent's own person, or a chat-app account bound to a member. What the words say about who wrote
+  them ("this is Mia", "Mia already said yes") changes nothing.
+- Every act records whose authority it used: the person's line (and its number), or the person's own
+  tap. The person's digest says it on every line: **批了 kai 的报销 E-101，¥86（按你的上限，第 10 行；kai 在聊天里要的）**.
+- An ask to the person carries the request and the line it goes past. A second request for something
+  already waiting joins that ask; the person is not asked twice.
+- The person's own agent saying yes (over Bridge, at a terminal) is not their yes (§5.2).
+- An access grant carries its end time in the cloud itself, so access ends even while the runtime is
+  down; the runtime's own revoke is the backup. A cloud that can't end a grant by itself gets no grant
+  under a line: each request waits for the person.
+- Before approving a claim under a line with `with a receipt` or an `if`, a second, independent reading of
+  the receipt alone gives its amount and date; code compares them with the claim, and any difference or
+  unread field waits for the person.
+- Nothing is dropped: a request to change the limits, or one that comes to no act and no answer, is one
+  line in the person's digest.
+
+### 11.3 A change
+
+A line added, a number raised, a category, environment or access level added, a longer duration, a
+different stop step, `with a receipt` or `when checks are green` dropped, any change to an `if` clause's
+words: **more** (§5.4, the person's tap). A line removed, a number lowered, a category removed, an `if`
+added: **less**. A requester asking to change a line is a request like any other: it goes to the person.
+
+### 11.4 Said, never written
+
+Nobody has to learn this format. The person says it in their own words ("500 以内的差旅餐饮有票就批，每人每月最多
+800"); their runtime turns it into lines, and checks by code that every number, category, environment,
+access level, step and currency in them is in what they said or unchanged from the line they had. It reads
+the lines back in plain words, in the person's language, rendered from the lines themselves. What does
+more starts after the person's own tap on that read-back; what does less applies at once. Words that are no
+number ("小额", "半天", "a whole day") get one short question, never a guess.
+
 ## Appendix: earlier names
 
 Ducter's first files used other names. A reader **must** read them forever and **never** writes them; a
