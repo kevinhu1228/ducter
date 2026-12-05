@@ -1,6 +1,6 @@
 # 285: Where a check can run before the agent acts, out of a teammate's reach
 
-2026-12-05, for the Neo-Corp standard (D-PENDING-STD). Documentation read, nothing signed in, no harness
+2026-12-05, for the Neo-Corp standard (D852). Documentation read, nothing signed in, no harness
 run. The question: an Auto's round must not start unless the owner's pin matches the file, its policy and
 the skill (`design/flow-repo/neo-corp/auto/gate/neo-corp-gate`). Where can that check run **before the
 model acts**, configured **somewhere a teammate's commit cannot change**?

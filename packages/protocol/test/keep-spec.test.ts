@@ -193,7 +193,7 @@ describe("who keeps it: runs-on and keeperOf (brief e §3)", () => {
   });
 });
 
-describe("self-explaining names read forever (D-PENDING (15)–(19))", () => {
+describe("self-explaining names read forever (D831 (15)–(19))", () => {
   const old = (front: string, body = "w") => file(front, body);
   test("every earlier name reads to the same KeepSpec as its new name", () => {
     const cases: [string, string][] = [

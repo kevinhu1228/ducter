@@ -91,8 +91,8 @@ export interface FindHow {
 }
 
 /** D388: the kinds of source a find's line names. D458: task (a task's report), mem (Nowledge Mem). */
-export type FindSrc = "calendar" | "mail" | "chat" | "github" | "you" | "web" | "task" | "mem";
-export const FIND_SRCS: readonly FindSrc[] = ["calendar", "mail", "chat", "github", "you", "web", "task", "mem"];
+export type FindSrc = "calendar" | "mail" | "chat" | "github" | "you" | "web" | "task" | "mem" | "notes" | "contacts" | "files";
+export const FIND_SRCS: readonly FindSrc[] = ["calendar", "mail", "chat", "github", "you", "web", "task", "mem", "notes", "contacts", "files"];
 
 /** One find, as the note shows it. */
 export interface FindView {

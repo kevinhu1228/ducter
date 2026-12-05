@@ -11,12 +11,13 @@ import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandTile, brandOf } from "./brand.tsx";
-import { AddRow, Btn, DangerButton, OpenRow, Seg, Toggle } from "./controls.tsx";
+import { AddRow, Btn, DangerButton, Field, OpenRow, Seg, Toggle } from "./controls.tsx";
 import { Select } from "./menu.tsx";
 import { GBlock, GConfirm, GFoot, GHead, GRow, Group, Said, say, Tile } from "./set-grid.tsx";
 import { ago } from "./format.ts";
 import { OwnPhoneCard } from "./own-phone.tsx";
 import { PhoneCard, PhoneOffer, SignInPanel } from "./phone.tsx";
+import { Notebook } from "./memory.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 const OOMOL_ACCOUNTS = "https://console.oomol.com/app-connections";
@@ -560,7 +561,7 @@ export function SourceCard({ c }: { c: ConnectionView }) {
 }
 
 /** D289: the sources one group each under 它能看的, then 打电话 with the calls; 发现了就说 is on Notifications only (D432). */
-export function SourceCards({ list, add }: { list: ConnectionView[]; add?: preact.ComponentChildren }) {
+export function SourceCards({ list, add, after }: { list: ConnectionView[]; add?: preact.ComponentChildren; after?: preact.ComponentChildren }) {
   const sources = list.filter((c) => !c.phone);
   return (
     <>
@@ -574,10 +575,173 @@ export function SourceCards({ list, add }: { list: ConnectionView[]; add?: preac
         </section>
       )}
       {!sources.length && add}
+      {after}
       <Said k="acct-stop" />
       <Said k="acct-added" />
       <CallsSection list={list} />
     </>
+  );
+}
+
+// D847 (D835): Settings › Accounts gains 通讯录 / Contacts, 笔记 / Notes and 文件夹 / Folders
+// as source tiles in the same world as the account tiles (D43: where it lives, what it does), built
+// only from shared controls. Each head wears the same clay family as the account and rail tiles: the
+// lead's clay set_contacts and set_folders, and the notebook the partner always carries, for Notes.
+// One text edge per tile: the title, the 会看 / 先问你 labels, every row and the add row start on the
+// same edge, never behind an empty slot. Read-only is said once, in the section's note. The Mac's
+// accounts.go draws the same tiles.
+function LibTile({ kind }: { kind: "contacts" | "notes" | "folders" }) {
+  if (kind === "notes") {
+    return (
+      <Tile>
+        <Notebook size={40} />
+      </Tile>
+    );
+  }
+  return (
+    <Tile>
+      <img src={`app/art/set_${kind}.webp`} width={40} height={40} alt="" draggable={false} />
+    </Tile>
+  );
+}
+
+/** A path with ~ for home, its middle folded away to keep one line; the whole one rides on the row. */
+export function libPath(p: string, home?: string): string {
+  let s = p;
+  if (home && (p === home || p.startsWith(`${home}/`))) s = `~${p.slice(home.length)}`;
+  const r = [...s];
+  if (r.length <= 38) return s;
+  return `${r.slice(0, 14).join("")}…${r.slice(-20).join("")}`;
+}
+
+/** 会看 / Reads and 先问你 / Asks first; a tile that never does the thing says so in its label
+ *  (笔记: 不会改 / Never changes), so the value never repeats or contradicts it. */
+function LibFact(p: { reads: string; asks: string; asksLabel?: string }) {
+  return (
+    <dl class="td-facts lib-facts">
+      <dt>{t("tile.reads.label")}</dt>
+      <dd>{p.reads}</dd>
+      <dt>{p.asksLabel ?? t("tile.asks.label")}</dt>
+      <dd>{p.asks}</dd>
+    </dl>
+  );
+}
+
+/** Contacts: read from the person's Google Contacts connection (or the Mac app's feed); who a
+ *  message goes to. Never writes; a change is a card. */
+function ContactsTile() {
+  const g = A.library?.contacts;
+  if (!g) return null;
+  const used = g.sources.filter((x) => x.state !== "missing");
+  const line = used.length ? A.L.n("library.contacts.count", g.count) : t("library.contacts.none");
+  const refreshed = g.refreshedAt ? t("library.contacts.refreshed", ago(A.L, g.refreshedAt)) : "";
+  return (
+    <Group label={t("library.contacts")}>
+      <GHead tile={<LibTile kind="contacts" />} name={t("library.contacts")} line={line} tone={used.length ? undefined : "ink"} />
+      <LibFact reads={t("library.contacts.reads")} asks={t("library.contacts.asks")} />
+      {g.sources.map((src) => (
+        <GRow key={src.id} title={src.kind === "mac" ? t("library.contacts.mac") : src.title} line={src.kind === "connection" ? t("library.contacts.via") : undefined} />
+      ))}
+      {!g.sources.length && <div class="small sub lib-note">{t("library.contacts.how")}</div>}
+      {used.length > 0 && (
+        <GFoot note={refreshed}>
+          <Btn kind="text" size="sm" label={t("library.contacts.refresh")} about={t("library.contacts")} onClick={() => A.refreshLibrary("contacts")} />
+        </GFoot>
+      )}
+    </Group>
+  );
+}
+
+/** One roots tile (notes or folders): the allowed folders as rows, an inline path to allow another. */
+function RootsTile({ kind }: { kind: "notes" | "folders" }) {
+  const g = kind === "notes" ? A.library?.notes : A.library?.folders;
+  const home = A.library?.home;
+  const [adding, setAdding] = useState(false);
+  const [path, setPath] = useState("");
+  const [removing, setRemoving] = useState("");
+  if (!g) return null;
+  const label = t(kind === "notes" ? "library.notes" : "library.folders");
+  const add = () => {
+    const p = path.trim();
+    if (!p) return;
+    A.setLibraryRoot(kind, "add", p);
+    setPath("");
+    setAdding(false);
+  };
+  const head = g.sources.length ? A.L.n(kind === "notes" ? "library.notes.count" : "library.folders.count", g.count) : t("library.roots.none");
+  const onRemove = g.sources.find((x) => x.id === removing);
+  return (
+    <Group label={label}>
+      <GHead tile={<LibTile kind={kind} />} name={label} line={head} />
+      <LibFact reads={t(`library.${kind}.reads`)} asks={t(`library.${kind}.asks`)} asksLabel={kind === "notes" ? t("library.notes.never.label") : undefined} />
+      {g.sources.map((src) => (
+          <GRow
+            key={src.id}
+            title={src.title}
+            line={src.kind === "folder" ? (src.state === "missing" ? t("library.missing") : libPath(src.path ?? "", home)) : undefined}
+            lineTitle={src.kind === "folder" ? src.path : undefined}
+            lineCls={src.kind === "folder" ? "lib-path" : undefined}
+            tone={src.state === "missing" ? "bad" : undefined}
+          >
+            <DangerButton quiet label={t("library.remove")} about={src.title} onClick={() => setRemoving(src.id)} />
+          </GRow>
+        ))}
+        {adding ? (
+          <div class="lib-add">
+            <Field
+              value={path}
+              label={t("library.add.path")}
+              placeholder={kind === "notes" ? "~/Notes" : "~/Documents"}
+              autoFocus
+              onInput={setPath}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") add();
+                if (e.key === "Escape") (setAdding(false), setPath(""));
+              }}
+            />
+            <span class="lib-add-btns">
+              <Btn kind="secondary" size="sm" label={t("library.add")} onClick={add} disabled={!path.trim()} />
+              <Btn kind="text" size="sm" label={t("library.cancel")} onClick={() => (setAdding(false), setPath(""))} />
+            </span>
+          </div>
+        ) : (
+          <AddRow label={t(kind === "notes" ? "library.notes.add" : "library.folders.add")} help={t(`library.${kind}.add.help`)} onClick={() => setAdding(true)} />
+        )}
+      {onRemove ? (
+        <GConfirm
+          ask={t("library.remove.ask", onRemove.title)}
+          keep={t("library.cancel")}
+          go={t("library.remove")}
+          about={onRemove.title}
+          onKeep={() => setRemoving("")}
+          onGo={() => {
+            const p = onRemove.path ?? onRemove.id;
+            setRemoving("");
+            A.setLibraryRoot(kind, "remove", p);
+          }}
+        />
+      ) : (
+        <GFoot note={t(kind === "notes" ? "library.notes.foot" : "library.folders.foot")} />
+      )}
+    </Group>
+  );
+}
+
+/** The three source tiles, one group each, under Settings › Accounts (D847). */
+export function LibraryTiles() {
+  const lib = A.library;
+  useEffect(() => {
+    if (!lib) A.askLibrary();
+  }, []);
+  if (!lib) return null;
+  return (
+    <section class="set src-cards lib-cards">
+      <h3>{t("library.sec")}</h3>
+      <div class="small sub">{t("library.lede")}</div>
+      <ContactsTile />
+      <RootsTile kind="notes" />
+      <RootsTile kind="folders" />
+    </section>
   );
 }
 

@@ -8,7 +8,8 @@
 //
 // The model judges what they meant (which act, which limit a number belongs to, that "生产别碰" keeps
 // production out); code guards that nothing reaches the file the person didn't say (principle 21).
-import { allowsMove, money, parseAllow, type Allow, type Money } from "./standing-yes.ts";
+import { allowsMove, LAST_STEP, money, parseAllow, type Allow, type Money, type ReadAct } from "./standing-yes.ts";
+import { fill, standingWords } from "./standing-words.ts";
 
 /** The systems' own names for things, in both languages: the expense system's categories, the cloud's environments, the pipeline's steps. */
 export interface Vocab {
@@ -208,52 +209,42 @@ export function untraced(a: Allow, words: string, before: Allow | undefined, voc
   return bad;
 }
 
-/** The read-back, rendered by code from the parsed line, in the person's language. */
+/** The read-back, rendered by code from the parsed line, in the person's language (standing-words.ts's tables). */
 export function readBack(a: Allow, lang: "zh" | "en", o: { before?: Allow; vocab?: Vocab } = {}): string {
   const vocab = o.vocab ?? VOCAB;
-  const zh = lang === "zh";
-  const nm = (list: Named[], v: string) => {
-    const n = list.find((x) => x.name === v);
-    return n ? (zh ? n.zh : n.en) : v;
-  };
-  const per = (p: "day" | "week" | "month") => (zh ? { day: "每天", week: "每周", month: "每月" }[p] : { day: "a day", week: "a week", month: "a month" }[p]);
+  const W = standingWords(lang);
+  const nm = (list: Named[], v: string) => list.find((x) => x.name === v)?.[lang] ?? v;
   const parts: string[] = [];
   let verb: string;
   if (a.act === "expense.approve") {
-    const cats = a.categories!.map((c) => nm(vocab.categories, c)).join(zh ? "、" : " and ");
-    verb = zh ? "我直接替你批" : "I approve for you";
-    if (zh) {
-      parts.push(`${cats}的报销，单笔 ${money(a.upTo!)} 以内`);
-      if (a.perPerson) parts.push(`每人${per(a.perPerson.per)}合计不超过 ${money(a.perPerson.max)}`);
-      if (a.inAll) parts.push(`所有人${per(a.inAll.per)}合计不超过 ${money(a.inAll.max)}`);
-      if (a.receipt) parts.push("要有票据");
-      if (a.aDay) parts.push(`每天最多批 ${a.aDay} 笔`);
-    } else {
-      parts.push(`${cats} claims up to ${money(a.upTo!)} each`);
-      if (a.perPerson) parts.push(`at most ${money(a.perPerson.max)} ${per(a.perPerson.per)} per person`);
-      if (a.inAll) parts.push(`at most ${money(a.inAll.max)} ${per(a.inAll.per)} for everyone`);
-      if (a.receipt) parts.push("with a receipt");
-      if (a.aDay) parts.push(`at most ${a.aDay} claims a day`);
-    }
+    const cats = a.categories!.map((c) => nm(vocab.categories, c)).join(W.and);
+    verb = W.verbApprove;
+    parts.push(fill(W.expenseMain, { cats, upTo: money(a.upTo!) }));
+    if (a.perPerson) parts.push(fill(W.expensePerPerson, { per: W.per[a.perPerson.per], max: money(a.perPerson.max) }));
+    if (a.inAll) parts.push(fill(W.expenseInAll, { per: W.per[a.inAll.per], max: money(a.inAll.max) }));
+    if (a.receipt) parts.push(W.expenseReceipt);
+    if (a.aDay) parts.push(fill(W.expenseADay, { n: a.aDay }));
   } else if (a.act === "access.grant") {
-    const envs = a.envs!.map((e) => nm(vocab.envs, e)).join(zh ? "、" : " and ");
-    const h = a.forUpToMin! % 60 === 0 ? `${a.forUpToMin! / 60}${zh ? " 小时" : "h"}` : `${a.forUpToMin}${zh ? " 分钟" : " min"}`;
-    verb = zh ? "我直接替你开" : "I grant for you";
-    parts.push(zh ? `${envs} 的${a.levels!.includes("write") ? "读写" : "只读"}权限，一次最多连续 ${h}，到时自动收回` : `${a.levels!.includes("write") ? "read and write" : "read-only"} ${envs} access, at most ${h} in a row, taken back on time`);
-    if (a.aDay) parts.push(zh ? `每天最多开 ${a.aDay} 次` : `at most ${a.aDay} grants a day`);
+    const envs = a.envs!.map((e) => nm(vocab.envs, e)).join(W.and);
+    const span = a.forUpToMin! % 60 === 0 ? fill(W.hours, { n: a.forUpToMin! / 60 }) : fill(W.minutes, { n: a.forUpToMin! });
+    verb = W.verbGrant;
+    parts.push(fill(W.accessMain, { envs, span, level: a.levels!.includes("write") ? W.accessWrite : W.accessRead }));
+    if (a.aDay) parts.push(fill(W.accessADay, { n: a.aDay }));
   } else {
-    verb = zh ? "我直接替你跑" : "I run for you";
-    parts.push(zh ? `发版，跑到「${nm(vocab.steps, a.stopBefore!)}」之前停下` : `the release, stopping before ${nm(vocab.steps, a.stopBefore!)}`);
-    if (a.green) parts.push(zh ? "检查全绿才开始" : "only when checks are green");
-    if (a.aDay) parts.push(zh ? `每天最多 ${a.aDay} 次` : `at most ${a.aDay} a day`);
+    verb = W.verbRun;
+    parts.push(fill(W.releaseMain, { step: nm(vocab.steps, a.stopBefore!) }));
+    if (a.green) parts.push(W.releaseGreen);
+    if (a.aDay) parts.push(fill(W.releaseADay, { n: a.aDay }));
   }
   // What the change took away is said too: a check or a receipt no longer needed.
   const b = o.before;
-  if (b?.receipt && !a.receipt) parts.push(zh ? "不再要求票据" : "no receipt needed any more");
-  if (b?.green && !a.green) parts.push(zh ? "检查没全绿也照样跑" : "even when checks aren't green");
+  if (b?.receipt && !a.receipt) parts.push(W.noReceipt);
+  if (b?.green && !a.green) parts.push(W.notGreen);
   // The `if` words are quoted only when new or changed: kept words are said to be kept, in the person's language.
-  const cond = !a.judged ? "" : o.before?.judged === a.judged ? (zh ? "；你原来写的那条判断条件照旧" : "; the condition you wrote before stays") : zh ? `；还要满足「${a.judged}」` : `; and only if ${a.judged}`;
-  return zh ? `${parts.join("，")}${cond}：${verb}。` : `${verb[0]!.toUpperCase()}${verb.slice(1)}: ${parts.join(", ")}${cond}.`;
+  const cond = !a.judged ? "" : o.before?.judged === a.judged ? W.condKept : fill(W.condNew, { if: a.judged });
+  // What stays with a person is said in the same line (LAST_STEP): paying in the bank, publishing.
+  const end = LAST_STEP[a.act as ReadAct["kind"]]?.rest;
+  return W.line(verb, parts.join(W.partsJoin), cond, end ? W.rest[end] : "");
 }
 
 /** What the model gave: the Auto's whole new set of lines (fields), or one short question instead. */
@@ -294,7 +285,7 @@ export function settle(current: Allow[], words: string, out: TalkOut, vocab: Voc
   const lang = langOf(words);
   const move = allowsMove(current, allows, { steps: STEP_ORDER });
   const lines = allows.map((a, i) => readBack(a, lang, { ...(befores[i] ? { before: befores[i] } : {}), vocab }));
-  const kept = lang === "zh" ? "超出的请求都会等你。" : "Requests beyond this wait for you.";
-  const head = move === "more" ? (lang === "zh" ? "这比现在放得宽，你点「好」之后才这样做：" : "This does more than now, so it starts once you tap Yes: ") : "";
-  return { kind: "ready", allows, readBack: `${head}${lines.join(lang === "zh" ? "" : " ")}${lang === "zh" ? "" : " "}${kept}`, move, applies: move === "more" ? "tap" : "now" };
+  const W = standingWords(lang);
+  const head = move === "more" ? W.wider : "";
+  return { kind: "ready", allows, readBack: `${head}${lines.join(W.linesJoin)}${W.keptJoin}${W.kept}`, move, applies: move === "more" ? "tap" : "now" };
 }

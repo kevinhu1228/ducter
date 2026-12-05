@@ -1264,6 +1264,9 @@ func (a *App) goLabel(d *store.DecisionState) string {
 	if d.HandFrom != nil && d.GoLabel != "" {
 		return d.GoLabel // D837: 接下 / Take it, whole
 	}
+	if d.Standing != nil && d.Standing.Kind == "offer" && d.GoLabel != "" {
+		return d.GoLabel // D850: 以后这类都照这样办 / Do this from now on, whole
+	}
 	if d.Phone != nil && d.Phone.Kind == "user" && d.Phone.On != nil {
 		return a.L.T("handset.user.done") // D238: their own step on their own phone: 好了 / Done
 	}

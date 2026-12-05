@@ -42,7 +42,7 @@ import { Coin } from "./coin.tsx";
 import { EyeShut, liveSize } from "./live.tsx";
 import { AddRow, AppsMark, BackstoryLine, BackstoryStep, Btn, Chev, ChipButton, Choice, CountDoor, DevicesMark, Facts, Gear, KindMark, NavBtn, NeedsDoor, OnHandMark, PlaceSeg, PlacesMenu, PlusMark, RailTab, Seg, TextLink, Toggle, UpdatePebble } from "./controls.tsx";
 import { deviceArt, deviceCardShown, DevicesSection } from "./devcard.tsx";
-import { CallsSection, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
+import { CallsSection, LibraryTiles, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
 import { OwnPhoneCard } from "./own-phone.tsx";
 import { GRow, Said, say, Waiting } from "./set-grid.tsx";
 import { AskText, BackGlyph, Notice, TaskLink } from "./controls.tsx";
@@ -357,6 +357,7 @@ export function goLabel(d: DecisionState): string {
   if (d.handover) return d.goLabel; // D809: 等你在那边退出就接上 / Pick it up when you close it there, whole
   if (d.setting) return d.goLabel; // D815: 打开 Agent 通信 / Turn on Agent messaging, whole
   if (d.handFrom) return d.goLabel; // D837: 接下 / Take it, whole
+  if (d.standing?.kind === "offer") return d.goLabel; // D850: 以后这类都照这样办 / Do this from now on, whole
   if (d.computer?.kind === "user") return t("computeruse.user.done"); // D235: their own turn in an app
   return shortGo(d.goLabel);
 }
@@ -505,6 +506,9 @@ export function answeredWords(d: DecisionState, named?: string): string {
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
   const answer = opt === "reply" ? d.resolved?.text ?? "" : opt === "hold" ? t("decision.hold") : goLabel(d);
+  // D850: a colleague's ask names the colleague and what they asked about, one quote level.
+  const st = d.standing?.kind === "ask" ? d.standing : undefined;
+  if (named && st?.who) return st.about ? t("colleague.said.about", st.who, answer, st.about) : t("colleague.said", st.who, answer);
   if (named && !d.where) return t("decision.resolved.named", named, answer);
   if (opt === "reply") return t("decision.resolved.reply", answer);
   if (opt === "hold") return d.where ? t("where.ask.waited", d.where.device) : t("decision.resolved.hold");
@@ -4124,6 +4128,7 @@ function Accounts() {
             {refusal && <AcctRefusal reason={refusal} hosted={false} />}
           </>
         }
+        after={<LibraryTiles />}
       />
     );
   return (
@@ -4232,6 +4237,8 @@ function Accounts() {
       <div class="small sub acct-honest">{t("acct.honest")}</div>
       <Said k="acct-stop" />
       <Said k="acct-added" />
+      {/* D847: the three source tiles follow the accounts, before calls. */}
+      <LibraryTiles />
       {/* D193, D289: calls are their own section, in the same flow. */}
       {list && <CallsSection list={list} />}
     </section>
@@ -4530,6 +4537,9 @@ function SettingsRail({ page, go, close }: { page: SettingsPage; go: (p: Setting
   const homeArt = home ? deviceArt(home).replace(/^app\/art\//, "").replace(/\.webp$/, "") : HOME_SECTION.art;
   const rows = [{ ...HOME_SECTION, art: homeArt }, ...SECTIONS.filter((x) => x.page !== "peers" || peersPageShown())];
   const at = Math.max(0, rows.findIndex((x) => (x.page || "") === (page || "")));
+  // D851: while Find a setting's rows stand in the pane, 概览 isn't lit (the pane isn't it);
+  // a tap on 概览 puts the words away and shows it, as any other tab shows its pane.
+  const finding = !page && !!SF.q.trim();
   const badge = (p: string) => (p === "memory" ? memWaiting() : p === "devices" ? updatesWaiting() : "");
   return (
     <aside class="settings-rail" aria-label={t("nav.settings")}>
@@ -4545,9 +4555,9 @@ function SettingsRail({ page, go, close }: { page: SettingsPage; go: (p: Setting
       </div>
       <div class="sr-tabs">
         {/* The chosen tab's knob slides to it on Across's spring, as the Mac's rail knob (D296). */}
-        <span class="sr-knob" style={{ transform: `translateY(${at * 64}px)` }} aria-hidden="true" />
+        <span class={`sr-knob${finding ? " off" : ""}`} style={{ transform: `translateY(${at * 64}px)` }} aria-hidden="true" />
         {rows.map((x) => (
-          <RailTab key={x.page || "home"} art={<SectionArt art={x.art} size={40} />} label={t(x.page === "peers" ? "settings.short.peers" : x.title)} on={(x.page || "") === (page || "")} badge={badge(x.page)} onClick={() => go(x.page)} />
+          <RailTab key={x.page || "home"} art={<SectionArt art={x.art} size={40} />} label={t(x.page === "peers" ? "settings.short.peers" : x.title)} on={!finding && (x.page || "") === (page || "")} badge={badge(x.page)} onClick={() => (finding && !x.page ? ((SF.q = ""), A.changed()) : go(x.page))} />
         ))}
       </div>
       <div class="sr-version">Ducter {DUCTER_VERSION}</div>

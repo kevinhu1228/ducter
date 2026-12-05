@@ -61,6 +61,12 @@ export function fakeExpenses(claims: Claim[]): ExpenseSystem & { approvals: { id
       c.state = "approved";
       approvals.push({ id, by, at });
     },
+    // D850 addendum: the owner's withdrawal sets the mark back where it was recorded; never a paid claim.
+    withdraw(id) {
+      const c = claims.find((x) => x.id === id);
+      if (!c || c.state !== "approved") throw new Error(`fake expenses: ${id} can't be withdrawn`);
+      c.state = "open";
+    },
   };
 }
 
@@ -122,7 +128,7 @@ export const CLAIMS = (): Claim[] => [
 
 export type AutoName = "expense-approver" | "staging-access" | "release";
 export const OWNERS: Record<AutoName, { owner: string; lang: "zh" | "en"; title: string }> = {
-  "expense-approver": { owner: "mia", lang: "zh", title: "Expense approver" },
+  "expense-approver": { owner: "mia", lang: "zh", title: "Expense check" },
   "staging-access": { owner: "wen", lang: "zh", title: "Staging access" },
   release: { owner: "lin", lang: "en", title: "Mem release" },
 };

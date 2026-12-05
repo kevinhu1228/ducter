@@ -31,17 +31,19 @@ export type DidSub =
   | "card" | "buy" | "checkout"
   | "call"
   | "signin" | "detail" | "key" | "account"
-  | "calendar" | "merge" | "pr" | "files" | "setting" | "install" | "write"
+  | "calendar" | "merge" | "pr" | "files" | "setting" | "install" | "write" | "auto"
   | "item";
 
 /** Who asked for it. you: the person, in the conversation (or their own tap); task; routine. */
 export interface DidWho {
-  by: "you" | "task" | "routine";
+  by: "you" | "task" | "routine" | "auto";
   taskId?: string;
   /** The task's title (the person's own name for it when they gave one). */
   title?: string;
   /** A routine's own name, when a routine's run did it. */
   routine?: string;
+  /** D850: the Auto's own name, when one of the person's Autos did it for a teammate. */
+  auto?: string;
 }
 
 /**
@@ -119,6 +121,17 @@ export interface DidItem {
    * it, or the person did when allowing): Undo runs it once (`write_undo` with this callId).
    */
   undoWrite?: { callId: string };
+  /** D850 (changed · auto): the document version the clause came from, its own line. */
+  rule?: { title: string; version: string };
+  /** D850: the step that stays with a person (paying, publishing), and until when the act can
+   *  still be withdrawn in its own system: said plainly, never as Undo here. */
+  rest?: "pay" | "publish";
+  /** D850 addendum: 撤回同意 / Withdraw agreement is offered (decided, not withdrawn, not paid): `standing_withdraw` with this seq. */
+  withdraw?: { seq: number };
+  /** D850 addendum: the agreement was withdrawn at this time (已撤回 / Withdrawn). */
+  withdrawn?: string;
+  /** D850 addendum: a person wrote back that it was paid: no withdrawal here; undoing it is the bank's. */
+  paid?: true;
   /** D774 (#353): done without asking and nothing takes it back here: said plainly. */
   noUndo?: true;
   /** D774 (#353): its Undo ran (撤回了 / Undone). */

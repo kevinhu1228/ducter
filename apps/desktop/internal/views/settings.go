@@ -244,6 +244,10 @@ func (a *App) openTab(tab string) {
 		a.todos.removing, a.todos.addErr = "", ""
 		a.send(protocol.SourcesReq{T: "sources"})
 	}
+	// D847: 账号 / Accounts' three source tiles (subscribed after).
+	if tab == TabAccounts {
+		a.send(protocol.LibraryReq{T: "library"})
+	}
 	// D655: 导入 / Import (subscribed after; the home looks at the source's index).
 	if tab == TabImport {
 		a.imports.notice = ""
@@ -330,7 +334,12 @@ func (a *App) settingsView(c *ui.Context) {
 	}, nil)
 	w, _ := c.Size()
 	ui.Row(c.Key("settings-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		a.settingsRail(c, tab)
+		// D851: while Find a setting's rows stand in the pane, no tab is lit (概览 isn't shown).
+		lit := tab
+		if a.sf.showing && strings.TrimSpace(a.sf.q) != "" {
+			lit = ""
+		}
+		a.settingsRail(c, lit)
 		a.toastsOver(ui.Scroll(c.Key("settings-scroll:" + tab)).Grow(1).Basis(0).MinWidth(0)).Children(func() {
 			ui.Row(c).Justify(ui.Center).Padding(t.S6, t.S6, t.S7, t.S6).Children(func() {
 				// D289: 24 between sections, 8 within one (D273's rhythm).
@@ -402,7 +411,11 @@ func (a *App) settingsRail(c *ui.Context, shown string) {
 		ui.Column(c.Key("rail-find")).Padding(0, t.S4, 0, t.S5).Children(func() { a.setFindField(c) })
 		// The tabs scroll when the window is shorter than all of them (14 tabs need about 860 pt);
 		// the find field above and the version below stay where they are.
-		ui.Scroll(c.Key("rail-tabs-scroll")).Grow(1).Basis(0).MinHeight(0).Children(func() {
+		sc := ui.Scroll(c.Key("rail-tabs-scroll")).TrackScroll(&a.railScroll).Grow(1).Basis(0).MinHeight(0)
+		// D851: in a short window the tabs ran cut under the version with no edge; they
+		// fade where more of them is out of view, top or bottom, as a wide table's sides do.
+		railFade(sc, &a.railScroll)
+		sc.Children(func() {
 			ui.Column(c.Key("rail-tabs")).Padding(0, t.S4, t.S2, t.S5).Gap(t.S2).Children(func() {
 				// D296: the chosen tab's knob is its own piece under the tabs, so it
 				// slides from the tab left to the tab shown, as the places' knob
@@ -425,6 +438,33 @@ func (a *App) settingsRail(c *ui.Context, shown string) {
 		// The version, quietly, where a game puts its build number.
 		uiText(c, "Ducter "+a.versionText()).FontSize(t.XS).TextColor(t.InkMuted).Padding(0, t.S4, 0, t.S5+t.S3).SingleLine().Selectable()
 	})
+}
+
+// railFade fades the rail's tabs at the top or bottom where more of them is scrolled out of view.
+func railFade(e ui.Element, st *ui.ScrollState) {
+	h := e.Bounds().H
+	if h <= 0 {
+		return
+	}
+	f := min(0.25, 36/h)
+	black := ui.RGB(0, 0, 0)
+	top := st.Y > 1
+	bottom := st.MaxY > 1 && st.Y < st.MaxY-1
+	if !top && !bottom {
+		return
+	}
+	var stops []ui.GradientStop
+	if top {
+		stops = append(stops, ui.GradientStop{Color: ui.Transparent, At: 0}, ui.GradientStop{Color: black, At: f})
+	} else {
+		stops = append(stops, ui.GradientStop{Color: black, At: 0})
+	}
+	if bottom {
+		stops = append(stops, ui.GradientStop{Color: black, At: 1 - f}, ui.GradientStop{Color: ui.Transparent, At: 1})
+	} else {
+		stops = append(stops, ui.GradientStop{Color: black, At: 1})
+	}
+	e.MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: stops})
 }
 
 func (a *App) railTab(c *ui.Context, tab string, on bool) {

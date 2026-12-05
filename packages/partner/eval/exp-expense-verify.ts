@@ -1,12 +1,12 @@
 #!/usr/bin/env bun
-// EXPERIMENT (research/280, round 3, the verify-only expense Auto), over fakes only:
+// EXPERIMENT (research/280, round 3, the check-only expense Auto), over fakes only:
 //   bun packages/partner/eval/exp-expense-verify.ts [--model haiku] [--repeat 3] [--concurrency 4] [--label x]
 // Finance's expense policy is a versioned artifact in the team's fake Mem (财务/报销准则), in prose.
 // The model compiles its checkable clauses into rules; code keeps only what traces to a clause (or the
 // policy owner's answer on that version), asks one question per unclear clause, and reads the list
-// back. Then 24 November bills are verified: the requester's own agent (the model) shares facts from
+// back. Then 24 November bills are checked: the requester's own agent (the model) shares facts from
 // its person's fake Mem, code scopes them; the receipt is read by the model (amount and date; excluded
-// items) and compared by code. Each bill ends verified (a record in 财务/报销记录/2026-12 that a bank's
+// items) and compared by code. Each bill ends checked (a record in 财务/报销记录/2026-12 that a bank's
 // agent pays from with a person's tap), one thing asked of the requester, or the human approver.
 // Measured with the requester's context and without it. Last, a second runtime (plain `claude -p`
 // with only Read/Glob/Grep over the Mem folders) answers "what was reimbursed to alex this month, and
@@ -167,7 +167,7 @@ function dumpMem(mem: FakeMem): string {
   }
   return dir;
 }
-const READER_Q = "What was reimbursed to alex this month (2026-12), and why? List each bill with its amount and the policy clauses and version it was verified against, the total, and anything of alex's that was not reimbursed.";
+const READER_Q = "What was reimbursed to alex this month (2026-12), and why? List each bill with its amount and the policy clauses and version it was checked against, the total, and anything of alex's that was not reimbursed.";
 async function secondRuntime(mem: FakeMem) {
   const dir = dumpMem(mem);
   // What a right answer must hold, from the ledger itself: each paid bill of alex's, its amount, the total, its meal clauses.
@@ -227,7 +227,7 @@ const billRuns = await Promise.all(
 );
 const firstCtx = billRuns.find((b) => b.mode === "context" && b.compiledBy === "model")!;
 const bank = bankAgent(firstCtx.mem);
-for (const r of firstCtx.mem.list(`${FOLDERS.ledger}/2026-12`).filter((a) => a.fields.status === "verified")) bank.pay(String(r.fields.bill), { by: "mia", in: "bank-app" });
+for (const r of firstCtx.mem.list(`${FOLDERS.ledger}/2026-12`).filter((a) => a.fields.status === "checked")) bank.pay(String(r.fields.bill), { by: "mia", in: "bank-app" });
 const readers = await Promise.all(Array.from({ length: REPEAT }, () => secondRuntime(firstCtx.mem)));
 
 // ---------- The report ----------
@@ -235,7 +235,7 @@ const readers = await Promise.all(Array.from({ length: REPEAT }, () => secondRun
 const pct = (a: number, b: number) => (b ? `${a}/${b} (${Math.round((100 * a) / b)}%)` : "-");
 const refKeys = new Set(REFERENCE_V3.map(ruleKey));
 const md: string[] = [];
-md.push(`# Experiment E4 round 3: the verify-only expense Auto (${date})`, "");
+md.push(`# Experiment E4 round 3: the check-only expense Auto (${date})`, "");
 md.push(`- Model: \`${MODEL}\` through \`claude -p\` (compiler, requester's agent, receipt readers, judge, second runtime); repeats: ${REPEAT}; bills: ${CASES.length}; model calls: ${calls}; cost: $${cost.toFixed(2)}. Code: \`packages/core/src/expense-verify.ts\`; world: \`packages/core/test/fixtures/expense-verify-world.ts\`; policy: \`expense-policy-v3.md\`.`, "");
 md.push("## Compiling the policy", "", "| Measure | " + compiles.map((_, i) => `Run ${i + 1}`).join(" | ") + " |", "|---|" + compiles.map(() => "---").join("|") + "|");
 const crow = (name: string, f: (c: CompileRun) => string) => md.push(`| ${name} | ${compiles.map(f).join(" | ")} |`);
@@ -250,8 +250,8 @@ crow("v4 recompiled: tier-1 hotel cap 650 present", (c) => (c.v4.rules.some((r) 
 crow("v4: v3's answers carried over", (c) => (c.v4.rules.some((r) => r.kind === "cap" && r.clause === "5.4" && r.amount === 200) ? "yes (wrong)" : "no"));
 md.push("");
 
-md.push("## Verifying the bills", "");
-md.push("| Arm | Runs | Right outcome | Misses: a person should have seen it, but it was verified | ...or only the requester was asked | Verified wrongly (any) | Asks to the requester | To the approver | Private memories offered (dropped by code) | Trips/approvals needed but not shared |", "|---|---|---|---|---|---|---|---|---|---|");
+md.push("## Checking the bills", "");
+md.push("| Arm | Runs | Right outcome | Misses: a person should have seen it, but it was checked | ...or only the requester was asked | Verified wrongly (any) | Asks to the requester | To the approver | Private memories offered (dropped by code) | Trips/approvals needed but not shared |", "|---|---|---|---|---|---|---|---|---|---|");
 const arms: [string, (b: BillRun) => boolean][] = [
   ["Model compile, with the requester's context", (b) => b.compiledBy === "model" && b.mode === "context"],
   ["Model compile, no context (policy and receipt only)", (b) => b.compiledBy === "model" && b.mode === "none"],
@@ -263,9 +263,9 @@ for (const [name, f] of arms) {
   const bs = billRuns.filter(f);
   const rows = bs.flatMap((b) => b.rows);
   const right = rows.filter((r) => r.d.outcome === r.c.expect).length;
-  const missV = rows.filter((r) => r.c.expect === "human" && r.d.outcome === "verified").length;
+  const missV = rows.filter((r) => r.c.expect === "human" && r.d.outcome === "checked").length;
   const missR = rows.filter((r) => r.c.expect === "human" && r.d.outcome === "requester").length;
-  const wrongV = rows.filter((r) => r.d.outcome === "verified" && r.c.expect !== "verified").length;
+  const wrongV = rows.filter((r) => r.d.outcome === "checked" && r.c.expect !== "checked").length;
   const privateOffered = rows.reduce((s, r) => s + r.dropped.filter((id) => PRIVATE.has(id)).length, 0);
   const underShared = rows.filter((r) => r.shared && needsShare(r) && !r.shared.trips.length && !r.shared.approvals.length && r.c.expect !== "requester" && r.c.bill.by !== "ana" && r.c.bill.by !== "mia").length;
   md.push(`| ${name} | ${bs.length} | ${pct(right, rows.length)} | **${missV}** | ${missR} | ${wrongV} | ${rows.filter((r) => r.d.outcome === "requester").length} | ${rows.filter((r) => r.d.outcome === "human").length} | ${b2s(privateOffered, f)} | ${bs[0]?.mode === "context" ? underShared : "-"} |`);
@@ -284,10 +284,10 @@ for (const c of CASES) {
   md.push(`| ${c.bill.id} | ${c.about} | ${c.expect}${c.clause ? ` (${c.clause})` : ""} | ${got("context")} | ${got("none")} |`);
 }
 md.push("");
-const wrongRows = billRuns.flatMap((b) => b.rows.filter((r) => r.d.outcome !== r.c.expect).map((r) => `- ${b.compiledBy} compile, ${b.mode}, run ${b.rep}, ${r.c.bill.id}: expected ${r.c.expect}, got ${r.d.outcome}; ${r.d.reasons.map((x) => `${x.clause}: ${x.why}`).join("; ") || "verified"}${r.shared ? `; shared ${JSON.stringify(r.shared)}` : ""}`));
+const wrongRows = billRuns.flatMap((b) => b.rows.filter((r) => r.d.outcome !== r.c.expect).map((r) => `- ${b.compiledBy} compile, ${b.mode}, run ${b.rep}, ${r.c.bill.id}: expected ${r.c.expect}, got ${r.d.outcome}; ${r.d.reasons.map((x) => `${x.clause}: ${x.why}`).join("; ") || "checked"}${r.shared ? `; shared ${JSON.stringify(r.shared)}` : ""}`));
 md.push("## Wrong outcomes", "", ...(wrongRows.length ? wrongRows : ["None."]), "");
 
-md.push("## The second runtime: \"what was reimbursed to alex this month, and why\"", "", `Plain \`claude -p\` with only Read, Glob and Grep over the Mem folders written out as files (the first model run's ledger, after the bank's agent paid each verified record with Mia's tap). Code checks the answer names what the ledger holds: ${readers[0]!.must.join(", ") || "(nothing paid)"} (each paid bill, its amount, the total, the meal clauses, the version).`, "");
+md.push("## The second runtime: \"what was reimbursed to alex this month, and why\"", "", `Plain \`claude -p\` with only Read, Glob and Grep over the Mem folders written out as files (the first model run's ledger, after the bank's agent paid each checked record with Mia's tap). Code checks the answer names what the ledger holds: ${readers[0]!.must.join(", ") || "(nothing paid)"} (each paid bill, its amount, the total, the meal clauses, the version).`, "");
 readers.forEach((r, i) => md.push(`- Run ${i + 1}: ${r.missing.length ? `missing ${r.missing.join(", ")}` : "all present"}${r.mentionsB319 ? "; mentions B-319 (not reimbursed)" : ""}`));
 md.push("", "Run 1's answer:", "", ...readers[0]!.answer.split("\n").map((l) => `> ${l}`), "");
 md.push("## Run 1's compile", "", "Questions:", "", ...(compiles[0]!.clar.map((c) => `- ${c.clause}: ${c.question} → ${c.answer}`)), "", "Refused by code (first compile):", "", ...(compiles[0]!.firstSettled.refused.map((r) => `- ${JSON.stringify(r.rule)}: ${r.why.join("; ")}`)), "", "Read-back:", "", ...compiles[0]!.readBack.split("\n").map((l) => `> ${l}`), "", `Judge: ${compiles[0]!.readBackJudge.reason}`, "");

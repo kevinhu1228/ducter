@@ -152,6 +152,34 @@ func (a *App) tileRowOn(c *ui.Context, key string, tile func(), bare bool, title
 	})
 }
 
+// tileRowTip is tileRow whose one line keeps a shortened value (a folder's path, D847),
+// the whole of it in the tooltip: the row stays one line. The tile column stays, as every row of
+// an accounts group: a row without a mark starts on the head's text edge, never on the padding.
+func (a *App) tileRowTip(c *ui.Context, key string, tile func(), title, line, tip string, tone sideTone, control func()) {
+	t := a.T
+	a.sep(c)
+	el := ui.Row(c.Key("trow:"+key)).Gap(t.S3).Padding(t.S4, t.S5).MinHeight(64).AlignItems(ui.Center)
+	control = a.sfControl(a.sfMark(c, el, title), control) // D663
+	el.Children(func() {
+		a.tileCol(c, tile)
+		a.wordsThenControl(c, func() {
+			if title != "" {
+				uiText(c, keepClauses(title)).FontSize(t.MD).FontWeight(700).LineHeight(a.leading(1.4))
+			}
+			if line != "" {
+				ink := t.InkMuted
+				if tone != sideMuted {
+					ink = a.sideInk(tone)
+				}
+				tx := uiText(c, keepClauses(line)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).SingleLine()
+				if tip != "" {
+					tx.Tooltip(tip)
+				}
+			}
+		}, control)
+	})
+}
+
 // pickCol is the tile column of a group whose only tile is what the person picked (D556): New
 // tasks start shows the chosen agent's coin, and while both are 自动 nothing, so the group has
 // no column at all and its words sit on the text edge (never beside an empty column, as
@@ -440,6 +468,30 @@ func (a *App) glyphTile(c *ui.Context, size float32, draw func(p *ui.Painter, r 
 // no tile under it, the title, one line; the whole row is the button.
 func (a *App) addRow(c *ui.Context, key, title, line string) bool {
 	return a.addRowIn(c, key, title, line, a.T.S5, 40)
+}
+
+// addRowEdge is an add row whose words sit on the group's text edge, exactly like its rows and the
+// web's AddRow (D847, the source tiles): the ＋ fills the tile column, never a bare slot
+// before the words.
+func (a *App) addRowEdge(c *ui.Context, key, title, line string) bool {
+	t := a.T
+	a.sep(c)
+	b := ui.Row(c.Key("add:"+key)).Gap(t.S3).Padding(t.S4, t.S5).MinHeight(60).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(title).Focusable()
+	a.rowHover(c, b, groundNeutral(), false) // D529
+	if a.sfMark(c, b, title) {               // D663
+		b.Focus()
+	}
+	b.Children(func() {
+		a.tileCol(c, a.glyphTile(c, 18, drawPlus(t.InkSoft)))
+		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).AccessHidden(true).Children(func() {
+			uiText(c, keepClauses(title)).FontSize(t.MD).FontWeight(700).LineHeight(a.leading(1.4))
+			if line != "" {
+				uiText(c, keepClauses(line)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted)
+			}
+		})
+	})
+	return b.Clicked()
 }
 
 // agentAddRow is the add row under an agent's own rows (D820, another account): no side

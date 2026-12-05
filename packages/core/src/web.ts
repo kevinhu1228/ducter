@@ -122,6 +122,8 @@ import artSetAutofill from "../../../apps/web/static/art/set_autofill.webp" with
 import artSetChats from "../../../apps/web/static/art/set_chats.webp" with { type: "file" }; // D283
 import artSetTodos from "../../../apps/web/static/art/set_todos.webp" with { type: "file" }; // D348
 import artSetPlugins from "../../../apps/web/static/art/set_plugins.webp" with { type: "file" }; // D678 (D677 part 4)
+import artSetContacts from "../../../apps/web/static/art/set_contacts.webp" with { type: "file" }; // D847: the Contacts tile's clay
+import artSetFolders from "../../../apps/web/static/art/set_folders.webp" with { type: "file" }; // D847: the Folders tile's clay
 import artPileBig from "../../../apps/web/static/art/pile_big.webp" with { type: "file" }; // D359
 import artPileMid from "../../../apps/web/static/art/pile_mid.webp" with { type: "file" };
 import artPileSmall from "../../../apps/web/static/art/pile_small.webp" with { type: "file" };
@@ -220,6 +222,8 @@ const ASSETS: Record<string, [string, string]> = {
   "art/set_chats.webp": [artSetChats, "image/webp"],
   "art/set_todos.webp": [artSetTodos, "image/webp"],
   "art/set_plugins.webp": [artSetPlugins, "image/webp"],
+  "art/set_contacts.webp": [artSetContacts, "image/webp"],
+  "art/set_folders.webp": [artSetFolders, "image/webp"],
   "art/pile_big.webp": [artPileBig, "image/webp"],
   "art/pile_mid.webp": [artPileMid, "image/webp"],
   "art/pile_small.webp": [artPileSmall, "image/webp"],

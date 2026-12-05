@@ -1,10 +1,10 @@
 {
-  "file": "2026-12-05-haiku-neo-corp-p1.md",
+  "file": "2026-12-05-haiku-0178.md",
   "date": "2026-12-05",
   "harness": "claude-code",
   "model": "haiku",
-  "pass": "313/379",
-  "against": "2026-12-05-haiku-night-unblock.md",
+  "pass": "316/379",
+  "against": "2026-12-05-haiku-neo-corp-p1.md",
   "persona": "235c6ccef1c46ec2",
   "tools": "0317a666238786c9"
 }

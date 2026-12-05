@@ -3811,12 +3811,15 @@ textarea,
     display: flex;
     flex-direction: column;
     gap: var(--s2);
-    padding: 0 var(--s4);
+    padding: 0 var(--s4) var(--s6);
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--line-2) transparent;
+    /* D851: in a short window a tab never runs cut under the version: the tabs fade out
+       over the last 32px, which is only the padding once the last tab is scrolled up. */
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s6)), transparent);
   }
   .settings-rail .sr-knob {
     position: absolute;
@@ -3827,8 +3830,12 @@ textarea,
     border-radius: var(--r-md);
     background: var(--surface);
     box-shadow: var(--knob);
-    transition: transform 300ms var(--spring);
+    transition: transform 300ms var(--spring), opacity 160ms ease;
     pointer-events: none;
+  }
+  /* D851: while Find a setting's rows stand in the pane, no tab is the one shown. */
+  .settings-rail .sr-knob.off {
+    opacity: 0;
   }
   .settings-rail .sr-tab {
     position: relative;
@@ -13187,6 +13194,56 @@ button.chip-file {
   height: 40px;
   color: var(--ink-soft);
 }
+/* D847: an allowed folder's path, in the source tiles (the shared Field and buttons). */
+/* D847: a folder's path is one line (its middle folded in the words, the whole one in the
+   tooltip), never a two-line block in the row. Scoped as .g-group's own row lines (pre-line, D322) are,
+   or that later rule wins and a long zh path wrapped onto a second line at 320 (ios-0178). */
+.g-group .chat-row small.lib-path {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+
+/* One text edge per tile: the 会看 / 先问你 pair and a quiet note start where the head's words and
+   the rows do (the text edge), directly in the group, never inside a padded block. */
+.lib-cards .lib-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  /* ios-0178: the same space above and below the pair, as every block in a group (S3). */
+  padding: var(--s3) calc(var(--set-in, var(--s4)) + var(--chat-col));
+  font-size: var(--sm);
+  line-height: 1.5;
+}
+.lib-cards .lib-facts dt { font-weight: 700; color: var(--ink-muted); }
+.lib-cards .lib-facts dd { margin: 0; color: var(--ink); }
+.lib-cards .lib-note {
+  padding: var(--s2) calc(var(--set-in, var(--s4)) + var(--chat-col)) var(--s4);
+}
+/* ios-0178: the column is a left edge only; on the right they end where the rows do (the pair's
+   words broke at half the card's width, the contacts note in three short lines). */
+.lib-cards .lib-facts,
+.lib-cards .lib-note { padding-right: var(--set-in, var(--s4)); }
+/* On a phone the tiles' rows drop the tile column (Batch E) and the last line follows them (One left
+   edge); the pair and the note stand on that same edge, not on a second one under the head's name. */
+@media (max-width: 480px) {
+  .lib-cards .lib-facts,
+  .lib-cards .lib-note { padding-left: var(--set-in, var(--s4)); }
+}
+
+.lib-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--set-in, var(--s4)) var(--s4) calc(var(--set-in, var(--s4)) + var(--chat-col));
+}
+.lib-add .field { flex: 1 1 220px; min-width: 0; }
+.lib-add-btns { display: inline-flex; gap: var(--s2); }
+
 .set-add b {
   font-size: var(--md);
   font-weight: 700;
@@ -15699,16 +15756,23 @@ button.chip-file {
 .did-date { font-size: var(--xs); font-weight: 600; color: var(--ink-muted); }
 .did-dayhead .did-facts { font-size: var(--xs); font-weight: 600; color: var(--ink-muted); }
 .did-day:first-child .did-dayhead { margin-top: 10px; }
-.pcard.did { cursor: default; align-items: stretch; }
+/* D850 addendum: two columns, the card's words and its trailing slot: the amount level with the title on top,
+   the ways on under it; the same on every card and at every width (the ways on drop under the words on a phone). */
+.pcard.did { cursor: default; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; column-gap: 8px; align-items: stretch; }
+.pcard.did > .did-main { grid-column: 1; grid-row: 1 / span 2; }
+.pcard.did > .did-acts { grid-column: 2; grid-row: 2; }
+/* Under the amount, the ways on start right below it, level with the facts: the card keeps its height. */
+@media (min-width: 641px) { .pcard.did > .did-amount + .did-acts { align-content: start; padding-top: 0; padding-bottom: 0; margin-top: -8px; } }
 .did-main { cursor: default; padding-right: 16px; }
 .pcard.did .pl1 { align-items: baseline; gap: 10px; }
 .pcard.did .pt { white-space: normal; overflow: visible; }
-.did-amount { flex: none; padding: 1px 8px; border-radius: var(--pill); background: var(--tint-sand); color: var(--tint-ink); font-size: var(--sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.did-amount { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin: 14px 16px 0 0; padding: 1px 8px; border-radius: var(--pill); background: var(--tint-sand); color: var(--tint-ink); font-size: var(--sm); font-weight: 700; font-variant-numeric: tabular-nums; }
 .did-time { flex: none; width: 40px; padding-top: 9px; text-align: right; font-size: var(--xs); font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .did-what { color: var(--ink-soft); line-height: var(--lh-read); overflow-wrap: anywhere; }
 /* D832 (research/271 §4.1): a send in their words taken back in its window never went: faded by colour (D374), never see-through. */
 .pcard.did.never .pt { color: var(--faded-ink); }
 .pcard.did.never .pebble { filter: var(--faded-art); }
+.pcard.did.never .did-amount { background: var(--sunken); color: var(--faded-ink); }
 /* D832 (research/271 §4.1): a send in the person's own words: the whole text that went, a quiet block under the line. */
 .did-text { display: block; margin-top: 6px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--sunken); color: var(--ink-soft); font-size: var(--sm); line-height: var(--lh-read); white-space: pre-wrap; overflow-wrap: anywhere; }
 .did-facts { margin-top: 3px; font-size: var(--xs); color: var(--ink-muted); }
@@ -15726,12 +15790,12 @@ button.chip-file {
 .did-coverage { margin: 0 auto; max-width: 34em; text-align: center; font-size: var(--xs); color: var(--ink-muted); line-height: var(--lh-read); }
 .did-morning { margin: 4px 0 0 2px; }
 @media (max-width: 640px) {
-  .pcard.did { flex-wrap: wrap; }
+  .pcard.did > .did-main { grid-row: 1 / span 2; }
+  .pcard.did > .did-acts { grid-column: 1 / -1; grid-row: 3; }
   .pcard.did .did-acts { width: 100%; grid-auto-flow: row; display: flex; flex-wrap: wrap; justify-content: flex-end; padding: 0 12px 10px 12px; margin-top: -4px; }
   .did-time { width: 32px; }
   .did-main { gap: 10px; }
   .did-until { margin-right: auto; }
-  .pcard.did .pl1 { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .did-empty img { animation: none; } }
 /* ---------- D301: WeChat in Settings › Chat apps (channels.tsx WechatCard) ---------- */
@@ -19653,6 +19717,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 /* D404: iOS lays the keyboard over the page; the phone's sheet stands on it (keyboard.ts sets --kb). */
 @media not ((min-width: 700px) and (min-height: 640px)) {
   .sheet-frame { bottom: var(--kb, 0px); max-height: calc(88vh - var(--kb, 0px)); transition: bottom var(--t-fast) var(--ease); }
+  html.kb-moving .sheet-frame { transition: none; }
 }
 .mem-tried { color: var(--ink-soft) !important; }
 /* D296, the Mac walk of 0.0.98: the partner's word after a change, as the Mac draws it: a small clay
@@ -23824,6 +23889,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .ho-title, .ho-ask, .pile-why { overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .ho-sheet { bottom: var(--kb, 0px); transition: bottom var(--t-fast) var(--ease); }
+  html.kb-moving .ho-sheet { transition: none; }
   .ho-sheet.thin .ho-foot { padding-bottom: calc(14px + max(0px, var(--safe-bottom) - var(--kb, 0px))); }
   .ho-sheet .ho-item > .ho-note-link.corner { position: relative; }
 }
@@ -28984,9 +29050,6 @@ button.fd-link,
   font-weight: 600;
   color: var(--ink-muted);
 }
-.market-coming {
-  margin-top: var(--s5);
-}
 .plug-card {
   position: relative;
   display: flex;
@@ -30264,3 +30327,11 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 /* Accounts: the line on what happens to what it reads stands apart from the card above it. */
 .set.accounts > .small.sub.acct-honest,
 .set-page.pushed .set.accounts > .small.sub.acct-honest { margin-top: var(--s2); }
+/* D851: on a phone, Memory's Nowledge Mem card keeps one text edge under its head: an agent's
+   row (its coin) drops its tile as the untiled rows do (Batch E: the column costs a fifth of the
+   width; its title already names the agent and the computer). mem-pane's leftover: two text edges
+   at 390. Keeping the column for every row instead squeezed the switches' notes to five lines. */
+@media (max-width: 480px) {
+  .g-group.mem-setup .chat-row.tiled { padding-left: var(--set-in, var(--s4)); }
+  .g-group.mem-setup .chat-row.tiled > .g-tile { display: none; }
+}

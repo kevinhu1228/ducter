@@ -57,9 +57,10 @@ shapes below; the Local parity is in the CLI (a 0.10.127 CLI on a 0.10.126 serve
   `mailbox_transport_disabled` (501): the row is `local_unsupported` with Mem's words, and 再看一次
   lets the person try again once the server's operator has turned the mailbox on.
 
-Still Local-only in Ducter: the request ID on send/reply (research/private/259 item 4),
-`contact-status` (not adopted on either backend), and the body-free replay of an unresolved original
-(`resume` only confirms a committed receipt). Not seen live: a real `outcome_unknown` on Local.
+Still Local-only in Ducter: the request ID on send/reply (research/private/259 item 4), the
+`contact-status --watch` stream (the one-shot read is adopted for the S2 card, D848), and the body-free
+replay of an unresolved original (`resume` only confirms a committed receipt). Not seen live: a real
+`outcome_unknown` on Local.
 
 On a self-hosted Local server with an older CLI the row is `local_needs_update`
 (the computer's nmem is the blocker; the update is the one action when Ducter can
@@ -563,6 +564,19 @@ stays parked as X5.
   - The message carries what the user asked plus the background the recipient needs, in plain sentences:
     numbered or bulleted sub-questions are refused in code (D109). Never paths or private details the user didn't
     ask to share.
+- **A session the person named (D848, nmem 0.10.129).**
+  - The person gives a native Claude Code or Codex session a name in their own terminal (`bridge session
+    --host claude-code --session-id <id> prepare --name review --discover-from authorized-spaces`, run by
+    Mem's own plugin). Plain `bridge contacts --query review` returns it on a page of its own beside
+    `contacts[]`; `--window-cursor` continues that page.
+  - Ducter reads that page (`session_contacts` or, in nmem 0.10.126's notes, `native_directory`) only when
+    Mem returns a handle. The card names the person's exact session: **发给你终端里叫「review」的 Claude Code？ /
+    Send to the Claude Code you named "review"?**. It is not an agent at large and it has no new noun:
+    窗口 / window already means a context window in the glossary.
+  - On Go Ducter sends to the returned `ss-` handle as the persona, once, exactly as any S2 send (D106).
+    The answer comes back as a reply in the persona's inbox and is linked to the original (`in_reply_to`).
+  - The first live check (whether an identity send really reaches a named session's handle) is owed by the
+    lead. The fake learns named sessions and the D559 "in no contacts answer" note is retired.
 
 ### S3 · Follow-through on silence (D110)
 
@@ -1830,7 +1844,8 @@ personal Space on setup      recommended: true on the personal candidate     a s
 Library default Space        none for folders mk                             D575 unchanged: write target, else ask
 Antigravity in inspect       host google-antigravity (per workspace)         not read yet (todo)
 session vs home              connection_kind: agent_role on every row        D560's client_label stands
-contact-status               verb ships; its card's command answers 400      not adopted (todo)
+contact-status               verb ships; its card's command answers 400      one-shot read on the S2 card (D848);
+                                                                             --watch still not adopted
 first inbox page             5.2 s here (was 45-52 s); --wait still 5 s      no change needed
 error codes on --json        none (exit 1, stderr only)                      D563/D590's stderr match stays
 pi                           0.8.20's bridge skill                           D576 unchanged
@@ -1844,6 +1859,26 @@ pi                           0.8.20's bridge skill                           D57
   `artifacts folders mk`; an error code on `--json` failures (a lapsed key reads only from stderr);
   `contact-status` answering live; a mailbox-changed line for one's own contacts on `inbox --watch`; a wait
   past 5 s; a plugin version for pi and Codex on `plugins check`.
+
+## Contact-status before the Go (D848)
+
+Evidence: nmem 0.10.129's help (VERIFIED); research/private/259 §5.7 for the Local shape (DOCUMENTED);
+Mem Cloud answered 400 on 2026-11-26 (D595's live read).
+
+- **What it is for.** S2 used to send and leave the person to learn two hours later (S3) that the
+  recipient was closed. `bridge contact-status <CONTACT>` observes one known identity contact's mailbox
+  in the selected Space. Read once when the S2 card is drawn, a definite "can't receive" becomes one
+  quiet line before the Go: **它现在收不到，开着的时候才会看到 / It can't receive right now; it'll see
+  this when it's back.**
+- **What Ducter reads, and only what Mem said.** One call, no `--watch`, a 5 s limit, the Space's own
+  Context. The first JSON line's `mailbox_state`: `available` → can receive; `unavailable` / `disabled` /
+  `unregistered` / `revoked` → can't; anything else, a non-zero exit, a 400 or no JSON → unknown. Unknown
+  and `true` add nothing (D619: missing is unknown, never "offline"). Never retried.
+- **When it is offered.** Only when `bridge contact-status --help` exits 0, read once per nmem version
+  like `canFollowNow`; two cards on one version read the help once. A named session (above) is not an
+  identity contact, so it is skipped entirely.
+- **What does not change.** The Go / Hold choice, its default, the send, and every other card. The line
+  is text on the card; no client view gained a new part. A live Cloud read is still owed by the lead.
 
 ## Read states beside a sent message (D619)
 

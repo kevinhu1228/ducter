@@ -254,6 +254,15 @@ export interface CoreApi {
     /** 撤销 / Undo on a fresh line: true when the setting went back. */
     undo(seq: number): boolean;
   };
+  /**
+   * D850 (D846 phase 2): a teammate's partner asking over Bridge for an act in one of the person's
+   * Autos, behind autos.standingYes: done inside the Auto's rules (handled, with the reply to its sender) or
+   * held as one card by code; otherwise not handled and it reaches the partner as before.
+   */
+  standingDesk?: {
+    incoming(m: { messageId: string; person?: string; agent?: string; shown: string; text: string; lang: "zh" | "en"; at: number; members: string[] }): Promise<{ handled: false } | { handled: true; reply: string }>;
+    setReply(fn: (messageId: string, text: string) => void): void;
+  };
   /** D413: what the person said may go without asking. D495: recorded by the partner's without_asking tool. */
   standing?: {
     list(): import("./standing.ts").StandingView[];
@@ -317,6 +326,47 @@ export interface CoreApi {
   askOf?(decisionId: string): { taskId: string; title: string; owner?: string; open: boolean } | undefined;
   /** The user's connections (D96, core/src/connections.ts); absent in tests and stubs. */
   connections?: ConnectionsApi;
+  /**
+   * D835 (research/271 §4.4): the user's contacts, read-only (core/src/contacts.ts): the partner
+   * looks someone up through it, and own-words traces a `named` recipient's name through it.
+   * Absent in tests and stubs (then: no look-up, and a name traces only through threads).
+   */
+  contacts?: {
+    list(): import("./sources.ts").Contact[];
+    find(nameOrAddress: string): import("./sources.ts").Contact[];
+    sources(): import("./sources.ts").ContactsSourceView[];
+    refresh(): Promise<void>;
+    refreshIfStale(): Promise<void>;
+  };
+  /**
+   * D835 (research/271 §4.4): the user's notes, read-only (core/src/notes.ts): a Markdown folder
+   * they picked and Apple Notes through the Mac app. The partner searches and reads (capped); the
+   * watch reads changed notes into the ledger as facts. A note is evidence, never authority.
+   * Absent in tests and stubs.
+   */
+  notes?: {
+    roots(): string[];
+    setRoots(list: string[]): void;
+    search(query: string, limit?: number): Promise<import("./sources.ts").NoteCard[]>;
+    read(id: string, maxChars?: number): Promise<import("./sources.ts").NoteDoc | undefined>;
+    sources(): import("./sources.ts").NotesSourceView[];
+    count(): number;
+  };
+  /**
+   * D847 (D835 slice 3): the folders the user allowed, read-only (core/src/folders.ts): the partner
+   * finds a file by its name or the words in it; attaching one to a send stays a Go card. Absent in
+   * tests and stubs.
+   */
+  folders?: {
+    roots(): string[];
+    setRoots(list: string[]): void;
+    sources(): import("./sources.ts").FoldersSourceView[];
+    find(query: string, limit?: number): Promise<import("./sources.ts").FileCard[]>;
+    read(id: string, maxChars?: number): Promise<{ card: import("./sources.ts").FileCard; text: string; truncated?: boolean } | undefined>;
+    allow(id: string): string | undefined;
+  };
+  /** D847: what Settings › Accounts' three source tiles show (library.ts); absent in tests and stubs. */
+  library?(): import("./library.ts").LibraryView;
   /**
    * D832 (research/271 §4.1): your own words are the Go. check: whether the partner's claim
    * holds from facts (a send, never the floor; the person's own turn; their quote; every recipient

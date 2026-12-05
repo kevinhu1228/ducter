@@ -9,6 +9,33 @@ import org.junit.Test
 
 // D743 (native feel): no zoom but the person's own text size; never the WebView's error page.
 class NativeFeelTest {
+    @Test fun identicalInsetsAreOneFrame() {
+        val open = InsetKey(top = 96, right = 0, bottom = 72, left = 0, ime = 846, density = 3f)
+        assertEquals(open, InsetKey(top = 96, right = 0, bottom = 72, left = 0, ime = 846, density = 3f))
+        assertTrue(open != open.copy(ime = 840))
+        assertTrue(open != open.copy(bottom = 0))
+        assertTrue(open != open.copy(density = 2f))
+    }
+
+    @Test fun insetWorkCoalescesAndReadsTheLatestFrame() {
+        val frames = mutableListOf<Runnable>()
+        var latest = 0
+        val applied = mutableListOf<Int>()
+        val work = LatestFrame(post = { frames.add(it) }, apply = { applied.add(latest) })
+        latest = 300
+        work.request()
+        latest = 600
+        work.request()
+        latest = 840
+        work.request()
+        assertEquals(1, frames.size)
+        assertTrue(applied.isEmpty())
+        frames.removeAt(0).run()
+        assertEquals(listOf(840), applied)
+        work.request()
+        assertEquals(1, frames.size)
+    }
+
     @Test fun textZoomIsThePhonesFontScale() {
         assertEquals(100, NativeFeel.textZoom(1.0f))
         assertEquals(85, NativeFeel.textZoom(0.85f))

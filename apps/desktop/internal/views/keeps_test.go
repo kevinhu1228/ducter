@@ -194,7 +194,7 @@ func TestKeepDoneAskShowsTheRound(t *testing.T) {
 	}
 }
 
-// D-PENDING (design/auto-as-code.md §10): On hand's section is Auto, the
+// D831 (design/auto-as-code.md §10): On hand's section is Auto, the
 // Keep page's kicker is {partner}'s Auto / {partner} 的 Auto, its life chip
 // reads 运行中 / On, and none of the rendered text keeps the old name.
 func TestKeepCalledAuto(t *testing.T) {

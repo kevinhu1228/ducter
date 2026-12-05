@@ -164,10 +164,15 @@ export function openLocalRuleDocs(dir: string) {
     },
     /** The keeper's words, saved as the next version of their own document. */
     saveWords(owner: string, words: string): RuleDoc {
-      mkdirSync(dir, { recursive: true });
       const d = wordsDocument(owner, words, this.get(`words/${owner}`));
-      writeFileSync(path(d.id), render(d));
+      this.save(d);
       return d;
+    },
+    /** D850: one version already drafted and read back, written on its owner's Go. */
+    save(d: RuleDoc): void {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path(d.id) + ".tmp", render(d));
+      renameSync(path(d.id) + ".tmp", path(d.id));
     },
   };
 }

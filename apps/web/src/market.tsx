@@ -679,7 +679,6 @@ export function Market() {
           <Said k="plugins:sites" />
         </section>
       )}
-      <p class="g-note market-coming">{t("plugins.coming.note")}</p>
       {im && <Repositories />}
       <ImportSheet />
       <Trying />

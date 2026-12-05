@@ -1,6 +1,6 @@
 # 286: Neo-Corp in five minutes, after the revision (the gate, two tiers, owner pin)
 
-2026-12-05, for the Neo-Corp standard (D-PENDING-STD), on branch `design/neo-corp-standard`. A rerun of
+2026-12-05, for the Neo-Corp standard (D852), on branch `design/neo-corp-standard`. A rerun of
 research 283's five-minute trials (`packages/partner/eval/exp-cc5min.ts`) against the revised
 `neo-corp-auto` skill and README: the owner's pin, `neo-corp-gate` with a gated and a model-checked
 tier, the README by "which one is you", records with a lifecycle, three required fields. No decision.

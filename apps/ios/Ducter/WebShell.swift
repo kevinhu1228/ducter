@@ -577,8 +577,7 @@ struct WebShellView: UIViewRepresentable {
     private func adopt(into v: UIView) {
         guard shell.web.superview !== v else { return }
         shell.web.removeFromSuperview()
-        shell.web.frame = v.bounds
-        shell.web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        shell.web.autoresizingMask = []
         v.addSubview(shell.web)
         (v as? Host)?.fit()
     }
@@ -624,6 +623,8 @@ struct WebShellView: UIViewRepresentable {
             fit()
         }
 
+        /// The only writer of the web frame: adoption, host layout and keyboard notifications all
+        /// pass here; autoresizing must not apply a second, competing height.
         func fit() {
             guard let web = subviews.first(where: { $0 is WKWebView }) as? WKWebView else { return }
             let h = keyboardTop.map { min(bounds.height, max(0, $0)) } ?? bounds.height

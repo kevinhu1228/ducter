@@ -21,6 +21,8 @@ type DidWho struct {
 	TaskID  string `json:"taskId,omitempty"`
 	Title   string `json:"title,omitempty"`
 	Routine string `json:"routine,omitempty"`
+	// Auto (D850): by "auto", the Auto's own name.
+	Auto string `json:"auto,omitempty"`
 }
 
 // DidGo is the Go that allowed it: you (at At), default, before.
@@ -97,6 +99,27 @@ type DidItem struct {
 	UndoWrite *DidUndoWrite `json:"undoWrite,omitempty"`
 	NoUndo    bool          `json:"noUndo,omitempty"`
 	Undone    bool          `json:"undone,omitempty"`
+	// Rule and Rest (D850, changed · auto): the document version the clause came from, and
+	// the step that stays with a person ("pay", "publish").
+	Rule *DidRule `json:"rule,omitempty"`
+	Rest string   `json:"rest,omitempty"`
+	// Withdraw, Withdrawn and Paid (D850 addendum): 撤回同意 is offered on a decided act
+	// (standing_withdraw with its Seq); Withdrawn is when it was withdrawn; Paid: a person
+	// wrote back that it was paid, so undoing it is the bank's.
+	Withdraw  *DidWithdraw `json:"withdraw,omitempty"`
+	Withdrawn string       `json:"withdrawn,omitempty"`
+	Paid      bool         `json:"paid,omitempty"`
+}
+
+// DidWithdraw names the act's record for standing_withdraw (D850 addendum).
+type DidWithdraw struct {
+	Seq int64 `json:"seq"`
+}
+
+// DidRule is a document and its version (D850).
+type DidRule struct {
+	Title   string `json:"title"`
+	Version string `json:"version"`
 }
 
 // DidQuery narrows the list; every field optional.

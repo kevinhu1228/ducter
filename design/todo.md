@@ -9,6 +9,15 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## The phone app's status bar (ios-0178)
+
+- [ ] **Scrolled content runs under the status-bar clock with no backdrop** in the iPhone app: a
+  Settings pane scrolled past its title puts card text under the time and the signal marks, in both
+  papers (`.shots/ios-0178/after/390-en-dark-partner-nightasks-on.png`: "More" under "15:33";
+  `.shots/ios-0178/after/390-zh-light-accounts-full-1.png`). Wants a paper-coloured scrim or blur
+  over the top safe area, from tokens, on every scrolled page of the shell. Trigger: the next pass
+  on the iPhone app's chrome, or any change to `WebShell.swift`'s safe-area handling.
+
 ## Your own words are the Go, after D832 (research/271 §4.1, `flows/G-safety.md`)
 
 - [ ] A rule kept only in Nowledge Mem is not yet a basis for a recipient: the partner keeps it in
@@ -1359,9 +1368,16 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       aliases agy, antigravity; per workspace manifest). Not taken yet: as a Mem plugin host it would also bring
       install offers and turning the plugin off in agy tasks, unchecked for agy. Trigger now: an agy task whose
       memory-off path is checked, then a `memPlugin` fact for it (or an inspect-only read for the row).
-- [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292).
-      Trigger: Mem's card command stops answering HTTP 400 (`cloud_agent_recipients_request_invalid`) after its
-      Cloud deploy; then a read-only live check of one contact first.
+- [ ] **D848: the two live checks.** (1) One identity `bridge send` reaches a named session's `ss-` handle
+      (a session the person named in their own terminal with `bridge session prepare --name`), and its answer
+      comes back linked; the card's named wording and the fake are built, the live reach is not. (2) One live
+      Cloud `bridge contact-status` read (D595's 400): the one-shot card read is built, but Cloud has answered
+      400 since 2026-11-26. Trigger: the next live Bridge pass, with the author's Go. Optional: the eval
+      scenario `ask-named-session-zh`.
+- [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292;
+      the one-shot read on the S2 card is built as D848). Trigger: Mem's card command stops answering HTTP 400
+      (`cloud_agent_recipients_request_invalid`) after its Cloud deploy; then a read-only live check of one
+      contact first.
 - [ ] Mem's side after D595 (research/237): a default Space for `artifacts folders mk`, an error code on `--json`
       failures (the stderr match, D563, stays until then), a mailbox-changed line for one's own contacts, a wait past
       5 s, a pi and Codex version on `plugins check`. Trigger: Mem ships any; then drop the fallback it replaces.
@@ -4687,7 +4703,13 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **What changed since I acted: moving an all-day event.** The calendar tool's move needs a time, so today the card says to move it in the calendar; a date-only move in `calendar.ts` `propose`. *Trigger:* with gap-3 (it owns calendar.ts), or the first time an all-day event Ducter made goes stale.
 - [x] **One event per fact; a correction for a stale send** (brief gap-3). Built: `calendar.ts` marks Ducter's own events `yours` and refuses a same-day create with its ref (`again` only for a second), `did.ts` + the protocol give a send `correct` (send, or edit where the catalog declares one), the web and Mac item asks the partner to draft it behind Go; the eval scenario `calendar-correct-time-zh` now expects the move. Owed: the D175 eval (the calendar tool's description changed) and the pack run.
 - [ ] **The D175 eval for gap-3** (`bun run eval:partner --model haiku --against latest --concurrency 4`): the calendar tool's description changed, so a fresh result and `LATEST.json` are owed with the merge. *Trigger:* gap-3 merging.
-- [ ] **Contacts, notes, folders as sources** (brief gap-4), contacts first. *Trigger:* after gap-2 merges.
+- [x] **Contacts and notes as sources** (brief gap-4, slices 1–2; D835). Built on fakes: `core/src/contacts.ts` (a Google Contacts connection read through the broker; the Mac app's feed file as the seam; a cached, refreshed store) and `core/src/notes.ts` (a picked Markdown folder plus the Obsidian vaults D341 reads, and the Mac app's Apple Notes feed), wired into `own-words.ts`'s `named` basis, the partner tools `contacts` and `notes`, and the watch's ledger facts (source `notes`). Tests: `contacts.test.ts` 6, `notes.test.ts` 6.
+- [x] **Folder sources and the Settings tiles for contacts, notes and folders** (brief gap-4, slices 3–4; D847): `core/src/folders.ts` (allowed folders, found by name and text, read-only, capped), the partner tool `files`, and the three tiles in Settings › 账号 on the web and the Mac (the `library` frame; a path field allows a folder). Tests: `folders.test.ts` 4, web `accounts-library.test.ts`, Mac `TestLibrary`.
+- [ ] **The tiles' native folder picker**: the Mac's 用访达选 when this Mac is the home, and the web's folder sheet, instead of the path field, for the notes and folders tiles. *Trigger:* a person who should not type a path.
+- [x] **The three tiles' marks**: the lead's clay set (set_contacts, set_folders) plus the partner's notebook, one clay family, wired on both clients (D847 second review).
+- [ ] **The tildes' home on another computer**: a path from a worker's folder list would show ~ of *that* computer; the tiles currently use the home's own home folder. *Trigger:* notes or allowed folders read on a worker.
+- [ ] **The Mac-side readers for macOS Contacts and Apple Notes**, with `scripts/macos/ducter-app.entitlements` and the usage strings, and their live check on a real Mac: they write the feed files `contacts-mac.json` and `notes-mac.json` the core stores already read. *Trigger:* the Mac slice, and a Mac with Contacts and Notes.
+- [ ] **The D175 eval for gap-4**: the persona and the partner tool list changed (contacts, notes). Run `bun run eval:partner --model haiku --against latest --concurrency 4` and commit its result with `LATEST.json`; until then `tool-budget.test.ts`'s freshness guard fails on purpose. *Trigger:* before the merge.
 - [ ] **Run the pack** with the partner on Opus and tasks on Codex, under the subscription: `bun run eval:partner --pale --model opus`. *Trigger:* gap-0 merged and the author's go (不着急马上跑).
 - [ ] **A second-model check of "nothing beyond what they said"** for sends in the person's words (quote against text). *Trigger:* the pack shows the partner adding commitments or numbers.
 - [ ] **Learn from the person's edits to drafts** (D403's replies): a few scoped notes per edit, kept in Mem. *Trigger:* three edits of the same kind to drafted replies in a week.
@@ -4702,3 +4724,17 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] Feishu, DingTalk and WeCom group/thread delivery: their adapters are direct-chat-only today (D622/D687), so a teammate's @-mention cannot arrive there yet; the hub's `chat_other`, the guard and the card need nothing new when they do. Trigger: the first real team on one of them.
 - [ ] The person's "以后 {name} 交来的都接" said in Ducter after a card in a chat app: the partner has to carry the chat app and the teammate from the conversation (the card's data is not in its context); the spoken path is `keep_change takes_from` with the two of them. Trigger: a live miss, or research/271's follow-up.
 - Draft the Bridge chat-app adapter proposal for the Mem team; send only on the author's go.
+
+## Neo-Corp's standing desk, after D850 (`neo-corp.md` §4, §12)
+
+- [ ] A live Auto at the home: `standing.autos` is empty in production, so the desk steps aside; wire the person's own Autos (their file, owner, policy and the systems of record each acts on). Trigger: the owner's week on hel with `autos.standingYes` on.
+- [ ] Records in a Mem folder, not only the home's Log (`standing_act`). Trigger: Cloud folders on.
+- [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
+- [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
+
+- **D851 leftovers (Settings, the sixth pass).** (1) On a phone 发现了就说's pill drops under its
+  words while 够用多久's stays beside (D618's 12rem rule; the wider pill); one rule for a row's pill on a
+  phone. (2) The Overview list's To-do sources line breaks after **GitHub、Obsidian** at 390.
+  (3) Notifications' preview caption sits close under the second bubble. Trigger: the next settings pass.
+
+- [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.

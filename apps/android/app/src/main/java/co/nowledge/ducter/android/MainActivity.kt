@@ -82,6 +82,18 @@ class MainActivity : ComponentActivity() {
     private var helloed = false
     private val quietBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private var insets = IntArray(4) // top, right, bottom, left, in CSS px
+    private var insetKey: InsetKey? = null
+    private var barsPx = IntArray(4) // top, right, bottom, left
+    private var imePx = 0
+    private val applyWindowInsets = LatestFrame(post = { root.postOnAnimation(it) }) {
+        val b = barsPx
+        (web.layoutParams as FrameLayout.LayoutParams).bottomMargin = imePx
+        web.requestLayout()
+        card.setPadding(b[3] + Pebble.dp(this@MainActivity, 12), 0, b[1] + Pebble.dp(this@MainActivity, 12), maxOf(b[2], imePx) + Pebble.dp(this@MainActivity, 12))
+        homeCard.setPadding(card.paddingLeft, 0, card.paddingRight, card.paddingBottom)
+        applyOverlayInsets(b[0], b[2], b[3], b[1])
+        pushInsets()
+    }
     private var connect: ConnectView? = null
     // D305: hold to talk and read aloud (Voice.kt).
     private lateinit var voice: Voice
@@ -714,16 +726,19 @@ window.ducterNative=Object.freeze($info);})();"""
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, wi ->
             val bars = wi.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = wi.getInsets(WindowInsetsCompat.Type.ime())
-            val d = resources.displayMetrics.density
-            val bottom = if (ime.bottom > 0) 0 else bars.bottom
-            insets = intArrayOf((bars.top / d).toInt(), (bars.right / d).toInt(), (bottom / d).toInt(), (bars.left / d).toInt())
-            (web.layoutParams as FrameLayout.LayoutParams).bottomMargin = ime.bottom
-            web.requestLayout()
-            card.setPadding(bars.left + Pebble.dp(this, 12), 0, bars.right + Pebble.dp(this, 12), maxOf(bars.bottom, ime.bottom) + Pebble.dp(this, 12))
-            homeCard.setPadding(card.paddingLeft, 0, card.paddingRight, card.paddingBottom)
-            applyOverlayInsets(bars.top, bars.bottom, bars.left, bars.right)
-            pushInsets()
-            web.post { pushFold() }
+            val key = InsetKey(bars.top, bars.right, bars.bottom, bars.left, ime.bottom, resources.displayMetrics.density)
+            if (key != insetKey) {
+                insetKey = key
+                barsPx = intArrayOf(bars.top, bars.right, bars.bottom, bars.left)
+                imePx = ime.bottom
+                val d = resources.displayMetrics.density
+                val bottom = if (ime.bottom > 0) 0 else bars.bottom
+                insets = intArrayOf((bars.top / d).toInt(), (bars.right / d).toInt(), (bottom / d).toInt(), (bars.left / d).toInt())
+                // An IME animation can report the same frame repeatedly. Apply only the latest
+                // values once per display frame; watchFold's own layout listener reports a real
+                // fold change, so an inset notification never pushes fold state by itself.
+                applyWindowInsets.request()
+            }
             wi
         }
     }

@@ -2,7 +2,7 @@
 // headers and a short snippet; the snippet goes to triage in memory and is never written down.
 import type { ConnectionSource } from "@ducter/protocol";
 
-export type ItemKind = "mail" | "event" | "github" | "chat";
+export type ItemKind = "mail" | "event" | "github" | "chat" | "note";
 
 export interface Item {
   /** `${connectionId}|${service}|${account}|${id}`: unique across sources. */

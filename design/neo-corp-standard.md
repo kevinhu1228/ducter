@@ -1,6 +1,6 @@
 # The Neo-Corp standard
 
-> **Draft for review, 2026-12-05, third pass after two panel reviews (D-PENDING-STD, amends D846).** The
+> **Draft for review, 2026-12-05, third pass after two panel reviews (D852, amends D846).** The
 > case for it, with its limits, is [`neo-corp-thesis.md`](neo-corp-thesis.md). The one skill an agent
 > loads is [`neo-corp-auto`](flow-repo/neo-corp/auto/neo-corp-auto/SKILL.md); the page for implementers is
 > [`spec/1.md`](flow-repo/neo-corp/auto/spec/1.md); the gate is
@@ -190,5 +190,5 @@ documents beyond the place's own permissions.
 | An implementer | the 6, the instruction surface, the gate, the floor, 3 checks, 2 tiers | `spec/1.md` and the gate |
 
 Before the first panel: 31 concepts, 12 fields, 8 gates, 5 questions and 3 writes, mail verbs, hops,
-4 suites. The 27 inconsistencies those pages had are settled and listed in D-PENDING-STD; this page no
+4 suites. The 27 inconsistencies those pages had are settled and listed in D852; this page no
 longer carries them.

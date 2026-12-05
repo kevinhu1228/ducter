@@ -241,6 +241,22 @@ zh light, demo cores on fresh data folders):
 - Every demo core starts from `apps/web/demo-core.ts`: pretend `nmem`, Mem plugin check, speakers,
   adb, agent sessions and computer name, so no shot shows this machine.
 
+## 通讯录、笔记和文件夹 / Contacts, notes and folders (D847)
+
+The three tiles live under 账号 / Accounts, after the account sources and before 打电话 — 通讯录 /
+Contacts, 笔记 / Notes, 文件夹 / Folders — each one group in the same world as the account tiles
+(D43: where it lives, what it does). A tile shows its sources (a Google Contacts connection or the
+Mac app's feed, the picked notes folders, the allowed file folders), its Reads / Asks pair, and its
+one action: **重新读一遍** for contacts, **移除** per folder and an add row with a path field for
+notes and folders (the Mac's 用访达选 when this Mac is the home, later). Read-only everywhere: a
+write to any of them is a card, an attachment is content Ducter chose, and a note is evidence, never
+a permission — the tiles say so in their own words. The frame is a view only (`library` in
+`packages/protocol/src/library.ts`): sources, states and counts, never a contact's note, a note's
+text or a file's words. Each tile's head wears the one clay family as the accounts (the lead's
+`set_contacts` and `set_folders`, the partner's `notebook` for Notes), so its title, the 会看 /
+先问你 labels and its rows share one text edge; 只读 is said once, in the section's note. A folder's path shows with ~ for home, folded in the middle when long, the whole
+path in its tooltip.
+
 ## 待办来源 / To-do sources (D341)
 
 A new pane after 账号 / Accounts, for the developer with issues and the consumer with an Obsidian vault;
@@ -2515,3 +2531,44 @@ the demo sources and the author's 558; Import empty and with importers whose app
 Left, noted: the partner list's row for a partner whose agent isn't signed in reads **想事情用 Claude Code
 还没登录** (the hero and the thinks card already say so); the details form's **怎么做到的 ›** sits between
 the group's note and its card on a phone; the hero repeats the thinks card's model.
+
+## The sixth pass (settings-pass6, D851, 2026-12-05)
+
+Overview, Memory, Notifications, Chat apps, Look and sound / This computer (with Voice), Where it runs,
+Your devices, Plugins, About and Find a setting, every state a person meets, walked on the web at 390 and
+1000 and the Mac at 1000 and 1400 (Find at 1150×860), zh and en, light and dark
+(`apps/web/shot-settings-pass6.ts`, 13 states from the demo cores: the author's home with its needs, a
+first home, Find with hits and with none; the Mac's `TestD475Shots` and `TestSetFindShots` against
+`demo-settings-real.ts` with `DEMO_NEEDS=1`; `.shots/settings-pass6/{before,after}`). No new object or name.
+
+- **Why it can't be updated from here, said once, with its line.** The computers the one 更新 can't reach
+  share one block (Batch C); when they are behind for the same reason (an older Mac app, or a Ducter too
+  old), the block says it once in place of 在…上各运行一次: **{names} 上的 Ducter 版本较早，还不能从这里更新。
+  在每台上运行一次下面这行，以后在这里点更新就行。 / {names} have an earlier Ducter that can't be
+  updated from here. Run the line below once on each; after that, Update here works.** (one computer: **在它上面运行一次
+  下面这行**; too old: **…太旧，没法从这里更新；在每台上运行一次下面这行就好。**), and each row keeps only
+  **有新版本 {v}**. Before, About on the Mac said the why under every Mac and the block a third time; the
+  web's offer said only the line, never why (Mac `installerLines`/`sharedWhy`, web `installerLines`).
+- **The page's reload is said with its 更新** (web): **这个页面会在最后重新载入。** stands before the button,
+  not after the line to run on another computer.
+- **一直开着 / always on only when it is.** Your devices' head and Overview's fact line say it of a server or
+  a computer that says it is always on; a laptop home reads **我在 {home} 上运行；这个窗口是你看我的地方。**
+  (both; `homeAlwaysOn`).
+- **The rail never cuts a tab under the version.** The Mac rail's tabs fade where more are scrolled out of
+  view (`railFade`, a wide table's fade turned on its side); the web's tabs fade over their last 32px,
+  which is only padding once the last tab is scrolled up.
+- **Find a setting lights no tab.** While its rows stand in the pane, the rail's knob is away (概览 was lit
+  over them); 概览 shows the Overview again (both).
+- **One text edge in Memory's Nowledge Mem card on a phone:** with an agent's row (its coin) in the card,
+  the other rows and the foot keep the words column, as on the Mac.
+- **Overview's 待你处理 stands on its first need's line** (Mac): it is centred on the need's button height,
+  as the need's words are.
+- **Plugins promises nothing it can't install:** **以后还能装页面和连接。 / Pages and connectors come later.**
+  is gone from the pane on both clients (pages and connectors are reserved kinds a manifest is refused
+  for, `RESERVED_KINDS`); the docs keep their own "come later".
+
+Left, noted: on a phone 发现了就说's pill drops under its words while 够用多久's stays beside (D618's
+12rem rule; the pill is wider); Look and sound keeps 再看一遍欢迎 under 声音 (the welcome is the opening and
+its sound); the Overview list's
+To-do sources line breaks after **GitHub、Obsidian** at 390; Notifications' preview caption sits close
+under the second bubble.

@@ -61,6 +61,8 @@ export interface WsData {
   channels?: boolean;
   /** D341: subscribed to 待办来源 / To-do sources. */
   sources?: boolean;
+  /** D847: subscribed to the three source tiles. */
+  library?: boolean;
   /** D655: subscribed to Settings › 导入 / Import and Past tasks' offer. */
   imports?: boolean;
   /** D673: subscribed to Settings › 外观和声音 / Look and sound's themes. */
@@ -152,6 +154,8 @@ export interface WsDeps {
   rules?: RulesStore;
   /** D413: 不用问我的 / Without asking, listed with the rules; absent in tests that don't need it. */
   standing?: import("./standing.ts").StandingStore;
+  /** D850: the standing desk (standing-desk.ts), for 撤回同意 on an Auto's act; absent in tests that don't need it. */
+  standingDesk?: Pick<import("./standing-desk.ts").StandingDesk, "withdraw">;
   /** D381: 置顶 / Pinned (pins.ts); absent in tests that don't need it. */
   pins?: import("./pins.ts").PinsStore;
   /** D405: 小应用 / Apps (apps.ts); absent in tests that don't need them. */
@@ -231,6 +235,8 @@ export interface WsDeps {
   calendar?: () => import("./calendar.ts").Calendar | undefined;
   /** D341: 待办来源 / To-do sources (task-sources/). */
   taskSources?: () => import("./task-sources/index.ts").TaskSources | undefined;
+  /** D847: Settings › Accounts' three source tiles (contacts, notes, folders). */
+  library?: () => import("@ducter/protocol/src/library.ts").LibraryView | undefined;
   /** D360: groups of tasks that are one piece of work (task-groups.ts). */
   taskGroups?: () => import("./task-groups.ts").TaskGroups | undefined;
   /** D454: 移走 / Remove, finished cards taken off On hand. */
@@ -626,6 +632,12 @@ export function createWsHandler(deps: WsDeps) {
     if (!ts) return;
     const v = ts.view();
     for (const ws of sockets) if (ws.data.sources) send(ws, { t: "sources", ...v });
+  };
+  /** D847: the three tiles' view, to every socket that asked (a refresh, a folder added or removed). */
+  const libraryChanged = () => {
+    const v = deps.library?.();
+    if (!v) return;
+    for (const ws of sockets) if (ws.data.library) send(ws, { t: "library", ...v });
   };
   // D218: the own-number card follows the phone (plugged in, allowed, the test call, a live call).
   let ownTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1949,6 +1961,13 @@ export function createWsHandler(deps: WsDeps) {
         if (!r.ok) throw new Error(r.error);
         return;
       }
+      case "standing_withdraw": {
+        // D850 addendum: 撤回同意 / Withdraw agreement: the owner's own tap, no second card; a second one does nothing.
+        if (!deps.standingDesk) throw new Error("the standing desk is not available");
+        const seq = Number(f.seq);
+        if (Number.isInteger(seq) && seq > 0) deps.standingDesk.withdraw(seq);
+        return;
+      }
       case "words_undo": {
         // D832 (research/271 §4.1): 撤回 / Undo on a send the person's own words allowed, inside its window (a no-op after).
         if (!deps.connections) throw new Error("connections are not available");
@@ -2506,6 +2525,40 @@ export function createWsHandler(deps: WsDeps) {
         if (!deps.newTask?.browse) return send(ws, { t: "folder_browse_result", ok: false, ...cid, ...dev, reason: "failed", message: "Folders can't be looked through here." });
         const path = typeof f.path === "string" && f.path ? f.path : undefined;
         send(ws, { t: "folder_browse_result", ...cid, ...dev, ...(await deps.newTask.browse(device, path)) });
+        return;
+      }
+      // D847: Settings › Accounts' three source tiles (contacts, notes, folders). Every action
+      // reads or changes only a local choice; the view comes back to every subscribed socket.
+      case "library":
+      case "library_refresh":
+      case "library_root": {
+        const v = deps.library?.();
+        if (!v) throw new Error("the source tiles aren't available here");
+        ws.data.library = true;
+        if (f.t === "library") {
+          send(ws, { t: "library", ...v });
+          // A contacts tile with sources but no cache yet reads once in the background: a read,
+          // never a write, and the tile's line says when it last read.
+          if (v.contacts.sources.length && !v.contacts.refreshedAt) void deps.core?.contacts?.refresh().catch(() => undefined);
+          return;
+        }
+        if (f.t === "library_refresh") {
+          // Only the contacts cache is read ahead; notes are searched when asked (their tile
+          // says how many there are, not when they were read).
+          if (f.what === "contacts") await deps.core?.contacts?.refresh().catch(() => undefined);
+          libraryChanged();
+          return;
+        }
+        if (f.t === "library_root") {
+          const path = typeof f.path === "string" ? f.path.trim() : "";
+          if (!path) return;
+          const store = f.kind === "notes" ? deps.core?.notes : deps.core?.folders;
+          if (!store) return;
+          const cur = store.roots();
+          store.setRoots(f.op === "add" ? [...new Set([...cur, path])] : cur.filter((x) => x !== path));
+          libraryChanged();
+          return;
+        }
         return;
       }
       // D300: 替你做过的 / Done for you.

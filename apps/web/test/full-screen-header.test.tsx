@@ -386,7 +386,7 @@ const hasAny = (root: El, names: string[]) => root.all().filter((e) => names.som
 // The Keep is called Auto (design/auto-as-code.md §10): On hand with one Keep draws the section
 // head Auto, its page draws the kicker {partner}'s Auto / {partner} 的 Auto, and no 看守 survives
 // in the rendered text, in either language.
-describe("the Keep is called Auto (D-PENDING)", () => {
+describe("the Keep is called Auto (D831)", () => {
   for (const lang of ["zh", "en"] as const) {
     test(`${lang}: On hand's section and the Keep page's kicker say Auto, never 看守`, async () => {
       const hand = await draw("onhand", 1180, lang);

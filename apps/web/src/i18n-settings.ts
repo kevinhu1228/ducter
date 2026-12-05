@@ -30,6 +30,11 @@ export const settingsMore: { zh: Record<string, string>; en: Record<string, stri
     "nightasks.help": "只问问题，不请他们做事。早上告诉你问了什么、问到了什么。",
     "said.nightasks.on": "好，夜里卡住的时候，我先去问同事的伙伴，早上告诉你。",
     "said.nightasks.off": "好，夜里不再替你问同事的伙伴，等你早上定。",
+    // D850: one row in 更多, off by default; 停 turns it off.
+    "standingyes.row": "你的规矩以内的同事请求，直接替你办",
+    "standingyes.help": "只在你确认过的规矩以内，超出的都先问你。办过的都在「替你做过的」里；想停，说一声「停」。",
+    "said.standingyes.on": "好，规矩以内的同事请求我直接替你办，超出的先问你。",
+    "said.standingyes.off": "好，停了：同事的请求都先问你。",
     // The settings sweep: each 更多 row says where it stands while closed.
     "handoff.state.off": "等它恢复，再接着做",
     "newtasks.state.auto": "每个任务我来挑",
@@ -75,6 +80,11 @@ export const settingsMore: { zh: Record<string, string>; en: Record<string, stri
     "nightasks.help": "Questions only, never asks them to do anything. In the morning you see what it asked and learned.",
     "said.nightasks.on": "Got it: when something's stuck at night, I'll ask colleagues' partners and tell you in the morning.",
     "said.nightasks.off": "Got it: I won't ask colleagues' partners at night; it waits for you in the morning.",
+    // D850: one row in More, off by default; "stop" turns it off.
+    "standingyes.row": "Handle colleagues' requests your rules\u00a0cover",
+    "standingyes.help": "Only within rules you've confirmed; anything beyond asks you first. Each one is in Done for you. Say “stop” to stop it.",
+    "said.standingyes.on": "Got it: colleagues' requests your rules cover, I'll handle; anything beyond asks you first.",
+    "said.standingyes.off": "Stopped: every colleague's request asks you first.",
     // The settings sweep: each 更多 row says where it stands while closed.
     "handoff.state.off": "I wait for it to come back, then carry on",
     "newtasks.state.auto": "I pick for each task",
@@ -157,6 +167,7 @@ export const settingsHome: { zh: Record<string, string>; en: Record<string, stri
     "say.accounts.none": "连上邮箱和日历，我就替你留意；发出去、花钱的都先问你。",
     "say.run.mac": "我在这台 Mac 上运行：关掉窗口，我照常做事。",
     "say.run.remote": "我在 %s 上运行，一直开着；这个窗口是你看我的地方。",
+    "say.run.remote.plain": "我在 %s 上运行；这个窗口是你看我的地方。",
     "say.memory.empty": "Nowledge Mem 连上了；我还没记下什么，你说「记住…」我就记。",
         "say.memory.connected": "Nowledge Mem 连上了。",
     "say.memory.on": "你说过的偏好、定下的事，我都记在 Nowledge Mem 里；随时能看，也能让我忘掉。",
@@ -249,6 +260,7 @@ export const settingsHome: { zh: Record<string, string>; en: Record<string, stri
     "say.accounts.none": "Connect your mail and calendar and I'll keep an eye out; anything sent or paid asks you first.",
     "say.run.mac": "I run on this Mac: close the window and I keep working.",
     "say.run.remote": "I run on %s, always on; this window is where you see me.",
+    "say.run.remote.plain": "I run on %s; this window is where you see me.",
     "say.memory.on": "What you've told me and what we decided, I keep in Nowledge Mem: look any time, or have me forget.",
     "say.memory.connected": "Nowledge Mem is connected.",
     "say.memory.empty": "Nowledge Mem is connected; I haven't kept anything yet — say “remember…” and I will.",

@@ -65,6 +65,9 @@ type pendingMsg struct {
 type App struct {
 	// railSeen is the Settings tab last brought into the rail's view (settings.go railTab).
 	railSeen string
+	// railScroll is where the Settings rail's tabs are scrolled (D851: their edges fade
+	// where more tabs are out of view, so a tab never runs cut under the version).
+	railScroll ui.ScrollState
 	// figs, when set (tests), collects every figure a frame draws and whom
 	// it stands for (D568, speaker.go).
 	figs *[]drawnFig
@@ -453,6 +456,7 @@ type App struct {
 	af         autofillState                // D191: 设置 › 密码和银行卡
 	chats      chatsState                   // D276: 设置 › 聊天软件
 	todos      todosState                   // D341: 设置 › 待办来源, and New task's pick
+	library    libraryState                 // D847: 账号's three source tiles
 	pile       pileState                    // D359: the pile's sheet
 	ho         handState                    // D385: 交给{name}, the hand-over sheet (handover.go)
 	sets       map[string]map[string]bool   // D385: a set card's ticks, by set

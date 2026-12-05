@@ -112,12 +112,15 @@ its own element (D291: never joined with " · "):
 | changed · setting | 在{via}里改了设置 | Changed a setting in {via} |
 | changed · install | 在{via}里装了东西 | Installed something in {via} |
 | changed · write | 在{via}里改了东西 | Changed something in {via} |
+| changed · auto (D850) | the act itself, e.g. 把 {person} 的报销 {claim} 记为同意 | Marked {person}'s claim {claim} agreed |
 | deleted · calendar | 取消了日程 | Cancelled an event |
 | deleted · item | 在{via}里删了东西 | Deleted something in {via} |
 | read · account | 看了 {via} | Looked at {via} |
 
 A read's facts are its count (**{n} 次 / {n} times**) and who asked; never what it read.
-The amount of a payment is its own element next to the line.
+An Auto's act for a teammate (D850) has its own facts, each its own element: **Auto「{auto}」 / Auto “{auto}”**, the rule **按「{doc}」第 {v} 版 / By “{doc}” version {v}** (or the person's Go), and for an act whose last step is a person's, **付款还是你来 / Paying stays with you** and **付款前都能撤回 / Can be withdrawn until it's paid**; never "can't be undone here", since a mark is a record.
+While its record is `decided`, the card offers **撤回同意 / Withdraw agreement** (the shared text button, D850 addendum). The tap is the person's own act, so nothing asks again: the mark is withdrawn in the system where it was recorded, a `withdrawn` record cites the act, the colleague hears one line on the same Bridge thread (**{owner} 撤回了对 {about} 的同意。**), and the card fades by colour (D374) with **已撤回 {time} / Withdrawn {time}**. A second tap does nothing. Once a person writes back that it was paid, there is no withdrawal here: **已经付了款，要退回得找银行 / Paid already; to undo it, go to the bank**.
+The amount is its own element in one place on every card: the trailing slot level with the title (on the web the card's second column, its ways on under it; on the Mac before the time).
 
 ## The place
 
@@ -144,8 +147,8 @@ last seven days come first; **更早的 / Earlier** adds seven more.
 
 **The empty day.** Today with nothing sent, paid or called: the clay character with its notebook
 (`idle`), **今天没有替你发出、付过或打过什么。/ Nothing sent, paid or called for you today.**, and
-under it what did happen, as facts: **看了 {n} 个账户 / Looked at {n} accounts**, **改了 {n} 处 /
-{n} changes**, or **其他也没有 / Nothing else either**. A filter or words with no match: **没有找到 /
+under it what did happen, as facts: **看了 {n} 个账户 / Looked at {n} accounts**, **下面有 {n} 处改动 /
+{n} things changed, below** (the cards follow; the day's header then says no counts of its own), or **其他也没有 / Nothing else either**. A filter or words with no match: **没有找到 /
 Nothing found** and **全部 / All** to clear.
 
 Esc clears the field, then goes back to where it came from.

@@ -1,6 +1,6 @@
 # 287: Neo-Corp live, the first run against the real Mem Cloud and the real Bridge
 
-2026-12-05, for the Neo-Corp standard (D-PENDING-STD) and nowledge-co/mem#12514, on branch
+2026-12-05, for the Neo-Corp standard (D852) and nowledge-co/mem#12514, on branch
 `exp/neo-corp-live` (from `design/neo-corp-standard`). This is the first time the `neo-corp-auto` skill and
 `neo-corp-gate` ran against the **real** Nowledge Mem Cloud and the **real** Nowledge Bridge, with real
 Claude Code (`claude -p --model haiku`). Every run before this one, up to research 286, used fakes. No
