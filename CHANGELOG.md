@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.179 - 2026-12-05
+
+<!-- whats-new
+zh: 手机上的账号页更整齐，每张卡只有一条文字边
+zh: 会看、先问你、不会改，各说一遍就清楚
+en: Accounts on the phone, tidier: one text edge per tile, even spacing
+en: Reads, Asks first and Never changes, each said once and clearly
+-->
+
+**Accounts**
+- On a phone, each of the Contacts, Notes and Folders tiles has one text edge, and its Reads / Asks first block has even space above and below.
+- The tiles say each thing once: Contacts asks first before changing a contact; Notes never changes your notes.
+- English counts read right: 1 note, 1 card, 1 file.
+
 ## 0.1.178 - 2026-12-05
 
 <!-- whats-new
