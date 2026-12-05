@@ -200,6 +200,81 @@ describe("the owner's Go, and 以后这类都照这样办 / Do this from now on"
   });
 });
 
+describe("撤回同意 / Withdraw agreement (D850 addendum)", () => {
+  const actSeq = (claim: string) => core.log.read({ kinds: ["standing_act"], limit: 200 }).find((e) => !(e.body as Bodies["standing_act"]).of && (e.body as Bodies["standing_act"]).act?.kind === "expense.approve" && ((e.body as Bodies["standing_act"]).act as { claim: string }).claim === claim)!;
+  const didItems = () => createDid({ log: core.log, tasks: core.tasks, uses: () => [], now: () => clock.now() }).query({ since: new Date(T0 - 3600_000).toISOString(), before: new Date(T0 + 30 * 86_400_000).toISOString() }).items;
+
+  test("a decided act offers it in Done for you; its record keeps the claim and the colleague's language", () => {
+    const e = actSeq("E-121");
+    expect(e.body).toMatchObject({ state: "decided", act: { kind: "expense.approve", claim: "E-121" }, lang: "en" });
+    expect(didItems().find((i) => i.id === `e${e.seq}`)).toMatchObject({ withdraw: { seq: e.seq } });
+  });
+
+  test("the tap withdraws it where it was recorded, writes a withdrawn record citing it, tells the colleague once; a second tap does nothing", () => {
+    const e = actSeq("E-121");
+    clock.advance(5 * 60_000);
+    expect(core.standingDesk.withdraw(e.seq)).toBe("withdrawn");
+    expect(expenses.claims.find((c) => c.id === "E-121")!.state).toBe("open");
+    expect(acts().at(-1)).toMatchObject({ state: "withdrawn", of: e.seq, by: "tap", did: "撤回了对 E-121 的同意", person: "lin" });
+    // One line on the same Bridge thread, in the colleague's language.
+    expect(replies).toEqual([{ messageId: (e.body as Bodies["standing_act"]).request, text: "mia withdrew the agreement on E-121." }]);
+    const n = acts().length;
+    expect(core.standingDesk.withdraw(e.seq)).toBe("already");
+    expect(acts().length).toBe(n);
+    expect(replies.length).toBe(1);
+    // One card, now 已撤回 with its time; the withdrawn record is its state, never a card of its own.
+    const items = didItems().filter((i) => i.line?.includes("E-121"));
+    expect(items.length).toBe(1);
+    expect(items[0]!.withdrawn).toBe(new Date(clock.now()).toISOString());
+    expect(items[0]!.withdraw).toBeUndefined();
+  });
+
+  test("it no longer counts toward the sums: its amount leaves the clause's record", () => {
+    const saved = JSON.parse(readFileSync(join(t.dir, "data", "standing-desk.json"), "utf8")) as Record<string, { acted: { claim?: string }[] }>;
+    expect(saved["expense-approver"]!.acted.map((a) => a.claim)).not.toContain("E-121");
+  });
+
+  test("a claim the expense system says is paid is not touched: a paid record, no word to the colleague, and undoing it is the bank's", () => {
+    expenses.claims.find((c) => c.id === "E-101")!.state = "paid";
+    const e = actSeq("E-101");
+    expect(core.standingDesk.withdraw(e.seq)).toBe("paid");
+    expect(expenses.claims.find((c) => c.id === "E-101")!.state).toBe("paid");
+    expect(acts().at(-1)).toMatchObject({ state: "paid", of: e.seq });
+    expect(replies).toEqual([]);
+    const it = didItems().find((i) => i.id === `e${e.seq}`)!;
+    expect(it.paid).toBe(true);
+    expect(it.withdraw).toBeUndefined();
+    expect(core.standingDesk.withdraw(e.seq)).toBe("paid");
+  });
+
+  test("over the wire: standing_withdraw is the client's tap (a fresh did list shows it), twice is once", async () => {
+    const e = actSeq("E-110");
+    const ws = new WebSocket(`ws://127.0.0.1:${core.port}/ws`);
+    await new Promise<void>((res, rej) => ((ws.onopen = () => res()), (ws.onerror = rej)));
+    ws.send(JSON.stringify({ t: "hello" }));
+    ws.send(JSON.stringify({ t: "standing_withdraw", seq: e.seq }));
+    ws.send(JSON.stringify({ t: "standing_withdraw", seq: e.seq }));
+    for (let i = 0; i < 200 && !acts().some((x) => x.of === e.seq); i++) await Bun.sleep(10);
+    await Bun.sleep(30);
+    ws.close();
+    expect(acts().filter((x) => x.of === e.seq).map((x) => x.state)).toEqual(["withdrawn"]);
+    expect(expenses.claims.find((c) => c.id === "E-110")!.state).toBe("open");
+    expect(replies.map((r) => r.text)).toEqual(["mia withdrew the agreement on E-110."]);
+  });
+
+  test("a person's write-back that it was paid ends the offer; a record that isn't a decided act is never withdrawn", () => {
+    const e = actSeq("E-104");
+    expect(core.standingDesk.paid(e.seq)).toBe(true);
+    expect(core.standingDesk.paid(e.seq)).toBe(false);
+    expect(didItems().find((i) => i.id === `e${e.seq}`)).toMatchObject({ paid: true });
+    expect(core.standingDesk.withdraw(e.seq)).toBe("paid");
+    expect(expenses.claims.find((c) => c.id === "E-104")!.state).toBe("approved");
+    const withdrawn = core.log.read({ kinds: ["standing_act"], limit: 200 }).find((x) => (x.body as Bodies["standing_act"]).state === "withdrawn")!;
+    expect(core.standingDesk.withdraw(withdrawn.seq)).toBe("gone");
+    expect(core.standingDesk.withdraw(999_999)).toBe("gone");
+  });
+});
+
 describe("the stop word, and a restart", () => {
   test("停 by talk turns it off at once (it only narrows); after that every request goes to the partner", async () => {
     const r = core.settingTalk.change({ id: "standingyes", value: "off" });
@@ -212,7 +287,8 @@ describe("the stop word, and a restart", () => {
 
   test("the sums under each clause are kept across a restart (a restart never resets a monthly limit)", () => {
     const saved = JSON.parse(readFileSync(join(t.dir, "data", "standing-desk.json"), "utf8")) as Record<string, { acted: { claim?: string }[] }>;
-    expect(saved["expense-approver"]!.acted.map((a) => a.claim)).toEqual(["E-101", "E-121"]);
+    // E-121's agreement was withdrawn: it no longer counts.
+    expect(saved["expense-approver"]!.acted.map((a) => a.claim)).toEqual(["E-101"]);
   });
 });
 

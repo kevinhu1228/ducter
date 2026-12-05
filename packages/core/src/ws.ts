@@ -154,6 +154,8 @@ export interface WsDeps {
   rules?: RulesStore;
   /** D413: 不用问我的 / Without asking, listed with the rules; absent in tests that don't need it. */
   standing?: import("./standing.ts").StandingStore;
+  /** D850: the standing desk (standing-desk.ts), for 撤回同意 on an Auto's act; absent in tests that don't need it. */
+  standingDesk?: Pick<import("./standing-desk.ts").StandingDesk, "withdraw">;
   /** D381: 置顶 / Pinned (pins.ts); absent in tests that don't need it. */
   pins?: import("./pins.ts").PinsStore;
   /** D405: 小应用 / Apps (apps.ts); absent in tests that don't need them. */
@@ -1957,6 +1959,13 @@ export function createWsHandler(deps: WsDeps) {
         // The inverse travels on the write's own record (the service's, or the one the person named).
         const r = await deps.connections.undo(String(f.callId ?? ""));
         if (!r.ok) throw new Error(r.error);
+        return;
+      }
+      case "standing_withdraw": {
+        // D850 addendum: 撤回同意 / Withdraw agreement: the owner's own tap, no second card; a second one does nothing.
+        if (!deps.standingDesk) throw new Error("the standing desk is not available");
+        const seq = Number(f.seq);
+        if (Number.isInteger(seq) && seq > 0) deps.standingDesk.withdraw(seq);
         return;
       }
       case "words_undo": {

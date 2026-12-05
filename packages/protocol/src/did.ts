@@ -126,6 +126,12 @@ export interface DidItem {
   /** D850: the step that stays with a person (paying, publishing), and until when the act can
    *  still be withdrawn in its own system: said plainly, never as Undo here. */
   rest?: "pay" | "publish";
+  /** D850 addendum: 撤回同意 / Withdraw agreement is offered (decided, not withdrawn, not paid): `standing_withdraw` with this seq. */
+  withdraw?: { seq: number };
+  /** D850 addendum: the agreement was withdrawn at this time (已撤回 / Withdrawn). */
+  withdrawn?: string;
+  /** D850 addendum: a person wrote back that it was paid: no withdrawal here; undoing it is the bank's. */
+  paid?: true;
   /** D774 (#353): done without asking and nothing takes it back here: said plainly. */
   noUndo?: true;
   /** D774 (#353): its Undo ran (撤回了 / Undone). */

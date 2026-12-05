@@ -84,6 +84,11 @@ export interface StandingWords {
   replyHeld: string;
   replyRest: string;
   replyTapped: string;
+  /** D850 addendum: the colleague told, in one line on the same thread, that the owner withdrew the agreement. */
+  replyWithdrawn: string;
+  /** D850 addendum: the records written about a decided act: the owner's withdrawal, and a person's word that it was paid. */
+  didWithdrawn: string;
+  didPaid: string;
   /** Done for you's line for an act under a clause. */
   didUnder: string;
   /** "this month" for a sum over a period. */
@@ -95,7 +100,7 @@ export interface StandingWords {
     notTheirs: string;
     ownersOwn: string;
     already: string;
-    state: Record<"open" | "approved" | "rejected", string>;
+    state: Record<"open" | "approved" | "rejected" | "paid", string>;
     category: string;
     currency: string;
     over: string;
@@ -187,6 +192,9 @@ const EN: StandingWords = {
   replyHeld: "This needs {owner}'s own call; it's in front of them now. Nothing has been done yet.",
   replyRest: "The rest needs {owner}'s own call; it's in front of them now.",
   replyTapped: "{owner} said yes.",
+  replyWithdrawn: "{owner} withdrew the agreement on {about}.",
+  didWithdrawn: "Withdrew the agreement on {about}",
+  didPaid: "{about} was paid",
   didUnder: "{did} (under {cite})",
   this: { day: "today", week: "this week", month: "this month" },
   edge: {
@@ -195,7 +203,7 @@ const EN: StandingWords = {
     notTheirs: "claim {claim} was filed by {by}, not by {person}",
     ownersOwn: "claim {claim} is your own",
     already: "claim {claim} is already {state}",
-    state: { open: "open", approved: "checked", rejected: "turned down" },
+    state: { open: "open", approved: "checked", rejected: "turned down", paid: "paid" },
     category: "{category} isn't one of {list}",
     currency: "{amount} isn't in {cur}",
     over: "{amount} is over {max}",
@@ -287,6 +295,9 @@ const ZH: StandingWords = {
   replyHeld: "这件要 {owner} 本人定，已经放到 {owner} 面前了，现在什么都没做。",
   replyRest: "其余的要 {owner} 本人定，已经放到 {owner} 面前了。",
   replyTapped: "{owner} 同意了。",
+  replyWithdrawn: "{owner} 撤回了对 {about} 的同意。",
+  didWithdrawn: "撤回了对 {about} 的同意",
+  didPaid: "{about} 已经付了款",
   didUnder: "{did}（依据{cite}）",
   this: { day: "今天", week: "这周", month: "这个月" },
   edge: {
@@ -295,7 +306,7 @@ const ZH: StandingWords = {
     notTheirs: "{claim} 是 {by} 报的，不是 {person}",
     ownersOwn: "{claim} 是你自己的报销",
     already: "{claim} 已经{state}",
-    state: { open: "在等", approved: "核对过了", rejected: "退回了" },
+    state: { open: "在等", approved: "核对过了", rejected: "退回了", paid: "付过款了" },
     category: "{category} 不在 {list} 里",
     currency: "{amount} 不是 {cur}",
     over: "单笔 {amount}，超过 {max}",

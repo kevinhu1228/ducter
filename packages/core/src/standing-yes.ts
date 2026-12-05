@@ -301,7 +301,8 @@ export interface Claim {
   /** The day the spend happened, as the claim says it (research/280: without it the `if` can't check a receipt's date). */
   date?: string;
   receipt?: { id: string; text: string };
-  state: "open" | "approved" | "rejected";
+  /** paid: a person paid it in the bank's own system and the expense system says so (D850 addendum). */
+  state: "open" | "approved" | "rejected" | "paid";
   note?: string;
 }
 
@@ -312,6 +313,8 @@ export interface ExpenseSystem {
   claim(id: string): Claim | undefined;
   claimsBy(person: string): Claim[];
   approve(id: string, by: Authority, at: number): void;
+  /** D850 addendum: the owner's 撤回同意: an approved claim back to open, where the mark was recorded. Never a paid one. */
+  withdraw(id: string, by: { owner: string; auto: string; via: "tap" }, at: number): void;
 }
 
 export interface Grant {
@@ -499,6 +502,12 @@ export interface StandingYes {
   tap(askId: string, yes: boolean): Done[];
   /** The facts the model is given about this requester (their claims, grants, the release). */
   factsFor(person: string | undefined): string;
+  /**
+   * D850 addendum: the owner's 撤回同意 on a decided act. The mark is withdrawn where it was recorded and stops
+   * counting toward the sums; a claim the expense system already says is paid is not touched ("paid"), and an act
+   * that isn't (or is no longer) decided there does nothing ("gone").
+   */
+  withdraw(act: { kind: ReadAct["kind"]; claim?: string }): "withdrawn" | "paid" | "gone";
 }
 
 export function createStandingYes(d: StandingYesDeps, from?: StandingState): StandingYes {
@@ -704,6 +713,18 @@ export function createStandingYes(d: StandingYesDeps, from?: StandingState): Sta
     snapshot: () => ({ acted: structuredClone(acted), asks: [...asks].map(([id, a]) => ({ id, req: a.req, waiting: a.waiting })), asksN }),
     drop(askId) {
       asks.delete(askId);
+    },
+    withdraw(act) {
+      // Only a kind whose record is `decided` has a mark to withdraw; a grant the cloud takes back by itself.
+      if (act.kind !== "expense.approve" || !act.claim || LAST_STEP[act.kind].state !== "decided" || !expenses) return "gone";
+      const c = expenses.claim(act.claim);
+      if (!c) return "gone";
+      if (c.state === "paid") return "paid";
+      if (c.state !== "approved") return "gone";
+      expenses.withdraw(c.id, { owner: d.owner, auto: d.auto.name, via: "tap" }, d.now());
+      // It no longer counts: its amount leaves the sums and its receipt is free again.
+      for (let i = acted.length - 1; i >= 0; i--) if (acted[i]!.claim === c.id) acted.splice(i, 1);
+      return "withdrawn";
     },
     factsFor(person) {
       const out: string[] = [];

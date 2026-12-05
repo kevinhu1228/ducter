@@ -257,6 +257,13 @@ type WriteUndo struct {
 	CallID string `json:"callId"`
 }
 
+// StandingWithdraw (D850 addendum) is 撤回同意 / Withdraw agreement on an
+// Auto's decided act: the owner's own tap; a second one does nothing.
+type StandingWithdraw struct {
+	T   string `json:"t"` // "standing_withdraw"
+	Seq int64  `json:"seq"`
+}
+
 // StandingRevoke is 收回 / Take back (D413).
 type StandingRevoke struct {
 	T  string `json:"t"` // "standing_revoke"

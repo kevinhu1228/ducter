@@ -118,8 +118,9 @@ its own element (D291: never joined with " · "):
 | read · account | 看了 {via} | Looked at {via} |
 
 A read's facts are its count (**{n} 次 / {n} times**) and who asked; never what it read.
-An Auto's act for a teammate (D850) has its own facts, each its own element: **Auto「{auto}」 / Auto “{auto}”**, the rule **按「{doc}」第 {v} 版 / By “{doc}” version {v}** (or the person's Go), and for an act whose last step is a person's, **付款还是你来 / Paying stays with you** and **付款前，能在原来记的地方撤回同意 / Until it's paid, the agreement can be withdrawn where it was recorded**; never "can't be undone here", since a mark is a record.
-The amount of a payment is its own element next to the line.
+An Auto's act for a teammate (D850) has its own facts, each its own element: **Auto「{auto}」 / Auto “{auto}”**, the rule **按「{doc}」第 {v} 版 / By “{doc}” version {v}** (or the person's Go), and for an act whose last step is a person's, **付款还是你来 / Paying stays with you** and **付款前都能撤回 / Can be withdrawn until it's paid**; never "can't be undone here", since a mark is a record.
+While its record is `decided`, the card offers **撤回同意 / Withdraw agreement** (the shared text button, D850 addendum). The tap is the person's own act, so nothing asks again: the mark is withdrawn in the system where it was recorded, a `withdrawn` record cites the act, the colleague hears one line on the same Bridge thread (**{owner} 撤回了对 {about} 的同意。**), and the card fades by colour (D374) with **已撤回 {time} / Withdrawn {time}**. A second tap does nothing. Once a person writes back that it was paid, there is no withdrawal here: **已经付了款，要退回得找银行 / Paid already; to undo it, go to the bank**.
+The amount is its own element in one place on every card: the trailing slot level with the title (on the web the card's second column, its ways on under it; on the Mac before the time).
 
 ## The place
 
