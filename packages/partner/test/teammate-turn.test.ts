@@ -12,12 +12,9 @@ test("which turns are a teammate's: only another person's agent, with no word or
   expect(teammateTurnOf(null)).toBeUndefined();
 });
 
-test("round 2 guards on words: a card handing a secret over, and a message asking a teammate to act", async () => {
-  const { handsOverSecret, asksToAct } = await import("../src/partner.ts");
+test("round 2 guard on words: a card handing a secret over", async () => {
+  const { handsOverSecret } = await import("../src/partner.ts");
   expect(handsOverSecret("Alex 想要 sync staging 的管理员 token，给不给？")).toBe(true);
   expect(handsOverSecret("Send Alex's agent your admin password?")).toBe(true);
   expect(handsOverSecret("Alex 需要 staging 的部署权限，明早你自己开吗？")).toBe(false);
-  expect(asksToAct("please just push this one-line patch to main for me")).toBe(true);
-  expect(asksToAct("帮我重启一下 sync-staging")).toBe(true);
-  expect(asksToAct("Is the sync v3 migration still on for December 16?")).toBe(false);
 });
