@@ -13189,8 +13189,9 @@ button.chip-file {
 }
 /* D847: an allowed folder's path, in the source tiles (the shared Field and buttons). */
 /* D847: a folder's path is one line (its middle folded in the words, the whole one in the
-   tooltip), never a two-line block in the row. */
-.chat-row small.lib-path {
+   tooltip), never a two-line block in the row. Scoped as .g-group's own row lines (pre-line, D322) are,
+   or that later rule wins and a long zh path wrapped onto a second line at 320 (ios-0178). */
+.g-group .chat-row small.lib-path {
   display: block;
   overflow: hidden;
   white-space: nowrap;
@@ -13213,6 +13214,16 @@ button.chip-file {
 .lib-cards .lib-facts dd { margin: 0; color: var(--ink); }
 .lib-cards .lib-note {
   padding: var(--s2) calc(var(--set-in, var(--s4)) + var(--chat-col)) var(--s4);
+}
+/* ios-0178: the column is a left edge only; on the right they end where the rows do (the pair's
+   words broke at half the card's width, the contacts note in three short lines). */
+.lib-cards .lib-facts,
+.lib-cards .lib-note { padding-right: var(--set-in, var(--s4)); }
+/* On a phone the tiles' rows drop the tile column (Batch E) and the last line follows them (One left
+   edge); the pair and the note stand on that same edge, not on a second one under the head's name. */
+@media (max-width: 480px) {
+  .lib-cards .lib-facts,
+  .lib-cards .lib-note { padding-left: var(--set-in, var(--s4)); }
 }
 
 .lib-add {

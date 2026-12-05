@@ -631,7 +631,7 @@ function ContactsTile() {
   const g = A.library?.contacts;
   if (!g) return null;
   const used = g.sources.filter((x) => x.state !== "missing");
-  const line = used.length ? t("library.contacts.count", g.count) : t("library.contacts.none");
+  const line = used.length ? A.L.n("library.contacts.count", g.count) : t("library.contacts.none");
   const refreshed = g.refreshedAt ? t("library.contacts.refreshed", ago(A.L, g.refreshedAt)) : "";
   return (
     <Group label={t("library.contacts")}>
@@ -666,7 +666,7 @@ function RootsTile({ kind }: { kind: "notes" | "folders" }) {
     setPath("");
     setAdding(false);
   };
-  const head = g.sources.length ? t(kind === "notes" ? "library.notes.count" : "library.folders.count", g.count) : t("library.roots.none");
+  const head = g.sources.length ? A.L.n(kind === "notes" ? "library.notes.count" : "library.folders.count", g.count) : t("library.roots.none");
   const onRemove = g.sources.find((x) => x.id === removing);
   return (
     <Group label={label}>

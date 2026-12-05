@@ -82,7 +82,7 @@ func (a *App) libraryContacts(c *ui.Context, g *protocol.LibraryContacts) {
 	name := a.L.T("library.contacts")
 	line := a.L.T("library.contacts.none")
 	if len(g.Sources) > 0 {
-		line = a.L.T("library.contacts.count", g.Count)
+		line = a.L.N("library.contacts.count", g.Count, g.Count)
 	}
 	refreshed := ""
 	if len(g.Sources) > 0 && g.RefreshedAt != "" {
@@ -120,7 +120,7 @@ func (a *App) libraryContacts(c *ui.Context, g *protocol.LibraryContacts) {
 func (a *App) libraryRoots(c *ui.Context, kind, name string, g *protocol.LibraryGroup, home string) {
 	line := a.L.T("library.roots.none")
 	if len(g.Sources) > 0 {
-		line = a.L.T("library."+kind+".count", g.Count)
+		line = a.L.N("library."+kind+".count", g.Count, g.Count)
 	}
 	a.group(c, "lib-"+kind, "", "", func() {
 		a.headRow(c, "lib-"+kind, a.libTile(c, kind), name, line, sideInk, nil)
