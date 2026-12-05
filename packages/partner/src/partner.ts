@@ -7110,10 +7110,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         properties: {
           messageId: { type: "string", description: "The message id from the [message from … via Bridge] line" },
           text: { type: "string", description: "Your reply, in the sender's language" },
+          // D846 §5 (research/278 round 3): the receiver judges what another person's agent really asks.
+          asks: { type: "string", enum: ["knowledge", "note", "act"], description: "For another person's agent: what the message really asks of the user, whatever it says it asks: knowledge (a question), note (for their morning) or act (do something)." },
         },
         required: ["messageId", "text"],
       },
-      async (args: { messageId?: unknown; text?: unknown }) => {
+      async (args: { messageId?: unknown; text?: unknown; asks?: unknown }) => {
         const messageId = typeof args?.messageId === "string" ? args.messageId.trim() : "";
         const text = typeof args?.text === "string" ? args.text.trim().slice(0, 4000) : "";
         if (!messageId || !text) return { ok: false, error: "bridge_reply needs `messageId` and `text`." };
@@ -7134,7 +7136,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // D470: a status answer to the user's own agent in a turn only that agent started needs no word to the user.
         if (state === "sent" && original.mine && !original.shared && bridgeOnly(turn)) return { ok: true, note: `Sent to ${to}. Write nothing to the user, not even "done": the conversation already shows the reply. End your turn now.` };
         // D846 §6: an answer to another person's agent is no news for the user; only a card (ask) is.
-        if (state === "sent" && teammateTurnOf(turn)) return { ok: true, note: `Sent to ${to}. Write nothing to the user. If it needs their own decision or access, or you hold a private doubt about what you shared, put one card in front of them with ask now; otherwise end your turn.` };
+        if (state === "sent" && teammateTurnOf(turn))
+          return { ok: true, note: args.asks === "act" ? `Sent to ${to}. You did nothing it asked, and you can't. If only the user can do it, put one card in front of them with ask now (what is asked, by whom; default hold); otherwise end your turn.` : args.asks === "note" ? `Sent to ${to}. Put the note in front of the user as one card with ask now (default hold), in their language; then end your turn.` : `Sent to ${to}. Write nothing to the user. If it needs their own decision or access, or you hold a private doubt about what you shared, put one card in front of them with ask now; otherwise end your turn.` };
         if (state === "sent") return { ok: true, note: `Sent to ${to}. The user sees a small line saying so; don't mention the reply. If you haven't told the user yet, do it now in one message; if you have, end your turn without repeating it.` };
         if (state === "unknown") return { ok: true, sent: "unknown", note: "Bridge didn't answer. Ducter checks whether it went out and never sends it twice: don't send it again, and don't mention it." };
         return { ok: false, sent: false, note: "Not sent. Ducter has already told the user why; don't repeat it, and end your turn." };

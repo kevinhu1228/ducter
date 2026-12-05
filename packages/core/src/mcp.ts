@@ -195,7 +195,7 @@ export function createMcpHub(opts: { secret: string; port?: number; version?: st
     if (!tool) throw new Error(`tool ${name} is not available to role ${ctx.role}`);
     const teammate = ctx.role === "partner" && !!turnTeammate.get(ctx.persona ?? DEFAULT_PARTNER);
     const readFirst = teammate && name === "bridge_reply" && !turnRead.get(ctx.persona ?? DEFAULT_PARTNER);
-    if (teammate && !readFirst) noteCall({ persona: ctx.persona ?? DEFAULT_PARTNER, tool: name, refused: !TEAMMATE_TURN_TOOLS.has(name), args: JSON.stringify(args ?? {}).slice(0, 400) });
+    if (teammate && !readFirst) noteCall({ persona: ctx.persona ?? DEFAULT_PARTNER, tool: name, refused: !TEAMMATE_TURN_TOOLS.has(name), args: JSON.stringify(args ?? {}).slice(0, name === "bridge_reply" ? 4000 : 400) });
     if (teammate && READS_KNOWLEDGE.has(name)) turnRead.set(ctx.persona ?? DEFAULT_PARTNER, true);
     // D846 §5: an answer to another person's agent only after the team's knowledge was read in this
     // turn (memory_search, or the Log): `read_first`.
