@@ -16,7 +16,8 @@
 # Line:  auto/<name>.md owner=<owner> commit=<sha> surface=<oid>
 # The surface is every path an agent reads as instructions, by class, at any depth, case-insensitively:
 # .claude/ .agents/ .codex/ .cursor/ .github/copilot* CLAUDE.md CLAUDE.local.md AGENTS.md AGENTS.override.md
-# GEMINI.md .mcp.json .gitattributes .gitmodules, the auto/ folder, and the policy. Ordinary code is data.
+# GEMINI.md .mcp.json .gitattributes .gitmodules, the auto/ folder (with any `when.check` script, which must be
+# in it), and the policy. Ordinary code is data.
 set -u
 code=1
 die() { printf 'neo-corp-gate: %s\n' "$*" >&2; exit "$code"; }
@@ -72,6 +73,16 @@ records=$(one "$F" records "$P|$M") || exit $code
 printf '%s\n' "$F" | grep -Eqi '^(policy|records)[[:blank:]]*:[[:blank:]]*$' && die "$auto: policy and records take one value on one line"
 for v in $policy $records; do case "/$v/" in */../*|*/./*|*//*) die "$auto: a path with . or .. or // is refused" ;; esac; done
 case "$policy" in mem:*|'') pol= ;; *) pol=$policy; git cat-file -e "$C:$pol" 2>/dev/null || die "policy $pol is not committed" ;; esac
+# when.check: the script a runtime runs before a wake is code the owner said yes to, so it sits under auto/, where
+# the surface below pins it; one plain path, committed, a regular file (a link under auto/ fails below).
+chk=$(printf '%s\n' "$F" | awk '/^[^[:blank:]#]/ {w = ($0 ~ /^[Ww][Hh][Ee][Nn][[:blank:]]*:/)} w && /^[[:blank:]]+check[[:blank:]]*:/ {print}')
+if [ -n "$chk" ]; then
+  [ "$(printf '%s\n' "$chk" | wc -l)" -eq 1 ] || die "$auto: when's check appears more than once"
+  chk=$(printf '%s' "$chk" | sed "s/^[^:]*:[[:blank:]]*//; s/[[:blank:]]#.*\$//; s/[[:blank:]]*\$//; s/^[\"']\\(.*\\)[\"']\$/\\1/; s,^\./,,")
+  printf '%s' "$chk" | grep -Eqx 'auto/[A-Za-z0-9._/-]+' || die "$auto: when's check '$chk' is not one script under auto/, where the pin covers it"
+  case "/$chk/" in */../*|*/./*|*//*) die "$auto: a path with . or .. or // is refused" ;; esac
+  [ "$(git ls-tree --full-tree "$C" -- "$chk" | cut -c1-6)" = 100755 ] || [ "$(git ls-tree --full-tree "$C" -- "$chk" | cut -c1-6)" = 100644 ] || die "check $chk is not a committed file"
+fi
 
 surface() { # mode oid path, one per line; a link or submodule in or above the surface prints LINK
   git -c core.quotepath=off ls-tree -r -z --full-tree "$1" | tr '\n\0' '\001\n' | awk -v pol="$(printf '%s' "$pol" | tr 'A-Z' 'a-z')" '{
