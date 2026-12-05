@@ -2608,3 +2608,68 @@ Left, noted: the Mac's `keepClauses` doesn't keep a short quote whole (Core Text
 Mac's widths); This computer's second card (浅色和深色 to 对话里的细节) has no heading on the web while
 the Mac titles 外观 and 语言和对话; Agent messaging's and Accounts' notes cards keep two text edges on a
 phone (Batch E's choice: the tile column drops, the number tiles of the steps stay).
+
+## The eighth pass (settings-pass8, D-PENDING-S8, 2026-12-06)
+
+D855's three leftovers, then the panes and sheets the passes walked least, on the web at 320, 390, 1000
+and 1400 and the Mac at 1000, 1150 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass8.ts`,
+16 states from the demo cores; the Mac's `TestD475Shots` against `demo-settings-real.ts`,
+`demo-cnchats.ts` and `demo-slack-setup.ts` with `DEMO_SLACK=bound`; `.shots/settings-pass8/{before,after}`).
+No new object, state or name.
+
+**Coverage map.** Which pass walked each pane and sheet since the settings sweep (D817 walked every pane
+once; D697 and earlier are above). A later pass starts from the shortest lines.
+
+| Pane or sheet | Walked by |
+|---|---|
+| 概览 / Overview | D817, D851, D855 |
+| 伙伴 / Partner | D817, D818, D845; another account D820 |
+| 伙伴 › 更多 / More | D817, D818, pass 8 |
+| 记忆 / Memory | D817, D818, D826, mem-pane, D851 |
+| Agent 通信 / Agent messaging | D817, mem-pane, D855, pass 8 |
+| 通知 / Notifications | D817, pass 4, D851, D855 |
+| 账号 / Accounts | D817, pass 4, D855, pass 8 |
+| 待办来源 / To-do sources | D817, D845, pass 8 |
+| 导入 / Import | D817, D845, pass 8 |
+| 聊天软件 / Chat apps | D817, pass 4, D851; Slack's bound channels (D856) pass 8 |
+| 密码和银行卡 / Passwords & cards | D817, D826, D845; Exit passwords D840 |
+| 外观和声音 / This computer | D817, D851, D855, pass 8 |
+| 插件 / Plugins | D817, D851, pass 8 |
+| 在哪儿运行 / Your devices | D817, D826, D851; a computer's Exit D840 |
+| 关于 / About (Mac) | D817, D818, D826, D851, D855 |
+| 找设置 / Find a setting | D851, pass 8 |
+
+Least walked after this pass: a computer's card in Your devices (its Exit block walked only by D840),
+Passwords & cards' add and edit forms, and a partner's edit in 伙伴们.
+
+What it changed, most felt first:
+
+- **An open row's chevron never runs into its switch** (web, every `OpenRow`): at 320 an address wider
+  than the words column (**weyl.gu@gmail.com**) pushed its › over the switch's edge in Accounts. The
+  title is its own piece that wraps inside a long word (`.g-open-t`), so the chevron stays beside it.
+- **One text edge in a card whose head or steps keep their mark** (web, on a phone; D855's leftover 3).
+  Batch E drops the tile column from a row with no mark, but the Nowledge Mem setup's steps keep their
+  numbers, and Accounts' contacts, notes and folders and the call card keep their art: their untiled
+  rows (了解 Nowledge Mem), the 会看 / 先问你 pair, the note and the last line now stand on that words
+  column, never on a second edge at the card's inset.
+- **To-do sources' count is one line under the head's words on a phone** (web): GitHub's **558 个没做完 ›**
+  dropped to the right edge under a long line with a hole beside it, while a vault's shorter count stayed
+  beside a title cut to 「个人知识库（工作、…」. Both heads now read name, line, count on one edge (the
+  count still 44 tall), and the name keeps its width.
+- **This computer's second card has its heading** (web; D855's leftover 2): 浅色和深色 and 打开的任务 join
+  the themes under **外观 / Look**, as in the Mac's group, and the language, the details, the voice switch
+  and the Android app's row stand under **语言和对话 / Language and conversation**.
+- **A bound channel's 解除 / Unbind is a quiet destructive action** (both): it ends on the card's one
+  right edge where **断开 Slack** ends (on the Mac it stood a text button's padding in from it) and takes
+  the failed ink only under the pointer, as 断开 does (D289).
+- **The Mac keeps a short quote whole** (D855's leftover 1, `keepQuotes`): inside 「…」 of at most ten
+  characters every break is shut, with a digit, a Latin word or a space in it too (「3 点提醒我开会」); an
+  all-Chinese quote was already one run. The web's short quote keeps its spaces too.
+
+Looked at and kept: Find a setting with no match (the button names the person's partner, D663); Plugins
+on both clients; Import with nothing brought in; More's order and lines; To-do sources with nothing added.
+
+Left, noted: Import's head **可以带进来的** stands over importers whose apps are all away; at 320 **了解
+Nowledge Mem** breaks before the name; More's **你的 AI agent 留下的记录** line ends with a stop where its
+neighbours' lines don't; More's two colleague switches (D846) describe what they do while no Auto is live
+at the home.

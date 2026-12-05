@@ -4740,10 +4740,11 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **D855 leftovers (Settings, the seventh pass).** (1) The Mac's `keepClauses` doesn't keep a
-  short 「…」 quote whole as the web's does (no break seen at the Mac's widths). (2) This computer's second
-  card on the web (浅色和深色 to 对话里的细节) has no heading; the Mac titles 外观 and 语言和对话.
-  (3) On a phone Agent messaging's and Accounts' notes cards keep two text edges (Batch E drops the tile
-  column; the steps' number tiles stay). Trigger: the next settings pass.
+- **Settings pass 8 leftovers (D-PENDING-S8; D855's three closed there).** (1) Import's head **可以带进来的**
+  stands over importers whose apps are all away. (2) At 320 **了解 Nowledge Mem** breaks before the name.
+  (3) More's **你的 AI agent 留下的记录** line ends with a stop where its neighbours' lines don't. (4) More's
+  two colleague switches (D846) describe what they do while no Auto is live at the home. (5) Least walked:
+  a computer's card in Your devices, Passwords & cards' add and edit forms, a partner's edit in 伙伴们
+  (the coverage map in `settings.md`). Trigger: the next settings pass.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.

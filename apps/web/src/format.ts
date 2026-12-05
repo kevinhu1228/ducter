@@ -185,7 +185,8 @@ export function keepClauses(s: string): string {
   out = out.replace(/(?<=[A-Za-z0-9.)\]’'"%+])[ ](?=\p{Script=Han})/gu, "\u00a0");
   // D855: a short quoted phrase (「今天有什么安排」, at most ten characters) is said whole: its
   // word breaks are kept shut, so a line breaks before the quote, never inside it (Accounts at 390).
-  out = out.replace(/「[^」]{1,24}」/g, (q) => ([...q.replace(/[\u200b\u2060]/g, "")].length <= 12 ? q.replace(/\u200b/g, "\u2060") : q));
+  // D-PENDING-S8: a space inside it is a no-break one too, as the Mac's keepQuotes.
+  out = out.replace(/「[^」]{1,24}」/g, (q) => ([...q.replace(/[\u200b\u2060]/g, "")].length <= 12 ? q.replace(/\u200b/g, "\u2060").replace(/ /g, "\u00a0") : q));
   return out;
 }
 

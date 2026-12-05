@@ -309,7 +309,8 @@ function ChannelCard({ v, manifest }: { v: ChannelView; manifest: string }) {
           {/* D856: a channel the team's channels.md binds to an Auto, one plain line each. */}
           {(v.bound ?? []).map((b) => (
             <Row key={b.id} title={t("chats.sl.bound", b.channel, b.auto)}>
-              <Btn kind="text" size="sm" label={t("chats.sl.unbind")} about={t("chats.sl.bound", b.channel, b.auto)} onClick={() => A.send({ t: "channel_unbind", kind: v.kind, id: b.id })} />
+              {/* D-PENDING-S8: a quiet destructive action, as the foot's 断开 (D289); the Mac's quietDanger. */}
+              <DangerButton quiet label={t("chats.sl.unbind")} about={t("chats.sl.bound", b.channel, b.auto)} onClick={() => A.send({ t: "channel_unbind", kind: v.kind, id: b.id })} />
             </Row>
           ))}
           <ForgetFoot kind={v.kind} name={name} note={who} label={t("chats.forget", name)}>

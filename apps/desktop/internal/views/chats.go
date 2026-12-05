@@ -609,9 +609,15 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 			b := b
 			line := a.L.T("chats.sl.bound", b.Channel, b.Auto)
 			a.chatRow(c, "bound:"+b.ID, line, "", func() {
-				if a.buttonFor(c, a.L.T("chats.sl.unbind"), line, btnText, t.ControlSM, t.Surface) {
+				// D-PENDING-S8: 解除 is a quiet destructive action as the foot's 断开 Slack is (D289:
+				// the failed ink only under the pointer), and its words end on the card's one right
+				// edge where 断开 Slack's end (it stood a text button's padding in from it).
+				prev := a.settings.trailAlign
+				a.settings.trailAlign = true
+				if a.quietDanger(c, "unbind:"+b.ID, a.L.T("chats.sl.unbind"), line) {
 					a.send(protocol.ChannelUnbindReq{T: "channel_unbind", Kind: v.Kind, ID: b.ID})
 				}
+				a.settings.trailAlign = prev
 			})
 		}
 		// D289: a destructive action is quiet until hovered, and asks in place.

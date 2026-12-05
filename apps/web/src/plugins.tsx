@@ -128,7 +128,7 @@ function ThemeConsent({ r }: { r: ThemeRow }) {
  *  Look): D802, one row of tiles (LookTiles), Pebble first, then each installed look, each its
  *  own window in miniature with the one in use ringed; a look not yet agreed to opens its consent
  *  card under the tiles; 更多外观 opens Plugins. */
-function ThemesGroup({ title, onWear }: { title: string; onWear: () => void }) {
+function ThemesGroup({ title, onWear, children }: { title: string; onWear: () => void; children?: preact.ComponentChildren }) {
   const f = TH.frame;
   const rows = (f?.themes ?? []).filter((r) => !r.dev).filter((r) => !!r.theme);
   const active = f?.active ?? "pebble";
@@ -171,23 +171,30 @@ function ThemesGroup({ title, onWear }: { title: string; onWear: () => void }) {
       <h3>{t(title)}</h3>
       {/* Batch E: the trust line belongs to an installed look, never to the built-in Pebble. */}
       {rows.length > 0 && <p class="g-note">{t("settings.look.themes.note")}</p>}
-      <div class="set-card chat-app g-group themes-card">
+      <div class="set-card chat-app g-group themes-card choice-col">
         <div class="look-tiles-row">
           <LookTiles label={t(title)} looks={looks} stone={<Stone look={sp.wear.look ?? "sand"} figure={sp.wear.figure} size={30} />} onPick={pick} />
           {asking && <ThemeConsent r={asking} />}
         </div>
         <AddRow label={t("settings.look.more")} onClick={() => ((A.sheet = { kind: "settings", page: "plugins" }), A.changed())} />
+        {/* D-PENDING-S8: light and dark and the density are the look's too, in its card under its
+            heading, as the Mac's 外观 group (they stood in an untitled card with the language). */}
+        {children}
       </div>
     </section>
   );
 }
 
 /** The installed themes, Pebble first (换回 Pebble always one tap away). */
-export function LookThemes({ onWear }: { onWear: () => void }) {
+export function LookThemes({ onWear, children }: { onWear: () => void; children?: preact.ComponentChildren }) {
   useEffect(() => {
     if (A.S.welcomed) A.send({ t: "themes" });
   }, [A.S.welcomed]);
-  return <ThemesGroup title="settings.look.themes" onWear={onWear} />;
+  return (
+    <ThemesGroup title="settings.look.themes" onWear={onWear}>
+      {children}
+    </ThemesGroup>
+  );
 }
 
 /** What is true on Plugins now (D475: the head is the state, never what the pane is for). */

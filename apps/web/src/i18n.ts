@@ -971,6 +971,8 @@ const zh: Record<string, string> = {
   "settings.lede.accounts": "%s 能看的邮件、日程和消息，还有替你打的电话。",
   "settings.phone": "这台手机",
   "settings.lang.title": "界面语言",
+  // D-PENDING-S8: This computer's second card is titled as the Mac's group (D855's leftover).
+  "settings.lang.group": "语言和对话",
   "settings.lang.auto": "跟随系统",
   "settings.lang.zh": "中文",
   "settings.lang.en": "English",
@@ -2214,6 +2216,7 @@ const en: Record<string, string> = {
   "settings.lede.accounts": "The mail, calendars and messages %s can read, and the calls it makes for you.",
   "settings.phone": "This phone",
   "settings.lang.title": "Language",
+  "settings.lang.group": "Language and conversation",
   "settings.lang.auto": "Follow the system",
   "settings.lang.zh": "中文",
   "settings.lang.en": "English",

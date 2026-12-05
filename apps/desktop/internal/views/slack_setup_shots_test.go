@@ -127,3 +127,18 @@ func TestSlackBoundLines(t *testing.T) {
 		}
 	}
 }
+
+// D-PENDING-S8: a bound channel's 解除 ends on the card's one right edge, where the foot's
+// 断开 Slack ends.
+func TestSlackBoundUnbindOnTheRightEdge(t *testing.T) {
+	L := i18n.New(i18n.ZH)
+	_, tt, _ := slackSetupApp(t, i18n.ZH, false, 1000, 1400, "bound")
+	u, ok := tt.Find(L.T("chats.sl.unbind"))
+	f, ok2 := tt.Find(L.T("chats.forget", "Slack"))
+	if !ok || !ok2 {
+		t.Fatalf("no 解除 (%v) or 断开 Slack (%v)", ok, ok2)
+	}
+	if d := (u.X + u.W) - (f.X + f.W); d > 1 || d < -1 {
+		t.Fatalf("解除 ends %.1f from 断开 Slack's right edge", d)
+	}
+}

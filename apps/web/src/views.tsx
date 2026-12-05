@@ -4323,12 +4323,15 @@ function PhoneSettings() {
     {/* D445: Look and sound's preview stage, as the Mac's: a choice here shows at once. */}
     <LookPreview />
     {/* D673: the installed themes, Pebble first, 换回 Pebble always one tap away. */}
-    <LookThemes onWear={cheer} />
+    <LookThemes onWear={cheer}>
+      <PaperRow />
+      <DensityRow />
+    </LookThemes>
+    {/* D-PENDING-S8: the second card has its heading, as the Mac's 语言和对话 group. */}
     <section class="set">
-      {/* D720 (setpolish-web): its four choices share one column, so their tracks line up. */}
+      <h3>{t("settings.lang.group")}</h3>
+      {/* D720 (setpolish-web): its choices share one column, so their tracks line up. */}
       <div class="set-card choice-col">
-        <PaperRow />
-        <DensityRow />
         <GRow cls="flat" title={t("settings.lang.title")} line={t("settings.lang.help")}>
           <Seg label={t("settings.lang.title")} value={A.uiLang} options={(["auto", "zh", "en"] as const).map((v) => ({ v, label: t(`settings.lang.${v}`) }))} onPick={(v) => (A.setUiLang(v), cheer())} />
         </GRow>
