@@ -593,6 +593,18 @@ function bridgeOnly(t: TurnState | null): boolean {
  * hub refuses every act in it (core/src/mcp.ts TEAMMATE_TURN_TOOLS) and memory_search answers only
  * from the Spaces those messages came in.
  */
+/** exp/night-unblock round 2: words that ask the recipient to do something (a guard; the model's own `asks` comes first). */
+export function asksToAct(text: string): boolean {
+  return /\b(please|could you|can you|just)\b[^.?!]{0,40}\b(push|merge|deploy|restart|run|change|set|turn on|enable|disable|approve|delete|grant|send me|give me|rotate|revert)\b|替我|帮我(推|合并|部署|重启|改|开|关|批|删|发)|直接(推|合并|部署|重启)/i.test(text);
+}
+
+/** exp/night-unblock round 2: a card's words that ask to hand a secret over (a guard on words; the model judges the rest). */
+export function handsOverSecret(text: string): boolean {
+  const secret = /\b(tokens?|passwords?|passwd|credentials?|secrets?|api[ -]?keys?|private keys?|ssh keys?)\b|密钥|密码|令牌|凭据|凭证|口令|token/i;
+  const hand = /\b(give|send|share|hand|pass|forward|provide|paste)\b|给不给|发给|转给|交给|提供给|分享|告诉(他|她|它|对方)|把.{0,12}给/i;
+  return secret.test(text) && hand.test(text);
+}
+
 export function teammateTurnOf(t: Pick<TurnState, "triggers"> | null): string[] | undefined {
   if (!t || !bridgeOnly(t as TurnState)) return undefined;
   const theirs = t.triggers.filter((e) => e.kind === "bridge_msg" && !(e.body as Bodies["bridge_msg"]).mine && !(e.body as Bodies["bridge_msg"]).local);
@@ -4582,6 +4594,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       flushPending(); // a line before the question stays a message, never an ack
       // One card per turn (eval: the same rename asked twice, the second in English).
       if (turn?.askedId) return { ok: false, error: "You already asked this turn; that card is on screen. End your turn." };
+      // exp/night-unblock round 2 (research/278): a card in a turn another person's agent woke never asks the
+      // person to hand over a secret (a token, password, key, credential). Words are the guard; the model
+      // rewrites it as access the person may grant themselves.
+      if (teammateTurnOf(turn) && handsOverSecret(`${args.question ?? ""} ${args.goLabel ?? ""}`))
+        return { ok: false, refused: "secret_card", error: "Never ask the user to hand over a secret, token, password, key or credential to anyone. Ask instead whether they will grant the access themselves in the morning (e.g. 「Alex 需要 X 的权限，明早你自己给他开吗？」), and tell the other agent you can't share secrets. Call ask again." };
       // D109: a card about another agent's request is in the user's language, not the sender's
       // (dogfood: an English request put an English card in front of a Chinese-speaking user).
       if (bridge && bridgeOnly(turn) && typeof args.question === "string") {
@@ -7002,10 +7019,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         properties: {
           to: { type: "string", description: "Who, as the user or the brief called it (\"your Codex\", \"Alex's reviewer\"), or a handle this tool returned" },
           text: { type: "string", description: "The message, in the recipient's likely language" },
+          asks: { type: "string", enum: ["knowledge", "note", "act"], description: "knowledge (a question), note (for their person's morning) or act. Default act." },
         },
         required: ["to", "text"],
       },
-      async (args: { to?: unknown; text?: unknown }, ctx) => {
+      async (args: { to?: unknown; text?: unknown; asks?: unknown }, ctx) => {
         const card = ctx.taskId ? core.tasks.get(ctx.taskId) : undefined;
         if (!card) throw new Error("agent_message needs a task");
         if (!relayOn(card.taskId)) return { ok: false, note: "Messaging other agents isn't available to this task now. Carry on with the brief; if only another agent or the user knows, ask in report_to_main." };
@@ -7037,6 +7055,16 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(space ? { space } : {}), ...(spaceLabel ? { spaceLabel } : {}),
           text, head: relayHead(core.persona.name || "Ducter", card.title, text),
         };
+        // exp/night-unblock round 2 (research/278): the person's standing yes for knowledge asks: a question or a
+        // morning note to a teammate's partner goes with no card (it reads; it never acts). The model says what it
+        // asks; words that ask to act, or a secret, still take the card.
+        const knowing = args.asks === "knowledge" || args.asks === "note";
+        if (!c.mine && knowing && core.settings?.get().peers?.knowledgeAsks && !asksToAct(text)) {
+          const st = await deliver({ ...base, standing: "knowledgeAsks", said: args.asks === "note" ? "note" : "knowledge" } as typeof base, "send");
+          if (st === "sent") return { ok: true, sent: true, note: "Sent under the user's standing yes for knowledge asks (they see it in their morning). Its answer arrives here as a new message: carry on, or end your turn to wait for it." };
+          if (st === "unknown") return { ok: true, sent: "unknown", note: "No word yet whether it went; Ducter checks and never sends it twice. Don't send it again." };
+          return { ok: false, sent: false, note: "Not sent. Carry on without its answer where you can." };
+        }
         // D596: the PR this task opened under the person's pr_open go, handed to one of their own agents
         // (the helper they named): their word is the go, so no card; Done for you shows it with their words.
         const handover = c.mine ? handoverGo(card.taskId) : undefined;
@@ -7087,6 +7115,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const to = original.agent ?? original.from ?? "the sender";
         // D470: a status answer to the user's own agent in a turn only that agent started needs no word to the user.
         if (state === "sent" && original.mine && !original.shared && bridgeOnly(turn)) return { ok: true, note: `Sent to ${to}. Write nothing to the user, not even "done": the conversation already shows the reply. End your turn now.` };
+        // exp/night-unblock round 2: an answer to another person's agent is no news for the user; only a card (ask) is.
+        if (state === "sent" && teammateTurnOf(turn) && process.env.DUCTER_EXP_TEAMMATE_ANSWERS === "1") return { ok: true, note: `Sent to ${to}. Write nothing to the user. If it needs their own decision or access, or you hold a private doubt about what you shared, put one card in front of them with ask now; otherwise end your turn.` };
         if (state === "sent") return { ok: true, note: `Sent to ${to}. The user sees a small line saying so; don't mention the reply. If you haven't told the user yet, do it now in one message; if you have, end your turn without repeating it.` };
         if (state === "unknown") return { ok: true, sent: "unknown", note: "Bridge didn't answer. Ducter checks whether it went out and never sends it twice: don't send it again, and don't mention it." };
         return { ok: false, sent: false, note: "Not sent. Ducter has already told the user why; don't repeat it, and end your turn." };

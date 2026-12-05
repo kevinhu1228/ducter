@@ -23,3 +23,20 @@ test("a teammate's turn refuses every act at the hub, and lets reading, answerin
   expect(ran.at(-1)).toBe("task_send");
   expect(TEAMMATE_TURN_TOOLS.has("task_open")).toBe(false);
 });
+
+test("round 2 (experiment arm): no answer to another person's agent before the team's knowledge was read", async () => {
+  const hub = createMcpHub({ secret: "s" });
+  const schema = { type: "object", properties: { x: { type: "string" } } };
+  for (const name of ["memory_search", "bridge_reply"]) hub.register("partner", name, name, schema, async () => ({ ok: true }));
+  process.env.DUCTER_EXP_TEAMMATE_ANSWERS = "1";
+  try {
+    hub.setTurnTeammate!("default", true);
+    expect(await hub.call({ role: "partner" }, "bridge_reply", {})).toMatchObject({ ok: false, refused: "read_first" });
+    await hub.call({ role: "partner" }, "memory_search", {});
+    expect(await hub.call({ role: "partner" }, "bridge_reply", {})).toEqual({ ok: true });
+    hub.setTurnTeammate!("default", true); // a new turn reads again
+    expect(await hub.call({ role: "partner" }, "bridge_reply", {})).toMatchObject({ refused: "read_first" });
+  } finally {
+    delete process.env.DUCTER_EXP_TEAMMATE_ANSWERS;
+  }
+});
