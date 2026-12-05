@@ -568,7 +568,7 @@ function HandoffRows() {
 }
 
 /** D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (peers.knowledgeAsks). */
-function NightAsksRow() {
+export function NightAsksRow() {
   const s = A.settings;
   if (!s) return null;
   return (
@@ -577,7 +577,7 @@ function NightAsksRow() {
         label={t("nightasks.row")}
         help={t("nightasks.help")}
         checked={!!s.peers?.knowledgeAsks}
-        onChange={(v) => (A.setSettings({ peers: { knowledgeAsks: v } as PeersSettings }), say("nightasks", t(v ? "said.nightasks.on" : "said.nightasks.off")))}
+        onChange={(v) => (A.setSettings({ peers: { reach: "own", trusted: [], muted: [], ...s.peers, knowledgeAsks: v } satisfies PeersSettings }), say("nightasks", t(v ? "said.nightasks.on" : "said.nightasks.off")))}
       />
       <Said k="nightasks" />
     </>
