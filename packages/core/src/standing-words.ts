@@ -1,4 +1,4 @@
-// D846 phase 2 (D-PENDING-NC2): the standing yes's own words, one table per language (D292), never an
+// D846 phase 2 (D850): the standing yes's own words, one table per language (D292), never an
 // inline zh/en branch. The engine (standing-yes.ts), the read-back (allows-talk.ts) and the desk
 // (standing-desk.ts) pick a table by the owner's language through words()' fallback chain. Glossary:
 // design/product-model.md, D846's row. "checked", never "verified" or "approved": an Auto checks against

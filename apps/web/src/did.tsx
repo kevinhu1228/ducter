@@ -120,7 +120,7 @@ export function lineOf(it: DidItem): string {
       return t("did.l.changed.files", it.count ?? 0);
     case "read.account":
       return t("did.l.read.account", it.via ?? "");
-    // D-PENDING-NC2: an Auto's act for a teammate: the act itself is the title ("Marked kai's claim E-104 agreed").
+    // D850: an Auto's act for a teammate: the act itself is the title ("Marked kai's claim E-104 agreed").
     case "changed.auto":
       return it.line ?? t("did.l.changed.write", app);
     default:
@@ -213,7 +213,7 @@ function Card({ it }: { it: DidItem }) {
               it.files && it.files.changed > 0 && t("did.files.changed", it.files.changed),
               it.files && it.files.removed > 0 && t("did.files.removed", it.files.removed),
               whoOf(it),
-              // D-PENDING-NC2: the rule it rests on, what stays with a person, and where it can still be withdrawn.
+              // D850: the rule it rests on, what stays with a person, and where it can still be withdrawn.
               it.rule && t("did.rule", it.rule.title, it.rule.version),
               goOf(it),
               it.rest && t(`did.rest.${it.rest}`),
@@ -262,7 +262,7 @@ function EmptyDay({ items }: { items: DidItem[] }) {
     <div class="did-empty">
       <img src={figArt("idle", A.shownWear())} alt="" draggable={false} />
       <p>{t("did.empty")}</p>
-      {/* What did happen: the changes are the cards right below, so the count says so once (D-PENDING-NC2). */}
+      {/* What did happen: the changes are the cards right below, so the count says so once (D850). */}
       <Facts class="did-facts center" items={rest.length ? rest.map(([k, n]) => (k === "changed" ? t(n === 1 ? "did.empty.below.one" : "did.empty.below", n) : t(`did.n.${k}`, n))) : [t("did.empty.else")]} />
     </div>
   );

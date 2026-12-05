@@ -1,4 +1,4 @@
-// D846 phase 2 (D-PENDING-NC2): the standing desk over fakes. A fake Bridge (the transport's person and
+// D846 phase 2 (D850): the standing desk over fakes. A fake Bridge (the transport's person and
 // Space members, and a fake reply), a fake expense system, a fake clock, scripted readers and drafters
 // standing in for the model; no Mem, no Bridge mail, no model. Behind autos.standingYes (off by default):
 // a teammate's request inside the Auto's rules is done and recorded (Done for you); anything else is one

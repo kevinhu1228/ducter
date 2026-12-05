@@ -13,7 +13,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 )
 
-// D846 phase 2 (D-PENDING-NC2): the standing desk on the Mac, against the shots demo core
+// D846 phase 2 (D850): the standing desk on the Mac, against the shots demo core
 // (.shots/neo-corp-p2/demo.ts): the conversation with a held ask and the 以后这类都照这样办 /
 // Do this from now on card, and Settings › Partner's 准则以内的同事请求，直接替你办 row, at 1000 and 1400:
 //

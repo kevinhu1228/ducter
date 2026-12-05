@@ -42,7 +42,7 @@ export interface DidWho {
   title?: string;
   /** A routine's own name, when a routine's run did it. */
   routine?: string;
-  /** D-PENDING-NC2: the Auto's own name, when one of the person's Autos did it for a teammate. */
+  /** D850: the Auto's own name, when one of the person's Autos did it for a teammate. */
   auto?: string;
 }
 
@@ -121,9 +121,9 @@ export interface DidItem {
    * it, or the person did when allowing): Undo runs it once (`write_undo` with this callId).
    */
   undoWrite?: { callId: string };
-  /** D-PENDING-NC2 (changed · auto): the document version the clause came from, its own line. */
+  /** D850 (changed · auto): the document version the clause came from, its own line. */
   rule?: { title: string; version: string };
-  /** D-PENDING-NC2: the step that stays with a person (paying, publishing), and until when the act can
+  /** D850: the step that stays with a person (paying, publishing), and until when the act can
    *  still be withdrawn in its own system: said plainly, never as Undo here. */
   rest?: "pay" | "publish";
   /** D774 (#353): done without asking and nothing takes it back here: said plainly. */

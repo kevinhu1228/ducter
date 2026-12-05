@@ -442,7 +442,7 @@ export interface CoreOptions {
   /** Work over time test seams (D112-D114): fake commands, a lower look floor, the judge. */
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
   /**
-   * D-PENDING-NC2 (D846 phase 2): the standing desk's Autos, its model reader and drafter (fakes in tests).
+   * D850 (D846 phase 2): the standing desk's Autos, its model reader and drafter (fakes in tests).
    * Absent: no Auto acts for teammates (the Autos' documents and systems of record aren't wired on a live home yet).
    */
   standing?: { autos?: () => import("./standing-desk.ts").DeskAuto[]; read?: import("./standing-yes.ts").StandingYesDeps["read"]; draft?: import("./standing-desk.ts").Drafter; receiptFields?: import("./standing-yes.ts").StandingYesDeps["receiptFields"] };
@@ -595,7 +595,7 @@ export interface Core extends CoreApi {
   /** D808 (#374): a partner makes a partner: the drawing tasks, their cards and the Add it. */
   partnerDrafts: PartnerDrafts;
   settingTalk: SettingTalk;
-  /** D-PENDING-NC2: a teammate's request for an act in one of the person's Autos, behind autos.standingYes. */
+  /** D850: a teammate's request for an act in one of the person's Autos, behind autos.standingYes. */
   standingDesk: import("./standing-desk.ts").StandingDesk;
   /** #374: validated custom clay figure packs under <dataDir>/figures/. */
   customFigures: CustomFigures;
@@ -851,7 +851,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   // D815: 说一声就改: what the partner can set by talk, and the floor card's Go, through settings.set.
   const settingTalk = createSettingTalk({ settings, log, decisions: () => decisions, lang: langNow });
-  // D-PENDING-NC2 (D846 phase 2): a teammate's request for an act in one of the person's Autos, read against
+  // D850 (D846 phase 2): a teammate's request for an act in one of the person's Autos, read against
   // the Auto's rules in force behind autos.standingYes; the reader and drafter are the cheap model (setRunner).
   let standingRead: StandingYesDeps["read"] = opts.standing?.read ?? (async () => ({ is: "other", acts: [] }));
   let standingDraft: Drafter | undefined = opts.standing?.draft;
@@ -4183,7 +4183,7 @@ export function startCore(opts: CoreOptions = {}): Core {
         const ask = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-examples", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." });
         keepsRef?.setExampleJudge(keepExampleJudge(ask), keepExamplePicker(ask));
       }
-      // D-PENDING-NC2: the standing desk's reader and drafter, on the cheapest model (tool-less, their own folders).
+      // D850: the standing desk's reader and drafter, on the cheapest model (tool-less, their own folders).
       if (!opts.standing?.read && process.env.NODE_ENV !== "test") {
         const ask = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "standing-read", timeoutMs: 60_000, system: READ_SYSTEM });
         standingRead = standingReader(ask, (name) => opts.standing?.autos?.().find((a) => a.name === name)?.owner ?? "");

@@ -115,7 +115,7 @@ func (a *App) nightAsksRow(c *ui.Context, st *protocol.Settings) {
 }
 
 // standingYesRow is 准则以内的同事请求，直接替你办 / Handle colleagues' requests
-// your rules cover (D-PENDING-NC2, autos.standingYes): a teammate's request inside
+// your rules cover (D850, autos.standingYes): a teammate's request inside
 // the rules the person confirmed is done without a tap; anything beyond is one card.
 // Off by default; saying "停" / "stop" turns it off (the web's StandingYesRow).
 func (a *App) standingYesRow(c *ui.Context, st *protocol.Settings) {

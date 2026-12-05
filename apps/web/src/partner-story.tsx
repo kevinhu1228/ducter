@@ -584,7 +584,7 @@ export function NightAsksRow() {
   );
 }
 
-/** D-PENDING-NC2: 准则以内的同事请求，直接替你办 / Handle colleagues' requests your rules cover (autos.standingYes). */
+/** D850: 准则以内的同事请求，直接替你办 / Handle colleagues' requests your rules cover (autos.standingYes). */
 export function StandingYesRow() {
   const s = A.settings;
   if (!s) return null;
@@ -871,7 +871,7 @@ export function MoreTier(p: { peers?: boolean }) {
         {/* D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you: one switch, off by
             default; questions only, never asks to act (the Mac's more-nightasks). */}
         <NightAsksRow />
-        {/* D-PENDING-NC2: one switch, off by default; "停" / stop turns it off (the Mac's more-standingyes). */}
+        {/* D850: one switch, off by default; "停" / stop turns it off (the Mac's more-standingyes). */}
         <StandingYesRow />
         {/* D332: the quiet way to 和你的其他 agent 通信, when someone has agents of their own and
             the tab isn't already in the rail (as the Mac's moreGroup checks its tabs). */}

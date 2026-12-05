@@ -112,13 +112,13 @@ its own element (D291: never joined with " · "):
 | changed · setting | 在{via}里改了设置 | Changed a setting in {via} |
 | changed · install | 在{via}里装了东西 | Installed something in {via} |
 | changed · write | 在{via}里改了东西 | Changed something in {via} |
-| changed · auto (D-PENDING-NC2) | the act itself, e.g. 把 {person} 的报销 {claim} 记为同意 | Marked {person}'s claim {claim} agreed |
+| changed · auto (D850) | the act itself, e.g. 把 {person} 的报销 {claim} 记为同意 | Marked {person}'s claim {claim} agreed |
 | deleted · calendar | 取消了日程 | Cancelled an event |
 | deleted · item | 在{via}里删了东西 | Deleted something in {via} |
 | read · account | 看了 {via} | Looked at {via} |
 
 A read's facts are its count (**{n} 次 / {n} times**) and who asked; never what it read.
-An Auto's act for a teammate (D-PENDING-NC2) has its own facts, each its own element: **Auto「{auto}」 / Auto “{auto}”**, the rule **按「{doc}」第 {v} 版 / By “{doc}” version {v}** (or the person's Go), and for an act whose last step is a person's, **付款还是你来 / Paying stays with you** and **付款前，能在原来记的地方撤回同意 / Until it's paid, the agreement can be withdrawn where it was recorded**; never "can't be undone here", since a mark is a record.
+An Auto's act for a teammate (D850) has its own facts, each its own element: **Auto「{auto}」 / Auto “{auto}”**, the rule **按「{doc}」第 {v} 版 / By “{doc}” version {v}** (or the person's Go), and for an act whose last step is a person's, **付款还是你来 / Paying stays with you** and **付款前，能在原来记的地方撤回同意 / Until it's paid, the agreement can be withdrawn where it was recorded**; never "can't be undone here", since a mark is a record.
 The amount of a payment is its own element next to the line.
 
 ## The place

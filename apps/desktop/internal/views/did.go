@@ -492,7 +492,7 @@ func (a *App) didLine(it *protocol.DidItem) string {
 	case k == "sent" && s == "message" && it.To == "":
 		return l.T("did.l.sent.message.none")
 	case k == "changed" && s == "auto" && it.Line != "":
-		return it.Line // D-PENDING-NC2: the act itself is the title
+		return it.Line // D850: the act itself is the title
 	}
 	// The ones that name what they reached, or what they went through.
 	arg := it.To
@@ -534,7 +534,7 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 	case "you":
 		out = append(out, l.T("did.who.you"))
 	}
-	if it.Rule != nil { // D-PENDING-NC2: the rule it rests on, its own line
+	if it.Rule != nil { // D850: the rule it rests on, its own line
 		out = append(out, l.T("did.rule", it.Rule.Title, it.Rule.Version))
 	}
 	if g := it.Go; g != nil {
@@ -592,7 +592,7 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 			}
 		}
 	}
-	if it.Rest != "" { // D-PENDING-NC2: what stays with a person, and where it can still be withdrawn
+	if it.Rest != "" { // D850: what stays with a person, and where it can still be withdrawn
 		out = append(out, l.T("did.rest."+it.Rest))
 		if k := "did.reverse." + it.Rest; l.T(k) != k {
 			out = append(out, l.T(k))

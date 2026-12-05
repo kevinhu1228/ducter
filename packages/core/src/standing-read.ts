@@ -1,4 +1,4 @@
-// D846 phase 2 (D-PENDING-NC2): the model's two jobs at the standing desk, on the cheapest model, each a
+// D846 phase 2 (D850): the model's two jobs at the standing desk, on the cheapest model, each a
 // tool-less ask with its own system prompt (ported from research/280's harnesses, packages/partner/eval/
 // exp-standing-yes.ts and exp-allows-talk.ts):
 //   - read a teammate's message into acts (which claim, which environment, how long) and judge an `if`

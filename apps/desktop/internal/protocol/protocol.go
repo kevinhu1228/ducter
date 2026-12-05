@@ -400,13 +400,13 @@ type Decision struct {
 	// the person's Autos. With no rule nothing is handed: this card asks the person
 	// (Take it / Not now, and Always take from {name} keeps the rule); answered by code.
 	HandFrom *HandFromAsk `json:"handFrom,omitempty"`
-	// Standing (D-PENDING-NC2): the standing desk's own card: a colleague's ask past the
+	// Standing (D850): the standing desk's own card: a colleague's ask past the
 	// owner's rules ("ask"), or 以后这类都照这样办 / Do this from now on ("offer"),
 	// whose Go label is said whole.
 	Standing *DecisionStanding `json:"standing,omitempty"`
 }
 
-// DecisionStanding (D-PENDING-NC2): which Auto and which held ask a standing-desk card is for.
+// DecisionStanding (D850): which Auto and which held ask a standing-desk card is for.
 type DecisionStanding struct {
 	Kind    string `json:"kind"`
 	Auto    string `json:"auto"`
@@ -2591,7 +2591,7 @@ type Peers struct {
 }
 
 // MarshalJSON writes Quiet only when it is set or cleared.
-// Autos (D846): standingYes (D-PENDING-NC2: 准则以内的同事请求，直接替你办 /
+// Autos (D846): standingYes (D850: 准则以内的同事请求，直接替你办 /
 // Handle colleagues' requests your rules cover) and examples, each absent until on.
 type Autos struct {
 	StandingYes *bool `json:"standingYes,omitempty"`

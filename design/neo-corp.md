@@ -162,7 +162,7 @@ cloud's). The runtime has no code path to the act: not forbidden, unreachable.
 - **A turned-down requester may ask for a person.** It becomes one line for the owner.
 - **Asks teach.** After the owner's Go on an ask, a second card offers **以后这类都照这样办 / Do this from
   now on**: it drafts the kind in the keeper's own words document, read back in one line, and applies only
-  on that card's Go (D-PENDING-NC2); the partner also offers one after a run of
+  on that card's Go (D850); the partner also offers one after a run of
   the same answer ("300 以下的餐费你批了 12 次，都同意，要定下来吗？"). Every widening is the owner's own tap.
 
 ## 5. Mail between people's agents
@@ -281,7 +281,7 @@ the organization's floor is a document but is not compiled; "who to reach" resol
 third home exist only in the harness and fixtures; `autos.examples` is read when the home starts (turning it on takes a restart).
 (Phase 2's first slice wires the inbound route and moves the engine's words into tables.)
 
-**Phase 2, first slice (built 2026-12-05, branch `feat/neo-corp-p2`, D-PENDING-NC2; still behind
+**Phase 2, first slice (built 2026-12-05, branch `feat/neo-corp-p2`, D850; still behind
 `autos.standingYes`, off; unit tests over a fake Bridge, Mem and clock; never live):**
 - A Space member's agent asking over Bridge goes to the standing desk (`standing-desk.ts`) before the
   partner: read by the cheapest model (`standing-read.ts`), checked by code, done and recorded inside every

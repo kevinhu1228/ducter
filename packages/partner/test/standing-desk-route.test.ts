@@ -1,4 +1,4 @@
-// D846 phase 2 (D-PENDING-NC2): the inbox's route to the standing desk, over a fake Bridge and a fake
+// D846 phase 2 (D850): the inbox's route to the standing desk, over a fake Bridge and a fake
 // desk (core/test/standing-desk.test.ts covers the desk itself). A teammate's message the desk handles
 // is logged as "standing", never wakes the partner, and its sender gets the desk's reply by code; one it
 // doesn't handle (a question, the setting off) reaches the partner as before. The person's own agents

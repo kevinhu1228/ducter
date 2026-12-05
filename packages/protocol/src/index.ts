@@ -668,7 +668,7 @@ export interface Bodies {
     // hands it; Hold tells the teammate nothing. Answered by code (core/src/team-hands.ts), never
     // by a partner turn: the record's from names the chat app and the teammate (D609).
     handFrom?: import("./handoff.ts").HandoffFromChat & { keepId: string; helper: string; auto: string; text: string };
-    // D846 phase 2 (D-PENDING-NC2), behind autos.standingYes: a teammate's partner asked over Bridge for
+    // D846 phase 2 (D850), behind autos.standingYes: a teammate's partner asked over Bridge for
     // an act in one of the person's Autos, and it went past the Auto's rules (or its rules don't cover
     // it). "ask": Go does what was asked under the person's own tap (default Hold: nothing is done);
     // answered by code (core/src/standing-desk.ts), never by a partner turn. "offer": 以后这类都照这样办 /
@@ -997,12 +997,12 @@ export interface Bodies {
   // Undo, of: the line's seq), "device" (each device's own: the line changes the device it is tapped
   // on to `to`), "where" (not by talk: the line opens the setting in Settings, landed on its row).
   setting_said: { id: string; did: "set" | "undone" | "device" | "where"; replyTo?: number; undo?: SettingsPatch; to?: string; of?: number };
-  // D846 phase 2 (D-PENDING-NC2): one act an Auto did for a teammate's request, behind autos.standingYes:
+  // D846 phase 2 (D850): one act an Auto did for a teammate's request, behind autos.standingYes:
   // under a clause of a document in force (by "clause", `cite` names it: 「{doc}」第 {v} 版第 {n} 条) or the
   // person's own tap on its ask card (by "tap"). `did` is the line in the person's language, the clause
   // included ("核对了 kai 的报销 E-101，¥86，travel（依据「报销准则」第 3 版第 1 条）"); `request` the Bridge
   // message it answered. Done for you lists each one (changed, allowed before or your Go; no Undo here).
-  /** D-PENDING-NC2: `state` is where the act ended (core's LAST_STEP): `decided` leaves the step that can't be
+  /** D850: `state` is where the act ended (core's LAST_STEP): `decided` leaves the step that can't be
    *  undone (paying, publishing) to a person in its own system; never `paid`. `rule` is the document version
    *  the clause came from (a tap has none). */
   standing_act: { auto: string; title: string; did: string; /** The act as a title ("Marked kai's claim E-104 agreed"). */ head?: string; amount?: string; /** What stays with a person (LAST_STEP). */ rest?: "pay" | "publish"; by: "clause" | "tap"; state: "decided" | "done"; rule?: { title: string; version: string }; cite?: string; ask?: string; person: string; request: string };

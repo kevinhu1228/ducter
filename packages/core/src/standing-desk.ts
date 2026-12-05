@@ -1,4 +1,4 @@
-// D846 phase 2 (D-PENDING-NC2, design/neo-corp.md §4): the home's inbound route for the yes rule. A
+// D846 phase 2 (D850, design/neo-corp.md §4): the home's inbound route for the yes rule. A
 // teammate's partner asks over Bridge for an act inside one of the person's Autos; behind Settings'
 // autos.standingYes (off by default) Ducter reads it against that Auto's rules in force and runs the
 // standard's three checks in code (who asks, within limits, reversible; standing-yes.ts is the engine):

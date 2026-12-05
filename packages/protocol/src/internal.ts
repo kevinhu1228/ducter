@@ -255,7 +255,7 @@ export interface CoreApi {
     undo(seq: number): boolean;
   };
   /**
-   * D-PENDING-NC2 (D846 phase 2): a teammate's partner asking over Bridge for an act in one of the person's
+   * D850 (D846 phase 2): a teammate's partner asking over Bridge for an act in one of the person's
    * Autos, behind autos.standingYes: done inside the Auto's rules (handled, with the reply to its sender) or
    * held as one card by code; otherwise not handled and it reaches the partner as before.
    */

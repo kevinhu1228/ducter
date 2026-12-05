@@ -21,7 +21,7 @@ type DidWho struct {
 	TaskID  string `json:"taskId,omitempty"`
 	Title   string `json:"title,omitempty"`
 	Routine string `json:"routine,omitempty"`
-	// Auto (D-PENDING-NC2): by "auto", the Auto's own name.
+	// Auto (D850): by "auto", the Auto's own name.
 	Auto string `json:"auto,omitempty"`
 }
 
@@ -99,13 +99,13 @@ type DidItem struct {
 	UndoWrite *DidUndoWrite `json:"undoWrite,omitempty"`
 	NoUndo    bool          `json:"noUndo,omitempty"`
 	Undone    bool          `json:"undone,omitempty"`
-	// Rule and Rest (D-PENDING-NC2, changed · auto): the document version the clause came from, and
+	// Rule and Rest (D850, changed · auto): the document version the clause came from, and
 	// the step that stays with a person ("pay", "publish").
 	Rule *DidRule `json:"rule,omitempty"`
 	Rest string   `json:"rest,omitempty"`
 }
 
-// DidRule is a document and its version (D-PENDING-NC2).
+// DidRule is a document and its version (D850).
 type DidRule struct {
 	Title   string `json:"title"`
 	Version string `json:"version"`

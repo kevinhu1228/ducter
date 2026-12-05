@@ -7123,7 +7123,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           pings.push({ m, body: pb, reply: ping.reply });
           continue;
         }
-        // D-PENDING-NC2 (D846 phase 2): a teammate's partner asking for an act in one of the person's
+        // D850 (D846 phase 2): a teammate's partner asking for an act in one of the person's
         // Autos, behind autos.standingYes: done inside the Auto's rules or held as one card, by code;
         // the sender hears which. Anything else (a question, nothing an Auto does) goes on as before.
         if (core.standingDesk && !m.mine && !m.helper && !m.inReplyTo && !answersOurs && m.member) {
@@ -7162,7 +7162,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   function startBridge(b0: BridgeClient) {
     if (bridgeStarted) return;
     bridgeStarted = true;
-    // D-PENDING-NC2: what the person's Go on a held request did goes back to its sender, by code.
+    // D850: what the person's Go on a held request did goes back to its sender, by code.
     core.standingDesk?.setReply((messageId, text) => {
       const o = bridgeIn(messageId);
       if (o) void deliver({ ...peerOf(o), text, inReplyTo: messageId }, "reply").catch(onError);

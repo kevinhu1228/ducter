@@ -287,7 +287,7 @@ export function createDid(d: DidDeps): Did {
             if (b.folder) folders.set(b.taskId, e as LogEvent<"report">);
             break;
           }
-          // D-PENDING-NC2: an act one of the person's Autos did for a teammate: under a clause of a document
+          // D850: an act one of the person's Autos did for a teammate: under a clause of a document
           // its owner confirmed (allowed before), or the person's own tap on its card.
           case "standing_act": {
             const b = e.body as Bodies["standing_act"];

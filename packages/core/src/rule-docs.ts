@@ -168,7 +168,7 @@ export function openLocalRuleDocs(dir: string) {
       this.save(d);
       return d;
     },
-    /** D-PENDING-NC2: one version already drafted and read back, written on its owner's Go. */
+    /** D850: one version already drafted and read back, written on its owner's Go. */
     save(d: RuleDoc): void {
       mkdirSync(dir, { recursive: true });
       writeFileSync(path(d.id) + ".tmp", render(d));

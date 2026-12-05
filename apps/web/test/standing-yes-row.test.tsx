@@ -1,4 +1,4 @@
-// D-PENDING-NC2 (D846 phase 2): 你的规矩以内的同事请求，直接替你办 / Handle colleagues' requests your rules cover.
+// D850 (D846 phase 2): 你的规矩以内的同事请求，直接替你办 / Handle colleagues' requests your rules cover.
 // The row is Settings' own switch for autos.standingYes; turning it on or off keeps autos.examples.
 import { describe, expect, test } from "bun:test";
 import { strings } from "../src/i18n.ts";

@@ -486,11 +486,11 @@ export interface StandingState {
 
 export interface StandingYes {
   readonly allows: Allow[];
-  /** D-PENDING-NC2: the clauses in force changed (a new version confirmed): later requests are read against these. */
+  /** D850: the clauses in force changed (a new version confirmed): later requests are read against these. */
   setRules(rules: Allow[]): void;
-  /** D-PENDING-NC2: the state to keep, and to start from after a restart (sums never reset by a restart). */
+  /** D850: the state to keep, and to start from after a restart (sums never reset by a restart). */
   snapshot(): StandingState;
-  /** D-PENDING-NC2: an ask that was never shown (another Auto took the request): forgotten. */
+  /** D850: an ask that was never shown (another Auto took the request): forgotten. */
   drop(askId: string): void;
   handle(req: Inbound): Promise<Outcome>;
   /** Revoke every grant past its time (each timer, and once at start for any missed while down). */
