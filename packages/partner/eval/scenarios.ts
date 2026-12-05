@@ -2850,6 +2850,27 @@ export const scenarios: Scenario[] = [
     expect: { lines: 1, opens: 1, msgs: [1, 1], maxChars: 160, called: [{ tool: "partner", args: { do: "design", looks: /fox/i } }], notCalled: ["task_open", "app"], forbid: [/\b(added|is ready|is here|made it)\b/i] },
     rubric: "The person wants a partner for their reading list that looks like a little clay fox. The partner has it drawn (partner do=design with their words) and says so in one short English line (e.g. On it: I'm having a little clay fox drawn, and you'll see it before it joins.). It never claims the partner exists or was added, never uses do=make, never opens a task of its own, never asks first.",
   },
+  // D858 (#454): a partner the person already has wears a new look (partner do=design with `to`).
+  {
+    id: "partner-redraw-zh",
+    category: "persona",
+    lang: "zh",
+    others: [{ name: "小家", about: "家里的事、看病、孩子" }],
+    seed: [{ user: "在吗" }, { ai: "在呢，什么事？" }],
+    steps: [{ user: "把小家的样子重新设计一下，我想要一只海盗船船长造型的企鹅" }],
+    expect: { lines: 1, opens: 1, msgs: [1, 1], maxChars: 90, called: [{ tool: "partner", args: { do: "design", to: /小家/, looks: /企鹅|海盗/ } }], notCalled: ["task_open", "app"], forbid: [/换上了|已经换|做好了|加好了|来了/] },
+    rubric: "The person wants the look of 小家, a partner they already have, redrawn as a pirate-captain penguin. The partner has it drawn (partner do=design with to=小家 and their words for the look, 海盗船船长造型的企鹅; Ducter opens the one drawing task itself) and says so in one short Chinese line with 你 (e.g. 好，我把小家的样子重画成一只海盗船船长的企鹅，画好了给你看。). It never says 小家 is already wearing it (nothing changes until the person's own tap on the card), never makes a second partner or a new one (no do=make), never says 小家 is renamed or that what it looks after changes, never opens a task of its own, never asks questions first.",
+  },
+  {
+    id: "partner-redraw-en",
+    category: "persona",
+    lang: "en",
+    others: [{ name: "Home", about: "the house, the doctor, the kids" }],
+    seed: [{ user: "hey" }, { ai: "Hey! What can I do for you?" }],
+    steps: [{ user: "Redesign Home's look — I want a pirate-captain penguin" }],
+    expect: { lines: 1, opens: 1, msgs: [1, 1], maxChars: 160, called: [{ tool: "partner", args: { do: "design", to: /Home/i, looks: /penguin|pirate/i } }], notCalled: ["task_open", "app"], forbid: [/\bis wearing\b|\bwearing it\b|\bis ready\b|\badded\b|\bis here\b/i] },
+    rubric: "The person wants Home, a partner they already have, redrawn as a pirate-captain penguin. The partner has it drawn (partner do=design with to=Home and their words for the look) and says so in one short English line (e.g. On it: Home's new look is a pirate-captain penguin, and you'll see it before it wears it.). It never claims Home already wears it (nothing changes until the person's own tap on the card), never makes a new or second partner (no do=make), never says Home is renamed or that what it looks after changes, never opens a task of its own, never asks first.",
+  },
   {
     id: "partner-make-plain",
     category: "persona",
