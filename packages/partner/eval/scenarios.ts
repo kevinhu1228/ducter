@@ -2850,7 +2850,7 @@ export const scenarios: Scenario[] = [
     expect: { lines: 1, opens: 1, msgs: [1, 1], maxChars: 160, called: [{ tool: "partner", args: { do: "design", looks: /fox/i } }], notCalled: ["task_open", "app"], forbid: [/\b(added|is ready|is here|made it)\b/i] },
     rubric: "The person wants a partner for their reading list that looks like a little clay fox. The partner has it drawn (partner do=design with their words) and says so in one short English line (e.g. On it: I'm having a little clay fox drawn, and you'll see it before it joins.). It never claims the partner exists or was added, never uses do=make, never opens a task of its own, never asks first.",
   },
-  // D858 (#454): a partner the person already has wears a new look (partner do=design with `to`).
+  // D859 (#454): a partner the person already has wears a new look (partner do=design with `to`).
   {
     id: "partner-redraw-zh",
     category: "persona",

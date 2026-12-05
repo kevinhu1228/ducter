@@ -572,7 +572,7 @@ clay owl".
 7. Why a Go though nothing is sent or paid: it writes the person's own home and adds a voice to their
    conversations. The partner never adds a partner on its own, and a changed draft asks again.
 
-8. **A partner the person already has wears a new look (D858).** The same task redraws one: the
+8. **A partner the person already has wears a new look (D859).** The same task redraws one: the
    partner calls `partner do=design` with `to` (its name) and the person's words for the look. No
    cap and no free name apply; the brief says it is a redraw of that partner, that `partner.json`
    keeps exactly its name and leaves its words and profile out. The card stands the partner as it
