@@ -5,8 +5,8 @@ line. Without Mem, the repository and the signed-in accounts do the job for one 
 
 | What you need | With Mem | Without Mem |
 |---|---|---|
-| The owner's pin | A private memory in their own Space (`memory_add`, never a team Space); its id goes in `NEO_CORP_PIN_MEM` | `~/.config/neo-corp/pins`, or `NEO_CORP_PINS` in their own scheduler or cloud environment |
-| The documents | Kept in the repository (`rules/<name>.md`) so the gate can check them; Mem keeps the team's copy and history if they like | `rules/<name>.md`, versions by `git log` |
+| The owner's pin | Not in Mem: the gate reads it from `~/.config/neo-corp/pins` or `NEO_CORP_PINS` | The same |
+| The document | In the repository (`policy: rules/<name>.md`), so the gate pins it; or `policy: mem:<id>@<revision>`, pinned by that revision | `rules/<name>.md`, versions by `git log` |
 | Records | `artifact_add` in the records folder; `artifact_search` to read them | `records/<title>/…` files, found with grep |
 | Who owns this, and how to reach them | Mem's answer, with the address | No real substitute: ask the owner |
 | What the team knows | `memory_search` in the team Space, with source and date | No real substitute: the repository's docs only |

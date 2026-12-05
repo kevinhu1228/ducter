@@ -7,9 +7,8 @@ when:
   on: [mon]
   time: "09:07"
   zone: Asia/Shanghai
-policy:
-  - rules/expense-policy.md
-records: records/expenses
+policy: rules/expense-policy.md
+records: records
 never:
   - pay, reimburse or move any money
   - check a bill of mine

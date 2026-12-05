@@ -43,11 +43,16 @@ decision could be confirmed as coming from you. Payment stays in your bank.
 
 ## The gated way (expenses, anything near money)
 
-A small script, `neo-corp-gate`, runs before the AI does and refuses to start it unless the file, the
-policy and the skill are exactly what you said yes to. It runs on your own computer's scheduler (one line;
-the computer must be on at that time), in Ducter, or in your organization's managed settings. Claude
-Code's cloud schedule has no step before the AI, so there the check is the AI's own, and it is only for
-the small things above.
+A small script, `neo-corp-gate`, starts the AI itself, and only if everything the AI would read as
+instructions in your repository (the job, the policy, the skill and the AI's own settings files) is exactly
+what you said yes to. It runs from your own computer's scheduler (one line; the computer must be on at
+that time), in Ducter, or in your organization's managed settings. Your yes is kept on your computer; it
+shows that your account there agreed, which is not the same as proving who you are, so keep that computer
+to yourself. When anyone changes those files, every such job stops and tells you once, until you look and
+say yes again.
+
+Claude Code's cloud schedule has no step before the AI, so there the check is the AI's own, and it is only
+for the small things above.
 
 ## What it needs, honestly
 

@@ -7,8 +7,7 @@ when:
   on: weekdays
   between: "09:00-19:00"
   zone: {their time zone, e.g. Asia/Shanghai}
-policy:
-  - {rules/keeper-words.md}
+policy: {rules/keeper-words.md}
 records: {records folder, e.g. records/pr-babysitter}
 never:
   - merge a pull request

@@ -7,20 +7,28 @@ model acts**, configured **somewhere a teammate's commit cannot change**?
 
 ## The check itself
 
-`neo-corp-gate auto/<name>.md`: POSIX sh and git, nmem optional. It computes `git rev-parse HEAD:<path>`
-for the Auto file, each repository document in its `policy:`, the skill folder and the agent settings
-files (`.claude/settings.json`, `.mcp.json`, `.codex/config.toml`, `.codex/hooks.json`, `.codex/rules`),
-reads the pin from outside the repository (a variable, a file in the owner's home, or a private Mem
-memory), and exits 1 with one line on any difference, a missing pin or an owner change. Identity is
-whoever can read the pin: another account has none. VERIFIED by `gate/test.sh` (12 cases, 0 fail): a
-committed or uncommitted policy edit, a skill edit, an added `.claude/settings.json`, an owner change, a
-missing pin store, and the reverted cases passing again.
+`neo-corp-gate` (128 lines, POSIX sh and git). It pins the *instruction surface*: every path an agent reads
+as instructions, by class, at any depth, case-insensitively (`.claude/`, `.agents/`, `.codex/`, `.cursor/`,
+`.github/copilot*`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`,
+`.mcp.json`, `.gitattributes`, `.gitmodules`), the `auto/` folder and the one policy, from
+`git ls-tree -r -z` at the checked commit; a symlink or submodule there fails closed. The pin
+(`owner`, `commit`, one `surface` id) is kept outside the repository. `run` starts the agent in a fresh
+detached worktree of exactly the checked commit; `hook` exits 2 for hooks. Decided, paid and closed
+records need every touching commit signed by the named person, against an `allowed_signers` file beside the
+pin. VERIFIED by `gate/test.sh`, 79 cases, 0 fail, which include every row of a red-team pass on the first
+version (2026-12-05): it had pinned a hand list (missed `CLAUDE.md`, `AGENTS.md`, `.claude/agents`, nested
+`.claude/`), followed a symlinked or submoduled `.claude`, parsed `policy:` lists loosely, checked only a
+record's first commit, skipped records with spaces, quotes, capitals or CRLF, exited 1 where a hook needs
+2, and left a gap between check and start.
+
+**Not closed:** the pin is possession, not identity: anyone who can write the owner's home folder can
+write a pin. And the gate decides only whether a round starts, never how the model reads a receipt.
 
 ## Per place
 
 | Place | Runs before the model? | Out of a teammate's commit? | Verdict |
 |---|---|---|---|
-| **The owner's own scheduler** (cron, launchd, systemd timer, Task Scheduler) running `neo-corp-gate auto/x.md && claude -p "…"` or `&& codex exec "…"` | Yes: the agent never starts on a non-zero exit (shell `&&`) | Yes: the crontab and the pin file live in the owner's account | **Real gate.** INFERRED from shell semantics; not run live |
+| **The owner's own scheduler** (cron, launchd, systemd timer, Task Scheduler) running `neo-corp-gate run auto/x.md -- claude -p "…"` or `-- codex exec "…"` | Yes: `run` starts the agent itself, only after the check, in a worktree of the checked commit | Yes: the crontab and the pin file live in the owner's account | **Real gate.** VERIFIED on scratch repositories (`gate/test.sh`); not run live with a real agent |
 | **Ducter's runtime** | Yes: a file applies only at the blob its owner said yes to (D829, D831) | Yes: the owner's Log | **Real gate**, Ducter's own way. VERIFIED in Ducter's tests |
 | **Claude Code, user `~/.claude/settings.json` hook** (local) | Yes: `UserPromptSubmit` exit 2 "Blocks the prompt"; `PreToolUse` exit 2 "Blocks the tool call". `SessionStart` cannot block ("the session … proceeds") | **No.** "a `"disableAllHooks": false` in a project's `.claude/settings.json` overrides a `true` in your user settings": precedence lets a project file turn user hooks off with `disableAllHooks: true` | **Defeatable** by one committed line, unless `.claude/` is owner-reviewed (CODEOWNERS plus branch protection). DOCUMENTED (code.claude.com/docs/en/hooks) |
 | **Claude Code, managed settings** (Team/Enterprise, server-managed) | Yes, as above | Yes: "Only `disableAllHooks` set at the managed settings level can disable managed hooks"; `allowManagedHooksOnly` blocks user and project hooks | **Real gate**, set by the organization's Owner for every member. DOCUMENTED; not tried |
@@ -28,6 +36,18 @@ missing pin store, and the reverted cases passing again.
 | **Codex, user `~/.codex/hooks.json` or `[hooks]`** (local, `codex` and probably `codex exec`) | `PreToolUse` and `UserPromptSubmit` block with exit 2 | Hooks load additively; "user and system hooks can still load in untrusted projects"; project hooks need trust. Whether a project `config.toml` `[features] hooks = false` turns user hooks off is **not documented** | **Probably real, unverified.** Whether hooks run under `codex exec` is not documented either. Use the scheduler pre-step instead |
 | **Codex, managed `requirements.toml`** | Yes | Yes: `allow_managed_hooks_only` | **Real gate** for organizations. DOCUMENTED |
 | **CI** (a scheduled GitHub Actions workflow that runs the gate, then the agent) | Yes | **No**: the workflow file is in the repository | **Defeatable**, unless `.github/` is owner-reviewed. A *required check* on pull requests can stop a policy or skill change from merging without review, which is a different, useful control |
+
+## Blocking exit codes
+
+| Harness | Event | Blocks with | Source |
+|---|---|---|---|
+| Claude Code | `UserPromptSubmit`, `PreToolUse` | exit 2 (stderr shown); exit 1 does not block | code.claude.com/docs/en/hooks, DOCUMENTED |
+| Claude Code | `SessionStart` | cannot block ("the session … proceeds") | same |
+| Codex | `UserPromptSubmit`, `PreToolUse` | exit 2 with the reason on stderr, or `"decision": "block"` | learn.chatgpt.com/docs/hooks, DOCUMENTED |
+| A scheduler line | `neo-corp-gate run … -- agent` | the gate never starts the agent on a failed check | `gate/test.sh` |
+
+`neo-corp-gate hook` exits 2. A pipe (`gate | tee log && agent`) or `;` would start the agent anyway,
+which is why `run` is the only documented invocation.
 
 ## Permission rules: what they hold
 

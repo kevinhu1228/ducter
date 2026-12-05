@@ -6,8 +6,7 @@ when:
   every: 2h
   between: "09:00-19:00"
   zone: {their time zone, e.g. Asia/Shanghai}
-policy:
-  - {rules/keeper-words.md}
+policy: {rules/keeper-words.md}
 records: {records folder, e.g. records/answers}
 never:
   - promise a date, a price or a decision for me

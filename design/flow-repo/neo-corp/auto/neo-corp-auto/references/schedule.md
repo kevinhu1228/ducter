@@ -7,18 +7,26 @@ words.
 
 The gate is `gate/neo-corp-gate` in the neo-corp release, one shell script. Install it once from the
 same release as this skill (`~/.local/bin/neo-corp-gate`), outside the repository. The pin goes in
-`~/.config/neo-corp/pins` (one line per Auto; `chmod 600`).
+`~/.config/neo-corp/pins` (one line per Auto, `chmod 600`); signers of decisions in
+`~/.config/neo-corp/allowed_signers` beside it (`<person> <public key>`, one key per person).
 
-- **Their own computer** (it must be on at that time). macOS or Linux, one crontab line, in their zone:
+- **Their own computer** (it must be on at that time). One crontab line, in their zone; `run` is the only
+  way to start a gated round (never `gate && agent`, never through a pipe):
   ```text
   CRON_TZ=Asia/Shanghai
-  7 9 * * 1  cd ~/src/<repo> && git pull -q --ff-only && neo-corp-gate auto/<name>.md && claude -p "Run one round of auto/<name>.md with the neo-corp-auto skill."
+  7 9 * * 1  cd ~/src/<repo>; git pull -q --ff-only; neo-corp-gate run auto/<name>.md -- claude -p "Run one round of auto/<name>.md with the neo-corp-auto skill."
   ```
-  For Codex, end with `codex exec "Run one round of auto/<name>.md with the neo-corp-auto skill."`. The
-  agent never starts when the gate fails (`&&`).
-- **An organization's managed hook** (Claude Code server-managed settings, Codex `requirements.toml`),
-  set by its admin: a `UserPromptSubmit` hook that runs the gate on any prompt naming `auto/`.
+  For Codex, end with `-- codex exec "…"`. `run` checks, starts the agent in a fresh worktree of exactly
+  the checked commit, and removes it afterwards, so the agent must push what it keeps.
+- **An organization's managed hook,** set by its admin: `neo-corp-gate hook` as a `UserPromptSubmit`
+  hook. It reads the prompt, checks any `auto/<name>.md` it names in the current checkout, and exits **2**,
+  which blocks the prompt in Claude Code and in Codex (exit 1 does not block). It can't close the gap
+  between the check and the agent's reads the way `run` does; prefer `run`.
 - **Ducter** gates its own runs.
+
+A change to any file in `auto/`, the policy, the skill, or any `.claude/`, `.agents/`, `.codex/`,
+`.cursor/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` or `.gitattributes` stops every gated Auto in
+the repository until its owner re-pins. Say so when you set one up.
 
 ## Model-checked (tier 1 only: read, draft, comment, push to their own branches, records)
 
@@ -27,7 +35,9 @@ each session, so the check is yours (`round.md` step 0). Use `/schedule` (or the
 name, the file's `when` (at least an hour apart; `CRON_TZ=<zone>`, a few minutes past the hour), this
 repository, only the connectors it needs, and the prompt `Run one round of auto/<name>.md with the
 neo-corp-auto skill.` Save the pin in a variable of their **own** cloud environment (never a shared one):
-`NEO_CORP_PINS=<the pin line>`. Never set this up for an expense Auto.
+`NEO_CORP_PINS=<the pin line>`. Never set this up for an expense Auto. If `neo-corp-gate` is installed in the
+environment's setup script, run `neo-corp-gate check auto/<name>.md` as step 0; it is still the model
+choosing to run it.
 
 ## Credentials and permission rules
 

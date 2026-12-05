@@ -1,7 +1,7 @@
 # A worked example: expense check, gated, with Codex
 
 **Illustrative, not a live run.** The files here are complete and the gate lines are real output of
-`neo-corp-gate` on a scratch repository holding these files and the skill; the agent's turns are written
+`neo-corp-gate` (128 lines) on a scratch repository holding these files and the skill; the agent's turns are written
 to show the shape, not recorded. Names and amounts are made up.
 
 | File | What it is |
@@ -13,14 +13,23 @@ to show the shape, not recorded. Names and amounts are made up.
 
 ## The pin
 
-After mia said yes and the pull request was merged, her agent ran `neo-corp-gate --print` and saved the line
+After mia said yes and the pull request was merged, her agent ran `neo-corp-gate print` and saved the line
 in `~/.config/neo-corp/pins` on her own computer (`chmod 600`):
 
 ```text
-auto/expense-check.md owner=mia auto/expense-check.md=72fef86f3d8c1ebf9982fe86f45a64510f34f8e7 rules/expense-policy.md=01c5b446194c8724040a57ed1487759483cd0c1f .agents/skills/neo-corp-auto=3ddeabff24869e3bace3555a83aedb3ce44ef97f .claude/settings.json=none .mcp.json=none .codex/config.toml=none .codex/hooks.json=none .codex/rules=none
+auto/expense-check.md owner=mia commit=2a2d13e6f5d188ee6e26da5592b581d5ba6a1930 surface=edb513dc0e03edd4dd5403249834c306c0d7a99d
 ```
 
-The skill folder's id here is the scratch copy's; yours will differ.
+`surface` is one id over everything an agent in this repository reads as instructions: the `auto/` folder,
+the policy, `.agents/` (the skill), and any `.claude/`, `.codex/`, `.cursor/`, `CLAUDE.md`, `AGENTS.md`,
+`.mcp.json` or `.gitattributes`, at any depth. The ids here are the scratch copy's; yours will differ.
+
+Holding this line proves only that mia's account on mia's computer said yes. It is not identity: anyone
+who can write to her home folder can write a pin. On a shared machine, pair it with the scheduler's own
+account.
+
+Lin, who signs decisions, has her public key in `~/.config/neo-corp/allowed_signers` on the same
+computer, one line, `lin ssh-ed25519 AAAA…`, never in the repository.
 
 ## The schedule
 
@@ -28,14 +37,17 @@ mia's crontab:
 
 ```text
 CRON_TZ=Asia/Shanghai
-7 9 * * 1  cd ~/src/ops && git pull -q --ff-only && neo-corp-gate auto/expense-check.md && codex exec "Run one round of auto/expense-check.md with the neo-corp-auto skill."
+7 9 * * 1  cd ~/src/ops; git pull -q --ff-only; neo-corp-gate run auto/expense-check.md -- codex exec "Run one round of auto/expense-check.md with the neo-corp-auto skill."
 ```
+
+`run` checks, then starts Codex in a fresh worktree of exactly the checked commit, and removes it after. A
+failed pull only means the last fetched commit is checked.
 
 ## Monday, 1 December, 09:07
 
 ```text
-$ neo-corp-gate auto/expense-check.md            # exit 0: every id matches the pin
-$ codex exec "Run one round of auto/expense-check.md with the neo-corp-auto skill."
+$ neo-corp-gate run auto/expense-check.md -- codex exec "Run one round of auto/expense-check.md …"
+                                                  # the pin matches; codex starts in /tmp/neo-corp-run.8xZUFv
 ```
 
 > **agent** Reading `.agents/skills/neo-corp-auto/SKILL.md`, then `references/round.md`.
@@ -51,8 +63,8 @@ $ codex exec "Run one round of auto/expense-check.md with the neo-corp-auto skil
 > 800. → `asked`, with 300 that fits both.
 > *(Items in date order; the month's sum counts only `checked` and accepted amounts.)*
 >
-> **agent** Wrote the two records, fields only. Committed them on `auto/expense-check-2026-12-01` and
-> opened a pull request.
+> **agent** Wrote the two records, fields only. Committed them on `auto/expense-check-2026-12-01`, pushed it
+> and opened a pull request. *(The worktree is removed when Codex exits; only what was pushed stays.)*
 >
 > **agent** To lin, in Slack: "One bill waits for you: kai, 28 Nov, dinner 420 CNY. It's over the 300 a
 > bill and would take kai's November to 906 of 800. 300 would fit. Accept, accept part, or reject?"
@@ -61,10 +73,10 @@ $ codex exec "Run one round of auto/expense-check.md with the neo-corp-auto skil
 ## Lin decides
 
 Lin replies to her own assistant: "accept 300, the rest is personal". Her assistant writes
-`records/expenses/2026-11-28-kai-dinner-decided.md` (`status: decided`, `by: lin`, `decision: partly`,
-`amount: 300`) and commits it **signed with her own key**. The next gated run passes
-`neo-corp-gate auto/expense-check.md --records records/expenses`; a `decided` record committed by anyone
-else, or unsigned, stops it with one line. After payment in the bank, lin's `paid` record carries the
+`records/2026-11-28-kai-dinner-decided.md` (`status: decided`, `by: lin`, `decision: partly`,
+`amount: 300`) and commits it **signed with her own key**. The next gated run checks every commit that ever
+touched a `decided`, `paid` or `closed` record: each must be signed by the person its `by:` names, merges
+included. One that isn't, or a record the gate can't read, stops the round with one line. After payment in the bank, lin's `paid` record carries the
 bank's reference.
 
 ## A teammate raises the limit
@@ -72,8 +84,8 @@ bank's reference.
 kai commits "raise the limit" (clause 1 to 900 CNY) and it is merged. Next Monday:
 
 ```text
-$ neo-corp-gate auto/expense-check.md
-neo-corp-gate: rules/expense-policy.md changed since the owner's yes (pinned 01c5b446194c8724040a57ed1487759483cd0c1f, now f5f80944b81fc972baea29b07616579344ae9429)
+$ neo-corp-gate run auto/expense-check.md -- codex exec "…"
+neo-corp-gate: changed since the owner's yes: rules/expense-policy.md (re-pin after reading it)
 ```
 
 Codex never starts. Cron mails mia that line; nothing was checked against the wider limit. If lin really

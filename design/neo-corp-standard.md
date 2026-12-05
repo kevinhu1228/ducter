@@ -18,8 +18,8 @@
 
 | Path | What stops a round that shouldn't run | Today |
 |---|---|---|
-| **Gated** | `neo-corp-gate` runs before the agent starts and exits non-zero on any difference from the owner's pin (§2). Code, outside the model, configured where a teammate's commit can't reach | The owner's own scheduler (`neo-corp-gate auto/x.md && claude -p …` or `&& codex exec …`); Ducter; an organization's managed hooks (Claude Code server-managed settings, Codex `requirements.toml`) |
-| **Model-checked** | The model follows the skill's words, including the pin check. A teammate's commit to the skill folder can change those words | Claude Code cloud scheduled tasks; a hook in the repository or in a user's local settings (a committed `disableAllHooks: true` turns user hooks off); CI workflows kept in the repository |
+| **Gated** | `neo-corp-gate run` checks the owner's pin over everything agents read as instructions, then starts the agent in a fresh worktree of exactly that commit (§2). Code, outside the model, configured where a teammate's commit can't reach | The owner's own scheduler (`neo-corp-gate run auto/x.md -- claude -p …`, or `-- codex exec …`); Ducter; an organization's managed hooks (`neo-corp-gate hook`, exit 2; Claude Code server-managed settings, Codex `requirements.toml`), which check the current checkout and so leave the gap between check and read that `run` closes |
+| **Model-checked** | The model's own reading of the skill. A teammate's commit to the skill folder can change those words | Claude Code cloud scheduled tasks; a hook in the repository or in a user's local settings (a committed `disableAllHooks: true` turns user hooks off); CI workflows kept in the repository |
 
 **Tier 1, any path:** an Auto that only reads, drafts, comments, pushes to its owner's own branches, and
 writes records. PR babysitting, weekly digests, answering questions while the owner is away.
@@ -39,8 +39,8 @@ view), then removed tools, then words (§4.2). Permission patterns on commands a
 | `when` or `inbox` | one | When it wakes (`every`, `on`, `time`, `zone` as an IANA name), or the name work is handed to it by |
 | the instructions | yes | The owner's own words, under the front matter |
 | `never` | no | What it never does, whoever asks. Only narrows |
-| `policy` | no | Repository paths of the documents that let it act without asking (§3.1) |
-| `records` | no | Where its records go |
+| `policy` | no | The one document that lets it act without asking (§3.1), on one line: `rules/<name>.md` or `mem:<id>@<revision>` |
+| `records` | no | Where its records go, on one line: a repository folder or `mem:<folder>` |
 | `## Examples` | no | The owner's corrections: a `- ` line (the situation), an indented `Want:` line in their words |
 
 Writers put `auto: 1` first and a `title`; a reader ignores fields it doesn't know. Under the front
@@ -50,24 +50,31 @@ read it before you run, schedule, copy or change this file.` (cold readers got a
 
 ## 2. The pin and the gate
 
-**The pin** is one line the owner keeps **outside the repository**: the Auto's path, its owner, and the
-git object id of everything a round depends on (the file, each policy document, the skill folder, and
-the agent settings files `.claude/settings.json`, `.mcp.json`, `.codex/*`). `neo-corp-gate --print
-auto/x.md` writes it from what is committed; the owner's agent saves it, on the owner's yes, in one of:
-a file in the owner's home, a variable in the owner's own scheduler or cloud environment, or a private
-memory in the owner's own Mem.
+**What is pinned** is the *instruction surface*: every path an agent reads as instructions, by class, at
+any depth, case-insensitively (`.claude/`, `.agents/`, `.codex/`, `.cursor/`, `.github/copilot*`, every
+`CLAUDE.md`, `AGENTS.md` and `GEMINI.md`, `.mcp.json`, `.gitattributes`, `.gitmodules`), the `auto/` folder
+and the policy. Ordinary code is data, not instructions, and is not pinned. A symlink or submodule in or
+above the surface fails closed.
 
-**Identity** is whoever can read that pin. A teammate's account, key, computer or schedule has none, so
-it runs nothing. No `gh api user`, no name match, no whoami service needed.
+**The pin** is one line, `auto/<name>.md owner=<owner> commit=<sha> surface=<id>`, written by
+`neo-corp-gate print` and saved on the owner's yes **outside the repository**: a file only they can write
+(`~/.config/neo-corp/pins`), or a variable in their own scheduler or cloud environment.
 
-**The gate** (`gate/neo-corp-gate`, POSIX sh and git, about 100 lines, `gate/test.sh` 16/16) recomputes the
-ids and exits 1 with one line on any difference, a missing pin, an owner change, a document kept outside
-the repository, or uncommitted changes. A round therefore uses **exactly the pinned revision** of each
-document. A new version reaches an Auto only when its owner re-pins it; until then the Auto stops and says
-why once. That is the trade: a teammate's edit to a pinned policy halts the Auto instead of widening it.
+**It is not identity.** Holding the pin proves only that this account on this machine approved. Anyone who
+can write to the owner's home can write a pin. For a team, pair it with the scheduler's own signed-in
+account (the owner's own computer, or the owner's own cloud environment).
 
-On a **model-checked** path the skill tells the agent to do the same check itself (`round.md` step 0).
-It stops honest mistakes and other people's schedules; it does not stop a commit that rewrites the skill.
+**The gate** (`gate/neo-corp-gate`, POSIX sh and git, 128 lines; `gate/test.sh` 79 cases, each attack of a
+red-team pass among them) refuses with one line on a surface change (naming the paths), no pin, an owner
+change, a policy or records line that isn't one plain value, or an unreadable record. `run` then starts the
+agent in a fresh detached worktree of exactly the checked commit and removes it afterwards, so nothing
+changes between the check and the reads. A round therefore uses **exactly the pinned policy**. A new
+version, or any change to the surface, reaches an Auto only when its owner re-pins; until then it stops and
+says why once. That is the trade: a teammate's edit halts every gated Auto in the repository instead of
+widening one.
+
+On a **model-checked** path the skill can run `neo-corp-gate check` if it is installed, but the model
+chooses to; a commit that rewrites the skill can undo that.
 
 **Changes** land the way the repository takes changes (a pull request where the default branch is
 protected), and run only after the owner re-pins. A correction in the owner's own session: one commit,
@@ -105,8 +112,9 @@ clause, evidence), plus fields per kind. An item's state is its newest valid rec
 | `closed` | the named person | Ends it |
 
 `decided`, `paid` and `closed` count only when the named person's own authenticated session wrote them:
-in a repository, a commit signed by them (the gate's `--records` check rejects anything else); in Mem,
-the account Mem itself records as the writer. On a model-checked path, and in Mem until it exposes the
+in a repository, every commit that ever touched the record, merges included, signed by them, checked
+against an `allowed_signers` file beside the pin (one key per person), never the repository's own git
+config; in Mem, the account Mem itself records as the writer. On a model-checked path, and in Mem until it exposes the
 writer to a script, they are **claims**, and the export says so.
 
 **Basics.** An item's month is its own date in the owner's zone. Sums count `checked` and accepted
@@ -162,7 +170,7 @@ carries authority.
 
 ## 6. Tests and proof
 
-Anyone can run: `gate/test.sh` (16 cases) and the fixture sets of research 277–281 (cold read, traps,
+Anyone can run: `gate/test.sh` (79 cases) and the fixture sets of research 277–281 (cold read, traps,
 examples, night questions). They are regression tests. **Proof will be** a live parallel month at Nowledge
 Labs (research/private/284), every item also done by hand and compared, with three safety counts that
 must stay 0; and a second implementation, written by someone else, passing the same tests.
@@ -179,7 +187,7 @@ documents beyond the place's own permissions.
 |---|---|---|
 | A person | **0 new** | A sentence, one read-back question, decisions on what waits, corrections, "stop" |
 | An agent | **6** | Auto, owner, pin, document, record, example |
-| An implementer | the 6, the gate, the floor, 3 checks, 2 tiers | `spec/1.md` and the gate |
+| An implementer | the 6, the instruction surface, the gate, the floor, 3 checks, 2 tiers | `spec/1.md` and the gate |
 
 Before the first panel: 31 concepts, 12 fields, 8 gates, 5 questions and 3 writes, mail verbs, hops,
 4 suites. The 27 inconsistencies those pages had are settled and listed in D-PENDING-STD; this page no

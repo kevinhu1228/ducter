@@ -7,8 +7,7 @@ when:
   on: weekdays
   time: "09:07"
   zone: {their time zone, e.g. Asia/Shanghai}
-policy:
-  - {rules/release-runbook.md}
+policy: {rules/release-runbook.md}
 records: {records folder, e.g. records/releases}
 never:
   - publish, tag or deploy a release
