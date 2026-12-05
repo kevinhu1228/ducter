@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.182 - 2026-12-06
+
+<!-- whats-new
+zh: 团队的 Auto 可以接一个 Slack 频道：帖子直接交给它
+zh: 它在原帖里回复，用的还是你现有的 Ducter App
+en: A team's Auto can take a Slack channel: each post goes straight to it
+en: It replies in the thread, through the Ducter app you already have
+-->
+
+**Autos and Slack**
+- A team's flow repository can bind a Slack channel to an Auto. Each new thread there goes to that Auto, replies and reactions follow it, and the Auto answers in the same thread under its own name. Your partner still answers when you @-mention it.
+- It runs through your existing Ducter app in Slack: no second app, no new token. Settings › Chat apps › Slack lists each bound channel with Unbind, and asks you to update the app once if it needs to read reactions.
+- Nothing posted while Ducter was off is lost: on restart it catches up, once.
+
 ## 0.1.181 - 2026-12-06
 
 <!-- whats-new
