@@ -4740,10 +4740,11 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **Settings pass 9 leftovers (D858; D857's five closed there).** (1) The Mac names only the first
-  empty field after a Save; the web names each. (2) A sign-in's or card's own name (**United MileagePlus**,
-  **招商银行信用卡**) can't be set or changed in the forms; only the partner or a fill sets it. (3) The Exit
-  password's note and its address error both show the example address. (4) Least walked now: Overview,
-  To-do sources and Plugins (the coverage map in `settings.md`). Trigger: the next settings pass.
+- **Settings pass 10 leftovers (D-PENDING-S10; D858's four closed there).** (1) On the web, Find a
+  setting's nothing-found state has no page title while the Mac's says **找设置**. (2) At 320 a zh list line
+  can break between two words of one name (**聊天 / 软件** on Overview), which the phrase model allows. (3) A
+  saved entry's name has no length limit beyond the row's cut; a form's fields are filled on the Mac and
+  outlined on the web; after an edit the sign-in's word reads as after an add; the home adds a second sign-in for a site and user name already kept (`saved/store.ts` put matches by id only). (4) Least walked now: Find a setting (three
+  passes; the coverage map in `settings.md`). Trigger: the next settings pass.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.

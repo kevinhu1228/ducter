@@ -5,6 +5,8 @@ package protocol
 // one: a sign-in's site and user name, a card's last four, a private
 // detail only as kept.
 
+import "strings"
+
 // SavedView is one saved sign-in or card.
 type SavedView struct {
 	ID       string   `json:"id"`
@@ -106,6 +108,10 @@ type SavedInput struct {
 	ExpMonth int               `json:"expMonth,omitempty"`
 	ExpYear  int               `json:"expYear,omitempty"`
 	Values   map[string]string `json:"values,omitempty"`
+	// D-PENDING-S10: a sign-in's or card's own name. nil keeps it; a
+	// pointer to "" clears it, and the list shows its site or its network
+	// and last four again.
+	Label *string `json:"label,omitempty"`
 	// D840: a proxy's address ("http://me@proxy.example.com:8080"; never
 	// the password in it). The address is what its password is kept under.
 	Address string `json:"address,omitempty"`
@@ -255,4 +261,50 @@ type KeptKeyRemove struct {
 	T      string `json:"t"` // kept_key_remove
 	Device string `json:"device"`
 	Env    string `json:"env"`
+}
+
+// brandName is a card network's name, as protocol/src/saved.ts's BRAND_NAME.
+var brandName = map[string]string{"visa": "Visa", "mastercard": "Mastercard", "amex": "Amex", "unionpay": "UnionPay", "jcb": "JCB", "discover": "Discover", "card": "Card"}
+
+// CardLabel is what a card goes by with no name of its own ("Visa ••4242"), as saved.ts's cardLabel.
+func CardLabel(brand, last4 string) string {
+	n, ok := brandName[brand]
+	if !ok {
+		n = "Card"
+	}
+	return n + " ••" + last4
+}
+
+// CardBrand is a card's network from its first digits, as saved.ts's cardBrand.
+func CardBrand(num string) string {
+	var d []byte
+	for i := 0; i < len(num); i++ {
+		if num[i] >= '0' && num[i] <= '9' {
+			d = append(d, num[i])
+		}
+	}
+	s := string(d)
+	has := func(ps ...string) bool {
+		for _, p := range ps {
+			if strings.HasPrefix(s, p) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("4"):
+		return "visa"
+	case has("51", "52", "53", "54", "55", "22", "23", "24", "25", "26", "27"):
+		return "mastercard"
+	case has("34", "37"):
+		return "amex"
+	case has("62"):
+		return "unionpay"
+	case has("35"):
+		return "jcb"
+	case has("6011", "65", "644", "645", "646", "647", "648", "649"):
+		return "discover"
+	}
+	return "card"
 }

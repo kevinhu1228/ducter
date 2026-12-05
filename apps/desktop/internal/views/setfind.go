@@ -585,7 +585,9 @@ func (a *App) setFindPanel(c *ui.Context) {
 func (a *App) setNone(c *ui.Context, q string) {
 	t := a.T
 	name := a.personaName()
-	ui.Row(c.Key("sf-none")).Gap(t.S3).Padding(t.S2, t.S5).AlignItems(ui.Start).Children(func() {
+	// Settings pass 10: on the title's edge, as every pane's head (pane-says); it stood a card's
+	// inset in, with no card around it.
+	ui.Row(c.Key("sf-none")).Gap(t.S3).Padding(t.S2, 0).AlignItems(ui.Start).Children(func() {
 		a.avatar(c, theme.Idle, 40)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(t.S1).Padding(6, 0, 0, 0).Children(func() {
 			uiText(c, a.L.T("setfind.none", q)).FontSize(t.MD).FontWeight(600).LineHeight(a.leading(1.5)).TextColor(t.Ink)

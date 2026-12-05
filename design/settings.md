@@ -2622,22 +2622,22 @@ once; D697 and earlier are above). A later pass starts from the shortest lines.
 
 | Pane or sheet | Walked by |
 |---|---|
-| 概览 / Overview | D817, D851, D855 |
+| 概览 / Overview | D817, D851, D855, pass 10 |
 | 伙伴 / Partner | D817, D818, D845; another account D820; a partner's edit pass 9 |
 | 伙伴 › 更多 / More | D817, D818, pass 8, pass 9 |
 | 记忆 / Memory | D817, D818, D826, mem-pane, D851; the setup at 320 pass 9 |
 | Agent 通信 / Agent messaging | D817, mem-pane, D855, pass 8 |
 | 通知 / Notifications | D817, pass 4, D851, D855 |
 | 账号 / Accounts | D817, pass 4, D855, pass 8 |
-| 待办来源 / To-do sources | D817, D845, pass 8 |
+| 待办来源 / To-do sources | D817, D845, pass 8, pass 10 |
 | 导入 / Import | D817, D845, pass 8, pass 9 |
 | 聊天软件 / Chat apps | D817, pass 4, D851; Slack's bound channels (D856) pass 8 |
-| 密码和银行卡 / Passwords & cards | D817, D826, D845; Exit passwords D840; every form pass 9 |
+| 密码和银行卡 / Passwords & cards | D817, D826, D845; Exit passwords D840; every form pass 9; a saved entry's name and the word after a save pass 10 |
 | 外观和声音 / This computer | D817, D851, D855, pass 8 |
-| 插件 / Plugins | D817, D851, pass 8 |
+| 插件 / Plugins | D817, D851, pass 8, pass 10 |
 | 在哪儿运行 / Your devices | D817, D826, D851; a computer's Exit D840; a computer's card pass 9 |
 | 关于 / About (Mac) | D817, D818, D826, D851, D855 |
-| 找设置 / Find a setting | D851, pass 8 |
+| 找设置 / Find a setting | D851, pass 8, pass 10 |
 
 Least walked after this pass: a computer's card in Your devices (its Exit block walked only by D840),
 Passwords & cards' add and edit forms, and a partner's edit in 伙伴们.
@@ -2728,4 +2728,61 @@ colours, which take at once.
 Left, noted: the Mac names only the first empty field after a Save (the web names each); a sign-in's or
 card's own name (**United MileagePlus**) can't be set or changed in the forms yet; the Exit password's
 note and its address error both show the example address.
+
+## The tenth pass (settings-pass10, D-PENDING-S10, 2026-12-06)
+
+D858's three leftovers, then the panes the coverage map listed as least walked (Find a setting, Overview,
+To-do sources and Plugins) in every state, and what makes a pane feel answered: the web at 320, 390, 1000
+and 1400 and the Mac at 1000, 1150 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass10.ts`,
+16 states from the demo cores; the Mac's `TestSettingsPass10Shots` against `demo-settings-real.ts`;
+`.shots/settings-pass10/{before,after}`). One new user-facing word, the name field's **叫它什么 / Call it** (zh the partner edit's own label; en
+not "Its name", which stood under **Name on card**); no new object or state.
+
+After this pass every pane in the coverage map has at least three walks; the shortest line is Find a
+setting (D851, pass 8, pass 10).
+
+What it changed, most felt first:
+
+- **A sign-in or a card can be given its own name in its form** (both). **叫它什么 / Call it** stands last
+  in the sign-in and card forms, optional: empty, the list shows what it showed before (the site; the
+  network and last four, **Visa ••0002**), and the field's placeholder says that name as it is typed
+  (**github.com** once the site is in, **Mastercard ••4444** once four digits are; before either, **比如：工作邮箱 /
+  Like: Work email**, or on a card **比如：差旅卡 / Like: Travel card**). On a card it stands under the
+  security code's note, after the card's own fields. An edit opens with the
+  entry's own name only when it has one (**United MileagePlus**, **招商银行信用卡**), sends what is there
+  (empty clears it, D858's rule), and a new entry sends a name only when one is typed.
+- **The partner's word after a save or a removal** (D296; both): under Sign-ins or Cards, once the home's
+  frame shows it, **好，以后在 github.com 登录时我替你填上。/ Got it: I'll fill this in when I sign in to
+  github.com.**, **好，以后付款时可以用招商银行信用卡了。/ Got it: I can pay with … from now on.** (the
+  promise that every payment asks first is the lede's, said once), **好，删掉了 …，以后不会再填它。/ Got it: … is gone, and I won't fill it in
+  again.** The form used to close with nothing said, and the only proof was a row moving.
+- **The Mac names every field still empty after a Save** (D858's leftover 1): `missingFields` keeps each,
+  and each says it under itself, as the web's.
+- **An example is said once** (both; D858's leftover 3): the Exit password's note says the rule (**用户名写在地址里；
+  密码只写在上面，不会写进地址。**) and leaves the example to the field's placeholder (shown while it is
+  empty) and the address error (shown once it isn't); a sign-in's empty-site words are **写上网站 / Add the
+  site**, under a placeholder that already says **github.com**.
+- **A card's line reads the same on both clients** (web, en): **Wey Gu, expires 08/29**, the glossary's
+  words, where the web said **Wey Gu's card, expires 08/29**.
+- **Find a setting's nothing-found line stands on the title's edge** (Mac), as every pane's head does;
+  it stood a card's inset in with no card around it.
+- **A whole vault says what it brings** (Mac): the source's line was **整个库 / The whole vault**, the same
+  words as **我看哪些 / What I look at** under it; it now says **整个库里没做完的待办 / Open to-dos in the
+  whole vault**, as the web's (which now reads it from its own key, not a phrase put into 「%s 里」).
+
+Looked at and kept: Overview at every width (the brief, the fact lines, the calm foot); To-do sources with
+nothing added, with GitHub missing, and with a long vault name; Plugins with the market and with a fresh
+home; Find a setting's hits in both languages; the motion of the said line (the pebble on Bouncy, the line
+on Across, gone after 4 s, still under reduced motion), which the new words reuse.
+
+The after shots went through impeccable's critique (a design review and the detector, run apart; the
+detector found nothing in the changed files) and kill-ai-slop (three drawn glyphs in the forms, older
+than this pass and the project's own rule for icons, kept). From them: the en label became **Call it**,
+the card's word dropped the promise the lede already makes, the card form's name moved under the
+security code's note, and an empty name field gets an example.
+
+Left, noted: on the web Find a setting's nothing-found state has no page title while the Mac's has
+**找设置**; a form's fields are filled on the Mac and outlined on the web (older than this pass, most
+visible on this form-heavy pane); after an edit the sign-in's word reads as after an add; adding a sign-in for a site and user name already kept makes a second row, not a change of the first (the shot `af-signin-saved` saves once per width and shows it); at 320 a zh list line can break between two words of one name (**聊天 / 软件**), which the
+phrase model allows; the name field has no length limit beyond the row's own cut.
 

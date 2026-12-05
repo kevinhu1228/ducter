@@ -5,13 +5,13 @@
 // code typed on it goes with the Go and nowhere else) and the first-use OK card.
 import type { DetailKey, DetailView, FillAsk, KeyView, ProxyView, SavedErrorCode, SavedInput, SavedUse, SavedView } from "@ducter/protocol";
 import { DETAIL_CLASS, KEY_ENV } from "@ducter/protocol";
-import { luhn } from "@ducter/protocol/src/saved.ts";
+import { cardBrand, cardLabel, luhn, siteOf } from "@ducter/protocol/src/saved.ts";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { title, type DecisionState } from "./store.ts";
 import { Btn, DangerButton, Facts, How, Seg, Toggle } from "./controls.tsx";
 import { ago } from "./format.ts";
-import { Waiting } from "./set-grid.tsx";
+import { Said, say, Waiting } from "./set-grid.tsx";
 import { TABLES } from "./i18n.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -135,22 +135,29 @@ function SignInForm({ item, done }: { item?: SavedView; done: () => void }) {
   const [site, setSite] = useState(item?.site ?? "");
   const [user, setUser] = useState(item?.username ?? "");
   const [pw, setPw] = useState("");
+  // D-PENDING-S10: its own name, optional; empty goes by its site, as the list shows it today.
+  const [label, setLabel] = useState(item && item.label !== item.site ? item.label : "");
   const [sure, setSure] = useState(false);
   const P = useProblems("signin");
   const errs = { site: P.at("site", undefined, !site.trim() && "site_missing"), user: P.at("user", undefined, !user.trim() && "user_missing"), pw: P.at("pw", undefined, !item && !pw && "password_missing") };
   const ok = !!site.trim() && !!user.trim() && (!!item || !!pw);
-  const save = () => (P.setTried(true), ok && A.savedPut({ kind: "signin", ...(item ? { id: item.id } : {}), site, username: user, ...(pw ? { password: pw } : {}) }, done));
+  const goesBy = siteOf(site) || site.trim();
+  const save = () =>
+    (P.setTried(true),
+    ok &&
+      A.savedPut({ kind: "signin", ...(item ? { id: item.id } : {}), site, username: user, ...(pw ? { password: pw } : {}), ...(item || label.trim() ? { label: label.trim() } : {}) }, () => (say("af-signins", t("said.af.signin", goesBy)), done())));
   return (
     <div class="acct-form af-form">
       <Field id="af-site" label={t("af.signin.site")} value={site} onInput={P.typed(setSite)} mode="url" placeholder="github.com" first={!item} err={errs.site} />
       <Field id="af-user" label={t("af.signin.user")} value={user} onInput={P.typed(setUser)} mode="email" err={errs.user} />
       <Field id="af-pw" label={t("af.signin.password")} value={pw} onInput={P.typed(setPw)} type="password" auto="new-password" placeholder={item ? t("af.keep") : ""} err={errs.pw} />
+      <Field id="af-label" label={t("af.label")} value={label} onInput={P.typed(setLabel)} placeholder={goesBy || t("af.label.eg")} />
       <AfError />
       <div class="row">
         <Btn kind="primary" label={t("af.save")} onClick={save} />
         <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
         <span class="grow" />
-        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.label} onClick={() => A.savedRemove(item.id, done)} /> : <Btn kind="text" label={t("af.remove")} about={item.label} onClick={() => setSure(true)} />)}
+        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.label} onClick={() => A.savedRemove(item.id, () => (say(`af-${item.kind}s`, t("said.af.removed", item.label)), done()))} /> : <Btn kind="text" label={t("af.remove")} about={item.label} onClick={() => setSure(true)} />)}
       </div>
     </div>
   );
@@ -161,6 +168,9 @@ function CardForm({ item, done }: { item?: SavedView; done: () => void }) {
   const [name, setName] = useState(item?.name ?? "");
   const [num, setNum] = useState("");
   const [exp, setExp] = useState(item?.exp ?? "");
+  // D-PENDING-S10: its own name, optional; empty goes by its network and last four (Visa ••0002).
+  const shownByDefault = item ? cardLabel(item.brand ?? "card", item.last4 ?? "") : "";
+  const [label, setLabel] = useState(item && item.label !== shownByDefault ? item.label : "");
   const [sure, setSure] = useState(false);
   const P = useProblems("card");
   const m = parseExp(exp);
@@ -175,7 +185,12 @@ function CardForm({ item, done }: { item?: SavedView; done: () => void }) {
     name: P.at("name", undefined, !name.trim() && "card_name"),
   };
   const ok = !!name.trim() && !!m && !expProblem(exp) && (item ? !digits || luhn(num) : luhn(num));
-  const save = () => (P.setTried(true), ok && m && A.savedPut({ kind: "card", ...(item ? { id: item.id } : {}), name, ...(num ? { number: num } : {}), expMonth: m.month, expYear: m.year }, done));
+  const goesBy = digits.length >= 4 ? cardLabel(cardBrand(digits), digits.slice(-4)) : shownByDefault;
+  const save = () =>
+    (P.setTried(true),
+    ok &&
+      m &&
+      A.savedPut({ kind: "card", ...(item ? { id: item.id } : {}), name, ...(num ? { number: num } : {}), expMonth: m.month, expYear: m.year, ...(item || label.trim() ? { label: label.trim() } : {}) }, () => (say("af-cards", t("said.af.card", label.trim() || goesBy)), done())));
   return (
     <div class="acct-form af-form">
       <Field id="af-num" label={t("af.card.number")} value={num} onInput={P.typed(setNum)} mode="numeric" auto="off" placeholder={item ? t("af.keep.with", `•••• ${item.last4}`) : "4242 4242 4242 4242"} first={!item} err={errs.num} />
@@ -184,12 +199,13 @@ function CardForm({ item, done }: { item?: SavedView; done: () => void }) {
         <Field id="af-name" label={t("af.card.name")} value={name} onInput={P.typed(setName)} err={errs.name} />
       </div>
       <div class="small sub">{t("af.card.nocvc")}</div>
+      <Field id="af-label" label={t("af.label")} value={label} onInput={P.typed(setLabel)} placeholder={goesBy || t("af.label.eg.card")} />
       <AfError />
       <div class="row">
         <Btn kind="primary" label={t("af.save")} onClick={save} />
         <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
         <span class="grow" />
-        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.label} onClick={() => A.savedRemove(item.id, done)} /> : <Btn kind="text" label={t("af.remove")} about={item.label} onClick={() => setSure(true)} />)}
+        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.label} onClick={() => A.savedRemove(item.id, () => (say(`af-${item.kind}s`, t("said.af.removed", item.label)), done()))} /> : <Btn kind="text" label={t("af.remove")} about={item.label} onClick={() => setSure(true)} />)}
       </div>
     </div>
   );
@@ -388,6 +404,7 @@ export function AutofillSettings() {
             </button>
           )}
         </div>
+        <Said k="af-signins" />
       </section>
 
       <section class="set">
@@ -430,6 +447,7 @@ export function AutofillSettings() {
             </button>
           )}
         </div>
+        <Said k="af-cards" />
       </section>
 
       <section class="set">

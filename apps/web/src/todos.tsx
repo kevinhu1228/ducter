@@ -332,7 +332,8 @@ export function todoSetSaid(patch: { whenNew?: WhenNew; whenDone?: WhenDone }, k
 /** The source's own sub line: whose issues, or which part of the vault. */
 function subOf(v: SourceView): string {
   if (v.kind === "github") return v.name && v.name !== "GitHub" ? t("todos.github.sub", v.name) : t("todos.github.sub.none");
-  return t("todos.obsidian.sub", v.folder ? v.folder : t("todos.obsidian.all"));
+  // Pass 10: the whole vault is its own line, one key as on the Mac.
+  return v.folder ? t("todos.obsidian.sub", v.folder) : t("todos.obsidian.sub.all");
 }
 
 function problem(v: SourceView): string | undefined {

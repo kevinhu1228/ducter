@@ -101,7 +101,7 @@ func (a *App) keyForm(c *ui.Context, x *protocol.KeyView) {
 		}
 		a.afInput(c, "key-value", a.L.T("af.key.value"), &s.password, ph, true, a.afErrAt("af.key.value", "", s.password))
 		ok := keyEnvRe.MatchString(s.keyEnv) && (x != nil || strings.TrimSpace(s.password) != "")
-		need := firstMissing(!keyEnvRe.MatchString(s.keyEnv), "af.key.env", x == nil && strings.TrimSpace(s.password) == "", "af.key.value")
+		need := missingFields(!keyEnvRe.MatchString(s.keyEnv), "af.key.env", x == nil && strings.TrimSpace(s.password) == "", "af.key.value")
 		a.afHomeErr(c)
 		a.afMissing(need)
 		ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
