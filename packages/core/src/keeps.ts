@@ -1739,6 +1739,8 @@ export function createKeeps(o: {
     if (!title) return { ok: false, error: "It needs a short title." };
     const said = input.said?.trim() || input.brief?.trim();
     if (!said) return { ok: false, error: "It needs the user's words (said)." };
+    // D-PENDING-RULE: a rule's words are taken only at a length its file reads back.
+    for (const f of ["until", "speaks", "limits"] as const) if (input[f] !== undefined && [...input[f]!].length > KEEP_RULE_MAX) return { ok: false, error: `${f}: keep it under ${KEEP_RULE_MAX} characters.` };
     const kinds = [input.wake?.at, input.wake?.watch, input.wake?.address].filter(Boolean).length;
     if (kinds !== 1) return { ok: false, error: "Give exactly one wake: at (times on the clock), watch (a fact to look at), or address (other agents hand it work)." };
     const firstEver = ![...byId.values()].some((k) => k.made === "keep_make");

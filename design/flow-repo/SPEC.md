@@ -57,9 +57,9 @@ keeps going; a lower `max-per-day` limits what it starts next.
 | `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | the `when` rule below |
 | `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | more |
 | `max-per-day` | 每天最多 | 1 to 30 | `each-item` only: at most this many items start a day; beyond that it asks its person. Work handed in has no natural bound; a timed Auto is already bounded by its `when`. A cap on what one run produces is words, in `never` or the instructions | higher does more, lower does less |
-| `until` | 做到什么时候 | text, ≤ 200 | When it stops, in words | any change does more |
-| `tells-you` | 什么时候告诉你 | text, ≤ 200 | When it tells its person, in words. Always to its person, in their runtime (in Ducter), wherever they are | any change does more |
-| `never` | 绝不做 | a list, each item ≤ 200; a single string reads as one item | What it must not do | adding an item, or the field, does less; editing or removing one does more |
+| `until` | 做到什么时候 | text, ≤ 2000 | When it stops, in words | any change does more |
+| `tells-you` | 什么时候告诉你 | text, ≤ 2000 | When it tells its person, in words. Always to its person, in their runtime (in Ducter), wherever they are | any change does more |
+| `never` | 绝不做 | a list, each item ≤ 2000; a single string reads as one item | What it must not do | adding an item, or the field, does less; editing or removing one does more |
 | `accounts` | 用到的账号 | list of names, ≤ 12 | The sign-ins it may use, **by name only** ([accounts.md](accounts.md)). No `accounts` means no sign-ins; reading the public web needs none | a new name does more, a dropped one does less |
 | instructions | 要做的事 | text, ≤ 2000 | The person's words under the front matter | any change does more |
 
@@ -150,7 +150,7 @@ ducter:
 |---|---|---|
 | `agent` | `claude-code` · `codex` · `pi` · `opencode` · `cursor` · `auto` (Ducter picks the agent each time; not for `task: one`) | neither |
 | `computer` | Which of that person's computers does the work: a computer's name, or `auto` | neither |
-| `watches` | A fact Ducter checks to decide when to wake, e.g. "a PR of mine gets a review"; set up by talking in Ducter, so it is never hand-written. Instead of `when` | added or changed: does more; removed: does less |
+| `watches` | A fact Ducter checks to decide when to wake, e.g. "a PR of mine gets a review"; set up by talking in Ducter, so it is never hand-written; ≤ 2000. Instead of `when` | added or changed: does more; removed: does less |
 
 **The runtime registry.** A runtime's name is its block's name and its `runs-on` prefix. A new runtime
 gets one by a pull request that adds its line here.

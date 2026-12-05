@@ -359,7 +359,7 @@ describe("what a new file changes, ranges and shape", () => {
     expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nmax-per-day: 31"))).toMatchObject({ error: "max-per-day is a whole number from 1 to 30, like 6", line: 7 });
     expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nmax-per-day: 0")).line).toBe(7);
     expect(refused(file(`auto: 1\ntitle: ${"长".repeat(49)}\ntask: each-item\nruns-on: wey-gu\ninbox: b`))).toMatchObject({ error: "title is at most 48 characters", line: 3 });
-    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nnever:\n  - " + "x".repeat(201))).error).toContain("200");
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nnever:\n  - " + "x".repeat(2001))).error).toContain("2000");
     expect(refused(file("auto: 1\ntitle: B\ntask: one\nruns-on: wey-gu\nwhen:\n  every: 2h", "x".repeat(2001))).error).toContain("2000");
   });
 
