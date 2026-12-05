@@ -13,7 +13,7 @@
 //     to judge (principle 21); nothing here reads meaning from words.
 import type { AutoPending, KeepEditLine, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecField } from "@ducter/protocol";
 import { autoBranch, autoStem, keeperOf, KEEP_EXAMPLE_LINE_MAX, KEEP_EXAMPLES_MAX, renderKeepSpec, shortSha, specUrl, type KeepExample, type KeepExampleBreak } from "@ducter/protocol";
-import { KEEP_EXAMPLE_TOOL, replayExamples, type ExampleJudge } from "./keep-examples.ts";
+import { KEEP_EXAMPLE_TOOL, notTheirWords, replayExamples, type ExampleJudge } from "./keep-examples.ts";
 import type { Bodies, HelperItem, KeepAction, KeepsApi, KeepMakeInput, KeepChange, KeepChanged, KeepBody, KeepCard, KeepEdit, KeepEnd, KeepAskRound, KeepEndLook, KeepField, KeepFrom, KeepItem, KeepPage, KeepProposal, KeepRound, KeepSheet, KeepWake, LangTag, LogEvent, OngoingItem, Place, RoutineTrigger, RoutineView, TaskCard, TaskLoopBody } from "@ducter/protocol";
 import { actingPersona } from "./acting.ts";
 import { standingOf } from "./keep-specs.ts";
@@ -168,6 +168,8 @@ export type Keeps = KeepsApi & {
   rulesFor(of: { taskId: string } | { routineId: string }): string | undefined;
   /** The partner's view of its newest round (keep_list): its line to the person, else its report's first line. */
   lastRound(id: string): string | undefined;
+  /** Experiment (research/277): this partner's Autos with a round that ended within `withinMs`, newest first, with its line. */
+  recentRounds(persona: string | undefined, withinMs: number): { id: string; title: string; line: string; at: string }[];
   /** D540: the one-off ask kept for this task's next round, taken (it is gone once a round has it). */
   takeNext(taskId: string): string | undefined;
   /**
@@ -2227,6 +2229,11 @@ export function createKeeps(o: {
     const want = [...String(e.want ?? "").replace(/\s+/g, " ").trim()].slice(0, KEEP_EXAMPLE_LINE_MAX).join("");
     if (!situation || !want) return { ok: false, error: "An example is two lines: the situation and what they want in it." };
     if (e.from.kind === "words" && !e.from.text?.trim()) return { ok: false, error: "from: their own words, quoted." };
+    // Round 2: the want is their own words (fillers and politeness dropped, nothing added).
+    if (e.from.kind === "words") {
+      const extra = notTheirWords(want, e.from.text!);
+      if (extra.length) return { ok: false, error: `want must be their own words; not in their message: ${extra.slice(0, 8).join(", ")}. Write it again from their words, dropping only fillers and politeness.` };
+    }
     const list = k.examples ?? [];
     const same = list.find((x) => x.situation === situation && x.want === want);
     if (same) return { ok: true, example: same, already: true };
@@ -2503,6 +2510,16 @@ export function createKeeps(o: {
     endByLook,
     checkEnds,
     say: sayOf,
+    recentRounds(persona, withinMs) {
+      const since = clock.now() - withinMs;
+      const out: { id: string; title: string; line: string; at: string }[] = [];
+      for (const k of byId.values()) {
+        if (!(k.life === "on" || k.life === "paused") || (k.persona && persona && k.persona !== persona)) continue;
+        const r = roundsOf(k).find((x) => (x.did || x.report) && x.state !== "running");
+        if (r && Date.parse(r.at) >= since) out.push({ id: k.keepId, title: k.title, line: (r.did ?? firstLine(r.report) ?? "").slice(0, 300), at: r.at });
+      }
+      return out.sort((a, b) => b.at.localeCompare(a.at));
+    },
     lastRound(id) {
       const k = byId.get(id);
       const r = k && roundsOf(k).find((x) => (x.did || x.report) && x.state !== "running");
@@ -2571,6 +2588,8 @@ export function registerKeepTools(
     nameOf?: (keepPersona: string | undefined) => string;
     /** D837: the quiet rules that take what one teammate in one chat app hands this Auto (its page line, removable there). */
     takesFrom?: { list(keepId: string): import("@ducter/protocol").TeamHandRule[]; add(keepId: string, chat: string, who: string): { id: string } | { error: string }; remove(keepId: string, id: string): boolean };
+    /** Experiment (research/277): the person's own latest messages (an example's words must be one of them). */
+    userTexts?: () => string[];
   } = {},
 ) {
   const owns = o.isOf ?? ((p, want) => p === want);
@@ -2759,7 +2778,18 @@ export function registerKeepTools(
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
       if (!owns(k.persona, persona())) return { ok: false, error: `that one is ${ownerName(k.persona)}'s; ask in its conversation` };
       if (typeof a.undo === "string" && a.undo) return keeps.unexample(k.keepId, a.undo) ? { ok: true, dropped: a.undo, tell: "Say in one line that it is dropped." } : { ok: false, error: "no example with that id" };
-      const r = keeps.example(k.keepId, { situation: String(a.situation ?? ""), want: String(a.want ?? ""), from: { kind: "words", text: String(a.words ?? "") } }, { by: "partner", personSaid: ctx?.personSaid === true });
+      // Round 2: their words are one of their own latest messages, verbatim; the situation is the
+      // Auto's latest round as its record says it, or (no round yet) their own words too.
+      const words = String(a.words ?? "").trim();
+      const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+      if (o.userTexts && !o.userTexts().some((t) => flat(t).includes(flat(words)))) return { ok: false, error: "words: copy their message verbatim (it isn't one of their latest messages)." };
+      const round = keeps.lastRound(k.keepId);
+      const situation = round ?? String(a.situation ?? "");
+      if (!round) {
+        const extra = notTheirWords(situation, words);
+        if (extra.length) return { ok: false, error: `situation: this Auto has no round to take it from, so it is their own words; not in their message: ${extra.slice(0, 8).join(", ")}.` };
+      }
+      const r = keeps.example(k.keepId, { situation, want: String(a.want ?? ""), from: { kind: "words", text: words } }, { by: "partner", personSaid: ctx?.personSaid === true });
       if (!r.ok) return { ok: false, error: r.error };
       return { ok: true, example: { id: r.example.id, situation: r.example.situation, want: r.example.want }, ...(r.already ? { already: true } : {}), tell: "One line: noted, what happens next time in this situation (记下了：以后…… / Noted: next time …). Nothing else." };
     },

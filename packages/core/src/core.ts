@@ -2609,6 +2609,13 @@ export function startCore(opts: CoreOptions = {}): Core {
   registerKeepTools(mcp, keeps, () => actingPersona() ?? persona.id, (name) => (name === "local" || name === computers.homeName() ? "local" : ((computers.workers?.() ?? []).find((w) => w.name === name || w.id === name)?.id ?? (computers.nameOf(name) ? name : undefined))), {
     isOf,
     nameOf: keepOwnerName,
+    // Experiment (research/277): the person's own latest messages, the words an example's want is checked against.
+    userTexts: () =>
+      log
+        .read({ kinds: ["user_msg"], limit: 200 })
+        .filter((e) => e.origin === "user" && (e.stream === "channel" || e.stream.startsWith("channel:")))
+        .slice(-5)
+        .map((e) => String((e.body as { text?: unknown }).text ?? "")),
     // D837: 以后 {name} 交来的都接 / Whatever {name} hands it (one rule per teammate + Auto).
     takesFrom: {
       list: (keepId) => teamHandsRef?.rulesOf(keepId) ?? [],

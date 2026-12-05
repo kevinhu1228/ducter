@@ -533,6 +533,8 @@ export interface KeepsApi {
   propose(id: string, said: string): Promise<KeepProposal>;
   /** Every mechanism's record without a Keep gets one; every Keep's life follows its mechanism. */
   sync(): { made: number; changed: number };
+  /** Experiment (research/277): Autos with a round that ended within `withinMs`, newest first, with its line. */
+  recentRounds?(persona: string | undefined, withinMs: number): { id: string; title: string; line: string; at: string }[];
   /** The one-line answer for one Keep in the person's language (keep_list's `say`). */
   say(id: string): string;
   stop(): void;

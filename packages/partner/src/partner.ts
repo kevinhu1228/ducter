@@ -212,6 +212,8 @@ interface TurnState {
   /** D373: a finished task taken up again before any line: the next line said is its ack. */
   lateContinue?: string;
   userTexts: string[];
+  /** Experiment (research/277): the tools this turn called, by name (keep_example's second offer). */
+  toolsUsed?: Set<string>;
   /** D333: Bridge messages bridge_check took in this turn (their requests still wait for the user's go). */
   checked: Set<string>;
   replyTo?: number;
@@ -1608,6 +1610,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     return evs.some((e) => e.kind === "decision" && !done.has((e.body as Bodies["decision"]).decisionId));
   };
   let syntheticSeq = 0;
+  /** Experiment (research/277): keep_example offered once more after this turn, and that offer's seq. */
+  let exampleOffer: { id: string; title: string; line: string } | undefined;
+  let exampleOfferSeq = 0;
   const synthetic = (text: string, replyTo?: number) =>
     queue.push({
       seq: --syntheticSeq, // never in the Log
@@ -1641,6 +1646,14 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         `Your message about the task's result was not in the user's language, so it wasn't shown: "${heard.slice(0, 400)}". The user reads ${name}. Say it again now in ${name}, in your own words, the outcome first, at most 2 short lines, nothing else.`,
         held.find((h) => h.replyTo !== undefined)?.replyTo,
       );
+    }
+    if (exampleOffer) {
+      // Experiment (research/277): their message came right after an Auto's round and the turn
+      // kept no example: the partner is asked once whether it was a correction (the model judges).
+      const r = exampleOffer;
+      exampleOffer = undefined;
+      synthetic(`Their last message came after a round of their Auto "${r.title}" (id ${r.id}): "${r.line.slice(0, 200)}". If their message corrects how it handled that (what they want next time in a moment like it), call keep_example now with that id, words = their message verbatim and want = their own words, and write no new line. If it isn't a correction, reply with just: OK`);
+      exampleOfferSeq = syntheticSeq;
     }
     if (!corrections.length) return;
     const said = corrections.splice(0).join(" / ");
@@ -1938,6 +1951,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const said = lm.text;
       // D462: the correction's "OK" (its held line needed no tool): the line goes out as it was.
       if (turn.heldPromise && /^\s*(OK|好)[.。!！]?\s*$/i.test(said)) return;
+      // Experiment (research/277): keep_example's second offer answered "not a correction".
+      if (exampleOfferSeq && turn.triggers.some((e) => e.seq === exampleOfferSeq) && /^\s*(OK|好)[.。!！]?\s*$/i.test(said)) return;
       // D462: a block written as a message of its own (Codex: the line, then the checklist alone)
       // belongs under the line before it: one message.
       if (turn.pending?.trim() && !turn.quiet) {
@@ -1966,6 +1981,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       return;
     }
     if (ev.tool) {
+      (turn.toolsUsed ??= new Set()).add(ev.tool.name);
       // Handing more work to an existing task is an action like opening one: the line before
       // it is the ack, and a short line after it is filler (live: "已经交给它去做了，做完会告诉您结果。").
       if (TASK_SEND_RE.test(ev.tool.name)) {
@@ -2793,6 +2809,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       await settleOwed(batch, turnFrom);
       confirmResults(batch);
       handledSeq = Math.max(handledSeq ?? 0, ...batch.map((e) => e.seq), ...droppedSeqs);
+      // Experiment (research/277): their own message after one of their Autos' rounds (the last 12 hours)
+      // and no example kept this turn: offered once more. Code checks only these facts; whether it was a
+      // correction is the partner's to say.
+      if (process.env.DUCTER_EXP_EXAMPLES === "1" && !batch.some((e) => e.seq < 0) && turn && turn.userTexts.length && personSaidOf(turn) && ![...(turn.toolsUsed ?? [])].some((n) => n.endsWith("keep_example"))) {
+        const r = core.keeps?.recentRounds?.(core.persona.id, 12 * 3600_000)[0];
+        if (r) exampleOffer = { id: r.id, title: r.title, line: r.line };
+      }
       if (!batch.some((e) => e.seq < 0)) queueCorrections(); // one correction round, never a loop
       else (corrections.length = 0), (relang.length = 0);
     } finally {

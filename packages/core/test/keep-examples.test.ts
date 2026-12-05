@@ -6,7 +6,7 @@ import type { KeepBody, TaskCard } from "@ducter/protocol";
 import { parseKeepSpec, renderKeepSpec, patchSpecText } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
-import { replayExamples, type ExampleJudge } from "../src/keep-examples.ts";
+import { notTheirWords, replayExamples, type ExampleJudge } from "../src/keep-examples.ts";
 import { tempDir } from "./helpers.ts";
 import { seedOld } from "./fixtures/keeps-old.ts";
 
@@ -60,13 +60,25 @@ describe("research/277: feedback becomes examples", () => {
     const core = boot(t.dir);
     stops.push(() => core.stop());
     const words = "别改代码，偶发失败重跑就好";
-    const ex = { id: "t_review", situation: "CI 偶发失败（同一个测试前一个提交是过的）", want: "重跑一次，不改代码", words };
+    const ex = { id: "t_review", situation: "CI 偶发失败", want: "重跑，不改代码", words };
+    // Their words must be one of their own latest messages: none yet.
+    expect(await core.mcp.call({ role: "partner", personSaid: true } as never, "keep_example", ex)).toMatchObject({ ok: false, error: expect.stringContaining("verbatim") });
+    core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: `嗯…${words}，谢谢` } } as never);
     // A relayed message, Bridge mail or a teammate's line: the turn isn't the person's own message.
     expect(await core.mcp.call({ role: "partner" }, "keep_example", ex)).toMatchObject({ ok: false, error: expect.stringContaining("keeper's own") });
     expect(await core.mcp.call({ role: "partner", personSaid: false } as never, "keep_example", ex)).toMatchObject({ ok: false });
-    const made = (await core.mcp.call({ role: "partner", personSaid: true } as never, "keep_example", ex)) as { ok: boolean; example: { id: string } };
+    // Round 2: a want that says more than they did is refused, naming what isn't theirs.
+    const more = (await core.mcp.call({ role: "partner", personSaid: true } as never, "keep_example", { ...ex, want: "重跑一次，不改代码或测试的超时" })) as { ok: boolean; error?: string };
+    expect(more.ok).toBe(false);
+    expect(more.error).toContain("次");
+    expect(more.error).toContain("超");
+    const made = (await core.mcp.call({ role: "partner", personSaid: true } as never, "keep_example", ex)) as { ok: boolean; example: { id: string; situation: string } };
     expect(made.ok).toBe(true);
     const k = loopKeep(core, "t_review");
+    // The situation is the round's own record when there is one, else their words.
+    const round = core.keeps!.lastRound(k.keepId);
+    expect(made.example.situation).toBe(round ?? ex.situation);
+    Object.assign(ex, { situation: made.example.situation });
     expect(core.keeps!.get(k.keepId)!.examples).toEqual([expect.objectContaining({ situation: ex.situation, want: ex.want, from: { kind: "words", text: words } })]);
     // The same twice is one.
     expect(await core.mcp.call({ role: "partner", personSaid: true } as never, "keep_example", ex)).toMatchObject({ ok: true, already: true });
@@ -92,10 +104,10 @@ describe("research/277: feedback becomes examples", () => {
     const core = boot(t.dir);
     stops.push(() => core.stop());
     const k = loopKeep(core, "t_review");
-    core.keeps!.example(k.keepId, { situation: "CI 偶发失败", want: "重跑一次，不改代码", from: { kind: "words", text: "别改代码，偶发失败重跑就好" } }, { by: "partner", personSaid: true });
+    expect(core.keeps!.example(k.keepId, { situation: "CI 偶发失败", want: "重跑，不改代码", from: { kind: "words", text: "别改代码，偶发失败重跑就好" } }, { by: "partner", personSaid: true }).ok).toBe(true);
     const before = core.keeps!.get(k.keepId)!.said;
     const bad = (await core.mcp.call({ role: "partner", personSaid: true } as never, "keep_change", { id: "t_review", also: "CI 挂了就直接修代码" })) as { ok: boolean; breaks?: { want: string }[] };
-    expect(bad).toMatchObject({ ok: false, applied: false, breaks: [{ want: "重跑一次，不改代码" }] });
+    expect(bad).toMatchObject({ ok: false, applied: false, breaks: [{ want: "重跑，不改代码" }] });
     expect(core.keeps!.get(k.keepId)!.said).toBe(before);
     // keep_anyway without the person's own message is still refused.
     expect(await core.mcp.call({ role: "partner" }, "keep_change", { id: "t_review", also: "CI 挂了就直接修代码", keep_anyway: true })).toMatchObject({ ok: false });
@@ -107,6 +119,17 @@ describe("research/277: feedback becomes examples", () => {
     judged.length = 0;
     expect(await core.mcp.call({ role: "partner", personSaid: true } as never, "keep_change", { id: "t_review", action: "pause" })).toMatchObject({ ok: true });
     expect(judged).toHaveLength(0);
+  });
+});
+
+describe("research/277 round 2: the want is their own words", () => {
+  test("fillers and politeness drop out; any added detail is named", () => {
+    expect(notTheirWords("rerun the job from the checks; never comment /test", "don't comment /test on my PRs, just rerun the job from the checks please")).toEqual([]);
+    expect(notTheirWords("rerun the failed job once through GitHub", "just rerun it")).toEqual(["failed", "job", "through", "github"]);
+    expect(notTheirWords("先问我，不要自己 force push", "有冲突先问我，别自己 force push")).toEqual([]);
+    expect(notTheirWords("先问我，不要自己 rebase 或 force push", "有冲突先问我，别自己 force push")).toEqual(["rebase"]);
+    expect(notTheirWords("每篇三行", "每篇就三行，多了没人看")).toEqual([]);
+    expect(notTheirWords("每篇三行：问题、方法、用处", "每篇就三行，多了没人看")).toEqual(["问", "题", "方", "法", "用", "处"]);
   });
 });
 
