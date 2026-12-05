@@ -3835,6 +3835,13 @@ export interface Settings {
   proactiveBudget?: number;
   /** D170: who of the user's other agents may reach the partner (through Nowledge Bridge). */
   peers?: PeersSettings;
+  /**
+   * D846: what Autos may do beyond D61, each off by default and absent until turned on.
+   * `standingYes`: an Auto acts on in-policy requests from its Space's members (its documents compiled
+   * and read back to their owners); `examples`: a keeper's correction kept as an example, replayed
+   * before any change to the Auto applies.
+   */
+  autos?: AutosSettings;
   /** D297: when an agent's usage limit runs out, hand the task to another signed-in agent at once instead of waiting for the reset. Off by default; chosen on the task's own limit card. */
   limitHandoff?: boolean;
   /** D566: 做好的文件也存进 Nowledge Mem / Also keep files I make in Nowledge Mem: a finished task's reports and documents go to Mem by themselves. Off by default. */
@@ -3892,6 +3899,12 @@ export interface NewTasks {
  * own agents whose work starts without asking (X2, a learned rule, never a setting). muted: agents the
  * person stopped listening to (不再听它的; each shows one row with 恢复).
  */
+/** D846: Autos' settings beyond D61 (absent: off). */
+export interface AutosSettings {
+  standingYes?: boolean;
+  examples?: boolean;
+}
+
 export interface PeersSettings {
   reach: "own" | "off";
   trusted: string[];
@@ -3902,6 +3915,12 @@ export interface PeersSettings {
    * under the teammate rules. 不理 / Ignore puts the sender in muted instead. Absent: none yet.
    */
   allowed?: string[];
+  /**
+   * D846 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you: the person's own tasks
+   * may ask teammates' partners for knowledge (and leave them a note for their person's morning)
+   * without the person's tap. Asking a teammate to act still needs it. Off (absent) by default.
+   */
+  knowledgeAsks?: boolean;
 }
 
 /**

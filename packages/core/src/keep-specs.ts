@@ -1285,7 +1285,11 @@ export function createKeepSpecs(o: {
       const narrow = fields.some((x) => x.move === "narrows" || x.move === "moves" || x.move === "neither");
       const widen = fields.some((x) => x.move === "widens");
       const act: AutoPlanRow["act"] = !fields.length ? "none" : narrow ? "apply" : widen ? "ask" : "none";
-      return { path: file.path, title: spec.title, keeper: spec.keeper, runtime: "ducter", whose: "mine", act, fields, ...(standing ? { standing } : {}), keepId: keep.keepId };
+      // Experiment (research/277): the keeper's examples replayed against the new file, before it applies.
+      const base = file.base ? parseKeepSpec(file.base) : undefined;
+      const rp = fields.length ? await keeps.replaySpec(keep.keepId, spec, base?.ok ? base.spec.examples : undefined).catch(() => undefined) : undefined;
+      const breaks = rp?.breaks.length ? { breaks: rp.breaks.map((b) => ({ situation: b.situation, want: b.want, why: b.why })), replayed: rp.replayed } : {};
+      return { path: file.path, title: spec.title, keeper: spec.keeper, runtime: "ducter", whose: "mine", act, fields, ...(standing ? { standing } : {}), keepId: keep.keepId, ...breaks };
     }
     // Not bound to this path: an exact match is a rename or a first bind; a differing one is a takeover.
     const same = !!keep.spec && sameSpec(now.spec, spec);

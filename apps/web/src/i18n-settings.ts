@@ -25,6 +25,11 @@ export const settingsMore: { zh: Record<string, string>; en: Record<string, stri
     "handoff.help": "不等额度恢复，同一台电脑上的另一个接着做。",
     "said.handoff.on": "好，额度用完时我直接换别的 AI agent 接着做。",
     "said.handoff.off": "好，额度用完时我等它恢复，再接着做。",
+    // D846: one row in 更多, off by default.
+    "nightasks.row": "夜里可以替你问同事的伙伴",
+    "nightasks.help": "只问问题，不请他们做事。早上告诉你问了什么、问到了什么。",
+    "said.nightasks.on": "好，夜里卡住的时候，我先去问同事的伙伴，早上告诉你。",
+    "said.nightasks.off": "好，夜里不再替你问同事的伙伴，等你早上定。",
     // The settings sweep: each 更多 row says where it stands while closed.
     "handoff.state.off": "等它恢复，再接着做",
     "newtasks.state.auto": "每个任务我来挑",
@@ -65,6 +70,11 @@ export const settingsMore: { zh: Record<string, string>; en: Record<string, stri
     "handoff.help": "No waiting for the reset: another one on the same computer carries on.",
     "said.handoff.on": "Got it: when a limit runs out, I'll hand the task to another AI agent right away.",
     "said.handoff.off": "Got it: when a limit runs out, I'll wait for it to come back and carry on.",
+    // D846: one row in More, off by default.
+    "nightasks.row": "At night, ask colleagues' partners for\u00a0you",
+    "nightasks.help": "Questions only, never asks them to do anything. In the morning you see what it asked and learned.",
+    "said.nightasks.on": "Got it: when something's stuck at night, I'll ask colleagues' partners and tell you in the morning.",
+    "said.nightasks.off": "Got it: I won't ask colleagues' partners at night; it waits for you in the morning.",
     // The settings sweep: each 更多 row says where it stands while closed.
     "handoff.state.off": "I wait for it to come back, then carry on",
     "newtasks.state.auto": "I pick for each task",

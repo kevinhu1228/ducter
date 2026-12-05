@@ -133,6 +133,16 @@ export const SETTABLE: Record<string, Settable> = {
     card: { zh: ["让你的其他 agent 通过 Nowledge Bridge 找到我？", "打开 Agent 通信"], en: ["Let your other agents reach me through Nowledge Bridge?", "Turn on Agent messaging"] },
     undo: (s) => ({ peers: { reach: s.peers?.reach === "off" ? "off" : "own" } as PeersSettings }),
   },
+  nightasks: {
+    what: "at night, their tasks may ask teammates' partners questions (knowledge only, never to do anything) and leave them a note for the morning, without asking them first; the morning digest says what was asked and learned",
+    now: (s) => onOff(s.peers?.knowledgeAsks),
+    values: "on | off",
+    patch: (v) => (bool(v) === undefined ? undefined : { peers: { knowledgeAsks: bool(v)! } as PeersSettings }),
+    // On, messages go out to other people's agents without a tap: the person's own, on a card.
+    floor: (p, s) => p.peers?.knowledgeAsks === true && !s.peers?.knowledgeAsks,
+    card: { zh: ["夜里让我替你问同事的伙伴？只问问题，不请他们做事。", "打开"], en: ["Let me ask colleagues' partners for you at night? Questions only, never asks to act.", "Turn it on"] },
+    undo: (s) => ({ peers: { knowledgeAsks: !!s.peers?.knowledgeAsks } as PeersSettings }),
+  },
 };
 
 const WHY_WORDS: Record<string, string> = {
