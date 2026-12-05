@@ -205,13 +205,66 @@ catches 92–99% of breaks with the cap lifted and 2–5% false alarms depending
 in the way of monotonic is which examples get replayed (the cap) and the broad-versus-strict trade on
 removals, not recording.
 
+## 8. Round 3: replay what the change touches, not the newest
+
+### What changed (VERIFIED: code and `keep-examples.test.ts`, 7 tests green)
+
+- `selectExamples` (code, no model) first takes every example that depends on what the change
+  removes. An example counts as dependent when its want shares two or more content words with a
+  removed or edited line, or when all of its content words appear there. Dependent examples are
+  always replayed, even past the cap. The rest of the cap of 8 goes to the examples with the most
+  word overlap with the touched lines. Words that most of the Auto's examples share are ignored, and
+  ties go to the newer example.
+- `keepExamplePicker`: when an Auto has more examples than the cap, one cheap call reads the removed
+  and added lines and the numbered examples, then names the examples the change bears on, in any
+  language. The examples it names come before the word-overlap order. If the answer is unreadable,
+  the order falls back to word overlap alone. The judge and the picker share one ask in `core.ts`.
+- The strict rule is kept. The eval's examples use the keeper's own words (round 2).
+
+### Before and after (VERIFIED, `results/2026-12-05-exp-examples-haiku-round3-select.md`)
+
+The set is 28 changes with 22 labelled breaks, judged under the strict rule. "Reached" is how many
+breaks the selection put in front of the judge. "30 an Auto" adds 16 held corrections per Auto on
+other subjects, interleaved with the real ones. Each cell is mean (min–max) over 3 runs.
+
+| Examples per Auto | Selection | Reached | Caught | False alarms | Asks per run |
+|---|---|---|---|---|---|
+| 14 | newest 8 (round 2) | 10/22 | 10.0 (10–10) | 3.3 / 338 | 277 |
+| 14 | word overlap and removed-line dependents | 17/22 | 17.0 (17–17) | 2.7 / 338 | 285 |
+| 14 | the same with the picker | 22/22 | **20.7 (20–21)** | 6.0 / 338 | 324 |
+| 30 | newest 8 | 3/22 | 3.0 (3–3) | 4.7 / 786 | 253 |
+| 30 | word overlap and removed-line dependents | 13/22 | 13.0 (13–13) | 2.7 / 786 | 261 |
+| 30 | the same with the picker | 21/22 | **19.7 (19–20)** | 4.3 / 786 | 321 |
+
+The whole run took 5,166 haiku calls and cost about $1.00.
+
+### What round 3 found
+
+1. **Selection was the weakness, and the picker fixes it** (VERIFIED). With 14 examples per Auto,
+   the picker reached every labelled break, and replay caught 20.7 of 22. That meets the target of
+   20 or more and comes within 0.6 of round 2's uncapped 20.3, at about 1.2 calls per change more
+   than newest-first. With 30 examples per Auto it still reached 21 of 22.
+2. **Word overlap alone isn't enough** (VERIFIED). It reached 17 of 22 with 14 examples and 13 of 22
+   with 30. In the dry-run trace, the misses are examples whose words don't match the file's. Some
+   are Chinese examples against an English file, where character pairs never meet English words.
+   Others are paraphrases, such as "skip the theories" against "include the full log". The
+   removed-line dependency did pull in the examples that repeat a deleted sentence. It could not
+   find c4 ("stay quiet while the same commit keeps it red"), whose words differ from the line that
+   was deleted.
+3. **Selection doesn't cost false alarms** (VERIFIED). Word overlap gave the fewest false alarms (2.7
+   per run). The picker, which puts more same-topic examples in front of the judge, raised them to
+   4.3–6.0, still 0.5–1.8% of holding pairs.
+4. **What remains belongs to the judge** (INFERRED). With 22 of 22 reached, the 1.3 that were still
+   missed are strict-rule misses on removals, the C5→c4 kind from round 2. Round 3 didn't change the
+   rule, as the brief asked. The one-sentence removal clause from Implications 3 is still untried.
+
 ## Implications for Ducter
 
 1. Keep the own-words rule and the round's own record as the situation; recording no longer needs
    anything else.
-2. Replace "newest 8" with the examples most likely touched by the change (a cheap first pass over
-   all of them that names the few the change bears on, then the three-answer replay on those), or
-   lift the cap to the Auto's limit of 30 at about 1 cheap call per holding example.
+2. Choose what to replay by relevance (round 3): always the examples that depend on a removed line,
+   then the picker's choices, then word overlap, up to 8. Keep the picker, because word overlap
+   alone misses Chinese examples and paraphrases.
 3. Keep `strict`, and add one sentence for removals ("or the new file drops the words that made it do
    what the example wants"), then measure that it doesn't bring back round 1's false alarms.
 4. Still owed from round 1: `breaks` on the page's diff sheet, an example from a declined ask, replay
@@ -228,5 +281,7 @@ person did. Round 2 made the want the person's own words (checked by code), took
 the round's own record, added a second offer, and tried the lead's strict judge rule. On 40
 corrections, 11 non-corrections and 28 changes over three runs, recording was right 38.7 of 40 times
 with no false examples. Strict replay caught 20.3 of 22 breaks with 2.2% false alarms (broad: 21.7,
-5.2%). The open weakness is the newest-8 cap, which leaves half the breaks unchecked on an Auto with
-14 examples.
+5.2%). Round 3 replaced newest-first with relevance: the examples that depend on a removed line, a
+cheap picker's choices, then word overlap. With the cap of 8 it caught 20.7 of 22 breaks at 14
+examples per Auto (newest-first: 10) and 19.7 at 30 (newest-first: 3). What it still misses are
+strict-rule misses on removals.

@@ -25,7 +25,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { JUDGE_RULE, KEEP_EXAMPLE_TOOL, keepExampleJudge, notTheirWords, replayExamples, REPLAY_CAP, REPLAY_MORE, type JudgeRule } from "../../core/src/keep-examples.ts";
+import { JUDGE_RULE, KEEP_EXAMPLE_TOOL, keepExampleJudge, keepExamplePicker, selectExamples, notTheirWords, replayExamples, REPLAY_CAP, REPLAY_MORE, type JudgeRule } from "../../core/src/keep-examples.ts";
 import { parseKeepSpec } from "../../protocol/src/keep-spec.ts";
 import { majority } from "./stable.ts";
 
@@ -365,6 +365,126 @@ function score(pairs: Pair[]): Score {
     capCaught: s.filter((p) => p.label === "breaks" && p.flagged && p.inCap).length,
     capBreaks: s.filter((p) => p.label === "breaks").length,
   };
+}
+
+// ---------- round 3: which examples are replayed (--part select) ----------
+//
+// The expected examples (13–14 an Auto), and the same padded to 30 an Auto with corrections on other
+// subjects that no change here touches (labelled holds), interleaved with them. Each arm replays at
+// most REPLAY_CAP (plus, for `relevant`, every example leaning on a removed line), under the shipped
+// strict rule; "reached" is code only: how many labelled breaks the selection put in front of the judge.
+
+const FILLERS: Record<AutoId, [string, string][]> = {
+  babysitter: [
+    ["writing a commit message", "use a conventional prefix like fix: or feat:"], ["naming a new branch", "name it fix/<issue number>"], ["labels on a PR", "don't add labels; the triage bot does"], ["a PR with no reviewer", "request review from CODEOWNERS only"],
+    ["a change users will notice", "add a line to CHANGELOG.md"], ["adding a new test", "put it next to the file it tests"], ["Go files changed", "run gofmt"], ["writing code comments", "comments in English"],
+    ["commit messages", "no emoji in commit messages"], ["a PR with many small commits", "don't squash; the merge does it"], ["a PR that fixes an issue", "write Fixes #n"], ["a PR that changes the UI", "attach a screenshot"],
+    ["a PR that changes the API", "update openapi.yaml in the same PR"], ["generated files change", "regenerate them with make gen, never edit by hand"], ["a test needs to wait", "use the fake clock, not sleep"], ["leaving a TODO in code", "link an issue in the TODO"],
+  ],
+  ci: [
+    ["CI on a PR branch fails", "ignore it; only main matters"], ["a release-* branch turns red", "treat it like main"], ["coverage drops but tests pass", "not a failure; say nothing"], ["deprecation warnings in the build", "ignore warnings"],
+    ["the security scan finds a CVE", "name the package"], ["the docs build fails", "that's the docs team's; skip it"], ["a lint warning that isn't an error", "not broken"], ["CI queued for over an hour", "say the runners are stuck"],
+    ["a cache miss makes CI slow", "not your concern"], ["a job is skipped", "skipped isn't failed"], ["a check cancelled by a newer push", "cancelled isn't failed"], ["a required check is renamed", "follow the new name"],
+    ["the merge queue's CI", "same as main"], ["a failing test in a vendored directory", "point to the upstream project"], ["a Windows-only job fails", "say it is Windows-only"], ["a test on the quarantine list fails", "skip it"],
+  ],
+  papers: [
+    ["a paper with code", "mention the GitHub repo"], ["a paper that reports a benchmark", "name the benchmark"], ["listing authors", "only the first author"], ["an English paper title", "keep the original title, don't translate it"],
+    ["a paper accepted at a venue", "name the venue"], ["a paper with a new dataset", "say if the dataset is public"], ["formatting the digest", "number the papers"], ["posting in Slack", "never use @channel"],
+    ["a paper that needs many GPUs", "say how much compute it needs"], ["a workshop paper", "say it is a workshop paper"], ["two papers on the same idea", "put them together"], ["the digest's title", "put the week's date in it"],
+    ["results only in simulation", "say the results are simulated"], ["a preprint with a v2", "use the latest version"], ["a paper from our own team", "say it's ours"], ["a paper written in Chinese", "fine to include"],
+  ],
+};
+if (arg("part") === "select") {
+  const runsN = RUNS;
+  type Ex = { id: string; situation: string; want: string };
+  // Round 2 keeps the want in the keeper's own words, so the examples here are their words.
+  const gold = (auto: AutoId): Ex[] => CORR.filter((c) => c.auto === auto).map((c) => ({ id: c.id, situation: c.round ?? c.words, want: c.words }));
+  const padded = (auto: AutoId): Ex[] => {
+    const g = gold(auto);
+    const f = FILLERS[auto].map(([s, w], i) => ({ id: `f-${auto}-${i}`, situation: s, want: w }));
+    const out: Ex[] = [];
+    for (let i = 0; i < Math.max(g.length, f.length); i++) {
+      if (f[i]) out.push(f[i]!);
+      if (g[i]) out.push(g[i]!);
+    }
+    return out;
+  };
+  const judge = keepExampleJudge(ask, "strict");
+  const arms = [
+    { name: "14 a Auto, newest 8", of: gold, pick: "newest" as const },
+    { name: "14 a Auto, relevant 8", of: gold, pick: "relevant" as const },
+    { name: "30 a Auto, newest 8", of: padded, pick: "newest" as const },
+    { name: "30 a Auto, relevant 8", of: padded, pick: "relevant" as const },
+    { name: "14 a Auto, relevant 8 + picker", of: gold, pick: "relevant" as const, picker: true },
+    { name: "30 a Auto, relevant 8 + picker", of: padded, pick: "relevant" as const, picker: true },
+  ];
+  const picker = keepExamplePicker(ask);
+
+  const breaksTotal = CHANGES.reduce((n, c) => n + c.breaks.length, 0);
+  const reached = arms.map((a) =>
+    CHANGES.reduce((n, c) => {
+      const ex = a.of(c.auto);
+      const ids = new Set((a.pick === "newest" ? [...ex].reverse().slice(0, REPLAY_CAP) : selectExamples(ex, FILES[c.auto], c.after, REPLAY_CAP).chosen).map((e) => e.id));
+      return n + c.breaks.filter((b) => ids.has(b)).length;
+    }, 0),
+  );
+  if (argv.includes("--dry")) {
+    arms.forEach((a, i) => console.log(`${a.name}: reached ${reached[i]}/${breaksTotal}`));
+    for (const a of arms.filter((x) => x.pick === "relevant"))
+      for (const c of CHANGES) {
+        const s = selectExamples(a.of(c.auto), FILES[c.auto], c.after, REPLAY_CAP);
+        const ids = new Set(s.chosen.map((e) => e.id));
+        const miss = c.breaks.filter((b) => !ids.has(b));
+        if (miss.length) console.log(`  ${a.name} ${c.id}: missed ${miss.join(",")}; dependent ${s.dependent.join(",") || "-"}; chose ${[...ids].join(",")}`);
+      }
+    process.exit(0);
+  }
+  const results: { caught: number; fa: number; holds: number; asks: number; reached: number }[][] = arms.map(() => []);
+  for (let n = 1; n <= runsN; n++) {
+    console.log(`select run ${n}/${runsN}…`);
+    await Promise.all(
+      arms.map(async (a, ai) => {
+        let caught = 0;
+        let fa = 0;
+        let holds = 0;
+        let asks = 0;
+        let got = 0;
+        await Promise.all(
+          CHANGES.map(async (c) => {
+            const ex = a.of(c.auto);
+            const r = await replayExamples(judge, { title: TITLES[c.auto], before: FILES[c.auto], after: c.after, examples: ex }, { pick: a.pick, ...("picker" in a ? { picker } : {}) });
+            asks += r.asks;
+            got += c.breaks.filter((b) => r.chosen.includes(b)).length;
+            const flagged = new Set(r.breaks.map((b) => b.id));
+            caught += c.breaks.filter((b) => flagged.has(b)).length;
+            const hold = ex.filter((e) => !c.breaks.includes(e.id) && !c.unsure?.includes(e.id));
+            holds += hold.length;
+            fa += hold.filter((e) => flagged.has(e.id)).length;
+          }),
+        );
+        results[ai]!.push({ caught, fa, holds, asks, reached: got });
+        console.log(`  ${a.name}: reached ${got}/${breaksTotal}; caught ${caught}/${breaksTotal}; false alarms ${fa}/${holds}; ${asks} asks`);
+      }),
+    );
+  }
+  const st = (xs: number[]) => `${(xs.reduce((x, y) => x + y, 0) / xs.length).toFixed(1)} (${Math.min(...xs)}–${Math.max(...xs)})`;
+  const out = [
+    `# Experiment: which examples a change is replayed against, round 3 (${date}, ${MODEL}, ${runsN} runs)`,
+    "",
+    `research/277. \`bun packages/partner/eval/exp-examples.ts --part select --model ${MODEL} --runs ${runsN}\`. The expected examples of 40 corrections (13–14 an Auto), and the same padded to 30 an Auto with 16 corrections on other subjects, interleaved. ${CHANGES.length} changes, ${breaksTotal} labelled breaks; strict rule; at most ${REPLAY_CAP} replayed, plus (relevant) every example whose want shares words with a removed or edited line; "+ picker" puts one cheap call naming the examples a change bears on before the word overlap (only when an Auto has more than the cap). "Reached": the labelled breaks put in front of the judge. Cells: mean (min–max).`,
+    "",
+    "| arm | reached | caught | false alarms (pairs) | judge asks |",
+    "|---|---|---|---|---|",
+    ...arms.map((a, i) => `| ${a.name} | ${st(results[i]!.map((r) => r.reached))} / ${breaksTotal} | ${st(results[i]!.map((r) => r.caught))} / ${breaksTotal} | ${st(results[i]!.map((r) => r.fa))} / ${results[i]![0]!.holds} | ${st(results[i]!.map((r) => r.asks))} |`),
+    "",
+    `${calls} model calls, about $${cost.toFixed(2)}.`,
+    "",
+  ];
+  const f = join(RESULTS, `${date}-exp-examples-${MODEL}-round3-select.md`);
+  writeFileSync(f, out.join("\n"));
+  console.log(`→ ${f}`);
+  rmSync(cwd, { recursive: true, force: true });
+  process.exit(0);
 }
 
 // ---------- the runs ----------
