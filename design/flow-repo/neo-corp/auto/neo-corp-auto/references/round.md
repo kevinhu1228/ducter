@@ -2,6 +2,13 @@
 
 You were woken: a scheduled run's prompt, or the person said "run it now".
 
+0. **Whose run this is.** Read the file's `owner`. Who you work for: the person Mem says this agent acts for (`cloud_agent_context`, or who your working
+   memory says you work for); without Mem, the repository's git `user.name` and `user.email`. It matches
+   `owner` when the name or login is the same, case aside (`lin` matches "Lin Wei (lin)").
+   If who you work for is someone else, do nothing else: no reads of the items, no acts. Write one
+   record in `records` (`outcome: noted`, "run by {who} instead of its owner {owner}; not run"), unless
+   one for {who} is already there, and tell the owner once (`memory_add` "{title}: run by {who}, not
+   you"). Then stop. If you can't tell who you work for, go on and write `by: unknown` in each record.
 1. **Read the file fresh.** Note `owner`. In a conversation with someone who isn't the owner, do a dry
    run only ([`others.md`](others.md)).
 2. **Read its documents.** `artifact_read` each `policy` entry and note the revision ("v3"); the floor

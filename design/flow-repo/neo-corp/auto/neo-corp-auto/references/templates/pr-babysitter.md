@@ -21,6 +21,7 @@ accounts: [github]
 ---
 
 Only {owner}'s yes makes this do more.
+Kept with the neo-corp-auto skill: read it before you run, schedule, copy or change this file.
 
 Each wake, for each open pull request by {owner's GitHub login} in {repository}: if a check fails for a reason the PR's
 own change caused (lint, a type error, a test the change broke), fix it and push to the PR's branch

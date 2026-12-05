@@ -21,6 +21,7 @@ accounts: []
 ---
 
 Only {owner}'s yes makes this do more.
+Kept with the neo-corp-auto skill: read it before you run, schedule, copy or change this file.
 
 Each wake, check every receipt in {receipts-folder, e.g. 财务/票据} not yet in the records against the
 current version of the expense policy: amount per bill, this month's total, category, a receipt. When

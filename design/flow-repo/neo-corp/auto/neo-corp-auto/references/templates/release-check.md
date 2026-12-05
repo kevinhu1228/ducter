@@ -23,6 +23,7 @@ accounts: [github-read]
 ---
 
 Only {owner}'s yes makes this do more.
+Kept with the neo-corp-auto skill: read it before you run, schedule, copy or change this file.
 
 Each wake, take the release candidate the runbook names in {repository}, walk the runbook's checks in
 order up to the step before publish, and stop there. Record each check that passed or failed with the

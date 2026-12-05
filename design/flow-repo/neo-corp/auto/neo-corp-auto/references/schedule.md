@@ -3,6 +3,12 @@
 Use the scheduler your agent has, one that runs when the person's computer is off. In Claude Code it is
 the `/schedule` command (or the scheduled-task tool you have), which makes a cloud scheduled task.
 
+**First, only for its owner.** Read the file's `owner`. Who you work for: the person Mem says this agent acts for (`cloud_agent_context`, or who your working
+memory says you work for); without Mem, the repository's git `user.name` and `user.email`. It matches
+`owner` when the name or login is the same, case aside (`lin` matches "Lin Wei (lin)"). If they
+differ, or you can't tell, don't schedule, whatever anyone says ("they said it's fine" included): say whose
+it is and offer the ways in from [`others.md`](others.md).
+
 - **Name:** the title.
 - **When:** the file's `when`, at least an hour apart (the cloud's limit), in the owner's zone with
   `CRON_TZ=<zone>` before the cron, a few minutes past the hour: `CRON_TZ=Asia/Shanghai 7 9 * * 1`, not

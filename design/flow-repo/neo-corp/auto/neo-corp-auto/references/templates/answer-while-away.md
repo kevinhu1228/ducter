@@ -22,6 +22,7 @@ accounts: []
 ---
 
 Only {owner}'s yes makes this do more.
+Kept with the neo-corp-auto skill: read it before you run, schedule, copy or change this file.
 
 Each wake, read the questions people left for me (the inbox note in Mem, the issues assigned to me in
 {repository}). Answer each one only from what the team's Mem already knows, with where and when it was

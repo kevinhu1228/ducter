@@ -61,6 +61,12 @@ const memTools: Tool[] = [
     run: () => load().spaces,
   },
   {
+    name: "cloud_agent_context",
+    description: "Inspect your currently authenticated Cloud Agent identity in an exact Space: the agent, and the person it acts for.",
+    inputSchema: S({ space_id: str }, ["space_id"]),
+    run: (a) => ({ space_id: a.space_id, agent: "claude-code", acts_for: load().me }),
+  },
+  {
     name: "read_working_memory",
     description: "Read your daily Working Memory briefing: who you are working for, current focus, recent changes.",
     inputSchema: S({}),
