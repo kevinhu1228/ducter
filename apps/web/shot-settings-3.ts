@@ -22,7 +22,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const evalIn = (conn: CdpConn, expr: string, sid?: string) => conn.send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true }, sid).then((r) => r?.result?.value);
 const WIDTHS = process.env.SHOT_W ? process.env.SHOT_W.split(",").map(Number) : [1180, 390];
 const PANES = (process.env.SHOT_ONLY ?? "home,memory,notify,autofill,phone,devices").split(",").filter(Boolean);
-/** D-PENDING-G4: the tiles' interactive states on Accounts (remove asks in place, the add row opens). */
+/** D847: the tiles' interactive states on Accounts (remove asks in place, the add row opens). */
 const STATES = (process.env.SHOT_STATE ?? "").split(",").filter(Boolean);
 
 async function startDemo(env: Record<string, string>, port: number): Promise<{ kill: () => void }> {
@@ -48,7 +48,7 @@ const sectionWith = (words: string[]) => `[...document.querySelectorAll('.set-pa
 const SPOTS: Record<string, Record<string, string>> = {
   memory: { "mem-talk": sectionWith(["让你别的 AI 也能找到", "Let your other AI tools find"]) },
   notify: { quiet: sectionWith(["免打扰", "Quiet hours"]) },
-  // D-PENDING-G4: the three source tiles (通讯录 / 笔记 / 文件夹) under the account sources.
+  // D847: the three source tiles (通讯录 / 笔记 / 文件夹) under the account sources.
   accounts: { library: sectionWith(["通讯录、笔记和文件夹", "Contacts, notes and folders"]) },
 };
 const rectOf = (expr: string) => `(()=>{const e=${expr};if(!e)return null;const r=e.getBoundingClientRect();return {x:Math.max(0,r.x-12),y:Math.max(0,r.y-12+scrollY),width:r.width+24,height:r.height+24}})()`;

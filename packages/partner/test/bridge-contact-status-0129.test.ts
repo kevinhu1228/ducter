@@ -1,4 +1,4 @@
-// D-PENDING-BR (nmem 0.10.129): before the S2 card's Go, Ducter may ask Mem's `contact-status <CONTACT>`
+// D848 (nmem 0.10.129): before the S2 card's Go, Ducter may ask Mem's `contact-status <CONTACT>`
 // whether that identity's mailbox can receive now. Only a definite "no" adds one quiet line; an
 // unknown answer adds nothing (D619's rule: missing is unknown). One read-only call, no watch and
 // no retry; the verb is offered only when its own `--help` exits 0, read once per nmem version.
@@ -81,7 +81,7 @@ async function cards(w: ReturnType<typeof world>, turns: { lang: string; turns: 
   return { fc, partner, got };
 }
 
-describe("D-PENDING-BR: contact-status on the S2 card", () => {
+describe("D848: contact-status on the S2 card", () => {
   test("unavailable adds the line in zh", async () => {
     const w = world("unavailable");
     const { got, partner } = await cards(w, [{ lang: "问问收尾协调 CI 那个红是不是 flaky", turns: [{ query: "收尾协调", contact: "ct-coord", text: "CI 那个红是不是 flaky？" }] }]);

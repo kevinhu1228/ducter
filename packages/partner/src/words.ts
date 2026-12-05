@@ -52,9 +52,9 @@ const W = {
     saidGo: "记成规则",
     saidHold: "只这次",
     sendQuestion: "发给{who}？\n「{gist}」{whose}",
-    // D-PENDING-BR: a native session the person named in their own terminal (nmem 0.10.129).
+    // D848: a native session the person named in their own terminal (nmem 0.10.129).
     sendNamedQuestion: "发给你终端里叫「{named}」的 {host}？\n「{gist}」{whose}",
-    // D-PENDING-BR (D619): only when Mem says the identity contact can't receive now; unknown says nothing.
+    // D848 (D619): only when Mem says the identity contact can't receive now; unknown says nothing.
     sendCannotReceive: "它现在收不到，开着的时候才会看到",
     sendWhose: "\n（就是发来「{theirs}」的那个）",
     sendGo: "发送",

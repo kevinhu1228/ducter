@@ -4169,7 +4169,7 @@ type ServerFrame struct {
 	AgentAdded  *AcpAgentAddedFrame  `json:"-"`
 	// D480: mailbox_look's answer (with Device and Harness).
 	Look *MailboxLook `json:"look,omitempty"`
-	// Library (D-PENDING-G4): Settings › Accounts' three source tiles, decoded on its
+	// Library (D847): Settings › Accounts' three source tiles, decoded on its
 	// own (its "folders" is an object, not the folder_browse list).
 	Library *LibraryFrame `json:"-"`
 }
@@ -4517,7 +4517,7 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		// D652: a memory's 改 / 忘掉 was answered after Mem did (or didn't).
 		return decodeMemDone(data, ServerFrame{T: head.T})
 	case "library":
-		// D-PENDING-G4: its "folders" is a group, not a folder_browse list (ServerFrame.Folders).
+		// D847: its "folders" is a group, not a folder_browse list (ServerFrame.Folders).
 		return decodeLibrary(data, ServerFrame{T: head.T})
 	}
 	var f ServerFrame

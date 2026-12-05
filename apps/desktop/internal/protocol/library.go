@@ -1,4 +1,4 @@
-// D-PENDING-G4 (D835, research/271 §4.4 slices 3–4): Settings › 账号 / Accounts' three source tiles.
+// D847 (D835, research/271 §4.4 slices 3–4): Settings › 账号 / Accounts' three source tiles.
 // One view-only frame: what each source is, its state and its count — never a contact's note, a
 // note's text or a file's words. The Mac mirrors packages/protocol/src/library.ts. Its "folders"
 // group would collide with ServerFrame.Folders (folder_browse), so the frame decodes on its own.
@@ -37,7 +37,7 @@ type LibraryFrame struct {
 	Contacts LibraryContacts `json:"contacts"`
 	Notes    LibraryGroup    `json:"notes"`
 	Folders  LibraryGroup    `json:"folders"`
-	// Home (D-PENDING-G4): the home computer's home folder, so a path shows with ~.
+	// Home (D847): the home computer's home folder, so a path shows with ~.
 	Home string `json:"home,omitempty"`
 }
 

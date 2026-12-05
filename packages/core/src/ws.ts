@@ -61,7 +61,7 @@ export interface WsData {
   channels?: boolean;
   /** D341: subscribed to 待办来源 / To-do sources. */
   sources?: boolean;
-  /** D-PENDING-G4: subscribed to the three source tiles. */
+  /** D847: subscribed to the three source tiles. */
   library?: boolean;
   /** D655: subscribed to Settings › 导入 / Import and Past tasks' offer. */
   imports?: boolean;
@@ -233,7 +233,7 @@ export interface WsDeps {
   calendar?: () => import("./calendar.ts").Calendar | undefined;
   /** D341: 待办来源 / To-do sources (task-sources/). */
   taskSources?: () => import("./task-sources/index.ts").TaskSources | undefined;
-  /** D-PENDING-G4: Settings › Accounts' three source tiles (contacts, notes, folders). */
+  /** D847: Settings › Accounts' three source tiles (contacts, notes, folders). */
   library?: () => import("@ducter/protocol/src/library.ts").LibraryView | undefined;
   /** D360: groups of tasks that are one piece of work (task-groups.ts). */
   taskGroups?: () => import("./task-groups.ts").TaskGroups | undefined;
@@ -631,7 +631,7 @@ export function createWsHandler(deps: WsDeps) {
     const v = ts.view();
     for (const ws of sockets) if (ws.data.sources) send(ws, { t: "sources", ...v });
   };
-  /** D-PENDING-G4: the three tiles' view, to every socket that asked (a refresh, a folder added or removed). */
+  /** D847: the three tiles' view, to every socket that asked (a refresh, a folder added or removed). */
   const libraryChanged = () => {
     const v = deps.library?.();
     if (!v) return;
@@ -2518,7 +2518,7 @@ export function createWsHandler(deps: WsDeps) {
         send(ws, { t: "folder_browse_result", ...cid, ...dev, ...(await deps.newTask.browse(device, path)) });
         return;
       }
-      // D-PENDING-G4: Settings › Accounts' three source tiles (contacts, notes, folders). Every action
+      // D847: Settings › Accounts' three source tiles (contacts, notes, folders). Every action
       // reads or changes only a local choice; the view comes back to every subscribed socket.
       case "library":
       case "library_refresh":

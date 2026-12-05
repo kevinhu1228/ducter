@@ -1003,7 +1003,7 @@ func (a *App) accountsPanel(c *ui.Context) {
 	if sources {
 		a.sourceCards(c, list)
 	}
-	// D-PENDING-G4: the three source tiles — 通讯录, 笔记, 文件夹 — follow the accounts; 打电话 stays last.
+	// D847: the three source tiles — 通讯录, 笔记, 文件夹 — follow the accounts; 打电话 stays last.
 	a.librarySection(c)
 	a.saidLine(c, "acct-stop")  // D404: a source stopped is answered once, where it was
 	a.saidLine(c, "acct-added") // D468: and a source added, in the same place

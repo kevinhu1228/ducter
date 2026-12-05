@@ -1,5 +1,5 @@
 // D831 (design/auto-as-code.md): the contract between the home and `ducter auto …`.
-// Types only. Changed by brief e (D-PENDING (11)–(13)): the branch and status carry no runtime's
+// Types only. Changed by brief e (D831 (11)–(13)): the branch and status carry no runtime's
 // name, a plan row names the keeper's runtime, and `whoami` answers the exact `runs-on` value.
 // The home computes every plan, pull and export; the CLI reads the checkout, sends the texts, and
 // shows the answer.

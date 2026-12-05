@@ -1,6 +1,6 @@
 package i18n
 
-// D-PENDING-G4 (D835, research/271 §4.4): Settings › 账号 / Accounts' three source
+// D847 (D835, research/271 §4.4): Settings › 账号 / Accounts' three source
 // tiles — 通讯录 / Contacts, 笔记 / Notes, 文件夹 / Folders. The web
 // (apps/web/src/i18n.ts) uses the same keys for the same words.
 

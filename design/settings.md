@@ -241,7 +241,7 @@ zh light, demo cores on fresh data folders):
 - Every demo core starts from `apps/web/demo-core.ts`: pretend `nmem`, Mem plugin check, speakers,
   adb, agent sessions and computer name, so no shot shows this machine.
 
-## 通讯录、笔记和文件夹 / Contacts, notes and folders (D-PENDING-G4)
+## 通讯录、笔记和文件夹 / Contacts, notes and folders (D847)
 
 The three tiles live under 账号 / Accounts, after the account sources and before 打电话 — 通讯录 /
 Contacts, 笔记 / Notes, 文件夹 / Folders — each one group in the same world as the account tiles

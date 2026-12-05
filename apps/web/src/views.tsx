@@ -4233,7 +4233,7 @@ function Accounts() {
       <div class="small sub acct-honest">{t("acct.honest")}</div>
       <Said k="acct-stop" />
       <Said k="acct-added" />
-      {/* D-PENDING-G4: the three source tiles follow the accounts, before calls. */}
+      {/* D847: the three source tiles follow the accounts, before calls. */}
       <LibraryTiles />
       {/* D193, D289: calls are their own section, in the same flow. */}
       {list && <CallsSection list={list} />}

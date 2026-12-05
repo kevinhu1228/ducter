@@ -104,7 +104,7 @@ export interface BridgeContact {
   agent?: string;
   /** D559: the tool it runs in, when Mem says (a native session's `sender.host`): how the person reads a nameless one. */
   host?: string;
-  /** D-PENDING-BR (nmem 0.10.129): the person's own name for a native session, as `bridge session prepare --name` set it. */
+  /** D848 (nmem 0.10.129): the person's own name for a native session, as `bridge session prepare --name` set it. */
   named?: string;
   mine?: boolean; // the user's own agent
   description?: string;
@@ -232,7 +232,7 @@ export interface BridgeClient {
    */
   follow?(operation: string, space?: string): Promise<BridgeResult<{ messages: BridgeMessage[]; adopted: boolean }>>;
   /**
-   * D-PENDING-BR: `bridge contact-status <contact>` (nmem 0.10.129): whether Mem says this identity contact's
+   * D848: `bridge contact-status <contact>` (nmem 0.10.129): whether Mem says this identity contact's
    * mailbox can receive now. One read-only call, never a watch and never a retry; offered only when the
    * CLI's own `contact-status --help` exits 0. A missing, refused or other answer is unknown (undefined),
    * never "offline" (D619). Named sessions are not identity contacts and are skipped by the caller.
@@ -843,7 +843,7 @@ export function contactsMore(j: any): boolean {
   return (
     (Array.isArray(j?.next_args) && j.next_args.length > 0) ||
     (Array.isArray(j?.spaces_next_args) && j.spaces_next_args.length > 0) ||
-    // D-PENDING-BR: named-window matches have a page of their own (nmem 0.10.129's `--window-cursor`).
+    // D848: named-window matches have a page of their own (nmem 0.10.129's `--window-cursor`).
     (Array.isArray(j?.window_next_args) && j.window_next_args.length > 0) ||
     !!str(j?.window_cursor) ||
     j?.spaces_truncated === true ||
@@ -857,7 +857,7 @@ export function contactsMore(j: any): boolean {
 const namedPage = (v: any): any[] => (Array.isArray(v) ? v : Array.isArray(v?.entries) ? v.entries : Array.isArray(v?.contacts) ? v.contacts : []);
 
 /**
- * D-PENDING-BR (nmem 0.10.129): native sessions whose owner made them discoverable under an exact name
+ * D848 (nmem 0.10.129): native sessions whose owner made them discoverable under an exact name
  * (`bridge session prepare --name`), read from Mem's own page. Mem's PR notes name
  * `session_contacts`; nmem 0.10.126's notes name `native_directory`: both are read, tolerantly.
  * A match with no handle is dropped, never guessed; the handle, display name, host and Space are
@@ -1095,7 +1095,7 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       return undefined;
     }
   };
-  /** D-PENDING-BR: the first line of a JSON-lines answer (`contact-status` writes one line). */
+  /** D848: the first line of a JSON-lines answer (`contact-status` writes one line). */
   const firstJsonLine = (out: string): any | undefined => {
     for (const line of out.split(/\r?\n/)) {
       const t = line.trim();
@@ -1266,7 +1266,7 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       return followBy.get(version)!;
     })());
   };
-  // D-PENDING-BR: whether this nmem lists `bridge contact-status` (0.10.129), per version; asked once and
+  // D848: whether this nmem lists `bridge contact-status` (0.10.129), per version; asked once and
   // cached like `canFollowNow`, so two cards on one version read the help once.
   const statusBy = new Map<string, boolean>();
   let statusNow: Promise<boolean> | undefined;
@@ -1692,7 +1692,7 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       // An answer whose shape this branch doesn't know is not adopted: the inbox finds the reply as before.
       return { ok: true, messages, adopted: messages.length > 0 };
     },
-    // D-PENDING-BR: `contact-status <contact>` (nmem 0.10.129), one read-only line, never a watch or a retry.
+    // D848: `contact-status <contact>` (nmem 0.10.129), one read-only line, never a watch or a retry.
     async contactStatus(contact, space) {
       // A named session's handle is not an identity contact (its page says so); never ask about it.
       if (/^ss-/.test(contact)) return { receives: undefined };
@@ -1830,7 +1830,7 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       if (j === undefined) return { ok: false, reason: "unavailable", message: "Bridge gave no answer (it may be switched off for this account)." };
       heardBackend(j, false); // mem#11928: Mem's own backend word in the contacts answer
       const more = contactsMore(j);
-      // D-PENDING-BR: a native session the person named is an S2 recipient beside Mem's contacts, once per handle.
+      // D848: a native session the person named is an S2 recipient beside Mem's contacts, once per handle.
       const me = await mineId();
       const all: BridgeContact[] = [];
       for (const c of [...contactsOf(j, me), ...namedSessionsOf(j, me)]) if (!all.some((x) => x.contact === c.contact)) all.push(c);

@@ -110,7 +110,7 @@ func TestPhoneFlow(t *testing.T) {
 	if !hasText(tt, "Tuwa") || !hasText(tt, "能打电话了") || !hasText(tt, "今天打了 1 通，花了 $1.60") {
 		t.Fatalf("the phone card: %q", tt.Texts())
 	}
-	// D-PENDING-G4: the accounts page grew the source tiles below the accounts, so the cap row sits
+	// D847: the accounts page grew the source tiles below the accounts, so the cap row sits
 	// lower than the test's 1000 pt window: wheel the content column up to it first.
 	for i := 0; i < 4; i++ {
 		tt.Move(900, 500)

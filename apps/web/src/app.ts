@@ -545,7 +545,7 @@ class AppState {
   switching = "";
   /** The user's connections (D96) and what oo is set up with, once asked for. */
   connections?: ConnectionView[];
-  /** D-PENDING-G4: Settings › Accounts' three source tiles (contacts, notes, folders), once asked for. */
+  /** D847: Settings › Accounts' three source tiles (contacts, notes, folders), once asked for. */
   library?: import("@ducter/protocol").LibraryView;
   oo?: OoDetect;
   /** A connection being checked (the add button waits). */
@@ -3121,7 +3121,7 @@ class AppState {
   askConnections() {
     if (this.S.welcomed) this.send({ t: "connections" });
   }
-  /** D-PENDING-G4: the three source tiles (contacts, notes, folders); the server keeps this socket up to date. */
+  /** D847: the three source tiles (contacts, notes, folders); the server keeps this socket up to date. */
   askLibrary() {
     if (this.S.welcomed) this.send({ t: "library" });
   }

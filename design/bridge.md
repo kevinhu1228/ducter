@@ -58,7 +58,7 @@ shapes below; the Local parity is in the CLI (a 0.10.127 CLI on a 0.10.126 serve
   lets the person try again once the server's operator has turned the mailbox on.
 
 Still Local-only in Ducter: the request ID on send/reply (research/private/259 item 4), the
-`contact-status --watch` stream (the one-shot read is adopted for the S2 card, D-PENDING-BR), and the body-free
+`contact-status --watch` stream (the one-shot read is adopted for the S2 card, D848), and the body-free
 replay of an unresolved original (`resume` only confirms a committed receipt). Not seen live: a real
 `outcome_unknown` on Local.
 
@@ -564,7 +564,7 @@ stays parked as X5.
   - The message carries what the user asked plus the background the recipient needs, in plain sentences:
     numbered or bulleted sub-questions are refused in code (D109). Never paths or private details the user didn't
     ask to share.
-- **A session the person named (D-PENDING-BR, nmem 0.10.129).**
+- **A session the person named (D848, nmem 0.10.129).**
   - The person gives a native Claude Code or Codex session a name in their own terminal (`bridge session
     --host claude-code --session-id <id> prepare --name review --discover-from authorized-spaces`, run by
     Mem's own plugin). Plain `bridge contacts --query review` returns it on a page of its own beside
@@ -1844,7 +1844,7 @@ personal Space on setup      recommended: true on the personal candidate     a s
 Library default Space        none for folders mk                             D575 unchanged: write target, else ask
 Antigravity in inspect       host google-antigravity (per workspace)         not read yet (todo)
 session vs home              connection_kind: agent_role on every row        D560's client_label stands
-contact-status               verb ships; its card's command answers 400      one-shot read on the S2 card (D-PENDING-BR);
+contact-status               verb ships; its card's command answers 400      one-shot read on the S2 card (D848);
                                                                              --watch still not adopted
 first inbox page             5.2 s here (was 45-52 s); --wait still 5 s      no change needed
 error codes on --json        none (exit 1, stderr only)                      D563/D590's stderr match stays
@@ -1860,7 +1860,7 @@ pi                           0.8.20's bridge skill                           D57
   `contact-status` answering live; a mailbox-changed line for one's own contacts on `inbox --watch`; a wait
   past 5 s; a plugin version for pi and Codex on `plugins check`.
 
-## Contact-status before the Go (D-PENDING-BR)
+## Contact-status before the Go (D848)
 
 Evidence: nmem 0.10.129's help (VERIFIED); research/private/259 §5.7 for the Local shape (DOCUMENTED);
 Mem Cloud answered 400 on 2026-11-26 (D595's live read).

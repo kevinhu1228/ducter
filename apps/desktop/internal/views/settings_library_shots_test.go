@@ -14,7 +14,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 )
 
-// D-PENDING-G4: Settings › 账号 / Accounts' three source tiles — 通讯录 / Contacts,
+// D847: Settings › 账号 / Accounts' three source tiles — 通讯录 / Contacts,
 // 笔记 / Notes, 文件夹 / Folders — at 1000 and 1400, 2x, zh and en, light or
 // dark (DUCTER_SHOTS_DARK), with a 2x crop of the tiles. Against the real-shot
 // demo core (apps/web/demo-settings-real.ts), which seeds a Contacts feed, a

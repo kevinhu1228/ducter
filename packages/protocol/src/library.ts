@@ -1,4 +1,4 @@
-// D-PENDING-G4 (D835, research/271 §4.4, slices 3–4): Settings › 账号 / Accounts' three source tiles.
+// D847 (D835, research/271 §4.4, slices 3–4): Settings › 账号 / Accounts' three source tiles.
 // A tile is one source the person allows, in the same world as their accounts (D43): where it
 // lives and what it does. Read-only; writing to any of them is a card.
 //
@@ -35,7 +35,7 @@ export const LIBRARY_KINDS = ["contacts", "notes", "folders"] as const;
 export type LibraryKind = (typeof LIBRARY_KINDS)[number];
 
 /**
- * D-PENDING-G4: the client's frames for the three tiles. `library` asks for the view (and subscribes this
+ * D847: the client's frames for the three tiles. `library` asks for the view (and subscribes this
  * socket); `library_refresh` reads a source again; `library_root` adds or removes one allowed
  * folder (a local choice, never a file write). Every one answers with the `library` frame.
  */

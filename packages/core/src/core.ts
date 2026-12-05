@@ -456,7 +456,7 @@ export interface CoreOptions {
    * from Settings and from the Obsidian vaults D341 already reads, joined by core).
    */
   notes?: { roots?: string[] };
-  /** D-PENDING-G4: the allowed-folder seam (tests pass a scratch folder; the real ones come from Settings). */
+  /** D847: the allowed-folder seam (tests pass a scratch folder; the real ones come from Settings). */
   folders?: { roots?: string[] };
 }
 
@@ -934,7 +934,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   };
   let contactsRef: Contacts | undefined;
   contactsRef = createContacts({ dataDir, sources: contactsSources, now: () => clock.now() });
-  // D-PENDING-G4 (D835 slice 3): the folders the person allowed, read-only; the partner finds a file and
+  // D847 (D835 slice 3): the folders the person allowed, read-only; the partner finds a file and
   // attaching one is a Go card.
   const foldersRef = createFolders({ dataDir, ...(opts.folders?.roots ? { roots: () => opts.folders!.roots! } : {}) });
   if (opts.folders?.roots?.length) foldersRef.setRoots(opts.folders.roots);

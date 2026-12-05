@@ -1,4 +1,4 @@
-// D-PENDING-G4 (D835, research/271 §4.4 slices 3–4): Settings › 账号 / Accounts' three source tiles —
+// D847 (D835, research/271 §4.4 slices 3–4): Settings › 账号 / Accounts' three source tiles —
 // 通讯录 / Contacts, 笔记 / Notes, 文件夹 / Folders — in the same world as the accounts (D43: where it
 // lives and what it does). Each head wears an existing mark (a person, the notebook, a folder); a
 // row without a mark starts on the head's text edge. Read-only is said once, in the section's note.

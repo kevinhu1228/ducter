@@ -13187,8 +13187,8 @@ button.chip-file {
   height: 40px;
   color: var(--ink-soft);
 }
-/* D-PENDING-G4: an allowed folder's path, in the source tiles (the shared Field and buttons). */
-/* D-PENDING-G4: a folder's path is one line (its middle folded in the words, the whole one in the
+/* D847: an allowed folder's path, in the source tiles (the shared Field and buttons). */
+/* D847: a folder's path is one line (its middle folded in the words, the whole one in the
    tooltip), never a two-line block in the row. */
 .chat-row small.lib-path {
   display: block;

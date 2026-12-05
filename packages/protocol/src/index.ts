@@ -2407,7 +2407,7 @@ export type ClientFrame =
   | DidClientFrame
   // D341: 待办来源 / To-do sources (task-sources.ts).
   | SourcesClientFrame
-  // D-PENDING-G4: Settings › Accounts' three source tiles (库/library.ts).
+  // D847: Settings › Accounts' three source tiles (库/library.ts).
   | LibraryClientFrame
   // D655 (private research, 2026-11-28): Settings › 导入 / Import, the consent, the offer and removal.
   | ImportsClientFrame
@@ -2804,7 +2804,7 @@ export type ServerFrame =
   | AppsServerFrame
   | DidServerFrame
   | SourcesServerFrame
-  // D-PENDING-G4: what the three source tiles show.
+  // D847: what the three source tiles show.
   | LibraryServerFrame
   // D655 (private research, 2026-11-28): Settings › 导入 / Import and the offer (imports.ts).
   | ImportsServerFrame

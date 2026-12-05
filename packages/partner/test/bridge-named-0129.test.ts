@@ -1,4 +1,4 @@
-// D-PENDING-BR (nmem 0.10.129): the person can name a native session in their own terminal
+// D848 (nmem 0.10.129): the person can name a native session in their own terminal
 // (`bridge session --host claude-code --session-id <id> prepare --name review`), and a plain
 // `bridge contacts --query review` returns it on a page of its own. Ducter reads that page beside
 // `contacts[]`, offers it as an S2 recipient by the person's own name, sends only to the returned
@@ -86,7 +86,7 @@ async function namedCard(w: ReturnType<typeof world>, userText: string) {
   return { fc, partner, calls, card };
 }
 
-describe("D-PENDING-BR: a named native session comes back from an exact name", () => {
+describe("D848: a named native session comes back from an exact name", () => {
   test("an exact name returns the session as a contact with named, host and the ss- handle", async () => {
     const w = world();
     const r = (await w.bridge().contacts("review")) as { ok: true; contacts: Record<string, unknown>[]; more: boolean };
@@ -136,7 +136,7 @@ describe("D-PENDING-BR: a named native session comes back from an exact name", (
   });
 });
 
-describe("D-PENDING-BR: the S2 card, the send, and the answer", () => {
+describe("D848: the S2 card, the send, and the answer", () => {
   test("bridge_contacts says the named phrase, send to ss- delivers once, and the reply is linked", async () => {
     const w = world();
     const { fc, partner, calls, card } = await namedCard(w, "问问我终端里叫 review 的那个 Claude Code，今晚能提 PR 吗？");
@@ -173,7 +173,7 @@ describe("D-PENDING-BR: the S2 card, the send, and the answer", () => {
   }, 40_000);
 });
 
-describe("D-PENDING-BR: no named page means today's answer, byte for byte", () => {
+describe("D848: no named page means today's answer, byte for byte", () => {
   test("contacts() over a plain answer is the same fixture as before", async () => {
     const w = world({ NMEM_FAKE_NAMED: "" });
     const r = await w.bridge().contacts("coord");

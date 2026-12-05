@@ -360,7 +360,7 @@ then about **1–2 weeks** if cua-driver's Windows build covers the eleven tools
 For the builder. Work in a fresh worktree from `main`; stage explicit paths; run only typecheck and
 the touched tests locally (full suites run in CI on the draft PR). Before step 1, run the change loop
 for the visible parts (the new lend kind, the PowerShell line, doctor's Windows fixes, the docs):
-add a `D-PENDING` entry to `design/decisions.md` ("Windows x64 as a worker: native, Git for Windows
+add a `D684` entry to `design/decisions.md` ("Windows x64 as a worker: native, Git for Windows
 required, a per-user logon task, the PowerShell line; WSL2 documented as the other way"), and in the
 same change update `design/where.md` (the flow's "What kind of computer?" and "The line"),
 `design/system.md` "Workers", `design/build-and-run.md` (the commands), `design/scenarios.md`, the

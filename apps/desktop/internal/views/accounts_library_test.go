@@ -9,7 +9,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D-PENDING-G4: Settings › 账号 / Accounts' three source tiles — 通讯录 / Contacts,
+// D847: Settings › 账号 / Accounts' three source tiles — 通讯录 / Contacts,
 // 笔记 / Notes, 文件夹 / Folders. Opening Accounts asks for them (the socket
 // stays subscribed); the frame draws one group each, with the sources, the
 // counts, the fold to add an allowed folder and the add row's path field.

@@ -152,7 +152,7 @@ func (a *App) tileRowOn(c *ui.Context, key string, tile func(), bare bool, title
 	})
 }
 
-// tileRowTip is tileRow whose one line keeps a shortened value (a folder's path, D-PENDING-G4),
+// tileRowTip is tileRow whose one line keeps a shortened value (a folder's path, D847),
 // the whole of it in the tooltip: the row stays one line. The tile column stays, as every row of
 // an accounts group: a row without a mark starts on the head's text edge, never on the padding.
 func (a *App) tileRowTip(c *ui.Context, key string, tile func(), title, line, tip string, tone sideTone, control func()) {
@@ -471,7 +471,7 @@ func (a *App) addRow(c *ui.Context, key, title, line string) bool {
 }
 
 // addRowEdge is an add row whose words sit on the group's text edge, exactly like its rows and the
-// web's AddRow (D-PENDING-G4, the source tiles): the ＋ fills the tile column, never a bare slot
+// web's AddRow (D847, the source tiles): the ＋ fills the tile column, never a bare slot
 // before the words.
 func (a *App) addRowEdge(c *ui.Context, key, title, line string) bool {
 	t := a.T

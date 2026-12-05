@@ -1,4 +1,4 @@
-// D-PENDING-G4 (D835 slices 3–4): Settings › 账号 / Accounts' three source tiles — 通讯录 / Contacts,
+// D847 (D835 slices 3–4): Settings › 账号 / Accounts' three source tiles — 通讯录 / Contacts,
 // 笔记 / Notes, 文件夹 / Folders. The server sends one view frame; refresh and adding or removing
 // an allowed folder answer with the same frame. Frames only (no DOM).
 import { describe, expect, test } from "bun:test";

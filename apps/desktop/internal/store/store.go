@@ -703,7 +703,7 @@ type Store struct {
 	// ImportAnswers are the answers to a consent, a run or a removal (the views read and drop them).
 	Imports       *protocol.ImportsFrame
 	ImportAnswers []protocol.ImportsFrame
-	// Library is 设置 › 账号 / Accounts' three source tiles (D-PENDING-G4), nil until asked.
+	// Library is 设置 › 账号 / Accounts' three source tiles (D847), nil until asked.
 	Library *protocol.LibraryFrame
 	// Themes (D673): Settings › 外观和声音 / Look and sound's installed themes.
 	Themes       *protocol.ThemesFrame

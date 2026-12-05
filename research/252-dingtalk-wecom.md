@@ -565,7 +565,7 @@ test reaches the internet.
 ## 5. Build brief (for dsh): DingTalk first, then WeCom
 
 Each step names files. Words in Settings come from the tables in step 6. Run the change loop
-(AGENTS.md): this brief is the evidence. The decision is recorded as **D-PENDING** and numbered
+(AGENTS.md): this brief is the evidence. The decision is recorded as **D687** and numbered
 only in the branch's own added lines when merged.
 
 ### Phase A: DingTalk
@@ -701,7 +701,7 @@ only in the branch's own added lines when merged.
       - Leave out the quota line unless the live check verifies it.
     - `design/channels.md`:
       - The title and status list it.
-      - Add **§15 DingTalk, the person's own internal app over Stream (D-PENDING)**: the moment,
+      - Add **§15 DingTalk, the person's own internal app over Stream (D687)**: the moment,
         the route, the frames, the window, no buttons or edits, the card, the same rules, and not
         verified.
       - Add `dingtalk.ts` to §7.
@@ -720,7 +720,7 @@ only in the branch's own added lines when merged.
       - the `.io` deployment;
       - a per-partner app.
     - Run `bun scripts/check-links.ts` and `bun scripts/check-joins.ts`.
-11. **Decision.** Add a `D-PENDING` row in `design/decisions.md`, in D622's shape:
+11. **Decision.** Add a `D687` row in `design/decisions.md`, in D622's shape:
     - who, felt before and after;
     - the route (internal app, Stream, two pastes, the OpenAPI send, `robotCode` learnt);
     - what is refused;
@@ -786,9 +786,9 @@ only in the branch's own added lines when merged.
      - groups;
      - a welcome on `enter_chat`, if ever.
 
-### The D-PENDING entry (a draft for dsh to adapt)
+### The D687 entry (a draft for dsh to adapt)
 
-> **D-PENDING. DingTalk and WeCom are chat apps like Feishu: the person's own internal-app bot
+> **D687. DingTalk and WeCom are chat apps like Feishu: the person's own internal-app bot
 > over DingTalk's Stream mode, and the person's own WeCom smart bot over its long connection; two
 > pastes each, direct messages from the one linked person only, no public address.**
 >

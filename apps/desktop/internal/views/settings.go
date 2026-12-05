@@ -244,7 +244,7 @@ func (a *App) openTab(tab string) {
 		a.todos.removing, a.todos.addErr = "", ""
 		a.send(protocol.SourcesReq{T: "sources"})
 	}
-	// D-PENDING-G4: 账号 / Accounts' three source tiles (subscribed after).
+	// D847: 账号 / Accounts' three source tiles (subscribed after).
 	if tab == TabAccounts {
 		a.send(protocol.LibraryReq{T: "library"})
 	}

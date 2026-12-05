@@ -5546,7 +5546,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     );
   }
 
-  // ---------- Allowed folders (D-PENDING-G4, D835 slice 3) ----------
+  // ---------- Allowed folders (D847, D835 slice 3) ----------
   // The folders the person allowed in Settings, read-only. Finding a file is a read; attaching
   // one to a send stays connection_call (a Go card), because a file is content Ducter chose.
   const fileStore = (core as { folders?: import("../../core/src/folders.ts").Folders }).folders;
@@ -7452,7 +7452,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           const whose = theirs ? said(lang, "sendWhose", { theirs }) : "";
           // D334: it goes out in the Space its card came from (a reply-handle: its message's).
           const space = via?.space ?? contact.space;
-          // D-PENDING-BR: a named session is not an identity contact, so Mem's contact-status never applies.
+          // D848: a named session is not an identity contact, so Mem's contact-status never applies.
           const named = !!contact.named || !!contact.key?.startsWith("session|");
           let receives: true | false | undefined;
           if (!named && bridge?.contactStatus) {

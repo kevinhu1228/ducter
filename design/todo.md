@@ -1359,14 +1359,14 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       aliases agy, antigravity; per workspace manifest). Not taken yet: as a Mem plugin host it would also bring
       install offers and turning the plugin off in agy tasks, unchecked for agy. Trigger now: an agy task whose
       memory-off path is checked, then a `memPlugin` fact for it (or an inspect-only read for the row).
-- [ ] **D-PENDING-BR: the two live checks.** (1) One identity `bridge send` reaches a named session's `ss-` handle
+- [ ] **D848: the two live checks.** (1) One identity `bridge send` reaches a named session's `ss-` handle
       (a session the person named in their own terminal with `bridge session prepare --name`), and its answer
       comes back linked; the card's named wording and the fake are built, the live reach is not. (2) One live
       Cloud `bridge contact-status` read (D595's 400): the one-shot card read is built, but Cloud has answered
       400 since 2026-11-26. Trigger: the next live Bridge pass, with the author's Go. Optional: the eval
       scenario `ask-named-session-zh`.
 - [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292;
-      the one-shot read on the S2 card is built as D-PENDING-BR). Trigger: Mem's card command stops answering HTTP 400
+      the one-shot read on the S2 card is built as D848). Trigger: Mem's card command stops answering HTTP 400
       (`cloud_agent_recipients_request_invalid`) after its Cloud deploy; then a read-only live check of one
       contact first.
 - [ ] Mem's side after D595 (research/237): a default Space for `artifacts folders mk`, an error code on `--json`
@@ -4695,9 +4695,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [x] **One event per fact; a correction for a stale send** (brief gap-3). Built: `calendar.ts` marks Ducter's own events `yours` and refuses a same-day create with its ref (`again` only for a second), `did.ts` + the protocol give a send `correct` (send, or edit where the catalog declares one), the web and Mac item asks the partner to draft it behind Go; the eval scenario `calendar-correct-time-zh` now expects the move. Owed: the D175 eval (the calendar tool's description changed) and the pack run.
 - [ ] **The D175 eval for gap-3** (`bun run eval:partner --model haiku --against latest --concurrency 4`): the calendar tool's description changed, so a fresh result and `LATEST.json` are owed with the merge. *Trigger:* gap-3 merging.
 - [x] **Contacts and notes as sources** (brief gap-4, slices 1–2; D835). Built on fakes: `core/src/contacts.ts` (a Google Contacts connection read through the broker; the Mac app's feed file as the seam; a cached, refreshed store) and `core/src/notes.ts` (a picked Markdown folder plus the Obsidian vaults D341 reads, and the Mac app's Apple Notes feed), wired into `own-words.ts`'s `named` basis, the partner tools `contacts` and `notes`, and the watch's ledger facts (source `notes`). Tests: `contacts.test.ts` 6, `notes.test.ts` 6.
-- [x] **Folder sources and the Settings tiles for contacts, notes and folders** (brief gap-4, slices 3–4; D-PENDING-G4): `core/src/folders.ts` (allowed folders, found by name and text, read-only, capped), the partner tool `files`, and the three tiles in Settings › 账号 on the web and the Mac (the `library` frame; a path field allows a folder). Tests: `folders.test.ts` 4, web `accounts-library.test.ts`, Mac `TestLibrary`.
+- [x] **Folder sources and the Settings tiles for contacts, notes and folders** (brief gap-4, slices 3–4; D847): `core/src/folders.ts` (allowed folders, found by name and text, read-only, capped), the partner tool `files`, and the three tiles in Settings › 账号 on the web and the Mac (the `library` frame; a path field allows a folder). Tests: `folders.test.ts` 4, web `accounts-library.test.ts`, Mac `TestLibrary`.
 - [ ] **The tiles' native folder picker**: the Mac's 用访达选 when this Mac is the home, and the web's folder sheet, instead of the path field, for the notes and folders tiles. *Trigger:* a person who should not type a path.
-- [x] **The three tiles' marks**: the lead's clay set (set_contacts, set_folders) plus the partner's notebook, one clay family, wired on both clients (D-PENDING-G4 second review).
+- [x] **The three tiles' marks**: the lead's clay set (set_contacts, set_folders) plus the partner's notebook, one clay family, wired on both clients (D847 second review).
 - [ ] **The tildes' home on another computer**: a path from a worker's folder list would show ~ of *that* computer; the tiles currently use the home's own home folder. *Trigger:* notes or allowed folders read on a worker.
 - [ ] **The Mac-side readers for macOS Contacts and Apple Notes**, with `scripts/macos/ducter-app.entitlements` and the usage strings, and their live check on a real Mac: they write the feed files `contacts-mac.json` and `notes-mac.json` the core stores already read. *Trigger:* the Mac slice, and a Mac with Contacts and Notes.
 - [ ] **The D175 eval for gap-4**: the persona and the partner tool list changed (contacts, notes). Run `bun run eval:partner --model haiku --against latest --concurrency 4` and commit its result with `LATEST.json`; until then `tool-budget.test.ts`'s freshness guard fails on purpose. *Trigger:* before the merge.

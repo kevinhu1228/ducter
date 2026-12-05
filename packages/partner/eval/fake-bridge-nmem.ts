@@ -92,14 +92,14 @@
 // with the OS channel on; else none. Before 0.10.121 `notices` is an unrecognized subcommand.
 // D559 (the live T1, 2026-11-25, VERIFIED): a native session's identity (`native: "<host>"`, made by
 // `bridge session ... prepare`) was in no `contacts` answer, and its mail names it as Mem does:
-// `sender.agent` "Bridge agent" with `sender.host` its host. D-PENDING-BR (nmem 0.10.129's help): a native
+// `sender.agent` "Bridge agent" with `sender.host` its host. D848 (nmem 0.10.129's help): a native
 // session whose owner opted it in is returned by an exact name on a page of its own
 // (`session_contacts[]`, `--window-cursor`); partial names return none. Its reply still carries
 // `{agent: "Bridge agent", host}`.
-//   NMEM_FAKE_NAMED=<name>:<host>:<ctx>[,…]  D-PENDING-BR: exact-name `contacts --query` adds a named session
+//   NMEM_FAKE_NAMED=<name>:<host>:<ctx>[,…]  D848: exact-name `contacts --query` adds a named session
 //      (`contact: "ss-<ctx>"`, `display_name`, `host`, `space_id`) beside `contacts`; `send --to
 //      ss-<ctx>` delivers to that identity's mailbox like `ct-<ctx>`.
-//   NMEM_FAKE_CONTACT_STATUS=available|unavailable|400|absent  D-PENDING-BR: `bridge contact-status`; absent
+//   NMEM_FAKE_CONTACT_STATUS=available|unavailable|400|absent  D848: `bridge contact-status`; absent
 //      (the default) is clap's unrecognized subcommand, so every older test is unchanged.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -220,7 +220,7 @@ const presentsSince = (() => {
   return a! > 0 || b! > 10 || (b === 10 && c! >= 120);
 })();
 const PRESENT = process.env.NMEM_FAKE_SHAPE === "presentation" || (!process.env.NMEM_FAKE_SHAPE && presentsSince);
-// D-PENDING-BR: named native sessions (`bridge session prepare --name`) and `contact-status` (nmem 0.10.129).
+// D848: named native sessions (`bridge session prepare --name`) and `contact-status` (nmem 0.10.129).
 const NAMED_SESSIONS = (process.env.NMEM_FAKE_NAMED ?? "")
   .split(",")
   .map((x) => {
@@ -349,7 +349,7 @@ if (verb === "follow" && (argv.includes("--help") || argv.includes("-h"))) {
   process.exit(0);
 }
 if (verb === "contact-status" && (argv.includes("--help") || argv.includes("-h"))) {
-  // D-PENDING-BR: nmem 0.10.129's own help; with the default `absent`, clap's unrecognized subcommand.
+  // D848: nmem 0.10.129's own help; with the default `absent`, clap's unrecognized subcommand.
   if (CONTACT_STATUS === "absent") {
     console.error("error: unrecognized subcommand 'contact-status'");
     process.exit(2);
@@ -628,7 +628,7 @@ switch (verb) {
   case "contacts": {
     const q = (take("--query") ?? "").toLowerCase();
     const words = q.split(/\s+/).filter(Boolean);
-    // D-PENDING-BR: plain `contacts --query <q>` returns a named session only when q is that name exactly.
+    // D848: plain `contacts --query <q>` returns a named session only when q is that name exactly.
     const sessionContacts = NAMED_SESSIONS.filter((x) => x.name.toLowerCase() === q.trim()).map((x) => ({
       contact: `ss-${x.ctx}`,
       display_name: x.name,
@@ -707,7 +707,7 @@ switch (verb) {
     break;
   }
   case "contact-status": {
-    // D-PENDING-BR: nmem 0.10.129's Local snapshot, one JSON line; `400` is Mem Cloud's live refusal.
+    // D848: nmem 0.10.129's Local snapshot, one JSON line; `400` is Mem Cloud's live refusal.
     if (CONTACT_STATUS === "absent") {
       console.error("error: unrecognized subcommand 'contact-status'");
       process.exit(2);
@@ -741,7 +741,7 @@ switch (verb) {
       const isNamed = rawTo.startsWith("ss-");
       const [handle, at] = rawTo.replace(/^(ct|ss)-/, "").split("@");
       to = handle ?? "";
-      // D-PENDING-BR: a named session's handle delivers to its identity's mailbox, like `ct-<ctx>`.
+      // D848: a named session's handle delivers to its identity's mailbox, like `ct-<ctx>`.
       if (isNamed && to && !s.identities[to]) {
         const n = NAMED_SESSIONS.find((x) => x.ctx === to);
         if (!n) fail("unknown_contact", "Use a contact handle from `bridge contacts`.");

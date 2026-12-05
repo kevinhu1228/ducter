@@ -583,7 +583,7 @@ export function SourceCards({ list, add, after }: { list: ConnectionView[]; add?
   );
 }
 
-// D-PENDING-G4 (D835): Settings › Accounts gains 通讯录 / Contacts, 笔记 / Notes and 文件夹 / Folders
+// D847 (D835): Settings › Accounts gains 通讯录 / Contacts, 笔记 / Notes and 文件夹 / Folders
 // as source tiles in the same world as the account tiles (D43: where it lives, what it does), built
 // only from shared controls. Each head wears the same clay family as the account and rail tiles: the
 // lead's clay set_contacts and set_folders, and the notebook the partner always carries, for Notes.
@@ -725,7 +725,7 @@ function RootsTile({ kind }: { kind: "notes" | "folders" }) {
   );
 }
 
-/** The three source tiles, one group each, under Settings › Accounts (D-PENDING-G4). */
+/** The three source tiles, one group each, under Settings › Accounts (D847). */
 export function LibraryTiles() {
   const lib = A.library;
   useEffect(() => {

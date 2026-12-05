@@ -283,7 +283,7 @@ await ts.add("github");
 await ts.add("obsidian", vault);
 await ts.look();
 
-// D-PENDING-G4: the three source tiles at a real shape — a Mac Contacts feed, a notes folder with the
+// D847: the three source tiles at a real shape — a Mac Contacts feed, a notes folder with the
 // Bali passport note and a lease note, and one allowed papers folder with the signed lease. The
 // readers themselves are the Mac slice; the feed files are the seam they write.
 const notesRoot = join(home, zh ? "我的笔记" : "Notes");

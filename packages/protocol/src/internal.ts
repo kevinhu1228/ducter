@@ -344,7 +344,7 @@ export interface CoreApi {
     count(): number;
   };
   /**
-   * D-PENDING-G4 (D835 slice 3): the folders the user allowed, read-only (core/src/folders.ts): the partner
+   * D847 (D835 slice 3): the folders the user allowed, read-only (core/src/folders.ts): the partner
    * finds a file by its name or the words in it; attaching one to a send stays a Go card. Absent in
    * tests and stubs.
    */
@@ -356,7 +356,7 @@ export interface CoreApi {
     read(id: string, maxChars?: number): Promise<{ card: import("../../core/src/folders.ts").FileCard; text: string; truncated?: boolean } | undefined>;
     allow(id: string): string | undefined;
   };
-  /** D-PENDING-G4: what Settings › Accounts' three source tiles show (library.ts); absent in tests and stubs. */
+  /** D847: what Settings › Accounts' three source tiles show (library.ts); absent in tests and stubs. */
   library?(): import("./library.ts").LibraryView;
   /**
    * D832 (research/271 §4.1): your own words are the Go. check: whether the partner's claim
