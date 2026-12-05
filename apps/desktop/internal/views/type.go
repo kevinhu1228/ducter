@@ -351,7 +351,7 @@ const keepAllRun = 10
 // caller already kept.
 func keepClauses(s string) string {
 	rs := []rune(keepTokens(keepCounts(unjoin(s))))
-	out := keepLatinHan(joinRuns(string(rs), keepAllRun))
+	out := keepQuotes(keepLatinHan(joinRuns(string(rs), keepAllRun)))
 	// D564: only a sentence (it ends in its stop) keeps its last two Latin words: a row's title
 	// has none, and joined it broke as "When I / notice something".
 	if n := len(rs); n > 1 && !isHan(rs[n-2]) && strings.ContainsRune(".!?", rs[n-1]) {
@@ -380,6 +380,59 @@ func keepLatinHan(s string) string {
 		return s
 	}
 	return string(rs)
+}
+
+// keepQuotes (D857, D855's leftover) keeps a short quoted phrase whole, as the web's
+// keepClauses: inside 「…」 of at most ten characters every break is shut (word joiners between
+// its characters, a no-break space for a space), so a line breaks before the quote, never inside
+// it. An all-Chinese quote of ten was already one run; this holds one with a digit, a Latin word
+// or a space in it (「3 点提醒我」, 「打开 Ducter」). A longer quote wraps as its words do.
+func keepQuotes(s string) string {
+	if !strings.ContainsRune(s, '「') {
+		return s
+	}
+	rs := []rune(s)
+	var b strings.Builder
+	b.Grow(len(s) + 16)
+	for i := 0; i < len(rs); i++ {
+		if rs[i] != '「' {
+			b.WriteRune(rs[i])
+			continue
+		}
+		end, n := -1, 0
+		for j := i + 1; j < len(rs) && j-i < 40; j++ {
+			if rs[j] == '」' {
+				end = j
+				break
+			}
+			if rs[j] != wordJoiner {
+				n++
+			}
+		}
+		if end < 0 || n == 0 || n > 10 {
+			b.WriteRune(rs[i])
+			continue
+		}
+		b.WriteRune('「')
+		var prev rune
+		for k := i + 1; k < end; k++ {
+			r := rs[k]
+			if r == wordJoiner {
+				continue
+			}
+			if r == ' ' {
+				r = '\u00a0'
+			}
+			if k > i+1 && r != '\u00a0' && prev != '\u00a0' {
+				b.WriteRune(wordJoiner)
+			}
+			b.WriteRune(r)
+			prev = r
+		}
+		b.WriteRune('」')
+		i = end
+	}
+	return b.String()
 }
 
 // keepTail keeps a question's last few characters together (D493), so a

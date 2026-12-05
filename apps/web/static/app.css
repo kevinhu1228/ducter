@@ -13227,12 +13227,8 @@ button.chip-file {
    words broke at half the card's width, the contacts note in three short lines). */
 .lib-cards .lib-facts,
 .lib-cards .lib-note { padding-right: var(--set-in, var(--s4)); }
-/* On a phone the tiles' rows drop the tile column (Batch E) and the last line follows them (One left
-   edge); the pair and the note stand on that same edge, not on a second one under the head's name. */
-@media (max-width: 480px) {
-  .lib-cards .lib-facts,
-  .lib-cards .lib-note { padding-left: var(--set-in, var(--s4)); }
-}
+/* D857: on a phone too the pair and the note keep the head's words column (the card keeps
+   its art), with the rows and the last line (Settings pass 8's one text edge, below). */
 
 .lib-add {
   display: flex;
@@ -30344,4 +30340,34 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 @media (max-width: 480px) {
   .g-group.mem-setup .chat-row.tiled { padding-left: var(--set-in, var(--s4)); }
   .g-group.mem-setup .chat-row.tiled > .g-tile { display: none; }
+}
+
+/* ---------- Settings pass 8 (D857) ---------- */
+/* One text edge in a card on a phone. Batch E drops the tile column from a row with no mark, but a
+   card whose head keeps its art (Accounts' contacts, notes and folders, the call card) or whose steps
+   keep their numbers (the Nowledge Mem setup in Agent messaging and Memory) has its words on that
+   column: its untiled rows, its facts and its last line stand there too, never on a second edge at
+   the card's inset (D855's leftover: two text edges at 390). */
+@media (max-width: 480px) {
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-row:not(.tiled),
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-foot,
+  .set-page .lib-cards .set-card.g-group > .chat-row:not(.tiled),
+  .set-page .lib-cards .set-card.g-group > .chat-foot,
+  .set-page .calls-sec .set-card.g-group:has(> .chat-head > .g-tile) > .chat-foot {
+    padding-left: calc(var(--set-in, var(--s4)) + var(--chat-col));
+  }
+}
+/* An open row's title (an address, a workspace) wraps inside itself when one word is wider than the
+   words column, so its chevron stays beside it and never runs into the row's switch (Accounts at 320). */
+.g-open b > .g-open-t { min-width: 0; overflow-wrap: anywhere; }
+/* To-do sources on a phone: a source's count is one line under its head's words, on their column.
+   Before, GitHub's 558 个没做完 dropped under a long line to the right edge, leaving a hole beside it,
+   while a vault's shorter 3 个没做完 stayed beside a title cut to 「个人知识库（工作、…」: two heads in one
+   pane on two rules. Now both read name, line, count, on one text edge, and the name keeps its width. */
+@media (max-width: 480px) {
+  .set-page .chat-head:has(> .todo-count-link, > .todo-count-none) { justify-content: flex-start; row-gap: 0; }
+  .set-page .chat-head:has(> .todo-count-link, > .todo-count-none) > .grow { flex: 1 1 calc(100% - 40px - var(--s3)); }
+  .chat-head > .todo-count-link,
+  .chat-head > .todo-count-none { margin-left: calc(40px + var(--s3)); margin-right: 0; }
+  .chat-head > .todo-count-link { padding: 0; }
 }
