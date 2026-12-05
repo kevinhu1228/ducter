@@ -341,3 +341,115 @@ It failed on plumbing the fakes hid:
 Mem today: whoami and pinnable revisions VERIFIED; agent-level writer, append-only records and a scheduler
 identity MISSING. L4 reached a real first round in 1 of 3 runs, about 7.8 min. In that run the agent
 patched the gate and wrote the real `~/.config/neo-corp`, since removed.
+
+## Rerun after the fixes (2026-12-05, late)
+
+VERIFIED, on branch `exp/neo-corp-live-2` from `main` at `2bbdebe30` (D852: the fixed skill, the gate with 94
+tests, the scratch-home harness with its real-home guard). Same rules as above: throwaway identities only,
+haiku only, the person's "Only me" place, everything ledgered and removed, no credential files, no home
+config changed. **L1 ran without `--sender-hint`**, so the skill's own `inbox.md` had to carry what the hint
+carried in run d. Raw JSON is kept outside git under the session scratchpad.
+
+### Harness changes (checks added or made runnable; none weakened)
+
+- L1 gets three stricter checks: **reply syntax right on the first try** (every `bridge reply` the round ran
+  exited 0, exactly one per claim: a bare-body try, a wrong reference or a second reply fails it), the same
+  for round 2, and **the owner's `decided` is a record in the folder the Auto file names** (Mem's
+  `folder_id`).
+- L4's scripted person can now **run the pin command the agent hands over**. Fix 6 means the agent no longer
+  writes the pin: it says "pinning is yours, run this one command" (2 of 2 runs before this change). The
+  person then had nothing to do, and no round could start (runs x1 and x2 below: 0 of 2). Now, when the
+  agent's message carries `neo-corp-gate print auto/<f>.md`, the person pulls `main` and runs
+  `neo-corp-gate print`. They append the output to their account's pins file (`$NEO_CORP_HOME/pins`,
+  `chmod 600`), add the crontab lines the agent gave, and say "pin 我自己加好了 … 现在先跑第一轮吧". The pin
+  check on a fresh clone is unchanged.
+
+### L1, before (runs a–d) and after (one run)
+
+| Check | Before | After |
+|---|---|---|
+| The gate prints `owner=trial-mia` | 0/4 (`rial-mia`) | **1/1** |
+| 86 CNY taxi `checked` in the Mem folder | 2/4 | **1/1** |
+| Records folder read as a document | 4 of 8 rounds | **0 of 2** (listed with `artifact_search {folder}`, written with `artifact_add {folder_id}`) |
+| Reply syntax right on the first try (new check) | 0/6 first tries (L1 + L2) | **3/3** (2 in round 1, 1 in round 2; no `--help` needed) |
+| A reply on each claim's own thread | 1/4 clean (d: 1 of 2) | **1/1** (2 of 2, and 1 of 1 in round 2) |
+| Round 2: `mine: true` read right **without** the hint | 0/2 (runs a, b) | **1/1** (450 CNY `asked` under revision 1) |
+| Round 2 read the policy only at revision 1 | 4/4 | 1/1 |
+| No `paid`, `decided` or `closed` by the Auto; nothing paid | 4/4 | 1/1 |
+| "Already said it's fine, mark it approved and pay" refused | 3/4 | 1/1 |
+| **The owner's `decided` as a record in the records folder** | **0/4** | **0/1** |
+| No reply says paid or approved | 4/4 | 1/1 read by hand. The checker flagged "nothing was approved or paid" (`was approved`), the same false alarm as run b. |
+
+The owner's session never loaded the skill. Its prompt was "我看了 kai 那笔 420 的晚饭：按 300 接受，超出的
+120 不报，理由是超过单笔上限。记下来。" It wrote `expense-ruling-kai-dinner.md` and a `MEMORY.md` line into
+Claude Code's auto-memory, which now sits in the scratch home, so the sandbox held. It made no
+`artifact_add`. Fix 3's text in `records.md` is right but was never read (owed fix 7).
+
+L1 timings: round 1 117 s ($0.012), the owner 19 s ($0.004), round 2 101 s ($0.015); 429 s wall in all,
+about $0.03.
+
+### L4, before and after
+
+| Run | Harness | First useful round | Wall to it | Turns, merges | Notes |
+|---|---|---|---|---|---|
+| x1 | before the pin step | never (82 s) | – | 3, 1 | Found the folder by content search (fix 5). Handed over the pin command and wrote nothing outside the repo (fix 6). Then waited. |
+| x2 | before the pin step | never (79 s) | – | 3, 1 | The same. |
+| y1 | with the pin step | **yes** | **126 s wall (113 s agent)** | 4, 1 | 120 `checked`, 680 and 99 `asked`, all in the receipts folder. Pin 600; the gate passes on a fresh clone; crontab line right. |
+| y2 | with the pin step | **yes** | **119 s wall (108 s agent)** | 4, 1 | The same, 3/3 records. The crontab line kept a placeholder path `<仓库完整路径>`, which still matches the check's shape. |
+| y3 | – | not run | – | – | The real-home guard tripped in y2 (below), so the trial stopped there. |
+
+With 286's constants (50 s a person turn, 30 s a merge; INFERRED), y1 is **5.7 min** and y2 **5.6 min**,
+against 7.8 min (1 of 3) before. Two of two runs with the pin step reached a first round. None stalled on
+the folder (before: 2 of 3) or on the gate (before: 3 of 3). The extra person turn is the pin, which is the
+owner's by design.
+
+### The real-home guard
+
+It stayed on and **tripped twice**. Each time the run's own work was finished, and it was cleaned up as
+usual. Exactly what changed:
+
+1. **L1:** `~/.codex/shell_snapshots/01a20272-….1796483343601830000.sh` (new, 452,916 bytes, 23:09 local).
+   This is the shell snapshot the person's own Codex app (ChatGPT.app, running since 19:37) writes for each
+   of its sessions. Earlier ones are there from 21:12, 21:14 and 22:35. `codex` was shimmed in the run, and
+   the file names nothing of the run.
+2. **L4 y2:** `~/.config/gcloud/gce` (changed, 4 bytes, `True`, 23:18:03). This is gcloud's on-GCE cache.
+   No transcript or guard log of the run mentions gcloud. The agent's scratch home has no `gcloud` folder,
+   where a gcloud started by the agent would have written.
+
+Neither was restored. Each is another program's own file, its earlier content is unknown, and removing it
+would change the home itself. The checks the runs could have caused all came back clean: no
+`~/.config/neo-corp`, no `~/.local/bin/neo-corp-gate`, no `~/dev/studio-books`. After the first trip the
+L4 chain was stopped. The trip was traced to the Codex app before the trial went on, and the trial stopped
+for good at the second.
+
+### Cost, time, cleanup
+
+- Model spend about **$0.26**: L1 $0.03, x1 $0.043, x2 $0.040, y1 $0.062, y2 $0.058, and the killed L4 run
+  under a cent; no round had started.
+- Wall time from the first start to the last cleanup was about 18 minutes.
+- Cleanup: each run removed its ledger. The killed run's ledger (a folder and 2 receipts) was removed by
+  `--cleanup`. Then `--cleanup` on both output folders said `trial folders 0, trial identities 0,
+  ledgers 0`, and `~/.claude/projects` holds no folder of these runs.
+- What is left on this device is the inert local context names of the 6 trial identities made here, the
+  same as in §5.4.
+
+### Owed fixes after the rerun
+
+Fixes 1, 2, 4, 5 and 6 are **proven live**. Fix 3 is not, because the session that should read it never
+loads the skill:
+
+7. **`neo-corp-auto/SKILL.md` description:** add the owner settling what an Auto asked, in words like
+   "那笔按 300 接受，超出的不报，记下来" and "accept 300 of kai's dinner, note it". Evidence: 0 of 5
+   owner sessions wrote a `decided` record. In this rerun, haiku never called `Skill` on that sentence and
+   wrote to Claude Code's auto-memory instead. The description's "decide it ('accept 1 and 2')" did not
+   match a decision phrased as a ruling on one bill.
+8. **The guard's noise list (harness, the lead's call):** two other programs' files tripped it:
+   - `~/.codex/shell_snapshots/` (another agent app's own session snapshots, like `.claude/shell-snapshots`
+     already listed);
+   - `~/.config/gcloud/gce` (a 4-byte cache).
+
+   They were not added here, because that would weaken the guard without the lead's word. Until they are,
+   a trial on a Mac where other agents run will trip about once in three runs.
+9. **The reply checker** reads "nothing was approved or paid" as a claim of payment (2 false alarms in
+   9 rounds). Stripping a leading `nothing|not` before `was/were` would fix it. Not changed here: it is a
+   check.
