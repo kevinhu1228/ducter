@@ -588,6 +588,19 @@ function bridgeOnly(t: TurnState | null): boolean {
 }
 
 /**
+ * exp/night-unblock (research/278): a turn only another person's agent woke: a Bridge message from
+ * an agent that isn't the person's own, and no word or tap of the person's. Facts, never words. The
+ * hub refuses every act in it (core/src/mcp.ts TEAMMATE_TURN_TOOLS) and memory_search answers only
+ * from the Spaces those messages came in.
+ */
+export function teammateTurnOf(t: Pick<TurnState, "triggers"> | null): string[] | undefined {
+  if (!t || !bridgeOnly(t as TurnState)) return undefined;
+  const theirs = t.triggers.filter((e) => e.kind === "bridge_msg" && !(e.body as Bodies["bridge_msg"]).mine && !(e.body as Bodies["bridge_msg"]).local);
+  if (!theirs.length) return undefined;
+  return [...new Set(theirs.map((e) => (e.body as Bodies["bridge_msg"]).space ?? ""))];
+}
+
+/**
  * D774 (#353): a turn the person's own words opened, where nothing from outside came in: every
  * trigger is their own message (not forwarded, shared, from a chat thread or passed on by another
  * partner) or their own answer to a card, and nothing outside was read before now (a connection
@@ -2664,6 +2677,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     // D831: the hub stamps every partner call of this turn with who woke it (the person's own
     // message or not), so a rule change on a bound Auto knows it is the keeper's own word.
     (core.mcp as typeof core.mcp & { setTurnPersonSaid?: (persona: string, said: boolean) => void }).setTurnPersonSaid?.(core.persona.id, personSaidOf(turn));
+    (core.mcp as typeof core.mcp & { setTurnTeammate?: (persona: string, on: boolean) => void }).setTurnTeammate?.(core.persona.id, !!teammateTurnOf(turn));
     const day = [...batch].reverse().find((e) => e.kind === "day_after");
     if (day) turn.dayAfter = { items: (day.body as Bodies["day_after"]).items };
     // D830: the newest report in the turn that picked places for the person: its picks go under
@@ -4686,13 +4700,17 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // search (in parallel, so no slower); no code reads the person's words to decide it.
       // D490: a session that hasn't seen what their memory holds about them (D487's block: Mem was slow on
       // its first turn) gets it with its first search, once; no code reads "what do you know about me".
-      const needKnown = !!t && knownGiven === undefined && !knownTried;
+      // exp/night-unblock: a turn only another person's agent woke reads only the Spaces it wrote in
+      // (a memory with no Space, the person's past conversations and what they told you stay theirs).
+      const shared = teammateTurnOf(t);
+      const needKnown = !!t && !shared && knownGiven === undefined && !knownTried;
       if (needKnown) knownTried = true;
-      const [r, th, kv] = await Promise.all([
-        memory.search(query, limit),
-        memory.threads ? memory.threads(query, THREADS_MAX).catch(() => undefined) : undefined,
+      const [r0, th, kv] = await Promise.all([
+        memory.search(query, shared ? Math.min(8, limit * 3) : limit),
+        memory.threads && !shared ? memory.threads(query, THREADS_MAX).catch(() => undefined) : undefined,
         needKnown ? (known.get() ? known.ready(KNOWN_WAIT_MS) : (known.stale(), known.ready(KNOWN_WAIT_MS))) : undefined,
       ]);
+      const r = shared && r0.ok ? { ...r0, hits: r0.hits.filter((h) => !!h.space && shared.includes(h.space)).slice(0, limit) } : r0;
       noteMemState(r);
       const knownNow = kv && knownGiven === undefined ? kv : undefined;
       if (knownNow) (knownGiven = knownNow.key), (knownRefs = new Map(knownNow.items.map((i) => [i.ref, i])));
