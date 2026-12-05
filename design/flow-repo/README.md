@@ -53,7 +53,9 @@ else: [`pr-babysitter`](auto/pr-babysitter.md) takes work handed to it,
 [`bug-triage`](auto/bug-triage.md) starts fresh each weekday morning,
 [`weekly-papers`](auto/weekly-papers.md) is in Chinese and posts to the team,
 [`main-ci-watch`](auto/main-ci-watch.md) remembers across wakes, and
-[`support-drafts`](auto/support-drafts.md) writes drafts it can't send.
+[`support-drafts`](auto/support-drafts.md) writes drafts it can't send. Three more,
+[`expense-approver`](auto/expense-approver.md), [`staging-access`](auto/staging-access.md) and
+[`release`](auto/release.md), try `allows`, a draft field no runtime reads yet ([SPEC §11](SPEC.md#11-draft-optional-allows-a-yes-given-in-advance)).
 
 | Field | Says |
 |---|---|
