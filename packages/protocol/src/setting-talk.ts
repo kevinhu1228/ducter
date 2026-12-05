@@ -95,6 +95,7 @@ export const SETTING_TALK: Record<string, TalkEntry> = {
   logs: { how: "settings", why: "view" },
   docs: { how: "settings", why: "view" },
   report: { how: "settings", why: "view" },
+  welcome: { how: "settings", why: "view" },
   // 外观和声音 / Look and sound, 这台手机 / This phone, 插件 / Plugins
   theme: { how: "device" },
   look: { how: "settings", why: "device" },

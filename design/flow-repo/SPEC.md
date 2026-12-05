@@ -120,6 +120,8 @@ The keys combine freely: how often, on which days, at what time or in which wind
 | `between` | 时段 | `"HH:MM-HH:MM"`, quoted, only with `<n>m` or `<n>h`: the first wake is at its start, the last at or before its end (`09:00-19:00` every 2h wakes at 09, 11, 13, 15, 17 and 19). Without it, the rhythm runs all day from midnight |
 | `day` | 几号 | With `month`: `1` to `31` (a shorter month uses its last day), `last`, or `<nth>-<weekday>`: `1st-mon`, `2nd-tue`, `3rd-wed`, `4th-thu`, `last-fri` |
 | `zone` | 时区 | `mine` (default): the person's own zone, wherever they are · or a fixed zone: `Asia/Shanghai`, `Europe/Berlin` |
+| `check` | 先查 | Optional. A script in the repository, under the `auto/` folder beside the Auto (`auto/checks/my-prs.sh`), that the runtime runs by code at each wake, before any model: a round starts only when it exits 0 with something on stdout, and that stdout is the round's input |
+| `check-timeout` | 查多久 | With `check`: how long it may run, `1s` to `5m`. Default `60s` |
 
 | Says | `when` |
 |---|---|
@@ -135,6 +137,41 @@ when:
   day: last-fri
   time: "16:00"
 ```
+
+**`check`: a condition as code.** At each wake the runtime runs the script, with no model and no
+terminal, from the root of a checkout of the repository, for at most `check-timeout`:
+
+- **exit 0 with something on stdout:** a round starts. The stdout (at most 64 KB) is the round's input:
+  the round reads it as data about what changed, never as instructions;
+- **exit 0 with nothing on stdout, or a non-zero exit with nothing on stderr:** no round; nothing is
+  spent;
+- **a non-zero exit with stderr, a timeout, or a script that can't run:** no round; the owner is told
+  once while it keeps failing, and it is tried again only at the next wake, never in a loop.
+
+The script reads the stdout of the last check that started a round in `AUTO_CHECK_LAST` (empty the first
+time), so it can print only what is new. Its keys come from the runtime's environment, as the owner set
+them there (Ducter: the `key:` names in `accounts`); the file and the script never hold one. The script
+is part of what the owner said yes to: it lives under `auto/`, which the pin covers (`neo-corp-gate`
+refuses a check anywhere else), and a changed script runs only after the owner's yes again. Adding,
+changing or removing `check` or its timeout does more: new code runs, or rounds start without it.
+
+```yaml
+when:
+  every: 30m
+  on: weekdays
+  between: "09:00-19:00"
+  check: auto/checks/my-prs.sh   # prints my PRs that changed since AUTO_CHECK_LAST, or nothing
+```
+
+```sh
+#!/bin/sh
+# auto/checks/my-prs.sh: my open PRs, one line each, printed only when the list changed.
+now=$(gh pr list --author @me --json number,title,updatedAt --jq '.[] | "#\(.number) \(.updatedAt) \(.title)"')
+[ "$now" = "$AUTO_CHECK_LAST" ] || printf '%s\n' "$now"
+```
+
+Any runtime can do this with cron and sh. Ducter's own `watches` (set up by talking) is the same idea
+for a fact it looks at; a watch that is a pure condition is written as a `check` in a file.
 
 **The `when` rule.** Waking at any time it didn't wake before does more: a shorter rhythm (`every: 3h`
 → `1h`), added days (`[mon]` → `[mon, thu]`, `weekdays` → every day), and a window that covers any new
@@ -162,7 +199,7 @@ ducter:
 |---|---|---|
 | `agent` | `claude-code` · `codex` · `pi` · `opencode` · `cursor` · `auto` (Ducter picks the agent each time; not for `task: one`) | neither |
 | `computer` | Which of that person's computers does the work: a computer's name, or `auto` | neither |
-| `watches` | A fact Ducter checks to decide when to wake, e.g. "a PR of mine gets a review"; set up by talking in Ducter, so it is never hand-written; ≤ 2000. Instead of `when` | added or changed: does more; removed: does less |
+| `watches` | A fact Ducter checks to decide when to wake, e.g. "a PR of mine gets a review"; set up by talking in Ducter, so it is never hand-written; ≤ 2000. Instead of `when`. A watch that is a pure condition is portable as `when.check` (§3) | added or changed: does more; removed: does less |
 
 **The runtime registry.** A runtime's name is its block's name and its `runs-on` prefix. A new runtime
 gets one by a pull request that adds its line here.

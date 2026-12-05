@@ -24,6 +24,7 @@ file.
 | decide what waited (never pay it), ask what was done, or want an export | [`references/records.md`](references/records.md) |
 | ask about, or want to run or copy, one whose owner is someone else | [`references/others.md`](references/others.md) |
 | ask one thing checked against a rule, once | `round.md` steps 2–4 for it; no file, no schedule |
+| want it to wake only when something changed (a PR moved, a new row) | [`references/check.md`](references/check.md) |
 
 Where things are kept, with or without Mem: [`references/mem.md`](references/mem.md). Bridge mail for an
 `inbox:` Auto: [`references/inbox.md`](references/inbox.md). Templates:

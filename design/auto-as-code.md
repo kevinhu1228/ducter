@@ -262,6 +262,30 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    `agent`/`where`/`watches`. A pull request Ducter opens rewrites only a changed field's line, and
    writes it under its new name.
 
+6. **`when.check`: a condition as code (D854).** `when` may name a script in the repository,
+   under an `auto/` folder beside the Auto (`check: auto/checks/my-prs.sh`, `check-timeout: 30s`; default
+   60 s, at most 5 min). How Ducter runs it:
+   - **Pinned by blob.** Applying the file reads the script's blob on the default branch and keeps it in the
+     binding; that exact blob is what runs. The ten-minute look also reads the script's blob: a new one is
+     one widening ask (**when: check**), and it runs only after the keeper's Go. Adding, changing or
+     removing `check` in the file widens too (new code runs, or rounds start without it).
+   - **Where.** A shallow checkout of the repository's default branch under the home's data folder
+     (`auto-checks/repos/`), fetched with the home's own `gh` credentials; the script runs from its root
+     only when its blob there is the pinned one, with no TTY, the basic environment with nothing
+     secret-shaped, the keys `accounts` names as `key:NAME`, and `AUTO_CHECK_LAST`.
+   - **Before a wake.** A `task: one` Auto's timed wake (work.ts) and an `each-wake` run (routines.ts) ask
+     the check first. Exit 0 with stdout (≤ 64 KB): the round wakes and hears the output inside
+     `<check-output>`, as data. Nothing on stdout, or a non-zero exit with nothing on stderr: the loop
+     rests on its next wake, nothing is spent and nothing is said. A failure (stderr, a timeout, a script
+     that can't be read): one line on the Auto's page per streak, no retry before the next wake. A round
+     the person asked for (Run now) and a retry of one that couldn't start skip the check.
+   - **Memory.** The output that last started a round, and the failure streak, live in
+     `auto-checks/memo/<keep>.json` under the data folder, never in the Log.
+   - Export writes it back inside `when:`; a file exported and planned again changes nothing.
+
+   A `ducter: watches` that is a pure condition ("a PR of mine changed") is portable as a check: the same
+   wake, written as a script any runtime can run. A watch that judges with a model stays Ducter's own.
+
 A newer common field (phase 2's `hands-to`, `takes-from`, `skills`) comes with `auto: 2`, so an older
 reader refuses the file by its header and keeps its last good version running.
 

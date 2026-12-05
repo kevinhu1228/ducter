@@ -94,7 +94,9 @@ func (a *App) notifyPreview(c *ui.Context, st *protocol.Settings, wait, find str
 			under = under + a.L.T("notify.pv.join") + a.L.T("notify.pv.find.off")
 		}
 		an := t.Nav.Across
-		ui.Row(c.Key("notify-pv-under:"+under)).Gap(t.S2).AlignItems(ui.Center).Padding(0, t.S1).
+		// D855: the caption is about the stage, not a third note: it stands an S2 further from the
+		// notes than they stand from each other (groups spaced more than their members).
+		ui.Row(c.Key("notify-pv-under:"+under)).Gap(t.S2).AlignItems(ui.Center).Padding(0, t.S1).Margin(t.S2, 0, 0, 0).
 			Transition(ui.ElementTransition{Animation: &an, Enter: &ui.Motion{Y: 4}}).Children(func() {
 			uiText(c, keepClauses(under)).FontSize(t.SM).FontWeight(600).LineHeight(a.leading(1.5)).TextColor(t.InkSoft)
 		})

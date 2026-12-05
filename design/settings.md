@@ -2567,8 +2567,44 @@ first home, Find with hits and with none; the Mac's `TestD475Shots` and `TestSet
   is gone from the pane on both clients (pages and connectors are reserved kinds a manifest is refused
   for, `RESERVED_KINDS`); the docs keep their own "come later".
 
-Left, noted: on a phone 发现了就说's pill drops under its words while 够用多久's stays beside (D618's
-12rem rule; the pill is wider); Look and sound keeps 再看一遍欢迎 under 声音 (the welcome is the opening and
-its sound); the Overview list's
-To-do sources line breaks after **GitHub、Obsidian** at 390; Notifications' preview caption sits close
-under the second bubble.
+Left, noted (all four closed by the seventh pass, below): the two pills on a phone, 再看一遍欢迎's
+place, the To-do sources line at 390 and Notifications' preview caption.
+
+## The seventh pass (settings-pass7, D855, 2026-12-05)
+
+D851's four leftovers, then the panes the last passes walked least (Agent messaging, Accounts, This
+computer), with Overview and Notifications again: the web at 320, 390, 1000 and 1400 and the Mac at
+1000, 1150 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass7.ts`, 8 states from the demo
+cores; the Mac's `TestD475Shots` against `demo-settings-real.ts`; `.shots/settings-pass7/{before,after}`).
+No new object or state; two control words change (below).
+
+- **One rule for a row's pill on a phone.** A pill (one choice, D469 round 2) stands on its title's line at
+  the row's right edge, and the row's note runs under both at the row's whole width. Before, D618's 12rem
+  floor measured each pill against its own note, so 发现了就说's wider **每天最多 3 条** dropped under its
+  words with a hole to its left while 够用多久's **平常** stayed beside (web, `.chat-row.pro-row` as a grid
+  on a phone; the pill's height is pulled into the title's line, its tap area kept).
+- **A Latin name keeps the Chinese after it.** The space between a Latin word and the Chinese that follows
+  (**Obsidian 里**, **ducter.ai 的**, **Server 上**) never breaks, so a line ends at its clause:
+  **GitHub、Obsidian 里的待办，/ 我能接过来做** (it read **GitHub、Obsidian / 里的待办，我能接过来做** at 390), and
+  the preview's **第一条：/ ducter.ai 的域名…** (both clients, `keepClauses`). On the web a short quote
+  (**「今天有什么安排」**, at most ten characters) is said whole: a line breaks before it, never inside.
+- **The preview's caption stands apart from the notes.** **23:00 到 08:00 不响…** sat as close under the
+  second note as the notes sit to each other; it is S2 further now (both).
+- **再看一遍欢迎 / Watch the welcome again is in About's Help**, after the docs: it shows the product's
+  own first moment, as the docs do, and Find a setting finds it there (Mac). Under 声音 it said the same
+  words twice, once as the row and once as the sound row's button, which only plays the sound: that
+  button is **试听 / Play** again.
+- **A pane whose tab isn't in the rail lights none** (web): Agent messaging opened from a link before
+  its tab is shown left the rail's knob on 概览.
+- **了解 Nowledge Mem keeps 查看 beside its line on a phone** (Memory and Agent messaging, web): D583
+  dropped the button under its words when it was the long 打开看看; with the short 查看 the shared 12rem
+  rule holds, and the row is no longer a line of words over an empty line with a button.
+- **Credits says the sound's name:** **打开时的声音用到的录音和混响 / The recordings and reverb in the sound on
+  open** (it said 开场的声音, the internal word D752 retired) (Mac, and the docs).
+- **Calendar's first line asks with a control word:** **日历连上了，可以问我「今天有什么安排」。** with
+  **去问 / Ask** (was **试试 / Try it**, D592's retired word, in Accounts and the calendar card).
+
+Left, noted: the Mac's `keepClauses` doesn't keep a short quote whole (Core Text never broke one at the
+Mac's widths); This computer's second card (浅色和深色 to 对话里的细节) has no heading on the web while
+the Mac titles 外观 and 语言和对话; Agent messaging's and Accounts' notes cards keep two text edges on a
+phone (Batch E's choice: the tile column drops, the number tiles of the steps stay).
