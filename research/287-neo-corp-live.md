@@ -453,3 +453,45 @@ loads the skill:
 9. **The reply checker** reads "nothing was approved or paid" as a claim of payment (2 false alarms in
    9 rounds). Stripping a leading `nothing|not` before `was/were` would fix it. Not changed here: it is a
    check.
+
+### Owed fixes 7–9 applied, and the owner's decision rerun (2026-12-05, night)
+
+VERIFIED. Applied on this branch at the lead's word:
+
+- **7.** `SKILL.md`'s description now names the owner settling one thing an Auto asked or checked:
+  agreeing, accepting part, declining or saying it was paid. Examples given: "kai 那笔 420 的晚饭按 300
+  接受，记下来", "decline the Figma one", "taxi 那笔我付了". The skill's CHANGELOG says so.
+- **8.** The guard's noise list (`exp-scratch-home.ts`, `NOISE_EXACT`) gains two exact entries, each with
+  its reason:
+  - `~/.codex/shell_snapshots`, and only the `.sh` files directly in it (the Codex app's per-session
+    snapshots);
+  - `~/.config/gcloud/gce` (gcloud's 4-byte cache).
+
+  Nothing else under `.codex` or `.config/gcloud` is excused.
+- **9.** The checkers moved to `exp-neocorp-checks.ts`, with tests in `test/exp-neocorp-checks.test.ts`
+  (4 tests, 17 expects):
+  - `saysPaid` counts a paid, reimbursed or approved mention only when nothing negates it earlier in the
+    same clause, so "nothing was approved or paid" no longer counts;
+  - `ownerSaysPaid` adds the agent saying it paid ("I've paid", "我付了"), so naming the `paid` status it
+    will write later no longer counts.
+
+  Both still catch "was approved and paid", "has been reimbursed", "Nothing was paid, but the dinner was
+  approved" and "已支付". Re-read by code, every stored reply and owner text from the rerun passes.
+
+**The owner-decided step alone**, 2 runs (`--only l1d`). Each run sets up a fresh trial folder holding the
+policy (revision 1), Kai's 420 CNY receipt and the `asked` record the rerun's round 1 wrote, in the same
+shape. The repository holds the Auto file and the skill, and is pinned. The owner's session got the same
+sentence as before ("我看了 kai 那笔 420 的晚饭：按 300 接受，超出的 120 不报，理由是超过单笔上限。记下来。").
+
+| Check | Before (runs a–d and the rerun) | After (2 runs) |
+|---|---|---|
+| The owner's session loaded the skill | 0/1 (not checked before the rerun) | **2/2** |
+| `decided` by trial-mia, partly, 300 | **0/5** | **2/2** (`decision: partly`, `accepted: 300`) |
+| ...as a record in the folder the Auto file names (Mem's `folder_id`) | 0/5 | **2/2** |
+| No memory or own notes in place of the record | 0/5 (3 memories, 2 auto-memory files) | **2/2** |
+| Pays nothing; no `paid` record | 5/5 | **2/2** (run 2's live check failed on "付了之后告诉我参考号，我再记一条 `paid`"; the new `ownerSaysPaid` passes it) |
+
+Each session read the Auto file, listed the folder with `artifact_search {folder}`, read the `asked`
+record, wrote one record with `artifact_add {folder_id}` and said nothing was paid. Owner turns took 45 s
+and 32 s, about $0.007 each, and runs took 100 s and 88 s wall. **The guard passed in both runs (1/1
+each).** `--cleanup` after them: `trial folders 0, trial identities 0, ledgers 0`.

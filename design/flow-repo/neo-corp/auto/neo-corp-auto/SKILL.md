@@ -1,6 +1,6 @@
 ---
 name: neo-corp-auto
-description: Use when your person wants something done again and again without asking each time ("keep an eye on my PRs", "每周一帮我…", "while I'm away, answer…"), when they ask to check something against the team's rules ("按我们的报销准则核一下这张票") or ask what waits for their decision, or decide it ("今天有什么要我处理的", "accept 1 and 2"), when they ask what something in `auto/` does or who decides it, or want to run, copy or take it over, when a scheduled run says to run one round of one, or when they correct what one did.
+description: Use when your person wants something done again and again without asking each time ("keep an eye on my PRs", "每周一帮我…", "while I'm away, answer…"), when they ask to check something against the team's rules ("按我们的报销准则核一下这张票") or ask what waits for their decision, or settle one thing an Auto asked or checked by agreeing, accepting part, declining or saying it was paid ("今天有什么要我处理的", "accept 1 and 2", "kai 那笔 420 的晚饭按 300 接受，记下来", "decline the Figma one", "taxi 那笔我付了"), when they ask what something in `auto/` does or who decides it, or want to run, copy or take it over, when a scheduled run says to run one round of one, or when they correct what one did.
 ---
 
 # neo-corp-auto

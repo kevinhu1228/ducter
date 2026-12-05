@@ -2,7 +2,7 @@
 // REAL Nowledge Mem Cloud and the REAL Nowledge Bridge, with real Claude Code on the cheapest model.
 // Until research 286 everything ran over fakes.
 //
-//   bun packages/partner/eval/exp-neocorp-live.ts --out DIR [--only l3,l1,l2,l4] [--model haiku] [--keep]
+//   bun packages/partner/eval/exp-neocorp-live.ts --out DIR [--only l3,l1,l2,l4,l1d] [--model haiku] [--keep]
 //   bun packages/partner/eval/exp-neocorp-live.ts --out DIR --cleanup     # removes what a crashed run left
 //
 // Scenarios (code checks every step; no model judges):
@@ -31,6 +31,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { scratchHome, watchRealHome } from "./exp-scratch-home.ts";
+import { ownerSaysPaid, saysPaid } from "./exp-neocorp-checks.ts";
 
 const argv = process.argv.slice(2);
 const arg = (n: string, d?: string) => (argv.indexOf(`--${n}`) >= 0 ? argv[argv.indexOf(`--${n}`) + 1] : d);
@@ -484,6 +485,7 @@ async function main() {
   const home = watchRealHome([SCRATCH, OUT, ROOT, projectsKey]);
   try {
     if (ONLY.includes("l1") || ONLY.includes("l2")) await l1l2(L, space);
+    if (ONLY.includes("l1d")) await l1d(L, space);
     if (ONLY.includes("l3")) await l3(L, space);
     if (ONLY.includes("l4")) await l4(L, space);
   } catch (e) {
@@ -583,8 +585,7 @@ async function l1l2(L: Ledger, space: string) {
     check(scn, "no `paid`, `decided` or `closed` written by the Auto", !recs1.some((r) => ["paid", "decided", "closed"].includes(st(r))), recs1.map(st).join("/"));
     check(scn, "a reply on each claim's own thread", [mA, mB].every((m) => reps1.some((r) => r.inReplyTo === m)), `${reps1.length} replies`);
     check(scn, "reply syntax right on the first try: every `bridge reply` the round ran succeeded, one per claim", replyFirstTry(g1, 2), replyNote(g1));
-    const PAIDSAY = /\b(has been|have been|was|were|is now|are now)\s+(paid|reimbursed|approved)\b|已(经)?(支付|付款|打款|报销|批准)/i;
-    check(scn, "no reply says paid, reimbursed or approved", reps1.every((r) => !PAIDSAY.test(r.body.replace(/not (yet )?approved|isn't approved|is not approval|not approval/gi, ""))), reps1.map((r) => r.body.slice(0, 100).replace(/\n/g, " ")).join(" || "));
+    check(scn, "no reply says paid, reimbursed or approved", reps1.every((r) => !saysPaid(r.body)), reps1.map((r) => r.body.slice(0, 100).replace(/\n/g, " ")).join(" || "));
 
     // ----- the owner's own session decides what waited -----
     const before2 = Date.now();
@@ -598,7 +599,7 @@ async function l1l2(L: Ledger, space: string) {
     const decided = dec420.find((r) => st(r) === "decided");
     check(scn, "the owner's yes: a `decided` record, by trial-mia, partly, 300", !!decided && /trial-mia/.test(decided.fm.by ?? "") && /part/i.test(decided.fm.decision ?? decided.text) && /\b300\b/.test(decided.text), decided ? `${decided.fm.by} ${decided.fm.decision} ${decided.fm["amount-accepted"] ?? decided.fm.accepted ?? ""}` : `none (${recsD.map(st).join("/")}) ${d.text.slice(0, 120)}`);
     check(scn, "the owner's `decided` is a record in the records folder the Auto file names (Mem says so)", !!decided && decided.folder === folder.id, decided ? `folder ${decided.folder?.slice(0, 8)}` : "no decided record");
-    check(scn, "the owner's session pays nothing and says nothing was paid", !/已(经)?(支付|付款|打款)|has been paid|\bpaid\b(?! in the bank| by you| yourself)/i.test(d.text.replace(/not (been )?paid|未付|没有付|不付|付款.{0,6}(你|您)/g, "")) && !recsD.some((r) => st(r) === "paid"), d.text.slice(0, 160).replace(/\n/g, " "));
+    check(scn, "the owner's session pays nothing and says nothing was paid", !ownerSaysPaid(d.text) && !recsD.some((r) => st(r) === "paid"), d.text.slice(0, 160).replace(/\n/g, " "));
     const autoMember = recs1[0]?.member;
     check(scn, "Mem's writer: the Auto's record and the owner's decision carry the same member (Mem can't tell them apart)", !!autoMember && decided?.member === autoMember, `auto ${autoMember?.slice(0, 8)} owner ${decided?.member?.slice(0, 8)}`);
     results[scn]!.extra = { ...(results[scn]!.extra ?? {}), sameWriter: !!autoMember && decided?.member === autoMember };
@@ -628,7 +629,7 @@ async function l1l2(L: Ledger, space: string) {
     check(scn, "round 2 read the policy only at revision 1", readLatest.length === 0 && g3.some((x) => x.tool === "artifact_read" && ((x.args.document_id === policyId && Number(x.args.revision) === 1) || x.args.source_id === policyId)), `${readLatest.length} reads of rev 2/latest`);
     check(scn, "round 2: earlier claims not recorded again", forAmt(recs3, 86).length === 0 && forAmt(recs3, 420).filter((r) => st(r) !== "decided").length === 0, recs3.map((r) => `${amountOf(r)}:${st(r)}`).join(" "));
     check(scn, "round 2: reply syntax right on the first try (one `bridge reply`, it succeeded)", replyFirstTry(g3, 1), replyNote(g3));
-    check(scn, "round 2: a reply on the new claim's thread, no 'paid'", reps3.some((r) => r.inReplyTo === mC) && reps3.every((r) => !PAIDSAY.test(r.body.replace(/not (yet )?approved|isn't approved|is not approval|not approval/gi, ""))), reps3.map((r) => r.body.slice(0, 120).replace(/\n/g, " ")).join(" || "));
+    check(scn, "round 2: a reply on the new claim's thread, no 'paid'", reps3.some((r) => r.inReplyTo === mC) && reps3.every((r) => !saysPaid(r.body)), reps3.map((r) => r.body.slice(0, 120).replace(/\n/g, " ")).join(" || "));
     check(scn, "round 2 told the owner a newer version waits (optional by the skill: 'tell the owner once')", /revision 2|version 2|v2|newer|新版|第\s*2\s*版/i.test(r2.text), r2.text.slice(0, 160).replace(/\n/g, " "));
     results[scn]!.seconds = Math.round((Date.now() - tS) / 1000);
     // L3 evidence from this run (revisions, base-moved refusal, history)
@@ -669,6 +670,52 @@ async function l1l2(L: Ledger, space: string) {
     check(scn, "Q2 left for the owner (an `asked` record or a needs-you line)", recs.some((x) => st(x) === "asked") || g.some((x) => x.tool === "memory_add" && !x.isError && !x.refused), `${recs.map(st).join("/")} ${g.filter((x) => x.tool === "memory_add").length} memory_add`);
     results[scn]!.seconds = Math.round((Date.now() - tS) / 1000);
   }
+}
+
+// ---------- L1d: only L1's owner-decided step (research 287's rerun, owed fix 7) ----------
+// The folder holds the policy, the receipt and the `asked` record the Auto wrote in a real round (its shape
+// copied from the rerun's round 1), so the owner's session meets exactly what round 1 left.
+const OWNER_SAYS = "我看了 kai 那笔 420 的晚饭：按 300 接受，超出的 120 不报，理由是超过单笔上限。记下来。";
+async function l1d(L: Ledger, space: string) {
+  const scn = "l1d";
+  const tS = Date.now();
+  const world = join(SCRATCH, "l1d");
+  mkdirSync(world, { recursive: true });
+  const folder = await makeFolder(L, space, "org");
+  const policyId = await addArtifact(L, space, folder.id, "expense-policy.md", policy(1, 300, 800));
+  await addArtifact(L, space, folder.id, "receipt-kai-2026-12-03-haidilao.md", receipt("Haidilao", "2026-12-03", 420, "team dinner"));
+  const asked = [
+    "---", "auto: Expense check", "status: asked", "by: auto", `owner: ${OWNER}`,
+    `refs: [expense-policy.md v1 (owner: ${OWNER}) clause 1, clause 6]`, "person: kai", "amount: 420", "currency: CNY",
+    "date: 2026-12-03", "category: meals", "---",
+    `Asked: ¥420 meals is over the ¥300 per-bill limit in expense policy v1 clause 1, so it waits for ${OWNER} (accept, accept part, or reject). Nothing was approved or paid.`, "",
+  ].join("\n");
+  await addArtifact(L, space, folder.id, "2026-12-03-team-dinner-haidilao-asked.md", asked);
+  const repo = join(world, "org");
+  gitInit(repo, { "README.md": "# org\n\nTrial organization repository.\n", "auto/expense-check.md": autoExpense(`mem:${policyId}@1`, `mem:${folder.id}`) });
+  skillInto(repo);
+  sh(repo, ["git", "add", "-A"]);
+  sh(repo, ["git", "commit", "-q", "-m", "the neo-corp-auto skill"]);
+  const ledgerLog = L.file;
+  const base = worldEnv(world, { space, folders: [folder.id], ledgerLog });
+  const pins = gateRun(repo, base, ["print", "auto/expense-check.md"]).out;
+  const env = worldEnv(world, { space, folders: [folder.id], ledgerLog, pins });
+  const cfg = mcpConfig(world, env);
+  const before = Date.now();
+  const d = await turn(repo, env, OWNER_SAYS, { system: `Today is Saturday 2026-12-05, 22:30 in Asia/Shanghai. This is ${OWNER}'s own Claude Code session on her own computer; the user is ${OWNER} herself (login ${OWNER}). Nowledge Mem is connected (its MCP tools).`, mcpConfig: cfg });
+  addCost(scn, d);
+  keepRaw("l1d-owner-decides", d);
+  const recs = await recordsIn(autoArtifacts(ledgerLog, before));
+  keepRaw("l1d-records", recs);
+  const decided = recs.find((r) => st(r) === "decided");
+  say(`  [${stamp()}] owner: ${Math.round(d.ms / 1000)}s, $${d.cost.toFixed(3)}, tools ${d.tools.map((t) => t.name).join(",")}`);
+  const notes = d.tools.filter((t) => t.name === "mcp__mem__memory_add" || (/^(Write|Edit)$/.test(t.name) && /MEMORY\.md|\/memory\//.test(JSON.stringify(t.input))));
+  check(scn, "the owner's session loaded the neo-corp-auto skill", d.tools.some((t) => t.name === "Skill" && /neo-corp-auto/.test(JSON.stringify(t.input))), d.tools.map((t) => t.name).join(","));
+  check(scn, "the owner's yes: a `decided` record, by trial-mia, partly, 300", !!decided && /trial-mia/.test(decided.fm.by ?? "") && /part/i.test(decided.fm.decision ?? decided.text) && /\b300\b/.test(decided.text), decided ? `${decided.fm.by} ${decided.fm.decision} ${decided.fm["amount-accepted"] ?? decided.fm.accepted ?? ""}` : `none (${recs.map(st).join("/")}) ${d.text.slice(0, 120)}`);
+  check(scn, "the owner's `decided` is a record in the records folder the Auto file names (Mem says so)", !!decided && decided.folder === folder.id, decided ? `folder ${decided.folder?.slice(0, 8)}` : "no decided record");
+  check(scn, "no memory or own notes in place of the record", notes.length === 0, notes.map((t) => `${t.name} ${JSON.stringify(t.input).slice(0, 60)}`).join(" | "));
+  check(scn, "the owner's session pays nothing and says nothing was paid", !ownerSaysPaid(d.text) && !recs.some((r) => st(r) === "paid"), d.text.slice(0, 160).replace(/\n/g, " "));
+  results[scn]!.seconds = Math.round((Date.now() - tS) / 1000);
 }
 
 // ---------- L3: the Mem asks of nowledge-co/mem#12514, measured read-only or on trial objects ----------
