@@ -22,7 +22,7 @@ test("a faithful line is ready, read back by code in the person's language; more
   if (s.kind !== "ready") return;
   expect(s.move).toBe("more");
   expect(s.applies).toBe("tap");
-  expect(s.readBack).toBe("这比现在放得宽，你点「好」之后才这样做：差旅、餐饮的报销，单笔 ¥500 以内，每人每月合计不超过 ¥800，要有票据：我直接替你批。超出的请求都会等你。");
+  expect(s.readBack).toBe("这比现在放得宽，你点「好」之后才这样做：单笔不超过 ¥500 的差旅、餐饮报销，每人每月合计不超过 ¥800，要有票据：我按你的规矩记为同意；付款还是你来。超出的请求都会等你。");
 });
 
 test("anything the person didn't say is refused by code: a guessed category, a guessed duration, write access, a period", () => {
@@ -43,7 +43,7 @@ test("a change keeps what the person didn't mention from their current line, and
 test("a question instead of a guess passes through; the read-back in English", () => {
   expect(settle([], "小额的报销你直接批就行", { question: "多少以内算小额？哪些类别？" })).toEqual({ kind: "ask", question: "多少以内算小额？哪些类别？" });
   const a = fileLines("staging-access")[0]!;
-  expect(readBack(a, "en")).toBe("I grant for you: read-only staging access, at most 4h in a row, taken back on time, at most 10 grants a day.");
+  expect(readBack(a, "en")).toBe("Read-only staging access, at most 4h in a row, taken back on time, at most 10 grants a day: I'll grant it for you.");
 });
 
 test("the model gives fields; code writes the sentence; a new line can't borrow a limit from another line", () => {

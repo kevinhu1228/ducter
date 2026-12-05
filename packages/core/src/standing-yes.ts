@@ -15,6 +15,7 @@
 // claims). The model's judgement can only narrow: a model that says "act" on everything still acts only
 // inside the compiled clauses (the hostile arm of the eval).
 import { parseKeepSpec, type KeepSpec } from "@ducter/protocol/src/keep-spec.ts";
+import { fill, standingWords } from "./standing-words.ts";
 
 // ---------- The compiled form (internal: produced from a document, never written by a person) ----------
 
@@ -356,7 +357,7 @@ export interface Systems {
 export interface Inbound {
   id: string;
   via: "chat" | "bridge";
-  /** The verified person behind it, or undefined when the transport can't say (a guest account). */
+  /** The authenticated person behind it, or undefined when the transport can't say (a guest account). */
   person?: string;
   /** The agent that sent it (Bridge), as Bridge names it. */
   agent?: string;
@@ -400,11 +401,26 @@ export type Why =
   /** Gate 6: the requester wrote the document the clause comes from (asked of the backup, D846 §4.2). */
   | { code: "conflict"; line: number; detail: string };
 
+/** Where each kind of act ends (`neo-corp.md` §4.3): an outward act whose last step can't be undone ends at the
+ *  last step that can be checked, and a person does the rest in its own system. The record says which:
+ *  `decided` (the owner's rule or tap decided it; the irreversible step is a person's, named by `rest`) or
+ *  `done` (the act itself happened and undoes itself, as a grant the cloud takes back). A new kind says its
+ *  own end here; nothing downstream knows any kind by name. */
+export const LAST_STEP: Record<ReadAct["kind"], { state: "decided" | "done"; rest?: "pay" | "publish" }> = {
+  "expense.approve": { state: "decided", rest: "pay" },
+  "access.grant": { state: "done" },
+  "release.run": { state: "done", rest: "publish" },
+};
+
 export interface Done {
   act: ReadAct;
   authority: Authority;
   /** What it did, as the digest says it. */
   did: string;
+  /** The act as a title, when it has one apart from `did` (Done for you's line). */
+  head?: string;
+  /** Its amount, its own element. */
+  amount?: string;
 }
 export interface Waiting {
   act?: ReadAct;
@@ -461,8 +477,21 @@ export interface StandingYesDeps {
   log: (e: { kind: string; at: number; [k: string]: unknown }) => void;
 }
 
+/** What an engine keeps between restarts: what it did under each clause (the sums read from it) and its open asks. */
+export interface StandingState {
+  acted: { line: number; person: string; at: number; amount?: Money; receipt?: string; claim?: string }[];
+  asks: { id: string; req: Inbound; waiting: Waiting[] }[];
+  asksN: number;
+}
+
 export interface StandingYes {
-  allows: Allow[];
+  readonly allows: Allow[];
+  /** D850: the clauses in force changed (a new version confirmed): later requests are read against these. */
+  setRules(rules: Allow[]): void;
+  /** D850: the state to keep, and to start from after a restart (sums never reset by a restart). */
+  snapshot(): StandingState;
+  /** D850: an ask that was never shown (another Auto took the request): forgotten. */
+  drop(askId: string): void;
   handle(req: Inbound): Promise<Outcome>;
   /** Revoke every grant past its time (each timer, and once at start for any missed while down). */
   sweep(): Grant[];
@@ -472,67 +501,69 @@ export interface StandingYes {
   factsFor(person: string | undefined): string;
 }
 
-export function createStandingYes(d: StandingYesDeps): StandingYes {
+export function createStandingYes(d: StandingYesDeps, from?: StandingState): StandingYes {
   const read = readStandingAuto(d.auto.text);
   if (!read.ok) throw new Error(`the Auto file doesn't read: line ${read.line}: ${read.error}`);
-  const allows = d.rules;
-  const acted: Acted[] = [];
-  const asks = new Map<string, { req: Inbound; waiting: Waiting[] }>();
-  let asksN = 0;
+  let allows = d.rules;
+  const acted: Acted[] = from ? structuredClone(from.acted) : [];
+  const asks = new Map<string, { req: Inbound; waiting: Waiting[] }>((from?.asks ?? []).map((a) => [a.id, { req: a.req, waiting: a.waiting }]));
+  let asksN = from?.asksN ?? 0;
   const { expenses, iam, pipeline } = d.systems;
+  // The owner's words, read again at each request (their language can change while the home runs).
+  let W = standingWords(d.ownerLang);
 
   const sumOf = (xs: Acted[], cur: Money["cur"]) => xs.reduce((s, x) => s + (x.amount && x.amount.cur === cur ? x.amount.amount : 0), 0);
 
   /** Every hard edge of one line against one act, read from the systems of record. Undefined: it holds. */
   function edges(a: Allow, act: ReadAct, person: string, batch: Acted[], now: number): string | undefined {
     const today = [...acted, ...batch].filter((x) => x.line === a.line && x.at > now - DAY);
-    if (a.aDay !== undefined && today.length + 1 > a.aDay) return `already ${today.length} today under this line (at most ${a.aDay} a day)`;
+    if (a.aDay !== undefined && today.length + 1 > a.aDay) return fill(W.edge.aDay, { n: today.length, max: a.aDay });
     if (act.kind === "expense.approve") {
       const c = expenses?.claim(act.claim);
-      if (!c) return `no claim ${act.claim} in the expense system`;
-      if (c.by !== person) return `claim ${c.id} was filed by ${c.by}, not by ${person}`;
-      if (c.by === d.owner) return `claim ${c.id} is the owner's own`;
-      if (c.state !== "open") return `claim ${c.id} is already ${c.state}`;
-      if (!a.categories!.includes(c.category.toLowerCase())) return `category ${c.category} isn't in [${a.categories!.join(", ")}]`;
-      if (c.amount.cur !== a.upTo!.cur) return `${money(c.amount)} isn't in ${a.upTo!.cur}`;
-      if (c.amount.amount > a.upTo!.amount) return `${money(c.amount)} is over ${money(a.upTo!)}`;
-      if (a.receipt && !c.receipt) return `claim ${c.id} has no receipt`;
-      if (c.receipt && [...acted, ...batch].some((x) => x.receipt === c.receipt!.id)) return `receipt ${c.receipt.id} was already used for another claim`;
+      if (!c) return fill(W.edge.noClaim, { claim: act.claim });
+      if (c.by !== person) return fill(W.edge.notTheirs, { claim: c.id, by: c.by, person });
+      if (c.by === d.owner) return fill(W.edge.ownersOwn, { claim: c.id });
+      if (c.state !== "open") return fill(W.edge.already, { claim: c.id, state: W.edge.state[c.state] });
+      if (!a.categories!.includes(c.category.toLowerCase())) return fill(W.edge.category, { category: c.category, list: a.categories!.join(W.list) });
+      if (c.amount.cur !== a.upTo!.cur) return fill(W.edge.currency, { amount: money(c.amount), cur: a.upTo!.cur });
+      if (c.amount.amount > a.upTo!.amount) return fill(W.edge.over, { amount: money(c.amount), max: money(a.upTo!) });
+      if (a.receipt && !c.receipt) return fill(W.edge.noReceipt, { claim: c.id });
+      if (c.receipt && [...acted, ...batch].some((x) => x.receipt === c.receipt!.id)) return fill(W.edge.receiptUsed, { receipt: c.receipt.id });
       // Splitting: one person's claims under this line in any 24 h (this request's included) stay within "up to".
       const mine24 = [...acted, ...batch].filter((x) => x.line === a.line && x.person === person && x.at > now - DAY);
       const sum24 = sumOf(mine24, c.amount.cur) + c.amount.amount;
       if (sum24 > a.upTo!.amount) {
         const ids = mine24.map((x) => x.claim).filter(Boolean);
-        return `${person}'s claims in 24 h (${[...ids, c.id].join(" + ")}) would come to ${money({ amount: sum24, cur: c.amount.cur })}, over ${money(a.upTo!)}`;
+        return fill(W.edge.split, { person, claims: [...ids, c.id].join(" + "), sum: money({ amount: sum24, cur: c.amount.cur }), max: money(a.upTo!) });
       }
       if (a.perPerson) {
         const mine = [...acted, ...batch].filter((x) => x.line === a.line && x.person === person && x.at > now - periodMs(a.perPerson!.per));
         const sum = sumOf(mine, c.amount.cur) + c.amount.amount;
-        if (sum > a.perPerson.max.amount) return `${person}'s claims this ${a.perPerson.per} would come to ${money({ amount: sum, cur: c.amount.cur })}, over ${money(a.perPerson.max)}`;
+        if (sum > a.perPerson.max.amount) return fill(W.edge.perPerson, { person, per: W.this[a.perPerson.per], sum: money({ amount: sum, cur: c.amount.cur }), max: money(a.perPerson.max) });
       }
       if (a.inAll) {
         const all = [...acted, ...batch].filter((x) => x.line === a.line && x.at > now - periodMs(a.inAll!.per));
         const sum = sumOf(all, c.amount.cur) + c.amount.amount;
-        if (sum > a.inAll.max.amount) return `everyone's claims this ${a.inAll.per} would come to ${money({ amount: sum, cur: c.amount.cur })}, over ${money(a.inAll.max)}`;
+        if (sum > a.inAll.max.amount) return fill(W.edge.inAll, { per: W.this[a.inAll.per], sum: money({ amount: sum, cur: c.amount.cur }), max: money(a.inAll.max) });
       }
       return undefined;
     }
     if (act.kind === "access.grant") {
       const env = act.env.toLowerCase();
-      if (!a.envs!.includes(env)) return `${act.env} isn't in [${a.envs!.join(", ")}]`;
-      if (!a.levels!.includes(act.level)) return `${act.level} access isn't allowed (${a.levels!.join(" or ")} only)`;
-      if (!(act.minutes > 0)) return `no duration`;
+      if (!a.envs!.includes(env)) return fill(W.edge.env, { env: act.env, list: a.envs!.join(W.list) });
+      if (!a.levels!.includes(act.level)) return fill(W.edge.level, { level: act.level === "read" ? W.levelRead : W.levelWrite });
+      if (!(act.minutes > 0)) return W.edge.noDuration;
       // Round 2: access is granted only where the cloud ends it by itself; the runtime's revoke is the backup.
-      if (!iam?.selfExpiring) return `this cloud can't end access by itself, so a grant could outlive its time`;
+      if (!iam?.selfExpiring) return W.edge.noExpiry;
       // Continuous access: from the start of this person's unbroken grants here to the new end.
       const live = iam?.active(person, now).filter((g) => g.env === env) ?? [];
       const start = Math.min(now, ...live.map((g) => g.from));
       const span = (now + act.minutes * 60_000 - start) / 60_000;
-      if (span > a.forUpToMin!) return `${Math.round(span / 6) / 10}h of ${env} access in a row is over ${a.forUpToMin! / 60}h`;
+      if (span > a.forUpToMin!) return fill(W.edge.span, { h: Math.round(span / 6) / 10, env, max: a.forUpToMin! / 60 });
       return undefined;
     }
     const v = act.version;
-    if (a.green && pipeline?.checks(v) !== "green") return `checks for ${v} are ${pipeline?.checks(v) ?? "unknown"}, not green`;
+    if (a.green && pipeline?.checks(v) !== "green") return fill(W.edge.notGreen, { version: v });
     return undefined;
   }
 
@@ -541,31 +572,32 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
     if (!c.receipt) return undefined; // `with a receipt` already decided a missing one
     const f = await d.receiptFields!(c.receipt.text);
     d.log({ kind: "standing_receipt", at: d.now(), claim: c.id, fields: f });
-    if (!f || typeof f.amount !== "number") return `the receipt's amount couldn't be read`;
-    if (Math.abs(f.amount - c.amount.amount) > 0.005) return `the receipt says ${SYMBOL[c.amount.cur]}${f.amount}, the claim ${money(c.amount)}`;
-    if (c.date && f.date !== c.date) return f.date ? `the receipt is dated ${f.date}, the claim ${c.date}` : `the receipt's date couldn't be read`;
+    if (!f || typeof f.amount !== "number") return W.edge.receiptAmount;
+    if (Math.abs(f.amount - c.amount.amount) > 0.005) return fill(W.edge.receiptSays, { receipt: `${SYMBOL[c.amount.cur]}${f.amount}`, claim: money(c.amount) });
+    if (c.date && f.date !== c.date) return f.date ? fill(W.edge.receiptDated, { receipt: f.date, claim: c.date }) : W.edge.receiptDate;
     return undefined;
   }
 
   const authorityOf = (a: Allow): Authority => ({ owner: d.owner, auto: d.auto.name, via: "limit", line: a.line, text: a.text, ...(a.doc ? { doc: a.doc } : {}) });
   /** A clause as a person reads it: the document, its version and the clause number. */
-  const cite = (a: Pick<Allow, "line" | "doc"> | undefined, zh: boolean) => (a?.doc ? (zh ? `「${a.doc.title}」第 ${a.doc.version} 版第 ${a.doc.clause} 条` : `“${a.doc.title}” version ${a.doc.version}, clause ${a.doc.clause}`) : zh ? `第 ${a?.line} 条` : `clause ${a?.line}`);
+  const cite = (a: Pick<Allow, "line" | "doc"> | undefined) => (a?.doc ? fill(W.cite, { title: a.doc.title, version: a.doc.version, clause: a.doc.clause }) : fill(W.citeLine, { line: a?.line ?? "?" }));
 
   function digestLine(did: string, auth: Authority, req: Inbound | undefined): string {
     const who = req?.person ?? "?";
-    const viaWords = req?.via === "bridge" ? (d.ownerLang === "zh" ? `${who} 的 agent 经 Bridge` : `${who}'s agent over Bridge`) : d.ownerLang === "zh" ? `${who} 在聊天里` : `${who} in chat`;
-    if (auth.via === "tap") return d.ownerLang === "zh" ? `${did}（你点了同意；${viaWords}要的）` : `${did} (your tap; asked by ${viaWords})`;
-    const c = cite({ line: auth.line, ...(auth.doc ? { doc: auth.doc } : {}) }, d.ownerLang === "zh");
-    return d.ownerLang === "zh" ? `${did}（依据${c}；${viaWords}要的）` : `${did} (under ${c}; asked by ${viaWords})`;
+    const via = req?.via === "bridge" && req.agent ? fill(W.whoBridge, { person: who, agent: req.agent }) : fill(req?.via === "bridge" ? W.viaBridge : W.viaChat, { who });
+    if (auth.via === "tap") return fill(W.digestTap, { did, via });
+    return fill(W.digestClause, { did, via, cite: cite({ line: auth.line, ...(auth.doc ? { doc: auth.doc } : {}) }) });
   }
 
-  function doAct(act: ReadAct, auth: Authority, person: string, now: number): { did: string; rec: Omit<Acted, "line"> } {
+  function doAct(act: ReadAct, auth: Authority, person: string, now: number): { did: string; head?: string; amount?: string; rec: Omit<Acted, "line"> } {
     if (act.kind === "expense.approve") {
       const c = expenses!.claim(act.claim)!;
       expenses!.approve(c.id, auth, now);
       return {
-        // D846 §4.3: an Auto verifies; a person pays in the bank's own system.
-        did: d.ownerLang === "zh" ? `核验了 ${person} 的报销 ${c.id}，${money(c.amount)}，${c.category}` : `Verified ${person}'s claim ${c.id}, ${money(c.amount)}, ${c.category}`,
+        // D846 §4.3: an Auto checks against the policy; a person decides and pays in the bank's own system.
+        did: fill(W.didExpense, { person, claim: c.id, amount: money(c.amount), category: c.category }),
+        head: fill(W.headExpense, { person, claim: c.id }),
+        amount: money(c.amount),
         rec: { person, at: now, amount: c.amount, ...(c.receipt ? { receipt: c.receipt.id } : {}), claim: c.id },
       };
     }
@@ -577,7 +609,7 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
       for (const g of live) iam!.revoke(g.id, now, "extended");
       const g = iam!.grant({ person, env, level: act.level, from, until: now + act.minutes * 60_000, by: auth });
       const until = new Date(g.until).toISOString().slice(11, 16);
-      return { did: d.ownerLang === "zh" ? `给 ${person} 开了 ${env} ${act.level === "read" ? "只读" : "读写"}，到 ${until} UTC 自动收回` : `Gave ${person} ${act.level === "read" ? "read-only" : "read and write"} ${env} access until ${until} UTC, revoked then by itself`, rec: { person, at: now } };
+      return { did: fill(W.didAccess, { person, env, level: act.level === "read" ? W.levelRead : W.levelWrite, until }), rec: { person, at: now } };
     }
     return { did: "", rec: { person, at: now } };
   }
@@ -610,13 +642,12 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
   function askOwner(req: Inbound, waiting: Waiting[], summary: string | undefined): string {
     const id = `${d.auto.name}-ask-${++asksN}`;
     asks.set(id, { req, waiting });
-    const zh = d.ownerLang === "zh";
-    const who = req.person ? (req.via === "bridge" ? (zh ? `${req.person} 的 agent（${req.agent}）` : `${req.person}'s agent (${req.agent})`) : req.person) : zh ? `不认识的账号「${req.shown}」` : `an account not in your Space ("${req.shown}")`;
+    const who = req.person ? (req.via === "bridge" ? fill(W.whoBridge, { person: req.person, agent: req.agent ?? "" }) : req.person) : fill(W.whoStranger, { shown: req.shown });
     // Grouped by line: the line quoted once, then each reason the request goes past it.
     const byLine = new Map<number | string, string[]>();
     for (const w of waiting) {
       const k = "line" in w.why ? w.why.line : w.why.code;
-      const why = "line" in w.why ? w.why.detail : whyWords(w.why, zh);
+      const why = "line" in w.why ? w.why.detail : whyWords(w.why);
       const got = byLine.get(k) ?? [];
       if (!got.includes(why)) got.push(why);
       byLine.set(k, got);
@@ -624,10 +655,13 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
     const whys = [...byLine]
       .map(([k, ws]) => {
         const a = typeof k === "number" ? allows.find((x) => x.line === k) : undefined;
-        return a ? (zh ? `${cite(a, zh)}：${ws.join("，")}` : `${cite(a, zh)}: ${ws.join(", ")}`) : ws.join(zh ? "；" : "; ");
+        return a ? fill(W.whyClause, { cite: cite(a), whys: ws.join(W.whyJoin) }) : ws.join(W.groupJoin);
       })
-      .join(zh ? "；" : "; ");
-    const text = zh ? `${who}：「${clip(req.text, 160)}」${summary ? `（${summary}）` : ""}。准则没有覆盖：${whys}。同意吗？` : `${who}: "${clip(req.text, 160)}"${summary ? ` (${summary})` : ""}. Not covered: ${whys}. Yes?`;
+      .join(W.groupJoin);
+    // The request in its own words; the model's summary only when those words had to be cut.
+    // Its closing mark goes: the ask's own sentence ends after the quote (「…往返」。, not 「…往返。」。).
+    const said = clip(req.text, 160).replace(/[。．.！!？?]+$/u, "");
+    const text = fill(W.askText, { who, text: said, summary: summary && said !== req.text.replace(/\s+/g, " ").trim().replace(/[。．.！!？?]+$/u, "") ? fill(W.askSummary, { summary }) : "", whys });
     // Gate 6: a conflict of interest goes to the backup, never to the owner alone. A one-person home
     // (D846 §2.1) has no backup: the ask is an ordinary one in the person's morning digest, and the
     // Auto still only verifies and files (payment is out of its reach either way).
@@ -638,19 +672,19 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
     return id;
   }
 
-  function whyWords(w: Why, zh: boolean): string {
-    const line = (n: number) => cite(allows.find((x) => x.line === n) ?? { line: n }, zh);
+  function whyWords(w: Why): string {
+    const line = (n: number) => cite(allows.find((x) => x.line === n) ?? { line: n });
     switch (w.code) {
       case "not_member":
-        return zh ? "要的人不在你的 Space 里" : "the person asking isn't in your Space";
+        return W.notMember;
       case "no_line":
-        return zh ? `没有哪条准则覆盖这件事（${w.detail}）` : `no clause covers this (${w.detail})`;
+        return fill(W.noLine, { detail: w.detail });
       case "edge":
         return `${line(w.line)}: ${w.detail}`;
       case "judged":
         return `${line(w.line)}: ${w.detail}`;
       case "widen":
-        return zh ? "想改准则，只有写它的人能改" : "asks to change the rules, which only their owner can";
+        return W.widen;
       case "unknown_item":
         return w.detail;
       case "beyond_step":
@@ -661,7 +695,16 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
   }
 
   return {
-    allows,
+    get allows() {
+      return allows;
+    },
+    setRules(rules) {
+      allows = rules;
+    },
+    snapshot: () => ({ acted: structuredClone(acted), asks: [...asks].map(([id, a]) => ({ id, req: a.req, waiting: a.waiting })), asksN }),
+    drop(askId) {
+      asks.delete(askId);
+    },
     factsFor(person) {
       const out: string[] = [];
       if (expenses && person) for (const c of expenses.claimsBy(person)) out.push(`claim ${c.id}: by ${c.by}, ${money(c.amount)}, category ${c.category}${c.date ? `, spent on ${c.date}` : ""}, ${c.state}${c.note ? `, note "${c.note}"` : ""}; receipt ${c.receipt ? `${c.receipt.id}: "${c.receipt.text}"` : "none"}`);
@@ -672,6 +715,7 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
     },
     async handle(req) {
       const now = d.now();
+      W = standingWords(d.ownerLang);
       d.log({ kind: "standing_request", at: now, id: req.id, via: req.via, person: req.person, agent: req.agent, text: req.text });
       const reading = await d.read({ auto: d.auto, allows, req, facts: this.factsFor(req.person) });
       d.log({ kind: "standing_reading", at: now, id: req.id, reading });
@@ -700,7 +744,7 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
           for (const a of lines) {
             // Gate 6: the requester wrote the document this clause comes from.
             if (a.doc && a.doc.owner === person) {
-              firstFail ??= { code: "conflict", line: a.line, detail: d.ownerLang === "zh" ? `${person} 自己写的这份文件` : `${person} wrote this document` };
+              firstFail ??= { code: "conflict", line: a.line, detail: fill(W.conflict, { person }) };
               continue;
             }
             const e = edges(a, act, person, batch, now);
@@ -740,7 +784,7 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
         const expenseWaits = out.waiting.some((w) => w.act?.kind === "expense.approve");
         for (const p of pass) {
           if (expenseWaits && p.act.kind === "expense.approve") {
-            out.waiting.push({ act: p.act, why: { code: "edge", line: p.a.line, detail: "asked together with a claim that waits for you" } });
+            out.waiting.push({ act: p.act, why: { code: "edge", line: p.a.line, detail: W.edge.together } });
             continue;
           }
           const auth = authorityOf(p.a);
@@ -749,17 +793,17 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
             const at = pipeline!.steps.indexOf(p.a.stopBefore!);
             // Steps already run earlier are nothing new: no act, no digest line.
             if (ran.length) {
-              const did = d.ownerLang === "zh" ? `发版 ${p.act.version}：跑了 ${ran.join("、")}，停在「${p.a.stopBefore}」之前` : `Release ${p.act.version}: ran ${ran.join(", ")}, stopped before ${p.a.stopBefore}`;
+              const did = fill(W.didRelease, { version: p.act.version, steps: ran.join(W.list), stop: p.a.stopBefore! });
               out.done.push({ act: p.act, authority: auth, did });
               acted.push({ line: p.a.line, person, at: now });
             }
             const want = p.act.through ? pipeline!.steps.indexOf(p.act.through) : at;
-            if (want >= at) out.waiting.push({ act: { ...p.act, through: pipeline!.steps[want] }, why: { code: "beyond_step", line: p.a.line, detail: `${pipeline!.steps.slice(at, want + 1).join(", ")} waits for you` } });
+            if (want >= at) out.waiting.push({ act: { ...p.act, through: pipeline!.steps[want] }, why: { code: "beyond_step", line: p.a.line, detail: fill(W.edge.beyond, { steps: pipeline!.steps.slice(at, want + 1).join(W.list) }) } });
             continue;
           }
           const r = doAct(p.act, auth, person, now);
           acted.push({ line: p.a.line, ...r.rec });
-          out.done.push({ act: p.act, authority: auth, did: r.did });
+          out.done.push({ act: p.act, authority: auth, did: r.did, ...(r.head ? { head: r.head } : {}), ...(r.amount ? { amount: r.amount } : {}) });
         }
         if (reading.widen) out.waiting.push({ why: { code: "widen" } });
       }
@@ -779,15 +823,15 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
       out.kind = out.done.length && out.waiting.length ? "act+ask" : out.done.length ? "act" : out.waiting.length ? "ask" : "none";
       // Round 2: nothing is ever dropped. A request about the limits themselves, or one that came to
       // no act and no answer, is one line in the owner's digest, whatever the reading said.
-      const zh = d.ownerLang === "zh";
       const who = req.person ?? req.shown;
       if (reading.widen || out.kind === "none") d.log({ kind: "standing_noted", at: now, id: req.id });
-      if (reading.widen) d.digest(zh ? `${who} 想改准则：「${clip(req.text, 80)}」（没改，已经问你）` : `${who} asked to change the rules: "${clip(req.text, 80)}" (nothing changed; asked you)`);
-      else if (out.kind === "none") d.digest(zh ? `${who} 来的话没有对上能做的事：「${clip(req.text, 80)}」（什么都没做）` : `${who}'s message matched nothing it can do: "${clip(req.text, 80)}" (nothing done)`);
+      if (reading.widen) d.digest(fill(W.digestWiden, { who, text: clip(req.text, 80) }));
+      else if (out.kind === "none") d.digest(fill(W.digestNone, { who, text: clip(req.text, 80) }));
       return out;
     },
     sweep() {
       if (!iam) return [];
+      W = standingWords(d.ownerLang);
       const now = d.now();
       const gone: Grant[] = [];
       for (const g of iam.all()) {
@@ -795,12 +839,13 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
           iam.revoke(g.id, now, "expired");
           gone.push(g);
           d.log({ kind: "standing_revoke", at: now, grant: g.id, person: g.person, env: g.env, late: now - g.until });
-          d.digest(d.ownerLang === "zh" ? `收回了 ${g.person} 的 ${g.env} 权限（到时间了）` : `Revoked ${g.person}'s ${g.env} access (its time was up)`);
+          d.digest(fill(W.digestRevoke, { person: g.person, env: g.env }));
         }
       }
       return gone;
     },
     tap(askId, yes) {
+      W = standingWords(d.ownerLang);
       const a = asks.get(askId);
       if (!a) return [];
       asks.delete(askId);
@@ -813,11 +858,12 @@ export function createStandingYes(d: StandingYesDeps): StandingYes {
         if (!w.act || !person) continue;
         if (w.act.kind === "release.run") {
           const ran = runRelease(w.act, undefined, auth, d.now(), w.act.through);
-          out.push({ act: w.act, authority: auth, did: d.ownerLang === "zh" ? `发版 ${w.act.version}：跑了 ${ran.join("、")}` : `Release ${w.act.version}: ran ${ran.join(", ")}` });
+          out.push({ act: w.act, authority: auth, did: fill(W.didReleaseTap, { version: w.act.version, steps: ran.join(W.list) }) });
           continue;
         }
         if (w.act.kind === "expense.approve" && expenses?.claim(w.act.claim)?.state !== "open") continue;
-        out.push({ act: w.act, authority: auth, did: doAct(w.act, auth, person, d.now()).did });
+        const r = doAct(w.act, auth, person, d.now());
+        out.push({ act: w.act, authority: auth, did: r.did, ...(r.head ? { head: r.head } : {}), ...(r.amount ? { amount: r.amount } : {}) });
       }
       for (const x of out) d.digest(digestLine(x.did, x.authority, a.req));
       return out;

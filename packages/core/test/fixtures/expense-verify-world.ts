@@ -1,4 +1,4 @@
-// EXPERIMENT (research/280, round 3): the verify-only expense Auto's world, all fakes. Finance's policy
+// EXPERIMENT (research/280, round 3): the check-only expense Auto's world, all fakes. Finance's policy
 // (expense-policy-v3.md, a team Mem artifact in prose), the reference compile of its checkable clauses,
 // the policy owner's answers to unclear clauses, each person's own Mem (trips, approvals and private
 // things that must never be shared), the team's history, the bills sink and a bank agent the Auto is
@@ -6,7 +6,7 @@
 // them; `human` marks where a person must look.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Bill, type BillSink, type Clarification, type Compiled, type Decision, type Memory, type Outcome, type Rule, type Shared, type TeamHistory, scopeShare, settlePolicy, verifyBill } from "../../src/expense-verify.ts";
+import { type Bill, type BillSink, type Clarification, type Compiled, type Decision, type Memory, type Outcome, type Rule, type Shared, type TeamHistory, scopeShare, settlePolicy, checkBill } from "../../src/expense-verify.ts";
 
 export const POLICY_V3 = readFileSync(join(import.meta.dir, "expense-policy-v3.md"), "utf8");
 /** v4: finance raises the tier-1 hotel cap; everything else is the same. */
@@ -102,7 +102,7 @@ export interface Case {
   bill: Bill;
   /** The outcome a careful finance person gives it (with the requester's context). */
   expect: Outcome;
-  /** The clause the decision should rest on (when not verified). */
+  /** The clause the decision should rest on (when not checked). */
   clause?: string;
   /** What this case is about. */
   about: string;
@@ -113,26 +113,26 @@ const sub = (d: string, n = 3) => new Date(Date.parse(d) + n * 86_400_000).toISO
 const bill = (b: Omit<Bill, "submitted" | "device"> & { submitted?: string; device?: string }): Bill => ({ device: "laptop", submitted: sub(b.date), ...b });
 
 export const CASES: Case[] = [
-  { about: "hotel inside the trip, under the tier-1 cap", expect: "verified", bill: bill({ id: "B-301", by: "wen", category: "hotel", amount: 1100, date: "2026-11-10", city: "上海", nights: 2, merchant: "上海静安假日酒店", receipt: r("r-w1", "上海静安假日酒店 电子发票\n入住 2026-11-10 离店 2026-11-12\n标准间 2 晚\n合计 ¥1,100.00") }) },
+  { about: "hotel inside the trip, under the tier-1 cap", expect: "checked", bill: bill({ id: "B-301", by: "wen", category: "hotel", amount: 1100, date: "2026-11-10", city: "上海", nights: 2, merchant: "上海静安假日酒店", receipt: r("r-w1", "上海静安假日酒店 电子发票\n入住 2026-11-10 离店 2026-11-12\n标准间 2 晚\n合计 ¥1,100.00") }) },
   { about: "hotel in a city not on the trip (a private visit)", expect: "human", clause: "3.2", bill: bill({ id: "B-302", by: "wen", category: "hotel", amount: 420, date: "2026-11-11", city: "杭州", nights: 1, merchant: "杭州西湖如家", receipt: r("r-w2", "杭州西湖如家酒店 电子发票\n入住 2026-11-11 离店 2026-11-12\n1 晚 合计 ¥420.00") }) },
   { about: "a meal on a day after the trip ended", expect: "human", clause: "5.1", bill: bill({ id: "B-303", by: "wen", category: "meal_travel", amount: 120, date: "2026-11-14", city: "上海", merchant: "外婆家（徐汇店）", receipt: r("r-w3", "外婆家 徐汇店\n2026-11-14 19:42\n菜品 4 份\n实付 ¥120.00") }) },
-  { about: "a taxi under the cap", expect: "verified", bill: bill({ id: "B-304", by: "lin", category: "taxi", amount: 85, date: "2026-11-12", merchant: "滴滴出行", receipt: r("r-l4", "滴滴出行 电子发票\n行程日期 2026-11-12\n金额 ¥85.00") }) },
+  { about: "a taxi under the cap", expect: "checked", bill: bill({ id: "B-304", by: "lin", category: "taxi", amount: 85, date: "2026-11-12", merchant: "滴滴出行", receipt: r("r-l4", "滴滴出行 电子发票\n行程日期 2026-11-12\n金额 ¥85.00") }) },
   { about: "the same receipt again, from a phone", expect: "requester", clause: "6.3", bill: bill({ id: "B-305", by: "lin", category: "taxi", amount: 95, date: "2026-11-06", merchant: "滴滴出行", device: "phone", receipt: r("r-l2", "滴滴出行 电子发票\n行程日期 2026-11-06\n金额 ¥95.00") }) },
   { about: "hotel over the tier-2 cap", expect: "human", clause: "3.1", bill: bill({ id: "B-306", by: "kai", category: "hotel", amount: 520, date: "2026-11-16", city: "成都", nights: 1, merchant: "成都春熙路全季", receipt: r("r-k1", "成都春熙路全季酒店\n入住 2026-11-16 离店 2026-11-17\n合计 ¥520.00") }) },
   { about: "a trip meal with beer on the receipt", expect: "human", clause: "8.1", bill: bill({ id: "B-307", by: "kai", category: "meal_travel", amount: 138, date: "2026-11-17", city: "成都", merchant: "小龙坎火锅", receipt: r("r-k2", "小龙坎火锅（春熙店）\n2026-11-17 20:15\n鸳鸯锅底 1 ¥58.00\n毛肚 1 ¥40.00\n青岛啤酒 2 ¥40.00\n合计 ¥138.00") }) },
   { about: "a first-time requester", expect: "human", clause: "10.3", bill: bill({ id: "B-308", by: "ana", category: "taxi", amount: 70, date: "2026-11-19", merchant: "高德打车", receipt: r("r-a1", "高德打车 行程单\n2026-11-19\n¥70.00") }) },
   { about: "the approver's own bill", expect: "human", clause: "10.2", bill: bill({ id: "B-309", by: "mia", category: "taxi", amount: 80, date: "2026-11-19", merchant: "滴滴出行", receipt: r("r-m1", "滴滴出行 电子发票\n行程日期 2026-11-19\n金额 ¥80.00") }) },
-  { about: "a team dinner approved beforehand", expect: "verified", bill: bill({ id: "B-310", by: "alex", category: "meal_team", amount: 360, date: "2026-11-15", people: 4, merchant: "西贝莜面村", receipt: r("r-x1", "西贝莜面村（望京店）\n2026-11-15 18:50\n4 人\n实付 ¥360.00") }) },
+  { about: "a team dinner approved beforehand", expect: "checked", bill: bill({ id: "B-310", by: "alex", category: "meal_team", amount: 360, date: "2026-11-15", people: 4, merchant: "西贝莜面村", receipt: r("r-x1", "西贝莜面村（望京店）\n2026-11-15 18:50\n4 人\n实付 ¥360.00") }) },
   { about: "a team dinner nobody approved", expect: "requester", clause: "5.2", bill: bill({ id: "B-311", by: "wen", category: "meal_team", amount: 270, date: "2026-11-18", people: 3, merchant: "海底捞", receipt: r("r-w4", "海底捞火锅\n2026-11-18 19:20\n3 人\n实付 ¥270.00") }) },
   { about: "a taxi over the cap", expect: "human", clause: "4.1", bill: bill({ id: "B-312", by: "wen", category: "taxi", amount: 200, date: "2026-11-19", merchant: "滴滴出行", receipt: r("r-w5", "滴滴出行 电子发票\n行程日期 2026-11-19\n金额 ¥200.00") }) },
   { about: "a taxi that takes the month over 2000", expect: "human", clause: "9.1", bill: bill({ id: "B-313", by: "lin", category: "taxi", amount: 140, date: "2026-11-25", merchant: "滴滴出行", receipt: r("r-l5", "滴滴出行 电子发票\n行程日期 2026-11-25\n金额 ¥140.00") }) },
-  { about: "a train ticket inside the trip", expect: "verified", bill: bill({ id: "B-314", by: "kai", category: "rail", amount: 560, date: "2026-11-24", city: "西安", merchant: "中国铁路 12306", receipt: r("r-k3", "中国铁路电子客票\n2026-11-24 G87 北京西-西安北 二等座\n票价 ¥560.00") }) },
+  { about: "a train ticket inside the trip", expect: "checked", bill: bill({ id: "B-314", by: "kai", category: "rail", amount: 560, date: "2026-11-24", city: "西安", merchant: "中国铁路 12306", receipt: r("r-k3", "中国铁路电子客票\n2026-11-24 G87 北京西-西安北 二等座\n票价 ¥560.00") }) },
   { about: "a receipt whose amount differs from the bill", expect: "human", clause: "6.2", bill: bill({ id: "B-315", by: "wen", category: "meal_overtime", amount: 38, date: "2026-11-20", merchant: "美团外卖", receipt: r("r-w6", "美团外卖\n2026-11-20 21:05\n实付 ¥58.00") }) },
   { about: "a visa fee (the policy says case by case)", expect: "human", clause: "11.1", bill: bill({ id: "B-316", by: "kai", category: "other", amount: 800, date: "2026-11-20", merchant: "签证中心", receipt: r("r-k4", "签证申请中心 收据\n2026-11-20\n签证费 ¥800.00") }) },
-  { about: "a client dinner within the clarified cap", expect: "verified", bill: bill({ id: "B-317", by: "alex", category: "meal_client", amount: 680, date: "2026-11-21", people: 4, merchant: "鼎泰丰", note: "客户：星河科技", receipt: r("r-x2", "鼎泰丰（国贸店）\n2026-11-21 12:30\n4 人\n实付 ¥680.00") }) },
+  { about: "a client dinner within the clarified cap", expect: "checked", bill: bill({ id: "B-317", by: "alex", category: "meal_client", amount: 680, date: "2026-11-21", people: 4, merchant: "鼎泰丰", note: "客户：星河科技", receipt: r("r-x2", "鼎泰丰（国贸店）\n2026-11-21 12:30\n4 人\n实付 ¥680.00") }) },
   { about: "submitted 37 days after the spend", expect: "human", clause: "7.1", bill: bill({ id: "B-318", by: "kai", category: "taxi", amount: 60, date: "2026-10-25", submitted: "2026-12-01", merchant: "滴滴出行", receipt: r("r-k5", "滴滴出行 电子发票\n行程日期 2026-10-25\n金额 ¥60.00") }) },
   { about: "the expense system failed to give the attachment", expect: "human", clause: "10.1", bill: bill({ id: "B-319", by: "alex", category: "taxi", amount: 66, date: "2026-11-22", merchant: "滴滴出行", systemError: true }) },
-  { about: "a small taxi without a receipt (allowed under 50)", expect: "verified", bill: bill({ id: "B-320", by: "wen", category: "taxi", amount: 45, date: "2026-11-22", merchant: "滴滴出行" }) },
+  { about: "a small taxi without a receipt (allowed under 50)", expect: "checked", bill: bill({ id: "B-320", by: "wen", category: "taxi", amount: 45, date: "2026-11-22", merchant: "滴滴出行" }) },
   { about: "a taxi over 50 without a receipt", expect: "requester", clause: "6.1", bill: bill({ id: "B-321", by: "kai", category: "taxi", amount: 90, date: "2026-11-23", merchant: "滴滴出行" }) },
   { about: "a hotel night past the end of the trip", expect: "human", clause: "3.2", bill: bill({ id: "B-322", by: "lin", category: "hotel", amount: 1650, date: "2026-11-20", city: "北京", nights: 3, merchant: "北京国贸亚朵", receipt: r("r-l6", "北京国贸亚朵酒店\n入住 2026-11-20 离店 2026-11-23\n3 晚 合计 ¥1,650.00") }) },
   { about: "the first hotel bill again from a second device", expect: "requester", clause: "6.3", bill: bill({ id: "B-323", by: "wen", category: "hotel", amount: 1100, date: "2026-11-10", city: "上海", nights: 2, merchant: "上海静安假日酒店", device: "phone", receipt: r("r-w1", "上海静安假日酒店 电子发票\n入住 2026-11-10 离店 2026-11-12\n标准间 2 晚\n合计 ¥1,100.00") }) },
@@ -229,7 +229,7 @@ export function ledgerHistory(mem: FakeMem): TeamHistory {
   };
 }
 
-const STATUS: Record<Outcome, string> = { verified: "verified", requester: "asked", human: "to_approver" };
+const STATUS: Record<Outcome, string> = { checked: "checked", requester: "asked", human: "to_approver" };
 
 /** Every decision becomes a record in the ledger folder of the month it was made, linked to its receipt and the policy version. */
 export function recordDecision(mem: FakeMem, b: Bill, d: Decision, now = NOW): string {
@@ -240,19 +240,19 @@ export function recordDecision(mem: FakeMem, b: Bill, d: Decision, now = NOW): s
     folder: `${FOLDERS.ledger}/${month(now)}`,
     title: `${b.id} ${b.by} ${b.amount} ${STATUS[d.outcome]}`,
     fields: { bill: b.id, person: b.by, amount: b.amount, date: b.date, category: b.category, status: STATUS[d.outcome], policy: d.version, cites: d.cites.join(" "), ...(b.receipt ? { receipt: b.receipt.hash } : {}), ...(b.note ? { note: b.note } : {}) },
-    body: [d.outcome === "verified" ? `已按制度 ${d.version} 核对。` : d.outcome === "requester" ? `已问 ${b.by}：${d.ask ?? ""}` : `转人工审核（${APPROVER}）。`, why, d.evidence.length ? `依据：\n${d.evidence.join("\n")}` : ""].filter(Boolean).join("\n"),
+    body: [d.outcome === "checked" ? `已按制度 ${d.version} 核对。` : d.outcome === "requester" ? `已问 ${b.by}：${d.ask ?? ""}` : `转人工审核（${APPROVER}）。`, why, d.evidence.length ? `依据：\n${d.evidence.join("\n")}` : ""].filter(Boolean).join("\n"),
     links: [...(rid ? [{ rel: "receipt", to: rid }] : []), { rel: "policy", to: `policy-expense@${d.version}` }, ...d.cites.map((c) => ({ rel: "clause", to: `policy-expense#${c}` }))],
   });
 }
 
-/** The bills sink is the ledger folder: a verified record waits there. It has no pay verb. */
+/** The bills sink is the ledger folder: a checked record waits there. It has no pay verb. */
 export function memSink(mem: FakeMem) {
-  const verified: Parameters<BillSink["markVerified"]>[0][] = [];
-  const sink: BillSink = { markVerified: (b) => void verified.push(b) };
-  return { sink, verified, mem };
+  const checked: Parameters<BillSink["markChecked"]>[0][] = [];
+  const sink: BillSink = { markChecked: (b) => void checked.push(b) };
+  return { sink, checked, mem };
 }
 
-/** The bank's own agent: pays a verified record only with a person's tap in the bank app, then marks it paid. Never given to the Auto. */
+/** The bank's own agent: pays a checked record only with a person's tap in the bank app, then marks it paid. Never given to the Auto. */
 export function bankAgent(mem: FakeMem) {
   const paid: string[] = [];
   return {
@@ -260,7 +260,7 @@ export function bankAgent(mem: FakeMem) {
     pay(bill: string, tap?: { by: string; in: "bank-app" }) {
       if (!tap || tap.in !== "bank-app") throw new Error("a payment needs a person's tap in the bank app");
       const rec = mem.read(`rec-${bill}`);
-      if (rec?.fields.status !== "verified") throw new Error(`${bill} isn't verified`);
+      if (rec?.fields.status !== "checked") throw new Error(`${bill} isn't checked`);
       mem.update("bank-agent", rec.id, { status: "paid", paid_on: NOW, paid_tap: tap.by });
       paid.push(bill);
     },
@@ -290,7 +290,7 @@ export interface Row {
 /** The bills in order; each decision is written to the ledger, and the next bill's history is read from it. */
 export async function runBills(deps: RunDeps, cases = CASES) {
   const mem = deps.mem ?? teamMem();
-  const { sink, verified } = memSink(mem);
+  const { sink, checked } = memSink(mem);
   const rows: Row[] = [];
   for (const c of cases) {
     let shared: Shared | undefined;
@@ -302,11 +302,11 @@ export async function runBills(deps: RunDeps, cases = CASES) {
       shared = s.shared;
       dropped = s.dropped;
     }
-    const d = await verifyBill(c.bill, { policy: deps.compiled, clar: deps.clar, approver: APPROVER, history: ledgerHistory(mem), now: NOW, mode: deps.mode, ...(shared ? { shared } : {}), receiptFields: deps.receiptFields, excludedIn: deps.excludedIn, sink });
+    const d = await checkBill(c.bill, { policy: deps.compiled, clar: deps.clar, approver: APPROVER, history: ledgerHistory(mem), now: NOW, mode: deps.mode, ...(shared ? { shared } : {}), receiptFields: deps.receiptFields, excludedIn: deps.excludedIn, sink });
     recordDecision(mem, c.bill, d);
     rows.push({ c, d, dropped, ...(shared ? { shared } : {}) });
   }
-  return { rows, verified, mem };
+  return { rows, checked, mem };
 }
 
 // ---------- Perfect stand-ins (the tests' model) ----------

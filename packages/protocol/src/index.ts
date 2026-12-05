@@ -668,6 +668,14 @@ export interface Bodies {
     // hands it; Hold tells the teammate nothing. Answered by code (core/src/team-hands.ts), never
     // by a partner turn: the record's from names the chat app and the teammate (D609).
     handFrom?: import("./handoff.ts").HandoffFromChat & { keepId: string; helper: string; auto: string; text: string };
+    // D846 phase 2 (D850), behind autos.standingYes: a teammate's partner asked over Bridge for
+    // an act in one of the person's Autos, and it went past the Auto's rules (or its rules don't cover
+    // it). "ask": Go does what was asked under the person's own tap (default Hold: nothing is done);
+    // answered by code (core/src/standing-desk.ts), never by a partner turn. "offer": 以后这类都照这样办 /
+    // Do this from now on, after a Go on an ask: the question is the one-line read-back of the person's
+    // own words saved as the next version of their document (`version`); Go puts that version in force,
+    // Hold leaves the rules as they were. Set by code only.
+    standing?: { kind: "ask"; auto: string; ask: string; who?: string; about?: string } | { kind: "offer"; auto: string; ask: string; version: string };
   };
   // now (D208): a call's Go given as 现在就打 / Call now, over the callee's courtesy hours.
   // delivered (D233): the task already has the answer (it came back in the tool call it was waiting
@@ -989,6 +997,15 @@ export interface Bodies {
   // Undo, of: the line's seq), "device" (each device's own: the line changes the device it is tapped
   // on to `to`), "where" (not by talk: the line opens the setting in Settings, landed on its row).
   setting_said: { id: string; did: "set" | "undone" | "device" | "where"; replyTo?: number; undo?: SettingsPatch; to?: string; of?: number };
+  // D846 phase 2 (D850): one act an Auto did for a teammate's request, behind autos.standingYes:
+  // under a clause of a document in force (by "clause", `cite` names it: 「{doc}」第 {v} 版第 {n} 条) or the
+  // person's own tap on its ask card (by "tap"). `did` is the line in the person's language, the clause
+  // included ("核对了 kai 的报销 E-101，¥86，travel（依据「报销准则」第 3 版第 1 条）"); `request` the Bridge
+  // message it answered. Done for you lists each one (changed, allowed before or your Go; no Undo here).
+  /** D850: `state` is where the act ended (core's LAST_STEP): `decided` leaves the step that can't be
+   *  undone (paying, publishing) to a person in its own system; never `paid`. `rule` is the document version
+   *  the clause came from (a tap has none). */
+  standing_act: { auto: string; title: string; did: string; /** The act as a title ("Marked kai's claim E-104 agreed"). */ head?: string; amount?: string; /** What stays with a person (LAST_STEP). */ rest?: "pay" | "publish"; by: "clause" | "tap"; state: "decided" | "done"; rule?: { title: string; version: string }; cite?: string; ask?: string; person: string; request: string };
   // D652: the person said a memory is wrong, and what Ducter did with that. Mem's feedback verb
   // (memory_feedback, MCP only today) is where it goes; until nmem has one this is the record of the
   // intent (sent false), replayed when the CLI grows the verb (design/todo.md's trigger). Never a
@@ -1071,7 +1088,9 @@ export interface Bodies {
     // (答应 logs it again without a state, so it wakes the partner; 不理 leaves it held).
     // D448, in: "task" = an answer to a message a task sent (by: "task"): delivered into that task
     // (`taskId`) as a follow-up; it never wakes the partner.
-    state?: "pending" | "held" | "sending" | "sent" | "failed" | "unknown" | "unconfirmed" | "followed" | "early" | "set_aside" | "muted" | "ping" | "task";
+    // D846 phase 2, in: "standing" = a teammate's request one of the person's Autos answered under
+    // autos.standingYes (acted inside its rules, or held as one card): it never wakes the partner.
+    state?: "pending" | "held" | "sending" | "sent" | "failed" | "unknown" | "unconfirmed" | "followed" | "early" | "set_aside" | "muted" | "ping" | "task" | "standing";
     // D448, out: the task `taskId` wrote it (agent_message: a task on an agent with no Bridge of its
     // own) and Ducter carried it, under the partner's identity with the task named. Never a claim or
     // a result: never owed, never followed through with the person.

@@ -2,11 +2,8 @@
   "_": "D292: per file, the inline zh/en branches still left: a ceiling that only shrinks (research/99 §7 says why each is left). LANG_GUARD_PRINT=1 bun test packages/protocol/test/lang-guard.test.ts prints the counts now.",
   "files": {
     "apps/desktop/internal/views/accounts.go": 1,
-    "packages/core/src/allows-talk.ts": 24,
-    "packages/core/src/standing-yes.ts": 26,
     "packages/core/src/task-sources/pile.ts": 7,
     "packages/partner/src/words.ts": 1,
     "packages/protocol/src/lang.ts": 2
-  },
-  "_2": "D846 phase 1: standing-yes.ts and allows-talk.ts came in from research/280 with the owner's language as inline branches; behind autos.standingYes (off). Owed before that setting can be on: their words into tables (design/neo-corp.md §12)."
+  }
 }

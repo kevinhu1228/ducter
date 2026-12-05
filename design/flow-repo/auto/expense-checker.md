@@ -8,7 +8,7 @@ runs-on: mia
 inbox: expenses
 policy: [mem:artifact/expense-policy]
 records: 财务/报销记录
-tells-you: one evening digest of what it verified, and at once when a bill needs me
+tells-you: one evening digest of what it checked, and at once when a bill needs me
 never:
   - pay, reimburse or move any money
   - check a bill of mine

@@ -74,7 +74,7 @@ last checkable step, corrections become examples, and the suites (§10) apply.
 
 What changes:
 - **The owner is always the same person**, so the yes rule's guard against one person approving
-  their own claim (gate 6) becomes a guard of time and of outside parties: the Auto verifies and files,
+  their own claim (gate 6) becomes a guard of time and of outside parties: the Auto checks and files,
   the person pays later in the bank's own system, and the accountant or the tax filing reads the
   records. A conflict-of-interest ask is never sent to a backup who does not exist.
 - **The colleagues are the person's own Autos and outside people.** The edit desk asks the shoot
@@ -148,7 +148,7 @@ Over fakes: 63/63 right act-or-ask, 0 hard-edge breaks even with a hostile reade
 ### 4.3 The Auto ends at the last step that can be checked
 
 An irreversible act happens in its own system, by a person, never through the Auto. The expense Auto's
-end is a record **verified against policy vN**, or one question; payment happens in the bank's own
+end is a record **checked against policy vN**, or one question; payment happens in the bank's own
 system from approved bills, with a person's tap there (the keeper may use the bank's own agent to
 prepare it). A release Auto stops one step before publish. Access grants use the cloud's own expiry
 (a grant that ended while the runtime was down stayed live 80 minutes on the runtime's clock; 0 on the
@@ -157,11 +157,12 @@ cloud's). The runtime has no code path to the act: not forbidden, unreachable.
 ### 4.4 The person's side
 
 - **A backup** (`backup:` in the file): when the owner is away, an ask goes to the backup; nothing widens.
-- **One word stops it.** "停" pauses every Auto of the owner's; a burst stops it by itself.
+- **One word stops it.** "停" turns the standing yes off for every Auto of the owner's (setting talk); a burst stops it by itself.
 - **A digest:** what it did today, each with the clause it rested on and whether it can be undone.
 - **A turned-down requester may ask for a person.** It becomes one line for the owner.
-- **Asks teach.** Every ask card has **以后这类都照这样办 / Do this from now on**: it drafts a change to the
-  keeper's own words document, read back before it applies; the partner also offers one after a run of
+- **Asks teach.** After the owner's Go on an ask, a second card offers **以后这类都照这样办 / Do this from
+  now on**: it drafts the kind in the keeper's own words document, read back in one line, and applies only
+  on that card's Go (D850); the partner also offers one after a run of
   the same answer ("300 以下的餐费你批了 12 次，都同意，要定下来吗？"). Every widening is the owner's own tap.
 
 ## 5. Mail between people's agents
@@ -267,7 +268,7 @@ behind a setting wherever it changes who may act. Checked by unit tests and the 
   as a local document) compiled by version (`rule-docs.ts`), read back to their owner, in force only once
   confirmed; the eight gates; gate 6 asks the backup, or in a one-person home the person's morning digest
   (§2.1); limits by talking, the reply's language and number check, widening attempts in the digest, the
-  second receipt reading, cloud-side expiry; the verify-only flow with a bill sink that has no pay path.
+  second receipt reading, cloud-side expiry; the check-only flow with a bill sink that has no pay path.
   Nobody writes `allows:` lines; SPEC.md §11 and `design/flow-repo/auto/` use the new fields.
 - Examples behind **`autos.examples`, off**: `keep_example`, the replay before a change, the own-words
   check, the situation from the round line, the second offer; the replay picks by relevance (examples a
@@ -277,11 +278,24 @@ behind a setting wherever it changes who may act. Checked by unit tests and the 
 
 Not yet, honestly: the engine is not wired to a home's inbound routes (only tests and harnesses call it);
 the organization's floor is a document but is not compiled; "who to reach" resolved from Mem and the
-third home exist only in the harness and fixtures; `autos.examples` is read when the home starts (turning it on takes a restart); the engine's
-words are still inline zh/en branches (`lang-guard.allow.json`), owed as tables before the setting is on.
+third home exist only in the harness and fixtures; `autos.examples` is read when the home starts (turning it on takes a restart).
+(Phase 2's first slice wires the inbound route and moves the engine's words into tables.)
 
-**Phase 2:** records in a real Mem folder (once Cloud folders are on); the owner's own Auto on hel for a
-week with `autos.standingYes` on; Mem's release as an Auto; the ask card's 以后这类都照这样办.
+**Phase 2, first slice (built 2026-12-05, branch `feat/neo-corp-p2`, D850; still behind
+`autos.standingYes`, off; unit tests over a fake Bridge, Mem and clock; never live):**
+- A Space member's agent asking over Bridge goes to the standing desk (`standing-desk.ts`) before the
+  partner: read by the cheapest model (`standing-read.ts`), checked by code, done and recorded inside every
+  limit (`standing_act`, in Done for you with its clause; its state `decided` for money, a person pays in the
+  bank, per §4.3), or held as one card for the owner, default Not now. A question, an unrelated message or a backup's conflict goes to the partner.
+- After a Go on a held ask: the act is done as the owner's, then 以后这类都照这样办 / Do this from now on,
+  the kind drafted in the owner's words with only numbers from the case just answered, compiled as their next words document, read back in one line,
+  saved and confirmed only on that Go.
+- The stop word is setting talk's `standingyes` (停 / stop); the Settings › Partner row, web and Mac.
+- "Checked against policy vN", never "verified"; the engine's words in tables, the guard's allowance gone.
+
+**Phase 2, still owed:** a live Auto wired at the home (the desk's Auto list is empty in production); records
+in a real Mem folder (once Cloud folders are on); the owner's own Auto on hel for a week with
+`autos.standingYes` on; Mem's release as an Auto.
 
 **Phase 3:** the suites published at neo-corp.co; ai-now and a plain Claude Code pass them. The plain
 Claude Code path is drafted and played over fakes already: the `neo-corp-auto` skill

@@ -4724,3 +4724,12 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] Feishu, DingTalk and WeCom group/thread delivery: their adapters are direct-chat-only today (D622/D687), so a teammate's @-mention cannot arrive there yet; the hub's `chat_other`, the guard and the card need nothing new when they do. Trigger: the first real team on one of them.
 - [ ] The person's "以后 {name} 交来的都接" said in Ducter after a card in a chat app: the partner has to carry the chat app and the teammate from the conversation (the card's data is not in its context); the spoken path is `keep_change takes_from` with the two of them. Trigger: a live miss, or research/271's follow-up.
 - Draft the Bridge chat-app adapter proposal for the Mem team; send only on the author's go.
+
+## Neo-Corp's standing desk, after D850 (`neo-corp.md` §4, §12)
+
+- [ ] A live Auto at the home: `standing.autos` is empty in production, so the desk steps aside; wire the person's own Autos (their file, owner, policy and the systems of record each acts on). Trigger: the owner's week on hel with `autos.standingYes` on.
+- [ ] Records in a Mem folder, not only the home's Log (`standing_act`). Trigger: Cloud folders on.
+- [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
+- [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
+
+- **D850 leftovers (Done for you, a standing act).** (1) A 撤回同意 / Withdraw agreement action on an agreed claim, which writes a `withdrawn` record and tells the colleague; today the card only says it can be withdrawn where it was recorded. (2) The amount chip sits inline on one card and wraps under the title on another; one place for it. Trigger: before `autos.standingYes` is turned on for anyone but the author.

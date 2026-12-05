@@ -254,6 +254,15 @@ export interface CoreApi {
     /** 撤销 / Undo on a fresh line: true when the setting went back. */
     undo(seq: number): boolean;
   };
+  /**
+   * D850 (D846 phase 2): a teammate's partner asking over Bridge for an act in one of the person's
+   * Autos, behind autos.standingYes: done inside the Auto's rules (handled, with the reply to its sender) or
+   * held as one card by code; otherwise not handled and it reaches the partner as before.
+   */
+  standingDesk?: {
+    incoming(m: { messageId: string; person?: string; agent?: string; shown: string; text: string; lang: "zh" | "en"; at: number; members: string[] }): Promise<{ handled: false } | { handled: true; reply: string }>;
+    setReply(fn: (messageId: string, text: string) => void): void;
+  };
   /** D413: what the person said may go without asking. D495: recorded by the partner's without_asking tool. */
   standing?: {
     list(): import("./standing.ts").StandingView[];

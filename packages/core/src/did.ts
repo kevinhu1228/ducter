@@ -37,7 +37,7 @@ export interface Did {
 }
 
 const WEEK = 7 * 24 * 3600_000;
-const KINDS: EventKind[] = ["decision", "decision_resolved", "connection_call", "bridge_msg", "phone_call", "job_status", "report", "source_write", "tool_install"];
+const KINDS: EventKind[] = ["decision", "decision_resolved", "connection_call", "bridge_msg", "phone_call", "job_status", "report", "source_write", "tool_install", "standing_act"];
 
 const clip = (s: string | undefined, n = DID_LINE): string | undefined => {
   const t = (s ?? "").replace(/\s+/g, " ").trim();
@@ -285,6 +285,18 @@ export function createDid(d: DidDeps): Did {
           case "report": {
             const b = e.body as Bodies["report"];
             if (b.folder) folders.set(b.taskId, e as LogEvent<"report">);
+            break;
+          }
+          // D850: an act one of the person's Autos did for a teammate: under a clause of a document
+          // its owner confirmed (allowed before), or the person's own tap on its card.
+          case "standing_act": {
+            const b = e.body as Bodies["standing_act"];
+            if (!inRange(e.ts)) break;
+            // The act is the title; the rule, the amount and what stays with a person are their own elements.
+            // Marking a claim agreed is a record: withdrawn in its own system until the step that can't be
+            // undone (paying), which is never Ducter's; so not "can't be undone here".
+            const line = clip(b.head ?? b.did);
+            items.push({ id: `e${e.seq}`, kind: "changed", sub: "auto", at: e.ts, to: b.person, via: b.title, ...(line ? { line } : {}), ...(b.amount ? { amount: b.amount } : {}), ...(b.rule ? { rule: b.rule } : {}), ...(b.rest ? { rest: b.rest } : {}), who: { by: "auto", auto: b.title }, ...(b.by === "tap" ? { go: { by: "you", at: e.ts } } : {}), ...(b.rest || b.state === "done" ? {} : { noUndo: true }) });
             break;
           }
           // D345: a tool put on the home because the person tapped for it (gh for GitHub's sign-in).

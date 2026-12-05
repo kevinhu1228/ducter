@@ -1,4 +1,8 @@
 // Assembles the control plane: Log, registry, decisions, living message, MCP hub, WS server.
+import { createStandingDesk, type Drafter } from "./standing-desk.ts";
+import { DRAFT_SYSTEM, READ_SYSTEM, standingDrafter, standingReader } from "./standing-read.ts";
+import type { StandingYesDeps } from "./standing-yes.ts";
+import { openLocalRuleDocs, openRuleBook, type RuleDoc } from "./rule-docs.ts";
 import { createPreviews, loopbackOf } from "./preview.ts";
 import { actAs, actingPersona } from "./acting.ts";
 import { createAlways, type Always } from "./always.ts";
@@ -437,6 +441,11 @@ export interface CoreOptions {
   platform?: string;
   /** Work over time test seams (D112-D114): fake commands, a lower look floor, the judge. */
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
+  /**
+   * D850 (D846 phase 2): the standing desk's Autos, its model reader and drafter (fakes in tests).
+   * Absent: no Auto acts for teammates (the Autos' documents and systems of record aren't wired on a live home yet).
+   */
+  standing?: { autos?: () => import("./standing-desk.ts").DeskAuto[]; read?: import("./standing-yes.ts").StandingYesDeps["read"]; draft?: import("./standing-desk.ts").Drafter; receiptFields?: import("./standing-yes.ts").StandingYesDeps["receiptFields"] };
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[] };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
@@ -586,6 +595,8 @@ export interface Core extends CoreApi {
   /** D808 (#374): a partner makes a partner: the drawing tasks, their cards and the Add it. */
   partnerDrafts: PartnerDrafts;
   settingTalk: SettingTalk;
+  /** D850: a teammate's request for an act in one of the person's Autos, behind autos.standingYes. */
+  standingDesk: import("./standing-desk.ts").StandingDesk;
   /** #374: validated custom clay figure packs under <dataDir>/figures/. */
   customFigures: CustomFigures;
   /**
@@ -840,6 +851,26 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   // D815: 说一声就改: what the partner can set by talk, and the floor card's Go, through settings.set.
   const settingTalk = createSettingTalk({ settings, log, decisions: () => decisions, lang: langNow });
+  // D850 (D846 phase 2): a teammate's request for an act in one of the person's Autos, read against
+  // the Auto's rules in force behind autos.standingYes; the reader and drafter are the cheap model (setRunner).
+  let standingRead: StandingYesDeps["read"] = opts.standing?.read ?? (async () => ({ is: "other", acts: [] }));
+  let standingDraft: Drafter | undefined = opts.standing?.draft;
+  const standingDesk = createStandingDesk({
+    settings,
+    log,
+    now: () => clock.now(),
+    lang: langNow,
+    autos: opts.standing?.autos ?? (() => []),
+    book: openRuleBook({ file: join(dataDir, "standing-rules.json"), now: () => clock.now() }),
+    words: (() => {
+      const docs = openLocalRuleDocs(join(dataDir, "standing-words"));
+      return { get: (id: string) => docs.get(id), save: (doc: RuleDoc) => docs.save(doc) };
+    })(),
+    read: (q) => standingRead(q),
+    draft: (q) => (standingDraft ? standingDraft(q) : Promise.resolve(undefined)),
+    ...(opts.standing?.receiptFields ? { receiptFields: opts.standing.receiptFields } : {}),
+    file: join(dataDir, "standing-desk.json"),
+  });
   const living = createLiving({ log, tasks, decisions, clock, partnerHears: () => !!partner, ...(partners.on() ? { streamOf: (c: TaskCard) => channelOf(whose.ofTask(c.taskId)) } : {}) });
   const mcpSecret = loadSecret(dataDir);
   const mcp = createMcpHub({ secret: mcpSecret });
@@ -2132,6 +2163,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   registerNewTasksTool(mcp, { settings, computers: whereComputers, partners });
   // D815: 说一声就改 / a setting changed by saying it: the partner's setting_change, through the same write.
   api.settingTalk = settingTalk;
+  api.standingDesk = standingDesk;
   // D476: the home in the partner's [devices] line: its name, the names the person calls it, its agents.
   api.homeDevice = () => {
     const home = whereComputers()[0]!;
@@ -4079,6 +4111,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     customFigures,
     partnerDrafts,
     settingTalk,
+    standingDesk,
     channels,
     settings,
     bridgeLink,
@@ -4150,6 +4183,13 @@ export function startCore(opts: CoreOptions = {}): Core {
         const ask = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-examples", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." });
         keepsRef?.setExampleJudge(keepExampleJudge(ask), keepExamplePicker(ask));
       }
+      // D850: the standing desk's reader and drafter, on the cheapest model (tool-less, their own folders).
+      if (!opts.standing?.read && process.env.NODE_ENV !== "test") {
+        const ask = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "standing-read", timeoutMs: 60_000, system: READ_SYSTEM });
+        standingRead = standingReader(ask, (name) => opts.standing?.autos?.().find((a) => a.name === name)?.owner ?? "");
+      }
+      if (!opts.standing?.draft && process.env.NODE_ENV !== "test")
+        standingDraft = standingDrafter(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "standing-draft", timeoutMs: 60_000, system: DRAFT_SYSTEM }));
       // D522: a new task's branch words, once per task, on the cheapest model (tool-less, its own folder).
       // Not in tests (a fake agent would take it for a task's session): they pass a fake or get the fallback.
       if (!opts.branchAsk && process.env.NODE_ENV !== "test") {
@@ -4233,6 +4273,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       autofill.stop();
       partnerDrafts.stop();
       settingTalk.stop();
+      standingDesk.stop();
       keys.stop();
       keyCopy.stop();
       deviceSignIn.stop();
