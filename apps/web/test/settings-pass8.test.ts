@@ -1,4 +1,4 @@
-// D-PENDING-S8: Settings pass 8. D855's three leftovers (This computer's second card titled, one text
+// D857: Settings pass 8. D855's three leftovers (This computer's second card titled, one text
 // edge in a card whose head or steps keep their mark, the short quote's spaces), an open row's chevron
 // clear of its switch, To-do sources' count under the head's words on a phone, Unbind a quiet danger.
 import { expect, test } from "bun:test";

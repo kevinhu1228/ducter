@@ -4327,7 +4327,7 @@ function PhoneSettings() {
       <PaperRow />
       <DensityRow />
     </LookThemes>
-    {/* D-PENDING-S8: the second card has its heading, as the Mac's 语言和对话 group. */}
+    {/* D857: the second card has its heading, as the Mac's 语言和对话 group. */}
     <section class="set">
       <h3>{t("settings.lang.group")}</h3>
       {/* D720 (setpolish-web): its choices share one column, so their tracks line up. */}

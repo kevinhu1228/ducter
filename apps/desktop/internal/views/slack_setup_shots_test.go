@@ -128,7 +128,7 @@ func TestSlackBoundLines(t *testing.T) {
 	}
 }
 
-// D-PENDING-S8: a bound channel's 解除 ends on the card's one right edge, where the foot's
+// D857: a bound channel's 解除 ends on the card's one right edge, where the foot's
 // 断开 Slack ends.
 func TestSlackBoundUnbindOnTheRightEdge(t *testing.T) {
 	L := i18n.New(i18n.ZH)

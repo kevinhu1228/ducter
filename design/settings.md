@@ -2609,7 +2609,7 @@ Mac's widths); This computer's second card (浅色和深色 to 对话里的细�
 the Mac titles 外观 and 语言和对话; Agent messaging's and Accounts' notes cards keep two text edges on a
 phone (Batch E's choice: the tile column drops, the number tiles of the steps stay).
 
-## The eighth pass (settings-pass8, D-PENDING-S8, 2026-12-06)
+## The eighth pass (settings-pass8, D857, 2026-12-06)
 
 D855's three leftovers, then the panes and sheets the passes walked least, on the web at 320, 390, 1000
 and 1400 and the Mac at 1000, 1150 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass8.ts`,

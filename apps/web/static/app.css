@@ -13227,7 +13227,7 @@ button.chip-file {
    words broke at half the card's width, the contacts note in three short lines). */
 .lib-cards .lib-facts,
 .lib-cards .lib-note { padding-right: var(--set-in, var(--s4)); }
-/* D-PENDING-S8: on a phone too the pair and the note keep the head's words column (the card keeps
+/* D857: on a phone too the pair and the note keep the head's words column (the card keeps
    its art), with the rows and the last line (Settings pass 8's one text edge, below). */
 
 .lib-add {
@@ -30342,7 +30342,7 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
   .g-group.mem-setup .chat-row.tiled > .g-tile { display: none; }
 }
 
-/* ---------- Settings pass 8 (D-PENDING-S8) ---------- */
+/* ---------- Settings pass 8 (D857) ---------- */
 /* One text edge in a card on a phone. Batch E drops the tile column from a row with no mark, but a
    card whose head keeps its art (Accounts' contacts, notes and folders, the call card) or whose steps
    keep their numbers (the Nowledge Mem setup in Agent messaging and Memory) has its words on that

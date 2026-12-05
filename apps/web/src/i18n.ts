@@ -971,7 +971,7 @@ const zh: Record<string, string> = {
   "settings.lede.accounts": "%s 能看的邮件、日程和消息，还有替你打的电话。",
   "settings.phone": "这台手机",
   "settings.lang.title": "界面语言",
-  // D-PENDING-S8: This computer's second card is titled as the Mac's group (D855's leftover).
+  // D857: This computer's second card is titled as the Mac's group (D855's leftover).
   "settings.lang.group": "语言和对话",
   "settings.lang.auto": "跟随系统",
   "settings.lang.zh": "中文",

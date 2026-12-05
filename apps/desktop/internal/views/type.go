@@ -382,7 +382,7 @@ func keepLatinHan(s string) string {
 	return string(rs)
 }
 
-// keepQuotes (D-PENDING-S8, D855's leftover) keeps a short quoted phrase whole, as the web's
+// keepQuotes (D857, D855's leftover) keeps a short quoted phrase whole, as the web's
 // keepClauses: inside 「…」 of at most ten characters every break is shut (word joiners between
 // its characters, a no-break space for a space), so a line breaks before the quote, never inside
 // it. An all-Chinese quote of ten was already one run; this holds one with a digit, a Latin word

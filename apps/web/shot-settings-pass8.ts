@@ -1,4 +1,4 @@
-// Settings pass 8 (D-PENDING-S8): D855's three leftovers (This computer's second card, the notes cards of
+// Settings pass 8 (D857): D855's three leftovers (This computer's second card, the notes cards of
 // Agent messaging and Accounts on a phone) and the panes and sheets the passes walked least (To-do
 // sources, Import, Plugins, Partner's More, Find a setting, Chat apps' Slack with bound channels), every
 // state a person meets, from demo cores (stub runners and fakes: never the network, a real account or

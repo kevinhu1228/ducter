@@ -86,7 +86,7 @@ func TestKeepClauses(t *testing.T) {
 	}
 }
 
-// D-PENDING-S8 (D855's leftover): a short quote is said whole on the Mac as on the web, a digit,
+// D857 (D855's leftover): a short quote is said whole on the Mac as on the web, a digit,
 // a Latin word or a space in it too; a long one wraps as its words do.
 func TestKeepClausesKeepsAShortQuote(t *testing.T) {
 	j := string(wordJoiner)

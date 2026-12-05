@@ -4740,7 +4740,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **Settings pass 8 leftovers (D-PENDING-S8; D855's three closed there).** (1) Import's head **可以带进来的**
+- **Settings pass 8 leftovers (D857; D855's three closed there).** (1) Import's head **可以带进来的**
   stands over importers whose apps are all away. (2) At 320 **了解 Nowledge Mem** breaks before the name.
   (3) More's **你的 AI agent 留下的记录** line ends with a stop where its neighbours' lines don't. (4) More's
   two colleague switches (D846) describe what they do while no Auto is live at the home. (5) Least walked:

@@ -177,7 +177,7 @@ function ThemesGroup({ title, onWear, children }: { title: string; onWear: () =>
           {asking && <ThemeConsent r={asking} />}
         </div>
         <AddRow label={t("settings.look.more")} onClick={() => ((A.sheet = { kind: "settings", page: "plugins" }), A.changed())} />
-        {/* D-PENDING-S8: light and dark and the density are the look's too, in its card under its
+        {/* D857: light and dark and the density are the look's too, in its card under its
             heading, as the Mac's 外观 group (they stood in an untitled card with the language). */}
         {children}
       </div>

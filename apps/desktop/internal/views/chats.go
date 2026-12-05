@@ -609,7 +609,7 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 			b := b
 			line := a.L.T("chats.sl.bound", b.Channel, b.Auto)
 			a.chatRow(c, "bound:"+b.ID, line, "", func() {
-				// D-PENDING-S8: 解除 is a quiet destructive action as the foot's 断开 Slack is (D289:
+				// D857: 解除 is a quiet destructive action as the foot's 断开 Slack is (D289:
 				// the failed ink only under the pointer), and its words end on the card's one right
 				// edge where 断开 Slack's end (it stood a text button's padding in from it).
 				prev := a.settings.trailAlign
