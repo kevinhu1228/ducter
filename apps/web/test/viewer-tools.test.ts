@@ -11,6 +11,8 @@ import {
   nextRotation,
   rotatedSize,
   showNavigator,
+  stageClickCloses,
+  stagePress,
   viewerCommand,
   viewerLevel,
   zoomLimit,
@@ -130,5 +132,30 @@ describe("a quarter turn (D842)", () => {
     expect(media).toContain("kind=\"text\"");
     expect(media).toContain("media.zoomOut.key");
     expect(media).toContain("media.actual.key");
+  });
+});
+
+describe("the hand: which press pans, and which click closes", () => {
+  test("a press pans a picture larger than the view, pulls the strip at the fit, and ignores other buttons", () => {
+    expect(stagePress(2.5, 0)).toBe("pan");
+    expect(stagePress(1, 0)).toBe("strip");
+    expect(stagePress(0.6, 0)).toBe("strip");
+    expect(stagePress(2.5, 2)).toBe("none");
+  });
+  test("a click closes only from the bare stage beside the picture, unmoved, at the fit", () => {
+    // The stage holds the pointer, so a click on the picture lands on the stage too: it must not close.
+    expect(stageClickCloses(false, 0, 1)).toBe(false);
+    expect(stageClickCloses(true, 0, 1)).toBe(true);
+    // A drag at the fit never closes, wherever it started.
+    expect(stageClickCloses(true, 40, 1)).toBe(false);
+    expect(stageClickCloses(false, 40, 1)).toBe(false);
+    // Zoomed, a click is the hand's.
+    expect(stageClickCloses(true, 0, 2)).toBe(false);
+  });
+  test("the stage routes its presses through them, and the navigator keeps its own", () => {
+    const media = src("media.tsx");
+    expect(media).toContain("stagePress(z.s, e.button)");
+    expect(media).toContain("stageClickCloses(bare.current.on, bare.current.moved, z.s)");
+    expect(media).toMatch(/navDown = \(e: PointerEvent\) => \{\s*e\.stopPropagation\(\)/);
   });
 });
