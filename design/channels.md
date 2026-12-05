@@ -706,3 +706,65 @@ Cloud's creation guide, and the `@wecom/aibot-node-sdk` README (read only).
   chat.update, Feishu's PUT), a real WeChat ClawBot message inside its window, and the hub on a real
   home (fakes only; the live checks in `todo.md` cover chat apps as a whole). Text fixtures per
   surface: `.shots/memlines/`.
+
+## 18. A channel bound to an Auto's inbox (D-PENDING-BIND)
+
+**Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
+fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
+
+- **The moment.** A team keeps its Autos in a flow repository (`auto-as-code.md`). People post
+  expense claims in #claim and release asks in #release; each channel should feed one Auto's inbox,
+  and the Auto's answers should come back into the thread. *Who:* the heavy developer whose team works
+  in Slack; the consumer never meets it (it exists only when a flow repository has `channels.md`); the
+  fresh user neither. *Felt before:* a second Slack app or a shim process to run, and events split
+  between them. *After:* 顺滑, the same Slack app the partner already talks through carries the
+  channel; 放心, the binding is a file the team reviews, and one plain line in Settings to undo it.
+- **Why inside Ducter.** Slack splits Socket Mode events across every connection on one app token: a
+  second program on Ducter's app would take Ducter's events away. So the binding lives in the one
+  reader, Ducter's existing Slack app (the author's call: no new app).
+- **The file.** `channels.md` at the repository's root (also read at `doors/channels.md` and
+  `doors/slack.md`, its earlier names): the first table whose header names a channel and an inbox
+  (`| Channel | Channel id | Feeds inbox | Auto |`). A row with an id binds by id; a row with only
+  `#name` is found by its name (`conversations.info`, `channels:read`). People come from
+  `auto/people.md` (else `people.md`, else every file in `people/`): a CSV block or table with
+  `slack_user_id`, and `name` and `mem_member` when it has them. `ducter auto apply` (the keeper's own,
+  from a terminal) reads them, with every Auto file's title and owner by its `inbox`; the 10-minute look
+  reads them again, so a row removed from the file unbinds within it.
+- **What arrives.** A message in a bound channel is not the partner's:
+  - a thread's first message is an `act` to the Auto's inbox; a reply or a reaction (`reaction_added`)
+    in that thread is a follow-up on the same conversation (`slack:<channel>/<thread ts>`): one thread,
+    one conversation;
+  - who said it is the person found by Slack id in people.md (with their Mem member); anyone not there
+    is marked unknown, never guessed from a name or the words;
+  - attachments are kept in Nowledge Mem (D566's path) and passed as its references;
+  - an @-mention of the partner in a bound channel is still the partner's (§11–§13); bot posts, edits,
+    deletions and its own posts reach nobody; a reply or reaction outside a conversation it carries is
+    dropped.
+- **Delivery.** To an Auto this home runs, it is a `bridge_msg` in at the Auto's helper, recorded by
+  the one hand-off store (D609) exactly as Bridge mail to its inbox is, so the Auto can't tell the
+  difference; its text is one readable line, then the fields `expenses/slack.md` names
+  (`conversation`, `kind`, `to`, `from {member, name, slack_user_id, unknown}`, `slack {channel, ts,
+  thread_ts, on}`, `text`, `reaction`, `attachments`), and the message carries `binding {conversation,
+  kind, via {kind: "slack", channel, thread}, who, whoId, member, unknown}`. A follow-up goes into the
+  task on that conversation; before a task takes it, it waits and goes in on the claim; after the task
+  ended, it opens the conversation's next round as new mail. To an Auto on another runtime, the
+  partner's Bridge client sends real Bridge mail to the contact Mem lists by that exact inbox name;
+  that Auto's answer is posted into the thread and wakes nobody.
+- **The reply.** The Auto's reply on that conversation (the partner's `bridge_reply`, a hand-off's
+  outcome) is posted into the thread with `chat:write.customize` as **{Auto} · {owner} 的 Auto /
+  {Auto} · {owner}'s Auto**, with the app's own icon (an Auto has no clay icon yet). It never goes
+  through Mem.
+- **Never twice.** Each event has one key (a message's ts; a reaction's message, person, name and
+  time); the keys are kept in `<data>/channel-binding.json` (0600) and read back from the Log, so
+  Slack's resend after a restart is dropped. A mail whose outcome is unknown is never sent again
+  (D106); one not admitted waits and is tried again. Slack's 429 waits `Retry-After` (the outbox).
+- **Settings.** Settings › 聊天软件 › Slack shows each bound channel in one plain line,
+  **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}**, with **解除 / Unbind** (that
+  channel goes back to being the channel's own; the file can bind it again only as a new row). No new
+  screen. While a channel is bound, an app without `reactions:read` or `channels:read` shows §11's
+  **Slack 里的 App 要更新一下**.
+- **The scopes** the current manifest adds: `reactions:read` (with the event `reaction_added`) and
+  `channels:read`. An existing app: replace its manifest and reinstall (§11).
+- **Not verified:** a real workspace (Socket Mode's `reaction_added`, `conversations.info` for a
+  name, `username` without `icon_url`), Mem's artifact refs from a real file, a remote Auto's answer
+  shape, and catching up events missed while the home was down (Slack doesn't resend those; `todo.md`).

@@ -106,6 +106,7 @@ import { openSettings, type SettingsStore } from "./settings.ts";
 import { createHelpers, HELPER_RETRY_MS, helperItems, helperSaidWords, type Helpers } from "./helpers.ts";
 import { createHandoffs } from "./handoffs.ts";
 import { createTeamHands, type TeamHands } from "./team-hands.ts";
+import { createChannelBind, type ChannelBind } from "./channel-bind.ts";
 import { createHoldings, HOLDINGS_EVERY_MS, type Holdings } from "./holdings.ts";
 import { createCloseLoopRepair } from "./close-loop-repair.ts";
 import { isHelperWork } from "@ducter/protocol/src/helpers.ts";
@@ -597,6 +598,8 @@ export interface Core extends CoreApi {
   settingTalk: SettingTalk;
   /** D850: a teammate's request for an act in one of the person's Autos, behind autos.standingYes. */
   standingDesk: import("./standing-desk.ts").StandingDesk;
+  /** D-PENDING-BIND: a Slack channel bound to an Auto's inbox (channel-bind.ts). */
+  channelBind: ChannelBind;
   /** #374: validated custom clay figure packs under <dataDir>/figures/. */
   customFigures: CustomFigures;
   /**
@@ -974,6 +977,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   // Declared before the work, because the loop keeper asks it which tasks are a Keep's own rounds
   // (D711: one owner of the cadence; a routine's run task is never a loop of its own).
   let keepsRef: Keeps | undefined;
+  let channelBindRef: ChannelBind | undefined;
+  let bindingMemFiles: MemFiles | undefined; // D-PENDING-BIND: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
   // D234, D235: an ability as a worker last said it (its hello, then its abilities frames).
   const workerAbility = (id: string, ability: "phone" | "computer") => workersRef?.online().find((w) => w.deviceId === id)?.hello?.abilities?.find((a) => a.id === ability);
@@ -1807,6 +1812,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D837: taken is a fact: a teammate in a chat-app thread is told 交给 {auto} 了 only once one
     // of the Auto's tasks claimed the record (core's team-hands posts it into the thread).
     onTaken: (h) => teamHandsRef?.onTaken(h),
+    // D-PENDING-BIND: a bound channel's follow-ups wait for the task that takes their conversation.
     tellTask: async (taskId, text) => {
       const c = tasks.get(taskId);
       if (!c) return false;
@@ -1818,7 +1824,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       await runner.send(taskId, text, undefined, "partner");
       return true;
     },
-    onChange: () => onHandChanged(),
+    onChange: () => (onHandChanged(), void channelBindRef?.flush().catch(() => {})),
     // D628: an issue hand-off settles when GitHub says the issue is closed (a merged PR is
     // the usual way); the look runs only for an issue a helper was handed.
     ...(process.env.NODE_ENV === "test"
@@ -1855,6 +1861,45 @@ export function startCore(opts: CoreOptions = {}): Core {
   // The taken line goes back into the thread the ask came from (the hub's own say: no buttons,
   // no reply route; the teammate is not the linked person). Wired once the hub exists.
   teamHands.setTellChat((to, text) => channels.post(to.kind as import("@ducter/protocol").ChannelKind, to.chat, text, to.thread));
+  // D-PENDING-BIND: a Slack channel a team's flow repository binds to an Auto's inbox, carried by this
+  // home's own Slack app (Slack splits an app's events across its readers: a second one would take
+  // them). What arrives is Bridge mail to the Auto's inbox, as any agent's; its reply goes into the thread.
+  const channelBind = (channelBindRef = createChannelBind({
+    dataDir,
+    log,
+    now: () => clock.now(),
+    lang: () => langNow(),
+    handoffs,
+    local: (inbox) => {
+      const h = helpers.byName(inbox);
+      if (!h) return undefined;
+      const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");
+      const owner = k?.spec?.keeper?.split("/")[0] || undefined;
+      return { helper: h.id, title: k?.title ?? h.name, ...(owner ? { owner } : {}) };
+    },
+    tellTask: async (taskId, text) => {
+      if (!runner) return false;
+      await runner.send(taskId, text, undefined, "partner");
+      return true;
+    },
+    atWork: (taskId) => {
+      const c = tasks.get(taskId);
+      return !!c && !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention);
+    },
+    post: (chat, text, thread, as) => channels.postAs("slack", chat, text, thread, as),
+    chatName: (chat) => channels.chatName("slack", chat),
+    // Attachments are kept in Nowledge Mem (D566's path) and passed as its references.
+    saveFile: async (bytes, name) => {
+      const mf = bindingMemFiles;
+      if (!mf) return undefined;
+      const m = media.put(bytes, { name, sent: true });
+      const r = await mf.save(m.id, "partner");
+      return r.ok ? r.saved.uri : undefined;
+    },
+    onChange: () => channels.setBinding(channelBind),
+  }));
+  channels.setBinding(channelBind);
+
   // D633: one settle path for everything Ducter holds about an outside thing (a task, a
   // hand-off, a Keep's item and a wait). Its own looks (owned_news) and a new hand-off settle at
   // once; GitHub is read on start and hourly for the rest. Tests enable the read with holdingsEveryMs.
@@ -2006,6 +2051,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.importsGit ? { git: opts.importsGit } : {}),
   });
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
+  api.channelBind = channelBind; // D-PENDING-BIND: the partner's way into a bound channel's thread
   // D654 (private research, 2026-11-27 §3.2): a place's project identity, the one derivation every surface reads.
   api.projectKeyFor = async (place) => {
     const id = await projectIdentities.read(place);
@@ -2340,6 +2386,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     return { files: memFiles.view(), ...(trouble ? { fileTrouble: trouble } : {}), ...(place ? { filesPlace: place } : {}) };
   });
   (api as { memFiles?: MemFiles }).memFiles = memFiles;
+  bindingMemFiles = memFiles;
   // D299: the sessions the person ran in their own agents here (read only when Past tasks asks).
   const outsideReader = opts.localAgents ?? (process.env.NODE_ENV === "test" || process.env.DUCTER_OUTSIDE === "0" ? createLocalAgents({ home: join(dataDir, "no-outside"), env: {} }) : createLocalAgents(process.env.DUCTER_OUTSIDE_HOME ? { home: process.env.DUCTER_OUTSIDE_HOME, env: {} } : {}));
   // D298: the first words read the same records (D299's reader), or a scratch home's in tests.
@@ -2517,6 +2564,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     onChange: () => (onHandChanged(), wsUp && ws.ongoingChanged()),
     ...(opts.keeps?.specEveryMs ? { everyMs: opts.keeps.specEveryMs } : {}),
     read: opts.keeps?.specRead ?? ghSpecReader(ghLook),
+    binding: () => channelBindRef,
     // D831 brief f: a file's `task: one` becomes one long task, woken by its file's `when`.
     startRounds: async ({ title, brief, at, atWords, everyMs }) => {
       if (!runner) return { ok: false, error: "The agent harness isn't connected yet: try again in a moment." };
@@ -4135,6 +4183,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     handovers,
     made,
     memFiles,
+    channelBind,
     past,
     marks,
     redo,

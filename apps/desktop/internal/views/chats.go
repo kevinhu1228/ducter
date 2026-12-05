@@ -604,6 +604,16 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 			}
 			a.chatRow(c, "linked:"+v.Kind, whoLine, goes, nil)
 		}
+		// D-PENDING-BIND: each channel the team's channels.md binds to an Auto, one plain line.
+		for _, b := range v.Bound {
+			b := b
+			line := a.L.T("chats.sl.bound", b.Channel, b.Auto)
+			a.chatRow(c, "bound:"+b.ID, line, "", func() {
+				if a.buttonFor(c, a.L.T("chats.sl.unbind"), line, btnText, t.ControlSM, t.Surface) {
+					a.send(protocol.ChannelUnbindReq{T: "channel_unbind", Kind: v.Kind, ID: b.ID})
+				}
+			})
+		}
 		// D289: a destructive action is quiet until hovered, and asks in place.
 		if a.chats.forgetting == v.Kind {
 			a.chatForgetAsk(c, v.Kind, name)

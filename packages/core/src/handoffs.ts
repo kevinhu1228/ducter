@@ -23,7 +23,7 @@ export interface Handoffs {
   /** A local door handed work to a helper: writes the record and (when it is new) the arrival that wakes it. */
   giveLocal(a: { helper: Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread. */ fromChat?: import("@ducter/protocol").HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: LogEvent<"bridge_msg"> };
   /** Bridge mail to a helper, already logged as bridge_msg: records it as work or merges it. */
-  givenAgent(a: { body: Bodies["bridge_msg"]; at: string; persona?: string }): HandoffBody | undefined;
+  givenAgent(a: { body: Bodies["bridge_msg"]; at: string; persona?: string; /** D-PENDING-BIND: the item's title when the words aren't it. */ title?: string }): HandoffBody | undefined;
   /** A helper's task took the record one of its messages is the arrival of. */
   claim(messageId: string, taskId: string, at?: string): HandoffBody | undefined;
   /** Done, returned, declined or withdrawn; `say` sends the outcome back to the sender (default true). */
@@ -43,6 +43,8 @@ export interface Handoffs {
 }
 
 const newId = () => `ho_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+/** D-PENDING-BIND: a bound channel's thread is one item, named by its first words, whatever they link. */
+const boundItem = (b: Bodies["bridge_msg"], title?: string): HandoffItem => ({ kind: "text", ref: `bound:${b.binding!.conversation}`, title: title ?? handoffItem({ text: b.text }).title ?? b.binding!.via.channel });
 const iso = (ms: number) => new Date(ms).toISOString();
 const DAY = 86_400_000;
 
@@ -173,7 +175,7 @@ export function createHandoffs(o: {
 
   /** The record a new hand-off joins: the open one under its key, if any. */
   const sameFrom = (x: HandoffFrom, y: HandoffFrom) =>
-    x.task ? x.task === y.task : !y.task && x.agent === y.agent && (x.space ?? "") === (y.space ?? "") && (x.chat ?? "") === (y.chat ?? "") && (x.who ?? "") === (y.who ?? "");
+    x.task ? x.task === y.task : !y.task && x.agent === y.agent && (x.space ?? "") === (y.space ?? "") && (x.chat ?? "") === (y.chat ?? "") && (x.who ?? "") === (y.who ?? "") && (x.binding ?? "") === (y.binding ?? "");
   const join = (a: { from: HandoffFrom; to: HandoffTo; item: HandoffItem; said: string; ask?: string; messageId?: string; at: string; persona?: string; backfilled?: true }): { handoff: HandoffBody; created: boolean } => {
     // Words with no reference (a follow-up on the work: "只差 /lgtm 了") are the same item as the one
     // open record from this sender to this helper; only a reference makes a second item.
@@ -265,12 +267,14 @@ export function createHandoffs(o: {
         if (b.direction !== "in" || !b.helper || seen.has(b.messageId) || !isHelperWork(b, questions)) continue;
         const helper = o.helper(b.helper);
         if (!helper) continue;
-        const item = handoffItem({ text: b.text, refs: b.refs });
+        const item = b.binding ? boundItem(b) : handoffItem({ text: b.text, refs: b.refs });
         const from: HandoffFrom = b.fromTask
           ? { task: b.fromTask, ...(b.from ? { name: b.from } : {}), ...(o.taskTitle?.(b.fromTask) ? { taskTitle: o.taskTitle(b.fromTask) } : {}) }
           : b.local
             ? { name: b.from ?? "you" }
-            : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
+            : b.binding
+              ? { agent: b.agent ?? b.from ?? "Slack", name: b.binding.who, binding: b.binding.conversation }
+              : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
         join({ from, to: { helper: helper.id, name: helper.name }, item, said: b.text ?? "", messageId: b.messageId, at: e.ts, ...(e.persona ? { persona: e.persona } : {}), backfilled: true });
         seen.add(b.messageId);
       }
@@ -318,10 +322,13 @@ export function createHandoffs(o: {
       if (!helper) return undefined;
       const questions = helperQuestions(log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }));
       if (!isHelperWork(b, questions)) return undefined;
-      const item = handoffItem({ text: b.text, refs: b.refs });
+      // D-PENDING-BIND: a bound channel's thread is one item, named by its first words, whatever they link.
+      const item = b.binding ? boundItem(b, a.title) : handoffItem({ text: b.text, refs: b.refs });
       const from: HandoffFrom = b.fromTask
         ? { task: b.fromTask, ...(b.from ? { name: b.from } : {}), ...(o.taskTitle?.(b.fromTask) ? { taskTitle: o.taskTitle(b.fromTask) } : {}) }
-        : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
+        : b.binding
+          ? { agent: b.agent ?? b.from ?? "Slack", name: b.binding.who, binding: b.binding.conversation }
+          : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
       return join({ from, to: { helper: helper.id, name: helper.name }, item, said: b.text ?? "", messageId: b.messageId, at: a.at, ...(a.persona ? { persona: a.persona } : {}) }).handoff;
     },
     claim(messageId, taskId, at) {

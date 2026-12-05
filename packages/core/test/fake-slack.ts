@@ -6,7 +6,7 @@ import type { ServerWebSocket } from "bun";
  * scopes: the bot token's scopes as Slack lists them in x-oauth-scopes (D531; absent: no header).
  * A post with a username or icon_url without chat:write.customize answers missing_scope.
  */
-export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string> } = {}) {
+export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D-PENDING-BIND: channel names by id (conversations.info). */ channels?: Record<string, string> } = {}) {
   const botToken = o.botToken ?? "xoxb-1111-2222-abcdefghijklmnopqrst";
   const appToken = o.appToken ?? "xapp-1-A111-2222-abcdefghijklmnopqrst";
   const calls: { method: string; body: Record<string, any>; ts?: string }[] = [];
@@ -93,6 +93,8 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
         }
         case "chat.update":
           return ok({ ts: body.ts, channel: body.channel });
+        case "conversations.info":
+          return o.channels?.[body.channel] ? ok({ channel: { id: body.channel, name: o.channels[body.channel] } }) : Response.json({ ok: false, error: "channel_not_found" });
         case "users.info":
           return ok({ user: { id: body.user, name: "wey", real_name: o.names?.[body.user] ?? "Wey Gu", profile: { display_name: o.names?.[body.user] ?? "Wey" } } });
         case "files.getUploadURLExternal":
@@ -170,6 +172,14 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
       keep({ type: "message", channel, user, text, ts: t, ...extra });
       return t;
     },
+    /** D-PENDING-BIND: user adds a reaction to a message in a channel (reaction_added). */
+    reacts(user: string, channel: string, on: string, reaction: string) {
+      const t = nextTs();
+      envelope("events_api", { event: { type: "reaction_added", user, reaction, item: { type: "message", channel, ts: on }, event_ts: t } });
+      return t;
+    },
+    /** The same event again, as Slack resends one (after a restart, or an ack that didn't arrive). */
+    event: (ev: Record<string, unknown>) => envelope("events_api", { event: ev }),
     taps(user: string, messageTs: string, value: string) {
       return envelope("interactive", { type: "block_actions", user: { id: user }, channel: { id: `D${user}` }, container: { message_ts: messageTs }, trigger_id: `tr${env}`, actions: [{ action_id: "ducter_0", value }] });
     },

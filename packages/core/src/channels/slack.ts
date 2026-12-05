@@ -7,7 +7,7 @@
 // Tokens ride only in the Authorization header; no error or log line here ever carries one.
 import { readFileSync } from "node:fs";
 import { parseMarkdown, slackEscape, splitParsed, toSlack } from "./format.ts";
-import { ChannelError, RetryAfter, type BotInfo, type Channel, type ChannelEvents, type InFile, type InMessage, type OutPart, type ThreadSaid } from "./port.ts";
+import { ChannelError, RetryAfter, type BotInfo, type Channel, type ChannelEvents, type BoundEvent, type InFile, type InMessage, type OutPart, type ThreadSaid } from "./port.ts";
 
 export const SLACK_API = "https://slack.com/api";
 /** Slack keeps 40,000 characters of a message's text; a section block holds 3,000. */
@@ -25,6 +25,12 @@ export const faceUrl = (look: string) => `${FACE_BASE}/${/^[a-z]+$/.test(look) ?
 export const SLACK_CUSTOMIZE = "chat:write.customize";
 /** D531: what the current manifest adds to an older app; one missing means a reinstall. */
 export const SLACK_NEWER_SCOPES = [SLACK_CUSTOMIZE, "app_mentions:read", "channels:history", "groups:history"];
+/**
+ * D-PENDING-BIND: what a channel bound to an Auto's inbox needs beyond D571's: the reactions people add
+ * there (reaction_added), and a channel's name for a binding that names it (#claim). Asked for (the
+ * "needs an update" line) only while this home has a binding.
+ */
+export const SLACK_BIND_SCOPES = ["reactions:read", "channels:read"];
 /** D571: what a thread it answers in needs: the channel's messages (public and private), read only there. */
 export const SLACK_THREAD_SCOPES = ["channels:history", "groups:history"];
 /** D531: opens the app's messages in Slack (the desktop app when there is one, else the browser). */
@@ -44,6 +50,8 @@ export const isSlackAppToken = (t: string) => /^xapp-[A-Za-z0-9-]{20,}$/.test(t.
  * in a thread the partner answered in reach it without an @ (Slack sends a channel's messages only
  * with these; the hub takes only the linked person's, only in such a thread). D580: the same scopes
  * let it read a thread it is @-mentioned in (conversations.replies), on the person's words there only.
+ * D-PENDING-BIND: reactions:read with reaction_added, and channels:read, for a channel bound to an
+ * Auto's inbox (a reaction there is a follow-up; a binding may name the channel instead of its id).
  */
 export function slackManifest(name: string): string {
   const n = name.trim().slice(0, 35) || "Ducter";
@@ -54,9 +62,9 @@ export function slackManifest(name: string): string {
         app_home: { home_tab_enabled: false, messages_tab_enabled: true, messages_tab_read_only_enabled: false },
         bot_user: { display_name: n, always_online: true },
       },
-      oauth_config: { scopes: { bot: ["app_mentions:read", "channels:history", "chat:write", SLACK_CUSTOMIZE, "groups:history", "im:history", "im:read", "im:write", "users:read", "files:read", "files:write"] } },
+      oauth_config: { scopes: { bot: ["app_mentions:read", "channels:history", "channels:read", "chat:write", SLACK_CUSTOMIZE, "groups:history", "im:history", "im:read", "im:write", "reactions:read", "users:read", "files:read", "files:write"] } },
       settings: {
-        event_subscriptions: { bot_events: ["app_mention", "message.channels", "message.groups", "message.im"] },
+        event_subscriptions: { bot_events: ["app_mention", "message.channels", "message.groups", "message.im", "reaction_added"] },
         interactivity: { is_enabled: true },
         org_deploy_enabled: false,
         socket_mode_enabled: true,
@@ -91,6 +99,10 @@ type SlackEvent = {
   thread_ts?: string;
   files?: SlackFile[];
   attachments?: { is_share?: boolean; is_msg_unfurl?: boolean; text?: string; fallback?: string; author_name?: string; author_subname?: string }[];
+  /** reaction_added: its name, the message it is on, and when. */
+  reaction?: string;
+  item?: { type?: string; channel?: string; ts?: string };
+  event_ts?: string;
 };
 
 export function createSlack(o: SlackOpts): Channel {
@@ -185,7 +197,29 @@ export function createSlack(o: SlackOpts): Channel {
 
   /** D531: what came in and why it was dropped, at info level, so a silent bot can be diagnosed (never the words). */
   const note = (what: string) => console.info(`[slack] ${what}`);
+  /**
+   * D-PENDING-BIND: a channel's message or reaction as a channel binding reads it: people's own words
+   * only (no bot, no edit, no deletion, nothing of its own), and never a message that @-mentions it
+   * (that one is the partner's, as today).
+   */
+  const boundOf = (ev: SlackEvent): BoundEvent | undefined => {
+    if (!me) return undefined;
+    if (ev.type === "reaction_added") {
+      if (!ev.user || ev.user === me.id || ev.item?.type !== "message" || !ev.item.channel || !ev.item.ts || !ev.reaction) return undefined;
+      return { kind: "reaction", chat: ev.item.channel, ts: ev.event_ts ?? ev.ts ?? ev.item.ts, from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, reaction: ev.reaction, on: ev.item.ts };
+    }
+    if (ev.type !== "message" || (ev.channel_type !== "channel" && ev.channel_type !== "group")) return undefined;
+    if (ev.bot_id || !ev.user || ev.user === me.id || !ev.channel || !ev.ts) return undefined;
+    if (ev.subtype && ev.subtype !== "file_share" && ev.subtype !== "thread_broadcast") return undefined;
+    if ((ev.text ?? "").includes(`<@${me.id}`)) return undefined;
+    const files = (ev.files ?? []).map(fileOf);
+    return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(ev.text ?? ""), ...(files.length ? { files } : {}) };
+  };
   const onEvent = async (ev: SlackEvent, on: ChannelEvents) => {
+    if (on.bound) {
+      const d = boundOf(ev);
+      if (d && (await on.bound(d))) return note(`taken: a ${d.kind} in a bound channel`);
+    }
     const mention = ev.type === "app_mention";
     const where = mention ? "a mention" : `a message (${ev.channel_type ?? "?"})`;
     if (ev.type !== "message" && !mention) return note(`ignored: event ${ev.type}`);
@@ -321,7 +355,7 @@ export function createSlack(o: SlackOpts): Channel {
       // D531: each partner under its own name and face, when the app may.
       if (p.as && me?.customize !== false) {
         try {
-          return (await call<{ ts: string }>("chat.postMessage", { ...body, username: p.as.name.slice(0, 80), icon_url: p.as.icon })).ts;
+          return (await call<{ ts: string }>("chat.postMessage", { ...body, username: p.as.name.slice(0, 80), ...(p.as.icon ? { icon_url: p.as.icon } : {}) })).ts;
         } catch (err) {
           if (!(err instanceof NoCustomize)) throw err;
           if (me) (me.customize = false), (me.reinstall = true);
@@ -348,6 +382,15 @@ export function createSlack(o: SlackOpts): Channel {
       if (!res.ok) throw new ChannelError("refused", `Slack's upload answered ${res.status}`);
       await call("files.completeUploadExternal", { files: [{ id: up.file_id, title: file.name }], channel_id: chat, ...(file.caption ? { initial_comment: slackEscape(file.caption) } : {}) });
       return up.file_id;
+    },
+    // D-PENDING-BIND: a channel's name, for a binding that names it (#claim) rather than its id.
+    async chatName(chat) {
+      try {
+        const r = await call<{ channel?: { name?: string } }>("conversations.info", { channel: chat });
+        return r.channel?.name;
+      } catch {
+        return undefined;
+      }
     },
     // D580: the thread so far, when the partner is first @-mentioned in it (or what it missed since),
     // through conversations.replies (channels:history / groups:history). Read only on the linked
@@ -418,12 +461,14 @@ export function cmpTs(a: string, b: string): number {
 /** D531: what the bot token's listed scopes say it can do; true when that changed. */
 function fresh(me: BotInfo, listed: string): boolean {
   const has = new Set(listed.split(",").map((x) => x.trim()));
-  const before = `${me.customize}|${me.reinstall}`;
+  const before = `${me.customize}|${me.reinstall}|${me.bindScopes}`;
   if (has.has(SLACK_CUSTOMIZE)) delete me.customize;
   else me.customize = false;
   if (SLACK_NEWER_SCOPES.some((x) => !has.has(x))) me.reinstall = true;
   else delete me.reinstall;
-  return `${me.customize}|${me.reinstall}` !== before;
+  if (SLACK_BIND_SCOPES.some((x) => !has.has(x))) me.bindScopes = false;
+  else delete me.bindScopes;
+  return `${me.customize}|${me.reinstall}|${me.bindScopes}` !== before;
 }
 
 /** D531: Slack refused a name and face for lack of chat:write.customize. */

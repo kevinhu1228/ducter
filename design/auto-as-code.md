@@ -650,6 +650,16 @@ and each keeper hears it once: **转了 6 手还没有人看过，先停下了�
 in between, so it stopped: {item}**. `ducter auto plan` draws the `hands-to` graph across every file in
 `auto/` and refuses a cycle with exit 4.
 
+### 9.0 A chat channel bound to an inbox (D-PENDING-BIND)
+
+A team may bind a Slack channel to an Auto's `inbox` in the repository's `channels.md` (`| Channel |
+Channel id | Feeds inbox | Auto |`), with people by Slack id in `auto/people.md`. The keeper's `ducter
+auto apply` reads both, and their Ducter's own Slack app carries the channel: a thread's first message
+is an `act` to the inbox, its replies and reactions follow-ups on the same conversation, the Auto's reply
+goes back into the thread. To an Auto this Ducter runs it is the same inbox path as Bridge mail; to one on
+another runtime it is real Bridge mail. It widens nothing: what arrives is work, bounded by the Auto's
+own file. Details: `channels.md` §18.
+
 ### 9.1 Between runtimes (described, not built)
 
 An Auto run by ai-now hands work to one run by Ducter the same way any agent does: Bridge mail to the

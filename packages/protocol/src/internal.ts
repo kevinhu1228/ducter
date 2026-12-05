@@ -263,6 +263,18 @@ export interface CoreApi {
     incoming(m: { messageId: string; person?: string; agent?: string; shown: string; text: string; lang: "zh" | "en"; at: number; members: string[] }): Promise<{ handled: false } | { handled: true; reply: string }>;
     setReply(fn: (messageId: string, text: string) => void): void;
   };
+  /**
+   * D-PENDING-BIND: a Slack channel bound to an Auto's inbox. A reply to a message it delivered goes into
+   * the thread (never through Mem); for an Auto on another runtime the partner's Bridge client sends the
+   * mail, and that Auto's answer is posted into the thread.
+   */
+  channelBind?: {
+    owns(messageId: string): boolean;
+    reply(messageId: string, text: string): Promise<boolean>;
+    answers(inReplyTo: string): boolean;
+    relay(inReplyTo: string, text: string): Promise<boolean>;
+    setMail(fn: ((inbox: string, text: string, messageId: string) => Promise<{ ok: true; messageId: string } | { ok: false; unknown?: boolean }>) | undefined): void;
+  };
   /** D413: what the person said may go without asking. D495: recorded by the partner's without_asking tool. */
   standing?: {
     list(): import("./standing.ts").StandingView[];

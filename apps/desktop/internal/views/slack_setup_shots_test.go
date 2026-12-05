@@ -37,6 +37,9 @@ func slackSetupApp(t *testing.T, lang i18n.Lang, dark bool, w, h int, state stri
 		v = protocol.ChannelView{Kind: "slack", State: "linked", Bot: bot, Linked: &protocol.ChannelLinked{Name: "Wey Gu", At: at}}
 	case "reinstall":
 		v = protocol.ChannelView{Kind: "slack", State: "linked", Bot: bot, Linked: &protocol.ChannelLinked{Name: "Wey Gu", At: at}, Reinstall: true}
+	case "bound":
+		// D-PENDING-BIND: the team's channels.md binds two channels (real titles and lengths).
+		v = protocol.ChannelView{Kind: "slack", State: "linked", Bot: bot, Linked: &protocol.ChannelLinked{Name: "Wey Gu", At: at}, Bound: []protocol.ChannelBound{{ID: "b1", Channel: "#claim", Auto: "报销核对"}, {ID: "b2", Channel: "#release", Auto: "Mem release"}}}
 	}
 	app.Receive(protocol.ServerFrame{T: "channels", Channels: []protocol.ChannelView{v, {Kind: "telegram", State: "off"}, {Kind: "wechat", State: "off"}}, SlackManifest: slackShotManifest})
 	if state == "code" {
@@ -90,10 +93,37 @@ func TestSlackSetupShots(t *testing.T) {
 	dir := shotsDir(t)
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		for _, mode := range []string{"light", "dark"} {
-			for i, state := range []string{"steps", "unlinked", "code", "linked", "reinstall"} {
+			for i, state := range []string{"steps", "unlinked", "code", "linked", "reinstall", "bound"} {
 				_, tt, _ := slackSetupApp(t, lang, mode == "dark", 1400, 1500, state)
 				save(t, dir, fmt.Sprintf("mac-1400-%s-%s-%02d-%s.png", lang, mode, i, state), tt)
 			}
+		}
+	}
+}
+
+// D-PENDING-BIND: each bound channel is one plain line with 解除 / Unbind,
+// which sends channel_unbind for that line only.
+func TestSlackBoundLines(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		L := i18n.New(lang)
+		_, tt, sent := slackSetupApp(t, lang, false, 1400, 1400, "bound")
+		for _, s := range []string{L.T("chats.sl.bound", "#claim", "报销核对"), L.T("chats.sl.bound", "#release", "Mem release")} {
+			if !hasText(tt, s) {
+				t.Errorf("%s: no line %q", lang, s)
+			}
+		}
+		if err := tt.Click(L.T("chats.sl.unbind")); err != nil {
+			t.Fatalf("%s: %v", lang, err)
+		}
+		tt.Frame()
+		found := false
+		for _, m := range *sent {
+			if r, ok := m.(protocol.ChannelUnbindReq); ok && r.T == "channel_unbind" && r.ID == "b1" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s: Unbind sent nothing for the first line", lang)
 		}
 	}
 }

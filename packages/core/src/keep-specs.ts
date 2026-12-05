@@ -420,6 +420,8 @@ export function createKeepSpecs(o: {
   clock?: Clock;
   onChange?: () => void;
   everyMs?: number;
+  /** D-PENDING-BIND: the channel bindings, given the repository's channels.md and people.md on apply. */
+  binding?: () => { load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number }; repo(): string | undefined } | undefined;
   /** D831 brief f: open a file's `task: one` as a task in rounds on its `when` (core wires the runner and the loop). */
   startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
 }): KeepSpecs {
@@ -1204,6 +1206,50 @@ export function createKeepSpecs(o: {
 
   async function sweep() {
     for (const k of keeps.all()) if (k.spec && !ended(k)) await reconcile(k.keepId).catch(() => "unread");
+    // D-PENDING-BIND: a channel binding follows its file: a row removed there unbinds within the look.
+    const repo = o.binding?.()?.repo();
+    if (repo) {
+      const head = await git.defaultHead(repo).catch(() => undefined);
+      if (head) await readBinding(repo, head.sha, await filesAt(repo, head.sha).catch(() => [])).catch(() => undefined);
+    }
+  }
+
+  /**
+   * D-PENDING-BIND: the repository's channels.md (a table of Slack channel → Auto inbox; also read at
+   * doors/channels.md and doors/slack.md, its earlier name) and its people (auto/people.md, else people.md, else every file
+   * in people/), with the Autos' titles and owners by inbox from the files read with them.
+   */
+  async function readBinding(repo: string, sha: string, files: { path: string; text: string | null }[]): Promise<number | undefined> {
+    const binding = o.binding?.();
+    if (!binding) return undefined;
+    const first = async (paths: string[]) => {
+      for (const p of paths) {
+        const f = await git.readFile(repo, p, sha);
+        if (f.state === "ok") return f.text;
+        if (f.state === "error") throw new Error(f.why);
+      }
+      return null;
+    };
+    const channels = await first(["channels.md", "doors/channels.md", "doors/slack.md"]);
+    let people = await first(["auto/people.md", "people.md"]);
+    if (people === null) {
+      const list = (await git.listDir(repo, "people/", sha).catch(() => undefined)) ?? [];
+      const texts: string[] = [];
+      for (const item of list) {
+        if (item.type !== "file" || !/\.md$/i.test(item.path)) continue;
+        const f = await git.readFile(repo, item.path, sha);
+        if (f.state === "ok") texts.push(f.text);
+      }
+      people = texts.length ? texts.join("\n\n") : null;
+    }
+    const autos: { inbox: string; title: string; owner?: string }[] = [];
+    for (const f of files) {
+      const p = f.text ? parseKeepSpec(f.text) : undefined;
+      if (!p?.ok || !p.spec.address) continue;
+      const owner = (p.spec.owner ?? p.spec.keeper)?.split("/")[0];
+      autos.push({ inbox: p.spec.address, title: p.spec.title, ...(owner ? { owner } : {}) });
+    }
+    return binding.load({ repo, commit: sha, channels, people, autos }).rows;
   }
 
   // ---------- apply / plan / pull / export ----------
@@ -1379,6 +1425,8 @@ export function createKeepSpecs(o: {
       }
     }
     if (opts.terminal) askWrites(repo);
+    // D-PENDING-BIND: the keeper's own apply binds the channels its channels.md names.
+    if (opts.terminal) await readBinding(repo, head.sha, files).catch(() => undefined);
     await git.defaultHead(repo).catch(() => head);
     return { ok: true, result: { head: (await git.defaultHead(repo).catch(() => head)).sha, me: meString(me), rows, done } };
   }

@@ -306,6 +306,12 @@ function ChannelCard({ v, manifest }: { v: ChannelView; manifest: string }) {
           {v.state === "linked" && (
             <Row title={linkedWho(v)} line={v.kind === "slack" ? t("chats.sl.linked.goes") : t("chats.linked.goes", name)} />
           )}
+          {/* D-PENDING-BIND: a channel the team's channels.md binds to an Auto, one plain line each. */}
+          {(v.bound ?? []).map((b) => (
+            <Row key={b.id} title={t("chats.sl.bound", b.channel, b.auto)}>
+              <Btn kind="text" size="sm" label={t("chats.sl.unbind")} about={t("chats.sl.bound", b.channel, b.auto)} onClick={() => A.send({ t: "channel_unbind", kind: v.kind, id: b.id })} />
+            </Row>
+          ))}
           <ForgetFoot kind={v.kind} name={name} note={who} label={t("chats.forget", name)}>
             {v.state === "linked" && <Btn kind="text" size="sm" label={t("chats.unlink")} about={name} onClick={() => A.send({ t: "channel_unlink", kind: v.kind })} />}
           </ForgetFoot>

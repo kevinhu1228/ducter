@@ -104,6 +104,28 @@ export interface BotInfo {
   customize?: boolean;
   /** D531, Slack: the app lacks a scope the current manifest has (made before it): Settings asks for a reinstall. */
   reinstall?: boolean;
+  /** D-PENDING-BIND, Slack: false when the app lacks a scope a channel binding needs (reactions:read, channels:read). */
+  bindScopes?: boolean;
+}
+
+/**
+ * D-PENDING-BIND: what happened in a channel the chat app reads, before the partner's own rules: a
+ * message (a thread's first one, or a reply in it) or a reaction someone added. A channel bound to an
+ * Auto's inbox takes it (true); anything else goes on as today (false).
+ */
+export interface BoundEvent {
+  kind: "message" | "reaction";
+  chat: string;
+  /** The message's own ts; for a reaction, Slack's event time. */
+  ts: string;
+  /** The thread it is in (absent or equal to ts: it starts one). */
+  thread?: string;
+  from: { id: string; name?: string };
+  text?: string;
+  files?: InFile[];
+  /** A reaction: its name and the message it is on. */
+  reaction?: string;
+  on?: string;
 }
 
 export type Trouble = "token" | "blocked" | "conflict" | "network" | "setup";
@@ -115,6 +137,8 @@ export interface ChannelEvents {
   trouble(t: Trouble | undefined): void;
   /** D531: what the adapter knows of the bot changed (Slack: it can't post as each partner). */
   changed?(): void;
+  /** D-PENDING-BIND: a channel's message or reaction, offered to a channel binding first (true: taken there). */
+  bound?(e: BoundEvent): Promise<boolean>;
 }
 
 export interface Channel {
@@ -137,6 +161,8 @@ export interface Channel {
    * service didn't answer). Absent: the chat app has no threads to read.
    */
   thread?(chat: string, ts: string, o: { before: string; after?: string; max: number }): Promise<{ said: ThreadSaid[]; more: number } | { unread: "scope" | "failed" }>;
+  /** D-PENDING-BIND, Slack: a channel's name without the # (channels:read), for a binding that names it. */
+  chatName?(chat: string): Promise<string | undefined>;
 }
 
 /** D580: one message of a thread, as the service has it (Slack's own markup made plain). */

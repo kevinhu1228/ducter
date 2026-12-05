@@ -58,6 +58,12 @@ export interface ChannelView {
   reinstall?: boolean;
   /** D622, Feishu: the open platform the app was made on (feishu.cn or larksuite.com). */
   domain?: "feishu" | "lark";
+  /**
+   * D-PENDING-BIND, Slack: the channels a team's flow repository binds to an Auto's inbox (its
+   * channels.md, read by `ducter auto apply`), one plain line each: 「#claim 里的帖子交给 报销核对」.
+   * `auto` is the Auto's title (its inbox when the file isn't read). channel_unbind ends one here.
+   */
+  bound?: { id: string; channel: string; auto: string }[];
 }
 
 export type ChannelClientFrame =
@@ -75,7 +81,9 @@ export type ChannelClientFrame =
   // 解除连接 / Unlink: the linked account is forgotten; the bot stays.
   | { t: "channel_unlink"; kind: ChannelKind }
   // 断开 / Disconnect: the tokens are forgotten too.
-  | { t: "channel_forget"; kind: ChannelKind };
+  | { t: "channel_forget"; kind: ChannelKind }
+  // D-PENDING-BIND: 解除 / Unbind one bound channel (its messages go back to being the channel's own).
+  | { t: "channel_unbind"; kind: ChannelKind; id: string };
 
 /** D323: a Mac carrying iMessage for the home, as the home last heard from its app. */
 export interface IMessageCarrier {
@@ -89,4 +97,4 @@ export type ChannelServerFrame =
   // imessage (D323): the Macs whose Ducter carries iMessage now (a bridge that isn't off), by
   // computer name; here: the socket this frame goes to. Absent: no Mac carries it.
   | { t: "channels"; channels: ChannelView[]; slackManifest: string; imessage?: IMessageCarrier[] }
-  | { t: "channel_result"; kind: ChannelKind; op: "connect" | "code" | "unlink" | "forget"; ok: boolean; reason?: "token" | "network" | "setup" | "busy" | "not_connected" | "expired" | "unavailable"; code?: string; link?: string; expiresAt?: string };
+  | { t: "channel_result"; kind: ChannelKind; op: "connect" | "code" | "unlink" | "forget" | "unbind"; ok: boolean; reason?: "token" | "network" | "setup" | "busy" | "not_connected" | "expired" | "unavailable"; code?: string; link?: string; expiresAt?: string };

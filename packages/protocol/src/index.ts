@@ -1112,7 +1112,9 @@ export interface Bodies {
     // (`taskId`) as a follow-up; it never wakes the partner.
     // D846 phase 2, in: "standing" = a teammate's request one of the person's Autos answered under
     // autos.standingYes (acted inside its rules, or held as one card): it never wakes the partner.
-    state?: "pending" | "held" | "sending" | "sent" | "failed" | "unknown" | "unconfirmed" | "followed" | "early" | "set_aside" | "muted" | "ping" | "task" | "standing";
+    // D-PENDING-BIND, in: "bound" = an Auto on another runtime answered what a bound channel sent it:
+    // posted into that thread, it never wakes the partner.
+    state?: "pending" | "held" | "sending" | "sent" | "failed" | "unknown" | "unconfirmed" | "followed" | "early" | "set_aside" | "muted" | "ping" | "task" | "standing" | "bound";
     // D448, out: the task `taskId` wrote it (agent_message: a task on an agent with no Bridge of its
     // own) and Ducter carried it, under the partner's identity with the task named. Never a claim or
     // a result: never owed, never followed through with the person.
@@ -1165,6 +1167,12 @@ export interface Bodies {
     // answer (the line still names what came).
     // text: its first words as Mem gave them (clipped, secrets redacted), for the partner only.
     refs?: { uri?: string; title: string; kind: "memory" | "artifact" | "thread" | "plan" | "other"; text?: string; read?: false }[];
+    // D-PENDING-BIND, in: what a chat channel bound to an Auto's inbox delivered (channel-bind.ts), as a
+    // Bridge message would carry it: the conversation (one thread), act for its first message and
+    // follow-up for a reply or a reaction, where it came from (`via`: the chat app, channel and thread),
+    // and who said it, found by their chat-app id in the flow repo's auto/people.md (unknown: nobody
+    // there). The words and attachments are in `text`. Its reply goes into the thread, never through Mem.
+    binding?: { conversation: string; kind: "act" | "follow-up"; via: { kind: "slack"; channel: string; thread: string }; who: string; whoId: string; member?: string; unknown?: true };
   };
   // D619: the latest read receipt Mem gave for one message Ducter sent on the person's behalf
   // (bridge_msg out), read on the inbox check Ducter already runs. One per op, appended only when the

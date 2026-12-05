@@ -71,7 +71,7 @@ import { jsonArg, jsonText } from "../../protocol/src/tool-schema.ts";
 const PLAN_FIRST_LINE = { zh: "好，我先看一遍，出个方案给你，你点头再做。", en: "OK. I'll read them first and show you a plan; nothing starts until you say so." };
 import { pingOf } from "../../protocol/src/peer-self.ts";
 import { bridgeFor, bridgeKeyFor, createNmemBridge, MEM_TTL_MS, type BridgeClient, type BridgeContact, type BridgeMessage, type BridgeOp, type BridgeResult, type OpRead } from "./bridge.ts";
-import { HELPER_DAILY, HELPER_TAKE_MS, LOCAL_MSG, isHelperWork, type Helper } from "../../protocol/src/helpers.ts";
+import { BOUND_MSG, HELPER_DAILY, HELPER_TAKE_MS, LOCAL_MSG, isHelperWork, type Helper } from "../../protocol/src/helpers.ts";
 import { helperQuestions } from "../../protocol/src/handoff.ts";
 import { paneName } from "../../protocol/src/settings-panes.ts";
 import { claimText, fixedOutcome, followCandidates, followGroup, followLine, foldOut, taskWaits, inQuiet, langOfRequest, lostLine, mayHaveGone, namesForUser, overAsks, peerAnswer, pingLine, recipientKey, whoForModel, whoForUser, PING_LATE_MS, PING_SAID_MS, AFTER_SEND_MS, CHECK_EVERY_MS, DAY_MS, FOLLOW_ACTIVE_MS, LIVE_CHECK_MS, LIVE_MS, WAIT_RETRY_MS, WATCH_BACKOFF_MAX_MS, WATCH_BACKOFF_MS, WATCH_TRIES, WAIT_S, WAITING_EVERY_MS, STUCK_EVERY_MS, PEER_ASKS_OPEN, PEER_NOT_YET_MS, SENDER_DAILY, TRUST_AFTER, TRUST_WINDOW_MS, TRUSTED_DAILY, type OutKind, type OutOp, type OutState } from "./bridge-out.ts";
@@ -6026,6 +6026,15 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       logOut(op, "sent", { messageId: `${LOCAL_MSG}${crypto.randomUUID()}` });
       return "sent";
     }
+    // D-PENDING-BIND: the answer to what a bound Slack channel delivered goes into its thread, under the
+    // Auto's name, never through Nowledge Mem. A post that didn't go is said as failed, never retried here.
+    if (kind === "reply" && base.inReplyTo?.startsWith(BOUND_MSG) && core.channelBind?.owns(base.inReplyTo)) {
+      const op = { ...base, opId: base.opId ?? newId("bo") };
+      logOut(op, "sending");
+      const ok = await core.channelBind.reply(base.inReplyTo, base.text).catch((err) => (onError(err), false));
+      logOut(op, ok ? "sent" : "failed", ok ? { messageId: `${BOUND_MSG}out-${crypto.randomUUID()}` } : {});
+      return ok ? "sent" : "failed";
+    }
     // D494: a reply to mail a helper got goes from the helper's own address.
     const via0 = clientFor(base.helper);
     if (!bridge || !via0) return "failed";
@@ -6063,7 +6072,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   // D609: a returned or declined hand-off is said back where it came from: to a task by the caller's
   // tellTask, to another agent as a reply in the Space its message came from (D595's route kept on it).
   core.handoffs?.setTellAgent(async (h, text) => {
-    if (!bridge || !h.from.messageId) return false;
+    if (!h.from.messageId || (!bridge && !h.from.binding)) return false;
     const orig = bridgeIn(h.from.messageId);
     if (!orig) return false;
     await deliver({ ...peerOf(orig), text, inReplyTo: orig.messageId, ...(h.taskId ? { taskId: h.taskId } : {}) }, "reply");
@@ -6087,7 +6096,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   function recoverOutbox(): Promise<void> {
     if (!bridge || closed) return Promise.resolve();
     return (recovering ??= (async () => {
-      const ops = [...foldOut(loggedBridge()).values()].filter((o) => (o.state === "unknown" || o.state === "sending") && !inFlight.has(o.opId));
+      // D-PENDING-BIND: a post into a bound channel's thread is never Mem's to recover (nor sent twice).
+      const ops = [...foldOut(loggedBridge()).values()].filter((o) => (o.state === "unknown" || o.state === "sending") && !inFlight.has(o.opId) && !o.last.inReplyTo?.startsWith(BOUND_MSG));
       let outbox: BridgeOp[] | undefined;
       let complete = false; // D418: Mem said its outbox is the whole of it (`outcome_unknown: false`, no next page)
       const looked = new Map<string, BridgeOp | null>(); // D418: each op inspected once per round
@@ -7064,7 +7074,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // Settings (D170): a muted sender, or a teammate's agent while only the user's own may
         // reach the partner, is logged and never wakes it. An answer to what the user sent always
         // comes through.
-        const answersOurs = !!m.inReplyTo && loggedBridge().some((e) => e.body.direction === "out" && e.body.messageId === m.inReplyTo);
+        const answersOurs = !!m.inReplyTo && (loggedBridge().some((e) => e.body.direction === "out" && e.body.messageId === m.inReplyTo) || !!core.channelBind?.answers(m.inReplyTo));
         if (m.inReplyTo) answered(m.inReplyTo); // D335: its answer is here; the checks after it stop
         const where = { ...(m.helper ? { helper: m.helper } : {}), ...(m.space ? { space: m.space } : {}), ...(m.spaceLabel ? { spaceLabel: m.spaceLabel } : {}) };
         // D334: the one switch off, or a sender the person stopped listening to (不再听, or 不理 on its card).
@@ -7103,6 +7113,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(m.refs?.length ? { refs: await readRefs(m.refs) } : {}),
         };
         first = false;
+        // D-PENDING-BIND: an Auto on another runtime answering what a bound Slack channel sent it: its
+        // words go into that thread, and they wake nobody.
+        if (m.inReplyTo && core.channelBind?.answers(m.inReplyTo)) {
+          const ok = await core.channelBind.relay(m.inReplyTo, body.text).catch((err) => (onError(err), false));
+          core.log.append({ stream: "channel", origin: "peer", kind: "bridge_msg", body: { ...body, state: ok ? "bound" : "task" } });
+          continue;
+        }
         // D448: an answer to what a task sent goes into that task like a follow-up, never a partner
         // turn. (A new message, not an answer, still comes to the partner: Mem addresses the partner.)
         const asked = m.inReplyTo ? taskSentAs(m.inReplyTo) : undefined;
@@ -7162,6 +7179,18 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   function startBridge(b0: BridgeClient) {
     if (bridgeStarted) return;
     bridgeStarted = true;
+    // D-PENDING-BIND: a bound Slack channel's mail to an Auto on another runtime goes from here, to the
+    // contact Mem lists by that inbox (an exact name only: never a guessed recipient).
+    core.channelBind?.setMail(async (inbox, text) => {
+      const b1 = bridge;
+      if (!b1?.contacts || !b1.send) return { ok: false };
+      const found = await b1.contacts(inbox).catch(() => undefined);
+      const c = found?.ok ? found.contacts.find((x) => (x.agent ?? x.label).trim().toLowerCase() === inbox.toLowerCase()) : undefined;
+      if (!c) return { ok: false };
+      const r = await b1.send(c.contact, text, c.space);
+      if (r.ok) return { ok: true, messageId: r.messageId ?? r.operation ?? "" };
+      return { ok: false, unknown: r.reason === "unavailable" };
+    });
     // D850: what the person's Go on a held request did goes back to its sender, by code.
     core.standingDesk?.setReply((messageId, text) => {
       const o = bridgeIn(messageId);
