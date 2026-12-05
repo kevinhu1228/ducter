@@ -100,6 +100,9 @@ export interface KeepSpec {
   every?: number;
   /** A routine's times on the clock (also a task in rounds' clock wake, read but not yet run). */
   at?: KeepSpecAt;
+  /** D-PENDING-CHECK: `when`'s `check`, a command code runs before each wake (no model): a round
+   *  starts only when it exits 0 with something on stdout, and that output is the round's input. */
+  check?: KeepSpecCheck;
   /** A watch: the fact it looks at, in words (its look itself is code the partner built; it can't change by file). */
   watches?: string;
   /** A helper: its name in Bridge, the address other agents hand work to. */
@@ -123,6 +126,20 @@ export interface KeepSpec {
    *  round never reads them; a rule change is replayed against them before it applies. */
   examples?: KeepSpecExample[];
 }
+
+/** D-PENDING-CHECK: a wake's condition, as code. The path is the repository's own (under an `auto/`
+ *  folder, beside the Auto, so it is pinned with it); `timeout` in seconds when the file says one. */
+export interface KeepSpecCheck {
+  path: string;
+  timeout?: number;
+}
+
+/** D-PENDING-CHECK: a check's limits: its default and longest run, and the stdout a round reads. */
+export const CHECK_TIMEOUT_DEFAULT_S = 60;
+export const CHECK_TIMEOUT_MAX_S = 300;
+export const CHECK_STDOUT_MAX = 64 * 1024;
+/** A check's path: relative to the repository root, inside an `auto/` folder, no `..`, no spaces. */
+const CHECK_PATH = /^(?!\/)(?!.*(^|\/)\.\.?(\/|$))(?:[^\s:#'"`$\\]+\/)?auto\/[^\s:#'"`$\\]+$/;
 
 /** Experiment (research/277): one example, two lines: the situation, and what the keeper wants in it. */
 export interface KeepSpecExample {
@@ -153,6 +170,9 @@ export interface KeepSpecBinding {
   readAt?: string;
   /** The file's own keeper and needs as applied (not rules a Keep has elsewhere). */
   keeper?: string;
+  /** D-PENDING-CHECK: the file's `when.check` as applied, pinned to the script's blob; `asked`: a newer
+   *  blob of the script already put to the keeper (not asked again until it changes again). */
+  check?: KeepSpecCheck & { blob?: string; asked?: string };
   /** The file's version as applied: "keep/1", "auto/1" or auto/1 (absent). */
   version?: "keep/1" | "auto/1";
   needs?: string[];
@@ -179,7 +199,7 @@ export interface KeepSpecBinding {
 }
 
 /** The fields a file holds, by their names in the file. */
-export type KeepSpecField = "ducter" | "title" | "run" | "keeper" | "every" | "at" | "watches" | "address" | "a-day" | "until" | "speaks" | "limits" | "agent" | "where" | "needs" | "said" | "owner" | "policy";
+export type KeepSpecField = "ducter" | "title" | "run" | "keeper" | "every" | "at" | "check" | "watches" | "address" | "a-day" | "until" | "speaks" | "limits" | "agent" | "where" | "needs" | "said" | "owner" | "policy";
 
 const RUN_IN: Record<string, KeepRun> = { same: "same", fresh: "fresh", "per-item": "perItem" };
 const RUN_OUT: Record<KeepRun, string> = { same: "same", fresh: "fresh", perItem: "per-item" };
@@ -196,7 +216,7 @@ const COMMON: KeepSpecField[] = ["ducter", "title", "run", "keeper", "until", "s
 /** In the order a file prints them (old headers). */
 const ORDER: KeepSpecField[] = ["ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs"];
 const AT_KEYS = ["every", "days", "day-of-month", "hours", "time", "zone", "tz"] as const;
-const WHEN_KEYS = ["every", "on", "day", "time", "between", "zone"] as const;
+const WHEN_KEYS = ["every", "on", "day", "time", "between", "zone", "check", "check-timeout"] as const;
 const DUCTER_KEYS = ["agent", "computer", "where", "watches"] as const;
 const AGENT = /^[a-z][a-z0-9-]{1,39}$/;
 /** D846: the open format's fields above the runtime's own (owner, the documents, the ledger, the stand-in). */
@@ -649,6 +669,8 @@ function readSpec(text0: string): KeepSpec {
   let at: KeepSpecAt | undefined;
   if (f.get("when")) at = readWhen(f.get("when")!);
   else if (f.get("at")) at = readAt(f.get("at")!);
+  const check = f.get("when") ? readCheck(f.get("when")!) : undefined;
+  if (check) spec.check = check;
   const everyV = f.get("every");
   let every: number | undefined;
   if (everyV) {
@@ -815,6 +837,27 @@ function readWhen(w: Value): KeepSpecAt {
   return out;
 }
 
+/** D-PENDING-CHECK: `when`'s `check` and `check-timeout` lines (the rest of `when` is its clock). */
+function readCheck(w: Value): KeepSpecCheck | undefined {
+  const c = w.map?.get("check");
+  const t = w.map?.get("check-timeout");
+  if (!c) {
+    if (t) throw new Bad("check-timeout is for a check", t.line);
+    return undefined;
+  }
+  if (!c.scalar) throw new Bad("check is one path: auto/checks/my-prs.sh", c.line);
+  const path = c.scalar.s.trim().replace(/^\.\/+/, "");
+  if (!CHECK_PATH.test(path) || path.length > 200) throw new Bad("check is a script in the repository under an auto/ folder, beside the Auto: auto/checks/my-prs.sh", c.line);
+  const out: KeepSpecCheck = { path };
+  if (t) {
+    const m = t.scalar && !t.scalar.quoted ? /^(\d+)(s|m)$/.exec(t.scalar.s.trim()) : null;
+    const n = m ? Number(m[1]) * (m[2] === "m" ? 60 : 1) : NaN;
+    if (!(n >= 1 && n <= CHECK_TIMEOUT_MAX_S)) throw new Bad(`check-timeout is 1s to ${CHECK_TIMEOUT_MAX_S / 60}m, like 30s`, t.line);
+    out.timeout = n;
+  }
+  return out;
+}
+
 /** `at:`: D829's clock, read forever (its `every: weekday` and many-day `week` become `on`). */
 function readAt(a: Value): KeepSpecAt {
   if (!a.map) throw new Bad("at is a few lines under it: every, time and the rest", a.line);
@@ -929,6 +972,7 @@ function oldFieldLines(s: KeepSpec, k: KeepSpecField): string[] {
     case "said":
     case "owner": // D846's fields exist only in the open format
     case "policy":
+    case "check":
       return [];
   }
 }
@@ -940,7 +984,7 @@ function whenLines(s: KeepSpec): string[] {
     if (s.every === undefined) return [];
     const ev = everyWord(s.every);
     // An old rhythm the new grammar can't say (`5m`, `90m`, `2d`) stays in its earlier top-level form.
-    return ev ? ["when:", `  every: ${ev}`] : [`every: ${rhythm(s.every)}`];
+    return ev ? ["when:", `  every: ${ev}`, ...checkLines(s)] : [`every: ${rhythm(s.every)}`];
   }
   const out = ["when:"];
   let ev: string;
@@ -960,7 +1004,14 @@ function whenLines(s: KeepSpec): string[] {
   if (a.window) out.push(`  between: "${a.window.from}-${a.window.to}"`);
   if (a.zone === "world") out.push(`  zone: ${a.tz}`);
   else if (a.zoneGiven) out.push("  zone: mine");
-  return out;
+  return [...out, ...checkLines(s)];
+}
+
+/** D-PENDING-CHECK: the check's lines inside `when:`. */
+function checkLines(s: KeepSpec): string[] {
+  if (!s.check) return [];
+  const t = s.check.timeout;
+  return [`  check: ${show(s.check.path)}`, ...(t !== undefined ? [`  check-timeout: ${t % 60 === 0 && t >= 60 ? `${t / 60}m` : `${t}s`}`] : [])];
 }
 
 /** Ducter's own block: the options only this runtime can honour. */
@@ -1084,6 +1135,7 @@ function newFieldLines(s: KeepSpec, f: KeepSpecField): string[] {
       return s.keeper ? [`runs-on: ${show(s.keeper)}`] : [];
     case "every":
     case "at":
+    case "check":
       return whenLines(s);
     case "address": {
       if (!s.address) return [];
@@ -1136,10 +1188,11 @@ export function patchSpecText(text: string, want: KeepSpec, fields: KeepSpecFiel
   for (const f of fields) {
     if (f === "ducter" || f === "said") continue;
     if (done.has(f)) continue;
-    if (newFormat && (f === "every" || f === "at")) {
-      if (done.has("every") || done.has("at")) continue;
+    if (newFormat && (f === "every" || f === "at" || f === "check")) {
+      if (done.has("every") || done.has("at") || done.has("check")) continue;
       done.add("every");
       done.add("at");
+      done.add("check");
       const at = whenFieldAt(lines.slice(0, closeOf()));
       const wantLines = whenLines(want);
       if (at) {
@@ -1282,7 +1335,9 @@ export interface KeepSpecDiff {
 }
 
 const sameList = (a: unknown[] | undefined, b: unknown[] | undefined) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
-const sameAt = (a?: KeepSpecAt, b?: KeepSpecAt) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** A value as JSON with its keys sorted, so two schedules built in a different key order compare equal. */
+const canon = (x: unknown): string => (x && typeof x === "object" && !Array.isArray(x) ? `{${Object.keys(x).sort().filter((k) => (x as Record<string, unknown>)[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canon((x as Record<string, unknown>)[k])}`).join(",")}}` : Array.isArray(x) ? `[${x.map(canon).join(",")}]` : JSON.stringify(x ?? null));
+const sameAt = (a?: KeepSpecAt, b?: KeepSpecAt) => canon(a ?? null) === canon(b ?? null);
 
 /** A schedule as a week of wall-clock minutes (0 = Sunday 00:00 … 6 = Saturday 23:59). */
 type Week = { kind: "week"; set: Set<number>; zone: string; at: KeepSpecAt };
@@ -1421,6 +1476,9 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
   }
   if (now.title !== want.title) mark("title", "narrows"), (change.title = want.title);
   if (now.said.trim() !== want.said.trim()) mark("said", "widens"), (change.said = want.said.trim());
+  // D-PENDING-CHECK: a check is code the keeper's home runs, so a new one, another path or a
+  // longer timeout waits for the keeper's Go; dropping one wakes more. Either way the person decides.
+  if (JSON.stringify(now.check ?? null) !== JSON.stringify(want.check ?? null)) mark("check", "widens");
   const wake = whenMove(now, want);
   if (wake) {
     const field: KeepSpecField = want.at || now.at ? "at" : "every";
@@ -1463,8 +1521,8 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
 
 /** Each field of a file as a person says it, where a change to it is named (an ask, the CLI's plan). */
 export const KEEP_SPEC_FIELD_WORDS: { zh: Record<KeepSpecField, string>; en: Record<KeepSpecField, string> } = {
-  zh: { said: "要做的事", until: "until（做到什么时候）", speaks: "tells-you（什么时候告诉你）", limits: "never（绝不做）", "a-day": "max-per-day（每天最多）", every: "when（什么时候醒）", address: "inbox（收件名）", agent: "ducter: agent（谁来做）", where: "ducter: computer（哪台电脑）", needs: "accounts（用到的账号）", title: "title（名字）", at: "when（什么时候醒）", keeper: "runs-on（在谁那儿跑）", watches: "ducter: watches（看什么）", run: "task（怎么开任务）", ducter: "auto（格式）", owner: "owner（归谁）", policy: "policy（依据）" },
-  en: { said: "instructions", until: "until", speaks: "tells-you", limits: "never", "a-day": "max-per-day", every: "when", address: "inbox", agent: "ducter: agent", where: "ducter: computer", needs: "accounts", title: "title", at: "when", keeper: "runs-on", watches: "ducter: watches", run: "task", ducter: "auto", owner: "owner", policy: "policy" },
+  zh: { said: "要做的事", until: "until（做到什么时候）", speaks: "tells-you（什么时候告诉你）", limits: "never（绝不做）", "a-day": "max-per-day（每天最多）", every: "when（什么时候醒）", check: "when: check（先查什么）", address: "inbox（收件名）", agent: "ducter: agent（谁来做）", where: "ducter: computer（哪台电脑）", needs: "accounts（用到的账号）", title: "title（名字）", at: "when（什么时候醒）", keeper: "runs-on（在谁那儿跑）", watches: "ducter: watches（看什么）", run: "task（怎么开任务）", ducter: "auto（格式）", owner: "owner（归谁）", policy: "policy（依据）" },
+  en: { said: "instructions", until: "until", speaks: "tells-you", limits: "never", "a-day": "max-per-day", every: "when", check: "when: check", address: "inbox", agent: "ducter: agent", where: "ducter: computer", needs: "accounts", title: "title", at: "when", keeper: "runs-on", watches: "ducter: watches", run: "task", ducter: "auto", owner: "owner", policy: "policy" },
 };
 
 /** A repository as `owner/repo` (or its GitHub URL), or undefined. */

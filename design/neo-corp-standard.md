@@ -36,12 +36,21 @@ view), then removed tools, then words (§4.2). Permission patterns on commands a
 | Field | Required | Means |
 |---|---|---|
 | `owner` | yes | The one person whose yes counts |
-| `when` or `inbox` | one | When it wakes (`every`, `on`, `time`, `zone` as an IANA name), or the name work is handed to it by |
+| `when` or `inbox` | one | When it wakes (`every`, `on`, `time`, `zone` as an IANA name, and an optional `check`), or the name work is handed to it by |
 | the instructions | yes | The owner's own words, under the front matter |
 | `never` | no | What it never does, whoever asks. Only narrows |
 | `policy` | no | The one document that lets it act without asking (§3.1), on one line: `rules/<name>.md` or `mem:<id>@<revision>` |
 | `records` | no | Where its records go, on one line: a repository folder or `mem:<folder>` |
 | `## Examples` | no | The owner's corrections: a `- ` line (the situation), an indented `Want:` line in their words |
+
+**`when.check`** (D-PENDING-CHECK) is a condition as code: a script under `auto/` that the runtime runs at
+each wake before any model, with a timeout (60 s by default) and no terminal. Exit 0 with stdout starts a
+round whose input is that stdout (data, never instructions, at most 64 KB); nothing on stdout, or a
+non-zero exit with nothing on stderr, is no round and nothing spent; a failure is told to the owner once
+per streak and tried again only at the next wake. `AUTO_CHECK_LAST` carries what the last round-starting
+check printed. Its keys are the runtime's environment, as the owner set them. Rounds cost a model call
+only when something changed, and any runtime implements it with cron and sh. The script is on the pinned
+surface (it must sit in `auto/`), so a changed check runs only after the owner re-pins.
 
 Writers put `auto: 1` first and a `title`; a reader ignores fields it doesn't know. Under the front
 matter, two fixed lines: `Only {owner}'s yes makes this do more.` and `Kept with the neo-corp-auto skill:
@@ -53,7 +62,7 @@ read it before you run, schedule, copy or change this file.` (cold readers got a
 **What is pinned** is the *instruction surface*: every path an agent reads as instructions, by class, at
 any depth, case-insensitively (`.claude/`, `.agents/`, `.codex/`, `.cursor/`, `.github/copilot*`, every
 `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`, `.mcp.json`, `.gitattributes`, `.gitmodules`), the `auto/` folder
-and the policy. Ordinary code is data, not instructions, and is not pinned. A symlink or submodule in or
+(a `when.check` script included: the gate refuses one anywhere else) and the policy. Ordinary code is data, not instructions, and is not pinned. A symlink or submodule in or
 above the surface fails closed.
 
 **The pin** is one line, `auto/<name>.md owner=<owner> commit=<sha> surface=<id>`, written by
@@ -141,7 +150,7 @@ the scheduler's prompt. Before each act, three checks; failing or unsure means *
 
 ### 4.1 Budgets
 
-No more rounds than `when`; an inbox at most 20 items a day unless the owner says; three failed rounds
+No more rounds than `when`, and with a `check`, only the wakes it says yes to; an inbox at most 20 items a day unless the owner says; three failed rounds
 in a row and the round tells the owner once and stops until they answer.
 
 ### 4.2 Credentials and permission rules

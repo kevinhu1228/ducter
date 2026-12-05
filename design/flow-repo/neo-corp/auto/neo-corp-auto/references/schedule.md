@@ -24,7 +24,8 @@ key>`, one key per person); never ask for keys otherwise.
   CRON_TZ=Asia/Shanghai
   7 9 * * 1  cd <this repository's full path, from pwd>; git pull -q --ff-only; neo-corp-gate run auto/<name>.md -- claude -p "Run one round of auto/<name>.md with the neo-corp-auto skill."
   ```
-  For Codex, end with `-- codex exec "…"`. `run` checks, starts the agent in a fresh worktree of exactly
+  A file whose `when` has a `check` runs it first and the agent only when it printed something
+  ([`check.md`](check.md)). For Codex, end with `-- codex exec "…"`. `run` checks, starts the agent in a fresh worktree of exactly
   the checked commit, and removes it afterwards, so the agent must push what it keeps.
 - **An organization's managed hook,** set by its admin: `neo-corp-gate hook` as a `UserPromptSubmit`
   hook. It reads the prompt, checks any `auto/<name>.md` it names in the current checkout, and exits **2**,

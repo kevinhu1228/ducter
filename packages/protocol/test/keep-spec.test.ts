@@ -447,3 +447,55 @@ describe("D846: owner, policy, records, backup", () => {
     expect(diffKeepSpec(base, at("owner: mia\n")).fields).toContainEqual({ field: "policy", move: "narrows" });
   });
 });
+
+// D-PENDING-CHECK: `when`'s `check`, a code-only condition before a round.
+describe("when.check: a script the runtime runs before a wake", () => {
+  const front = (extra: string) => `auto: 1\ntitle: My PRs\ntask: each-wake\nowner: wey-gu\nwhen:\n  every: 30m\n${extra}`;
+  test("reads the path and an optional timeout, beside the clock", () => {
+    const r = parseKeepSpec(file(front("  check: auto/checks/my-prs.sh\n  check-timeout: 30s")));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.spec.check).toEqual({ path: "auto/checks/my-prs.sh", timeout: 30 });
+    expect(r.spec.at).toMatchObject({ every: "minutes", minutes: 30 });
+    const d = parseKeepSpec(file(front("  check: ./.ducter/auto/checks/rows.sh\n  check-timeout: 2m")));
+    expect(d.ok && d.spec.check).toEqual({ path: ".ducter/auto/checks/rows.sh", timeout: 120 });
+  });
+  test("prints back inside when: and reads back equal (a task in rounds too)", () => {
+    for (const text of [file(front("  check: auto/checks/my-prs.sh\n  check-timeout: 45s")), file("auto: 1\ntitle: R\ntask: one\nowner: wey-gu\nwhen:\n  every: 2h\n  check: auto/checks/r.sh\n  check-timeout: 2m")]) {
+      const r = parseKeepSpec(text);
+      expect(r.ok).toBe(true);
+      if (!r.ok) continue;
+      const out = renderKeepSpec(r.spec);
+      expect(out).toContain("\n  check: auto/checks/");
+      expect(parseKeepSpec(out)).toEqual(r);
+    }
+  });
+  test("refuses a path outside an auto/ folder, a way up, a shell line, or a timeout out of range", () => {
+    for (const bad of ["  check: scripts/x.sh", "  check: /etc/auto/x.sh", "  check: auto/../x.sh", "  check: auto/x.sh --all", "  check: [auto/a.sh, auto/b.sh]", '  check: "auto/x.sh; rm -rf ."', "  check: notauto/x.sh"]) {
+      const r = refused(file(front(bad)));
+      expect(r.error).toContain("check");
+    }
+    expect(refused(file(front("  check: auto/x.sh\n  check-timeout: 10m"))).error).toContain("check-timeout");
+    expect(refused(file(front("  check: auto/x.sh\n  check-timeout: 0s"))).error).toContain("check-timeout");
+    expect(refused(file(front("  check-timeout: 30s"))).error).toContain("for a check");
+  });
+  test("any change to it waits for the keeper's Go: new code to run, or more rounds without it", () => {
+    const base: KeepSpec = { title: "W", run: "fresh", said: "w", at: { every: "minutes", minutes: 30, time: "00:00", zone: "personal" } };
+    const withCheck = { ...base, check: { path: "auto/checks/a.sh" } };
+    expect(diffKeepSpec(base, withCheck).fields).toEqual([{ field: "check", move: "widens" }]);
+    expect(diffKeepSpec(withCheck, base).fields).toEqual([{ field: "check", move: "widens" }]);
+    expect(diffKeepSpec(withCheck, { ...base, check: { path: "auto/checks/b.sh" } }).fields).toEqual([{ field: "check", move: "widens" }]);
+    expect(diffKeepSpec(withCheck, { ...withCheck }).fields).toEqual([]);
+    expect(KEEP_SPEC_FIELD_WORDS.en.check).toBe("when: check");
+  });
+  test("a change to the clock keeps the check's lines in place", () => {
+    const text = file(front("  check: auto/checks/my-prs.sh # the PRs that changed"));
+    const r = parseKeepSpec(text);
+    if (!r.ok) throw new Error(r.error);
+    const want = { ...r.spec, at: { ...r.spec.at!, minutes: 45 } };
+    const out = patchSpecText(text, want, ["at"]);
+    expect(out).toContain("  every: 45m");
+    expect(out).toContain("  check: auto/checks/my-prs.sh");
+    expect((parseKeepSpec(out) as { spec: KeepSpec }).spec.check).toEqual({ path: "auto/checks/my-prs.sh" });
+  });
+});

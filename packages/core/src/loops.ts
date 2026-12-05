@@ -138,6 +138,10 @@ export interface Loops {
   woke(taskId: string): void;
   /** work.ts: a round's wake couldn't be delivered (its computer asleep, the runner not up). */
   wakeFailed(taskId: string, error: string): void;
+  /** D-PENDING-CHECK: its Auto's check said no round at this wake: rest on the next one, quietly. */
+  skipped(taskId: string): void;
+  /** D-PENDING-CHECK: a wake someone asked for (a round now, a retry of one that couldn't start): no check before it. */
+  forced(waiterId: string): boolean;
   /** Tests: one pass of the keeper and the watchdog now. */
   sweep(): void;
   stop(): void;
@@ -198,6 +202,7 @@ export function createLoops(o: {
   const moveOf = new Map<string, string>(); // D429: decisionId -> the awake computer its Go moves the task to
   const toldAs = new Map<string, OngoingHealth["state"]>(); // D481: what each open card said (late or failing)
   const firedSeen = new Set<string>(); // tasks whose own wait fired at least once (rounds)
+  const forcedWakes = new Set<string>(); // D-PENDING-CHECK: waits armed for a round someone asked for
   let stopped = false;
   // The keeper's own arms (a lost round, a retry, Run now, a new rhythm): not the task's pace.
   // (The Log may deliver the arm after it returns: its id is kept too.)
@@ -583,6 +588,7 @@ export function createLoops(o: {
     s.wakeFail = undefined;
     // The round now is its own timer, due at once; the next one follows from it.
     const w = armOwn({ reason: s.b.reason, taskId, at: iso(clock.now() + 1000), wakes: "task" });
+    forcedWakes.add(w.waiterId);
     for (const v of before) waiters.cancel(v.waiterId, { by: "user", replacedBy: w.waiterId });
     return true;
   }
@@ -815,11 +821,18 @@ export function createLoops(o: {
       rest(taskId, s.b.reason);
       try {
         const w = armOwn({ reason: s.b.reason, taskId, at: iso(clock.now() + RETRY_WAKE_MS), wakes: "task" });
+        forcedWakes.add(w.waiterId);
         for (const v of before) waiters.cancel(v.waiterId, { by: "system", replacedBy: w.waiterId });
       } catch {
         // its next sweep arms it
       }
     },
+    skipped(taskId) {
+      const s = loops.get(taskId);
+      if (!s || s.b.state !== "on" || stopped) return;
+      if (!ownWaits(taskId).length) armNext(s);
+    },
+    forced: (waiterId) => forcedWakes.delete(waiterId),
     sweep,
     stop() {
       stopped = true;
