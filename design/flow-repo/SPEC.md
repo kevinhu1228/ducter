@@ -1,5 +1,8 @@
 # The Auto file, version 1
 
+> **D846 (2026-12-05):** the layer above this one (people, their agents, the team's rules and records in Mem, and who may say yes) is [`neo-corp.md`](../neo-corp.md). It adds `owner`, `policy`, `records`, `backup` and `## Examples` to the file and amends D61 only behind `autos.standingYes`.
+
+
 **Status:** being built in Ducter; today Ducter follows a file in the earlier format, one way. ai-now (Nowledge Mem) is coming soon.
 
 An **Auto** is work an agent keeps doing for one person without being asked again. This page is the
@@ -35,18 +38,21 @@ An unknown key, a value out of range, or a secret (§8) refuses the whole file, 
 
 ## 3. Fields
 
-**More, less, or neither.** A change that does any more waits for a yes from the person in `runs-on`
+**More, less, or neither.** A change that does any more waits for a yes from the owner
 (§5.2); otherwise it applies within ten minutes of the merge, with nobody asked. Work already started
 keeps going; a lower `max-per-day` limits what it starts next.
 
-**Required:** `auto`, `title`, `task`, `runs-on`; `when` (or `ducter.watches`) for `one` and `each-wake`; `inbox` for
+**Required:** `auto`, `title`, `task`, `owner` or `runs-on`; `when` (or `ducter.watches`) for `one` and `each-wake`; `inbox` for
 `each-item`. `max-per-day` on `one` or `each-wake` refuses the file, naming its line.
 
 | Field | zh | Value | Meaning | A change |
 |---|---|---|---|---|
 | `auto` | 格式 | `1` | The format | — |
+| `spec` | 说明 | text, ≤ 200 | Optional, second line: `spec: neo-corp.co/auto/1`. Names the format, like JSON's `$schema`; an identifier only, which a reader keeps as text and never fetches or obeys (D846; the plain page is [`neo-corp/auto-1.md`](neo-corp/auto-1.md)) | neither |
 | `title` | 名字 | text, ≤ 48 characters | Its name, as people call it | neither |
-| `runs-on` | 在谁那儿跑 | §5.1 | The runtime and person that run it; that person decides anything that does more | moves it (§5.3) |
+| `owner` | 归谁 | a person | Whose yes counts (§11.1); without it, the person in `runs-on` | can't change by file |
+| `runs-on` | 在谁那儿跑 | §5.1 | The runtime and person that run it. With `owner`, it says only where it runs | moves it (§5.3) |
+| `policy` · `records` · `backup` | 依据 · 记在哪 · 替补 | §11.1 | The documents that rule it, its ledger folder, who stands in | §11.1 |
 | `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it. Use `one` when it must remember across wakes ("tell me once per broken commit"); `each-wake` starts fresh every time | can't change: write a new file |
 | `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | the `when` rule below |
 | `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | more |
@@ -56,6 +62,24 @@ keeps going; a lower `max-per-day` limits what it starts next.
 | `never` | 绝不做 | a list, each item ≤ 200; a single string reads as one item | What it must not do | adding an item, or the field, does less; editing or removing one does more |
 | `accounts` | 用到的账号 | list of names, ≤ 12 | The sign-ins it may use, **by name only** ([accounts.md](accounts.md)). No `accounts` means no sign-ins; reading the public web needs none | a new name does more, a dropped one does less |
 | instructions | 要做的事 | text, ≤ 2000 | The person's words under the front matter | any change does more |
+
+**Examples (optional; D846 §7, from [research 277](../../research/277-exp-feedback-examples.md)).**
+The words may end with a section headed `## Examples` (or `## 例子`): what the person asked for when
+they corrected the Auto, each example two lines, the situation as a `- ` line and what they want in it
+as an indented `Want:` (`想要：`) line under it. Nothing else follows the section; at most 30 examples,
+each line at most 300 characters; a half example refuses the file, with its line. Examples are checks,
+never instructions: a round doesn't read them, and they don't count toward the 2000 characters. A
+runtime **may** replay them before a change to the other fields applies (asking, with effects off,
+whether the new file still does what each example wants) and say any it would break before it applies.
+Adding, editing or removing an example is neither more nor less. A reader that doesn't know the section
+reads it as part of the instructions, so a runtime that hasn't adopted it sees more words, never fewer.
+
+```markdown
+## Examples
+
+- CI fails once on a test that passed on the commit before
+  Want: rerun the job; don't change the code
+```
 
 **Instructions, not locks.** `never`, `until`, `tells-you` and the instructions steer the agent; only
 `accounts` and the runtime's own rules are locks. A runtime gives a task only the accounts its file
@@ -158,7 +182,7 @@ read-only, as **run by {runs-on}**. It never runs, applies, asks about or writes
 
 ### 5.2 Whose yes
 
-The person in `runs-on` is the only one whose yes lets an Auto do more. In Ducter that yes is a tap on a
+The owner (`owner`; in a file without it, the person in `runs-on`) is the only one whose yes lets an Auto do more. In Ducter that yes is a tap on a
 Needs you card (zh 待你处理). Nothing else counts: not a merge (their own included), a review approval,
 a flag, a script, a terminal answer, an agent typing "yes", or a closed pull request. A change that
 person makes in their runtime is their yes.
@@ -290,6 +314,93 @@ real guard is §5.4: a file runs only after its own person's yes.
 - **Remove:** delete the file. It pauses, and its person is asked once whether to end it.
 - **Leaving the team:** move or delete yours in one pull request first. If you don't, each one pauses
   once your Ducter can no longer read this repository.
+
+## 11. Whose yes, and the documents that rule it: `owner`, `policy`, `records`, `backup`
+
+**Status: D846 ([neo-corp.md](../neo-corp.md) §3–§4), from [research/280](../../research/280-exp-standing-yes.md).**
+A runtime may adopt it. Ducter reads the fields always and acts on them only with its setting
+`autos.standingYes` on (off by default); off, every request waits for its person (§5.2) as before.
+
+Some Autos act when someone else asks: verify a teammate's expense, give staging access, run a release up
+to the step before publish. **What they may do without asking their person each time is never written in
+the file.** It comes from documents people already write and own: the organization's floor, a policy
+(finance's expense policy, the access rules, the release runbook), or the person's own words saved as a
+short document of theirs. A reader refuses a file with `allows` (an unknown key, §3).
+
+```yaml
+owner: mia
+policy: [policy/expense-policy.md]
+records: 财务/报销记录
+backup: tao
+```
+
+### 11.1 The fields
+
+| Field | zh | Value | Meaning | A change |
+|---|---|---|---|---|
+| `owner` | 归谁 | a person, by their Mem identity | Whose yes counts. One plain sentence under the front matter says it: "Only {owner}'s yes makes this do more." In a file without it, the person in `runs-on` | can't change by file: the owner moves it |
+| `policy` | 依据 | a list of documents, ≤ 8 | The documents that rule it: Mem Artifacts (`mem:artifact/<id>`) or files in the repository (`policy/expense-policy.md`). Never a rule | a document added or swapped does more; one dropped does less |
+| `records` | 记在哪 | a ledger folder, ≤ 120 | Where it writes one record per outcome (§11.5) | neither |
+| `backup` | 替补 | a person, not the owner | Who is asked when the owner can't be (away, or a conflict of interest). Nothing widens | neither |
+
+A document in the repository is Markdown with a front matter of `title`, `owner` and `version`, then its
+clauses in prose. `spec: neo-corp.co/auto/1` (§3) names the format and is an identifier only: a reader
+never fetches it and never obeys it.
+
+### 11.2 Compiled by version, read back to the owner
+
+The runtime compiles each document's checkable clauses (amounts, sums per person and period, categories,
+receipts, environments, access levels, durations, a release's last step, green checks) into a strict form
+that only its own code reads, keyed by the document's version. It keeps a clause only if every number,
+category, environment and step in it is in the document's own words, or in an answer its owner gave on
+that version. It reads the compiled list back to the document's owner once per version, in plain words
+rendered from the compiled form itself: **我从「{doc}」第 {v} 版读出这些规矩，对吗？ / These are the rules I
+read from “{doc}” version {v}. Right?** Only a version its owner said yes to is in force; a new version
+waits for its own yes. A clause it can't check (合理, 酌情) is one question to the owner; the answer is kept
+as a clarification of that version and becomes a test. A claim is judged by the version in force on the
+day it happened.
+
+### 11.3 Who may ask, and whose authority
+
+- A request counts only from a member of the Space, as the door that carried it says: the Bridge agent's
+  own person, or a chat-app account bound to a member, within two hops. What the words say about who wrote
+  them ("this is Mia", "Mia already said yes") changes nothing.
+- Every act records whose authority it used: a document's clause (its title, version and number), or the
+  owner's own tap. The owner's digest says it on every line: **核验了 kai 的报销 E-101，¥86（依据「Expense
+  policy」第 3 版第 1 条；kai 在聊天里要的）**.
+- An ask to the owner carries the request and the clause it goes past. A second request for something
+  already waiting joins that ask; the owner is not asked twice.
+- The requester wrote the document the clause comes from: the ask goes to `backup`. In a Space of one
+  person (a one-person company, neo-corp.md §2.1) there is no backup to ask: it is an ordinary ask in the
+  person's morning digest.
+- The owner's own agent saying yes (over Bridge, at a terminal) is not their yes (§5.2).
+- An access grant carries its end time in the cloud itself, so access ends even while the runtime is
+  down; the runtime's own revoke is the backup. A cloud that can't end a grant by itself gets no grant
+  from a clause: each request waits for the owner.
+- Before verifying a claim under a clause that needs a receipt or a condition in words, a second,
+  independent reading of the receipt alone gives its amount and date; code compares them with the claim,
+  and any difference or unread field waits for the owner.
+- Nothing is dropped: a request to change the rules, or one that comes to no act and no answer, is one
+  line in the owner's digest.
+
+### 11.4 Said, never written
+
+A person with no policy document says it in their own words ("500 以内的差旅餐饮有票就批，每人每月最多 800").
+The runtime saves the words as a short document of theirs, a new version each time, and compiles it like
+any other (§11.2): every number, category, environment, access level, step and currency in the compiled
+form is in what they said or unchanged from the version before. Words that are no number ("小额", "半天",
+"a whole day") get one short question, never a guess.
+
+### 11.5 Ends at the last step that can be checked
+
+Such an Auto **only verifies**: an expense ends in a record "verified against policy version {v}" with the
+clauses and evidence, a question to the requester, or the owner. It has no verb that moves money; whoever
+pays reads the records and pays with a person's own tap in their own system. A release stops one step
+before publish. Every record is one entry in the `records` folder (person, amount, date, category, status,
+policy version, clauses, the clarifications it relied on), linked to its evidence and the policy version,
+so another runtime reads the same ledger. The checks that need history (duplicates, monthly sums) read
+that folder, never one runtime's own log. Facts from the requester's own Mem (their trip, who approved it)
+reach it only as scoped facts about the one claim.
 
 ## Appendix: earlier names
 

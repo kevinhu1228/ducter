@@ -815,6 +815,9 @@ func (a *App) moreGroup(c *ui.Context, st *protocol.Settings) {
 		if openOf("trust") {
 			a.trustRows(c)
 		}
+		// D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you: one
+		// switch, off by default; questions only, never asks to act (the web's NightAsksRow).
+		a.nightAsksRow(c, st)
 		// D332: your own agents handing work over — one quiet row to 和你的其他 agent 通信.
 		peersShown := false
 		for _, tab := range a.visibleTabs() {

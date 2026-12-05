@@ -53,7 +53,12 @@ else: [`pr-babysitter`](auto/pr-babysitter.md) takes work handed to it,
 [`bug-triage`](auto/bug-triage.md) starts fresh each weekday morning,
 [`weekly-papers`](auto/weekly-papers.md) is in Chinese and posts to the team,
 [`main-ci-watch`](auto/main-ci-watch.md) remembers across wakes, and
-[`support-drafts`](auto/support-drafts.md) writes drafts it can't send.
+[`support-drafts`](auto/support-drafts.md) writes drafts it can't send. Four more,
+[`expense-approver`](auto/expense-approver.md), [`expense-checker`](auto/expense-checker.md),
+[`staging-access`](auto/staging-access.md) and [`release`](auto/release.md), name their `owner` and the
+documents that rule them (`policy`, in [`policy/`](policy/)), never a rule of their own
+([SPEC §11](SPEC.md#11-whose-yes-and-the-documents-that-rule-it-owner-policy-records-backup)); they only
+verify, or stop one step before publish.
 
 | Field | Says |
 |---|---|

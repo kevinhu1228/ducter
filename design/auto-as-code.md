@@ -1,5 +1,8 @@
 # Auto as code: the team's automations in one repository, changed from either side
 
+> **D846 (2026-12-05):** the layer above this one (people, their agents, the team's rules and records in Mem, and who may say yes) is [`neo-corp.md`](neo-corp.md). It adds `owner`, `policy`, `records`, `backup` and `## Examples` to the file and amends D61 only behind `autos.standingYes`.
+
+
 > **D831 (the author's calls, 2026-12-04), built in part: briefs a–e (the home on a fake GitHub in its tests; phase 2 and the hand-offs between runtimes are described only).** The work Ducter keeps on for the
 > person (the Keep, D511) is called **Auto** from now on, in zh and en. A team keeps every Auto's rules
 > in one repository, `nowledge-co/flow` ("Agentic automation as Code"), one file each. A change made in

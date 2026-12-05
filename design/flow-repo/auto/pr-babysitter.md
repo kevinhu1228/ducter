@@ -1,5 +1,6 @@
 ---
 auto: 1
+spec: neo-corp.co/auto/1
 title: PR babysitter
 task: each-item
 runs-on: wey-gu

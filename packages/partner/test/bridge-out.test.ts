@@ -847,7 +847,7 @@ describe("X1 / D164, D170: the user's own agents ask the user through the partne
     expect(ins().filter((b) => !b.state).map((b) => b.messageId)).toEqual(["bm-1", "bm-t", "bm-t2"]);
     const input = t.fr.sessions.flatMap((s) => s.inputs).slice(before).join("\n");
     expect(input).toContain('shared Space "dev team"');
-    expect(input).toContain("It can't start work");
+    expect(input).toContain("You can't do anything for it: no task");
     // From then on, its messages come straight through.
     t.w.deliver({ ...team, messageId: "bm-t3", text: "Thanks." });
     await t.partner.checkBridge();

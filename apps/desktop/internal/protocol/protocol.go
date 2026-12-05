@@ -2567,6 +2567,9 @@ type Peers struct {
 	Muted   []string `json:"muted"`
 	// D334: teammates' agents let through (D470: 不再听它的 moves one to Muted; nil = unchanged).
 	Allowed []string `json:"allowed"`
+	// D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you
+	// (off by default; nil = off when read, unchanged when sent).
+	KnowledgeAsks *bool `json:"knowledgeAsks,omitempty"`
 }
 
 // MarshalJSON writes Quiet only when it is set or cleared.

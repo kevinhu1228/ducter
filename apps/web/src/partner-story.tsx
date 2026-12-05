@@ -3,7 +3,7 @@
 // only where there is a choice, the reassurance only then), who does the tasks (one row per signed-in
 // AI agent, how Ducter picks, the override in a task), and one place to add another AI (an agent to
 // sign in, or a pasted key) with what it would give. Coins at the tile size; the tray is on Devices.
-import { accountKey, FREE_TIERS, HARNESSES, isHarnessId, moreAccounts, type DeviceHarness, type DeviceView, type FreeBudget, type OutsideAgent, type StandingView } from "@ducter/protocol";
+import { accountKey, FREE_TIERS, HARNESSES, isHarnessId, moreAccounts, type DeviceHarness, type DeviceView, type FreeBudget, type OutsideAgent, type PeersSettings, type StandingView } from "@ducter/protocol";
 import { PARTNER_RESERVE } from "@ducter/protocol/src/loadout.ts";
 import { useState } from "preact/hooks";
 import { A } from "./app.ts";
@@ -567,6 +567,23 @@ function HandoffRows() {
   );
 }
 
+/** D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (peers.knowledgeAsks). */
+export function NightAsksRow() {
+  const s = A.settings;
+  if (!s) return null;
+  return (
+    <>
+      <Toggle
+        label={t("nightasks.row")}
+        help={t("nightasks.help")}
+        checked={!!s.peers?.knowledgeAsks}
+        onChange={(v) => (A.setSettings({ peers: { reach: "own", trusted: [], muted: [], ...s.peers, knowledgeAsks: v } satisfies PeersSettings }), say("nightasks", t(v ? "said.nightasks.on" : "said.nightasks.off")))}
+      />
+      <Said k="nightasks" />
+    </>
+  );
+}
+
 /** D300/D327: an outside agent's familiar name (the Mac's agentName: the thirds are its words). */
 const AGENT_NAMES: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex", pi: "pi" };
 const agentNameOf = (a: string) => AGENT_NAMES[a] ?? a;
@@ -834,6 +851,9 @@ export function MoreTier(p: { peers?: boolean }) {
             <TrustRows />
           </div>
         )}
+        {/* D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you: one switch, off by
+            default; questions only, never asks to act (the Mac's more-nightasks). */}
+        <NightAsksRow />
         {/* D332: the quiet way to 和你的其他 agent 通信, when someone has agents of their own and
             the tab isn't already in the rail (as the Mac's moreGroup checks its tabs). */}
         {p.peers !== false && (

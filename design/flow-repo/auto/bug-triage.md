@@ -1,5 +1,6 @@
 ---
 auto: 1
+spec: neo-corp.co/auto/1
 title: Bug triage
 task: each-wake
 runs-on: wey-gu

@@ -52,6 +52,8 @@ export const SETTING_TALK: Record<string, TalkEntry> = {
   memtalk: { how: "settings", why: "connect" }, // D822: what leaves for Mem is the person's own switch
   // Agent 通信 / Agent messaging
   peers: { how: "set" },
+  // D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (on: a card the person taps).
+  nightasks: { how: "set" },
   peerrules: { how: "verb", verb: "peer_rule" },
   // 通知 / Notifications
   notify: { how: "set" },

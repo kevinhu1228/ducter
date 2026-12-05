@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { KEEP_SPEC_FIELD_WORDS, diffKeepSpec, homeSlug, keeperOf, parseKeepSpec, patchSpecText, renderKeepSpec, specPath, specRepo, type KeepSpec, type KeepSpecAt } from "../src/keep-spec.ts";
+import { KEEP_SPEC_FIELD_WORDS, diffKeepSpec, homeSlug, keeperOf, ownerOf, parseKeepSpec, patchSpecText, renderKeepSpec, specPath, specRepo, type KeepSpec, type KeepSpecAt } from "../src/keep-spec.ts";
 
 const flow = (name: string) => readFileSync(join(import.meta.dir, "..", "..", "..", "design", "flow-repo", "auto", name), "utf8");
 const FLOW = ["bug-triage.md", "main-ci-watch.md", "pr-babysitter.md", "support-drafts.md", "weekly-papers.md"] as const;
@@ -283,7 +283,13 @@ describe("the schedule: one orthogonal model (the fourth and fifth cold reads)",
       expect(r.spec.at).toMatchObject({ every: "minutes", minutes: 30 });
     }
     const bad = drafts.replace("task: one", "task: one\nmax-per-day: 6");
-    expect(refused(bad)).toMatchObject({ error: expect.stringContaining("each-item only"), line: 5 });
+    expect(refused(bad)).toMatchObject({ error: expect.stringContaining("each-item only"), line: 6 });
+  });
+
+  test("research/279's experiment: the spec: line is carried as text, never fetched, and rendered back in place", () => {
+    const r = parseKeepSpec(flow("bug-triage.md"));
+    expect(r.ok && r.spec.spec).toBe("neo-corp.co/auto/1");
+    expect(refused(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu\naddress: b\nspec: x")).error).toContain("spec isn't a field");
   });
 
   test("wakes: every 2h on weekdays 09:00-19:00, and a moved window's class", () => {
@@ -380,12 +386,56 @@ describe("what a new file changes, ranges and shape", () => {
   });
 
   test("KEEP_SPEC_FIELD_WORDS covers every field id in both languages", () => {
-    const fields = ["ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs", "said"];
+    const fields = ["ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs", "said", "owner", "policy"];
     for (const f of fields) {
       expect(KEEP_SPEC_FIELD_WORDS.en[f as keyof typeof KEEP_SPEC_FIELD_WORDS.en]).toBeTruthy();
       expect(KEEP_SPEC_FIELD_WORDS.zh[f as keyof typeof KEEP_SPEC_FIELD_WORDS.zh]).toBeTruthy();
     }
     expect(KEEP_SPEC_FIELD_WORDS.en["a-day"]).toBe("max-per-day");
     expect(KEEP_SPEC_FIELD_WORDS.zh["speaks"]).toBe("tells-you（什么时候告诉你）");
+  });
+});
+describe("D846: owner, policy, records, backup", () => {
+  const neo = (extra: string, runsOn = "runs-on: mia\n") => `---\nauto: 1\nspec: neo-corp.co/auto/1\ntitle: Expenses\ntask: each-item\n${runsOn}inbox: expenses\n${extra}---\n\nOnly mia's yes makes this do more.\n\nCheck each claim.\n`;
+
+  test("the four fields read, render back in place, and the example Autos carry them", () => {
+    const r = parseKeepSpec(neo("owner: mia\npolicy: [policy/expense-policy.md, mem:artifact/floor-1]\nrecords: 财务/报销记录\nbackup: tao\n"));
+    expect(r.ok && r.spec).toMatchObject({ spec: "neo-corp.co/auto/1", owner: "mia", policy: ["policy/expense-policy.md", "mem:artifact/floor-1"], records: "财务/报销记录", backup: "tao" });
+    if (r.ok) expect(parseKeepSpec(renderKeepSpec(r.spec))).toMatchObject({ ok: true, spec: r.spec });
+    for (const n of ["expense-approver.md", "staging-access.md", "release.md", "edit-desk.md", "shoot-desk.md", "writer-scripts.md", "expense-checker.md"]) {
+      const f = parseKeepSpec(flow(n));
+      expect({ n, ok: f.ok }).toEqual({ n, ok: true });
+      if (f.ok) expect(f.spec.owner && f.spec.policy?.length).toBeTruthy();
+    }
+  });
+
+  test("owner without runs-on reads; an older file's owner is runs-on's person", () => {
+    const r = parseKeepSpec(neo("owner: mia\n", ""));
+    expect(r.ok && r.spec.owner).toBe("mia");
+    expect(ownerOf({ keeper: "wey-gu" })).toBe("wey-gu");
+    expect(ownerOf({ keeper: "wey-gu/night" })).toBe("wey-gu");
+    expect(ownerOf({ keeper: "ai-now:wey-gu/agent" })).toBe("wey-gu");
+    expect(ownerOf({ owner: "mia", keeper: "wey-gu" })).toBe("mia");
+    const old = parseKeepSpec(flow("bug-triage.md"));
+    expect(old.ok && ownerOf(old.spec)).toBe("wey-gu");
+    expect(refused(neo("", "")).error).toContain("runs-on");
+  });
+
+  test("a rule is never a policy entry; a backup is someone else; allows is not a field", () => {
+    expect(refused(neo("owner: mia\npolicy: [approve up to 500]\n")).error).toContain("policy names documents");
+    expect(refused(neo("owner: mia\nbackup: mia\n")).error).toContain("someone other than the owner");
+    expect(refused(neo("owner: mia\nallows:\n  - approve expense claims up to ¥500, in [travel]\n")).error).toContain("allows isn't a field");
+  });
+
+  test("a change: the owner can't move by file; a document added does more, one dropped does less", () => {
+    const at = (extra: string) => {
+      const r = parseKeepSpec(neo(extra));
+      if (!r.ok) throw new Error(r.error);
+      return r.spec;
+    };
+    const base = at("owner: mia\npolicy: [policy/a.md]\n");
+    expect(diffKeepSpec(base, at("owner: kai\npolicy: [policy/a.md]\n")).fields).toContainEqual({ field: "owner", move: "cant" });
+    expect(diffKeepSpec(base, at("owner: mia\npolicy: [policy/a.md, policy/b.md]\n")).fields).toContainEqual({ field: "policy", move: "widens" });
+    expect(diffKeepSpec(base, at("owner: mia\n")).fields).toContainEqual({ field: "policy", move: "narrows" });
   });
 });

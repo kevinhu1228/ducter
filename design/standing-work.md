@@ -1,5 +1,8 @@
 # Auto (was 看守中 / Looking after): one object for work Ducter keeps on for the person
 
+> **D846 (2026-12-05):** the layer above this one (people, their agents, the team's rules and records in Mem, and who may say yes) is [`neo-corp.md`](neo-corp.md). It adds `owner`, `policy`, `records`, `backup` and `## Examples` to the file and amends D61 only behind `autos.standingYes`.
+
+
 > **D831 (2026-12-04, designed, not built): the object is called Auto, in zh and en, and a team
 > keeps each Auto's rules in one repository, changed from Ducter or from git. The name, the two-way
 > mechanics, the CLI (`ducter auto plan | apply | pull | export`) and the team's method are in
