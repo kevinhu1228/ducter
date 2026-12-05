@@ -59,7 +59,7 @@ test("the preview never breaks a clause's last word", async () => {
   const { keepClauses } = await import("../src/format.ts");
   const s = "早上好。值得说的三条，第一条：ducter.ai 的域名后天到期，还没续费。";
   const kept = keepClauses(s);
-  // D-PENDING-S7: the name keeps its particle (a no-break space).
+  // D855: the name keeps its particle (a no-break space).
   expect(kept).toContain("ducter.ai\u00a0的");
   expect(kept.replaceAll("⁠", "").replaceAll("\u200b", "").replaceAll("\u00a0", " ")).toBe(s);
   expect(kept).toContain("到⁠期⁠，");

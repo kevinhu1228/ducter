@@ -360,7 +360,7 @@ func keepClauses(s string) string {
 	return out
 }
 
-// keepLatinHan (D-PENDING-S7) keeps a Latin word with the Chinese that follows it (「Obsidian 里」,
+// keepLatinHan (D855) keeps a Latin word with the Chinese that follows it (「Obsidian 里」,
 // 「ducter.ai 的」): the one space between them becomes a no-break space, so a line ends at its clause's
 // punctuation rather than on a bare name whose particle starts the next line. As the web's keepClauses.
 func keepLatinHan(s string) string {

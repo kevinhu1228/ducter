@@ -179,11 +179,11 @@ export function keepClauses(s: string): string {
   }
   // Latin: the last two words together (a no-break space), never one word alone on the last line.
   if (rs.length > 1 && !han(rs[rs.length - 1]) && !han(rs[rs.length - 2])) out = out.replace(/ (\S+)$/, "\u00a0$1");
-  // D-PENDING-S7: a Latin word keeps the Chinese that follows it (「Obsidian 里」, 「ducter.ai 的」,
+  // D855: a Latin word keeps the Chinese that follows it (「Obsidian 里」, 「ducter.ai 的」,
   // 「Server 上」): the space between them never breaks, so a line ends at its clause's punctuation, not
   // on a bare name with its particle on the next line (「GitHub、Obsidian / 里的待办」 at 390).
   out = out.replace(/(?<=[A-Za-z0-9.)\]’'"%+])[ ](?=\p{Script=Han})/gu, "\u00a0");
-  // D-PENDING-S7: a short quoted phrase (「今天有什么安排」, at most ten characters) is said whole: its
+  // D855: a short quoted phrase (「今天有什么安排」, at most ten characters) is said whole: its
   // word breaks are kept shut, so a line breaks before the quote, never inside it (Accounts at 390).
   out = out.replace(/「[^」]{1,24}」/g, (q) => ([...q.replace(/[\u200b\u2060]/g, "")].length <= 12 ? q.replace(/\u200b/g, "\u2060") : q));
   return out;

@@ -1,4 +1,4 @@
-// D-PENDING-S7: Settings pass 7. The rail lights no tab for a pane it doesn't list; a Latin name keeps
+// D855: Settings pass 7. The rail lights no tab for a pane it doesn't list; a Latin name keeps
 // the Chinese after it; Calendar's first line asks with a control word, not 试试.
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";

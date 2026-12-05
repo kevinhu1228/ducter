@@ -2570,7 +2570,7 @@ first home, Find with hits and with none; the Mac's `TestD475Shots` and `TestSet
 Left, noted (all four closed by the seventh pass, below): the two pills on a phone, 再看一遍欢迎's
 place, the To-do sources line at 390 and Notifications' preview caption.
 
-## The seventh pass (settings-pass7, D-PENDING-S7, 2026-12-05)
+## The seventh pass (settings-pass7, D855, 2026-12-05)
 
 D851's four leftovers, then the panes the last passes walked least (Agent messaging, Accounts, This
 computer), with Overview and Notifications again: the web at 320, 390, 1000 and 1400 and the Mac at

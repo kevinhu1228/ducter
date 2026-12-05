@@ -9,7 +9,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D-PENDING-S7: 再看一遍欢迎 / Watch the welcome again is found in About's Help, beside the docs, and
+// D855: 再看一遍欢迎 / Watch the welcome again is found in About's Help, beside the docs, and
 // Look and sound's Sound group no longer says it (its row's own button plays the sound: 试听 / Play).
 func TestWelcomeAgainLivesInAbout(t *testing.T) {
 	for _, lg := range []i18n.Lang{i18n.ZH, i18n.EN} {

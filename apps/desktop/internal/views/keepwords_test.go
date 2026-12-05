@@ -41,7 +41,7 @@ func TestKeepWords(t *testing.T) {
 func TestKeepClauses(t *testing.T) {
 	s := "早上好。值得说的三条，第一条：ducter.ai 的域名后天到期，还没续费。"
 	got := keepClauses(s)
-	// D-PENDING-S7: the name keeps its particle (「ducter.ai 的」), the space a no-break one.
+	// D855: the name keeps its particle (「ducter.ai 的」), the space a no-break one.
 	if !strings.Contains(got, "ducter.ai\u00a0的") {
 		t.Fatalf("name and particle apart in %q", got)
 	}

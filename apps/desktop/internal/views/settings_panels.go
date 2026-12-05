@@ -650,7 +650,7 @@ func (a *App) aboutPanel(c *ui.Context) {
 		if a.linkRow(c, "docs", a.L.T("settings.about.docs"), "", true) {
 			a.openLink(DocsURL)
 		}
-		// D-PENDING-S7: the welcome is the product's own first moment, so it is found with the docs,
+		// D855: the welcome is the product's own first moment, so it is found with the docs,
 		// not under 声音 (whose row only plays the sound, 试听).
 		if a.linkRow(c, "replay", a.L.T("settings.about.title_replay"), "", false) {
 			a.stopPreview()

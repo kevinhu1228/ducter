@@ -228,7 +228,7 @@ if (!browser) {
     for (const f of got.footEdge) expect(Math.abs(f.text - f.edge)).toBeLessThanOrEqual(0.6);
   });
 
-  // D-PENDING-S7: one rule for a row's pill on a phone: it stands on its title's line, at the row's
+  // D855: one rule for a row's pill on a phone: it stands on its title's line, at the row's
   // right edge, and the note runs under both at the row's whole width, the wide pill and the short alike.
   test("a phone row's pill stands on its title's line and the note runs under both", () => {
     const got = render(phone, "500,900");

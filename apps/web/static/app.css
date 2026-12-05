@@ -20697,7 +20697,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 .pv-head small { flex: none; font-size: var(--xs); color: var(--ink-muted); }
 .pv-ask { font-size: var(--md); line-height: 1.45; }
 .pv-wait { font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
-/* D-PENDING-S7: the caption stands further from the notes than they stand from each other. */
+/* D855: the caption stands further from the notes than they stand from each other. */
 .pv-under { margin: var(--s2) 0 0; text-align: center; font-size: var(--sm); font-weight: 600; line-height: 1.5; color: var(--ink-soft); animation: said-in var(--t-across) var(--ease-push); }
 .look-pv .pv-talk { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .pv-you { align-self: flex-end; max-width: 84%; padding: 10px 14px; border-radius: var(--bubble); background: var(--user-bubble); color: var(--on-user-bubble); font-size: var(--md); line-height: 1.5; }
@@ -23601,7 +23601,7 @@ html[data-text-size="large"] .brand-mark > svg {
 @media (max-width: 599px) {
   .pro-row .pro-seg { display: none; }
   .pro-row .pro-pick { display: flex; justify-content: flex-end; }
-  /* D-PENDING-S7: one rule for a row's pill on a phone. The pill stands on its title's line and the
+  /* D855: one rule for a row's pill on a phone. The pill stands on its title's line and the
      note runs under both at the row's whole width, so 发现了就说's wider pill never drops under its
      words while 够用多久's stays beside them (D618's 12rem floor measured each pill against its own
      note). The pill's 33 is pulled into the title's line, its tap area kept. */
