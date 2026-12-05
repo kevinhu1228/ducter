@@ -267,13 +267,14 @@ behind a setting wherever it changes who may act. Checked by unit tests and the 
   second receipt reading, cloud-side expiry; the verify-only flow with a bill sink that has no pay path.
   Nobody writes `allows:` lines; SPEC.md §11 and `design/flow-repo/auto/` use the new fields.
 - Examples behind **`autos.examples`, off**: `keep_example`, the replay before a change, the own-words
-  check, the situation from the round line, the second offer.
+  check, the situation from the round line, the second offer; the replay picks by relevance (examples a
+  removed line touches always, one cheap picker call past 8, then word overlap; research/277 round 3).
 - The keep-an-auto skill, the cold-read harness and the suites in `design/flow-repo/neo-corp/` and
   `packages/partner/eval/`.
 
 Not yet, honestly: the engine is not wired to a home's inbound routes (only tests and harnesses call it);
 the organization's floor is a document but is not compiled; "who to reach" resolved from Mem and the
-third home exist only in the harness and fixtures; examples are read when an Auto starts; the engine's
+third home exist only in the harness and fixtures; `autos.examples` is read when the home starts (turning it on takes a restart); the engine's
 words are still inline zh/en branches (`lang-guard.allow.json`), owed as tables before the setting is on.
 
 **Phase 2:** records in a real Mem folder (once Cloud folders are on); the owner's own Auto on hel for a
