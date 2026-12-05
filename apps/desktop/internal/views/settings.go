@@ -334,7 +334,7 @@ func (a *App) settingsView(c *ui.Context) {
 	}, nil)
 	w, _ := c.Size()
 	ui.Row(c.Key("settings-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		// D-PENDING-S6: while Find a setting's rows stand in the pane, no tab is lit (概览 isn't shown).
+		// D851: while Find a setting's rows stand in the pane, no tab is lit (概览 isn't shown).
 		lit := tab
 		if a.sf.showing && strings.TrimSpace(a.sf.q) != "" {
 			lit = ""
@@ -412,7 +412,7 @@ func (a *App) settingsRail(c *ui.Context, shown string) {
 		// The tabs scroll when the window is shorter than all of them (14 tabs need about 860 pt);
 		// the find field above and the version below stay where they are.
 		sc := ui.Scroll(c.Key("rail-tabs-scroll")).TrackScroll(&a.railScroll).Grow(1).Basis(0).MinHeight(0)
-		// D-PENDING-S6: in a short window the tabs ran cut under the version with no edge; they
+		// D851: in a short window the tabs ran cut under the version with no edge; they
 		// fade where more of them is out of view, top or bottom, as a wide table's sides do.
 		railFade(sc, &a.railScroll)
 		sc.Children(func() {

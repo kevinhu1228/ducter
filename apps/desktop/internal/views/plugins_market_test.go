@@ -155,7 +155,7 @@ func TestPluginsMarketShelves(t *testing.T) {
 	app, _ := iaApp(t, i18n.ZH)
 	app.S.Themes, app.S.Imports = marketFrames(t, "market")
 	tt := renderPlugins(t, app, 1000, 900, false)
-	for _, want := range []string{"外观", "导入", "Pebble", "正在用", "插件仓库", "以后还能装页面和连接。", "暖色，默认"} {
+	for _, want := range []string{"外观", "导入", "Pebble", "正在用", "插件仓库", "暖色，默认"} {
 		if _, ok := tt.Find(want); !ok {
 			t.Fatalf("Plugins does not show %q", want)
 		}

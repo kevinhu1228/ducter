@@ -37,7 +37,7 @@ function cantHow(dv: DeviceView): "app" | "manual" | "" {
 }
 
 /** The computers that can't be updated from here, one entry per distinct line to run (Batch C: one block).
- *  D-PENDING-S6: `why` is the key that says, once for all of them, why they can't be updated from here,
+ *  D851: `why` is the key that says, once for all of them, why they can't be updated from here,
  *  when the reason is the same for every one (devup.how.{app,manual}.{one,many}); the block says it in
  *  place of 在…上各运行一次, so the why is never dropped and never said per computer. */
 export function installerLines(devices: DeviceView[]): { line: string; names: string[]; why: string }[] {

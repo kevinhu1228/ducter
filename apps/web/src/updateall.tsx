@@ -249,7 +249,7 @@ export function UpdateAllCard() {
         {/* Settings pass 3: the one 更新 comes after what it updates and in which order (it stood
             above them: a button before its object), and before what it can't reach, which is the
             person's own step. As the Mac's About hero. */}
-        {/* D-PENDING-S6: what the page does at the end of this 更新 is said with it, before the line
+        {/* D851: what the page does at the end of this 更新 is said with it, before the line
             to run elsewhere (after that line it read as what running the line does). */}
         {foot && <div class="ua-note quiet">{foot}</div>}
         <div class="ua-act go">

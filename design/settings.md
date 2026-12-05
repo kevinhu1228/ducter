@@ -2532,7 +2532,7 @@ Left, noted: the partner list's row for a partner whose agent isn't signed in re
 还没登录** (the hero and the thinks card already say so); the details form's **怎么做到的 ›** sits between
 the group's note and its card on a phone; the hero repeats the thinks card's model.
 
-## The sixth pass (settings-pass6, D-PENDING-S6, 2026-12-05)
+## The sixth pass (settings-pass6, D851, 2026-12-05)
 
 Overview, Memory, Notifications, Chat apps, Look and sound / This computer (with Voice), Where it runs,
 Your devices, Plugins, About and Find a setting, every state a person meets, walked on the web at 390 and
@@ -2563,9 +2563,12 @@ first home, Find with hits and with none; the Mac's `TestD475Shots` and `TestSet
   the other rows and the foot keep the words column, as on the Mac.
 - **Overview's 待你处理 stands on its first need's line** (Mac): it is centred on the need's button height,
   as the need's words are.
+- **Plugins promises nothing it can't install:** **以后还能装页面和连接。 / Pages and connectors come later.**
+  is gone from the pane on both clients (pages and connectors are reserved kinds a manifest is refused
+  for, `RESERVED_KINDS`); the docs keep their own "come later".
 
 Left, noted: on a phone 发现了就说's pill drops under its words while 够用多久's stays beside (D618's
 12rem rule; the pill is wider); Look and sound keeps 再看一遍欢迎 under 声音 (the welcome is the opening and
-its sound); Plugins' **以后还能装页面和连接。** still promises what isn't built; the Overview list's
+its sound); the Overview list's
 To-do sources line breaks after **GitHub、Obsidian** at 390; Notifications' preview caption sits close
 under the second bubble.

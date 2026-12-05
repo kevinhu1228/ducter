@@ -51,12 +51,12 @@ test("the pane: the looks as cards, the importers as rows in one card, no filter
   expect(m).not.toContain("<Seg");
   const looks = m.indexOf('{t("plugins.shelf.looks")}</h3>');
   const importers = m.indexOf('{t("plugins.shelf.importers")}</h3>');
-  const later = m.indexOf('t("plugins.coming.note")');
   const repos = m.indexOf("{im && <Repositories />}");
   expect(looks).toBeGreaterThan(0);
   expect(importers).toBeGreaterThan(looks);
-  expect(later).toBeGreaterThan(importers);
-  expect(repos).toBeGreaterThan(later);
+  expect(repos).toBeGreaterThan(importers);
+  // D851: no line promising kinds that can't be installed yet (ui and connector are reserved).
+  expect(m).not.toContain("plugins.coming.note");
   // Pebble is always the first look.
   expect(m).toContain('const lookCards = [<PebbleCard key="pebble" />, ');
   // Importers are shared rows (GRow) in one card, never art tiles.

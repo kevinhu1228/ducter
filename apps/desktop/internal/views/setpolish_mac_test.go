@@ -227,7 +227,7 @@ func TestMemoryAboutNoteInOneVoice(t *testing.T) {
 
 // Batch C: the computers that can't be updated from here share one installer block under the
 // versions group (never one per row), and the line block is a dark surface in dark mode, not the
-// ink inverted to cream. D690: the why and the one line to run are said (D-PENDING-S6: once for
+// ink inverted to cream. D690: the why and the one line to run are said (D851: once for
 // computers behind for the same reason).
 func TestAboutOneInstallerBlockAndDarkCode(t *testing.T) {
 	at := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
@@ -252,7 +252,7 @@ func TestAboutOneInstallerBlockAndDarkCode(t *testing.T) {
 		if blocks != 1 {
 			t.Errorf("%s: %d installer blocks, want one: %q", lg, blocks, tt.Texts())
 		}
-		// D-PENDING-S6: two Macs behind for the same reason say why once, in the block; no row repeats it.
+		// D851: two Macs behind for the same reason say why once, in the block; no row repeats it.
 		note := app.L.T("devup.how.app.many", andList(app.L, []string{"MacBook Pro M3", "MacBook Air"}))
 		if !hasText(tt, note) {
 			t.Errorf("%s: no one-block why %q in %q", lg, note, tt.Texts())

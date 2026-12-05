@@ -65,7 +65,7 @@ type pendingMsg struct {
 type App struct {
 	// railSeen is the Settings tab last brought into the rail's view (settings.go railTab).
 	railSeen string
-	// railScroll is where the Settings rail's tabs are scrolled (D-PENDING-S6: their edges fade
+	// railScroll is where the Settings rail's tabs are scrolled (D851: their edges fade
 	// where more tabs are out of view, so a tab never runs cut under the version).
 	railScroll ui.ScrollState
 	// figs, when set (tests), collects every figure a frame draws and whom

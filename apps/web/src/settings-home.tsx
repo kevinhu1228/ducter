@@ -171,7 +171,7 @@ export function paneSay(page: SettingsPage): string {
       return watched ? t("say.accounts", watched) : t("say.accounts.ask", total);
     }
     case "devices":
-      // The web is always a window on the home. D-PENDING-S6: "always on" only when it is (a server,
+      // The web is always a window on the home. D851: "always on" only when it is (a server,
       // or a computer that says so); a laptop home sleeps, and the sentence never claims otherwise.
       return homeName() ? t(homeAlwaysOn() ? "say.run.remote" : "say.run.remote.plain", homeName()) : "";
     case "memory": {
@@ -264,7 +264,7 @@ export function homeLead(needs: SetNeed[]): string {
   return t("home.lead.ok");
 }
 
-/** The home is known to stay on: a server, or a computer that says it is always on (D-PENDING-S6:
+/** The home is known to stay on: a server, or a computer that says it is always on (D851:
  *  never claimed for a home whose kind isn't known yet). */
 function homeAlwaysOn(): boolean {
   const h = A.devices?.find((d) => d.home);

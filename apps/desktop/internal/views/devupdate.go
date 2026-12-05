@@ -684,7 +684,7 @@ func (a *App) updateSection(c *ui.Context) {
 	a.group(c, "versions", a.L.T("settings.versions.title"), "", func() {
 		home := homeDevice(shown)
 		lines := a.installerLines(shown)
-		// D-PENDING-S6: the computers behind for the same reason say it once, in their block, with
+		// D851: the computers behind for the same reason say it once, in their block, with
 		// the line to run: each row keeps only 有新版本 (the why under every row was the same slab
 		// twice, and the block's 在…上各运行一次 a third time).
 		whyOnce := map[string]bool{}

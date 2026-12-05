@@ -174,7 +174,7 @@ func (a *App) paneSay(tab, lede string) string {
 		return a.L.T("say.accounts", watched)
 	case TabRun:
 		if home := a.homeElsewhere(); home != "" {
-			// D-PENDING-S6: "always on" only when it is; a laptop home elsewhere sleeps.
+			// D851: "always on" only when it is; a laptop home elsewhere sleeps.
 			if a.homeAlwaysOn() {
 				return a.L.T("say.run.remote", home)
 			}
@@ -559,7 +559,7 @@ func (a *App) homePanel(c *ui.Context) {
 			ui.Column(c.Key("lines")).Gap(t.S2 + 2).Children(func() {
 				if len(needs) > 0 {
 					ui.Row(c.Key("needs")).Gap(t.S3).AlignItems(ui.Start).Children(func() {
-						// D-PENDING-S6: the label stands on the first need's line: that line is centred on its
+						// D851: the label stands on the first need's line: that line is centred on its
 						// button (ControlSM tall), so the label is too (it sat 7pt above the words).
 						first := needs[0]
 						asked := first.dv != nil && a.devState().card.memAsk == "need:"+first.dv.ID+":"+first.h.Harness
@@ -646,7 +646,7 @@ func (a *App) homeLives() string {
 }
 
 // homeAlwaysOn: the home is known to stay on (a server, or a computer that says it is always on).
-// D-PENDING-S6: never claimed for a laptop home, nor one whose kind isn't known yet.
+// D851: never claimed for a laptop home, nor one whose kind isn't known yet.
 func (a *App) homeAlwaysOn() bool {
 	h := a.homeDevice()
 	return h != nil && (h.AlwaysOn || h.Kind == "server")
