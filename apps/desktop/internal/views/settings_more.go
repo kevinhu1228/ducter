@@ -92,6 +92,28 @@ func (a *App) handoffRows(c *ui.Context, st *protocol.Settings) {
 	a.saidLine(c, "handoff")
 }
 
+// nightAsksRow is 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for
+// you (D846, peers.knowledgeAsks): the person's tasks may ask teammates'
+// partners questions at night without a tap; asking them to act still waits.
+func (a *App) nightAsksRow(c *ui.Context, st *protocol.Settings) {
+	on := st.Peers != nil && st.Peers.KnowledgeAsks != nil && *st.Peers.KnowledgeAsks
+	if v, ch := a.toggleRow(c, "more-nightasks", a.L.T("nightasks.row"), a.L.T("nightasks.help"), on); ch {
+		next := protocol.Peers{Reach: "own"}
+		if st.Peers != nil {
+			next = *st.Peers
+		}
+		next.KnowledgeAsks = &v
+		st.Peers = &next
+		a.SetSettings(protocol.SettingsPatch{Peers: &next})
+		if v {
+			a.say("nightasks", a.L.T("said.nightasks.on"))
+		} else {
+			a.say("nightasks", a.L.T("said.nightasks.off"))
+		}
+	}
+	a.saidLine(c, "nightasks")
+}
+
 // recordsRows is 你的 AI agent 留下的记录 / What your AI agents keep (Batch B,
 // inside 更多's own OpenRow): the first words' looking (别再看了's switch, D298)
 // and, for each agent Past tasks doesn't show (D299), 再显示 / Show again.

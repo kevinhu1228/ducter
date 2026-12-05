@@ -249,20 +249,32 @@ run the same.
 
 ## 12. Ducter: the build, in phases
 
-**Phase 1 (today, 2026-12-05): what the experiments built goes into the product, behind its setting
-where it changes who may act.**
-- The teammate-woken turn's guard (read, reply, ask only; an answer after a read; no secret card) and
-  Space-scoped search: always on (they only narrow).
-- `agent_message` with `asks: knowledge | note | act`; the morning note; the night knowledge-asks
-  setting, off by default.
-- The keep-spec parser accepting `spec`, `owner`, `policy`, `records`, `backup` and `## Examples`;
-  `owner` falls back to `runs-on`'s person for old files.
-- The standing-yes engine (compiled checks keyed by document version, the eight gates, the read-back,
-  the fakes' bill sink with no path to pay) behind **`autos.standingYes`, off by default**: on, it
-  amends D61 for in-policy requests from Space members only.
-- Examples: `keep_example`, the replay before a change, behind its flag until round 2's numbers hold.
-- The keep-an-auto skill and the four suites under `design/flow-repo/neo-corp/` and
+**Phase 1 (built 2026-12-05, branch `feat/neo-corp-p1`): what the experiments built, in the product,
+behind a setting wherever it changes who may act. Checked by unit tests and the partner eval; never live.**
+- Always on (they only narrow): the teammate-woken turn's guard (read, reply, ask only; `read_first`
+  before an answer; no secret card) and Space-scoped `memory_search`.
+- `agent_message` / `bridge_reply` carry `asks: knowledge | note | act`, labelled by the receiving model;
+  the hub still refuses an act in a teammate-woken turn (the act-word block is gone). Night knowledge
+  asks and their morning note sit behind **`peers.knowledgeAsks`, off**: the one visible change, a row in
+  Settings › Partner, **夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you**, web and
+  Mac, also set by talk (`nightasks`, turning it on is a floor card).
+- The keep-spec parser reads `spec`, `owner`, `policy`, `records`, `backup` and `## Examples`; an old file's
+  owner is `runs-on`'s person; changing `owner` is refused, adding a policy widens, dropping one narrows.
+- Standing yes behind **`autos.standingYes`, off**: documents (a repository file or a keeper's words saved
+  as a local document) compiled by version (`rule-docs.ts`), read back to their owner, in force only once
+  confirmed; the eight gates; gate 6 asks the backup, or in a one-person home the person's morning digest
+  (§2.1); limits by talking, the reply's language and number check, widening attempts in the digest, the
+  second receipt reading, cloud-side expiry; the verify-only flow with a bill sink that has no pay path.
+  Nobody writes `allows:` lines; SPEC.md §11 and `design/flow-repo/auto/` use the new fields.
+- Examples behind **`autos.examples`, off**: `keep_example`, the replay before a change, the own-words
+  check, the situation from the round line, the second offer.
+- The keep-an-auto skill, the cold-read harness and the suites in `design/flow-repo/neo-corp/` and
   `packages/partner/eval/`.
+
+Not yet, honestly: the engine is not wired to a home's inbound routes (only tests and harnesses call it);
+the organization's floor is a document but is not compiled; "who to reach" resolved from Mem and the
+third home exist only in the harness and fixtures; examples are read when an Auto starts; the engine's
+words are still inline zh/en branches (`lang-guard.allow.json`), owed as tables before the setting is on.
 
 **Phase 2:** records in a real Mem folder (once Cloud folders are on); the owner's own Auto on hel for a
 week with `autos.standingYes` on; Mem's release as an Auto; the ask card's 以后这类都照这样办.

@@ -3,7 +3,7 @@
 // only where there is a choice, the reassurance only then), who does the tasks (one row per signed-in
 // AI agent, how Ducter picks, the override in a task), and one place to add another AI (an agent to
 // sign in, or a pasted key) with what it would give. Coins at the tile size; the tray is on Devices.
-import { accountKey, FREE_TIERS, HARNESSES, isHarnessId, moreAccounts, type DeviceHarness, type DeviceView, type FreeBudget, type OutsideAgent, type StandingView } from "@ducter/protocol";
+import { accountKey, FREE_TIERS, HARNESSES, isHarnessId, moreAccounts, type DeviceHarness, type DeviceView, type FreeBudget, type OutsideAgent, type PeersSettings, type StandingView } from "@ducter/protocol";
 import { PARTNER_RESERVE } from "@ducter/protocol/src/loadout.ts";
 import { useState } from "preact/hooks";
 import { A } from "./app.ts";

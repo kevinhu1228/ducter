@@ -70,6 +70,10 @@ var setIndex = []setEntry{
 	{id: "talk", tab: TabPartner, key: "settings.talk.row", near: "partner.talk.title"},
 	{id: "records", tab: TabPartner, key: "records.look", near: "records.title"},
 	{id: "trust", tab: TabPartner, key: "partner.trust.title"},
+	{id: "nightasks", tab: TabPartner, key: "nightasks.row", near: "partner.more", value: sfSet(func(a *App) string {
+		p := a.S.Settings.Peers
+		return sfOnOff(a, p != nil && p.KnowledgeAsks != nil && *p.KnowledgeAsks)
+	})},
 	{id: "partners", tab: TabPartner, key: "partners.add", alt: []string{"partners.title"}},
 	// 记忆 / Memory
 	{id: "memory", tab: TabMemory, key: "partner.memory.switch", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.Memory) })},

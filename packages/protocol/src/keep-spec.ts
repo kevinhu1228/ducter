@@ -136,6 +136,7 @@ export const KEEP_EXAMPLE_LINE_MAX = 300;
 const EXAMPLES_HEAD = /^##\s+(examples|例子)\s*$/i;
 const WANT_LINE = /^\s+(want|想要)\s*[:：]\s*(.*)$/i;
 const CJK = /[㐀-鿿]/;
+const EXAMPLES_WORDS = { zh: { head: "## 例子", want: "想要：" }, en: { head: "## Examples", want: "Want: " } } as const;
 
 /** What a home keeps of the file a Keep is bound to (`KeepBody.spec`). */
 export interface KeepSpecBinding {
@@ -264,9 +265,10 @@ export function splitExamples(body: string, first = 1): { said: string; examples
 /** Experiment (research/277): the examples as the file's last section, in the language of the words. */
 export function examplesSection(examples: KeepSpecExample[], said = ""): string[] {
   if (!examples.length) return [];
-  const zh = CJK.test(said) || examples.some((e) => CJK.test(e.situation + e.want));
-  const out = ["", zh ? "## 例子" : "## Examples", ""];
-  for (const e of examples) out.push(`- ${e.situation.trim()}`, `  ${zh ? "想要：" : "Want: "}${e.want.trim()}`);
+  // The section is written in the file's own language (the words or its examples hold Han), a fact of the file.
+  const w = EXAMPLES_WORDS[CJK.test(said) || examples.some((e) => CJK.test(e.situation + e.want)) ? "zh" : "en"];
+  const out = ["", w.head, ""];
+  for (const e of examples) out.push(`- ${e.situation.trim()}`, `  ${w.want}${e.want.trim()}`);
   return out;
 }
 
@@ -923,6 +925,8 @@ function oldFieldLines(s: KeepSpec, k: KeepSpecField): string[] {
     case "needs":
       return s.needs?.length ? [`needs: [${s.needs.map(show).join(", ")}]`] : [];
     case "said":
+    case "owner": // D846's fields exist only in the open format
+    case "policy":
       return [];
   }
 }
@@ -1099,11 +1103,15 @@ function newFieldLines(s: KeepSpec, f: KeepSpecField): string[] {
     case "ducter":
     case "said":
       return [];
+    case "owner":
+      return s.owner ? [`owner: ${show(s.owner)}`] : [];
+    case "policy":
+      return s.policy?.length ? [`policy: [${s.policy.map(show).join(", ")}]`] : [];
   }
 }
 
 /** The top-level key an open-format field is written under. */
-const NEW_KEY: Partial<Record<KeepSpecField, string>> = { title: "title", run: "task", keeper: "runs-on", address: "inbox", "a-day": "max-per-day", until: "until", speaks: "tells-you", limits: "never", needs: "accounts" };
+const NEW_KEY: Partial<Record<KeepSpecField, string>> = { title: "title", run: "task", keeper: "runs-on", address: "inbox", "a-day": "max-per-day", until: "until", speaks: "tells-you", limits: "never", needs: "accounts", owner: "owner", policy: "policy" };
 const OLD_KEY: Partial<Record<KeepSpecField, string>> = { title: "title", run: "run", keeper: "keeper", every: "every", at: "at", address: "address", "a-day": "a-day", until: "until", speaks: "speaks", limits: "limits", agent: "agent", where: "where", watches: "watches", needs: "needs" };
 
 /**

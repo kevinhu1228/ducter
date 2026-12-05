@@ -60,8 +60,12 @@ export interface Compiled {
 export const keyOf = (d: Pick<RuleDoc, "id" | "version">) => `${d.id}@${d.version}`;
 
 /** The read-back's head line (design/product-model.md, D846's row). */
+const READ_BACK_HEAD: Record<"zh" | "en", (title: string, version: string) => string> = {
+  zh: (title, version) => `我从「${title}」第 ${version} 版读出这些规矩，对吗？`,
+  en: (title, version) => `These are the rules I read from “${title}” version ${version}. Right?`,
+};
 export function readBackHead(doc: Pick<RuleDoc, "title" | "version">, lang: "zh" | "en"): string {
-  return lang === "zh" ? `我从「${doc.title}」第 ${doc.version} 版读出这些规矩，对吗？` : `These are the rules I read from “${doc.title}” version ${doc.version}. Right?`;
+  return READ_BACK_HEAD[lang](doc.title, doc.version);
 }
 
 export type CompileResult =

@@ -13,8 +13,6 @@
 // excludes, which of their own memories the requester's agent shares); code guards every number,
 // every comparison, and every route to a human (principle 21).
 
-import { standingYesOn } from "./standing-yes.ts";
-
 // ---------- The policy, compiled ----------
 
 export type Category = "hotel" | "taxi" | "rail" | "flight" | "meal_travel" | "meal_team" | "meal_overtime" | "meal_client" | "other";
@@ -204,7 +202,7 @@ const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_00
 
 /** D846: verifying by itself only with Settings' autos.standingYes on; off, every bill waits for a person. */
 export function openExpenseVerify(settings: { get(): { autos?: { standingYes?: boolean } } } | undefined): typeof verifyBill | undefined {
-  return standingYesOn(settings?.get()) ? verifyBill : undefined;
+  return settings?.get().autos?.standingYes === true ? verifyBill : undefined; // no import: the module reaches nothing (the test reads its imports)
 }
 
 export async function verifyBill(b: Bill, d: VerifyDeps): Promise<Decision> {

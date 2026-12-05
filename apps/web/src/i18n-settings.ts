@@ -71,7 +71,7 @@ export const settingsMore: { zh: Record<string, string>; en: Record<string, stri
     "said.handoff.on": "Got it: when a limit runs out, I'll hand the task to another AI agent right away.",
     "said.handoff.off": "Got it: when a limit runs out, I'll wait for it to come back and carry on.",
     // D846: one row in More, off by default.
-    "nightasks.row": "At night, ask colleagues' partners for you",
+    "nightasks.row": "At night, ask colleagues' partners for\u00a0you",
     "nightasks.help": "Questions only, never asks them to do anything. In the morning you see what it asked and learned.",
     "said.nightasks.on": "Got it: when something's stuck at night, I'll ask colleagues' partners and tell you in the morning.",
     "said.nightasks.off": "Got it: I won't ask colleagues' partners at night; it waits for you in the morning.",
