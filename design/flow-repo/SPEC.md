@@ -61,6 +61,24 @@ keeps going; a lower `max-per-day` limits what it starts next.
 | `accounts` | 用到的账号 | list of names, ≤ 12 | The sign-ins it may use, **by name only** ([accounts.md](accounts.md)). No `accounts` means no sign-ins; reading the public web needs none | a new name does more, a dropped one does less |
 | instructions | 要做的事 | text, ≤ 2000 | The person's words under the front matter | any change does more |
 
+**Examples (optional; an experiment, [research 277](../../research/277-exp-feedback-examples.md)).**
+The words may end with a section headed `## Examples` (or `## 例子`): what the person asked for when
+they corrected the Auto, each example two lines, the situation as a `- ` line and what they want in it
+as an indented `Want:` (`想要：`) line under it. Nothing else follows the section; at most 30 examples,
+each line at most 300 characters; a half example refuses the file, with its line. Examples are checks,
+never instructions: a round doesn't read them, and they don't count toward the 2000 characters. A
+runtime **may** replay them before a change to the other fields applies (asking, with effects off,
+whether the new file still does what each example wants) and say any it would break before it applies.
+Adding, editing or removing an example is neither more nor less. A reader that doesn't know the section
+reads it as part of the instructions, so a runtime that hasn't adopted it sees more words, never fewer.
+
+```markdown
+## Examples
+
+- CI fails once on a test that passed on the commit before
+  Want: rerun the job; don't change the code
+```
+
 **Instructions, not locks.** `never`, `until`, `tells-you` and the instructions steer the agent; only
 `accounts` and the runtime's own rules are locks. A runtime gives a task only the accounts its file
 names, and an account is only as narrow as its sign-in: `github` as a person's full `gh` login can do

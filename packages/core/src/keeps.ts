@@ -12,7 +12,8 @@
 //     the person did (pause, resume, stop). Whether a goal holds or a round is news is the model's
 //     to judge (principle 21); nothing here reads meaning from words.
 import type { AutoPending, KeepEditLine, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecField } from "@ducter/protocol";
-import { autoBranch, autoStem, keeperOf, shortSha, specUrl } from "@ducter/protocol";
+import { autoBranch, autoStem, keeperOf, KEEP_EXAMPLE_LINE_MAX, KEEP_EXAMPLES_MAX, renderKeepSpec, shortSha, specUrl, type KeepExample, type KeepExampleBreak } from "@ducter/protocol";
+import { KEEP_EXAMPLE_TOOL, notTheirWords, replayExamples, type ExampleJudge } from "./keep-examples.ts";
 import type { Bodies, HelperItem, KeepAction, KeepsApi, KeepMakeInput, KeepChange, KeepChanged, KeepBody, KeepCard, KeepEdit, KeepEnd, KeepAskRound, KeepEndLook, KeepField, KeepFrom, KeepItem, KeepPage, KeepProposal, KeepRound, KeepSheet, KeepWake, LangTag, LogEvent, OngoingItem, Place, RoutineTrigger, RoutineView, TaskCard, TaskLoopBody } from "@ducter/protocol";
 import { actingPersona } from "./acting.ts";
 import { standingOf } from "./keep-specs.ts";
@@ -153,10 +154,22 @@ export type Keeps = KeepsApi & {
   checkEnds(): Promise<void>;
   /** D533: the cheap model that reads edited words into the rules they change. */
   setRulesAsk(a: KeepRulesAsk | undefined): void;
+  /** Experiment (research/277): the cheap dry judge that replays a Keep's examples against a change. */
+  setExampleJudge(j: ExampleJudge | undefined): void;
+  /** Experiment (research/277): keep a correction as an example (the keeper's own words or acts only). */
+  example(id: string, e: { situation: string; want: string; from: KeepExample["from"] }, opt: { by: "you" | "partner"; personSaid?: boolean }): { ok: true; example: KeepExample; already?: true } | { ok: false; error: string };
+  /** Experiment (research/277): drop one (its Undo). */
+  unexample(id: string, exampleId: string): boolean;
+  /** Experiment (research/277): replay its examples against a change, applying nothing. */
+  replay(id: string, c: KeepChange): Promise<{ breaks: KeepExampleBreak[]; replayed: { n: number; capped: number } } | undefined>;
+  /** Experiment (research/277): the same for a new file (the plan), with the examples either file holds. */
+  replaySpec(id: string, want: KeepSpec, extra?: KeepSpec["examples"]): Promise<{ breaks: KeepExampleBreak[]; replayed: { n: number; capped: number } } | undefined>;
   /** D533: a Keep's rules as they are now, for its next round, once the person (or the partner) changed it. */
   rulesFor(of: { taskId: string } | { routineId: string }): string | undefined;
   /** The partner's view of its newest round (keep_list): its line to the person, else its report's first line. */
   lastRound(id: string): string | undefined;
+  /** Experiment (research/277): this partner's Autos with a round that ended within `withinMs`, newest first, with its line. */
+  recentRounds(persona: string | undefined, withinMs: number): { id: string; title: string; line: string; at: string }[];
   /** D540: the one-off ask kept for this task's next round, taken (it is gone once a round has it). */
   takeNext(taskId: string): string | undefined;
   /**
@@ -1929,7 +1942,7 @@ export function createKeeps(o: {
     return u;
   }
 
-  async function change(id: string, c0: KeepChange, opt: { by?: "you" | "partner" | "file"; undo?: boolean; commit?: string; personSaid?: boolean; /** D837: the work came from a teammate in a chat-app thread (keep_change hand from). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string } } = {}): Promise<KeepChanged> {
+  async function change(id: string, c0: KeepChange, opt: { by?: "you" | "partner" | "file"; undo?: boolean; commit?: string; personSaid?: boolean; keepAnyway?: boolean;/** D837: the work came from a teammate in a chat-app thread (keep_change hand from). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string } } = {}): Promise<KeepChanged> {
     const k = byId.get(id);
     if (!k) return { ok: false, error: "No Keep with that id; see keep_list." };
     const f = k.from;
@@ -1959,6 +1972,13 @@ export function createKeeps(o: {
     }
     const bad = guard(k, c0);
     if (bad) return { ok: false, error: bad };
+    // Experiment (research/277): a change by talk is replayed against the keeper's examples first;
+    // one it would break is said before anything applies, and keep_anyway applies it after their yes.
+    // (The page replays in propose(), before its Go; a file's change in its plan.)
+    if (opt.by === "partner" && !opt.keepAnyway) {
+      const r = await replay(id, c0);
+      if (r?.breaks.length) return { ok: false, error: "It would break what the keeper asked for before; nothing changed.", breaks: r.breaks, replayed: r.replayed };
+    }
     // D593: a standing instruction from now on joins the person's words, the one place every round reads first.
     const added = c0.also?.trim();
     const { also: _also, ...c1 } = c0;
@@ -2146,7 +2166,89 @@ export function createKeeps(o: {
     // A helper's held pull requests are read through the keeper home's GitHub sign-in (D483).
     const needs = k.spec?.needs ?? (f.kind === "helper" ? ["github"] : undefined);
     if (needs?.length) s.needs = [...needs];
+    // Experiment (research/277): its examples go with its file, two lines each.
+    if (k.examples?.length) s.examples = k.examples.map((e) => ({ situation: e.situation, want: e.want }));
     return { ok: true, spec: s };
+  }
+
+  // ---------- Experiment (research/277): feedback becomes examples ----------
+
+  let exampleJudge: ExampleJudge | undefined;
+  /** The rules a change would leave, as a file (the replay's "after"), from the spec as it runs now. */
+  function specAfter(s: KeepSpec, c: KeepChange): KeepSpec {
+    const out: KeepSpec = { ...s };
+    if (c.said !== undefined) out.said = c.said.trim();
+    if (c.also?.trim()) out.said = `${out.said.trim()}\n\n${c.also.trim()}`;
+    for (const f of ["until", "speaks", "limits"] as const) if (c[f] !== undefined) (c[f]!.trim() ? (out[f] = c[f]!.trim()) : delete out[f]);
+    if (c.everyMinutes !== undefined) out.every = c.everyMinutes;
+    if (c.cap !== undefined) out.aDay = c.cap;
+    if (c.at) out.at = { ...(s.at ?? {}), ...(c.at as unknown as KeepSpecAt) };
+    return out;
+  }
+  /** Which rules a round reads: a change to any of these is replayed against the examples. */
+  const REPLAYED = new Set<keyof KeepChange>(["said", "also", "until", "speaks", "limits", "everyMinutes", "at", "cap"]);
+  async function replay(id: string, c: KeepChange): Promise<{ breaks: KeepExampleBreak[]; replayed: { n: number; capped: number } } | undefined> {
+    const k = byId.get(id);
+    const judge = exampleJudge;
+    if (!k?.examples?.length || !judge) return undefined;
+    if (!(Object.keys(c) as (keyof KeepChange)[]).some((key) => c[key] !== undefined && REPLAYED.has(key))) return undefined;
+    const now = specOf(id);
+    if (!now.ok) return undefined;
+    const bare = { ...now.spec };
+    delete bare.examples;
+    const r = await replayExamples(judge, { title: k.title, before: renderKeepSpec(bare), after: renderKeepSpec(specAfter(bare, c)), examples: k.examples });
+    return { breaks: r.breaks, replayed: r.replayed };
+  }
+  /** The same replay for a file's change (`ducter auto plan`): the rules it runs now against the new
+   *  file, with its own examples and every example either file holds. */
+  async function replaySpec(id: string, want: KeepSpec, extra: KeepSpec["examples"] = []): Promise<{ breaks: KeepExampleBreak[]; replayed: { n: number; capped: number } } | undefined> {
+    const k = byId.get(id);
+    const judge = exampleJudge;
+    if (!k || !judge) return undefined;
+    const now = specOf(id);
+    if (!now.ok) return undefined;
+    const seen = new Set<string>();
+    const examples = [...(k.examples ?? []), ...(extra ?? []), ...(want.examples ?? [])]
+      .filter((e) => ((key) => !seen.has(key) && seen.add(key))(`${e.situation}\n${e.want}`))
+      .map((e, i) => ({ id: "id" in e ? (e as KeepExample).id : `file_${i}`, situation: e.situation, want: e.want }));
+    if (!examples.length) return undefined;
+    const bare = (s: KeepSpec) => ((c) => (delete c.examples, c))({ ...s });
+    const before = renderKeepSpec(bare(now.spec));
+    const after = renderKeepSpec(bare(want));
+    if (before === after) return undefined;
+    const r = await replayExamples(judge, { title: k.title, before, after, examples });
+    return { breaks: r.breaks, replayed: r.replayed };
+  }
+  /** One correction kept as an example: only the keeper's own words (a turn answering their own
+   *  message) or their own act on the page; never a relayed message, Bridge mail or a teammate. */
+  function example(id: string, e: { situation: string; want: string; from: KeepExample["from"] }, opt: { by: "you" | "partner"; personSaid?: boolean }): { ok: true; example: KeepExample; already?: true } | { ok: false; error: string } {
+    const k = byId.get(id);
+    if (!k) return { ok: false, error: "No Keep with that id; see keep_list." };
+    if (!(opt.by === "you" || opt.personSaid === true)) return { ok: false, error: "Only the keeper's own words or acts make an example; this turn isn't their own message." };
+    const situation = [...String(e.situation ?? "").replace(/\s+/g, " ").trim()].slice(0, KEEP_EXAMPLE_LINE_MAX).join("");
+    const want = [...String(e.want ?? "").replace(/\s+/g, " ").trim()].slice(0, KEEP_EXAMPLE_LINE_MAX).join("");
+    if (!situation || !want) return { ok: false, error: "An example is two lines: the situation and what they want in it." };
+    if (e.from.kind === "words" && !e.from.text?.trim()) return { ok: false, error: "from: their own words, quoted." };
+    // Round 2: the want is their own words (fillers and politeness dropped, nothing added).
+    if (e.from.kind === "words") {
+      const extra = notTheirWords(want, e.from.text!);
+      if (extra.length) return { ok: false, error: `want must be their own words; not in their message: ${extra.slice(0, 8).join(", ")}. Write it again from their words, dropping only fillers and politeness.` };
+    }
+    const list = k.examples ?? [];
+    const same = list.find((x) => x.situation === situation && x.want === want);
+    if (same) return { ok: true, example: same, already: true };
+    const ex: KeepExample = { id: `ex_${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`, situation, want, from: { kind: e.from.kind, ...(e.from.text ? { text: e.from.text.trim().slice(0, 600) } : {}) }, at: iso(clock.now()) };
+    put({ ...k, examples: [...list, ex].slice(-KEEP_EXAMPLES_MAX) });
+    o.onChange?.();
+    return { ok: true, example: ex };
+  }
+  function unexample(id: string, exampleId: string): boolean {
+    const k = byId.get(id);
+    if (!k?.examples?.some((x) => x.id === exampleId)) return false;
+    const rest = k.examples.filter((x) => x.id !== exampleId);
+    put({ ...k, examples: rest.length ? rest : undefined });
+    o.onChange?.();
+    return true;
   }
 
   /** The binding to a file written on the Keep (undefined: unbound). */
@@ -2220,7 +2322,8 @@ export function createKeeps(o: {
       Object.assign(ch, one);
     }
     const change: KeepChange = { said, ...ch };
-    return { ok: true, said, change, edits: editsOf(nowOf(k), change) };
+    const r = await replay(id, change).catch(() => undefined);
+    return { ok: true, said, change, edits: editsOf(nowOf(k), change), ...(r?.breaks.length ? { breaks: r.breaks } : {}) };
   }
 
   /** D533: what a round is told once the Keep was changed: its words and every rule as it is now. */
@@ -2388,6 +2491,13 @@ export function createKeeps(o: {
     setRulesAsk(a) {
       rulesAsk = a;
     },
+    setExampleJudge(j) {
+      exampleJudge = j;
+    },
+    example,
+    unexample,
+    replay,
+    replaySpec,
     setRoundAsk(a) {
       roundAsk = a;
       // The newest round of each Keep on, so On hand's line is said, not the report.
@@ -2400,6 +2510,16 @@ export function createKeeps(o: {
     endByLook,
     checkEnds,
     say: sayOf,
+    recentRounds(persona, withinMs) {
+      const since = clock.now() - withinMs;
+      const out: { id: string; title: string; line: string; at: string }[] = [];
+      for (const k of byId.values()) {
+        if (!(k.life === "on" || k.life === "paused") || (k.persona && persona && k.persona !== persona)) continue;
+        const r = roundsOf(k).find((x) => (x.did || x.report) && x.state !== "running");
+        if (r && Date.parse(r.at) >= since) out.push({ id: k.keepId, title: k.title, line: (r.did ?? firstLine(r.report) ?? "").slice(0, 300), at: r.at });
+      }
+      return out.sort((a, b) => b.at.localeCompare(a.at));
+    },
     lastRound(id) {
       const k = byId.get(id);
       const r = k && roundsOf(k).find((x) => (x.did || x.report) && x.state !== "running");
@@ -2453,6 +2573,9 @@ const kindWord = { same: "task in rounds", fresh: "routine", perItem: "helper" }
  * receipt card): "我的循环任务都怎么样了" (keep_list), and "把 review 改成每小时" / "先停一下" /
  * "降到 1800 再告诉我" / "别看了" (keep_change). They replace routine_list and routine_change (D427).
  */
+/** Experiment (research/277): the examples tools are listed only when this is on (read at registration). */
+export const examplesOn = () => process.env.DUCTER_EXP_EXAMPLES === "1";
+
 export function registerKeepTools(
   mcp: import("@ducter/protocol/src/internal.ts").McpHub,
   keeps: Keeps,
@@ -2465,6 +2588,8 @@ export function registerKeepTools(
     nameOf?: (keepPersona: string | undefined) => string;
     /** D837: the quiet rules that take what one teammate in one chat app hands this Auto (its page line, removable there). */
     takesFrom?: { list(keepId: string): import("@ducter/protocol").TeamHandRule[]; add(keepId: string, chat: string, who: string): { id: string } | { error: string }; remove(keepId: string, id: string): boolean };
+    /** Experiment (research/277): the person's own latest messages (an example's words must be one of them). */
+    userTexts?: () => string[];
   } = {},
 ) {
   const owns = o.isOf ?? ((p, want) => p === want);
@@ -2527,10 +2652,11 @@ export function registerKeepTools(
         from: { type: "object", description: "D837: this hand came from a teammate in a chat-app thread (their @-mention), not from the user. With no rule for them and this Auto nothing is handed: the user gets a card (Take it / Not now, or 以后 {name} 交来的都接), never the teammate a line. Only a teammate's own ask in a chat app, never the user's words.", properties: { chat: { type: "string", description: "the chat app: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in the chat app, as the thread showed it" }, thread: { type: "string" }, messageId: { type: "string" } }, required: ["chat", "who"] },
         takes_from: { type: "object", description: "D837: the user said 以后 {name} 交来的都接 / Whatever {name} hands it, for this Auto: keep it (one rule per teammate + Auto) and say so in one line. Their words only, never offered.", properties: { chat: { type: "string", description: "the chat app the ask comes from: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in that chat app" } }, required: ["chat", "who"] },
         doorbell: { type: "boolean", description: "true: a secret URL that wakes a round now (the URL is on its page, never in chat); false: turn it off" },
+        ...(examplesOn() ? { keep_anyway: { type: "boolean", description: "the change was refused because it breaks an example they gave before, and they said to change it anyway" } } : {}),
       },
       required: ["id"],
     },
-    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
+    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; keep_anyway?: boolean }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
       const me = persona();
       const k = find(String(a.id ?? ""));
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
@@ -2579,7 +2705,16 @@ export function registerKeepTools(
         ...(typeof a.agent === "string" ? { agent: a.agent } : {}),
         ...(typeof a.address === "string" ? { address: a.address } : {}),
         ...(bell ? { bell } : {}),
-      }, { by: "partner", personSaid: ctx?.personSaid === true });
+      }, { by: "partner", personSaid: ctx?.personSaid === true, keepAnyway: a.keep_anyway === true && ctx?.personSaid === true });
+      // Experiment (research/277): it would break what they asked for before: said in one line, nothing applied.
+      if (!r.ok && r.breaks?.length)
+        return {
+          ok: false,
+          applied: false,
+          breaks: r.breaks.map((b) => ({ situation: b.situation, want: b.want, why: b.why })),
+          ...(r.replayed?.capped ? { replayedNewest: r.replayed.n, notReplayed: r.replayed.capped } : {}),
+          tell: "Nothing changed yet. Say in one line which earlier ask of theirs this change would break (their want, in their words) and ask whether to change it anyway. Only on their yes call keep_change again with the same change and keep_anyway true.",
+        };
       // D829 (research/266): a rule of an Auto bound to a file changes in the file, reviewed, never here.
       if (!r.ok && r.file)
         return {
@@ -2619,6 +2754,44 @@ export function registerKeepTools(
         };
       }
       return { ok: true, life: r.keep.life, ...(s?.nextAt ? { nextAt: s.nextAt } : {}), ...(r.edits.length ? { changed: r.edits } : {}), say: keeps.say(k.keepId) };
+    },
+  );
+  // Experiment (research/277): a correction in the keeper's own words becomes an example on the Auto.
+  // Listed only with DUCTER_EXP_EXAMPLES=1: an experiment costs no turn of anyone else's partner.
+  if (examplesOn()) mcp.register(
+    "partner",
+    "keep_example",
+    KEEP_EXAMPLE_TOOL,
+    {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        situation: { type: "string" },
+        want: { type: "string" },
+        words: { type: "string", description: "their own words, quoted" },
+        undo: { type: "string", description: "an example's id to drop" },
+      },
+      required: ["id"],
+    },
+    async (a: { id?: string; situation?: string; want?: string; words?: string; undo?: string }, ctx?: { role: string; personSaid?: boolean }) => {
+      const k = find(String(a.id ?? ""));
+      if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
+      if (!owns(k.persona, persona())) return { ok: false, error: `that one is ${ownerName(k.persona)}'s; ask in its conversation` };
+      if (typeof a.undo === "string" && a.undo) return keeps.unexample(k.keepId, a.undo) ? { ok: true, dropped: a.undo, tell: "Say in one line that it is dropped." } : { ok: false, error: "no example with that id" };
+      // Round 2: their words are one of their own latest messages, verbatim; the situation is the
+      // Auto's latest round as its record says it, or (no round yet) their own words too.
+      const words = String(a.words ?? "").trim();
+      const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+      if (o.userTexts && !o.userTexts().some((t) => flat(t).includes(flat(words)))) return { ok: false, error: "words: copy their message verbatim (it isn't one of their latest messages)." };
+      const round = keeps.lastRound(k.keepId);
+      const situation = round ?? String(a.situation ?? "");
+      if (!round) {
+        const extra = notTheirWords(situation, words);
+        if (extra.length) return { ok: false, error: `situation: this Auto has no round to take it from, so it is their own words; not in their message: ${extra.slice(0, 8).join(", ")}.` };
+      }
+      const r = keeps.example(k.keepId, { situation, want: String(a.want ?? ""), from: { kind: "words", text: words } }, { by: "partner", personSaid: ctx?.personSaid === true });
+      if (!r.ok) return { ok: false, error: r.error };
+      return { ok: true, example: { id: r.example.id, situation: r.example.situation, want: r.example.want }, ...(r.already ? { already: true } : {}), tell: "One line: noted, what happens next time in this situation (记下了：以后…… / Noted: next time …). Nothing else." };
     },
   );
 }
