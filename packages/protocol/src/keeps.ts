@@ -224,10 +224,13 @@ export interface KeepEditLine {
 /** D533: the cap a person may set on a Keep with an address: pieces of work a day before it asks. */
 export const KEEP_CAP_MIN = 1;
 export const KEEP_CAP_MAX = 30;
-/** D533: a Keep's own words: a title or an address, a rule's words, the person's words. */
+/** D533: a Keep's own words: a title or an address, a rule's words, the person's words.
+ *  D853: a rule's words (`until`, when it speaks, its limits, what it watches, one `never`
+ *  item) are the person's own and are bounded like them: Ducter takes them by talking at that length,
+ *  so its file reads them back and export never refuses an Auto it runs. */
 export const KEEP_TITLE_MAX = 48;
-export const KEEP_RULE_MAX = 200;
 export const KEEP_SAID_MAX = 2000;
+export const KEEP_RULE_MAX = KEEP_SAID_MAX;
 /** D620: a doorbell's label (the caller's "about" header) is at most this many printable
  *  characters; it is shown to the person, never read into the model. */
 export const BELL_ABOUT_MAX = 60;

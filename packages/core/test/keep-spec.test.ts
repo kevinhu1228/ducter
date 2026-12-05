@@ -147,6 +147,29 @@ describe("export: a Keep as its file, read back equal", () => {
   });
 });
 
+describe("export never refuses an Auto Ducter runs (D853)", () => {
+  test("a 342-character until, taken by talking, exports, reads back and plans as unchanged", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedOld(t.dir);
+    const github = fakeGitHub();
+    const core = boot(t.dir, github);
+    stops.push(() => core.stop());
+    const k = babysitter(core);
+    const until = `${"等 nowledge-co/mem 里所有带 needs-review 标签的拉取请求都合并或者关闭，并且 CI 在 main 上连续绿了三次，".repeat(6)}再停。`.slice(0, 340).trimEnd().padEnd(341, "止") + "。";
+    expect([...until].length).toBe(342);
+    expect(await core.keeps!.change(k.keepId, { until }, { by: "you" })).toMatchObject({ ok: true });
+    const ex = await core.keepSpecs!.exportText(k.keepId);
+    expect(ex).toMatchObject({ ok: true });
+    if (!ex.ok) return;
+    const parsed = parseKeepSpec(ex.text);
+    expect(parsed).toMatchObject({ ok: true, spec: { until } });
+    github.write(ex.text);
+    const plan = await core.keepSpecs!.plan(REPO, PATH);
+    expect(plan).toMatchObject({ ok: true, plan: { keepId: k.keepId, fields: [] } });
+  });
+});
+
 describe("adopt: one Go binds the Keep to its file; nothing is written to the repository", () => {
   test("the plan reads, changes nothing; the Go binds it at the blob it showed", async () => {
     const t = tempDir();

@@ -237,7 +237,10 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    comment on issues"). The full list, with each one's zh word and whether a change does less or more,
    is [SPEC §3](flow-repo/SPEC.md#3-fields): `title`, `runs-on`, `task` (`one` / `each-wake` /
    `each-item`), `when` (`every`, `time`, `on`, `day`, `zone`), `inbox`, `max-per-day`, `until`,
-   `tells-you`, `never`, `accounts`, and the instructions under the front matter. Ranges are D829's.
+   `tells-you`, `never`, `accounts`, and the instructions under the front matter. Ranges are D829's,
+   except that a rule's words (`until`, `tells-you`, each `never` item, `ducter.watches`) are at most 2000
+   characters, like the instructions: Ducter takes them by talking at that length, and export never
+   refuses an Auto it runs (D853).
    `never` instructs the agent; the lock is `accounts`.
 3. **Runtime options go in a block named after the runtime.** For Ducter, `ducter:` with `agent`
    (`claude-code`, `codex`, `pi`, `opencode`, `cursor`, or `auto`), `computer` (which of the person's
