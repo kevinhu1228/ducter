@@ -45,6 +45,7 @@ keeps going; a lower `max-per-day` limits what it starts next.
 | Field | zh | Value | Meaning | A change |
 |---|---|---|---|---|
 | `auto` | 格式 | `1` | The format | — |
+| `spec` | 说明 | text, ≤ 200 | Optional, second line. Names the plain-language page the file follows, like JSON's `$schema`; a reader keeps it as text and never fetches it. Draft: [`neo-corp/auto-1.md`](neo-corp/auto-1.md) (an experiment, research/279) | neither |
 | `title` | 名字 | text, ≤ 48 characters | Its name, as people call it | neither |
 | `runs-on` | 在谁那儿跑 | §5.1 | The runtime and person that run it; that person decides anything that does more | moves it (§5.3) |
 | `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it. Use `one` when it must remember across wakes ("tell me once per broken commit"); `each-wake` starts fresh every time | can't change: write a new file |

@@ -79,6 +79,8 @@ export interface KeepSpecAt {
 export interface KeepSpec {
   /** Absent: the `auto: 1` header. "auto/1": `ducter: auto/1`. "keep/1": D829's header. */
   version?: "auto/1" | "keep/1";
+  /** Experiment (research/279): the `spec:` line, an identifier of the plain-language spec the file follows. Carried, never fetched. */
+  spec?: string;
   title: string;
   /** same: one task in rounds; fresh: a fresh task each round (a routine); perItem: a task per piece of work (a helper). */
   run: KeepRun;
@@ -415,7 +417,7 @@ function readSpec(text0: string): KeepSpec {
     "limits",
     "accounts",
     "needs",
-    ...(newFormat ? ["ducter"] : ["agent", "computer", "where", "watches"]),
+    ...(newFormat ? ["ducter", "spec"] : ["agent", "computer", "where", "watches"]),
   ]);
   const others: string[] = [];
   for (const [k, v] of f) {
@@ -486,6 +488,9 @@ function readSpec(text0: string): KeepSpec {
   if (chars(said) > KEEP_SAID_MAX) throw new Bad(`the words are at most ${KEEP_SAID_MAX} characters`, end + 2);
   const spec: KeepSpec = { ...(version ? { version } : {}), title, run, said };
   if (others.length) spec.others = others;
+  // The `spec:` line names the spec the file follows, like JSON's $schema: kept as text, never fetched.
+  const specId = newFormat ? str(f.get("spec"), "spec", "spec", 200) : undefined;
+  if (specId) spec.spec = specId;
 
   // `runs-on`: required in the open format; a bare login, a named Ducter, or another runtime.
   let keeper: string | undefined;
@@ -855,6 +860,7 @@ function neverLines(s: KeepSpec): string[] {
 /** The open format's front matter, field by field. */
 function newFrontLines(s: KeepSpec): string[] {
   const out = ["auto: 1"];
+  if (s.spec) out.push(`spec: ${show(s.spec)}`);
   out.push(`title: ${show(s.title)}`);
   out.push(`task: ${TASK_OUT[s.run]}`);
   if (s.keeper) out.push(`runs-on: ${show(s.keeper)}`);

@@ -1,5 +1,6 @@
 ---
 auto: 1
+spec: https://neo-corp.co/auto/1
 title: 每周论文
 task: each-wake
 runs-on: wey-gu

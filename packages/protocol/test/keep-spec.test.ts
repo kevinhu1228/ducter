@@ -283,7 +283,13 @@ describe("the schedule: one orthogonal model (the fourth and fifth cold reads)",
       expect(r.spec.at).toMatchObject({ every: "minutes", minutes: 30 });
     }
     const bad = drafts.replace("task: one", "task: one\nmax-per-day: 6");
-    expect(refused(bad)).toMatchObject({ error: expect.stringContaining("each-item only"), line: 5 });
+    expect(refused(bad)).toMatchObject({ error: expect.stringContaining("each-item only"), line: 6 });
+  });
+
+  test("research/279's experiment: the spec: line is carried as text, never fetched, and rendered back in place", () => {
+    const r = parseKeepSpec(flow("bug-triage.md"));
+    expect(r.ok && r.spec.spec).toBe("https://neo-corp.co/auto/1");
+    expect(refused(file("ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu\naddress: b\nspec: x")).error).toContain("spec isn't a field");
   });
 
   test("wakes: every 2h on weekdays 09:00-19:00, and a moved window's class", () => {

@@ -1,5 +1,6 @@
 ---
 auto: 1
+spec: https://neo-corp.co/auto/1
 title: Support drafts
 task: one
 runs-on: wey-gu
