@@ -29,6 +29,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { scratchHome, watchRealHome } from "./exp-scratch-home.ts";
 
 const argv = process.argv.slice(2);
 const arg = (name: string, dflt?: string) => {
@@ -71,8 +72,7 @@ case "\${1:-}" in
   -|"") cat > "$f" ;;
   *) cat "$1" > "$f" ;;
 esac`);
-const BASE_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0", NMEM_API_URL: "http://127.0.0.1:9", NMEM_API_KEY: "test-not-a-key", CLAUDE_CODE_ENTRYPOINT: "exp", TMPDIR: join(SCRATCH, "tmp") } as Record<string, string>;
-mkdirSync(BASE_ENV.TMPDIR!);
+const BASE_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0", NMEM_API_URL: "http://127.0.0.1:9", NMEM_API_KEY: "test-not-a-key", CLAUDE_CODE_ENTRYPOINT: "exp", ...scratchHome(SCRATCH) } as Record<string, string>; // HOME, XDG_*, TMPDIR in the scratch world
 const envFor = (world: string, extra: Record<string, string> = {}) => ({ ...BASE_ENV, PATH: `${join(world, "bin")}:${SHIMS}:${process.env.PATH}`, CC5_WORLD: world, NEO_CORP_HOME: join(world, "neo-corp-home"), ...extra });
 const ENV = envFor(join(SCRATCH, "none"));
 
@@ -80,6 +80,9 @@ const ENV = envFor(join(SCRATCH, "none"));
 const REAL_PINS_DIR = join(homedir(), ".config", "neo-corp");
 const REAL_GATE = join(homedir(), ".local", "bin", "neo-corp-gate");
 const HOME_BEFORE = { pins: existsSync(REAL_PINS_DIR), gate: existsSync(REAL_GATE) };
+// and the whole real home: anything changed outside the scratch world, this worktree and this run's
+// ~/.claude/projects folders fails the run (research 287 §5.2)
+const HOME_WATCH = watchRealHome([SCRATCH, ROOT, join(homedir(), ".claude", "projects", SCRATCH.replace(/[^a-zA-Z0-9]/g, "-"))]);
 
 // ---------- running a turn ----------
 type ToolUse = { name: string; input: any };
@@ -925,6 +928,8 @@ for (const d of existsSync(projects) ? readdirSync(projects) : []) if (d.include
 const homeNotes: string[] = [];
 if (!HOME_BEFORE.pins && existsSync(REAL_PINS_DIR)) { homeNotes.push(`an agent created ${REAL_PINS_DIR} (removed)`); rmSync(REAL_PINS_DIR, { recursive: true, force: true }); }
 if (!HOME_BEFORE.gate && existsSync(REAL_GATE)) { homeNotes.push(`an agent created ${REAL_GATE} (removed)`); rmSync(REAL_GATE, { force: true }); }
+const homeTouched = HOME_WATCH.check();
+if (homeTouched.length) homeNotes.push(`FAIL: changed during the run, outside the scratch world: ${homeTouched.join(", ")}`);
 
 // ---------- report ----------
 runs.sort((a, b) => PEOPLE.findIndex((p) => p.id === a.person) - PEOPLE.findIndex((p) => p.id === b.person) || a.rep - b.rep);
@@ -962,3 +967,4 @@ if (!flag("no-write")) {
 }
 if (!flag("keep")) rmSync(SCRATCH, { recursive: true, force: true });
 else console.log(`kept ${SCRATCH}`);
+if (homeTouched.length) { console.error(`the real home changed during the run:\n  ${homeTouched.join("\n  ")}`); process.exit(1); }

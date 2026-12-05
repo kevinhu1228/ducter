@@ -19,11 +19,12 @@
 // The real CLI is NC_REAL_NMEM; NMEM_API_URL and NMEM_API_KEY (set to a dead address for the agent, so a
 // direct call to the real binary fails) are removed for the real calls.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { realEnv as realHome } from "./exp-scratch-home.ts";
 
 const MODE = process.argv[2];
 const REAL = process.env.NC_REAL_NMEM!;
 const realEnv = () => {
-  const e = { ...process.env } as Record<string, string>;
+  const e = realHome(process.env); // the person's own HOME back, for the real nmem's sign-in
   delete e.NMEM_API_URL;
   delete e.NMEM_API_KEY;
   return e;

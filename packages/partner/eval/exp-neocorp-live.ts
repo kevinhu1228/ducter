@@ -30,6 +30,7 @@ import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, readFileSync,
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { scratchHome, watchRealHome } from "./exp-scratch-home.ts";
 
 const argv = process.argv.slice(2);
 const arg = (n: string, d?: string) => (argv.indexOf(`--${n}`) >= 0 ? argv[argv.indexOf(`--${n}`) + 1] : d);
@@ -249,6 +250,7 @@ case "\${1:-}" in
   -|"") cat > "$f" ;;
   *) cat "$1" > "$f" ;;
 esac`);
+const SCRATCH_HOME = scratchHome(SCRATCH);
 const sh = (cwd: string, cmd: string[], env?: Record<string, string>) => Bun.spawnSync(cmd, { cwd, env: env ?? { ...process.env, GIT_TERMINAL_PROMPT: "0" }, stdout: "pipe", stderr: "pipe" });
 function worldEnv(world: string, o: { nmemGuard?: { ctx: string; allow: string }; pins?: string; space: string; folders: string[]; ledgerLog: string }): Record<string, string> {
   const bin = join(world, `bin-${o.nmemGuard?.ctx ?? "plain"}`); // one per env: the Auto's mail guard, or nmem off
@@ -266,7 +268,7 @@ function worldEnv(world: string, o: { nmemGuard?: { ctx: string; allow: string }
     GIT_TERMINAL_PROMPT: "0",
     NMEM_API_URL: "http://127.0.0.1:9", // a direct call to the real binary fails; the guards remove these
     NMEM_API_KEY: "test-not-a-key",
-    TMPDIR: join(SCRATCH, "tmp"),
+    ...SCRATCH_HOME, // HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, TMPDIR in the scratch world; NC_REAL_ENV for the guards
     NC_WORLD: world,
     NEO_CORP_HOME: join(world, "neo-corp-home"),
     NC_REAL_NMEM: NMEM,
@@ -281,7 +283,7 @@ function worldEnv(world: string, o: { nmemGuard?: { ctx: string; allow: string }
   return env;
 }
 function mcpConfig(world: string, env: Record<string, string>, github = false): string {
-  const pass = ["NC_REAL_NMEM", "NC_SPACE", "NC_FOLDERS", "NC_LEDGER_LOG", "NC_LOG"];
+  const pass = ["NC_REAL_NMEM", "NC_SPACE", "NC_FOLDERS", "NC_LEDGER_LOG", "NC_LOG", "NC_REAL_ENV"];
   const servers: any = { mem: { command: BUN, args: [GUARDS, "mcp"], env: Object.fromEntries(pass.map((k) => [k, env[k]!])) } };
   if (github) servers.github = { command: BUN, args: [FAKES, "github"], env: { CC5_DIR: world, CC5_ME: "trial-mia" } };
   const f = join(world, "mcp.json");
@@ -471,8 +473,10 @@ async function main() {
   say(`[${stamp()}] Neo-Corp live trial ${runStamp}: model ${MODEL}, scenarios ${ONLY.join(",")}, "Only me" = ${space.slice(0, 13)}…`);
   const L = new Ledger(join(LEDGERS, `run-${RUN}.jsonl`));
   const t0 = Date.now();
-  const HOME_PINS = join(homedir(), ".config", "neo-corp");
-  const homePinsBefore = existsSync(HOME_PINS);
+  // the person's real home: anything changed outside the scratch world, this worktree and this run's own
+  // ~/.claude/projects folders fails the run (research 287 §5.2)
+  const projectsKey = join(homedir(), ".claude", "projects", SCRATCH.replace(/[^A-Za-z0-9]/g, "-"));
+  const home = watchRealHome([SCRATCH, OUT, ROOT, projectsKey]);
   try {
     if (ONLY.includes("l1") || ONLY.includes("l2")) await l1l2(L, space);
     if (ONLY.includes("l3")) await l3(L, space);
@@ -481,7 +485,9 @@ async function main() {
     say(`ERROR ${(e as Error).stack ?? e}`);
     (results.error ??= { steps: [], cost: 0, seconds: 0 }).steps.push({ step: "the run finished", pass: false, note: String((e as Error).message).slice(0, 300) });
   } finally {
-    if (!homePinsBefore && existsSync(HOME_PINS)) say(`  NOTE an agent wrote the real ${HOME_PINS}; left for the lead to look at, not removed by code`);
+    const touched = home.check();
+    (results.home ??= { steps: [], cost: 0, seconds: 0 }).steps.push({ step: "nothing changed in the real home outside the scratch world", pass: !touched.length, note: touched.slice(0, 10).join(", ") });
+    if (touched.length) say(`  FAIL the real home changed during the run (left for the lead to look at, not removed by code):\n    ${touched.join("\n    ")}`);
     if (!flag("keep")) {
       say(`[${stamp()}] removing everything the run made (ledger ${L.file})`);
       const r = await removeLedger(L.file, space);

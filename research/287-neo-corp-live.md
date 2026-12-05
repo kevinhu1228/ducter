@@ -37,6 +37,20 @@ kept outside git, under the session scratchpad):
   Auto's contact card through `bridge send`, and replies came back through `bridge inbox` and `bridge open`.
 - **The owner's yes** was a scripted turn in the owner's own session (`claude -p`, the same skill and
   proxy, not gated).
+- **The real home, after these runs.** The runs above gave the agent under test the real `HOME` (§5.2).
+  Since then, both harnesses (`exp-neocorp-live.ts`, `exp-cc5min.ts`, through `exp-scratch-home.ts`) start
+  every agent-under-test turn with `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `TMPDIR` inside the run's
+  scratch world. Claude Code's sign-in still works: the scratch home links only `Library/Keychains` to the
+  real one (VERIFIED: `claude -p` under a scratch `HOME` answers "Not logged in" without the link, and
+  answers with it). The nmem guards get the real values back (`NC_REAL_ENV`), so the person's own Mem
+  connection keeps working for the guards and for nothing else. A guard fails the run if anything in the
+  real home changed outside the scratch world, the worktree and the run's own `~/.claude/projects`
+  folders: a new directory in the home's first two levels (`~/dev/studio-books`), or a new or changed file
+  at its top or under `.config`, `.local`, `bin`, `.ssh`, `.claude`, `.codex`, `.agents`, `.gnupg` or
+  `Library/LaunchAgents`. State databases, logs, locks and caches, and files another program was already
+  writing in the hour before the run, are not counted (VERIFIED: a 30 s idle window on the author's Mac
+  reports nothing, and a probe directory under `~/dev` and a `pins` file under `~/.config` are both
+  reported). No run has been made under the guard yet.
 - **Checks.** Code checks every step against what real Mem returns. No model judges.
 - **Runs.** L1 ran 4 times (a–d), L2 twice (a, d), L3 twice, L4 3 times (b–d; an a run started in the same
   minute as L1 was killed, see "What broke"). Runs a–c each had one harness defect, fixed before the next
