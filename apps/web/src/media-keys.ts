@@ -120,3 +120,23 @@ export function navigatorEye(
     height: vh,
   };
 }
+
+/**
+ * What a press on the viewer's stage is for: the hand pans a picture larger than the view, at the
+ * fit the strip is pulled (sideways to the next picture, down to close). The navigator keeps its
+ * own presses and never reaches the stage.
+ */
+export function stagePress(scale: number, button: number): "pan" | "strip" | "none" {
+  if (button !== 0) return "none";
+  return scale > 1.001 ? "pan" : "strip";
+}
+
+/**
+ * Whether a click on the stage closes the viewer: only a press that went down on the bare stage
+ * beside the picture (never on the picture), barely moved, at the fit. The stage holds the
+ * pointer while pressed, so the click lands on it whatever was pressed: where the press went
+ * down is what counts.
+ */
+export function stageClickCloses(downOnBare: boolean, moved: number, scale: number): boolean {
+  return downOnBare && moved < 4 && scale <= 1.01;
+}

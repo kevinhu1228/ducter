@@ -1355,6 +1355,20 @@ func (v *viewerState) clampPan() {
 	v.panY = max(-by, min(by, v.panY))
 }
 
+// pans reports whether the picture is larger than the view, so a drag moves it (the hand).
+func (v *viewerState) pans() bool { return v.scale > 1.001 }
+
+// panBy moves a picture larger than the view by (dx, dy) points of the view, one to one,
+// held inside its edges; at the fit it stays put.
+func (v *viewerState) panBy(dx, dy float32) {
+	if !v.pans() {
+		return
+	}
+	v.panX += dx
+	v.panY += dy
+	v.clampPan()
+}
+
 // zoomTo sets the scale keeping the point (x, y) of the picture's own box in place (D842).
 func (v *viewerState) zoomTo(s, x, y float32) {
 	s = max(v.minZoom, min(v.maxZoom, s))
@@ -1511,6 +1525,7 @@ func (a *App) viewerStage(c *ui.Context, v *viewerState, ref protocol.MediaRef) 
 		box.Clip()
 	}
 	box.Children(func() { a.viewerPicture(c, v, ref, box.Bounds()) })
+	a.viewerHand(c, v, box)
 }
 
 // viewerPicture is the picture itself: the full one when it is here, the
@@ -1553,7 +1568,9 @@ func (a *App) viewerPicture(c *ui.Context, v *viewerState, ref protocol.MediaRef
 	img := ui.Image(c.Key("v-img:"+ref.ID), bmp).Size(elW, elH).Fit(ui.Contain).
 		Absolute().Left((box.W - elW) / 2).Top((box.H - elH) / 2).Label(a.L.T("media.image"))
 	a.viewerPose(c, v, ref, img, box, bboxW, bboxH)
-	if full.data != nil {
+	// At the fit a drag carries the file out to Finder; larger than the view, a drag is the hand's
+	// (viewerHand), so the picture is no drag source then.
+	if full.data != nil && !v.pans() {
 		data, name := full.data, fileName(ref)
 		img.DragDataFrom(func() transfer.Data {
 			dir := filepath.Join(os.TempDir(), "ducter-media")

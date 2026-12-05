@@ -60,23 +60,19 @@ func tilePoseFor(tile, box ui.Rect, ref protocol.MediaRef) ui.Pose {
 	return ui.Pose{X: tile.X + tile.W/2 - (box.X + box.W/2), Y: tile.Y + tile.H/2 - (box.Y + box.H/2), Scale: max(0.05, s)}
 }
 
-// viewerPose poses the picture and takes the pinches, drags and scrolls over it.
-func (a *App) viewerPose(c *ui.Context, v *viewerState, ref protocol.MediaRef, img ui.Element, box ui.Rect, bboxW, bboxH float32) {
-	t := a.T
-	still := c.Preferences().ReduceMotion
-	el := img.Bounds()
-	if el.W <= 0 {
-		el = ui.Rect{W: bboxW, H: bboxH}
-	}
-	imgLeft, imgTop := (box.W-el.W)/2, (box.H-el.H)/2
-	zoomAt := func(s, x, y float32) { v.zoomTo(s, x+imgLeft, y+imgTop) }
-	swipe := ui.Local(img, "swipe", func() float32 { return 0 })
-	img.HandleInput(func(ev ui.InputEvent) bool {
+// viewerHand takes the pinches, drags and scrolls over the picture's stage (the box the picture
+// sits in, never the posed picture): its points are the view's, so a pan follows the pointer one
+// to one at any zoom, and a drag anywhere on the stage moves a picture larger than the view. At the
+// fit a press is left to the picture, which carries the file out to Finder and zooms on a double
+// click; the navigator, inside the stage, keeps its own drags.
+func (a *App) viewerHand(c *ui.Context, v *viewerState, box ui.Element) {
+	swipe := ui.Local(box, "swipe", func() float32 { return 0 })
+	box.HandleInput(func(ev ui.InputEvent) bool {
 		now := a.Now()
 		switch ev.Kind {
 		case ui.InputZoom:
 			v.touch(now)
-			zoomAt(v.scale*ev.Scale, ev.X, ev.Y)
+			v.zoomTo(v.scale*ev.Scale, ev.X, ev.Y)
 			return true
 		case ui.InputScroll:
 			v.touch(now)
@@ -86,13 +82,11 @@ func (a *App) viewerPose(c *ui.Context, v *viewerState, ref protocol.MediaRef, i
 				if ev.DY > 0 {
 					f = 0.8
 				}
-				zoomAt(v.scale*f, ev.X, ev.Y)
+				v.zoomTo(v.scale*f, ev.X, ev.Y)
 				return true
 			}
-			if v.scale > 1.001 {
-				v.panX -= ev.DX
-				v.panY -= ev.DY
-				v.clampPan()
+			if v.pans() {
+				v.panBy(-ev.DX, -ev.DY)
 				return true
 			}
 			// At fit, a sideways two-finger swipe steps once per swipe.
@@ -111,25 +105,44 @@ func (a *App) viewerPose(c *ui.Context, v *viewerState, ref protocol.MediaRef, i
 		case ui.InputPointerDown:
 			v.touch(now)
 			v.lastX, v.lastY = ev.X, ev.Y
-			v.dragging = ev.Button == 0 && v.scale > 1.001
-			return v.dragging
+			if ev.Button != 0 || !v.pans() {
+				return false
+			}
+			if ev.Clicks == 2 {
+				// A double click on a zoomed picture goes back to the fit.
+				v.scale, v.panX, v.panY = 1, 0, 0
+				return true
+			}
+			v.dragging = true
+			return true
 		case ui.InputPointerMove:
 			v.touch(now)
 			if v.dragging {
-				v.panX += ev.X - v.lastX
-				v.panY += ev.Y - v.lastY
-				v.clampPan()
+				v.panBy(ev.X-v.lastX, ev.Y-v.lastY)
 				v.lastX, v.lastY = ev.X, ev.Y
 				return true
 			}
 			v.lastX, v.lastY = ev.X, ev.Y
 		case ui.InputPointerUp:
+			taken := v.dragging
 			v.dragging = false
-			return true
+			return taken
 		}
 		return false
 	})
-	if v.scale > 1.001 {
+	switch {
+	case v.dragging:
+		box.Cursor(ui.CursorGrabbing)
+	case v.pans():
+		box.Cursor(ui.CursorGrab)
+	}
+}
+
+// viewerPose poses the picture: its zoom, pan and turn, growing out of its tile and back.
+func (a *App) viewerPose(c *ui.Context, v *viewerState, ref protocol.MediaRef, img ui.Element, box ui.Rect, bboxW, bboxH float32) {
+	t := a.T
+	still := c.Preferences().ReduceMotion
+	if v.pans() {
 		if v.dragging {
 			img.Cursor(ui.CursorGrabbing)
 		} else {
@@ -165,6 +178,11 @@ func (a *App) viewerPose(c *ui.Context, v *viewerState, ref protocol.MediaRef, i
 		}
 		v.from = ui.Rect{}
 		c.Invalidate()
+		return
+	}
+	if v.dragging {
+		// Under the hand the picture follows the pointer at once; it glides only for the tools.
+		img.AnimatePose(p, ui.Animation{})
 		return
 	}
 	img.AnimatePose(p, t.Snappy)
