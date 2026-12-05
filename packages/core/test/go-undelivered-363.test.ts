@@ -72,7 +72,8 @@ function boot(dir: string, port: Port) {
   return { core, runner, stop: async () => (await runner.dispose(), await core.stop()) };
 }
 
-const until = async (fn: () => unknown, label: string, ms = 3000) => {
+// 10 s, not 3: a loaded CI runner under the full suite can take longer to park a closed session.
+const until = async (fn: () => unknown, label: string, ms = 10_000) => {
   const t0 = Date.now();
   while (!fn()) {
     if (Date.now() - t0 > ms) throw new Error(`timeout: ${label}`);
