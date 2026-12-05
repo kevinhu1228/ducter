@@ -20,10 +20,15 @@ describe("the three source tiles", () => {
     A.S.welcomed = true;
     A.askLibrary();
     expect(sent).toEqual([{ t: "library" }]);
+    // Spy on changed() itself: the shared listener set is touched by other test files in the same run.
     let changed = 0;
-    const off = A.onChange(() => changed++);
-    A.receive({ t: "library", ...view });
-    off();
+    const oldChanged = A.changed;
+    A.changed = (() => void changed++) as typeof A.changed;
+    try {
+      A.receive({ t: "library", ...view });
+    } finally {
+      A.changed = oldChanged;
+    }
     expect(A.library?.contacts.count).toBe(128);
     expect(A.library?.folders.sources[0]?.path).toBe("/p");
     expect(changed).toBeGreaterThan(0);

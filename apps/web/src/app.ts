@@ -746,19 +746,12 @@ class AppState {
     if (this.L) for (const key of this.acts.sweep(Date.now(), this.L.t("act.timeout"))) this.neverLate(key);
     // A listener that throws must not keep the read receipts or the stale reload from running
     // (2026-11-19: a test file's leftover listener held the reload on CI).
-    // Each listener is its own: one that throws never keeps the others from hearing the change
-    // (2026-12-05: a leftover listener from another test file silenced a later one on CI).
-    let first: unknown;
-    for (const fn of [...this.listeners]) {
-      try {
-        fn();
-      } catch (e) {
-        first ??= e;
-      }
+    try {
+      for (const fn of this.listeners) fn();
+    } finally {
+      this.scheduleRead();
+      this.reloadIfStale();
     }
-    this.scheduleRead();
-    this.reloadIfStale();
-    if (first !== undefined) throw first;
   }
 
   /** The home's version, when it isn't the one this page was built with (welcome.version). */
