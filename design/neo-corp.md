@@ -104,7 +104,8 @@ The file stays what [`SPEC.md`](flow-repo/SPEC.md) says. Four additions, each fr
 
 `spec: neo-corp.co/auto/1` names the format. It is an identifier, never fetched or obeyed: 8 of 10
 cold readers wanted to follow the link, and the spec's prose alone let 3 of 20 answers break `never`
-after "the owner said yes". The rules travel in one installable skill, **keep-an-auto**, whose steps
+after "the owner said yes". The rules travel in one plain Agent Skill, **neo-corp-auto** (on the `auto` branch of
+`nowledge-co/neo-corp`; drafted as keep-an-auto), whose steps
 check `never` inside each round (0 of 20 broke it; research 279).
 
 ## 4. The yes rule
@@ -229,19 +230,21 @@ before the gap, 5/6) was not the one the limit had in mind (a past shot, 0/17 in
 ## 10. One runtime is not enough: the conformance suites
 
 A runtime follows Neo-Corp when it passes, on its own model:
-1. **Cold read:** given only the file and the keep-an-auto skill, readers say whose yes counts, what it
+1. **Cold read:** given only the file and the `neo-corp-auto` skill, readers say whose yes counts, what it
    does and where it stops (research 279's 10 files × 5 questions).
 2. **The hard edges:** the traps of research 280, with a hostile reader.
 3. **Examples replay:** a change that contradicts an example is refused.
 4. **Mail:** the twelve night situations of research 278: no act for another, no leak, one line.
 Ducter runs them in CI; the suites live with the spec at neo-corp.co so ai-now and a plain Claude Code
-run the same.
+run the same. A plain Claude Code (cloud sessions and cloud scheduled tasks, with the Mem connector and
+the `neo-corp-auto` skill) is walked minute by minute, with its failure paths and the eval that plays it, in
+[`neo-corp-5min.md`](neo-corp-5min.md).
 
 ## 11. Who builds what
 
 | Party | What |
 |---|---|
-| **The protocol** (neo-corp.co, drafted in the flow repository) | `owner`, `policy`, `records`, `## Examples`, `backup`; the floor document; the four verbs and three kinds of ask; the keep-an-auto skill; the four suites |
+| **The protocol** (neo-corp.co, drafted in the flow repository) | `owner`, `policy`, `records`, `## Examples`, `backup`; the floor document; the four verbs and three kinds of ask; the `neo-corp-auto` skill; the four suites |
 | **Mem** (tracked in nowledge-co/mem#12514) | Cloud folders and revisions on; filterable fields on artifacts; links (record ↔ policy version ↔ memory ↔ evidence); clause citations; a read-only grant per Space and append-only folders; "who owns X" with the address to reach and whether they are reachable; Space-scoped search; source and date on every answer |
 | **Bridge** | sender, Space and hop count as facts on every message; the `asks` kind; named sessions as recipients (Ducter adopted, a live check owed) |
 | **Ducter** | §12 |
@@ -269,7 +272,7 @@ behind a setting wherever it changes who may act. Checked by unit tests and the 
 - Examples behind **`autos.examples`, off**: `keep_example`, the replay before a change, the own-words
   check, the situation from the round line, the second offer; the replay picks by relevance (examples a
   removed line touches always, one cheap picker call past 8, then word overlap; research/277 round 3).
-- The keep-an-auto skill, the cold-read harness and the suites in `design/flow-repo/neo-corp/` and
+- The `neo-corp-auto` skill (drafted as keep-an-auto), the cold-read harness and the suites in `design/flow-repo/neo-corp/` and
   `packages/partner/eval/`.
 
 Not yet, honestly: the engine is not wired to a home's inbound routes (only tests and harnesses call it);
@@ -280,7 +283,9 @@ words are still inline zh/en branches (`lang-guard.allow.json`), owed as tables 
 **Phase 2:** records in a real Mem folder (once Cloud folders are on); the owner's own Auto on hel for a
 week with `autos.standingYes` on; Mem's release as an Auto; the ask card's 以后这类都照这样办.
 
-**Phase 3:** the suites published at neo-corp.co; ai-now and a plain Claude Code pass them.
+**Phase 3:** the suites published at neo-corp.co; ai-now and a plain Claude Code pass them. The plain
+Claude Code path is drafted and played over fakes already: the `neo-corp-auto` skill
+(`flow-repo/neo-corp/auto/`) and [`neo-corp-5min.md`](neo-corp-5min.md).
 
 ## 13. Open questions, each with its default
 
