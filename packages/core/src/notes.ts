@@ -246,7 +246,7 @@ export function createNotes(o: { dataDir: string; roots?: () => string[]; extraR
         if (!terms.every((t) => hay.includes(t))) continue;
         const body = n.body;
         hits.push({
-          card: { id: `mac:${n.id}`, title: clip(norm(n.title ?? ""), 100) || basename(n.id), where: n.folder ? `Apple Notes · ${n.folder}` : "Apple Notes", source: "mac", ...(n.updatedAt ? { updatedAt: n.updatedAt } : {}), ...(snippetOf(body, terms) ? { snippet: snippetOf(body, terms) } : {}) },
+          card: { id: `mac:${n.id}`, title: clip(norm(n.title ?? ""), 100) || basename(n.id), where: n.folder ? `Apple Notes/${n.folder}` : "Apple Notes", source: "mac", ...(n.updatedAt ? { updatedAt: n.updatedAt } : {}), ...(snippetOf(body, terms) ? { snippet: snippetOf(body, terms) } : {}) },
           score: terms.every((t) => low(n.title ?? "").includes(t)) ? 100 : 0,
         });
       }
@@ -271,7 +271,7 @@ export function createNotes(o: { dataDir: string; roots?: () => string[]; extraR
         const n = findMac(id);
         if (!n) return;
         const title = clip(norm(n.title ?? ""), 100) || basename(n.id);
-        return { id: `mac:${n.id}`, title, where: n.folder ? `Apple Notes · ${n.folder}` : "Apple Notes", source: "mac", ...(n.updatedAt ? { updatedAt: n.updatedAt } : {}), text: clip(n.body, cap), ...(n.body.length > cap ? { truncated: true } : {}) };
+        return { id: `mac:${n.id}`, title, where: n.folder ? `Apple Notes/${n.folder}` : "Apple Notes", source: "mac", ...(n.updatedAt ? { updatedAt: n.updatedAt } : {}), text: clip(n.body, cap), ...(n.body.length > cap ? { truncated: true } : {}) };
       }
       return;
     },
@@ -289,7 +289,7 @@ export function createNotes(o: { dataDir: string; roots?: () => string[]; extraR
       for (const n of macNotes()) {
         const at = n.updatedAt ? Date.parse(n.updatedAt) : 0;
         if (!Number.isFinite(at) || at <= sinceAt) continue;
-        changed.push({ note: { id: `mac:${n.id}`, title: clip(norm(n.title ?? ""), 100) || basename(n.id), where: n.folder ? `Apple Notes · ${n.folder}` : "Apple Notes", source: "mac", updatedAt: iso(at) }, text: n.body, at, id: `mac:${n.id}` });
+        changed.push({ note: { id: `mac:${n.id}`, title: clip(norm(n.title ?? ""), 100) || basename(n.id), where: n.folder ? `Apple Notes/${n.folder}` : "Apple Notes", source: "mac", updatedAt: iso(at) }, text: n.body, at, id: `mac:${n.id}` });
       }
       changed.sort((a, b) => a.at - b.at);
       const take = changed.slice(0, Math.max(1, limit));

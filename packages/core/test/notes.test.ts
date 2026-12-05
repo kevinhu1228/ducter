@@ -129,7 +129,7 @@ test("Apple Notes through the Mac app's feed file: searched and read like a fold
   expect(core.notes!.sources().map((s) => s.title)).toEqual(["vault", "Apple Notes (this Mac)"]);
   const hits = await core.notes!.search("房东");
   expect(hits.map((n) => n.id)).toEqual(["mac:n1"]);
-  expect(hits[0]).toMatchObject({ title: "房东的邮箱", where: "Apple Notes · 家", source: "mac" });
+  expect(hits[0]).toMatchObject({ title: "房东的邮箱", where: "Apple Notes/家", source: "mac" });
   const doc = await core.notes!.read("mac:n1");
   expect(doc!.text).toContain("landlord@rent.example");
   expect(await core.notes!.read("mac:nope")).toBeUndefined();
