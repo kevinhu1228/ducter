@@ -96,14 +96,15 @@ test("removing and adding 上网 persists the choice the runner reads, and pushe
   const n = c.frames.length;
   c.send({ t: "ability", device: "local", ability: "web", on: false });
   expect(await c.until((x) => x.t === "ability_result", n)).toMatchObject({ ok: true, ability: "web", on: false });
-  const off = await c.until<Devices>((x) => x.t === "devices", n);
+  // A periodic devices frame can land between the change and its push: wait for the one that says off.
+  const off = await c.until<Devices>((x) => x.t === "devices" && ability((x as Devices).devices[0]!, "web").state === "off", n);
   expect(ability(off.devices[0]!, "web").state).toBe("off");
   expect(readAbilitySettings(core.dataDir)).toEqual({ web: false });
 
   const m = c.frames.length;
   c.send({ t: "ability", device: "local", ability: "web", on: true });
   await c.until((x) => x.t === "ability_result" && x.ok, m);
-  const on = await c.until<Devices>((x) => x.t === "devices", m);
+  const on = await c.until<Devices>((x) => x.t === "devices" && ability((x as Devices).devices[0]!, "web").state === "on", m);
   expect(ability(on.devices[0]!, "web").state).toBe("on");
   expect(readAbilitySettings(core.dataDir)).toEqual({ web: true });
   // Issue #308: this path used to start a real Chrome for Testing download in the background,
