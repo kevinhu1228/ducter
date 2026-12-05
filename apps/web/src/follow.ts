@@ -14,6 +14,15 @@ export interface Metrics {
 /** How far below what is shown the end is. */
 export const gapOf = (m: Metrics) => Math.max(0, m.scrollHeight - m.scrollTop - m.clientHeight);
 
+/** A viewport resize (notably the keyboard) holds the end at once; only growing content glides. */
+export function keepEndOnResize(m: Metrics, following: boolean, gliding: boolean, previousHeight: number, glide: () => void): number {
+  if (following) {
+    if (m.clientHeight !== previousHeight || !gliding) m.scrollTop = m.scrollHeight;
+    else glide();
+  }
+  return m.clientHeight;
+}
+
 /**
  * Whether the conversation follows its end after a scroll. Only the reader moving up lets go of the
  * end; a glide down to it (ours or theirs) never does, so the chip never flickers on the way.

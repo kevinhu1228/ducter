@@ -19653,6 +19653,7 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 /* D404: iOS lays the keyboard over the page; the phone's sheet stands on it (keyboard.ts sets --kb). */
 @media not ((min-width: 700px) and (min-height: 640px)) {
   .sheet-frame { bottom: var(--kb, 0px); max-height: calc(88vh - var(--kb, 0px)); transition: bottom var(--t-fast) var(--ease); }
+  html.kb-moving .sheet-frame { transition: none; }
 }
 .mem-tried { color: var(--ink-soft) !important; }
 /* D296, the Mac walk of 0.0.98: the partner's word after a change, as the Mac draws it: a small clay
@@ -23824,6 +23825,7 @@ html[data-text-size="large"] .brand-mark > svg {
 .ho-title, .ho-ask, .pile-why { overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .ho-sheet { bottom: var(--kb, 0px); transition: bottom var(--t-fast) var(--ease); }
+  html.kb-moving .ho-sheet { transition: none; }
   .ho-sheet.thin .ho-foot { padding-bottom: calc(14px + max(0px, var(--safe-bottom) - var(--kb, 0px))); }
   .ho-sheet .ho-item > .ho-note-link.corner { position: relative; }
 }
