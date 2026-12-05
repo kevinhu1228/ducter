@@ -45,7 +45,7 @@ import { askStandingWeb } from "@ducter/protocol/src/reach-verify-web.ts";
 applyPaper(); // D307: this device's own light or dark, before the first paint
 applyThemeTokens(savedTheme()); // #302 (D262): the look this device last wore, so the first frame isn't Pebble's
 applyDensity(); // D457: and its own density
-keepAboveKeyboard(); // D404: iOS lays the keyboard over a sheet; the sheet stands on it
+keepAboveKeyboard(); // D404: browser only; the iPhone and Android apps resize their own web view
 
 const base = baseUrl();
 const token = () => storage.get()?.token;

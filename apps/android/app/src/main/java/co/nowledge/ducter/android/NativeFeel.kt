@@ -4,6 +4,24 @@ import android.webkit.WebSettings
 import android.webkit.WebViewClient
 import kotlin.math.roundToInt
 
+/** The last native inset frame applied: equal notifications need no layout or JavaScript. */
+internal data class InsetKey(val top: Int, val right: Int, val bottom: Int, val left: Int, val ime: Int, val density: Float)
+
+/** One runnable per display frame; its apply lambda reads the latest values when the frame runs. */
+internal class LatestFrame(private val post: (Runnable) -> Unit, private val apply: () -> Unit) {
+    private var scheduled = false
+    private val frame = Runnable {
+        scheduled = false
+        apply()
+    }
+
+    fun request() {
+        if (scheduled) return
+        scheduled = true
+        post(frame)
+    }
+}
+
 /**
  * D743 (native feel): what keeps the page feeling like an app and never like a web page.
  *

@@ -7,7 +7,7 @@
 // in On hand or a task. The rules are pure, in follow.ts.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
-import { AT_END, countWords, dividerAt, gapOf, landing, newSince, type Row, showWayBack, stillFollowing } from "./follow.ts";
+import { AT_END, countWords, dividerAt, gapOf, keepEndOnResize, landing, newSince, type Row, showWayBack, stillFollowing } from "./follow.ts";
 import { haptic } from "./native.ts";
 import type { Entry } from "./store.ts";
 // Where the reader is, kept while the conversation is off the screen (a task opened on a phone;
@@ -99,10 +99,9 @@ export function useFollow(scroller: { current: HTMLDivElement | null }, rows: re
   useEffect(() => {
     const el = scroller.current;
     if (!el || typeof ResizeObserver !== "function") return;
+    let height = el.clientHeight;
     const ro = new ResizeObserver(() => {
-      if (!st.current.following) return;
-      if (Date.now() < st.current.glideUntil) glide(el);
-      else el.scrollTop = el.scrollHeight;
+      height = keepEndOnResize(el, st.current.following, Date.now() < st.current.glideUntil, height, () => glide(el));
     });
     ro.observe(el);
     const watch = () => {
