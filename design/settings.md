@@ -2674,7 +2674,7 @@ Nowledge Mem** breaks before the name; More's **你的 AI agent 留下的记录*
 neighbours' lines don't; More's two colleague switches (D846) describe what they do while no Auto is live
 at the home.
 
-## The ninth pass (settings-pass9, D-PENDING-S9, 2026-12-06)
+## The ninth pass (settings-pass9, D858, 2026-12-06)
 
 The panes the coverage map listed as least walked, in every state (empty, first time, real data, long
 values, many items, error), then D857's four leftovers: the web at 320, 390, 1000 and 1400 and the Mac at

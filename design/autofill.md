@@ -108,7 +108,7 @@ Remove** asks once (**确定删掉**). Editing a secret replaces it (empty keeps
 revealed, to anyone, the owner included: the owner's own password manager is where to look one up.
 Removing a thing deletes its secret at once; its history lines stay.
 
-**What is wrong is said under its field (D-PENDING-S9).** The home names the check a save failed
+**What is wrong is said under its field (D858).** The home names the check a save failed
 (`code`: a card number's check digit, an expiry, a missing site, a variable name a key can't use, an
 address with no user name, and the rest of `SavedErrorCode`), and each client says it at that field in
 the person's words (**这张卡已经过期了 / This card has expired**); the home's own English never shows.

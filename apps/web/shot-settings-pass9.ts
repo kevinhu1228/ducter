@@ -1,4 +1,4 @@
-// Settings pass 9 (D-PENDING-S9): D857's four leftovers (Import's head with no app, 了解 Nowledge Mem
+// Settings pass 9 (D858): D857's four leftovers (Import's head with no app, 了解 Nowledge Mem
 // at 320, More's stops, the colleague switches) and the panes the coverage map lists as least walked:
 // a computer's card in Your devices, Passwords & cards' add and edit forms with their errors, and a
 // partner's edit, from demo cores (stub runners and fakes: never the network, a real account or agent

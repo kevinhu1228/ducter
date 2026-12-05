@@ -1,4 +1,4 @@
-// D-PENDING-S9: Settings pass 9. Passwords & cards' forms say what is wrong under the field in the
+// D858: Settings pass 9. Passwords & cards' forms say what is wrong under the field in the
 // person's words (never the home's English), a partner's edit labels its fields and has a Cancel,
 // a computer's card keeps one text edge, and D857's four leftovers.
 import { expect, test } from "bun:test";
