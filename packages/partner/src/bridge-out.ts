@@ -11,6 +11,8 @@ const W = {
   zh: {
     unnamed: "一个没留名字的 agent",
     inHost: "{host} 里的 agent",
+    // D-PENDING-BR: a native session its owner named in their own terminal (nmem 0.10.129).
+    named: "你终端里叫「{named}」的 {host}",
     // D418: one of the person's own agents: by its own words, else that it is theirs.
     yours: "你的 {agent}",
     yoursRole: "你的 {agent}（{role}）",
@@ -50,6 +52,7 @@ const W = {
   en: {
     unnamed: "an unnamed agent",
     inHost: "an agent in {host}",
+    named: 'the {host} you named "{named}"',
     yours: "your {agent}",
     yoursRole: "your {agent} ({role})",
     ownSomeone: "one of your own agents",
@@ -118,7 +121,9 @@ export const UNNAMED_OWN = { zh: W.zh.unnamed, en: W.en.unnamed } as const;
 /** What the user reads for another agent (D273): what it is, by its own name ("Claude Code"),
  *  never "你的 …"; one Mem doesn't name is called by the tool it runs in when Mem says ("Claude Code
  *  里的 agent" / "an agent in Claude Code"), else "一个没留名字的 agent" / "an unnamed agent". */
-export function whoForUser(b: { mine?: boolean; agent?: string; host?: string; label?: string; from?: string; to?: string; selfNamed?: boolean; role?: string }, lang: LangTag): string {
+export function whoForUser(b: { mine?: boolean; agent?: string; host?: string; named?: string; label?: string; from?: string; to?: string; selfNamed?: boolean; role?: string }, lang: LangTag): string {
+  // D-PENDING-BR: a named native session is the session the person named, never one of their agents at large.
+  if (b.named && b.host) return say(lang, "named", { named: b.named, host: b.host });
   // D418: an own agent named by its own words ("我是 Wey 的 Mem 协作 Codex") is theirs: 你的 Codex（Mem 协作）.
   if (b.mine && b.selfNamed && b.agent) return b.role ? say(lang, "yoursRole", { agent: b.agent, role: b.role }) : say(lang, "yours", { agent: b.agent });
   if (b.mine && b.agent) return b.agent;
@@ -155,7 +160,10 @@ export function namesForUser(ownBodies: string[], identity = "", skip: string[] 
 }
 
 /** The same agent in the partner's input, with how to call it when talking to the user. */
-export function whoForModel(b: { mine?: boolean; agent?: string; host?: string; label?: string; from?: string; to?: string; selfNamed?: boolean; role?: string }): string {
+export function whoForModel(b: { mine?: boolean; agent?: string; host?: string; named?: string; label?: string; from?: string; to?: string; selfNamed?: boolean; role?: string }): string {
+  // D-PENDING-BR: a native session the person named in their own terminal (nmem 0.10.129's contacts page).
+  if (b.named && b.host)
+    return `the user's own ${b.host} session they named "${b.named}" (call it 你终端里叫「${b.named}」的 ${b.host} / your ${b.host} you named "${b.named}"; never by the user's name)`;
   if (b.mine && b.selfNamed && b.agent)
     return `${b.agent}${b.role ? ` (${b.role})` : ""} (the user's own agent, as its message says: call it 你的 ${b.agent}${b.role ? `（${b.role}）` : ""} / your ${b.agent}${b.role ? ` (${b.role})` : ""}, never by the user's name)`;
   if (b.mine && b.agent) return `${b.agent} (the user's own agent: call it 你的 ${b.agent} / your ${b.agent}, never by the user's name)`;

@@ -533,6 +533,11 @@ whether it arrived and whether it has been read: **Delivered** while nobody has 
 once someone has, and **2/5 read** in a Space with several people. When Nowledge Mem has no read
 receipt for it, nothing is shown rather than a guess.
 
+If you named one of those sessions in its own terminal, your partner can ask that exact session: the
+card names it by your name for it, and the answer comes back in your conversation. If Nowledge Mem says
+that session can't receive right now, the card says **It can't receive right now; it'll see this when
+it's back** before you tap Send; when Nowledge Mem doesn't say, the card adds nothing.
+
 When a connection can't be made, the page says what you can do in your own words, as a title and one
 line: this sign-in can't act as you yet, this connection is bound elsewhere, Nowledge Mem can't take
 it right now, and so on. **Try again** is there wherever trying again can help; where the way through

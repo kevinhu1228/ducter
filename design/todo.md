@@ -1359,9 +1359,16 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       aliases agy, antigravity; per workspace manifest). Not taken yet: as a Mem plugin host it would also bring
       install offers and turning the plugin off in agy tasks, unchecked for agy. Trigger now: an agy task whose
       memory-off path is checked, then a `memPlugin` fact for it (or an inspect-only read for the row).
-- [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292).
-      Trigger: Mem's card command stops answering HTTP 400 (`cloud_agent_recipients_request_invalid`) after its
-      Cloud deploy; then a read-only live check of one contact first.
+- [ ] **D-PENDING-BR: the two live checks.** (1) One identity `bridge send` reaches a named session's `ss-` handle
+      (a session the person named in their own terminal with `bridge session prepare --name`), and its answer
+      comes back linked; the card's named wording and the fake are built, the live reach is not. (2) One live
+      Cloud `bridge contact-status` read (D595's 400): the one-shot card read is built, but Cloud has answered
+      400 since 2026-11-26. Trigger: the next live Bridge pass, with the author's Go. Optional: the eval
+      scenario `ask-named-session-zh`.
+- [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292;
+      the one-shot read on the S2 card is built as D-PENDING-BR). Trigger: Mem's card command stops answering HTTP 400
+      (`cloud_agent_recipients_request_invalid`) after its Cloud deploy; then a read-only live check of one
+      contact first.
 - [ ] Mem's side after D595 (research/237): a default Space for `artifacts folders mk`, an error code on `--json`
       failures (the stderr match, D563, stays until then), a mailbox-changed line for one's own contacts, a wait past
       5 s, a pi and Codex version on `plugins check`. Trigger: Mem ships any; then drop the fallback it replaces.
