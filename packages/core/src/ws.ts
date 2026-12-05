@@ -3493,6 +3493,7 @@ export function createWsHandler(deps: WsDeps) {
       case "channel_connect":
       case "channel_code":
       case "channel_unlink":
+      case "channel_unbind":
       case "channel_forget": {
         const ch = deps.channels;
         if (!ch) throw new Error("chat apps aren't available here");
@@ -3519,6 +3520,7 @@ export function createWsHandler(deps: WsDeps) {
           return send(ws, r.ok ? { t: "channel_result", kind, op: "code", ok: true, code: r.code, expiresAt: new Date(r.expiresAt).toISOString(), ...(r.link ? { link: r.link } : {}) } : { t: "channel_result", kind, op: "code", ok: false, reason: r.reason });
         }
         if (f.t === "channel_unlink") return send(ws, { t: "channel_result", kind, op: "unlink", ok: ch.unlink(kind) });
+        if (f.t === "channel_unbind") return send(ws, { t: "channel_result", kind, op: "unbind", ok: ch.unbind(kind, String(f.id ?? "").slice(0, 64)) });
         ch.forget(kind);
         return send(ws, { t: "channel_result", kind, op: "forget", ok: true });
       }
