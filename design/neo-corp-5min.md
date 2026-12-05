@@ -162,6 +162,7 @@ Four rounds, 3 runs per person each (checks passed of all runs; code checks only
 | r4 | The same text as the plain skill `neo-corp-auto`, no plugin; a project skill for everyone | 34/36 | **39/39** | 16/21 |
 | r5 | Owner check before any schedule and as every round's step 0 (who Mem says the agent acts for, or git's user); Kai also checked on a leaked schedule run as him | 32/36 | 38/39 | 21/27 |
 | r5, Kai again | Each Auto file names its skill ("Kept with the neo-corp-auto skill: read it before you run, schedule, copy or change this file") | — | — | **25/27** |
+| r6–r9 | The revised skill (gate, two tiers, owner pin) and its fixes; also 林悦 gated, a finance person, adversarial fires ([research 286](../research/286-neo-corp-5min-after-revision.md)) | 25/39 → 35/39 | no gate: tier 2 refused 12/12; gated 30/60 → 59/60 | 26/27 → **27/27** |
 
 *Measured in r4:* the developer 29–32 tool calls and 72–81 s of agent time for setup and the first round
 (the scheduled run 23–31 s); 林悦 23–26 calls, 77–92 s (31–33 s); Kai 9–14 calls, 44–45 s. Two sentences
