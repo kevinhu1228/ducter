@@ -13206,7 +13206,8 @@ button.chip-file {
   grid-template-columns: max-content 1fr;
   gap: 6px 12px;
   margin: 0;
-  padding: 12px calc(var(--set-in, var(--s4)) + var(--chat-col)) 0;
+  /* ios-0178: the same space above and below the pair, as every block in a group (S3). */
+  padding: var(--s3) calc(var(--set-in, var(--s4)) + var(--chat-col));
   font-size: var(--sm);
   line-height: 1.5;
 }

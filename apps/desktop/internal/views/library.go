@@ -62,13 +62,22 @@ func shortLibPath(home, p string) string {
 
 // libraryFact is the Reads / Asks pair of one tile (D43: what it does), its labels on the same text
 // edge as the head's words and the rows' titles.
-func (a *App) libraryFact(c *ui.Context, key, reads, asks string) {
+// asksLabel is the second label: 先问你 / Asks first, or a tile's own (笔记: 不会改 / Never changes).
+func (a *App) libraryFact(c *ui.Context, key, reads, asksLabel, asks string) {
 	t := a.T
 	a.sep(c) // the hairline under the head, as the web's group borders each member
-	ui.Column(c.Key("facts:"+key)).Padding(t.S4, t.S5, 0, t.S5+40+t.S3).Gap(4).Children(func() {
-		for _, row := range [][2]string{{a.L.T("tile.reads.label"), reads}, {a.L.T("tile.asks.label"), asks}} {
+	rows := [][2]string{{a.L.T("tile.reads.label"), reads}, {asksLabel, asks}}
+	// The label column is as wide as its longer label (Asks first, Never changes broke inside 40).
+	var col float32 = 40
+	for _, row := range rows {
+		if w, _ := c.MeasureText(0, ui.Span{Text: row[0], Size: t.XS, Weight: 700}); w+1 > col {
+			col = w + 1
+		}
+	}
+	ui.Column(c.Key("facts:"+key)).Padding(t.S4, t.S5, t.S4, t.S5+40+t.S3).Gap(4).Children(func() {
+		for _, row := range rows {
 			ui.Row(c).Gap(t.S3).Children(func() {
-				uiText(c, row[0]).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).Width(40)
+				uiText(c, row[0]).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).Width(col)
 				uiText(c, keepClauses(row[1])).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft).Grow(1).Basis(0).MinWidth(0)
 			})
 		}
@@ -91,11 +100,11 @@ func (a *App) libraryContacts(c *ui.Context, g *protocol.LibraryContacts) {
 	a.group(c, "lib-contacts", "", "", func() {
 		a.headRow(c, "lib-contacts", a.markTile(c, "lib-contacts", drawPersonMark(t.InkSoft)), name, line, sideInk, nil)
 		if len(g.Sources) == 0 {
-			a.libraryFact(c, "lib-contacts", a.L.T("library.contacts.reads"), a.L.T("library.contacts.asks"))
+			a.libraryFact(c, "lib-contacts", a.L.T("library.contacts.reads"), a.L.T("tile.asks.label"), a.L.T("library.contacts.asks"))
 			uiText(c, keepClauses(a.L.T("library.contacts.how"))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Padding(t.S4, t.S5, t.S4, t.S5)
 			return
 		}
-		a.libraryFact(c, "lib-contacts", a.L.T("library.contacts.reads"), a.L.T("library.contacts.asks"))
+		a.libraryFact(c, "lib-contacts", a.L.T("library.contacts.reads"), a.L.T("tile.asks.label"), a.L.T("library.contacts.asks"))
 		for i := range g.Sources {
 			src := &g.Sources[i]
 			title := src.Title
@@ -124,7 +133,11 @@ func (a *App) libraryRoots(c *ui.Context, kind, name string, g *protocol.Library
 	}
 	a.group(c, "lib-"+kind, "", "", func() {
 		a.headRow(c, "lib-"+kind, a.libTile(c, kind), name, line, sideInk, nil)
-		a.libraryFact(c, "lib-"+kind, a.L.T("library."+kind+".reads"), a.L.T("library."+kind+".asks"))
+		asksLabel := a.L.T("tile.asks.label")
+		if kind == "notes" {
+			asksLabel = a.L.T("library.notes.never.label")
+		}
+		a.libraryFact(c, "lib-"+kind, a.L.T("library."+kind+".reads"), asksLabel, a.L.T("library."+kind+".asks"))
 		for i := range g.Sources {
 			src := &g.Sources[i]
 			sub := src.Path

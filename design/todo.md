@@ -9,6 +9,15 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## The phone app's status bar (ios-0178)
+
+- [ ] **Scrolled content runs under the status-bar clock with no backdrop** in the iPhone app: a
+  Settings pane scrolled past its title puts card text under the time and the signal marks, in both
+  papers (`.shots/ios-0178/after/390-en-dark-partner-nightasks-on.png`: "More" under "15:33";
+  `.shots/ios-0178/after/390-zh-light-accounts-full-1.png`). Wants a paper-coloured scrim or blur
+  over the top safe area, from tokens, on every scrolled page of the shell. Trigger: the next pass
+  on the iPhone app's chrome, or any change to `WebShell.swift`'s safe-area handling.
+
 ## Your own words are the Go, after D832 (research/271 §4.1, `flows/G-safety.md`)
 
 - [ ] A rule kept only in Nowledge Mem is not yet a basis for a recipient: the partner keeps it in

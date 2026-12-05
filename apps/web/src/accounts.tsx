@@ -614,12 +614,14 @@ export function libPath(p: string, home?: string): string {
   return `${r.slice(0, 14).join("")}…${r.slice(-20).join("")}`;
 }
 
-function LibFact(p: { reads: string; asks: string }) {
+/** 会看 / Reads and 先问你 / Asks first; a tile that never does the thing says so in its label
+ *  (笔记: 不会改 / Never changes), so the value never repeats or contradicts it. */
+function LibFact(p: { reads: string; asks: string; asksLabel?: string }) {
   return (
     <dl class="td-facts lib-facts">
       <dt>{t("tile.reads.label")}</dt>
       <dd>{p.reads}</dd>
-      <dt>{t("tile.asks.label")}</dt>
+      <dt>{p.asksLabel ?? t("tile.asks.label")}</dt>
       <dd>{p.asks}</dd>
     </dl>
   );
@@ -671,7 +673,7 @@ function RootsTile({ kind }: { kind: "notes" | "folders" }) {
   return (
     <Group label={label}>
       <GHead tile={<LibTile kind={kind} />} name={label} line={head} />
-      <LibFact reads={t(`library.${kind}.reads`)} asks={t(`library.${kind}.asks`)} />
+      <LibFact reads={t(`library.${kind}.reads`)} asks={t(`library.${kind}.asks`)} asksLabel={kind === "notes" ? t("library.notes.never.label") : undefined} />
       {g.sources.map((src) => (
           <GRow
             key={src.id}
