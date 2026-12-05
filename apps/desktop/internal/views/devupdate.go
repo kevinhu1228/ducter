@@ -574,6 +574,9 @@ func (a *App) updateFromHere(dv *protocol.DeviceView) bool {
 type installerLine struct {
 	line  string
 	names []string
+	// why is the key that says, once for all of them, why they can't be updated from here (all
+	// behind for the same reason; "" otherwise, and each row says its own).
+	why string
 }
 
 // installerLines groups the computers that need a hand by their exact line, in the list's order.
@@ -600,7 +603,46 @@ func (a *App) installerLines(shown []*protocol.DeviceView) []installerLine {
 		}
 		out[at].names = append(out[at].names, dv.Name)
 	}
+	for i := range out {
+		out[i].why = a.sharedWhy(shown, out[i].names)
+	}
 	return out
+}
+
+// sharedWhy is the key that says why every one of names can't be updated from here, when the
+// reason is the same for all (devup.how.{app,manual}.{one,many}): said once, with the line to run.
+func (a *App) sharedWhy(shown []*protocol.DeviceView, names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	in := map[string]bool{}
+	for _, n := range names {
+		in[n] = true
+	}
+	how := ""
+	for _, dv := range shown {
+		if !in[dv.Name] || dv.Update == nil {
+			continue
+		}
+		h := dv.Update.How
+		if h == "source" && winPlatform(dv.Platform) {
+			h = "manual"
+		}
+		if h != "app" && h != "manual" {
+			return ""
+		}
+		if how != "" && how != h {
+			return ""
+		}
+		how = h
+	}
+	if how == "" {
+		return ""
+	}
+	if len(names) == 1 {
+		return "devup.how." + how + ".one"
+	}
+	return "devup.how." + how + ".many"
 }
 
 // versionDevices are the computers About's versions group lists: those the home says a version of.
@@ -641,20 +683,35 @@ func (a *App) updateSection(c *ui.Context) {
 	// D500: no note: the title says what the card is (its note said it again).
 	a.group(c, "versions", a.L.T("settings.versions.title"), "", func() {
 		home := homeDevice(shown)
+		lines := a.installerLines(shown)
+		// D851: the computers behind for the same reason say it once, in their block, with
+		// the line to run: each row keeps only 有新版本 (the why under every row was the same slab
+		// twice, and the block's 在…上各运行一次 a third time).
+		whyOnce := map[string]bool{}
+		for _, g := range lines {
+			if g.why != "" {
+				for _, n := range g.names {
+					whyOnce[n] = true
+				}
+			}
+		}
 		for _, dv := range shown {
-			a.versionRow(c, dv, dv == home)
+			a.versionRow(c, dv, dv == home, whyOnce[dv.Name])
 		}
 		// Batch C: every computer the one 更新 can't reach shares one block under the rows, naming
 		// them; two Macs behind the same way are the same line once, never the same slab twice.
-		for i, g := range a.installerLines(shown) {
+		for i, g := range lines {
 			key := "ver:run:" + strconv.Itoa(i)
 			group := g
 			a.rowBlock(c, key, func() {
-				note := "upall.run.many"
-				if len(group.names) == 1 {
-					note = "upall.run.one"
+				switch {
+				case group.why != "":
+					a.note(c, keepClauses(a.L.T(group.why, andList(a.L, group.names))))
+				case len(group.names) == 1:
+					a.note(c, a.L.T("upall.run.one", a.listWords(group.names)))
+				default:
+					a.note(c, a.L.T("upall.run.many", a.listWords(group.names)))
 				}
-				a.note(c, a.L.T(note, a.listWords(group.names)))
 				a.lendCopy(c, key, group.line, "line")
 			})
 		}
@@ -683,7 +740,7 @@ func (a *App) updateSection(c *ui.Context) {
 // opens its why and the one next step under the row on a tap (D167). The
 // home's 检查更新 is the card's last row's, beside the night switch (D556):
 // every version ends on one right edge; with no switch it stays on the row.
-func (a *App) versionRow(c *ui.Context, dv *protocol.DeviceView, home bool) {
+func (a *App) versionRow(c *ui.Context, dv *protocol.DeviceView, home, whySaid bool) {
 	u := dv.Update
 	v := dv.Version
 	if u != nil {
@@ -744,7 +801,7 @@ func (a *App) versionRow(c *ui.Context, dv *protocol.DeviceView, home bool) {
 	retry := failed && open && u.Available && u.How == "self" && dv.State == protocol.DeviceAwake
 	// A computer that is behind and can't be updated from here says why (D690, #280): never a dead
 	// end that reads as if nothing were owed. Its one line to run is the group's single block.
-	cant := behind(dv) && !act
+	cant := behind(dv) && !act && !whySaid
 	var below func()
 	if (act && !covered) || (failed && open) || cant {
 		below = func() {

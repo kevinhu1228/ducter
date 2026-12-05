@@ -3811,12 +3811,15 @@ textarea,
     display: flex;
     flex-direction: column;
     gap: var(--s2);
-    padding: 0 var(--s4);
+    padding: 0 var(--s4) var(--s6);
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--line-2) transparent;
+    /* D851: in a short window a tab never runs cut under the version: the tabs fade out
+       over the last 32px, which is only the padding once the last tab is scrolled up. */
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s6)), transparent);
   }
   .settings-rail .sr-knob {
     position: absolute;
@@ -3827,8 +3830,12 @@ textarea,
     border-radius: var(--r-md);
     background: var(--surface);
     box-shadow: var(--knob);
-    transition: transform 300ms var(--spring);
+    transition: transform 300ms var(--spring), opacity 160ms ease;
     pointer-events: none;
+  }
+  /* D851: while Find a setting's rows stand in the pane, no tab is the one shown. */
+  .settings-rail .sr-knob.off {
+    opacity: 0;
   }
   .settings-rail .sr-tab {
     position: relative;
@@ -29036,9 +29043,6 @@ button.fd-link,
   font-weight: 600;
   color: var(--ink-muted);
 }
-.market-coming {
-  margin-top: var(--s5);
-}
 .plug-card {
   position: relative;
   display: flex;
@@ -30316,3 +30320,11 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 /* Accounts: the line on what happens to what it reads stands apart from the card above it. */
 .set.accounts > .small.sub.acct-honest,
 .set-page.pushed .set.accounts > .small.sub.acct-honest { margin-top: var(--s2); }
+/* D851: on a phone, Memory's Nowledge Mem card keeps one text edge under its head: an agent's
+   row (its coin) drops its tile as the untiled rows do (Batch E: the column costs a fifth of the
+   width; its title already names the agent and the computer). mem-pane's leftover: two text edges
+   at 390. Keeping the column for every row instead squeezed the switches' notes to five lines. */
+@media (max-width: 480px) {
+  .g-group.mem-setup .chat-row.tiled { padding-left: var(--set-in, var(--s4)); }
+  .g-group.mem-setup .chat-row.tiled > .g-tile { display: none; }
+}

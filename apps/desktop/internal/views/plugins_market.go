@@ -362,7 +362,6 @@ func (a *App) pluginsPanel(c *ui.Context) {
 		})
 	}
 	a.sitesShelf(c)
-	a.paperNote(c, a.L.T("plugins.coming.note"))
 	if a.S.Imports != nil {
 		a.importRepositories(c)
 	}

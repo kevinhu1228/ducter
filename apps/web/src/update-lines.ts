@@ -26,16 +26,33 @@ export function updatableFromHere(dv: DeviceView): boolean {
   return u.how === "self" || (u.how === "app" && !!u.fromHere);
 }
 
-/** The computers that can't be updated from here, one entry per distinct line to run (Batch C: one block). */
-export function installerLines(devices: DeviceView[]): { line: string; names: string[] }[] {
-  const out: { line: string; names: string[] }[] = [];
+/** Why a computer that is behind can't be updated from here, as a key ("" when it has none to share):
+ *  app (an older Mac app) or manual (too old; a Windows checkout reporting source counts as manual). */
+function cantHow(dv: DeviceView): "app" | "manual" | "" {
+  const u = dv.update;
+  if (!u) return "";
+  if (u.how === "app") return "app";
+  if (u.how === "manual" || (u.how === "source" && isWin(dv))) return "manual";
+  return "";
+}
+
+/** The computers that can't be updated from here, one entry per distinct line to run (Batch C: one block).
+ *  D851: `why` is the key that says, once for all of them, why they can't be updated from here,
+ *  when the reason is the same for every one (devup.how.{app,manual}.{one,many}); the block says it in
+ *  place of 在…上各运行一次, so the why is never dropped and never said per computer. */
+export function installerLines(devices: DeviceView[]): { line: string; names: string[]; why: string }[] {
+  const out: { line: string; names: string[]; hows: string[]; why: string }[] = [];
   for (const dv of devices) {
     if (!behind(dv.update) || updatableFromHere(dv)) continue;
     const line = updateLine(dv);
     if (!line) continue;
     const g = out.find((x) => x.line === line);
-    if (g) g.names.push(dv.name);
-    else out.push({ line, names: [dv.name] });
+    if (g) g.names.push(dv.name), g.hows.push(cantHow(dv));
+    else out.push({ line, names: [dv.name], hows: [cantHow(dv)], why: "" });
   }
-  return out;
+  return out.map(({ line, names, hows }) => {
+    const how = hows[0] ?? "";
+    const why = how && hows.every((h) => h === how) ? `devup.how.${how}.${names.length === 1 ? "one" : "many"}` : "";
+    return { line, names, why };
+  });
 }

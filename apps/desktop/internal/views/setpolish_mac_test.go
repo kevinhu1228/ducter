@@ -227,7 +227,8 @@ func TestMemoryAboutNoteInOneVoice(t *testing.T) {
 
 // Batch C: the computers that can't be updated from here share one installer block under the
 // versions group (never one per row), and the line block is a dark surface in dark mode, not the
-// ink inverted to cream. D690: each row still says why and the one line to run.
+// ink inverted to cream. D690: the why and the one line to run are said (D851: once for
+// computers behind for the same reason).
 func TestAboutOneInstallerBlockAndDarkCode(t *testing.T) {
 	at := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
 	mac := func(id, name string) protocol.DeviceView {
@@ -251,13 +252,14 @@ func TestAboutOneInstallerBlockAndDarkCode(t *testing.T) {
 		if blocks != 1 {
 			t.Errorf("%s: %d installer blocks, want one: %q", lg, blocks, tt.Texts())
 		}
-		note := app.L.T("upall.run.many", app.listWords([]string{"MacBook Pro M3", "MacBook Air"}))
+		// D851: two Macs behind for the same reason say why once, in the block; no row repeats it.
+		note := app.L.T("devup.how.app.many", andList(app.L, []string{"MacBook Pro M3", "MacBook Air"}))
 		if !hasText(tt, note) {
-			t.Errorf("%s: no one-block note %q in %q", lg, note, tt.Texts())
+			t.Errorf("%s: no one-block why %q in %q", lg, note, tt.Texts())
 		}
 		for _, name := range []string{"MacBook Pro M3", "MacBook Air"} {
-			if !hasText(tt, app.L.T("devup.how.app", name)) {
-				t.Errorf("%s: %s's row no longer says why: %q", lg, name, tt.Texts())
+			if hasText(tt, app.L.T("devup.how.app", name)) {
+				t.Errorf("%s: %s's row says the block's why again: %q", lg, name, tt.Texts())
 			}
 		}
 	}

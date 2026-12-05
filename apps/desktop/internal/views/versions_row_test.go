@@ -164,8 +164,9 @@ func TestCantUpdateRowsSayWhyAndTheLine(t *testing.T) {
 			t.Errorf("no %q in %q", want, texts)
 		}
 	}
-	// Another Mac's app: update once there (the installer line), and its row's button only with fromHere.
-	if !strings.Contains(texts, "在那台 Mac 上更新一次") || !strings.Contains(texts, "curl -fsSL https://ducter.ai/install.sh | sh") {
+	// Another Mac's app: run the installer line there once (D851: said once, with the line),
+	// and its row's button only with fromHere.
+	if !strings.Contains(texts, "在它上面运行一次下面这行") || !strings.Contains(texts, "curl -fsSL https://ducter.ai/install.sh | sh") {
 		t.Errorf("the other Mac's app doesn't say to open it: %q", texts)
 	}
 	if !hasText(tt, "Remote Mac") || !hasText(tt, "更新") {
