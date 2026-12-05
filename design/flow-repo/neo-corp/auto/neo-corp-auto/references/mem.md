@@ -5,10 +5,8 @@ line. Without Mem, the repository and the signed-in accounts do the job for one 
 
 | What you need | With Mem | Without Mem |
 |---|---|---|
-| Who you run as | `cloud_agent_context` or the working memory's account | `gh api user` |
-| The owner's pin | A private memory in their own Space (`memory_add`, never a team Space) | The schedule's own prompt, or `~/.neo-corp/pins.md` |
-| A document and its approved versions | `artifact_read` / `artifact_search` in the rules folder; revisions | `rules/<name>.md`, versions by `git log` |
-| Saving a new version | `artifact_update` with the base revision you read (a draft until its owner approves) | A commit |
+| The owner's pin | A private memory in their own Space (`memory_add`, never a team Space); its id goes in `NEO_CORP_PIN_MEM` | `~/.config/neo-corp/pins`, or `NEO_CORP_PINS` in their own scheduler or cloud environment |
+| The documents | Kept in the repository (`rules/<name>.md`) so the gate can check them; Mem keeps the team's copy and history if they like | `rules/<name>.md`, versions by `git log` |
 | Records | `artifact_add` in the records folder; `artifact_search` to read them | `records/<title>/…` files, found with grep |
 | Who owns this, and how to reach them | Mem's answer, with the address | No real substitute: ask the owner |
 | What the team knows | `memory_search` in the team Space, with source and date | No real substitute: the repository's docs only |

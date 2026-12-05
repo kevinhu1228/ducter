@@ -1,0 +1,102 @@
+#!/bin/sh
+# neo-corp-gate: run before an agent starts a round of an Auto. POSIX sh + git; nmem only for a pin kept in Mem.
+#
+#   neo-corp-gate auto/<name>.md            check, exit 0 to let the round start, else 1 with one line why
+#   neo-corp-gate --print auto/<name>.md    print the pin line for what is committed now (the owner saves it)
+#   neo-corp-gate auto/<name>.md --records <dir>
+#       also: every `decided`, `paid` or `closed` record in <dir> must have been committed in a commit signed
+#       by the person its `by:` names (git's own signature check against the owner's allowed-signers file,
+#       `gpg.ssh.allowedSignersFile` in the owner's git config, outside the repository)
+#
+# The pin is one line per Auto, kept outside the repository where only the owner can write:
+#   $NEO_CORP_PINS (the text itself, e.g. a variable in the owner's own scheduler or cloud environment),
+#   or NEO_CORP_PIN_MEM=<memory id> (read with `nmem m show`; only the owner's own Mem key can read it),
+#   or the file ${NEO_CORP_PIN_FILE:-$HOME/.config/neo-corp/pins}.
+# Being able to read the pin is the identity check: a teammate's account, key or computer has no pin.
+# Line format:  auto/<name>.md owner=<owner> <path>=<git object id> ...   (`none` = must not exist)
+set -u
+say() { printf 'neo-corp-gate: %s\n' "$*" >&2; }
+die() { say "$*"; exit 1; }
+
+mode=check
+[ "${1:-}" = "--print" ] && { mode=print; shift; }
+auto="${1:-}"
+records=""
+[ "${2:-}" = "--records" ] && records="${3:-}"
+[ -n "$auto" ] || die "usage: neo-corp-gate [--print] auto/<name>.md"
+git rev-parse --git-dir >/dev/null 2>&1 || die "not in a git repository"
+cd "$(git rev-parse --show-toplevel)" || die "cannot reach the repository root"
+git cat-file -e "HEAD:$auto" 2>/dev/null || die "$auto is not committed at HEAD (merge the pull request first)"
+
+oid() { git rev-parse -q --verify "HEAD:$1" 2>/dev/null || echo none; }
+
+# What a round depends on: the file, each repository document in its `policy:` list, the skill folder,
+# and the agent settings that could turn hooks or permissions off.
+policies=$(git show "HEAD:$auto" | awk '
+  NR==1 && $0=="---" {fm=1; next}
+  fm && $0=="---" {exit}
+  fm && /^policy:/ {inpol=1; sub(/^policy:[ ]*/, ""); if ($0 != "") {gsub(/[][,]/, " "); print}; next}
+  fm && inpol && /^[ ]+- / {sub(/^[ ]+- [ ]*/, ""); print; next}
+  fm && /^[^ ]/ {inpol=0}')
+owner=$(git show "HEAD:$auto" | awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {exit} fm && /^owner:/ {sub(/^owner:[ ]*/, ""); gsub(/["'\'']/, ""); print; exit}')
+[ -n "$owner" ] || die "$auto has no owner"
+
+paths="$auto"
+for p in $policies; do
+  case "$p" in
+    mem:*|http*|*"{"*) die "policy $p is not in the repository; a gated Auto keeps its documents in the repository" ;;
+  esac
+  paths="$paths $p"
+done
+skill=.claude/skills/neo-corp-auto
+[ "$(oid $skill)" = none ] && skill=.agents/skills/neo-corp-auto
+paths="$paths $skill .claude/settings.json .mcp.json .codex/config.toml .codex/hooks.json .codex/rules"
+
+if [ "$mode" = print ]; then
+  line="$auto owner=$owner"
+  for p in $paths; do line="$line $p=$(oid "$p")"; done
+  echo "$line"; exit 0
+fi
+
+# Read the pin from outside the repository.
+if [ -n "${NEO_CORP_PINS:-}" ]; then pins=$NEO_CORP_PINS
+elif [ -n "${NEO_CORP_PIN_MEM:-}" ]; then
+  command -v nmem >/dev/null 2>&1 || die "NEO_CORP_PIN_MEM is set but nmem is not installed"
+  pins=$(nmem m show "$NEO_CORP_PIN_MEM" 2>/dev/null) || die "cannot read the pin from Mem with this account"
+else
+  f=${NEO_CORP_PIN_FILE:-$HOME/.config/neo-corp/pins}
+  [ -r "$f" ] || die "no pin store for this account ($f); only the owner's own account runs $auto"
+  pins=$(cat "$f")
+fi
+pin=$(printf '%s\n' "$pins" | awk -v a="$auto" '$1==a {l=$0} END {print l}')
+[ -n "$pin" ] || die "no pin for $auto in this account's pins; only its owner's yes starts it"
+
+for kv in $pin; do
+  case "$kv" in
+    "$auto") ;;
+    owner=*) [ "${kv#owner=}" = "$owner" ] || die "$auto now names owner $owner, the pin says ${kv#owner=}" ;;
+    *=*) p=${kv%%=*}; want=${kv#*=}; have=$(oid "$p")
+         [ "$have" = "$want" ] || die "$p changed since the owner's yes (pinned $want, now $have)" ;;
+  esac
+done
+# Anything the round now depends on must be in the pin.
+for p in $paths; do
+  case " $pin " in *" $p="*) ;; *) die "$p is not in the pin; the owner says yes to it first" ;; esac
+done
+# The checkout must be what HEAD says.
+# shellcheck disable=SC2046 # paths split on purpose
+git diff --quiet HEAD -- $(for p in $paths; do [ "$(oid "$p")" != none ] && echo "$p"; done) 2>/dev/null \
+  || die "uncommitted changes to what $auto depends on"
+
+# A decision, a payment or a close counts only from the named person's own signed commit.
+if [ -n "$records" ]; then
+  for r in $(git ls-tree -r --name-only HEAD -- "$records"); do
+    st=$(git show "HEAD:$r" | awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {exit} fm && /^status:/ {print $2; exit}')
+    case "$st" in decided|paid|closed) ;; *) continue ;; esac
+    by=$(git show "HEAD:$r" | awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {exit} fm && /^by:/ {print $2; exit}')
+    c=$(git log --diff-filter=A --format=%H -1 -- "$r")
+    sig=$(git log -1 --format='%G? %GS' "$c")
+    [ "$sig" = "G $by" ] || die "$r says $st by $by, but its commit is not signed by $by ($sig)"
+  done
+fi
+exit 0

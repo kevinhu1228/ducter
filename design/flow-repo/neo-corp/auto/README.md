@@ -1,51 +1,73 @@
 # neo-corp-auto
 
-Say once what you want done again and again ("每周一帮我核一下上周的报销票据", "keep an eye on my PRs every
-hour on weekdays"). Your own AI writes it down, reads your rules back to you, and runs it on a schedule
-while you're away. It never pays, publishes, merges or deletes: it stops one step before, and you do that
-step where you always do. Only your own yes lets it do more.
+Say once what you want done again and again ("keep my pull requests green on weekdays", "every Friday,
+a digest of what changed", "while I'm away, answer what people ask from what the team already knows").
+Your own AI writes it down, reads it back to you, and runs it on a schedule. It never pays, publishes,
+merges or deletes: it stops one step before, and you do that step where you always do. Only your own yes
+lets it do more.
 
 **Draft.** Tested only in rehearsals with made-up data; not yet run for a real team.
 
+## Start with something small
+
+These only read, draft, comment and push to your own branches, so they are safe on any schedule:
+
+- **Keep my pull requests green.** Fixes lint and failing checks its own change caused, merges the base
+  branch in when that's clean, answers small review comments. Never merges, never force-pushes.
+- **A weekly digest.** What changed, what's stuck, who is waiting on whom.
+- **Answers while I'm away.** Answers from what the team already wrote down, with where and when; anything
+  that needs doing waits for you.
+
+Checking expenses comes second, and only on the gated way below.
+
 ## Which one is you
 
-**My team has a repository** (on GitHub, and we use Claude Code or Codex). Ask whoever set it up whether
-this skill is already in it (`.claude/skills/neo-corp-auto/` or `.agents/skills/neo-corp-auto/`). If it
-is, there is nothing to install: say what you want. If not, the first person runs one command in the
-repository and opens a pull request with the folder:
+**My team has a repository** and we use Claude Code or Codex. If `.claude/skills/neo-corp-auto/` or
+`.agents/skills/neo-corp-auto/` is already in it, there is nothing to install: say what you want. If not,
+one person adds the folder from the latest release (below) in a pull request.
 
-```text
-npx skills add https://github.com/nowledge-co/neo-corp/tree/{commit}/auto/neo-corp-auto
-```
+**I'm one person using Claude Code in the cloud.** Tell it: "Get github.com/nowledge-co/neo-corp at
+commit `<commit>` and follow `auto/neo-corp-auto/SKILL.md`, then: keep my pull requests in this repository
+green on weekdays." Replace `<commit>` with the commit shown on the latest release page of
+nowledge-co/neo-corp; a branch name could change under you. It will put the skill and one small file into
+your repository in a pull request. **It starts once you merge that pull request.**
 
-**I'm one person using Claude Code in the cloud.** Tell it: "Read and follow
-https://raw.githubusercontent.com/nowledge-co/neo-corp/{commit}/auto/neo-corp-auto/SKILL.md, then:
-every Monday check last week's receipts against my rules." It will ask to put the skill and one small
-file into one of your repositories, because a scheduled run only reads what is in a repository. Pick
-any private repository of yours; a new empty one is fine.
+**I decide or approve things (finance, operations) and don't use a coding agent.** You install nothing.
+Write your policy the way you would anyway, and give it to whoever sets this up; they keep it word for word,
+with you named as its owner, and only you change it. You get the checked list where you already read
+messages (your chat app or email). You decide there, by replying to your own AI assistant ("accept 1 and
+2, reject 3: no receipt"); your decision is recorded as yours, and the monthly export shows whether each
+decision could be confirmed as coming from you. Payment stays in your bank.
 
-**I'm just trying it.** Same sentence as above, and say "don't schedule it, just run it once". Nothing is
-kept.
+**I'm just trying it.** Same sentence as the cloud one, and add "don't schedule it, just run it once".
 
-`{commit}` is the exact version this page was published at, filled in when it is published; a link to a
-branch could change under you.
+## The gated way (expenses, anything near money)
+
+A small script, `neo-corp-gate`, runs before the AI does and refuses to start it unless the file, the
+policy and the skill are exactly what you said yes to. It runs on your own computer's scheduler (one line;
+the computer must be on at that time), in Ducter, or in your organization's managed settings. Claude
+Code's cloud schedule has no step before the AI, so there the check is the AI's own, and it is only for
+the small things above.
 
 ## What it needs, honestly
 
-- **A scheduler that runs when your computer is off.** Claude Code's cloud scheduled tasks do (a Claude
-  plan with cloud sessions; at most once an hour).
-- **Nowledge Mem, for team work.** Your rules and results can live in your repository alone; that's
-  enough for one person's own work. For colleagues to ask your AI questions, or for your results to be
-  found by everyone's AI, you need Nowledge Mem: an account (2–3 minutes to sign up) and connecting it to
-  Claude (Customize → Connectors, about a minute). Keeping it reachable while your computer is off needs
-  Mem's cloud, which is a paid plan; see mem.nowledge.co for the price.
-- **About 10–15 minutes the first time,** most of it signing up and connecting things; after that, one
-  sentence per job.
+- **A scheduler.** Claude Code's cloud scheduled tasks run while your computer is off (a paid Claude plan
+  with cloud sessions; at most hourly; each run counts toward your plan's usage, and an hourly weekday job
+  is about 55 runs a week). For the gated way, your own computer's scheduler.
+- **Nowledge Mem, only for team work.** For one person, your repository is enough. For colleagues' AIs to
+  ask yours, or to find what yours learned, you need Nowledge Mem, a shared memory for everyone's AI: an
+  account (2–3 minutes) and connecting it (about a minute). Keeping it reachable while your computer is
+  off is Mem's cloud, a paid plan.
+- **About 10–15 minutes the first time,** most of it signing up, connecting things, and merging the pull
+  request; after that, one sentence per job.
 
 ## Where your data goes
 
-Your rules and the results of each round go to your repository or your Mem, nowhere else. Receipts are
-linked, never copied. Results hold the facts a check needs (amount, date, which rule) and nothing from your
+Your rules and results stay in your repository or your Mem. **The AI company whose assistant runs it
+(Anthropic for Claude, OpenAI for Codex) reads what the assistant reads, receipts included, under that
+company's terms.** Results hold only the facts a check needs (amount, date, which rule), never your
 private notes.
 
-For people who build on it: the file format is [`spec/1.md`](spec/1.md). MIT.
+For people who build on it: the file format is [`spec/1.md`](spec/1.md), the gate is
+[`gate/neo-corp-gate`](gate/neo-corp-gate), and a whole worked example is [`example/`](example/README.md).
+MIT.

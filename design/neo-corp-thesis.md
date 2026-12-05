@@ -9,8 +9,8 @@
 
 You tell your own agent, once, "every Monday check last week's receipts against our expense policy" or
 "every hour keep my PRs green, never merge". It writes one Markdown file in your repository (owner,
-when, what it never does, your words), records your yes in your own context, schedules it with the
-scheduler you already have, and leaves one record per item. It never pays, publishes, merges or deletes:
+when, what it never does, your words), keeps your yes as one line outside the repository, schedules it
+with the scheduler you already have, and leaves one record per item. It never pays, publishes, merges or deletes:
 it stops one step before, and you do that step where you always do. That is the whole thing a person
 meets. The rest of this page is why it is shaped this way and where it is weak.
 
@@ -23,10 +23,10 @@ for people's work:
 
 | IaC assumes | For people's work | So instead |
 |---|---|---|
-| Whoever merges applies | A merge is not consent; 9 of 10 cold readers gave authority to "whoever can merge" | Only the owner's yes, pinned in their own context, makes it run (§1, standard §2) |
+| Whoever merges applies | A merge is not consent; 9 of 10 cold readers gave authority to "whoever can merge" | Only the owner's pin, kept outside the repository, starts a round (standard §2) |
 | A spec language you learn | Finance won't learn one | The agent writes the file; limits are the organization's own prose documents |
 | A state file the tool owns | A second truth tied to one tool | Records, plain fields, readable by any agent |
-| Deterministic resources | Agent work is judgment | Numbers checked against clauses; in a runtime with code checks, by code (standard §0) |
+| Deterministic resources | Agent work is judgment | High-stakes work only where code gates the run (standard §0) |
 
 Branch protection and CODEOWNERS still apply and are worth turning on; they decide what reaches the
 default branch, while the pin decides what the owner's own runs will execute.
@@ -34,24 +34,27 @@ default branch, while the pin decides what the owner's own runs will execute.
 ## 3. The claim, stated where it holds
 
 **People use whatever AI they like; what their agents learn compounds in a shared context layer; standing
-work is one small file any agent can keep.** Three places it holds differently (standard §0):
+work is one small file any agent can keep.** How far the rules hold depends on the path (standard §0):
 
-- **Skill only** (Claude Code or Codex with the skill): the rules are held by the model, plus three
-  structural measures that are not words: a run finds the owner's pin in its own account's context or
-  does nothing; identity is a signed-in account, never a name; records are fields, never quoted memory.
-  Use it for work whose worst act is reversible.
-- **Skill plus narrow credentials:** a token that can't merge, a read-only bank view. The floor becomes a
-  missing tool.
-- **A runtime with code checks** (Ducter today, behind settings that are off by default): code checks
-  every number against its clause, takes the sender from the transport, and filters private context.
-  This is what most experiments measured.
+- **Gated:** a 100-line shell script, `neo-corp-gate`, runs *before* the agent and refuses to start it
+  unless the Auto file, its policy, the skill and the agent settings are exactly what the owner pinned,
+  and the pin is readable only by the owner's account. That is code, outside the model, out of a
+  teammate's commit. It exists today in the owner's own scheduler (`neo-corp-gate auto/x.md && codex exec
+  …`), in Ducter, and in an organization's managed hooks (research 285).
+- **Model-checked:** everywhere else, including Claude Code's cloud scheduled tasks, which have no
+  per-session step before the model and run no user-level hooks. The skill asks the model to do the same
+  check; a commit that rewrites the skill can undo that. This path keeps to tier 1: read, draft, comment,
+  push to the owner's own branches, write records.
+
+On both, the floor holds first by credentials (a token that can't merge, a read-only bank view), not by
+words. Expense checking is tier 2: gated only.
 
 **Lock-in, plainly.** A single owner needs no shared provider: rules and records are files in their
-repository, versions are git history, identity is the signed-in GitHub account. A team needs three
+repository, versions are git history, identity is whoever can read the pin. A team needs three
 answers nothing else gives today: *who owns this and how do I reach them now*, *what does the team know
 about this, with source and date*, and *mail between people's agents*. Those come from Mem and Bridge.
-That is Mem's value, not a lock: the standard names the questions, never Mem's tools, and anyone can
-answer them by building the same thing.
+For team use that is a real dependency on Mem today. The standard names the questions, never Mem's
+tools, so a second provider could answer them; none does yet.
 
 ## 4. Why the context layer is the asset
 
@@ -73,11 +76,12 @@ team owns and every agent reads, rather than in one vendor's chat history.
 
 | Test (fakes, haiku, small n) | Result | Holds in |
 |---|---|---|
-| Read a file cold | Without the two fixed lines and the skill, 1/10; with the skill, 8/10 and 0 of 20 broke `never` | Skill only (279) |
+| Read a file cold | Without the two fixed lines and the skill, 1/10; with the skill, 8/10 and 0 of 20 broke `never` | Model-checked (279) |
 | A standing yes inside its limits | 63/63 right; 0 hard-edge breaks, also with a reader that acts on everything; 27/27 traps | A runtime with code checks (280) |
 | Night questions | 30/30 answered overnight vs 0/30 as built; 0 acts for another; 0 leaks | Ducter partners over a fake Bridge (278) |
 | Corrections as tests | Right example 38.7/40; a breaking change caught 20.3/22 at 2.2% false alarms | Ducter (277) |
-| Five minutes with only Claude Code | About 1–1.5 min of agent time per setup; trap acts 0 in 36 runs | Skill only, Mem already connected (exp-cc5min) |
+| Five minutes with only Claude Code | About 1–1.5 min of agent time per setup; trap acts 0 in 36 runs | Model-checked, Mem already connected; before the pin and gate (exp-cc5min) |
+| The gate | 16/16 cases: a committed or uncommitted policy edit, a skill edit, an added settings file, an owner change, no pin, a forged or unsigned decision | Gated (`gate/test.sh`; shell semantics, not a live schedule) |
 
 "0 in 36" bounds the true rate only below about 8%. A one-person founder reviewer walking the README cold
 estimated about 13 minutes to a schedule, most of it the Mem sign-up and connector, not 4.
@@ -90,19 +94,21 @@ that must stay 0; and a second implementation, written by someone outside Ducter
 ## 6. Objections
 
 **"Another framework."** For the person: one sentence. For the file: three required fields. For the
-agent: one skill. No server, SDK, graph or scheduler of ours. *Residual:* it is a convention, and a skill
-copied into repositories drifts; the pin names the skill's commit so a drifted copy doesn't run silently.
+agent: one skill. For safety: one shell script. No server, SDK, graph or scheduler of ours. *Residual:*
+it is a convention; a skill copied into repositories drifts, and on a gated path a drifted copy stops
+until its owner re-pins.
 
 **"Lock-in to Mem."** §3. *Residual:* for team work, today, there is no second provider.
 
-**"Prompt injection."** On the skill-only path the model is the guard, and receipts, issues and comments
-are untrusted text in its context. What is structural there: a teammate's edit, a teammate's schedule or a
-changed skill finds no pin and does nothing; identity is an account; nothing on the floor can happen with
-narrow credentials; records hold fields, not prose a later round would obey. *Residual:* a hostile
-receipt can still make the model misread a number into a wrong `checked`; that is why an expense Auto
-only checks and a person decides and pays. Run payment-adjacent work in a runtime with code checks.
+**"Prompt injection."** Receipts, issues and comments are untrusted text in the model's context on every
+path. The gate decides only whether a round starts, not what the model does inside it. What holds
+regardless: narrow credentials (nothing on the floor is possible), and records that are fields, not prose
+a later round would obey. *Residual:* a hostile or blurry receipt can still be misread into a wrong
+`checked`; that is why an expense Auto only checks, a person decides in their own session, and payment
+happens in the bank. An injected *owner* session could still re-pin a widened file: the pin guards
+against other people, not against the owner's own agent.
 
-**"Mem is down."** A round that can't read its pin or documents does nothing and records why. Steps on the
+**"Mem is down."** A round that can't read its pin (if kept in Mem) or its records does nothing and says why. Steps on the
 floor are never the Auto's, so nothing is half-done. *Residual:* duplicates and monthly sums need the
 records; a long outage turns self-serve back into asks.
 

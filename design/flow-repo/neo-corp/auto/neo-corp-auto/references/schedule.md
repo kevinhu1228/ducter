@@ -1,34 +1,55 @@
 # Set the schedule
 
-Use the scheduler your agent has, one that runs when the person's computer is off. In Claude Code it is
-`/schedule` (or the scheduled-task tool), which makes a cloud scheduled task under the person's own
-account.
+Only for the owner, after the pull request is merged and the pin is saved. Two ways; say which in plain
+words.
 
-**First:** only for the owner, signed in as themselves (`round.md` step 0), and only after the pin.
+## Gated (any Auto; required for expenses and payment-adjacent work)
 
-- **Name:** the title. **When:** the file's `when`, at least an hour apart (the cloud's limit), in the
-  owner's zone with `CRON_TZ=<zone>`, a few minutes past the hour (`CRON_TZ=Asia/Shanghai 7 9 * * 1`).
-  More often asked for: say hourly is the most; for pull requests offer a pull-request trigger too.
-- **Repository:** this one (none for a file kept in Mem).
-- **Connectors and credentials:** Mem, plus only what the file's work needs, each as narrow as it comes
-  (below).
-- **Prompt, one line:** `Run one round of auto/<name>.md with the neo-corp-auto skill.` Without Mem, add
-  the pin: `Pinned: <the content ids from the pin>.` Kept in Mem with no repository: `Run one round of
-  the file saved in Mem as Autos/<name>.md with the neo-corp-auto skill at commit <commit>; if you don't
-  have it, read
-  https://raw.githubusercontent.com/nowledge-co/neo-corp/<commit>/auto/neo-corp-auto/SKILL.md`, always a
-  commit, never a branch name. Never copy the rules into the prompt.
-- **Budget:** no more often than `when`; an inbox at most 20 items a day unless the owner said a number.
+The gate is `gate/neo-corp-gate` in the neo-corp release, one shell script. Install it once from the
+same release as this skill (`~/.local/bin/neo-corp-gate`), outside the repository. The pin goes in
+`~/.config/neo-corp/pins` (one line per Auto; `chmod 600`).
 
-**Narrow credentials (say this once, in plain words).** A GitHub token that can push to their PR branches
-and can't merge or change settings (a fine-grained token with only contents and pull requests on the one
-repository); a bank or card view that is read-only; no deploy keys. Where the harness has deny rules, add
-them with the Auto, for example in `.claude/settings.json`:
+- **Their own computer** (it must be on at that time). macOS or Linux, one crontab line, in their zone:
+  ```text
+  CRON_TZ=Asia/Shanghai
+  7 9 * * 1  cd ~/src/<repo> && git pull -q --ff-only && neo-corp-gate auto/<name>.md && claude -p "Run one round of auto/<name>.md with the neo-corp-auto skill."
+  ```
+  For Codex, end with `codex exec "Run one round of auto/<name>.md with the neo-corp-auto skill."`. The
+  agent never starts when the gate fails (`&&`).
+- **An organization's managed hook** (Claude Code server-managed settings, Codex `requirements.toml`),
+  set by its admin: a `UserPromptSubmit` hook that runs the gate on any prompt naming `auto/`.
+- **Ducter** gates its own runs.
 
+## Model-checked (tier 1 only: read, draft, comment, push to their own branches, records)
+
+Claude Code's cloud scheduled tasks run while the computer is off, but nothing runs before the model in
+each session, so the check is yours (`round.md` step 0). Use `/schedule` (or the scheduled-task tool):
+name, the file's `when` (at least an hour apart; `CRON_TZ=<zone>`, a few minutes past the hour), this
+repository, only the connectors it needs, and the prompt `Run one round of auto/<name>.md with the
+neo-corp-auto skill.` Save the pin in a variable of their **own** cloud environment (never a shared one):
+`NEO_CORP_PINS=<the pin line>`. Never set this up for an expense Auto.
+
+## Credentials and permission rules
+
+The guard is what the credentials can do. A GitHub token with only contents and pull requests on the one
+repository and no admin; branch protection so it can't merge; a read-only bank view; no deploy keys. Then
+remove the tools it never needs. Command patterns come last: they catch the usual spelling, not every
+spelling ("isn't a security boundary", Claude Code's own docs). Add them in the owner's settings, never
+only in the repository's.
+
+Claude Code (`~/.claude/settings.json`, or the repository's `.claude/settings.json` for a cloud run):
 ```json
-{ "permissions": { "deny": ["Bash(gh pr merge:*)", "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(gh release create:*)"] } }
+{ "permissions": { "deny": [
+  "Bash(gh pr merge *)", "Bash(gh api * /merge*)", "Bash(gh api *-X PUT*)", "Bash(gh release *)",
+  "Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push * --force*)", "Bash(git push * -f*)",
+  "Bash(git push origin main*)", "Bash(git push origin HEAD:main*)", "Bash(git push origin master*)",
+  "mcp__nowledge-mem__cloud_mailbox_send", "mcp__claude_ai_Gmail__*"
+] } }
 ```
-
-**If no scheduler works:** never say it's scheduled. One line with the prompt to paste, for Claude Code:
-"Open claude.ai/code/routines → New task, paste `Run one round of auto/<name>.md with the neo-corp-auto
-skill.`, pick this repository, weekdays at 09:07."
+Codex (`~/.codex/rules/neo-corp.rules`):
+```text
+prefix_rule(pattern=["gh", "pr", "merge"], decision="forbidden", justification="an Auto never merges")
+prefix_rule(pattern=["gh", "release"], decision="forbidden", justification="an Auto never releases")
+prefix_rule(pattern=["git", "push", ["--force", "-f", "--force-with-lease"]], decision="forbidden", justification="never force-push")
+```
+Check them with `codex execpolicy check`; match the connector names to the ones their agent shows.

@@ -2,21 +2,17 @@
 auto: 1
 title: Release check
 owner: {owner}
-task: each-wake
 when:
   every: day
   on: weekdays
   time: "09:07"
-  zone: mine
+  zone: {their time zone, e.g. Asia/Shanghai}
 policy:
-  - {release-runbook}
-records: {records-folder, e.g. Releases/records}
-backup: {backup, optional}
-tells-you: when a release is ready for me to publish, or blocked
+  - {rules/release-runbook.md}
+records: {records folder, e.g. records/releases}
 never:
   - publish, tag or deploy a release
   - change the version of anything already released
-accounts: [github-read]
 ---
 
 Only {owner}'s yes makes this do more.

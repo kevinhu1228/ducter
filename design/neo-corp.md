@@ -13,7 +13,7 @@
 > rule, the suites and the inconsistencies it settled. The case for it is
 > [`neo-corp-thesis.md`](neo-corp-thesis.md). Where this note and the standard differ, the standard wins.
 > After the panel review: the standard's yes rule is three checks (who asks, within limits, reversible) and
-> the owner's approval pinned in their own context; this note's eight gates (§4.2), hop counts (§5) and
+> the owner's pin kept outside the repository and checked by `neo-corp-gate` before a round (gated paths) or by the model (model-checked paths, low stakes only); this note's eight gates (§4.2), hop counts (§5) and
 > suites' bars (§10) are **Ducter's runtime guidance** under it. Records say **checked against policy
 > vN**, never "verified" or "approved"; Ducter's own words and code still say "verified" and owe the rename.
 

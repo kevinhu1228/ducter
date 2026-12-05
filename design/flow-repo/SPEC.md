@@ -8,7 +8,7 @@
 > the one page any runtime reads is [`neo-corp/auto/spec/1.md`](neo-corp/auto/spec/1.md). Where they differ, they win.
 > Here `title` stays required and the hand-off limit (§7) and §11.3's checks are this profile's runtime
 > rules; the standard requires only `owner`, `when` or `inbox`, and the instructions, and adds the owner's
-> pin (its §2). Ducter already keeps one its own way: it applies a file only at the blob its owner said yes
+> pin and gate (its §2). Ducter already keeps one its own way: it applies a file only at the blob its owner said yes
 > to, recorded in the owner's own Log (D829, D831), and never runs another person's file.
 
 
