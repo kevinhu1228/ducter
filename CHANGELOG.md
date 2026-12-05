@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.181 - 2026-12-06
+
+<!-- whats-new
+zh: 放大看图时，直接在图上拖就能移动
+zh: 设置更顺手：手机上按钮不再掉行，欢迎页在关于里
+en: Zoomed in on a picture, drag the picture itself to move around
+en: Smoother Settings: a phone keeps each choice by its words; Welcome is in About
+-->
+
+**Pictures**
+- On the Mac, a zoomed picture moves with your drag anywhere on it, one to one, and stops at its edges; the minimap follows. Dragging a picture out to Finder works when it fits the window. On the web, a drag on a picture no longer closes the viewer.
+
+**Settings**
+- On a phone, a row's choice stays on its title's line, with its note underneath.
+- The To-do sources line breaks at its comma; the notification preview's caption has room to breathe.
+- Watch the welcome again moved to About › Help, and Find a setting finds it; the sound row's button says Play again.
+- Calendar's button says Ask; a few retired words are gone.
+
+**Autos**
+- An Auto can name a check: a small script Ducter runs on its schedule, without a model; a round starts only when the check prints something, and what it printed is the round's input.
+- Exporting an Auto whose rules are long no longer fails; what Ducter accepts, its file can hold.
+
 ## 0.1.180 - 2026-12-05
 
 <!-- whats-new
