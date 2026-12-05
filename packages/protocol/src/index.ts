@@ -1005,7 +1005,29 @@ export interface Bodies {
   /** D850: `state` is where the act ended (core's LAST_STEP): `decided` leaves the step that can't be
    *  undone (paying, publishing) to a person in its own system; never `paid`. `rule` is the document version
    *  the clause came from (a tap has none). */
-  standing_act: { auto: string; title: string; did: string; /** The act as a title ("Marked kai's claim E-104 agreed"). */ head?: string; amount?: string; /** What stays with a person (LAST_STEP). */ rest?: "pay" | "publish"; by: "clause" | "tap"; state: "decided" | "done"; rule?: { title: string; version: string }; cite?: string; ask?: string; person: string; request: string };
+  standing_act: {
+    auto: string;
+    title: string;
+    did: string;
+    /** The act as a title ("Marked kai's claim E-104 agreed"). */ head?: string;
+    amount?: string;
+    /** What stays with a person (LAST_STEP). */ rest?: "pay" | "publish";
+    by: "clause" | "tap";
+    /** decided / done: the act (LAST_STEP). D850 addendum: withdrawn (the owner's 撤回同意 on a decided act) and
+     *  paid (a person wrote back that the step past Ducter happened) are later records about it, citing it by `of`. */
+    state: "decided" | "done" | "withdrawn" | "paid";
+    /** withdrawn / paid: the seq of the act's own record. */
+    of?: number;
+    /** The act in the system of record (which claim, environment or version), so it can be withdrawn there. */
+    act?: { kind: "expense.approve"; claim: string } | { kind: "access.grant"; env: string } | { kind: "release.run"; version: string };
+    /** The colleague's language: what they are told later (a withdrawal) is in it. */
+    lang?: "zh" | "en";
+    rule?: { title: string; version: string };
+    cite?: string;
+    ask?: string;
+    person: string;
+    request: string;
+  };
   // D652: the person said a memory is wrong, and what Ducter did with that. Mem's feedback verb
   // (memory_feedback, MCP only today) is where it goes; until nmem has one this is the record of the
   // intent (sent false), replayed when the CLI grows the verb (design/todo.md's trigger). Never a
@@ -2220,6 +2242,9 @@ export type ClientFrame =
   | { t: "connection_never"; connectionId: string; action: string; on: false }
   // D774 (#353): Undo on a connection write done without asking: its inverse runs once, audited.
   | { t: "write_undo"; callId: string }
+  // D850 addendum: 撤回同意 / Withdraw agreement on an Auto's act that is decided and not yet paid (its record's
+  // seq); the tap is the owner's own act. Idempotent: a second one does nothing. A fresh did list shows 已撤回.
+  | { t: "standing_withdraw"; seq: number }
   // D381: 置顶 / Pin. pin: a block of a partner message (its seq, the block's index) goes to the top;
   // unpin takes it off (the message keeps it); pin_tick ticks a pinned checklist's item, by its
   // words, on the home. Every socket on the default conversation gets a fresh pins frame after each.

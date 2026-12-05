@@ -15756,16 +15756,23 @@ button.chip-file {
 .did-date { font-size: var(--xs); font-weight: 600; color: var(--ink-muted); }
 .did-dayhead .did-facts { font-size: var(--xs); font-weight: 600; color: var(--ink-muted); }
 .did-day:first-child .did-dayhead { margin-top: 10px; }
-.pcard.did { cursor: default; align-items: stretch; }
+/* D850 addendum: two columns, the card's words and its trailing slot: the amount level with the title on top,
+   the ways on under it; the same on every card and at every width (the ways on drop under the words on a phone). */
+.pcard.did { cursor: default; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; column-gap: 8px; align-items: stretch; }
+.pcard.did > .did-main { grid-column: 1; grid-row: 1 / span 2; }
+.pcard.did > .did-acts { grid-column: 2; grid-row: 2; }
+/* Under the amount, the ways on start right below it, level with the facts: the card keeps its height. */
+@media (min-width: 641px) { .pcard.did > .did-amount + .did-acts { align-content: start; padding-top: 0; padding-bottom: 0; margin-top: -8px; } }
 .did-main { cursor: default; padding-right: 16px; }
 .pcard.did .pl1 { align-items: baseline; gap: 10px; }
 .pcard.did .pt { white-space: normal; overflow: visible; }
-.did-amount { flex: none; padding: 1px 8px; border-radius: var(--pill); background: var(--tint-sand); color: var(--tint-ink); font-size: var(--sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.did-amount { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; margin: 14px 16px 0 0; padding: 1px 8px; border-radius: var(--pill); background: var(--tint-sand); color: var(--tint-ink); font-size: var(--sm); font-weight: 700; font-variant-numeric: tabular-nums; }
 .did-time { flex: none; width: 40px; padding-top: 9px; text-align: right; font-size: var(--xs); font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .did-what { color: var(--ink-soft); line-height: var(--lh-read); overflow-wrap: anywhere; }
 /* D832 (research/271 §4.1): a send in their words taken back in its window never went: faded by colour (D374), never see-through. */
 .pcard.did.never .pt { color: var(--faded-ink); }
 .pcard.did.never .pebble { filter: var(--faded-art); }
+.pcard.did.never .did-amount { background: var(--sunken); color: var(--faded-ink); }
 /* D832 (research/271 §4.1): a send in the person's own words: the whole text that went, a quiet block under the line. */
 .did-text { display: block; margin-top: 6px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--sunken); color: var(--ink-soft); font-size: var(--sm); line-height: var(--lh-read); white-space: pre-wrap; overflow-wrap: anywhere; }
 .did-facts { margin-top: 3px; font-size: var(--xs); color: var(--ink-muted); }
@@ -15783,12 +15790,12 @@ button.chip-file {
 .did-coverage { margin: 0 auto; max-width: 34em; text-align: center; font-size: var(--xs); color: var(--ink-muted); line-height: var(--lh-read); }
 .did-morning { margin: 4px 0 0 2px; }
 @media (max-width: 640px) {
-  .pcard.did { flex-wrap: wrap; }
+  .pcard.did > .did-main { grid-row: 1 / span 2; }
+  .pcard.did > .did-acts { grid-column: 1 / -1; grid-row: 3; }
   .pcard.did .did-acts { width: 100%; grid-auto-flow: row; display: flex; flex-wrap: wrap; justify-content: flex-end; padding: 0 12px 10px 12px; margin-top: -4px; }
   .did-time { width: 32px; }
   .did-main { gap: 10px; }
   .did-until { margin-right: auto; }
-  .pcard.did .pl1 { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .did-empty img { animation: none; } }
 /* ---------- D301: WeChat in Settings › Chat apps (channels.tsx WechatCard) ---------- */

@@ -80,6 +80,15 @@ export interface StandingDesk {
   setReply(fn: (messageId: string, text: string) => void): void;
   /** The clauses in force for an Auto now: its documents' confirmed versions, then its owner's own words. */
   rulesFor(a: DeskAuto): Allow[];
+  /**
+   * D850 addendum: 撤回同意 / Withdraw agreement on a decided act's record (its seq). The tap is the owner's own
+   * act, so nothing asks again: the mark is withdrawn where it was recorded, a `withdrawn` record cites the act, and
+   * the colleague hears it in one line on the same Bridge thread. Idempotent: a second tap does nothing ("already").
+   * A claim the expense system says is paid isn't touched: a `paid` record is written and undoing it is the bank's.
+   */
+  withdraw(seq: number): "withdrawn" | "already" | "paid" | "gone";
+  /** D850 addendum: a person wrote back that the step past Ducter happened (paid): withdrawal is no longer offered. */
+  paid(seq: number): boolean;
   stop(): void;
 }
 
@@ -126,11 +135,11 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
     return auth.via === "limit" ? (auth.doc ? fill(W.cite, { title: auth.doc.title, version: auth.doc.version, clause: auth.doc.clause }) : fill(W.citeLine, { line: auth.line })) : undefined;
   };
 
-  function record(a: DeskAuto, x: Done, person: string, request: string) {
+  function record(a: DeskAuto, x: Done, person: string, request: string, lang: "zh" | "en") {
     const cite = citeOf(x.authority, lang2(d.lang()));
     const did = cite ? fill(standingWords(d.lang()).didUnder, { did: x.did, cite }) : x.did;
     const doc = x.authority.via === "limit" ? x.authority.doc : undefined;
-    const body: Bodies["standing_act"] = { auto: a.name, title: a.title, did, by: x.authority.via === "tap" ? "tap" : "clause", state: LAST_STEP[x.act.kind].state, head: x.head ?? x.did, ...(x.amount ? { amount: x.amount } : {}), ...(LAST_STEP[x.act.kind].rest ? { rest: LAST_STEP[x.act.kind].rest } : {}), ...(doc ? { rule: { title: doc.title, version: doc.version } } : {}), ...(cite ? { cite } : {}), ...(x.authority.via === "tap" ? { ask: x.authority.ask } : {}), person, request };
+    const body: Bodies["standing_act"] = { auto: a.name, title: a.title, did, by: x.authority.via === "tap" ? "tap" : "clause", state: LAST_STEP[x.act.kind].state, head: x.head ?? x.did, ...(x.amount ? { amount: x.amount } : {}), ...(LAST_STEP[x.act.kind].rest ? { rest: LAST_STEP[x.act.kind].rest } : {}), ...(doc ? { rule: { title: doc.title, version: doc.version } } : {}), ...(cite ? { cite } : {}), ...(x.authority.via === "tap" ? { ask: x.authority.ask } : {}), act: actOf(x.act), lang, person, request };
     d.log.append({ stream: "channel", origin: "system", kind: "standing_act", body });
   }
 
@@ -179,7 +188,7 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
       const done = x.e.tap(st.ask, yes);
       save();
       if (!held) return;
-      for (const y of done) record(a, y, held.req.person ?? held.req.shown, held.req.id);
+      for (const y of done) record(a, y, held.req.person ?? held.req.shown, held.req.id, held.req.lang);
       if (done.length) reply(held.req.id, fill(standingWords(held.req.lang).replyTapped, { owner: a.owner }));
       if (done.length && d.draft) void offer(a, held, done).catch((err) => console.warn("[standing] the offer couldn't be drafted:", (err as Error).message));
       return;
@@ -224,8 +233,52 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
     });
   }
 
+  /** The act's record and what was written about it since (withdrawn, paid). */
+  function actRecord(seq: number) {
+    const all = d.log.read({ fromSeq: seq, kinds: ["standing_act"], limit: Number.MAX_SAFE_INTEGER });
+    const e = all[0]?.seq === seq ? all[0] : undefined;
+    const b = e?.body as Bodies["standing_act"] | undefined;
+    const later = all.slice(1).map((x) => x.body as Bodies["standing_act"]).filter((x) => x.of === seq);
+    return b ? { b, withdrawn: later.some((x) => x.state === "withdrawn"), paid: later.some((x) => x.state === "paid") } : undefined;
+  }
+
+  /** A later record about an act: the same Auto, person and thread, citing the act's seq. */
+  function about(seq: number, b: Bodies["standing_act"], state: "withdrawn" | "paid", did: string) {
+    const body: Bodies["standing_act"] = { auto: b.auto, title: b.title, did, by: "tap", state, of: seq, ...(b.head ? { head: b.head } : {}), ...(b.act ? { act: b.act } : {}), ...(b.lang ? { lang: b.lang } : {}), person: b.person, request: b.request };
+    d.log.append({ stream: "channel", origin: "system", kind: "standing_act", body });
+  }
+
   return {
     rulesFor,
+    withdraw(seq) {
+      const r = actRecord(seq);
+      if (!r || r.b.state !== "decided" || !r.b.act) return "gone";
+      if (r.withdrawn) return "already";
+      if (r.paid) return "paid";
+      const a = d.autos().find((x) => x.name === r.b.auto);
+      if (!a) return "gone";
+      const act = r.b.act;
+      const out = engineOf(a).e.withdraw(act);
+      save();
+      const W = standingWords(d.lang());
+      const what = idOf(act);
+      if (out === "paid") {
+        // The expense system says a person paid it: that is their write-back; nothing is withdrawn here.
+        about(seq, r.b, "paid", fill(W.didPaid, { about: what }));
+        return "paid";
+      }
+      if (out !== "withdrawn") return "gone";
+      about(seq, r.b, "withdrawn", fill(W.didWithdrawn, { about: what }));
+      // One line to the colleague on the thread their ask came in, in their language.
+      reply(r.b.request, fill(standingWords(r.b.lang ?? d.lang()).replyWithdrawn, { owner: a.owner, about: what }));
+      return "withdrawn";
+    },
+    paid(seq) {
+      const r = actRecord(seq);
+      if (!r || r.b.state !== "decided" || r.withdrawn || r.paid) return false;
+      about(seq, r.b, "paid", fill(standingWords(d.lang()).didPaid, { about: r.b.act ? idOf(r.b.act) : (r.b.head ?? r.b.did) }));
+      return true;
+    },
     setReply(fn) {
       reply = fn;
     },
@@ -278,7 +331,7 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
     return finish();
 
     function finish(): DeskResult {
-      for (const y of out.done) record(a, y, m.person ?? m.shown, m.messageId);
+      for (const y of out.done) record(a, y, m.person ?? m.shown, m.messageId, m.lang);
       save();
       const text = replyFor(a, out, m.lang);
       return { handled: true, kind: out.kind, reply: text, ...(out.askId ? { askId: out.askId } : {}), done: out.done };
@@ -308,6 +361,12 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
 }
 
 export type { Reading };
+
+/** The act as its record keeps it: which claim, environment or version, so it can be withdrawn where it was recorded. */
+function actOf(x: Done["act"]): NonNullable<Bodies["standing_act"]["act"]> {
+  return x.kind === "expense.approve" ? { kind: x.kind, claim: x.claim } : x.kind === "access.grant" ? { kind: x.kind, env: x.env } : { kind: x.kind, version: x.version };
+}
+const idOf = (x: NonNullable<Bodies["standing_act"]["act"]>) => (x.kind === "expense.approve" ? x.claim : x.kind === "access.grant" ? x.env : x.version);
 
 /** Every number a text says ("¥1,200" is 1200). */
 export function numbersIn(text: string): Set<number> {

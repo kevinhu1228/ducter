@@ -4732,9 +4732,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **D850 leftovers (Done for you, a standing act).** (1) A 撤回同意 / Withdraw agreement action on an agreed claim, which writes a `withdrawn` record and tells the colleague; today the card only says it can be withdrawn where it was recorded. (2) The amount chip sits inline on one card and wraps under the title on another; one place for it. Trigger: before `autos.standingYes` is turned on for anyone but the author.
-
 - **D851 leftovers (Settings, the sixth pass).** (1) On a phone 发现了就说's pill drops under its
   words while 够用多久's stays beside (D618's 12rem rule; the wider pill); one rule for a row's pill on a
   phone. (2) The Overview list's To-do sources line breaks after **GitHub、Obsidian** at 390.
   (3) Notifications' preview caption sits close under the second bubble. Trigger: the next settings pass.
+
+- [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
