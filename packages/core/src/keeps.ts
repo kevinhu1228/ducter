@@ -13,7 +13,7 @@
 //     to judge (principle 21); nothing here reads meaning from words.
 import type { AutoPending, KeepEditLine, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecField } from "@ducter/protocol";
 import { autoBranch, autoStem, keeperOf, KEEP_EXAMPLE_LINE_MAX, KEEP_EXAMPLES_MAX, renderKeepSpec, shortSha, specUrl, type KeepExample, type KeepExampleBreak } from "@ducter/protocol";
-import { KEEP_EXAMPLE_TOOL, notTheirWords, replayExamples, type ExampleJudge } from "./keep-examples.ts";
+import { KEEP_EXAMPLE_TOOL, notTheirWords, replayExamples, type ExampleJudge, type ExamplePicker } from "./keep-examples.ts";
 import type { Bodies, HelperItem, KeepAction, KeepsApi, KeepMakeInput, KeepChange, KeepChanged, KeepBody, KeepCard, KeepEdit, KeepEnd, KeepAskRound, KeepEndLook, KeepField, KeepFrom, KeepItem, KeepPage, KeepProposal, KeepRound, KeepSheet, KeepWake, LangTag, LogEvent, OngoingItem, Place, RoutineTrigger, RoutineView, TaskCard, TaskLoopBody } from "@ducter/protocol";
 import { actingPersona } from "./acting.ts";
 import { standingOf } from "./keep-specs.ts";
@@ -155,7 +155,7 @@ export type Keeps = KeepsApi & {
   /** D533: the cheap model that reads edited words into the rules they change. */
   setRulesAsk(a: KeepRulesAsk | undefined): void;
   /** Experiment (research/277): the cheap dry judge that replays a Keep's examples against a change. */
-  setExampleJudge(j: ExampleJudge | undefined): void;
+  setExampleJudge(j: ExampleJudge | undefined, picker?: ExamplePicker): void;
   /** Experiment (research/277): keep a correction as an example (the keeper's own words or acts only). */
   example(id: string, e: { situation: string; want: string; from: KeepExample["from"] }, opt: { by: "you" | "partner"; personSaid?: boolean }): { ok: true; example: KeepExample; already?: true } | { ok: false; error: string };
   /** Experiment (research/277): drop one (its Undo). */
@@ -2174,6 +2174,7 @@ export function createKeeps(o: {
   // ---------- Experiment (research/277): feedback becomes examples ----------
 
   let exampleJudge: ExampleJudge | undefined;
+  let examplePicker: ExamplePicker | undefined;
   /** The rules a change would leave, as a file (the replay's "after"), from the spec as it runs now. */
   function specAfter(s: KeepSpec, c: KeepChange): KeepSpec {
     const out: KeepSpec = { ...s };
@@ -2196,7 +2197,7 @@ export function createKeeps(o: {
     if (!now.ok) return undefined;
     const bare = { ...now.spec };
     delete bare.examples;
-    const r = await replayExamples(judge, { title: k.title, before: renderKeepSpec(bare), after: renderKeepSpec(specAfter(bare, c)), examples: k.examples });
+    const r = await replayExamples(judge, { title: k.title, before: renderKeepSpec(bare), after: renderKeepSpec(specAfter(bare, c)), examples: k.examples }, { ...(examplePicker ? { picker: examplePicker } : {}) });
     return { breaks: r.breaks, replayed: r.replayed };
   }
   /** The same replay for a file's change (`ducter auto plan`): the rules it runs now against the new
@@ -2216,7 +2217,7 @@ export function createKeeps(o: {
     const before = renderKeepSpec(bare(now.spec));
     const after = renderKeepSpec(bare(want));
     if (before === after) return undefined;
-    const r = await replayExamples(judge, { title: k.title, before, after, examples });
+    const r = await replayExamples(judge, { title: k.title, before, after, examples }, { ...(examplePicker ? { picker: examplePicker } : {}) });
     return { breaks: r.breaks, replayed: r.replayed };
   }
   /** One correction kept as an example: only the keeper's own words (a turn answering their own
@@ -2491,7 +2492,8 @@ export function createKeeps(o: {
     setRulesAsk(a) {
       rulesAsk = a;
     },
-    setExampleJudge(j) {
+    setExampleJudge(j, picker) {
+      examplePicker = picker;
       exampleJudge = j;
     },
     example,

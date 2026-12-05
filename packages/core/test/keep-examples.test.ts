@@ -6,7 +6,7 @@ import type { KeepBody, TaskCard } from "@ducter/protocol";
 import { parseKeepSpec, renderKeepSpec, patchSpecText } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
-import { notTheirWords, replayExamples, type ExampleJudge } from "../src/keep-examples.ts";
+import { notTheirWords, replayExamples, selectExamples, type ExampleJudge } from "../src/keep-examples.ts";
 import { tempDir } from "./helpers.ts";
 import { seedOld } from "./fixtures/keeps-old.ts";
 
@@ -171,5 +171,24 @@ describe("research/277: the replay and the file", () => {
     // No section: unchanged as before.
     const plain = parseKeepSpec(file.split("\n## Examples")[0]!);
     expect(plain.ok && plain.spec.examples).toBeUndefined();
+  });
+});
+
+describe("research/277 round 3: which examples a change is replayed against", () => {
+  const before = ["Watch main's CI.", "When it fails, post the failing job and its log in #ci.", "Stay quiet while it is green.", "Never re-run a failed job yourself."].join("\n");
+  const others = Array.from({ length: 12 }, (_, i) => ({ id: `o${i}`, situation: `topic ${i} subject${i}`, want: `do thing${i} with widget${i}` }));
+  const quiet = { id: "q", situation: "main green all day", want: "stay quiet while it is green, no all-clear" };
+  const rerun = { id: "r", situation: "a flaky job failed", want: "never re-run a failed job yourself" };
+  test("an example leaning on a removed line is always replayed, past the newest", () => {
+    const after = before.replace("Stay quiet while it is green.\n", "");
+    const s = selectExamples([quiet, rerun, ...others], before, after, 3);
+    expect(s.dependent).toEqual(["q"]);
+    expect(s.chosen.map((e) => e.id)).toContain("q");
+    expect(s.chosen).toHaveLength(3);
+  });
+  test("closest to the touched line before the newest; a picker's choices first", () => {
+    const after = before.replace("Never re-run a failed job yourself.", "Re-run a failed job once before you post.");
+    expect(selectExamples([rerun, ...others], before, after, 2).chosen.map((e) => e.id)).toContain("r");
+    expect(selectExamples(others, before, after, 2, ["o0"]).chosen.map((e) => e.id)).toContain("o0");
   });
 });
