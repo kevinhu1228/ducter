@@ -262,7 +262,7 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    `agent`/`where`/`watches`. A pull request Ducter opens rewrites only a changed field's line, and
    writes it under its new name.
 
-6. **`when.check`: a condition as code (D-PENDING-CHECK).** `when` may name a script in the repository,
+6. **`when.check`: a condition as code (D854).** `when` may name a script in the repository,
    under an `auto/` folder beside the Auto (`check: auto/checks/my-prs.sh`, `check-timeout: 30s`; default
    60 s, at most 5 min). How Ducter runs it:
    - **Pinned by blob.** Applying the file reads the script's blob on the default branch and keeps it in the

@@ -138,9 +138,9 @@ export interface Loops {
   woke(taskId: string): void;
   /** work.ts: a round's wake couldn't be delivered (its computer asleep, the runner not up). */
   wakeFailed(taskId: string, error: string): void;
-  /** D-PENDING-CHECK: its Auto's check said no round at this wake: rest on the next one, quietly. */
+  /** D854: its Auto's check said no round at this wake: rest on the next one, quietly. */
   skipped(taskId: string): void;
-  /** D-PENDING-CHECK: a wake someone asked for (a round now, a retry of one that couldn't start): no check before it. */
+  /** D854: a wake someone asked for (a round now, a retry of one that couldn't start): no check before it. */
   forced(waiterId: string): boolean;
   /** Tests: one pass of the keeper and the watchdog now. */
   sweep(): void;
@@ -202,7 +202,7 @@ export function createLoops(o: {
   const moveOf = new Map<string, string>(); // D429: decisionId -> the awake computer its Go moves the task to
   const toldAs = new Map<string, OngoingHealth["state"]>(); // D481: what each open card said (late or failing)
   const firedSeen = new Set<string>(); // tasks whose own wait fired at least once (rounds)
-  const forcedWakes = new Set<string>(); // D-PENDING-CHECK: waits armed for a round someone asked for
+  const forcedWakes = new Set<string>(); // D854: waits armed for a round someone asked for
   let stopped = false;
   // The keeper's own arms (a lost round, a retry, Run now, a new rhythm): not the task's pace.
   // (The Log may deliver the arm after it returns: its id is kept too.)

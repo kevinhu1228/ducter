@@ -448,7 +448,7 @@ describe("D846: owner, policy, records, backup", () => {
   });
 });
 
-// D-PENDING-CHECK: `when`'s `check`, a code-only condition before a round.
+// D854: `when`'s `check`, a code-only condition before a round.
 describe("when.check: a script the runtime runs before a wake", () => {
   const front = (extra: string) => `auto: 1\ntitle: My PRs\ntask: each-wake\nowner: wey-gu\nwhen:\n  every: 30m\n${extra}`;
   test("reads the path and an optional timeout, beside the clock", () => {

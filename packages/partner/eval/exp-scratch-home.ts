@@ -48,6 +48,15 @@ const NOISE = [
   ".nowledge-mem", join(".config", "nowledge"),
   ...["projects", "todos", "shell-snapshots", "statsig", "debug", "ide", "session-env", "file-history", "plans", "history.jsonl", "telemetry", "paste-cache", "tasks"].map((d) => join(".claude", d)),
 ];
+// Other programs' own files, exact paths, each with its reason (research 287's rerun: each tripped the guard while
+// a run had no way to write it). Never a whole home subtree.
+const NOISE_EXACT = [
+  // the person's own Codex app writes one shell snapshot per session it starts (`codex` is shimmed in a run)
+  join(".codex", "shell_snapshots"),
+  // gcloud's 4-byte on-GCE cache, rewritten by any gcloud or Google auth call on the Mac (the agent's gcloud
+  // would write the scratch home's copy)
+  join(".config", "gcloud", "gce"),
+];
 // The same, by kind: state databases, locks, logs, caches, temporary and backup folders, Mem's skill links.
 const NOISE_KIND = /(^|\/)(\.nowledge-mem|logs?|\.?tmp|\.?cache|caches|backups|sessions)(\/|$)|\.(sqlite|sqlite-wal|sqlite-shm|db-wal|db-shm|lock|log|jsonl)$/;
 
@@ -76,6 +85,7 @@ export function watchRealHome(allowed: string[]) {
   const skip = (p: string) =>
     allowed.some((a) => p === a || p.startsWith(a + sep)) ||
     NOISE.some((n) => p === join(REAL_HOME, n) || p.startsWith(join(REAL_HOME, n) + sep)) ||
+    NOISE_EXACT.some((n) => p === join(REAL_HOME, n) || (n.endsWith("shell_snapshots") && p.startsWith(join(REAL_HOME, n) + sep) && /\.sh$/.test(p))) ||
     NOISE_KIND.test(p.slice(REAL_HOME.length));
   const snap = () => {
     const out = new Map<string, Stamp>();

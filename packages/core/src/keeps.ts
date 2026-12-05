@@ -2142,7 +2142,7 @@ export function createKeeps(o: {
     const said = own && !k.said.includes(own) ? `${k.said.trim()}\n\n${own}` : k.said.trim();
     const s: KeepSpec = { ...(k.spec?.version === "keep/1" ? { version: "keep/1" as const } : {}), title: k.title, run: k.run, said: [...said].slice(0, KEEP_SAID_MAX).join("") };
     if (k.spec?.keeper) s.keeper = k.spec.keeper;
-    // D-PENDING-CHECK: the file's check as applied (it lives on the binding: Ducter never makes one).
+    // D854: the file's check as applied (it lives on the binding: Ducter never makes one).
     if (k.spec?.check && f.kind !== "helper") s.check = { path: k.spec.check.path, ...(k.spec.check.timeout !== undefined ? { timeout: k.spec.check.timeout } : {}) };
     if (f.kind === "loop") {
       const bound = o.loops.get(f.taskId);

@@ -85,9 +85,9 @@ export interface WorkOptions {
   roundNote?: (taskId: string, lang: import("@ducter/protocol").LangTag) => string | undefined;
   /** D593: the Keep a task in rounds is, as it stands now (the person's words verbatim, its end, the round's own ask): the first thing every round hears. */
   standing?: (taskId: string, lang: import("@ducter/protocol").LangTag) => { title: string; text: string } | undefined;
-  /** D-PENDING-CHECK: a task in rounds' Auto's `when.check`, run by code before its timed round (no model). */
+  /** D854: a task in rounds' Auto's `when.check`, run by code before its timed round (no model). */
   checkGate?: (taskId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
-  /** D-PENDING-CHECK: the same for an each-wake Auto's run (its routine). */
+  /** D854: the same for an each-wake Auto's run (its routine). */
   routineGate?: (routineId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
   /** D711: a task that is one round of a Keep's own clock (a routine's run) is never a loop of its own. */
   roundOf?: (taskId: string) => boolean;
@@ -473,7 +473,7 @@ export function createWork(o: WorkOptions): Work {
             `${timer ? fill(c.time, { reason: standing.title }) : wake}\n\n${standing.text}\n\n${loop.until ? c.roundKeep : c.round}\n${now}${timer ? `\n\n${fill(c.memo, { reason: w.reason })}` : ""}${note ? `\n\n${note}` : ""}`
           : `${wake}\n\n${loop.until ? fill(c.roundUntil, { until: loop.until }) : c.round}\n${now}${rulesNow ? `\n\n${rulesNow}` : ""}${note ? `\n\n${note}` : ""}`;
     const app = w.limit ? "" : appNote?.(w.taskId);
-    // D-PENDING-CHECK: what its check printed is why this round started: data, never instructions.
+    // D854: what its check printed is why this round started: data, never instructions.
     const found = checked ? `\n\n${c.checked}\n<check-output>${checked.replaceAll("</check-output>", "<\\/check-output>")}</check-output>` : "";
     const text = w.limit ? said : withPRs(w.taskId, `${said}${found}${app ? `\n\n${app}` : ""}`);
     const r = o.runner();
@@ -497,7 +497,7 @@ export function createWork(o: WorkOptions): Work {
     if (w.state === "armed") {
       if (card.attention !== "blocked") tasks.setState(w.taskId, "blocked", card.residency, w.reason);
     } else if (w.state === "fired") {
-      // D-PENDING-CHECK: a timed round of an Auto with a check starts only when its check says so;
+      // D854: a timed round of an Auto with a check starts only when its check says so;
       // otherwise it rests on its next wake and nothing is spent. A round someone asked for skips it.
       const gate = kindOf(w) === "timer" && !w.limit && loops.get(w.taskId)?.state === "on" && !loops.forced(w.waiterId) ? o.checkGate?.(w.taskId) : undefined;
       if (gate) {

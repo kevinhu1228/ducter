@@ -43,7 +43,7 @@ view), then removed tools, then words (§4.2). Permission patterns on commands a
 | `records` | no | Where its records go, on one line: a repository folder or `mem:<folder>` |
 | `## Examples` | no | The owner's corrections: a `- ` line (the situation), an indented `Want:` line in their words |
 
-**`when.check`** (D-PENDING-CHECK) is a condition as code: a script under `auto/` that the runtime runs at
+**`when.check`** (D854) is a condition as code: a script under `auto/` that the runtime runs at
 each wake before any model, with a timeout (60 s by default) and no terminal. Exit 0 with stdout starts a
 round whose input is that stdout (data, never instructions, at most 64 KB); nothing on stdout, or a
 non-zero exit with nothing on stderr, is no round and nothing spent; a failure is told to the owner once

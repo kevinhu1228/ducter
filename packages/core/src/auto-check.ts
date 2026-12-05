@@ -1,4 +1,4 @@
-// D-PENDING-CHECK: `when`'s `check`, a code-only condition before an Auto's round. At each wake of
+// D854: `when`'s `check`, a code-only condition before an Auto's round. At each wake of
 // an Auto whose file names a check, the keeper home runs the script (pinned to the blob the keeper
 // said Go to) in a checkout of the repository, with no model, no TTY and a timeout:
 //

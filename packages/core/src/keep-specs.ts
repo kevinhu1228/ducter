@@ -574,7 +574,7 @@ export function createKeepSpecs(o: {
     return { ok: true };
   }
 
-  /** D-PENDING-CHECK: a file's check pinned to its script's blob now (what runs until the next Go). */
+  /** D854: a file's check pinned to its script's blob now (what runs until the next Go). */
   async function pinCheck(repo: string, spec: KeepSpec): Promise<KeepSpecBinding["check"] | { error: string }> {
     if (!spec.check) return undefined;
     const blob = await o.read.blob(repo, spec.check.path).catch((err: Error) => ({ state: "error" as const, why: err.message }));
@@ -582,7 +582,7 @@ export function createKeepSpecs(o: {
     return { ...spec.check, blob: blob.sha };
   }
 
-  /** D-PENDING-CHECK: the check's script changed on the default branch while its Auto file didn't: the
+  /** D854: the check's script changed on the default branch while its Auto file didn't: the
    *  new code runs only after the keeper's Go (one ask per blob), like a widening file. */
   async function checkMoved(id: string, b: KeepSpecBinding): Promise<boolean> {
     const c = b.check;

@@ -9,6 +9,9 @@
 - With Mem: `records: mem:` is a folder id; how to find a folder the person names; a `decided` goes in
   the records folder, never a memory; the exact Bridge commands for an `inbox:` Auto, and what `mine`
   does not mean (`references/inbox.md`).
+- The skill now loads when the owner settles one thing an Auto asked ("kai 那笔 420 按 300 接受，记下来",
+  "decline the Figma one", "taxi 那笔我付了"), so the decision lands as a `decided` record in the records
+  folder, not in the agent's own memory (the live rerun: 0 of 5 before).
 
 ## 0.1.0 (2026-12-05)
 

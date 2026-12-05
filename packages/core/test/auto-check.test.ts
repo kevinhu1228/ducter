@@ -1,4 +1,4 @@
-// D-PENDING-CHECK: `when`'s `check`, a code-only condition before an Auto's round. The gate on its
+// D854: `when`'s `check`, a code-only condition before an Auto's round. The gate on its
 // own (a fake runner and memory): empty output is no round, output is a round with it as the input,
 // a failure is said once per streak, the timeout is the file's, AUTO_CHECK_LAST carries the last
 // output and only the keys `accounts` names enter. Then on a fake clock and a fake GitHub: a

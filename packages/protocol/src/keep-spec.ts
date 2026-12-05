@@ -100,7 +100,7 @@ export interface KeepSpec {
   every?: number;
   /** A routine's times on the clock (also a task in rounds' clock wake, read but not yet run). */
   at?: KeepSpecAt;
-  /** D-PENDING-CHECK: `when`'s `check`, a command code runs before each wake (no model): a round
+  /** D854: `when`'s `check`, a command code runs before each wake (no model): a round
    *  starts only when it exits 0 with something on stdout, and that output is the round's input. */
   check?: KeepSpecCheck;
   /** A watch: the fact it looks at, in words (its look itself is code the partner built; it can't change by file). */
@@ -127,14 +127,14 @@ export interface KeepSpec {
   examples?: KeepSpecExample[];
 }
 
-/** D-PENDING-CHECK: a wake's condition, as code. The path is the repository's own (under an `auto/`
+/** D854: a wake's condition, as code. The path is the repository's own (under an `auto/`
  *  folder, beside the Auto, so it is pinned with it); `timeout` in seconds when the file says one. */
 export interface KeepSpecCheck {
   path: string;
   timeout?: number;
 }
 
-/** D-PENDING-CHECK: a check's limits: its default and longest run, and the stdout a round reads. */
+/** D854: a check's limits: its default and longest run, and the stdout a round reads. */
 export const CHECK_TIMEOUT_DEFAULT_S = 60;
 export const CHECK_TIMEOUT_MAX_S = 300;
 export const CHECK_STDOUT_MAX = 64 * 1024;
@@ -170,7 +170,7 @@ export interface KeepSpecBinding {
   readAt?: string;
   /** The file's own keeper and needs as applied (not rules a Keep has elsewhere). */
   keeper?: string;
-  /** D-PENDING-CHECK: the file's `when.check` as applied, pinned to the script's blob; `asked`: a newer
+  /** D854: the file's `when.check` as applied, pinned to the script's blob; `asked`: a newer
    *  blob of the script already put to the keeper (not asked again until it changes again). */
   check?: KeepSpecCheck & { blob?: string; asked?: string };
   /** The file's version as applied: "keep/1", "auto/1" or auto/1 (absent). */
@@ -837,7 +837,7 @@ function readWhen(w: Value): KeepSpecAt {
   return out;
 }
 
-/** D-PENDING-CHECK: `when`'s `check` and `check-timeout` lines (the rest of `when` is its clock). */
+/** D854: `when`'s `check` and `check-timeout` lines (the rest of `when` is its clock). */
 function readCheck(w: Value): KeepSpecCheck | undefined {
   const c = w.map?.get("check");
   const t = w.map?.get("check-timeout");
@@ -1007,7 +1007,7 @@ function whenLines(s: KeepSpec): string[] {
   return [...out, ...checkLines(s)];
 }
 
-/** D-PENDING-CHECK: the check's lines inside `when:`. */
+/** D854: the check's lines inside `when:`. */
 function checkLines(s: KeepSpec): string[] {
   if (!s.check) return [];
   const t = s.check.timeout;
@@ -1476,7 +1476,7 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
   }
   if (now.title !== want.title) mark("title", "narrows"), (change.title = want.title);
   if (now.said.trim() !== want.said.trim()) mark("said", "widens"), (change.said = want.said.trim());
-  // D-PENDING-CHECK: a check is code the keeper's home runs, so a new one, another path or a
+  // D854: a check is code the keeper's home runs, so a new one, another path or a
   // longer timeout waits for the keeper's Go; dropping one wakes more. Either way the person decides.
   if (JSON.stringify(now.check ?? null) !== JSON.stringify(want.check ?? null)) mark("check", "widens");
   const wake = whenMove(now, want);

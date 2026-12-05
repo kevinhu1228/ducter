@@ -92,9 +92,9 @@ Per D166 and D192: a tile per calendar account, **日历 / Calendar**, then whos
 **The first time (zero setup):** when a calendar tile is new to this client (first seen in the
 last 7 days and its detail never opened), one line under the tray: **日历已连接：可以问它“今天有
 什么安排”，也能帮你约时间；改日程前都会先问你。 / Your calendar is connected: ask “what's on today?”
-or have it find a time. It asks before changing anything.** and a text button **试试 / Try it**
+or have it find a time. It asks before changing anything.** and a text button **去问 / Ask** (D855; was 试试 / Try it)
 that fills the composer with **我今天都有什么安排？ / What's on today?** (never sends). Opening the
-tile or Try it retires the line.
+tile or Ask retires the line.
 
 **Gmail but no calendar:** under the tray of an oo or OOMOL card holding Gmail and no calendar:
 **加上 Google 日历，它就能看日程、帮你约时间。 / Add Google Calendar and it can read your schedule
