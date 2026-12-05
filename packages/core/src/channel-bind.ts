@@ -7,7 +7,7 @@
 //  - A message in a bound channel is not the partner's. A thread's first message is an `act` to the
 //    Auto's inbox; a reply or a reaction in that thread is a follow-up on the same conversation (one
 //    thread is one conversation). An @-mention of the partner there is still the partner's.
-//  - Who said it is found by Slack user id in the repository's auto/people.md (with their Mem member when
+//  - Who said it is found by Slack user id in the repository's auto/tables/people.md (with their Mem member when
 //    the table has one); anyone not there is marked unknown, never guessed from names or words.
 //  - Attachments are kept in Nowledge Mem and passed as its references.
 //  - To an Auto this home runs, it arrives exactly as Bridge mail to its inbox does (a bridge_msg in,
@@ -27,13 +27,15 @@ import type { HandoffBody } from "@ducter/protocol/src/handoff.ts";
 import { HANDOFF_TERMINAL } from "@ducter/protocol/src/handoff.ts";
 import { BOUND_MSG } from "@ducter/protocol/src/helpers.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
-import type { BoundEvent } from "./channels/port.ts";
+import type { BoundEvent, MissedSource } from "./channels/port.ts";
 
 export const CHANNEL_BIND_FILE = "channel-binding.json";
 export { BOUND_MSG };
 const SEEN_MAX = 5000;
 const CONVS_MAX = 500;
 const FILE_MAX = 20 * 1024 * 1024;
+/** A thread is read back (replies, reactions) while it is this young. */
+const OPEN_DAYS = 14;
 
 /** One row of channels.md: a channel (its #name, its id when written) feeding one inbox. */
 export interface BindRow {
@@ -46,7 +48,7 @@ export interface BindRow {
   owner?: string;
 }
 
-/** One person of auto/people.md, by their Slack id. */
+/** One person of auto/tables/people.md, by their Slack id. */
 export interface BindPerson {
   slackId: string;
   name?: string;
@@ -81,6 +83,10 @@ interface State {
   sent: Record<string, string>;
   /** Mail to another runtime that wasn't admitted yet (sent again later; never one with an unknown outcome). */
   queue: { key: string; inbox: string; text: string; conv: string; messageId: string }[];
+  /** Each bound channel's newest message ts read (what a catch-up reads after), by channel id. */
+  last: Record<string, string>;
+  /** A row bound by name: the channel id it was found at. */
+  chats: Record<string, string>;
 }
 
 export type BindingMail = (inbox: string, text: string, messageId: string) => Promise<{ ok: true; messageId: string } | { ok: false; unknown?: boolean }>;
@@ -107,7 +113,7 @@ export interface ChannelBindDeps {
 }
 
 export interface ChannelBind {
-  /** `ducter auto apply` read the repository: its channels.md (null: none) and auto/people.md, and the Autos' titles by inbox. */
+  /** `ducter auto apply` read the repository: its channels.md (null: none) and auto/tables/people.md, and the Autos' titles by inbox. */
   load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number };
   /** The repository the binding came from (the 10-minute look reads it again). */
   repo(): string | undefined;
@@ -126,13 +132,16 @@ export interface ChannelBind {
   relay(inReplyTo: string, text: string): Promise<boolean>;
   /** The partner's Bridge client, for an Auto on another runtime (absent while Bridge is off). */
   setMail(fn: BindingMail | undefined): void;
+  /** On start and every reconnect: each bound channel's messages since the last one read, its open
+   *  threads' replies, and the reactions standing on their messages; each delivered once. */
+  catchUp(src: MissedSource): Promise<void>;
   /** Follow-ups waiting for a task, and mail waiting for Bridge: tried again (a hand-off changed; a minute's look). */
   flush(): Promise<void>;
 }
 
 const WORDS = {
-  zh: { as: "{auto}（{owner} 的 Auto）", said: "{who} 在 #{channel}：{text}", reacted: "{who} 在 #{channel} 点了 :{reaction}:", unknown: "（auto/people.md 里没有这个人）", file: "附件" },
-  en: { as: "{auto} ({owner}'s Auto)", said: "{who} in #{channel}: {text}", reacted: "{who} reacted :{reaction}: in #{channel}", unknown: "(not in auto/people.md)", file: "attachment" },
+  zh: { as: "{auto}（{owner} 的 Auto）", said: "{who} 在 #{channel}：{text}", reacted: "{who} 在 #{channel} 点了 :{reaction}:", unknown: "（auto/tables/people.md 里没有这个人）", file: "附件" },
+  en: { as: "{auto} ({owner}'s Auto)", said: "{who} in #{channel}: {text}", reacted: "{who} reacted :{reaction}: in #{channel}", unknown: "(not in auto/tables/people.md)", file: "attachment" },
 };
 const wordsOf = (lang: LangTag) => (String(lang).toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "");
@@ -177,7 +186,7 @@ export function parseChannelsMd(text: string): BindRow[] {
 }
 
 /**
- * auto/people.md: a CSV block or a Markdown table with a `slack_user_id` column; `name` and a Mem member
+ * auto/tables/people.md: a CSV block or a Markdown table with a `slack_user_id` column; `name` and a Mem member
  * (`mem_member` or `member`) when it has them.
  */
 export function parsePeopleMd(text: string): BindPerson[] {
@@ -225,7 +234,7 @@ export function parsePeopleMd(text: string): BindPerson[] {
 
 export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   const path = join(d.dataDir, CHANNEL_BIND_FILE);
-  const empty = (): State => ({ rows: [], people: [], off: [], convs: {}, seen: [], sent: {}, queue: [] });
+  const empty = (): State => ({ rows: [], people: [], off: [], convs: {}, seen: [], sent: {}, queue: [], last: {}, chats: {} });
   const read = (): State => {
     try {
       if (!existsSync(path)) return empty();
@@ -266,13 +275,23 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   const rowFor = async (chat: string): Promise<BindRow | undefined> => {
     const rows = live();
     if (!rows.length) return undefined;
-    const byId = rows.find((r) => r.channelId === chat);
+    const byId = rows.find((r) => r.channelId === chat || st.chats[r.id] === chat);
     if (byId) return byId;
     if (!rows.some((r) => !r.channelId)) return undefined;
     if (!names.has(chat)) names.set(chat, (await d.chatName?.(chat).catch(() => undefined)) ?? null);
     const name = names.get(chat);
-    return name ? rows.find((r) => !r.channelId && r.channel.slice(1).toLowerCase() === name.toLowerCase()) : undefined;
+    const row = name ? rows.find((r) => !r.channelId && r.channel.slice(1).toLowerCase() === name.toLowerCase()) : undefined;
+    // Found by its name: its id is kept, and from now on a catch-up reads it back too.
+    if (row) (st.chats[row.id] = chat), (st.last[chat] ??= nowTs());
+    return row;
   };
+  /** Slack's ts for now: a catch-up never reads what was said before the binding. */
+  const nowTs = () => `${Math.floor(d.now() / 1000)}.000000`;
+  const later = (a: string, b: string) => (Number(a.split(".")[0]) - Number(b.split(".")[0]) || Number(a.split(".")[1] ?? 0) - Number(b.split(".")[1] ?? 0)) > 0;
+  const heard = (chat: string, ts: string) => {
+    if (!st.last[chat] || later(ts, st.last[chat])) st.last[chat] = ts;
+  };
+  let catching: Promise<void> | undefined;
   const autoOf = (row: BindRow) => {
     const l = d.local(row.inbox);
     return { title: l?.title ?? row.title ?? row.inbox, owner: l?.owner ?? row.owner, helper: l?.helper };
@@ -335,6 +354,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     load(a) {
       const autos = new Map(a.autos.map((x) => [x.inbox, x]));
       const rows = a.channels === null ? [] : parseChannelsMd(a.channels).map((r) => ({ ...r, ...(autos.get(r.inbox) ? { title: autos.get(r.inbox)!.title, ...(autos.get(r.inbox)!.owner ? { owner: autos.get(r.inbox)!.owner } : {}) } : {}) }));
+      for (const r of rows) if (r.channelId) st.last[r.channelId] ??= nowTs();
       st = { ...st, repo: a.repo, commit: a.commit, at: iso(), rows, people: a.people === null ? [] : parsePeopleMd(a.people), off: st.off.filter((id) => rows.some((r) => r.id === id)) };
       names.clear();
       save();
@@ -345,7 +365,10 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     async incoming(e) {
       const row = await rowFor(e.chat);
       if (!row) return false;
-      const key = e.kind === "message" ? `m:${e.chat}:${e.ts}` : `r:${e.chat}:${e.on}:${e.from.id}:${e.reaction}:${e.ts}`;
+      // One key per event, the same whether it came live or was read back: a message by its ts, a
+      // reaction by its message, person and name (a reaction read back has no time of its own).
+      const key = e.kind === "message" ? `m:${e.chat}:${e.ts}` : `r:${e.chat}:${e.on}:${e.from.id}:${e.reaction}`;
+      if (e.kind === "message") heard(e.chat, e.ts);
       const messageId = `${BOUND_MSG}${hash(key).slice(0, 24)}`;
       if (seen.has(messageId) || working.has(messageId)) return true;
       const p = st.people.find((x) => x.slackId === e.from.id);
@@ -422,6 +445,24 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     setMail(fn) {
       mail = fn;
       if (fn && st.queue.length) void api.flush();
+    },
+    catchUp(src) {
+      // One read-back at a time; a reconnect during one waits for it.
+      return (catching ??= (async () => {
+        try {
+          for (const chat of Object.keys(st.last)) {
+            if (!(await rowFor(chat))) continue;
+            const since = st.last[chat]!;
+            for (const e of await src.history(chat, since)) await api.incoming(e);
+            const fresh = Object.values(st.convs).filter((c) => c.chat === chat && d.now() / 1000 - Number(c.thread.split(".")[0]) < OPEN_DAYS * 86400);
+            for (const c of fresh) for (const e of await src.replies(chat, c.thread, since)) await api.incoming(e);
+            for (const c of fresh) for (const ts of [...c.ts]) for (const e of await src.reactions(chat, ts)) await api.incoming(e);
+          }
+          save();
+        } finally {
+          catching = undefined;
+        }
+      })());
     },
     async flush() {
       let dirty = false;

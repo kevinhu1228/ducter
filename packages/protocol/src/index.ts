@@ -1170,7 +1170,7 @@ export interface Bodies {
     // D-PENDING-BIND, in: what a chat channel bound to an Auto's inbox delivered (channel-bind.ts), as a
     // Bridge message would carry it: the conversation (one thread), act for its first message and
     // follow-up for a reply or a reaction, where it came from (`via`: the chat app, channel and thread),
-    // and who said it, found by their chat-app id in the flow repo's auto/people.md (unknown: nobody
+    // and who said it, found by their chat-app id in the flow repo's auto/tables/people.md (unknown: nobody
     // there). The words and attachments are in `text`. Its reply goes into the thread, never through Mem.
     binding?: { conversation: string; kind: "act" | "follow-up"; via: { kind: "slack"; channel: string; thread: string }; who: string; whoId: string; member?: string; unknown?: true };
   };

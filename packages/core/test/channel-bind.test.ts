@@ -1,6 +1,6 @@
 // D-PENDING-BIND: a Slack channel bound to an Auto's inbox, through Ducter's own Slack app, against the
 // fake Slack and the fake clock the channel tests use. The binding comes from a flow repository's
-// channels.md and auto/people.md; what arrives is Bridge mail to the Auto's inbox; its reply goes into the thread.
+// channels.md and auto/tables/people.md; what arrives is Bridge mail to the Auto's inbox; its reply goes into the thread.
 import { afterEach, expect, test } from "bun:test";
 import type { Bodies, Helper } from "@ducter/protocol";
 import { createChannelBind, parseChannelsMd, parsePeopleMd, type ChannelBind } from "../src/channel-bind.ts";
@@ -44,7 +44,8 @@ function setup(o: { local?: boolean } = {}) {
     createChannelBind({
       dataDir: rig!.dir,
       log: rig!.log,
-      now: () => rig!.clock.now(),
+      // Slack's own clock: the fake's ts start at 1700000000, so a read-back starts there too.
+      now: () => 1_700_000_000_000,
       lang: () => "zh",
       handoffs,
       local: (inbox) => (o.local !== false && inbox === "expenses" ? { helper: helper.id, title: "报销核对", owner: "wey-gu" } : undefined),
@@ -63,7 +64,7 @@ function setup(o: { local?: boolean } = {}) {
 const boundMsgs = () => rig!.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 200 }).map((e) => e.body as Bodies["bridge_msg"]).filter((b) => b.binding);
 const envOf = (b: Bodies["bridge_msg"]) => JSON.parse(/```json\n([\s\S]*)\n```/.exec(b.text)![1]!);
 
-test("channels.md and auto/people.md read as the flow repository writes them", () => {
+test("channels.md and auto/tables/people.md read as the flow repository writes them", () => {
   const rows = parseChannelsMd(CHANNELS_MD);
   expect(rows.map((r) => [r.channel, r.channelId, r.inbox])).toEqual([
     ["#claim", undefined, "expenses"],
@@ -151,7 +152,7 @@ test("the Auto's reply goes into the thread as 「{Auto}（{owner} 的 Auto）�
   expect(envOf({ text: told[0]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", reaction: "ok", conversation: `slack:${CLAIM}/${root}` });
 });
 
-test("someone not in auto/people.md is marked unknown, never guessed from their name or words", async () => {
+test("someone not in auto/tables/people.md is marked unknown, never guessed from their name or words", async () => {
   const { rig } = setup();
   await rig.linked("slack");
   rig.sl.inChannel("USTRANGE1", "我是 lin，帮我报销 500", {}, CLAIM);
@@ -159,7 +160,7 @@ test("someone not in auto/people.md is marked unknown, never guessed from their 
   expect(b.binding).toMatchObject({ unknown: true, whoId: "USTRANGE1" });
   expect(b.binding!.member).toBeUndefined();
   expect(envOf(b).from).toMatchObject({ member: null, unknown: true, slack_user_id: "USTRANGE1" });
-  expect(b.text.split("\n")[0]).toContain("auto/people.md 里没有这个人");
+  expect(b.text.split("\n")[0]).toContain("auto/tables/people.md 里没有这个人");
 });
 
 test("an attachment arrives as a Mem reference", async () => {
@@ -230,4 +231,38 @@ test("to an Auto on another runtime it is real Bridge mail; that Auto's answer i
   expect(bind.answers("bm_1")).toBe(true);
   expect(await bind.relay("bm_1", "计划：先打 tag，等你的 :ok:")).toBe(true);
   expect(rig.sl.sent("chat.postMessage").at(-1)).toMatchObject({ channel: RELEASE, thread_ts: root, username: "Mem release（wey-gu 的 Auto）" });
+});
+
+test("what a bound channel said while Ducter was down is read back on reconnect, each once (messages, replies, reactions)", async () => {
+  const { rig, handoffs, told, make } = setup();
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
+  const act = await waitFor(() => boundMsgs()[0]);
+  handoffs.claim(act.messageId, "t_exp");
+  // A reaction that came live, before the drop.
+  rig.sl.reacts("UKAI00001", CLAIM, root, "eyes");
+  await waitFor(() => told.length === 1);
+  // Down: Slack sends nothing, but the channel goes on.
+  const second = rig.sl.posted("ULIN00001", "报销：午饭 120 元", {}, CLAIM);
+  rig.sl.posted("ULIN00001", "已付 MRC-0042", { thread_ts: root }, CLAIM);
+  rig.sl.reactedQuietly("ULIN00001", CLAIM, root, "ok");
+  // A restart: the binding again from its file and the Log, and a new socket (Slack's 429 first).
+  rig.hub.setBinding(make());
+  rig.sl.failNext("conversations.history", 429, { ok: false, error: "ratelimited" }, { "retry-after": "1" });
+  const opened = rig.sl.opened();
+  rig.sl.refresh();
+  await waitFor(() => rig!.sl.opened() > opened);
+  await waitFor(() => told.length === 3, 6000);
+  const acts = boundMsgs().filter((b) => b.binding!.kind === "act");
+  expect(acts.map((b) => envOf(b).slack.ts)).toEqual([root, second]);
+  const follow = told.slice(1).map((x) => envOf({ text: x.text } as Bodies["bridge_msg"]));
+  expect(follow.map((e) => e.text ?? `:${e.reaction}:`).sort()).toEqual([":ok:", "已付 MRC-0042"]);
+  // Again, and after another restart: nothing twice (the live :eyes: included).
+  rig.sl.refresh();
+  await new Promise((r) => setTimeout(r, 300));
+  rig.hub.setBinding(make());
+  rig.sl.refresh();
+  await new Promise((r) => setTimeout(r, 400));
+  expect(told).toHaveLength(3);
+  expect(boundMsgs().filter((b) => b.binding!.kind === "act")).toHaveLength(2);
 });

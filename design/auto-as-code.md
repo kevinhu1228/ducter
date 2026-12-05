@@ -677,7 +677,7 @@ in between, so it stopped: {item}**. `ducter auto plan` draws the `hands-to` gra
 ### 9.0 A chat channel bound to an inbox (D-PENDING-BIND)
 
 A team may bind a Slack channel to an Auto's `inbox` in the repository's `channels.md` (`| Channel |
-Channel id | Feeds inbox | Auto |`), with people by Slack id in `auto/people.md`. The keeper's `ducter
+Channel id | Feeds inbox | Auto |`), with people by Slack id in `auto/tables/people.md`. The keeper's `ducter
 auto apply` reads both, and their Ducter's own Slack app carries the channel: a thread's first message
 is an `act` to the inbox, its replies and reactions follow-ups on the same conversation, the Auto's reply
 goes back into the thread. To an Auto this Ducter runs it is the same inbox path as Bridge mail; to one on

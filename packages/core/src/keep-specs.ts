@@ -1254,7 +1254,7 @@ export function createKeepSpecs(o: {
 
   /**
    * D-PENDING-BIND: the repository's channels.md (a table of Slack channel → Auto inbox; also read at
-   * doors/channels.md and doors/slack.md, its earlier name) and its people (auto/people.md, else people.md, else every file
+   * doors/channels.md and doors/slack.md, its earlier name) and its people (auto/tables/people.md, else people.md, else every file
    * in people/), with the Autos' titles and owners by inbox from the files read with them.
    */
   async function readBinding(repo: string, sha: string, files: { path: string; text: string | null }[]): Promise<number | undefined> {
@@ -1269,7 +1269,7 @@ export function createKeepSpecs(o: {
       return null;
     };
     const channels = await first(["channels.md", "doors/channels.md", "doors/slack.md"]);
-    let people = await first(["auto/people.md", "people.md"]);
+    let people = await first(["auto/tables/people.md", "people.md"]);
     if (people === null) {
       const list = (await git.listDir(repo, "people/", sha).catch(() => undefined)) ?? [];
       const texts: string[] = [];

@@ -7,7 +7,7 @@
 // Tokens ride only in the Authorization header; no error or log line here ever carries one.
 import { readFileSync } from "node:fs";
 import { parseMarkdown, slackEscape, splitParsed, toSlack } from "./format.ts";
-import { ChannelError, RetryAfter, type BotInfo, type Channel, type ChannelEvents, type BoundEvent, type InFile, type InMessage, type OutPart, type ThreadSaid } from "./port.ts";
+import { ChannelError, RetryAfter, type BotInfo, type Channel, type ChannelEvents, type BoundEvent, type MissedSource, type InFile, type InMessage, type OutPart, type ThreadSaid } from "./port.ts";
 
 export const SLACK_API = "https://slack.com/api";
 /** Slack keeps 40,000 characters of a message's text; a section block holds 3,000. */
@@ -215,6 +215,48 @@ export function createSlack(o: SlackOpts): Channel {
     const files = (ev.files ?? []).map(fileOf);
     return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(ev.text ?? ""), ...(files.length ? { files } : {}) };
   };
+  /** D-PENDING-BIND: one Web API read, waiting Slack's Retry-After on a 429 (a few times at most). */
+  const read = async <T extends Record<string, unknown>>(method: string, body: Record<string, unknown>): Promise<T> => {
+    for (let n = 1; ; n++) {
+      try {
+        return await call<T>(method, body);
+      } catch (err) {
+        if (!(err instanceof RetryAfter) || n >= 5) throw err;
+        await new Promise((r) => setTimeout(r, Math.min(err.ms, 120_000)));
+      }
+    }
+  };
+  /** Every page of a cursor-paged read (at most MISSED_PAGES). */
+  const paged = async (method: string, body: Record<string, unknown>): Promise<SlackEvent[]> => {
+    const all: SlackEvent[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < MISSED_PAGES; page++) {
+      const r = await read<{ messages?: SlackEvent[]; has_more?: boolean; response_metadata?: { next_cursor?: string } }>(method, { ...body, limit: "200", ...(cursor ? { cursor } : {}) });
+      all.push(...(r.messages ?? []));
+      cursor = r.response_metadata?.next_cursor || undefined;
+      if (!r.has_more || !cursor) break;
+    }
+    return all;
+  };
+  const asBound = (chat: string, ms: SlackEvent[]) =>
+    ms
+      .map((m) => boundOf({ ...m, type: "message", channel: chat, channel_type: chat.startsWith("G") ? "group" : "channel" }))
+      .filter((e): e is BoundEvent => !!e)
+      .sort((a, b) => cmpTs(a.ts, b.ts));
+  const missed: MissedSource = {
+    async history(chat, oldest) {
+      return asBound(chat, (await paged("conversations.history", { channel: chat, oldest, inclusive: "false" })).filter((m) => !m.thread_ts || m.thread_ts === m.ts));
+    },
+    async replies(chat, thread, oldest) {
+      return asBound(chat, (await paged("conversations.replies", { channel: chat, ts: thread, oldest, inclusive: "false" })).filter((m) => m.ts !== thread && cmpTs(m.ts ?? "0", oldest) > 0));
+    },
+    async reactions(chat, ts) {
+      const r = await read<{ message?: { reactions?: { name: string; users?: string[] }[] } }>("reactions.get", { channel: chat, timestamp: ts, full: "true" });
+      const out: BoundEvent[] = [];
+      for (const x of r.message?.reactions ?? []) for (const u of x.users ?? []) if (u !== me?.id) out.push({ kind: "reaction", chat, ts, from: { id: u, ...(names.get(u) ? { name: names.get(u) } : {}) }, reaction: x.name, on: ts });
+      return out;
+    },
+  };
   const onEvent = async (ev: SlackEvent, on: ChannelEvents) => {
     if (on.bound) {
       const d = boundOf(ev);
@@ -283,7 +325,8 @@ export function createSlack(o: SlackOpts): Channel {
           } catch {
             return;
           }
-          if (env.type === "hello") return on.trouble(undefined);
+          // D-PENDING-BIND: each (re)connect reads back what a bound channel said meanwhile.
+          if (env.type === "hello") return on.trouble(undefined), on.connected?.();
           if (env.type === "disconnect") return ws.close();
           const ack = () => env.envelope_id && ws.readyState === 1 && ws.send(JSON.stringify({ envelope_id: env.envelope_id }));
           const p = env.payload;
@@ -383,6 +426,7 @@ export function createSlack(o: SlackOpts): Channel {
       await call("files.completeUploadExternal", { files: [{ id: up.file_id, title: file.name }], channel_id: chat, ...(file.caption ? { initial_comment: slackEscape(file.caption) } : {}) });
       return up.file_id;
     },
+    missed,
     // D-PENDING-BIND: a channel's name, for a binding that names it (#claim) rather than its id.
     async chatName(chat) {
       try {
@@ -446,6 +490,8 @@ export function createSlack(o: SlackOpts): Channel {
   };
 }
 
+/** D-PENDING-BIND: at most this many pages (200 a page) read back for one channel or thread. */
+const MISSED_PAGES = 10;
 /** D580: at most this many pages of conversations.replies (200 a page) for one thread. */
 const THREAD_PAGES = 5;
 /** D580: the kinds of a thread's messages that are someone's words (joins, topic changes and the like are not). */

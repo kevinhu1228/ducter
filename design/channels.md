@@ -726,7 +726,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   `doors/slack.md`, its earlier names): the first table whose header names a channel and an inbox
   (`| Channel | Channel id | Feeds inbox | Auto |`). A row with an id binds by id; a row with only
   `#name` is found by its name (`conversations.info`, `channels:read`). People come from
-  `auto/people.md` (else `people.md`, else every file in `people/`): a CSV block or table with
+  `auto/tables/people.md` (else `people.md`, else every file in `people/`): a CSV block or table with
   `slack_user_id`, and `name` and `mem_member` when it has them. `ducter auto apply` (the keeper's own,
   from a terminal) reads them, with every Auto file's title and owner by its `inbox`; the 10-minute look
   reads them again, so a row removed from the file unbinds within it.
@@ -758,13 +758,20 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   time); the keys are kept in `<data>/channel-binding.json` (0600) and read back from the Log, so
   Slack's resend after a restart is dropped. A mail whose outcome is unknown is never sent again
   (D106); one not admitted waits and is tried again. Slack's 429 waits `Retry-After` (the outbox).
+- **No lost claim.** Each bound channel keeps the newest `ts` it read (from the binding on; a row bound
+  by name from the first message found there). On start and on every Socket Mode reconnect it reads
+  back `conversations.history` after that `ts`, then `conversations.replies` of every thread it carries
+  that is under 14 days old, then `reactions.get` on those threads' messages (a reaction added while
+  down has no event to read back), paged, waiting Slack's `Retry-After`, and delivers what it missed
+  through the same keys, so each is delivered once. A reaction's key is its message, person and name.
 - **Settings.** Settings › 聊天软件 › Slack shows each bound channel in one plain line,
   **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}**, with **解除 / Unbind** (that
   channel goes back to being the channel's own; the file can bind it again only as a new row). No new
   screen. While a channel is bound, an app without `reactions:read` or `channels:read` shows §11's
   **Slack 里的 App 要更新一下**.
-- **The scopes** the current manifest adds: `reactions:read` (with the event `reaction_added`) and
-  `channels:read`. An existing app: replace its manifest and reinstall (§11).
+- **The scopes** the current manifest adds: `reactions:read` (with the event `reaction_added`, and
+  `reactions.get` for the read-back) and `channels:read`; the read-back uses D571's
+  `channels:history` / `groups:history`. An existing app: replace its manifest and reinstall (§11).
 - **Not verified:** a real workspace (Socket Mode's `reaction_added`, `conversations.info` for a
   name, `username` without `icon_url`), Mem's artifact refs from a real file, a remote Auto's answer
-  shape, and catching up events missed while the home was down (Slack doesn't resend those; `todo.md`).
+  shape, and a removed reaction (not delivered; `todo.md`).

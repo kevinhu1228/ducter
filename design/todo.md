@@ -4728,7 +4728,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 ## Channel binding (D-PENDING-BIND, `channels.md` §18)
 
 - [ ] Live: one test thread in #claim on the author's workspace after the manifest update (`reactions:read`, `channels:read`, `reaction_added`), watched in the journal (`[channel-binding]`). Trigger: the author reinstalls the app.
-- [ ] Catch up events missed while the home was down (new roots since the last read; replies and reactions in threads active in the last 14 days), as nowledge-co/flow#3's shim does. Trigger: the first missed claim.
+- [x] Catch up events missed while the home was down: history after the last read `ts`, replies and `reactions.get` in threads under 14 days old, on start and every reconnect, each once (`channels.md` §18).
 - [ ] A removed reaction (taking an OK back) for an Auto whose policy reads `people/approvers.md`. Trigger: the release or access Auto bound live.
 - [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
 - [ ] Feishu / DingTalk / WeCom channels bound the same way (their adapters are direct-only). Trigger: a team asks.

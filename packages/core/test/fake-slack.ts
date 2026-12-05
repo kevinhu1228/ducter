@@ -21,6 +21,13 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
   let scopes = o.scopes;
   /** D580: every message in a channel (people's and the bot's), for conversations.replies. */
   const history: Record<string, any>[] = [];
+  /** D-PENDING-BIND: the reactions standing on each message ("<channel>/<ts>" → name → users), for reactions.get. */
+  const reactionsOn = new Map<string, Map<string, string[]>>();
+  const react = (channel: string, on: string, user: string, name: string) => {
+    const m = reactionsOn.get(`${channel}/${on}`) ?? new Map<string, string[]>();
+    m.set(name, [...new Set([...(m.get(name) ?? []), user])]);
+    reactionsOn.set(`${channel}/${on}`, m);
+  };
   const keep = (m: Record<string, any>) => void (m.channel && !String(m.channel).startsWith("D") && !history.some((x) => x.channel === m.channel && x.ts === m.ts) && history.push(m));
 
   const server = Bun.serve({
@@ -93,6 +100,18 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
         }
         case "chat.update":
           return ok({ ts: body.ts, channel: body.channel });
+        case "conversations.history": {
+          // D-PENDING-BIND: a channel's top-level messages after oldest, newest first, paged like Slack.
+          const all = history.filter((m) => m.channel === body.channel && (!m.thread_ts || m.thread_ts === m.ts) && (!body.oldest || Number(m.ts) > Number(body.oldest))).sort((a, b) => Number(b.ts) - Number(a.ts));
+          const from = Number(body.cursor ?? 0);
+          const size = Number(body.limit ?? 100);
+          const more = from + size < all.length;
+          return ok({ messages: all.slice(from, from + size), has_more: more, ...(more ? { response_metadata: { next_cursor: String(from + size) } } : {}) });
+        }
+        case "reactions.get": {
+          const m = reactionsOn.get(`${body.channel}/${body.timestamp}`);
+          return ok({ type: "message", message: { ts: body.timestamp, reactions: m ? [...m].map(([name, users]) => ({ name, users, count: users.length })) : [] } });
+        }
         case "conversations.info":
           return o.channels?.[body.channel] ? ok({ channel: { id: body.channel, name: o.channels[body.channel] } }) : Response.json({ ok: false, error: "channel_not_found" });
         case "users.info":
@@ -175,9 +194,12 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
     /** D-PENDING-BIND: user adds a reaction to a message in a channel (reaction_added). */
     reacts(user: string, channel: string, on: string, reaction: string) {
       const t = nextTs();
+      react(channel, on, user, reaction);
       envelope("events_api", { event: { type: "reaction_added", user, reaction, item: { type: "message", channel, ts: on }, event_ts: t } });
       return t;
     },
+    /** A reaction added while nobody read the socket (no event; reactions.get still shows it). */
+    reactedQuietly: (user: string, channel: string, on: string, reaction: string) => react(channel, on, user, reaction),
     /** The same event again, as Slack resends one (after a restart, or an ack that didn't arrive). */
     event: (ev: Record<string, unknown>) => envelope("events_api", { event: ev }),
     taps(user: string, messageTs: string, value: string) {

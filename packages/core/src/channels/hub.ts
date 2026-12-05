@@ -39,7 +39,7 @@ import { defaultLine, inQuiet, quietEndsAt, type Quiet } from "../push.ts";
 import { logUserMessage, type ReplyDecisions } from "../reply.ts";
 import { cutPoints } from "./format.ts";
 import { createOutbox, type Outbox } from "./outbox.ts";
-import { ChannelError, type BotInfo, type Channel, type BoundEvent, type InMessage, type InTap, type OutButton, type Trouble } from "./port.ts";
+import { ChannelError, type BotInfo, type Channel, type BoundEvent, type MissedSource, type InMessage, type InTap, type OutButton, type Trouble } from "./port.ts";
 import { createDingtalk } from "./dingtalk.ts";
 import { createWecom } from "./wecom.ts";
 import { createFeishu, feishuAppLink, type FeishuDomain } from "./feishu.ts";
@@ -201,6 +201,8 @@ export interface ChannelBinding {
   incoming(e: BoundEvent): Promise<boolean>;
   lines(): { id: string; channel: string; auto: string }[];
   unbind(id: string): boolean;
+  /** What a bound channel said while nobody read it (start, and every reconnect). */
+  catchUp?(src: MissedSource): Promise<void>;
 }
 
 /** research/79 §6: which cards a chat app may answer with a button. */
@@ -1337,6 +1339,13 @@ export function createChannels(deps: ChannelDeps): Channels {
         changed: () => live.get(kind) === l && changed(),
         // D-PENDING-BIND: a bound channel's messages and reactions go to the Auto, before the partner's rules.
         ...(kind === "slack" ? { bound: (e: BoundEvent) => (binding && !paused ? binding.incoming(e) : Promise.resolve(false)) } : {}),
+        ...(kind === "slack"
+          ? {
+              connected: () => {
+                if (binding?.catchUp && ch.missed && !paused) void binding.catchUp(ch.missed).catch((err) => console.warn(`[channels] slack: reading back a bound channel: ${(err as Error).message}`));
+              },
+            }
+          : {}),
       });
       l.bot = bot;
       l.up = true;

@@ -139,6 +139,8 @@ export interface ChannelEvents {
   changed?(): void;
   /** D-PENDING-BIND: a channel's message or reaction, offered to a channel binding first (true: taken there). */
   bound?(e: BoundEvent): Promise<boolean>;
+  /** D-PENDING-BIND: the socket is (re)connected: what a binding missed meanwhile is read back. */
+  connected?(): void;
 }
 
 export interface Channel {
@@ -163,6 +165,18 @@ export interface Channel {
   thread?(chat: string, ts: string, o: { before: string; after?: string; max: number }): Promise<{ said: ThreadSaid[]; more: number } | { unread: "scope" | "failed" }>;
   /** D-PENDING-BIND, Slack: a channel's name without the # (channels:read), for a binding that names it. */
   chatName?(chat: string): Promise<string | undefined>;
+  /** D-PENDING-BIND, Slack: what a bound channel said while nobody read it, as the binding reads it. */
+  missed?: MissedSource;
+}
+
+/** D-PENDING-BIND: reading back what a bound channel missed (paged; Slack's 429 waits Retry-After). */
+export interface MissedSource {
+  /** The channel's top-level messages after `oldest` (conversations.history), oldest first. */
+  history(chat: string, oldest: string): Promise<BoundEvent[]>;
+  /** One thread's replies after `oldest` (conversations.replies), oldest first, without its first message. */
+  replies(chat: string, thread: string, oldest: string): Promise<BoundEvent[]>;
+  /** The reactions standing on one message (reactions.get), one event per person and name. */
+  reactions(chat: string, ts: string): Promise<BoundEvent[]>;
 }
 
 /** D580: one message of a thread, as the service has it (Slack's own markup made plain). */
