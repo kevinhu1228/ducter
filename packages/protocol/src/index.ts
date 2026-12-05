@@ -84,6 +84,7 @@ export * from "./mem-source.ts";
 export * from "./mem-health.ts";
 export * from "./memory-line.ts";
 export * from "./task-sources.ts";
+export * from "./library.ts";
 export * from "./handover.ts";
 export * from "./hand-group.ts";
 export * from "./standing.ts";
@@ -100,6 +101,7 @@ import type { MadeClientFrame, MadeServerFrame } from "./made.ts";
 import type { AppAnswer, AppCard, AppRef, AppsClientFrame, AppsServerFrame } from "./apps.ts";
 import type { ChannelClientFrame, ChannelKind, ChannelServerFrame } from "./channels.ts";
 import type { SourceAsk, SourceItemRef, SourceOp, SourcesClientFrame, SourcesServerFrame } from "./task-sources.ts";
+import type { LibraryClientFrame, LibraryServerFrame } from "./library.ts";
 import type { ImportsClientFrame, ImportsServerFrame } from "./imports.ts";
 import type { ThemesClientFrame, ThemesServerFrame } from "./themes.ts";
 import type { AgentsClientFrame, AgentsServerFrame } from "./agents.ts";
@@ -2405,6 +2407,8 @@ export type ClientFrame =
   | DidClientFrame
   // D341: 待办来源 / To-do sources (task-sources.ts).
   | SourcesClientFrame
+  // D-PENDING-G4: Settings › Accounts' three source tiles (库/library.ts).
+  | LibraryClientFrame
   // D655 (private research, 2026-11-28): Settings › 导入 / Import, the consent, the offer and removal.
   | ImportsClientFrame
   // D673 (private research, 2026-11-28) phase 1): Settings › 外观和声音 / Look and sound's themes.
@@ -2800,6 +2804,8 @@ export type ServerFrame =
   | AppsServerFrame
   | DidServerFrame
   | SourcesServerFrame
+  // D-PENDING-G4: what the three source tiles show.
+  | LibraryServerFrame
   // D655 (private research, 2026-11-28): Settings › 导入 / Import and the offer (imports.ts).
   | ImportsServerFrame
   // D673 (private research, 2026-11-28) phase 1): Settings › 外观和声音 / Look and sound's themes.
@@ -2956,7 +2962,7 @@ export interface PartnerActivity {
    */
   about?: string;
   /** D425: where a `looking` step looks, named without what it finds. */
-  source?: "calendar" | "todos" | "accounts";
+  source?: "calendar" | "todos" | "accounts" | "contacts" | "notes" | "files";
 }
 
 export type Delivery = "steered" | "prompted" | "queued";

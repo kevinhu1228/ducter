@@ -241,6 +241,22 @@ zh light, demo cores on fresh data folders):
 - Every demo core starts from `apps/web/demo-core.ts`: pretend `nmem`, Mem plugin check, speakers,
   adb, agent sessions and computer name, so no shot shows this machine.
 
+## 通讯录、笔记和文件夹 / Contacts, notes and folders (D-PENDING-G4)
+
+The three tiles live under 账号 / Accounts, after the account sources and before 打电话 — 通讯录 /
+Contacts, 笔记 / Notes, 文件夹 / Folders — each one group in the same world as the account tiles
+(D43: where it lives, what it does). A tile shows its sources (a Google Contacts connection or the
+Mac app's feed, the picked notes folders, the allowed file folders), its Reads / Asks pair, and its
+one action: **重新读一遍** for contacts, **移除** per folder and an add row with a path field for
+notes and folders (the Mac's 用访达选 when this Mac is the home, later). Read-only everywhere: a
+write to any of them is a card, an attachment is content Ducter chose, and a note is evidence, never
+a permission — the tiles say so in their own words. The frame is a view only (`library` in
+`packages/protocol/src/library.ts`): sources, states and counts, never a contact's note, a note's
+text or a file's words. Each tile's head wears the one clay family as the accounts (the lead's
+`set_contacts` and `set_folders`, the partner's `notebook` for Notes), so its title, the 会看 /
+先问你 labels and its rows share one text edge; 只读 is said once, in the section's note. A folder's path shows with ~ for home, folded in the middle when long, the whole
+path in its tooltip.
+
 ## 待办来源 / To-do sources (D341)
 
 A new pane after 账号 / Accounts, for the developer with issues and the consumer with an Obsidian vault;

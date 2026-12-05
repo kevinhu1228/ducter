@@ -137,6 +137,9 @@ import { hostAlias } from "./bound.ts";
 import { readRepairEvents, repairReport, repairSince, REPAIR_WEEKS_DEFAULT, REPAIR_WEEKS_MAX } from "./mend-week.ts";
 import { usageDays } from "./usage-days.ts";
 import { openConnections, type ConnectionsStore, type Linker, type OoSource } from "./connections.ts";
+import { connectionContactsSource, createContacts, isContactsService, macContactsSource, MAC_CONTACTS_FILE, type Contacts, type ContactsSource } from "./contacts.ts";
+import { createNotes, type Notes } from "./notes.ts";
+import { createFolders, type Folders } from "./folders.ts";
 import { openSources, type SourcesStore } from "./plugins/source.ts";
 import { withSources } from "./plugins/source-broker.ts";
 import { callWakes, neverCall, openPhone, type Phone } from "./phone.ts";
@@ -448,6 +451,13 @@ export interface CoreOptions {
   memLook?: MemLookPort;
   /** D276 test seams for 聊天软件 / Chat apps: the adapters against fake servers, the outbox's sleep. */
   channels?: Pick<ChannelDeps, "make" | "sleep" | "gapMs" | "openUrl" | "wechat" | "dingtalk" | "wecom">;
+  /**
+   * D835 (research/271 §4.4) notes seams (tests pass a scratch vault's folder; the real roots come
+   * from Settings and from the Obsidian vaults D341 already reads, joined by core).
+   */
+  notes?: { roots?: string[] };
+  /** D-PENDING-G4: the allowed-folder seam (tests pass a scratch folder; the real ones come from Settings). */
+  folders?: { roots?: string[] };
 }
 
 export interface Core extends CoreApi {
@@ -908,6 +918,26 @@ export function startCore(opts: CoreOptions = {}): Core {
     void connections.runApproved(r.decisionId).catch((err) => console.warn(`[connections] Go on ${r.decisionId}: ${(err as Error).message}`));
   });
   registerConnectionTools(mcp, connections);
+  // D835 (research/271 §4.4): the person's contacts, read-only. One source per contacts app the
+  // person has (a Google Contacts connection, read through the broker as the watch caller), plus
+  // the Mac app's feed file when the Mac-side reader wrote it. Cached, refreshed on a TTL; never
+  // a write: writing a contact stays connection_call (a card).
+  const macContacts = macContactsSource(dataDir);
+  const contactsSources = () => {
+    const out: ContactsSource[] = [];
+    for (const c of connections.view()) for (const a of connections.apps(c.id)) {
+      if (a.excluded || !isContactsService(a.service)) continue;
+      out.push(connectionContactsSource({ connections, connectionId: c.id, title: a.title, ...(a.account ? { account: a.account } : {}) }));
+    }
+    if (existsSync(join(dataDir, MAC_CONTACTS_FILE))) out.push(macContacts);
+    return out;
+  };
+  let contactsRef: Contacts | undefined;
+  contactsRef = createContacts({ dataDir, sources: contactsSources, now: () => clock.now() });
+  // D-PENDING-G4 (D835 slice 3): the folders the person allowed, read-only; the partner finds a file and
+  // attaching one is a Go card.
+  const foldersRef = createFolders({ dataDir, ...(opts.folders?.roots ? { roots: () => opts.folders!.roots! } : {}) });
+  if (opts.folders?.roots?.length) foldersRef.setRoots(opts.folders.roots);
   let workersRef: Workers | undefined;
   // D511: 照看 / Looking after: every routine, task in rounds and helper is a Keep (keeps.ts).
   // Declared before the work, because the loop keeper asks it which tasks are a Keep's own rounds
@@ -2194,11 +2224,14 @@ export function startCore(opts: CoreOptions = {}): Core {
   api.always = always;
   // D774 (#353): Without asking for connection writes: a kept go runs a covered write now, under code's guards.
   api.writeGoes = createWriteGoes({ log, standing, connections: () => connections, always: () => always, now: () => clock.now() });
+  api.contacts = contactsRef;
   // D832 (research/271 §4.1): your own words are the Go for one send; code checks the partner's claim from facts.
   api.ownWords = createOwnWords({
     connections: () => connections,
     rules: () => [...rules.list().map((r) => r.text), ...standing.list().map((g) => g.text)],
     people: () => peopleOfLedger(proactiveRef?.ledger),
+    // D835: a name a send traces resolves through the person's contacts too (contacts.ts).
+    contacts: () => contactsRef?.people() ?? [],
   });
   // D528: the person's zone for a task's brief (a server's own clock is often UTC).
   api.zone = () => zone();
@@ -2801,7 +2834,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     partners,
     customFigures,
     removePartner: (id: string) => removeOther(id),
-    core: api, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, standing, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, taskGroups: () => taskGroups, onHandAway, batchMs: opts.batchMs, autofill, keyCopy, teamHands, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
+    core: api, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, standing, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, batchMs: opts.batchMs, autofill, keyCopy, teamHands, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
   handsets.onChange(() => (devicesView?.changed(), ws.onHandChanged()));
   onHandChanged = ws.onHandChanged;
   wsUp = true;
@@ -3720,6 +3753,36 @@ export function startCore(opts: CoreOptions = {}): Core {
     (ctx) => !!ctx.taskId && tasks.get(ctx.taskId)?.place.kind === "repo" && !!prOpenGo(ctx.taskId),
   );
   taskSourcesRef = taskSources;
+  // D835 (research/271 §4.4): the person's notes, read-only. The folders the person picked in
+  // Settings (notes.json) joined with the Obsidian vaults the to-do sources already read, plus the
+  // Mac app's Apple Notes feed when its reader wrote one. Searched by the partner on demand and
+  // read by the watch into the ledger as facts; a note's text never reaches rules or standing.
+  let notesRef: Notes | undefined;
+  notesRef = createNotes({
+    dataDir,
+    extraRoots: () => [
+      ...new Set(
+        taskSourcesRef
+          ?.view()
+          .sources.filter((x) => x.kind === "obsidian" && x.path)
+          .map((x) => x.path!),
+      ),
+    ],
+    now: () => clock.now(),
+  });
+  if (opts.notes?.roots?.length) notesRef.setRoots(opts.notes.roots);
+  api.notes = notesRef;
+  api.folders = foldersRef;
+  api.library = () => ({
+    home: opts.taskSources?.home ?? homedir(),
+    contacts: {
+      sources: contactsRef!.sources().map((x) => ({ id: x.id, title: x.title, kind: x.kind, state: x.state })),
+      count: contactsRef!.list().length,
+      ...(contactsRef!.refreshedAt() ? { refreshedAt: new Date(contactsRef!.refreshedAt()!).toISOString() } : {}),
+    },
+    notes: { sources: notesRef!.sources().map((x) => ({ id: x.id, title: x.title, kind: x.kind, state: x.state, ...(x.id.startsWith("folder:") ? { path: x.id.slice("folder:".length) } : {}) })), count: notesRef!.count() },
+    folders: { sources: foldersRef.sources().map((x) => ({ id: x.path, title: x.name, kind: "folder" as const, state: x.state, count: x.count, path: x.path })), count: foldersRef.sources().reduce((n, x) => n + x.count, 0) },
+  });
   // D413: a standing permission kept: every draft that waits inside it goes now (its card shrinks or
   // settles), and the review task hears that Ducter posts from now on.
   standing.onGrant(() => {
@@ -3735,6 +3798,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   if (opts.taskSources?.ask) taskSources.setAsk(opts.taskSources.ask);
   const proactive = createProactive({
+    // D835: the watch reads changed notes into the ledger through the same triage (source "notes").
+    notes: { changed: (limit) => notesRef!.changed(limit), taken: (until) => notesRef!.taken(until) },
     calendarIds: (a) => calendar.seenIds(a),
     dataDir,
     log,

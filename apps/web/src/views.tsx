@@ -42,7 +42,7 @@ import { Coin } from "./coin.tsx";
 import { EyeShut, liveSize } from "./live.tsx";
 import { AddRow, AppsMark, BackstoryLine, BackstoryStep, Btn, Chev, ChipButton, Choice, CountDoor, DevicesMark, Facts, Gear, KindMark, NavBtn, NeedsDoor, OnHandMark, PlaceSeg, PlacesMenu, PlusMark, RailTab, Seg, TextLink, Toggle, UpdatePebble } from "./controls.tsx";
 import { deviceArt, deviceCardShown, DevicesSection } from "./devcard.tsx";
-import { CallsSection, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
+import { CallsSection, LibraryTiles, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
 import { OwnPhoneCard } from "./own-phone.tsx";
 import { GRow, Said, say, Waiting } from "./set-grid.tsx";
 import { AskText, BackGlyph, Notice, TaskLink } from "./controls.tsx";
@@ -4124,6 +4124,7 @@ function Accounts() {
             {refusal && <AcctRefusal reason={refusal} hosted={false} />}
           </>
         }
+        after={<LibraryTiles />}
       />
     );
   return (
@@ -4232,6 +4233,8 @@ function Accounts() {
       <div class="small sub acct-honest">{t("acct.honest")}</div>
       <Said k="acct-stop" />
       <Said k="acct-added" />
+      {/* D-PENDING-G4: the three source tiles follow the accounts, before calls. */}
+      <LibraryTiles />
       {/* D193, D289: calls are their own section, in the same flow. */}
       {list && <CallsSection list={list} />}
     </section>

@@ -36,7 +36,7 @@ var sharedControls = map[string]bool{
 	// issue #340: the same row in a list where several may be chosen (Languages I write in)
 	"menuRowAs": true, "menuTick": true,
 	// D289: a group's add row, and a destructive action before it is confirmed
-	"addRow": true, "addRowIn": true, "quietDanger": true, "openRow": true, "openRowOn": true,
+	"addRow": true, "addRowIn": true, "addRowEdge": true, "quietDanger": true, "openRow": true, "openRowOn": true, // addRowEdge (D-PENDING-G4): an add row whose words sit on the group's text edge
 	// D296: a row that goes elsewhere with its tile
 	"tileLinkRow": true,
 	// Batch B: a row whose whole body is the act (伙伴们's rows switch to that partner)
@@ -76,7 +76,7 @@ var controlFiles = []string{
 	"devicecard.go", "devupdate.go", "computers.go", "sites.go", "abilities.go", "agentversion.go",
 	"settings.go", "settings_panels.go", "settings_update.go", "partner.go", "loadout.go", "whereswitch.go", "shared.go", "memplugin.go",
 	"accounts.go", "finds.go", "newtask.go", "newtaskwhere.go", "byproject.go", "phone.go", "chats.go", "imessage.go",
-	"settings_rows.go", "ownphone.go", "devguard.go", "handset.go", "reach.go", "agentsetup.go", "components.go", "bgtray.go", "onhandtable.go", "setfind.go",
+	"settings_rows.go", "ownphone.go", "devguard.go", "handset.go", "reach.go", "agentsetup.go", "components.go", "bgtray.go", "onhandtable.go", "setfind.go", "library.go", // D-PENDING-G4: Accounts' source tiles
 }
 
 // adHoc reports a call that makes a control by hand.

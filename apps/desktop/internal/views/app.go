@@ -453,6 +453,7 @@ type App struct {
 	af         autofillState                // D191: 设置 › 密码和银行卡
 	chats      chatsState                   // D276: 设置 › 聊天软件
 	todos      todosState                   // D341: 设置 › 待办来源, and New task's pick
+	library    libraryState                 // D-PENDING-G4: 账号's three source tiles
 	pile       pileState                    // D359: the pile's sheet
 	ho         handState                    // D385: 交给{name}, the hand-over sheet (handover.go)
 	sets       map[string]map[string]bool   // D385: a set card's ticks, by set

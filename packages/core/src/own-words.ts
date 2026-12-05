@@ -27,7 +27,7 @@ import { writeKind } from "./did.ts";
 
 /**
  * One person or chat the person has a thread with, as headers say it (from, to, cc), never a body.
- * Before gap-4's contacts store these come from the threads Ducter watches; the seam takes more.
+ * Since D835 the person's contacts (contacts.ts) join these for a name's resolution only.
  */
 export interface Person {
   address: string;
@@ -40,8 +40,15 @@ export interface OwnWordsDeps {
   connections: () => ConnectionsApi | undefined;
   /** The person's words Ducter kept as rules or goes (rules.json, standing.json): their texts. */
   rules: () => string[];
-  /** Header participants of the person's threads and the chats they are in (gap-4's contacts join here). */
+  /** Header participants of the person's threads and the chats they are in. */
   people: () => Person[];
+  /**
+   * D835: the person's contacts (core/src/contacts.ts), as people. Joined into every name a
+   * `named` or `rule` recipient is traced by — a name their words used resolves to exactly one
+   * address there, and two people of that name is no trace (the partner then asks which) — but
+   * never into `thread` or `group`: those stay what the threads themselves say.
+   */
+  contacts?: () => Person[];
 }
 
 export interface OwnWords {
@@ -185,11 +192,15 @@ export function createOwnWords(d: OwnWordsDeps): OwnWords {
       const claimed = new Map((c.recipients ?? []).map((r) => [addressOf(r.address), r.basis] as const));
       if (!to.length || to.some((a) => !claimed.has(a))) return { ok: false, why: "recipient" };
       const people = d.people();
+      // D835: contacts join a name's resolution only (never thread or group: those are the
+      // threads' own facts), so "回 Lina" is one person in the address book and no trace at all
+      // when two Linas are there (the card: the partner asks which).
+      const known = [...people, ...(d.contacts?.() ?? [])];
       const words = theirs.join("\n");
       const named = new Map<string, string>();
       for (const a of to) {
         const basis = claimed.get(a)!;
-        const name = basis === "named" ? namesOnly(a, words, people) : undefined;
+        const name = basis === "named" ? namesOnly(a, words, known) : undefined;
         if (name) named.set(a, name);
         const traced =
           basis === "named"
@@ -199,7 +210,7 @@ export function createOwnWords(d: OwnWordsDeps): OwnWords {
               : basis === "group"
                 ? people.some((p) => p.chat && addressOf(p.address) === a)
                 : basis === "rule"
-                  ? rules.some((r) => r.toLowerCase().includes(a) || !!namesOnly(a, r, people))
+                  ? rules.some((r) => r.toLowerCase().includes(a) || !!namesOnly(a, r, known))
                   : false;
         if (!traced) return { ok: false, why: "recipient" };
       }

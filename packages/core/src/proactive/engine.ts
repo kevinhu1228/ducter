@@ -90,6 +90,8 @@ export const PROACTIVE_FILE = "proactive.json";
 const MIN = 60_000;
 const DAY = 86_400_000;
 const TICK_MS = 5 * MIN;
+/** D835: how often changed notes are read (they change at a person's pace, not a mailbox's). */
+const NOTES_EVERY_MS = 10 * MIN;
 /** #357: a find's card open this long with no find behind it is settled (the next morning's sweep takes yesterday's). */
 const ORPHAN_MS = 20 * 3_600_000;
 /**
@@ -447,6 +449,13 @@ export interface ProactiveOptions {
   zone: () => string;
   /** D222: the calendars to read in a calendar account (the ones the person lets it read). */
   calendarIds?: (a: import("../connections.ts").AppTarget) => Promise<string[]>;
+  /**
+   * D835 (research/271 §4.4): the person's notes, read by the watch into the ledger as typed facts
+   * through the same triage a look uses (`source: "notes"`). changed: what changed after the
+   * checkpoint, oldest first, with the checkpoint they carry; taken(until) advances it, only after
+   * the pass read them (P5). Absent: no folder picked, no Mac feed.
+   */
+  notes?: { changed(limit?: number): Promise<{ items: Item[]; until: number }>; taken(until: number): void };
   /** The month's model budget per source (D114's mechanism). */
   monthTokens?: number;
   /** D226: the name of the AI agent it reads with ("Codex"), for the problem line. */
@@ -2449,6 +2458,24 @@ export function createProactive(o: ProactiveOptions): Proactive {
     await speak("tick");
   }
 
+  /**
+   * D835: one notes pass, in the watch's cadence (the tick). Changed notes go through the same
+   * triage a look uses, as facts of source "notes"; the checkpoint moves only when the pass read
+   * them (P5: a note whose reading failed comes back on the next pass).
+   */
+  let notesSince = 0;
+  async function notesPass(): Promise<void> {
+    if (!o.notes || mode() === "off" || !leading || now() - notesSince < NOTES_EVERY_MS) return;
+    notesSince = now();
+    const got = await o.notes.changed();
+    if (!got.items.length) return;
+    const r = await toLedger(got.items, "look");
+    if (!r.failed) {
+      o.notes.taken(got.until);
+      await speak("look");
+    }
+  }
+
   function armTick() {
     if (tickTimer !== undefined) o.clock.clearTimeout(tickTimer);
     if (stopped) return;
@@ -2462,6 +2489,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
         await ripen();
         await mine();
         await fill();
+        await notesPass();
       }).finally(armTick);
     }, TICK_MS);
   }
@@ -2859,6 +2887,8 @@ export function createProactive(o: ProactiveOptions): Proactive {
       await serial(async () => {
         const { items } = await watchers.lookBack(days);
         await toLedger(items, "look");
+        notesSince = 0;
+        await notesPass();
         await speak("look");
       });
     },

@@ -13187,6 +13187,44 @@ button.chip-file {
   height: 40px;
   color: var(--ink-soft);
 }
+/* D-PENDING-G4: an allowed folder's path, in the source tiles (the shared Field and buttons). */
+/* D-PENDING-G4: a folder's path is one line (its middle folded in the words, the whole one in the
+   tooltip), never a two-line block in the row. */
+.chat-row small.lib-path {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+
+/* One text edge per tile: the 会看 / 先问你 pair and a quiet note start where the head's words and
+   the rows do (the text edge), directly in the group, never inside a padded block. */
+.lib-cards .lib-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 12px calc(var(--set-in, var(--s4)) + var(--chat-col)) 0;
+  font-size: var(--sm);
+  line-height: 1.5;
+}
+.lib-cards .lib-facts dt { font-weight: 700; color: var(--ink-muted); }
+.lib-cards .lib-facts dd { margin: 0; color: var(--ink); }
+.lib-cards .lib-note {
+  padding: var(--s2) calc(var(--set-in, var(--s4)) + var(--chat-col)) var(--s4);
+}
+
+.lib-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--set-in, var(--s4)) var(--s4) calc(var(--set-in, var(--s4)) + var(--chat-col));
+}
+.lib-add .field { flex: 1 1 220px; min-width: 0; }
+.lib-add-btns { display: inline-flex; gap: var(--s2); }
+
 .set-add b {
   font-size: var(--md);
   font-weight: 700;

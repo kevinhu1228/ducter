@@ -61,6 +61,8 @@ export interface WsData {
   channels?: boolean;
   /** D341: subscribed to 待办来源 / To-do sources. */
   sources?: boolean;
+  /** D-PENDING-G4: subscribed to the three source tiles. */
+  library?: boolean;
   /** D655: subscribed to Settings › 导入 / Import and Past tasks' offer. */
   imports?: boolean;
   /** D673: subscribed to Settings › 外观和声音 / Look and sound's themes. */
@@ -231,6 +233,8 @@ export interface WsDeps {
   calendar?: () => import("./calendar.ts").Calendar | undefined;
   /** D341: 待办来源 / To-do sources (task-sources/). */
   taskSources?: () => import("./task-sources/index.ts").TaskSources | undefined;
+  /** D-PENDING-G4: Settings › Accounts' three source tiles (contacts, notes, folders). */
+  library?: () => import("@ducter/protocol/src/library.ts").LibraryView | undefined;
   /** D360: groups of tasks that are one piece of work (task-groups.ts). */
   taskGroups?: () => import("./task-groups.ts").TaskGroups | undefined;
   /** D454: 移走 / Remove, finished cards taken off On hand. */
@@ -626,6 +630,12 @@ export function createWsHandler(deps: WsDeps) {
     if (!ts) return;
     const v = ts.view();
     for (const ws of sockets) if (ws.data.sources) send(ws, { t: "sources", ...v });
+  };
+  /** D-PENDING-G4: the three tiles' view, to every socket that asked (a refresh, a folder added or removed). */
+  const libraryChanged = () => {
+    const v = deps.library?.();
+    if (!v) return;
+    for (const ws of sockets) if (ws.data.library) send(ws, { t: "library", ...v });
   };
   // D218: the own-number card follows the phone (plugged in, allowed, the test call, a live call).
   let ownTimer: ReturnType<typeof setTimeout> | undefined;
@@ -2506,6 +2516,40 @@ export function createWsHandler(deps: WsDeps) {
         if (!deps.newTask?.browse) return send(ws, { t: "folder_browse_result", ok: false, ...cid, ...dev, reason: "failed", message: "Folders can't be looked through here." });
         const path = typeof f.path === "string" && f.path ? f.path : undefined;
         send(ws, { t: "folder_browse_result", ...cid, ...dev, ...(await deps.newTask.browse(device, path)) });
+        return;
+      }
+      // D-PENDING-G4: Settings › Accounts' three source tiles (contacts, notes, folders). Every action
+      // reads or changes only a local choice; the view comes back to every subscribed socket.
+      case "library":
+      case "library_refresh":
+      case "library_root": {
+        const v = deps.library?.();
+        if (!v) throw new Error("the source tiles aren't available here");
+        ws.data.library = true;
+        if (f.t === "library") {
+          send(ws, { t: "library", ...v });
+          // A contacts tile with sources but no cache yet reads once in the background: a read,
+          // never a write, and the tile's line says when it last read.
+          if (v.contacts.sources.length && !v.contacts.refreshedAt) void deps.core?.contacts?.refresh().catch(() => undefined);
+          return;
+        }
+        if (f.t === "library_refresh") {
+          // Only the contacts cache is read ahead; notes are searched when asked (their tile
+          // says how many there are, not when they were read).
+          if (f.what === "contacts") await deps.core?.contacts?.refresh().catch(() => undefined);
+          libraryChanged();
+          return;
+        }
+        if (f.t === "library_root") {
+          const path = typeof f.path === "string" ? f.path.trim() : "";
+          if (!path) return;
+          const store = f.kind === "notes" ? deps.core?.notes : deps.core?.folders;
+          if (!store) return;
+          const cur = store.roots();
+          store.setRoots(f.op === "add" ? [...new Set([...cur, path])] : cur.filter((x) => x !== path));
+          libraryChanged();
+          return;
+        }
         return;
       }
       // D300: 替你做过的 / Done for you.

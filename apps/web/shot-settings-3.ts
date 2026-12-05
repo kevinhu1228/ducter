@@ -22,6 +22,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const evalIn = (conn: CdpConn, expr: string, sid?: string) => conn.send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true }, sid).then((r) => r?.result?.value);
 const WIDTHS = process.env.SHOT_W ? process.env.SHOT_W.split(",").map(Number) : [1180, 390];
 const PANES = (process.env.SHOT_ONLY ?? "home,memory,notify,autofill,phone,devices").split(",").filter(Boolean);
+/** D-PENDING-G4: the tiles' interactive states on Accounts (remove asks in place, the add row opens). */
+const STATES = (process.env.SHOT_STATE ?? "").split(",").filter(Boolean);
 
 async function startDemo(env: Record<string, string>, port: number): Promise<{ kill: () => void }> {
   const dataDir = mkdtempSync(join(tmpdir(), "settings-3-data-"));
@@ -46,6 +48,8 @@ const sectionWith = (words: string[]) => `[...document.querySelectorAll('.set-pa
 const SPOTS: Record<string, Record<string, string>> = {
   memory: { "mem-talk": sectionWith(["让你别的 AI 也能找到", "Let your other AI tools find"]) },
   notify: { quiet: sectionWith(["免打扰", "Quiet hours"]) },
+  // D-PENDING-G4: the three source tiles (通讯录 / 笔记 / 文件夹) under the account sources.
+  accounts: { library: sectionWith(["通讯录、笔记和文件夹", "Contacts, notes and folders"]) },
 };
 const rectOf = (expr: string) => `(()=>{const e=${expr};if(!e)return null;const r=e.getBoundingClientRect();return {x:Math.max(0,r.x-12),y:Math.max(0,r.y-12+scrollY),width:r.width+24,height:r.height+24}})()`;
 
@@ -114,6 +118,17 @@ async function walk(port: number, lang: "zh" | "en") {
           else console.log(`no ${s} on ${name}`);
         }
         await p.close();
+        if (pane === "accounts")
+          for (const st of STATES) {
+            const ps = await open(port, lang, w, paper, "settings=accounts");
+            await ps.grow();
+            const words = lang === "zh" ? (st === "remove" ? "移除" : "加一个文件夹") : st === "remove" ? "Remove" : "Add a folder";
+            const clicked = await evalIn(conn, `(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim().includes(${JSON.stringify(words)}));if(!b)return false;b.click();return true})()`, ps.sid);
+            if (!clicked) console.log(`no ${st} control on ${w}-${lang}-${paper}`);
+            await sleep(600);
+            await ps.shot(`${w}-${lang}-${paper}-accounts-${st}`);
+            await ps.close();
+          }
       }
       for (const q of (process.env.SHOT_FIND ?? "").split("|").filter(Boolean)) {
         const words = lang === "zh" ? q.split("/")[0]! : (q.split("/")[1] ?? q);
