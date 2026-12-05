@@ -147,7 +147,7 @@ describe("export: a Keep as its file, read back equal", () => {
   });
 });
 
-describe("export never refuses an Auto Ducter runs (D-PENDING-RULE)", () => {
+describe("export never refuses an Auto Ducter runs (D853)", () => {
   test("a 342-character until, taken by talking, exports, reads back and plans as unchanged", async () => {
     const t = tempDir();
     stops.push(t.cleanup);

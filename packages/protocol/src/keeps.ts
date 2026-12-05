@@ -225,7 +225,7 @@ export interface KeepEditLine {
 export const KEEP_CAP_MIN = 1;
 export const KEEP_CAP_MAX = 30;
 /** D533: a Keep's own words: a title or an address, a rule's words, the person's words.
- *  D-PENDING-RULE: a rule's words (`until`, when it speaks, its limits, what it watches, one `never`
+ *  D853: a rule's words (`until`, when it speaks, its limits, what it watches, one `never`
  *  item) are the person's own and are bounded like them: Ducter takes them by talking at that length,
  *  so its file reads them back and export never refuses an Auto it runs. */
 export const KEEP_TITLE_MAX = 48;
