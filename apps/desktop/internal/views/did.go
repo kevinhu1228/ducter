@@ -491,6 +491,8 @@ func (a *App) didLine(it *protocol.DidItem) string {
 		return l.N("did.l.changed.files", n, n)
 	case k == "sent" && s == "message" && it.To == "":
 		return l.T("did.l.sent.message.none")
+	case k == "changed" && s == "auto" && it.Line != "":
+		return it.Line // D-PENDING-NC2: the act itself is the title
 	}
 	// The ones that name what they reached, or what they went through.
 	arg := it.To
@@ -525,8 +527,15 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 		if it.Who.Routine != "" {
 			out = append(out, l.T("did.who.routine", it.Who.Routine))
 		}
+	case "auto":
+		if it.Who.Auto != "" {
+			out = append(out, l.T("did.who.auto", it.Who.Auto))
+		}
 	case "you":
 		out = append(out, l.T("did.who.you"))
+	}
+	if it.Rule != nil { // D-PENDING-NC2: the rule it rests on, its own line
+		out = append(out, l.T("did.rule", it.Rule.Title, it.Rule.Version))
 	}
 	if g := it.Go; g != nil {
 		switch g.By {
@@ -573,7 +582,7 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 		case "own_number":
 			out = append(out, l.T("did.where.own_number"))
 		case "home":
-			if v := firstNonEmpty(w.Name, it.Via); v != "" {
+			if v := firstNonEmpty(w.Name, it.Via); v != "" && it.Sub != "auto" {
 				out = append(out, l.T("did.where.home", v))
 			}
 		case "browser":
@@ -581,6 +590,12 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 			if w.Name != "" {
 				out = append(out, l.T("did.where.computer", w.Name))
 			}
+		}
+	}
+	if it.Rest != "" { // D-PENDING-NC2: what stays with a person, and where it can still be withdrawn
+		out = append(out, l.T("did.rest."+it.Rest))
+		if k := "did.reverse." + it.Rest; l.T(k) != k {
+			out = append(out, l.T(k))
 		}
 	}
 	if it.Kind == "read" && it.Count > 0 {
@@ -758,6 +773,9 @@ func (a *App) didLink(c *ui.Context, key string) {
 // didOwn is a row's own words; a filled detail is named in the person's
 // language (电话, not the store's "Phone") (D443).
 func (a *App) didOwn(it *protocol.DidItem) string {
+	if it.Sub == "auto" {
+		return "" // its line is the title already
+	}
 	if it.Detail != "" {
 		k := "did.detail." + it.Detail
 		if s := a.L.T(k); s != k {

@@ -38,7 +38,7 @@ let core: Core;
 let clock: FakeClock;
 let expenses: ReturnType<typeof fakeExpenses>;
 const replies: { messageId: string; text: string }[] = [];
-const auto = (): DeskAuto => ({ name: "expense-approver", title: "Expense approver", text: autoText("expense-approver"), owner: "mia", backup: "tao", docs: policyDocs("expense-approver"), systems: { expenses } });
+const auto = (): DeskAuto => ({ name: "expense-approver", title: "Expense check", text: autoText("expense-approver"), owner: "mia", backup: "tao", docs: policyDocs("expense-approver"), systems: { expenses } });
 
 beforeAll(() => {
   t = tempDir();
@@ -98,12 +98,16 @@ describe("on: the three checks in code", () => {
     expect(r).toMatchObject({ handled: true, kind: "act" });
     expect(expenses.claims.find((c) => c.id === "E-101")!.state).toBe("approved");
     expect(expenses.approvals.at(-1)!.by).toMatchObject({ via: "limit", doc: { id: "policy/expense-policy.md", version: "3", clause: 1 } });
-    expect(acts().at(-1)).toMatchObject({ by: "clause", state: "decided", rule: { title: "Expense policy", version: "3" }, person: "kai", did: "kai 的报销 E-101，¥86，travel：记为同意（付款还是你来）（依据「Expense policy」第 3 版第 1 条）", cite: "「Expense policy」第 3 版第 1 条" });
+    expect(acts().at(-1)).toMatchObject({ by: "clause", state: "decided", rule: { title: "Expense policy", version: "3" }, person: "kai", did: "kai 的报销 E-101，¥86，travel：记为同意，付款还是你来（依据「Expense policy」第 3 版第 1 条）", head: "把 kai 的报销 E-101 记为同意", amount: "¥86", rest: "pay", cite: "「Expense policy」第 3 版第 1 条" });
     expect(acts().at(-1)).not.toHaveProperty("state", "paid");
     expect(r.handled && r.reply).toBe("Checked against “Expense policy” version 3, clause 1: agreed.");
     expect(cards()).toEqual([]);
     const did = createDid({ log: core.log, tasks: core.tasks, uses: () => [], now: () => clock.now() }).query({ since: new Date(T0 - 3600_000).toISOString(), before: new Date(T0 + 30 * 86_400_000).toISOString() });
-    expect(did.items.find((i) => i.line?.includes("E-101"))).toMatchObject({ kind: "changed", to: "kai", via: "Expense approver", go: { by: "before" }, noUndo: true });
+    const it = did.items.find((i) => i.line?.includes("E-101"))!;
+    // The act is the title; the rule, the amount and what stays with a person are their own fields.
+    expect(it).toMatchObject({ kind: "changed", sub: "auto", line: "把 kai 的报销 E-101 记为同意", amount: "¥86", to: "kai", who: { by: "auto", auto: "Expense check" }, rule: { title: "Expense policy", version: "3" }, rest: "pay" });
+    // A mark is a record, withdrawn in its own system until paid: never "can't be undone here".
+    expect(it.noUndo).toBeUndefined();
   });
 
   test("a question is not an act: left to the partner, who answers from the team's Mem", async () => {
@@ -141,7 +145,7 @@ describe("the owner's Go, and 以后这类都照这样办 / Do this from now on"
     await settle();
     expect(expenses.claims.find((c) => c.id === "E-104")!.state).toBe("approved");
     expect(expenses.approvals.at(-1)!.by).toMatchObject({ via: "tap" });
-    expect(acts().at(-1)).toMatchObject({ by: "tap", state: "decided", did: "kai 的报销 E-104，¥760，travel：记为同意（付款还是你来）" });
+    expect(acts().at(-1)).toMatchObject({ by: "tap", state: "decided", did: "kai 的报销 E-104，¥760，travel：记为同意，付款还是你来", head: "把 kai 的报销 E-104 记为同意" });
     expect(acts().at(-1)!.rule).toBeUndefined();
     expect(replies).toEqual([{ messageId: expect.stringMatching(/^bm-/), text: "mia said yes." }]);
     const offer = cards().find((c) => c.standing?.kind === "offer")!;

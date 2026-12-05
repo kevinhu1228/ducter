@@ -201,9 +201,9 @@ func TestDidEmptyDay(t *testing.T) {
 		items := didQuietItems(lang)
 		app.Receive(didResult(items, items, ""))
 		tt := didTester(app)
-		want := []string{"今天没有替你发出、付过或打过什么。", "看了 2 个账户", "改了 1 处"}
+		want := []string{"今天没有替你发出、付过或打过什么。", "看了 2 个账户", "下面有 1 处改动"}
 		if lang == i18n.EN {
-			want = []string{"Nothing sent, paid or called for you today.", "Looked at 2 accounts", "1 change"}
+			want = []string{"Nothing sent, paid or called for you today.", "Looked at 2 accounts", "1 thing changed, below"}
 		}
 		for _, w := range want {
 			if !hasText(tt, w) {

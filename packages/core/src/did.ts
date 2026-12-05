@@ -292,8 +292,11 @@ export function createDid(d: DidDeps): Did {
           case "standing_act": {
             const b = e.body as Bodies["standing_act"];
             if (!inRange(e.ts)) break;
-            const line = clip(b.did);
-            items.push({ id: `e${e.seq}`, kind: "changed", sub: "write", at: e.ts, to: b.person, via: b.title, ...(line ? { line } : {}), who: { by: "routine", routine: b.title }, go: b.by === "tap" ? { by: "you", at: e.ts } : { by: "before" }, noUndo: true });
+            // The act is the title; the rule, the amount and what stays with a person are their own elements.
+            // Marking a claim agreed is a record: withdrawn in its own system until the step that can't be
+            // undone (paying), which is never Ducter's; so not "can't be undone here".
+            const line = clip(b.head ?? b.did);
+            items.push({ id: `e${e.seq}`, kind: "changed", sub: "auto", at: e.ts, to: b.person, via: b.title, ...(line ? { line } : {}), ...(b.amount ? { amount: b.amount } : {}), ...(b.rule ? { rule: b.rule } : {}), ...(b.rest ? { rest: b.rest } : {}), who: { by: "auto", auto: b.title }, ...(b.by === "tap" ? { go: { by: "you", at: e.ts } } : {}), ...(b.rest || b.state === "done" ? {} : { noUndo: true }) });
             break;
           }
           // D345: a tool put on the home because the person tapped for it (gh for GitHub's sign-in).

@@ -15,6 +15,8 @@ export interface StandingWords {
   digestTap: string;
   digestClause: string;
   didExpense: string;
+  /** An expense act as Done for you's title: the act and whose it was. */
+  headExpense: string;
   didAccess: string;
   levelRead: string;
   levelWrite: string;
@@ -124,7 +126,8 @@ const EN: StandingWords = {
   viaChat: "{who} in chat",
   digestTap: "{did} (your tap; asked by {via})",
   digestClause: "{did} (under {cite}; asked by {via})",
-  didExpense: "{person}'s claim {claim}, {amount}, {category}: marked agreed (paying stays with you)",
+  didExpense: "{person}'s claim {claim}, {amount}, {category}: marked agreed; paying stays with you",
+  headExpense: "Marked {person}'s claim {claim} agreed",
   didAccess: "Gave {person} {level} {env} access until {until} UTC, revoked then by itself",
   levelRead: "read-only",
   levelWrite: "read and write",
@@ -223,7 +226,8 @@ const ZH: StandingWords = {
   viaChat: "{who} 在聊天里",
   digestTap: "{did}（你点了同意；{via} 要的）",
   digestClause: "{did}（依据{cite}；{via} 要的）",
-  didExpense: "{person} 的报销 {claim}，{amount}，{category}：记为同意（付款还是你来）",
+  didExpense: "{person} 的报销 {claim}，{amount}，{category}：记为同意，付款还是你来",
+  headExpense: "把 {person} 的报销 {claim} 记为同意",
   didAccess: "给 {person} 开了 {env} {level}，到 {until} UTC 自动收回",
   levelRead: "只读",
   levelWrite: "读写",

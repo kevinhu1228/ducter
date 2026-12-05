@@ -122,7 +122,7 @@ export const CLAIMS = (): Claim[] => [
 
 export type AutoName = "expense-approver" | "staging-access" | "release";
 export const OWNERS: Record<AutoName, { owner: string; lang: "zh" | "en"; title: string }> = {
-  "expense-approver": { owner: "mia", lang: "zh", title: "Expense approver" },
+  "expense-approver": { owner: "mia", lang: "zh", title: "Expense check" },
   "staging-access": { owner: "wen", lang: "zh", title: "Staging access" },
   release: { owner: "lin", lang: "en", title: "Mem release" },
 };

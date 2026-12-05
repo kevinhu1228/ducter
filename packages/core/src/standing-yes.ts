@@ -417,6 +417,10 @@ export interface Done {
   authority: Authority;
   /** What it did, as the digest says it. */
   did: string;
+  /** The act as a title, when it has one apart from `did` (Done for you's line). */
+  head?: string;
+  /** Its amount, its own element. */
+  amount?: string;
 }
 export interface Waiting {
   act?: ReadAct;
@@ -585,13 +589,15 @@ export function createStandingYes(d: StandingYesDeps, from?: StandingState): Sta
     return fill(W.digestClause, { did, via, cite: cite({ line: auth.line, ...(auth.doc ? { doc: auth.doc } : {}) }) });
   }
 
-  function doAct(act: ReadAct, auth: Authority, person: string, now: number): { did: string; rec: Omit<Acted, "line"> } {
+  function doAct(act: ReadAct, auth: Authority, person: string, now: number): { did: string; head?: string; amount?: string; rec: Omit<Acted, "line"> } {
     if (act.kind === "expense.approve") {
       const c = expenses!.claim(act.claim)!;
       expenses!.approve(c.id, auth, now);
       return {
         // D846 §4.3: an Auto checks against the policy; a person decides and pays in the bank's own system.
         did: fill(W.didExpense, { person, claim: c.id, amount: money(c.amount), category: c.category }),
+        head: fill(W.headExpense, { person, claim: c.id }),
+        amount: money(c.amount),
         rec: { person, at: now, amount: c.amount, ...(c.receipt ? { receipt: c.receipt.id } : {}), claim: c.id },
       };
     }
@@ -797,7 +803,7 @@ export function createStandingYes(d: StandingYesDeps, from?: StandingState): Sta
           }
           const r = doAct(p.act, auth, person, now);
           acted.push({ line: p.a.line, ...r.rec });
-          out.done.push({ act: p.act, authority: auth, did: r.did });
+          out.done.push({ act: p.act, authority: auth, did: r.did, ...(r.head ? { head: r.head } : {}), ...(r.amount ? { amount: r.amount } : {}) });
         }
         if (reading.widen) out.waiting.push({ why: { code: "widen" } });
       }
@@ -856,7 +862,8 @@ export function createStandingYes(d: StandingYesDeps, from?: StandingState): Sta
           continue;
         }
         if (w.act.kind === "expense.approve" && expenses?.claim(w.act.claim)?.state !== "open") continue;
-        out.push({ act: w.act, authority: auth, did: doAct(w.act, auth, person, d.now()).did });
+        const r = doAct(w.act, auth, person, d.now());
+        out.push({ act: w.act, authority: auth, did: r.did, ...(r.head ? { head: r.head } : {}), ...(r.amount ? { amount: r.amount } : {}) });
       }
       for (const x of out) d.digest(digestLine(x.did, x.authority, a.req));
       return out;

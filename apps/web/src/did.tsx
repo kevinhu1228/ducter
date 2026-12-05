@@ -85,6 +85,7 @@ export function DidGlyph({ k, sub, size = 20 }: { k: DidKind; sub?: string; size
 /** The card's line, from the table by kind and sub-kind (design/did.md). */
 /** D443: the row's own words; a filled detail is named in the person's language (电话, not "Phone"). */
 export function didOwn(it: DidItem): string | undefined {
+  if (it.sub === "auto") return undefined; // its line is the title already
   if (it.detail) {
     const k = `did.detail.${it.detail}`;
     const s = t(k);
@@ -119,6 +120,9 @@ export function lineOf(it: DidItem): string {
       return t("did.l.changed.files", it.count ?? 0);
     case "read.account":
       return t("did.l.read.account", it.via ?? "");
+    // D-PENDING-NC2: an Auto's act for a teammate: the act itself is the title ("Marked kai's claim E-104 agreed").
+    case "changed.auto":
+      return it.line ?? t("did.l.changed.write", app);
     default:
       return t(`did.l.${it.kind}.${it.sub}`, app);
   }
@@ -126,6 +130,7 @@ export function lineOf(it: DidItem): string {
 
 function whoOf(it: DidItem): string {
   if (it.who.by === "routine") return t("did.who.routine", it.who.routine ?? it.who.title ?? "");
+  if (it.who.by === "auto") return t("did.who.auto", it.who.auto ?? "");
   if (it.who.by === "task" && it.who.title) return t("did.who.task", it.who.title);
   return t("did.who.you");
 }
@@ -208,12 +213,16 @@ function Card({ it }: { it: DidItem }) {
               it.files && it.files.changed > 0 && t("did.files.changed", it.files.changed),
               it.files && it.files.removed > 0 && t("did.files.removed", it.files.removed),
               whoOf(it),
+              // D-PENDING-NC2: the rule it rests on, what stays with a person, and where it can still be withdrawn.
+              it.rule && t("did.rule", it.rule.title, it.rule.version),
               goOf(it),
+              it.rest && t(`did.rest.${it.rest}`),
+              it.rest === "pay" && t("did.reverse.pay"),
               // D774 (#353): done without asking: undone, or said plainly that it can't be undone here.
               it.undone && t("did.undone"),
               it.noUndo && t("did.noUndo"),
               whereOf(it),
-              it.kind !== "read" && it.via && it.where?.kind === "home" && it.sub !== "agent" && t("did.where.home", it.via),
+              it.kind !== "read" && it.via && it.where?.kind === "home" && it.sub !== "agent" && it.sub !== "auto" && t("did.where.home", it.via),
             ]}
           />
         </span>
@@ -253,12 +262,13 @@ function EmptyDay({ items }: { items: DidItem[] }) {
     <div class="did-empty">
       <img src={figArt("idle", A.shownWear())} alt="" draggable={false} />
       <p>{t("did.empty")}</p>
-      <Facts class="did-facts center" items={rest.length ? rest.map(([k, n]) => t(`did.n.${k}`, n)) : [t("did.empty.else")]} />
+      {/* What did happen: the changes are the cards right below, so the count says so once (D-PENDING-NC2). */}
+      <Facts class="did-facts center" items={rest.length ? rest.map(([k, n]) => (k === "changed" ? t(n === 1 ? "did.empty.below.one" : "did.empty.below", n) : t(`did.n.${k}`, n))) : [t("did.empty.else")]} />
     </div>
   );
 }
 
-function DayHead({ start, items }: { start: number; items: DidItem[] }) {
+function DayHead({ start, items, hero }: { start: number; items: DidItem[]; hero?: boolean }) {
   const l = dayLabel(start);
   // D832 (research/271 §4.1): a send in their words taken back in its window never went: not counted.
   const n = DID_KINDS.map((k) => [k, items.filter((i) => i.kind === k && !(i.undone && i.text !== undefined)).length] as const).filter(([, c]) => c > 0);
@@ -268,7 +278,8 @@ function DayHead({ start, items }: { start: number; items: DidItem[] }) {
         <span>{l.name}</span>
         {l.date && <span class="did-date">{l.date}</span>}
       </h3>
-      <Facts class="did-facts" items={n.map(([k, c]) => t(`did.n.${k}`, c))} />
+      {/* Under the empty day's character the counts are said there, not twice. */}
+      {!hero && <Facts class="did-facts" items={n.map(([k, c]) => t(`did.n.${k}`, c))} />}
     </div>
   );
 }
@@ -315,7 +326,7 @@ export function DidSheet() {
             .sort((a, b) => b[0] - a[0])
             .map(([start, list]) => (
               <section key={start} class="past-sec did-day">
-                <DayHead start={start} items={list} />
+                <DayHead start={start} items={list} hero={browsing && start === today && !!D.res && !list.some((i) => DID_OUTWARD.includes(i.kind))} />
                 {browsing && start === today && D.res && !list.some((i) => DID_OUTWARD.includes(i.kind)) && <EmptyDay items={list} />}
                 {list.map((it) => (
                   <Card key={it.id} it={it} />

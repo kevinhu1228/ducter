@@ -130,7 +130,7 @@ export function createStandingDesk(d: StandingDeskDeps): StandingDesk {
     const cite = citeOf(x.authority, lang2(d.lang()));
     const did = cite ? fill(standingWords(d.lang()).didUnder, { did: x.did, cite }) : x.did;
     const doc = x.authority.via === "limit" ? x.authority.doc : undefined;
-    const body: Bodies["standing_act"] = { auto: a.name, title: a.title, did, by: x.authority.via === "tap" ? "tap" : "clause", state: LAST_STEP[x.act.kind].state, ...(doc ? { rule: { title: doc.title, version: doc.version } } : {}), ...(cite ? { cite } : {}), ...(x.authority.via === "tap" ? { ask: x.authority.ask } : {}), person, request };
+    const body: Bodies["standing_act"] = { auto: a.name, title: a.title, did, by: x.authority.via === "tap" ? "tap" : "clause", state: LAST_STEP[x.act.kind].state, head: x.head ?? x.did, ...(x.amount ? { amount: x.amount } : {}), ...(LAST_STEP[x.act.kind].rest ? { rest: LAST_STEP[x.act.kind].rest } : {}), ...(doc ? { rule: { title: doc.title, version: doc.version } } : {}), ...(cite ? { cite } : {}), ...(x.authority.via === "tap" ? { ask: x.authority.ask } : {}), person, request };
     d.log.append({ stream: "channel", origin: "system", kind: "standing_act", body });
   }
 

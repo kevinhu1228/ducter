@@ -67,6 +67,11 @@ func TestNeoCorpP2Shots(t *testing.T) {
 			})
 			settle()
 			save("conv")
+			// Done for you: the acts, each titled by what was done.
+			h.app.OpenDid()
+			h.app.did.focusField = false
+			settle()
+			save("did")
 			h.app.openTab(TabPartner)
 			h.until("settings", func() bool { return h.app.S.Settings != nil })
 			h.tt.SetSize(w, 2400)

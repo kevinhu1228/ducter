@@ -1005,7 +1005,7 @@ export interface Bodies {
   /** D-PENDING-NC2: `state` is where the act ended (core's LAST_STEP): `decided` leaves the step that can't be
    *  undone (paying, publishing) to a person in its own system; never `paid`. `rule` is the document version
    *  the clause came from (a tap has none). */
-  standing_act: { auto: string; title: string; did: string; by: "clause" | "tap"; state: "decided" | "done"; rule?: { title: string; version: string }; cite?: string; ask?: string; person: string; request: string };
+  standing_act: { auto: string; title: string; did: string; /** The act as a title ("Marked kai's claim E-104 agreed"). */ head?: string; amount?: string; /** What stays with a person (LAST_STEP). */ rest?: "pay" | "publish"; by: "clause" | "tap"; state: "decided" | "done"; rule?: { title: string; version: string }; cite?: string; ask?: string; person: string; request: string };
   // D652: the person said a memory is wrong, and what Ducter did with that. Mem's feedback verb
   // (memory_feedback, MCP only today) is where it goes; until nmem has one this is the record of the
   // intent (sent false), replayed when the CLI grows the verb (design/todo.md's trigger). Never a
