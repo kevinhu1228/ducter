@@ -1,7 +1,7 @@
 ---
 auto: 1
 title: PR babysitter
-owner: {their login, e.g. linyue}
+owner: {their login, e.g. mia}
 when:
   every: 1h
   on: weekdays

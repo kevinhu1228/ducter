@@ -5,8 +5,8 @@ words.
 
 ## Gated (any Auto; required for expenses and payment-adjacent work)
 
-The gate is `gate/neo-corp-gate` in the neo-corp release, one shell script. Install it once from the
-same release as this skill (`~/.local/bin/neo-corp-gate`), outside the repository. The pin goes in
+The gate is `gate/neo-corp-gate`, one shell script published beside this skill. Install it once from the
+same release or commit as this skill (`~/.local/bin/neo-corp-gate`), outside the repository. The pin goes in
 `~/.config/neo-corp/pins` (one line per Auto, `chmod 600`); only if people record
 decisions in the repository, their keys in `~/.config/neo-corp/allowed_signers` beside it (`<person> <public
 key>`, one key per person); never ask for keys otherwise.
@@ -23,7 +23,7 @@ key>`, one key per person); never ask for keys otherwise.
   hook. It reads the prompt, checks any `auto/<name>.md` it names in the current checkout, and exits **2**,
   which blocks the prompt in Claude Code and in Codex (exit 1 does not block). It can't close the gap
   between the check and the agent's reads the way `run` does; prefer `run`.
-- **Ducter** gates its own runs.
+- **A runtime that runs the same checks itself** before it starts the agent counts as gated.
 
 A change to any file in `auto/`, the policy, the skill, or any `.claude/`, `.agents/`, `.codex/`,
 `.cursor/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` or `.gitattributes` stops every gated Auto in

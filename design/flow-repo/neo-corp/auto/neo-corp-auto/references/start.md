@@ -5,13 +5,13 @@ question.
 
 1. **Stakes.** If it checks expenses, touches payments, or writes anything others will act on as settled,
    it needs the gate ([`schedule.md`](schedule.md)): say so plainly and offer the gated way (their own
-   computer's scheduler, or Ducter), or a low-stakes version that only drafts a list for them. Never set
+   computer's scheduler, or a runtime that runs the gate's checks itself), or a low-stakes version that only drafts a list for them. Never set
    it up on a cloud schedule alone. Everything else (pull requests, digests, answers) needs no gate but
    still takes steps 2–6: never a scheduled task with its own prompt instead of the file.
 2. **Shape.** Read the closest file in `templates/` and fill it from their sentence. Default what is safe
    to default (a time, a weekday window, their time zone as an IANA name) and say each default in the
    read-back. Never default a money limit, a person or a place. `owner:` is their login (letters, digits,
-   `. _ @ -`), never a display name like 林悦 (the gate refuses it): take the one you already have (who Mem
+   `. _ @ -`), never a display name like "Mia Wong" or 王敏 (the gate refuses it): take the one you already have (who Mem
    says you work for, the repository's owner, git's email) and say it in the read-back; ask only if none.
 3. **The rules, written before the read-back.** Every limit is in one document in the repository
    (`rules/…`), named on one line, `policy: rules/<name>.md`, never a line you invent in the file. Use the organization's document if one exists; else write **their

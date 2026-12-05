@@ -1,8 +1,10 @@
 # A worked example: expense check, gated, with Codex
 
-**Illustrative, not a live run.** The files here are complete and the gate lines are real output of
-`neo-corp-gate` (128 lines) on a scratch repository holding these files and the skill; the agent's turns are written
-to show the shape, not recorded. Names and amounts are made up.
+**Illustrative, not a live run.** The files here are complete, and the gate lines are real output of
+`neo-corp-gate` on a scratch repository holding these files and the skill. The agent's turns are written
+to show the shape, not recorded. People, merchants and amounts are made up.
+
+mia owns this Auto and answers for what it does. lin owns the expense policy, decides what waits and pays.
 
 | File | What it is |
 |---|---|
@@ -17,7 +19,7 @@ After mia said yes and the pull request was merged, her agent ran `neo-corp-gate
 in `~/.config/neo-corp/pins` on her own computer (`chmod 600`):
 
 ```text
-auto/expense-check.md owner=mia commit=2a2d13e6f5d188ee6e26da5592b581d5ba6a1930 surface=edb513dc0e03edd4dd5403249834c306c0d7a99d
+auto/expense-check.md owner=mia commit=32f43341d70d086841e4f71d4c0c5aba8bc4b4d6 surface=27bfe91b6b56f4165b5e8d9b4ab071d51cbe33eb
 ```
 
 `surface` is one id over everything an agent in this repository reads as instructions: the `auto/` folder,
@@ -54,12 +56,12 @@ $ neo-corp-gate run auto/expense-check.md -- codex exec "Run one round of auto/e
 > *(Step 0: the gate ran first, so the pin check already passed.)*
 >
 > **agent** Reading `auto/expense-check.md`, its one example, and `rules/expense-policy.md` at the
-> committed version, v3. Records in `records/expenses`: 4 this month for kai, 400 CNY checked.
+> committed version, v3. Records in `records/`: 4 this month for kai, 400 CNY checked.
 >
 > **agent** Two new receipts in `receipts/`.
-> `2026-11-26-kai-taxi.jpg`: 86 CNY, Didi, travel. Clause 1: 86 ≤ 300. Clause 2: 400 + 86 = 486 ≤ 800.
+> `2026-11-26-kai-taxi.jpg`: 86 CNY, City Taxi, travel. Clause 1: 86 ≤ 300. Clause 2: 400 + 86 = 486 ≤ 800.
 > Clause 3: travel. Clause 4: readable, matches. Clause 5: CNY. → `checked`.
-> `2026-11-28-kai-dinner.jpg`: 420 CNY, Haidilao, meals. Clause 1: 420 > 300. Clause 2: 486 + 420 = 906 >
+> `2026-11-28-kai-dinner.jpg`: 420 CNY, Hotpot House, meals. Clause 1: 420 > 300. Clause 2: 486 + 420 = 906 >
 > 800. → `asked`, with 300 that fits both.
 > *(Items in date order; the month's sum counts only `checked` and accepted amounts.)*
 >

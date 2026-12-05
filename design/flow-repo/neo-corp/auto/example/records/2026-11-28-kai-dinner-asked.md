@@ -10,7 +10,7 @@ amount: 420
 currency: CNY
 date: 2026-11-28
 category: meals
-merchant: Haidilao
+merchant: Hotpot House
 month-total-after: 906
 could-accept: 300
 ---

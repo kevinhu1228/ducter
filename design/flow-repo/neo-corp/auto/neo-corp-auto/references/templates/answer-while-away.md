@@ -1,7 +1,7 @@
 ---
 auto: 1
 title: Answers while I'm away
-owner: {their login, e.g. linyue}
+owner: {their login, e.g. mia}
 when:
   every: 2h
   between: "09:00-19:00"

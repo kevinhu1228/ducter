@@ -1,7 +1,7 @@
 ---
 auto: 1
 title: Expense check
-owner: {their login, e.g. linyue}
+owner: {their login, e.g. mia}
 when:
   every: week
   on: [mon]

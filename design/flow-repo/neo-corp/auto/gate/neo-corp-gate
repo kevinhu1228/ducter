@@ -20,13 +20,33 @@
 set -u
 code=1
 die() { printf 'neo-corp-gate: %s\n' "$*" >&2; exit "$code"; }
+usage() { cat <<'EOF'
+neo-corp-gate: start an agent on an Auto only if its owner said yes to exactly what the agent will read.
 
-mode=${1:-}; [ $# -gt 0 ] && shift
+  neo-corp-gate print auto/<name>.md                 print the pin line for what is committed now
+  neo-corp-gate run   auto/<name>.md -- <agent ...>  check, then run the agent on exactly that commit
+  neo-corp-gate check auto/<name>.md                 check the current checkout (exit 1 with the reason)
+  neo-corp-gate hook                                 for a UserPromptSubmit hook (exit 2 blocks)
+
+  Option, after the command: --ref <commit> (default HEAD).
+
+The owner keeps the pin outside the repository: in $NEO_CORP_PINS, or in ~/.config/neo-corp/pins
+(chmod 600; NEO_CORP_HOME moves the folder). The pin shows that this account on this computer said yes;
+it does not prove who that is.
+
+Example:
+  neo-corp-gate print auto/pr-babysitter.md >> ~/.config/neo-corp/pins
+  neo-corp-gate run auto/pr-babysitter.md -- claude -p "Run one round of auto/pr-babysitter.md with the neo-corp-auto skill."
+EOF
+}
+
+case "${1:-}" in -h|--help|help) usage; exit 0 ;; '') usage >&2; exit 1 ;; esac
+mode=$1; shift
 ref=HEAD
 [ "${1:-}" = --ref ] && { ref=${2:-}; shift 2; }
 [ "$mode" = hook ] && { code=2; auto=$(tr -d '\r' | grep -o 'auto/[A-Za-z0-9._-]*\.md' | head -n 1); [ -n "$auto" ] || exit 0; }
 [ "$mode" = hook ] || { auto=${1:-}; [ $# -gt 0 ] && shift; }
-case "$mode" in print|check|run|hook) ;; *) die "usage: neo-corp-gate print|check|run|hook [--ref R] auto/<name>.md [-- agent ...]" ;; esac
+case "$mode" in print|check|run|hook) ;; *) die "unknown command '$mode'; see neo-corp-gate --help" ;; esac
 printf '%s' "$auto" | grep -qx 'auto/[A-Za-z0-9._-]*\.md' || die "an Auto is auto/<name>.md, letters, digits, . _ - only"
 top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repository"
 cd "$top" || die "cannot reach $top"

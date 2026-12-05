@@ -10,7 +10,7 @@ amount: 86
 currency: CNY
 date: 2026-11-26
 category: travel
-merchant: Didi
+merchant: City Taxi
 month-total-after: 486
 ---
 Checked against expense policy v3 clauses 1 and 2: 86 CNY travel with a receipt; kai's November now 486 of 800.
