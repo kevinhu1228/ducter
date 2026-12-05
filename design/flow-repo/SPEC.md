@@ -386,6 +386,24 @@ the lines back in plain words, in the person's language, rendered from the lines
 more starts after the person's own tap on that read-back; what does less applies at once. Words that are no
 number ("小额", "半天", "a whole day") get one short question, never a guess.
 
+### 11.5 Rules from a policy document
+
+Where an organization already writes its rules down (finance's expense policy), nobody writes `allows`
+lines at all. The Auto names the document instead: `policy: <Mem folder>` (a versioned artifact) and
+`records: <Mem folder>`. The runtime compiles the policy's checkable clauses into the same strict form,
+keyed by the policy's version, and keeps a rule only if every number, city and item in it is in the clause
+it cites or in an answer the policy's owner gave on that version. It reads the compiled list back once
+per version to the policy's owner. A clause it can't check (合理, 酌情) becomes one question to the owner;
+the answer is kept as a clarification of that version, and until then the clause's bills go to a person.
+
+Such an Auto **only verifies**: its end state is a record "verified against policy v{n}" with the
+clauses and evidence, a question to the requester, or the human approver. It has no verb that moves
+money; whoever pays reads the records and pays with a person's own tap in their own system. Every record
+is an artifact in the `records` folder (person, amount, date, category, status, policy version, clauses),
+linked to its receipt and the policy version, so another runtime reads the same ledger. The checks that
+need history (duplicates, monthly sums) read that folder, never one runtime's own log. Facts from the
+requester's own Mem (their trip, who approved it) reach it only as scoped facts about the one claim.
+
 ## Appendix: earlier names
 
 Ducter's first files used other names. A reader **must** read them forever and **never** writes them; a
