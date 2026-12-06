@@ -487,9 +487,11 @@ func (a *App) peersAgents(c *ui.Context) {
 			bridged = append(bridged, r)
 		}
 	}
+	// settings-mem-r1: while no agent's plugin is read yet, the head says so once; the rows are names.
+	unread := len(bridged) > 0 && allUnknown(bridged)
 	a.group(c, "peers-agents", a.L.T("peers.agents.title"), "", func() {
 		for _, r := range bridged {
-			a.peerAgentRow(c, r)
+			a.peerAgentRow(c, r, unread)
 		}
 		if len(rest) > 0 {
 			a.noBridgeRow(c, rest)
@@ -501,13 +503,16 @@ func (a *App) peersAgents(c *ui.Context) {
 // when it last came, 装上 when Mem's plugin is missing there, or (D560) 让它也能收到我的回话 when its
 // plugin is older than the one whose sessions receive and Mem offers the newer one: the plugin's update.
 // One whose next session will hear back says so and offers nothing.
-func (a *App) peerAgentRow(c *ui.Context, r reachRow) {
+func (a *App) peerAgentRow(c *ui.Context, r reachRow, unread bool) {
 	t := a.T
 	st := standing(r)
 	// D576: pi's update (talk) works as the others' (old), in its own words.
 	fix := st == "old" || st == "talk"
 	updating := fix && r.Busy
 	line := a.L.T("peers.st." + st)
+	if unread {
+		line = ""
+	}
 	fixLabel := a.L.T("peers.fix.hear")
 	if st == "talk" {
 		fixLabel = a.L.T("peers.fix.talk")
@@ -629,7 +634,10 @@ func (a *App) exLine(x exItem) (string, ui.Color) {
 	case "answered":
 		return a.L.T(head+"answered", append(args, oneLine(o.Words, 60))...), t.InkMuted
 	case "notsent":
-		return a.L.T(head+"notsent", args...), t.Failed.Ink
+		// settings-mem-r1: a send Mem hasn't confirmed yet is a wait, never "didn't go" (as the web).
+		if o.State != "unknown" {
+			return a.L.T(head+"notsent", args...), t.Failed.Ink
+		}
 	}
 	return a.L.T(head+"waiting", args...), t.InkMuted
 }
@@ -717,6 +725,10 @@ func (a *App) exRow(c *ui.Context, x exItem) {
 	line, ink := a.exLine(x)
 	when, whenInk := a.agoLong(x.At), t.InkMuted
 	st := x.Outcome.State
+	// settings-mem-r1: a question that didn't go says so once, in its line; the edge keeps its time.
+	if x.Outcome.Kind == "notsent" && (st == "failed" || st == "unconfirmed") {
+		st = ""
+	}
 	if st != "" {
 		when = a.L.T("peers.out." + st)
 		if st == "failed" || st == "unconfirmed" {

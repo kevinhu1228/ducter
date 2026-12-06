@@ -264,7 +264,10 @@ export function memSetup(mem: MemView | undefined, b: BridgeView | undefined, o:
       // After the next step: its own words as a title, no line that claims a state, no action.
       // D554: the sign-in says, even before its turn, that it needs a Nowledge Mem account.
       // D730 review: on the person's own server there is no Nowledge Mem account to sign up for.
-      steps.push({ id: s.id, look: "later", title: laterTitle(s.id), act: "none", ...(s.id === "signin" ? (whereOf(b) === "server" ? { line: w("mem.step.account.server") } : { line: w("mem.step.account", o.home), account: true as const }) : {}) });
+      // settings-mem-r1: only while Nowledge Mem isn't on the home yet; a person whose Mem is closed,
+      // out of reach or too old already has an account, and is never sent to sign up.
+      const fresh = raw[next]!.id === "nmem" && raw[next]!.look !== "failed";
+      steps.push({ id: s.id, look: "later", title: laterTitle(s.id), act: "none", ...(s.id === "signin" && fresh ? (whereOf(b) === "server" ? { line: w("mem.step.account.server") } : { line: w("mem.step.account", o.home), account: true as const }) : {}) });
       continue;
     }
     if (s.look === "done") {
