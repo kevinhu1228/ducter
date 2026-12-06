@@ -9,7 +9,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/zhbreak"
 )
 
-// D-PENDING-SET9: the leftovers of the settings passes of 2026-12-07 (D859, D870) on the Mac. The
+// D875: the leftovers of the settings passes of 2026-12-07 (D859, D870) on the Mac. The
 // picture viewer stands on the theme's paper as the web's and the pose viewer; the partner says
 // 我们的对话; a count is a muted line; 聊天软件 stays one word; the sign-in and card form's fields are
 // D161's one-line field, and a saved name stops at 40 characters.

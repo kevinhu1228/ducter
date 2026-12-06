@@ -16,7 +16,7 @@
   is 以后再说 or 暂不 + verb; a status says the fact (已取消, 未安装), a failure 没能 + verb, system
   progress 正在 + verb. Never 不X了, 先不X, 算了 or 就这样 on a control. The partner's sentences stay
   warm (你, 在呢), never cute (呀).
-- **The conversation in the partner's mouth is ours (D-PENDING-SET9, after D501).** Where the
+- **The conversation in the partner's mouth is ours (D875, after D501).** Where the
   partner speaks, the conversation between it and the person is **我们的对话 / our conversation**
   (**我们的对话在这儿**, **之前的来往都还在我们的对话里。**, **Telegram 会存一份我们的聊天记录。**,
   **我们的话经过飞书**), never 你们的. **你们 / your conversation** stays only where the line is not the partner speaking and

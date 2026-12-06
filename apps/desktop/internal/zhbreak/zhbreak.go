@@ -112,7 +112,7 @@ const LeansBack = "的地得了着过吗呢吧啊呀么们里上下性者化度�
 const NeverStarts = "夹器员们性者化率钟"
 
 // KeepWhole is a name the glossary gives as one word, which both models read as two (聊天/软件):
-// never a break inside it (D-PENDING-SET9). The web's KEEP_WHOLE (phrases.ts) is the same list.
+// never a break inside it (D875). The web's KEEP_WHOLE (phrases.ts) is the same list.
 var KeepWhole = []string{"聊天软件"}
 
 // insideWhole is the rune indexes strictly inside each KeepWhole name in rs.

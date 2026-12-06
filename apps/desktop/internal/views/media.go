@@ -1194,7 +1194,7 @@ func (a *App) viewer(c *ui.Context) {
 	}
 	a.dialogBase(c, &v.open, func(back, panel ui.Element) {
 		// The picture stands on the theme's own paper, as the web's (--viewer-scrim) and the pose
-		// viewer (D-PENDING-SET9).
+		// viewer (D875).
 		back.Background(t.ViewerScrim)
 		panel.Width(w).Height(h).Label(a.L.T("media.image"))
 		// D286: the dimmed page comes and goes with the picture.
@@ -1345,7 +1345,7 @@ func (a *App) viewerTop(c *ui.Context, v *viewerState) {
 }
 
 // viewerInk is the ink of the viewer's own marks: the theme's Ink on its
-// paper (ViewerScrim), for pictures and poses alike (D870, D-PENDING-SET9).
+// paper (ViewerScrim), for pictures and poses alike (D870, D875).
 func (a *App) viewerInk(_ *viewerState) ui.Color {
 	return a.T.Ink
 }

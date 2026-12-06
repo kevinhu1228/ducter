@@ -222,7 +222,7 @@ describe("Settings pass 9", () => {
   });
 });
 
-describe("a saved name's length (D-PENDING-SET9)", () => {
+describe("a saved name's length (D875)", () => {
   test("a sign-in's and a card's name stop at LABEL_MAX characters, counted as characters", () => {
     const td = tempDir();
     const s = open(td.dir);

@@ -174,10 +174,10 @@ type Tokens struct {
 	// Lightbox is the warm dark of a tile's own veils (the "+n" over the last
 	// tile, the upload ring's back; the web's --pic-dim and --ring-back), and
 	// LightboxInk the words and marks on it; MediaGap is the hairline between
-	// tiles. The viewer itself stands on ViewerScrim (D-PENDING-SET9).
+	// tiles. The viewer itself stands on ViewerScrim (D875).
 	Lightbox, LightboxInk ui.Color
 	// ViewerScrim is the paper the picture and pose viewers stand on (the
-	// web's --viewer-scrim, D870, D-PENDING-SET9): the theme's own paper,
+	// web's --viewer-scrim, D870, D875): the theme's own paper,
 	// light in light and dark in dark, so a picture seen large follows the
 	// theme as on the web.
 	// Its words and marks are Ink and InkSoft.

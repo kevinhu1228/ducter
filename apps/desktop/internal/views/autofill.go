@@ -408,7 +408,7 @@ func (a *App) afRowFacts(c *ui.Context, key string, tile func(), title string, f
 	r.Children(func() {
 		a.tileCol(c, tile)
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-			// One line, cut with an ellipsis; the whole name in its tooltip and the form (D-PENDING-SET9).
+			// One line, cut with an ellipsis; the whole name in its tooltip and the form (D875).
 			uiText(c, title).FontSize(t.MD).FontWeight(700).SingleLine().Tooltip(title)
 			if len(facts) > 0 {
 				ui.Row(c.Key("af-facts:" + key)).Gap(t.S3).Wrap().Children(func() {
@@ -543,7 +543,7 @@ func siteShown(raw string) string {
 }
 
 // savedLabelMax is the longest name a sign-in or a card goes by (the home's LABEL_MAX and the web's
-// AF_LABEL_MAX, D-PENDING-SET9).
+// AF_LABEL_MAX, D875).
 const savedLabelMax = 40
 
 func (a *App) afInput(c *ui.Context, key, label string, v *string, placeholder string, secret bool, errs ...string) {
@@ -564,7 +564,7 @@ func (a *App) afInput(c *ui.Context, key, label string, v *string, placeholder s
 		uiText(c, label).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft)
 		// D161's one-line field (lineField, the web's .acct-field input): the control height, the
 		// surface with a hairline that becomes the one accent ring while typing; the failed ink
-		// when what is typed is wrong (D-PENDING-SET9: it was a sunken well here, outlined on the web).
+		// when what is typed is wrong (D875: it was a sunken well here, outlined on the web).
 		in := ui.TextInput(c.Key("af-input:"+key), v).Placeholder(placeholder).Label(label).
 			FontSize(t.MD).Height(t.ControlMD).Padding(0, t.S3).Radius(t.RadiusSM).Background(t.Surface)
 		switch {

@@ -15,7 +15,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// TestLeftovers1207Shots shoots the panes the settings leftovers of 2026-12-07 touch (D-PENDING-SET9)
+// TestLeftovers1207Shots shoots the panes the settings leftovers of 2026-12-07 touch (D875)
 // against a demo core (DUCTER_SHELL_URL, apps/web/demo-settings-real.ts with DEMO_PARTNERS=1
 // DEMO_USAGE=1 DEMO_AUTOUPDATE=0): Where it runs, Chat apps, Agent messaging, Accounts, Sign-ins and
 // cards (a long name saved, and the add form). Headless (the test window, never the screen).

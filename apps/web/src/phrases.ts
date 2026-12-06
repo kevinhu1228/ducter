@@ -88,7 +88,7 @@ export const LEANS_BACK = "的地得了着过吗呢吧啊呀么们里上下性�
 /** A suffix no word starts with, where both models still split (文件/夹, 浏览/器): never a break before it. */
 export const NEVER_STARTS = "夹器员们性者化率钟";
 /** A name the glossary gives as one word, which both models read as two (聊天/软件): never a break
- *  inside it (D-PENDING-SET9). The Mac's zhbreak.KeepWhole is the same list. */
+ *  inside it (D875). The Mac's zhbreak.KeepWhole is the same list. */
 export const KEEP_WHOLE = ["聊天软件"];
 
 const cache = new Map<string, Set<number>>();

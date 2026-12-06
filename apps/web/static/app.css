@@ -4820,7 +4820,7 @@ textarea,
 .acct-key input {
   flex: 1;
 }
-/* D-PENDING-SET9: the name a sign-in or a card goes by is one line in its row (at most 40 characters
+/* D875: the name a sign-in or a card goes by is one line in its row (at most 40 characters
    in the form), cut with an ellipsis; the whole name is in the tooltip and the form a tap opens. */
 .set-row b.af-name {
   display: block;

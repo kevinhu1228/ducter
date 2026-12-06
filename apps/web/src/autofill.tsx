@@ -44,7 +44,7 @@ export function shapeExp(s: string): string {
   return s;
 }
 
-/** The longest name a sign-in or a card goes by (the home's LABEL_MAX, D-PENDING-SET9). */
+/** The longest name a sign-in or a card goes by (the home's LABEL_MAX, D875). */
 export const AF_LABEL_MAX = 40;
 
 function Field(p: { id: string; label: string; value: string; onInput: (v: string) => void; max?: number; type?: string; mode?: "numeric" | "email" | "tel" | "url" | "text"; placeholder?: string; auto?: string; wrong?: boolean; first?: boolean; /** Settings pass 9: what is wrong, said under the field in the person's words. */ err?: string }) {

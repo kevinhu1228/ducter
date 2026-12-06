@@ -36,7 +36,7 @@ func TestSettingsPass1207(t *testing.T) {
 	}
 	app := &App{T: light}
 	if app.viewerInk(&viewerState{poses: &poseSet{}}) != light.Ink || app.viewerInk(&viewerState{}) != light.Ink {
-		t.Error("the viewer's marks: the theme's ink on a pose and a picture (D-PENDING-SET9)")
+		t.Error("the viewer's marks: the theme's ink on a pose and a picture (D875)")
 	}
 	if !strings.Contains(read("library.go"), `a.headRow(c, "lib-contacts", a.libTile(c, "contacts"),`) {
 		t.Error("Contacts' head is not the clay set_contacts")

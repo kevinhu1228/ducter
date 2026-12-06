@@ -2968,7 +2968,7 @@ web's stands on the paper; **你们的对话** in the partner's voice in three p
 bold ink on the Mac and the muted line on the web.
 
 
-## The leftovers closed: one paper, our conversation, one field (settings-leftovers-1207, D-PENDING-SET9, 2026-12-07)
+## The leftovers closed: one paper, our conversation, one field (settings-leftovers-1207, D875, 2026-12-07)
 
 Who: anyone opening a photo on the Mac in the light theme; the consumer reading the partner's own lines
 about their chats; a fresh user on a phone at 320; the person naming a sign-in at length. What changed:

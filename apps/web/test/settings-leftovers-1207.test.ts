@@ -1,4 +1,4 @@
-// D-PENDING-SET9: the leftovers of the settings passes of 2026-12-07 (D859, D870). The picture
+// D875: the leftovers of the settings passes of 2026-12-07 (D859, D870). The picture
 // viewer and the pose viewer stand on one paper; the partner says 我们的对话 of its conversation with
 // the person; a count is a muted line; 聊天软件 stays one word; a saved name stops at 40 characters,
 // one line in its row with the whole name in its tooltip.

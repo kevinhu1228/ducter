@@ -165,7 +165,7 @@ pose opens in the same viewer on two grounds (D867): `--pose-light` (#fff6ea) an
 `--pose-dark` (#17120e), the same in both themes so a cutout is checked against both whatever
 the app's theme; each ground has the `--line` hairline and the base drop. Mac: `PoseLight`,
 `PoseDark`, on `ViewerScrim` (the web's `--viewer-scrim`) with the theme's ink (D870); the
-Mac's picture viewer lies on the same `ViewerScrim` with the same ink (D-PENDING-SET9), and `Lightbox`
+Mac's picture viewer lies on the same `ViewerScrim` with the same ink (D875), and `Lightbox`
 is only a tile's own veil (the "+n", the upload ring's back).
 D286: five to nine in rows (2+3, 3+3, a 2:1 banner over 3+3, 2+3+3, 3×3), inner corners
 `--r-tile` (4); a picture clears out of its blurred preview (blur, scale 1.04, opacity over

@@ -123,7 +123,7 @@ export function keyHint(value: string): string | undefined {
   return head ? `${head}${HIDDEN}` : undefined;
 }
 
-/** The longest name a sign-in or a card goes by (D-PENDING-SET9): the form stops there, and a row
+/** The longest name a sign-in or a card goes by (D875): the form stops there, and a row
  *  shows it on one line, cut with an ellipsis, the whole name in its tooltip and the form. */
 export const LABEL_MAX = 40;
 const labelOf = (l: string) => [...l.trim()].slice(0, LABEL_MAX).join("").trim();

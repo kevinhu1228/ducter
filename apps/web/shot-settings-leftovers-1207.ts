@@ -1,4 +1,4 @@
-// The settings leftovers of 2026-12-07 (D-PENDING-SET9): the panes they touch, from demo cores (stub
+// The settings leftovers of 2026-12-07 (D875): the panes they touch, from demo cores (stub
 // runners and fakes: never the network, a real account or agent sign-in, never port 7777 or ~/.ducter),
 // in headless Chrome, zh and en, light and dark, 2x, at 320, 390 and 1400.
 //   SHOT_TAG=before bun apps/web/shot-settings-leftovers-1207.ts

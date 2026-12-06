@@ -4814,10 +4814,10 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
 - [x] **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D870 (Find a setting's
-  title, an edit says **改好了**, one sign-in per account) and D-PENDING-SET9: 聊天软件 is never broken at 320
+  title, an edit says **改好了**, one sign-in per account) and D875: 聊天软件 is never broken at 320
   (`KEEP_WHOLE`, `zhbreak.KeepWhole`); a saved name stops at 40 characters, one line in its row with the
   whole name in its tooltip and form; the form's fields are D161's one-line field on both clients.
-- [x] **Settings pass 1207 leftovers (D870).** Closed by D-PENDING-SET9: the Mac's picture viewer stands on
+- [x] **Settings pass 1207 leftovers (D870).** Closed by D875: the Mac's picture viewer stands on
   the theme's paper (`ViewerScrim`), as the web's; the partner says **我们的对话 / our conversation** of its
   own conversation (Where it runs, the chat apps' privacy lines, Agent messaging's off line, iMessage's
   ask); Contacts' and Notes' count is the muted line on both.
