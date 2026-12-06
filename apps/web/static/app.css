@@ -30421,6 +30421,10 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 @media (max-width: 480px) {
   .g-group.mem-setup .chat-row.tiled { padding-left: var(--set-in, var(--s4)); }
   .g-group.mem-setup .chat-row.tiled > .g-tile { display: none; }
+  /* D863's leftover: while the setup's numbered steps show (opened with 每一步, or a step not done),
+     the card keeps its tile column (D857), so an agent's plugin row and Mem's own update keep their
+     mark in it and their words on the steps' words column, never on the card's edge beside it. */
+  .set-page .g-group.mem-setup:has(> .setup-steps) > .chat-row.tiled > .g-tile { display: flex; }
 }
 
 /* ---------- Settings pass 8 (D857) ---------- */

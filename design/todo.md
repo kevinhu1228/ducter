@@ -4843,11 +4843,14 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   the theme's paper (`ViewerScrim`), as the web's; the partner says **我们的对话 / our conversation** of its
   own conversation (Where it runs, the chat apps' privacy lines, Agent messaging's off line, iMessage's
   ask); Contacts' and Notes' count is the muted line on both.
-- [ ] **Mem walk leftovers (D878).** On a phone a plugin's update row under Mem's group stands on the card's
-  edge while Mem's rows keep the tile column (D863). Also owed: a live check that `cloud.nowledge.co/app` lands a
-  signed-in Cloud person on their memories (VERIFIED only that it answers, signed out). Done in D878 itself: the
-  Mac card's and week sheet's first 忘掉 is `quietDanger` (red only on its confirmation, as the web), and
-  **它是什么** says Mem is free on your own computer or in its cloud.
+- [ ] **Mem walk leftovers (D878).** Owed: a live check that `cloud.nowledge.co/app` lands a signed-in Cloud
+  person on their memories (VERIFIED only that it answers, signed out). Done in D878 itself: the Mac card's and
+  week sheet's first 忘掉 is `quietDanger` (red only on its confirmation, as the web), and **它是什么** says Mem is
+  free on your own computer or in its cloud. Done (leftovers-1207b): on a phone, while the setup's numbered steps
+  show (opened with 每一步, or a step not done), an agent's plugin row and Mem's own update keep their mark in the
+  tile column and their words on the steps' column, as Mem's own rows do (D857's one text edge; they stood on the
+  card's edge, D863's leftover); the row's title keeps a hyphenated computer name whole (`keepTokens`, D561).
+  Shots `.shots/leftovers-1207b/{before,after}`, `plugin-steps-*` and `plugin-signin-*`.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
 

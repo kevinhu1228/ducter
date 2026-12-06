@@ -15,7 +15,7 @@ import { launchChrome } from "../../packages/core/src/browser/chrome.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const TAG = process.env.SHOT_TAG ?? "after";
-const OUT = join(process.env.DUCTER_SHOTS_DIR ?? join(ROOT, ".shots"), "mem-polish-1207", TAG, "web");
+const OUT = join(process.env.DUCTER_SHOTS_DIR ?? join(ROOT, ".shots"), process.env.SHOT_TOPIC ?? "mem-polish-1207", TAG, "web");
 mkdirSync(OUT, { recursive: true });
 const CHROME = [process.env.DUCTER_CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"].find((p): p is string => !!p && existsSync(p));
 if (!CHROME) throw new Error("no Chrome (set DUCTER_CHROME)");
@@ -43,6 +43,9 @@ const STATES: State[] = [
   { name: "signed_out", script: "demo-memory.ts", env: { DEMO_MEM: "on", DEMO_HEALTH: "signed_out" }, hash: "#settings=memory" },
   { name: "unreachable", script: "demo-memory.ts", env: { DEMO_MEM: "on", DEMO_HEALTH: "unreachable" }, hash: "#settings=memory" },
   { name: "off", script: "demo-memory.ts", env: { DEMO_MEM: "off" }, hash: "#settings=memory" },
+  // An agent's plugin update under Mem's group while the setup's numbered steps show (opened, or not done yet).
+  { name: "plugin-steps", script: "demo-memory.ts", env: { DEMO_MEM: "newer", DEMO_HEALTH: "update" }, hash: "#settings=memory", tap: `(() => { const b=[...document.querySelectorAll(".mem-setup .chat-head .btn")].find((x)=>/每一步|Steps/.test(x.textContent||"")); b?.click(); return !!b; })()` },
+  { name: "plugin-signin", script: "demo-memory.ts", env: { DEMO_MEM: "sign_in", DEMO_HEALTH: "update" }, hash: "#settings=memory" },
   { name: "bridge-signin", script: "demo-memory.ts", env: { DEMO_MEM: "sign_in" }, hash: "#settings=peers" },
   { name: "conv-offer", script: "demo.ts", env: { DEMO_RECALL: "1", DEMO_MEM: "cloud", DEMO_MEMTALK: "offer" }, hash: "", view: true, tap: `(() => { const o=document.querySelector(".memtalk-offer")||[...document.querySelectorAll(".recall-line")].pop(); o?.scrollIntoView({block:"center"}); return !!o; })()` },
   { name: "conv-card", script: "demo.ts", env: { DEMO_RECALL: "1", DEMO_MEM: "cloud" }, hash: "", view: true, tap: openRecall },
