@@ -4,7 +4,7 @@ item: sha256:41aa07e3
 status: asked
 by: auto (mia)
 owner: lin
-refs: [rules/expense-policy.md v3 (owner lin) clause 1, clause 2, receipts/2026-11-28-kai-dinner.jpg]
+refs: [auto/expense-check/policy.md v3 (owner lin) clause 1, clause 2, receipts/2026-11-28-kai-dinner.jpg]
 person: kai
 amount: 420
 currency: CNY

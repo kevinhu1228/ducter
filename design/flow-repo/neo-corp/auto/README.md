@@ -63,7 +63,7 @@ If your agent doesn't load skills by itself, tell it: "Read `neo-corp-auto/SKILL
 **3. Answer one question.** It reads back, in at most ten lines, what it will do, when, what it never
 does, and where you'll see results. It asks one question at most. Say yes.
 
-**4. Merge its pull request.** It opens one pull request with the file and the skill. **It starts once you
+**4. Merge its pull request.** It opens one pull request with the folder and the skill. **It starts once you
 merge.** Then it sets the schedule and runs the first round right away, so you see it work. Results come
 back where the work is (commits and comments on your pull requests) and in its reply to you; each step also
 leaves a short record file in your repository.
@@ -96,37 +96,56 @@ makes for you; anything else is marked unconfirmed. If anyone changes your polic
 the Auto's owner reads the change and agrees again. Payment stays in your bank. Your own assistant gets this skill from your organization and **no payment
 tool**.
 
+### Use one someone shared
+
+A colleague's Auto is one folder. Give your agent its link (or the folder) and say "set this up for me".
+It copies the folder into your repository without their `binding.md`, asks you the few things it needs
+(who decides what, where results go), reads it back, and opens one pull request. Nothing of theirs comes
+along: their owner, channels and people stay theirs, and it runs only after your own yes.
+
 ## What an Auto looks like
 
-The file your agent writes for "keep my pull requests green":
+The folder your agent writes for "keep my pull requests green" is `auto/pr-babysitter/`, with two files.
+`AUTO.md` is the part anyone can copy:
 
 ```markdown
 ---
 auto: 1
 title: PR babysitter
-owner: mia
 when:
   every: 1h
   on: weekdays
   between: "09:00-19:00"
-  zone: Europe/Berlin
-records: records/pr-babysitter
 never:
   - merge a pull request
   - force-push, or rebase a branch others can see
+needs:
+  repos: which repositories' pull requests it keeps green
 ---
 
-Only mia's yes makes this do more.
-Kept with the neo-corp-auto skill: read it before you run, schedule, copy or change this file.
+Only the owner named in binding.md can make this do more.
+To use it yourself: copy this folder to auto/<name>/ without its binding.md, then write your own binding.md as front matter: owner (your login), records (where records go, never inside this folder), each of `needs`. Nothing runs before your own yes.
+Kept with the neo-corp-auto skill: read it before you run, schedule, install, copy or change this folder.
 
-Each wake, for each open pull request by mia in this repository: if a check fails because of the
+Each wake, for each open pull request by the owner in {repos}: if a check fails because of the
 PR's own change, fix it and push to the PR's branch. If the branch is behind its base, merge the base
 in when that is clean; otherwise tell me. Leave everything else. Tell me once when a PR is green and
 approved, and once when one is stuck.
 ```
 
+`binding.md` is yours:
+
+```markdown
+---
+owner: mia
+zone: Europe/Berlin
+records: /records/pr-babysitter
+repos: [mia/shop]
+---
+```
+
 When you correct a round ("don't rebase on Fridays"), your words are added under an `## Examples`
-heading at the end of the file, and later rounds follow them.
+heading at the end of `AUTO.md`, and later rounds follow them.
 
 A complete worked example, an expense check with its policy, records, schedule, and a teammate's change
 that the gate stops, is in [`example/`](example/README.md).
@@ -136,8 +155,12 @@ that the gate stops, is in [`example/`](example/README.md).
 [`spec/1.md`](spec/1.md) is the file format, version 1, for anyone who wants to read, schedule or run
 Autos in their own tool. In short:
 
-- **The file** `auto/<name>.md`: an owner, when it wakes, what it never does, the owner's words, and
-  examples.
+- **One folder** `auto/<name>/`: `AUTO.md` (when it wakes, what it never does, the owner's words,
+  examples, what it needs from whoever installs it) and whatever it owns (its policy, its tools, the
+  shape of its records). It is shared as it is: a link to the folder is enough for a colleague's agent
+  to install it.
+- **The binding** `binding.md` in the folder: this team's owner, where records go, and who holds each
+  role. Never shared; whoever installs it writes their own.
 - **Documents** hold every limit: a policy someone owns, with a version and clauses in prose.
 - **Records**: one per step, appended, plain fields only. `checked` means checked against a version of a
   rule, never "approved". Only the person named can record a decision or a payment.
@@ -170,7 +193,7 @@ computer said yes. It does not prove who that person is, so keep that computer t
 
 **Install the gate and write the pin yourself.** The gate can't tell a pin you wrote from one your agent
 wrote: both are the same account on the same computer. So the pin is only as good as the rule that you
-run the command (`neo-corp-gate print auto/<name>.md >> ~/.config/neo-corp/pins`) and your agent never
+run the command (`neo-corp-gate print auto/<name> >> ~/.config/neo-corp/pins`) and your agent never
 does. The skill tells the agent exactly that: it never edits or installs the gate, never writes a pin,
 and never touches your home folder, even when you say "do what you suggest". For more than the agent's
 word, install the gate and the pin file as another account (`sudo install -o root -m 755` for the gate,
