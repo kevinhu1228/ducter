@@ -1,0 +1,13 @@
+# Each file's person reviews every change to it. `ducter auto export --all` prints these lines.
+# A file moved to someone else moves its line in the same pull request.
+auto/pr-babysitter.md     @wey-gu
+auto/bug-triage.md        @wey-gu
+auto/weekly-papers.md     @wey-gu
+auto/main-ci-watch.md     @wey-gu
+auto/support-drafts.md    @wey-gu
+
+# The rules of the repository itself.
+/.github/                 @nowledge-co/flow-maintainers
+SPEC.md                   @nowledge-co/flow-maintainers
+accounts.md               @nowledge-co/flow-maintainers
+README.md                 @nowledge-co/flow-maintainers

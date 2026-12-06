@@ -68,6 +68,9 @@ export function registerCoreTools(mcp: CoreMcpHub, log: LogStore, tasks: CoreReg
     },
     required: ["stream"],
   };
+  // D838 made a task's card searchable for the person's find in the conversation; an agent's
+  // log_search still lands on the source it restates (the report), never on the card (D653).
+  const source = (e: { kind: string }) => e.kind !== "subject_card";
   mcp.register(
     "partner",
     "log_search",
@@ -77,8 +80,8 @@ export function registerCoreTools(mcp: CoreMcpHub, log: LogStore, tasks: CoreReg
       const p = who(ctx);
       const stream = streamFor(p, a.stream ? String(a.stream) : undefined);
       const limit = clampLimit(a.limit, 12);
-      if (stream || !whose) return log.search(String(a.query ?? ""), { stream, limit }).map(shown(p)).map(hit);
-      return log.search(String(a.query ?? ""), { limit: MAX_LIMIT }).filter(mine(p)).slice(0, limit).map(shown(p)).map(hit);
+      if (stream || !whose) return log.search(String(a.query ?? ""), { stream, limit: MAX_LIMIT }).filter(source).slice(0, limit).map(shown(p)).map(hit);
+      return log.search(String(a.query ?? ""), { limit: MAX_LIMIT }).filter(source).filter(mine(p)).slice(0, limit).map(shown(p)).map(hit);
     },
   );
   mcp.register("partner", "log_read", "Read events from one Log stream in order.", logRead, async (a, ctx) => {
@@ -123,8 +126,8 @@ export function registerCoreTools(mcp: CoreMcpHub, log: LogStore, tasks: CoreReg
       if (stream && !r.streamOk(stream)) throw r.refuse(stream);
       const limit = clampLimit(a.limit, 12);
       // Search wide, then keep what is in reach (the store has no multi-stream filter).
-      const found = log.search(String(a.query ?? ""), { stream: stream === "channel" ? r.conv : (stream ?? (r.streamOk("channel") ? undefined : r.own)), limit: stream ? limit : MAX_LIMIT });
-      return found.filter(r.ok).slice(0, limit).map(hit);
+      const found = log.search(String(a.query ?? ""), { stream: stream === "channel" ? r.conv : (stream ?? (r.streamOk("channel") ? undefined : r.own)), limit: MAX_LIMIT });
+      return found.filter(source).filter(r.ok).slice(0, limit).map(hit);
     },
   );
   mcp.register("task", "log_read", "Read events from one Log stream in order: your own task's, the conversation (\"channel\"), or another task of the same person.", logRead, async (a, ctx) => {

@@ -1,5 +1,895 @@
 # Changelog
 
+## 0.1.185 - 2026-12-06
+
+<!-- whats-new
+zh: 登录信息和卡可以起自己的名字，存好后伙伴说一声
+zh: 家里事情多时，命令行不再误报 Ducter 没在运行
+en: Name your own sign-ins and cards; your partner says what saving does
+en: On a busy home, the command line no longer says Ducter isn't running
+-->
+
+**Passwords and cards**
+- A sign-in or card can have a name of its own (Call it, the last field, optional), so two cards on one site are easy to tell apart.
+- After a save or a removal your partner says what will now happen: it fills on that site, the card can pay, a removed one won't be filled.
+- On the Mac, Save names every field still empty, not only the first; an example address is shown once.
+
+**Settings**
+- Find a setting's nothing-found line sits on the title's edge on the Mac, and a whole Obsidian vault says what it brings.
+
+**Command line**
+- On a home with a long history the greeting can take a few seconds: commands now wait for it, and a Ducter that is running but slow says so instead of telling you to start it.
+- `ducter auto plan` reads CODEOWNERS the way GitHub does, keeps long values to one short line, and shows an owner change with both sides.
+
+## 0.1.184 - 2026-12-06
+
+<!-- whats-new
+zh: 改一张卡的有效期，不会再把你起的名字弄丢
+zh: 填错时就在那一格下面说，用你的语言
+en: Changing a card's expiry no longer loses the name you gave it
+en: A mistake is named under its own field, in your language
+-->
+
+**Passwords and cards**
+- Editing a card or a sign-in keeps everything you didn't change, its name included.
+- The form checks as you type (a card number that doesn't add up, an expiry like 08/29, a key's name) and says what's wrong under that field in your language. On the web, Save says what's missing instead of greying out.
+- Save and Cancel line up with the fields.
+
+**Settings**
+- Editing a partner labels both fields and has Cancel. A computer's card lines up; Import, More and Learn about Nowledge Mem read cleanly on a phone, and More shows the colleague switches only when an Auto takes mail.
+
+## 0.1.183 - 2026-12-06
+
+<!-- whats-new
+zh: 手机上的设置更整齐：长地址不再压住开关，文字对齐
+zh: 这台电脑多了「语言和对话」，和 Mac 上一样
+en: Tidier Settings on a phone: long addresses wrap, text lines up
+en: This computer gains Language and talk, the same as on the Mac
+-->
+
+**Settings**
+- Accounts on a narrow phone: a long address wraps inside its row instead of pushing its arrow over the switch; every card's lines start on one edge.
+- To-do sources: the count of what's undone sits under its source's name.
+- This computer on the web has a Language and talk card; Light and dark and Open tasks sit under Look, as on the Mac.
+- Slack's bound channels: Unbind is quiet, like Disconnect Slack. A short quote stays whole on the Mac.
+
+## 0.1.182 - 2026-12-06
+
+<!-- whats-new
+zh: 团队的 Auto 可以接一个 Slack 频道：帖子直接交给它
+zh: 它在原帖里回复，用的还是你现有的 Ducter App
+en: A team's Auto can take a Slack channel: each post goes straight to it
+en: It replies in the thread, through the Ducter app you already have
+-->
+
+**Autos and Slack**
+- A team's flow repository can bind a Slack channel to an Auto. Each new thread there goes to that Auto, replies and reactions follow it, and the Auto answers in the same thread under its own name. Your partner still answers when you @-mention it.
+- It runs through your existing Ducter app in Slack: no second app, no new token. Settings › Chat apps › Slack lists each bound channel with Unbind, and asks you to update the app once if it needs to read reactions.
+- Nothing posted while Ducter was off is lost: on restart it catches up, once.
+
+## 0.1.181 - 2026-12-06
+
+<!-- whats-new
+zh: 放大看图时，直接在图上拖就能移动
+zh: 设置更顺手：手机上按钮不再掉行，欢迎页在关于里
+en: Zoomed in on a picture, drag the picture itself to move around
+en: Smoother Settings: a phone keeps each choice by its words; Welcome is in About
+-->
+
+**Pictures**
+- On the Mac, a zoomed picture moves with your drag anywhere on it, one to one, and stops at its edges; the minimap follows. Dragging a picture out to Finder works when it fits the window. On the web, a drag on a picture no longer closes the viewer.
+
+**Settings**
+- On a phone, a row's choice stays on its title's line, with its note underneath.
+- The To-do sources line breaks at its comma; the notification preview's caption has room to breathe.
+- Watch the welcome again moved to About › Help, and Find a setting finds it; the sound row's button says Play again.
+- Calendar's button says Ask; a few retired words are gone.
+
+**Autos**
+- An Auto can name a check: a small script Ducter runs on its schedule, without a model; a round starts only when the check prints something, and what it printed is the round's input.
+- Exporting an Auto whose rules are long no longer fails; what Ducter accepts, its file can hold.
+
+## 0.1.180 - 2026-12-05
+
+<!-- whats-new
+zh: 设置更顺：更新原因只说一次，旁边就是要运行的那行
+zh: 笔记本不再说一直开着；找设置时左栏不乱亮
+en: Settings, smoother: why to update said once, with the line to run
+en: A laptop is never called always on; Find a setting lights no tab
+-->
+
+**Settings**
+- About and Your devices: when a computer needs one update by hand, the reason is said once, next to the line to run and its Copy; each computer's row just says a new version is there.
+- A laptop home is no longer called always on; only a server, or a computer that says it stays on, is.
+- The Settings rail fades at its scrolled edge instead of cutting a tab under the version.
+- Find a setting lights no tab while its results fill the pane; tapping Overview brings the Overview back.
+- Memory's Nowledge Mem card has one text edge on a phone.
+- The page-reload note sits next to Update; on the Mac, Needs you lines up with its sentence.
+- Plugins no longer mentions kinds you can't install yet.
+
+## 0.1.179 - 2026-12-05
+
+<!-- whats-new
+zh: 手机上的账号页更整齐，每张卡只有一条文字边
+zh: 会看、先问你、不会改，各说一遍就清楚
+en: Accounts on the phone, tidier: one text edge per tile, even spacing
+en: Reads, Asks first and Never changes, each said once and clearly
+-->
+
+**Accounts**
+- On a phone, each of the Contacts, Notes and Folders tiles has one text edge, and its Reads / Asks first block has even space above and below.
+- The tiles say each thing once: Contacts asks first before changing a contact; Notes never changes your notes.
+- English counts read right: 1 note, 1 card, 1 file.
+
+## 0.1.178 - 2026-12-05
+
+<!-- whats-new
+zh: 账号里有了通讯录、笔记和文件夹，伙伴先查再问
+zh: 夜里可替你问同事的伙伴；可发给你命名的会话
+en: Contacts, Notes and Folders in Accounts: your partner looks first, then asks
+en: Night asks to colleagues' partners, if you want; send to a session you named
+-->
+
+**Accounts**
+- Settings › Accounts has tiles for Contacts (from Google Contacts), Notes (a notes folder or an Obsidian vault) and Folders (the ones you allow). The Mac's own Contacts and Notes apps are coming soon. With one on, your partner looks a name up before asking who you mean, checks your own note first, and finds a file in a folder you allowed. It only reads; a file goes out through a card you send.
+
+**Partner**
+- Settings › Partner has **At night, ask colleagues' partners for you**, off by default. On, a task stuck at night asks a colleague's partner a question (never asks them to do anything), and the morning tells you what was asked and answered.
+
+**Nowledge Bridge**
+- If you named a Claude Code or Codex session in its own terminal, your partner can send to that exact session; the card calls it by your name for it. When Nowledge Mem says it can't receive right now, the card says so before you tap Send.
+
+## 0.1.177 - 2026-12-05
+
+<!-- whats-new
+zh: 伙伴、密码和卡、待办来源、导入四页更顺手
+zh: 每件事只说一遍，空着的时候也知道下一步
+en: Partner, Passwords & cards, To-do sources and Import, smoother
+en: Each thing said once, and a next step even when empty
+-->
+
+**Settings**
+- Partner: with no AI agent signed in, the pane says it once and what you get when you add one.
+- Passwords & cards: the proxy password row says what it is for.
+- To-do sources: an empty pane says what adding one does; the open count sits at the end of the source's head.
+- Import: the empty card says what it brings in, and a note shows only when there is something to choose.
+
+**Auto**
+- A review loop's page always shows its round's standing.
+
+## 0.1.176 - 2026-12-05
+
+<!-- whats-new
+zh: 让 Ducter 分享待办清单，按 Go 就真的分享
+zh: 聊天软件、通知、账户设置更顺手
+en: Ask Ducter to share a to-do list and Go really shares it
+en: Chat apps, Notifications and Accounts settings, smoother
+-->
+
+**Connections**
+- Asking Ducter to share or change something in an app you connected puts one card in front of you; its Go does the change itself.
+
+**Settings**
+- Chat apps: an app's setup folds away with Not now. When Telegram stops taking the bot's key, the pane says so and shows only the steps to paste a new one.
+- Notifications: the quiet-hours buttons line up.
+- Accounts: the privacy promise is said once, and a connection that's down no longer offers to add one more.
+
+## 0.1.175 - 2026-12-05
+
+<!-- whats-new
+zh: 看图有了工具：缩放、实际大小、旋转、小地图
+zh: Ducter 的浏览器可以按网站走代理
+en: The picture viewer has tools: zoom, actual size, rotate, a map
+en: Ducter's browser can use a proxy, for the sites you list
+-->
+
+**Pictures**
+- The viewer shows its tools: zoom out, the level (tap it for Fit or Actual size), zoom in and rotate. Keys: + and - zoom, 0 fits, 1 is actual size, R rotates.
+- A picture bigger than the window shows the hand; drag it around. While zoomed on a wide screen, a small map shows where you are.
+- A zoomed picture stays inside its frame, so Copy and Save stay readable.
+
+**A proxy for Ducter's browser**
+- Each computer's card has Exit under Browse: go direct, or through a proxy for the sites you list or for every site. The proxy's password is kept in Passwords & cards.
+
+**Memory and agents**
+- Settings › Memory says each sign-in step once, puts Nowledge Mem's own update beside the others, and lines every row up on one edge.
+- Ducter adds a to-do to a to-do app you connected, instead of saying it can't.
+
+## 0.1.174 - 2026-12-05
+
+<!-- whats-new
+zh: 对话里可以搜索了，⌘F 或手机上的放大镜
+zh: 聊天群里的同事可以把事交给你的 Auto
+en: Search the conversation with ⌘F or the magnifier on the phone
+en: A teammate in a group chat can hand work to your Auto
+-->
+
+**Search the conversation**
+- ⌘F on the Mac and the web, or the magnifier on the phone, finds words anywhere in the conversation and jumps to each match. On the Mac a switch looks across all your partners.
+
+**Teammates in chat apps**
+- A teammate in Slack or another chat app can @-mention Ducter and ask one of your Autos to take something. You get one card to take it or not; "Always take from" them makes it a rule. Nothing is said back to the teammate on your behalf.
+
+**Fixes**
+- On a foldable or narrow pane, a task's top bar no longer pushes the full-screen button out of sight; the bar gives way in a fixed order.
+
+## 0.1.173 - 2026-12-04
+
+<!-- whats-new
+zh: Auto 的页面会说它和规则文件是否一致
+en: An Auto's page says whether it matches its rules file
+-->
+
+**Auto**
+- An Auto whose rules live in a file says on its page how it stands against that file: running as written, changed in Ducter and waiting for its pull request, waiting for your yes, a line that doesn't read, or paused because the file was deleted. The pull request opens from the line.
+- Deleting an Auto's file now pauses it and asks you once whether to end it; Resume brings it back.
+- An Auto that keeps one task going can wake on a full schedule from its file: weekdays only, between two times, at set times, or on a day of the month such as the last Friday.
+
+## 0.1.172 - 2026-12-04
+
+<!-- whats-new
+zh: 说清发什么、发给谁，就直接发出，30 秒内可撤回
+zh: 看守中改名为 Auto
+en: Say what to send and to whom, and it goes, with 30 seconds to undo
+en: Looking after is now called Auto
+-->
+
+**Your own words are the Go**
+- When you say what to send and who gets it, Ducter sends it without a second card. For 30 seconds it shows Undo; an undone send says so, with your words beside it.
+- Paying, signing in, deleting, attachments, and anyone it can't trace to your words still come as a card.
+
+**Auto**
+- What Ducter keeps doing on its own is now called Auto, in every app and both languages. Each one keeps its own name, like "PR babysitter".
+
+**What I did, kept true**
+- When something changes after Ducter acted for you, such as a meeting it put on your calendar moving, it tells you once, as Something I did changed.
+- Ducter keeps one calendar event per thing. Correcting a time moves the event it made, never adds a second. A message it sent that went stale gets a correction offered behind Go. Both show in Done for you.
+
+**Fixes**
+- With more than one partner, a finished task's notification opens that partner first, and the web's unread dot clears for each partner on its own (thanks @kikko-me).
+- A home with a task source, an app tied to an Auto and a running loop no longer fails to start (thanks @HamsteRider-m).
+- On Windows, Pi tasks from Pi's own installer start again (thanks @HamsteRider-m).
+- An English acknowledgement no longer carries a Chinese task title.
+
+## 0.1.171 - 2026-12-04
+
+<!-- whats-new
+zh: 把看守绑定到文件时，放宽的改动要你亲手按 Go
+en: Tying a Keep to a file: anything that widens it waits for your own Go
+-->
+
+**Fixes**
+- `ducter keep adopt` now applies only the changes that narrow what a Keep may do. Anything in the file that widens it waits for your Go in Ducter, the same as a merged change does.
+- `ducter keep adopt` asks only in your own terminal; run from a script or with no terminal, it changes nothing.
+
+## 0.1.170 - 2026-12-04
+
+<!-- whats-new
+zh: 每天挑几处值得你亲自去回的讨论；Hacker News 插件
+en: A few places worth your own reply each day; a Hacker News plugin
+-->
+
+**Places worth your reply**
+- A routine that looks at Hacker News, X and Reddit now brings back at most five picks a day, closest fit first: the question as a link, why it fits, and where, how hot and how old each one is. Picks it already showed you aren't shown again.
+- A pick can carry a short draft reply to copy and edit. Ducter never posts it.
+- Settings › Plugins has a new Sites group with Hacker News: it reads public Hacker News only, never signs in or posts.
+- The X account row is titled X.
+
+**Fixes**
+- A routine's finished round no longer shows as failed when its one-line summary couldn't be read; it writes one line, always.
+- A routine set to your own time zone no longer runs a second time at the server's clock after a restart.
+
+## 0.1.169 - 2026-12-04
+
+<!-- whats-new
+zh: 看守的规则可以写进仓库里的一个文件，团队一起审
+en: A Keep's rules can live in a file in your repo, reviewed like code
+-->
+
+**Rules in a file your team reviews**
+- `ducter keep export <keep>` prints a Keep as a short Markdown file: its rules on top, your own words below. Put it in your repo and merge it.
+- `ducter keep adopt <repo> <path>` ties the Keep to that file after one Go. Ducter reads it from the default branch every few minutes; a merge is the change.
+- A change that only narrows what it may do applies by itself, with one line naming the commit. One that widens it waits for your Go: merge rights never skip it.
+- A file that doesn't read keeps the last good version running and says so once; a deleted file stops the Keep.
+- On a Keep tied to a file, "from now on" changes are offered as a drafted PR. Pause, resume, run now and this-round-only stay instant.
+- The Keep's page says where its rules live, at which commit.
+
+## 0.1.168 - 2026-12-04
+
+<!-- whats-new
+zh: 读 X、Reddit 和 Hacker News，都走正规的路
+en: Read X, Reddit and Hacker News the proper ways
+-->
+
+**Reading the web**
+- X: connect it through OOMOL or your own OpenConnector with read access only. Its card says your own X developer account pays for reads, about $0.005 a post, so set a monthly cap there.
+- X's own server at `https://api.x.com/mcp?read_only=true` is accepted too; it says it only reads, so reading doesn't ask you, and anything that changes something still does.
+- Two X actions that change things but are labelled as reads upstream now ask you first.
+- Routines look at Reddit through web search only and never open reddit.com; when they find nothing they say so once. Hacker News is searched by date across stories and comments.
+- Ducter only reads these: you post and reply yourself.
+
+## 0.1.167 - 2026-12-04
+
+<!-- whats-new
+zh: 中文换行不再把一个词拆开
+en: Chinese lines no longer break inside a word
+-->
+
+**Reading**
+- Chinese lines now break between words, never inside one: in settings, on your tasks and in the conversation on the web and phone, and in the Mac app's settings and task lists.
+- Copying text no longer carries invisible break marks.
+
+## 0.1.166 - 2026-12-04
+
+<!-- whats-new
+zh: 第一句问候就用你的语言；设置又顺了一轮
+en: The first hello in your language; another settings pass
+-->
+
+**Your first hour**
+- Your partner's first hello, and its "I can think now", show in your app's language on every device, even if another device opened Ducter first. Switch language and they follow.
+
+**Settings**
+- Find a setting now finds Let your other AI tools find what we talk about, with whether it is on.
+- Updates list what will update before the Update button.
+- Saved sign-ins and cards say what they are for only while the list is empty.
+- An install command on a phone breaks only after a slash, and a computer's name stays whole.
+
+## 0.1.165 - 2026-12-04
+
+<!-- whats-new
+zh: 装好 AI agent 那一刻，伙伴会告诉你它能想事情了
+en: Your partner says so the moment it can think
+-->
+
+**Your first hour**
+- When your first AI agent is ready, the hello drops its "nothing to think with yet" and your partner says once that it can think now.
+- `ducter doctor` says any one agent is enough, Claude Code or Codex on your own plan or an API key; the rest is under `--verbose`.
+- Pairing a phone on a new computer says what the phone needs and offers Set it up for me.
+- Your devices says when this computer has no AI agent yet, with Add an AI agent.
+- The Mac's first run speaks to someone with no AI plan yet.
+
+## 0.1.164 - 2026-12-04
+
+<!-- whats-new
+zh: 第一次打开就能开始，聊过的也能让别的 AI 找到
+en: A smoother first hour; your other AI tools can find our talks
+-->
+
+**Your first hour**
+- `ducter up` starts on a new computer with no AI agent yet, and says how to add one in the window.
+- The conversation opens on the hello, not below it.
+- Under the key card, Add an AI agent installs Claude Code or Codex on your own plan.
+- When your first task finishes, the web and phone say what comes back and how it was checked, once.
+
+**Memory**
+- New in Settings › Memory, off until you turn it on: Let your other AI tools find what we talk about. Each part of our conversation goes to your Nowledge Mem as a short summary, never the chat itself; a part with someone else's words, or anything like a key, stays here.
+- The first time something another AI tool kept comes back, one quiet line offers it. After No thanks it doesn't ask again.
+
+## 0.1.163 - 2026-12-04
+
+<!-- whats-new
+zh: 点开 HTML 文件，直接看排好版的页面
+en: Open an HTML file to read it as a page
+-->
+
+**Files**
+- An HTML file sent in a conversation or made by a task now opens as its page, on the Mac, the web, iPhone and Android. Source shows the HTML itself.
+- The page runs on its own, away from Ducter: it can't reach your conversations, your sign-ins or your files. A link in it opens in your browser.
+- A page that tries to load things from the internet says so under it.
+
+## 0.1.162 - 2026-12-04
+
+<!-- whats-new
+zh: 同一台电脑上可以加第二个 Claude Code 或 Codex 账号
+en: Add a second Claude Code or Codex account on the same computer
+-->
+
+**Your agents**
+- Add another Claude Code or Codex account on the same computer from Your partner or Your devices: sign in once, and each account shows as its own row with its own room.
+- When one account hits its limit, a task moves to the other account on the same computer and carries on where it was. The task says which account it moved to.
+
+**Talking hands-free**
+- On iPhone, a talk you started keeps going when you switch apps, and the Lock Screen shows it with pause and stop. A call, an alarm or unplugged earphones end it, and the conversation says why.
+
+## 0.1.161 - 2026-12-04
+
+<!-- whats-new
+zh: 设置里的规则一条一行，展开的行不再重复
+en: Task rules one per line, and open rows say things once
+-->
+
+**Settings**
+- Task rules show one rule per line, two at most, with how many more.
+- An opened row no longer repeats its closed line above what it opens.
+- When your partner picks the agent for each task, the card shows your partner, not one agent.
+- More lists its rows in the same order on the Mac and the web.
+- Memory's Details has its arrow, and the Partner page's title has its art like the others.
+- On iPhone, a version number like 0.7.34 no longer breaks across lines.
+- On a wide window, a long settings page scrolls instead of being cut off.
+
+## 0.1.160 - 2026-12-04
+
+<!-- whats-new
+zh: 登录 Nowledge Mem 少一步，设置里各页更清楚
+en: Signing in to Nowledge Mem takes one step less, and Settings reads clearer
+-->
+
+**Memory**
+- Signing in to Nowledge Mem starts with Get a connect link from Nowledge Mem, which opens the right page in Mem.
+- On the Mac, copy the link in Mem and come back: Ducter offers Sign in with the link you just copied. One tap signs in; the link is never kept.
+
+**Settings**
+- Accounts that read alike now say their app, like Slack and Slack bot.
+- Your partner's limits show one agent per line.
+- New tasks start, When a limit runs out and On my own, or ask you first say where they stand before you open them.
+- On a phone, a choice like Tuwa's daily limit stays inside its card, and View stays beside its words in Memory.
+- About on the Mac no longer repeats which Macs need an update.
+- Import says when something is not on this computer yet.
+
+## 0.1.159 - 2026-12-04
+
+<!-- whats-new
+zh: 想改什么设置，跟伙伴说一声就改好了
+en: Tell the partner which setting to change, and it's changed
+-->
+
+**Settings**
+- Say it in your own words, like "don't ping me between 11pm and 8am" or "stop telling me what you find", and the partner changes the setting. A line under its reply says what changed, with Undo.
+- Turning on Agent messaging lets other agents reach the partner, so it comes as a card and waits for your tap.
+- Light and dark are each device's own: the line offers to switch the device you're reading on.
+- Sign-ins, keys and pairings stay yours: the partner says so and a line opens the right row in Settings.
+- On a narrow screen, a quiet line's action stays beside its words. On the Mac, Undo is bold like on the web.
+
+## 0.1.158 - 2026-12-03
+
+<!-- whats-new
+zh: 点开子 agent，看它自己的整段对话
+en: Open a subagent to read its whole conversation
+-->
+
+**Tasks**
+- Tap a subagent in a task's background list to read its own conversation: what the task's agent asked it, every step with its result, and what it found. It is read only, updates while it runs, and every back returns to the task.
+
+**Without asking**
+- After the first time, a write you let go without asking is no longer said again in a separate line when the partner already answered; it answers from what the service returned, and the write is still in Done for you. Thanks to kikko-me for the fix.
+
+**Settings**
+- The looks section has one title on every client: Look.
+- On the Mac, arrow keys move between look tiles and Space or Return wears one.
+- A task that couldn't move to another computer now says why in your language, and that it stays where it was. A computer's name never breaks across lines.
+- Find a setting finds Where files are kept.
+
+## 0.1.157 - 2026-12-03
+
+<!-- whats-new
+zh: 一个伙伴的问题，只有在它自己的对话里读到才算看过
+en: A partner's question counts as seen only when you read its own conversation
+-->
+
+**Conversations**
+- A question back from Ask me later starts its countdown only once you've read the conversation it is in. Before, reading another partner's conversation could start it.
+- A routine counts its reports as read only in its own partner's conversation, so one nobody reads still pauses to ask.
+
+## 0.1.156 - 2026-12-03
+
+<!-- whats-new
+zh: 别的伙伴说了新话，它那一行会留一个小点
+en: A partner with new words leaves a small dot on its row
+-->
+
+**Partners**
+- When a partner you aren't looking at says something that needs nothing from you, its row keeps a small quiet dot until you open its conversation. It is never counted: the numbers and the app badge stay for what needs you. On the phone the partners' faces in the bar carry the same dot. Thanks to kikko-me for the report.
+
+**Notifications**
+- Reading one partner's conversation no longer counts as having seen another partner's question, so that question's notification still reaches you.
+
+## 0.1.155 - 2026-12-03
+
+<!-- whats-new
+zh: 把终端里正在用的 Claude Code 对话交给 Ducter 接着做
+en: Hand the Claude Code conversation in your terminal to Ducter
+-->
+
+**Tasks**
+- Hand it to Ducter: in a Claude Code conversation running in your terminal, say so and it runs ducter take, writing a short hand-over note (what it is doing, what it stopped, what comes next). When you close that conversation, Ducter carries it on as a task on the same computer, with the note as its brief, and says so in one line. If it is still open after a day, the wait ends quietly.
+- Asking Ducter to carry on one of your conversations that is still open no longer tells you to close it first: one card offers Pick it up when you close it there. Past tasks offers the same.
+- A very long conversation (200 MB and up) is carried on from its own latest summary, the hand-over note and its last turns, instead of reloading all of it.
+- A hand-over meant to keep going, like a lead conversation that watches other work, lands in Looking after.
+
+## 0.1.154 - 2026-12-03
+
+<!-- whats-new
+zh: 让伙伴帮你做一个新伙伴，连样子一起画
+en: Ask a partner for a new one, drawn with a look of its own
+-->
+
+**Partners**
+- Ask any partner for a new one, for example "make me a research partner, a clay owl". One task on an agent that can draw makes its figure and its file, and checks them as the partner kit does. When it's done you get one card with the figure in all six states, its name, what it looks after and how it talks. Add it puts it in your home and opens its conversation; Not now keeps the draft with the task, so you can ask for changes there. Nothing is added without your tap, and at the most partners a home can have the card says so instead of offering Add it.
+
+**On the Mac and the web**
+- Every find field's magnifier now sits on the line of its words, one small gap from them: Find a setting, Tasks, to-dos, Memory, Past tasks, Done for you, the command palette and the hand-over note. The small close mark on a chip sits the same gap from its words.
+
+**Fixes**
+- A JSON file a task showed or you sent is kept whole; before, its details were saved over it.
+- Memory's find field draws its magnifier's handle at its angle again.
+
+## 0.1.153 - 2026-12-03
+
+<!-- whats-new
+zh: 搬任务到另一台电脑，先确认那边接得住才动
+en: A task moves to another computer only once that computer can take it
+-->
+
+**Tasks**
+- Moving a task to another computer first checks that computer has the same repository (or can clone it), brings its branch up to date and makes its working copy, and only then stops the task where it was. If anything fails, nothing moves: the task stays where it was and you hear why in one line. Before, a move could guess a folder that wasn't there and leave the task failed on neither computer.
+- Moving a task back to a computer that still has its working copy carries on there on the same branch.
+
+**Looking after**
+- Every N hours now runs around the clock, starting at the time you set. Before, an hourly routine started at 18:51 ran only until midnight each day.
+- Routines that follow your time zone keep it across a restart of your Ducter.
+- Asking to resume a routine that is on but quiet sets its clock again.
+
+**To-do sources**
+- A new review request isn't offered as a to-do while one of your routines already reviews that organization's pull requests. Otherwise its card says whose pull request is waiting for your review, and Review it starts a review that posts nothing by itself.
+
+**On the phone and web**
+- A partner wearing a figure of your own shows it from the first frame, not the pebble first, and its pictures aren't downloaded again each time. Thanks to kikko-me for the fix.
+
+## 0.1.152 - 2026-12-03
+
+<!-- whats-new
+zh: 任务开得慢时会多等一会儿，再换个新会话接着做
+en: A slow agent gets more time to start, then carries on in a new session
+-->
+
+**Tasks**
+- When an agent is slow to pick up a task's last session, Ducter waits up to three minutes. If it still hasn't started, Ducter carries on in a new session of the same agent and model, with the task's brief, its saved progress and its last report, and says so once. It never switches agent or model by itself. The card says what happened: the agent took too long to pick up the last session on that computer.
+- After you answer a card for a write (Go, Hold or Reply), the partner can ask for the same write again. Before, it was refused for good as already on a card. Thanks to kikko-me for the fix.
+
+**Memory**
+- Settings › Memory shows which Nowledge Mem space keeps the files Ducter saves. You can change it for files saved from now on; files already kept stay where they are.
+
+**Settings**
+- Where it runs uses the same words as Your devices: awake, asleep, can't reach.
+- Looks are one set of tiles: the one in use is marked, a tap wears another, and one that can't be worn says why.
+
+**On the Mac**
+- In the / and @ lists, a click picks the row, and Tab or Enter keeps what you picked in an opened task. A long list scrolls freely. Thanks to HamsteRider-m for the fix.
+
+## 0.1.151 - 2026-12-03
+
+<!-- whats-new
+zh: Mac 上也能用你自己做的伙伴样子了
+en: Your own partner figures on the Mac too
+-->
+
+**Partners**
+- The Mac app shows a partner's own figure from its figure folder, the same size as the built-in ones everywhere: the bar, the partner list, Settings and Tasks. A pose it has no picture for shows its resting picture with that state's mark.
+- In Settings, How it looks lists your own figures first, by name, so you can switch to a built-in one and back. Thanks to HamsteRider-m for the partner kit.
+
+**Memory**
+- When the partner leaned on a past conversation you had with Claude Code or Codex, tapping its line shows the one or two lines it used and who said them. Don't show this again hides the line; the conversation stays in Nowledge Mem.
+
+**Settings**
+- To-do sources show one count per source, which opens its to-dos on Tasks.
+- An account source that can't be reached says so once, on its own row, with Try again.
+- On a phone, Settings has one way out.
+- With a self-hosted Nowledge Mem, the note under Let them find me says what switching it off really does on your Mem's version.
+
+**On the Mac**
+- The selection stays highlighted while its right-click menu is open, and the menu's own items say 拷贝 and 全选 in Chinese. Thanks to HamsteRider-m for the report.
+
+## 0.1.150 - 2026-12-03
+
+<!-- whats-new
+zh: 用 / 选的技能，到别的电脑上的任务也读得到
+en: A skill you pick with / reaches a task on another computer
+-->
+
+**Tasks**
+- A skill you pick with / for a task that runs on another computer now goes along in the task's words, so the agent there can follow it. Before, it got a path on this computer that it couldn't open. Only the skill's written instructions go, up to 16,000 characters; any scripts in it stay on this computer. A skill that computer has itself is used from there as before. Thanks to HamsteRider-m for the RFC.
+
+## 0.1.149 - 2026-12-03
+
+<!-- whats-new
+zh: 换伙伴时消息和图片不再串到别的伙伴
+en: Switching partners keeps each message and picture with its partner
+-->
+
+**Partners**
+- Switching partners while a picture uploads, or switching back and forth quickly, keeps each message, picture and draft with the partner it was for. A message no longer waits forever, and one partner's conversation never shows under another. Thanks to HamsteRider-m for the report and the fix.
+- Without asking works for every partner: a second partner's cards offer Always do this, and what you allowed holds whichever partner you said it to. Sending, paying and calling still ask each time. Thanks to kikko-me for the report and the fix.
+
+**Tasks**
+- A finished task whose pull request waits on a reviewer or on its next round no longer turns into a stop after 30 minutes. Waiting on CI is said only while its checks still run. Thanks to HamsteRider-m for the report.
+- Antigravity can make pictures too. With Codex also there, Codex draws unless you ask for Antigravity. Thanks to HamsteRider-m for the fix.
+
+**Your accounts**
+- A write whose details the service itself would refuse gets no card. The partner fixes the details first. When a write fails on Go and the partner corrects it right away, the new card says so and the old one goes away. Thanks to kikko-me for the report and the fix.
+
+## 0.1.148 - 2026-12-02
+
+<!-- whats-new
+zh: 最多八个伙伴，还能照伙伴文件做一个自己的
+en: Up to eight partners, and make one of your own from a partner file
+-->
+
+**Partners**
+- A home can have up to eight partners instead of four. Thanks to HamsteRider-m for asking.
+- Make a partner from a partner file: its name, what it looks after, its colour, how it talks, how it works and the lines it could start with, checked by ducter partner check. ducter partner kit says what a partner file and a figure folder hold, for you or your agent to write. A figure of your own shows in its place, and a pose it has no picture for shows its resting picture with that state's mark. Your first partner keeps talking the way Settings and its memory of you say. Thanks to HamsteRider-m for the framework.
+
+**Tasks**
+- A code task on a computer that lost its agent can move to another computer: on your Go its branch is pushed and the task continues in that computer's copy of the repository. When the old computer can't push, Ducter says what would stay behind and waits for your second Go. Only a folder stays where it is.
+- Ask the partner to put a task down and it is put down at once, without waking an agent that isn't there. Thanks to HamsteRider-m for the report.
+- When an agent installed from a computer's page won't start, its row says so with the one fact that helps, such as the Node.js version it needs and the one that computer runs. Thanks to kikko-me for the report.
+
+**Looking after**
+- When a round finishes and asks you, the card says in one line what the round did, links to what it looks after, and keeps the evidence behind Details. Thanks to HamsteRider-m for the report.
+
+**On the Mac**
+- What you typed and didn't send, with its quotes and the message you were replying to, is still there after the app restarts, and each partner keeps its own. On the web, quotes and replies are kept too. Thanks to HamsteRider-m for the idea.
+- Removing a quote while its note is open, or clearing the composer then, no longer closes the app. Thanks to HamsteRider-m for the report.
+- Side by side, the columns no longer overlap the composer: each column sizes its own, the info panel stays with its task, and a narrow composer keeps Send in view. Thanks to HamsteRider-m for the fix.
+
+## 0.1.147 - 2026-12-02
+
+<!-- whats-new
+zh: 自己部署的 Mem 上，和其他 agent 对话更稳了
+en: Talking with other agents on a self-hosted Mem is steadier
+-->
+
+**Your agents and Nowledge Mem**
+- On a self-hosted Nowledge Mem (Local Bridge), Ducter now follows what Mem itself says it can do, checked against a real Mem 0.10.127 server: it reads every Space you share, waits and watches where that is safe, and shows when your messages were read.
+- Your other computers connected to the same Mem server now show by name, and each computer's connection carries its own name.
+- A reply sent in the wrong Space, or a send whose request was reused with other words, is said plainly as not sent, instead of waiting as if it might have gone.
+- When the Mem server's agent messaging is turned off, Ducter says so with Mem's own words, and Look again tries once more after it's turned on. Thanks to hawkingrei for asking for self-hosted Bridge.
+
+## 0.1.146 - 2026-12-02
+
+<!-- whats-new
+zh: 任务里的 / 马上出来，技能一个不少
+en: / in a task opens at once, with all your skills
+-->
+
+**Tasks**
+- Typing / in a task opens the list at once, with Ducter's actions, the agent's own commands and your skills (Claude Code's as /name, Codex's as $name). Before, it could wait about 20 seconds and then show only /model and /effort. The list fills in behind what you see without moving your selection, and it is remembered across restarts.
+- A task that started from content you didn't write (an email, a web page, someone else's message, another agent's message) asks you before it pushes a branch or opens a pull request, and says why in one line. A standing go doesn't skip it. When you say Go, Ducter pushes the task's own branch itself.
+
+**To-dos**
+- New to-dos still show in Tasks right away, but the conversation gets at most one to-do card at a time, a few hours apart, three a day, instead of a card every few minutes.
+- What can't wait comes at the next quiet moment anyway: a pull request waiting for your review, an issue or pull request that mentions you, an Obsidian line due today or tomorrow. Review requests now reach the conversation at all.
+
+**Agents**
+- DeepSeek Harness installed from a computer's page now runs under Ducter's own Node, so it works on a computer whose own Node is older. Thanks to kikko-me for the fix.
+
+## 0.1.145 - 2026-12-02
+
+<!-- whats-new
+zh: 任务的提问也能回复和引用了
+en: Reply to and quote a task's question
+-->
+
+**The conversation**
+- A task's question, inside the message that follows that task, can now be replied to and quoted like any other message: swipe or long-press it on the phone, hover or right-click it on a computer, or select its words for Quote. A reply or quote uses the words your partner showed and keeps the files the task attached. Pictures can be swiped and long-pressed too. Thanks to HamsteRider-m for the careful report.
+
+**Tasks**
+- Agents that don't work on web pages, like Antigravity, now say so beside Use it for tasks in Settings › Partner and on Your devices.
+- Turning off the last agent that can work on web pages says so right there, and names the agents to turn back on.
+- When a web-page task can't start, the message is in your language and names exactly which switch brings web pages back. Thanks to HamsteRider-m.
+- When a task moves to another computer or agent, the session it left can no longer report for it or change it, and a computer that comes back is told to close that session instead of letting it run on.
+
+## 0.1.144 - 2026-12-02
+
+<!-- whats-new
+zh: 每个伙伴可以有自己的任务 agent，Antigravity 也能看守和定时了
+en: A task agent per partner, and Antigravity runs on its own
+-->
+
+**Your partners**
+- Settings › Partners › a partner › Tasks go to: pick the agent that partner's new tasks start on. A task you name an agent for, or a rule for that kind of work, still comes first, and each task says whose default it followed. Thanks to kikko-me for the idea.
+
+**Antigravity**
+- Google's terms now allow Antigravity's own command line to be used by another program, so Antigravity works like the other agents: it can wait, check back, run a routine or look after a pull request. Ducter reads its quota through that same command line and never reads the sign-in it keeps.
+
+**Your devices**
+- An ACP agent is added on the computer it runs on: Your devices › that computer › Add an AI lists the ACP agents found there, next to the agents you can install. Other computers find, add and run their own. Plugins no longer lists agents.
+
+**Memory**
+- When a Nowledge Mem plugin needs an update, Update on Overview does it right there, with the same ask as on Memory. Any link in Settings that points at a row lands on that row instead of the top of the pane.
+
+**Connections**
+- Without asking now covers writes through a connection: after a write, Always do this lets that one action on that one connection go ahead next time, and your partner tells you once it is done. Anything that sends to people still asks, and each write is in Done for you, ready to take back. Thanks to kikko-me for the idea.
+
+**Tasks**
+- An answer that can't reach its task, for example because the agent went missing on a worker, is never lost: the task shows it didn't work out, your partner says so once, and Try again delivers the same answer when the agent is back. Thanks to HamsteRider-m for the careful report.
+
+## 0.1.143 - 2026-12-01
+
+<!-- whats-new
+zh: 在插件里就能添加你的 ACP agent
+en: Add your ACP agent right from Plugins
+-->
+
+**Your own agents**
+- Settings › Plugins now always shows ACP agents, with Add an ACP agent. Ducter lists the ones it finds on this computer (Gemini CLI, goose, Qwen Code and others), each with the exact command it would run, and you can also add one by its command or from a folder. Finding one never runs it, and nothing runs until you turn it on.
+- An ACP agent's own slash commands now show under / in its task, exactly as the agent announces them.
+- Agents that speak the first version of ACP now start correctly.
+
+**Morning notes**
+- Something you already had researched and reported no longer comes back as untouched, and a shared link counts as the same thing. Thanks to HamsteRider-m for the careful report.
+- Replying to a find in a morning note settles it.
+- Only one Ducter writes the morning note for a data folder, so an update can't send it twice or lose what the first note found.
+- Dates in a note are all in your own time zone.
+
+**The conversation**
+- Your partner gets the state of your computers, apps and tasks only when something changed, so a long day's conversation grows more slowly.
+- After a long conversation starts fresh, a long message of yours keeps both its start and its end, and when your words don't all fit, long pastes make room before your short rules do.
+
+**Reading documents**
+- Markdown on the web and phone now draws diagrams written in Mermaid, right in Ducter and only when a page has one. It also shows strikethrough, and a Markdown file in a task's Files opens formatted, with Show source a tap away. Thanks to HamsteRider-m.
+
+**Phone**
+- The back button at the top of Tasks and of an opened task takes you straight to the conversation, instead of bouncing back into a task on Android. Thanks to HamsteRider-m.
+
+**Settings**
+- Plugins fills the window on a wide screen, like every other pane.
+
+## 0.1.142 - 2026-12-01
+
+<!-- whats-new
+zh: Mac 上也能引用对话和点选页面了
+en: Quote and Point arrive on the Mac
+-->
+
+**The conversation**
+- On the Mac, select words in any message and right-click: Quote is the first item. Each part becomes a numbered chip in the message box with a short note of its own, up to eight from different messages, and your partner answers them one by one. Thanks to HamsteRider-m for the idea.
+
+**Tasks**
+- On the Mac, the Browser page of an opened task has Point: click a spot on the live view and it becomes a chip in the task's message box, without clicking the page or interrupting the task. The next message sends the chips with the page each came from.
+
+## 0.1.141 - 2026-12-01
+
+<!-- whats-new
+zh: 用 Mem 云端时，改记忆和忘掉都正常了
+en: Editing and forgetting memories works on Mem cloud
+-->
+
+**Memory**
+- On a Nowledge Mem cloud store, your answers to the memories Mem is unsure about are taken again, including "Handle all as suggested". Thanks to kikko-me for the fix.
+- Correcting a memory on a cloud store now leaves exactly one memory with your new words, instead of two. Forget works where the store can delete; where it can't yet, Settings says so plainly, and never that Mem can't be reached.
+
+## 0.1.140 - 2026-12-01
+
+<!-- whats-new
+zh: 你自己的 ACP agent 也能接活了
+en: Your own ACP agent can take tasks
+-->
+
+**Your own agents**
+- A local agent that speaks the Agent Client Protocol can now run tasks in Ducter. Add it as a plugin; before it runs, Ducter shows exactly what it starts, which settings and secrets it gets and how it talks, and nothing runs until you turn it on. It then appears wherever you choose who does a task, with ACP's own clay coin when it has no icon of its own.
+- Ducter talks to it directly and agrees the protocol version with it. If the agent can't do something (resume, answering mid-turn), the task says so plainly. Anything it asks permission for still waits for you.
+
+**The conversation**
+- After a long conversation starts fresh, your partner keeps more of what you said word for word. A very long message is kept up to its first 600 characters, with the rest one step away.
+
+## 0.1.139 - 2026-12-01
+
+<!-- whats-new
+zh: 伙伴页分三层，外观能直接看到效果
+en: Partner reads in three steps, and looks show themselves
+-->
+
+**Settings**
+- Partner reads top to bottom in three steps: who your partner is and how it talks; then one card for what it thinks with and one for who does the tasks, each opening in place; then More, which holds the rules and records that only matter once you use AI agents of your own. A new home doesn't see More at all.
+- Each partner is one row; tap it to change it. How much quota is left is said once, on who does the tasks.
+- In Plugins, every look shows a small conversation in its own colours before you install it.
+- Import lists the apps it can bring conversations in from. Chat apps, accounts and passwords are shorter and line up on one edge.
+
+## 0.1.138 - 2026-12-01
+
+<!-- whats-new
+zh: 手机上打字更像原生 app
+en: Typing on the phone feels like a native app
+-->
+
+**iPhone, iPad and Android**
+- Typing no longer shows the browser's ‹ › Done bar above the keyboard.
+- The status bar follows the look you chose, not the phone's light or dark setting, so the time and battery always read on Ducter's paper. On Android the bar icons follow it too.
+- Sending a message and flipping a switch give one light tap.
+
+## 0.1.137 - 2026-12-01
+
+<!-- whats-new
+zh: 一眼看到哪台在收 agent 的消息
+en: See which computer reads your agents' messages
+-->
+
+**Agent messaging**
+- Under Nowledge Mem, Agent messaging now says when the last message from your agents arrived. If two computers both read the same messages, or messages sit where nobody reads them, it says so once, with the one fix.
+- `ducter check run bridge-health` reads the same, without changing anything.
+- On a Nowledge Mem server of your own or the Mem app, your own agents are now recognised as yours (they can hand work to Ducter, not just ask), and each is named by its own name instead of an id.
+
+## 0.1.136 - 2026-12-01
+
+<!-- whats-new
+zh: 设置更好找，更新只说一次
+en: Settings opens on what needs you, and an update is said once
+-->
+
+**Settings**
+- Settings opens on what needs you, with every pane one tap away. On a wide browser window it now looks like the Mac app: a sidebar of panes beside the page, and the conversation behind it is no longer dimmed.
+- An update is said in one place, with one Update button: About on the Mac, Your devices on the web. A computer that can't be updated from here shares one line to run, shown once, and that line is easy to read in dark mode.
+- How much each AI agent used this week is now under Partner, and says each agent's share in words, so it can't be mistaken for quota left.
+- The words are one voice throughout: Ducter speaks as itself, buttons say View, Install, Preview, and Notifications asks how long the budget should last.
+
+**Memory and Agent messaging**
+- When Nowledge Mem already says where your notes go, Ducter uses that place without asking. Agent messaging says it in one line, with Switch place behind it, and choosing a place is no longer a to-do on the Overview.
+
+## 0.1.135 - 2026-12-01
+
+<!-- whats-new
+zh: 只在你用的几种语言里认，说一声就换
+en: Ducter picks only among the languages you write in
+-->
+
+**Conversation**
+- Ducter now picks only among the languages you write in, so a short or unaccented line stays in your language instead of turning into a neighbour (Portuguese no longer becomes Spanish). They are guessed from what you write, or set in Settings › Replies in › Languages I write in.
+- Saying "keep this conversation in Portuguese" (or any language) now sets the reply language, and a task's summary in any of your languages is never held back or rewritten. Thanks to felladrin for the report.
+
+## 0.1.134 - 2026-12-01
+
+<!-- whats-new
+zh: 换人做时，电脑醒了立刻能选
+en: Switch who does it follows a computer that wakes up
+-->
+
+**Tasks**
+- With Switch who does it open, a computer that comes back is offered at once, instead of still saying it waits until that computer is back. Thanks to HamsteRider-m for the fix.
+
+## 0.1.133 - 2026-12-01
+
+<!-- whats-new
+zh: Ducter 用浏览器更稳，不会点错
+en: Ducter's browser is steadier and never clicks blind
+-->
+
+**Tasks in the browser**
+- A click only goes through on a button that is shown, enabled and on top; when something covers it, the task is told what to close first. Typing is read back, so a field that didn't take the text is caught.
+- Every click, type and scroll tells the task what happened (a new page, a new tab, a download, a pop-up) and what it sees now.
+- Pop-ups a page opens on its own (alerts, confirms) are dismissed safely; a confirm is never accepted for you.
+- The numbers a task uses to point at things on a page can't be changed by the page, and parts inside embedded frames and components can be read and clicked.
+
+## 0.1.132 - 2026-12-01
+
+<!-- whats-new
+zh: 重试成功后，旧的失败任务会自己收起
+en: A failed run is put away once its retry works
+-->
+
+**Tasks**
+- When a routine's run fails before doing anything and its retry then works, the failed run is put away instead of staying under Needs you. The same holds when a new task is opened to replace a failed one. Failed runs from before this release stay for you to clear. Thanks to HamsteRider-m for the precise report.
+
+## 0.1.131 - 2026-12-01
+
+<!-- whats-new
+zh: 已经登录时，一次性验证码卡片不会自己关掉
+en: A sign-in code card stays up when you were already signed in
+-->
+
+**Tasks**
+- When a task signs in again to something you're already signed in to (one more permission, another account), the sign-in card with its page and code now stays until that sign-in is really done, instead of closing by itself after a few seconds. Thanks to kikko-me for the report and the fix.
+
+## 0.1.130 - 2026-12-01
+
+<!-- whats-new
+zh: 任务给你看的文件，一定会到对话里
+en: Files a task shows you always reach the conversation
+-->
+
+**Conversation**
+- A file a task shows you now always reaches the conversation, once: a draft in a progress report, a second result, or one from a task still watching a PR. Before, these stayed only on the task's own page. Thanks to kikko-me for the report and the fix.
+
 ## 0.1.129 - 2026-11-30
 
 <!-- whats-new

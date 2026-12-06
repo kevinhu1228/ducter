@@ -202,4 +202,48 @@ test("D472: a task that couldn't start in a missing folder offers to clone the r
   const ni = await named.cantStart("t1", { why: "not_installed", path: "", device: "dev_mac" });
   expect(ni).toMatchObject({ why: "not_installed", line: "没能开始：MacBook 上还没装 Antigravity" });
   expect(ni.elsewhere).toBeUndefined();
+  // D804: too slow to open (8dnq589f: OAR's readback timed out on a long session): the literal
+  // thing, never its model or its settings; on a resume, picking up the last session.
+  const claude = places(disk, { place: { kind: "none" }, harness: "claude-code" }, undefined, { title: "x", brief: "x" });
+  expect(await claude.cantStart("t1", { why: "slow", path: "", device: "dev_mac" })).toMatchObject({ why: "slow", what: "Claude Code", line: "没能开始：Claude Code 在 MacBook 上启动太慢" });
+  expect(await claude.cantStart("t1", { why: "slow", path: "", device: "dev_mac", resume: true })).toMatchObject({ why: "slow", resume: true, line: "没能接着做：Claude Code 在 MacBook 上接上次的会话太慢" });
+});
+
+// #371: a repo task moving off a Windows worker (C:\Users\…, meaningless on a Mac or Linux) goes to
+// the target's own copy of its repository, found by its origin, or a clone planned there.
+test("#371: moveTarget finds the target's copy by the repository's origin, never by the path it had", async () => {
+  const WIN: WhereComputer = { id: "dev_win", name: "Worker PC", home: false, online: false, build: 1 };
+  const disk: Disk = { local: { clones: [], canRead: true }, dev_mac: { clones: [{ path: "/Users/wey/dev/mem" }] }, dev_haswell: { clones: [], canRead: false } };
+  const make = (remote: string | undefined, opened = { title: "Fix the export", brief: "Fix the CSV export." }) => {
+    const { where } = world(disk, [HEL, MAC, HASWELL, WIN]);
+    const task = { taskId: "t1", title: "Fix the export", place: { kind: "repo", device: "dev_win", repoPath: "C:\\Users\\m\\dev\\mem", branch: "ducter/fix-export", baseBranch: "main" }, attention: "failed" } as TaskCard;
+    return createPlaces({ where, computers: () => [HEL, MAC, HASWELL, WIN], tasks: { get: (id) => (id === "t1" ? task : undefined) }, opened: () => opened, lang: () => "en", remoteOf: () => remote });
+  };
+  // Its origin as its project was read (the Worker PC itself is away and is never asked).
+  const p = make("github.com/nowledge-co/mem");
+  expect(await p.moveTarget!("t1", "MacBook")).toEqual({ ok: true, place: { kind: "repo", device: "dev_mac", repoPath: "/Users/wey/dev/mem", baseBranch: "main" } });
+  // No copy on the home, and its git can read it: cloned there first.
+  expect(await p.moveTarget!("t1", "local")).toMatchObject({ ok: true, place: { kind: "repo", device: "local", clone: "nowledge-co/mem", repoPath: "~/ducter/projects/mem" } });
+  // No copy on haswell, and it can't read it: said, never a quiet move to another computer's copy.
+  expect(await p.moveTarget!("t1", "haswell")).toMatchObject({ ok: false });
+  // Its origin unknown: undefined (the runner keeps the path, carried as ~).
+  expect(await make(undefined).moveTarget!("t1", "MacBook")).toBeUndefined();
+});
+
+// 2026-12-03 (task 8dnq589f): a Mac task with no clone address, no to-do and no URL in its words
+// moved to the home and was planned at /home/w/dev/nowledge-mem (its Mac path carried as ~), which
+// isn't a repository there; the home's own copy was ~/ducter/projects/mem. Its card's projectKey is
+// the origin core read at open, so the move finds the copy by it.
+test("a move finds the target's copy by the task's project identity when nothing else names its origin", async () => {
+  const disk: Disk = { local: { clones: [{ path: "/home/w/ducter/projects/mem" }], canRead: true }, dev_mac: { clones: [{ path: "/Users/wey/dev/nowledge-mem" }] }, dev_haswell: { clones: [], canRead: false } };
+  const { where } = world(disk, [HEL, MAC, HASWELL]);
+  const task = { taskId: "t2", title: "Research the 2026 Wrapped", place: { kind: "repo", device: "dev_mac", repoPath: "/Users/wey/dev/nowledge-mem", branch: "ducter/task-t2", baseBranch: "main" }, projectKey: "github.com/nowledge-co/mem", attention: "failed" } as TaskCard;
+  const p = createPlaces({ where, computers: () => [HEL, MAC, HASWELL], tasks: { get: (id) => (id === "t2" ? task : undefined) }, opened: () => ({ title: "Research the 2026 Wrapped", brief: "Use Opus on my Mac's Nowledge Mem." }), lang: () => "en", remoteOf: () => undefined });
+  const got = await p.moveTarget!("t2", "local");
+  expect(got).toMatchObject({ ok: true, place: { kind: "repo", device: "local" } });
+  expect((got as { place: { repoPath: string } }).place.repoPath).not.toContain("/dev/nowledge-mem");
+  // A folder's key (no origin) never stands in for one.
+  const folder = { ...task, projectKey: "dev_mac:/Users/wey/dev/notes" } as TaskCard;
+  const q = createPlaces({ where, computers: () => [HEL, MAC, HASWELL], tasks: { get: () => folder }, opened: () => ({ title: "Notes", brief: "Tidy notes." }), lang: () => "en", remoteOf: () => undefined });
+  expect(await q.moveTarget!("t2", "local")).toBeUndefined();
 });

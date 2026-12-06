@@ -4,6 +4,7 @@
 // integrate.ts directly; remote ops send the same calls down the worker's outbound socket
 // (WorkerLink), where worker-host.ts runs them. The runner keeps all task state on the main.
 import { randomBytes } from "node:crypto";
+import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
 import { basename } from "node:path";
 import type { ShownAsk, ShownFile } from "./shown.ts";
 import type { BranchChanges, CopyFacts, FolderChanges, Place } from "@ducter/protocol";
@@ -13,13 +14,15 @@ import type { ActionResult, PrOptions } from "./integrate.ts";
 import { WbFail, type WbCall, type WbFetch, type WbFetched } from "./workbench.ts";
 import type { WbAnswer, WbError } from "@ducter/protocol/src/workbench.ts";
 import type { ResolvedPlace } from "./places.ts";
+import { remoteStartMs } from "./open-wait.ts";
 import { sidecarFromWire, type BrowserSidecar, type SidecarInput, type SidecarWire } from "./browser.ts";
 import type { DucterBrowserPort } from "@ducter/protocol/src/internal.ts";
 
 export interface PlaceOps {
   /** Set for a worker; undefined for this machine. */
   device?: { id: string; name: string; online(): boolean; onOnline(fn: () => void): () => void };
-  plan(place: Place | undefined, taskId: string, title: string): Promise<ResolvedPlace>;
+  /** D807: `move`: a task moved here, planned and proven as places.ts planMove (a worker that answers without `fetch` is older and can't). */
+  plan(place: Place | undefined, taskId: string, title: string, move?: { origin?: string }): Promise<ResolvedPlace>;
   provision(r: ResolvedPlace): Promise<void>;
   harness: HarnessPort;
   merge(place: Place): Promise<ActionResult>;
@@ -37,6 +40,8 @@ export interface PlaceOps {
   folder: FolderOps;
   /** D157: push the task branch before the task moves to another computer (E3). */
   push(place: Place): Promise<ActionResult>;
+  /** #371: the branch on origin, read on the computer a task moves to (integrate.ts remoteBranchAt); undefined: it can't tell (an older worker). */
+  remoteBranch?(place: Place, branch: string): Promise<{ sha?: string; none?: true; error?: string } | undefined>;
   /** D157: a browser place on a worker, built there with its browsers; absent for this machine. */
   browser?(input: SidecarInput): Promise<BrowserSidecar>;
   /** D206: a file the task shows the user, read where the task runs (shown.ts). */
@@ -86,8 +91,12 @@ export const DEVICE_BACK =
   "The machine you run on lost its connection to Ducter for a while and is back. Check where the work stands, then continue the task. Report via report_to_main when done, blocked, or needing a decision.";
 
 /** A HarnessSession whose process runs on a worker. Events arrive as WorkerSessionFrames. */
-function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string; canSteer: boolean; canStop?: boolean }): HarnessSession {
+function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string; canSteer: boolean; canStop?: boolean; asks?: boolean }): HarnessSession {
   let id = init.sessionId ?? "";
+  // D772: an ACP agent on the worker asking for permission: held here for the person (the
+  // runner's own askAcpPermission), answered by the person's next words, sent down as a send.
+  let pending: AcpPermission | undefined;
+  let onPerm: ((p: AcpPermission) => void) | undefined;
   let busy = false;
   const queue: HarnessEvent[] = [];
   let done: { error?: string; offline?: boolean } | undefined;
@@ -97,6 +106,11 @@ function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string
     // D293: the worker dropped and holds this session, or is back with it: no event, no end.
     if (f.t === "away" || f.t === "back") {
       for (const fn of linkFns) fn(f.t);
+      return;
+    }
+    if (f.t === "perm") {
+      pending = f.p;
+      onPerm?.(f.p);
       return;
     }
     if (f.t === "ev") {
@@ -111,7 +125,21 @@ function remoteSession(link: WorkerLink, key: string, init: { sessionId?: string
     link.call<{ busy?: boolean }>(op, { key, ...args }).then((r) => {
       if (typeof r?.busy === "boolean") busy = r.busy;
     });
+  const asks = init.asks
+    ? {
+        pendingPermission: () => pending,
+        onPermission(fn: (p: AcpPermission) => void) {
+          onPerm = fn;
+          if (pending) fn(pending);
+        },
+        answerPermission(words: string) {
+          pending = undefined;
+          void call("send", { text: words, mode: "steer" }).catch(() => {});
+        },
+      }
+    : {};
   return {
+    ...asks,
     get id() {
       return id;
     },
@@ -196,14 +224,14 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
   return {
     device: link,
     browser: (input) => remoteBrowser(link, input, o.ducter, guard),
-    plan: (place, taskId, title) => guard(link.call<ResolvedPlace>("plan", { place, taskId, title })),
+    plan: (place, taskId, title, move) => guard(link.call<ResolvedPlace>("plan", { place, taskId, title, ...(move ? { move } : {}) })),
     provision: (r) => guard(link.call<void>("provision", { resolved: r }, 10 * 60_000)),
     harness: {
       async start(spec: SessionSpec) {
         const key = randomBytes(8).toString("hex");
         // The worker answers start before it sends the session's first frame, on one ordered
         // socket; the answer resolves in a microtask, so the listener is in place in time.
-        const r = await guard(link.call<{ sessionId?: string; canSteer: boolean; canStop?: boolean }>("start", { key, spec }, 5 * 60_000));
+        const r = await guard(link.call<{ sessionId?: string; canSteer: boolean; canStop?: boolean; asks?: boolean }>("start", { key, spec }, remoteStartMs(spec.openWaitMs)));
         return remoteSession(link, key, r);
       },
       // #295: a worker's own agent catalogs, read there: a task's / and the New task card's
@@ -216,6 +244,8 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     merge: (place) => guard(link.call<ActionResult>("merge", { place }, 5 * 60_000)),
     // An older worker doesn't know "push": the move says so instead of moving half.
     push: (place) => guard(link.call<ActionResult>("push", { place }, 5 * 60_000)).catch((err) => (isOffline(err) ? Promise.reject(err) : { ok: false, message: `${link.name} couldn't push the branch: ${(err as Error).message}` })),
+    // #371: an older worker doesn't know "remoteBranch": it can't tell, and the move asks first.
+    remoteBranch: (place, branch) => link.call<{ sha?: string; none?: true; error?: string }>("remoteBranch", { place, branch }, 60_000).catch(() => undefined),
     openPr: (place, pr) => guard(link.call<ActionResult>("openPr", { place, ...(pr ? { pr } : {}) }, 5 * 60_000)),
     // An older worker doesn't know "changes": unknown, never an error in a report.
     changes: (place) => link.call<BranchChanges | undefined>("changes", { place }, 10_000).catch(() => undefined),

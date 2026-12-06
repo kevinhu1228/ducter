@@ -11,12 +11,13 @@ import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandTile, brandOf } from "./brand.tsx";
-import { AddRow, Btn, DangerButton, OpenRow, Seg, Toggle } from "./controls.tsx";
+import { AddRow, Btn, DangerButton, Field, OpenRow, Seg, Toggle } from "./controls.tsx";
 import { Select } from "./menu.tsx";
 import { GBlock, GConfirm, GFoot, GHead, GRow, Group, Said, say, Tile } from "./set-grid.tsx";
 import { ago } from "./format.ts";
 import { OwnPhoneCard } from "./own-phone.tsx";
 import { PhoneCard, PhoneOffer, SignInPanel } from "./phone.tsx";
+import { Notebook } from "./memory.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 const OOMOL_ACCOUNTS = "https://console.oomol.com/app-connections";
@@ -74,8 +75,9 @@ export function ProactiveChips(p: { inNote?: boolean; children?: preact.Componen
   );
 }
 
-/** D729 (research/255 A): 每月额度, the value as the person reads it (2M, 4M, 8M, 不限). */
-const budgetLabel = (v: number) => (v === 0 ? t("proactive.budget.none") : `${Math.round(v / 100_000) / 10}M`);
+/** D729 (research/255 A) rev. (Batch D): 够用多久, the value as the person reads it
+ *  (省着 / 平常 / 宽松 / 不限) — never a bare token count with no unit. */
+const budgetLabel = (v: number) => (v === 0 ? t("proactive.budget.none") : v <= 2_000_000 ? t("proactive.budget.sparing") : v <= 4_000_000 ? t("proactive.budget.usual") : t("proactive.budget.generous"));
 const budgetOptions = (v: number) => {
   const all = [...new Set([...PROACTIVE_BUDGET_CHOICES, v])].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
   return all.map((x) => ({ v: x, label: budgetLabel(x) }));
@@ -162,7 +164,8 @@ const down = (c: ConnectionView) => c.state === "unreachable" || c.state === "un
 
 export function status(c: ConnectionView): { line: string; warn: boolean } {
   if (c.state === "unauthorized") return { line: t(c.source === "oo" ? "card.oo_out" : "card.key_bad"), warn: true };
-  if (c.state === "unreachable") return { line: t("card.unreachable"), warn: true };
+  // D801: the fault said once, here, with what it costs; the head no longer repeats it.
+  if (c.state === "unreachable") return { line: t("card.unreachable.src"), warn: true };
   if (c.source !== "mcp" && c.apps && !c.apps.length) return { line: t("card.empty"), warn: false };
   const l = c.look;
   if (!l?.watching) return { line: t("card.status.asked"), warn: false };
@@ -175,12 +178,29 @@ export function tilesOf(c: ConnectionView): AppWatch[] {
   return (c.apps ?? []).flatMap((a) => (a.accounts.length ? a.accounts.map((acc) => ({ service: a.service, title: a.title, account: acc, watch: true, excluded: false })) : [{ service: a.service, title: a.title, watch: true, excluded: false }]));
 }
 
+/** D828 (#422): X's service name in OpenConnector (`twitter`) or a catalog that says `x`. */
+export const isX = (service: string) => service === "twitter" || service === "x";
+
 export function kindOf(service: string): "mail" | "calendar" | "github" | "chat" | "other" {
   if (service === "gmail" || service === "outlook") return "mail";
   if (service.includes("calendar")) return "calendar";
   if (service === "github") return "github";
   if (/^(discord|slack|telegram|feishu|lark)/.test(service)) return "chat";
   return "other";
+}
+
+/** Batch E: the account is the row's title and the service is its mark, so two Gmail addresses never read Gmail twice. */
+export function accountRowTitle(w: Pick<AppWatch, "account">, title: string): string {
+  return w.account || title;
+}
+
+/** The settings sweep: when two of a source's rows would read the same (one address that is both a
+ *  mail and a calendar, one Slack workspace read as Slack and as Slack bot), each says its app on
+ *  its line, so the two can be told apart without reading the marks. Empty when the title is its own.
+ *  The Mac's `rowApp` (accounts.go). */
+export function rowApp(titles: readonly string[], i: number, app: string): string {
+  const mine = titles[i];
+  return titles.some((x, j) => j !== i && x === mine) && app !== mine ? app : "";
 }
 
 /** A tile's two lines: the app (日历 for any calendar) and, when the app has more than one account here, the account's short form. */
@@ -227,7 +247,8 @@ function flows(c: ConnectionView): string {
   if (!words.length) return t("flow.other");
   return words.length === 1 ? words[0]! : words.slice(0, -1).join(t("acct.sep")) + t("flow.and") + words[words.length - 1];
 }
-const connLine = (c: ConnectionView) => (c.source === "oo" || c.source === "oomol" ? t(`card.conn.${c.source}`, flows(c)) : t(`card.conn.${c.source}`));
+const connLine = (c: ConnectionView) =>
+  c.source === "oo" || c.source === "oomol" ? t(`card.conn.${c.source}`, flows(c)) : c.source === "mcp" && c.readOnly ? t("card.conn.mcp.ro") : t(`card.conn.${c.source}`);
 
 /** The app's mark: simple printed shapes in its own colours (the clay art and official marks are owed). */
 export function AppMark({ service }: { service: string }) {
@@ -305,7 +326,9 @@ function TileDetail({ c, w }: { c: ConnectionView; w: AppWatch }) {
   // D402: an app it stopped looking at by itself says why, first, in words.
   const via = c.source === "oo" ? "oo" : "OOMOL";
   const trouble = w.trouble === "unsupported" ? t(`tile.trouble.unsupported.${k === "chat" ? "chat" : "other"}`) : w.trouble === "reconnect" ? t("tile.trouble.reconnect.note", via) : "";
-  const notes = [trouble, k === "chat" && !w.trouble ? t("tile.mentions") : "", w.trouble ? "" : held, w.trouble ? "" : budget, last].filter(Boolean); // D291: each its own line
+  // D828 (#422): X through OOMOL, oo or the person's own OpenConnector: read scopes only, and their own X account pays per post.
+  const x = isX(w.service) && c.source !== "mcp" ? [t("tile.x.scopes", c.source === "self" ? c.name : via), t("card.cost.x")] : [];
+  const notes = [trouble, k === "chat" && !w.trouble ? t("tile.mentions") : "", ...x, w.trouble ? "" : held, w.trouble ? "" : budget, last].filter(Boolean); // D291: each its own line
   return (
     <GBlock>
       {w.excluded ? (
@@ -471,6 +494,7 @@ export function SourceCard({ c }: { c: ConnectionView }) {
   const key = (w: AppWatch) => `${w.service}:${w.account ?? ""}`;
   const watching = !!c.look?.watching && !c.look.paused;
   const srcWatching = watching;
+  const rowTitles = tiles.map((w) => accountRowTitle(w, tileWords(w, accts.get(w.service))[0]));
   // D289: one raised group: the connection, a row per app and account (whether Ducter reads it, its
   // switch; its detail in place), the add row, then the last line with its quiet actions.
   return (
@@ -482,8 +506,9 @@ export function SourceCard({ c }: { c: ConnectionView }) {
         {c.state === "unreachable" && <Btn kind="secondary" size="sm" label={t("acct.retry")} about={name} onClick={() => (A.send({ t: "connections" }), say(`src:${c.id}`, t("said.retry", name)))} />}
       </GHead>
       <Said k={`src:${c.id}`} in />
-      {tiles.map((w) => {
+      {tiles.map((w, i) => {
         const [title] = tileWords(w, accts.get(w.service));
+        const app = rowApp(rowTitles, i, title);
         const k = kindOf(w.service);
         // D291: whether Ducter reads it is a state word of its own, never joined to the account.
         // D296: and only where the row differs from what the group's first row says (its switch says the rest).
@@ -498,8 +523,9 @@ export function SourceCard({ c }: { c: ConnectionView }) {
           <Fragment key={key(w)}>
             <OpenRow
               tile={brandOf(w.service) ? <BrandTile name={brandOf(w.service)} faded={srcDown} /> : <Tile mark><AppMark service={w.service} /></Tile>}
-              title={title}
-              line={w.account}
+              title={accountRowTitle(w, title)}
+              line={app || (w.account ? "" : undefined)}
+              keep
               state={state ? { text: state, tone: bad ? "bad" : watching ? "done" : undefined } : undefined}
               open={isOpen}
               onClick={() => (k === "calendar" && retireFirst(tiles.filter((x) => kindOf(x.service) === "calendar").map((x) => `${c.id}:${key(x)}`)), setOpen(isOpen ? "" : key(w)))}
@@ -512,7 +538,10 @@ export function SourceCard({ c }: { c: ConnectionView }) {
         );
       })}
       <CalLines c={c} tiles={tiles} />
-      {(c.source === "oo" || c.source === "oomol") && <AddRow label={t(`tile.more.${c.source}`)} help={t("acct.more.line")} onClick={() => window.open(OOMOL_ACCOUNTS, "_blank", "noopener")} />}
+      {/* Settings pass 4: never offered while the source can't be reached: its fix is the head's Try again. */}
+      {(c.source === "oo" || c.source === "oomol") && !down(c) && <AddRow label={t(`tile.more.${c.source}`)} help={t("acct.more.line")} onClick={() => window.open(OOMOL_ACCOUNTS, "_blank", "noopener")} />}
+      {/* D828 (#422): a service that bills per item read says what it costs, once, above the last line. */}
+      {c.cost && <GFoot note={t(`card.cost.${c.cost}`)} />}
       {reads && (
         <GBlock>
           <ReadsList c={c} />
@@ -532,7 +561,7 @@ export function SourceCard({ c }: { c: ConnectionView }) {
 }
 
 /** D289: the sources one group each under 它能看的, then 打电话 with the calls; 发现了就说 is on Notifications only (D432). */
-export function SourceCards({ list, add }: { list: ConnectionView[]; add?: preact.ComponentChildren }) {
+export function SourceCards({ list, add, after }: { list: ConnectionView[]; add?: preact.ComponentChildren; after?: preact.ComponentChildren }) {
   const sources = list.filter((c) => !c.phone);
   return (
     <>
@@ -546,10 +575,173 @@ export function SourceCards({ list, add }: { list: ConnectionView[]; add?: preac
         </section>
       )}
       {!sources.length && add}
+      {after}
       <Said k="acct-stop" />
       <Said k="acct-added" />
       <CallsSection list={list} />
     </>
+  );
+}
+
+// D847 (D835): Settings › Accounts gains 通讯录 / Contacts, 笔记 / Notes and 文件夹 / Folders
+// as source tiles in the same world as the account tiles (D43: where it lives, what it does), built
+// only from shared controls. Each head wears the same clay family as the account and rail tiles: the
+// lead's clay set_contacts and set_folders, and the notebook the partner always carries, for Notes.
+// One text edge per tile: the title, the 会看 / 先问你 labels, every row and the add row start on the
+// same edge, never behind an empty slot. Read-only is said once, in the section's note. The Mac's
+// accounts.go draws the same tiles.
+function LibTile({ kind }: { kind: "contacts" | "notes" | "folders" }) {
+  if (kind === "notes") {
+    return (
+      <Tile>
+        <Notebook size={40} />
+      </Tile>
+    );
+  }
+  return (
+    <Tile>
+      <img src={`app/art/set_${kind}.webp`} width={40} height={40} alt="" draggable={false} />
+    </Tile>
+  );
+}
+
+/** A path with ~ for home, its middle folded away to keep one line; the whole one rides on the row. */
+export function libPath(p: string, home?: string): string {
+  let s = p;
+  if (home && (p === home || p.startsWith(`${home}/`))) s = `~${p.slice(home.length)}`;
+  const r = [...s];
+  if (r.length <= 38) return s;
+  return `${r.slice(0, 14).join("")}…${r.slice(-20).join("")}`;
+}
+
+/** 会看 / Reads and 先问你 / Asks first; a tile that never does the thing says so in its label
+ *  (笔记: 不会改 / Never changes), so the value never repeats or contradicts it. */
+function LibFact(p: { reads: string; asks: string; asksLabel?: string }) {
+  return (
+    <dl class="td-facts lib-facts">
+      <dt>{t("tile.reads.label")}</dt>
+      <dd>{p.reads}</dd>
+      <dt>{p.asksLabel ?? t("tile.asks.label")}</dt>
+      <dd>{p.asks}</dd>
+    </dl>
+  );
+}
+
+/** Contacts: read from the person's Google Contacts connection (or the Mac app's feed); who a
+ *  message goes to. Never writes; a change is a card. */
+function ContactsTile() {
+  const g = A.library?.contacts;
+  if (!g) return null;
+  const used = g.sources.filter((x) => x.state !== "missing");
+  const line = used.length ? A.L.n("library.contacts.count", g.count) : t("library.contacts.none");
+  const refreshed = g.refreshedAt ? t("library.contacts.refreshed", ago(A.L, g.refreshedAt)) : "";
+  return (
+    <Group label={t("library.contacts")}>
+      <GHead tile={<LibTile kind="contacts" />} name={t("library.contacts")} line={line} tone={used.length ? undefined : "ink"} />
+      <LibFact reads={t("library.contacts.reads")} asks={t("library.contacts.asks")} />
+      {g.sources.map((src) => (
+        <GRow key={src.id} title={src.kind === "mac" ? t("library.contacts.mac") : src.title} line={src.kind === "connection" ? t("library.contacts.via") : undefined} />
+      ))}
+      {!g.sources.length && <div class="small sub lib-note">{t("library.contacts.how")}</div>}
+      {used.length > 0 && (
+        <GFoot note={refreshed}>
+          <Btn kind="text" size="sm" label={t("library.contacts.refresh")} about={t("library.contacts")} onClick={() => A.refreshLibrary("contacts")} />
+        </GFoot>
+      )}
+    </Group>
+  );
+}
+
+/** One roots tile (notes or folders): the allowed folders as rows, an inline path to allow another. */
+function RootsTile({ kind }: { kind: "notes" | "folders" }) {
+  const g = kind === "notes" ? A.library?.notes : A.library?.folders;
+  const home = A.library?.home;
+  const [adding, setAdding] = useState(false);
+  const [path, setPath] = useState("");
+  const [removing, setRemoving] = useState("");
+  if (!g) return null;
+  const label = t(kind === "notes" ? "library.notes" : "library.folders");
+  const add = () => {
+    const p = path.trim();
+    if (!p) return;
+    A.setLibraryRoot(kind, "add", p);
+    setPath("");
+    setAdding(false);
+  };
+  const head = g.sources.length ? A.L.n(kind === "notes" ? "library.notes.count" : "library.folders.count", g.count) : t("library.roots.none");
+  const onRemove = g.sources.find((x) => x.id === removing);
+  return (
+    <Group label={label}>
+      <GHead tile={<LibTile kind={kind} />} name={label} line={head} />
+      <LibFact reads={t(`library.${kind}.reads`)} asks={t(`library.${kind}.asks`)} asksLabel={kind === "notes" ? t("library.notes.never.label") : undefined} />
+      {g.sources.map((src) => (
+          <GRow
+            key={src.id}
+            title={src.title}
+            line={src.kind === "folder" ? (src.state === "missing" ? t("library.missing") : libPath(src.path ?? "", home)) : undefined}
+            lineTitle={src.kind === "folder" ? src.path : undefined}
+            lineCls={src.kind === "folder" ? "lib-path" : undefined}
+            tone={src.state === "missing" ? "bad" : undefined}
+          >
+            <DangerButton quiet label={t("library.remove")} about={src.title} onClick={() => setRemoving(src.id)} />
+          </GRow>
+        ))}
+        {adding ? (
+          <div class="lib-add">
+            <Field
+              value={path}
+              label={t("library.add.path")}
+              placeholder={kind === "notes" ? "~/Notes" : "~/Documents"}
+              autoFocus
+              onInput={setPath}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") add();
+                if (e.key === "Escape") (setAdding(false), setPath(""));
+              }}
+            />
+            <span class="lib-add-btns">
+              <Btn kind="secondary" size="sm" label={t("library.add")} onClick={add} disabled={!path.trim()} />
+              <Btn kind="text" size="sm" label={t("library.cancel")} onClick={() => (setAdding(false), setPath(""))} />
+            </span>
+          </div>
+        ) : (
+          <AddRow label={t(kind === "notes" ? "library.notes.add" : "library.folders.add")} help={t(`library.${kind}.add.help`)} onClick={() => setAdding(true)} />
+        )}
+      {onRemove ? (
+        <GConfirm
+          ask={t("library.remove.ask", onRemove.title)}
+          keep={t("library.cancel")}
+          go={t("library.remove")}
+          about={onRemove.title}
+          onKeep={() => setRemoving("")}
+          onGo={() => {
+            const p = onRemove.path ?? onRemove.id;
+            setRemoving("");
+            A.setLibraryRoot(kind, "remove", p);
+          }}
+        />
+      ) : (
+        <GFoot note={t(kind === "notes" ? "library.notes.foot" : "library.folders.foot")} />
+      )}
+    </Group>
+  );
+}
+
+/** The three source tiles, one group each, under Settings › Accounts (D847). */
+export function LibraryTiles() {
+  const lib = A.library;
+  useEffect(() => {
+    if (!lib) A.askLibrary();
+  }, []);
+  if (!lib) return null;
+  return (
+    <section class="set src-cards lib-cards">
+      <h3>{t("library.sec")}</h3>
+      <div class="small sub">{t("library.lede")}</div>
+      <ContactsTile />
+      <RootsTile kind="notes" />
+      <RootsTile kind="folders" />
+    </section>
   );
 }
 

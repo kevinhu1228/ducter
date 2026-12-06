@@ -77,7 +77,17 @@ its own element (D291: never joined with " · "):
 6. **Undo, only where one truly exists**: a folder task's changes while their copy is kept
    (**改回去 / Undo**, D142, until **{date} 前可以改回去 / Can be undone until {date}**). Nothing
    else offers Undo: a sent message, a payment, a call or a merge cannot be taken back, and the
-   page does not pretend.
+   page does not pretend. D774 (#353): a connection write done without asking shows its go
+   (**你说过不用问：「…」**, or **你点过「…」 / You tapped “…”** for a tap) and **撤销 / Undo** only when
+   an inverse exists (the service names it, or the person did when allowing; `write_undo` runs it
+   once, then **撤回了 / Undone**); with none it says **这里撤不回 / Can't be undone here**.
+7. **A send in the person's own words** (D832, research/271 §4.1; built: the go, the whole text,
+   撤回了 / Undone when taken back in its window; the correction below is D834's, built): its
+   go is **按你的原话发的：「…」 / Sent in your words: "…"** (their quote), and the item carries the
+   exact text that went out, whole, not clipped to 140 characters, so they can see what the partner
+   made of their words and correct it. A send offers **补一封更正 / Send a correction** (and
+   **改那条 / Edit that message** where the service can edit a sent message), drafted by Ducter and
+   behind Go.
 
 ### The words per kind
 
@@ -102,12 +112,15 @@ its own element (D291: never joined with " · "):
 | changed · setting | 在{via}里改了设置 | Changed a setting in {via} |
 | changed · install | 在{via}里装了东西 | Installed something in {via} |
 | changed · write | 在{via}里改了东西 | Changed something in {via} |
+| changed · auto (D850) | the act itself, e.g. 把 {person} 的报销 {claim} 记为同意 | Marked {person}'s claim {claim} agreed |
 | deleted · calendar | 取消了日程 | Cancelled an event |
 | deleted · item | 在{via}里删了东西 | Deleted something in {via} |
 | read · account | 看了 {via} | Looked at {via} |
 
 A read's facts are its count (**{n} 次 / {n} times**) and who asked; never what it read.
-The amount of a payment is its own element next to the line.
+An Auto's act for a teammate (D850) has its own facts, each its own element: **Auto「{auto}」 / Auto “{auto}”**, the rule **按「{doc}」第 {v} 版 / By “{doc}” version {v}** (or the person's Go), and for an act whose last step is a person's, **付款还是你来 / Paying stays with you** and **付款前都能撤回 / Can be withdrawn until it's paid**; never "can't be undone here", since a mark is a record.
+While its record is `decided`, the card offers **撤回同意 / Withdraw agreement** (the shared text button, D850 addendum). The tap is the person's own act, so nothing asks again: the mark is withdrawn in the system where it was recorded, a `withdrawn` record cites the act, the colleague hears one line on the same Bridge thread (**{owner} 撤回了对 {about} 的同意。**), and the card fades by colour (D374) with **已撤回 {time} / Withdrawn {time}**. A second tap does nothing. Once a person writes back that it was paid, there is no withdrawal here: **已经付了款，要退回得找银行 / Paid already; to undo it, go to the bank**.
+The amount is its own element in one place on every card: the trailing slot level with the title (on the web the card's second column, its ways on under it; on the Mac before the time).
 
 ## The place
 
@@ -134,8 +147,8 @@ last seven days come first; **更早的 / Earlier** adds seven more.
 
 **The empty day.** Today with nothing sent, paid or called: the clay character with its notebook
 (`idle`), **今天没有替你发出、付过或打过什么。/ Nothing sent, paid or called for you today.**, and
-under it what did happen, as facts: **看了 {n} 个账户 / Looked at {n} accounts**, **改了 {n} 处 /
-{n} changes**, or **其他也没有 / Nothing else either**. A filter or words with no match: **没有找到 /
+under it what did happen, as facts: **看了 {n} 个账户 / Looked at {n} accounts**, **下面有 {n} 处改动 /
+{n} things changed, below** (the cards follow; the day's header then says no counts of its own), or **其他也没有 / Nothing else either**. A filter or words with no match: **没有找到 /
 Nothing found** and **全部 / All** to clear.
 
 Esc clears the field, then goes back to where it came from.

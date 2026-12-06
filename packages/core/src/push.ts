@@ -19,6 +19,7 @@ import { isOtherChannel, partnerOfStream } from "@ducter/protocol/src/partners.t
 import { redactDeep } from "@ducter/protocol/src/redact.ts";
 import { realClock, type Clock } from "./clock.ts";
 import { APNS_PREFIX, type ApnsSender } from "./apns.ts";
+import { conversationOf, createReadPositions } from "./read-positions.ts";
 
 // ---------- base64url ----------
 
@@ -325,7 +326,7 @@ export interface PushMessage {
   title: string;
   body: string;
   tag: string; // one notification per item; a newer push about it replaces the old one
-  url: string; // relative to the app's base: app#d=<id> or app#task=<id>
+  url: string; // relative to the app's base: app#d=<id> or app#task=<id>, each maybe after p=<partner>/ (D497)
   decisionId?: string;
   actions?: { action: "go" | "hold"; title: string }[];
   /** D165 (Apple's interruption levels, research/46): passive = no sound; time-sensitive may come through. */
@@ -402,10 +403,11 @@ function goTitle(d: Bodies["decision"], c: (typeof COPY)["zh"]): string {
   return d.goLabel ? fill(c.goWith, { label: d.goLabel }) : c.go;
 }
 
-export function doneMessage(t: { taskId: string; title: string; summary?: string; failed?: boolean }, o: { persona: string; locale: LangTag; who?: string }): PushMessage {
+export function doneMessage(t: { taskId: string; title: string; summary?: string; failed?: boolean }, o: { persona: string; locale: LangTag; who?: string; /** D497: another partner's own task: its tap shows that partner behind the task. */ pid?: string }): PushMessage {
   const c = copy(o.locale);
   const line = (t.summary ?? "").split("\n")[0]!.trim().slice(0, 140) || t.title;
-  return { title: partnerTitle(t.title, o.who, o.locale) || o.who || o.persona, body: t.failed ? c.failed(line) : c.done(line), tag: `t:${t.taskId}`, url: `app#task=${encodeURIComponent(t.taskId)}` };
+  const at = `app#${o.pid && o.who ? `p=${encodeURIComponent(o.pid)}/` : ""}task=${encodeURIComponent(t.taskId)}`;
+  return { title: partnerTitle(t.title, o.who, o.locale) || o.who || o.persona, body: t.failed ? c.failed(line) : c.done(line), tag: `t:${t.taskId}`, url: at };
 }
 
 export function coalescedMessage(n: number, o: { persona: string; locale: LangTag; morning?: boolean }): PushMessage {
@@ -491,8 +493,10 @@ interface Item {
   done?: { taskId: string; title: string; summary?: string; failed?: boolean };
   /** D309: whose it is, said only on a home with more than one partner. */
   who?: string;
-  /** D497: a question in another partner's conversation: its tap shows that conversation first. */
+  /** D497: a question in, or a task of, another partner's conversation: its tap shows that partner first. */
   pid?: string;
+  /** #407: the conversation stream it is seen in (that conversation's own read_receipt decides). */
+  conv: string;
 }
 
 /** D497: the partner whose own conversation a question is in, when it is another than the default's. */
@@ -532,6 +536,8 @@ export function createPusher(opts: {
   decisionOf?: (id: string) => Bodies["decision"] | undefined;
   /** D276: a chat app already carried this item (d:<decisionId>): it is not pushed too. */
   claimed?: (key: string) => boolean;
+  /** #407: the conversation an event that is in none (a task's) is seen in: its owner partner's. */
+  conversationOf?: (e: LogEvent) => string | undefined;
 }): Pusher {
   const clock = opts.clock ?? realClock;
   const hold = opts.holdMs ?? PUSH_HOLD_MS;
@@ -541,7 +547,9 @@ export function createPusher(opts: {
   // D382: the questions asked, so one back from Ask me later can be pushed again.
   const asked = new Map<string, Bodies["decision"]>();
   const pushed = new Set<string>(); // one push per item, ever
-  let maxRead = 0;
+  // #407: how far the person has read, per conversation stream. Seqs are global, so one position for
+  // every conversation let reading partner A mark partner B's unseen question seen.
+  const reads = createReadPositions();
   let lastVia: string | undefined; // D277: where the person's last words came from (absent: an app)
   let lastPushAt = -Infinity;
   let heldByQuiet = false;
@@ -550,7 +558,9 @@ export function createPusher(opts: {
   // flight waits for it, so an item is never delivered twice.
   let running: Promise<void> = Promise.resolve();
 
-  const seen = (it: Item) => maxRead >= it.seq;
+  const seen = (it: Item) => reads.seen(it.conv, it.seq);
+  /** #407: the conversation an event is seen in: its own stream when it is one, else its owner's (the default's when unknown). */
+  const convOf = (e: LogEvent): string => conversationOf(e.stream, opts.conversationOf?.(e));
 
   const schedule = (ms: number) => {
     if (timer) clock.clearTimeout(timer);
@@ -588,7 +598,7 @@ export function createPusher(opts: {
         else if (list[0]!.kind === "decision") {
           const d = list[0]!.decision!;
           msg = decisionMessage(d, { persona, task: d.taskId ? opts.taskTitle(d.taskId) : undefined, locale: s.locale, platform: s.platform, now: clock.now(), ...(list[0]!.who ? { who: list[0]!.who } : {}), ...(list[0]!.pid ? { pid: list[0]!.pid } : {}) });
-        } else msg = doneMessage(list[0]!.done!, { persona, locale: s.locale, ...(list[0]!.who ? { who: list[0]!.who } : {}) });
+        } else msg = doneMessage(list[0]!.done!, { persona, locale: s.locale, ...(list[0]!.who ? { who: list[0]!.who } : {}), ...(list[0]!.pid ? { pid: list[0]!.pid } : {}) });
         return sendPush(s, msg, v, opts.fetcher, "high", opts.apns);
       }),
     );
@@ -644,13 +654,13 @@ export function createPusher(opts: {
           if (!enabled || pushed.has(key)) return;
           const who = opts.partnerOf?.(e);
           const pid = otherPartner(e);
-          const it: Item = { key, seq: e.seq, at: clock.now(), kind: "decision", decision: d, ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) };
+          const it: Item = { key, seq: e.seq, conv: convOf(e), at: clock.now(), kind: "decision", decision: d, ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) };
           running = running.then(() => deliver([it], false, true)).catch((err) => console.warn(`[push] call question: ${(err as Error).message}`));
           return;
         }
         const who = opts.partnerOf?.(e);
         const pid = otherPartner(e);
-        add({ key: `d:${d.decisionId}`, seq: e.seq, kind: "decision", decision: d, ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) });
+        add({ key: `d:${d.decisionId}`, seq: e.seq, conv: convOf(e), kind: "decision", decision: d, ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) });
         return;
       }
       case "user_msg":
@@ -682,11 +692,11 @@ export function createPusher(opts: {
         if (!d || d.findId) return;
         const who = opts.partnerOf?.(e);
         const pid = otherPartner(e);
-        add({ key: `d:${b.decisionId}:${e.seq}`, seq: e.seq, kind: "decision", decision: untimed(d), ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) });
+        add({ key: `d:${b.decisionId}:${e.seq}`, seq: e.seq, conv: convOf(e), kind: "decision", decision: untimed(d), ...(who ? { who } : {}), ...(who && pid ? { pid } : {}) });
         return;
       }
       case "read_receipt":
-        maxRead = Math.max(maxRead, (e.body as Bodies["read_receipt"]).upToSeq);
+        reads.note(e);
         for (const [k, it] of items) if (seen(it)) items.delete(k);
         return;
       case "task_state": {
@@ -705,10 +715,16 @@ export function createPusher(opts: {
         const before = opts.log.read({ stream: e.stream, kinds: ["task_state"], beforeSeq: e.seq, limit: 1 }).at(-1);
         if (before && (before.body as Bodies["task_state"]).attention === s.attention) return;
         const who = opts.partnerOf?.(e);
+        // D497: a task's owner is the partner whose conversation it is seen in; another than the
+        // default's names it in the link, so the tap shows that partner, not the one last shown.
+        const conv = convOf(e);
+        const pid = isOtherChannel(conv) ? partnerOfStream(conv) : undefined;
         add({
           ...(who ? { who } : {}),
+          ...(who && pid ? { pid } : {}),
           key: `t:${s.taskId}`,
           seq: e.seq,
+          conv,
           kind: "done",
           done: { taskId: s.taskId, title: opts.taskTitle(s.taskId) ?? s.taskId, summary: opts.lastSummary?.(s.taskId), failed: s.attention === "failed" },
         });

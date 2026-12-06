@@ -24,7 +24,7 @@ import (
 // web's is apps/web/src/memory.tsx; the rules are mem-view.ts / memory.go.
 
 func (a *App) memoryPanel(c *ui.Context) {
-	a.panelHead(c, TabMemory, a.L.T("settings.lede.memory", a.personaName()))
+	a.panelHead(c, TabMemory, a.L.T("settings.lede.memory"))
 	if a.loadingLine(c) {
 		return
 	}
@@ -36,7 +36,9 @@ func (a *App) memoryPanel(c *ui.Context) {
 	case "on":
 		// D563, D664: while a step of the setup isn't done (Mem signed out, out of reach, too old),
 		// the setup comes first, its fix under the line that says it; never a page below.
-		first := !a.memSetupNow(false).Done
+		// D773: so does a plugin update the head names as a need: its row leads the group, right
+		// under the sentence that says it, never at the page's foot.
+		first := !a.memSetupNow(false).Done || a.memPluginPending()
 		if first {
 			a.memLink(c, b)
 		}
@@ -79,11 +81,12 @@ func (a *App) notebookTile(c *ui.Context) func() {
 // memHead is the first group: the partner remembers you, what's new this
 // week, the switch; its note says what the switch does.
 func (a *App) memHead(c *ui.Context, st *protocol.Settings) {
-	name := a.personaName()
 	a.group(c, "mem-head", "", "", func() {
-		title, line, tone := a.L.T("mem.hero.on", name), a.L.T("mem.week.none"), sideMuted
+		// Batch D: the card is 记得你 / I remember you (the head speaks as 我, never its own
+		// name), and the week is said only when there is something this week.
+		title, line, tone := a.L.T("mem.hero.on"), "", sideMuted
 		if !st.Memory {
-			title, line = a.L.T("mem.hero.off", name), a.L.T("mem.off.line")
+			title, line = a.L.T("mem.hero.off"), a.L.T("mem.off.line")
 		} else if m := a.S.Mem; m != nil {
 			if n := memWeek(m.Noted, a.Now()); n > 0 {
 				line, tone = a.L.T("mem.week.count", strconv.Itoa(n)), sideDone
@@ -372,7 +375,7 @@ func (a *App) memRow(c *ui.Context, m protocol.MemItem, bare bool) {
 	if s := a.agoLong(m.At); s != "" {
 		age = func() { uiText(c, s).FontSize(t.SM).FontWeight(600).TextColor(t.InkMuted).SingleLine() }
 	}
-	if a.openRowOn(c, "memi:"+m.ID, tile, bare, autospace(m.Title), line, fact, t.InkMuted, open, age) {
+	if a.openRowOn(c, "memi:"+m.ID, tile, bare, autospace(m.Title), line, fact, t.InkMuted, open, true, age) {
 		if open {
 			ps.open = ""
 		} else {
@@ -401,7 +404,7 @@ func (a *App) memRow(c *ui.Context, m protocol.MemItem, bare bool) {
 					why = "refused"
 				}
 				a.textBlock(c, "memi-failed:"+m.ID, func() {
-					uiText(c, a.L.T("mem.done.failed."+ps.failedOp, a.L.T("mem.done.why."+why))).FontSize(t.SM).TextColor(t.Failed.Ink).LineHeight(a.leading(1.5))
+					uiText(c, memFailLine(a, ps.failedOp, why)).FontSize(t.SM).TextColor(t.Failed.Ink).LineHeight(a.leading(1.5))
 				})
 			}
 			a.footRow(c, "memi-acts:"+m.ID, a.L.T("mem.item.wrong"), func() {
@@ -432,26 +435,18 @@ func (a *App) memSearch(c *ui.Context) {
 			a.memFind(q)
 		}
 	}
-	ui.Row(c.Key("mem-find")).Gap(t.S2).Padding(0, t.S2, 0, t.S3).MinHeight(44).AlignItems(ui.Center).
+	// The find fields' lens (D663), its ink t.S2 from the words' and on their middle line
+	// (leadMark, glyphInput), where its 16 box at t.S3 put it.
+	ui.Row(c.Key("mem-find")).Gap(t.S2).Padding(0, t.S2, 0, t.S3+lensInset(16)).MinHeight(44).AlignItems(ui.Center).
 		Radius(t.RadiusMD).Background(t.Surface).Border(1, t.LineSoft).Shadow(0, 2, 0, 0, t.Line).Children(func() {
-		a.glyph(c, 16, drawMagnifier(t.InkMuted))
-		ui.TextInput(c.Key("mem-find-in"), &ps.query).Placeholder(a.L.T("mem.find.placeholder")).Label(a.L.T("mem.find.label")).
-			Background(ui.Transparent).Border(0, ui.Transparent).Padding(t.S2, 0).FontSize(t.MD).Grow(1).MinWidth(0).OnSubmit(func() { a.memFind(ps.query) })
+		leadMark(c, 16, lensInset(16), drawLens(t.InkMuted))
+		glyphInput(c.Key("mem-find-in"), &ps.query, a.L.T("mem.find.placeholder"), t.MD).Label(a.L.T("mem.find.label")).
+			OnSubmit(func() { a.memFind(ps.query) })
 		if ps.query != "" && a.quietButton(c, "mem-find-clear", a.L.T("mem.find.clear"), "", false, 0) {
 			ps.query, ps.last = "", ""
 			a.memFind("")
 		}
 	})
-}
-
-// drawMagnifier is a drawn magnifier (never a font's glyph).
-func drawMagnifier(col ui.Color) func(p *ui.Painter, r ui.Rect) {
-	return func(p *ui.Painter, r ui.Rect) {
-		s := r.W / 16
-		cx, cy := r.X+7*s, r.Y+7*s
-		p.Stroke(ui.Rect{X: cx - 4.6*s, Y: cy - 4.6*s, W: 9.2 * s, H: 9.2 * s}, col, 4.6*s, 1.8*s)
-		p.Line(r.X+10.6*s, r.Y+10.6*s, r.X+13.8*s, r.Y+13.8*s, 1.8*s, col)
-	}
 }
 
 // memAbout is what it knows about the person (D321), by Mem's own kinds,
@@ -478,7 +473,7 @@ func (a *App) memAbout(c *ui.Context) {
 		// to the conversation's composer (never sent for the person).
 		if len(aboutGroups(items)) > 0 && a.S.MemQuery == "" {
 			ui.Row(c.Key("mem-ask")).Padding(0, t.S4+t.S2).Children(func() {
-				if a.quietButton(c, "mem-ask", a.L.T("mem.about.ask", a.personaName()), "", false, 1) {
+				if a.quietButton(c, "mem-ask", a.L.T("mem.about.ask"), "", false, 1) {
 					a.askAboutMe()
 				}
 			})
@@ -521,6 +516,11 @@ func (a *App) memAbout(c *ui.Context) {
 			})
 			return
 		}
+		// Batch D: a connected Mem already says it in the pane's head (say.memory.empty); the
+		// empty card is for a Mem that isn't connected, so one page no longer says "nothing" thrice.
+		if m != nil && m.State == "connected" {
+			return
+		}
 		a.group(c, "mem-none", "", "", func() {
 			// D675's leftovers: an empty page is not an ask: the partner's calm figure, never the noted line's pebble.
 			a.tileRow(c, "mem-none", func() { a.avatar(c, theme.Idle, 40) }, a.L.T("mem.about.empty"), a.L.T("mem.hero.empty.body"), nil)
@@ -557,7 +557,7 @@ func (a *App) memTools(c *ui.Context) {
 			}
 			a.tileRow(c, "tool:"+x.From, a.toolTile(c, x.From), x.From, a.L.T(key, strconv.Itoa(x.Count)), nil)
 		}
-		a.footRow(c, "mem-tools", a.L.T("mem.tools.note", a.personaName()), nil)
+		a.footRow(c, "mem-tools", a.L.T("mem.tools.note"), nil)
 	})
 }
 
@@ -678,7 +678,16 @@ func (a *App) openMemAt(b *protocol.BridgeView) {
 // them), how much it holds, the one update worth a tap, and the raw facts behind 详情.
 func (a *App) memLink(c *ui.Context, b *protocol.BridgeView) {
 	m := a.S.Mem
+	lead := a.memPluginPending()
 	a.memSetup(c, "mem-app", false, nil, func(stepsShown bool) {
+		if lead {
+			a.memPluginRows(c) // D773: the update the head names, first in the group
+		}
+		// mem-pane: Mem's own update sits with the other things to do, before the facts (it sat under
+		// eight rows). D664: an update Mem needs before it works is the setup's first step, not a row here.
+		if u := memUpdateRowOf(b); u != nil {
+			a.memUpdateRow(c, u, b)
+		}
 		a.memPluginOffer(c)
 		if w := a.memWhere(b); w != "" && !stepsShown {
 			a.tileRow(c, "mem-where", nil, a.L.T("mem.app.kept.title"), w, nil)
@@ -700,24 +709,26 @@ func (a *App) memLink(c *ui.Context, b *protocol.BridgeView) {
 		})
 		// D566, D582: after how much Mem holds, as on the web.
 		a.memFilesRow(c)
+		// D803: where those files go, once a file is in play (memplace.go).
+		a.memFilesPlaceRow(c)
+		// D822: the conversation's summaries in Mem, opt-in (memtalk.go).
+		a.memTalkRow(c)
 		// D459: one story with 和你的其他 agent 通信: the same Mem is how the person's other
 		// agents reach the partner, said here once with the way over.
 		for _, tab := range a.visibleTabs() {
 			if tab == TabPeers {
-				a.tileRow(c, "mem-peers", nil, a.L.T("mem.peers.row", a.personaName()), "", func() {
+				a.tileRow(c, "mem-peers", nil, a.L.T("mem.peers.row"), "", func() {
 					if a.quietLink(c, "mem-peers", a.L.T("mem.peers.go"), a.L.T("mem.peers.go")) {
 						a.openTab(TabPeers)
 					}
 				})
 			}
 		}
-		// D664: an update Mem needs before it works is the setup's first step, not a row here.
-		if u := memUpdateRowOf(b); u != nil {
-			a.memUpdateRow(c, u, b)
-		}
 		// D466: an agent's Nowledge Mem with a newer version out, or in more
 		// than once: one row each, asked in place (memplugin.go).
-		a.memPluginRows(c)
+		if !lead {
+			a.memPluginRows(c)
+		}
 		if a.memDetails {
 			a.textBlock(c, "mem-details", func() { a.memFacts(c, b) })
 		}
@@ -727,12 +738,13 @@ func (a *App) memLink(c *ui.Context, b *protocol.BridgeView) {
 			note = a.L.T("mem.app.version", b.Version)
 		}
 		a.footRow(c, "mem-app", note, func() {
-			if a.quietButton(c, "mem-details", a.L.T("mem.details"), "Nowledge Mem", a.memDetails, 0) {
+			if a.quietButton(c, "mem-details", a.L.T("mem.details"), "Nowledge Mem", true, map[bool]int{false: 1, true: 2}[a.memDetails]) {
 				a.memDetails = !a.memDetails
 			}
 		})
 	})
 	a.saidLine(c, "memfiles")
+	a.saidLine(c, "memtalk")
 }
 
 // memFilesRow is 做好的文件也存进 Nowledge Mem / Also keep files I make in
@@ -764,6 +776,17 @@ func (a *App) memFilesRow(c *ui.Context) {
 			a.say("memfiles", a.L.T("said.memfiles.off"))
 		}
 	}
+}
+
+// memPluginPending (D773) is whether Memory's head names an agent plugin's update as a need:
+// then its row leads the Nowledge Mem group and the group leads the page.
+func (a *App) memPluginPending() bool {
+	for _, n := range a.needsOf(TabMemory) {
+		if n.row {
+			return true
+		}
+	}
+	return false
 }
 
 // memPluginOffer is D554's offer under the setup: agents on the home without Mem's plugin, with
@@ -906,7 +929,8 @@ func (a *App) memUpdateRow(c *ui.Context, u *memUpd, b *protocol.BridgeView) {
 			line = a.L.T("mem.update.newer.body.any")
 		}
 		if u.Kind == "newer" {
-			control = tap(retry(a.L.T("bridge.mem.update.go")), btnPrimary)
+			// mem-pane: a newer version is a choice, not a fix: secondary, as an agent plugin's 更新 beside it.
+			control = tap(retry(a.L.T("bridge.mem.update.go")), btnSecondary)
 		}
 	}
 	if u.Detail != "" {
@@ -950,4 +974,14 @@ func (a *App) askAboutMe() {
 	a.Route = RouteConversation
 	a.draft = a.L.T("mem.about.ask.words")
 	a.focusComposer = true
+}
+
+// memFailLine is the failed line under a memory's 改 / 忘掉 (D652): which change and why. A
+// correction's leftover copy (D764, #354) is said on its own, since the memory itself may
+// already read the new words.
+func memFailLine(a *App, op, why string) string {
+	if why == "copy_left" {
+		return a.L.T("mem.done.why.copy_left")
+	}
+	return a.L.T("mem.done.failed."+op, a.L.T("mem.done.why."+why))
 }

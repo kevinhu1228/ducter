@@ -12,11 +12,10 @@ import { BrandTile } from "./brand.tsx";
 import { Btn, Field, LinkBtn, SelectRow, SetupStep } from "./controls.tsx";
 import { ago, spoken } from "./format.ts";
 import { CopyLine } from "./lend.tsx";
-import { memSetup, spaceFactWords, type MemSetupView, type SetupStep as Step } from "./mem-setup-view.ts";
+import { MEM_SITE, memGetLink, memSetup, spaceFactWords, type MemSetupView, type SetupStep as Step } from "./mem-setup-view.ts";
 import { GHead, Group } from "./set-grid.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
-const MEM_SITE = "https://mem.nowledge.co";
 const word = (w: { key: string; args: string[] }) => t(w.key, ...w.args);
 
 /** D404: the home's own words for a failed connect (bridge-link.ts), said in the person's language, never raw. */
@@ -41,7 +40,11 @@ function More({ label, text }: { label: string; text: string }) {
   );
 }
 
-/** The sign-in in place: the one-time link pasted, then 登录. */
+/**
+ * The sign-in in place: the way to Mem's own page for where Mem is (D816), then the one-time
+ * link pasted and 登录. The web and the phone never read the clipboard; the Mac also offers a link
+ * just copied when its window comes back (memclip.go).
+ */
 function SignIn({ s, b }: { s: Step; b: BridgeView | undefined }) {
   const [link, setLink] = useState("");
   const home = b?.home || A.homeName || "";
@@ -50,16 +53,18 @@ function SignIn({ s, b }: { s: Step; b: BridgeView | undefined }) {
     A.signInBridgeMem(link.trim());
     setLink("");
   };
+  const get = memGetLink(b);
   return (
     <>
       {s.why && <small class="setup-why">{word(s.why)}</small>}
+      {"url" in get ? <LinkBtn kind="secondary" size="sm" href={get.url} label={t("bridge.mem.signin.get")} /> : <Btn kind="secondary" size="sm" label={t("bridge.mem.signin.get")} about={home} onClick={() => A.openBridgeMem()} />}
       <span class="setup-field">
         <Field value={link} label={t("bridge.mem.signin.link")} placeholder={t("bridge.mem.signin.ph")} onInput={setLink} onKeyDown={(e) => e.key === "Enter" && !e.isComposing && (e.preventDefault(), go())} />
         <Btn kind="primary" size="sm" disabled={!link.trim()} label={t(s.label ?? "bridge.mem.signin.go")} about={home} onClick={go} />
       </span>
       {s.account && (
         <>
-          <small>{t("mem.step.account", home)}</small>
+          <small>{t("mem.step.account.none")}</small>
           <LinkBtn kind="text" size="sm" href={MEM_SITE} label={t("mem.step.account.go")} />
         </>
       )}
@@ -68,7 +73,7 @@ function SignIn({ s, b }: { s: Step; b: BridgeView | undefined }) {
 }
 
 /** The next step's one action. */
-function Act({ s, b, onLook }: { s: Step; b: BridgeView | undefined; onLook: () => void }) {
+function Act({ s, b, onLook, onPicked }: { s: Step; b: BridgeView | undefined; onLook: () => void; onPicked?: () => void }) {
   const home = b?.home || A.homeName || "Nowledge Mem";
   const label = s.label ? t(s.label) : "";
   // D705 (issue 284): the place tapped, checked at once; the home's frame then moves the
@@ -94,7 +99,7 @@ function Act({ s, b, onLook }: { s: Step; b: BridgeView | undefined; onLook: () 
           {choices.map((c) => {
             const fact = spaceFactWords(c.fact, t, (iso) => ago(A.L, iso));
             return (
-              <SelectRow key={c.id} label={spoken(A.L, c.label, fact)} on={picked === c.id} quiet onClick={() => (setPicked(c.id), A.pickBridgeSpace(c.id))}>
+              <SelectRow key={c.id} label={spoken(A.L, c.label, fact)} on={(picked ?? s.current) === c.id} quiet onClick={() => (setPicked(c.id), A.pickBridgeSpace(c.id), onPicked?.())}>
                 <b>{c.label}</b>
                 {fact && <small>{fact}</small>}
               </SelectRow>
@@ -116,6 +121,9 @@ export function MemSetupSteps({ v }: { v: MemSetupView }) {
   const b = A.bridge;
   // D404: a look again that meets the same missing tool says so, instead of the same words coming back.
   const [tried, setTried] = useState<string>("");
+  // D755 (D705 (4)): the place step says one line; 换个地方 reveals the other places, and only
+  // then are they drawn. The list is never on the step at rest.
+  const [changing, setChanging] = useState<string>("");
   const key = (s: Step) => `${s.id}:${s.look}:${s.line?.key ?? ""}`;
   return (
     <ol class="setup-steps">
@@ -126,6 +134,12 @@ export function MemSetupSteps({ v }: { v: MemSetupView }) {
           {s.look !== "later" && s.look !== "busy" && s.look !== "done" && (
             <span class="setup-acts">
               <Act s={s} b={b} onLook={() => setTried(key(s))} />
+            </span>
+          )}
+          {s.look === "done" && s.change && (
+            <span class="setup-acts">
+              <Btn kind="text" size="sm" chev expanded={changing === s.id} label={t("memsetup.space.change")} onClick={() => setChanging(changing === s.id ? "" : s.id)} />
+              {changing === s.id && <Act s={{ ...s, act: "pick" }} b={b} onLook={() => {}} onPicked={() => setChanging("")} />}
             </span>
           )}
           {s.look === "later" && s.account && <LinkBtn kind="text" size="sm" href={MEM_SITE} label={t("mem.step.account.go")} />}
@@ -161,7 +175,7 @@ export function MemSetup(p: { mailbox?: boolean; intro?: ComponentChildren; afte
   const shown = !v.done || open;
   return (
     <Group class="mem-g mem-setup" label="Nowledge Mem">
-      <GHead tile={<BrandTile name="nowledge_mem" faded={!v.done} />} name="Nowledge Mem" line={word(v.head)} tone={v.tone === "muted" ? undefined : v.tone}>
+      <GHead tile={<BrandTile name="nowledge_mem" faded={!v.done} />} name={t("mem.group")} line={word(v.head)} tone={v.tone === "muted" ? undefined : v.tone}>
         {v.done && <Btn kind="text" size="sm" chev expanded={open} label={t("memsetup.steps")} about="Nowledge Mem" onClick={() => setOpen(!open)} />}
       </GHead>
       {p.intro}

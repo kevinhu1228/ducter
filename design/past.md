@@ -83,7 +83,7 @@ Hover (or the keys on it) lifts the card 2 pt with a deeper drop, and shows its 
 | **标记 / Mark** | The marks popover |
 | **从这一步开新任务 / New task from this step** (D391) | On a step in 停在哪儿 / Where it stopped, or 从某一步开新任务… in the foot: a new task does that step again from what led up to it, its code from the last commit before it, any agent; the original stays (`sessions.md`) |
 
-A task brought in from another app (D651, research/246) offers **打开 / Open** and
+A task brought in from another app (D651, private research, 2026-11-28) offers **打开 / Open** and
 **带着它开新任务 / New task from this** only: never Continue, Continue with another agent, or a
 redo, because Ducter holds a copy and the conversation lives in the other app.
 
@@ -230,12 +230,12 @@ talking (`routine_change`: pause, resume, run now, every, end). `#ongoing` opens
   marked; 改时间 opens its own small sheet at the ⋯ (a time field has no place in a menu); 打开,
   标记, then 结束 in the failed ink.
 
-## 从别的 app 带进来的 / Brought in from another app (D651, research/246)
+## 从别的 app 带进来的 / Brought in from another app (D651, private research, 2026-11-28)
 
 Leaving an agent app shouldn't mean leaving its months of conversations. A reader prints
 `ducter-import/1` (JSON lines: a source, threads, messages, what was skipped, an end) and
 `reader | ducter import -` copies them in as read-only past tasks. The format, its limits and how
-to write a reader are in `docs/import.md`; the evidence and the mapping are in `research/246`.
+to write a reader are in `docs/import.md`; the evidence and the mapping are in `(private research, 2026-11-28)`.
 
 - **Checked once.** The validator in `packages/core/src/imports/format.ts` is the only reader of
   the format: types, order, 256 KB a message, 200 characters a title, 20,000 messages a thread a
@@ -339,10 +339,11 @@ same conversation in Ducter.** Where they live and what their records say: `rese
   what the session said, D282's condensed start; also the fallback when the agent refuses the
   resume), and **不再显示 {agent} 的 / Don't show {agent} here** (for good, on the home; the
   section's last line **不显示的：{agents} / Not shown: {agents}** with **再显示 / Show again**).
-- **Still open where the person runs it** (D376): never carried on. Claude Code keeps one file per
-  running process (`sessions/<pid>.json`, with the session's id): a live one says **它还在 {agent}
-  里开着。先在那边退出（/exit），再在这里接着做。 / It's still open in {agent}. Close it there first
-  (/exit), then carry it on here.** A session written in the last two minutes (Codex and pi keep no
+- **Still open where the person runs it** (D376): never carried on while open. Claude Code keeps one file per
+  running process (`sessions/<pid>.json`, with the session's id): a live one is never a dead end
+  (D809, `hand-to-ducter.md`): the card says **还在 {agent} 里开着 / Still open in {agent}** and its button
+  becomes **等你在那边退出就接上 / Pick it up when you close it there**; once tapped, **等你退出就接上 /
+  Picked up when you close it**, Tasks shows the wait, and it is carried on when it closes there. A session written in the last two minutes (Codex and pi keep no
   such file) says once **{agent} 刚刚还在写它。那边关掉了的话，再试一次。 / {agent} wrote to it a
   moment ago. If it's closed there, try again.**, and goes when asked again within 10 minutes.
 - **From the conversation** (D376): "接着我终端里那个 Claude 在做的" finds it with the same reader
@@ -364,5 +365,8 @@ same conversation in Ducter.** Where they live and what their records say: `rese
   the partner's whole answer is **你最近在 {computer} 上用过 {agents}，那台电脑上的记录我还没读过。在
   「你的设备」里打开 {computer}，点「读它们留下的记录」，我就去找。** The first-look line names the
   computers whose records it read, once per computer.
+- **Handed over from inside** (D809, `hand-to-ducter.md`): a conversation that ran `ducter take` is
+  carried on by itself when it closes, with its own hand-over note as the task's brief and first
+  checkpoint; one too large to resume (200 MB) is carried on from its own compaction summary.
 - **Not here yet:** a computer for tasks' sessions in Past tasks' list (the conversation only, D377),
   New task from an outside session.

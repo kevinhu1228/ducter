@@ -181,6 +181,52 @@ above the composer. Code: `packages/protocol/src/background.ts` (the fold, the t
 - **On hand:** a running task's row carries one quiet fact, **后台 {n} 个在跑 / {n} running in the
   background**, among its facts (D291).
 
+### A subagent's own conversation (D813)
+
+Code: `packages/protocol/src/subagent.ts` (the op, its answer, who opens), `packages/runner/src/subagent.ts`
+(finding and reading the record), `apps/web/src/agent-view.tsx`, `apps/desktop/internal/views/agentview.go`.
+
+- **Who:** the heavy developer whose Claude Code task fans out to subagents and wants to see what
+  one actually did, not its 600-character tail; the consumer who sees "a helper" and is curious;
+  the fresh user, who never has to open it. **Felt before:** a subagent was a title, a state and
+  its last lines: what it read, ran and got wrong was out of reach (motivation: every background
+  session fully open). **After:** 放心 (nothing it did is behind a summary), 好用 (one tap from the
+  row, one tap back), 顺滑 (the same transcript, steps folded as the task's).
+- **Where it comes from:** the record the harness keeps on the task's computer, read on demand, never
+  copied into the Log (the Log is what Ducter said and did; the partner's context is unchanged).
+  Claude Code (VERIFIED, 2.1.335's own path builder and id function): `<config>/projects/<project
+  key>/<session id>/subagents/[<subdir>/…]agent-<agent id>.jsonl`, and the agent id is the task id OAR
+  reports, so the tray's job id finds it under the task's sessions (its live one and the ones before a
+  switch). Codex (OAR 0.141: a child thread is the task id and its own session): the child's rollout
+  `rollout-*-<thread id>.jsonl` (its existence for a child thread is INFERRED). The runner (a worker's,
+  for its tasks) says the records as task_event-shaped events: the prompt and each later message from
+  the task's agent (`from: "agent"`), its words, each call with its result (the task's own step shape),
+  its thinking's headings, an interruption; a harness's own setup lines never.
+- **The op:** `wb` `{ op: "agent", job, size?, running? }` → `{ op: "agent", job, size, events? | same,
+  cut? }`. While it runs the client asks every 1.5 s with the size it holds; an unchanged record answers
+  with nothing; a call under way waits for its result (as the task's steps are logged at their end); a
+  finished one is read whole once more so a call it left open is said. Past 16 MB, its first prompt and
+  its newest part, and **太长了，中间有 {size} 没显示。/ Too long: {size} in the middle isn't shown.**
+- **Shape:** a subagent's tray row (running or done; Claude Code and Codex) goes on (its chevron points
+  on; spoken **打开它的对话 / Open its conversation**); the open one is warmed (Surface, ink) and selected.
+  Its conversation stands in the task's place with no new look: on the web a `BackRow` **回到「{task}」 /
+  Back to “{task}”**, on the Mac the bar's crumbs (任务 / {task} / {subagent}, the task's crumb goes back;
+  with several columns a back line in its head); its head on the task head's edges, the hand-off mark at
+  the title's size where the partner's face stands, its title cut at a word end, its state's Tag
+  (**在做，{t} / Working, {t}** · **做完了，用了 {t} / Done in {t}** · **{state}，用了 {t} / {state} after
+  {t}**) and **子 agent / Subagent**; then the task's own turns: **{agent} 交给它的事 / What {agent} asked
+  it** as the prompt card, its words, its steps under the turn's work head, the working line while it
+  runs. The tray stays; where the composer stood, one muted line: **这是它自己的对话，只能看。要它改什么，
+  回到任务里说。/ Its own conversation, to read. To change what it does, say so in the task.**
+- **States:** reading (**正在读它的记录… / Reading its record…** with the shared spinner); nothing yet
+  (**它还没开始说。/ Nothing from it yet.**); no record (**{agent} 没留下它的记录。/ {agent} kept no
+  record of it.**); its computer away (the workbench's own words); cut; live; finished.
+- **Keys and readers:** Esc, a phone's Back and the edge swipe take it back first (a layer, D573); Tab
+  reaches the back row and every step as on the task; the open tray row is said as selected.
+- **Motion:** it enters by the 220 ms rise and fade; none under reduced motion.
+- **Not yet:** opening a foreground subagent from its 交给子 agent step in the task's transcript (the same
+  record; its id is in the call's result), and a subagent's own subagents (a nested record).
+
 ## Editing and the agent
 
 - A save names the version the file was opened at (a content hash). If the agent (or anyone)
@@ -250,8 +296,8 @@ above the composer. Code: `packages/protocol/src/background.ts` (the fold, the t
   so `pointSend` is not believed; **Done/Esc** leaves the overlay; the pins stay as chips in
   the task's composer, and the person's own Send there is the one send. The Mac's Preview is not an
   embedded web view yet (it lists pages and opens one in the system browser), so the Mac has no
-  Point here; the chips flow is built on the web and the phone, and the Mac part is `todo.md`'s with
-  its trigger.
+  Point here (`todo.md`, with its trigger). The opened task's composer on the Mac does take point
+  chips now (the shared `pointChips`, D765), so the Preview's Point needs only the framed page.
 
 - **点选 / Point in the Browser page (D735; #294 Phase 3).** The live view is frames, so the
   same quiet toggle in the Browser page's bar (beside the turn button) makes a click or tap on the
@@ -261,8 +307,9 @@ above the composer. Code: `packages/protocol/src/background.ts` (the fold, the t
   keys hidden, and it joins the same chips in the opened task's composer; the fence says it was seen
   in Ducter's browser. Each pin dropped is outlined with its number for a moment; nothing there says
   **那里没有能点选的东西 / Nothing to point at there**; Esc or the toggle lets Point go, the chips stay.
-  No hover outline and no note on the frame (the words carry the ask). Web and phone; the Mac's
-  Browser page waits on point chips in the Mac's task composer (`todo.md`).
+  No hover outline and no note on the frame (the words carry the ask). Web, phone and Mac: on the Mac
+  the workbench's Browser page opens the watch of the task's tab, whose bar carries the same toggle,
+  and the pins are chips in the Mac's task composer (D765).
 
 - **When the device can't reach that port** (a home behind one HTTPS address, an SSH tunnel of
   one port): the client checks first (a ping with a 2.5 s limit; an https page never tries) and

@@ -3,19 +3,20 @@
 // never comes back: a sign-in shows its site and user name, a card its last four, a private detail
 // only that it is kept. Edit replaces; there is no reveal. Also the 付款 / Pay card (the security
 // code typed on it goes with the Go and nowhere else) and the first-use OK card.
-import type { DetailKey, DetailView, FillAsk, KeyView, SavedInput, SavedUse, SavedView } from "@ducter/protocol";
+import type { DetailKey, DetailView, FillAsk, KeyView, ProxyView, SavedErrorCode, SavedInput, SavedUse, SavedView } from "@ducter/protocol";
 import { DETAIL_CLASS, KEY_ENV } from "@ducter/protocol";
+import { cardBrand, cardLabel, luhn, siteOf } from "@ducter/protocol/src/saved.ts";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { title, type DecisionState } from "./store.ts";
 import { Btn, DangerButton, Facts, How, Seg, Toggle } from "./controls.tsx";
 import { ago } from "./format.ts";
-import { Group, GRow, Waiting } from "./set-grid.tsx";
+import { Said, say, Waiting } from "./set-grid.tsx";
 import { TABLES } from "./i18n.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
-type Editing = { kind: "signin"; item?: SavedView } | { kind: "card"; item?: SavedView } | { kind: "key"; item?: KeyView } | { kind: "details" } | null;
+type Editing = { kind: "signin"; item?: SavedView } | { kind: "card"; item?: SavedView } | { kind: "key"; item?: KeyView } | { kind: "proxy"; item?: ProxyView } | { kind: "details" } | null;
 
 /** The details form, in the order a booking asks for them. */
 const DETAIL_ORDER: DetailKey[] = ["name", "email", "phone", "birthday", "address", "passport_number", "passport_country", "passport_expiry", "known_traveler", "loyalty", "seat", "meal"];
@@ -43,13 +44,13 @@ export function shapeExp(s: string): string {
   return s;
 }
 
-function Field(p: { id: string; label: string; value: string; onInput: (v: string) => void; type?: string; mode?: "numeric" | "email" | "tel" | "url" | "text"; placeholder?: string; auto?: string; wrong?: boolean; first?: boolean }) {
+function Field(p: { id: string; label: string; value: string; onInput: (v: string) => void; type?: string; mode?: "numeric" | "email" | "tel" | "url" | "text"; placeholder?: string; auto?: string; wrong?: boolean; first?: boolean; /** Settings pass 9: what is wrong, said under the field in the person's words. */ err?: string }) {
   return (
     <label class="acct-field" for={p.id}>
       <span class="small">{p.label}</span>
       <input
         id={p.id}
-        class={p.wrong ? "wrong" : undefined}
+        class={p.wrong || p.err ? "wrong" : undefined}
         type={p.type ?? "text"}
         inputMode={p.mode}
         autoComplete={p.auto ?? "off"}
@@ -59,10 +60,74 @@ function Field(p: { id: string; label: string; value: string; onInput: (v: strin
         placeholder={p.placeholder}
         autoFocus={p.first}
         value={p.value}
+        aria-invalid={p.err ? true : undefined}
+        aria-describedby={p.err ? `${p.id}-err` : undefined}
         onInput={(e) => p.onInput((e.target as HTMLInputElement).value)}
       />
+      {p.err && (
+        <small class="af-field-err" id={`${p.id}-err`} role="alert">
+          {p.err}
+        </small>
+      )}
     </label>
   );
+}
+
+/** Settings pass 9: a card expiry read as the home reads it: wrong, gone by, or fine. */
+export function expProblem(s: string, now = new Date()): "card_exp" | "card_expired" | undefined {
+  const m = parseExp(s);
+  if (!m) return "card_exp";
+  if (m.year * 12 + m.month < now.getFullYear() * 12 + now.getMonth() + 1) return "card_expired";
+  return undefined;
+}
+
+/** The field a home's refusal is about (its code), so the words stand under that field. */
+const ERR_FIELD: Record<SavedErrorCode, string> = {
+  site_missing: "site",
+  user_missing: "user",
+  password_missing: "pw",
+  password_line: "pw",
+  password_long: "pw",
+  card_number: "num",
+  card_exp: "exp",
+  card_expired: "exp",
+  card_name: "name",
+  key_env: "env",
+  key_env_denied: "env",
+  key_taken: "env",
+  key_long: "value",
+  key_line: "value",
+  key_missing: "value",
+  proxy_address: "address",
+  proxy_user: "address",
+  proxy_socks5: "address",
+  proxy_password_in_address: "address",
+};
+
+/** A code's words (key_env_denied names the variable and a name that works). */
+export function errWords(code: SavedErrorCode, arg?: string): string {
+  if (code === "key_env_denied") return t("af.err.key_env_denied", arg ?? "", (arg ?? "").replace(/^_+/, ""));
+  return t(`af.err.${code}`, arg ?? "");
+}
+
+/**
+ * Settings pass 9: one form's problems, field by field. The form's own checks speak as soon as what
+ * is typed can't be right (a card number long enough to check, an expiry); a field still empty
+ * speaks once Save is tapped (never a grey Save that says nothing, as on the Mac); the home's
+ * refusal stands under its field until that field changes.
+ */
+function useProblems(kind: string) {
+  const [tried, setTried] = useState(false);
+  const f = A.saved;
+  const home = A.savedFailed && f?.ok === false && f.code && A.savedKind === kind ? { field: ERR_FIELD[f.code], words: errWords(f.code, f.arg) } : undefined;
+  /** The words under a field: the home's refusal, a check that fails, or (after a Save) a field still empty. */
+  const at = (field: string, own: string | undefined, empty: string | false) => (home?.field === field ? home.words : own ?? (tried && empty ? t(`af.err.${empty}`) : undefined));
+  /** Typing clears the home's refusal (it was about what was there). */
+  const typed = (set: (v: string) => void) => (v: string) => {
+    if (A.savedFailed) A.savedFailed = false;
+    set(v);
+  };
+  return { tried, setTried, at, typed };
 }
 
 /** Add or change one sign-in. */
@@ -70,19 +135,29 @@ function SignInForm({ item, done }: { item?: SavedView; done: () => void }) {
   const [site, setSite] = useState(item?.site ?? "");
   const [user, setUser] = useState(item?.username ?? "");
   const [pw, setPw] = useState("");
+  // D859: its own name, optional; empty goes by its site, as the list shows it today.
+  const [label, setLabel] = useState(item && item.label !== item.site ? item.label : "");
   const [sure, setSure] = useState(false);
-  const save = () => A.savedPut({ kind: "signin", ...(item ? { id: item.id } : {}), site, username: user, ...(pw ? { password: pw } : {}) }, done);
+  const P = useProblems("signin");
+  const errs = { site: P.at("site", undefined, !site.trim() && "site_missing"), user: P.at("user", undefined, !user.trim() && "user_missing"), pw: P.at("pw", undefined, !item && !pw && "password_missing") };
+  const ok = !!site.trim() && !!user.trim() && (!!item || !!pw);
+  const goesBy = siteOf(site) || site.trim();
+  const save = () =>
+    (P.setTried(true),
+    ok &&
+      A.savedPut({ kind: "signin", ...(item ? { id: item.id } : {}), site, username: user, ...(pw ? { password: pw } : {}), ...(item || label.trim() ? { label: label.trim() } : {}) }, () => (say("af-signins", t("said.af.signin", goesBy)), done())));
   return (
     <div class="acct-form af-form">
-      <Field id="af-site" label={t("af.signin.site")} value={site} onInput={setSite} mode="url" placeholder="github.com" first={!item} />
-      <Field id="af-user" label={t("af.signin.user")} value={user} onInput={setUser} mode="email" />
-      <Field id="af-pw" label={t("af.signin.password")} value={pw} onInput={setPw} type="password" auto="new-password" placeholder={item ? t("af.keep") : ""} />
+      <Field id="af-site" label={t("af.signin.site")} value={site} onInput={P.typed(setSite)} mode="url" placeholder="github.com" first={!item} err={errs.site} />
+      <Field id="af-user" label={t("af.signin.user")} value={user} onInput={P.typed(setUser)} mode="email" err={errs.user} />
+      <Field id="af-pw" label={t("af.signin.password")} value={pw} onInput={P.typed(setPw)} type="password" auto="new-password" placeholder={item ? t("af.keep") : ""} err={errs.pw} />
+      <Field id="af-label" label={t("af.label")} value={label} onInput={P.typed(setLabel)} placeholder={goesBy || t("af.label.eg")} />
       <AfError />
       <div class="row">
-        <Btn kind="primary" label={t("af.save")} disabled={!site.trim() || !user.trim() || (!item && !pw)} onClick={save} />
+        <Btn kind="primary" label={t("af.save")} onClick={save} />
         <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
         <span class="grow" />
-        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.label} onClick={() => A.savedRemove(item.id, done)} /> : <Btn kind="text" label={t("af.remove")} about={item.label} onClick={() => setSure(true)} />)}
+        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.label} onClick={() => A.savedRemove(item.id, () => (say(`af-${item.kind}s`, t("said.af.removed", item.label)), done()))} /> : <Btn kind="text" label={t("af.remove")} about={item.label} onClick={() => setSure(true)} />)}
       </div>
     </div>
   );
@@ -93,23 +168,44 @@ function CardForm({ item, done }: { item?: SavedView; done: () => void }) {
   const [name, setName] = useState(item?.name ?? "");
   const [num, setNum] = useState("");
   const [exp, setExp] = useState(item?.exp ?? "");
+  // D859: its own name, optional; empty goes by its network and last four (Visa ••0002).
+  const shownByDefault = item ? cardLabel(item.brand ?? "card", item.last4 ?? "") : "";
+  const [label, setLabel] = useState(item && item.label !== shownByDefault ? item.label : "");
   const [sure, setSure] = useState(false);
+  const P = useProblems("card");
   const m = parseExp(exp);
-  const save = () => m && A.savedPut({ kind: "card", ...(item ? { id: item.id } : {}), name, ...(num ? { number: num } : {}), expMonth: m.month, expYear: m.year }, done);
+  const digits = num.replace(/\D/g, "");
+  // A number speaks once it is as long as most cards (16 digits) and its check digit fails, or on Save.
+  const numBad = digits.length > 0 && !luhn(num) && (digits.length >= 16 || P.tried);
+  // An expiry speaks once it has its four digits (08/2 is still being typed), or on Save.
+  const expBad = exp.trim() ? (exp.replace(/\D/g, "").length >= 4 || P.tried ? expProblem(exp) : undefined) : undefined;
+  const errs = {
+    num: P.at("num", numBad ? t("af.err.card_number") : undefined, !item && !digits && "card_number_missing"),
+    exp: P.at("exp", expBad ? t(`af.err.${expBad}`) : undefined, !exp.trim() && "card_exp_missing"),
+    name: P.at("name", undefined, !name.trim() && "card_name"),
+  };
+  const ok = !!name.trim() && !!m && !expProblem(exp) && (item ? !digits || luhn(num) : luhn(num));
+  const goesBy = digits.length >= 4 ? cardLabel(cardBrand(digits), digits.slice(-4)) : shownByDefault;
+  const save = () =>
+    (P.setTried(true),
+    ok &&
+      m &&
+      A.savedPut({ kind: "card", ...(item ? { id: item.id } : {}), name, ...(num ? { number: num } : {}), expMonth: m.month, expYear: m.year, ...(item || label.trim() ? { label: label.trim() } : {}) }, () => (say("af-cards", t("said.af.card", label.trim() || goesBy)), done())));
   return (
     <div class="acct-form af-form">
-      <Field id="af-num" label={t("af.card.number")} value={num} onInput={setNum} mode="numeric" auto="off" placeholder={item ? t("af.keep.with", `•••• ${item.last4}`) : "4242 4242 4242 4242"} first={!item} />
+      <Field id="af-num" label={t("af.card.number")} value={num} onInput={P.typed(setNum)} mode="numeric" auto="off" placeholder={item ? t("af.keep.with", `•••• ${item.last4}`) : "4242 4242 4242 4242"} first={!item} err={errs.num} />
       <div class="af-pair">
-        <Field id="af-exp" label={t("af.card.exp")} value={exp} onInput={(v) => setExp(shapeExp(v))} mode="numeric" placeholder="08/29" wrong={exp.trim().length >= 4 && !m} />
-        <Field id="af-name" label={t("af.card.name")} value={name} onInput={setName} />
+        <Field id="af-exp" label={t("af.card.exp")} value={exp} onInput={P.typed((v) => setExp(shapeExp(v)))} mode="numeric" placeholder="08/29" err={errs.exp} />
+        <Field id="af-name" label={t("af.card.name")} value={name} onInput={P.typed(setName)} err={errs.name} />
       </div>
       <div class="small sub">{t("af.card.nocvc")}</div>
+      <Field id="af-label" label={t("af.label")} value={label} onInput={P.typed(setLabel)} placeholder={goesBy || t("af.label.eg.card")} />
       <AfError />
       <div class="row">
-        <Btn kind="primary" label={t("af.save")} disabled={!name.trim() || !m || (!item && !num)} onClick={save} />
+        <Btn kind="primary" label={t("af.save")} onClick={save} />
         <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
         <span class="grow" />
-        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.label} onClick={() => A.savedRemove(item.id, done)} /> : <Btn kind="text" label={t("af.remove")} about={item.label} onClick={() => setSure(true)} />)}
+        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.label} onClick={() => A.savedRemove(item.id, () => (say(`af-${item.kind}s`, t("said.af.removed", item.label)), done()))} /> : <Btn kind="text" label={t("af.remove")} about={item.label} onClick={() => setSure(true)} />)}
       </div>
     </div>
   );
@@ -121,19 +217,48 @@ function KeyForm({ item, done }: { item?: KeyView; done: () => void }) {
   const [env, setEnv] = useState(item?.env ?? "");
   const [value, setValue] = useState("");
   const [sure, setSure] = useState(false);
+  const P = useProblems("key");
   const envOk = KEY_ENV.test(env.trim());
-  const save = () => A.savedPut({ kind: "key", ...(item ? { id: item.id } : {}), name, env: env.trim(), ...(value ? { value } : {}) }, done);
+  const errs = {
+    env: P.at("env", env && !envOk ? t("af.err.key_env") : undefined, !env.trim() && "key_env"),
+    value: P.at("value", undefined, !item && !value.trim() && "key_missing"),
+  };
+  const save = () => (P.setTried(true), envOk && (item || value.trim()) && A.savedPut({ kind: "key", ...(item ? { id: item.id } : {}), name, env: env.trim(), ...(value ? { value } : {}) }, done));
   return (
     <div class="acct-form af-form">
-      <Field id="af-key-name" label={t("af.key.name")} value={name} onInput={setName} placeholder={t("af.key.name.eg")} first={!item} />
-      <Field id="af-key-env" label={t("af.key.env")} value={env} onInput={(v) => setEnv(v.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))} placeholder="DO_TOKEN" wrong={!!env && !envOk} />
-      <Field id="af-key-value" label={t("af.key.value")} value={value} onInput={setValue} type="password" auto="off" placeholder={item ? t("af.keep.with", item.hint ?? t("af.key.kept")) : ""} />
+      <Field id="af-key-name" label={t("af.key.name")} value={name} onInput={P.typed(setName)} placeholder={t("af.key.name.eg")} first={!item} />
+      <Field id="af-key-env" label={t("af.key.env")} value={env} onInput={P.typed((v) => setEnv(v.toUpperCase().replace(/[^A-Z0-9_]/g, "_")))} placeholder="DO_TOKEN" err={errs.env} />
+      <Field id="af-key-value" label={t("af.key.value")} value={value} onInput={P.typed(setValue)} type="password" auto="off" placeholder={item ? t("af.keep.with", item.hint ?? t("af.key.kept")) : ""} err={errs.value} />
       <AfError />
       <div class="row">
-        <Btn kind="primary" label={t("af.save")} disabled={!envOk || (!item && !value.trim())} onClick={save} />
+        <Btn kind="primary" label={t("af.save")} onClick={save} />
         <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
         <span class="grow" />
         {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.name} onClick={() => A.savedRemove(item.id, done)} /> : <Btn kind="text" label={t("af.remove")} about={item.name} onClick={() => setSure(true)} />)}
+      </div>
+    </div>
+  );
+}
+
+/** D840: add or change one Exit password. Its address holds the user name, never the password. */
+function ProxyForm({ item, done }: { item?: ProxyView; done: () => void }) {
+  const [address, setAddress] = useState(item?.address ?? "");
+  const [pw, setPw] = useState("");
+  const [sure, setSure] = useState(false);
+  const P = useProblems("proxy");
+  const errs = { address: P.at("address", undefined, !address.trim() && "proxy_address_missing"), pw: P.at("pw", undefined, !item && !pw && "password_missing") };
+  const save = () => (P.setTried(true), address.trim() && (item || pw) && A.savedPut({ kind: "proxy", ...(item ? { id: item.id } : {}), address: address.trim(), ...(pw ? { password: pw } : {}) }, done));
+  return (
+    <div class="acct-form af-form">
+      <Field id="af-proxy-address" label={t("af.proxy.address")} value={address} onInput={P.typed(setAddress)} mode="url" placeholder="http://me@proxy.example.com:8080" first={!item} err={errs.address} />
+      <Field id="af-proxy-pw" label={t("af.proxy.password")} value={pw} onInput={P.typed(setPw)} type="password" auto="new-password" placeholder={item ? t("af.keep") : ""} err={errs.pw} />
+      <div class="small sub">{t("af.proxy.note")}</div>
+      <AfError />
+      <div class="row">
+        <Btn kind="primary" label={t("af.save")} onClick={save} />
+        <Btn kind="secondary" label={t("af.cancel")} onClick={done} />
+        <span class="grow" />
+        {item && (sure ? <DangerButton label={t("af.remove.go")} about={item.handle} onClick={() => A.savedRemove(item.id, done)} /> : <Btn kind="text" label={t("af.remove")} about={item.handle} onClick={() => setSure(true)} />)}
       </div>
     </div>
   );
@@ -191,13 +316,14 @@ function DetailsForm({ details, done }: { details: DetailView[]; done: () => voi
   );
 }
 
+/** A refusal no field owns (the item is gone, or the save failed), in the person's words only:
+ *  the home's English never shows in a Chinese form (Settings pass 9). A field's refusal stands under it. */
 function AfError() {
   const f = A.saved;
-  if (!f || f.ok !== false || !A.savedFailed) return null;
+  if (!f || f.ok !== false || !A.savedFailed || f.code) return null;
   return (
     <div class="small warn" role="alert">
       {t(`af.err.${f.reason ?? "failed"}`)}
-      {f.message ? ` (${f.message})` : ""}
     </div>
   );
 }
@@ -257,9 +383,6 @@ export function AutofillSettings() {
                   <small>{x.username}</small>
                 </span>
                 {x.usedAt && <span class="g-state">{usedLine(x)}</span>}
-                <span class="af-dots" aria-hidden="true">
-                  ••••••
-                </span>
               </button>
             ),
           )}
@@ -281,6 +404,7 @@ export function AutofillSettings() {
             </button>
           )}
         </div>
+        <Said k="af-signins" />
       </section>
 
       <section class="set">
@@ -317,11 +441,13 @@ export function AutofillSettings() {
               </span>
               <span class="grow">
                 <b>{t("af.card.add")}</b>
-                <small>{t("af.card.why")}</small>
+                {/* Settings pass 3: the why only while there is none yet, as sign-ins' (and the Mac). */}
+                {!cards.length && <small>{t("af.card.why")}</small>}
               </span>
             </button>
           )}
         </div>
+        <Said k="af-cards" />
       </section>
 
       <section class="set">
@@ -375,9 +501,6 @@ export function AutofillSettings() {
                   </small>
                 </span>
                 {x.usedAt && <span class="g-state">{usedLine(x)}</span>}
-                <span class="g-state">
-                  {x.hint ?? t("af.key.kept")}
-                </span>
               </button>
             ),
           )}
@@ -401,6 +524,50 @@ export function AutofillSettings() {
         </div>
       </section>
 
+      <section class="set">
+        <h3>{t("af.proxies")}</h3>
+        <p class="g-note">{t("af.proxies.note")}</p>
+        <div class="set-card">
+          {(f.proxies ?? []).map((x) =>
+            editing?.kind === "proxy" && editing.item?.id === x.id ? (
+              <div class="set-item" key={x.id}>
+                <ProxyForm item={x} done={done} />
+              </div>
+            ) : (
+              <button class="set-row" key={x.id} onClick={() => edit({ kind: "proxy", item: x })} aria-label={`${x.host}:${x.port} ${x.username}`}>
+                <span class="af-mark" aria-hidden="true">
+                  {Array.from(x.host)[0]!.toUpperCase()}
+                </span>
+                <span class="grow">
+                  <b>
+                    {x.host}:{x.port}
+                  </b>
+                  <small>{x.username}</small>
+                </span>
+                {x.usedAt && <span class="g-state">{usedLine(x)}</span>}
+              </button>
+            ),
+          )}
+          {editing?.kind === "proxy" && !editing.item ? (
+            <div class="set-item">
+              <ProxyForm done={done} />
+            </div>
+          ) : (
+            <button class="set-row af-add" onClick={() => edit({ kind: "proxy" })}>
+              <span class="af-plus" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 14 14">
+                  <path d="M7 2.5v9M2.5 7h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </span>
+              <span class="grow">
+                <b>{t("af.proxy.add")}</b>
+                {!(f.proxies ?? []).length && <small>{t("af.proxy.why")}</small>}
+              </span>
+            </button>
+          )}
+        </div>
+      </section>
+
       {f.uses.length ? (
         <section class="set">
           <h3>{t("af.uses")}</h3>
@@ -418,13 +585,11 @@ export function AutofillSettings() {
           </ul>
         </section>
       ) : (
-        // D697: an empty list is a card, not a heading and a note left on the paper; its one row says
-        // what will be kept there (D582's "an empty list is left out with its heading").
+        // Batch E: an empty use history is the group's note under its title (D289), not a card with
+        // an empty tile column.
         <section class="set">
           <h3>{t("af.uses")}</h3>
-          <Group label={t("af.uses")}>
-            <GRow title={t("af.uses.none.title")} line={t("af.uses.none.line")} />
-          </Group>
+          <p class="g-note">{t("af.uses.none")}</p>
         </section>
       )}
     </>

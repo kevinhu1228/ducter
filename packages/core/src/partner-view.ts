@@ -289,6 +289,22 @@ export function partnerView(o: PartnerViewOptions): CoreApi {
     ...(core.brainHold ? { brainHold: holdPort } : {}),
     ...(core.bodies ? { bodies: core.bodies } : {}),
     ...(core.connections ? { connections: core.connections } : {}),
+    // D774 (#353): the person's kept goes for connection writes are theirs, like the connections
+    // they cover: a write staged by any partner gets Always do this, and a kept go covers it.
+    ...(core.writeGoes ? { writeGoes: core.writeGoes } : {}),
+    // The one list of what goes without asking (Settings › Partner): any partner keeps or takes
+    // back a go in the person's own words to it (without_asking, checked against its conversation).
+    ...(core.standing ? { standing: core.standing } : {}),
+    // #384 (D499): a task's ask answered for the person under a kept go, and the goes a task's
+    // brief lists, for this partner's own tasks only: another partner's asks stay out of its reach.
+    ...(core.askOf ? { askOf: (d: string) => ((a) => (a && whose.ofTask(a.taskId) === id ? a : undefined))(core.askOf!(d)) } : {}),
+    ...(core.answerFor && core.askOf
+      ? {
+          answerFor: (d: string, action: Parameters<NonNullable<CoreApi["answerFor"]>>[1]) =>
+            ((a) => (a && whose.ofTask(a.taskId) === id ? core.answerFor!(d, action) : { ok: false as const, error: "That isn't a question from one of this partner's tasks." }))(core.askOf!(d)),
+        }
+      : {}),
+    ...(core.goesFor ? { goesFor: (taskId: string) => (whose.ofTask(taskId) === id ? core.goesFor!(taskId) : []) } : {}),
     ...(o.activity ? { activity: o.activity } : {}),
     ...(core.spine ? { spine: scopedSpine(core.spine, id) } : {}),
     ...(core.browser ? { browser: core.browser } : {}),

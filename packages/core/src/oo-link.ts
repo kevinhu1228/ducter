@@ -37,6 +37,26 @@ export const WRITE_WORDS = new Set([
  */
 export const KNOWN_READS = new Set(["googlecalendar.free_busy_query"]);
 
+/**
+ * D828 (#422): the first word of an action that changes something, whatever its catalog says.
+ * An OpenConnector catalog's own `operationType: "read"` is believed except for these: its `twitter`
+ * provider marks `hide_replies` (a PUT) and `pin_list` (a POST) as reads (research/265), and Ducter
+ * runs a read without a card. A small guard for that class of mislabel, not a reading of meaning.
+ * "post" is left out: `twitter.post_lookup_by_post_id` is a read named by its noun. A catalog's
+ * `create_*` read (an AI provider's completion) costs a card: never a silent write.
+ */
+export const CHANGE_VERBS = new Set([
+  "hide", "unhide", "pin", "unpin", "mute", "unmute", "block", "unblock", "follow", "unfollow", "like", "unlike", "retweet", "unretweet",
+  "repost", "bookmark", "unbookmark", "send", "reply", "create", "delete", "remove", "update", "edit", "set", "add", "mark",
+  "archive", "trash", "move", "share", "invite", "approve", "cancel", "publish", "submit", "pay", "transfer", "join", "leave", "vote",
+]);
+/** D828 (#422): whether an action's name starts with a verb that changes something. */
+export function changesByName(action: string): boolean {
+  const name = action.includes(".") ? action.slice(action.indexOf(".") + 1) : action;
+  const first = name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)[0];
+  return !!first && CHANGE_VERBS.has(first);
+}
+
 /** read only for a clear read verb first and no changing word anywhere; unknown is a write. */
 export function ooOp(action: string): "read" | "write" {
   if (KNOWN_READS.has(action)) return "read";
@@ -118,9 +138,11 @@ interface OoAction {
 const ACCOUNT_AUTH = new Set(["oauth2", "custom_credential", "api_key", "basic"]);
 
 const TITLES: Record<string, string> = {
-  gmail: "Gmail", googlecalendar: "Google Calendar", google_calendar: "Google Calendar", googledrive: "Google Drive", google_drive: "Google Drive",
+  gmail: "Gmail", googlecalendar: "Google Calendar", google_calendar: "Google Calendar", googledrive: "Google Drive", google_drive: "Google Drive", googlecontacts: "Google Contacts", google_contacts: "Google Contacts",
   github: "GitHub", slack: "Slack", slackbot: "Slack bot", discord: "Discord", discordbot: "Discord bot", notion: "Notion", linear: "Linear",
   outlook: "Outlook", wecom_bot: "WeCom bot", feishu: "Feishu", lark: "Lark", dingtalk: "DingTalk", telegram: "Telegram", jira: "Jira",
+  // D830: X's service is `twitter` in OpenConnector (`x` in a catalog that says so); its row says X, never the account.
+  twitter: "X", x: "X",
 };
 export const knownService = (s: string) => s in TITLES;
 export const serviceTitle = (s: string) => TITLES[s] ?? s.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());

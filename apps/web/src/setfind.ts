@@ -11,11 +11,13 @@ import { A } from "./app.ts";
 import { DEFAULT_PROACTIVE_BUDGET } from "@ducter/protocol";
 import { autonym } from "@ducter/protocol/src/lang.ts";
 import { looseMatch } from "@ducter/protocol/src/fuzzy.ts";
+import { landOn, norm, SFState, type Landing } from "./set-land.ts";
 import { TABLES } from "./i18n.ts";
 import { SECTIONS, sectionKey } from "./set-sections.ts";
 import { homeThinks } from "./settings-home.tsx";
 import { savedDensity, savedPaper } from "./settings-more.tsx";
 import { peersPageShown } from "./memory.tsx";
+import { colleaguesShown } from "./partner-story.tsx";
 
 type Page = Exclude<SettingsPage, "">;
 
@@ -37,13 +39,15 @@ export type SetEntry = {
   args?: () => unknown[];
   /** What it is set to now, in the screens' language; "" when it has no one value. */
   value?: () => string;
+  /** Settings pass 9: drawn only some of the time (the colleague switches with an Auto's inbox); not found while it isn't. */
+  shown?: () => boolean;
 };
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 const onOff = (v: boolean | undefined) => t(v ? "setfind.on" : "setfind.off");
 const S = () => A.settings;
 const waitWords = (m: number) => (m < 60 ? t("partner.default.min", m) : t("partner.default.hour", m / 60));
-const budgetWords = (v: number) => (v === 0 ? t("proactive.budget.none") : `${Math.round(v / 100_000) / 10}M`);
+const budgetWords = (v: number) => (v === 0 ? t("proactive.budget.none") : v <= 2_000_000 ? t("proactive.budget.sparing") : v <= 4_000_000 ? t("proactive.budget.usual") : t("proactive.budget.generous"));
 const name = () => [A.speakerFor().name];
 
 /** Every setting a person may come looking for, pane by pane in the list's order. */
@@ -61,11 +65,17 @@ export const SET_INDEX: SetEntry[] = [
   { id: "talk", page: "partner", key: "settings.talk.row", near: "partner.talk.title", value: () => (!S() ? "" : S()!.language === "auto" ? t("partner.talk.auto") : autonym(S()!.language)) },
   { id: "records", page: "partner", key: "records.look", near: "records.title" },
   { id: "trust", page: "partner", key: "partner.trust.title" },
+  { id: "nightasks", page: "partner", key: "nightasks.row", near: "partner.more", value: () => (S() ? onOff(!!S()!.peers?.knowledgeAsks) : ""), shown: () => colleaguesShown() },
+  { id: "standingyes", page: "partner", key: "standingyes.row", near: "partner.more", value: () => (S() ? onOff(!!S()!.autos?.standingYes) : ""), shown: () => colleaguesShown() },
   { id: "partners", page: "partner", key: "partners.add", alt: ["partners.title"] },
   // 记忆 / Memory
   { id: "memory", page: "memory", key: "partner.memory.switch", value: () => (S() ? onOff(!!S()!.memory) : "") },
   { id: "about", page: "memory", key: "mem.about.title" },
   { id: "rules", page: "memory", key: "mem.rules.title" },
+  // D803's row, drawn once a file is in play; until then a find lands on the Mem group's heading.
+  { id: "memplace", page: "memory", key: "memfile.place.row", near: "mem.group" },
+  // D822's switch, drawn with Nowledge Mem connected; without it a find lands on the Mem group's heading.
+  { id: "memtalk", page: "memory", key: "memtalk.row", near: "mem.group", value: () => (S() ? onOff(!!S()!.memTalk) : "") },
   // Agent 通信 / Agent messaging
   { id: "peers", page: "peers", key: "peers.switch.title", args: name },
   { id: "peerrules", page: "peers", key: "peers.rules.title" },
@@ -125,9 +135,8 @@ export const SET_INDEX: SetEntry[] = [
 
 // ---------- matching ----------
 
-const ZW = /[​⁠­]/g;
-/** Words as compared: NFKC, lower case, no zero-width joins, a printf verb as a gap. */
-export const norm = (s: string) => s.normalize("NFKC").toLowerCase().replace(ZW, "").replace(/%(\[\d+\])?[sd]/g, " ").trim();
+// norm (words as compared), the landing state and landOn live in set-land.ts, shared by every link.
+export { landOn, norm, SFState, type Landing };
 const han = (s: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(s);
 const compact = (s: string) => s.replace(/[\s\p{P}\p{S}]/gu, "");
 const wordsOf = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -180,7 +189,7 @@ export function setFind(q: string, index: SetEntry[] = SET_INDEX): SetHit[] {
   if (!terms.length) return [];
   const out: SetHit[] = [];
   index.forEach((e, i) => {
-    if (!paneShown(e.page)) return;
+    if (!paneShown(e.page) || (e.shown && !e.shown())) return;
     const fields = fieldsOf(e);
     let score = 0;
     let named = true;
@@ -205,11 +214,6 @@ export function setFind(q: string, index: SetEntry[] = SET_INDEX): SetHit[] {
 
 // ---------- the jump ----------
 
-/** Where a jump is landing: the pane, the words its row draws, and its group's heading. */
-export type Landing = { id: string; page: Page; own: string[]; near?: string; at: number };
-
-export const SFState: { land?: Landing } = {};
-
 /** The words a found setting's row draws (any of its titles), as compared. */
 export function landingTexts(e: SetEntry): string[] {
   const out: string[] = [];
@@ -218,9 +222,7 @@ export function landingTexts(e: SetEntry): string[] {
   return out.map(norm).filter(Boolean);
 }
 
-/** Choosing a found setting: its pane opens, landing on the row. */
+/** Choosing a found setting: its pane opens, landing on the row (set-land.ts, the one landing). */
 export function jumpTo(e: SetEntry) {
-  SFState.land = { id: e.id, page: e.page, own: landingTexts(e), ...(e.near ? { near: norm(t(e.near)) } : {}), at: Date.now() };
-  A.sheet = { kind: "settings", page: e.page };
-  A.changed();
+  landOn(e.page, landingTexts(e), e.near ? t(e.near) : undefined, e.id);
 }

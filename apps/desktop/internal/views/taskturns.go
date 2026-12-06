@@ -151,6 +151,9 @@ func (a *App) turn(c *ui.Context, task *store.Task, tu *Turn, queued, live bool)
 			if p.By == "you" {
 				label = a.L.T("task.asked.you")
 			}
+			if p.By == "agent" { // D813: a subagent's own conversation
+				label = a.L.T("agent.asked", harnessName(task.Harness()))
+			}
 			a.promptCard(c, task, p, label)
 			a.recalledLine(c, task)
 		case "partner":
@@ -350,7 +353,7 @@ func (a *App) block(c *ui.Context, task *store.Task, b *Block) {
 		case "compacted", "interrupted":
 			a.divider(c, a.noteLine(b))
 			return
-		case "switched", "retuned", "moved":
+		case "switched", "retuned", "moved", "account", "account_other":
 			// D282: who does it changed inside the task: one hairline, its time apart (D291).
 			a.dividerTip(c, a.switchLine(task, b), clock(a.tsOf(task, b.Seq)), "")
 			return
@@ -850,6 +853,10 @@ func drawDown(col ui.Color) func(p *ui.Painter, r ui.Rect) {
 		p.StrokePath(&m, 2.2, col)
 	}
 }
+
+// crossSmallReach is how far drawCrossSmall's ink reaches from its box's middle: the strokes' ends
+// (3 off) and the corner of the 1.8 stroke across them (0.9 at 45°, 0.64) (measured: 3.6).
+const crossSmallReach = 3 + 0.9*0.7071
 
 // drawCrossSmall is a small ×: a step that failed, quieter than a notice's.
 func drawCrossSmall(col ui.Color) func(p *ui.Painter, r ui.Rect) {

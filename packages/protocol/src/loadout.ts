@@ -196,16 +196,17 @@ export interface TaskBody {
  * Why an AI agent can't take a task: not_installed, signed_out, off (用它做事 / Use it for tasks
  * is off), reserve (only the part kept for the partner is left), no_model (pi before a model is
  * picked), offline (its device can't be reached), ruled_out (D372: the person's rule says never
- * this one for this kind of work).
+ * this one for this kind of work), direct_only (D770: a run nobody asked for in the moment, a
+ * routine's or a Keep's, and this agent works only when the person asks, D594).
  */
-export type CandidateBlock = "not_installed" | "signed_out" | "refuses_root" | "off" | "reserve" | "no_model" | "offline" | "ruled_out" | WhereBlock;
+export type CandidateBlock = "not_installed" | "signed_out" | "refuses_root" | "off" | "reserve" | "no_model" | "offline" | "ruled_out" | "direct_only" | WhereBlock;
 
 /**
  * D157: why a computer can't take a task (the switch sheet greys its rows with this). no_browser:
  * it can't browse (上网 isn't on there); no_chrome: it needs the user's Chrome and that computer
  * has none; no_app: it needs a Mac app and that computer isn't a Mac; elsewhere: the folder or
  * repo is on another computer (place); no_draw (D206): the task makes a picture and this agent
- * can't (only Codex generates images); no_phone (D217): it needs Ducter's phone and 用手机 isn't on there;
+ * can't generate images; no_phone (D217): it needs Ducter's phone and 用手机 isn't on there;
  * no_web (D416): the task reads web pages and this agent can't be held to Ducter's rules there (Antigravity).
  */
 export type WhereBlock = "no_browser" | "no_chrome" | "no_app" | "elsewhere" | "no_draw" | "no_phone" | "no_web";
@@ -213,7 +214,13 @@ export type WhereBlock = "no_browser" | "no_chrome" | "no_app" | "elsewhere" | "
 /** One AI agent (and model) that could do a task, best first, with why in words the client builds. */
 export interface Candidate {
   harness: string;
+  /** issue #343: an ACP agent plugin's own name; absent for a built-in harness. */
+  name?: string;
   model?: string;
+  /** D820: the agent's n-th account on that computer (2, 3…; absent: the person's own sign-in), each its own room. */
+  account?: number;
+  /** D820: who that account is (an email or a name, as the agent says it), when there are two to tell apart. */
+  who?: string;
   /** Doing the task now. */
   current?: boolean;
   /** fit: the shipped tier table says it suits this kind of work; fast: quick and light on the limit. */

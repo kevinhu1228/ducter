@@ -1,26 +1,31 @@
 // Assembles the control plane: Log, registry, decisions, living message, MCP hub, WS server.
+import { createStandingDesk, type Drafter } from "./standing-desk.ts";
+import { DRAFT_SYSTEM, READ_SYSTEM, standingDrafter, standingReader } from "./standing-read.ts";
+import type { StandingYesDeps } from "./standing-yes.ts";
+import { openLocalRuleDocs, openRuleBook, type RuleDoc } from "./rule-docs.ts";
 import { createPreviews, loopbackOf } from "./preview.ts";
 import { actAs, actingPersona } from "./acting.ts";
 import { createAlways, type Always } from "./always.ts";
 import { createBackgroundIndex } from "./background.ts";
 import { createWbFrames } from "./workbench.ts";
-import { createMentions, mergeSkills } from "./mentions.ts";
+import { createMentions } from "./mentions.ts";
 import { effectiveBrain } from "./brain.ts";
 import { createBrainHold } from "./brain-hold.ts";
 import { createFreeBudget } from "./free-budget.ts";
 import { createFreshLook, diffFromWorkbench } from "./fresh-look.ts";
 import { createDocCheck } from "./doc-check.ts";
 import { createMediaStore } from "./media.ts";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, hostname as osHostname, tmpdir } from "node:os";
 import { thisComputer } from "./this-computer.ts";
 import { basename, join, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
-import { APP_SANDBOX, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
+import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
 import { jsonArg } from "@ducter/protocol/src/tool-schema.ts";
 import { answerWakesPartner } from "@ducter/protocol/src/answer-wake.ts";
+import { reportMayWake } from "@ducter/protocol/src/report-wake.ts";
 import { outwardOf } from "@ducter/protocol/src/outward.ts";
 import { migrateKeys, readKeys, scrubKeysFromEnv } from "@ducter/protocol/src/keys.ts";
 import { HeldClock, realClock, type Clock } from "./clock.ts";
@@ -34,6 +39,8 @@ import { createMarks, createPast } from "./past.ts";
 import { importInto } from "./imports/service.ts";
 import { createImportSources } from "./imports/sources.ts";
 import { createPluginRuntime } from "./imports/plugins.ts";
+import { createAgentPlugins } from "./plugins/agent.ts";
+import { acpOp } from "./plugins/acp-ops.ts";
 import { createThemeRuntime } from "./plugins/theme.ts";
 import { createDevLook } from "./plugins/dev.ts";
 import { createTidied, holdOf } from "./tidied.ts";
@@ -42,6 +49,7 @@ import { roomFor } from "./candidates.ts";
 import { createPlacementMem, HINTS_EVERY_MS, type PlacementMemClient } from "./placement-mem.ts";
 import { createRedo } from "./redo.ts";
 import { createOutside } from "./outside.ts";
+import { createHandovers } from "./handovers.ts";
 import { createMade, type Made } from "./made.ts";
 import { createMemFiles, type MemFiles, type MemFilesDeps } from "./mem-files.ts";
 import { createLocalAgents, type LocalAgents } from "./local-agents/index.ts";
@@ -66,24 +74,30 @@ import { modelTriage, type Triage } from "./proactive/triage.ts";
 import { modelDrafter } from "./proactive/reply.ts";
 import { modelJudge, type FindJudge } from "./proactive/judge.ts";
 import { gatherLeads, modelSpotter } from "./proactive/wider.ts";
+import { briefReader, talkFromLog } from "./proactive/talk-facts.ts";
 import { modelCross } from "./proactive/cross.ts";
+import { actedStager, doneForYou, modelActedAsk, modelActedExtract } from "./proactive/acted.ts";
 import { registerProactiveTools } from "./proactive/tools.ts";
 import { createWsHandler, type WsData } from "./ws.ts";
 import { createKeyCopy } from "./key-copy.ts";
 import { MCP_CALL_WAIT } from "@ducter/protocol/src/harness-facts.ts";
 import { openPartners, type Partners, type PartnerError } from "./partners.ts";
+import { openCustomFigures, type CustomFigures } from "./partner-kit.ts";
 import { registerPartnerTool } from "./partner-tool.ts";
+import { createPartnerDrafts, type DraftRunner, type PartnerDrafts } from "./partner-draft.ts";
+import { createSettingTalk, type SettingTalk } from "./setting-talk.ts";
 import { DEFAULT_PARTNER, channelOf, isOtherChannel } from "@ducter/protocol/src/partners.ts";
 import { asSeenBy, createWhose, partnerView } from "./partner-view.ts";
 import { createGate, openDeviceAuth, type DeviceAuth } from "./auth.ts";
 import { handleDoorbell } from "./doorbell.ts";
 import { createWorkers, deviceRoutes, splitSockets, type Workers, type WorkerSocketData } from "./workers.ts";
 import { createPusher, inQuiet, openPushStore, type Pusher, type PushStore } from "./push.ts";
-import { quietGap } from "./quiet-gap.ts";
+import { offerRoom, quietGap } from "./quiet-gap.ts";
+import { createReviewCover } from "./review-cover.ts";
 import { createApnsSender, createAppPushSender, http2Transport, loadApnsConfig, type ApnsSender, type ApnsTransport } from "./apns.ts";
 import { createActivitySender, createAmbient, openAmbientStore } from "./ambient.ts";
 import { createRelayClient, relayUrl, type RelayFetch } from "./push-relay.ts";
-import { webApi, webStatic } from "./web.ts";
+import { serveFile, webApi, webStatic } from "./web.ts";
 import { CHECK_PATH, createAnywhere, type AnywhereCtl, type TunnelSys } from "./anywhere.ts";
 import { createLend } from "./lend.ts";
 import { createCuaSetup } from "./cua-setup.ts";
@@ -91,12 +105,18 @@ import { callAbility, createDevicesView, publicAddress, qrRows, homeName as save
 import { openSettings, type SettingsStore } from "./settings.ts";
 import { createHelpers, HELPER_RETRY_MS, helperItems, helperSaidWords, type Helpers } from "./helpers.ts";
 import { createHandoffs } from "./handoffs.ts";
+import { createTeamHands, type TeamHands } from "./team-hands.ts";
+import { createChannelBind, type ChannelBind } from "./channel-bind.ts";
 import { createHoldings, HOLDINGS_EVERY_MS, type Holdings } from "./holdings.ts";
 import { createCloseLoopRepair } from "./close-loop-repair.ts";
 import { isHelperWork } from "@ducter/protocol/src/helpers.ts";
 import { helperQuestions } from "@ducter/protocol/src/handoff.ts";
 import { createKeeps, keepEndAsk, keepRoundAsk, keepRulesAsk, nextRoundLine, registerKeepTools, type Keeps } from "./keeps.ts";
-import { createBridgeLink, nmemCall, type NmemCall } from "./bridge-link.ts";
+import { keepExampleJudge, keepExamplePicker } from "./keep-examples.ts";
+import { createKeepSpecs, ghSpecReader } from "./keep-specs.ts";
+import { createAutoChecks, fileCheckMemory, gitCheckExec } from "./auto-check.ts";
+import { createAutoGit } from "./auto-git.ts";
+import { createBridgeLink, lastArrivalIn, nmemCall, type NmemCall } from "./bridge-link.ts";
 import { connectLinkFrom } from "./mem-cli.ts";
 import { createMemGlance } from "./mem-glance.ts";
 import { createMemCheck } from "./mem-check.ts";
@@ -108,6 +128,8 @@ import { createWorkingMemory } from "./working-memory.ts";
 import { identityIdFor, readMemIdentity } from "./mem-identity.ts";
 import { keepSaidAtOnce, keepSaidOnGo, openSaid, type SaidStore } from "./said.ts";
 import { openStanding, prFirstLine, type StandingStore } from "./standing.ts";
+import { createWriteGoes } from "./write-goes.ts";
+import { createOwnWords, peopleOfLedger } from "./own-words.ts";
 import { takeBackAtOnce } from "./mem-takeback.ts";
 import { openRules, type RulesStore } from "./rules.ts";
 import { openPins, type PinsStore } from "./pins.ts";
@@ -121,6 +143,11 @@ import { hostAlias } from "./bound.ts";
 import { readRepairEvents, repairReport, repairSince, REPAIR_WEEKS_DEFAULT, REPAIR_WEEKS_MAX } from "./mend-week.ts";
 import { usageDays } from "./usage-days.ts";
 import { openConnections, type ConnectionsStore, type Linker, type OoSource } from "./connections.ts";
+import { connectionContactsSource, createContacts, isContactsService, macContactsSource, MAC_CONTACTS_FILE, type Contacts, type ContactsSource } from "./contacts.ts";
+import { createNotes, type Notes } from "./notes.ts";
+import { createFolders, type Folders } from "./folders.ts";
+import { openSources, type SourcesStore } from "./plugins/source.ts";
+import { withSources } from "./plugins/source-broker.ts";
 import { callWakes, neverCall, openPhone, type Phone } from "./phone.ts";
 import { openOwnPhone } from "./phone-own/index.ts";
 import { providerOf } from "./phone-provider.ts";
@@ -170,11 +197,15 @@ import { createHandsets } from "./handset/index.ts";
 import { createComputerUse, type ComputerUse, type ComputerUseOptions } from "./computer/index.ts";
 import { readSites } from "./browser/sites.ts";
 import { createClosing, registerClosingTool } from "./closing.ts";
-import { createAccountUsage } from "./account-usage.ts";
+import { allowanceOf, createAccountUsage } from "./account-usage.ts";
+import { probeAccount, realEnvExec } from "./accounts.ts";
+import { accountSlots, dropAccount, newAccountSlot } from "@ducter/protocol/src/accounts.ts";
 import { createAgentLimits } from "./agent-limits.ts";
-import { replaceTask } from "./replaces.ts";
+import { retireOnOpen } from "./replaces.ts";
 import { createLimitWaits } from "./limits.ts";
 import { workerProfile } from "./browser/remote.ts";
+import { createExit } from "./browser/exit.ts";
+import { exitProxyKey } from "@ducter/protocol/src/browser-exit.ts";
 import { profileName } from "@ducter/protocol/src/browser-profile.ts";
 import { createChannels, type ChannelDeps, type Channels } from "./channels/index.ts";
 import { homeIdentity, okNonce } from "./home-key.ts";
@@ -183,7 +214,7 @@ import { CHALLENGE_PATH, STANDING_PATH } from "@ducter/protocol/src/reach.ts";
 import { proveHome } from "@ducter/protocol/src/reach-verify.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
 import { createAgentSetup, installAndWait, realAgentSetupSys } from "./agent-setup.ts";
-import { agentSignature, widenAgentPath } from "./agent-path.ts";
+import { agentSignature, narrowAgentPath, widenAgentPath } from "./agent-path.ts";
 
 declare const DUCTER_COMMIT: string | undefined; // set by packages/cli/build.sh via --define
 /** The build this core runs ("dev" from a checkout): /health says it, so Ducter.app can tell a background
@@ -268,6 +299,10 @@ export interface CoreOptions {
    *  this computer's, at DUCTER_OUTSIDE_HOME or the home folder; none under `bun test` or with
    *  DUCTER_OUTSIDE=0 (tests never read a real person's sessions). */
   localAgents?: LocalAgents;
+  /** D809 test seam: the transcript size from which a handed-over session is carried on from its summary (LARGE_TRANSCRIPT_BYTES). */
+  outsideLargeBytes?: number;
+  /** D809 demo seam: the home folder the outside sessions' folders are said from (~/…). */
+  outsideHome?: string;
   dataDir?: string;
   port?: number; // 0 = random (tests)
   hostname?: string; // default env DUCTER_HOST or 127.0.0.1; anything else is an explicit choice
@@ -275,6 +310,8 @@ export interface CoreOptions {
   /** D309: more than one partner (tests); D486 default: on unless DUCTER_PARTNERS=off. */
   partners?: boolean;
   clock?: Clock;
+  /** D832 (research/271 §4.1): tests: the Undo window of a send in the person's own words (default SEND_UNDO_MS). */
+  wordsUndoMs?: number;
   defaultDelayMs?: number;
   /** D233: how long ask_for_key waits in the call for the person (tests); default per harness. */
   keyWaitMs?: number;
@@ -307,6 +344,8 @@ export interface CoreOptions {
   reachCheck?: (url: string) => Promise<boolean>;
   anywhereStartMs?: number;
   anywhereStepWaitMs?: number;
+  /** D830 test seam: how a source plugin reaches its host (none in tests: no network). */
+  sourceFetch?: import("./plugins/source.ts").SourceFetch;
   /** Test seams for connections: the MCP link, and the oo CLI's config. */
   connectionLinker?: Linker;
   ooSource?: OoSource;
@@ -328,6 +367,8 @@ export interface CoreOptions {
   /** D298 test seams for a pasted key: the network, and which agents this computer can run. */
   keyFetch?: typeof fetch;
   keyCanRun?: (h: HarnessId) => boolean;
+  /** D769 test seam: a command on this home's agent PATH, for Plugins' Add an ACP agent (never runs one). */
+  agentWhich?: (cmd: string) => string | null;
   /** D440 test seams: putting the agent a key needs on the home (default: D363's install of pi into its tools folder), and its time zone. */
   keyPrepare?: (h: HarnessId) => Promise<boolean>;
   keyTz?: () => string | undefined;
@@ -349,11 +390,11 @@ export interface CoreOptions {
   gitLoginHome?: GitLogin;
   /** D345 test seam: puts gh on the home (default: Homebrew or GitHub's own build; tests: none). */
   ghInstaller?: GhInstaller;
-  /** D668/D670 (research/246 §3.6): test seams for a plugin's git, sandbox and curated list. */
+  /** D668/D670 (private research, 2026-11-28 §3.6): test seams for a plugin's git, sandbox and curated list. */
   importsPlugins?: Partial<Omit<import("./imports/plugins.ts").PluginOptions, "dataDir" | "now">>;
   /** D741: test seams for `ducter plugin dev`'s folder watch (the wait after a save). */
   pluginDev?: Partial<Omit<import("./plugins/dev.ts").DevLookOptions, "dataDir" | "themes">>;
-  /** D673 (research/248 phase 1): test seams for the theme runtime's git and host range. */
+  /** D673 (private research, 2026-11-28 phase 1): test seams for the theme runtime's git and host range. */
   themePlugins?: Partial<Omit<import("./plugins/theme.ts").ThemeOptions, "dataDir" | "now">>;
   /** D670: the official plugin repository (tests and demos point it at a local fixture). */
   importsOfficialUrl?: string;
@@ -402,8 +443,13 @@ export interface CoreOptions {
   platform?: string;
   /** Work over time test seams (D112-D114): fake commands, a lower look floor, the judge. */
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
-  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined> };
-  /** D661 (research/245 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
+  /**
+   * D850 (D846 phase 2): the standing desk's Autos, its model reader and drafter (fakes in tests).
+   * Absent: no Auto acts for teammates (the Autos' documents and systems of record aren't wired on a live home yet).
+   */
+  standing?: { autos?: () => import("./standing-desk.ts").DeskAuto[]; read?: import("./standing-yes.ts").StandingYesDeps["read"]; draft?: import("./standing-desk.ts").Drafter; receiptFields?: import("./standing-yes.ts").StandingYesDeps["receiptFields"] };
+  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec };
+  /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
   /** D661 demo/test seam: false leaves the old board (no derived truth, no gists), for a before shot. */
   truth?: false;
@@ -411,11 +457,18 @@ export interface CoreOptions {
   branchAsk?: (prompt: string) => Promise<string>;
   work?: { exec?: import("@ducter/protocol/src/checks-run.ts").Exec; /** D429 test seam: the move of a late loop to an awake computer (the real one is task_switch's). */ loopsMove?: import("./loops.ts").LoopWhere["move"]; minEveryMs?: number; judgeMinMs?: number; restartLookMs?: number; ownedEveryMs?: number; /** D633: how often outside things are read from GitHub (0/absent in tests: none). */ holdingsEveryMs?: number; defaultZone?: string; judge?: import("./waiters.ts").Judge; connectionFetch?: (url: string, init: RequestInit) => Promise<Response> };
   /** D165 test seams: the cheap triage and the bar (faked in tests; real ones need the runner's harness), the month's budget. */
-  proactive?: { triage?: Triage; judge?: FindJudge; drafter?: import("./proactive/reply.ts").Drafter; spotter?: import("./proactive/wider.ts").Spotter; cross?: import("./proactive/cross.ts").CrossAsk; monthTokens?: number; zone?: string };
+  proactive?: { triage?: Triage; judge?: FindJudge; drafter?: import("./proactive/reply.ts").Drafter; spotter?: import("./proactive/wider.ts").Spotter; cross?: import("./proactive/cross.ts").CrossAsk; actedExtract?: import("./proactive/acted.ts").ActedExtract; actedAsk?: import("./proactive/acted.ts").ActedAsk; monthTokens?: number; zone?: string };
   /** D458 test seam: a fake Mem the offers read (the partner sets the real one with setMemLook). */
   memLook?: MemLookPort;
   /** D276 test seams for 聊天软件 / Chat apps: the adapters against fake servers, the outbox's sleep. */
   channels?: Pick<ChannelDeps, "make" | "sleep" | "gapMs" | "openUrl" | "wechat" | "dingtalk" | "wecom">;
+  /**
+   * D835 (research/271 §4.4) notes seams (tests pass a scratch vault's folder; the real roots come
+   * from Settings and from the Obsidian vaults D341 already reads, joined by core).
+   */
+  notes?: { roots?: string[] };
+  /** D847: the allowed-folder seam (tests pass a scratch folder; the real ones come from Settings). */
+  folders?: { roots?: string[] };
 }
 
 export interface Core extends CoreApi {
@@ -437,6 +490,8 @@ export interface Core extends CoreApi {
   waiters: Waiters;
   /** Waiters, until loops and routines (D112-D114). */
   work: Work;
+  /** D829 (research/266): Keeps declared in a file (export, adopt, the one-way read). */
+  keepSpecs?: import("./keep-specs.ts").KeepSpecs;
   /** D633: open hand-offs' PRs and issues read from GitHub (start, hourly; tests call sweep). */
   holdings: Holdings;
   /** D627: freeze this home for a move, ask how it stands, lift the freeze. */
@@ -457,6 +512,8 @@ export interface Core extends CoreApi {
   bridgeLink: import("./bridge-link.ts").BridgeLink;
   /** 你的规则 / Your rules and who does the tasks (D89). */
   rules: RulesStore;
+  /** D837: a teammate's ask to hand work to an Auto, and the quiet rule that takes it. */
+  teamHands: TeamHands;
   /** D381: 置顶 / Pinned, at the top of the default conversation. */
   pins: PinsStore;
   /** D405: 小应用 / Apps the partner made for the person (apps.ts). */
@@ -466,6 +523,8 @@ export interface Core extends CoreApi {
   /** D413: 不用问我的 / Without asking: what the person said may go without asking. */
   standing: StandingStore;
   loadout: Loadout;
+  /** D830: source plugins, public places Ducter reads (Hacker News). */
+  sources: SourcesStore;
   /** The user's connections (D96). */
   connections: ConnectionsStore;
   /** D193: phone calls through the calling connection. */
@@ -484,6 +543,8 @@ export interface Core extends CoreApi {
   asks: Asks;
   /** D299: the sessions the person ran in their own agents here; D376: found and carried on from the conversation. */
   outside: import("./outside.ts").Outside;
+  /** D809: 交给 Ducter / Hand it to Ducter: conversations handed over, waiting for them to close where they run. */
+  handovers: import("./handovers.ts").Handovers;
   /** D383: 给你做的 / Made for you: what Ducter made, found again by words, kind and time (read from the Log). */
   made: Made;
   /** D566: what Ducter made, kept in the person's Nowledge Mem (on a tap, the partner's word, or the Settings default). */
@@ -522,6 +583,8 @@ export interface Core extends CoreApi {
   url: string; // ws URL for clients
   /** D673: the looks (Settings › Plugins); D741: the dev look over them. */
   themes: import("./plugins/theme.ts").ThemeRuntime;
+  /** issue #343: the person's own local ACP agents (plugins, kind `agent`). */
+  pluginAgents: import("./plugins/agent.ts").AgentPluginRuntime;
   setRunner(r: Runner): void;
   /** D228: 从外面连 / From outside (the tunnel and its guided setup). */
   anywhere: AnywhereCtl;
@@ -531,6 +594,15 @@ export interface Core extends CoreApi {
   stop(): Promise<void>;
   /** D309: 伙伴们 / Partners. */
   partners: Partners;
+  /** D808 (#374): a partner makes a partner: the drawing tasks, their cards and the Add it. */
+  partnerDrafts: PartnerDrafts;
+  settingTalk: SettingTalk;
+  /** D850: a teammate's request for an act in one of the person's Autos, behind autos.standingYes. */
+  standingDesk: import("./standing-desk.ts").StandingDesk;
+  /** D856: a Slack channel bound to an Auto's inbox (channel-bind.ts). */
+  channelBind: ChannelBind;
+  /** #374: validated custom clay figure packs under <dataDir>/figures/. */
+  customFigures: CustomFigures;
   /**
    * D312: how another partner's session is made (main.ts: createPartner on its view). Each one
    * starts on its first trigger (or at once when it ran before, so a restart picks up what it
@@ -569,6 +641,9 @@ export const directDone = (r: Bodies["report"]): boolean => r.state === "done" &
 /** Events that wake the partner (principle 6): user messages, resolutions, non-progress reports, fired waiters. */
 export function triggersPartner(e: LogEvent, decisionFor?: (id: string) => Bodies["decision"] | undefined): boolean {
   if (e.kind === "user_msg") return true;
+  // D837: a teammate in a chat-app thread @-mentioned the partner: it judges whether it is a
+  // hand-off ask (and nothing else), so the teammate's words wake one turn.
+  if (e.kind === "chat_other") return true;
   // D623: code found what was set up on the day after; the partner says it in its own words.
   if (e.kind === "day_after") return true;
   // D380: a quick web look came back (its answer, or why a browsing task should take it).
@@ -577,6 +652,9 @@ export function triggersPartner(e: LogEvent, decisionFor?: (id: string) => Bodie
   // arrives before the write runs). Done, failed and held all carry what actually happened.
   if (e.kind === "connection_call") {
     const c = e.body as Bodies["connection_call"];
+    // D832 (research/271 §4.1): a send in the person's own words wakes the partner when it never
+    // went: it failed, or the person took it back in its window (the partner acknowledges in one line).
+    if (c.words) return c.state === "failed" || c.state === "denied";
     if (!c.staged || !c.decisionId || !["done", "failed", "held"].includes(c.state)) return false;
     return c.wake === "none" ? false : c.wake === "quietDone" ? c.state !== "done" : c.wake === "fail" ? c.state === "failed" : true;
   }
@@ -598,7 +676,7 @@ export function triggersPartner(e: LogEvent, decisionFor?: (id: string) => Bodie
     const b = e.body as Bodies["source_seen"];
     // research/244 rule 5: an offer is a card of code's own (Go takes them); the partner is not
     // woken to say a bubble question over it.
-    if (b.change === "new" && b.offered) return false;
+    if (b.change === "new" && (b.offered || b.coveredBy)) return false;
     return b.change === "new" || b.change === "closed";
   }
   if (e.kind === "source_write") {
@@ -630,7 +708,8 @@ export function triggersPartner(e: LogEvent, decisionFor?: (id: string) => Bodie
   }
   // D587: a done made in a turn the person opened in the task (direct) wakes nobody: they read it
   // there, the card says it, and an ask it carries is its own card.
-  if (e.kind === "report") return (e.body as Bodies["report"]).state !== "progress" && !directDone(e.body as Bodies["report"]);
+  // A progress report wakes it only when it shows files (D746): they reach the conversation only with a turn.
+  if (e.kind === "report") return reportMayWake(e.body as Bodies["report"]);
   // D473: a failure Ducter couldn't mend by itself goes to the partner to rethink, with what was tried.
   if (e.kind === "mend") return (e.body as Bodies["mend"]).rung === "rethink";
   // An incoming Bridge message wakes the partner, unless it was set aside or predates Bridge (D170).
@@ -722,7 +801,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   const push = openPushStore(dataDir);
   const settings = openSettings({ dataDir, log, push, persona, memoryPinnedOff: process.env.DUCTER_MEMORY === "off" });
   // D309: the partners on this home (the default is persona; more only in the preview).
-  const partners = openPartners({ dataDir, log, persona, ...(opts.partners !== undefined ? { on: opts.partners } : {}) });
+  const customFigures = openCustomFigures({ dataDir });
+  const partners = openPartners({ dataDir, log, persona, customFigures, ...(opts.partners !== undefined ? { on: opts.partners } : {}) });
   // D312: whose an event is, and where core's own writes to the conversation go: a write that
   // belongs to another partner's task, question, wait, call or routine (or is made while that
   // partner's tool call is handled) lands in that partner's conversation. One partner: as before.
@@ -732,12 +812,16 @@ export function startCore(opts: CoreOptions = {}): Core {
   /** D631 (#243): the plain name a refusal says for a Keep's owner. */
   const keepOwnerName = (p: string | undefined) => (isOther(p) ? partners.nameOf(p!) : persona.name);
   const whose = createWhose({ log, tasks, isOther });
+  /** #407: the conversation a task's words are read in: its partner's (each keeps its own read position). */
+  const conversationOfTask = (taskId: string) => channelOf(whose.ofTask(taskId));
   if (partners.on()) {
     const append = log.append.bind(log);
     log.append = ((input: Parameters<typeof append>[0]) => append(whose.route(input))) as typeof log.append;
     log.subscribe(whose.learn);
   }
   let limitsDecorate = (o: OnHand) => o; // D297: set once the limit waits are made (below)
+  // D809: conversations handed to Ducter, shown on Tasks as task-less waits (set once made, below).
+  let handoversRef: import("./handovers.ts").Handovers | undefined;
   /** D292: the conversation's language now (the setting, else what the person writes in, else English). */
   const langNow = (): LangTag => talkLang(settings, log) ?? "en";
   let workRef: Work | undefined; // set below: until loops hold their tries' done reports (D113)
@@ -753,17 +837,76 @@ export function startCore(opts: CoreOptions = {}): Core {
     rests: (taskId) => Boolean(workRef?.waiters.views().some((w) => w.taskId === taskId && w.state === "armed" && (w.check || w.event || w.watch || w.judge || w.wakes === "task"))),
     keeps: (taskId) => Boolean(workRef?.loops.keeps(taskId)),
     dress: (d, step) => alwaysRef?.dress(d, step) ?? {},
+    // D780: a task that started from untrusted content: on the person's own Go, Ducter pushes its
+    // branch (and opens a draft PR) through its own git, never the task's gated environment.
+    takeStep: async (taskId, step) => {
+      if (!runner?.pushBranch || !runner.openPr) return "Ducter couldn't push from here right now: nothing went out. Say so in your report.";
+      const r = step === "pr_open" ? await runner.openPr(taskId, { ready: false }) : await runner.pushBranch(taskId);
+      if (r.ok && step === "pr_open" && r.ref) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${r.ref}`, act: "open_pr", ref: r.ref } });
+      return r.ok ? `Done on the user's Go: ${r.message}${r.ref && step === "pr_open" ? ` ${r.ref}` : ""} Carry on; anything else that goes out still asks the same way.` : `It didn't go out: ${r.message} Say so in your report, or fix it and ask again.`;
+    },
     onDecision: async (taskId, text, r) => {
       if (!runner) return console.warn(`[core] no runner: decision for ${taskId} not forwarded`);
-      await runner.send(taskId, text, undefined, forwardFrom(r)); // D284: a Go relayed is Ducter's words, a reply the person's
+      // D284: a Go relayed is Ducter's words, a reply the person's. #363: an answer: nobody hears a
+      // throw here, so the runner never loses it (held for the next words, or for its computer) and
+      // makes the card true when it can't carry on; the throw that still comes is only logged.
+      await runner.send(taskId, text, undefined, forwardFrom(r), undefined, undefined, { answer: true });
     },
   });
-  const living = createLiving({ log, tasks, decisions, clock, ...(partners.on() ? { streamOf: (c: TaskCard) => channelOf(whose.ofTask(c.taskId)) } : {}) });
+  // D815: 说一声就改: what the partner can set by talk, and the floor card's Go, through settings.set.
+  const settingTalk = createSettingTalk({ settings, log, decisions: () => decisions, lang: langNow });
+  // D850 (D846 phase 2): a teammate's request for an act in one of the person's Autos, read against
+  // the Auto's rules in force behind autos.standingYes; the reader and drafter are the cheap model (setRunner).
+  let standingRead: StandingYesDeps["read"] = opts.standing?.read ?? (async () => ({ is: "other", acts: [] }));
+  let standingDraft: Drafter | undefined = opts.standing?.draft;
+  const standingDesk = createStandingDesk({
+    settings,
+    log,
+    now: () => clock.now(),
+    lang: langNow,
+    autos: opts.standing?.autos ?? (() => []),
+    book: openRuleBook({ file: join(dataDir, "standing-rules.json"), now: () => clock.now() }),
+    words: (() => {
+      const docs = openLocalRuleDocs(join(dataDir, "standing-words"));
+      return { get: (id: string) => docs.get(id), save: (doc: RuleDoc) => docs.save(doc) };
+    })(),
+    read: (q) => standingRead(q),
+    draft: (q) => (standingDraft ? standingDraft(q) : Promise.resolve(undefined)),
+    ...(opts.standing?.receiptFields ? { receiptFields: opts.standing.receiptFields } : {}),
+    file: join(dataDir, "standing-desk.json"),
+  });
+  const living = createLiving({ log, tasks, decisions, clock, partnerHears: () => !!partner, ...(partners.on() ? { streamOf: (c: TaskCard) => channelOf(whose.ofTask(c.taskId)) } : {}) });
   const mcpSecret = loadSecret(dataDir);
   const mcp = createMcpHub({ secret: mcpSecret });
   registerCoreTools(mcp, log, tasks, partners.on() ? whose : undefined);
   // D486: make, pass to and rename partners from the conversation; D649: switch in a chat app.
-  if (partners.on()) registerPartnerTool(mcp, { log, partners, now: () => clock.now() });
+  // D808 (#374): a partner makes a partner: one task draws it, one card offers it, the person's Go adds it.
+  const partnerDrafts = createPartnerDrafts({
+    dataDir,
+    log,
+    partners,
+    figures: customFigures,
+    runner: () => runner as unknown as DraftRunner | undefined,
+    mediaPath: (id) => media.path(id),
+    decisions: () => decisions,
+    lang: langNow,
+    now: () => clock.now(),
+  });
+  if (partners.on()) registerPartnerTool(mcp, { log, partners, now: () => clock.now(), settings, drafts: partnerDrafts });
+  mcp.registerWhen(
+    "task",
+    "partner_draft_check",
+    "Check your partner draft (your partner folder: partner.json and figure/) with the partner kit's own checks, read from where you work. folder: the full path of that folder. It says what to fix, or that it checks out; once it does, report done.",
+    { type: "object", properties: { folder: { type: "string", description: "The full path of your partner folder" } }, required: ["folder"] },
+    async (args, ctx) => {
+      if (!ctx.taskId) throw new Error("partner_draft_check requires a task token");
+      const r = await partnerDrafts.check(ctx.taskId, String((args as { folder?: unknown })?.folder ?? ""));
+      if (!r.ok) return `Not yet. Fix these, then call partner_draft_check again:\n${r.issues.map((i) => `- ${i}`).join("\n")}`;
+      const poses = [...r.figure.poses, ...(r.figure.hasClosed ? ["idle_closed"] : [])].join(", ");
+      return `It checks out: ${r.blueprint.name}, a ${r.figure.format.toUpperCase()} figure with ${poses}.${r.notes.length ? ` Noted: ${r.notes.join(" ")}` : ""} A pose you didn't draw shows as its idle with that state's mark. Report done now in one short line; Ducter shows the user the card.`;
+    },
+    (ctx) => partnerDrafts.isDraftTask(ctx.taskId),
+  );
   // D312: a task's tool calls carry the partner it is for (its memory_search is that partner's).
   mcp.setTaskPersona((taskId) => {
     const p = whose.ofTask(taskId);
@@ -796,7 +939,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   } catch (err) {
     console.warn("[said] couldn't keep earlier sayings:", (err as Error).message);
   }
-  const connections = openConnections({ dataDir, log, linker: opts.connectionLinker, oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name });
+  // D830: installed source plugins reach the partner and tasks through the same connection tools.
+  const sources = openSources({ dataDir, ...(opts.sourceFetch ? { fetch: opts.sourceFetch } : {}) });
+  const connections = withSources(openConnections({ dataDir, log, linker: opts.connectionLinker, oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name, clock, ...(opts.wordsUndoMs !== undefined ? { undoMs: opts.wordsUndoMs } : {}) }), sources, log);
   // D659 (#257): a staged connection write is Ducter's to run, for every connection and every
   // partner. The answer only starts it; the written connection_call (done/failed/held, in the
   // conversation that staged it) is both the record and the partner's wake. A process restart never
@@ -808,13 +953,48 @@ export function startCore(opts: CoreOptions = {}): Core {
     void connections.runApproved(r.decisionId).catch((err) => console.warn(`[connections] Go on ${r.decisionId}: ${(err as Error).message}`));
   });
   registerConnectionTools(mcp, connections);
+  // D835 (research/271 §4.4): the person's contacts, read-only. One source per contacts app the
+  // person has (a Google Contacts connection, read through the broker as the watch caller), plus
+  // the Mac app's feed file when the Mac-side reader wrote it. Cached, refreshed on a TTL; never
+  // a write: writing a contact stays connection_call (a card).
+  const macContacts = macContactsSource(dataDir);
+  const contactsSources = () => {
+    const out: ContactsSource[] = [];
+    for (const c of connections.view()) for (const a of connections.apps(c.id)) {
+      if (a.excluded || !isContactsService(a.service)) continue;
+      out.push(connectionContactsSource({ connections, connectionId: c.id, title: a.title, ...(a.account ? { account: a.account } : {}) }));
+    }
+    if (existsSync(join(dataDir, MAC_CONTACTS_FILE))) out.push(macContacts);
+    return out;
+  };
+  let contactsRef: Contacts | undefined;
+  contactsRef = createContacts({ dataDir, sources: contactsSources, now: () => clock.now() });
+  // D847 (D835 slice 3): the folders the person allowed, read-only; the partner finds a file and
+  // attaching one is a Go card.
+  const foldersRef = createFolders({ dataDir, ...(opts.folders?.roots ? { roots: () => opts.folders!.roots! } : {}) });
+  if (opts.folders?.roots?.length) foldersRef.setRoots(opts.folders.roots);
   let workersRef: Workers | undefined;
   // D511: 照看 / Looking after: every routine, task in rounds and helper is a Keep (keeps.ts).
   // Declared before the work, because the loop keeper asks it which tasks are a Keep's own rounds
   // (D711: one owner of the cadence; a routine's run task is never a loop of its own).
   let keepsRef: Keeps | undefined;
+  let channelBindRef: ChannelBind | undefined;
+  let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
+  let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
+  let autoChecksRef: import("./auto-check.ts").AutoChecks | undefined;
   // D234, D235: an ability as a worker last said it (its hello, then its abilities frames).
   const workerAbility = (id: string, ability: "phone" | "computer") => workersRef?.online().find((w) => w.deviceId === id)?.hello?.abilities?.find((a) => a.id === ability);
+  // D805: the person's own zone, undefined until a client, Settings, or the home's configured
+  // default says one. The routine clock waits for it: a server home in UTC must never read
+  // 「跟着你的时区」 as UTC. `proactiveRef` is declared later, so reading it during construction
+  // throws TDZ and is read as "not known yet".
+  const personalZoneNow = (): string | undefined => {
+    try {
+      return opts.proactive?.zone ?? proactiveRef?.clientZone() ?? settings.get().quiet?.tz ?? opts.work?.defaultZone;
+    } catch {
+      return opts.proactive?.zone ?? settings.get().quiet?.tz ?? opts.work?.defaultZone;
+    }
+  };
   const work = createWork({
     log,
     tasks,
@@ -831,8 +1011,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     judgeMinMs: opts.work?.judgeMinMs,
     restartLookMs: opts.work?.restartLookMs,
     defaultZone: opts.work?.defaultZone,
+    conversationOf: conversationOfTask, // #407: a routine's reports are read in its partner's conversation
     // D528: the person's zone (theirs from Settings or their device), not the server's clock.
-    zone: () => zone(),
+    zone: personalZoneNow,
     lang: () => langNow(),
     // D711: one owner of the cadence. A task that is one round of a Keep's own clock (a
     // routine's run) is never a loop of its own: the loop keeper must not arm a second round.
@@ -847,6 +1028,9 @@ export function startCore(opts: CoreOptions = {}): Core {
       return lines.length ? lines.join("\n\n") : undefined;
     },
     standing: (taskId, l) => ((text, k) => (text && k ? { title: k.name, text } : undefined))(keepsRef?.standingFor(taskId, l), keepsRef?.ofTask(taskId)),
+    // D854: an Auto's `when.check`, run by code before its wake.
+    checkGate: (taskId) => autoChecksRef?.forTask(taskId),
+    routineGate: (routineId) => autoChecksRef?.forRoutine(routineId),
     // D429: the late line names the computer, and offers another awake one (the home first: it is the one keeping time).
     loopsWhere: {
       nameOf: (dev) => (dev === "local" ? computers.homeName() : computers.nameOf(dev)),
@@ -973,7 +1157,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     remote: (dev, path) => computers.folderInfo(dev, path, 15_000),
     ...(homeRoots.explicit ? { allowed: (p: string) => insideRoots(p, homeRoots.roots) } : {}),
   });
-  // D662 (research/245 §3.5): 列表's filter + sort + mode, saved with a name on the home.
+  // D662 (private research, 2026-11-27 §3.5): 列表's filter + sort + mode, saved with a name on the home.
   const boardViews = createViews({ dataDir, onChange: () => onHandChanged() });
   // D654: one computer, one project key: a place that says the home's name is the home, and a
   // worker's name is its id.
@@ -983,7 +1167,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     const w = (computers.workers?.() ?? []).find((x) => x.id === dev || sameComputer(x.name, dev));
     return w?.id ?? dev;
   };
-  // D654 (research/245 §3.2): the project identity, read once per folder per computer.
+  // D654 (private research, 2026-11-27 §3.2): the project identity, read once per folder per computer.
   const projectIdentities = createProjectIdentities({
     projects,
     deviceKey: canonicalDevice,
@@ -1151,7 +1335,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   log.subscribe((e) => {
     if (backgroundIndex.onEvent(e)) onHandChanged();
   });
-  // D661 (research/245 §3.3): the one state every surface reads, derived from the decorated
+  // D661 (private research, 2026-11-27 §3.3): the one state every surface reads, derived from the decorated
   // snapshot's facts. One holder per repo#n first: a PR appears once, under the Keep item that holds
   // it, else the task that opened it, else the hand-off; the others are attributes on that row.
   const truthDecorate = (o: OnHand): OnHand => {
@@ -1216,9 +1400,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   tasks.setDecorator((o0) => {
     const awayIds = onHandAway.tasks();
     const o = awayIds.length ? { ...o0, tasks: o0.tasks.filter((c) => !onHandAway.isTask(c.taskId)), away: awayIds } : o0;
-    const base = backgroundIndex.decorate(keepsDecorate(helpersDecorate(turnsDecorate(mendingDecorate(decorateBrowsing(changes.decorate(limitsDecorate(work.decorate(o)))))))));
+    const base = backgroundIndex.decorate(keepsDecorate(helpersDecorate(turnsDecorate(mendingDecorate(decorateBrowsing(changes.decorate(limitsDecorate(((x: OnHand) => handoversRef?.decorate(x) ?? x)(work.decorate(o))))))))));
     const added = projects.list();
-    // D654 (research/245 §3.2): the project decorator sees the folders added by hand too, so a
+    // D654 (private research, 2026-11-27 §3.2): the project decorator sees the folders added by hand too, so a
     // project with no task yet is a row (and the partner's project_change can find its key).
     const on = projectIdentities.decorate(added.length ? { ...base, projects: added } : base);
     const calls = phone.calls();
@@ -1303,7 +1487,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     dataDir,
     log,
     decisions,
-    always: (id) => alwaysRef?.tap(id) ?? { ok: false, error: "Open it in Ducter" },
+    // D601: 以后这类直接做 / Always do this tapped in a chat app (core's always.tap); D837: a
+    // teammate's ask offers 以后 {name} 交来的都接 / Always take from {name} in the same slot,
+    // carried out by team-hands (the rule kept, then this one taken).
+    always: (id) => (teamHandsRef?.isAsk(id) ? teamHandsRef.always(id) : (alwaysRef?.tap(id) ?? { ok: false, error: "Open it in Ducter" })),
     media: { put: (b, o) => media.put(b, o), path: (id) => media.path(id) },
     clock,
     quiet: () => push.settings().quiet,
@@ -1403,7 +1590,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   let handoffsForSubjects: ReturnType<typeof createHandoffs> | undefined;
   const subjects = createSubjects({ log, tasks, handoffs: () => handoffsForSubjects });
   log.subscribe((e) => subjects.onEvent(e));
-  // D661 (research/245 §3.3 rule 4): one cheap-model line per report for the task's row. The
+  // D661 (private research, 2026-11-27 §3.3 rule 4): one cheap-model line per report for the task's row. The
   // asker is set once the runner exists (below); until then reports wait in its queue.
   const gists: Gists = createGists({ log, ...(opts.gists?.ask ? { ask: opts.gists.ask } : {}) });
   log.subscribe((e) => gists.onEvent(e));
@@ -1411,6 +1598,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     if (!triggersPartner(e, (id) => decisions.get(id)) || (e.kind === "report" && !subjects.shouldWake(e)) || !asks.wakes(e) || !work.wakes(e) || (proactiveRef && !proactiveRef.wakes(e)) || (calendarRef && !calendarRef.wakes(e)) || (taskSourcesRef && !taskSourcesRef.wakes(e)) || (kindRetryRef && !kindRetryRef.wakes(e)) || !appFill.wakes(e)) return;
     wake(e);
   });
+  // D832 (research/271 §4.1): a send in the person's own words cut off by a restart inside its
+  // Undo window is recorded failed now (after the wake above, so the partner tells them), never sent.
+  connections.recoverWords?.();
 
   // D191: 密码和银行卡 / Passwords & cards (D336; Autofill in code): saved sign-ins, cards and details, filled by reference in Ducter's browser.
   const autofill = createAutofill({ dataDir, persona: persona.id, mcp, log, tasks: tasks as never, ...(opts.platform ? { platform: opts.platform } : {}) });
@@ -1447,9 +1637,25 @@ export function startCore(opts: CoreOptions = {}): Core {
   const browser =
     opts.browser === false
       ? undefined
-      : createDucterBrowser({ dataDir, mcp, log, tasks, decisions, persona: persona.id, device: () => thisComputer(opts.update?.homeName), ...(opts.platform ? { platform: opts.platform } : {}), lang: () => { const l = settings.get().language; return intlLocale(l === "auto" ? undefined : l); }, workers: () => workersRef, workerBrowserVersion: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.abilities?.find((a) => a.id === "web")?.detail, scrub: (t) => autofill.scrub(t), wants: (taskId, brief, needs) => { const open = log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0]?.body as { brief?: string; needs?: TaskNeeds } | undefined; return !!(needs ?? open?.needs)?.buy || autofill.wants(brief !== undefined ? { brief } : open); }, mayPay: (taskId, site) => autofill.fill?.mayPay(taskId, site) ?? false, media: () => mediaRef.store, signInElsewhere: (taskId, site) => loadout.signInElsewhere(taskId, site, runner), chromeSites: { has: (site) => !!settings.get().chromeSites?.includes(site), add: (site) => settings.rememberChrome(site) }, tell: (taskId, text) => runner?.send(taskId, text, undefined, "ducter").catch((e) => console.warn(`[core] couldn't tell ${taskId} the browser is back:`, (e as Error).message)), ...(opts.browser ?? {}) });
+      : createDucterBrowser({ dataDir, mcp, log, tasks, decisions, persona: persona.id, device: () => thisComputer(opts.update?.homeName), ...(opts.platform ? { platform: opts.platform } : {}), lang: () => { const l = settings.get().language; return intlLocale(l === "auto" ? undefined : l); }, workers: () => workersRef, workerBrowserVersion: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.abilities?.find((a) => a.id === "web")?.detail, scrub: (t) => autofill.scrub(t), wants: (taskId, brief, needs) => { const open = log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0]?.body as { brief?: string; needs?: TaskNeeds } | undefined; return !!(needs ?? open?.needs)?.buy || autofill.wants(brief !== undefined ? { brief } : open); }, mayPay: (taskId, site) => autofill.fill?.mayPay(taskId, site) ?? false, media: () => mediaRef.store, signInElsewhere: (taskId, site) => loadout.signInElsewhere(taskId, site, runner), chromeSites: { has: (site) => !!settings.get().chromeSites?.includes(site), add: (site) => settings.rememberChrome(site) }, tell: (taskId, text) => runner?.send(taskId, text, undefined, "ducter").catch((e) => console.warn(`[core] couldn't tell ${taskId} the browser is back:`, (e as Error).message)), proxyAuth: (p) => { const pw = autofill.store.proxyPassword(exitProxyKey(p)); return pw !== undefined && p.username ? { username: p.username, password: pw } : undefined; }, workerExit: (id) => workersRef?.online().find((w) => w.deviceId === id)?.hello?.exit, ...(opts.browser ?? {}) });
   if (browser) autofill.attachBrowser(browser.host);
   if (browser) decorateBrowsing = (o) => browser.decorate(o);
+  // D840 (issue #433): 出口 / Exit on one computer's card under 上网. The setting is that computer's
+  // own (its browser-exit.json); a proxy's password is kept on the home (Passwords & cards) and
+  // handed only to the computer that runs Chrome, at its launch.
+  const exitApi =
+    opts.browser === false
+      ? undefined
+      : createExit({
+          dataDir,
+          workers: () => workersRef,
+          passwordKept: (key) => autofill.store.proxyKept(key),
+          running: (device) => {
+            if (!browser) return false;
+            const p = profileName(persona.id);
+            return browser.host.inUse(device === "local" ? p : workerProfile(device, p));
+          },
+        });
   // D238: 用这台手机 / Use this phone: the person's own Android phones, through the Ducter app on each.
   let deviceAuthRef: { list(): { id: string; name: string; kind: string }[] } | undefined;
   const handsets = createHandsets({
@@ -1531,6 +1737,11 @@ export function startCore(opts: CoreOptions = {}): Core {
       version: (device, harness) => (device === "local" ? devicesView?.harnessesNow()?.find((h) => h.harness === harness)?.version : undefined),
     });
   const loadout = createLoadout({ log, tasks, settings, rules, said, devices: () => devicesView, sites: sitesOn, models: modelCatalog, handset: () => handsets.any(), handsetOffer: () => handsets.offer(),
+    // D770 (#361): another partner's own task default, only while it has partners (D486).
+    partnerTasks: (persona) => {
+      const p = persona && partners.on() ? partners.get(persona) : undefined;
+      return p?.taskAgent ? { name: p.name, agent: p.taskAgent } : undefined;
+    },
     // D503: the partner's own account, as last read, is kept for the partner when another way to the same model exists.
     // D536: and every agent another partner thinks with of its own.
     reserve: () => {
@@ -1572,6 +1783,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     home: () => computers.homeName(),
     // D324: the home's key (D293) names its connection, so Mem's list says which computer holds each one.
     homeFp: () => identity.fp,
+    // D757 (research/258 item 3): when the last message arrived — the Log's newest incoming
+    // `bridge_msg`, read-only; the views say it in words and the health check reports it.
+    lastArrival: () => lastArrivalIn(log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 200 })),
     ...(opts.bridgeLink ?? {}),
   });
   bridgeLink.onChange(() => settings.bridgeChanged());
@@ -1600,6 +1814,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     now: () => clock.now(),
     lang: () => langNow(),
     taskTitle: (id) => tasks.get(id)?.title,
+    // D837: taken is a fact: a teammate in a chat-app thread is told 交给 {auto} 了 only once one
+    // of the Auto's tasks claimed the record (core's team-hands posts it into the thread).
+    onTaken: (h) => teamHandsRef?.onTaken(h),
+    // D856: a bound channel's follow-ups wait for the task that takes their conversation.
     tellTask: async (taskId, text) => {
       const c = tasks.get(taskId);
       if (!c) return false;
@@ -1611,7 +1829,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       await runner.send(taskId, text, undefined, "partner");
       return true;
     },
-    onChange: () => onHandChanged(),
+    onChange: () => (onHandChanged(), void channelBindRef?.flush().catch(() => {})),
     // D628: an issue hand-off settles when GitHub says the issue is closed (a merged PR is
     // the usual way); the look runs only for an issue a helper was handed.
     ...(process.env.NODE_ENV === "test"
@@ -1633,6 +1851,60 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   // D653: the subject cards read the hand-off records lazily (this one is made after them).
   handoffsForSubjects = handoffs;
+  // D837: a teammate's ask in a chat-app thread is never a Go. Code guards it: a rule for that
+  // teammate and that Auto hands at once, else the person gets one card; the teammate hears the
+  // one line only once the Auto's task takes the record. The rules show on the Auto's page.
+  let teamHandsRef: TeamHands | undefined;
+  const teamHands = createTeamHands({
+    dataDir,
+    log,
+    decisions,
+    handoffs: () => handoffs,
+    lang: langNow,
+  });
+  teamHandsRef = teamHands;
+  // The taken line goes back into the thread the ask came from (the hub's own say: no buttons,
+  // no reply route; the teammate is not the linked person). Wired once the hub exists.
+  teamHands.setTellChat((to, text) => channels.post(to.kind as import("@ducter/protocol").ChannelKind, to.chat, text, to.thread));
+  // D856: a Slack channel a team's flow repository binds to an Auto's inbox, carried by this
+  // home's own Slack app (Slack splits an app's events across its readers: a second one would take
+  // them). What arrives is Bridge mail to the Auto's inbox, as any agent's; its reply goes into the thread.
+  const channelBind = (channelBindRef = createChannelBind({
+    dataDir,
+    log,
+    now: () => clock.now(),
+    lang: () => langNow(),
+    handoffs,
+    local: (inbox) => {
+      const h = helpers.byName(inbox);
+      if (!h) return undefined;
+      const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");
+      const owner = k?.spec?.keeper?.split("/")[0] || undefined;
+      return { helper: h.id, title: k?.title ?? h.name, ...(owner ? { owner } : {}) };
+    },
+    tellTask: async (taskId, text) => {
+      if (!runner) return false;
+      await runner.send(taskId, text, undefined, "partner");
+      return true;
+    },
+    atWork: (taskId) => {
+      const c = tasks.get(taskId);
+      return !!c && !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention);
+    },
+    post: (chat, text, thread, as) => channels.postAs("slack", chat, text, thread, as),
+    chatName: (chat) => channels.chatName("slack", chat),
+    // Attachments are kept in Nowledge Mem (D566's path) and passed as its references.
+    saveFile: async (bytes, name) => {
+      const mf = bindingMemFiles;
+      if (!mf) return undefined;
+      const m = media.put(bytes, { name, sent: true });
+      const r = await mf.save(m.id, "partner");
+      return r.ok ? r.saved.uri : undefined;
+    },
+    onChange: () => channels.setBinding(channelBind),
+  }));
+  channels.setBinding(channelBind);
+
   // D633: one settle path for everything Ducter holds about an outside thing (a task, a
   // hand-off, a Keep's item and a wait). Its own looks (owned_news) and a new hand-off settle at
   // once; GitHub is read on start and hourly for the rest. Tests enable the read with holdingsEveryMs.
@@ -1709,7 +1981,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const accountUsage = createAccountUsage({ read: async (h) => (await runner?.harness.accountUsage?.(h)) ?? { why: "unsupported" } });
   // D297: a task whose agent hits its usage limit waits for the reset (or is handed on) and carries on.
   // D503: first the same agent and model another way (another account on another computer), from every agent's limits as last known.
-  const limitWaits = createLimitWaits({ log, tasks, waiters: work.waiters, loadout, settings, usage: accountUsage, runner: () => runner, clock, limitsNow: () => agentLimits.now() });
+  const limitWaits = createLimitWaits({ log, tasks, waiters: work.waiters, loadout, settings, usage: accountUsage, runner: () => runner, clock, limitsNow: () => agentLimits.now(), homeAgents: () => devicesView?.harnessesNow() as ReturnType<NonNullable<Parameters<typeof createLimitWaits>[0]["homeAgents"]>> });
   limitsDecorate = (o) => ({ ...o, waiters: o.waiters.map((w) => limitWaits.decorate(w)) });
   // D478: each agent's limit per computer, a fact in the partner's world line (agent-limits.ts).
   const agentLimits = createAgentLimits({ log, tasks, waiters: () => work.waiters.views(), usage: accountUsage, home: () => devicesView?.harnessesNow(), clock });
@@ -1722,7 +1994,7 @@ export function startCore(opts: CoreOptions = {}): Core {
         .filter((w) => w.state === "armed" && w.limit && w.taskId && ((tasks.get(w.taskId)?.place as { device?: string } | undefined)?.device ?? "local") === "local")
         .map((w) => ({ harness: w.limit!.harness, ...(w.at ? { at: w.at } : {}), resetKnown: w.limit!.resetKnown })),
   });
-  const workFrames: typeof work.frames = { ...work.frames, waiter: (id, action) => limitWaits.act(id, action) ?? (action === "handoff" ? Promise.resolve(false) : work.frames.waiter(id, action)) };
+  const workFrames: typeof work.frames = { ...work.frames, waiter: (id, action) => handoversRef?.act(id, action) ?? limitWaits.act(id, action) ?? (action === "handoff" ? Promise.resolve(false) : work.frames.waiter(id, action)) };
   // D388: the pages the last noticed call rested on (a holder: the Core is a copy of api).
   const noticedSources: { links?: { label: string; url: string }[]; whys?: { text: string; why: string }[] } = {};
   // D449: a free key's day: known, spent on what the person sees first, its reset said truly.
@@ -1757,9 +2029,18 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D449: a task on the free key: the pages are checked, never sent back for another round.
     codeOnly: (id) => freeBudget.frugal(tasks.get(id)?.harness ?? ""),
   });
-  // D655 (research/246): Settings › 导入 / Import. The reader runs only when the pane, Past's
+  // D655 (private research, 2026-11-28): Settings › 导入 / Import. The reader runs only when the pane, Past's
   // offer or a run asks; a look at startup costs one `lody workspace list` (the index only).
   const themeRuntime = createThemeRuntime({ dataDir, now: () => clock.now(), ...opts.themePlugins });
+  // issue #343: the person's own local ACP agents live in the one plugin ledger beside looks and
+  // importers. They are recorded at install and run only after the person's Go (plugins/agent.ts).
+  const agentPlugins = createAgentPlugins({ dataDir, now: () => clock.now() });
+  const pluginAgents = agentPlugins;
+  // D772: an ACP agent added, turned on or off, or removed is a tile on the home's card at once.
+  agentPlugins.onChange(() => {
+    devicesView?.refresh();
+    devicesView?.changed();
+  });
   // D741: `ducter plugin dev` wears a local look over the active one, nothing installed.
   const pluginDev = createDevLook({ dataDir, themes: themeRuntime, ...opts.pluginDev });
   const importSources = createImportSources({
@@ -1775,7 +2056,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.importsGit ? { git: opts.importsGit } : {}),
   });
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
-  // D654 (research/245 §3.2): a place's project identity, the one derivation every surface reads.
+  api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
+  // D654 (private research, 2026-11-27 §3.2): a place's project identity, the one derivation every surface reads.
   api.projectKeyFor = async (place) => {
     const id = await projectIdentities.read(place);
     const path = place.kind === "repo" ? place.repoPath : place.kind === "folder" ? place.path : "";
@@ -1783,6 +2065,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     return { key: id.key, name: id.key ? name || id.key : "", ...(id.remote ? { remote: id.remote } : {}) };
   };
   work.routines.setProjectOf?.((place) => api.projectKeyFor!(place).then((p) => (p.key ? { key: p.key, name: p.name } : undefined)));
+  // #371: the partner's task_send mode end goes through the one end every door uses (D633).
+  api.endTask = (id, reason) => work.endTask(id, reason);
   api.projectChange = (change) => {
     const r = projects.change(change);
     return r.ok ? { ok: true, changed: change } : r;
@@ -1827,7 +2111,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     const me = partners.get(id);
     const name = me?.name ?? partners.nameOf(id);
     const others = partners.list().filter((p) => p.id !== id).map((p) => p.name);
-    const base = otherIdentity(name, others, me?.about);
+    const base = otherIdentity(name, others, me?.about, me?.profile);
     const bundle = bundleOf.get(id);
     return bundle ? `${base}\n\n${bundle}` : base;
   };
@@ -1927,7 +2211,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     noRoom: async () => (await noRoomNow()).map((x) => x.id),
   });
   // D510: 以后默认在 hel 上跑，用 Codex: the partner sets New tasks start from the person's words.
-  registerNewTasksTool(mcp, { settings, computers: whereComputers });
+  registerNewTasksTool(mcp, { settings, computers: whereComputers, partners });
+  // D815: 说一声就改 / a setting changed by saying it: the partner's setting_change, through the same write.
+  api.settingTalk = settingTalk;
+  api.standingDesk = standingDesk;
   // D476: the home in the partner's [devices] line: its name, the names the person calls it, its agents.
   api.homeDevice = () => {
     const home = whereComputers()[0]!;
@@ -1980,6 +2267,8 @@ export function startCore(opts: CoreOptions = {}): Core {
       return b ? { title: b.title, brief: b.brief, ...(b.language ? { language: b.language } : {}) } : undefined;
     },
     lang: () => langNow(),
+    // #371: the origin a repository task's project was read with, for its move to another computer.
+    remoteOf: (p) => projectIdentities.of(p).remote,
     staged: () => taskSourcesRef?.stagedItem(),
     fs: { isDir: (p) => realFs.isDir(p), readText: (p) => realFs.readText?.(p), home: homedir() },
     // D472: a folder task's folder looked for there first.
@@ -2016,6 +2305,17 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D601: 以后这类直接做 / Always do this on a Go card whose step a standing permission can cover.
   const always = (alwaysRef = createAlways({ log, standing, decisions: () => decisions, ownerOfTask, lang: () => langNow(), now: () => clock.now() }));
   api.always = always;
+  // D774 (#353): Without asking for connection writes: a kept go runs a covered write now, under code's guards.
+  api.writeGoes = createWriteGoes({ log, standing, connections: () => connections, always: () => always, now: () => clock.now() });
+  api.contacts = contactsRef;
+  // D832 (research/271 §4.1): your own words are the Go for one send; code checks the partner's claim from facts.
+  api.ownWords = createOwnWords({
+    connections: () => connections,
+    rules: () => [...rules.list().map((r) => r.text), ...standing.list().map((g) => g.text)],
+    people: () => peopleOfLedger(proactiveRef?.ledger),
+    // D835: a name a send traces resolves through the person's contacts too (contacts.ts).
+    contacts: () => contactsRef?.people() ?? [],
+  });
   // D528: the person's zone for a task's brief (a server's own clock is often UTC).
   api.zone = () => zone();
   // D539: the keys a task holds, put in its session on the computer it runs on.
@@ -2046,12 +2346,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     decisions.goOnTheirWord(decisionId, { said: s.text, action, standing: s.id });
     return { ok: true, standing: s, question: d.question };
   };
-  // D478, D479: a task_open that records `replaces` retires that task (replaces.ts): by its id, never by title.
-  log.subscribe((e) => {
-    if (e.kind !== "task_open" || e.origin !== "partner") return;
-    const b = e.body as Bodies["task_open"];
-    if (b.replaces) replaceTask({ tasks, away: onHandAway }, b.taskId, b.replaces);
-  });
+  // D478, D479, D747 (#338): a task_open that records `replaces` retires that task (replaces.ts):
+  // by its id, never by title, whatever the open's origin (the runner's real opens are origin system).
+  retireOnOpen({ log, tasks, away: onHandAway });
   api.codeOn = () => {
     const out = new Map<string, { device: string; name: string; remote?: string }>();
     const add = (device: string, name: string, remote?: string) => {
@@ -2090,14 +2387,20 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   settings.setFiles(() => {
     const trouble = memFiles.trouble();
-    return { files: memFiles.view(), ...(trouble ? { fileTrouble: trouble } : {}) };
+    const place = memFiles.place();
+    return { files: memFiles.view(), ...(trouble ? { fileTrouble: trouble } : {}), ...(place ? { filesPlace: place } : {}) };
   });
   (api as { memFiles?: MemFiles }).memFiles = memFiles;
+  bindingMemFiles = memFiles;
   // D299: the sessions the person ran in their own agents here (read only when Past tasks asks).
   const outsideReader = opts.localAgents ?? (process.env.NODE_ENV === "test" || process.env.DUCTER_OUTSIDE === "0" ? createLocalAgents({ home: join(dataDir, "no-outside"), env: {} }) : createLocalAgents(process.env.DUCTER_OUTSIDE_HOME ? { home: process.env.DUCTER_OUTSIDE_HOME, env: {} } : {}));
   // D298: the first words read the same records (D299's reader), or a scratch home's in tests.
   const firstReader = opts.firstWords?.home ? createLocalAgents({ home: opts.firstWords.home, env: opts.firstWords.env ?? {} }) : outsideReader;
-  const outside = createOutside({ reader: outsideReader, dataDir, log, tasks, ducterFolder: homeFolder, language: () => languageOf("", settings), looks: () => settings.localAgents(), computer: () => computers.homeName(), workers: () => workersRef });
+  const outside = createOutside({ reader: outsideReader, dataDir, log, tasks, ducterFolder: homeFolder, language: () => languageOf("", settings), looks: () => settings.localAgents(), computer: () => computers.homeName(), workers: () => workersRef, ...(opts.outsideLargeBytes ? { largeBytes: opts.outsideLargeBytes } : {}), ...(opts.outsideHome ? { home: opts.outsideHome } : {}) });
+  // D809: 交给 Ducter / Hand it to Ducter: conversations handed over here (`ducter take` on the
+  // home) and on each computer for tasks, carried on once each closes where it runs.
+  const handovers = (handoversRef = createHandovers({ dataDir, log, reader: outsideReader, outside: () => outside, runner: () => runner, persona: () => persona.id, workers: () => workersRef, homeName: () => computers.homeName(), language: () => langNow(), now: () => clock.now(), onChange: () => onHandChanged() }));
+  if (process.env.NODE_ENV !== "test") handovers.start();
   // D327: what the first words may say about the records: whether there are any (file times alone),
   // what they offer once the person asks, the home's name, and forgetting what was read.
   const firstWordsDeps = opts.firstWords
@@ -2221,7 +2524,21 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D540: a one-off ask while a round is under way reaches it now.
     tell: (taskId, text) => (runner ? runner.send(taskId, text, undefined, "partner").then(() => true) : Promise.resolve(false)),
     // D609: keep_change hand is one door, through the one record (never a second arrival for the same item).
-    hand: ({ helper, text }) => handoffs.giveLocal({ helper, text, fromName: persona.name, ...(persona.id ? { persona: persona.id } : {}) }),
+    hand: ({ keep, helper, text, from }) => {
+      // D837: a teammate's ask in a chat-app thread is never a Go: code guards it (a rule for
+      // that teammate and that Auto hands at once; otherwise the person gets the card).
+      if (from) {
+        const r = teamHandsRef?.ask({ keep, helper, text, from });
+        if (!r) return undefined;
+        if ("error" in r) return undefined;
+        if ("asked" in r) return { asked: r.asked };
+        return { handoff: r.handed };
+      }
+      // D609: keep_change hand is one door, through the one record (never a second arrival for the same item).
+      return handoffs.giveLocal({ helper, text, fromName: persona.name, ...(persona.id ? { persona: persona.id } : {}) });
+    },
+    // D837: the quiet rules that take what one teammate in one chat app hands an Auto, for its page.
+    takesFrom: (keepId) => teamHandsRef?.rulesOf(keepId) ?? [],
   }));
   let keepSync = false;
   const syncKeeps = () => {
@@ -2232,7 +2549,55 @@ export function startCore(opts: CoreOptions = {}): Core {
   log.subscribe((e) => void ((e.kind === "task_loop" || e.kind === "routine") && syncKeeps()));
   helpers.onChange(syncKeeps);
   api.keeps = keeps;
-  // D662 (research/245 §3.5): the list's many-at-once. Every op goes through the task's own
+  // D829 (research/266): a Keep bound to a file in a repository reads it at each wake and every
+  // 10 minutes, through the home's own gh (read-only; nothing is written to the repository).
+  const ghLook = async (args: string[], outputMax?: number) => {
+    const r = await work.look({ argv: ["gh", ...args], succeedWhen: { exitCode: 0 } }, "", outputMax);
+    return { ok: r.ok, ...(r.exitCode !== undefined ? { exitCode: r.exitCode } : {}), output: r.output ?? r.error ?? "" };
+  };
+  const specGit = opts.keeps?.specGit ?? createAutoGit({ gh: ghLook, clock });
+  const keepSpecs = (keepSpecsRef = createKeepSpecs({
+    keeps,
+    log,
+    clock,
+    git: specGit,
+    standing,
+    home: () => savedHomeName(dataDir) ?? osHostname(),
+    ...(opts.keeps?.specLogin ? { login: opts.keeps.specLogin } : {}),
+    ...(opts.keeps?.specOtherDucters ? { otherDucters: opts.keeps.specOtherDucters } : {}),
+    lang: () => langNow(),
+    onChange: () => (onHandChanged(), wsUp && ws.ongoingChanged()),
+    ...(opts.keeps?.specEveryMs ? { everyMs: opts.keeps.specEveryMs } : {}),
+    read: opts.keeps?.specRead ?? ghSpecReader(ghLook),
+    binding: () => channelBindRef,
+    // D831 brief f: a file's `task: one` becomes one long task, woken by its file's `when`.
+    startRounds: async ({ title, brief, at, atWords, everyMs }) => {
+      if (!runner) return { ok: false, error: "The agent harness isn't connected yet: try again in a moment." };
+      let card;
+      try {
+        card = await runner.openTask({ persona: persona.id, title, brief, place: { kind: "none" }, language: langNow(), unattended: true });
+      } catch (err) {
+        return { ok: false, error: (err as Error).message };
+      }
+      const loopOk = at ? work.loops.startFile(card.taskId, { at, atWords }) : work.loops.startFile(card.taskId, { everyMs: everyMs ?? 45 * 60_000 });
+      if (!loopOk) return { ok: false, error: "Its rounds couldn't start." };
+      keeps.sync();
+      const k = keeps.all().find((x) => x.from.kind === "loop" && x.from.taskId === card.taskId);
+      return k ? { ok: true, keepId: k.keepId } : { ok: false, error: "The Auto didn't start." };
+    },
+  }));
+  autoChecksRef = createAutoChecks({ keeps, exec: opts.keeps?.checkExec ?? gitCheckExec(dataDir), memory: fileCheckMemory(dataDir), keys: () => readKeys(dataDir), clock, lang: () => langNow() });
+  log.subscribe((e) => {
+    // A Keep's wake (a round's timer or look fired, a routine's run, work at a helper's address, a ring): its file is looked at.
+    const b = e.body as { taskId?: string; state?: string; routineId?: string; direction?: string; helper?: string; keepId?: string };
+    let id: string | undefined;
+    if (e.kind === "waiter" && b.state === "fired" && b.taskId) id = keeps.ofTask(b.taskId)?.id;
+    else if (e.kind === "routine_run" && b.state === "started" && b.routineId) id = keeps.all().find((k) => k.from.kind === "routine" && k.from.routineId === b.routineId)?.keepId;
+    else if (e.kind === "bridge_msg" && b.direction === "in" && b.helper) id = keeps.all().find((k) => k.from.kind === "helper" && k.from.helperId === b.helper)?.keepId;
+    else if (e.kind === "keep_ring" && b.keepId) id = b.keepId;
+    if (id) keepSpecs.wake(id);
+  });
+  // D662 (private research, 2026-11-27 §3.5): the list's many-at-once. Every op goes through the task's own
   // door; the batch is logged once, and its undo lives ten seconds.
   const bulk = createBulk({
     task: (id) => {
@@ -2333,6 +2698,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   if (opts.keeps?.endLook) keeps.setEndLook(opts.keeps.endLook);
   if (opts.keeps?.roundAsk) keeps.setRoundAsk(opts.keeps.roundAsk);
   if (opts.keeps?.rulesAsk) keeps.setRulesAsk(opts.keeps.rulesAsk);
+  if (opts.keeps?.exampleJudge) keeps.setExampleJudge(opts.keeps.exampleJudge);
   // D533: a round of a Keep the person changed hears its rules as they are now.
   work.setKeepRules((of) => keeps.rulesFor(of));
   // D612: an app a Keep's rounds fill: each round's task may write it with app_data, and hears how once.
@@ -2359,7 +2725,25 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D511: the partner's keep_list and keep_change (keep_make is the partner's own, with its receipt card).
   // D631 (#243): the caller (the hub sets it with actAs), never the captured default, so each
   // partner lists and changes its own Keeps, and another partner's is a plain refusal.
-  registerKeepTools(mcp, keeps, () => actingPersona() ?? persona.id, (name) => (name === "local" || name === computers.homeName() ? "local" : ((computers.workers?.() ?? []).find((w) => w.name === name || w.id === name)?.id ?? (computers.nameOf(name) ? name : undefined))), { isOf, nameOf: keepOwnerName });
+  registerKeepTools(mcp, keeps, () => actingPersona() ?? persona.id, (name) => (name === "local" || name === computers.homeName() ? "local" : ((computers.workers?.() ?? []).find((w) => w.name === name || w.id === name)?.id ?? (computers.nameOf(name) ? name : undefined))), {
+    isOf,
+    nameOf: keepOwnerName,
+    // D846 §7: examples and the replay before a change, behind Settings' autos.examples (off by default).
+    examples: settings.get().autos?.examples === true,
+    // The person's own latest messages, the words an example's want is checked against.
+    userTexts: () =>
+      log
+        .read({ kinds: ["user_msg"], limit: 200 })
+        .filter((e) => e.origin === "user" && (e.stream === "channel" || e.stream.startsWith("channel:")))
+        .slice(-5)
+        .map((e) => String((e.body as { text?: unknown }).text ?? "")),
+    // D837: 以后 {name} 交来的都接 / Whatever {name} hands it (one rule per teammate + Auto).
+    takesFrom: {
+      list: (keepId) => teamHandsRef?.rulesOf(keepId) ?? [],
+      add: (keepId, chat, who) => teamHandsRef?.addRule(keepId, chat, who) ?? { error: "not available here." },
+      remove: (keepId, id) => teamHandsRef?.removeRule(keepId, id) ?? false,
+    },
+  });
   // D407: an app given to a task (or taken back) changes what its Ongoing card opens.
   apps.onChange((c) => void (c.kind === "give" && setTimeout(() => ws.ongoingChanged(), 0)));
   // D422: an app's state has one truth each. Kept current: the Ongoing card of the task that keeps
@@ -2386,7 +2770,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     const k = keepsRef?.get(keepId);
     if (!k) return { keep: keepId, title: keepId, state: "ended", of: { kind: "keep", id: keepId } };
     if (k.life === "done" || k.life === "stopped") return { keep: keepId, title: k.title, state: "ended", ...(k.endedAt ? { last: k.endedAt } : {}), of: { kind: "keep", id: keepId } };
-    const s = keepsRef?.sheets(persona.id).find((x) => x.id === keepId);
+    const s = keepsRef?.sheet(keepId);
     const state = s?.running ? "running" : k.life === "paused" ? "paused" : "resting";
     return { keep: keepId, title: k.title, state, ...(s?.line?.at ? { last: s.line.at } : {}), ...(s?.nextAt && state === "resting" ? { next: s.nextAt } : {}), of: { kind: "keep", id: keepId } };
   });
@@ -2468,17 +2852,39 @@ export function startCore(opts: CoreOptions = {}): Core {
     // merged by canonical name with project > user > plugin precedence and a symlink-following
     // cycle guard (mergeSkills). Closest to the old "Claude Code's, else Codex's" for a home with
     // only those two, and it finds a home that runs another agent alone.
-    skills: async () => {
+    // D782: kept per agent, so a task's first / on that agent starts from its own group.
+    skillGroups: async () => {
       const home = (await devicesView?.frame().catch(() => undefined))?.devices.find((x) => x.home);
       const installed = (home?.harnesses ?? []).filter((h) => h.installed).map((h) => h.harness);
       const ask = (installed.length ? installed : SKILL_READER_HARNESSES).map(async (h) => ({ harness: h, entries: await runner?.inventory?.(h, "skills", homedir()) }));
-      const groups = (await Promise.all(ask)).filter((g): g is { harness: string; entries: NativeEntry[] } => !!g.entries?.length);
-      return mergeSkills(groups);
+      return (await Promise.all(ask)).filter((g): g is { harness: string; entries: NativeEntry[] } => !!g.entries?.length);
+    },
+    // D782: the commands a task's live session announced when it started, at once.
+    announced: (taskId) => runner?.announced?.(taskId),
+    // D782: the last catalogs read, kept across restarts (a cache: rebuilt by the next read).
+    store: {
+      load: () => {
+        try {
+          return JSON.parse(readFileSync(join(dataDir, "catalogs.json"), "utf8"));
+        } catch {
+          return undefined;
+        }
+      },
+      save: (data) => {
+        const file = join(dataDir, "catalogs.json");
+        writeFileSync(`${file}.tmp`, JSON.stringify(data), { mode: 0o600 });
+        renameSync(`${file}.tmp`, file);
+      },
     },
     // #295: the New task card's Where + Who: one agent's own commands or skills in a folder on
     // that computer, read there (a worker through its own inventory op).
     nativeOn: async (harness, kind, device, cwd) => runner?.nativeOn?.(harness, kind, device, cwd),
+    // #386: the names a carried skill's words say where it was read.
+    homeName: () => computers.homeName(),
+    deviceName: (d) => computers.nameOf(d),
   });
+  // #386: a skill reference's SKILL.md, readable where the task really runs (the runner's pick).
+  api.skillCarry = (text, device) => mentions.carry(text, device);
   // research/244 rule 6: the update note is news, not an interruption. It is said at the first
   // quiet moment (no card open, the person not just here, not quiet hours); whatever hello asked
   // for waits here until then.
@@ -2512,8 +2918,9 @@ export function startCore(opts: CoreOptions = {}): Core {
       socketsChanged: () => reachRef?.refresh(),
     },
     partners,
+    customFigures,
     removePartner: (id: string) => removeOther(id),
-    core: api, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, standing, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, taskGroups: () => taskGroups, onHandAway, batchMs: opts.batchMs, autofill, keyCopy, ...(browser ? { browser } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, pluginDev: () => pluginDev, past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, made, redo }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
+    core: api, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, standing, standingDesk, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, batchMs: opts.batchMs, autofill, keyCopy, teamHands, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
   handsets.onChange(() => (devicesView?.changed(), ws.onHandChanged()));
   onHandChanged = ws.onHandChanged;
   wsUp = true;
@@ -2543,7 +2950,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   let updatesRef: Updates | undefined;
   let agentsRef: AgentUpdates | undefined;
   let keyPrepare: (h: HarnessId) => Promise<boolean> = async () => false;
-  let agentSetupOp: (device: string, f: { action: import("@ducter/protocol").AgentSetupAction; harnesses?: string[]; harness?: string; code?: string }) => Promise<{ ok: boolean; reason?: "away" | "unknown" | "failed" }> = async () => ({ ok: false, reason: "failed" });
+  let acpAgentsOp: NonNullable<import("./ws.ts").WsDeps["acpAgents"]> = async () => ({ agents: [], cant: "away" });
+  let agentSetupOp: (device: string, f: { action: import("@ducter/protocol").AgentSetupAction; harnesses?: string[]; harness?: string; code?: string; slot?: number | "new" }) => Promise<{ ok: boolean; reason?: "away" | "unknown" | "failed" }> = async () => ({ ok: false, reason: "failed" });
   let updateAllRef: UpdateAll | undefined;
   let memPluginsRef: MemPlugins | undefined;
   // D366: memory on and the home's Mem connected (D169's gate), set once memPlugins is made.
@@ -2590,6 +2998,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     welcome: () => ({ ways: reachRef?.ways() ?? [], key: identity.key, fp: identity.fp }),
     onUpdate: (id, name, f) => updatesRef?.fromWorker(id, name, f),
     onAgentUpdate: (id, name, f) => agentsRef?.fromWorker(id, name, f),
+    // D809: the conversations handed to Ducter on that computer, as it sees them.
+    onHandovers: (id, items) => void handovers.fromWorker(id, items).catch(() => undefined),
     // D227: a worker back after its Ducter restarted: an agent update it no longer runs died with it.
     onHello: (id, name, hello, o) => (lendRef?.hello(id), agentsRef?.reconnected(id, name, { restarted: o.restarted, running: Array.isArray(hello.agentUpdates) ? hello.agentUpdates : [], harnesses: (hello.harnesses ?? []).map((h) => ({ id: h.id, ...(h.version ? { version: h.version } : {}) })) })),
     // A disconnected (revoked) worker still resolves, as a link that is never online: its tasks
@@ -2703,16 +3113,19 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D371: and the home looks again within seconds of a change made by hand, as a worker does (an
   // app installed or signed in since: DeepSeek Harness.app's dsh, its 登录): a cheap fingerprint
   // every 5 s (no process started), a real probe only when it moved.
+  // Cleared when the home stops (an eval starts hundreds of homes in one process: a look left
+  // running from each, over a PATH that kept growing, starved its event loop).
+  let agentLook: ReturnType<typeof setInterval> | undefined;
   if (!agentTesting) {
     let seen = agentSignature({ dataDir, which: (c) => whichNow(c) });
-    const t = setInterval(() => {
+    const t = (agentLook = setInterval(() => {
       widenAgentPath({ dataDir });
       const now = agentSignature({ dataDir, which: (c) => whichNow(c) });
       if (now === seen) return;
       seen = now;
       devicesView?.refresh();
       devicesView?.changed();
-    }, 5000);
+    }, 5000));
     (t as any).unref?.();
   }
   // D363: putting agents on the home itself and signing them in here (a worker has its own, the
@@ -2744,6 +3157,9 @@ export function startCore(opts: CoreOptions = {}): Core {
             : {
                 signedIn: async (h: string) => {
                   widenAgentPath({ dataDir });
+                  // D820: an extra account is read in its own folder.
+                  const acct = accountOfKey(h);
+                  if (acct.slot) return (await probeAccount({ harness: acct.harness, slot: acct.slot, dataDir, exec: realEnvExec })).loggedIn;
                   return signedInNow(h, agentProbe);
                 },
               }),
@@ -2771,11 +3187,35 @@ export function startCore(opts: CoreOptions = {}): Core {
         return { ok: true };
       }
       if (!homeSetup) return { ok: false, reason: "failed" };
+      // D820 (where.md §21): another account of the agent here. "new" with login makes its
+      // folder and signs it in on the same card; a number names one already kept. Its sign-out
+      // forgets it (the folder, with its sign-in, goes).
+      let key = f.harness ?? "";
+      if (f.slot !== undefined) {
+        if (!moreAccounts(key)) return { ok: false, reason: "unknown" };
+        if (f.slot === "new") {
+          if (f.action !== "login") return { ok: false, reason: "unknown" };
+          key = accountKey(key, newAccountSlot(dataDir, key));
+          devicesView?.refresh();
+        } else {
+          if (!accountSlots(dataDir, key).includes(f.slot)) return { ok: false, reason: "unknown" };
+          // A sign-in given up on an account never signed in forgets it too: nothing half-made stays.
+          if (f.action === "cancel" && !(await probeAccount({ harness: key, slot: f.slot, dataDir, exec: realEnvExec })).loggedIn) f.action = "logout";
+          if (f.action === "logout") {
+            homeSetup.cancel(accountKey(key, f.slot));
+            dropAccount(dataDir, key, f.slot);
+            devicesView?.refresh();
+            devicesView?.changed();
+            return { ok: true };
+          }
+          key = accountKey(key, f.slot);
+        }
+      }
       if (f.action === "install") homeSetup.install(f.harnesses ?? []);
-      else if (f.action === "login") homeSetup.login(f.harness ?? "");
-      else if (f.action === "code") homeSetup.code(f.harness ?? "", f.code ?? "");
-      else if (f.action === "cancel") homeSetup.cancel(f.harness ?? "");
-      else if (f.action === "logout") homeSetup.logout(f.harness ?? "");
+      else if (f.action === "login") homeSetup.login(key);
+      else if (f.action === "code") homeSetup.code(key, f.code ?? "");
+      else if (f.action === "cancel") homeSetup.cancel(key);
+      else if (f.action === "logout") homeSetup.logout(key);
       return { ok: true };
     }
     const id = devices.list().find((x) => x.kind === "worker" && (x.id === device || x.name === device))?.id;
@@ -2788,6 +3228,24 @@ export function startCore(opts: CoreOptions = {}): Core {
     } catch {
       // A Ducter there from before D363 doesn't know the op.
       return { ok: false, reason: "failed" };
+    }
+  };
+  // D772: one computer's ACP agents (Your devices › a device's agents). The home answers for
+  // its own disk; a worker for its own over its socket (the worker op `acp`, cli/src/worker.ts),
+  // and its next probe puts the change on its device card. A worker gone, or one from before this
+  // op, says so: never the home's agents in its place.
+  acpAgentsOp = async (device, f) => {
+    const isHome = !device || device === "local" || (await devicesView?.frame())?.devices.some((d) => d.home && d.id === device);
+    if (isHome) return acpOp(agentPlugins, f, opts.agentWhich ? { which: opts.agentWhich } : {});
+    const id = devices.list().find((x) => x.kind === "worker" && (x.id === device || x.name === device))?.id;
+    const link = id ? workers.link(id) : undefined;
+    if (!link) return { agents: [], cant: "away" as const, ...(f.t === "agents_find" ? { found: [] } : {}) };
+    try {
+      return await link.call<import("./plugins/acp-ops.ts").AcpOpAnswer>("acp", { op: f }, 30_000);
+    } catch (err) {
+      // A Ducter there from before D772 doesn't know the op: update it there.
+      const old = /unknown op/.test(String((err as Error)?.message));
+      return { agents: [], cant: old ? ("old" as const) : ("away" as const), ...(f.t === "agents_find" ? { found: [] } : {}) };
     }
   };
   // D224: 全部更新 / Update all: the home's one plan, kept on disk, picked up again after its restart.
@@ -2912,7 +3370,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   void lookHome();
   const homeLookTimer = homeProbe ? setInterval(lookHome, 15_000) : undefined;
   (homeLookTimer as { unref?: () => void } | undefined)?.unref?.();
-  devicesView = createDevicesView({ resources: () => homeLook, tidied: (id) => tidiedCount.of(id), anywhere, dataDir, auth: devices, workers, connected: () => ws.connected(), viaOf: (id) => ws.vias().get(id), ways: () => reachRef?.ways() ?? [], homeKey: identity, probes: opts.deviceProbes, ...(u.homeName ? { hostname: u.homeName } : {}), updates: () => updates, agents: () => agents, agentSetup: () => homeSetup, memOn: () => memOnRef?.() ?? false, memCarried: () => !!memRelayRef && (memOnRef?.() ?? false) && !!memCarriedRef?.(), recordsOn: () => settings.localAgents(), updateAll: () => updateAll, cuaSetup, mem: () => memPluginsRef, ...(agentTesting ? {} : { piBundled: bundledPiVersion }), self: { version, how: selfHow, platform: `${process.platform}-${process.arch}` }, ...(browser ? { browser } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), handsets, ...(opts.platform ? { platform: opts.platform } : {}), folderOf: (id) => { if (id === "local") { const f = homeFolderNow(); return { path: f.path, why: f.why }; } const p = settings.get().folderPaths?.[id]; return p ? { path: p, why: "chosen" as const } : undefined; }, call: () => callAbility(phone.available(), connections.view()), onDisconnect: (id) => {
+  devicesView = createDevicesView({ allowance: (key) => allowanceOf(accountUsage.peek(key)?.usage), resources: () => homeLook, tidied: (id) => tidiedCount.of(id), anywhere, dataDir, auth: devices, workers, connected: () => ws.connected(), viaOf: (id) => ws.vias().get(id), ways: () => reachRef?.ways() ?? [], homeKey: identity, probes: opts.deviceProbes, ...(u.homeName ? { hostname: u.homeName } : {}), updates: () => updates, agents: () => agents, agentSetup: () => homeSetup, memOn: () => memOnRef?.() ?? false, memCarried: () => !!memRelayRef && (memOnRef?.() ?? false) && !!memCarriedRef?.(), recordsOn: () => settings.localAgents(), updateAll: () => updateAll, cuaSetup, mem: () => memPluginsRef, ...(agentTesting ? {} : { piBundled: bundledPiVersion }), self: { version, how: selfHow, platform: `${opts.platform ?? process.platform}-${process.arch}` }, ...(browser ? { browser } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), handsets, ...(opts.platform ? { platform: opts.platform } : {}), folderOf: (id) => { if (id === "local") { const f = homeFolderNow(); return { path: f.path, why: f.why }; } const p = settings.get().folderPaths?.[id]; return p ? { path: p, why: "chosen" as const } : undefined; }, call: () => callAbility(phone.available(), connections.view()), exitOf: (id) => exitApi?.view(id).exit, onDisconnect: (id) => {
     for (const s of push.forget(id)) void apns.revoke?.(s);
   } });
   updates.onChange(() => devicesView?.changed());
@@ -3092,6 +3550,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     alive: (s) => s.deviceId === "local" || devices.isLive(s.deviceId),
     channelUp: (via) => ws.channelUp(via), // D277
     claimed: (k) => channels.claimed(k),
+    // #407: a task's item is seen in its owner partner's conversation (each keeps its own read position).
+    conversationOf: (e) => (e.stream.startsWith("task:") ? conversationOfTask(e.stream.slice(5)) : undefined),
   });
   // D306: the iPhone's Live Activities follow the Log, through the same key or relay as alerts.
   const ambient = createAmbient({
@@ -3104,7 +3564,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D165/D243/D658: the person's zone. Where they are now is what their newest app said in
   // its hello; the quiet-hours zone is where the night was set (often the home's install zone, and
   // stale after travel), so it is only the fallback; then the home's default, then the server's.
-  const zone = () => opts.proactive?.zone ?? proactiveRef?.clientZone() ?? settings.get().quiet?.tz ?? opts.work?.defaultZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  const zone = () => personalZoneNow() ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   // D222: every calendar account's calendars, merged (Accounts, the partner's calendar tool, the watcher).
   const calendar = createCalendar({ dataDir, connections, zone, log });
   calendarRef = calendar;
@@ -3130,6 +3590,12 @@ export function startCore(opts: CoreOptions = {}): Core {
     // research/244 rule 6: new to-dos wait for a quiet moment (no card open, the person not just
     // here, not quiet hours) and become one card then.
     quietGap: () => quietGap({ log, decisions, now: clock.now(), quiet: push.settings().quiet ?? null }),
+    // D781 (offers-batch): and only when no offer card is open, the last was a while ago, and
+    // the day's few are not used up; what arrives meanwhile joins the one held batch.
+    offerRoom: () => offerRoom({ log, decisions, now: clock.now() }),
+    // D806: a review request a live review Keep covers (its rounds review that owner's PRs) is never offered.
+    reviewCover: createReviewCover({ log, keeps: () => keepsRef?.all() }),
+    now: () => clock.now(),
     // D359: a handed-over to-do opens like 交给{name} on On hand: its repository's folder, its words as the brief.
     openTask: async (item, extra) => {
       // D395: the one resolver task_open uses: the computer with its code (or a clone first).
@@ -3137,8 +3603,9 @@ export function startCore(opts: CoreOptions = {}): Core {
       const place = where?.ok ? where.place : item.kind === "github" ? placeForRepo((await newTask.options().catch(() => ({ places: [] }))).places, item.where)?.place : undefined;
       // D508: the to-do's whole title, and the person's language (never the issue's).
       // D522: its number starts the branch (`ducter/11028-<slug>`).
-      const todo = item.kind === "github" && /^#\d+$/.test(item.label) ? item.label.slice(1) : undefined;
-      const r = await newTask.open({ words: item.title, title: item.title, language: langNow(), ...(place ? { place } : {}), ...(todo ? { todo } : {}), brief: `${item.title}\n\n${briefOf(item)}${extra ? `\n${extra}` : ""}` });
+      // D806: a review request's task reviews (needs.reviews, D612): no branch of its own.
+      const todo = item.kind === "github" && !item.review && /^#\d+$/.test(item.label) ? item.label.slice(1) : undefined;
+      const r = await newTask.open({ words: item.title, title: item.title, language: langNow(), ...(place ? { place } : {}), ...(todo ? { todo } : {}), ...(item.review ? { needs: { reviews: true } } : {}), brief: `${item.title}\n\n${briefOf(item)}${extra ? `\n${extra}` : ""}` });
       if (!r.ok) return { ok: false, error: r.message ?? r.reason };
       return "card" in r ? { ok: true, taskId: r.card.taskId } : { ok: false, error: "it became a routine" };
     },
@@ -3229,7 +3696,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     const legacy =
       !opens.some((e) => (e.body as Bodies["task_open"]).needs !== undefined) &&
       log.read({ stream: `task:${taskId}`, kinds: ["task_loop"], limit: 1 }).length > 0 &&
-      apps.list(persona.id).some((a) => a.kind === "reviews" && appTasks(a).some((t) => t.id === taskId));
+      apps.byTask(taskId).some((a) => a.persona === persona.id && a.kind === "reviews");
     const yes = opens.some((e) => (e.body as Bodies["task_open"]).needs?.reviews === true) || legacy;
     reviewTasks.set(taskId, yes);
     return yes;
@@ -3332,6 +3799,8 @@ export function startCore(opts: CoreOptions = {}): Core {
       if (!taskId) throw new Error("open_pr requires a task token");
       const card = tasks.get(taskId);
       if (!card || card.place.kind !== "repo") return { ok: false, error: "This task has no branch of its own to open a PR from." };
+      // D780: a task that started from untrusted content opens no PR under a standing go: it asks.
+      if (card.untrusted) return { ok: false, error: "This task started from content that isn't the user's own words, so its PR goes only on the user's own Go. Nothing was pushed. Ask with report_to_main: needs_input, a blocking question with step pr_open." };
       const s = prOpenGo(taskId);
       if (!s) return { ok: false, error: "The user hasn't said this may go without asking here. Nothing was pushed; offer it in your report." };
       const checks = Array.isArray(args?.checks) ? args.checks.map((x) => String(x).trim().slice(0, 200)).filter(Boolean).slice(0, 12) : [];
@@ -3370,6 +3839,36 @@ export function startCore(opts: CoreOptions = {}): Core {
     (ctx) => !!ctx.taskId && tasks.get(ctx.taskId)?.place.kind === "repo" && !!prOpenGo(ctx.taskId),
   );
   taskSourcesRef = taskSources;
+  // D835 (research/271 §4.4): the person's notes, read-only. The folders the person picked in
+  // Settings (notes.json) joined with the Obsidian vaults the to-do sources already read, plus the
+  // Mac app's Apple Notes feed when its reader wrote one. Searched by the partner on demand and
+  // read by the watch into the ledger as facts; a note's text never reaches rules or standing.
+  let notesRef: Notes | undefined;
+  notesRef = createNotes({
+    dataDir,
+    extraRoots: () => [
+      ...new Set(
+        taskSourcesRef
+          ?.view()
+          .sources.filter((x) => x.kind === "obsidian" && x.path)
+          .map((x) => x.path!),
+      ),
+    ],
+    now: () => clock.now(),
+  });
+  if (opts.notes?.roots?.length) notesRef.setRoots(opts.notes.roots);
+  api.notes = notesRef;
+  api.folders = foldersRef;
+  api.library = () => ({
+    home: opts.taskSources?.home ?? homedir(),
+    contacts: {
+      sources: contactsRef!.sources().map((x) => ({ id: x.id, title: x.title, kind: x.kind, state: x.state })),
+      count: contactsRef!.list().length,
+      ...(contactsRef!.refreshedAt() ? { refreshedAt: new Date(contactsRef!.refreshedAt()!).toISOString() } : {}),
+    },
+    notes: { sources: notesRef!.sources().map((x) => ({ id: x.id, title: x.title, kind: x.kind, state: x.state, ...(x.id.startsWith("folder:") ? { path: x.id.slice("folder:".length) } : {}) })), count: notesRef!.count() },
+    folders: { sources: foldersRef.sources().map((x) => ({ id: x.path, title: x.name, kind: "folder" as const, state: x.state, count: x.count, path: x.path })), count: foldersRef.sources().reduce((n, x) => n + x.count, 0) },
+  });
   // D413: a standing permission kept: every draft that waits inside it goes now (its card shrinks or
   // settles), and the review task hears that Ducter posts from now on.
   standing.onGrant(() => {
@@ -3385,6 +3884,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   if (opts.taskSources?.ask) taskSources.setAsk(opts.taskSources.ask);
   const proactive = createProactive({
+    // D835: the watch reads changed notes into the ledger through the same triage (source "notes").
+    notes: { changed: (limit) => notesRef!.changed(limit), taken: (until) => notesRef!.taken(until) },
     calendarIds: (a) => calendar.seenIds(a),
     dataDir,
     log,
@@ -3444,19 +3945,29 @@ export function startCore(opts: CoreOptions = {}): Core {
     wider: (c, who) => {
       const owner = who?.id;
       const mine = tasks.list().filter((t) => (owner ? t.persona === owner : !isOther(t.persona)));
-      const talk = log
-        .read({ stream: channelOf(owner), kinds: ["user_msg"], limit: 500 })
-        .filter((e) => e.origin === "user" && (!!owner || !isOther(e.persona)) && !(e.body as { forwarded?: unknown }).forwarded)
-        .map((e) => ({ text: (e.body as { text?: string }).text ?? "", at: Date.parse(e.ts) }));
+      // #357: each line with what the Log says came of it (the task it started, the partner's answer).
+      const talk = talkFromLog(log, channelOf(owner), (e) => e.origin === "user" && (!!owner || !isOther(e.persona)) && !(e.body as { forwarded?: unknown }).forwarded);
       const refs = owner
         ? []
         : [...taskSources.pile.all(), ...taskSources.pile.handedOver()].map((p) => ({ ref: p.item.ref, label: p.item.label, title: p.item.title, state: p.item.state, ...(p.item.url ? { url: p.item.url } : {}), ...(p.item.updatedAt ? { updatedAt: p.item.updatedAt } : {}) }));
-      return gatherLeads({ ...c, tasks: mine, talk, refs, ...(!owner && memLookRef && settings.get().memory ? { mem: memLookRef } : {}) });
+      return gatherLeads({ ...c, tasks: mine, talk, refs, briefOf: briefReader(log), ...(!owner && memLookRef && settings.get().memory ? { mem: memLookRef } : {}) });
     },
     ...(opts.proactive?.spotter ? { spotter: opts.proactive.spotter } : {}),
     ...(opts.proactive?.cross ? { cross: opts.proactive.cross } : {}),
+    // D833 (research/271 §4.2): what changed since Ducter acted: Done for you's sends and
+    // calendar changes, checked against later facts; a find's Go stages a move or a correction as cards.
+    acted: {
+      items: doneForYou(did, log),
+      ...(opts.proactive?.actedExtract ? { extract: opts.proactive.actedExtract } : {}),
+      ...(opts.proactive?.actedAsk ? { ask: opts.proactive.actedAsk } : {}),
+      go: actedStager({ calendar, connections, log, newId: () => `d_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}` }),
+    },
   });
   proactiveRef = proactive;
+  // D805: a zone kept across the restart (the person's last app, from disk) arms a personal
+  // routine that waited at start; without this it would wait for a client that may not connect.
+  const keptZone = proactive.clientZone();
+  if (keptZone) work.routines.setUserZone(keptZone);
   // D623: the day after's one offer of a cadence. It appears only once the partner's recap is
   // in the Log (so it stands under those words, never before them), and it is a quiet `finds` note
   // with two chips: no decision, no needs count, no default, no timer. Taken turns the morning note
@@ -3532,6 +4043,16 @@ export function startCore(opts: CoreOptions = {}): Core {
         if (!token) return new Response("no credential", { status: 400 });
         const s = devices.standing(token);
         return Response.json(identity.attest(s.standing, s.device, n), { headers: { "cache-control": "no-store" } });
+      }
+      // #374: validated local custom clay figures under <dataDir>/figures/<slug>/ (checked before webStatic's /app/ 404).
+      const customFig = /^\/app\/art\/custom-fig\/([a-z][a-z0-9-]{1,31})\/([a-z_]{1,20})\.(webp|png)$/.exec(url.pathname);
+      if (customFig && (req.method === "GET" || req.method === "HEAD")) {
+        // D808: a drawn partner's frames while it is a draft (its card shows them), under a draft- slug.
+        const asset = partnerDrafts.resolveAsset(customFig[1]!, customFig[2]!) ?? customFigures.resolveAsset(customFig[1]!, customFig[2]!);
+        if (!asset) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
+        // no-cache with an ETag: a changed folder shows at once, an unchanged frame is a 304.
+        const res = await serveFile(req, asset.path, asset.type, "no-cache");
+        return req.method === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res;
       }
       // The phone/web client's own files are public (web.ts); everything it talks to is not.
       const page = await webStatic(req);
@@ -3622,6 +4143,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     move,
     newTask,
     holdings,
+    keepSpecs,
     handoffs,
     channelUp: (via: string) => ws.channelUp(via),
     log,
@@ -3640,6 +4162,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     push,
     pusher,
     partners,
+    customFigures,
+    partnerDrafts,
+    settingTalk,
+    standingDesk,
     channels,
     settings,
     bridgeLink,
@@ -3650,6 +4176,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     standing,
     loadout,
     connections,
+    sources,
     phone,
     ownNumber,
     proactive,
@@ -3659,12 +4186,15 @@ export function startCore(opts: CoreOptions = {}): Core {
     taskGroups,
     asks,
     outside,
+    handovers,
     made,
     memFiles,
+    channelBind,
     past,
     marks,
     redo,
     changes,
+    teamHands,
     updates,
     release,
     agents,
@@ -3679,6 +4209,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     port,
     url: `ws://127.0.0.1:${port}/ws`,
     themes: themeRuntime,
+    pluginAgents,
     anywhere,
     setRunner(r) {
       runner = r;
@@ -3690,7 +4221,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       // D511: a Keep's end, read once from the person's words on the cheapest model (tool-less, its own folder).
       if (!opts.keeps?.endAsk)
         keepsRef?.setEndAsk(keepEndAsk(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-end", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })));
-      // D661 (research/245 §3.3 rule 4): each report in one line to the person, on the same
+      // D661 (private research, 2026-11-27 §3.3 rule 4): each report in one line to the person, on the same
       // cheap model as a Keep's round. Not in tests (a fake agent would take it for a task's session).
       if (!opts.gists?.ask && process.env.NODE_ENV !== "test")
         gists.setAsk(taskGistAsk(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "task-gist", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })));
@@ -3701,6 +4232,19 @@ export function startCore(opts: CoreOptions = {}): Core {
       // D533: the person's edited words read once into the rules they change, shown as a diff before one Go.
       if (!opts.keeps?.rulesAsk)
         keepsRef?.setRulesAsk(keepRulesAsk(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-rules", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })));
+      // D846 §7: a Keep's examples replayed against a rule change, dry, on the cheapest model; past 8
+      // examples one cheap picker call chooses the relevant ones (research/277 round 3). autos.examples only.
+      if (!opts.keeps?.exampleJudge && process.env.NODE_ENV !== "test" && settings.get().autos?.examples === true) {
+        const ask = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-examples", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." });
+        keepsRef?.setExampleJudge(keepExampleJudge(ask), keepExamplePicker(ask));
+      }
+      // D850: the standing desk's reader and drafter, on the cheapest model (tool-less, their own folders).
+      if (!opts.standing?.read && process.env.NODE_ENV !== "test") {
+        const ask = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "standing-read", timeoutMs: 60_000, system: READ_SYSTEM });
+        standingRead = standingReader(ask, (name) => opts.standing?.autos?.().find((a) => a.name === name)?.owner ?? "");
+      }
+      if (!opts.standing?.draft && process.env.NODE_ENV !== "test")
+        standingDraft = standingDrafter(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "standing-draft", timeoutMs: 60_000, system: DRAFT_SYSTEM }));
       // D522: a new task's branch words, once per task, on the cheapest model (tool-less, its own folder).
       // Not in tests (a fake agent would take it for a task's session): they pass a fake or get the fallback.
       if (!opts.branchAsk && process.env.NODE_ENV !== "test") {
@@ -3721,6 +4265,9 @@ export function startCore(opts: CoreOptions = {}): Core {
         ...(opts.proactive?.spotter ? {} : { spotter: modelSpotter(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "spot", timeoutMs: 90_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
         // D502: cross-source findings in shadow, once a day on the cheapest model (tool-less, its own folder).
         ...(opts.proactive?.cross ? {} : { cross: modelCross(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "cross", timeoutMs: 120_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
+        // D833 (research/271 §4.2): Ducter's own sent words read once, and the acted check, on the cheapest model (tool-less, their own folders).
+        ...(opts.proactive?.actedExtract ? {} : { actedExtract: modelActedExtract(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "acted-facts", timeoutMs: 60_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
+        ...(opts.proactive?.actedAsk ? {} : { actedAsk: modelActedAsk(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "acted", timeoutMs: 90_000, system: "You answer with one JSON array and nothing else. You never use tools." })) }),
       });
       // D359: the pile is sorted and PRs pre-read on the cheapest model of the harness the partner thinks with.
       if (!opts.taskSources?.ask) taskSources.setAsk(createHarnessAsk({ onUsed: lookUsed, harness: port, pick, dataDir, cheap: true, dir: "pile", timeoutMs: 120_000 }));
@@ -3728,7 +4275,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       for (const u of decisions.takeUnforwarded()) {
         console.warn(`[core] re-sending the answer to ${u.decisionId} that ${u.taskId} never got (restart)`);
         void Promise.resolve()
-          .then(() => r.send(u.taskId, u.text, undefined, u.from))
+          .then(() => r.send(u.taskId, u.text, undefined, u.from, undefined, undefined, { answer: true, ...(u.logged !== undefined ? { logged: u.logged } : {}) }))
           .catch((err) => console.error(`[core] re-sending ${u.decisionId} to ${u.taskId} failed:`, (err as Error).message));
       }
     },
@@ -3762,9 +4309,13 @@ export function startCore(opts: CoreOptions = {}): Core {
       outsideReader.forget();
     },
     async stop() {
+      handovers.stop(); // D809: the look at handed-over conversations here
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
+      keepSpecsRef?.stop();
       pluginDev.close(); // D741: its folder watch ends with the home
       clearInterval(homeLookTimer);
+      clearInterval(agentLook);
+      if (!agentTesting) narrowAgentPath({ dataDir });
       clearInterval(hintsTimer);
       ws.stop();
       agentLimits.stop();
@@ -3775,6 +4326,9 @@ export function startCore(opts: CoreOptions = {}): Core {
       handsets.stopAll();
       computer?.close();
       autofill.stop();
+      partnerDrafts.stop();
+      settingTalk.stop();
+      standingDesk.stop();
       keys.stop();
       keyCopy.stop();
       deviceSignIn.stop();

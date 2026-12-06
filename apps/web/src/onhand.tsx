@@ -24,7 +24,7 @@ import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
 import { ago, clock, day, harnessName, spoken, when } from "./format.ts";
 import { CallRow } from "./phone.tsx";
-import { attention, canIntegrate, cantOf, endable, ended, finished, harnessOf, headlineEvidence, LANE, placeOf, projectGroupOf, projectNameOf, projectOf, reasonOf, reportOf, title, type Task } from "./store.ts";
+import { attention, canIntegrate, cantOf, endable, ended, finished, harnessOf, headlineEvidence, LANE, placeOf, projectGroupOf, projectNameOf, projectOf, reasonOf, reportOf, title, truthNow, type Task } from "./store.ts";
 import { liveRow, liveWords, rowWords, shortTitle, StepMark, taskBlocks } from "./transcript.tsx";
 import { computerName, deviceWait, manyComputers } from "./where.ts";
 import { Avatar, DecisionCard, stateLabel } from "./views.tsx";
@@ -105,10 +105,10 @@ export function settledLine(task: Task): string | undefined {
 export function storyOf(task: Task): { mark?: string; words: string; code?: string; tone?: "needs" | "failed" | "said" } {
   const a = attention(task);
   const r = reportOf(task);
-  // D661 (research/245 §3.3 rule 4): core's one person-language line for the latest report;
+  // D661 (private research, 2026-11-27 §3.3 rule 4): core's one person-language line for the latest report;
   // the raw report is shown only behind 它说 / It said when no gist exists yet.
   const gist = task.card?.gist?.text?.trim();
-  // D645 (research/245 §3.7, B1): no computer could read GitHub for it; after its quiet the
+  // D645 (private research, 2026-11-27 §3.7, B1): no computer could read GitHub for it; after its quiet the
   // row says so, with the fix (install gh there, or read it on the home).
   const blind = task.card?.githubBlind;
   if (blind && (a === "blocked" || a === "working" || a === "queued") && Date.now() - Date.parse(blind.since) >= 30 * 60_000)
@@ -220,6 +220,14 @@ function lastChange(task: Task): number {
  *  in 等你 with 接着做 and 放下, never under 在等. */
 export function stoppedWait(task: Task, now = Date.now()): boolean {
   if (attention(task) !== "blocked") return false;
+  // D796 (issue #387): when core has said where the task stands (D661), that is the answer, and
+  // the client never second-guesses it with a rule of its own. A wait core named (a PR on CI or a
+  // reviewer, the next round, an answer put off, another agent, a computer, a blind read in its
+  // half hour) comes back by itself: never a stop. A stop core already aged is one. Only a fresh
+  // stop is aged here, by the same clock, because the snapshot is older than now.
+  const truth = truthNow(task);
+  if (truth?.state === "waiting") return false;
+  if (truth?.state === "needs_you") return truth.needs === "stopped";
   if (A.S.pendingDecision(task.id)?.later || A.S.waiterFor(task.id)) return false;
   // D467 round 4: a computer that said it was going to sleep comes back by itself; one that went
   // away without a word needs someone to turn it on, once it has been away a while.
@@ -300,7 +308,7 @@ export function groupLaneOf(lanes: Task[][]) {
 export function needsYouItems(lens = "", now = Date.now()): NeedItem[] {
   const truth = A.S.onHand?.truth;
   if (truth) {
-    // D661 (research/245 §3.3): core's needs-you list is the one answer. Never add an item it
+    // D661 (private research, 2026-11-27 §3.3): core's needs-you list is the one answer. Never add an item it
     // does not hold: the strip, the Dock badge and the rows must name the same work.
     const items = truthInLens(truth.needsYou, lens);
     const out: NeedItem[] = [];
@@ -481,7 +489,7 @@ const Ring = ({ frac }: { frac: number }) => {
 };
 
 /**
- * D654 (research/245 §3.2): the lens key a task is under, read from core's card. A repository
+ * D654 (private research, 2026-11-27 §3.2): the lens key a task is under, read from core's card. A repository
  * is one project however many folders and computers it has; a folder with no remote is its own.
  * A task of no project stands under 不在项目里 / Not in a project, or 电脑上的事 / On your computers
  * when it is an errand or machine set-up.
@@ -628,7 +636,7 @@ export const lensLanes = (lens: string): Task[][] =>
 /** Only all, and the two no-project lenses, hold what belongs to no task: the partner's own asks,
  *  task-less waits, calls. */
 export const looseIn = (lens: string) => !lens || lens === OTHER;
-/** D661 (research/245 §3.3): the snapshot's lists narrowed to a lens. "" is all; a project by
+/** D661 (private research, 2026-11-27 §3.3): the snapshot's lists narrowed to a lens. "" is all; a project by
  *  its key; D654's two no-project lenses keep their own: Computers is the errands and machine
  *  set-ups (projectGroup "computer"), Other is everything else with no key. */
 export function truthInLens(items: TruthItem[], lens: string): TruthItem[] {
@@ -857,7 +865,7 @@ export function LensColumn() {
       {groups.map((g) => (
         <LensEntry key={g.key} k={g.key} name={g.name} tasks={visible(g.tasks)} total={g.tasks.length} filterOn={filterOn} on={lens === g.key} where={g.where} hidden={g.hidden} pinned={g.pinned} renamed={pinnedOf(g.key)?.renamed} aliases={g.aliases} place={g.place} />
       ))}
-      {/* D662 (research/245 §3.5): the saved views, under the projects. */}
+      {/* D662 (private research, 2026-11-27 §3.5): the saved views, under the projects. */}
       <BoardViews tasks={all} />
       {/* D455: a folder on any computer of the home, looked through by that computer. */}
       {A.ntBrowsable().length > 0 && (
@@ -905,7 +913,7 @@ function ProjectPlus({ g, tab }: { g: Pick<LensGroup, "name" | "place" | "tasks"
 }
 
 /** The lens where there is no room for the column: one row of names that never wraps. What does
- *  not fit goes into the one 更多 / More menu (D654, research/245 §3.2). */
+ *  not fit goes into the one 更多 / More menu (D654, private research, 2026-11-27 §3.2). */
 export function LensTabs({ inBoard }: { inBoard?: boolean }) {
   const [more, setMore] = useState(false);
   const [avail, setAvail] = useState(0);
@@ -988,7 +996,7 @@ function pinnedOf(key: string) {
 export function stateCounts(lens: string, now = Date.now()): number[] {
   const truth = A.S.onHand?.truth;
   if (truth) {
-    // D661 (research/245 §3.3): the snapshot's own lists, never a second derivation. For "" the
+    // D661 (private research, 2026-11-27 §3.3): the snapshot's own lists, never a second derivation. For "" the
     // four are exactly its counts, so the web can never disagree with the Dock or the Mac.
     return [
       truthInLens(truth.needsYou, lens).length,
@@ -1162,7 +1170,7 @@ function BoardTop({ lens, groups, findable, room, mode, onMode, showMode, full, 
           )}
           <span class="grow" />
           {listOn && <SortControl sort={L.sort} onSort={(x) => ((L.sort = x), A.changed())} />}
-          {/* D662 (research/245 §3.5): one board, two ways to look: offered from eight tasks on,
+          {/* D662 (private research, 2026-11-27 §3.5): one board, two ways to look: offered from eight tasks on,
               kept per device, never the default by itself. */}
           {showMode && mode && onMode && <Seg label={t("onhand.view.label")} value={mode} options={[{ v: "overview", label: t("onhand.overview") }, { v: "list", label: t("onhand.list") }]} onPick={onMode} />}
           {findable && <Find />}
@@ -1201,9 +1209,9 @@ export function matches(task: Task, q: string): boolean {
 // ---------- the keys, the focus and the selection ----------
 
 /** The list's state that outlives a render: the row the keys are on, what is selected, Find. */
-export const L = { walked: false, focus: "", sel: new Set<string>(), anchor: "", find: "", order: [] as string[], dropAsk: false, filter: 0, quietOn: false, showProj: false, usual: "", groupAsk: null as string | null, source: "", /** D662 (research/245 §3.5): the view this device chose, its filter and sort. */ mode: readMode() as "overview" | "list", tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's List is picking (Select, or a held row): a tap picks. */ picking: false };
+export const L = { walked: false, focus: "", sel: new Set<string>(), anchor: "", find: "", order: [] as string[], dropAsk: false, filter: 0, quietOn: false, showProj: false, usual: "", groupAsk: null as string | null, source: "", /** D662 (private research, 2026-11-27 §3.5): the view this device chose, its filter and sort. */ mode: readMode() as "overview" | "list", tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's List is picking (Select, or a held row): a tap picks. */ picking: false };
 
-/** D661 (research/245 §3.3 rule 5): who else holds the outside thing, in words: a task's
+/** D661 (private research, 2026-11-27 §3.3 rule 5): who else holds the outside thing, in words: a task's
  *  agent on its computer ("Mac 上的 Antigravity" / "Antigravity on Mac"), a Keep by its name, a
  *  hand-off by who it went to. */
 function holderWho(h: TruthAttr): string {
@@ -1395,7 +1403,7 @@ function useKeys(room: Room) {
       const rail = room === "rail";
       const list = !!A.listMode && room === "full" && !rail;
       const mod = e.metaKey || e.ctrlKey;
-      // D662 (research/245 §3.5): ⌘2 on the board (already 任务 / Tasks) goes on to 列表 / List,
+      // D662 (private research, 2026-11-27 §3.5): ⌘2 on the board (already 任务 / Tasks) goes on to 列表 / List,
       // ⌘1 in the list comes back to 概览 / Overview; ⌘1 on Overview is the app's own (the
       // conversation). So each key is one step, and the app's ⌘1 / ⌘2 keep their meaning.
       const offered = !!A.listOffered && room === "full";
@@ -2147,7 +2155,7 @@ export function OnHandList({ room }: { room: Room }) {
   // wait or a call is not from a to-do source and would contradict the 1 / 9 at the head.
   const filtered = filterCount(L.tfilter, L.source, false) > 0;
 
-  // D662 (research/245 §3.5): 概览 / Overview or 列表 / List. List is offered from eight tasks
+  // D662 (private research, 2026-11-27 §3.5): 概览 / Overview or 列表 / List. List is offered from eight tasks
   // on, kept per device, and never becomes the default by itself. A rail stays rows.
   const listOn = !rail && L.mode === "list" && full.length >= LIST_FROM;
   A.listMode = listOn;
@@ -2247,7 +2255,7 @@ export function OnHandList({ room }: { room: Room }) {
   // and its PR merged or closed): never scattered into 在做 or 今天做完. A helper whose work waits for
   // the person stands at the head of 等你; the rest under 你的帮手 after the waits. Find and the rail
   // beside an opened task show the tasks as rows, each with its helper's name.
-  // D511: 看守中 / Looking after takes the place of 你的帮手 and 一直在跑的 when the home sends Keeps:
+  // D511: Auto takes the place of 你的帮手 and 一直在跑的 when the home sends Keeps:
   // each Keep one sheet; a task it owns stands under it (a Keep in rounds is its task), never in 在做
   // or 在等; one that waits for the person stays in 等你 once, its row naming the Keep.
   const keepsOn = A.S.onHand?.keeps;
@@ -2377,7 +2385,7 @@ export function OnHandList({ room }: { room: Room }) {
           {quiet.length > 0 && quietOpen && <Rows tasks={quiet} room={room} compact="quiet" />}
         </Section>
       )}
-      {/* D511: 看守中 / Looking after: what Ducter keeps on for the person, each its own sheet, after the waits. */}
+      {/* D511: Auto: what Ducter keeps on for the person, each its own sheet, after the waits. */}
       {ks.length > 0 && show(2) && (
         <Section name={t("keep.section")}>
           {ks.map((k) => (

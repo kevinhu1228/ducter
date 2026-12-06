@@ -6,8 +6,8 @@ code); it never reaches a screen. In zh a payment card is **银行卡**, never a
 
 Status: decided as D191 (draft for the author's review), built on the home, the web client and the
 Mac app; verified with unit tests, an integration test through the real core, and a fake checkout
-in a local Chrome for Testing. Evidence: `research/54-credentials-for-errands.md` (and
-`research/25` for Muse's `authd`). Supersedes the vault parts of `system.md` "Credentials and
+in a local Chrome for Testing. Evidence: `(private research, 2026-11-11)` (and
+`(private research, 2026-11-08)` for the credential model). Supersedes the vault parts of `system.md` "Credentials and
 logged-in profiles" (D48).
 
 ## 1. Who, and what they feel
@@ -36,7 +36,7 @@ OK).
 | The session (cookies) | Ducter's browser profile (D151) | nobody reads it; Signed-in sites lists the sites |
 | A saved sign-in (site, user name, password) | Autofill on the home | the fill code only; clients see site + user name |
 | A card (number, expiry, name, postcode) | Autofill on the home | the fill code only; clients and models see brand + last four + expiry + name |
-| The card's security code | **never stored** (PCI DSS 3.3.1.2, research/54 §8) | typed on each Pay card, held in memory for that payment's 15 minutes |
+| The card's security code | **never stored** (PCI DSS 3.3.1.2, private research, 2026-11-11 §8) | typed on each Pay card, held in memory for that payment's 15 minutes |
 | Readable details: name, email, phone, seat, meal, passport country | Autofill on the home | the partner and its tasks may read them (to pick a seat, say whose name) |
 | Private details: passport number and expiry, birthday, address, known traveler number, loyalty numbers | Autofill on the home | the fill code only; clients see "kept" and a hint (•••678) |
 | The owner's own password manager | the owner's devices | untouched; on a Mac it fills in their own Chrome |
@@ -89,7 +89,7 @@ on a question. The partner does not ask first itself (one card, not two); it ope
 
 - A 3-D Secure page, an SMS or email code, a TOTP prompt: the owner's, live. The task calls
   `browser_ask_sign_in` with that page; the owner finishes it in the live view (D151). Codes are
-  not stored (research/54 §9).
+  not stored (private research, 2026-11-11 §9).
 - Reading a code from a connected mailbox is **not built**: it would need its own consent per
   account and a filter like Muse's (`todo.md`).
 - **Passkeys:** an agent can't use the owner's passkey. The owner signs in once in the live view;
@@ -108,15 +108,23 @@ Remove** asks once (**确定删掉**). Editing a secret replaces it (empty keeps
 revealed, to anyone, the owner included: the owner's own password manager is where to look one up.
 Removing a thing deletes its secret at once; its history lines stay.
 
+**What is wrong is said under its field (D858).** The home names the check a save failed
+(`code`: a card number's check digit, an expiry, a missing site, a variable name a key can't use, an
+address with no user name, and the rest of `SavedErrorCode`), and each client says it at that field in
+the person's words (**这张卡已经过期了 / This card has expired**); the home's own English never shows.
+The forms check what the home would refuse as it is typed, and Save never goes grey without a word: a
+tap names what is still empty. A field the form doesn't send (a sign-in's or card's name, a postcode)
+is kept by an edit; sent empty, it is cleared.
+
 Art: the 上网 clay (`ab_web`) for now, since Autofill lives in Ducter's browser; a dedicated clay
 object goes through the metaphor process first (`todo.md`).
 
 ## 7. Not in v1
 
 - Reading from 1Password or Bitwarden by reference (1Password's agent programme is partner-only;
-  Bitwarden's Agent Access SDK is alpha, research/54 §5).
+  Bitwarden's Agent Access SDK is alpha, (private research, 2026-11-11 §5).
 - Single-use or merchant-locked cards (Stripe Link's agent wallet, Privacy.com: US/Canada,
-  research/54 §7) as a second rail behind the same Pay card.
+  (private research, 2026-11-11 §7) as a second rail behind the same Pay card.
 - Face ID / Touch ID on the Pay card (the code is the fact only the owner has, for now).
 - Codes from a connected mailbox; TOTP secrets.
 - A key pasted on the home for a task on a worker (§8; a key the person has on another computer is copied, §9).
@@ -235,3 +243,19 @@ Away: **它现在没连上，连上后能看到。** Too old: **这台电脑上�
 **Not in v1.** Copying a key pasted into Passwords & cards › Keys on the home to a worker (the
 D233 paste card still serves home tasks only), a config file's entry as a source (an MCP config's
 literal header), and rotating a key everywhere it was copied (`todo.md`).
+
+## 10. An Exit's password (D840, issue #433)
+
+A proxy's password for one computer's 出口 / Exit is a saved thing like the others, kept under the
+proxy's `host:port` in the same vault (`kind: "proxy"`), shown in 设置 › 密码和银行卡 as the group
+**出口的密码 / Exit passwords** after 密钥 / Keys: one row per proxy (its address with the user
+name in it, the user name under it, last used), **添加代理密码 / Add a proxy password** (its why
+while none), the form **代理地址 / Proxy address** + **密码 / Password** (an empty password field
+keeps it on an edit), and **删掉 / Remove** as everywhere. It is added there or pointed at from a
+computer's card (the Exit block's quiet line opens the pane). The rules it shares: never in a
+settings file (`browser-exit.json` holds the address and scope only, never a password), never in
+a Chrome flag (visible in `ps`), never in a log; every value is scrubbed from what models read;
+it goes out only to the computer that runs Chrome, at its browser's launch, answered over CDP
+(`system.md` "Exit", `proxy-auth.ts`). A socks5 proxy can't have one (Chrome can't send it), so
+the form refuses that address; http and https only. Nothing fills it into a page: it is a
+proxy's sign-in, not a site's, so `browser_fill` never reaches it.

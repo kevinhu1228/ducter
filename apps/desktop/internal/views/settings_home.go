@@ -1,9 +1,7 @@
 package views
 
 import (
-	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -14,11 +12,12 @@ import (
 )
 
 // D469: Settings in On hand's language (D467). The partner reports on its own world in its own
-// voice: 概览 / Overview opens Settings with its brief (the figure in its pose, one lead line, a
-// few labelled lines that each open their pane, and what needs you with the way to the fix), then
-// where things live (each computer in its clay, what it is to the partner, and on the home what
-// lives there: the conversation, the memory, the accounts it reads). Every pane's head is the
-// partner saying that pane's state, never a description of the pane.
+// voice: 概览 / Overview opens Settings with its brief (the figure in its pose, one lead line,
+// labelled lines that each open their pane, and what needs you with the way to the fix).
+// D754 (Batch A): that brief is the Overview — the needs first, then the facts, each a link to
+// its pane (so the rail is not a second copy of them). The computers, the accounts and the week's
+// usage moved out: they live on 在哪儿运行 / Where it runs, 账号 / Accounts and 伙伴 / Partner.
+// Every pane's head is the partner saying that pane's state, never a description of the pane.
 
 // TabHome is 概览 / Overview, Settings' first view.
 const TabHome = "home"
@@ -31,9 +30,12 @@ type setNeed struct {
 	// plugin's update (its in-place ask first), or Update all.
 	dv *protocol.DeviceView
 	h  protocol.DeviceHarness
-	// D697: the fix is the row on the page itself (a Mem plugin's 更新 on Memory); here the need is
-	// the sentence and the way there, never a second button doing the same update.
+	// D697: on its own page the fix is the row (a Mem plugin's 更新 on Memory), so the pane's head
+	// says the sentence alone. D773: on Overview the same update happens in place.
 	row bool
+	// land (D773) is the title of the row on tab that holds the fix: the way there lands on it
+	// (landOn), never at the pane's top with the row out of view.
+	land string
 }
 
 // setNeeds is everything on Settings that needs the person, most blocking first.
@@ -44,7 +46,7 @@ func (a *App) setNeeds() []setNeed {
 	}
 	for _, cv := range a.S.Connections {
 		if cv.Phone == nil && sourceDown(cv) {
-			out = append(out, setNeed{key: "src:" + cv.ID, text: a.L.T("need.source", cv.Name), goLabel: a.L.T("need.go.look"), tab: TabAccounts})
+			out = append(out, setNeed{key: "src:" + cv.ID, text: a.L.T("need.source", cv.Name), goLabel: a.L.T("need.go.look"), tab: TabAccounts, land: connName(a, cv)})
 		}
 	}
 	// D646: Mem's own states (signed out, closed, out of reach, too old) and any Agent messaging
@@ -56,7 +58,7 @@ func (a *App) setNeeds() []setNeed {
 		if b := a.S.Bridge; b != nil {
 			why = a.failedWhy(b.Detail)
 		}
-		if v := memStateOf(a.S.Mem, a.S.Bridge, a.memHome(), why); v != nil && (v.NeedPage != "peers" || peersOn) {
+		if v := memStateOf(a.S.Mem, a.S.Bridge, a.memHome(), why); v != nil && !v.Quiet && (v.NeedPage != "peers" || peersOn) {
 			goLabel, tab := a.L.T("need.go.look"), TabMemory
 			if v.Need.Key == "need.mem.signed_out" {
 				goLabel = a.L.T("need.go.signin")
@@ -64,7 +66,8 @@ func (a *App) setNeeds() []setNeed {
 			if v.NeedPage == "peers" {
 				tab = TabPeers
 			}
-			out = append(out, setNeed{key: v.Need.Key, text: a.memWord(v.Need), goLabel: goLabel, tab: tab})
+			// D773: the fix is the one Nowledge Mem setup group's step; the way there lands on it.
+			out = append(out, setNeed{key: v.Need.Key, text: a.memWord(v.Need), goLabel: goLabel, tab: tab, land: "Nowledge Mem"})
 		}
 	}
 	// D569: what Nowledge Mem couldn't settle by itself is its own bookkeeping,
@@ -107,15 +110,13 @@ func (a *App) setNeeds() []setNeed {
 		if len(comps) > 1 || !r.dv.Home { // D569: a computer not the home is always named (haswell, not hel)
 			text = a.L.T("need.memplug.on", harnessName(r.h.Harness), a.deviceNameIn(r.dv))
 		}
-		out = append(out, setNeed{key: "memp:" + r.dv.ID + ":" + r.h.Harness, text: text, goLabel: a.L.T("need.go.look"), tab: TabMemory, dv: r.dv, h: r.h, row: true})
+		// D773 (over D697): on Overview the update happens in place, the pane's own ask and
+		// busy button; on Memory the row carries it and the head says the sentence alone (row).
+		out = append(out, setNeed{key: "memp:" + r.dv.ID + ":" + r.h.Harness, text: text, goLabel: a.L.T("memp.btn.update"), tab: TabMemory, dv: r.dv, h: r.h, row: true, land: a.L.T("memp.row", harnessName(r.h.Harness), a.deviceNameIn(r.dv))})
 	}
-	if n, running := a.updatesWaiting(); n > 0 && !running {
-		s := a.L.T("need.update.one")
-		if n > 1 {
-			s = a.L.T("need.update", n)
-		}
-		out = append(out, setNeed{key: "update", text: s, goLabel: a.L.T("need.go.update"), tab: TabAbout})
-	}
+	// Batch C: an update is said once, in About's own hero (one line, the one shared primary 更新);
+	// Overview no longer carries a second update need with its second button. The titlebar's 更新
+	// pill stays the way there.
 	return out
 }
 
@@ -173,7 +174,11 @@ func (a *App) paneSay(tab, lede string) string {
 		return a.L.T("say.accounts", watched)
 	case TabRun:
 		if home := a.homeElsewhere(); home != "" {
-			return a.L.T("say.run.remote", home)
+			// D851: "always on" only when it is; a laptop home elsewhere sleeps.
+			if a.homeAlwaysOn() {
+				return a.L.T("say.run.remote", home)
+			}
+			return a.L.T("say.run.remote.plain", home)
 		}
 		return a.L.T("say.run.mac")
 	case TabMemory:
@@ -285,7 +290,8 @@ func (a *App) notifySay() string {
 	return a.L.T("say.notify.on")
 }
 
-// todosSay: how many are open in each source it has read, and that any can be handed over.
+// todosSay: what is asked in each source it has read (a PR waiting for review), never the open
+// count the card already says once (Batch E).
 func (a *App) todosSay() string {
 	v := a.S.Sources
 	if v == nil {
@@ -293,19 +299,15 @@ func (a *App) todosSay() string {
 	}
 	var items []string
 	for _, s := range v.Sources {
-		if s.State != "ok" || s.CheckedAt == "" || s.Open <= 0 {
+		if s.State != "ok" || s.CheckedAt == "" || s.Review <= 0 {
 			continue
 		}
-		n := fmt.Sprint(s.Open)
-		if s.AtLeast {
-			n += "+"
-		}
-		items = append(items, a.L.T("say.todos.item", protocol.SourceKindName(s.Kind), n))
+		items = append(items, a.L.T("say.todos.asked.item", protocol.SourceKindName(s.Kind)))
 	}
 	if len(items) == 0 {
 		return a.L.T("say.todos")
 	}
-	return a.L.T("say.todos.n", strings.Join(items, a.L.T("say.todos.sep")))
+	return a.L.T("say.todos.asked.n", strings.Join(items, a.L.T("say.todos.sep")))
 }
 
 // chatsSay: the chat apps it waits in, by name.
@@ -327,7 +329,8 @@ func (a *App) chatsSay() string {
 	if len(names) == 0 {
 		return a.L.T("say.chats")
 	}
-	return a.L.T("say.chats.n", a.listWords(names))
+	// Settings pass 4: said as a sentence says a few names (Telegram 和微信), never a list.
+	return a.L.T("say.chats.n", andList(a.L, names))
 }
 
 // autofillSay: what it keeps for the person, counted by kind.
@@ -368,8 +371,11 @@ func (a *App) autofillSay() string {
 func (a *App) paneSpeaks(c *ui.Context, tab, say string) {
 	t := a.T
 	needs := a.needsOf(tab)
-	if tab == TabPeers {
-		needs = nil // D489: the agent's own row carries its offer; the head says it once, as the partner
+	if tab == TabPeers || tab == TabAccounts {
+		// D489: the agent's own row carries its offer; the head says it once, as the partner.
+		// D801: a source down is said once, on its own first row with 再试一次 (Overview's
+		// need lands there); the head never says the fault a second time.
+		needs = nil
 	}
 	pose := theme.Idle
 	if len(needs) > 0 {
@@ -393,7 +399,7 @@ func (a *App) paneSpeaks(c *ui.Context, tab, say string) {
 						continue
 					}
 					// D697: a need on its own page is the sentence alone; the fix is the row below it
-					// (Accounts' 连不上, Memory's plugin update), never two buttons for one act.
+					// (Memory's plugin update), never two buttons for one act.
 					if tab == TabMemory && n.row {
 						// D697: the sentence stays; the row below carries the one 更新.
 						uiText(c.Key("need:"+n.key), keepClauses(autospace(n.text))).FontSize(t.MD).FontWeight(600).LineHeight(a.leading(1.55)).TextColor(t.NeedsYou.Ink)
@@ -413,45 +419,82 @@ func (a *App) paneSpeaks(c *ui.Context, tab, say string) {
 }
 
 // needFix is a need's button on Overview (D469 round 2): where the fix can happen right here the
-// same way the pane does it, it does (a Mem plugin's update asks in place first, as on Memory;
-// Update all is the one tap Devices has); else it goes to the pane.
+// same way the pane does it, it does. D773 (over D697): a Mem plugin's update is the pane's
+// own act here (its in-place ask, its busy button, the partner's word when it took), never a jump
+// to a row at Memory's foot. Else the way to the pane lands on the row that holds the fix (landOn).
 func (a *App) needFix(c *ui.Context, n setNeed) {
 	t := a.T
-	switch {
-	case n.dv != nil:
+	if n.dv != nil {
 		_, action, busy := a.memPluginWords(a.memLine(n.dv, n.h), n.h.Harness)
 		key := "need:" + n.dv.ID + ":" + n.h.Harness // its ask opens here, not under the pane's row
 		if busy != "" && memCant(n.dv) == "" {
 			a.busyButton(c, busy, n.text, t.ControlSM, t.Bg)
 			return
 		}
-		if n.row {
-			// D697: one 更新 on Memory (its row); here the way there.
-			if a.buttonFor(c, n.goLabel, n.text, btnSecondary, t.ControlSM, t.Bg) {
-				a.openTab(TabMemory)
-			}
-			return
-		}
 		if action != "" && memCant(n.dv) == "" {
-			if a.devState().card.memAsk != key && a.buttonFor(c, action, n.text, btnSecondary, t.ControlSM, t.Bg) {
-				a.devState().card.memAsk = key
+			if a.devState().card.memAsk == key {
+				return // the ask under the sentence carries the one 更新 now
 			}
-			return
-		}
-	case n.key == "update":
-		if _, running := a.updatesWaiting(); !running && a.S.UpdateAll != nil && len(a.S.UpdateAll.Offer) > 0 {
-			label := a.L.T("upall.button")
-			if len(a.S.UpdateAll.Offer) == 1 {
-				label = a.L.T("upall.button.one")
-			}
-			if a.buttonFor(c, label, n.text, btnSecondary, t.ControlSM, t.Bg) {
-				a.startUpdateAll()
+			if a.buttonFor(c, action, n.text, btnSecondary, t.ControlSM, t.Bg) {
+				d := a.devState()
+				d.card.memAsk, d.card.mem = key, nil
 			}
 			return
 		}
 	}
 	if a.buttonFor(c, n.goLabel, n.text, btnSecondary, t.ControlSM, t.Bg) {
-		a.openTab(n.tab)
+		a.landOn(n.tab, n.land)
+	}
+}
+
+// homeMempUnder is what follows a Mem plugin need on Overview, as on its row on Memory: the ask in
+// place once 更新 is tapped, the one line when it didn't take, and why it didn't start. It also
+// remembers an update seen under way, so the partner's word follows here when the check says it
+// took (homeMempSaid).
+func (a *App) homeMempUnder(c *ui.Context, n setNeed) {
+	if n.dv == nil {
+		return
+	}
+	key := n.dv.ID + ":" + n.h.Harness
+	d := a.devState()
+	if d.card.memAsk == "need:"+key {
+		a.memAskBlockOn(c, n.dv, n.h, a.T.Surface) // the pane's own ask, here, on its own card
+	}
+	m := a.memLine(n.dv, n.h)
+	if m != nil && (m.Busy || m.TaskID != "") {
+		if a.settings.homeMemp == nil {
+			a.settings.homeMemp = map[string]bool{}
+		}
+		a.settings.homeMemp[key] = true
+	}
+	if m != nil && m.Stuck && m.State == "update" && !m.Busy && m.TaskID == "" {
+		a.reasonLine(c, a.L.T("memp.stuck"))
+	}
+	if ans := d.card.mem; ans != nil && ans.Device == n.dv.ID && ans.Harness == n.h.Harness {
+		a.reasonLine(c, a.memWhy(ans.Reason))
+	}
+}
+
+// homeMempSaid says the partner's word on Overview (D296) for each update it saw under way once the
+// home's check says it took: the version reached and that the agent uses it from its next start.
+func (a *App) homeMempSaid() {
+	for key := range a.settings.homeMemp {
+		dev, harness, _ := strings.Cut(key, ":")
+		for i := range a.S.Devices {
+			dv := &a.S.Devices[i]
+			if dv.ID != dev {
+				continue
+			}
+			for _, h := range dv.Harnesses {
+				if h.Harness != harness || h.Mem == nil {
+					continue
+				}
+				if h.Mem.Updated && h.Mem.Version != "" {
+					a.say("home-memp", a.L.T("memp.updated", h.Mem.Version, harnessName(harness)))
+					delete(a.settings.homeMemp, key)
+				}
+			}
+		}
 	}
 }
 
@@ -459,6 +502,7 @@ func (a *App) needFix(c *ui.Context, n setNeed) {
 
 func (a *App) homePanel(c *ui.Context) {
 	t := a.T
+	a.homeMempSaid()
 	needs := a.setNeeds()
 	pose := theme.Done
 	switch {
@@ -515,7 +559,17 @@ func (a *App) homePanel(c *ui.Context) {
 			ui.Column(c.Key("lines")).Gap(t.S2 + 2).Children(func() {
 				if len(needs) > 0 {
 					ui.Row(c.Key("needs")).Gap(t.S3).AlignItems(ui.Start).Children(func() {
-						uiText(c.Key("label"), a.L.T("lane.needs_you")).FontSize(t.SM).FontWeight(700).TextColor(t.NeedsYou.Ink).Width(labelW).Shrink(0).SingleLine().Padding(4, 0, 0, 0)
+						// D851: the label stands on the first need's line: that line is centred on its
+						// button (ControlSM tall), so the label is too (it sat 7pt above the words).
+						first := needs[0]
+						asked := first.dv != nil && a.devState().card.memAsk == "need:"+first.dv.ID+":"+first.h.Harness
+						lb := ui.Row(c.Key("label-box")).Width(labelW).Shrink(0).AlignItems(ui.Center)
+						if !asked {
+							lb.Height(t.ControlSM)
+						}
+						lb.Children(func() {
+							uiText(c.Key("label"), a.L.T("lane.needs_you")).FontSize(t.SM).FontWeight(700).TextColor(t.NeedsYou.Ink).SingleLine().Padding(padIf(asked, 4), 0, 0, 0)
+						})
 						ui.Column(c.Key("body")).Gap(t.S2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 							for _, n := range needs {
 								n := n
@@ -525,13 +579,13 @@ func (a *App) homePanel(c *ui.Context) {
 									uiText(c.Key("t"), keepClauses(autospace(n.text))).FontSize(t.MD).LineHeight(1.5).TextColor(t.Ink).Grow(1).Shrink(1).MinWidth(0)
 									a.needFix(c, n)
 								})
-								if n.dv != nil && a.devState().card.memAsk == "need:"+n.dv.ID+":"+n.h.Harness {
-									a.memAskBlock(c, n.dv, n.h) // the pane's own ask, here
-								}
+								a.homeMempUnder(c, n)
 							}
 						})
 					})
 				}
+				// D773: the partner's word after a Mem plugin's update took, where it was asked.
+				a.saidLineAt(c, "home-memp", 0)
 				for _, l := range lines {
 					l := l
 					ui.Row(c.Key("l:" + l.key)).Gap(t.S3).AlignItems(ui.Start).Children(func() {
@@ -556,19 +610,30 @@ func (a *App) homePanel(c *ui.Context) {
 			})
 		})
 	})
-	a.placesMap(c)
-	a.accountPlaces(c)
-	a.usageWeek(c) // D591: where this week's allowance went
-	// A calm last word: everything here can also be said.
+	// D754 (Batch A): the Overview is the brief only — the needs first, then the fact lines,
+	// each the link to its pane. The computers, the accounts and the week's usage live on
+	// 在哪儿运行, 账号 and 伙伴; nothing else is drawn here. A calm last word: everything here can
+	// also be said.
 	ui.Row(c.Key("home-foot")).Gap(t.S3).AlignItems(ui.Center).Padding(t.S4, t.S2, 0, t.S2).Children(func() {
 		a.avatar(c, theme.Idle, 28)
 		uiText(c.Key("foot"), a.L.T("home.foot")).FontSize(t.MD).TextColor(t.InkSoft)
 	})
 }
 
+// padIf is v when on, else 0 (a padding kept only in one state).
+func padIf(on bool, v float32) float32 {
+	if on {
+		return v
+	}
+	return 0
+}
+
 // homeLives is where the partner lives, as it would say it.
 func (a *App) homeLives() string {
 	if home := a.homeElsewhere(); home != "" {
+		if !a.homeAlwaysOn() {
+			return home
+		}
 		return a.L.T("home.lives.on", home)
 	}
 	if h := a.homeDevice(); h != nil && !(a.onThisMac() && (h.Kind == "laptop" || h.Kind == "mini")) {
@@ -578,6 +643,13 @@ func (a *App) homeLives() string {
 		return h.Name
 	}
 	return a.L.T("home.lives.mac")
+}
+
+// homeAlwaysOn: the home is known to stay on (a server, or a computer that says it is always on).
+// D851: never claimed for a laptop home, nor one whose kind isn't known yet.
+func (a *App) homeAlwaysOn() bool {
+	h := a.homeDevice()
+	return h != nil && (h.AlwaysOn || h.Kind == "server")
 }
 
 // homeElsewhere is the name of the home this window talks to when it isn't this Mac (D469 round
@@ -635,7 +707,7 @@ func (a *App) homeMem() string {
 	if b := a.S.Bridge; b != nil {
 		why = a.failedWhy(b.Detail)
 	}
-	if v := memStateOf(a.S.Mem, a.S.Bridge, a.memHome(), why); v != nil {
+	if v := memStateOf(a.S.Mem, a.S.Bridge, a.memHome(), why); v != nil && !v.Quiet {
 		peersOn := a.S.Settings.Peers != nil && peersSwitchOn(a.S.Settings.Peers.Reach, a.S.Bridge)
 		if v.NeedPage == "memory" || peersOn {
 			return a.memWord(v.Overview)
@@ -696,6 +768,9 @@ func (a *App) placesMap(c *ui.Context) {
 		key, art, name, role, now string
 		nowInk                    ui.Color
 		home                      bool
+		// dot: now is a state (醒着, 在做 2 个任务, 睡着了, 连不上), drawn as the device sheet's
+		// state word with its dot (D291), so it reads at a glance; a phone's last-seen is a plain line.
+		dot bool
 	}
 	var places []place
 	for pass := 0; pass < 2; pass++ {
@@ -705,19 +780,20 @@ func (a *App) placesMap(c *ui.Context) {
 				continue
 			}
 			p := place{key: "dev:" + dv.ID, art: deviceArt(dv), name: a.deviceNameIn(dv), role: a.placeRole(dv, name), nowInk: t.InkMuted, home: dv.Home}
-			switch n := a.runningOn(dv); {
-			case dv.State == protocol.DeviceUnreachable:
-				p.nowInk = t.Failed.Ink
-			case n == 1:
-				p.now, p.nowInk = a.L.T("home.now.tasks.one"), t.Working.Ink
-			case n > 1:
-				p.now, p.nowInk = a.L.T("home.now.tasks", n), t.Working.Ink
-			case dv.State == protocol.DeviceAsleep:
-				p.now = a.L.T("home.now.asleep")
-			// The same word its row in Your devices and its chip say; the card no longer ends in
-			// empty paper under its role.
-			case dv.State == protocol.DeviceAwake && !dv.Home && dv.Kind != "phone":
-				p.now = a.L.T("list.state.ready")
+			// D802: a computer's state in the very word and ink its row in Your devices says
+			// (listWord): 醒着, 在做 2 个任务, 睡着了, 连不上, 在更新; awake in the done ink, as a
+			// phone's 现在连着 beside it. The home's role already says it runs; it speaks only when
+			// it differs.
+			word, ink := a.listWord(dv)
+			switch {
+			case dv.Home && dv.State == protocol.DeviceAwake && a.runningOn(dv) == 0 && !dv.Update.Running():
+			case dv.Kind == "phone" && dv.State == protocol.DeviceAwake:
+				p.now, p.nowInk, p.dot = word, t.Done.Ink, true
+			default:
+				if dv.State == protocol.DeviceAwake && a.runningOn(dv) == 0 && !dv.Update.Running() {
+					ink = t.Done.Ink
+				}
+				p.now, p.nowInk, p.dot = word, ink, true
 			}
 			places = append(places, p)
 		}
@@ -739,7 +815,7 @@ func (a *App) placesMap(c *ui.Context) {
 			}
 			p := place{key: "cl:" + cl.ID, art: art, name: cl.Name, role: role, nowInk: t.InkMuted}
 			if cl.Connected {
-				p.now, p.nowInk = a.L.T("home.now.on"), t.Done.Ink
+				p.now, p.nowInk, p.dot = a.L.T("home.now.on"), t.Done.Ink, true
 			} else if cl.LastSeen != "" {
 				p.now = a.L.T("home.now.seen", a.ago(cl.LastSeen))
 			} else {
@@ -774,13 +850,11 @@ func (a *App) placesMap(c *ui.Context) {
 						})
 					}
 					uiText(c.Key("n"), p.name).FontSize(t.MD).FontWeight(700).SingleLine().Shrink(1).MinWidth(0).Padding(t.S2, 0, 0, 0)
-					roleInk := t.InkMuted
-					if p.nowInk == t.Failed.Ink {
-						roleInk = t.Failed.Ink
-					}
-					uiText(c.Key("r"), keepWords(p.role)).FontSize(t.SM).LineHeight(1.4).TextColor(roleInk)
-					if p.now != "" {
-						uiText(c.Key("now"), keepWords(p.now)).FontSize(t.SM).FontWeight(600).LineHeight(1.4).TextColor(p.nowInk)
+					uiText(c.Key("r"), keepWords(p.role)).FontSize(t.SM).LineHeight(1.4).TextColor(t.InkMuted)
+					if p.now != "" && p.dot {
+						ui.Row(c.Key("now")).Padding(2, 0, 0, 0).Children(func() { a.stateWord(c, p.now, p.nowInk, t.SM, 600) })
+					} else if p.now != "" {
+						uiText(c.Key("now"), keepWords(p.now)).FontSize(t.SM).LineHeight(1.4).TextColor(p.nowInk)
 					}
 					if p.home {
 						// What lives here: the conversation (the partner) and its memory.
@@ -817,80 +891,10 @@ func gridCardW(w, min, gap float32) float32 {
 	return float32(int((w-gap*float32(cols-1))/float32(cols)*100)) / 100
 }
 
-// accountPlaces is where the accounts are (D469 round 2): each source as its own place, its mark
-// and name, that the mail, calendars and messages pass through it, the accounts it brings (their
-// marks), and what the partner may do with them; a calling source says it asks before each call.
-// Honest to the flow: the accounts live with their source; the home reads them through it.
-func (a *App) accountPlaces(c *ui.Context) {
-	t := a.T
-	var list []protocol.ConnectionView
-	for _, cv := range a.S.Connections {
-		list = append(list, cv)
-	}
-	if len(list) == 0 {
-		return
-	}
-	ui.Column(c.Key("accts")).Gap(t.S3).Padding(t.S3, 0, 0, 0).Children(func() {
-		uiText(c.Key("accts-label"), a.L.T("home.accts")).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft).Padding(0, t.S5).Role(ui.RoleHeading)
-		row := ui.Row(c.Key("accts-row")).Gap(t.S3).Wrap().AlignItems(ui.Stretch)
-		cardW := gridCardW(row.LayoutBounds().W, 360, t.S3)
-		row.Children(func() {
-			for _, cv := range list {
-				cv := cv
-				var services []string
-				seen := map[string]bool{}
-				if cv.Phone == nil {
-					for _, w := range tilesOf(cv) {
-						if b := brandOf(w.Service); !w.Excluded && !seen[b] {
-							seen[b] = true
-							services = append(services, w.Service)
-						}
-					}
-				}
-				down := cv.Phone == nil && sourceDown(cv)
-				card := ui.Column(c.Key("acct:"+cv.ID)).Width(cardW).Padding(t.S4, t.S5).Gap(t.S2).Radius(t.RadiusLG).Background(t.Surface).
-					Shadow(0, t.Raised.Y, t.Raised.Blur, 0, t.Raised.Color).Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(cv.Name).Focusable()
-				card.Children(func() {
-					ui.Row(c.Key("head")).Gap(t.S3).AlignItems(ui.Center).Children(func() {
-						a.sourceTile(c, cv)()
-						ui.Column(c.Key("words")).Gap(2).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-							uiText(c.Key("n"), cv.Name).FontSize(t.MD).FontWeight(700).SingleLine()
-							line, ink := a.L.T("home.acct.via"), t.InkMuted
-							switch {
-							case cv.Phone != nil:
-								line = a.L.T("home.acct.calls")
-							case down:
-								line, ink = a.L.T("card.unreachable"), t.Failed.Ink
-							}
-							uiText(c.Key("l"), keepWords(line)).FontSize(t.SM).LineHeight(1.4).TextColor(ink)
-						})
-					})
-					if len(services) > 0 {
-						ui.Row(c.Key("marks")).Gap(t.S2).AlignItems(ui.Center).Wrap().Children(func() {
-							for j, s := range services {
-								if j == 5 {
-									uiText(c.Key("more"), "+"+strconv.Itoa(len(services)-5)).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted)
-									break
-								}
-								ui.Box(c.Key("svc:"+s)).Size(28, 28).Radius(t.RadiusSM).Background(t.Surface).Border(1, t.LineSoft).Draw(a.drawAppMark(s)).AccessHidden(true)
-							}
-						})
-						uiText(c.Key("may"), keepWords(a.L.T("home.acct.may"))).FontSize(t.SM).LineHeight(1.4).TextColor(t.InkSoft)
-					}
-				})
-				if card.Clicked() {
-					a.openTab(TabAccounts)
-				}
-			}
-		})
-	})
-}
-
 // placeRole is what a computer is to the partner, in a few words.
 func (a *App) placeRole(dv *protocol.DeviceView, name string) string {
+	// D802: the role stays the role out of reach too; the state line under it says 连不上.
 	switch {
-	case dv.State == protocol.DeviceUnreachable:
-		return a.L.T("home.role.away")
 	case dv.Home:
 		return a.L.T("home.role.home")
 	case dv.Kind == "phone":

@@ -397,7 +397,7 @@ function promisedAny(facts: Fact[], c: DetectCtx): Candidate[] {
 
 /** 开会前 / Before a meeting: meetings starting in the next `withinMs` with someone something is open with. */
 export function meetingPrep(ledger: Ledger, c: DetectCtx, withinMs = 12 * 60_000): Candidate[] {
-  const facts = ledger.all();
+  const facts = sourceFacts(ledger);
   const open = openWith(facts, c);
   const out: Candidate[] = [];
   for (const m of ledger.of("meeting")) {
@@ -426,8 +426,15 @@ export function meetingPrep(ledger: Ledger, c: DetectCtx, withinMs = 12 * 60_000
   return out;
 }
 
+/**
+ * D833 (research/271 §4.2): the facts read from sources. What Ducter itself asserted by
+ * acting (source `acted`) is watched by acted.ts against these, never joined by the detectors as if
+ * it were a source's word (its own Saturday beside the venue's Sunday is not a plan mismatch).
+ */
+export const sourceFacts = (ledger: Ledger): Fact[] => ledger.all().filter((f) => f.source !== "acted");
+
 export function detect(ledger: Ledger, c: DetectCtx): Candidate[] {
-  const facts = ledger.all();
+  const facts = sourceFacts(ledger);
   const want = (k: FindKind) => !c.kinds || c.kinds.includes(k);
   const ups = want("update") ? updates(facts, c) : [];
   // A change that updates something already said is said as that update, not as a new plan.

@@ -8,6 +8,8 @@ import { zhJoin } from "./bridge-out.ts";
 const W = {
   zh: {
     ack: "好，我去做：{title}",
+    // The ack when the task's title isn't in a language the person reads: it isn't quoted.
+    ackPlain: "好，我去做。",
     // D380: a quick web look didn't settle it, so a browsing task takes it (when the model wrote no line).
     lookAck: "网上一下没查准，我开个任务仔细查：{title}",
     trustedBrief: "（你的 {agent} 让我做的；你说过它的活直接接。）",
@@ -35,6 +37,9 @@ const W = {
     heldFreeDay: "{provider}的免费额度今天用完了，这会儿先用{to}答你，{at}换回来。",
     // D440: a message while nothing on the home can think yet: kept, answered first once there is something.
     blind: "这句我先记下了。我还没有能用来想事情的 AI：贴一个 API 密钥，或者登录 Claude Code、Codex，有了我就先回你这句。",
+    // research/264 finding 5: the first time the home can think, said once, ever; with a kept message, before its answer.
+    canThink: "好了，我现在能想事情了。有什么想做的，跟我说一句就行；大一点的活，我交给任务去做。",
+    canThinkKept: "好了，我现在能想事情了。先回你刚才说的。",
     // D376: the first time the partner looks in the person's own sessions, said once.
     ownLook: "我看了 {computer} 上你在 {agents} 里的对话记录：只看名字、文件夹、时间和你说的头一句，不看代码和文件。",
     // D377: the person's own records on a computer for tasks wait for their yes on its card.
@@ -47,6 +52,10 @@ const W = {
     saidGo: "记成规则",
     saidHold: "只这次",
     sendQuestion: "发给{who}？\n「{gist}」{whose}",
+    // D848: a native session the person named in their own terminal (nmem 0.10.129).
+    sendNamedQuestion: "发给你终端里叫「{named}」的 {host}？\n「{gist}」{whose}",
+    // D848 (D619): only when Mem says the identity contact can't receive now; unknown says nothing.
+    sendCannotReceive: "它现在收不到，开着的时候才会看到",
     sendWhose: "\n（就是发来「{theirs}」的那个）",
     sendGo: "发送",
     // D334: a teammate's agent writes for the first time (答应 / 不理, default 不理).
@@ -60,6 +69,7 @@ const W = {
   },
   en: {
     ack: "On it: {title}",
+    ackPlain: "On it.",
     lookAck: "A quick look didn't settle it, so a task is checking properly: {title}",
     trustedBrief: "(Your {agent} asked for this; you let its work start without asking.)",
     helperBrief: "(Your {agent} handed this to \"{helper}\"; making \"{helper}\" was your go for the work it takes.)",
@@ -79,6 +89,8 @@ const W = {
     waitFreeMinute: "{provider}'s free allowance is full for this minute. I'll answer at {at}.",
     heldFreeDay: "{provider}'s free allowance is used up for today, so {to} is answering you for now. Back at {at}.",
     blind: "I've kept this. I have nothing to think with yet: paste an API key, or sign in to Claude Code or Codex, and answering you is the first thing I do.",
+    canThink: "There we go: I can think now. Tell me anything you'd like done; bigger work goes to a task.",
+    canThinkKept: "There we go: I can think now. Your message first.",
     ownLook: "I looked at your {agents} conversations on {computer}: only their names, folders, times and your first words, no code or files.",
     ownAsk: "You used {agents} on {computer} lately, and I haven't read its records yet. Open {computer} in Your devices and tap Read what they keep, and I'll look.",
     yourAgent: "your {agent}",
@@ -88,6 +100,8 @@ const W = {
     saidGo: "Keep it",
     saidHold: "Just this once",
     sendQuestion: 'Send this to {who}?\n"{gist}"{whose}',
+    sendNamedQuestion: 'Send to the {host} you named "{named}"?\n"{gist}"{whose}',
+    sendCannotReceive: "It can't receive right now; it'll see this when it's back.",
     sendWhose: '\n(the one that wrote "{theirs}")',
     sendGo: "Send",
     senderAsk: '{who} in {team} wants to reach {name}:\n"{gist}"',

@@ -108,6 +108,56 @@ func TestNoCourtVocabulary(t *testing.T) {
 	}
 }
 
+// D831 (design/auto-as-code.md §10): the Keep is called Auto. The Mac's
+// shown values for the Keep's own words, the mention group and slash entry,
+// Past tasks' tab and link, the day line and Kimi's terms never keep the old
+// words, except keep.file.gone* (brief d owns their rows).
+func TestKeepsCalledAuto(t *testing.T) {
+	old := []string{"看守", "Looking after", "looking after"}
+	keys := map[string]bool{}
+	for k := range zhKeep {
+		if !strings.HasPrefix(k, "keep.file.gone") {
+			keys[k] = true
+		}
+	}
+	for k := range zhMentions {
+		if strings.HasPrefix(k, "mention.group.keeps") || strings.HasPrefix(k, "slash.keep") {
+			keys[k] = true
+		}
+	}
+	keys["og.tab"] = true
+	keys["og.link"] = true
+	keys["og.empty"] = true
+	keys["day.after.keep"] = true
+	keys["ag.kimi.terms"] = true
+	for _, table := range []Table{zh, en} {
+		for k := range keys {
+			v, ok := table[k]
+			if !ok {
+				t.Errorf("%q missing from the tables", k)
+				continue
+			}
+			for _, o := range old {
+				if strings.Contains(v, o) {
+					t.Errorf("%q = %q keeps %q", k, v, o)
+				}
+			}
+		}
+		// The words the person reads, exactly.
+		if table["keep.section"] != "Auto" || table["keep.peers.link"] != "Auto" {
+			t.Errorf("keep.section / keep.peers.link = %q / %q, want Auto", table["keep.section"], table["keep.peers.link"])
+		}
+	}
+	if zh["keep.kicker"] != "%s 的 Auto" || zh["keep.life.on"] != "运行中" || zh["keep.stop"] != "结束" || zh["keep.stop.keep"] != "留着" ||
+		zh["og.link"] != "Auto %d 个" || zh["day.after.keep"] != "「%s」开始跑了" {
+		t.Errorf("zh Auto words drifted: kicker=%q life.on=%q stop=%q keep=%q og.link=%q day=%q",
+			zh["keep.kicker"], zh["keep.life.on"], zh["keep.stop"], zh["keep.stop.keep"], zh["og.link"], zh["day.after.keep"])
+	}
+	if en["keep.kicker"] != "%s's Auto" || en["og.link"] != "Auto %d" || en["day.after.keep"] != "Started “%s”" {
+		t.Errorf("en Auto words drifted: kicker=%q og.link=%q day=%q", en["keep.kicker"], en["og.link"], en["day.after.keep"])
+	}
+}
+
 func TestDetect(t *testing.T) {
 	t.Setenv("DUCTER_LOCALE", "")
 	t.Setenv("LANG", "")
@@ -202,5 +252,24 @@ func TestChineseNameSitsFlush(t *testing.T) {
 	}
 	if got := zh.T("face.done", "Ducter"); got != "Ducter 刚做完一个任务" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// D831: every field of an Auto's file names itself in both languages, as the
+// web's KEEP_SPEC_FIELD_WORDS does (packages/protocol/src/keep-spec.ts).
+func TestAutoFieldWords(t *testing.T) {
+	fields := []string{"ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs", "said", "owner", "policy"}
+	for _, lang := range []Lang{ZH, EN} {
+		for _, f := range fields {
+			if KeepSpecFieldWords[lang][f] == "" {
+				t.Errorf("%s: field %q has no words", lang, f)
+			}
+		}
+		if got := New(lang).FieldWord("a-day"); got == "" || got == "a-day" {
+			t.Errorf("%s: a-day reads %q", lang, got)
+		}
+	}
+	if got := New(ZH).FieldWord("unheard-of"); got != "unheard-of" {
+		t.Errorf("an unknown field says %q, not its own name", got)
 	}
 }

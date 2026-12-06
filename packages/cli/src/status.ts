@@ -3,7 +3,7 @@ import type { Bodies, LogEvent, OnHand, ServerFrame, TaskCard } from "@ducter/pr
 import { prOf } from "@ducter/protocol/src/pr-state.ts";
 import type { T } from "./i18n.ts";
 import { plainStyle, type Style } from "./doctor.ts";
-import { appAddress, openSocket, type Target } from "./home.ts";
+import { appAddress, GREETING_MS, openSocket, type Target } from "./home.ts";
 
 export interface Snapshot {
   personaName: string;
@@ -15,7 +15,7 @@ export interface Snapshot {
 /** Says hello, collects welcome + replayed events + on_hand, then closes. */
 export async function fetchSnapshot(target: Target | number, timeoutMs?: number): Promise<Snapshot | undefined> {
   const t: Target = typeof target === "number" ? { kind: "local", port: target } : target;
-  timeoutMs ??= t.kind === "remote" ? 10_000 : 3000;
+  timeoutMs ??= t.kind === "remote" ? GREETING_MS.remote : GREETING_MS.local;
   return new Promise((resolve) => {
     let ws: WebSocket;
     try {

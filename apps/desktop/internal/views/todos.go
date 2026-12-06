@@ -193,7 +193,9 @@ func (a *App) todoSourceGroup(c *ui.Context, s protocol.SourceView) {
 		case s.Kind == "obsidian" && s.Folder != "":
 			sub = a.L.T("todos.obsidian.sub", s.Folder)
 		case s.Kind == "obsidian":
-			sub = a.L.T("todos.obsidian.all")
+			// Settings pass 10: what it brings, as the web; the scope alone said 整个库 twice
+			// (here and in 看哪些 under it).
+			sub = a.L.T("todos.obsidian.sub.all")
 		case s.Name != "":
 			sub = a.L.T("todos.github.sub", s.Name)
 		}
@@ -205,7 +207,10 @@ func (a *App) todoSourceGroup(c *ui.Context, s protocol.SourceView) {
 			if s.State != "ok" || s.CheckedAt == "" {
 				return
 			}
-			// D291: each count its own small fact.
+			// D801 (D697's leftover): one count, one door. The open count is what the source
+			// holds, and it opens the source's to-dos on Tasks. PRs waiting for review are the
+			// pane head's sentence (todosSay) and Tasks' own row; what is being done is on Tasks.
+			// The card never sets two touching links with two chevrons on one line.
 			open := a.L.T("todos.open", fmt.Sprint(s.Open))
 			switch {
 			case s.AtLeast:
@@ -221,18 +226,6 @@ func (a *App) todoSourceGroup(c *ui.Context, s protocol.SourceView) {
 			} else {
 				uiText(c.Key("open"), open).FontSize(t.SM).FontWeight(600).TextColor(t.InkSoft).FontFeatures("tnum").SingleLine()
 			}
-			if s.Taken > 0 {
-				uiText(c.Key("taken"), a.L.T("todos.taken", fmt.Sprint(s.Taken))).FontSize(t.SM).FontWeight(600).TextColor(t.Working.Ink).FontFeatures("tnum").SingleLine()
-			}
-			if s.Review > 0 {
-				review := a.L.T("todos.review", fmt.Sprint(s.Review))
-				if s.Review == 1 {
-					review = a.L.T("todos.review.one")
-				}
-				if a.quietButton(c, "review:"+s.ID, review, a.L.T("todos.see"), false, 1) {
-					a.SeeTodos(s.ID, true)
-				}
-			}
 		})
 		if s.State != "ok" {
 			a.todoProblem(c, s)
@@ -245,7 +238,17 @@ func (a *App) todoSourceGroup(c *ui.Context, s protocol.SourceView) {
 			})
 		}
 		a.todoChoices(c, s)
-		a.textBlock(c, "src-filter:"+s.ID, func() { a.todoFilters(c, s) })
+		// Batch E (D720's port): the scope waits behind one row that says it; most people never
+		// narrow it, so the card shows the choice, not the empty fields.
+		scopeOpen := a.open["todos-scope:"+s.ID]
+		if a.openRow(c, "todos-scope:"+s.ID, nil, a.L.T("todos.scope"), "", t.InkMuted, scopeOpen, func() {
+			uiText(c, a.todoScopeState(s)).FontSize(t.SM).FontWeight(600).TextColor(t.InkMuted).SingleLine()
+		}) {
+			a.open["todos-scope:"+s.ID] = !scopeOpen
+		}
+		if scopeOpen {
+			a.textBlock(c, "src-filter:"+s.ID, func() { a.todoFilters(c, s) })
+		}
 		if a.todos.removing == s.ID {
 			keep, rm := a.confirmRow(c, "src-remove:"+s.ID, a.L.T("todos.remove.ask", name), a.L.T("todos.remove.no"), a.L.T("todos.remove.yes"), name)
 			if keep {
@@ -405,6 +408,32 @@ func reposOf(text string) []string {
 	return out
 }
 
+// todoScopeState is what a source reads, in a few words, as the scope row's state (the web's
+// filterState, D720): 所有仓库, a repository's name, 整个库, a folder, and a tag.
+func (a *App) todoScopeState(s protocol.SourceView) string {
+	if s.Kind == "github" {
+		switch len(s.Repos) {
+		case 0:
+			return a.L.T("todos.repos.all")
+		case 1:
+			return s.Repos[0]
+		}
+		return a.L.T("todos.repos.n", len(s.Repos))
+	}
+	folder := strings.TrimSpace(s.Folder)
+	tag := strings.TrimSpace(s.Label)
+	if folder != "" && tag != "" {
+		return a.L.T("todos.scope.both", folder, tag)
+	}
+	if tag != "" {
+		return a.L.T("todos.scope.tag", tag)
+	}
+	if folder != "" {
+		return folder
+	}
+	return a.L.T("todos.folder.all")
+}
+
 // todoFilters is which part a source reads, set here (D348): GitHub's
 // repositories; a vault's folder and tag. Each is a labelled field, saved on
 // Return or when it is left.
@@ -556,7 +585,7 @@ func (a *App) todoAddGroup(c *ui.Context, v *protocol.SourcesView) {
 			a.tileRowOneLine(c, "add-vault:"+p, a.brandTile(c, "obsidian", false), vault.Name, a.L.T("todos.add.vault"),
 				addButton(p, vault.Name, func() { a.send(protocol.SourceAddReq{T: "source_add", Kind: "obsidian", Path: p}) }))
 		}
-		if a.addRow(c, "add-path", a.L.T("todos.add.path"), "") {
+		if a.addRow(c, "add-path", a.L.T("todos.add.path"), a.L.T("todos.add.path.help")) {
 			s.pathOpen, s.addErr = !s.pathOpen, ""
 		}
 		if s.pathOpen {
@@ -584,8 +613,6 @@ func (a *App) todoAddGroup(c *ui.Context, v *protocol.SourcesView) {
 				uiText(c, s.addErr).FontSize(t.SM).FontWeight(600).TextColor(t.Failed.Ink).Role(ui.RoleStatus)
 			})
 		}
-		// D296: Jira is one whole line, not a row with a mark and nothing to do.
-		a.footRow(c, "add-jira", a.L.T("todos.jira.line"), nil)
 	})
 }
 

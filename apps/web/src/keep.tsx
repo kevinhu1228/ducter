@@ -1,16 +1,16 @@
-// D511: 照看 / Looking after (design/standing-work.md §6, the prototype apps/web/demo-standing-work.html).
-// A Keep on On hand is one sheet under 看守中: its mark, its title, its facts each its own element
+// D511: Auto (design/standing-work.md §6, the prototype apps/web/demo-standing-work.html).
+// A Keep on On hand is one sheet under Auto: its mark, its title, its facts each its own element
 // (D291), its last change, when it wakes next at the right, and the tasks at work on it set in under
 // it. What waits for the person stands in 等你 once; the sheet only says how many. A tap opens the
 // Keep's own page in the board's place (never Settings, never Bridge): its life, 你说的, 在等你,
 // 手上的, 每一轮 (silent rounds folded), a talk box, and 怎么做 with 暂停 and 停下. The receipt
 // card under the partner's words when one is made is here too.
-import { cutAtWord, foldRounds, noOrphan, keepBeat, type HandoffLine, type KeepCard, type KeepChange, type KeepEdit, type KeepField, type KeepItem, type KeepPage, type KeepProposal, type KeepRound, type KeepSheet, type ServerFrame } from "@ducter/protocol";
+import { KEEP_SPEC_FIELD_WORDS, cutAtWord, foldRounds, noOrphan, keepBeat, shortSha, type HandoffLine, type KeepCard, type KeepChange, type KeepEdit, type KeepEditLine, type KeepField, type KeepItem, type KeepPage, type KeepProposal, type KeepRound, type KeepSheet, type KeepSpecFact, type KeepSpecField, type ServerFrame } from "@ducter/protocol";
 import { Fragment, type ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { A } from "./app.ts";
-import { Btn, Chev, DangerButton, EditRow, Facts, Field, MoreButton, NumberField, SectionHead, Seg, Tag, TextBox, TimeCol, WorkHead } from "./controls.tsx";
+import { Btn, Chev, DangerButton, EditRow, Facts, Field, MoreButton, NumberField, SectionHead, Seg, Tag, TextBox, TextLink, TimeCol, WorkHead } from "./controls.tsx";
 import { ComposerBox, echoed } from "./composer.tsx";
 import { CopyLine } from "./lend.tsx";
 import { clock, colTime, harnessName, receiptWords, spoken, splitFacts, when } from "./format.ts";
@@ -41,6 +41,9 @@ export const K = {
   undone: new Set<string>(),
   sig: "",
   askedAt: 0,
+  /** A retry timer while the page is missing (a request sent before the socket's welcome is dropped). */
+  retry: undefined as ReturnType<typeof setTimeout> | undefined,
+  retries: 0,
   talk: { text: "", sending: "", at: 0, sent: "" },
   // D533: the rule row open for a change (its drafts, on its way, its error), the person's words being
   // changed (reading them, the rules read from them), and the last change with its Undo.
@@ -53,6 +56,8 @@ export const K = {
   bellBusy: false,
   bellError: "",
   bellSending: "" as "" | "on" | "off" | "new",
+  // D837: the quiet rule that takes what a teammate hands this Auto: the one open for removal.
+  take: { open: "", busy: false, error: "" },
 };
 
 const freshEdit = () => ({ field: "" as KeepField | "", draft: {} as Record<string, string>, busy: false, error: "" });
@@ -65,6 +70,9 @@ const fullNow = () => A.route.name !== "conv" && !!A.route.full;
  *  whole screen (its rail) it stays at the whole screen. */
 export function openKeep(id: string, field?: KeepField) {
   K.open = id;
+  K.retries = 0;
+  clearTimeout(K.retry);
+  K.retry = undefined;
   K.pause = K.stop = false;
   K.talk = { text: "", sending: "", at: 0, sent: "" };
   K.edit = { ...freshEdit(), ...(field ? { field } : {}) };
@@ -75,6 +83,7 @@ export function openKeep(id: string, field?: KeepField) {
   K.bellBusy = false;
   K.bellError = "";
   K.bellSending = "";
+  K.take = { open: "", busy: false, error: "" };
   A.send({ t: "keep", id });
   if (A.route.name !== "onhand") A.go(fullNow() ? { name: "onhand", full: true } : { name: "onhand" });
   else A.changed();
@@ -169,8 +178,9 @@ function inSentence(field: KeepField, v?: string): string {
 }
 
 /** One change said in words, never an arrow (D533): 你把每 45 分钟一轮改成了每小时一轮 / You changed every 45 minutes to every hour. */
-export function editSentence(by: "you" | "partner", e: KeepEdit, persona?: string): string {
-  const who = by === "you" ? t("keep.edit.you") : A.nameOf(persona);
+export function editSentence(by: KeepEditLine["by"], e: KeepEdit, persona?: string, file?: KeepEditLine["file"]): string {
+  // D829: a change the Keep's file made names its commit (按 abc1234 的文件 / The file at abc1234).
+  const who = by === "you" ? t("keep.edit.you") : by === "file" ? (file?.commit ? t("keep.edit.file", file.commit) : t("keep.edit.fileNoCommit")) : A.nameOf(persona);
   // D593: words added from now on are said as what was added; any other change to the words as a change.
   if (e.field === "said") return e.to ? t("keep.edit.added", who, e.to) : t("keep.edit.said", who);
   const shown = ["speaks", "until", "limits", "where", "agent"].includes(e.field);
@@ -181,7 +191,63 @@ export function editSentence(by: "you" | "partner", e: KeepEdit, persona?: strin
 /** A change as lines among its rounds (core already took undone ones away and folded close ones together). */
 export function editLines(r: KeepRound, persona?: string): string[] {
   const ed = r.edit;
-  return ed ? ed.edits.map((e) => editSentence(ed.by, e, persona)) : [];
+  if (!ed) return [];
+  // D829: bound to a file, or its file deleted (it stopped): one line each.
+  if (ed.file?.bound) return [t("keep.file.bound", ed.file.bound.repo, ed.file.bound.path)];
+  if (ed.file?.gone) return [ed.file.commit ? t("keep.file.gone", ed.file.commit) : t("keep.file.goneNoCommit")];
+  return ed.edits.map((e) => editSentence(ed.by, e, persona, ed.file));
+}
+
+/** One part of a standing line: words, or a link to a page elsewhere (a PR). */
+export type SpecPart = { text: string } | { label: string; href: string };
+
+/** A sentence with one %s, around the parts that fill it (a PR link, a commit, named fields). The
+ *  placeholder is filled with an invisible mark and split there, so a raw %s never reaches a person. */
+function specAround(key: string, ...inner: SpecPart[]): SpecPart[] {
+  const mark = "\u2063";
+  const words = t(key, mark);
+  const i = words.indexOf(mark);
+  if (i < 0) return [{ text: words }];
+  return [...(i > 0 ? [{ text: words.slice(0, i) }] : []), ...inner, ...(words.slice(i + mark.length) ? [{ text: words.slice(i + mark.length) }] : [])];
+}
+
+/**
+ * D831 (design/auto-as-code.md §5.5): how a bound Auto stands against its file, in the design's
+ * own words: the one quiet line under 规则写在 / Rules live in. Nothing when it runs as written, or
+ * when the difference isn't the file's (the person paused it, it is quiet, it ended). A difference
+ * is never called drift or a spec here.
+ */
+export function specStanding(spec: KeepSpecFact): SpecPart[] {
+  const s = spec.standing;
+  if (!s || s.kind === "quiet" || s.kind === "ended") return [];
+  const pr = (n?: number): SpecPart[] => (n ? [{ label: `PR #${n}`, href: `https://github.com/${spec.repo}/pull/${n}` }] : []);
+  const fields = (fs: KeepSpecField[]): SpecPart[] => fs.flatMap((f, i) => [...(i ? [{ text: t("keep.file.st.sep") }] : []), { text: KEEP_SPEC_FIELD_WORDS[A.L.lang][f] }] as SpecPart[]);
+  switch (s.kind) {
+    case "asWritten":
+      return [{ text: t("keep.file.st.asWritten") }];
+    case "changedHere":
+      return s.pr ? specAround("keep.file.st.changedHere", ...pr(s.pr)) : [{ text: t("keep.file.st.changedHereNoPr") }];
+    case "keptAfterClose":
+      return specAround("keep.file.st.keptAfterClose", ...pr(s.pr));
+    case "foreign":
+      return specAround("keep.file.st.foreign", ...pr(s.pr));
+    case "fileNewer":
+      if (s.waits === "notNow") return specAround("keep.file.st.fileNewer.notNow", { text: shortSha(s.commit) });
+      return [{ text: t(s.waits === "go" ? "keep.file.st.fileNewer.go" : "keep.file.st.fileNewer.look") }];
+    case "bothChanged":
+      return specAround("keep.file.st.bothChanged", ...fields(s.fields));
+    case "unreadable":
+      return [{ text: t("keep.file.st.unreadable", String(s.line ?? "?"), shortSha(s.commit)) }];
+    case "paused":
+      if (s.why === "fileDeleted") return s.commit ? specAround("keep.file.st.paused.fileDeleted", { text: shortSha(s.commit) }) : [{ text: t("keep.file.st.paused.fileDeletedNoCommit") }];
+      if (s.why === "repoUnread") return [{ text: t("keep.file.st.paused.repoUnread") }];
+      if (s.why === "renamedHome") return [{ text: t("keep.file.st.paused.renamedHome") }];
+      return [];
+    case "moving":
+      return specAround("keep.file.st.moving", { text: s.to });
+    default:
+      return [];
+  }
 }
 
 /** The rule a field stands under on the page. */
@@ -283,7 +349,7 @@ const prNum = (pr?: string) => (pr ? pr.replace(/^.*#/, "#") : "");
 
 // ---------- On hand: one sheet ----------
 
-/** One Keep under 看守中: its head opens its page; its tasks at work nest under it (up to three). */
+/** One Keep under Auto: its head opens its page; its tasks at work nest under it (up to three). */
 /** D602: a held item's quiet ⋯ on On hand's sheet: 不用跟了 / Stop following asks in place on the
  *  Keep's page; 打开任务 opens its task. */
 function ItemMore({ keepId, x }: { keepId: string; x: KeepItem }) {
@@ -784,6 +850,39 @@ function HowItRuns({ k }: { k: KeepPage }) {
   const wakeField: KeepField | undefined = ed.has("every") ? "every" : ed.has("at") ? "at" : undefined;
   const helper = k.run === "perItem";
   const rows = [
+    // D829 (research/266): where its rules live and at which commit; the row opens the file there.
+    // D831 (§5.5): one more quiet line under it says how it stands against that file, with its PR
+    // as the shared link; nothing when it runs as written.
+    ...(k.spec
+      ? [
+          (() => {
+            const spec = k.spec!;
+            const note = specStanding(spec);
+            const gone = spec.standing?.kind === "paused" && spec.standing.why === "fileDeleted";
+            const how = gone ? "" : note.length || spec.standing ? t("keep.file.how") : t(spec.waits === "go" ? "keep.file.waits.go" : spec.waits === "broken" ? "keep.file.waits.broken" : "keep.file.how");
+            return (
+              <div key="keep.rule.file" class="er-file">
+                <EditRow
+                  label={t("keep.rule.file")}
+                  values={[spec.repo, spec.path, ...(spec.commit ? [t("keep.file.at", spec.commit)] : [])]}
+                  muted={how}
+                  editable={false}
+                  open={false}
+                  href={spec.url}
+                  onOpen={() => {}}
+                  onSave={() => {}}
+                  onCancel={() => {}}
+                />
+                {note.length > 0 && (
+                  <p class="er-note" role="status">
+                    {note.map((x, i) => ("href" in x ? <TextLink key={i} href={x.href} label={x.label} /> : <span key={i}>{x.text}</span>))}
+                  </p>
+                )}
+              </div>
+            );
+          })(),
+        ]
+      : []),
     row({
       field: wakeField,
       label: "keep.rule.wakes",
@@ -911,6 +1010,31 @@ function HowItRuns({ k }: { k: KeepPage }) {
     <>
       <div class="kp-card kp-rules">
         {rows}
+        {/* D837: 以后 {name} 交来的都接 / Whatever {name} hands it: one quiet line per
+            teammate, shown as any other rule; opening it offers 移除 / Remove. */}
+        {(k.takesFrom ?? []).map((r) => (
+          <EditRow
+            key={r.id}
+            label={t("keep.rule.takesFrom")}
+            values={[t("keep.takesFrom", r.who)]}
+            editable={!ended}
+            open={K.take.open === r.id}
+            error={K.take.open === r.id ? K.take.error : ""}
+            onOpen={() => ((K.take = { open: r.id, busy: false, error: "" }), A.changed())}
+            onSave={() => {}}
+            onCancel={() => ((K.take = { open: "", busy: false, error: "" }), A.changed())}
+            foot={
+              <>
+                <DangerButton quiet label={t("keep.takesFrom.remove")} about={r.who} onClick={() => {
+                  K.take = { open: "", busy: true, error: "" };
+                  A.send({ t: "keep_change", id: k.id, change: { handRuleRemove: r.id } });
+                  A.changed();
+                }} />
+                <Btn kind="text" size="sm" label={t("keep.takesFrom.keep")} onClick={() => ((K.take = { open: "", busy: false, error: "" }), A.changed())} />
+              </>
+            }
+          />
+        ))}
         {!helper && bellRow}
         {!ended && (
           <div class="acts">
@@ -938,7 +1062,7 @@ function HowItRuns({ k }: { k: KeepPage }) {
                   {k.life === "on" && !k.wakes.every((w) => w.kind === "arrives" || (w.kind === "changes" && !w.words)) && (looking ? (
                     <Btn kind="secondary" size="sm" grow busy label={t("keep.act.looking")} onClick={() => {}} />
                   ) : !busy && <Btn kind="secondary" size="sm" grow label={t("keep.look")} onClick={() => act(k.id, { action: "look_now" })} />)}
-                  {/* D592: 结束看守 ends it for good: the destructive one, last, apart, asking in place (D289, D583). */}
+                  {/* D592: 结束 / End ends it for good: the destructive one, last, apart, asking in place (D289, D583). */}
                   {!K.stop && !stopping && (
                     <span class="end">
                       <DangerButton quiet label={t("keep.stop")} about={k.title} onClick={() => ((K.stop = true), (K.pause = false), A.changed())} />
@@ -1157,6 +1281,16 @@ export function KeepPageView({ room }: { room: string }) {
     K.sig = sig;
     K.askedAt = Date.now();
     queueMicrotask(() => A.send({ t: "keep", id: K.open }));
+  }
+  // A page asked for before the connection's welcome is dropped (only task actions wait for it in
+  // conn.ts), so a phone opened on #keep=… sat at 正在打开… forever with nothing to render it again.
+  // Ask again on a timer until the page arrives (or a few tries: a page that is gone stays gone).
+  if (k) {
+    clearTimeout(K.retry);
+    K.retry = undefined;
+  } else if (!K.retry && K.retries < 8) {
+    K.retries++;
+    K.retry = setTimeout(() => ((K.retry = undefined), A.changed()), 1600);
   }
   if (!k) return <div class="kp-page loading">{sheet ? t("keep.loading") : t("keep.gone")}</div>;
   const wide = room === "full";

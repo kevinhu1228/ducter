@@ -2,7 +2,7 @@
 // the usual per-user folders (nvm, npm's prefix, ~/.local/bin, Homebrew on Linux), then Ducter's
 // own tools folder; and a cheap fingerprint that moves when one is installed or signed in by hand.
 import { expect, test } from "bun:test";
-import { agentPath, agentSignature, captureLoginPath, parseLoginPath, savedLoginPath, userAgentDirs, type AgentPathFs } from "../src/agent-path.ts";
+import { agentPath, agentSignature, captureLoginPath, narrowAgentPath, parseLoginPath, savedLoginPath, userAgentDirs, widenAgentPath, type AgentPathFs } from "../src/agent-path.ts";
 
 function fakeFs(files: Record<string, string | true>, dirs: Record<string, string[]> = {}): AgentPathFs {
   return {
@@ -95,4 +95,20 @@ test("Windows: the login shell is never run (System32's bash.exe is WSL's)", asy
   const got = await captureLoginPath({ platform: "win32", run: async () => ((ran = true), { code: 0, out: "" }) });
   expect(got).toBeUndefined();
   expect(ran).toBe(false);
+});
+
+// A home that stops takes its own tools folders off PATH again: a process that starts many homes
+// (the partner eval starts hundreds) otherwise carries every one's folders, and each later look walks them.
+test("narrowAgentPath takes back only this data folder's tools folders", () => {
+  const env: Record<string, string | undefined> = { PATH: "/usr/bin:/bin" };
+  const fs = fakeFs({});
+  widenAgentPath({ dataDir: "/d/a", env, fs, home: "/h", login: [], platform: "linux" });
+  widenAgentPath({ dataDir: "/d/ab", env, fs, home: "/h", login: [], platform: "linux" });
+  expect(env.PATH).toBe("/usr/bin:/bin:/d/a/tools/node/bin:/d/a/tools/bin:/d/ab/tools/node/bin:/d/ab/tools/bin");
+  expect(narrowAgentPath({ dataDir: "/d/a", env, platform: "linux" })).toBe(true);
+  expect(env.PATH).toBe("/usr/bin:/bin:/d/ab/tools/node/bin:/d/ab/tools/bin");
+  expect(narrowAgentPath({ dataDir: "/d/a", env, platform: "linux" })).toBe(false);
+  const win: Record<string, string | undefined> = { Path: "C:\\Windows;C:\\D\\Tools\\bin;C:\\D\\toolsx" };
+  expect(narrowAgentPath({ dataDir: "c:\\d", env: win, platform: "win32" })).toBe(true);
+  expect(win.Path).toBe("C:\\Windows;C:\\D\\toolsx");
 });

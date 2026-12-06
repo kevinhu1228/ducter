@@ -68,6 +68,13 @@ The author (2026-11-30): "手机 app 感觉很不 native，网络不好时候很
   page (`erred`).
 - **Edges.** `OVER_SCROLL_NEVER` (as before); the ground is the look's paper (D721); the page's own
   CSS keeps chrome unselectable and stops links and pictures from being dragged out.
+- **The bars follow the paper (D758).** The page's `paper` message (forced light/dark, or the
+  phone's own) is kept (`Store.lookPaper`); `applyPaper` puts it on the window, the root and the
+  WebView, and the status and navigation bar icons go dark on a light paper and light on a dark one
+  (`NativeFeel.lightPaper`: the paper's own luminance), at start and whenever the look or the paper
+  changes. It is never the phone's night mode alone, so a dark paper on a light phone and a light
+  paper on a dark phone both read. A light paper gets Pebble's light paper even on a dark phone
+  (`pebblePaper`).
 
 ## Updating itself (D181)
 
@@ -146,7 +153,9 @@ first (D244, D252). Unfolded flat with no hinge gap the screen is plain wide, so
 whole screen with the same arrows (⌘2 too) and come back beside the conversation (D635). In a
 fold's half an opened task's bar is one leading ‹ Tasks, one ⋯ for its actions (the walk, the
 working copy, the workbench, Share, end) and one fill; the workbench is no longer a separate
-sidebar icon there (D635).
+sidebar icon there (D635). A half too narrow for a task's PR chip and its verb as well (most
+halves are 340–450 wide) puts them in the task's head, as a phone's one-column task does (D679);
+the bar measures itself, so ⋯ and the fill never leave it.
 
 ## Sharing into Ducter (D537)
 

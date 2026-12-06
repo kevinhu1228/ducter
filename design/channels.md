@@ -2,7 +2,7 @@
 
 > Design note for principles 6, 7 (one conversation, jobs and the living message) · Decisions:
 > D276, D301 (WeChat, §9), D516 (several partners, §10), D649 (asking switches, §10), D531 (Slack as it is today, faces, @ in a channel, §11), D622 (Feishu / Lark, §14), D687 (DingTalk and WeCom, §15–§16), D709 (the memory lines, §17) · Evidence: `research/88` (the recommendation built here), `research/79` §1 and §6
-> (Telegram, which cards may be buttons), `research/77` §1 (an outbox, linking), `research/235` §4 (Feishu / Lark), `research/252` (DingTalk and WeCom).
+> (Telegram, which cards may be buttons), `(private research, 2026-11-13)` §1 (an outbox, linking), `research/235` §4 (Feishu / Lark), `research/252` (DingTalk and WeCom).
 > Status: **built 2026-11-16 (core, the web client, the Mac app), checked against fake servers
 > only.** No real Telegram bot or Slack workspace was used; see "What is not verified". Feishu /
 > Lark was built 2026-11-27 against a fake open platform and long connection only (D622, §14).
@@ -129,8 +129,8 @@ message. Telegram shows typing every 4 s while a turn started there waits for it
   minutes; 30 wrong tries from anyone void every pending code.
 - **Settings › 聊天软件 / Chat apps** (web `apps/web/src/channels.tsx`, Mac
   `apps/desktop/internal/views/chats.go`; the page's shape is D283, below): per chat app its state
-  (**还没连上 / Not connected**, **正在连… / Connecting…**, **还差一步：连上你的账号 / One more
-  step: link your account**, **在 {@bot or workspace} 等你 / Waiting for you at {…} (D296)**, why it can't
+  (**还没连上 / Not connected**, **正在连… / Connecting…**, **还差一步 / One more step**
+  (settings pass 4: the row under it says which, **连上你的账号**), **在 {@bot or workspace} 等你 / Waiting for you at {…} (D296)**, why it can't
   connect in words), the steps and fields, **连上 / Connect**, **连上你的账号 / Link your account**
   with **获得口令 / Get a code** (D531), then **在 Telegram 里打开 / Open in Telegram**, **在 Slack
   里打开 / Open in Slack** or **在飞书里打开 / Open in Feishu** and the code, **和 {name} 连着 /
@@ -139,7 +139,11 @@ message. Telegram shows typing every 4 s while a turn started there waits for it
   (**Telegram 会存一份你们的聊天记录。** · **这个工作区的管理员可能看得到你在这儿说的话。** · **这是你在飞书里
   自己的应用：你们的话经过飞书。**), and one line under the groups of what goes there. An app never
   connected rests as its first row with **设置 / Set up** and that one line until pressed; then its steps
-  open in place (D365, as D337's own number). A refused key or a connect on its way keeps them open.
+  open in place (D365, as D337's own number), with **以后再说 / Not now** beside **连上** to fold them
+  back. A refused key or a connect on its way keeps them open. An app that was connected and stopped
+  working keeps **断开 {app}** in its last line beside **连上**; a Telegram bot whose key was refused asks
+  only for the new key (/mybots → API Token in BotFather, then the field), never /newbot again
+  (settings pass 4).
 - **The page (D283).** D273's grid on the Mac and the web: the page's heading and a one-line lede;
   then one raised group per chat app, **Telegram**, **Slack**, **Feishu / Lark**, **WeChat**, then
   **iMessage** (D277, the last; on the web it says it is set up on a Mac). A group's first row is
@@ -245,7 +249,7 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   image, file or video item; inbound decrypted with the item's key. An item without its key is
   omitted, never stored as ciphertext. Voice arrives as its transcript. Outbound Markdown is
   plain text before the long-message split.
-- **Quotes (D746).** `ref_msg` resolves through `svr_id || message_item.msg_id` against a
+- **Quotes (D861).** `ref_msg` resolves through `svr_id || message_item.msg_id` against a
   500-entry id → Log-seq map kept per account across restarts. Every distinct text/media id on
   an answer is retained; forgetting or reconnecting invalidates late writes from the old
   connection. A resolved reply keeps its addressed partner. An unresolved quote keeps its title,
@@ -433,6 +437,21 @@ hel needs the new manifest before it is seen live.
   instructions or approval, and where the two differ the person's words decide. A later turn's
   history line keeps it short, so "this PR" still resolves. Nothing else in Ducter treats it as the
   person's words (no rule kept, no reply, no Go).
+- **A teammate's @-mention (D837, built as D839).** A chat-app account is not a Space member, so a
+  teammate's mention is never the person's words and never a Go. It is logged as `chat_other`
+  (the app, the chat, the thread, who, their words, the message id) and wakes one partner turn, as
+  outside data, fenced. The partner judges whether it asks to hand an item to one of the person's
+  Autos, from the words and the Auto's title and instructions (no phrase list), and proposes it with
+  `keep_change hand` + `from {chat, who, thread}`. With no rule for that teammate and that Auto,
+  code gives the person one card (`{name} 在 {chat} 里想把这件交给 {Auto}：「{item}」`, 接下 / 先不, 以后 {name} 交来的都接);
+  Take it makes the D609 record, Not now tells the teammate nothing. The rule keeps on the Auto's
+  page. The teammate is told `交给 {Auto} 了` only once a task of the Auto claims the record, in the
+  thread the ask came from; any other ask gets nothing and the partner never replies to them. The
+  once-a-day stranger line stays for DMs and other strangers, not for a mention the partner reads.
+  D531's "anyone else's mention: nothing" is superseded for this case. Feishu, DingTalk and WeCom
+  are direct-chat-only today, so only Slack delivers a teammate's mention (their group/thread
+  delivery is in `todo.md`).
+
 - **Can't read.** An app without the two scopes (known from `x-oauth-scopes`, or Slack's
   `missing_scope`) is `unread: "scope"`; any other refusal or the wait running out, `"failed"`. The
   partner is told it can't see the earlier messages in that thread (and for `scope`, that Settings ›
@@ -695,3 +714,72 @@ Cloud's creation guide, and the `@wecom/aibot-node-sdk` README (read only).
   chat.update, Feishu's PUT), a real WeChat ClawBot message inside its window, and the hub on a real
   home (fakes only; the live checks in `todo.md` cover chat apps as a whole). Text fixtures per
   surface: `.shots/memlines/`.
+
+## 18. A channel bound to an Auto's inbox (D856)
+
+**Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
+fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
+
+- **The moment.** A team keeps its Autos in a flow repository (`auto-as-code.md`). People post
+  expense claims in #claim and release asks in #release; each channel should feed one Auto's inbox,
+  and the Auto's answers should come back into the thread. *Who:* the heavy developer whose team works
+  in Slack; the consumer never meets it (it exists only when a flow repository has `channels.md`); the
+  fresh user neither. *Felt before:* a second Slack app or a shim process to run, and events split
+  between them. *After:* 顺滑, the same Slack app the partner already talks through carries the
+  channel; 放心, the binding is a file the team reviews, and one plain line in Settings to undo it.
+- **Why inside Ducter.** Slack splits Socket Mode events across every connection on one app token: a
+  second program on Ducter's app would take Ducter's events away. So the binding lives in the one
+  reader, Ducter's existing Slack app (the author's call: no new app).
+- **The file.** `channels.md` at the repository's root (also read at `doors/channels.md` and
+  `doors/slack.md`, its earlier names): the first table whose header names a channel and an inbox
+  (`| Channel | Channel id | Feeds inbox | Auto |`). A row with an id binds by id; a row with only
+  `#name` is found by its name (`conversations.info`, `channels:read`). People come from
+  `auto/tables/people.md` (else `people.md`, else every file in `people/`): a CSV block or table with
+  `slack_user_id`, and `name` and `mem_member` when it has them. `ducter auto apply` (the keeper's own,
+  from a terminal) reads them, with every Auto file's title and owner by its `inbox`; the 10-minute look
+  reads them again, so a row removed from the file unbinds within it.
+- **What arrives.** A message in a bound channel is not the partner's:
+  - a thread's first message is an `act` to the Auto's inbox; a reply or a reaction (`reaction_added`)
+    in that thread is a follow-up on the same conversation (`slack:<channel>/<thread ts>`): one thread,
+    one conversation;
+  - who said it is the person found by Slack id in people.md (with their Mem member); anyone not there
+    is marked unknown, never guessed from a name or the words;
+  - attachments are kept in Nowledge Mem (D566's path) and passed as its references;
+  - an @-mention of the partner in a bound channel is still the partner's (§11–§13); bot posts, edits,
+    deletions and its own posts reach nobody; a reply or reaction outside a conversation it carries is
+    dropped.
+- **Delivery.** To an Auto this home runs, it is a `bridge_msg` in at the Auto's helper, recorded by
+  the one hand-off store (D609) exactly as Bridge mail to its inbox is, so the Auto can't tell the
+  difference; its text is one readable line, then the fields `expenses/slack.md` names
+  (`conversation`, `kind`, `to`, `from {member, name, slack_user_id, unknown}`, `slack {channel, ts,
+  thread_ts, on}`, `text`, `reaction`, `attachments`), and the message carries `binding {conversation,
+  kind, via {kind: "slack", channel, thread}, who, whoId, member, unknown}`. A follow-up goes into the
+  task on that conversation; before a task takes it, it waits and goes in on the claim; after the task
+  ended, it opens the conversation's next round as new mail. To an Auto on another runtime, the
+  partner's Bridge client sends real Bridge mail to the contact Mem lists by that exact inbox name;
+  that Auto's answer is posted into the thread and wakes nobody.
+- **The reply.** The Auto's reply on that conversation (the partner's `bridge_reply`, a hand-off's
+  outcome) is posted into the thread with `chat:write.customize` as **{Auto}（{owner} 的 Auto） /
+  {Auto} ({owner}'s Auto)**, with the app's own icon (an Auto has no clay icon yet). It never goes
+  through Mem.
+- **Never twice.** Each event has one key (a message's ts; a reaction's message, person, name and
+  time); the keys are kept in `<data>/channel-binding.json` (0600) and read back from the Log, so
+  Slack's resend after a restart is dropped. A mail whose outcome is unknown is never sent again
+  (D106); one not admitted waits and is tried again. Slack's 429 waits `Retry-After` (the outbox).
+- **No lost claim.** Each bound channel keeps the newest `ts` it read (from the binding on; a row bound
+  by name from the first message found there). On start and on every Socket Mode reconnect it reads
+  back `conversations.history` after that `ts`, then `conversations.replies` of every thread it carries
+  that is under 14 days old, then `reactions.get` on those threads' messages (a reaction added while
+  down has no event to read back), paged, waiting Slack's `Retry-After`, and delivers what it missed
+  through the same keys, so each is delivered once. A reaction's key is its message, person and name.
+- **Settings.** Settings › 聊天软件 › Slack shows each bound channel in one plain line,
+  **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}**, with **解除 / Unbind** (that
+  channel goes back to being the channel's own; the file can bind it again only as a new row). No new
+  screen. While a channel is bound, an app without `reactions:read` or `channels:read` shows §11's
+  **Slack 里的 App 要更新一下**.
+- **The scopes** the current manifest adds: `reactions:read` (with the event `reaction_added`, and
+  `reactions.get` for the read-back) and `channels:read`; the read-back uses D571's
+  `channels:history` / `groups:history`. An existing app: replace its manifest and reinstall (§11).
+- **Not verified:** a real workspace (Socket Mode's `reaction_added`, `conversations.info` for a
+  name, `username` without `icon_url`), Mem's artifact refs from a real file, a remote Auto's answer
+  shape, and a removed reaction (not delivered; `todo.md`).

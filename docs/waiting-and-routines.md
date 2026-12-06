@@ -50,7 +50,7 @@ before posting reviews"). Saying it to a review that runs every so often works t
 ("keep posting the reviews yourself"), and every round after that posts on its own, pull
 requests that only mention you included, and a pull request where it found nothing to change
 gets its review too. To have it look at one pull request now, say so ("review website#551 this
-round"): that round does it first, and the review is on GitHub when it's done. One in a place it hasn't looked before still asks. Paying, passwords and sign-ins, and deleting always ask. In Past tasks › Looking after,
+round"): that round does it first, and the review is on GitHub when it's done. One in a place it hasn't looked before still asks. Paying, passwords and sign-ins, and deleting always ask. In Past tasks › Auto,
 its card also says where your requests stand, like "8 requests wait on you: 3 had new commits and
 are reviewed again, 5 unchanged".
 
@@ -64,10 +64,12 @@ while. A rule you gave ("only Tide batch-merges") is a rule, not an end.
 If the end you gave is something only a person can judge, or you gave none, Ducter does not
 pretend: after six rounds with nothing new it asks once under **Needs you**, with **End** (the
 default after a day), **Six more rounds** and **Change the end**. A round that says the whole
-thing is done asks the same question once. When something Ducter cannot test keeps it from
+thing is done asks the same question once. Either way the question says what that round did in
+one line, its name opens the thing it is looking after, and **Details** shows the round's own
+report, what it pointed to, and its task. When something Ducter cannot test keeps it from
 running — the month's usage is used up — that pause is also an ask, in words and with the number.
 
-In Past tasks › Looking after each card says how it is keeping its time, and only when it isn't:
+In Past tasks › Auto each card says how it is keeping its time, and only when it isn't:
 **1 h late: Ada's MacBook Pro is asleep; it catches up as soon as it wakes**, **Its last 3 rounds
 didn't work**, **Out of allowance; carries on at 20:53**, or, for a day after it was stopped by
 mistake, **Stopped by mistake at 15:12, running again**. When there is something to do, the card's
@@ -79,7 +81,7 @@ which computer and which AI agent run it. **⋯ › How often** sets it (every 1
 to every 4 hours). You can ask too: "how is my loop doing?" (one line back: how often, the next round, on time or not), "make the review every hour",
 "pause it until tomorrow", "stop it".
 
-You can also change it yourself, on its own page (open it from Tasks › Looking after). Under
+You can also change it yourself, on its own page (open it from Tasks › Auto). Under
 **How it runs**, each rule has **Change** beside its name: how often it wakes (a number of minutes,
 or every day or weekdays at a time), when it ends, when it speaks (when there's news, only when you
 need to decide, or after every round), its limit (for one your agents hand work to, how many pieces
@@ -96,9 +98,9 @@ or in words, lets it send, pay or delete without asking you.
 > A CI job, a GitHub webhook or a script on another server should say "something changed, look
 > now" rather than wait for the next round.
 
-Open the Keep's page and, under **How it runs**, turn on **Doorbell**. Ducter shows a secret URL
+Open the Auto's page and, under **How it runs**, turn on **Doorbell**. Ducter shows a secret URL
 once, with Copy and a `curl` example. Anything that can reach your Ducter can `POST` to it; the
-request's body is ignored, and only the ring wakes the Keep for a round. A short note in the
+request's body is ignored, and only the ring wakes the Auto for a round. A short note in the
 `X-Ducter-About` header (60 characters) is kept on that round so you know who rang; it is shown as
 the caller's words and never as an instruction. Many rings within a minute are one round, and a
 round already running absorbs them.
@@ -182,6 +184,25 @@ seems wrong (everything vanished at once), Ducter asks **Run it anyway?** before
 
 Some of this is still coming: a routine that runs on another of your computers, and editing a
 routine by just saying the change.
+
+### Places worth your reply
+
+> Every morning, find the Hacker News, X and Reddit threads about agent memory worth joining.
+
+A routine like this brings back a few places, not everything it read: five at most unless you ask
+for more, the best fit first, then the newest and the liveliest. Under your partner's message each
+one shows what's being asked there (tap it to open the thread), why it fits you, and where it is,
+how many points and replies it has and how old it is. One it already showed you on an earlier day
+doesn't come back.
+
+Some come with **看草稿 / Draft**, a reply you could post. **拷贝草稿 / Copy draft** puts it on your
+clipboard; you paste it there and make it your own. Ducter never posts, replies, votes or sends a
+message for you, and nothing on the card can. In a chat app the same places come as plain lines
+with their links.
+
+With **Hacker News** installed under **Settings › Plugins › Sites**, Ducter reads it itself (see
+[Sites](plugins.md#sites)); X and Reddit are read as in
+[Reading X, Reddit and Hacker News](accounts.md#reading-x-reddit-and-hacker-news).
 
 ## When an AI agent's limit runs out
 

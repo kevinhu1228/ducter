@@ -74,7 +74,7 @@ export interface HarnessInfo {
    * for the turn to end (Ducter holds them), and the composer says so.
    */
   steer: boolean;
-  /** D206: it makes pictures itself (Codex's image_generation, kept on for tasks). */
+  /** D206: it makes pictures itself (Codex's image_generation, kept on for tasks; Antigravity's built-in image-generator subagent). */
   draws?: boolean;
   isolation: IsolationMethod;
   /** replace: native system prompt; home-file: AGENTS.md in the Ducter-owned home; none: no replacement channel (Antigravity, D416). */
@@ -97,7 +97,7 @@ export interface HarnessInfo {
    */
   pickOnly?: true;
   /**
-   * D594/D600: run the way an editor runs it, and only that way: it works when the person asks
+   * D600: run the way an editor runs it, and only that way: it works when the person asks
    * (their own words, or a task the partner opened from them), never by itself. No wait or timer
    * wakes it, no routine or Keep runs it, and Ducter never reads its account's quota. The reason
    * and its source are on `directOnlyWhy`, beside the entry.
@@ -126,6 +126,9 @@ export const COMPACTS: readonly HarnessId[] = ["claude-code", "codex", "pi", "de
 
 /** Whether a person's /compact reaches this agent (COMPACTS). */
 export const compactReaches = (h: string): boolean => (COMPACTS as readonly string[]).includes(h);
+
+/** Claude Code tells a shell it runs which conversation and process it is (VERIFIED on 2.1.335): `ducter take` reads these. */
+export const CLAUDE_SESSION_ENV = { id: "CLAUDE_CODE_SESSION_ID", pid: "CLAUDE_PID" } as const;
 
 export const HARNESSES: Record<HarnessId, HarnessInfo> = {
   "claude-code": {
@@ -218,6 +221,7 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
     task: true,
     images: true,
     steer: true,
+    draws: true,
     isolation: "none",
     systemPrompt: "none",
     taskInstructions: "append",
@@ -227,20 +231,17 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
     modelForm: "a model id from its own list (e.g. gemini-3.8-flash)",
     install: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
     signIn: "agy acp --login (a Google sign-in: open the link anywhere, paste the code back)",
+    // D771 (research/260): not direct-only. Google's terms (§6) and FAQ now permit the
+    // unmodified harness from another harness, headless (`agy -p`) included, so it waits, wakes,
+    // runs routines and Keeps, and its quota is read (agy's own `agy -p /usage`).
     pickOnly: true,
-    directOnly: true,
-    directOnlyWhy: {
-      zh: "{agent} 只在你发话时干活：它不会自己等、定时醒来或按时重复（Google 对个人账号登录的条款）。这件事交给别的 AI，或者到时候你再叫它。",
-      en: "{agent} works only when you ask: it doesn't wait, wake on a timer or repeat on a schedule by itself (Google's terms for a personal sign-in). Give this to another AI, or ask it again when the time comes.",
-      source: "https://antigravity.google/terms",
-    },
     noWebTasks: true,
     signOut: true,
   },
   // D600/D630: Cursor's own SDK, embedded by OAR 0.137 (runtimes/cursor, subprocess mode).
   // Tasks only: the SDK refuses tool denial and a replaced prompt. Ducter installs @cursor/sdk
   // 1.4.1 in its own tools folder on demand and re-enters its binary as the SDK child
-  // (research/239). Cursor's OAuth apps cannot sign the CLI or SDK in.
+  // (private research, 2026-11-26). Cursor's OAuth apps cannot sign the CLI or SDK in.
   cursor: {
     id: "cursor",
     name: "Cursor",
@@ -263,7 +264,7 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
     noWebTasks: true,
   },
   // D600: Devin CLI over ACP (OAR 0.124 runtimes/devin). Tasks only: OAR refuses tool denial, a
-  // system prompt and leaving the person's setup out; no sign-out OAR can run (research/240).
+  // system prompt and leaving the person's setup out; no sign-out OAR can run (private research, 2026-11-26).
   devin: {
     id: "devin",
     name: "Devin CLI",
@@ -288,7 +289,7 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
   // D600: Kimi Code CLI over ACP (OAR 0.124 runtimes/kimi). Tasks only, and only when asked:
   // Kimi's community guidelines keep subscriptions to interactive use, so no wait, timer,
   // routine or Keep runs on it (the source is on directOnlyWhy). OAR refuses tool denial, a
-  // prompt and leaving the person's setup out; it takes pictures and HTTP MCP (research/241).
+  // prompt and leaving the person's setup out; it takes pictures and HTTP MCP (private research, 2026-11-26).
   kimi: {
     id: "kimi",
     name: "Kimi Code CLI",
@@ -311,7 +312,7 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
     signOut: true,
     directOnly: true,
     directOnlyWhy: {
-      zh: "{agent} 只在你发话时干活：Kimi Code 的订阅只限个人交互使用，Ducter 不会让它自己等、定时醒来，也不会把它排进例行任务或看守。这件事交给别的 AI，或者到时候你再叫它。",
+      zh: "{agent} 只在你发话时干活：Kimi Code 的订阅只限个人交互使用，Ducter 不会让它自己等、定时醒来，也不会把它排进例行任务或 Auto。这件事交给别的 AI，或者到时候你再叫它。",
       en: "{agent} works only when you ask: Kimi Code subscriptions are for personal interactive use, so Ducter never lets it wait, wake on a timer or run in routines or Keeps. Give this to another AI, or ask it again when the time comes.",
       source: "https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html",
     },
@@ -320,7 +321,7 @@ export const HARNESSES: Record<HarnessId, HarnessInfo> = {
   // D600: OpenCode over ACP (OAR 0.124 runtimes/opencode). Tasks only and picked, never chosen:
   // one sign-in route is a provider's consumer subscription OAuth, and Ducter cannot tell which
   // provider is signed in, so it runs only when named (the source is on directOnlyWhy). OAR
-  // refuses tool denial and a clean setup; prompts, images, steer and HTTP MCP work (research/242).
+  // refuses tool denial and a clean setup; prompts, images, steer and HTTP MCP work (private research, 2026-11-26).
   opencode: {
     id: "opencode",
     name: "OpenCode",
@@ -455,10 +456,48 @@ export const HARNESS_KEYS: Readonly<Record<HarnessId, readonly string[]>> = {
   dim: [],
 };
 
-/** A device's view of one harness, completed from the table: may it be the partner, how is it paid. */
-export function deviceHarness<T extends { harness: string; installed: boolean; loggedIn: boolean; billing?: "plan" | "usage"; trouble?: { kind: string } }>(h: T): T & { canBePartner: boolean; billing?: "plan" | "usage" } {
+/**
+ * A device's view of one harness, completed from the table: may it be the partner, how is it paid,
+ * and (D777, issue #365) whether it never takes a task that reads web pages, so the clients
+ * can say so beside its Use it for tasks switch.
+ */
+export function deviceHarness<T extends { harness: string; installed: boolean; loggedIn: boolean; billing?: "plan" | "usage"; trouble?: { kind: string }; slot?: number }>(h: T): T & { canBePartner: boolean; billing?: "plan" | "usage"; noWebTasks?: true } {
   const info = isHarnessId(h.harness) ? HARNESSES[h.harness] : undefined;
   const billing = h.billing ?? (h.loggedIn ? info?.billing : undefined);
   // D549: an agent that refuses to run as root here can't carry the partner here either.
-  return { ...h, canBePartner: !!info?.partner && h.installed && h.loggedIn && h.trouble?.kind !== "root", ...(billing ? { billing } : {}) };
+  // D820: an extra account does tasks only; the partner thinks on the person's own sign-in.
+  return { ...h, canBePartner: !!info?.partner && h.installed && h.loggedIn && h.trouble?.kind !== "root" && !h.slot, ...(billing ? { billing } : {}), ...(info?.noWebTasks ? { noWebTasks: true as const } : {}) };
+}
+
+/**
+ * D820 (where.md §21, research/219): a second subscription on the same computer. Claude Code
+ * and Codex keep one account per config folder (VERIFIED, research/219), so another account is
+ * another folder: Ducter keeps one per extra account (`<dataDir>/accounts/<agent>/<n>`,
+ * protocol/src/accounts.ts) and names it to the agent by this variable, the one place the runner,
+ * the sign-in and the account reads take it from. harness-facts `account.value.homeEnv` says the
+ * same (protocol/test/accounts.test.ts holds the two together). No other agent keeps an account
+ * per folder Ducter can name, so no other is offered 另一个账号 / Another account.
+ */
+export const ACCOUNT_HOME_ENV: Readonly<Partial<Record<HarnessId, string>>> = {
+  "claude-code": "CLAUDE_CONFIG_DIR",
+  codex: "CODEX_HOME",
+};
+
+/** Whether another account of this agent can be signed in on the same computer (ACCOUNT_HOME_ENV). */
+export const moreAccounts = (h: string): boolean => isHarnessId(h) && !!ACCOUNT_HOME_ENV[h];
+
+/**
+ * One account of an agent as one key: the agent's id for the person's own sign-in, `<id>@<n>` for
+ * the n-th account Ducter keeps (n ≥ 2). The usage book, the sign-in card and Use it for tasks are
+ * keyed by it, so each account is its own room.
+ */
+export function accountKey(harness: string, slot?: number): string {
+  return slot && slot > 1 ? `${harness}@${slot}` : harness;
+}
+
+/** The agent and the account's number a key names (accountKey's inverse); no number: the person's own. */
+export function accountOfKey(key: string): { harness: string; slot?: number } {
+  const m = /^(.+)@(\d+)$/.exec(key);
+  const n = m ? Number(m[2]) : NaN;
+  return m && n > 1 ? { harness: m[1]!, slot: n } : { harness: key };
 }

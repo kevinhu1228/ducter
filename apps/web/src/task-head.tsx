@@ -7,7 +7,7 @@
 // there are changes to see (the workbench's Changes). 工作台 is its panel toggle again (beside the
 // conversation, wide; a sheet on a phone). The Mac draws the same (views/taskhead.go).
 import { prOf, prSaid, type PrPhase, type PrSaid, type TaskPR } from "@ducter/protocol/src/pr-state.ts";
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { Btn, Chev } from "./controls.tsx";
 import { spoken } from "./format.ts";
@@ -117,6 +117,61 @@ export function TaskHeadActs({ task }: { task: Task }) {
       <BenchToggle task={task} />
     </>
   );
+}
+
+/**
+ * Whether the opened task's bar is too narrow for its PR chip, its verb and the workbench mark
+ * beside the way up, ⋯ and the fill (a foldable's half: 340–450 wide; an iPad's pane: 410–546).
+ * Then they leave the bar: the chip and the verb stand in the task's head, as on a phone's
+ * one-column task (D679), and the workbench is ⋯'s row; the bar keeps ‹ Tasks, ⋯ and the fill
+ * (D635). Measured, not guessed from the width: the words differ by language and by PR.
+ *
+ * `page` is the task's page; its bar is the header beside it. While the actions are in the bar,
+ * an overflowing bar records the room they need; out of it, the bar takes them back once it is
+ * that wide again. `key` names what the bar holds (the task, its PR and verb, the language), so a
+ * new task or a new verb is measured afresh.
+ */
+export function useBarTight(page: { current: HTMLElement | null }, key: string, on = true): boolean {
+  const [st, setSt] = useState({ key, tight: false });
+  const need = useRef({ key, w: 0 });
+  const tight = st.key === key && st.tight;
+  useLayoutEffect(() => {
+    const bar = on ? page.current?.parentElement?.querySelector<HTMLElement>(":scope > header.top") : undefined;
+    if (!bar) return;
+    if (need.current.key !== key) need.current = { key, w: 0 };
+    const check = () => {
+      const room = bar.clientWidth;
+      if (!tight) {
+        // How far the last control runs past the bar's inner edge (into its padding or beyond).
+        const end = bar.getBoundingClientRect().right - (parseFloat(getComputedStyle(bar).paddingRight) || 0);
+        let last = -Infinity;
+        for (const el of bar.querySelectorAll<HTMLElement>(":scope > *, :scope > .acts > *")) {
+          const r = el.getBoundingClientRect();
+          if (r.width) last = Math.max(last, r.right);
+        }
+        if (last > end + 0.5) {
+          need.current = { key, w: Math.ceil(room + last - end) + 1 };
+          setSt({ key, tight: true });
+        }
+      } else if (room >= need.current.w) setSt({ key, tight: false });
+    };
+    check();
+    if (typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(bar);
+    // Fonts arriving late change the words' widths.
+    document.fonts?.ready.then(check).catch(() => {});
+    return () => ro.disconnect();
+  }, [key, tight, on]);
+  return on && tight;
+}
+
+/** What the bar's room depends on: the task, its PR and where it stands, its verb, whether it has
+ *  a workbench, the language. */
+export function barKey(task: Task | undefined): string {
+  if (!task) return "";
+  const h = headPrs(task);
+  return [task.id, h ? `${h.pr.pr}:${prChipWord(prSaid(h.pr))}:${h.more}` : "", headVerb(task) ?? "", benchable(task) ? "bench" : "", A.L.lang].join("|");
 }
 
 /** A neighbour's short title, cut at a word's end. */

@@ -26,8 +26,9 @@ import { ANTIGRAVITY, HARNESS_FACTS } from "@ducter/protocol/src/harness-facts.t
 import type { HarnessId } from "@ducter/protocol/src/harnesses.ts";
 import { readKeys } from "@ducter/protocol/src/keys.ts";
 import { CURSOR_MIN_NODE_VERSION, cursorSdkReady, cursorSdkVersion } from "@ducter/protocol/src/cursor.ts";
-import { dshCredentialsFile, dshSignIns } from "@ducter/protocol/src/dsh.ts";
+import { dshCredentialsFile, dshOwnBin, dshSignIns } from "@ducter/protocol/src/dsh.ts";
 import { toolsNodeBin } from "./agent-path.ts";
+import { readInstalledLedger } from "./plugins/ledger.ts";
 
 type RawHarness = Omit<DeviceHarness, "canBePartner">;
 
@@ -43,6 +44,8 @@ export interface HarnessProbeEnv {
   read?: (path: string) => string | undefined;
   /** Probe only these (the rest are left out of the answer). */
   only?: readonly string[];
+  /** D820: also say who is signed in (`who`, an email) — the home's own rows only, never a worker's hello. */
+  who?: boolean;
   /** D156: a binary's real path (default: the file system's), and whether a file exists. */
   realpath?: (p: string) => string;
   exists?: (p: string) => boolean;
@@ -242,7 +245,10 @@ export async function detectAgent(h: HarnessId, o: Pick<HarnessProbeEnv, "exec" 
   const agy = h === "antigravity" ? await pickAgy(o) : undefined;
   const path = h === "antigravity" ? (agy?.bin ?? agy?.oldBin ?? agyPaths(o)[0]) : (h === "deepseek-harness" ? o.env?.OAR_DSH_BIN : undefined) || agentPaths(h, o)[0] || o.which(cmd);
   if (!path) return undefined;
-  const r = await o.exec([path, ...HARNESS_FACTS[h].version.command.slice(1)], 15_000);
+  // D783: Ducter's own dsh answers through its launcher (Ducter's Node); where it is and how it was
+  // installed are still read from the copy itself.
+  const run = h === "deepseek-harness" && o.dataDir ? dshOwnBin({ dataDir: o.dataDir, env: o.env ?? {}, which: o.which, ...(o.exists ? { exists: o.exists } : {}) }) : undefined;
+  const r = await o.exec([run ?? path, ...HARNESS_FACTS[h].version.command.slice(1)], 15_000);
   const version = r.code === 0 ? versionIn(r.out) : undefined;
   const real = (o.realpath ?? realpathSafe)(path);
   return { ...(version ? { version } : {}), ...agentHow(h, real, o.exists), path };
@@ -369,6 +375,23 @@ export function accountPrint(harness: string, parts: unknown[]): string | undefi
   return createHash("sha256").update([harness, ...said].join("\u0000")).digest("hex").slice(0, 12);
 }
 
+/**
+ * D820: the email Codex's sign-in names (its id token's `email` claim, research/219 §1), read
+ * from its auth file's parsed JSON; never a token kept or passed on. Undefined on a key or when absent.
+ */
+export function codexWho(auth: any): string | undefined {
+  const jwt = auth?.tokens?.id_token;
+  if (typeof jwt !== "string") return undefined;
+  const part = jwt.split(".")[1];
+  if (!part) return undefined;
+  try {
+    const claims = JSON.parse(Buffer.from(part.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+    return typeof claims?.email === "string" && claims.email.trim() ? claims.email.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function probeHarnesses(o: HarnessProbeEnv): Promise<DeviceHarness[]> {
   const env = o.env ?? process.env;
   const home = o.home ?? homedir();
@@ -388,15 +411,18 @@ export async function probeHarnesses(o: HarnessProbeEnv): Promise<DeviceHarness[
     // person's plan; an API key or a gateway token is paid by use, so the device says so.
     const key = HARNESS_KEYS["claude-code"].find(has);
     const byUse = !status && !!key && key !== CLAUDE_TOKEN_ENV;
-    return { harness: "claude-code", installed: true, loggedIn: status || !!key, ...(byUse ? { billing: "usage" as const } : {}), ...(account ? { account } : {}) };
+    const who = o.who && status && typeof json.email === "string" && json.email.trim() ? (json.email as string).trim() : undefined;
+    return { harness: "claude-code", installed: true, loggedIn: status || !!key, ...(byUse ? { billing: "usage" as const } : {}), ...(account ? { account } : {}), ...(who ? { who } : {}) };
   };
   const codex = async (): Promise<RawHarness> => {
     if (!o.which("codex")) return { harness: "codex", installed: false, loggedIn: false };
     const r = await o.exec(["codex", "login", "status"], 15_000);
     const loggedIn = r.code === 0 && /logged in/i.test(r.out) && !/not logged in/i.test(r.out);
     // D503: `codex login status` names no account; its auth file's account id does (no token is read out).
-    const account = loggedIn ? accountPrint("codex", [parseJson(read(join(env[HARNESS_FACTS.codex.account?.value.homeEnv ?? "CODEX_HOME"] || join(home, ".codex"), "auth.json")))?.tokens?.account_id]) : undefined;
-    return { harness: "codex", installed: true, loggedIn, ...(account ? { account } : {}) };
+    const auth = loggedIn ? parseJson(read(join(env[HARNESS_FACTS.codex.account?.value.homeEnv ?? "CODEX_HOME"] || join(home, ".codex"), "auth.json"))) : undefined;
+    const account = loggedIn ? accountPrint("codex", [auth?.tokens?.account_id]) : undefined;
+    const who = o.who ? codexWho(auth) : undefined;
+    return { harness: "codex", installed: true, loggedIn, ...(account ? { account } : {}), ...(who ? { who } : {}) };
   };
   const pi = async (): Promise<RawHarness> => {
     const agentDir = env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent");
@@ -410,7 +436,8 @@ export async function probeHarnesses(o: HarnessProbeEnv): Promise<DeviceHarness[
     return { harness: "pi", installed: !!(o.which("pi") || (o.which("node") && o.piBundled?.() !== undefined)), loggedIn: !!loggedIn };
   };
   const dsh = async (): Promise<RawHarness> => {
-    const bin = env.OAR_DSH_BIN || o.which("dsh");
+    // D783: Ducter's own copy through its launcher, so it runs under Ducter's Node.
+    const bin = dshOwnBin({ dataDir, env, which: o.which, ...(o.exists ? { exists: o.exists } : {}) }) || o.which("dsh");
     if (!bin) return { harness: "deepseek-harness", installed: false, loggedIn: false };
     const v = await o.exec([bin, "--version"], 15_000);
     const version = /\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/.exec(v.out)?.[0];
@@ -541,7 +568,7 @@ export async function probeHarnesses(o: HarnessProbeEnv): Promise<DeviceHarness[
     const a = await detectAgent(h.harness as HarnessId, { ...o, env }).catch(() => undefined);
     return a?.version ? { ...h, version: a.version, how: a.how } : h;
   };
-  return Promise.all(
+  const builtin = await Promise.all(
     probes
       .filter(([id]) => !o.only || o.only.includes(id))
       .map(([harness, run]) =>
@@ -552,6 +579,17 @@ export async function probeHarnesses(o: HarnessProbeEnv): Promise<DeviceHarness[
           .then((h) => deviceHarness(h)),
       ),
   );
+  // issue #343: a person's own ACP agent plugins (kind `agent`) sit beside the built-in agents,
+  // named by their plugin name. Installed = the plugin is on this computer; loggedIn = the person
+  // turned it on (its command, env and grants were agreed). Nothing is launched to say so.
+  const pluginRows: DeviceHarness[] = Object.values(readInstalledLedger(dataDir))
+    .filter((r) => r.pluginKind === "agent")
+    .filter((r) => !o.only || o.only.includes(r.id))
+    .map((r) => {
+      const name = (r.themeName as { en?: string } | undefined)?.en ?? r.name ?? r.id;
+      return deviceHarness({ harness: r.id, installed: true, loggedIn: !!r.agentGrant, name, acp: true as const } as RawHarness);
+    });
+  return [...builtin, ...pluginRows];
 }
 
 /**

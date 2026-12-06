@@ -1,4 +1,4 @@
-// D655 (research/246 §3.10, §3.11): Settings › 导入 / Import, its consent card, its one line
+// D655 (private research, 2026-11-28 §3.10, §3.11): Settings › 导入 / Import, its consent card, its one line
 // in Past tasks and removal. The same keys and words as the Mac (i18n/imports.go).
 export const importWords: { zh: Record<string, string>; en: Record<string, string> } = {
   zh: {
@@ -10,8 +10,10 @@ export const importWords: { zh: Record<string, string>; en: Record<string, strin
     "say.import.n": "有 %s 段对话是从别的 app 带进来的。",
     "imports.where": "在这台电脑上读，用的是这台电脑上的 app 和命令。",
     "imports.empty.title": "可以带进来的",
-    "imports.empty.what": "从别的 app 带进来",
+    "imports.empty.what": "把以前的对话带进来",
     "imports.empty.line": "装一个对应的插件，就能把那个 app 里的对话带进「做过的事」，只读。",
+    "imports.avail.note": "选了会先给你看它读什么、运行什么。",
+    "imports.avail.away": "这台电脑上还没有它",
     "imports.state.looking": "正在看…",
     "imports.state.total": "%s 段对话",
     "imports.state.total.one": "1 段对话",
@@ -29,6 +31,7 @@ export const importWords: { zh: Record<string, string>; en: Record<string, strin
     "imports.consent.online.unreviewed": "它会联网，没有人替你检查过。",
     "imports.consent.made.official": "Ducter 自己写的，官方仓库里的。",
     "imports.avail.title": "可以带进来的",
+    "imports.avail.title.away": "装上这些 app 后能带进来的",
     "imports.avail.lede": "这些在插件仓库里。点「带进来」先装好它，再问一次它能读什么。",
     "imports.avail.version": "版本 %s",
     "imports.avail.official": "官方仓库",
@@ -124,8 +127,10 @@ export const importWords: { zh: Record<string, string>; en: Record<string, strin
     "say.import.n": "%s conversations were brought in from another app.",
     "imports.where": "Read on this computer, with the apps and commands on it.",
     "imports.empty.title": "What can come in",
-    "imports.empty.what": "Bring in from another app",
+    "imports.empty.what": "Bring your past conversations in",
     "imports.empty.line": "Add the plugin for that app to bring its conversations into Past tasks, read only.",
+    "imports.avail.note": "Choosing one shows what it reads and runs first.",
+    "imports.avail.away": "Not on this computer yet",
     "imports.state.looking": "Looking…",
     "imports.state.total": "%s conversations",
     "imports.state.total.one": "1 conversation",
@@ -143,6 +148,7 @@ export const importWords: { zh: Record<string, string>; en: Record<string, strin
     "imports.consent.online.unreviewed": "It will go online, and nobody has checked it for you.",
     "imports.consent.made.official": "Made by Ducter, from its official repository.",
     "imports.avail.title": "Available",
+    "imports.avail.title.away": "Can come in once their apps are here",
     "imports.avail.lede": "These are in plugin repositories. Bringing one in installs it, then asks what it may read.",
     "imports.avail.version": "Version %s",
     "imports.avail.official": "Official repository",

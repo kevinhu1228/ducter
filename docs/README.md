@@ -42,6 +42,8 @@ These pages are for using Ducter. If you want to build it or change it, start wi
   @, and use Ducter's actions, your skills or an agent's own commands with /.
 - **[Waiting, keep going, routines](waiting-and-routines.md):** "tell me when…", "keep fixing
   until it works", and "every Monday…".
+- **[Auto as code, for teams](auto-as-code.md):** keep what Ducter does on its own in one repository
+  your team reviews, and change it from Ducter or from git (coming soon).
 - **[Past tasks and ongoing work](past-tasks.md):** find any task you had before by a few words,
   a file or a day, get back a file or table Ducter made for you, name and star the ones you come
   back to, carry on with one, start a new task that knows what it found, and pause or resume what

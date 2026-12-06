@@ -62,11 +62,37 @@ func (a *App) firstWordsHead(c *ui.Context) {
 	})
 }
 
+// shownAI is a message as this app reads it (D825, the hello in the
+// viewer's language): words the home's code wrote carry a rendering per
+// language, and the interface's own is shown; the model's words come back
+// unchanged. D830: a message's picks are drawn under its words, so their
+// plain form (kept in Text for chat apps) is taken off.
+func (a *App) shownAI(m *protocol.AIMsg) *protocol.AIMsg {
+	s := m.ShownIn(string(a.L.Locale))
+	if s == nil || s.Picks == nil {
+		return s
+	}
+	out := *s
+	out.Text = protocol.WithoutPicksPlain(s.Text, s.Picks)
+	return &out
+}
+
+// helloText is the hello as it reads now (research/264 finding 5): its
+// blind sentence ("I have nothing to think with yet…") stays in the Log as
+// said; once the home can think (its first screen says so) the hello shows
+// without it, and the partner's canThink line below marks the moment.
+func (a *App) helloText(text string, fw *protocol.FirstWords) string {
+	if fw == nil || fw.BlindLine == "" || a.S.First == nil || a.S.First.NoBrain || !strings.Contains(text, fw.BlindLine) {
+		return text
+	}
+	return strings.TrimRight(strings.Replace(text, fw.BlindLine, "", 1), " \n")
+}
+
 // firstWordsAfter is what the first words offer, where they were read,
 // and, with nothing to think with yet, the key card.
 func (a *App) firstWordsAfter(c *ui.Context, e *store.Entry) {
 	t := a.T
-	fw := e.AI.First
+	fw := a.shownAI(e.AI).First
 	looks := a.S.First.Looking()
 	starts := shownFirstStarts(fw, a.S.First)
 	computer := fw.Computer
@@ -372,6 +398,9 @@ func (a *App) keyCardIn(c *ui.Context, submit func(key string), from string) {
 		if r == nil || waiting {
 			if !waiting && r == nil {
 				a.keyRoutesBlock(c, bg)
+				if from == "" {
+					a.keyAgentRow(c, bg)
+				}
 			}
 			return
 		}
@@ -419,10 +448,12 @@ func (a *App) setupKeyRow(c *ui.Context) {
 	t := a.T
 	k := &a.kp
 	if !k.open {
-		ui.Row(c.Key("key-instead")).Gap(t.S3).AlignItems(ui.Center).Children(func() {
+		// research/264 finding 10: on the agents' rows' own inset (optionRow's S4), so its
+		// words start under theirs and its button ends where their Install buttons end.
+		ui.Row(c.Key("key-instead")).Gap(t.S4).Padding(0, t.S4).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				uiText(c, a.L.T("key.paste.instead")).FontSize(t.MD).FontWeight(700)
-				uiText(c, a.L.T("key.paste.instead.note")).FontSize(t.SM).TextColor(t.InkSoft)
+				uiText(c, a.L.T("key.paste.instead.note")).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(1.45)
 			})
 			if a.button(c, a.L.T("key.paste.check.open"), btnSecondary, t.ControlMD, t.Surface) {
 				k.open = true
@@ -455,6 +486,25 @@ func (a *App) setupKeyRow(c *ui.Context) {
 	if a.button(c, a.L.T("key.paste.back"), btnText, t.ControlSM, t.Surface) {
 		k.open = false
 	}
+}
+
+// keyAgentRow is the conversation card's door to the other way to think (research/264): the
+// partner's words name an agent or a key, the card holds the key, and this quiet line opens
+// Settings › Partner's 添一个 AI agent / Add an AI agent, where Claude Code and Codex install and
+// sign in. Only in the conversation while nothing on the home can think (the first run has the
+// agents' rows above the key already).
+func (a *App) keyAgentRow(c *ui.Context, bg ui.Color) {
+	if a.setupActive() || a.S.First == nil || !a.S.First.NoBrain {
+		return
+	}
+	t := a.T
+	ui.Box(c).Height(1).Background(t.LineSoft).Margin(t.S1, 0)
+	ui.Row(c.Key("key-agent")).Gap(t.S3).AlignItems(ui.Center).Children(func() {
+		uiText(c, a.L.T("key.agent.line")).FontSize(t.SM).LineHeight(1.5).TextColor(t.InkSoft).Grow(1).MinWidth(0)
+		if a.button(c, a.L.T("key.agent.go"), btnText, t.ControlSM, bg) {
+			a.OpenPartner()
+		}
+	})
 }
 
 // keyRoutes are the ways to a key the home (or, before Ducter runs, this

@@ -243,6 +243,21 @@ func (a *App) countPebble(c *ui.Context, key string, n int, ground ui.Color) ui.
 	})
 }
 
+// newDot is something new said that needs nothing (#407, D810; ui.md
+// "Shared controls"): a small round dot in the soft ink, never a state's
+// colour (the accent is the needs-you dot's), never a number, no glow and no
+// motion. Beside a name it stands in the row (ring 0); on a face it is
+// ringed in the ground it sits on. The caller places it; the row's label
+// says it in words.
+func (a *App) newDot(c *ui.Context, key string, size, ring float32, ground ui.Color) ui.Element {
+	d := size + 2*ring
+	e := ui.Box(c.Key("newdot:"+key)).Size(d, d).Radius(d / 2).Background(a.T.InkSoft).Shrink(0).AccessHidden(true)
+	if ring > 0 {
+		e.Border(ring, ground)
+	}
+	return e
+}
+
 // needsDoor is a needs-you count as a door (D535, ui.md "Shared controls"):
 // its words in the needs-you ink on a small clay pill of the needs-you
 // surface, the drawn chevron after them; it sinks into its ledge as it is
@@ -1011,7 +1026,7 @@ func (a *App) decideRowIn(c *ui.Context, d *store.DecisionState, about string, h
 			}
 			// D601: 以后这类直接做 / Always do this, the second choice beside Go
 			// (secondary, never the default): Go now and from now on.
-			if d.Always != nil && lead == nil && d.Key == nil {
+			if (d.Always != nil || d.HandFrom != nil) && lead == nil && d.Key == nil {
 				if a.buttonFor(c, a.alwaysLabel(d), about, btnSecondary, height, bg) {
 					a.DecideAlways(id)
 				}
@@ -1060,6 +1075,9 @@ func (a *App) decideRowIn(c *ui.Context, d *store.DecisionState, about string, h
 // alwaysLabel (D601) is the second choice's words: 以后直接发 / Always post on
 // a review round's card, else 以后这类直接做 / Always do this.
 func (a *App) alwaysLabel(d *store.DecisionState) string {
+	if d.HandFrom != nil {
+		return a.L.T("hand.takeAlways", d.HandFrom.Name) // D837: 以后 {name} 交来的都接
+	}
 	if d.Always != nil && d.Always.Action == "pr_review" {
 		return a.L.T("always.post")
 	}
@@ -1228,6 +1246,12 @@ func (a *App) goLabel(d *store.DecisionState) string {
 	if d.Loop != nil && d.Loop.Move != "" && d.GoLabel != "" {
 		return d.GoLabel // D429: 换到醒着的电脑上跑 / Run it on an awake computer, whole
 	}
+	if d.Setting != nil && d.GoLabel != "" {
+		return d.GoLabel // D815: 打开 Agent 通信 / Turn on Agent messaging, whole
+	}
+	if d.Handover != nil && d.GoLabel != "" {
+		return d.GoLabel // D809: 等你在那边退出就接上 / Pick it up when you close it there, whole
+	}
 	if d.Computer != nil && d.Computer.Kind == "user" {
 		return a.L.T("computeruse.user.done") // D235: their own turn in an app: 好了 / Done
 	}
@@ -1236,6 +1260,12 @@ func (a *App) goLabel(d *store.DecisionState) string {
 	}
 	if d.Handset != nil {
 		return a.L.T("handset.ask.go") // D238: 借给它 / Lend it
+	}
+	if d.HandFrom != nil && d.GoLabel != "" {
+		return d.GoLabel // D837: 接下 / Take it, whole
+	}
+	if d.Standing != nil && d.Standing.Kind == "offer" && d.GoLabel != "" {
+		return d.GoLabel // D850: 以后这类都照这样办 / Do this from now on, whole
 	}
 	if d.Phone != nil && d.Phone.Kind == "user" && d.Phone.On != nil {
 		return a.L.T("handset.user.done") // D238: their own step on their own phone: 好了 / Done
@@ -1296,6 +1326,9 @@ func (a *App) decisionAbout(d *store.DecisionState) string {
 	}
 	if d.Cal != nil {
 		return a.calAsk(d.Cal) // D642: a reader hears the short ask, never the title again
+	}
+	if d.Keep != nil && d.Keep.Title != "" {
+		return d.Keep.Title // #379: a Keep's own ask is about that Keep
 	}
 	q := []rune(d.Question)
 	if len(q) > 40 {
@@ -1424,6 +1457,35 @@ func (a *App) revealSlot(c *ui.Context, key string, on bool, build func()) ui.El
 	return slot
 }
 
+// leadMark is a drawn glyph beside a row's words (a find field's lens, a chip's ×): drawn in its
+// size box, the blank inset either side of its ink cut from the box, so the row's gap beside it
+// runs from the ink as the eye measures it. inset is the glyph's own (lensInset, lookInset,
+// 5-crossSmallReach); a row that keeps the ink where its whole box stood pads by inset more.
+func leadMark(c *ui.Context, size, inset float32, draw func(p *ui.Painter, r ui.Rect)) {
+	ui.Box(c).Size(size-2*inset, size).Shrink(0).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
+		draw(p, ui.Rect{X: r.X - inset, Y: r.Y, W: size, H: size})
+	})
+}
+
+// inkBelowLineMiddle is how far a line of words of size fs sits its ink below the middle of its
+// line box, about an eighteenth of the size. Measured on the app's fonts at 15, 17 and 18
+// (findalign_test.go): ideographs' ink middles 1.0 to 1.5 below it (找设置, 免打扰), Latin's from
+// 0.25 above (capitals only) to 1.0 below (with descenders); the share sits each within 1 of the
+// glyph. The line box runs from the font's ascent (14.5 at 15, room above the capitals and the
+// ideographs) to its descent (3.2), and MyGo's TextInput centres that box in the height it gets
+// (layoutInput), so beside a glyph centred on the row the words read low.
+func inkBelowLineMiddle(fs float32) float32 { return fs / 18 }
+
+// glyphInput is the words of a field a drawn glyph leads (the find fields), at size fs: MyGo's
+// TextInputBase, without TextInput's own padding (10 each side, which stood between the glyph and
+// the words), background and border (the track has them); as tall as the track so a click anywhere
+// on it lands; its line lifted by inkBelowLineMiddle so the words' ink is centred on the row as the
+// glyph's is (a bottom margin of twice the lift moves the stretched box up by it).
+func glyphInput(key *ui.Context, v *string, label string, fs float32) ui.Element {
+	return ui.TextInputBase(key, v).Placeholder(label).Label(label).FontSize(fs).Grow(1).MinWidth(0).
+		AlignSelf(ui.Stretch).MarginBottom(2 * inkBelowLineMiddle(fs))
+}
+
 // stepNumber is a step's number in a short numbered sequence: a sunken disc
 // with the number (the lend sheet's three steps; D518 a sign-in's two).
 func (a *App) stepNumber(c *ui.Context, n int) {
@@ -1439,12 +1501,12 @@ func (a *App) stepNumber(c *ui.Context, n int) {
 func (a *App) findBox(c *ui.Context, key, label string, v *string, submit func()) ui.Element {
 	t := a.T
 	var in ui.Element
-	track := ui.Row(c.Key("findbox:"+key)).Height(40).Gap(t.S2).Padding(0, t.S1, 0, t.S3+2).AlignItems(ui.Center).
+	// The lens's ink t.S2 from the words' (leadMark, glyphInput), where it stood in its 16 box.
+	track := ui.Row(c.Key("findbox:"+key)).Height(40).Gap(t.S2).Padding(0, t.S1, 0, t.S3+2+lensInset(16)).AlignItems(ui.Center).
 		Radius(t.RadiusSM).Background(t.Sunken)
 	track.Children(func() {
-		a.glyph(c, 16, drawLens(t.InkMuted))
-		in = ui.TextInput(c.Key("findbox-in:"+key), v).Placeholder(label).Label(label).
-			FontSize(t.MD).Grow(1).MinWidth(0).Background(ui.Color{}).Border(0, ui.Color{})
+		leadMark(c, 16, lensInset(16), drawLens(t.InkMuted))
+		in = glyphInput(c.Key("findbox-in:"+key), v, label, t.MD)
 		if submit != nil {
 			in.OnSubmit(submit)
 		}
@@ -1534,10 +1596,21 @@ func (a *App) setupStep(c *ui.Context, n int, look, title, line, state string, a
 // control height, as wide as its column allows up to 420, a hairline that
 // becomes the one accent ring while typing in it. strong: a name, bolder.
 func (a *App) lineField(c *ui.Context, key, label string, v *string, placeholder string, strong bool, submit func()) ui.Element {
+	return a.lineFieldW(c, key, label, v, placeholder, strong, 420, submit)
+}
+
+// lineFieldW is lineField at a width: 0 takes the rest of its row (a quote's
+// note beside its number, D737).
+func (a *App) lineFieldW(c *ui.Context, key, label string, v *string, placeholder string, strong bool, width float32, submit func()) ui.Element {
 	t := a.T
 	in := ui.TextInput(c.Key("input:"+key), v).Placeholder(placeholder).Label(label).
 		FontSize(t.MD).Height(t.ControlMD).Padding(0, t.S3).Radius(t.RadiusSM).Background(t.Surface).
-		Width(420).MaxWidthPercent(100)
+		MaxWidthPercent(100)
+	if width > 0 {
+		in.Width(width)
+	} else {
+		in.Grow(1).MinWidth(0)
+	}
 	if strong {
 		in.FontWeight(700)
 	}
@@ -1548,6 +1621,20 @@ func (a *App) lineField(c *ui.Context, key, label string, v *string, placeholder
 	}
 	if submit != nil {
 		in.OnSubmit(submit)
+	}
+	return in
+}
+
+// wordsWell is the shared multi-line words box (D840; the web's TextBox):
+// a sunken well from `min` to `max` lines, a hairline that becomes the one
+// accent ring while typing in it. Its label is spoken (D536's field); the
+// caller draws the visible label above it.
+func (a *App) wordsWell(c *ui.Context, key, label string, v *string, placeholder string, min, max int) ui.Element {
+	t := a.T
+	in := ui.TextArea(c.Key("words:"+key), v).Lines(min, max).Placeholder(placeholder).Label(label).
+		FontSize(t.MD).LineHeight(a.leading(1.5)).Padding(t.S2+2, t.S3).Radius(t.RadiusSM).Background(t.Sunken).Border(1, t.LineSoft)
+	if in.Focused() {
+		in.Border(2, t.Accent)
 	}
 	return in
 }
@@ -1618,7 +1705,7 @@ func (a *App) dateLeaf(c *ui.Context, month, day, weekday string, color ui.Color
 // a title and its last step beside each other, still dense enough for forty tasks).
 const tableRowH = 40
 
-// tableRow is one row of the dense table (D662, research/245 §3.5; D702: 40
+// tableRow is one row of the dense table (D662, private research, 2026-11-27 §3.5; D702: 40
 // tall, the cells side by side, the keys' row outlined in the accent, a
 // picked row in its own tint, the one row hover (D529) otherwise. The
 // whole row is one press; it reports the press and the modifiers held, so
@@ -1743,11 +1830,13 @@ func (a *App) pluginCard(c *ui.Context, w float32, p plugCard) {
 		})
 		ui.Spacer(c)
 		if p.on {
-			// The look in use is ringed in the done tint, drawn over the card so nothing inside moves.
-			ui.Box(c.Key("ring")).Absolute().Left(0).Top(0).Right(0).Bottom(0).Radius(t.RadiusLG).Border(2, t.Done.Dot).
+			// Batch E: the look in use wears the shared selected ring in accent, over the card.
+			ui.Box(c.Key("ring")).Absolute().Left(0).Top(0).Right(0).Bottom(0).Radius(t.RadiusLG).Border(2, t.Accent).
 				ZIndex(1).IgnoreInput(true).AccessHidden(true)
 		}
-		ui.Row(c.Key("foot")).Gap(t.S1).Padding(t.S2, t.S3, t.S3, t.S3).Height(t.ControlSM + t.S2 + t.S3).Shrink(0).AlignItems(ui.Center).Children(func() {
+		// One left edge: the foot starts on the words column, so 正在用 and the 预览 / 安装 row
+		// line up with the title. A text button's own pull (textRow) keeps its words there too.
+		ui.Row(c.Key("foot")).Gap(t.S1).Padding(t.S2, t.S3, t.S3, t.S4).Height(t.ControlSM + t.S2 + t.S3).Shrink(0).AlignItems(ui.Center).Children(func() {
 			if p.foot != nil {
 				p.foot()
 			}
@@ -1755,13 +1844,158 @@ func (a *App) pluginCard(c *ui.Context, w float32, p plugCard) {
 	})
 }
 
-// plugOn is a card's 正在用 / In use: the drawn check and the word on the done tint.
+// plugOn is a card's 正在用 / In use: the word alone on the accent; the ring is the state.
 func (a *App) plugOn(c *ui.Context, key, label string) {
 	t := a.T
-	ui.Row(c.Key("on:"+key)).Gap(t.S1).Padding(3, 10, 3, 8).Radius(999).Background(t.Done.Surface).AlignItems(ui.Center).Shrink(0).Label(label).Children(func() {
-		a.glyph(c, 14, drawCheck(t.Done.Ink))
-		uiText(c, label).FontSize(t.SM).FontWeight(700).TextColor(t.Done.Ink).SingleLine().AccessHidden(true)
+	ui.Row(c.Key("on:"+key)).Gap(t.S1).Padding(3, 0).AlignItems(ui.Center).Shrink(0).Label(label).Children(func() {
+		uiText(c, label).FontSize(t.SM).FontWeight(700).TextColor(t.Accent).SingleLine().AccessHidden(true)
 	})
+}
+
+// lookChoice is one look in Look and sound's picker: its own paper (tokens in the window's light or
+// dark), its name, whether it is the one in use, and a line only when it can't be worn.
+type lookChoice struct {
+	id, name string
+	// spoken is what a screen reader says for the tile ("" is the name); Pebble's, while another
+	// look is in use, is 换回 Pebble, the one tap back.
+	spoken string
+	lt     *theme.Tokens
+	on     bool
+	// line is why it can't be worn now (broken, wants a newer Ducter), in the failed ink; the tile
+	// is faded by colour (D374).
+	line string
+}
+
+// lookTileW is a look's tile in the picker: the miniature (lookMini) inside the ring's room.
+const lookTileW, lookTileH = 136, 86
+
+// lookTiles (D802) is Look and sound's looks as one row of tiles, the one way a look is shown
+// in a list: each is the look's own window in miniature (lookMini, the drawing Plugins' cards use,
+// without its words), its name under it; the look in use wears the shared selected ring in accent
+// (Plugins' card ring) with its name in ink 700, the others in the soft ink. A tile lifts on
+// hover, sinks on press and shows the accent focus ring from the keyboard; reduced motion keeps
+// the colours without the movement. It returns the id clicked ("" for none, never the one in use).
+func (a *App) lookTiles(c *ui.Context, key string, looks []lookChoice) string {
+	t := a.T
+	hit := ""
+	row := ui.Row(c.Key("lookpick:" + key)).Gap(t.S4).Wrap().AlignItems(ui.Start).Role(ui.RoleRadioGroup).Label(a.L.T("settings.look.group"))
+	// D812 (the web's LookTiles): one tab stop, the look in use (else the first); the arrows
+	// move the focus within the group (moveLookFocus), Space or Enter wears the focused one.
+	stop := 0
+	for i, l := range looks {
+		if l.on {
+			stop = i
+		}
+	}
+	tiles := make([]ui.Element, 0, len(looks))
+	row.Children(func() {
+		for i, l := range looks {
+			l := l
+			label := l.name
+			if l.spoken != "" {
+				label = l.spoken
+			}
+			tile := ui.Column(c.Key("look:" + l.id)).Width(lookTileW + 8).Gap(t.S2).Shrink(0).Cursor(ui.CursorPointer).
+				Role(ui.RoleRadio).Label(label).AccessSelected(l.on).TabStop(i == stop)
+			tiles = append(tiles, tile)
+			a.lift(c, tile, 2)
+			a.sink(c, tile, tile.Pressed())
+			tile.Children(func() {
+				// The ring's room is always there (2 pt ring, 2 pt air), so choosing never moves a tile.
+				frame := ui.Box(c.Key("frame")).Size(lookTileW+8, lookTileH+8).Padding(4).Radius(t.RadiusMD + 4).Shrink(0)
+				switch {
+				case l.on:
+					frame.Border(2, t.Accent)
+				case tile.FocusVisible():
+					frame.Border(2, t.Accent.Alpha(0.55))
+				case tile.Hovered():
+					frame.Border(2, t.Line2)
+				}
+				frame.Children(func() { a.lookMini(c, l.id, l.lt, lookTileW, lookTileH, l.line != "") })
+				fg, weight := t.InkSoft, 600
+				if l.on {
+					fg, weight = t.Ink, 700
+				}
+				ui.Column(c.Key("words")).Gap(2).Padding(0, 4).MinWidth(0).AccessHidden(true).Children(func() {
+					uiText(c.Key("name"), l.name).FontSize(t.SM).FontWeight(weight).TextColor(fg).SingleLine().MaxWidth(lookTileW)
+					if l.line != "" {
+						uiText(c.Key("line"), keepClauses(l.line)).FontSize(t.XS).LineHeight(a.leading(1.4)).TextColor(t.Failed.Ink).MaxWidth(lookTileW)
+					}
+				})
+			})
+			if tile.Clicked() && !l.on {
+				hit = l.id
+			}
+		}
+	})
+	moveLookFocus(row, tiles)
+	return hit
+}
+
+// moveLookFocus is the look tiles' arrows (the web's LookTiles keys): Left and Right move the
+// focus one tile, wrapping at the ends; Up and Down move it a row, to the tile nearest above or
+// below, and one tile while the group is one row (a radio group's own Up and Down). The rows are
+// read from the tiles' places in the last frame.
+func moveLookFocus(row ui.Element, tiles []ui.Element) {
+	at := -1
+	for i, tl := range tiles {
+		if tl.Focused() {
+			at = i
+		}
+	}
+	if at < 0 || len(tiles) < 2 {
+		return
+	}
+	n := len(tiles)
+	boxes := func() []ui.Rect {
+		out := make([]ui.Rect, n)
+		for i, tl := range tiles {
+			out[i] = tl.Bounds()
+		}
+		return out
+	}
+	to := -1
+	switch {
+	case row.Shortcut(0, ui.KeyRight):
+		to = (at + 1) % n
+	case row.Shortcut(0, ui.KeyLeft):
+		to = (at - 1 + n) % n
+	case row.Shortcut(0, ui.KeyDown):
+		to = lookRowStep(boxes(), at, 1)
+	case row.Shortcut(0, ui.KeyUp):
+		to = lookRowStep(boxes(), at, -1)
+	}
+	if to >= 0 && to != at {
+		tiles[to].Focus()
+	}
+}
+
+// lookRowStep is the tile a row below (dir 1) or above (dir -1) the one at i, the nearest across;
+// on one row the next or previous tile, wrapping (a radio group's own Up and Down); past the last
+// row down or the first up, -1 (it stays). The web's twin is controls.tsx lookRowStep.
+func lookRowStep(boxes []ui.Rect, i, dir int) int {
+	here := boxes[i]
+	best, bestDy, bestDx := -1, float32(0), float32(0)
+	for j, b := range boxes {
+		dy := (b.Y - here.Y) * float32(dir)
+		if dy < 1 {
+			continue
+		}
+		dx := b.X - here.X
+		if dx < 0 {
+			dx = -dx
+		}
+		if best < 0 || dy < bestDy-1 || (dy <= bestDy+1 && dx < bestDx) {
+			best, bestDy, bestDx = j, dy, dx
+		}
+	}
+	if best >= 0 {
+		return best
+	}
+	if boxes[0].Y != boxes[len(boxes)-1].Y {
+		return -1 // the last row down, or the first up: it stays
+	}
+	return (i + dir + len(boxes)) % len(boxes)
 }
 
 // plugFillMS is how long the install's clay fill runs to 90% (under a second).
@@ -1864,13 +2098,16 @@ func (a *App) chipButtonClose(c *ui.Context, key, label, about string, on, close
 	b.Children(func() {
 		// D715 (tapnow): a chip's words are one line, clipped by construction.
 		if !close {
-			uiText(c, label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().Shrink(1).MinWidth(0).MaxWidth(tagMaxW)
+			ui.Row(c).Height(30).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
+				uiText(c, label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().Shrink(1).MinWidth(0).MaxWidth(tagMaxW)
+			})
 			return
 		}
 		// D722: the words and the × on one centred line, the pill's full height
 		ui.Row(c).Height(30).Gap(t.S2).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
 			uiText(c, label).FontSize(t.XS).FontWeight(700).TextColor(t.InkMuted).SingleLine().Shrink(1).MinWidth(0).MaxWidth(tagMaxW)
-			ui.Box(c).Size(10, 10).Shrink(0).Draw(drawCrossSmall(t.InkMuted))
+			// The ×'s ink t.S2 after the words' (leadMark): its 10 box less the blank round its ink.
+			leadMark(c, 10, 5-crossSmallReach, drawCrossSmall(t.InkMuted))
 		})
 	})
 	if b.Clicked() {

@@ -40,7 +40,7 @@ export interface ChannelRec {
   ctx?: string;
   contexts?: Record<string, string>;
   buf?: string;
-  /** D746: the newest 500 WeChat service ids and their Log seqs, so replies survive a restart. */
+  /** D861: the newest 500 WeChat service ids and their Log seqs, so replies survive a restart. */
   messageRefs?: { chat: string; id: string; seq: number }[];
   /** D301: when the person last wrote there, and how many messages went out since (the window). */
   heardAt?: string;

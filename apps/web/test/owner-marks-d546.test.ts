@@ -68,7 +68,7 @@ describe("D546: the owner, not the shown partner", () => {
     expect(zh("task.asked", A.nameOf("p2"))).toBe("小家 交给它的事");
     expect(en("task.asked", A.nameOf("p2"))).toBe("What 小家 asked");
     expect(zh("task.from.partner", A.nameOf("p3"))).toBe("多比 对它说");
-    expect(zh("keep.kicker", A.nameOf("p2"))).toBe("小家 看守中");
+    expect(zh("keep.kicker", A.nameOf("p2"))).toBe("小家 的 Auto");
   });
 
   test("with one partner nothing changes: no look, the one partner's own name (not always Ducter)", async () => {

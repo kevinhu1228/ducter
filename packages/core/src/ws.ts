@@ -4,7 +4,7 @@ import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { brainNow, brainOptions } from "./brain.ts";
 import { CLIENT_SHAPES, HARNESSES, harnessName, isHarnessId, isProactiveYesNo, PILE_GROUPS, shapeOfModel, TRY_LIVE, WATCH_LIVE } from "@ducter/protocol";
 import type { ServerWebSocket } from "bun";
-import type { Bodies, ClientFrame, KeepChange, ClientKind, Delivery, FileOpenError, LogEvent, MediaRef, MemCheckAnswer, MemItem, OoApp, PartnerActivity, Place, ServerFrame, UndoConfirm } from "@ducter/protocol";
+import type { Bodies, ClientFrame, KeepChange, ClientKind, Delivery, FileOpenError, LogEvent, MediaRef, MemCheckAnswer, MemItem, MoveRefused, OoApp, PartnerActivity, Place, ServerFrame, UndoConfirm } from "@ducter/protocol";
 import type { NewTaskInput, NewTaskResult } from "./newtask.ts";
 import type { CoreApi, LogStore, Runner } from "@ducter/protocol/src/internal.ts";
 import type { Decisions } from "./decisions.ts";
@@ -26,7 +26,7 @@ import { placeRuleText, type RulesStore } from "./rules.ts";
 import type { Loadout } from "./loadout.ts";
 import type { ConnectionsStore } from "./connections.ts";
 import { firstScreen, partnerScreen, starters, type FirstScreenInput } from "./first-screen.ts";
-import { firstWords, forgetFirstWords, lookWords } from "./first-words.ts";
+import { firstWords, forgetFirstWordsIn, lookWords } from "./first-words.ts";
 import { addKey } from "./api-key.ts";
 import { keyWords, normalizeTag } from "@ducter/protocol";
 import type { FirstFolder } from "./first-words.ts";
@@ -35,6 +35,7 @@ import type { DucterBrowser } from "./browser/index.ts";
 import type { LiveSink } from "./browser/live.ts";
 import { profileName } from "@ducter/protocol/src/browser-profile.ts";
 import { DEFAULT_PARTNER, channelOf, partnerOfStream } from "@ducter/protocol/src/partners.ts";
+import { findConversation } from "./conv-find.ts";
 import type { Partners } from "./partners.ts";
 import { actAs } from "./acting.ts";
 import { cleanRefs, liveRefs, refsFence, withRefs } from "@ducter/protocol/src/mentions.ts";
@@ -60,6 +61,8 @@ export interface WsData {
   channels?: boolean;
   /** D341: subscribed to 待办来源 / To-do sources. */
   sources?: boolean;
+  /** D847: subscribed to the three source tiles. */
+  library?: boolean;
   /** D655: subscribed to Settings › 导入 / Import and Past tasks' offer. */
   imports?: boolean;
   /** D673: subscribed to Settings › 外观和声音 / Look and sound's themes. */
@@ -89,7 +92,7 @@ export interface WsData {
   imessageOn?: string;
   /** D293: how this socket reached the home (core reads it off the upgrade request). */
   via?: import("@ducter/protocol").DeviceVia & { url?: string };
-  /** D651 (research/246): an import's stream while its chunks arrive. */
+  /** D651 (private research, 2026-11-28): an import's stream while its chunks arrive. */
   importBuf?: string;
 }
 
@@ -121,12 +124,22 @@ export interface WsDeps {
   runner: () => Runner | undefined;
   /** Your devices and abilities (devices.ts); absent in tests that don't need it. */
   devices?: () => DevicesView | undefined;
-  /** D651 (research/246): `ducter import`'s reader stream, appended by core's import service. */
+  /** D840 (issue #433): 出口 / Exit on one computer's card, kept on that computer. */
+  exit?: () => import("./browser/exit.ts").ExitApi | undefined;
+  /** D651 (private research, 2026-11-28): `ducter import`'s reader stream, appended by core's import service. */
   imports?: (data: string) => Promise<import("@ducter/protocol").ImportAnswer>;
-  /** D655 (research/246): Settings › 导入 / Import's one source, the offer and removal. */
+  /** D655 (private research, 2026-11-28): Settings › 导入 / Import's one source, the offer and removal. */
   importSources?: () => import("./imports/sources.ts").ImportSources | undefined;
-  /** D673 (research/248 phase 1): Settings › 外观和声音 / Look and sound's installed themes. */
+  /** D673 (private research, 2026-11-28) phase 1): Settings › 外观和声音 / Look and sound's installed themes. */
   themes?: () => import("./plugins/theme.ts").ThemeRuntime | undefined;
+  /** D830: Settings › Plugins › Sites, public places Ducter reads (source plugins). */
+  sources?: import("./plugins/source.ts").SourcesStore;
+  /** issue #343: the person's own local ACP agents (plugin kind `agent`). */
+  agentPlugins?: () => import("./plugins/agent.ts").AgentPluginRuntime | undefined;
+  /** D769: a command on this home's agent PATH (Plugins' Add sheet finds agents with it; never runs one). Tests inject it. */
+  agentWhich?: (cmd: string) => string | null;
+  /** D772: one computer's ACP agents: the home answers itself, a worker over its socket. */
+  acpAgents?: (device: string | undefined, f: import("./plugins/acp-ops.ts").AcpOp) => Promise<import("./plugins/acp-ops.ts").AcpOpAnswer & { cant?: import("@ducter/protocol").AcpDeviceCant }>;
   /** D741: `ducter plugin dev`'s local look (plugins/dev.ts). */
   pluginDev?: () => import("./plugins/dev.ts").DevLook | undefined;
   /** D347: 加一台做事的电脑 / Add a computer for tasks (lend.ts); absent in tests that don't need it. */
@@ -141,6 +154,8 @@ export interface WsDeps {
   rules?: RulesStore;
   /** D413: 不用问我的 / Without asking, listed with the rules; absent in tests that don't need it. */
   standing?: import("./standing.ts").StandingStore;
+  /** D850: the standing desk (standing-desk.ts), for 撤回同意 on an Auto's act; absent in tests that don't need it. */
+  standingDesk?: Pick<import("./standing-desk.ts").StandingDesk, "withdraw">;
   /** D381: 置顶 / Pinned (pins.ts); absent in tests that don't need it. */
   pins?: import("./pins.ts").PinsStore;
   /** D405: 小应用 / Apps (apps.ts); absent in tests that don't need them. */
@@ -172,7 +187,7 @@ export interface WsDeps {
   /** D156: updating the AI agents on each device (agents.ts); absent in tests that don't need it. */
   agents?: () => import("./agents.ts").AgentUpdates | undefined;
   /** D363: putting an agent on a device, signing it in there, looking again (core.ts routes it). */
-  agentSetup?: (device: string, f: { action: import("@ducter/protocol").AgentSetupAction; harnesses?: string[]; harness?: string; code?: string }) => Promise<{ ok: boolean; reason?: "away" | "unknown" | "failed" }>;
+  agentSetup?: (device: string, f: { action: import("@ducter/protocol").AgentSetupAction; harnesses?: string[]; harness?: string; code?: string; /** D820 */ slot?: number | "new" }) => Promise<{ ok: boolean; reason?: "away" | "unknown" | "failed" }>;
   /** D366: Nowledge Mem on a computer for tasks: put its command line there, or sign it in (core.ts routes it). */
   memSetup?: (device: string, action: import("@ducter/protocol").DeviceMemAction, link?: string) => Promise<{ ok: boolean; reason?: "away" | "unknown" | "failed" }>;
   /** D377: 读它们留下的记录 / 别再看了 on a computer for tasks, saved on that computer (its records_allow op). */
@@ -201,12 +216,17 @@ export interface WsDeps {
   autofill?: import("./saved/index.ts").Autofill;
   /** D539: keys copied between the person's computers (the card's Go, Settings' lists). */
   keyCopy?: import("./key-copy.ts").KeyCopy;
+  /** D837: a teammate's ask to hand work to an Auto, and the quiet rule that takes it (the card's
+   *  Always take tap, and the Auto page's 移除 / Remove). */
+  teamHands?: import("./team-hands.ts").TeamHands;
   /** D165/D166: what Ducter notices in the accounts; absent in tests that don't need it. */
   proactive?: () => import("./proactive/engine.ts").Proactive | undefined;
   /** D388: `ducter proactive replay`: a dry engine over the last days of the real accounts. */
   replay?: (o: { days?: number; web?: boolean }) => Promise<import("@ducter/protocol").ReplayReport>;
   /** D464: `ducter proactive week`: the offers of the last weeks, counted from the Log. */
   week?: (weeks?: number) => import("@ducter/protocol").WeekReport;
+  /** D829 (research/266): a Keep declared in a file: export, and adopt behind the person's Go. */
+  keepSpecs?: () => import("./keep-specs.ts").KeepSpecs | undefined;
   /** D473: `ducter repairs`: failures and self-repairs counted from the Log. */
   repairs?: (weeks?: number) => import("@ducter/protocol").RepairReport;
   /** D588: `ducter usage`: what the tasks used over the last days, counted from the Log. */
@@ -215,6 +235,8 @@ export interface WsDeps {
   calendar?: () => import("./calendar.ts").Calendar | undefined;
   /** D341: 待办来源 / To-do sources (task-sources/). */
   taskSources?: () => import("./task-sources/index.ts").TaskSources | undefined;
+  /** D847: Settings › Accounts' three source tiles (contacts, notes, folders). */
+  library?: () => import("@ducter/protocol/src/library.ts").LibraryView | undefined;
   /** D360: groups of tasks that are one piece of work (task-groups.ts). */
   taskGroups?: () => import("./task-groups.ts").TaskGroups | undefined;
   /** D454: 移走 / Remove, finished cards taken off On hand. */
@@ -222,9 +244,11 @@ export interface WsDeps {
   /** D285: 做过的事 / Past tasks (past.ts); absent in tests that don't need it. */
   /** D309: 伙伴们 / Partners (partners.ts); absent in tests that don't need them. */
   partners?: Partners;
+  /** #374: validated local custom clay figures under <dataDir>/figures/. */
+  customFigures?: import("./partner-kit.ts").CustomFigures;
   /** D486: removes another partner (core's: its session ends too); absent: partners.remove alone. */
   removePartner?: (id: string) => { ok: true } | { ok: false; error: import("./partners.ts").PartnerError };
-  past?: import("./past.ts").Past & { marks: import("./past.ts").Marks; persona: () => string; ongoing?: import("./ongoing.ts").Ongoing; /** D511 */ keeps?: import("./keeps.ts").Keeps; outside?: import("./outside.ts").Outside; made?: import("./made.ts").Made; redo?: import("./redo.ts").Redo };
+  past?: import("./past.ts").Past & { marks: import("./past.ts").Marks; persona: () => string; ongoing?: import("./ongoing.ts").Ongoing; /** D511 */ keeps?: import("./keeps.ts").Keeps; outside?: import("./outside.ts").Outside; /** D809 */ handovers?: import("./handovers.ts").Handovers; made?: import("./made.ts").Made; redo?: import("./redo.ts").Redo };
   /** D534: @ and / in the composers (mentions.ts); absent in tests that don't need them. */
   mentions?: import("./mentions.ts").Mentions;
   /** D300: 替你做过的 / Done for you (did.ts); absent in tests that don't need it. */
@@ -454,6 +478,9 @@ export function createWsHandler(deps: WsDeps) {
   const offBrainHold = deps.core.brainHold?.onChange(() => {
     const subs = [...sockets].filter((ws) => ws.data.settings);
     if (subs.length) pushSettings(subs);
+    // research/264 finding 5: an agent signed in (not only a pasted key) makes the home able to
+    // think: every app's first screen hears it, so the key card and the hello's blind line go.
+    if (!noBrain()) refreshFirstScreens();
   });
   // D449: a free key's count moved (or its day came back): the readout follows, at most every few seconds.
   let budgetPush: ReturnType<typeof setTimeout> | undefined;
@@ -470,11 +497,17 @@ export function createWsHandler(deps: WsDeps) {
   const rulesFrame = async (): Promise<ServerFrame> => {
     const defaults = (await deps.loadout?.defaults().catch(() => undefined)) ?? [];
     const standing = deps.standing?.list() ?? [];
-    return { t: "rules", rules: deps.rules!.list(), ...(defaults.length ? { defaults } : {}), ...(standing.length ? { standing } : {}) };
+    const nevers = deps.connections?.nevers() ?? [];
+    return { t: "rules", rules: deps.rules!.list(), ...(defaults.length ? { defaults } : {}), ...(standing.length ? { standing } : {}), ...(nevers.length ? { nevers } : {}) };
   };
   // D381: the pinned blocks go to every socket on the default conversation, after the welcome and on
   // each change (a tap on any device, the partner changing one, a tick).
   const pinsFrame = (refused?: "full" | "gone" | "kind"): ServerFrame => ({ t: "pins", pins: deps.pins!.list(), ...(refused ? { refused } : {}) });
+  // D830: the Sites shelf hears every install and removal (a rare change: every live socket).
+  const offSourcePlugins = deps.sources?.onChange(() => {
+    const f: ServerFrame = { t: "source_plugins", rows: deps.sources!.rows() };
+    for (const ws of sockets) if (ws.data.live) send(ws, f);
+  });
   const offPins = deps.pins?.onChange(() => {
     const f = pinsFrame();
     for (const ws of sockets) if (ws.data.live && !ws.data.partner) send(ws, f);
@@ -567,7 +600,7 @@ export function createWsHandler(deps: WsDeps) {
   };
   // D276: 聊天软件 / Chat apps: every subscriber gets a fresh frame on every change.
   const offChannels = deps.channels?.onChange(channelsChanged);
-  // D655 (research/246): Settings › 导入 / Import: subscribed on its first frame.
+  // D655 (private research, 2026-11-28): Settings › 导入 / Import: subscribed on its first frame.
   let offImports: (() => void) | undefined;
   const importsChanged = () => {
     const imp = deps.importSources?.();
@@ -580,7 +613,7 @@ export function createWsHandler(deps: WsDeps) {
     offImports = deps.importSources?.()?.onChange(importsChanged);
     if (offImports) for (const ws of sockets) if (ws.data.imports) send(ws, { t: "imports", ...deps.importSources!()!.view() });
   };
-  // D673 (research/248 phase 1): Settings › 外观和声音 / Look and sound's themes.
+  // D673 (private research, 2026-11-28) phase 1): Settings › 外观和声音 / Look and sound's themes.
   let offThemes: (() => void) | undefined;
   const themesChanged = () => {
     const th = deps.themes?.();
@@ -599,6 +632,12 @@ export function createWsHandler(deps: WsDeps) {
     if (!ts) return;
     const v = ts.view();
     for (const ws of sockets) if (ws.data.sources) send(ws, { t: "sources", ...v });
+  };
+  /** D847: the three tiles' view, to every socket that asked (a refresh, a folder added or removed). */
+  const libraryChanged = () => {
+    const v = deps.library?.();
+    if (!v) return;
+    for (const ws of sockets) if (ws.data.library) send(ws, { t: "library", ...v });
   };
   // D218: the own-number card follows the phone (plugged in, allowed, the test call, a live call).
   let ownTimer: ReturnType<typeof setTimeout> | undefined;
@@ -647,16 +686,20 @@ export function createWsHandler(deps: WsDeps) {
     if (subs.length) pushSettings(subs);
   });
 
-  // Idempotent send: clientId -> seq of its user_msg. Seeded from the Log's recent window (the
-  // kind index), so a resend after a restart is recognised too; bounded to SEEN_WINDOW ids.
+  // Idempotent send: <stream>|<clientId> -> seq of its user_msg. Seeded from the Log's recent
+  // window across all partner channels, so a resend after a restart is recognised per partner
+  // without a clientId on one partner ever swallowing a send on another.
   const seen = new Map<string, number>();
-  const remember = (clientId: string | undefined, seq: number) => {
-    if (!clientId || seen.has(clientId)) return;
-    seen.set(clientId, seq);
+  const seenKey = (stream: string, clientId: string) => `${stream}|${clientId}`;
+  const remember = (stream: string, clientId: string | undefined, seq: number) => {
+    if (!clientId) return;
+    const key = seenKey(stream, clientId);
+    if (seen.has(key)) return;
+    seen.set(key, seq);
     if (seen.size > SEEN_WINDOW) seen.delete(seen.keys().next().value!);
   };
-  for (const e of log.read({ stream: "channel", kinds: ["user_msg"], limit: SEEN_WINDOW }))
-    remember((e.body as Bodies["user_msg"]).clientId, e.seq);
+  for (const e of log.read({ kinds: ["user_msg"], limit: SEEN_WINDOW }))
+    remember(e.stream, (e.body as Bodies["user_msg"]).clientId, e.seq);
   // task_new results by clientId (D128): a resend opens nothing twice. In memory, recent only.
   const newTaskSeen = new Map<string, Promise<NewTaskResult>>();
   // D204: a clone in flight by clientId: a resend (the socket came back) waits for the same one.
@@ -686,10 +729,15 @@ export function createWsHandler(deps: WsDeps) {
     if (ps.length < 2 || !deps.partners?.last) return ps;
     return ps.map((p) => {
       const last = deps.partners!.last(p.id);
-      return last ? { ...p, last } : p;
+      // #407: the quiet dot's fact, kept per conversation (never a count).
+      const unread = deps.partners!.unread?.(p.id) === true;
+      return last || unread ? { ...p, ...(last ? { last } : {}), ...(unread ? { unread } : {}) } : p;
     });
   };
-  const partnersFrame = (ws: ServerWebSocket<WsData>): ServerFrame & { t: "partners" } => ({ t: "partners", partners: partnersList(), shown: ws.data.partner ?? DEFAULT_PARTNER });
+  const partnersFrame = (ws: ServerWebSocket<WsData>): ServerFrame & { t: "partners" } => {
+    const figs = deps.customFigures?.list();
+    return { t: "partners", partners: partnersList(), shown: ws.data.partner ?? DEFAULT_PARTNER, ...(figs?.length ? { figures: figs } : {}) };
+  };
   let partnersTimer: ReturnType<typeof setTimeout> | undefined;
   /** Every live socket gets a fresh partners frame (soon, once for a burst). */
   const partnersChanged = () => {
@@ -716,7 +764,7 @@ export function createWsHandler(deps: WsDeps) {
   const offPartners = deps.partners?.onChange(partnersChanged);
 
   const unsubscribe = log.subscribe((e) => {
-    if (e.kind === "user_msg") remember((e.body as Bodies["user_msg"]).clientId, e.seq);
+    if (e.kind === "user_msg") remember(e.stream, (e.body as Bodies["user_msg"]).clientId, e.seq);
     let any = false;
     for (const ws of sockets) {
       if (!ws.data.live) continue;
@@ -729,7 +777,7 @@ export function createWsHandler(deps: WsDeps) {
     if (any && !flushTimer) flushTimer = setTimeout(flush, batchMs);
     // D309: a question opened or answered in any conversation changes the partners' counts.
     // D513: with more than one, words said in any conversation change its last line in the list.
-    if (deps.partners?.on() && partnerOfStream(e.stream) && (e.kind === "decision" || e.kind === "decision_resolved" || ((e.kind === "user_msg" || e.kind === "ai_msg" || e.kind === "ack") && deps.partners.list().length > 1))) partnersChanged();
+    if (deps.partners?.on() && partnerOfStream(e.stream) && (e.kind === "decision" || e.kind === "decision_resolved" || ((e.kind === "user_msg" || e.kind === "ai_msg" || e.kind === "ack" || e.kind === "read_receipt") && deps.partners.list().length > 1))) partnersChanged(); // #407: a read clears the dot
   });
 
   // What the partner is doing while the user waits (D104). Presence, not history: never logged.
@@ -776,6 +824,7 @@ export function createWsHandler(deps: WsDeps) {
         ...(tz ? { tz } : {}),
         about: other.about ?? "",
         defaultName: deps.partners?.nameOf(DEFAULT_PARTNER) || core.persona.name,
+        ...(other.profile?.starters?.length ? { customStarters: other.profile.starters } : {}),
       });
     }
     const noted = deps.settings ? (await deps.settings.view()).mem.noted : [];
@@ -843,7 +892,7 @@ export function createWsHandler(deps: WsDeps) {
     // D329: the person's Nowledge Mem answers here (the last look said so): one line, one start; nothing in it read.
     const mem = !!deps.settings?.get().memory && !!deps.bridgeLink?.memSignedIn();
     const out = firstWords({ name: core.persona.name, lang, now, ...(tz ? { tz } : {}), projects: [], everyday, noBrain: noBrain(), canLook, ...(mem ? { mem } : {}), ...(fw.home ? { home: fw.home } : {}) });
-    log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: out.text, first: out.first } });
+    log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: out.text, first: out.first, ...(out.inLang ? { inLang: out.inLang } : {}) } });
   };
 
   /** The channel's messages that hold what the records said (the first words of D298, the answers to a look). */
@@ -856,7 +905,7 @@ export function createWsHandler(deps: WsDeps) {
   const forgetRecords = (folder?: string) => {
     for (const e of fromRecords()) {
       const b = e.body as Bodies["ai_msg"];
-      const next = forgetFirstWords({ text: b.text, ...(b.first ? { first: b.first } : {}) }, { ...(folder ? { folder } : {}), ...(deps.firstWords?.home ? { home: deps.firstWords.home } : {}) });
+      const next = forgetFirstWordsIn({ text: b.text, ...(b.first ? { first: b.first } : {}), ...(b.inLang ? { inLang: b.inLang } : {}) }, { ...(folder ? { folder } : {}), ...(deps.firstWords?.home ? { home: deps.firstWords.home } : {}) });
       if (next) log.forgetIn?.(e.seq, { ...b, ...next });
     }
     if (!folder) deps.firstWords?.forget?.();
@@ -875,7 +924,7 @@ export function createWsHandler(deps: WsDeps) {
     const agents = fw.has?.() ?? [];
     const computer = fw.computer?.();
     const out = lookWords({ lang, now: new Date(), ...(tz ? { tz } : {}), projects, agents, ...(computer ? { computer } : {}), ...(fw.home ? { home: fw.home } : {}) });
-    log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: out.text, first: out.first } });
+    log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: out.text, first: out.first, ...(out.inLang ? { inLang: out.inLang } : {}) } });
   };
 
   /** Every app's first screen again (the key made it able to think, or looking was turned off). */
@@ -912,6 +961,8 @@ export function createWsHandler(deps: WsDeps) {
         else delete ws.data.partner;
         const tag = typeof f.locale === "string" ? normalizeTag(f.locale) : undefined;
         if (tag) ws.data.locale = tag;
+        // D750 (issue #340): the interface's language is one of the person's (an app, not the CLI).
+        if (tag && f.client !== "cli") deps.settings?.sawLocale?.(tag);
         if (typeof f.tz === "string" && f.tz) ws.data.tz = f.tz;
         // D298: the first words go in before the read below, so this hello already carries them.
         if (f.client === "desktop" || f.client === "web") {
@@ -972,10 +1023,11 @@ export function createWsHandler(deps: WsDeps) {
         if (typeof f.version === "string") deps.updates?.()?.sawVersion(f.version);
         // The empty conversation's words (D149), for the apps only; a failure leaves the client's own.
         if (f.client !== "cli") deps.proactive?.()?.hello(typeof f.tz === "string" ? f.tz : undefined);
-        if (f.client !== "cli")
-          void firstScreenFor(f.tz, ws.data.partner)
+        if (f.client !== "cli") {
+          const helloPartner = ws.data.partner;
+          void firstScreenFor(f.tz, helloPartner)
             .then(async (first) => {
-              if (!sockets.has(ws)) return;
+              if (!sockets.has(ws) || ws.data.partner !== helloPartner) return;
               send(ws, { t: "first_screen", first });
               // D222: what is still on today, as a second frame once the calendars answered (they read
               // through oo, which takes seconds; the greeting never waits for it).
@@ -988,13 +1040,25 @@ export function createWsHandler(deps: WsDeps) {
                 await cal.glance(d, d).catch(() => undefined);
                 today = cal.today();
               }
-              if (today && sockets.has(ws)) send(ws, { t: "first_screen", first: { ...first, today } });
+              if (today && sockets.has(ws) && ws.data.partner === helloPartner) send(ws, { t: "first_screen", first: { ...first, today } });
             })
             .catch(pushFailed("first screen"));
+        }
         return;
       }
       case "send": {
-        const dup = f.clientId ? seen.get(f.clientId) : undefined;
+        // Target partner: explicit persona on the frame wins over the socket's current partner
+        // so an async upload finishing after a partner switch still lands in the intended partner.
+        let targetPartner: string | undefined;
+        if (typeof f.persona === "string" && f.persona) {
+          if (f.persona === DEFAULT_PARTNER) targetPartner = undefined;
+          else if (deps.partners?.has(f.persona)) targetPartner = f.persona;
+          else throw new Error("unknown partner");
+        } else if (ws.data.partner && deps.partners?.has(ws.data.partner)) {
+          targetPartner = ws.data.partner;
+        }
+        const targetStream = channelOf(targetPartner);
+        const dup = f.clientId ? seen.get(seenKey(targetStream, f.clientId)) : undefined;
         if (dup != null) {
           // A resend (the client never saw its echo): don't append again, echo the original.
           send(ws, { t: "events", events: log.read({ fromSeq: dup, limit: 1 }).flatMap((e) => forSocket(ws, e) ?? []) });
@@ -1020,9 +1084,9 @@ export function createWsHandler(deps: WsDeps) {
         // D652: the id the person's 这条不对 tap named, for the partner's correction; shaped here.
         const corrects = typeof f.corrects === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(f.corrects) ? { corrects: f.corrects } : {};
         // D309: words to a second partner go into its own conversation; D312: a reply quotes within it.
-        if (ws.data.partner && deps.partners?.has(ws.data.partner)) {
+        if (targetPartner) {
           // D516: iMessage on a Mac showing it: the bridge marks the turn by its via and answers there.
-          logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...refs, ...points, ...quotes, ...corrects, stream: channelOf(ws.data.partner) });
+          logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...refs, ...points, ...quotes, ...corrects, stream: targetStream });
           return;
         }
         // D405: typed in an app's sheet: about that app.
@@ -1040,13 +1104,13 @@ export function createWsHandler(deps: WsDeps) {
       }
       case "partner_add": {
         if (!deps.partners) throw new Error("partners unavailable");
-        const r = deps.partners.add({ name: String(f.name ?? ""), look: f.look, ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}) });
+        const r = deps.partners.add({ name: String(f.name ?? ""), look: f.look, ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}) });
         // A made one: every socket hears it (onChange); this one also gets its clientId back.
         return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
       }
       case "partner_set": {
         if (!deps.partners) throw new Error("partners unavailable");
-        const r = deps.partners.set(String(f.id ?? ""), { ...(f.name !== undefined ? { name: String(f.name) } : {}), ...(f.look !== undefined ? { look: f.look } : {}), ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.brain !== undefined ? { brain: f.brain } : {}) });
+        const r = deps.partners.set(String(f.id ?? ""), { ...(f.name !== undefined ? { name: String(f.name) } : {}), ...(f.look !== undefined ? { look: f.look } : {}), ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}), ...(f.brain !== undefined ? { brain: f.brain } : {}), ...(f.taskAgent !== undefined ? { taskAgent: f.taskAgent } : {}) });
         return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
       }
       case "partner_remove": {
@@ -1104,6 +1168,13 @@ export function createWsHandler(deps: WsDeps) {
         }
         // D601: 以后这类直接做 / Always do this: the permission kept where the card acted, and Go once.
         if (f.always === true && f.option === "go") {
+          // D837: on a teammate's ask, the same tap keeps the rule for that teammate and that Auto
+          // (以后 {name} 交来的都接 / Always take from {name}) and takes this one.
+          if (deps.teamHands?.isAsk(f.decisionId)) {
+            const r = deps.teamHands.always(f.decisionId);
+            if (!r.ok) throw new Error(r.error ?? "That card was answered already.");
+            return;
+          }
           const r = deps.core.always?.tap(f.decisionId);
           if (!r) throw new Error("This one is asked each time.");
           if (!r.ok) throw new Error(r.error);
@@ -1212,15 +1283,15 @@ export function createWsHandler(deps: WsDeps) {
           else if (f.t === "saved_forget_site") af.store.forgetSite(String(f.id ?? ""), String(f.site ?? ""));
           send(ws, af.frame(f.t === "saved" ? {} : { ok: true }));
         } catch (err) {
-          const e = err as Error & { reason?: "invalid" | "not_found" | "failed" };
-          send(ws, af.frame({ ok: false, reason: e.reason ?? "failed", message: e.message }));
+          const e = err as Error & { reason?: "invalid" | "not_found" | "failed"; code?: import("@ducter/protocol").SavedErrorCode; arg?: string };
+          send(ws, af.frame({ ok: false, reason: e.reason ?? "failed", ...(e.code ? { code: e.code } : {}), ...(e.arg ? { arg: e.arg } : {}), message: e.message }));
         }
         return;
       }
       case "task_send": {
         const target = tasks.get(f.taskId);
         if (!target) throw new Error(`unknown task ${f.taskId}`);
-        // D651 (research/246): what another app had is read only; typing in it is a Continue.
+        // D651 (private research, 2026-11-28): what another app had is read only; typing in it is a Continue.
         if (target.imported) throw new Error(`This task was brought in from ${target.imported.app} and is read only; open it, or start a new task from it.`);
         const r = deps.runner();
         if (!r) throw new Error("runner is not available");
@@ -1286,7 +1357,7 @@ export function createWsHandler(deps: WsDeps) {
           send(ws, { t: "action_result", taskId: f.taskId, action: f.action, ok, ...(f.clientId ? { clientId: f.clientId } : {}), ...(message ? { message } : {}), ...(ref ? { ref } : {}), ...(confirm ? { confirm } : {}) });
         const card = tasks.get(f.taskId);
         if (!card) return result(false, "I can't find that task.");
-        // D651 (research/246): a task brought in from another app is read only: no action on
+        // D651 (private research, 2026-11-28): a task brought in from another app is read only: no action on
         // it can make it work again (open it, or start a new task from it).
         if (card.imported) return result(false, `This task was brought in from ${card.imported.app} and is read only; open it, or start a new task from it.`);
         const r = deps.runner();
@@ -1346,7 +1417,8 @@ export function createWsHandler(deps: WsDeps) {
               // D395: a task that couldn't start where it was to work: 再试一次 asks the computers
               // again (it never repeats the same failure), 在 X 上做 starts on X's copy, 拉一份到这里
               // clones it where it was; the place is re-resolved by core, then started there.
-              if (card.cant && core.places && r?.restartAt) {
+              // #363: one that had run and couldn't carry on resumes where it is (reopen below), its held answer first.
+              if (card.cant && !card.cant.resume && core.places && r?.restartAt) {
                 const p = await core.places.replan(f.taskId, { action: f.action, ...(f.device ? { device: f.device } : {}) });
                 if (!p.ok) return result(false, p.message);
                 const s = await r.restartAt(f.taskId, p.place, f.action === "clear_lock" ? { clearLock: true } : undefined);
@@ -1492,7 +1564,7 @@ export function createWsHandler(deps: WsDeps) {
         ws.data.devices = true;
         const strs = (x: unknown) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : undefined);
         const hs = strs(f.harnesses);
-        const r = deps.agentSetup ? await deps.agentSetup(device, { action, ...(hs ? { harnesses: hs } : {}), ...(typeof f.harness === "string" ? { harness: f.harness } : {}), ...(typeof f.code === "string" ? { code: f.code } : {}) }) : { ok: false, reason: "failed" as const };
+        const r = deps.agentSetup ? await deps.agentSetup(device, { action, ...(hs ? { harnesses: hs } : {}), ...(typeof f.harness === "string" ? { harness: f.harness } : {}), ...(typeof f.code === "string" ? { code: f.code } : {}), ...(f.slot === "new" || (typeof f.slot === "number" && Number.isInteger(f.slot) && f.slot > 1) ? { slot: f.slot as number | "new" } : {}) }) : { ok: false, reason: "failed" as const };
         if (!r.ok) send(ws, { t: "agent_setup_result", device, action, ok: false, ...(r.reason ? { reason: r.reason } : {}) });
         return;
       }
@@ -1677,6 +1749,12 @@ export function createWsHandler(deps: WsDeps) {
         await deps.settings.undo(Number(f.seq));
         return;
       }
+      case "setting_undo": {
+        // D815: 撤销 / Undo on a fresh setting line: back through Settings' own write. The
+        // settings frame and the line's undone event reach every subscriber; nothing to answer.
+        deps.core.settingTalk?.undo(Number(f.seq));
+        return;
+      }
       case "memory_confirm": {
         if (!deps.settings) throw new Error("settings are not available");
         ws.data.settings = true;
@@ -1805,21 +1883,21 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "project_change": {
-        // D654 (research/245 §3.2): the project row's ⋯, kept on the home so every device sees it.
+        // D654 (private research, 2026-11-27 §3.2): the project row's ⋯, kept on the home so every device sees it.
         const r = core.projectChange?.(f.change);
         if (!r) throw new Error("projects can't be changed here");
         if (!r.ok) throw new Error(r.error);
         return;
       }
       case "view_save": {
-        // D662 (research/245 §3.5): a view saved on the home (views.json), so every device has it.
+        // D662 (private research, 2026-11-27 §3.5): a view saved on the home (views.json), so every device has it.
         const r = core.viewSave?.(f.view, f.remove === true);
         if (!r) throw new Error("views can't be kept here");
         if (!r.ok) throw new Error(r.error);
         return send(ws, { t: "view_saved", views: r.views });
       }
       case "task_bulk": {
-        // D662 (research/245 §3.5): the selection's one gesture. Every task goes through its
+        // D662 (private research, 2026-11-27 §3.5): the selection's one gesture. Every task goes through its
         // own door in core; the batch is logged once and its undo lasts ten seconds.
         if (!core.bulk) throw new Error("Many at once isn't available here.");
         const r = await core.bulk({ op: f.op, taskIds: Array.isArray(f.taskIds) ? f.taskIds.filter((x): x is string => typeof x === "string") : [], ...(typeof f.device === "string" && f.device ? { device: f.device } : {}), ...(typeof f.harness === "string" && f.harness ? { harness: f.harness } : {}), ...(typeof f.model === "string" && f.model ? { model: f.model } : {}) });
@@ -1867,6 +1945,35 @@ export function createWsHandler(deps: WsDeps) {
         if (!deps.standing.revoke(String(f.id ?? ""))) send(ws, await rulesFrame());
         return;
       }
+      case "connection_never": {
+        // D774 (#353): Never taken back for one write: its exact deny entry goes; it asks again.
+        if (!deps.connections || !deps.rules) throw new Error("connections are not available");
+        ws.data.rules = true;
+        deps.connections.setNever?.(String(f.connectionId ?? ""), String(f.action ?? ""), false);
+        send(ws, await rulesFrame());
+        return;
+      }
+      case "write_undo": {
+        // D774 (#353): Undo on a write done without asking: its inverse, once, on this tap; never retried.
+        if (!deps.connections) throw new Error("connections are not available");
+        // The inverse travels on the write's own record (the service's, or the one the person named).
+        const r = await deps.connections.undo(String(f.callId ?? ""));
+        if (!r.ok) throw new Error(r.error);
+        return;
+      }
+      case "standing_withdraw": {
+        // D850 addendum: 撤回同意 / Withdraw agreement: the owner's own tap, no second card; a second one does nothing.
+        if (!deps.standingDesk) throw new Error("the standing desk is not available");
+        const seq = Number(f.seq);
+        if (Number.isInteger(seq) && seq > 0) deps.standingDesk.withdraw(seq);
+        return;
+      }
+      case "words_undo": {
+        // D832 (research/271 §4.1): 撤回 / Undo on a send the person's own words allowed, inside its window (a no-op after).
+        if (!deps.connections) throw new Error("connections are not available");
+        deps.connections.undoWords?.(String(f.callId ?? ""));
+        return;
+      }
       case "rule_where": {
         // D538: 关于这台 / About this computer: a placement rule added, or one changed (多放 / 少放, which work).
         if (!deps.rules) throw new Error("rules are not available");
@@ -1898,13 +2005,13 @@ export function createWsHandler(deps: WsDeps) {
       }
       case "task_switch": {
         if (!deps.loadout) throw new Error("switching is not available");
-        let r: { ok: boolean; message?: string };
+        let r: { ok: boolean; message?: string; refused?: MoveRefused };
         try {
           r = await deps.loadout.switchTask(f.taskId, String(f.harness ?? ""), f.model || undefined, deps.runner(), typeof f.device === "string" && f.device ? f.device : undefined, typeof f.effort === "string" && f.effort ? f.effort : undefined);
         } catch (err) {
           r = { ok: false, message: (err as Error).message };
         }
-        send(ws, { t: "action_result", taskId: f.taskId, action: "switch", ok: r.ok, ...(r.message ? { message: r.message } : {}) });
+        send(ws, { t: "action_result", taskId: f.taskId, action: "switch", ok: r.ok, ...(r.message ? { message: r.message } : {}), ...(r.refused ? { moveRefused: r.refused } : {}) });
         return;
       }
       case "close_computer": {
@@ -2098,6 +2205,80 @@ export function createWsHandler(deps: WsDeps) {
         }
         const r = p.shadowLabel(f.findingId, verdict);
         send(ws, "review" in r ? { t: "shadow_review_result", review: r.review } : { t: "shadow_review_result", error: r.error });
+        return;
+      }
+      case "keep_export": {
+        // D829 (research/266): read-only; answered on this socket only.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "keep_export_result", error: "not available" });
+        const r = await s.exportText(String(f.keep ?? "").slice(0, 200)).catch((err: Error) => ({ ok: false as const, error: err.message.slice(0, 200) }));
+        send(ws, r.ok ? { t: "keep_export_result", id: r.id, text: r.text } : { t: "keep_export_result", error: r.error });
+        return;
+      }
+      case "keep_adopt": {
+        // D829: without go, the plan (reads the file, changes nothing); with go and the sha the
+        // plan showed, the person's Go from their own terminal: the Keep is bound to that file.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "keep_adopt_result", error: "not available" });
+        const repo = String(f.repo ?? "").slice(0, 200);
+        const path = String(f.path ?? "").slice(0, 400);
+        const keep = typeof f.keep === "string" && f.keep.trim() ? f.keep.slice(0, 200) : undefined;
+        const r = f.go === true && typeof f.sha === "string" ? await s.adopt(repo, path, keep, f.sha) : await s.plan(repo, path, keep);
+        send(ws, r.ok ? { t: "keep_adopt_result", plan: r.plan, ...(f.go === true ? { bound: true } : {}), ...("waitsForGo" in r && r.waitsForGo ? { waitsForGo: true } : {}) } : { t: "keep_adopt_result", error: r.error });
+        return;
+      }
+      case "auto_plan": {
+        // D831 (design/auto-as-code.md §8.1): what merging the working tree would do, computed
+        // by the home; read-only, answered on this socket only.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_plan_result", me: "", rows: [], error: "not available" });
+        const me = await s.me().catch(() => "");
+        try {
+          const rows = await s.planFiles(String(f.repo ?? "").slice(0, 200), String(f.head ?? "").slice(0, 80), (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: typeof x.text === "string" ? x.text.slice(0, 64 * 1024) : null, base: typeof x.base === "string" ? x.base.slice(0, 64 * 1024) : null })));
+          send(ws, { t: "auto_plan_result", me, rows });
+        } catch (err) {
+          send(ws, { t: "auto_plan_result", me, rows: [], error: (err as Error).message.slice(0, 200) });
+        }
+        return;
+      }
+      case "auto_apply": {
+        // D831: without go, the rows; with go and the head they were shown at, the keeper's
+        // own act from their client (terminal true binds, applies what narrows and prunes; false
+        // only looks and files the asks). Never applies a widening.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_apply_result", me: "", head: "", rows: [], error: "not available" });
+        const me = await s.me().catch(() => "");
+        const paths = (f.paths ?? []).map((x) => String(x ?? "").slice(0, 400)).filter(Boolean);
+        const r = await s.apply(String(f.repo ?? "").slice(0, 200), { ...(paths.length ? { paths } : {}), ...(f.go === true ? { go: true as const } : {}), ...(typeof f.head === "string" ? { head: f.head.slice(0, 80) } : {}), ...(f.prune === true ? { prune: true as const } : {}), ...(f.terminal === true ? { terminal: true as const } : {}) });
+        send(ws, r.ok ? { t: "auto_apply_result", me, head: r.result.head, rows: r.result.rows, ...(r.result.done ? { done: r.result.done } : {}) } : { t: "auto_apply_result", me, head: "", rows: [], error: r.error });
+        return;
+      }
+      case "auto_pull": {
+        // D831 §8.3: the keeper's pending changes brought into the checkout's files.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_pull_result", files: [], error: "not available" });
+        try {
+          const files = await s.pull(String(f.repo ?? "").slice(0, 200), (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: String(x.text ?? "").slice(0, 64 * 1024) })));
+          send(ws, { t: "auto_pull_result", files });
+        } catch (err) {
+          send(ws, { t: "auto_pull_result", files: [], error: (err as Error).message.slice(0, 200) });
+        }
+        return;
+      }
+      case "auto_export_all": {
+        // D831 §8.4: every unbound Auto on this home, runs-on filled; writes nothing.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_export_all_result", me: "", files: [], error: "not available" });
+        const r = await s.exportAll();
+        send(ws, r.ok ? { t: "auto_export_all_result", me: r.me, files: r.files } : { t: "auto_export_all_result", me: "", files: [], error: r.error });
+        return;
+      }
+      case "auto_whoami": {
+        // D831 (brief e §7): the exact runs-on value this home writes in a file.
+        const s = deps.keepSpecs?.();
+        if (!s) return send(ws, { t: "auto_whoami_result", reason: "signed_out" });
+        const r = await s.whoami().catch(() => ({ reason: "signed_out" as const }));
+        send(ws, { t: "auto_whoami_result", ...r });
         return;
       }
       case "worktrees_plan": {
@@ -2346,6 +2527,40 @@ export function createWsHandler(deps: WsDeps) {
         send(ws, { t: "folder_browse_result", ...cid, ...dev, ...(await deps.newTask.browse(device, path)) });
         return;
       }
+      // D847: Settings › Accounts' three source tiles (contacts, notes, folders). Every action
+      // reads or changes only a local choice; the view comes back to every subscribed socket.
+      case "library":
+      case "library_refresh":
+      case "library_root": {
+        const v = deps.library?.();
+        if (!v) throw new Error("the source tiles aren't available here");
+        ws.data.library = true;
+        if (f.t === "library") {
+          send(ws, { t: "library", ...v });
+          // A contacts tile with sources but no cache yet reads once in the background: a read,
+          // never a write, and the tile's line says when it last read.
+          if (v.contacts.sources.length && !v.contacts.refreshedAt) void deps.core?.contacts?.refresh().catch(() => undefined);
+          return;
+        }
+        if (f.t === "library_refresh") {
+          // Only the contacts cache is read ahead; notes are searched when asked (their tile
+          // says how many there are, not when they were read).
+          if (f.what === "contacts") await deps.core?.contacts?.refresh().catch(() => undefined);
+          libraryChanged();
+          return;
+        }
+        if (f.t === "library_root") {
+          const path = typeof f.path === "string" ? f.path.trim() : "";
+          if (!path) return;
+          const store = f.kind === "notes" ? deps.core?.notes : deps.core?.folders;
+          if (!store) return;
+          const cur = store.roots();
+          store.setRoots(f.op === "add" ? [...new Set([...cur, path])] : cur.filter((x) => x !== path));
+          libraryChanged();
+          return;
+        }
+        return;
+      }
       // D300: 替你做过的 / Done for you.
       // D341: 待办来源 / To-do sources (task-sources/).
       case "sources":
@@ -2553,16 +2768,26 @@ export function createWsHandler(deps: WsDeps) {
         const taskId = typeof f.taskId === "string" ? f.taskId : undefined;
         const harness = typeof f.harness === "string" ? f.harness : undefined;
         const cwd = typeof f.cwd === "string" ? f.cwd : undefined;
+        // D782: answered at once with what the home knows; while the agent's own catalog is
+        // still being read the answer says pending, and the full one follows under the same id.
+        const frame = (r: { entries: import("@ducter/protocol").SlashEntry[]; harness?: string; device?: string; pending?: true }): ServerFrame => ({ t: "slash_list", id, ...(taskId ? { taskId } : {}), entries: r.entries, ...(r.harness ? { harness: r.harness } : {}), ...(r.device ? { device: r.device } : {}), ...(cwd ? { cwd } : {}), ...(r.pending ? { pending: true } : {}) });
+        const later = (r: { entries: import("@ducter/protocol").SlashEntry[]; harness?: string; device?: string }) => {
+          try {
+            if (sockets.has(ws)) send(ws, frame(r));
+          } catch {
+            /* the socket closed while the read ran: the next / asks again */
+          }
+        };
         const r = deps.mentions
           ? taskId
-            ? await deps.mentions.slash(taskId)
+            ? await deps.mentions.slash(taskId, later)
             : harness
-              ? await deps.mentions.slashFor({ harness, ...(typeof f.device === "string" && f.device ? { device: f.device } : {}), ...(cwd ? { cwd } : {}) })
-              : await deps.mentions.slash()
+              ? await deps.mentions.slashFor({ harness, ...(typeof f.device === "string" && f.device ? { device: f.device } : {}), ...(cwd ? { cwd } : {}) }, later)
+              : await deps.mentions.slash(undefined, later)
           : { entries: [] };
-        return send(ws, { t: "slash_list", id, ...(taskId ? { taskId } : {}), entries: r.entries, ...(r.harness ? { harness: r.harness } : {}), ...(r.device ? { device: r.device } : {}), ...(cwd ? { cwd } : {}) });
+        return send(ws, frame(r));
       }
-      // D655 (research/246): Settings › 导入 / Import: the pane, the consent, 再带一次,
+      // D655 (private research, 2026-11-28): Settings › 导入 / Import: the pane, the consent, 再带一次,
       // 删掉这个来源 and Past tasks' one line.
       case "imports":
       case "import_consent":
@@ -2672,7 +2897,51 @@ export function createWsHandler(deps: WsDeps) {
         deps.pluginDev?.()?.stop("settings");
         return;
       }
-      // D673 (research/248 phase 1): Settings › 外观和声音 / Look and sound's themes.
+      // issue #343, D772: one computer's own ACP agents (kind `agent`): its agents, what is
+      // found on it, an add, the Go (names only), turning off and removal. The home answers for
+      // itself; a worker answers for its own disk (core.ts acpAgentsOp). Finding runs nothing.
+      case "agents":
+      case "agents_find":
+      case "agent_add":
+      case "agent_consent":
+      case "agent_off":
+      case "agent_remove": {
+        const device = typeof f.device === "string" && f.device ? f.device : undefined;
+        const on = deps.acpAgents;
+        let a: import("./plugins/acp-ops.ts").AcpOpAnswer & { cant?: import("@ducter/protocol").AcpDeviceCant };
+        if (on) a = await on(device, f as import("./plugins/acp-ops.ts").AcpOp);
+        else {
+          const ap = deps.agentPlugins?.();
+          if (!ap) throw new Error("agent plugins aren't available here");
+          const { acpOp } = await import("./plugins/acp-ops.ts");
+          a = await acpOp(ap, f as import("./plugins/acp-ops.ts").AcpOp, deps.agentWhich ? { which: deps.agentWhich } : {});
+        }
+        const dev = device ? { device } : {};
+        const cant = a.cant ? { cant: a.cant } : {};
+        // The rows first, so the tile the client selects for a new id is there.
+        send(ws, { t: "agents", ...dev, agents: a.agents, ...cant });
+        if (f.t === "agents_find") return send(ws, { t: "agents_found", ...dev, found: a.found ?? [], ...cant });
+        if (f.t === "agent_add") {
+          const r = a.added ?? { ok: false, error: a.cant ?? "failed" };
+          return send(ws, { t: "agent_added", ...dev, ok: r.ok, ...(r.id ? { id: r.id } : {}), ...(r.error ? { error: r.error } : {}), ...(r.detail ? { detail: r.detail } : {}) });
+        }
+        if (a.error) throw new Error(a.error);
+        return;
+      }
+      // D673 (private research, 2026-11-28 phase 1): Settings › 外观和声音 / Look and sound's themes.
+      // D830: Settings › Plugins › Sites: the shelf, 装上 / Install and 移除 / Remove. The row
+      // said what it may do before the tap (only reads that one public site), so there is no sheet.
+      case "source_plugins":
+      case "source_plugin_install":
+      case "source_plugin_remove": {
+        const src = deps.sources;
+        if (!src) throw new Error("sources aren't available here");
+        if (f.t === "source_plugins") return send(ws, { t: "source_plugins", rows: src.rows() });
+        const id = typeof f.id === "string" ? f.id : "";
+        const op = f.t === "source_plugin_install" ? "install" : "remove";
+        const r = op === "install" ? src.install(id) : src.remove(id);
+        return send(ws, { t: "source_plugin_answer", id, op, ok: r.ok, ...(r.ok ? {} : { error: r.error }) });
+      }
       case "themes":
       case "theme_set":
       case "theme_consent":
@@ -2728,7 +2997,7 @@ export function createWsHandler(deps: WsDeps) {
         return send(ws, { t: "theme_answer", id, op: "remove", ok: r.ok, active: th.activeId(), ...(r.error ? { error: r.error } : {}) });
       }
       case "import": {
-        // D651 (research/246): the reader's stream arrives in chunks and the home's own
+        // D651 (private research, 2026-11-28): the reader's stream arrives in chunks and the home's own
         // import service is the one that writes it, so every open client sees it at once.
         if (!deps.imports) throw new Error("import is not available");
         const id = typeof f.id === "string" ? f.id.slice(0, 64) : "";
@@ -2795,7 +3064,7 @@ export function createWsHandler(deps: WsDeps) {
       case "keep": {
         // D511: one Keep's page.
         const k = deps.past?.keeps;
-        if (!k) throw new Error("looking after is not available");
+        if (!k) throw new Error("Auto is not available");
         const id = String(f.id ?? "").slice(0, 64);
         const page = k.page(id);
         // D620: a URL a partner turned on is revealed to the page once (the plaintext is not
@@ -2808,11 +3077,20 @@ export function createWsHandler(deps: WsDeps) {
       case "keep_change": {
         // D533: an edit on a Keep's page: the same path as the partner's keep_change, checked in core.
         const k = deps.past?.keeps;
-        if (!k) throw new Error("looking after is not available");
+        if (!k) throw new Error("Auto is not available");
         const kid = String(f.id ?? "").slice(0, 64);
         const c0 = (f.change ?? {}) as Record<string, unknown>;
         const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 2400) : undefined);
         const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+        // D837: the Auto page's 移除 / Remove on a quiet rule that takes what a teammate hands it.
+        const handRuleRemove = typeof c0.handRuleRemove === "string" ? c0.handRuleRemove.slice(0, 64) : undefined;
+        if (handRuleRemove) {
+          deps.teamHands?.removeRule(kid, handRuleRemove);
+          send(ws, { t: "keep_changed", id: kid, ok: true, edits: [] });
+          const fresh = k.page(kid);
+          send(ws, { t: "keep_result", id: kid, ...(fresh ? { keep: fresh } : {}) });
+          return;
+        }
         const at = c0.at && typeof c0.at === "object" ? (c0.at as KeepChange["at"]) : undefined;
         const change: KeepChange = Object.fromEntries(
           Object.entries({ title: str(c0.title), until: str(c0.until), speaks: str(c0.speaks), limits: str(c0.limits), said: str(c0.said), where: str(c0.where), agent: str(c0.agent), address: str(c0.address), everyMinutes: num(c0.everyMinutes), cap: num(c0.cap), at, bell: str(c0.bell) }).filter(([, v]) => v !== undefined),
@@ -2866,7 +3144,7 @@ export function createWsHandler(deps: WsDeps) {
       case "keep_words": {
         // D533: edited words read once into the rules they change; nothing applies until the person's Go.
         const k = deps.past?.keeps;
-        if (!k) throw new Error("looking after is not available");
+        if (!k) throw new Error("Auto is not available");
         const kid = String(f.id ?? "").slice(0, 64);
         const proposal = await k.propose(kid, String(f.said ?? "").slice(0, 2400)).catch((err: Error) => ({ ok: false as const, said: String(f.said ?? ""), error: err.message }));
         send(ws, { t: "keep_proposal", id: kid, proposal });
@@ -2874,7 +3152,7 @@ export function createWsHandler(deps: WsDeps) {
       }
       case "keep_action": {
         const k = deps.past?.keeps;
-        if (!k) throw new Error("looking after is not available");
+        if (!k) throw new Error("Auto is not available");
         const { t: _t, id, ...a } = f;
         const kid = String(id ?? "").slice(0, 64);
         const act = a.action === "pause" ? { action: "pause" as const, ...(typeof a.until === "string" ? { until: a.until } : {}) } : a.action === "resume" || a.action === "look_now" || a.action === "stop" ? { action: a.action } : undefined;
@@ -2897,8 +3175,15 @@ export function createWsHandler(deps: WsDeps) {
       case "outside_continue": {
         // D299: a session from outside Ducter carried on as a task (the same agent resumes it).
         const o = deps.past?.outside;
-        const done = (r: { ok: boolean; taskId?: string; message?: string }) => send(ws, { t: "outside_adopted", agent: f.agent, id: f.id, ...r });
+        const done = (r: { ok: boolean; taskId?: string; message?: string; open?: "running" | "recent"; waiting?: true }) => send(ws, { t: "outside_adopted", agent: f.agent, id: f.id, ok: r.ok, ...(r.taskId ? { taskId: r.taskId } : {}), ...(r.message ? { message: r.message } : {}), ...(r.open ? { open: r.open } : {}), ...(r.waiting ? { waiting: true as const } : {}) });
         if (!o) return done({ ok: false, message: "Past tasks are not available." });
+        // D809: 等你在那边退出就接上 / Pick it up when you close it there: it is carried on once it closes there.
+        if (f.wait) {
+          const h = deps.past?.handovers;
+          if (!h) return done({ ok: false, message: "Past tasks are not available." });
+          const w = await h.wait({ agent: f.agent, id: String(f.id ?? ""), device: "local" });
+          return done(w.ok ? { ok: true, waiting: true } : { ok: false, ...(w.message ? { message: w.message } : {}) });
+        }
         const harness = typeof f.harness === "string" && f.harness ? f.harness : undefined;
         const model = typeof f.model === "string" && f.model ? f.model : undefined;
         const r = await o.adopt(deps.runner(), deps.past!.persona(), f.agent, String(f.id ?? ""), harness, model);
@@ -2946,7 +3231,7 @@ export function createWsHandler(deps: WsDeps) {
         const result = (ok: boolean, message?: string) => send(ws, { t: "action_result", taskId: f.taskId, action: "continue", ok, ...(f.clientId ? { clientId: f.clientId } : {}), ...(message ? { message } : {}) });
         const card = tasks.get(f.taskId);
         if (!card) return result(false, "I can't find that task.");
-        // D651 (research/246): a task brought in from another app is read only: no client's
+        // D651 (private research, 2026-11-28): a task brought in from another app is read only: no client's
         // Continue (a keyboard's too) can make it work again.
         if (card.imported) return result(false, `This task was brought in from ${card.imported.app} and is read only; open it, or start a new task from it.`);
         const r = deps.runner();
@@ -2988,6 +3273,25 @@ export function createWsHandler(deps: WsDeps) {
           apps++;
         }
         send(ws, { t: "open_result", taskId: f.taskId, ok: true, apps });
+        return;
+      }
+      case "conv_find": {
+        // D838 (#437): find in the conversation. The shown partner by default; "all" scopes to
+        // the person's own partners (D312), never another partner's when a partner asks (a partner
+        // has no socket of its own: these frames are the person's clients).
+        const id = typeof f.id === "string" ? f.id.slice(0, 80) : "";
+        const q = String(f.q ?? "").slice(0, 200);
+        const shown = ws.data.partner ?? DEFAULT_PARTNER;
+        const own = deps.partners?.list().map((p) => p.id) ?? [shown];
+        let scope: string[];
+        if (f.partner === "all") scope = own.length ? own : [shown];
+        else if (typeof f.partner === "string" && f.partner !== "") {
+          if (f.partner !== DEFAULT_PARTNER && !deps.partners?.has(f.partner)) throw new Error("no such partner");
+          scope = [f.partner];
+        } else scope = [shown];
+        const beforeSeq = typeof f.beforeSeq === "number" && Number.isFinite(f.beforeSeq) && f.beforeSeq > 0 ? Math.floor(f.beforeSeq) : undefined;
+        const { hits, more } = findConversation(log, { q, partners: scope, ...(beforeSeq != null ? { beforeSeq } : {}) });
+        send(ws, { t: "conv_find_result", id, q, hits, more, ...(beforeSeq != null ? { beforeSeq } : {}), partner: f.partner === "all" ? "all" : scope[0]!, all: f.partner === "all" });
         return;
       }
       case "channel_history": {
@@ -3069,6 +3373,15 @@ export function createWsHandler(deps: WsDeps) {
         const pick = f.space === "personal" || f.space === "shared" ? f.space : undefined; // D575
         const r = await mf.save(mediaId, "tap", pick);
         send(ws, { t: "mem_file_save", id, media: mediaId, ...r });
+        return;
+      }
+      case "mem_files_place": {
+        // D803: Settings › Memory changes where future files go (D575's answer again), or reads
+        // Mem's Spaces again; the settings frame (mem.filesPlace) carries what it now is.
+        const mf = deps.core.memFiles;
+        if (!mf?.choose || ws.data.client === "cli") return;
+        const pick = f.pick === "personal" || f.pick === "shared" ? f.pick : undefined;
+        await mf.choose(pick);
         return;
       }
       case "folder_changes": {
@@ -3180,6 +3493,7 @@ export function createWsHandler(deps: WsDeps) {
       case "channel_connect":
       case "channel_code":
       case "channel_unlink":
+      case "channel_unbind":
       case "channel_forget": {
         const ch = deps.channels;
         if (!ch) throw new Error("chat apps aren't available here");
@@ -3206,6 +3520,7 @@ export function createWsHandler(deps: WsDeps) {
           return send(ws, r.ok ? { t: "channel_result", kind, op: "code", ok: true, code: r.code, expiresAt: new Date(r.expiresAt).toISOString(), ...(r.link ? { link: r.link } : {}) } : { t: "channel_result", kind, op: "code", ok: false, reason: r.reason });
         }
         if (f.t === "channel_unlink") return send(ws, { t: "channel_result", kind, op: "unlink", ok: ch.unlink(kind) });
+        if (f.t === "channel_unbind") return send(ws, { t: "channel_result", kind, op: "unbind", ok: ch.unbind(kind, String(f.id ?? "").slice(0, 64)) });
         ch.forget(kind);
         return send(ws, { t: "channel_result", kind, op: "forget", ok: true });
       }
@@ -3300,6 +3615,15 @@ export function createWsHandler(deps: WsDeps) {
         const ok = deps.computer ? await deps.computer.stop(String(f.taskId ?? "")) : false;
         send(ws, { t: "computer_stop_result", taskId: String(f.taskId ?? ""), ok });
         send(ws, { t: "on_hand", onHand: tasks.onHand() });
+        return;
+      }
+      case "browser_exit": {
+        // D840: the Exit on one computer's card. It is that computer's own setting; the browser
+        // there reads it at its next start (said while it is running).
+        const e = deps.exit?.();
+        if (!e) throw new Error("Ducter's browser isn't available here");
+        const r = f.exit ? await e.set(f.device, f.exit) : e.view(f.device);
+        send(ws, { t: "browser_exit", ...(f.device ? { device: f.device } : {}), ...(r.exit ? { exit: r.exit } : {}), ...(f.exit ? { ok: !!(r as { ok?: boolean }).ok } : {}), ...(r.problem ? { problem: r.problem } : {}) });
         return;
       }
       case "browser_check": {
@@ -3416,7 +3740,8 @@ export function createWsHandler(deps: WsDeps) {
       if (!clientId) return { ok: false, status: 400, error: "invalid" };
       const asked = typeof b.partner === "string" ? b.partner : "";
       const partner = asked && asked !== DEFAULT_PARTNER && deps.partners?.has(asked) ? asked : DEFAULT_PARTNER;
-      const dup = seen.get(clientId);
+      const stream = partner !== DEFAULT_PARTNER ? channelOf(partner) : "channel";
+      const dup = seen.get(seenKey(stream, clientId));
       if (dup != null) return { ok: true, seq: dup, partner };
       let media: MediaRef[];
       try {
@@ -3426,8 +3751,8 @@ export function createWsHandler(deps: WsDeps) {
       }
       const m = shareMessage(b as Partial<ShareRequest>, media.length);
       if (!m) return { ok: false, status: 400, error: "empty" };
-      const e = logUserMessage(log, decisions, { text: m.text, clientId, media, via: "share", shared: m.shared, ...(partner !== DEFAULT_PARTNER ? { stream: channelOf(partner) } : {}) });
-      remember(clientId, e.seq);
+      const e = logUserMessage(log, decisions, { text: m.text, clientId, media, via: "share", shared: m.shared, ...(partner !== DEFAULT_PARTNER ? { stream } : {}) });
+      remember(stream, clientId, e.seq);
       return { ok: true, seq: e.seq, partner };
     },
     /** D537: the person's partners for the share sheet's picker (id, name, look); the default first. */
@@ -3460,6 +3785,7 @@ export function createWsHandler(deps: WsDeps) {
     stop() {
       stopped = true;
       offPins?.();
+      offSourcePlugins?.();
       offApps?.();
       offDevices?.();
       offSettings?.();

@@ -674,6 +674,13 @@ Branches:
 - **4f. Missed while off** (D245 with D114): one catch-up run with "{n} missed times folded into
   this one", or one skip; right after a restart it waits a few seconds for the runner rather
   than skipping.
+- **4g. Every N hours, around the clock** (D805): 「从 18:51 起每 1 小时」 fires every hour of
+  the day, 18:51 its first firing and its phase (with N that doesn't divide 24, counted from the
+  routine's own start, so the gap is always N hours). A 「跟着你的时区」 routine keeps the person's
+  zone across a restart (the zone their app said last, kept), never the server's. A routine on the
+  clock is never left without its next timer: a guard arms it again, and a firing that comes while a
+  run is still opening is a said skip ("上一轮还在跑"). "Resume it" on one that is on arms its clock
+  again and answers yes.
 - **Auto-pause:** after 3 consecutive failures *or* 3 unread reports, the routine pauses and
   asks "还要吗？ / Keep this?" with Go "继续 / Keep it" and "停掉 / Stop"; default = stays
   paused. The agent may pause; only the user resumes.
@@ -739,7 +746,7 @@ firing; a running run is a normal Working card nested under it.
   names the action, "开始 / Start".
 - "Review on" wording: decided D66, {date} 再问你 / Ask you again {date} (复查 read as clinical).
 - Auto-pause on 3 unread reports: automatic (product model) or proposed with a default
-  (research/20 recommends proposed)? Proposed: automatic but reversible, with the question.
+  (private research, 2026-11-08) recommends proposed)? Proposed: automatic but reversible, with the question.
 
 ---
 

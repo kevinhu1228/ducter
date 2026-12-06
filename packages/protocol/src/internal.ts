@@ -57,7 +57,7 @@ export interface LogStore {
    * D327: the one exception to append-only: replaces one event's body (and its search text) with
    * what is left after the person said to forget something Ducter read from outside the
    * conversation. Never used for the person's words or the partner's, except content brought in
-   * from another app (D651, research/246): said elsewhere and read from outside, it is
+   * from another app (D651, private research, 2026-11-28): said elsewhere and read from outside, it is
    * forgotten when the person removes that source.
    */
   forgetIn?(seq: number, body: LogEvent["body"]): void;
@@ -94,6 +94,10 @@ export interface SpineStore {
   attempts(limit?: number): SpineAttempt[];
   /** Automatic recall offered to the model (model-visible means logged). */
   recalled(r: { query: string; hits: number[]; admitted: boolean; turnSeq?: number }): void;
+  /** D822: the segments already settled for the person's Mem, by digest id: "sent:<thread id>" or why it stays here. */
+  memSettled?(): Map<string, string>;
+  /** D822: one segment settled for Mem. The first outcome for an id stands (idempotent by id). */
+  memSettle?(id: string, outcome: string): void;
 }
 
 export interface TaskRegistry {
@@ -113,8 +117,12 @@ export interface McpHub {
   register(role: "partner" | "task", name: string, description: string, inputSchema: object | (() => object), handler: ToolHandler): void;
   // Listed only while `visible` holds (checked on each tools/list); D205: Bridge's tools while it is on.
   registerWhen?(role: "partner" | "task", name: string, description: string, inputSchema: object | (() => object), handler: ToolHandler, visible: (ctx: { role: "partner" | "task"; taskId?: string }) => boolean): void;
-  // MCP server config to inject into a harness session for this role.
-  configFor(role: "partner" | { taskId: string }): { name: string; url: string; headers: Record<string, string> };
+  // MCP server config to inject into a harness session for this role. gen: the task's session
+  // generation (D778 fencing), minted into the token; absent for a task that never moved.
+  configFor(role: "partner" | { taskId: string; gen?: number }): { name: string; url: string; headers: Record<string, string> };
+  // D778 (fencing): the runner's word on each task-role call that came over HTTP: a refusal
+  // (the reason the old session reads) for a session the task moved on from, else undefined.
+  setTaskFence?(fn: (taskId: string, gen: number, tool: string) => string | undefined): void;
 }
 
 /**
@@ -183,20 +191,26 @@ export interface CoreApi {
   bodies?: BodyChooser;
   /** D395: where a repository task works, resolved by code (core/src/repo-where.ts); absent in tests and stubs. */
   places?: PlacesPort;
+  /**
+   * D633's one end, for the partner (#371): the person asked to put a task down. Finished work is
+   * done (its open PRs let go); unfinished work, a failed task's too, is put down. Its agent is never
+   * woken. Absent in tests and stubs.
+   */
+  endTask?(taskId: string, reason?: string): Promise<"done" | "dropped" | "ended">;
   /** D593: the Keep a task in rounds is, as it stands now (the person's words verbatim, its end, the round's own ask), said first again after its context is compacted; absent when it isn't one. */
   keepNow?(taskId: string): string | undefined;
   /** D522: one short, tool-less question on the cheapest model of the agent the partner thinks with, for a new task's branch words (runner/src/branch-name.ts); absent in tests and stubs (then: the fallback name). */
   branchAsk?(prompt: string): Promise<string>;
-  /** D654 (research/245 §3.2): a place's project identity, read once in core: the
+  /** D654 (private research, 2026-11-27 §3.2): a place's project identity, read once in core: the
    *  repository's normalized origin (else its computer and path), and the short name to show.
    *  Absent in tests and stubs: the card falls back to its place's folder name. */
   projectKeyFor?(place: Place): Promise<{ key: string; name: string; remote?: string }>;
-  /** D654 (research/245 §3.2): the partner's one way to change projects in words: rename,
+  /** D654 (private research, 2026-11-27 §3.2): the partner's one way to change projects in words: rename,
    *  merge (an alias, undoable), hide, pin, or set the order. */
   projectChange?(change: import("./index.ts").ProjectChange): { ok: true; changed: import("./index.ts").ProjectChange } | { ok: false; error: string };
   /** D654: the project rows as they stand (for the partner's answer and the project_change tool). */
   projectList?(): import("./index.ts").ProjectLens[];
-  /** D662 (research/245 §3.5): the person's saved views on the home (views.json). */
+  /** D662 (private research, 2026-11-27 §3.5): the person's saved views on the home (views.json). */
   views?(): import("./views.ts").BoardView[];
   /** Save one (or remove one of the person's own): the views after the change. */
   viewSave?(view: import("./views.ts").BoardView, remove?: boolean): { ok: true; views: import("./views.ts").BoardView[] } | { ok: false; error: string };
@@ -233,14 +247,42 @@ export interface CoreApi {
     /** D401: the rules Ducter kept by itself from this user message (seq). */
     keptFrom?(seq: number): RuleView[];
   };
+  /** D815: 说一声就改: what can be set by talk (true world state) and one change, through Settings' own write. */
+  settingTalk?: {
+    list(): unknown;
+    change(a: { id: string; value?: string; persona?: string; replyTo?: number }): Record<string, unknown>;
+    /** 撤销 / Undo on a fresh line: true when the setting went back. */
+    undo(seq: number): boolean;
+  };
+  /**
+   * D850 (D846 phase 2): a teammate's partner asking over Bridge for an act in one of the person's
+   * Autos, behind autos.standingYes: done inside the Auto's rules (handled, with the reply to its sender) or
+   * held as one card by code; otherwise not handled and it reaches the partner as before.
+   */
+  standingDesk?: {
+    incoming(m: { messageId: string; person?: string; agent?: string; shown: string; text: string; lang: "zh" | "en"; at: number; members: string[] }): Promise<{ handled: false } | { handled: true; reply: string }>;
+    setReply(fn: (messageId: string, text: string) => void): void;
+  };
+  /**
+   * D856: a Slack channel bound to an Auto's inbox. A reply to a message it delivered goes into
+   * the thread (never through Mem); for an Auto on another runtime the partner's Bridge client sends the
+   * mail, and that Auto's answer is posted into the thread.
+   */
+  channelBind?: {
+    owns(messageId: string): boolean;
+    reply(messageId: string, text: string): Promise<boolean>;
+    answers(inReplyTo: string): boolean;
+    relay(inReplyTo: string, text: string): Promise<boolean>;
+    setMail(fn: ((inbox: string, text: string, messageId: string) => Promise<{ ok: true; messageId: string } | { ok: false; unknown?: boolean }>) | undefined): void;
+  };
   /** D413: what the person said may go without asking. D495: recorded by the partner's without_asking tool. */
   standing?: {
     list(): import("./standing.ts").StandingView[];
     hear(
       key: string,
       s:
-        | { kind: "grant"; action: import("./standing.ts").StandingAction; orgs?: string[]; quote: string; taskId?: string; taskTitle?: string }
-        | { kind: "revoke"; action: import("./standing.ts").StandingAction; quote: string; taskId?: string },
+        | { kind: "grant"; action: import("./standing.ts").StandingAction; orgs?: string[]; quote: string; taskId?: string; taskTitle?: string; conn?: import("./standing.ts").ConnGo }
+        | { kind: "revoke"; action: import("./standing.ts").StandingAction; quote: string; taskId?: string; conn?: { connectionId: string; action: string; account?: string } },
       at: string,
       seq?: number,
     ): { kept?: import("./standing.ts").StandingView; revoked?: import("./standing.ts").StandingView[] } | undefined;
@@ -248,6 +290,8 @@ export interface CoreApi {
     covers?(action: import("./standing.ts").StandingAction, at: { taskId: string; owner?: string; repo?: string }): import("./standing.ts").StandingView | undefined;
     /** D596: true the first time this key is asked on this home (kept in standing.json), then false. */
     once?(key: string): boolean;
+    /** D774 (#353): the go kept for this connection write, if any. */
+    coversWrite?(connectionId: string, action: string, account?: string): import("./standing.ts").StandingView | undefined;
   };
   /**
    * D499: a task's open ask answered Go for the person under a kept permission (code checks the ask
@@ -259,10 +303,26 @@ export interface CoreApi {
    * where the card acted (by "tap") and says Go to it once.
    */
   always?: { tap(decisionId: string): { ok: true; standing: import("./standing.ts").StandingView } | { ok: false; error: string } };
+  /**
+   * D774 (#353): Without asking for connection writes. check: the kept go that lets this write
+   * run now (only in the person's own turn with nothing outside read, own data, not destructive,
+   * not the floor, not after a failure, not in a burst), or the card's Always do this. ran: after a
+   * covered write (two errors in a row stop the go). firstUse: the go's one-time line.
+   */
+  writeGoes?: {
+    check(q: { connection: string; action: string; account?: string; input: unknown; own: boolean }): Promise<{
+      facts?: WriteFacts;
+      covered?: import("./standing.ts").StandingView;
+      always?: import("./standing.ts").AlwaysAsk;
+      held?: "read" | "failed" | "lost" | "burst";
+    }>;
+    ran(go: import("./standing.ts").StandingView, ok: boolean): { stopped?: "errors" };
+    firstUse(id: string): boolean;
+  };
   /** D528: the person's time zone (IANA), so a task writes the times they read in it. */
   zone?(): string;
   /**
-   * D655 (research/246): Settings › 导入 / Import: the one source's state and the offer the
+   * D655 (private research, 2026-11-28): Settings › 导入 / Import: the one source's state and the offer the
    * partner may say once when the person mentions the app. Absent in tests and stubs.
    */
   importSources?: () => ImportSourcesPort;
@@ -278,6 +338,54 @@ export interface CoreApi {
   askOf?(decisionId: string): { taskId: string; title: string; owner?: string; open: boolean } | undefined;
   /** The user's connections (D96, core/src/connections.ts); absent in tests and stubs. */
   connections?: ConnectionsApi;
+  /**
+   * D835 (research/271 §4.4): the user's contacts, read-only (core/src/contacts.ts): the partner
+   * looks someone up through it, and own-words traces a `named` recipient's name through it.
+   * Absent in tests and stubs (then: no look-up, and a name traces only through threads).
+   */
+  contacts?: {
+    list(): import("./sources.ts").Contact[];
+    find(nameOrAddress: string): import("./sources.ts").Contact[];
+    sources(): import("./sources.ts").ContactsSourceView[];
+    refresh(): Promise<void>;
+    refreshIfStale(): Promise<void>;
+  };
+  /**
+   * D835 (research/271 §4.4): the user's notes, read-only (core/src/notes.ts): a Markdown folder
+   * they picked and Apple Notes through the Mac app. The partner searches and reads (capped); the
+   * watch reads changed notes into the ledger as facts. A note is evidence, never authority.
+   * Absent in tests and stubs.
+   */
+  notes?: {
+    roots(): string[];
+    setRoots(list: string[]): void;
+    search(query: string, limit?: number): Promise<import("./sources.ts").NoteCard[]>;
+    read(id: string, maxChars?: number): Promise<import("./sources.ts").NoteDoc | undefined>;
+    sources(): import("./sources.ts").NotesSourceView[];
+    count(): number;
+  };
+  /**
+   * D847 (D835 slice 3): the folders the user allowed, read-only (core/src/folders.ts): the partner
+   * finds a file by its name or the words in it; attaching one to a send stays a Go card. Absent in
+   * tests and stubs.
+   */
+  folders?: {
+    roots(): string[];
+    setRoots(list: string[]): void;
+    sources(): import("./sources.ts").FoldersSourceView[];
+    find(query: string, limit?: number): Promise<import("./sources.ts").FileCard[]>;
+    read(id: string, maxChars?: number): Promise<{ card: import("./sources.ts").FileCard; text: string; truncated?: boolean } | undefined>;
+    allow(id: string): string | undefined;
+  };
+  /** D847: what Settings › Accounts' three source tiles show (library.ts); absent in tests and stubs. */
+  library?(): import("./library.ts").LibraryView;
+  /**
+   * D832 (research/271 §4.1): your own words are the Go. check: whether the partner's claim
+   * holds from facts (a send, never the floor; the person's own turn; their quote; every recipient
+   * traced by its basis; no added meaning, no doubt). Absent in tests and stubs: then every write
+   * takes the card, as before.
+   */
+  ownWords?: { check(q: { connection: string; action: string; account?: string; input: unknown; claim: OwnWordsClaim }, turn: { triggers: import("./index.ts").LogEvent[]; readOutside?: boolean } | null | undefined): Promise<OwnWordsCheck> };
   /** What the partner is doing while the user waits (D104); absent in tests and stubs. */
   activity?: { set(a: PartnerActivity | null): void };
   /** Frozen digests of the channel (design/memory.md), in the Log's own database; absent in stubs. */
@@ -300,9 +408,18 @@ export interface CoreApi {
    * Absent: no Mem connected on the home, memory off, or a test without it.
    */
   memCarry?: MemCarry;
+  /**
+   * #386: the words a task is sent once the computer it runs on is known (device undefined: the
+   * home), each skill reference's SKILL.md made readable there: that computer's own path, or the
+   * home's text carried in the words (scripts never). Nothing is written on that computer. Absent:
+   * the words go as written (tests and stubs).
+   */
+  skillCarry?(text: string, device?: { id: string; name: string }): string;
   /** D566: keeps a file Ducter made (by its media id) in the person's Nowledge Mem (core/src/mem-files.ts); absent in stubs. */
   memFiles?: {
     save(mediaId: string, by?: "tap" | "partner" | "auto", pick?: "personal" | "shared"): Promise<({ ok: true; saved: import("./index.ts").MemFileSaved }) | { ok: false; why: import("./index.ts").MemFileWhy; message?: string; shared?: import("./index.ts").MemFileShared }>;
+    /** D803: where future files go, changed in Settings (D575's answer again); no pick: read Mem's Spaces again. */
+    choose?(pick?: "personal" | "shared"): Promise<{ ok: boolean; place?: import("./index.ts").MemFilesPlace }>;
   };
   /** D205: the persona's own Bridge connection, made from Settings › 伙伴 (core/src/bridge-link.ts); absent in tests and stubs. */
   bridgeLink?: BridgeLinkApi;
@@ -493,6 +610,13 @@ export interface BridgeLinkApi {
   setMailboxes?(list: { harness: string; open: boolean }[]): void;
   /** D480: the last list setMailboxes was given (undefined: never read). */
   mailboxesNow?(): { harness: string; open: boolean }[] | undefined;
+  /**
+   * mem#11928 (#284): the partner says a Local send or reply's outcome is unknown (true) and when
+   * Mem has answered (false). While one is outstanding, core runs no `agents context select` for
+   * the Spaces it reads: a reselected Context refuses the exact replay and hides the original
+   * (D730). It waits, and says nothing new.
+   */
+  holdSelect?(on: boolean): void;
 }
 
 /** D494: the home's helpers, as the partner uses them (core/src/helpers.ts has the whole of it). */
@@ -561,7 +685,7 @@ export interface BodyChooser {
   // D157: needs say what the task needs of its computer; the pick says which computer (device:
   // its name, "local" for the home), whether it waits there, and what it uses.
   // D202: effort, the user's pick, is checked against the chosen model's levels on its computer.
-  choose(work: { title: string; brief?: string; place?: Place; harness?: string; model?: string; effort?: string; by?: "you"; needs?: TaskNeeds; workKind?: WorkKind; /** D476 */ bound?: import("./index.ts").TaskBound }): Promise<BodyChoice | { none: string } | undefined>;
+  choose(work: { title: string; brief?: string; place?: Place; harness?: string; model?: string; effort?: string; by?: "you"; needs?: TaskNeeds; workKind?: WorkKind; /** D476 */ bound?: import("./index.ts").TaskBound; /** D770: whose task it is */ persona?: string; /** D770: a routine's or a Keep's run */ unattended?: true }): Promise<BodyChoice | { none: string; /** D777 (#365): the refusal's facts, for the person's line in their language. */ said?: import("./refusal.ts").Refusal } | undefined>;
   /**
    * D538: whether that computer ("local" for the home, else a worker's id) has room for heavy work
    * now (its memory free and its heavy tasks under its share). A task waiting for room asks this.
@@ -573,6 +697,8 @@ export interface BodyChooser {
 export interface BodyChoice {
   harness: string;
   model?: string;
+  /** D820: the agent's extra account on that computer the ranking chose (its own room); absent: the person's own. */
+  account?: number;
   why: BodyWhy;
   device?: string;
   deviceId?: string;
@@ -598,7 +724,10 @@ export type ConnectionCaller = { role: "partner" } | { role: "task"; taskId: str
 export interface ConnectionInfo {
   id: string;
   name: string;
-  source: "oomol" | "self" | "mcp" | "oo";
+  /** public (D830): an installed source plugin, a public place read with no account; every task may read it. */
+  source: "oomol" | "self" | "mcp" | "oo" | "public";
+  /** public: the one host it reads. */
+  host?: string;
   /** Source oo: the services in it, and each one's accounts (pass a name as `account`; the default is used without one). */
   services?: { service: string; accounts: { name: string; label: string; default: boolean }[] }[];
   /** For a task: whether it may read this one. */
@@ -618,6 +747,12 @@ export interface ConnectionsApi {
   guide(who: ConnectionCaller, connection: string, action: string): Promise<ConnectionOutcome>;
   /** read or write, from the server's own metadata; unknown counts as write. */
   classify(connection: string, action: string): Promise<"read" | "write">;
+  /**
+   * Before a write is staged: what the action's own published input schema says is wrong with
+   * this input (a missing required field, a wrong plain type), with the action's guide, as one
+   * text for the model. Undefined when it fits or when nothing can tell.
+   */
+  inputProblem?(connection: string, action: string, input: unknown): Promise<string | undefined>;
   /** Runs a read. A write is refused here: it needs stage() and the user's Go. */
   read(who: ConnectionCaller, connection: string, action: string, input: unknown, account?: string): Promise<ConnectionOutcome>;
   /** Records a write that waits for Go on decisionId (the partner made the card). */
@@ -633,6 +768,82 @@ export interface ConnectionsApi {
   stagedResult(decisionId: string, who: { persona: string }): string | undefined;
   /** Lets a task read one connection (the partner decides; recorded). */
   grant(taskId: string, connection: string): { ok: true } | { ok: false; error: string };
+  /**
+   * D774 (#353): what the service declares about one write, and Ducter's own classification of
+   * it (code, never the model): whether it stays in the person's own data, is marked destructive,
+   * or is the floor. Undefined: no such connection.
+   */
+  facts?(connection: string, action: string): Promise<WriteFacts | undefined>;
+  /**
+   * D774 (#353): a write a standing go covers, run now with no card, once (never retried):
+   * recorded as a connection_call with the go's id and words, in Done for you. `lost`: the service
+   * didn't answer, so it may or may not have happened.
+   */
+  runCovered?(connection: string, action: string, input: unknown, account: string | undefined, go: { standing: string; said: string; tapped?: boolean; inverse?: string; what?: string }, stream?: string): Promise<(ConnectionOutcome & { lost?: boolean; callId?: string; summary?: string })>;
+  /** D774 (#353): Never for one write: an exact policy.deny entry on that connection (on) or taken back (off). */
+  setNever?(connection: string, action: string, on: boolean): boolean;
+  /**
+   * D832 (research/271 §4.1): a send the person's own words in this turn allowed, with no
+   * card. The write is recorded as `sending` with its `words`, waits SEND_UNDO_MS (撤回 / Undo,
+   * `words_undo`), then runs once through the same path runCovered uses, recorded done or failed
+   * with the same callId. `until`: when its window ends, ISO. The check (core/src/own-words.ts)
+   * has already said the claim holds; this guards the floor again by the write's own facts.
+   */
+  runWords?(connection: string, action: string, input: unknown, account: string | undefined, go: { quote: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule"; name?: string }[]; text: string; what?: string }, stream?: string): Promise<{ ok: true; callId: string; until: string } | { ok: false; error: string; op?: "read" | "write" }>;
+  /**
+   * D832 (research/271 §4.1): at start, every send in the person's own words still "sending"
+   * (a restart inside its window) is recorded failed, never sent on its own; how many.
+   */
+  recoverWords?(): number;
+  /** D832 (research/271 §4.1): 撤回 / Undo inside the window: true when it was still waiting (nothing sent). */
+  undoWords?(callId: string): boolean;
+}
+
+/**
+ * D832 (research/271 §4.1): the partner's claim that the person's own words in this turn
+ * are the Go for one send: their quote, each recipient with the basis the partner traces it by,
+ * and the partner's own flags — `added`: the send goes beyond what they said (a new commitment,
+ * a number, a claim); `unsure`: it isn't certain what they meant. The model judges; code guards.
+ */
+export interface OwnWordsClaim {
+  quote: string;
+  recipients: { address: string; basis: "named" | "thread" | "group" | "rule" }[];
+  added?: boolean;
+  unsure?: boolean;
+}
+
+/** Why a claim doesn't hold: each means the card, as today. */
+export type OwnWordsWhy = "floor" | "not_a_send" | "quote" | "turn" | "recipient" | "added" | "unsure";
+
+/**
+ * Held: the exact text that goes out (read from the write's own input, never the model's word for
+ * it) and every recipient as checked. Not held: why, and the write takes the card.
+ */
+export type OwnWordsCheck =
+  | { ok: true; text: string; recipients: { address: string; basis: "named" | "thread" | "group" | "rule"; name?: string }[] }
+  | { ok: false; why: OwnWordsWhy };
+
+/** D774 (#353): one connection write, as its service declares it and as Ducter classifies it. */
+export interface WriteFacts {
+  connectionId: string;
+  connection: string;
+  action: string;
+  /**
+   * own: the service declares it stays in the person's own data (an MCP tool's `openWorldHint:
+   * false`) and Ducter's effect classification doesn't say it reaches people; people: anything else
+   * (a send, a post, a chat service, or a reach nobody declared).
+   */
+  reach: "own" | "people";
+  /** The service marks it destructive (MCP `destructiveHint`, OpenConnector `operationType: destructive`). */
+  destructive: boolean;
+  /** The floor (D61 GQ5): paying, passwords and sign-ins, deleting. */
+  floor: boolean;
+  /** The service's own inverse (an MCP tool's `_meta.inverse`), when it names one on the same connection. */
+  inverse?: string;
+  /** D774 (#353): the action as the service names it, when it does. */
+  title?: string;
+  /** Done for you's classification, for words when there is no title. */
+  kind: import("./standing.ts").WriteKindWord;
 }
 
 /** What a write to Nowledge Mem answered: taken, or why not (D652: the page says which). */
@@ -641,6 +852,9 @@ export interface MemWriteOutcome {
   reason?: string;
   why?: "missing" | "signed_out" | "off";
   message?: string;
+  /** D764 (#354): a correction's own copy left beside the other one (its id); `changed`: the memory already reads the new words. */
+  left?: string;
+  changed?: boolean;
 }
 
 /** What the partner reads of the settings, and how it lets the user forget a memory. */
@@ -669,6 +883,10 @@ export interface SettingsApi {
   setBridgeTrouble?(t: { code: string } | undefined): void;
   /** D204: keeps the Ducter folder the person chose for a computer (the move itself is already done there). */
   setFolder?(device: string, path: string): void;
+  /** D822: the Log seq memTalk was turned on at, or undefined when it is off: only parts that close after it go to Mem (no backfill). */
+  memTalkFrom?(): number | undefined;
+  /** D822: an answer leaned on another AI tool's memory (its 想起了 line's seq): memTalk's one offer goes under it, if it never went anywhere. */
+  offerMemTalk?(seq: number): void;
 }
 
 // ---------- workers (main ↔ worker over the worker's outbound /worker socket) ----------
@@ -683,7 +901,10 @@ export type WorkerSessionFrame =
   | { t: "back"; key: string }
   // D157: Ducter's own browser on a worker. One CDP message (an event) from the browser there,
   // or the browser's connection closed (closed: true); the main drives it with cdpSend.
-  | { t: "cdp"; key: string; msg?: { method: string; params?: unknown; sessionId?: string }; closed?: boolean };
+  | { t: "cdp"; key: string; msg?: { method: string; params?: unknown; sessionId?: string }; closed?: boolean }
+  // D772: an ACP agent there asked for permission (issue #343): held for the person on the
+  // home like any other; the person's words go back down as the session's next `send`.
+  | { t: "perm"; key: string; p: import("./acp.ts").AcpPermission };
 
 export interface WorkerInfo {
   id: string; // device id
@@ -749,6 +970,12 @@ export interface StdioMcpConfig {
 
 export interface SessionSpec {
   harness: HarnessId;
+  /**
+   * D820 (where.md §21): the agent's extra account this session runs on (2, 3…): its config
+   * folder in Ducter's data folder is named to it (harnesses.ts ACCOUNT_HOME_ENV, accounts.ts).
+   * Absent: the person's own sign-in.
+   */
+  account?: number;
   model?: string;
   // D202: the reasoning effort (one of the model's own levels, checked before it gets here); a
   // resume passes it again (Claude Code keeps no effort per session).
@@ -765,6 +992,12 @@ export interface SessionSpec {
   /** D539: keys Ducter keeps on the computer this runs on, by variable: that computer puts their values in env at start (never carried in the spec). */
   keyRefs?: string[];
   resumeSessionId?: string;
+  /**
+   * D804: how long each of the open's readbacks may take, in ms (Claude Code: initialize,
+   * get_settings, get_status, get_usage). Absent: the runtime's own (30 s). A resume waits longer,
+   * and the retry after an open that took too long longer still (runner/src/open-wait.ts).
+   */
+  openWaitMs?: number;
   // Per-task narrowing (e.g. a browser place): extra denied tools, and for claude-code only,
   // extra launch flags and whether to leave out the user's own Claude config.
   disallowedTools?: string[];
@@ -866,6 +1099,12 @@ export interface HarnessSession {
   stopBackground?(id: string): Promise<void>;
   /** D293: a session on a worker: its worker dropped and holds it (away), or came back with it (back). */
   onLink?(fn: (state: "away" | "back") => void): void;
+  /** D769 (#295's remainder): the slash commands the agent itself announced in this session
+   *  (ACP `available_commands_update`), undefined until it announces any. Only ACP sessions have it. */
+  commands?(): NativeEntry[] | undefined;
+  /** D782: the slash commands a session announced itself when it started (Claude Code's
+   *  system/init `slash_commands`, names only), undefined until it has. Not ACP's (that is `commands`). */
+  announced?(): NativeEntry[] | undefined;
 }
 
 export interface HarnessPort {
@@ -875,7 +1114,8 @@ export interface HarnessPort {
    *  undefined when it can't say (not installed, signed out, no listing). Never throws. */
   models?(harness: string): Promise<ListedModel[] | undefined>;
   /** D288: the account's usage limits as the agent reports them (OAR accountUsage, no model
-   *  call), or why not. Never throws. */
+   *  call), or why not. Never throws. D820: `harness` may be an account key (`codex@2`,
+   *  harnesses.ts accountKey): that account's folder is read the same way. */
   accountUsage?(harness: string): Promise<{ usage?: AccountUsage; why?: "unsupported" | "signed_out" | "unavailable" }>;
   /** D416: the agent's own sign-out (OAR runtime logout: Antigravity's ACP logout), confirmed by its own status. Never throws. */
   logout?(harness: string): Promise<{ ok: boolean; detail?: string }>;
@@ -929,6 +1169,17 @@ export interface AdoptSession {
   turns: { role: "user" | "assistant"; text: string; at?: string }[];
   /** D376: what the person asks of it now (carried on from the conversation), sent with its first turn. */
   ask?: string;
+  /** D809: the session's own hand-over (交给 Ducter): the task's first checkpoint, and its first turn's. */
+  note?: string;
+  /** D809: its standing goal and rhythm, when it said it keeps going on its own. */
+  ongoing?: string;
+  /** D809: the session's own newest compaction summary (Claude Code's), for a new session that carries it on. */
+  summary?: string;
+  /**
+   * D809: "large": its transcript is too big to resume (LARGE_TRANSCRIPT_BYTES): a new session of
+   * the same agent carries it on from its summary, the hand-over and its last turns, never `--resume`.
+   */
+  fresh?: "large";
 }
 
 export interface Runner {
@@ -941,7 +1192,7 @@ export interface Runner {
   // adopt (D299): a session the person ran in their own agent outside Ducter, carried on as this
   // task in its own folder: its conversation (the person's words and the agent's) goes into the
   // task's history; the same agent resumes it by id, another agent starts from what it said.
-  openTask(input: { persona: string; title: string; brief: string; place?: Place; project?: string; /** D654 (research/245 §3.2): core's project identity, stamped at open. */ projectKey?: string; projectName?: string; projectGroup?: "computer" | "none"; harness?: string; model?: string; effort?: string; language?: LangTag; origin?: "you"; needs?: TaskNeeds; workKind?: WorkKind; media?: MediaRef[]; from?: string; fromStep?: number; fromCommit?: string; adopt?: AdoptSession; /** D476 */ bound?: import("./index.ts").TaskBound; /** D479 */ replaces?: string; /** D522: the to-do's number(s) its branch starts with (`11028`, `11028-11029`) */ todo?: string }): Promise<TaskCard>;
+  openTask(input: { persona: string; title: string; brief: string; place?: Place; project?: string; /** D654 private research, 2026-11-27 §3.2): core's project identity, stamped at open. */ projectKey?: string; projectName?: string; projectGroup?: "computer" | "none"; harness?: string; model?: string; effort?: string; language?: LangTag; origin?: "you"; needs?: TaskNeeds; workKind?: WorkKind; media?: MediaRef[]; from?: string; fromStep?: number; fromCommit?: string; adopt?: AdoptSession; /** D476 */ bound?: import("./index.ts").TaskBound; /** D479 */ replaces?: string; /** D522: the to-do's number(s) its branch starts with (`11028`, `11028-11029`) */ todo?: string; /** D770: a run nobody asked for in the moment (a routine's, a Keep's): never on an agent that works only when asked (D594) */ unattended?: true; /** D780: its brief carries untrusted content (set by code) */ untrusted?: import("./untrusted.ts").TaskUntrusted }): Promise<TaskCard>;
   // Optional (D120, ack and go): open a task while its brief is still being written. The card,
   // the place and the session start now; the brief becomes the session's first turn when it
   // settles. If it rejects, the task is dropped before it did anything.
@@ -951,7 +1202,12 @@ export interface Runner {
   // media (D206): pictures that go with the text (an agent that can't see them gets a line saying so).
   // conversation: the partner's own words in the conversation (task_send), the only partner-origin
   // input that may answer the person's open decision; wakes and watcher news leave it unset.
-  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean }): Promise<{ delivered: Delivery }>;
+  // answer (#363): the person's answer to the task's own question, carried by Ducter (a Go, a
+  // reply on the card). Nobody is there to hear a throw, so one that can't be delivered is never
+  // lost: the task holds it and it goes first with the next words that reach it, its card says
+  // why it couldn't carry on (failed + cant.resume), and a computer that is away gets it when it
+  // is back. logged: the seq of the answer already logged as input (a restart's re-send).
+  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number }): Promise<{ delivered: Delivery }>;
   // D325: the person's held words (TaskCard.held): change one, take it back, or say it now.
   // Throws when that id is no longer held (it already went).
   held?(taskId: string, id: string, op: "edit" | "drop" | "now", text?: string): Promise<{ delivered?: Delivery }>;
@@ -971,16 +1227,29 @@ export interface Runner {
   merge?(taskId: string): Promise<{ ok: boolean; message: string; ref?: string }>;
   /** D596: pr: the title, body and ready-for-review of a PR opened under the person's standing go. */
   openPr?(taskId: string, pr?: { title?: string; body?: string; ready?: boolean }): Promise<{ ok: boolean; message: string; ref?: string }>;
+  /** D780: push the task's own branch to origin (never the base, never --force), as Ducter, in its own environment. */
+  pushBranch?(taskId: string): Promise<{ ok: boolean; message: string; ref?: string }>;
   // Optional (D89): move a task to another AI agent. A running task is handed off: its session
   // closes and the new one starts from the brief, the saved progress and the task's own history
   // condensed (D282), or resumes that agent's own earlier session on the task. The same agent
   // with another model or effort (D282) keeps its native session: it reopens with them for the
   // next turn. ok:false with a user-facing message when it can't.
   switchBody?(taskId: string, harness: string, model?: string, effort?: string): Promise<{ ok: boolean; message?: string }>;
+  /**
+   * Optional (D820, where.md §21): the same agent and model on another of its accounts on the
+   * same computer (slot 2, 3…; undefined: the person's own). The session file is carried into that
+   * account's folder first (account-carry.ts), so the session resumes in place, by id. `who` names
+   * the account in the task's line when known. A task that was working carries on at once.
+   */
+  switchAccount?(taskId: string, slot: number | undefined, who?: string): Promise<{ ok: boolean; message?: string }>;
   // Optional (D157, E3): move a task to another computer (to.device: its name, "local" for the
   // home), with who does it there. A repo task's branch is pushed first; a folder never moves.
   /** signIn (D505): Ducter moved it there for a sign-in the person already has there (site, and what it browses with); always (D505 rev.): the site is on their straight-to-Chrome list. */
-  moveTask?(taskId: string, to: { device: string; name: string; homeName?: string; signIn?: { site: string; uses: "chrome" | "ducter"; always?: boolean } }, harness?: string, model?: string): Promise<{ ok: boolean; message?: string }>;
+  /**
+   * #371: fromPushed: the person's Go to move a repo task from its branch as origin has it, when the
+   * computer it leaves can't push; ok:false with `behind` asks for that Go (what would stay behind).
+   */
+  moveTask?(taskId: string, to: { device: string; name: string; homeName?: string; signIn?: { site: string; uses: "chrome" | "ducter"; always?: boolean }; fromPushed?: boolean }, harness?: string, model?: string): Promise<{ ok: boolean; message?: string; behind?: MoveBehind; refused?: import("./index.ts").MoveRefused }>;
   drop(taskId: string): Promise<void>;
   // Optional: what a repo task's branch holds that its base doesn't, with its diff stat (D128:
   // On hand by project). Undefined when not a repo task or it can't tell.
@@ -1008,7 +1277,11 @@ export interface Runner {
   // with the task's folder), for the / list in its composer. Undefined when it can't say.
   // partial (#295): the read couldn't run yet (the place isn't provisioned, or the computer is
   // away): show what the registry fixes, but never keep it as the answer.
-  native?(taskId: string): Promise<{ harness: string; commands?: NativeEntry[]; skills?: NativeEntry[]; partial?: true } | undefined>;
+  native?(taskId: string): Promise<{ harness: string; commands?: NativeEntry[]; skills?: NativeEntry[]; partial?: true; live?: true } | undefined>;
+  // Optional (D782): the commands the task's live session announced itself when it started
+  // (Claude Code's system/init slash_commands), at once and without a process: names only (the
+  // catalog read gives the descriptions). Undefined with no session open or nothing announced.
+  announced?(taskId: string): { harness: string; commands?: NativeEntry[] } | undefined;
   // Optional (D534): an agent's own skills or commands in a folder on the home (the person's own,
   // for the partner's / list), through the runner's harness port.
   inventory?(harness: string, kind: "commands" | "skills", cwd: string): Promise<NativeEntry[] | undefined>;
@@ -1059,6 +1332,21 @@ export type PreflightResult =
   | { ok: false; error: string };
 
 /** D395: where a repository task works, resolved by code from the repository (core/src/repo-where.ts). */
+/**
+ * #371: a repo task's move that would leave work behind: the computer it leaves couldn't push its
+ * branch, and origin has it at `sha`. ahead: that computer holds commits origin hasn't (known);
+ * unknown: it can't be reached, so whether it does isn't known; uncommitted: changes no commit holds.
+ */
+export interface MoveBehind {
+  branch: string;
+  sha: string;
+  from: string;
+  why: string;
+  ahead?: true;
+  unknown?: true;
+  uncommitted?: true;
+}
+
 export interface PlacesPort {
   /**
    * Before a task exists: a repository place is checked (there, a git repository, that origin),
@@ -1081,9 +1369,15 @@ export interface PlacesPort {
   /** D120's early open: a place on this computer that is that repository now (read at once, no git). */
   quick(place: Place, remote?: string): boolean;
   /** Why a task couldn't start and the fixes, in the task's language (the runner asks before it marks it failed). */
-  cantStart(taskId: string, p: { why: import("./index.ts").CantStart["why"]; path: string; device: string }): Promise<import("./index.ts").CantStart & { line: string }>;
+  cantStart(taskId: string, p: { why: import("./index.ts").CantStart["why"]; path: string; device: string; /** #363: it had run and couldn't carry on (没能接着做). */ resume?: boolean }): Promise<import("./index.ts").CantStart & { line: string }>;
   /** 再试一次 / 在 X 上做 / 拉一份到这里 on a task that couldn't start: the place it starts in now. */
   replan(taskId: string, how: { action: "reopen" | "start_at" | "clone_here" | "clear_lock"; device?: string }, by?: "ducter" | "person"): Promise<{ ok: true; place: Place } | { ok: false; message: string }>;
+  /**
+   * #371: a repository task moving to another computer (the person's Go): its repository there, found
+   * by its origin (that computer's copy, or a clone planned there), never by the path it had on the
+   * computer it leaves (a Windows path means nothing on a Mac). undefined: its origin isn't known.
+   */
+  moveTarget?(taskId: string, device: string): Promise<{ ok: true; place: Place } | { ok: false; message: string } | undefined>;
   /** D476: the person's word on where this task's work runs (its own words, and the task it carries on). */
   boundOf?(taskId: string): import("./index.ts").TaskBound | undefined;
   /** D476: a computer's name, for words (its device id; "local" for the home). */

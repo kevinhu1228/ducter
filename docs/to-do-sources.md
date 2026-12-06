@@ -27,14 +27,15 @@ Open **Settings › To-do sources** (**设置 › 待办来源**). Under **You c
 
 Tap **Add** (for GitHub, **Connect**). Nothing starts because you added it.
 
-Right after you add one it says **Looking…** until it has read the list, then how many are open. For
-GitHub it also says how many pull requests are waiting for your review. If it
+Right after you add one it says **Looking…** until it has read the list, then how many are open:
+press the count to see them in Tasks. When pull requests on GitHub are waiting for your review, the
+page's first line says so, and Tasks shows them first. If it
 couldn't read it, it says **Couldn't read GitHub.** (or Obsidian) in your language, with
 **Try again**; GitHub's or Obsidian's own words are behind **Details**.
 
 ## Only part of it
 
-Each source can read just part of what's there. On the phone and in the browser, its **What I look
+Each source can read just part of what's there. On either client, its **What I look
 at** row says what it reads now (**Every repository**, **The whole vault**); press it to open the
 fields. Type in a field and press Return, or just move on:
 
@@ -200,7 +201,11 @@ them again, and nothing is written back to it. After you remove it, the same sen
 - **Say so** (GitHub's default): when something new comes, your partner waits for a quiet moment
   (not while you're writing or a card is open, and not at night) and then shows one card naming each
   new to-do, with **Take them** and **Not now**. **Not now** is the default: left alone, the card
-  fades and nothing is said about it.
+  fades and nothing is said about it. A new to-do shows in **Tasks** as soon as it's found; the card
+  in the conversation is only one at a time, a few hours apart and at most three a day, and anything
+  new in between joins the next one. What can't wait comes at the next quiet moment on its own card:
+  a pull request waiting for your review, an issue where someone mentioned you, an Obsidian to-do due
+  today or tomorrow.
 - **Stay quiet** (Obsidian's default): it waits until you ask.
 - **Take it on**: new ones start without asking, up to five a day. Your partner offers this once,
   after a couple you took from the same place have finished well.

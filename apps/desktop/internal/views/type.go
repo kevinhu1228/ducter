@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
+	"github.com/wey-gu/ducter/apps/desktop/internal/zhbreak"
 )
 
 // Chinese typography (D78) on MyGo's text, which sets one font size and one
@@ -271,22 +272,35 @@ func leadingFor(text string, latin float32) float32 {
 // anywhere between Chinese characters ("修 compaction 测 / 试"): a short
 // Chinese word (a run of up to four characters) is joined with word joiners
 // so it stays whole, Latin words already do, and a line then breaks at a
-// space, the autospace gap or punctuation. Longer Chinese runs keep their
-// breaks, so a long title still wraps.
+// space, the autospace gap or punctuation. A longer Chinese run breaks only
+// between its words (D827, zhbreak: never \u300c\u65f6 / \u6bb5\u300d), so a long title
+// still wraps.
 func keepWords(s string) string {
+	return joinRuns(s, 4)
+}
+
+// joinRuns joins every run of Chinese characters in s with word joiners: a run up to whole long
+// entirely, a longer one everywhere but between its words (zhbreak.Breaks, D827), which then
+// are the only places Core Text may break it.
+func joinRuns(s string, whole int) string {
 	rs := []rune(s)
+	var breaks map[int]bool
 	var b strings.Builder
+	b.Grow(len(s) + 32)
 	for i := 0; i < len(rs); {
 		j := i
 		for j < len(rs) && isHan(rs[j]) {
 			j++
 		}
 		if j > i {
+			if j-i > whole && breaks == nil {
+				breaks = zhbreak.Breaks(rs)
+			}
 			for k := i; k < j; k++ {
-				b.WriteRune(rs[k])
-				if j-i <= 4 && k < j-1 {
-					b.WriteRune('\u2060')
+				if k > i && (j-i <= whole || !breaks[k]) {
+					b.WriteRune(wordJoiner)
 				}
+				b.WriteRune(rs[k])
 			}
 			i = j
 			continue
@@ -319,9 +333,6 @@ func keepCounts(s string) string {
 	return b.String()
 }
 
-// clausePunct ends a Chinese clause: what keepClauses keeps a clause's last word against.
-const clausePunct = "，。；：？！、"
-
 // keepAllRun is the longest run of Chinese characters keepClauses joins whole (D564): what a
 // row's narrowest words column (rowWordsMin, 160) holds at a row's title size (MD, 15). A run
 // joined whole then always fits a line of its own, so Core Text never has to cut it at a place
@@ -332,37 +343,94 @@ const keepAllRun = 10
 // word-break: keep-all (MyGo's text keeps words whole only in Korean). A run of Chinese characters
 // up to keepAllRun long (a clause or a phrase: what lies between punctuation, a space, Latin or a
 // quote) is joined whole with word joiners, so a line breaks only there (「急的随时说」, 「后天到期，」);
-// a longer run keeps its last four before a clause's punctuation (or the end) together, as
-// keepTail's four (D493), and wraps anywhere else: never 「…才用得」 with 「上。」. A short Latin
-// token keeps its hyphens and slashes (keepTokens: GPT-6.2-Sol), and a Latin sentence its last
-// two words (never "running." alone). Joiners already in s are taken out first, so a
-// shared row may be handed a text its caller already kept.
+// a longer run breaks only between its words (D827, zhbreak.Breaks: the web's rule, never
+// 「时 / 段」) and keeps its last four before a clause's punctuation (or the end) together, as
+// keepTail's four (D493): never 「…才用得」 with 「上。」. A short Latin token keeps its hyphens and
+// slashes (keepTokens: GPT-6.2-Sol), and a Latin sentence its last two words (never "running."
+// alone). Joiners already in s are taken out first, so a shared row may be handed a text its
+// caller already kept.
 func keepClauses(s string) string {
 	rs := []rune(keepTokens(keepCounts(unjoin(s))))
-	var b strings.Builder
-	for i := 0; i < len(rs); {
-		j := i
-		for j < len(rs) && isHan(rs[j]) {
-			j++
-		}
-		if j > i {
-			end := j == len(rs) || strings.ContainsRune(clausePunct, rs[j])
-			for k := i; k < j; k++ {
-				b.WriteRune(rs[k])
-				if k < j-1 && (j-i <= keepAllRun || end && k >= j-4) {
-					b.WriteRune(wordJoiner)
-				}
-			}
-			i = j
-			continue
-		}
-		b.WriteRune(rs[i])
-		i++
-	}
+	out := keepQuotes(keepLatinHan(joinRuns(string(rs), keepAllRun)))
 	// D564: only a sentence (it ends in its stop) keeps its last two Latin words: a row's title
 	// has none, and joined it broke as "When I / notice something".
 	if n := len(rs); n > 1 && !isHan(rs[n-2]) && strings.ContainsRune(".!?", rs[n-1]) {
-		return keepTail(b.String())
+		return keepTail(out)
+	}
+	return out
+}
+
+// keepLatinHan (D855) keeps a Latin word with the Chinese that follows it (「Obsidian 里」,
+// 「ducter.ai 的」): the one space between them becomes a no-break space, so a line ends at its clause's
+// punctuation rather than on a bare name whose particle starts the next line. As the web's keepClauses.
+func keepLatinHan(s string) string {
+	rs := []rune(s)
+	changed := false
+	for i := 1; i+1 < len(rs); i++ {
+		if rs[i] != ' ' || !isHan(rs[i+1]) {
+			continue
+		}
+		p := rs[i-1]
+		if p < 0x80 && (unicode.IsLetter(p) || unicode.IsDigit(p) || strings.ContainsRune(".)]'\"%+", p)) || p == '’' {
+			rs[i] = '\u00a0'
+			changed = true
+		}
+	}
+	if !changed {
+		return s
+	}
+	return string(rs)
+}
+
+// keepQuotes (D857, D855's leftover) keeps a short quoted phrase whole, as the web's
+// keepClauses: inside 「…」 of at most ten characters every break is shut (word joiners between
+// its characters, a no-break space for a space), so a line breaks before the quote, never inside
+// it. An all-Chinese quote of ten was already one run; this holds one with a digit, a Latin word
+// or a space in it (「3 点提醒我」, 「打开 Ducter」). A longer quote wraps as its words do.
+func keepQuotes(s string) string {
+	if !strings.ContainsRune(s, '「') {
+		return s
+	}
+	rs := []rune(s)
+	var b strings.Builder
+	b.Grow(len(s) + 16)
+	for i := 0; i < len(rs); i++ {
+		if rs[i] != '「' {
+			b.WriteRune(rs[i])
+			continue
+		}
+		end, n := -1, 0
+		for j := i + 1; j < len(rs) && j-i < 40; j++ {
+			if rs[j] == '」' {
+				end = j
+				break
+			}
+			if rs[j] != wordJoiner {
+				n++
+			}
+		}
+		if end < 0 || n == 0 || n > 10 {
+			b.WriteRune(rs[i])
+			continue
+		}
+		b.WriteRune('「')
+		var prev rune
+		for k := i + 1; k < end; k++ {
+			r := rs[k]
+			if r == wordJoiner {
+				continue
+			}
+			if r == ' ' {
+				r = '\u00a0'
+			}
+			if k > i+1 && r != '\u00a0' && prev != '\u00a0' {
+				b.WriteRune(wordJoiner)
+			}
+			b.WriteRune(r)
+			prev = r
+		}
+		b.WriteRune('」')
+		i = end
 	}
 	return b.String()
 }

@@ -72,7 +72,7 @@ const (
 	OriginWaiter   Origin = "waiter"
 	OriginSchedule Origin = "schedule"
 	OriginPeer     Origin = "peer"   // another agent, via Nowledge Bridge
-	OriginImport   Origin = "import" // read from another app and copied in (research/246)
+	OriginImport   Origin = "import" // read from another app and copied in private research (2026-11-28)
 )
 
 type EvidenceRef struct {
@@ -122,6 +122,7 @@ const (
 	KindMemoryNoted      = "memory_noted"
 	KindMemoryRecalled   = "memory_recalled"
 	KindMemoryListed     = "memory_listed"
+	KindSettingSaid      = "setting_said"
 	KindBridgeMsg        = "bridge_msg"
 	KindBridgeRead       = "bridge_read"
 )
@@ -145,6 +146,9 @@ type UserMsg struct {
 	Passed *PassedFrom `json:"passed,omitempty"`
 	// Refs (D534): what the words refer to with @ or /, as the home resolved it.
 	Refs []HeldRef `json:"refs,omitempty"`
+	// Quotes (D737 #307): the parts of earlier messages the person quoted, each
+	// with its note, in the order made; never an answer.
+	Quotes []QuoteRef `json:"quotes,omitempty"`
 }
 
 // PassedFrom names the partner that passed the person's words on (D486).
@@ -180,8 +184,17 @@ type AIMsg struct {
 	Shelf bool `json:"shelf,omitempty"`
 	// DayAfter (D623): what was set up the day before, each a link under these words.
 	DayAfter *DayAfter `json:"dayAfter,omitempty"`
+	// Picks (D830): the places a task picked for the person's own visit, under these words.
+	Picks *PicksView `json:"picks,omitempty"`
 	// Settled (D633): the one quiet summary of outside things that just ended.
 	Settled *SettledNote `json:"settled,omitempty"`
+	// CanThink (D824, research/264 finding 5): the partner's line the
+	// first time the home can think; said once, ever.
+	CanThink bool `json:"canThink,omitempty"`
+	// InLang (D825, the hello in the viewer's language): words the
+	// home's code wrote, rendered in every language with a table; the app
+	// shows its interface's (ShownIn), else Text.
+	InLang map[string]SaidIn `json:"inLang,omitempty"`
 }
 
 // SettledNote is the counts behind one quiet summary (D633).
@@ -272,6 +285,9 @@ type Decision struct {
 	DefaultOption string     `json:"defaultOption"` // go | hold
 	DefaultAt     string     `json:"defaultAt,omitempty"`
 	Reversible    bool       `json:"reversible"`
+	// Retries (#388): the write card this one asks again, corrected, after
+	// its write failed on Go; this card says so, and that one folds away.
+	Retries string `json:"retries,omitempty"`
 	// Later and BackAt (D382) come on a task card's pendingDecision: put
 	// off until Later (晚点再问我 / Ask me later), or back since BackAt.
 	Later  string `json:"later,omitempty"`
@@ -323,6 +339,10 @@ type Decision struct {
 	// MemPlugin (D169): put Nowledge Mem into this agent on that computer
 	// (Go); 先不装 / Not now (Hold) is the default.
 	MemPlugin *MemPluginAsk `json:"memPlugin,omitempty"`
+	// PartnerDraft (D808, #374): a partner another partner had drawn:
+	// Go (加进来 / Add it) is the person's own tap; Hold (先不要 / Not now)
+	// keeps the draft with its task. No default.
+	PartnerDraft *PartnerDraftAsk `json:"partnerDraft,omitempty"`
 	// FindID (D165): a find's one next step; shown inside its note, never
 	// as a card of its own in the conversation.
 	FindID string `json:"findId,omitempty"`
@@ -362,17 +382,68 @@ type Decision struct {
 	// Loop (D427): the keeper's one word about a late or failing task in
 	// rounds; Move (D429): Go runs it on that awake computer instead.
 	Loop *LoopAsk `json:"loop,omitempty"`
+	// Handover (D809): the person's own conversation is still open
+	// where it runs; Go (等你在那边退出就接上) waits for it to close there.
+	Handover *HandoverAsk `json:"handover,omitempty"`
+	// Setting (D815): a setting asked for by talk that lets something
+	// in (Agent messaging on); Go, the person's own tap, applies it.
+	Setting *SettingAsk `json:"setting,omitempty"`
 	// Look (D437): what another AI still found in what this Go sends.
 	Look *DecisionLook `json:"look,omitempty"`
+	// Untrusted (D780): a task that started from untrusted content asks to
+	// push or open its PR: the card says why; Go is the person's own tap.
+	Untrusted *DecisionUntrusted `json:"untrusted,omitempty"`
 	// Direct (D587): asked by a done made in a turn the person opened in the task; nobody relays
 	// it, so its own wording shows at once.
 	Direct bool `json:"direct,omitempty"`
+	// HandFrom (D837): a teammate in a chat-app thread asked to hand work to one of
+	// the person's Autos. With no rule nothing is handed: this card asks the person
+	// (Take it / Not now, and Always take from {name} keeps the rule); answered by code.
+	HandFrom *HandFromAsk `json:"handFrom,omitempty"`
+	// Standing (D850): the standing desk's own card: a colleague's ask past the
+	// owner's rules ("ask"), or 以后这类都照这样办 / Do this from now on ("offer"),
+	// whose Go label is said whole.
+	Standing *DecisionStanding `json:"standing,omitempty"`
+}
+
+// DecisionStanding (D850): which Auto and which held ask a standing-desk card is for.
+type DecisionStanding struct {
+	Kind    string `json:"kind"`
+	Auto    string `json:"auto"`
+	Ask     string `json:"ask"`
+	Version string `json:"version,omitempty"`
+	// Who and About (an ask): the colleague as the glossary names them, and the ids asked about.
+	Who   string `json:"who,omitempty"`
+	About string `json:"about,omitempty"`
+}
+
+// HandFromAsk (D837): who asked, and what they asked to hand: the chat app and the
+// teammate, and the Auto (its title) and the work (their words).
+type HandFromAsk struct {
+	Chat      string `json:"chat"` // "slack", "feishu", "dingtalk", "wecom"
+	Who       string `json:"who"`  // the teammate's id in the chat app
+	Name      string `json:"name"` // the teammate's name in the chat app
+	Thread    string `json:"thread,omitempty"`
+	MessageID string `json:"messageId,omitempty"`
+	KeepID    string `json:"keepId"`
+	Helper    string `json:"helper"`
+	Auto      string `json:"auto"` // the Auto's title
+	Text      string `json:"text"` // the work, in the teammate's words
 }
 
 // LoopAsk is the task a loop card is about, and the computer its Go moves it to.
 type LoopAsk struct {
 	TaskID string `json:"taskId"`
 	Move   string `json:"move,omitempty"`
+}
+
+// HandoverAsk is the conversation a hand-over card waits for (D809).
+type HandoverAsk struct {
+	Agent     string `json:"agent"`
+	SessionID string `json:"sessionId"`
+	Device    string `json:"device"`
+	Folder    string `json:"folder"`
+	Ask       string `json:"ask,omitempty"`
 }
 
 // TrustAsk names the agent a standing-go offer is about.
@@ -560,7 +631,7 @@ type TaskState struct {
 	Reason    string    `json:"reason,omitempty"`
 	// Cant (D395): why it couldn't start where it was to work.
 	Cant *CantStart `json:"cant,omitempty"`
-	// WaitsFor (D645, research/245 §3.7, B4): the question the person owes it.
+	// WaitsFor (D645, private research, 2026-11-27 §3.7, B4): the question the person owes it.
 	WaitsFor string `json:"waitsFor,omitempty"`
 }
 
@@ -762,7 +833,7 @@ type Routine struct {
 	By      string `json:"by,omitempty"`
 	Place   *Place `json:"place,omitempty"`
 	Project string `json:"project,omitempty"`
-	// D654 (research/245 §3.2): the project identity stamped when it was made.
+	// D654 (private research, 2026-11-27 §3.2): the project identity stamped when it was made.
 	ProjectKey  string `json:"projectKey,omitempty"`
 	ProjectName string `json:"projectName,omitempty"`
 	// D245: kept from running by an account error; it tries again by itself.
@@ -857,6 +928,30 @@ type NotedReplaced struct {
 	Title string `json:"title"`
 }
 
+// SettingSaid (D815, 说一声就改) is the quiet line under the partner's reply
+// after a setting said in the chat: Did is "set" (changed, with Undo),
+// "undone" (that Undo; Of is the line's seq), "device" (each device's own:
+// the line changes this one to To) or "where" (not by talk: the line opens
+// it in Settings). ID is Find a setting's id.
+type SettingSaid struct {
+	ID      string `json:"id"`
+	Did     string `json:"did"`
+	ReplyTo int64  `json:"replyTo,omitempty"`
+	To      string `json:"to,omitempty"`
+	Of      int64  `json:"of,omitempty"`
+}
+
+// SettingAsk names the setting a floor card changes (D815).
+type SettingAsk struct {
+	ID string `json:"id"`
+}
+
+// SettingUndo is 撤销 / Undo on a fresh setting line (D815), by its seq.
+type SettingUndo struct {
+	T   string `json:"t"` // "setting_undo"
+	Seq int64  `json:"seq"`
+}
+
 // MemoryUndo is 撤销 / Undo on a fresh Noted line (D329), by its seq.
 type MemoryUndo struct {
 	T   string `json:"t"` // "memory_undo"
@@ -878,6 +973,16 @@ type MemoryRecalled struct {
 	ReplyTo  int64  `json:"replyTo,omitempty"`
 	// Thread (D433): a past conversation with another AI tool (From), not a memory.
 	Thread bool `json:"thread,omitempty"`
+	// Lines (D799): a thread's lines the answer leaned on, as Mem returned them to that
+	// turn's search (at most two, secrets out), so the card shows which part it was.
+	Lines []RecallThreadLine `json:"lines,omitempty"`
+}
+
+// RecallThreadLine is one line of a past conversation (D799): Who is "user" (the
+// person) or "assistant" (the tool the conversation was with).
+type RecallThreadLine struct {
+	Who  string `json:"who"`
+	Text string `json:"text"`
 }
 
 // MemoryListed is the one quiet line under an answer to "what do you remember about me?"
@@ -952,6 +1057,13 @@ type FreshLook struct {
 }
 
 // DecisionLook (D437) is what another AI still found in what a Go sends.
+// DecisionUntrusted (D780): where the task's content came from (web,
+// account, forwarded, shared, chat, agent) and the step Ducter takes on Go.
+type DecisionUntrusted struct {
+	From []string `json:"from"`
+	Step string   `json:"step,omitempty"`
+}
+
 type DecisionLook struct {
 	By   string   `json:"by"`
 	Left []string `json:"left"`
@@ -1094,6 +1206,8 @@ func (e LogEvent) Typed() (any, error) {
 		v = &MemoryRecalled{}
 	case KindMemoryListed:
 		v = &MemoryListed{}
+	case KindSettingSaid:
+		v = &SettingSaid{}
 	case KindWaiter:
 		v = &Waiter{}
 	case KindBridgeMsg:
@@ -1204,23 +1318,27 @@ type TaskCard struct {
 	Persona string `json:"persona"`
 	Title   string `json:"title"`
 	Project string `json:"project"`
-	// D654 (research/245 §3.2): the project's identity and name, derived once in core. The
+	// D654 (private research, 2026-11-27 §3.2): the project's identity and name, derived once in core. The
 	// Mac reads these; it never derives a project from a folder name again.
-	ProjectKey        string    `json:"projectKey,omitempty"`
-	ProjectName       string    `json:"projectName,omitempty"`
-	ProjectGroup      string    `json:"projectGroup,omitempty"` // computer | none
-	WorkKind          string    `json:"workKind,omitempty"`
-	Place             Place     `json:"place"`
-	Harness           string    `json:"harness"`
-	Model             string    `json:"model,omitempty"`
-	Effort            string    `json:"effort,omitempty"` // D202: picked by the user, else the model's own
-	BodyReason        string    `json:"bodyReason,omitempty"`
-	Body              *TaskBody `json:"body,omitempty"` // who does it now and why (D89)
-	Attention         Attention `json:"attention"`
-	Residency         Residency `json:"residency"`
-	Reason            string    `json:"reason,omitempty"`
-	LastReport        *Report   `json:"lastReport,omitempty"`
-	PendingDecisionID string    `json:"pendingDecisionId,omitempty"`
+	ProjectKey   string    `json:"projectKey,omitempty"`
+	ProjectName  string    `json:"projectName,omitempty"`
+	ProjectGroup string    `json:"projectGroup,omitempty"` // computer | none
+	WorkKind     string    `json:"workKind,omitempty"`
+	Place        Place     `json:"place"`
+	Harness      string    `json:"harness"`
+	HarnessName  string    `json:"harnessName,omitempty"` // issue #343: an ACP agent plugin's own name
+	Model        string    `json:"model,omitempty"`
+	Effort       string    `json:"effort,omitempty"` // D202: picked by the user, else the model's own
+	BodyReason   string    `json:"bodyReason,omitempty"`
+	Body         *TaskBody `json:"body,omitempty"` // who does it now and why (D89)
+	// Acp (issue #343): an ACP plugin agent's observed capabilities as negotiated, for the
+	// task card's degraded line. Nil on every other agent.
+	Acp               *AcpCapabilities `json:"acp,omitempty"`
+	Attention         Attention        `json:"attention"`
+	Residency         Residency        `json:"residency"`
+	Reason            string           `json:"reason,omitempty"`
+	LastReport        *Report          `json:"lastReport,omitempty"`
+	PendingDecisionID string           `json:"pendingDecisionId,omitempty"`
 	// PendingDecision is the open decision, for On hand.
 	PendingDecision *PendingDecision `json:"pendingDecision,omitempty"`
 	OpenedAt        string           `json:"openedAt"`
@@ -1257,10 +1375,10 @@ type TaskCard struct {
 	// TurnAt (D498, D210): while it works, when this turn began, so a card
 	// says how long this turn has run, never since the task was opened.
 	TurnAt string `json:"turnAt,omitempty"`
-	// WaitsFor (D645, research/245 §3.7, B4): the question it waits on
+	// WaitsFor (D645, private research, 2026-11-27 §3.7, B4): the question it waits on
 	// when the person owes it an answer.
 	WaitsFor string `json:"waitsFor,omitempty"`
-	// GitHubBlind (D645, research/245 §3.7, B1): no computer could read
+	// GitHubBlind (D645, private research, 2026-11-27 §3.7, B1): no computer could read
 	// GitHub for it (no gh, signed out), since when, and where it should read.
 	GitHubBlind *GitHubBlind `json:"githubBlind,omitempty"`
 	// Rounds (D498, D427): a task in rounds Ducter keeps; On hand stands it
@@ -1279,7 +1397,7 @@ type TaskCard struct {
 	// Background (D521): the work its agent runs beside its turn, every one
 	// still running and the newest finished, folded from its Log by core.
 	Background *TaskBackground `json:"background,omitempty"`
-	// Truth (D661, research/245 §3.3): the one state core derived
+	// Truth (D661, private research, 2026-11-27 §3.3): the one state core derived
 	// for it, from facts. Every surface reads it, never a state of its own.
 	Truth *TaskTruth `json:"truth,omitempty"`
 	// Gist (D661 §3.3 rule 4): the person-language line of its latest
@@ -1294,7 +1412,7 @@ type TaskCard struct {
 }
 
 // TruthState is the six words of the board's one state (D661,
-// research/245 §3.3): working, needs_you, waiting, stopped, done, failed.
+// (private research, 2026-11-27 §3.3): working, needs_you, waiting, stopped, done, failed.
 // Ended is not a board word: a task the person put down or one a successor
 // replaced has ended, and core leaves it out of all six lists (issue #293).
 type TruthState string
@@ -1371,7 +1489,7 @@ type TruthItem struct {
 	DoneToday    bool        `json:"doneToday,omitempty"`
 }
 
-// OnHandTruth is the board's one computed state (D661, research/245 §3.3).
+// OnHandTruth is the board's one computed state (D661, private research, 2026-11-27 §3.3).
 type OnHandTruth struct {
 	NeedsYou []TruthItem `json:"needsYou"`
 	Working  []TruthItem `json:"working"`
@@ -1383,7 +1501,7 @@ type OnHandTruth struct {
 	At       string      `json:"at"`
 }
 
-// GitHubBlind (D645, research/245 §3.7, B1) is a task whose GitHub
+// GitHubBlind (D645, private research, 2026-11-27 §3.7, B1) is a task whose GitHub
 // reads no computer could run: since when, and the computer that can't and
 // the home it could be read on.
 type GitHubBlind struct {
@@ -1421,6 +1539,8 @@ type CantStart struct {
 	Harness  string `json:"harness,omitempty"`
 	PickHere bool   `json:"pickHere,omitempty"`
 	More     string `json:"more,omitempty"`
+	// #363: it had run and couldn't carry on (没能接着做); 再试一次 resumes it.
+	Resume bool `json:"resume,omitempty"`
 }
 
 // CantElsewhere is another computer that has the task's repository.
@@ -1504,7 +1624,7 @@ type OnHand struct {
 	Missed []Waiter `json:"missed,omitempty"`
 	// Projects (D186) the user added by hand, shown before any task.
 	Projects []ProjectView `json:"projects,omitempty"`
-	// ProjectList (D654, research/245 §3.2): every project lens with the person's names,
+	// ProjectList (D654, private research, 2026-11-27 §3.2): every project lens with the person's names,
 	// merges, hidden, pinned and order.
 	ProjectList []ProjectLens `json:"projectList,omitempty"`
 	// Calls (D193): live, waiting for Go, or ended today; newest first.
@@ -1524,10 +1644,10 @@ type OnHand struct {
 	// Helpers (D507, D494) are the person's helpers that are on, each with
 	// the work it keeps: the home's one model of a helper's state.
 	Helpers []HelperWork `json:"helpers,omitempty"`
-	// Keeps (D511): 看守中 / Looking after, each Keep on or paused its own
+	// Keeps (D511): Auto, each Keep on or paused its own
 	// sheet. Present: it takes the place of Helpers and the cards' Rounds.
 	Keeps []KeepSheet `json:"keeps,omitempty"`
-	// Truth (D661, research/245 §3.3): the one computed state every
+	// Truth (D661, private research, 2026-11-27 §3.3): the one computed state every
 	// surface reads.
 	Truth *OnHandTruth `json:"truth,omitempty"`
 	// Views (D662): the person's saved views, kept on the home.
@@ -1707,6 +1827,8 @@ type Send struct {
 	Refs []Ref `json:"refs,omitempty"`
 	// Points (D704 #294): the pins pointed at in the app's own window (点选), in one turn.
 	Points []AppPoint `json:"points,omitempty"`
+	// Quotes (D737 #307): 引用 / Quote, parts of earlier messages with their notes.
+	Quotes []QuoteWant `json:"quotes,omitempty"`
 }
 
 // ChannelStatus (D277) is how the Mac app's iMessage bridge stands: on |
@@ -1761,6 +1883,9 @@ type TaskSend struct {
 	Mode string `json:"mode,omitempty"`
 	// Refs (D534): what the words refer to with @.
 	Refs []Ref `json:"refs,omitempty"`
+	// Points (D706 #294): the pins pointed at in the task's pages (on the Mac,
+	// the workbench's Browser page), in one turn.
+	Points []AppPoint `json:"points,omitempty"`
 }
 
 type TaskAction struct {
@@ -2096,6 +2221,11 @@ type ConnectionView struct {
 	SignIn bool `json:"signIn,omitempty"`
 	// Phone (D193): a calling connection: the phone card, not the mailbox.
 	Phone *PhoneView `json:"phone,omitempty"`
+	// ReadOnly (D828, #422): the server said it only reads; its
+	// tools without a write hint run without a card.
+	ReadOnly bool `json:"readOnly,omitempty"`
+	// Cost (D828, #422): a service that bills per item read ("x").
+	Cost string `json:"cost,omitempty"`
 }
 
 // OoApp is one service connected in oo and its accounts' own labels.
@@ -2141,9 +2271,17 @@ type PartnerInfo struct {
 	// Last is the last thing said in its conversation, for the list of
 	// partners (D513); nil with one partner or nothing said yet.
 	Last *PartnerLast `json:"last,omitempty"`
+	// Unread: its conversation has words of its own (a reply, a report, a
+	// question) the person hasn't read yet, past that conversation's own
+	// read_receipt and their own last words there (#407, D810). The
+	// list's quiet dot; never a count (D517).
+	Unread bool `json:"unread,omitempty"`
 	// Brain is what it thinks with when the person gave it its own
 	// (D536); nil: the same as the default partner's (Settings.Brain).
 	Brain *Brain `json:"brain,omitempty"`
+	// TaskAgent is the agent its tasks go to when the person gave it its own
+	// (D770, #361); "": the same as New tasks start.
+	TaskAgent string `json:"taskAgent,omitempty"`
 }
 
 // PartnerLast is one line of a partner's conversation for the list (D513).
@@ -2167,8 +2305,70 @@ var PartnerFigures = []string{"pebble", "bun", "sprout", "cloud", "cube", "bean"
 // FigureLook is each figure's suggested clay (FIGURE_LOOK on the web).
 var FigureLook = map[string]string{"pebble": "sand", "bun": "butter", "sprout": "apricot", "cloud": "sky", "cube": "plum", "bean": "sage"}
 
+// PartnersMax is how many partners a home has at most (PARTNERS_MAX, D787).
+const PartnersMax = 8
+
+// PartnerDraftAsk is a partner another partner had drawn, on its one card
+// (D808, #374, D800 (6)): its figure as the home checked it (served
+// under a draft- slug while it is a draft, never among the person's own
+// figures), its name, what it looks after and how it talks.
+type PartnerDraftAsk struct {
+	TaskID string `json:"taskId"`
+	Name   string `json:"name"`
+	// Target is set when this redraws a partner the person already has
+	// (D860): only its figure changes. Nil: a new partner.
+	Target *PartnerDraftTarget `json:"target,omitempty"`
+	About  string              `json:"about,omitempty"`
+	Style  string              `json:"style,omitempty"`
+	Look   string              `json:"look,omitempty"`
+	Figure CustomFigureInfo    `json:"figure"`
+}
+
+// PartnerDraftTarget is the partner a redraw dresses (D860).
+type PartnerDraftTarget struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// CustomFigureInfo is a figure folder the home checked (#374, D790, D791;
+// CustomFigureInfo in packages/protocol/src/partners.ts): its frames are
+// at app/art/custom-fig/<slug>/<pose>.<format> (idle, then each of
+// Poses, and idle_closed when HasClosed).
+type CustomFigureInfo struct {
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	// Air is its one line of character, when figure.json has one.
+	Air string `json:"air,omitempty"`
+	// Optical is a WebP pack's size beside the pebble (a PNG's is measured).
+	Optical float64 `json:"optical,omitempty"`
+	// Tint "none": the figure keeps its own colours (no look tints it).
+	Tint      string   `json:"tint,omitempty"`
+	Poses     []string `json:"poses"`
+	HasClosed bool     `json:"hasClosed,omitempty"`
+	Format    string   `json:"format"`
+	// Fit is each PNG frame's measured stand (the web's; the Mac measures
+	// the same frames by the same rule).
+	Fit map[string]FigureFit `json:"fit,omitempty"`
+}
+
+// FigureFit is how one measured frame stands (FigureFit on the web).
+type FigureFit struct {
+	S float64 `json:"s"`
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
 // DefaultPartner is the partner every home starts with.
 const DefaultPartner = "default"
+
+// PartnerNewDot says whether a partner's row (or its face in the bar)
+// carries the quiet "new" dot (#407, D810): its conversation has words
+// of its own not read yet, and it isn't the conversation in view (inView ""
+// when none is). A mark, never a count: it enters no needs-you number, Dock
+// badge or total (D517). The web's partnerNewDot is the same rule.
+func PartnerNewDot(p PartnerInfo, inView string) bool {
+	return p.Unread && p.ID != inView
+}
 
 // PartnersAsk asks for the partners frame (D309).
 type PartnersAsk struct {
@@ -2196,8 +2396,11 @@ type PartnerSet struct {
 	About  *string `json:"about,omitempty"`
 	// Brain is D536's own 想事情用: a Brain, or SameBrain (JSON null) for
 	// the default partner's again; nil leaves it.
-	Brain    any    `json:"brain,omitempty"`
-	ClientID string `json:"clientId,omitempty"`
+	Brain any `json:"brain,omitempty"`
+	// TaskAgent is D770's 任务交给: an agent id, or SameBrain (JSON
+	// null) for New tasks start again; nil leaves it.
+	TaskAgent any    `json:"taskAgent,omitempty"`
+	ClientID  string `json:"clientId,omitempty"`
 }
 
 // SameBrain marshals as null: a partner thinks with the default partner's
@@ -2292,9 +2495,17 @@ type Settings struct {
 	// LimitHandoff (D297): hand a task to another agent right away when a
 	// usage limit runs out (chosen on the task's limit card).
 	LimitHandoff bool `json:"limitHandoff,omitempty"`
+	// Autos (D846): what Autos may do beyond D61, each off by default.
+	Autos *Autos `json:"autos,omitempty"`
 	// MemFiles (D566): 做好的文件也存进 Nowledge Mem, a finished task's
 	// reports and documents kept in Mem by themselves (off by default).
 	MemFiles bool `json:"memFiles,omitempty"`
+	// MemTalk (D822): 让你别的 AI 也能找到我们聊过的, each closed part's
+	// summary kept in the person's Mem (off by default).
+	MemTalk bool `json:"memTalk,omitempty"`
+	// MemTalkOffer (D822): the 想起了 line (its seq) memTalk's one offer
+	// waits under; 0 when none waits.
+	MemTalkOffer int64 `json:"memTalkOffer,omitempty"`
 	// Met are the first-time lines already met on any device (D451); nil
 	// from a home too old to keep them (then none is ever shown).
 	Met []string `json:"met"`
@@ -2304,6 +2515,31 @@ type Settings struct {
 	// NewTasks (D510) is 新任务默认 / New tasks start: where ("local" or a
 	// worker's id) and which agent every new task starts with; nil: Ducter picks.
 	NewTasks *NewTasks `json:"newTasks,omitempty"`
+	// Languages (issue #340) is 我用的语言 / Languages I write in: chosen
+	// by the person, else inferred; nil from a home before it.
+	Languages *YourLanguages `json:"languages,omitempty"`
+}
+
+// YourLanguages are the person's languages (issue #340): Tags chosen
+// ("chosen") or inferred from the interface and what they wrote
+// ("inferred"); Heard is the part their messages said.
+type YourLanguages struct {
+	Tags  []string `json:"tags"`
+	By    string   `json:"by"`
+	Heard []string `json:"heard,omitempty"`
+}
+
+// Narrowing is the set detection chooses within: the chosen ones, or the
+// inferred ones once the person's messages said one; nil otherwise
+// (packages/protocol/src/lang.ts yourLanguagesFor).
+func (y *YourLanguages) Narrowing() []string {
+	if y == nil || len(y.Tags) == 0 {
+		return nil
+	}
+	if y.By == "chosen" || len(y.Heard) > 0 {
+		return y.Tags
+	}
+	return nil
 }
 
 // NewTasks is the person's default for new tasks (D510); an empty field is
@@ -2331,7 +2567,10 @@ type SettingsPatch struct {
 	ProactiveBudget *int64 `json:"proactiveBudget,omitempty"`
 	Peers           *Peers `json:"peers,omitempty"`
 	LimitHandoff    *bool  `json:"limitHandoff,omitempty"`
-	MemFiles        *bool  `json:"memFiles,omitempty"` // D566
+	Autos           *Autos `json:"autos,omitempty"`          // D846: only the keys set change
+	MemFiles        *bool  `json:"memFiles,omitempty"`       // D566
+	MemTalk         *bool  `json:"memTalk,omitempty"`        // D822
+	MemTalkDecline  bool   `json:"memTalkDecline,omitempty"` // D822: 不用了 on the one offer
 	// Met adds first-time lines met here (D451); never removes.
 	Met []string `json:"met,omitempty"`
 	// ChromeSites (D505 rev.) keeps only these sites (移除 / Remove); never adds.
@@ -2340,6 +2579,9 @@ type SettingsPatch struct {
 	// NewTasks replaces New tasks start whole (D510); a pointer to an empty
 	// value clears it.
 	NewTasks *NewTasks `json:"newTasks,omitempty"`
+	// Languages sets 我用的语言 / Languages I write in (issue #340); a
+	// pointer to an empty list goes back to inferring them.
+	Languages *[]string `json:"languages,omitempty"`
 }
 
 // Peers is the partner's link with the person's own agents (D332, one
@@ -2352,9 +2594,19 @@ type Peers struct {
 	Muted   []string `json:"muted"`
 	// D334: teammates' agents let through (D470: 不再听它的 moves one to Muted; nil = unchanged).
 	Allowed []string `json:"allowed"`
+	// D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you
+	// (off by default; nil = off when read, unchanged when sent).
+	KnowledgeAsks *bool `json:"knowledgeAsks,omitempty"`
 }
 
 // MarshalJSON writes Quiet only when it is set or cleared.
+// Autos (D846): standingYes (D850: 准则以内的同事请求，直接替你办 /
+// Handle colleagues' requests your rules cover) and examples, each absent until on.
+type Autos struct {
+	StandingYes *bool `json:"standingYes,omitempty"`
+	Examples    *bool `json:"examples,omitempty"`
+}
+
 func (p SettingsPatch) MarshalJSON() ([]byte, error) {
 	type plain SettingsPatch
 	b, err := json.Marshal(plain(p))
@@ -2416,6 +2668,8 @@ type MemView struct {
 	// one the Settings default didn't keep.
 	Files       map[string]MemFileSaved `json:"files,omitempty"`
 	FileTrouble *MemFileTrouble         `json:"fileTrouble,omitempty"`
+	// FilesPlace (D803) is where files kept in Mem go from now on.
+	FilesPlace *MemFilesPlace `json:"filesPlace,omitempty"`
 }
 
 // MemCheck is what Nowledge Mem would like the person to settle (D465): Asks
@@ -2610,6 +2864,12 @@ func decodeMemFound(data []byte, f ServerFrame) (ServerFrame, error) {
 	return f, nil
 }
 
+// MemLinkPage is where a Nowledge Mem sign-in link is got (BridgeView.GetLink).
+type MemLinkPage struct {
+	At  string `json:"at"`
+	URL string `json:"url,omitempty"`
+}
+
 // BridgeView is Settings › 伙伴's row for the persona's own connection with
 // the user's other AI agents (D205). State: update_mem (Home's Mem needs
 // updating), ready, no_space, connecting, connected, disconnecting, refused
@@ -2624,9 +2884,26 @@ type BridgeView struct {
 	State    string       `json:"state"`
 	Identity string       `json:"identity"`
 	Space    *BridgeSpace `json:"space,omitempty"`
+	// D755 (D705 (4)): how the place was resolved, in Mem's own order: "mem_target"
+	// (the write target), "mem_default" (a write_default mark), "recommended", or "picked"
+	// (the person's remembered pick). Absent on pick_space and after the connect.
+	PlaceWhy string `json:"placeWhy,omitempty"`
+	// D757 (research/258 item 3): Reads are the places this home reads the
+	// partner's mailbox in: the connection's own place first, then each
+	// per-Space reader. A per-place reader is not a home. Wide says Mem's one
+	// identity inbox reads every Space (D400), so Reads names only the
+	// connection's own place. LastArrival is when the last message arrived
+	// (ms, from the Log's newest incoming bridge_msg).
+	Reads       []BridgePlaceRead `json:"reads,omitempty"`
+	Wide        bool              `json:"wide,omitempty"`
+	LastArrival int64             `json:"lastArrival,omitempty"`
+	// D334: Unread are the Spaces Mem refused the home a reader for: one quiet
+	// problem row with 再试一次 where a recheck helps (D757).
+	Unread []BridgeUnread `json:"unread,omitempty"`
 	// D705 (issue 284): on "pick_space", the "Only me" places Mem lists
 	// with no mark: the person picks one in Settings (the home remembers it;
-	// the connect still runs only on their tap). Absent otherwise.
+	// the connect still runs only on their tap). On a resolved place with
+	// several of them, the same places, for the setup's done step's 换个地方.
 	Candidates []BridgeSpace `json:"candidates,omitempty"`
 	Home       string        `json:"home,omitempty"`
 	Reason     string        `json:"reason,omitempty"`
@@ -2643,9 +2920,15 @@ type BridgeView struct {
 	CanOpen bool   `json:"canOpen,omitempty"`
 	Need    string `json:"need,omitempty"`
 	// D432: Cmd: on need pipx, the one command that puts it in on the home.
-	Cmd     string `json:"cmd,omitempty"`
-	SignIn  string `json:"signIn,omitempty"`
-	Version string `json:"version,omitempty"`
+	Cmd    string `json:"cmd,omitempty"`
+	SignIn string `json:"signIn,omitempty"`
+	// D816 (research/258 item 4): GetLink is, while the home's Mem
+	// isn't signed in, the page where the person gets a sign-in link: At
+	// "cloud" (Mem Cloud's Connectors page) or "server" (their own server's
+	// page) with its URL, or "app" (the Nowledge Mem app on the home, which
+	// the home opens).
+	GetLink *MemLinkPage `json:"getLink,omitempty"`
+	Version string       `json:"version,omitempty"`
 	// D295: Where Mem keeps the memories: cloud, local (the Mem app or a
 	// Vault on the home), or server (the person's own Mem server).
 	Where string `json:"where,omitempty"`
@@ -2678,6 +2961,11 @@ type BridgeView struct {
 	// reports ("cloud" or "local", never guessed from the URL): on a
 	// self-hosted Local server it says the Local Bridge is in use.
 	Backend string `json:"backend,omitempty"`
+	// D801: Revoke, on a connected Local Bridge, is what 断开 reaches
+	// in Mem's own word: "server" (the server ends this computer's
+	// connection, nmem 0.10.127) or "device" (only this computer's Context,
+	// 0.10.126); empty until a connection list was read, and on Cloud.
+	Revoke string `json:"revoke,omitempty"`
 	// D730 (issue 284): Coverage, on Local: "selected_space_only" —
 	// a Context reads one exact Space, so no line claims another Space's
 	// mail was read by this one.
@@ -2692,6 +2980,22 @@ type BridgeMailbox struct {
 	Harness string `json:"harness"`
 	Open    bool   `json:"open"`
 	At      int64  `json:"at,omitempty"`
+}
+
+// BridgePlaceRead is one place this home reads the partner's mailbox in (D757).
+type BridgePlaceRead struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Kind  string `json:"kind,omitempty"`
+}
+
+// BridgeUnread is a Space Mem refused the home a reader for (D334): its label,
+// Mem's code when it gives one, and the HTTP status (D338: a 404 is asked again
+// once a day, and 再试一次 rechecks now).
+type BridgeUnread struct {
+	Label  string `json:"label"`
+	Code   string `json:"code,omitempty"`
+	Status int    `json:"status,omitempty"`
 }
 
 // BridgeStuck is Mem's word that a mailbox needs sorting out on its side (D369).
@@ -2891,8 +3195,29 @@ type Allowance struct {
 	SharedBy int     `json:"sharedBy,omitempty"`
 }
 
+// AcpCapabilities is what a local ACP agent (a plugin, kind "agent", issue #343) was observed
+// to negotiate: the wire version, the advertised transports, and the degraded keys the task
+// card's line is built from. Never assumed from the version name.
+type AcpCapabilities struct {
+	Version         int      `json:"version"`
+	Spec            string   `json:"spec,omitempty"`
+	Streaming       bool     `json:"streaming"`
+	Tools           bool     `json:"tools"`
+	Resume          bool     `json:"resume"`
+	Permission      bool     `json:"permission"`
+	PermissionModes []string `json:"permissionModes,omitempty"`
+	Mcp             []string `json:"mcp,omitempty"`
+	Images          bool     `json:"images"`
+	Steer           bool     `json:"steer"`
+	Degraded        []string `json:"degraded,omitempty"`
+}
+
 type DeviceHarness struct {
-	Harness   string     `json:"harness"`
+	Harness string `json:"harness"`
+	// Name (issue #343): an ACP agent plugin's own name, never its id.
+	Name string `json:"name,omitempty"`
+	// Acp (issue #343): this row is a local ACP agent plugin, not a built-in harness.
+	Acp       bool       `json:"acp,omitempty"`
 	Installed bool       `json:"installed"`
 	LoggedIn  bool       `json:"loggedIn"`
 	Allowance *Allowance `json:"allowance,omitempty"`
@@ -2901,6 +3226,9 @@ type DeviceHarness struct {
 	Models       []HarnessModel `json:"models,omitempty"`
 	CanBePartner bool           `json:"canBePartner"`
 	Billing      string         `json:"billing,omitempty"`
+	// NoWebTasks (D777, issue #365): it never takes a task that reads
+	// web pages (D416), said beside its Use it for tasks switch.
+	NoWebTasks bool `json:"noWebTasks,omitempty"`
 	// D156: the installed version, how it was installed (npm, brew,
 	// installer, app, ducter, unknown), the newest on that channel, whether
 	// it can be updated from here, where it stands against the versions
@@ -2922,6 +3250,12 @@ type DeviceHarness struct {
 	Login       *AgentLoginState `json:"login,omitempty"`
 	// D416: why it can't run although something of it is there.
 	Trouble *AgentTrouble `json:"trouble,omitempty"`
+	// Slot (D820, where.md §21): another account of this agent on
+	// this computer, the n-th (2, 3…), in a folder Ducter keeps; 0: the
+	// person's own sign-in. Who: the signed-in email or name, as the agent
+	// says it (the home's own rows only).
+	Slot int    `json:"slot,omitempty"`
+	Who  string `json:"who,omitempty"`
 }
 
 // AgentTrouble is an agent partly there (D416): too_old (Need: the version
@@ -2942,12 +3276,22 @@ type AgentTrouble struct {
 
 // AgentSetupState is an agent being put on a device (D363): queued |
 // installing | failed, with why it failed (network | space | unsupported |
-// failed) and the installer's last line.
+// failed | no_answer) and the installer's last line. no_answer (issue #368):
+// installed, but its own --version gives nothing back there; Node says its
+// Node is below what it needs, else Detail is its own first line.
 type AgentSetupState struct {
-	Phase  string `json:"phase"`
-	Pct    int    `json:"pct,omitempty"`
-	Reason string `json:"reason,omitempty"`
-	Detail string `json:"detail,omitempty"`
+	Phase  string          `json:"phase"`
+	Pct    int             `json:"pct,omitempty"`
+	Reason string          `json:"reason,omitempty"`
+	Detail string          `json:"detail,omitempty"`
+	Node   *AgentSetupNode `json:"node,omitempty"`
+}
+
+// AgentSetupNode is the Node an agent's entry runs under (Have) and the
+// lowest its package accepts (Need), when Have is below Need.
+type AgentSetupNode struct {
+	Have string `json:"have"`
+	Need string `json:"need"`
 }
 
 // AgentLoginState is an agent's own sign-in running on that device (D363):
@@ -2982,6 +3326,9 @@ type AgentSetupReq struct {
 	Harnesses []string `json:"harnesses,omitempty"`
 	Harness   string   `json:"harness,omitempty"`
 	Code      string   `json:"code,omitempty"`
+	// Slot (D820, where.md §21): one of the agent's other accounts
+	// there (2, 3…), or "new" with login to sign another one in.
+	Slot any `json:"slot,omitempty"`
 }
 
 // MemPluginView is one agent's Nowledge Mem line (D169), from Mem's own
@@ -3086,6 +3433,10 @@ const (
 )
 
 type DeviceView struct {
+	// Exit (D840, issue #433): 出口 / Exit on this computer, read from that
+	// computer's own setting (never another's): direct, or a proxy for every
+	// site or only the listed ones. Absent from an older Ducter.
+	Exit      *ExitView       `json:"exit,omitempty"`
 	ID        string          `json:"id"` // "local" for the machine Ducter runs on
 	Name      string          `json:"name"`
 	Kind      string          `json:"kind"` // laptop | mini | server | phone
@@ -3094,6 +3445,9 @@ type DeviceView struct {
 	LastSeen  string          `json:"lastSeen,omitempty"`
 	Version   string          `json:"version,omitempty"`
 	Harnesses []DeviceHarness `json:"harnesses"`
+	// Accounts (D820, where.md §21): the agents' other accounts here,
+	// each a row of its own, kept beside Harnesses (one row per agent).
+	Accounts  []DeviceHarness `json:"accounts,omitempty"`
 	Abilities []DeviceAbility `json:"abilities"`
 	// Update is where its Ducter stands against the latest release (D148).
 	Update   *DeviceUpdate `json:"update,omitempty"`
@@ -3499,7 +3853,7 @@ type ClientFrame struct {
 	Stop       bool           `json:"stop,omitempty"`    // update_all
 	Dismiss    bool           `json:"dismiss,omitempty"` // update_all
 	Version    string         `json:"version,omitempty"` // notes_seen
-	// D654 (research/245 §3.2): the project row's ⋯.
+	// D654 (private research, 2026-11-27 §3.2): the project row's ⋯.
 	Change *ProjectChange `json:"change,omitempty"`
 }
 
@@ -3549,6 +3903,9 @@ type ServerFrame struct {
 	// action_result: the action was a no-op because the task had already ended
 	// (`put_down`; issue #293).
 	Already string `json:"already,omitempty"`
+	// action_result of a switch (D812): a move to another computer
+	// refused, by its reason code; the Switch sheet says it in its own words.
+	MoveRefused *MoveRefused `json:"moveRefused,omitempty"`
 	// action_result of an undo (D142): the folder changed after the task
 	// finished; these would be lost.
 	Confirm *UndoConfirm `json:"confirm,omitempty"`
@@ -3601,6 +3958,9 @@ type ServerFrame struct {
 	// the one this socket shows; a refused add or set says why in WbError.
 	Partners []PartnerInfo `json:"partners,omitempty"`
 	Shown    string        `json:"shown,omitempty"`
+	// Figures are the figure folders the home has checked (#374), on the
+	// partners frame: a partner whose Figure is one of their slugs wears it.
+	Figures []CustomFigureInfo `json:"figures,omitempty"`
 	// settings: the partner's settings, its memory, and how a forget went.
 	Settings *Settings `json:"settings,omitempty"`
 	Mem      *MemView  `json:"mem,omitempty"`
@@ -3633,7 +3993,9 @@ type ServerFrame struct {
 	Defaults []KindDefault `json:"defaults,omitempty"`
 	// StandingList (D413): 不用问我的 / Without asking (rules frame).
 	StandingList []StandingView `json:"standing,omitempty"`
-	Candidates   []Candidate    `json:"candidates,omitempty"`
+	// Nevers (D774, #353): connection writes set to Never (rules frame).
+	Nevers     []ConnNever `json:"nevers,omitempty"`
+	Candidates []Candidate `json:"candidates,omitempty"`
 	// connections: the user's connections and what oo is set up with;
 	// connection_result: OK, ID, Reason, and Readable (D158): what the
 	// added connection can read now; non-nil and empty means connected, but
@@ -3742,6 +4104,12 @@ type ServerFrame struct {
 	Licenses []PhoneLicense `json:"licenses,omitempty"`
 	Ready    bool           `json:"ready,omitempty"`
 	Sites    []SiteView     `json:"sites,omitempty"`
+	// D840 (issue #433): browser_exit: 出口 / Exit as it stands on that
+	// computer (Device says which; "" = the home), or why a change was
+	// refused (Problem, a code the client words from the glossary). OK=true
+	// after a save that went through; a mere read carries neither.
+	Exit    *ExitView `json:"exit,omitempty"`
+	Problem string    `json:"problem,omitempty"`
 	// D154: live (open) says which browser it is.
 	Browser *BrowserAbout `json:"browser,omitempty"`
 	// D190: live (open) and live_turn: whose turn (agent | you) and whether
@@ -3761,9 +4129,14 @@ type ServerFrame struct {
 	SavedDetails []DetailView `json:"details,omitempty"`
 	Uses         []SavedUse   `json:"uses,omitempty"`
 	KeptIn       string       `json:"keptIn,omitempty"`
+	// Settings pass 9: the name a refusal's words carry (Code is the check
+	// that failed; a key's variable name here).
+	Arg string `json:"arg,omitempty"`
 	// D233: 密钥 / Keys, and 让任务向我要密钥 (nil = on).
 	SavedKeys []KeyView `json:"keys,omitempty"`
 	AskKeys   *bool     `json:"askKeys,omitempty"`
+	// D840: 出口的密码 / Exit passwords (absent from a home before it).
+	SavedProxies []ProxyView `json:"proxies,omitempty"`
 	// D539: kept_keys answers for Device (OK, Why, the names in SavedKeys);
 	// Removed names the one just removed.
 	Removed string `json:"removed,omitempty"`
@@ -3795,6 +4168,8 @@ type ServerFrame struct {
 	PastSteps *PastStepsFrame `json:"-"`
 	// D383: made_result (made.go), decoded on its own.
 	Made *MadeFrame `json:"-"`
+	// D838: conv_find_result (convfind.go), decoded on its own.
+	ConvFind *ConvFindFrame `json:"-"`
 	// Mentions and Slash (D534): mention_list's and slash_list's own shapes.
 	Mentions *MentionList `json:"-"`
 	Slash    *SlashList   `json:"-"`
@@ -3812,6 +4187,8 @@ type ServerFrame struct {
 	MemAnswered *MemAnswered `json:"-"`
 	// MemDone is mem_done (D652): whether Nowledge Mem took a memory's 改 / 忘掉.
 	MemDone *MemDone `json:"-"`
+	// LivePoint is live_point (#294 Phase 3), decoded on its own.
+	LivePoint *LivePoint `json:"-"`
 	// MemFile (D566) is a mem_file_save answer: kept, or why not.
 	MemFile *MemFileAnswer `json:"-"`
 	// Sources (D341): sources, source_items_result and source_result, decoded on their own.
@@ -3820,8 +4197,18 @@ type ServerFrame struct {
 	Imports *ImportsFrame `json:"-"`
 	// Themes (D673): themes and theme_answer, decoded on their own.
 	Themes *ThemesFrame `json:"-"`
+	// D830: Settings › Plugins › Sites (source_plugins, source_plugin_answer).
+	SourcePlugins *SourcePluginsFrame `json:"-"`
+	// Agents (issue #343): a person's own local ACP agents, decoded on its own.
+	Agents *AcpAgentsFrame `json:"-"`
+	// D769: Plugins › Add an ACP agent: what the home found, and an add's answer.
+	AgentsFound *AcpAgentsFoundFrame `json:"-"`
+	AgentAdded  *AcpAgentAddedFrame  `json:"-"`
 	// D480: mailbox_look's answer (with Device and Harness).
 	Look *MailboxLook `json:"look,omitempty"`
+	// Library (D847): Settings › Accounts' three source tiles, decoded on its
+	// own (its "folders" is an object, not the folder_browse list).
+	Library *LibraryFrame `json:"-"`
 }
 
 // Words are the same words in both languages: the client shows its own.
@@ -3984,6 +4371,45 @@ type LiveAckReq struct {
 	Seq int64  `json:"seq"`
 }
 
+// LivePointReq (#294 Phase 3): 点选 / Point in a watch of a task's tab: what
+// is at X/Y (fractions of the frame). The home reads it in an isolated world;
+// nothing goes into the page. Answered with live_point, to this socket only.
+type LivePointReq struct {
+	T   string  `json:"t"` // "live_point"
+	ID  string  `json:"id"`
+	X   float64 `json:"x"`
+	Y   float64 `json:"y"`
+	Pin string  `json:"pin"`
+}
+
+// LivePoint is the home's answer to a LivePointReq: the pin (cleaned, its
+// page the tab's address with keys hidden) and where it is on the frame
+// (fractions), or no Point when nothing there can be pointed at.
+type LivePoint struct {
+	ID      string    `json:"id"`
+	Pin     string    `json:"pin"`
+	Point   *AppPoint `json:"point,omitempty"`
+	Box     *LiveBox  `json:"box,omitempty"`
+	Message string    `json:"message,omitempty"`
+}
+
+// LiveBox is a rectangle on the live view's frame, in fractions of it.
+type LiveBox struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+}
+
+func decodeLivePoint(data []byte, f ServerFrame) (ServerFrame, error) {
+	var m LivePoint
+	if err := json.Unmarshal(data, &m); err != nil {
+		return f, err
+	}
+	f.LivePoint = &m
+	return f, nil
+}
+
 type LiveCloseReq struct {
 	T    string `json:"t"` // "live_close"
 	ID   string `json:"id"`
@@ -3995,6 +4421,77 @@ type LiveCloseReq struct {
 type BrowserSitesReq struct {
 	T    string `json:"t"` // browser_sites | browser_site_signout | browser_sites_clear
 	Site string `json:"site,omitempty"`
+}
+
+// ---------- 出口 / Exit (D840, issue #433) ----------
+
+// ExitScheme is the proxy schemes Chrome takes: http, https or socks5
+// (socks5 can't carry a password). The mirror of packages/protocol/src/browser-exit.ts.
+type ExitScheme string
+
+const (
+	ExitModeDirect = "direct"
+	ExitModeProxy  = "proxy"
+	ExitScopeAll   = "all"
+	ExitScopeList  = "listed"
+)
+
+// ExitProxyView is one computer's proxy as a client sees it: the address
+// as saved without a password, its host and port, the user name that rides
+// in the address, what scope it covers, and whether a password for it is
+// kept in 密码和银行卡 / Passwords & cards. A password is never here.
+type ExitProxyView struct {
+	Scheme       string   `json:"scheme"` // http | https | socks5
+	Address      string   `json:"address"`
+	Host         string   `json:"host"`
+	Port         int      `json:"port"`
+	Username     string   `json:"username,omitempty"`
+	Scope        string   `json:"scope"` // all | listed
+	Sites        []string `json:"sites"`
+	PasswordKept bool     `json:"passwordKept"`
+}
+
+// ExitView is the Exit setting as a client sees it on a computer's card:
+// no password, only whether one is kept. Running: the browser on that
+// computer is running now, so a change applies the next time it opens.
+type ExitView struct {
+	Mode    string         `json:"mode"` // direct | proxy
+	Proxy   *ExitProxyView `json:"proxy,omitempty"`
+	Running bool           `json:"running,omitempty"`
+}
+
+// ExitInput is what a client sends to set the Exit on one computer.
+// Address may hold a user name, never a password.
+type ExitInput struct {
+	Mode    string   `json:"mode"` // direct | proxy
+	Address string   `json:"address,omitempty"`
+	Scope   string   `json:"scope,omitempty"` // all | listed
+	Sites   []string `json:"sites,omitempty"`
+}
+
+// ExitProblem is why an Exit can't be what was asked, in words the client
+// picks from the glossary; never the raw reason.
+type ExitProblem string
+
+const (
+	ExitBadAddress     ExitProblem = "bad_address"
+	ExitPasswordInAddr ExitProblem = "password_in_address"
+	ExitSocks5Password ExitProblem = "socks5_password"
+	ExitNoSites        ExitProblem = "no_sites"
+	ExitTooManySites   ExitProblem = "too_many_sites"
+	ExitWorkerOffline  ExitProblem = "worker_offline"
+	ExitWorkerOld      ExitProblem = "worker_old"
+	ExitNotBrowse      ExitProblem = "not_browse"
+)
+
+// BrowserExitReq asks for, or sets, 出口 / Exit on one computer (D840):
+// that computer's own setting, never another computer's. Without Exit: the
+// setting as it stands there. Answered to the same socket with a
+// browser_exit frame.
+type BrowserExitReq struct {
+	T      string     `json:"t"` // browser_exit
+	Device string     `json:"device,omitempty"`
+	Exit   *ExitInput `json:"exit,omitempty"`
 }
 
 // PartnerActivity is the step of a partner turn the user waits on (D104):
@@ -4050,9 +4547,15 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 	case "mem_answered":
 		// D465: its "answer" is a word where the shared struct's is the workbench's.
 		return decodeMemAnswered(data, ServerFrame{T: head.T})
+	case "live_point":
+		// #294 Phase 3: its "point" is a pin, its "box" a rectangle on the frame.
+		return decodeLivePoint(data, ServerFrame{T: head.T})
 	case "mem_done":
 		// D652: a memory's 改 / 忘掉 was answered after Mem did (or didn't).
 		return decodeMemDone(data, ServerFrame{T: head.T})
+	case "library":
+		// D847: its "folders" is a group, not a folder_browse list (ServerFrame.Folders).
+		return decodeLibrary(data, ServerFrame{T: head.T})
 	}
 	var f ServerFrame
 	if err := json.Unmarshal(data, &f); err != nil {
@@ -4078,7 +4581,7 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		"folder_change_result",
 		// D627: the move answers; only the CLI asks, the app decodes them so none is dropped.
 		"move_freeze_result", "move_status_result", "move_unfreeze_result",
-		"first_screen", "folder_changes", "close_result", "live", "live_frame", "live_turn", "live_doing", "phone_terms", "phone_install_result", "phone_erase_result", "phone_view", "phone_frame", "phone_doing", "browser_sites", "browser_check", "connection_reads", "proactive_day", "media_keys", "saved", "kept_keys", "phone_did",
+		"first_screen", "folder_changes", "close_result", "live", "live_frame", "live_turn", "live_doing", "phone_terms", "phone_install_result", "phone_erase_result", "phone_view", "phone_frame", "phone_doing", "browser_sites", "browser_exit", "browser_check", "connection_reads", "proactive_day", "media_keys", "saved", "kept_keys", "phone_did",
 		"connection_signin", "phone_voice_result", "own_phone_result", "wb", "file_open", "channels", "channel_result",
 		"handset_dial_result", "ways", "pong", "key_add_result", "partners", "task_index", "pins", "keep_result", "partner_peek":
 	case "past_result", "past_marked", "outside_adopted", "outside_hidden":
@@ -4089,6 +4592,8 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		return decodeOngoing(data, f)
 	case "made_result":
 		return decodeMade(data, f)
+	case "conv_find_result":
+		return decodeConvFind(data, f)
 	case "usage_days_result":
 		return decodeUsage(data, f)
 	case "did_result":
@@ -4105,8 +4610,16 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		return decodeSources(data, f)
 	case "imports", "import_answer":
 		return decodeImports(data, f)
+	case "source_plugins", "source_plugin_answer":
+		return decodeSourcePlugins(data, f)
 	case "themes", "theme_answer":
 		return decodeThemes(data, f)
+	case "agents":
+		return decodeAgents(data, f)
+	case "agents_found":
+		return decodeAgentsFound(data, f)
+	case "agent_added":
+		return decodeAgentAdded(data, f)
 	default:
 		return f, fmt.Errorf("unknown server frame %q", f.T)
 	}
@@ -4309,7 +4822,7 @@ type ProjectView struct {
 	Key    string `json:"key,omitempty"` // D654: the project identity
 }
 
-// ProjectLens (D654, research/245 §3.2) is one row of the project column: its identity, the
+// ProjectLens (D654, private research, 2026-11-27 §3.2) is one row of the project column: its identity, the
 // name the person sees, where it lives, and how they set it.
 type ProjectLens struct {
 	Key     string   `json:"key"`
@@ -4324,7 +4837,7 @@ type ProjectLens struct {
 	Aliases []string `json:"aliases,omitempty"`
 }
 
-// ProjectChange (D654, research/245 §3.2) is one change from the project row's ⋯.
+// ProjectChange (D654, private research, 2026-11-27 §3.2) is one change from the project row's ⋯.
 type ProjectChange struct {
 	Act    string   `json:"act"`
 	Key    string   `json:"key,omitempty"`
@@ -4380,6 +4893,20 @@ type KeepAsk struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	Ask   string `json:"ask"` // stall | paused
+	// Round is the round a stall ask is about (#379): what it did in one
+	// line, its report and evidence behind Details, and its task.
+	Round *KeepAskRound `json:"round,omitempty"`
+}
+
+// KeepAskRound is the round a Keep's stall ask is about, as it stood when
+// the ask was made (#379). Done: the round said it is done.
+type KeepAskRound struct {
+	Line     string        `json:"line,omitempty"`
+	Report   string        `json:"report,omitempty"`
+	Evidence []EvidenceRef `json:"evidence,omitempty"`
+	TaskID   string        `json:"taskId,omitempty"`
+	At       string        `json:"at,omitempty"`
+	Done     bool          `json:"done,omitempty"`
 }
 
 // BudgetAsk marks a routine paused for the month's budget (D650): the cap the

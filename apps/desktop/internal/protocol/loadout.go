@@ -8,6 +8,16 @@ package protocol
 // answers; tasks can't use it (fixed in v1).
 const PartnerReserve = 0.1
 
+// MoveRefused (D812, D807) is a task's move to another computer that
+// didn't happen: Why is a stable code (no_repo, other_origin, no_origin,
+// diverged, unreachable, older, not_here, other) said as move.no.<why>; To is
+// the computer it was going to and From the one it stays on (display names).
+type MoveRefused struct {
+	Why  string `json:"why"`
+	To   string `json:"to"`
+	From string `json:"from"`
+}
+
 // KindBodySelected: who does a task and why, on open and on every switch.
 const KindBodySelected = "body_selected"
 
@@ -131,6 +141,7 @@ type TaskBody struct {
 type BodySelected struct {
 	TaskID  string  `json:"taskId"`
 	Harness string  `json:"harness"`
+	Name    string  `json:"name,omitempty"` // issue #343: an ACP agent plugin's own name
 	Model   string  `json:"model,omitempty"`
 	Effort  string  `json:"effort,omitempty"` // D202
 	Why     BodyWhy `json:"why"`
@@ -146,7 +157,9 @@ type CandidateReason struct {
 // Candidate is one AI agent (and model) that could do a task, best first.
 // Blocked: not_installed | signed_out | off | reserve | no_model | offline.
 type Candidate struct {
-	Harness  string          `json:"harness"`
+	Harness string `json:"harness"`
+	// Name (issue #343): an ACP agent plugin's own name, never its id.
+	Name     string          `json:"name,omitempty"`
 	Model    string          `json:"model,omitempty"`
 	Current  bool            `json:"current,omitempty"`
 	Reason   CandidateReason `json:"reason"`
@@ -192,6 +205,63 @@ type StandingView struct {
 	UsedAt    string   `json:"usedAt,omitempty"`
 	// By (D601): "tap" when kept by 以后这类直接做 / Always do this (Text is then that label).
 	By string `json:"by,omitempty"`
+	// Conn (D774, #353): a connection_write go: which connection,
+	// action and account, and its Undo when one exists.
+	Conn *ConnGo `json:"conn,omitempty"`
+}
+
+// ConnGo (D774, #353) is where a connection write's go holds: one
+// connection and one action, optionally one account; Inverse is the
+// action that takes it back (named by the service or by the person).
+type ConnGo struct {
+	ConnectionID string       `json:"connectionId"`
+	Connection   string       `json:"connection"`
+	Action       string       `json:"action"`
+	Account      string       `json:"account,omitempty"`
+	Inverse      *ConnInverse `json:"inverse,omitempty"`
+	// Title: the action as its service names it; Kind: Done for you's word
+	// for it (write, mail, message, post, item) when there is no title.
+	Title string `json:"title,omitempty"`
+	Kind  string `json:"kind,omitempty"`
+}
+
+// ConnInverse is a connection write's Undo: the action, and who named it
+// ("service" or "you").
+type ConnInverse struct {
+	Action string `json:"action"`
+	By     string `json:"by"`
+}
+
+// ConnNever (D774, #353) is one connection write set to Never (an
+// exact policy.deny entry on that connection).
+type ConnNever struct {
+	ConnectionID string `json:"connectionId"`
+	Connection   string `json:"connection"`
+	Action       string `json:"action"`
+	Title        string `json:"title,omitempty"`
+	Kind         string `json:"kind,omitempty"`
+}
+
+// ConnectionNever takes back a Never (On false): it asks again.
+type ConnectionNever struct {
+	T            string `json:"t"` // "connection_never"
+	ConnectionID string `json:"connectionId"`
+	Action       string `json:"action"`
+	On           bool   `json:"on"`
+}
+
+// WriteUndo (D774, #353) is Undo on a connection write done without
+// asking: its inverse runs once.
+type WriteUndo struct {
+	T      string `json:"t"` // "write_undo"
+	CallID string `json:"callId"`
+}
+
+// StandingWithdraw (D850 addendum) is 撤回同意 / Withdraw agreement on an
+// Auto's decided act: the owner's own tap; a second one does nothing.
+type StandingWithdraw struct {
+	T   string `json:"t"` // "standing_withdraw"
+	Seq int64  `json:"seq"`
 }
 
 // StandingRevoke is 收回 / Take back (D413).

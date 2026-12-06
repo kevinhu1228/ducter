@@ -38,6 +38,7 @@ one's conversation.
 | Tasks, routines, Keeps, groups, waits | listed together in On hand (every partner's, D546) | owned by the partner that opened them (D31: `card.persona`; a Keep's, a group's, a routine's and a wait's `persona`, D546) |
 | Devices, projects, places | yes (D31) | |
 | Accounts (connections), keys, subscriptions | yes: they are the person's | which accounts a partner may use: later (below) |
+| 不用问我的 / Without asking (kept goes, D413, D774) | yes: one list, the person's; any partner keeps one from the person's own words to it, and a kept go covers a write whichever partner stages it (D792, #384) | answering a task's ask under a kept go (D499) and the goes listed for a task: its own tasks only |
 | Settings | notifications, quiet hours, look and sound, devices; **默认用什么想事情 / What partners think with by default** (D536) | its name, look, what it looks after (D486); what it thinks with when the person gives it its own (D536); later its own talk and memory switches |
 | Chat apps (Telegram, Slack, WeChat, Feishu / Lark, iMessage) | one thread per chat app, the default's contact (D516) | who the person's words are for (a reply, its name first, the one the thread is with — kept until they change it — or a switch by asking); with several, every partner's words lead with its name |
 | Notifications | one stream, one quiet hours | each says whose it is |
@@ -122,6 +123,13 @@ A family that needs privacy from each other needs separate homes.
   On hand lists under 待你处理: its questions, and its tasks that ask, stopped, didn't work out or have
   a PR ready to merge (until opened on that device). The rows add up to the Dock badge and On
   hand's head; each item is under 待你处理 with its fix.
+- **Something new, never counted (D810, #407).** A partner whose conversation has words of its
+  own (a reply, a report, a question) newer than that conversation's own read, and than the
+  person's own last words there, carries a quiet dot in the soft ink: at the trailing edge of its name line on a wide row (the name cut before it),
+  on its face where the row has no line (slim, thin), and under its face in the bar's stack. Typing,
+  states and receipts never count; opening the conversation clears it; the conversation in view
+  never has one (a phone's list has none in view). It is never a number and never in the Dock badge
+  or any total. Core says it per partner (`unread` in the partners frame).
 - **Thin or hidden (D545).** Beside the conversation (not on a phone), the bar's first control
   narrows the list to its faces and their numbers, hides it, and brings it back; each device
   remembers it. Hidden, the other partners' faces stay in the bar with what waits in them, and a
@@ -137,7 +145,7 @@ A family that needs privacy from each other needs separate homes.
 - **The bar speaks for the shown partner only**: its figure leads (on a phone, the others tuck
   behind it as the way to them), its name and counts line; no other partner's face stands beside
   its name.
-- **Keys and words.** ⌥⌘1–⌥⌘4 show the first to fourth partner in Settings' order (the default
+- **Keys and words.** ⌥⌘1–⌥⌘8 show the first to eighth partner in Settings' order (the default
   first), on the Mac and the web; 键盘 / Keyboard lists them (**第 1 到第 4 个伙伴 / The first to
   fourth partner**). ⌘K 找什么都行 / Find anything lists each other partner as a place to go,
   **换到{name} / Switch to {name}**, found by its name.
@@ -156,6 +164,14 @@ A family that needs privacy from each other needs separate homes.
   what is newer, and frames of the conversation left still on the way are dropped until its welcome.
   What is the person's (On hand, tasks, devices, settings) is never swapped. A partner never shown
   on a home before D541 waits for its welcome, with nothing of another's painted.
+- Nothing crosses over (D797, #382). A message names its partner when Send is tapped (`send`
+  carries `persona`), so a picture still going up when the person switches lands with the partner
+  it was sent to, and the home keeps each partner's messages apart by `clientId`. A composer's
+  picked pictures and @ picks stay with its partner, as its draft does. A welcome answers its hello
+  by order: each client counts the hellos it said on the socket, and a welcome that leaves one owed
+  (a resume's hello, quick taps over a slow link) is an earlier answer, dropped with what follows
+  it; the last one ends the switch even when it names the default (the partner asked for was
+  removed). The last screen kept on the device is not written while a switch waits.
 
 ## Meeting a partner (D497)
 
@@ -327,7 +343,7 @@ can do or what its states mean.
 - **Not taken** (research/230): the star (reads as a rating, and its big eyes turn every state into
   alarm), the drop (a tear or a flame, and the pebble's eyes), any animal (a species and a pet).
   Chat apps' icons (Slack's face, D531) stay the pebble in the partner's colour (todo).
-- At most four partners on a home (the default and three).
+- At most eight partners on a home (the default and seven; D787, issue #373: the cap of four came from the faces in the bar, D497, which D513 replaced with a list).
 
 ## Partners know each other, and hand over (D486)
 
@@ -371,7 +387,7 @@ On every home (`DUCTER_PARTNERS=off` turns it off; `startCore({ partners })` in 
   task, Keep or conversation carries that partner.
 - Web (wide and phone) and Mac: D497's recoloured figure; D513's list of partners (a column at the
   conversation's left, slim from 1000 to 1359; on a phone the level above the conversation with ‹),
-  each row's last line from the partners frame (`PartnerInfo.last`); ⌥⌘1–⌥⌘4 and Find anything, the
+  each row's last line from the partners frame (`PartnerInfo.last`); ⌥⌘1–⌥⌘8 and Find anything, the
   bar's line by whose, the first meeting, Settings › 伙伴's 伙伴们 (list, look, add, change, remove;
   D513: each row three lines, so a phone never squeezes the words).
   The Mac's menu bar lists the other partners with something waiting; its notice names whose.
@@ -458,6 +474,115 @@ partner the Mac shows, with its name when it isn't the default. Why one thread a
 partner: WeChat and iMessage have one identity, and a bot per partner on Telegram is an upgrade for
 the few (owed).
 
+## Custom partners and clay figures (`D790`, #374)
+
+A person or their agent can go beyond a name, what it looks after and the six built-in figures
+without forking Ducter or loosening its safety and visual bar (words: product-model's row "a partner
+made from a file").
+
+- **Layer 1 (author-locked):** L0 safety rules (Go before send/pay/call, honesty, D24/D312
+  per-partner memory isolation), the clay material and 6-pose grammar, the pebble's height rule
+  (optical `0.85..1.12`), the six looks (D497), and the fall-back to the built-in pebble stay
+  Ducter's.
+- **Layer 2 (bounded, the person's):**
+  - **The partner file (`partner.json`; internally a blueprint with a `profile`):** optional
+    **how it talks** (`style`, <= 200 chars), **how it works** (`instructions`, <= 1,200 chars) and
+    up to 4 bilingual `{ zh, en }` lines under 可以这样开头 / You could start with (`starters`,
+    before the everyday ones). Style and instructions enter `otherIdentity` below L0 and isolation,
+    labelled as the person's own words, every line quoted, capped by `IDENTITY_MAX`. Its colour is
+    one of the six looks; there is no free tint. **The first partner takes no profile** (its
+    character is its Mem identity and Settings): a file with its name may set look, figure and
+    `about` only.
+  - **Custom clay figure packs (`<dataDir>/figures/<slug>/`):** `figure.json` plus `idle.png` or
+    `idle.webp`: square, still, `64..2048 px`, <= 512 KB a frame, a real cutout, every pose the same
+    size, no symlinks. A PNG is decoded and measured on the home (no transparency, uncut corners, an
+    empty frame or a figure under half its frame refused); its bounding box stands it on its feet
+    at the pebble's height. A WebP is checked to its header and keeps `figure.json`'s `optical`.
+    `tint: "none"` keeps the figure's own colours, and then Settings shows no colour row for it.
+    Where a pack has no frame for a state, its idle stands in wearing the state's drawn mark (resting:
+    faded); a broken pack falls back to the pebble with one plain reason, its slug kept. Results are
+    cached per change of the pack's files.
+  - **On the Mac (D800):** the same figure from the same files. The partners frame lists the
+    home's checked folders; the Mac fetches each changed one's frames from the home's address
+    (`app/art/custom-fig/…`, as it fetches pictures), keeps them for the session and registers the
+    slug as a figure, so every place that draws a partner's face draws it at its usual size. A PNG
+    is cut to its outline and stood at the pebble's height by the home's rule, measured from the same
+    pixels; a WebP is drawn whole at its `optical`. A missing pose is its idle wearing the state's
+    mark (`standMark`) or, resting, faded; with no `idle_closed` it doesn't blink. Until the frames
+    come, or when they can't be had, the pebble stands in.
+  - **How it looks (D800 (7), Mac and web):** in a partner's open row the folders the person
+    added come first, each a chip like the six, named by its folder and drawn from its idle; the one
+    it wears is chosen, and every usable folder stays there, so a figure picked away can be picked
+    back. Seven or eight chips stand in two rows of four. The add form's meeting stays the six.
+  - **CLI (`ducter partner`):** `kit [--json]` prints the partner kit with this home's real figures
+    folder; `figures`, `figures check|add`; `check`, idempotent `import`, `create`. Every line in zh
+    and en. An import while the home runs reaches every open app within a second. A fresh single-partner
+    home sees nothing new.
+
+## A partner makes a partner (D800 (6), built: D808)
+
+*Who:* the consumer who wants a character without learning a folder layout; the builder who would
+rather say it than write JSON. *Felt:* 惊喜 that the partner can make another one, and 放心 that
+nothing lands in their home until they say so. *How it starts:* they say it, in any partner's
+conversation: 「给我做一个管研究的伙伴，样子是一只泥塑猫头鹰」 / "Make me a research partner, a
+clay owl".
+
+1. The partner calls `partner do=design` with the person's words for how it looks (`looks`), what
+   it looks after and a name only if they gave one, and says one line (it's being drawn; nothing is
+   added yet). Code opens the ONE task, never the partner's own `task_open`: `needs.draw` (an agent
+   that makes pictures, Codex or Antigravity, on whichever computer has one), the partner's own
+   conversation, and a brief written by code (`draftBrief`): the kit (what `ducter partner kit`
+   says, inline, so a computer without the CLI still has it), the folder it works in (`partner/` in
+   its own working folder: `partner.json` and `figure/`), "never write Ducter's figures folder or
+   partners.json, never import", leave `figure` out of the file, and the check it loops on. At the
+   cap (`PARTNERS_MAX`) or with a taken name it doesn't start, and the partner says why.
+2. The check is `partner_draft_check` {folder}, a task tool only these tasks are given: the home
+   reads the folder where the task works (the runner's `fileOpen`, D356's rules, a worker's files
+   over its link), copies it into `<dataDir>/partner-drafts/<task>/` and runs the kit's own checks
+   (`validateCustomFigureDir`, `validatePartnerBlueprint`, the same as `ducter partner figures check`
+   and `ducter partner check`) plus a free name, and says what to fix. The CLI's own checks stay
+   for a person or an agent working by hand.
+3. Its done report: the home reads and checks the folder once more. A draft that checks out becomes
+   the draft's next version and one card in the partner's conversation (`decision.partnerDraft`, a
+   partner-level ask with no task of its own, so the task's end never closes it): the figure in its
+   states (served at `app/art/custom-fig/draft-<hash>/` while it is a draft, a slug that changes with
+   each version; never among **你加的样子 / Your figures**), its name, **管：{about}** and **它怎么说话：
+   {style} / How it talks: {style}**, asking **{name} 做好了，要加进来吗？ / {name} is ready. Add it?**
+   with **加进来 / Add it** and **先不要 / Not now**. No default, no Reply or Ask me later on it: a
+   change is said in the task. A draft that doesn't check out goes back to the task with what to fix
+   (at most three times), never to the person. A newer draft closes the card before it (**画了新的一
+   版，在下面。/ There's a newer drawing below.**).
+4. The stage: the six states in a partner's order (resting, at work, needs you, waiting, done,
+   asleep), drawn by the same figure path as a folder's (web `Avatar`, Mac `FaceAs` and
+   `standMark`): a pose it has no frame for stands as it will, its idle wearing that state's mark,
+   or faded when asleep. Six in a row on a paper tray; three by two where the card is narrow (a
+   phone), never one alone on a row.
+5. **Add it** is the person's own Go (never by the partner, never by a default; the answer wakes no
+   partner turn). Core installs the figure (`CustomFigures.install`, the CLI's `figures add`, a slug
+   from the figure's name, the same slug again for this draft) and imports the file with that figure
+   (`importBlueprint`, the CLI's `import`); both idempotent. The device that tapped walks the new
+   partner into its own conversation (D565), which greets the person by its name. At the cap the
+   card says **你已经有 8 个伙伴了，一个家最多这么多。在设置 › 伙伴里移走一个，就能把它加进来。/ You
+   already have 8 partners, the most a home can have. Remove one in Settings › Partners to add this
+   one.** and offers only Not now (the clients read the live list); a refused Go (the cap reached
+   meanwhile, a name taken) puts the card up again, never a silent no.
+6. **Not now** keeps the draft with the task (**先不加。草稿留在画它的任务里，随时可以再加。/ Not now. The
+   draft stays with the task that drew it, ready whenever you are.**); the person changes it by
+   talking in the task, and its next done asks again.
+7. Why a Go though nothing is sent or paid: it writes the person's own home and adds a voice to their
+   conversations. The partner never adds a partner on its own, and a changed draft asks again.
+
+8. **A partner the person already has wears a new look (D860).** The same task redraws one: the
+   partner calls `partner do=design` with `to` (its name) and the person's words for the look. No
+   cap and no free name apply; the brief says it is a redraw of that partner, that `partner.json`
+   keeps exactly its name and leaves its words and profile out. The card stands the partner as it
+   stands (its name, **管：{about}**, **它怎么说话：{style}**) and asks **{name} 的新样子画好了，要换上
+   吗？ / {name}'s new look is ready. Wear it?** with **换上 / Wear it** and **先不要 / Not now**;
+   its Go installs the figure and calls `partners.set(id, {figure})` only. Nothing else of that
+   partner changes: not its name, its words, its memory, its conversations or its tasks, and no
+   partner walks into a conversation of its own. Answered, the card says **{name} 换上了。 / {name}
+   is wearing it.**; a redraw of a partner who is gone says so in the task instead of asking again.
+
 ## What's left
 
 1. **Bridge per partner.** Bridge stays the default's connection. D494: a standing address other agents
@@ -465,7 +590,7 @@ the few (owed).
    conversation keeps that partner (its tasks are its), its mail still read by the one home.
 2. **Forgetting and correcting** a second partner's memories from Settings (today the default's).
 3. **Per-partner settings.** How it talks, memory on or off, which accounts it may use (what it thinks
-   with is its own since D536). A task default per partner (its tasks on its own agent): later, when asked.
+   with is its own since D536; whom its tasks go to, **任务交给 / Tasks go to**, since D770, issue #361).
 4. **A bot of its own per partner** (D516 (7)): a Telegram bot or Slack app bound to a chosen
    partner, its own contact in the chat app's list; and iMessage on its own connection, so it
    follows the one-thread rules instead of the partner the Mac shows.

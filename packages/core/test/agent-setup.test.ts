@@ -6,8 +6,9 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DSH_LAUNCHER_TEXT, dshLauncher } from "@ducter/protocol/src/dsh.ts";
 import { HARNESS_FACTS } from "@ducter/protocol/src/harness-facts.ts";
-import { agentPin, createAgentSetup, LOGIN_WAIT_MS, NODE_RELEASE, parseLogin, type AgentSetupSys, type LoginProc } from "../src/agent-setup.ts";
+import { agentPin, createAgentSetup, LOGIN_WAIT_MS, NODE_RELEASE, nodeFloor, parseLogin, type AgentSetupSys, type LoginProc } from "../src/agent-setup.ts";
 
 function fakeLogin() {
   const fns: ((t: string) => void)[] = [];
@@ -17,18 +18,20 @@ function fakeLogin() {
   return { proc, say: (t: string) => fns.forEach((f) => f(t)), exit: (c: number) => end(c), written };
 }
 
-function rig(o: { nodeThere?: boolean; npm?: (argv: string[]) => { code: number; out: string }; download?: (url: string, on?: (p: number) => void) => Promise<Uint8Array>; platform?: string; app?: boolean; files?: Record<string, string>; checkKey?: AgentSetupSys["checkKey"] } = {}) {
+function rig(o: { nodeThere?: boolean; answer?: (argv: string[], env: Record<string, string>) => { code: number; out: string } | undefined; exists?: (p: string) => boolean; npm?: (argv: string[]) => { code: number; out: string }; download?: (url: string, on?: (p: number) => void) => Promise<Uint8Array>; platform?: string; app?: boolean; files?: Record<string, string>; checkKey?: AgentSetupSys["checkKey"] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "ducter-agent-setup-"));
   const runs: { argv: string[]; env: Record<string, string> }[] = [];
   const spawned: { argv: string[]; login: ReturnType<typeof fakeLogin> }[] = [];
   const timers: { fn: () => void; ms: number }[] = [];
   let probes = 0;
   let changes = 0;
+  const wrote: { path: string; text: string }[] = [];
+  const modes: string[] = [];
   const sys: AgentSetupSys = {
     platform: o.platform ?? "linux",
     arch: "x64",
     download: (o.download as AgentSetupSys["download"]) ?? (async () => new Uint8Array([1, 2, 3])),
-    run: async (argv, { env }) => (runs.push({ argv, env }), argv[1] === "--version" ? { code: 0, out: `v${NODE_RELEASE.version}` } : argv[0] === "tar" ? { code: 1, out: "tar: not in tests" } : (o.npm?.(argv) ?? { code: 0, out: "added 1 package" })),
+    run: async (argv, { env }) => (runs.push({ argv, env }), o.answer?.(argv, env) ?? (argv[1] === "--version" ? { code: 0, out: `v${NODE_RELEASE.version}` } : argv[0] === "tar" ? { code: 1, out: "tar: not in tests" } : (o.npm?.(argv) ?? { code: 0, out: "added 1 package" }))),
     spawn: (argv) => {
       const login = fakeLogin();
       spawned.push({ argv, login });
@@ -36,15 +39,16 @@ function rig(o: { nodeThere?: boolean; npm?: (argv: string[]) => { code: number;
     },
     which: (c) => `/home/w/.ducter/tools/node/bin/${c}`,
     env: () => ({ PATH: "/usr/bin", HOME: "/home/w" }),
-    exists: (p) => (!!o.nodeThere && /tools\/node\/bin\/(node|npm)$/.test(p)) || (!!o.app && p === "/Applications/DeepSeek Harness.app"),
-    writeFile: () => {},
+    exists: (p) => !!o.exists?.(p) || (!!o.nodeThere && /tools\/node\/bin\/(node|npm)$/.test(p)) || (!!o.app && p === "/Applications/DeepSeek Harness.app"),
+    writeFile: (p, b) => void wrote.push({ path: p, text: new TextDecoder().decode(b.length > 4096 ? b.slice(0, 0) : b) }),
+    chmod: (p) => void modes.push(p),
     // D371: DeepSeek Harness's sign-in files (its own credential file, Ducter's key file), and DeepSeek's key check.
     read: (p) => o.files?.[p],
     dshApps: () => ["/Applications/DeepSeek Harness.app", "/Users/w/Applications/DeepSeek Harness.app"],
     ...(o.checkKey ? { checkKey: o.checkKey } : {}),
   };
   const s = createAgentSetup({ dataDir: dir, sys, probe: async () => void probes++, changed: () => void changes++, setTimer: (fn, ms) => (timers.push({ fn, ms }), timers.length), clearTimer: () => {} });
-  return { s, dir, runs, spawned, timers, probes: () => probes, changes: () => changes, done: () => rmSync(dir, { recursive: true, force: true }) };
+  return { s, dir, runs, spawned, timers, wrote, modes, probes: () => probes, changes: () => changes, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
 const settle = async (s: { busy(): boolean }) => {
@@ -77,6 +81,33 @@ test("install: queued in order, one at a time, npm with Ducter's node as the pre
   expect(r.probes()).toBe(4); // a probe after each, so they arrive one by one
   expect(r.s.state("codex").setup).toBeUndefined();
   r.done();
+});
+
+test("D783: after installing DeepSeek Harness, a launcher that runs it under Ducter's own Node; no other agent gets one, and none on Windows", async () => {
+  const r = rig({ nodeThere: true });
+  r.s.install(["codex", "deepseek-harness"]);
+  await settle(r.s);
+  const launcher = dshLauncher(r.dir);
+  expect(launcher).toBe(join(r.dir, "tools", "launch", "dsh"));
+  expect(r.wrote.filter((w) => w.path.includes(join("tools", "launch")))).toEqual([{ path: launcher, text: DSH_LAUNCHER_TEXT }]);
+  expect(r.modes).toEqual([launcher]);
+  // It finds the Node by its own place (a data folder that moves keeps working), and passes every argument on.
+  expect(DSH_LAUNCHER_TEXT).toContain('exec "$d/node" "$d/dsh" "$@"');
+  expect(DSH_LAUNCHER_TEXT).not.toContain(r.dir);
+  expect(r.s.state("deepseek-harness").setup).toBeUndefined();
+  r.done();
+
+  const failed = rig({ nodeThere: true, npm: () => ({ code: 1, out: "npm error code ENOTFOUND" }) });
+  failed.s.install(["deepseek-harness"]);
+  await settle(failed.s);
+  expect(failed.wrote.filter((w) => w.path.includes(join("tools", "launch")))).toEqual([]);
+  failed.done();
+
+  const win = rig({ nodeThere: true, platform: "win32" });
+  win.s.install(["deepseek-harness"]);
+  await settle(win.s);
+  expect(win.wrote.filter((w) => /launch/.test(w.path))).toEqual([]);
+  win.done();
 });
 
 test("install fails into one reason: no network, no room, anything else; a checksum that doesn't match never installs", async () => {
@@ -136,6 +167,80 @@ test("decorate: installable only where it isn't there; a finished setup leaves t
     ["deepseek-harness", true],
   ]);
   r.done();
+});
+
+// ---------- D786 (issue #368): installed, and it still doesn't answer ----------
+
+test("#368: installed and its own --version answers: ready as before, asked the way the probe asks (tools folder last; DeepSeek Harness through its launcher)", async () => {
+  const r = rig({ nodeThere: true, exists: (p) => p.endsWith(join("tools", "launch", "dsh")) });
+  r.s.install(["opencode", "deepseek-harness", "cursor"]);
+  await settle(r.s);
+  const asked = r.runs.filter((x) => x.argv[1] === "--version" && !x.argv[0]!.endsWith("node"));
+  const bin = join(r.dir, "tools", "node", "bin");
+  expect(asked.map((x) => x.argv[0])).toEqual([join(bin, "opencode"), dshLauncher(r.dir)]); // Cursor's SDK has no command
+  expect(asked[0]!.env.PATH).toBe(`/usr/bin:${bin}`);
+  for (const h of ["opencode", "deepseek-harness", "cursor"]) expect(r.s.state(h).setup).toBeUndefined();
+  r.done();
+});
+
+test("#368: installed, but it runs under a Node older than its package needs: no_answer with both versions, read from that computer", async () => {
+  const files: Record<string, string> = {};
+  const r = rig({
+    nodeThere: true,
+    files,
+    exists: (p) => p === "/usr/bin/node",
+    answer: (argv) => (argv[0] === "/usr/bin/node" ? { code: 0, out: "v20.11.1\n" } : argv[0]!.endsWith(join("bin", "opencode")) ? { code: 0, out: "" } : undefined),
+  });
+  files[join(r.dir, "tools", "node", "lib", "node_modules", "@opencode", "cli", "package.json")] = JSON.stringify({ name: "@opencode/cli", engines: { node: ">=22.13.0" } });
+  r.s.install(["opencode"]);
+  await settle(r.s);
+  expect(r.s.state("opencode").setup).toEqual({ phase: "failed", reason: "no_answer", node: { have: "20.11.1", need: "22.13.0" } });
+  // The row says so (not "not installed" without a word), and a second tap ends the same way, said again.
+  expect(r.s.decorate([{ harness: "opencode", installed: false, loggedIn: false }])[0]!.setup).toMatchObject({ phase: "failed", reason: "no_answer" });
+  const changes = r.changes();
+  r.s.install(["opencode"]);
+  expect(r.s.state("opencode").setup?.phase).not.toBe("failed"); // the old line goes while it runs again
+  await settle(r.s);
+  expect(r.s.state("opencode").setup).toEqual({ phase: "failed", reason: "no_answer", node: { have: "20.11.1", need: "22.13.0" } });
+  expect(r.changes()).toBeGreaterThan(changes);
+  r.done();
+});
+
+test("#368: installed, Node is new enough, and it doesn't start: its own error's line, or that it said nothing", async () => {
+  const launcher = (p: string) => p.endsWith(join("tools", "launch", "dsh"));
+  const broke = rig({ nodeThere: true, exists: launcher, answer: (argv) => (launcher(argv[0]!) ? { code: 1, out: "file:///home/w/.ducter/tools/node/lib/node_modules/@deepseek-ai/dsh/dist/cli.js:12\n\n\u001b[31mSyntaxError: Unexpected identifier 'assert'\u001b[39m\n    at compileSourceTextModule" } : undefined) });
+  broke.s.install(["deepseek-harness"]);
+  await settle(broke.s);
+  expect(broke.s.state("deepseek-harness").setup).toEqual({ phase: "failed", reason: "no_answer", detail: "SyntaxError: Unexpected identifier 'assert'" });
+  broke.done();
+
+  const quiet = rig({ nodeThere: true, exists: launcher, answer: (argv) => (launcher(argv[0]!) ? { code: 0, out: "\n" } : undefined) });
+  quiet.s.install(["deepseek-harness"]);
+  await settle(quiet.s);
+  expect(quiet.s.state("deepseek-harness").setup).toEqual({ phase: "failed", reason: "no_answer" });
+  // The probe finds it answering after all (the person's own copy, a Node updated by hand): the line goes, and stays gone.
+  expect(quiet.s.decorate([{ harness: "deepseek-harness", installed: true, loggedIn: false }])[0]!.setup).toBeUndefined();
+  expect(quiet.s.state("deepseek-harness").setup).toBeUndefined();
+  quiet.done();
+});
+
+test("#368: an install that fails keeps its own reason, and nothing asks the agent", async () => {
+  const r = rig({ nodeThere: true, npm: () => ({ code: 1, out: "npm error code ENOTFOUND" }) });
+  r.s.install(["codex"]);
+  await settle(r.s);
+  expect(r.s.state("codex").setup).toMatchObject({ phase: "failed", reason: "network" });
+  expect(r.runs.some((x) => x.argv[0]!.endsWith(join("bin", "codex")))).toBe(false);
+  r.done();
+});
+
+test("#368: the lowest Node a package's engines accept", () => {
+  expect(nodeFloor(JSON.stringify({ engines: { node: ">=24.9.0" } }))).toBe("24.9.0");
+  expect(nodeFloor(JSON.stringify({ engines: { node: "^20.17.0 || >=22.9.0" } }))).toBe("20.17.0");
+  expect(nodeFloor(JSON.stringify({ engines: { node: ">= 18" } }))).toBe("18.0.0");
+  expect(nodeFloor(JSON.stringify({ engines: { node: ">=18 <23" } }))).toBe("18.0.0");
+  expect(nodeFloor(JSON.stringify({ name: "x" }))).toBeUndefined();
+  expect(nodeFloor("not json")).toBeUndefined();
+  expect(nodeFloor(undefined)).toBeUndefined();
 });
 
 // ---------- D371: DeepSeek Harness's sign-in ----------

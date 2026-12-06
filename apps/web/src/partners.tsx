@@ -3,25 +3,25 @@
 // face, no switch. D497: with more, each partner is the same clay figure in its own clay (its look,
 // LOOK_CLAY), the conversation's own figure in the shown one's; the others sit beside it in the bar,
 // each its face and its name, with the number of what of its own waits on the person, and a tap
-// (or ⌥⌘1–⌥⌘4, or Find anything) shows its conversation. D513: the pills gave way to a list, as a
+// (or ⌥⌘1–⌥⌘8, or Find anything) shows its conversation. D513: the pills gave way to a list, as a
 // messaging app has (PartnerList): a column at the conversation's left when wide, the level above
 // the conversation on a phone. Settings › 伙伴 lists them, renames them, changes a look and
 // adds one (a name, what it looks after and a colour). D486: what each looks after shows under its
 // name and is changed with it; another partner is removed in two taps (its conversation stays).
 // A partner can also be made, renamed or handed the person's words from the conversation.
 import { useState } from "preact/hooks";
-import { DEFAULT_PARTNER, FIGURE_LOOK, LOOK_CLAY, PARTNER_ABOUT_MAX, PARTNER_FIGURES, PARTNER_LOOKS, PARTNER_NAME_MAX, lookForFigure, nextFigure, type PartnerFigure, type PartnerInfo, type PartnerLook } from "@ducter/protocol/src/partners.ts";
-import type { Brain, HarnessId, PartnerAsk } from "@ducter/protocol";
+import { DEFAULT_PARTNER, FIGURE_LOOK, partnerNewDot, PARTNER_ABOUT_MAX, PARTNER_FIGURES, PARTNER_LOOKS, PARTNER_NAME_MAX, clayFilterCss, isFigure, lookForFigure, nextFigure, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
+import { directOnly, type Brain, type HarnessId, type PartnerAsk } from "@ducter/protocol";
 import { A, type Wear } from "./app.ts";
 import { FIGURE_OPTICAL } from "@ducter/protocol/src/figures-gen.ts";
 import { say, Said } from "./set-grid.tsx";
 import { Coin } from "./coin.tsx";
-import { AddRow, Btn, Chev, CountPebble, DangerButton, Facts, Field, IconBtn, Tag } from "./controls.tsx";
+import { AddRow, Btn, Chev, CountPebble, DangerButton, NewDot, Facts, Field, IconBtn, RowAct, Tag } from "./controls.tsx";
 import { phoneNow } from "./wide.ts";
 import { currentSplit } from "./fold.ts";
-import { harnessName, modelName } from "./format.ts";
+import { harnessName, modelName, spoken } from "./format.ts";
 import { Select } from "./menu.tsx";
-import { noBrain } from "./partner-story.tsx";
+import { noBrain, taskAgents } from "./partner-story.tsx";
 import { IS_APPLE } from "./keys-label.ts";
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -48,9 +48,10 @@ function thinksOf(p: PartnerInfo): Brain | undefined {
   return p.brain;
 }
 
-/** D536: the line under a partner's name: its agent's coin, the agent, its model and effort, each its own fact; else the same as the default's. */
-function ThinksLine({ p }: { p: PartnerInfo }) {
+/** D536: the line under a partner's name: its agent's coin, the agent, its model and effort, each its own fact; else the same as the default's. Batch B: the default partner folds 默认 into this same quiet line. */
+function ThinksLine({ p, defaultLine }: { p: PartnerInfo; defaultLine?: boolean }) {
   const b = thinksOf(p);
+  const def = defaultLine ? t("partners.thinks.default") : "";
   // D697: with no agent signed in the row cannot claim one; it says the agent set and that it can't
   // think yet, in the same facts (the head above already says the pane has no usable agent).
   if (noBrain()) {
@@ -58,16 +59,16 @@ function ThinksLine({ p }: { p: PartnerInfo }) {
     return (
       <small class="partner-thinks">
         <Coin harness={b.harness} size={18} off />
-        <Facts items={[t("partners.thinks.with", harnessName(b.harness)), t("partners.thinks.notsigned")]} />
+        <Facts items={[t("partners.thinks.with", harnessName(b.harness)), t("partners.thinks.notsigned"), def]} />
       </small>
     );
   }
-  if (!b) return <small class="partner-thinks same">{t("partners.thinks.same", A.defaultName())}</small>;
+  if (!b) return <small class="partner-thinks same"><Facts items={[t("partners.thinks.same", A.defaultName()), def]} /></small>;
   const m = b.model ? (brainModels(b.harness).find((x) => x.id === b.model)?.label ?? modelName(b.model)) : undefined;
   return (
     <small class="partner-thinks">
       <Coin harness={b.harness} size={18} />
-      <Facts items={[t("partners.thinks.with", harnessName(b.harness)), m, b.effort ? t("partners.thinks.effort", t(`effort.${b.effort}`)) : null, p.id === DEFAULT_PARTNER && (A.partners?.length ?? 0) > 1 ? t("partners.thinks.default") : null]} />
+      <Facts items={[t("partners.thinks.with", harnessName(b.harness)), m, b.effort ? t("partners.thinks.effort", t(`effort.${b.effort}`)) : null, def]} />
     </small>
   );
 }
@@ -118,41 +119,96 @@ function ThinksPick({ p }: { p: PartnerInfo }) {
   );
 }
 
+/**
+ * D770 (#361): 改一下's 任务交给 / Tasks go to for another partner: the same as New tasks start,
+ * or an agent that does tasks here. Only with a choice (two agents, or one already set); the first
+ * partner's tasks are New tasks start itself. A pick applies at once, and the partner says what
+ * will now happen (D296): an agent that works only when asked (D594) gets its one clause.
+ */
+function TasksPick({ p }: { p: PartnerInfo }) {
+  if (p.id === DEFAULT_PARTNER) return null;
+  const agents = taskAgents();
+  const own = p.taskAgent;
+  if (agents.length < 2 && !own) return null;
+  const opts = [{ v: SAME, label: t("partners.tasks.same.pick") }, ...[...new Set([...agents, ...(own ? [own] : [])])].map((h) => ({ v: h as string, label: harnessName(h) }))];
+  const pick = (v: string) => {
+    if (v === (own ?? SAME)) return;
+    const agent = v === SAME ? null : (v as HarnessId);
+    A.setPartner(p.id, { taskAgent: agent });
+    const line = agent ? t(directOnly(agent) ? "said.partner.tasks.direct" : "said.partner.tasks", p.name, harnessName(agent)) : t("said.partner.tasks.same", p.name);
+    A.sayAfter(`tasks:${p.id}`, line, () => (A.partners?.find((x) => x.id === p.id)?.taskAgent ?? null) === agent);
+  };
+  return (
+    <span class="partner-thinks-pick">
+      <span class="pick">
+        <span class="small">{t("partners.tasks.title")}</span>
+        <Select label={t("partners.tasks.title")} value={own ?? SAME} options={opts} onPick={pick} />
+      </span>
+    </span>
+  );
+}
+
+/** #374: `--clay: none` for a custom figure painted in its own colours (figure.json tint "none"); else none needed. */
+export function clayStyle(look: PartnerLook | undefined, figure?: PartnerFigureId, tint?: PartnerTint): Record<string, string> | undefined {
+  const own = tint ?? A.customFig(figure)?.tint;
+  return own !== undefined ? { "--clay": clayFilterCss(look, own) } : undefined;
+}
+
+/** #374, D791 (e): a partner whose custom figure keeps its own colours has no colour to pick. */
+export const keepsOwnColours = (figure?: PartnerFigureId) => A.customFig(figure)?.tint === "none";
+
 /** D497: a partner's face: the idle clay figure in its own clay (app.css .stone, --clay). The name
  *  "stone" stays for the code (D309's disc); nothing on screen says it. */
-export function Stone({ look, size, figure, who }: { look: PartnerLook; size: number; /** D565 */ figure?: PartnerFigure; /** D568: whom it stands for, for the identity test */ who?: string }) {
+export function Stone({ look, size, figure, tint, who }: { look: PartnerLook; size: number; /** D565 / #374 */ figure?: PartnerFigureId; /** #374 */ tint?: PartnerTint; /** D568: whom it stands for, for the identity test */ who?: string }) {
+  const cs = clayStyle(look, figure, tint);
   return (
-    <span class="stone" data-look={look} data-figure={figure ?? "pebble"} data-who={who} style={{ width: size, height: size }} aria-hidden="true">
+    <span class="stone" data-look={look} data-figure={figure ?? "pebble"} data-who={who} style={{ width: size, height: size, ...(cs ?? {}) } as Record<string, string | number>} aria-hidden="true">
       <img src={figArt("idle", { figure, look })} alt="" draggable={false} />
     </span>
   );
 }
 
-/** D565: a pose's frame of a partner's figure. The pebble's is the art as it always was; the others
- *  are under art/fig/ (tools/art/figures.py), tinted by --clay as the pebble is, except the sprout,
- *  whose frames come ready in each clay so its leaves stay green. No wear: the pebble as drawn. */
+/** D565 / #374: a pose's frame of a partner's figure. The pebble's is the art as it always was; the
+ *  built-in others are under art/fig/ (tools/art/figures.py), tinted by --clay as the pebble is,
+ *  except the sprout, whose frames come ready in each clay so its leaves stay green. Registered
+ *  custom figures serve from art/custom-fig/<slug>/ and fall back cleanly to pebble if absent. */
 export function figArt(pose: string, w?: Wear): string {
   const f = w?.figure;
-  if (!f || f === "pebble" || !PARTNER_FIGURES.includes(f)) return `app/art/${pose}.webp`;
-  if (f === "sprout" && w?.look && w.look !== "sand") return `app/art/fig/sprout-${w.look}_${pose}.webp`;
-  return `app/art/fig/${f}_${pose}.webp`;
+  if (!f || f === "pebble") return `app/art/${pose}.webp`;
+  if (isFigure(f)) {
+    if (f === "sprout" && w?.look && w.look !== "sand") return `app/art/fig/sprout-${w.look}_${pose}.webp`;
+    return `app/art/fig/${f}_${pose}.webp`;
+  }
+  const custom = A.customFig(f);
+  // A pose the pack has no frame for asks for its idle (Avatar then draws the state's mark, D791 (b)).
+  const has = pose === "idle_closed" ? custom?.hasClosed : (custom?.poses as readonly string[] | undefined)?.includes(pose);
+  if (custom) return `app/art/custom-fig/${f}/${has ? pose : "idle"}.${custom.format}`;
+  return `app/art/${pose}.webp`;
 }
+
+/** #374: what a figure is called in words: a built-in's own name, a figure folder's name. */
+export const figureName = (f: PartnerFigureId) => (isFigure(f) ? t(`partners.figure.${f}`) : A.customFigures.get(f)?.name || f);
 
 /** D565: the six figures as a 3 × 2 grid (as on the Mac), each figure standing in
  *  the clay given (a partner's own, so the person sees what they'd get) or in its own suggested clay
- *  (`own`, when a partner is being made); the chosen one ringed and a touch taller. */
-function FigurePick({ value, look, onPick, own }: { value: PartnerFigure; look?: PartnerLook; onPick: (f: PartnerFigure) => void; own?: boolean }) {
+ *  (`own`, when a partner is being made); the chosen one ringed and a touch taller. In a partner's row
+ *  (not `own`) the figure folders the person added come first (#374, D800), each a chip like the
+ *  six, named by its folder and drawn from its idle frame: the one it wears is chosen, and every
+ *  installed folder stays there, so a figure picked away can be picked back. */
+export function FigurePick({ value, look, onPick, own }: { value: PartnerFigureId; look?: PartnerLook; onPick: (f: PartnerFigureId) => void; own?: boolean }) {
+  const chips: { id: PartnerFigureId; name: string; air: string; clay: PartnerLook }[] = [
+    ...(own ? [] : [...A.customFigures.values()].map((fig) => ({ id: fig.slug, name: fig.name || fig.slug, air: fig.air || t("partners.figure.yours"), clay: look ?? "sand" }))),
+    ...PARTNER_FIGURES.map((f) => ({ id: f, name: t(`partners.figure.${f}`), air: t(`partners.figure.air.${f}`), clay: own ? FIGURE_LOOK[f] : (look ?? "sand") })),
+  ];
+  // Seven or eight chips stand in two rows of four, never a lone chip on a third row.
   return (
-    <span class="fig-pick" role="radiogroup" aria-label={t("partners.figure")}>
-      {PARTNER_FIGURES.map((f) => {
-        const name = t(`partners.figure.${f}`);
-        return (
-          <button key={f} type="button" class={`fig-chip${f === value ? " on" : ""}`} role="radio" aria-checked={f === value} aria-label={t("partners.figure.label", name, t(`partners.figure.air.${f}`))} onClick={() => onPick(f)}>
-            <Stone look={own ? FIGURE_LOOK[f] : (look ?? "sand")} figure={f} size={40} />
-            <span class="fig-name">{name}</span>
-          </button>
-        );
-      })}
+    <span class={`fig-pick${chips.length > 6 ? " four" : ""}`} role="radiogroup" aria-label={t("partners.figure")}>
+      {chips.map((c) => (
+        <button key={c.id} type="button" class={`fig-chip${c.id === value ? " on" : ""}`} role="radio" aria-checked={c.id === value} aria-label={t("partners.figure.label", c.name, c.air)} data-figure={c.id} onClick={() => onPick(c.id)}>
+          <Stone look={c.clay} figure={c.id} size={40} />
+          <span class="fig-name">{c.name}</span>
+        </button>
+      ))}
     </span>
   );
 }
@@ -189,10 +245,9 @@ function Meet({ value, look, onPick }: { value: PartnerFigure; look: PartnerLook
   );
 }
 
-/** D497: the CSS filter a look gives the clay figure, from the protocol's one table. */
-export function clayFilter(look: PartnerLook | undefined): string {
-  const c = look ? LOOK_CLAY[look] : undefined;
-  return !c || (c.hue === 0 && c.sat === 1) ? "none" : `hue-rotate(${c.hue}deg) saturate(${c.sat})`;
+/** D497 / #374: the CSS filter a look (plus optional custom tint) gives the clay figure. */
+export function clayFilter(look: PartnerLook | undefined, tint?: PartnerTint): string {
+  return clayFilterCss(look, tint);
 }
 
 /** D312: whose a task is, on its On hand row or card, once there is more than one partner. */
@@ -249,26 +304,33 @@ function hopOf(p: PartnerInfo, needs: number, shown: string): number {
 /** D517: a partner's figure in the list, in its own clay: it breathes and blinks out of step with the
  *  others (app.css .pl-breathe, .shut), hops when something new comes, and carries its number as a
  *  clay pebble. Still under Reduce Motion. */
-function RailFace({ p, i, size, needs, hop }: { p: PartnerInfo; i: number; size: number; needs: number; hop: number }) {
+function RailFace({ p, i, size, needs, hop, fresh }: { p: PartnerInfo; i: number; size: number; needs: number; hop: number; fresh?: boolean }) {
+  const cs = clayStyle(p.look, p.figure);
   return (
-    <span class="pl-face" data-look={p.look} style={{ "--d": `${-(i * 1.7 + 0.4)}s` } as Record<string, string>}>
+    <span class="pl-face" data-look={p.look} style={{ "--d": `${-(i * 1.7 + 0.4)}s`, ...(cs ?? {}) } as Record<string, string>}>
       <span key={hop} class={hop ? "pl-hop on" : "pl-hop"}>
-        <span class="stone pl-breathe" style={{ width: size, height: size }} data-look={p.look} data-figure={p.figure ?? "pebble"} data-who={p.name} aria-hidden="true">
+        <span class="stone pl-breathe" style={{ width: size, height: size, ...(cs ?? {}) } as Record<string, string | number>} data-look={p.look} data-figure={p.figure ?? "pebble"} data-who={p.name} aria-hidden="true">
           <img src={figArt("idle", p)} alt="" draggable={false} />
           <img class="shut" src={figArt("idle_closed", p)} alt="" draggable={false} />
         </span>
       </span>
       {needs > 0 && <CountPebble n={needs} />}
+      {/* #407: the thin list has no names: the dot rides the face (app.css shows it only there). */}
+      {fresh && <NewDot on="face" />}
     </span>
   );
 }
 
 /** D513: one partner in the list: its face in its own clay, its name, its last line and the number
- *  of what of its own waits on the person. D517: no tooltip (the name is always there to read). */
-function PartnerRowItem({ p, i, shown, face }: { p: PartnerInfo; i: number; shown: string; face: number }) {
+ *  of what of its own waits on the person. D517: no tooltip (the name is always there to read).
+ *  #407: words of its own not read yet put the quiet dot at the row's trailing edge on its name line (on its face when the list
+ *  is thin), never for the conversation in view (`inView`; none on a phone's list). */
+function PartnerRowItem({ p, i, shown, face, inView }: { p: PartnerInfo; i: number; shown: string; face: number; inView: string | undefined }) {
   const on = p.id === shown;
   const needs = A.partnerNeeds(p);
-  const label = on && needs ? t("door.pebble", p.name, needs) : on ? t("partners.here", p.name) : needs ? t("partners.switch.asks", p.name, needs) : t("partners.switch", p.name);
+  const fresh = partnerNewDot(p, inView);
+  const said = on && needs ? t("door.pebble", p.name, needs) : on ? t("partners.here", p.name) : needs ? t("partners.switch.asks", p.name, needs) : t("partners.switch", p.name);
+  const label = fresh ? t("partners.new", said) : said;
   return (
     <li>
       <button
@@ -284,9 +346,12 @@ function PartnerRowItem({ p, i, shown, face }: { p: PartnerInfo; i: number; show
           A.openPartner(p.id);
         }}
       >
-        <RailFace p={p} i={i} size={face} needs={needs} hop={hopOf(p, needs, shown)} />
+        <RailFace p={p} i={i} size={face} needs={needs} hop={hopOf(p, needs, shown)} fresh={fresh} />
         <span class="pl-words" aria-hidden="true">
-          <span class="pl-name">{p.name}</span>
+          <span class="pl-head">
+            <span class="pl-name">{p.name}</span>
+            {fresh && <NewDot />}
+          </span>
           <span class="pl-last">{lastWords(p)}</span>
         </span>
       </button>
@@ -307,7 +372,7 @@ export function PartnerList({ at, places, slim, thin }: { at: "side" | "home"; p
       {/* D517: the chosen pebble glides to the row picked, on a spring; the rows never move. */}
       <li class="pl-knob" aria-hidden="true" />
       {A.partners!.map((p, i) => (
-        <PartnerRowItem key={p.id} p={p} i={i} shown={shown} face={at === "home" ? 52 : thin ? 30 : 40} />
+        <PartnerRowItem key={p.id} p={p} i={i} shown={shown} face={at === "home" ? 52 : thin ? 30 : 40} inView={at === "home" ? undefined : shown} />
       ))}
     </ul>
   );
@@ -349,14 +414,20 @@ export function PartnersBack({ withShown = false }: { /** D548: on a phone or a 
   const others = A.partners!.filter((p) => p.id !== shown);
   const faces = withShown && shownP ? [shownP, ...others] : others;
   const elsewhere = others.reduce((n, p) => n + A.partnerNeeds(p), 0);
-  const label = elsewhere ? t("partners.back.asks", elsewhere) : t("partners.back");
+  // #407: the faces of partners with words not read yet carry the quiet dot (the shown one never).
+  const fresh = others.some((p) => partnerNewDot(p, shown));
+  const back = elsewhere ? t("partners.back.asks", elsewhere) : t("partners.back");
+  const label = fresh ? t("partners.new", back) : back;
   return (
     <button class="partners-back" aria-label={label} onClick={() => (A.railMode === "hidden" && !phoneNow() && !currentSplit() ? A.setRail("") : A.showPartners())}>
       <Chev back cls="pb-chev" />
       <span class="pb-faces" aria-hidden="true">
         {faces.slice(0, 3).map((p) => (
-          <span key={p.id} class={`pb-face stone${withShown && p.id === shown ? " shown" : ""}`} data-look={p.look} data-figure={p.figure ?? "pebble"} data-who={p.name}>
-            <img src={figArt("idle", p)} alt="" draggable={false} />
+          <span key={p.id} class={`pb-slot${withShown && p.id === shown ? " shown" : ""}`}>
+            <span class={`pb-face stone${withShown && p.id === shown ? " shown" : ""}`} data-look={p.look} data-figure={p.figure ?? "pebble"} data-who={p.name} style={clayStyle(p.look, p.figure)}>
+              <img src={figArt("idle", p)} alt="" draggable={false} />
+            </span>
+            {partnerNewDot(p, shown) && <NewDot on="face" />}
           </span>
         ))}
         {elsewhere > 0 && <CountPebble n={elsewhere} />}
@@ -388,16 +459,16 @@ export function RailToggle() {
   );
 }
 
-/** D497: ⌥⌘1–⌥⌘4 show the first to fourth partner, in Settings' order (the default first). */
+/** D497, D787: ⌥⌘1–⌥⌘8 show the first to eighth partner, in Settings' order (the default first). */
 export function partnerKeyOn(e: Pick<KeyboardEvent, "ctrlKey" | "altKey" | "metaKey" | "shiftKey">, isApple = IS_APPLE): boolean {
   // D684 (#270): Ctrl+Alt+digit is AltGr on many European layouts and types a character, so
-  // off a Mac partners are Ctrl+Shift+1–4; on a Mac it stays ⌥⌘1–⌥⌘4.
+  // off a Mac partners are Ctrl+Shift+1–8; on a Mac it stays ⌥⌘1–⌥⌘8.
   return isApple ? (e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey : e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey;
 }
 
 export function partnerKey(e: KeyboardEvent) {
   if (!A.manyPartners() || !partnerKeyOn(e)) return;
-  const n = /^Digit([1-4])$/.exec(e.code)?.[1];
+  const n = /^Digit([1-8])$/.exec(e.code)?.[1];
   const p = n ? A.partners![Number(n) - 1] : undefined;
   if (!p) return;
   e.preventDefault();
@@ -406,7 +477,7 @@ export function partnerKey(e: KeyboardEvent) {
 
 const errorWord = (e: string | undefined) => (e ? t(`partners.error.${e}`) : "");
 
-function LookPick({ value, onPick, label, figure }: { value: PartnerLook; onPick: (l: PartnerLook) => void; label: string; /** D565: the figure each clay is shown on */ figure?: PartnerFigure }) {
+function LookPick({ value, onPick, label, figure }: { value: PartnerLook; onPick: (l: PartnerLook) => void; label: string; /** D565 / #374: the figure each clay is shown on */ figure?: PartnerFigureId }) {
   return (
     <span class="look-pick" role="radiogroup" aria-label={label}>
       {PARTNER_LOOKS.map((l) => (
@@ -446,9 +517,8 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
     if (e.key === "Enter" && !e.isComposing) save();
     if (e.key === "Escape") e.stopPropagation(), setEditing(false);
   };
-  // D513: a row is three lines, never one: who (the figure, the name, what it looks after), its
-  // colours, then its actions. On one line the buttons took the width and the words were squeezed
-  // to a strip one character wide on a phone.
+  // Batch B: a resting row is one normal row — its stone, its name, one quiet second line —
+  // with 正在聊 and its chevron at the trailing edge. The whole row opens its edit; no 修改 line.
   if (removing)
     return (
       <div class="set-row partner-row partner-removing" role="group" aria-label={t("partners.remove.ask", p.name)}>
@@ -466,24 +536,42 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
       </div>
     );
   return (
-    <div class="set-row partner-row">
-      <span class="partner-top">
-        <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
-        <span class="grow partner-words">
-          {editing ? (
-            <>
-              <Field strong value={draft} maxLength={PARTNER_NAME_MAX} label={t("partners.rename")} autoFocus onInput={setDraft} onKeyDown={keys} />
+    <div class={`set-row partner-row${editing ? " partner-editing" : ""}`}>
+      {/* Batch B: the row is the act — the whole row opens that partner's edit in place. A resting
+          row carries no 修改 button on a line of its own, and no blank band under it. */}
+      {editing ? (
+        <span class="partner-top">
+          <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
+          <span class="grow partner-words">
+            {/* Settings pass 9: each field says what it is, as in 添加一个伙伴 (the about field was only a placeholder). */}
+            <label class="acct-field">
+              <span class="small">{t("partners.add.name")}</span>
+              <Field strong value={draft} maxLength={PARTNER_NAME_MAX} label={t("partners.add.name")} autoFocus onInput={setDraft} onKeyDown={keys} />
+            </label>
+            <label class="acct-field">
+              <span class="small">{t("partners.about")}</span>
               <Field value={aboutDraft} maxLength={PARTNER_ABOUT_MAX} label={t("partners.about")} placeholder={t("partners.about.placeholder")} onInput={setAboutDraft} onKeyDown={keys} />
-            </>
-          ) : (
-            <>
-              <b>{p.name}</b>
-              {p.about ? <small class="partner-about">{t("partners.about.shown", p.about)}</small> : null}
-              <ThinksLine p={p} />
-            </>
-          )}
+            </label>
+            {p.id === DEFAULT_PARTNER && (A.partners?.length ?? 0) > 1 && <small class="partner-default-note">{t("partners.thinks.default.line")}</small>}
+          </span>
         </span>
-      </span>
+      ) : (
+        <RowAct
+          label={spoken(A.L, t("partners.change"), p.name)}
+          open={editing}
+          onClick={() => (setDraft(p.name), setAboutDraft(p.about ?? ""), setEditing(true))}
+        >
+          <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
+          <span class="grow partner-words">
+            <b>{p.name}</b>
+            <ThinksLine p={p} defaultLine={p.id === DEFAULT_PARTNER && (A.partners?.length ?? 0) > 1} />
+          </span>
+          <span class="partner-tail">
+            {shown && (A.partners?.length ?? 0) > 1 && <Tag text={t("partners.talking")} tone="on" />}
+            <Chev />
+          </span>
+        </RowAct>
+      )}
       {/* D582: the six figures and the colours rest behind 改一下 / Change, with the name, what it
           looks after and what it thinks with: the row itself shows the figure it has. Open on every
           row they made the page four screens long. A figure or a colour still takes at once. */}
@@ -496,37 +584,36 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
             onPick={(figure) => {
               if (figure === (p.figure ?? "pebble")) return;
               A.setPartner(p.id, { figure });
-              say(`fig:${p.id}`, t("said.figure", t(`partners.figure.${figure}`)), "fig:", { src: figArt("idle", { figure, look: p.look }), look: p.look });
+              say(`fig:${p.id}`, t("said.figure", figureName(figure)), "fig:", { src: figArt("idle", { figure, look: p.look }), look: p.look });
             }}
           />
-          <span class="small">{t("partners.look")}</span>
-          <LookPick value={p.look} figure={p.figure} label={t("partners.look")} onPick={(look) => A.setPartner(p.id, { look })} />
+          {/* #374, D791 (e): a custom figure painted in its own colours has no colour to pick. */}
+          {!keepsOwnColours(p.figure) && (
+            <>
+              <span class="small">{t("partners.look")}</span>
+              <LookPick value={p.look} figure={p.figure} label={t("partners.look")} onPick={(look) => A.setPartner(p.id, { look })} />
+            </>
+          )}
         </div>
       )}
       {editing && <ThinksPick p={p} />}
-      <span class="partner-acts">
-        {editing ? (
-          <>
-            <Btn kind="primary" size="sm" label={t("partners.rename.save")} onClick={save} />
-            {/* D583: 移除 rests with the rest of 改一下, the shared quiet destructive action (D289)
-                at the far end, asking in place; at rest a row has only 换到 and 改一下. */}
-            {p.id !== DEFAULT_PARTNER && (
-              <span class="partner-remove">
-                <DangerButton quiet label={t("partners.remove")} about={p.name} onClick={() => (setEditing(false), setRemoving(true))} />
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            {/* D589: the one you're talking with says so where the others have 换到, as the shared
-                state word: every row's actions start on one edge, at one height. */}
-            {shown && (A.partners?.length ?? 0) > 1 && <Tag text={t("partners.talking")} tone="on" />}
-            {!shown && <Btn kind="secondary" size="sm" label={t("partners.switch", p.name)} onClick={() => A.openPartner(p.id)} />}
-            <Btn kind="text" size="sm" label={t("partners.change")} about={p.name} onClick={() => (setDraft(p.name), setAboutDraft(p.about ?? ""), setEditing(true))} />
-          </>
-        )}
-      </span>
+      {editing && <TasksPick p={p} />}
+      {/* D583: 移除 rests with the rest of 改一下, the shared quiet destructive action (D289) at
+          the far end, asking in place; a resting row has no actions line of its own (Batch B). */}
+      {editing && (
+        <span class="partner-acts">
+          <Btn kind="primary" size="sm" label={t("partners.rename.save")} onClick={save} />
+          {/* Settings pass 9: a way out that keeps nothing typed, on a phone too (Esc was the only one). */}
+          <Btn kind="text" size="sm" label={t("partners.add.cancel")} onClick={() => setEditing(false)} />
+          {p.id !== DEFAULT_PARTNER && (
+            <span class="partner-remove">
+              <DangerButton quiet label={t("partners.remove")} about={p.name} onClick={() => (setEditing(false), setRemoving(true))} />
+            </span>
+          )}
+        </span>
+      )}
       <Said k={`fig:${p.id}`} />
+      <Said k={`tasks:${p.id}`} />
     </div>
   );
 }
@@ -537,7 +624,7 @@ function AddForm({ done }: { done: () => void }) {
   // D565: the first figure nobody has, in its own clay unless taken; a picked figure brings its own
   // clay along until the person picks a colour themselves.
   const taken = A.partners ?? [];
-  const [figure, setFigure] = useState<PartnerFigure>(() => nextFigure(taken.map((p) => p.figure ?? "pebble")));
+  const [figure, setFigure] = useState<PartnerFigure>(() => nextFigure(taken.map((p) => (isFigure(p.figure) ? p.figure : "pebble"))));
   const [look, setLook] = useState<PartnerLook>(() => lookForFigure(figure, taken.map((p) => p.look)));
   const [ownLook, setOwnLook] = useState(false);
   const pickFigure = (f: PartnerFigure) => {

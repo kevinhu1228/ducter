@@ -19,7 +19,7 @@ Words are the glossary's (`product-model.md`); the visuals are Pebble's (`ui.md`
 | **State** (filter) | What needs me, what works, what waits, what got done? | The strip: four counts, each a filter; the board's sections | Not kept: Esc or a second press lets go |
 | **From** (filter, D654) | Is this work from GitHub, Obsidian, Linear? | **来自 / From** chips over any project | Not kept: Esc lets go |
 
-**D654 (research/245 §3.2): a project's identity is its repository.** Core derives
+**D654 (private research, 2026-11-27 §3.2): a project's identity is its repository.** Core derives
 `projectKey`/`projectName` once (the normalized `origin`: `github.com/owner/repo`, `git@` and
 `https` alike, `.git` stripped, case-folded; D679: a bare `owner/repo`, GitHub's shorthand a clone
 Ducter made records, reads as `github.com/owner/repo`, and keys stamped before are canonicalised on
@@ -126,11 +126,11 @@ row under the head line; the section heads are h2 under the page's h1.
    **手上没有事。** It never repeats a count. The long sentence (`headSay`, D287) stays the menu bar's.
    D471: nothing more under it. D467's lines (刚才, 待你处理 with the first two stuck tasks, 接下来) named
    tasks the rows named again, and on the author's real board the two disagreed; every task is now its
-   own row, said once. **A turn's end is checked every time** (D645, research/245 §3.7): 在做 only
+   own row, said once. **A turn's end is checked every time** (D645, private research, 2026-11-27 §3.7): 在做 only
    while a turn runs (or a start is queued); a task told to wait for the person is 等你 with its question
    until the answer reaches it; a turn that ended with nothing running is stopped (D467's 停下了). A
    task whose GitHub read no computer can run says so on its row after half an hour, with the fix
-   (装上 gh on that computer, or 在 hel 上读). **D661 (research/245 §3.3): one state, derived
+   (装上 gh on that computer, or 在 hel 上读). **D661 (private research, 2026-11-27 §3.3): one state, derived
    once in core.** `OnHand.truth` is `{needsYou, working, waiting, stopped, done, failed}`; each
    card carries the same state in `truth`, and the head's line, the counts, the sections, the Dock
    badge, the menu bar, the phone and the partner's facts read it, so the Mac and the web cannot
@@ -164,7 +164,8 @@ row under the head line; the section heads are h2 under the page's h1.
    behind (**没能开始：仓库被另一个 git 操作锁住了。**), else **停在了一个我没认出的错误上。**; a stop with no
    waiter is said as the partner, from the task's last words, with the honest next step (D471 rev.):
    **PR #n 已经提了，在等 CI，之后没人再看过。接着做，它先去看 CI 的结果。** (接着做 asks it to check that
-   PR's CI first), **它提了 PR #n 就停下了，之后没再说话。**, **它最后说「…」，之后就停了。**, else **它停了，没留下
+   PR's CI first; D796, issue #387: once Ducter has read that PR on GitHub, only while its checks
+   still run, never because the words said CI), **它提了 PR #n 就停下了，之后没再说话。** (接着做 then just carries on), **它最后说「…」，之后就停了。**, else **它停了，没留下
    话。接着做，它从停下的地方接着来。** (its whole last words are the peek's, under **它最后说**). D473: a failure
    or a stop Ducter is mending right now (its newest event a repair under way, not the partner's
    rethink; the home puts it on the card) stands under 在做 in the steps' words (**%s 上还没有这份代码，
@@ -197,7 +198,9 @@ row under the head line; the section heads are h2 under the page's h1.
    the head is what stands out. The card itself (wash, ledge, radius, buttons) is unchanged.
    Sections by attention (D467): 待你处理, 在做, 等结果, D507's **你的帮手 / Your helpers**, D498's **一直在跑的 / Ongoing**, 今天做完. 待你处理 answers in place (decision cards),
    then what **stopped** (a wait nothing brings back on its own: no waiter of any kind, not a
-   question put off, not a computer that will come back, quiet for 30 minutes or more) with
+   question put off, not a computer that will come back, quiet for 30 minutes or more; D796,
+   issue #387: when the card carries core's state, a wait core named, such as a PR on CI or a
+   reviewer or the next round, is never a stop, and only core's fresh stop is aged by the clock) with
    **接着做 / Continue** and **放下 / Put down** always shown and **上次有动静是 {ago}**, then what
    didn't work out with **再试一次 / Try again** and D454's × and ⋯. 在做 cards. 等结果: fresh cards, task-less
    waits, then the quiet ones; D382: a question put off with **晚点再问我 / Ask me later** stands
@@ -566,7 +569,7 @@ the peek; `{mac,web}-r2-…` and the frame sequences `{mac,web}-r2-motion-01..06
 A task's `wait_for` is refused when its reason reads as notes (`shorthand` in `core/src/work.ts`)
 or its check only reads the clock (`clockCheck`). The reason is shown to the person as written.
 
-## 列表 / List (D662, research/245 §3.5; D702: the one toolbar, the filter-on head, adaptive columns, one PR fact, the keys behind ?, the places in the rail)
+## 列表 / List (D662, private research, 2026-11-27 §3.5; D702: the one toolbar, the filter-on head, adaptive columns, one PR fact, the keys behind ?, the places in the rail)
 
 **Who.** The heavy multi-agent developer: 20 to 100 tasks over four to six repositories, three
 computers and four or more agents, helpers and loops running overnight. The consumer with 3 to 8

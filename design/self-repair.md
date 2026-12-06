@@ -25,7 +25,7 @@ out yet), which rungs apply, and who acts at each.
 | Class | Failures | Idempotent? | Rungs |
 |---|---|---|---|
 | **Start** (never ran) | no folder; no copy of the repository; a clone that failed; git busy (a lock); the computer away or the wrong one; its agent missing or signed out (D363), or refusing to run as root, or exiting the moment it starts (D549); its limit out (D297) | Yes: nothing ran, nothing went out | retry, repair, rethink, ask; a cause that holds there goes straight to rethink (D549). **Built** (limit: D297's own) |
-| **Mid-run** (it ran) | the agent's process gone (crash, restart); a stuck loop (a long round is never judged stuck from the time alone: D481 hands its facts to the partner, `cls: "round"`, never shown as mending or counted as a failure); context overflow (compaction failed); tool errors; a phone or computer that went away (D293's grace); a network blip; the limit mid-turn (D297) | **No**: it may have sent, posted or paid; never resend a turn blindly | resume from the session or checkpoint (built: recovery, principle 13); hand over (D297, D446); the stall rule's nudge then **rethink** (built, D473); ask |
+| **Mid-run** (it ran) | an answer or words its session can't come back to take (#363: its agent gone from that computer; failed with `cant.resume`, the answer held); the agent's process gone (crash, restart); a stuck loop (a long round is never judged stuck from the time alone: D481 hands its facts to the partner, `cls: "round"`, never shown as mending or counted as a failure); context overflow (compaction failed); tool errors; a phone or computer that went away (D293's grace); a network blip; the limit mid-turn (D297) | **No**: it may have sent, posted or paid; never resend a turn blindly | resume from the session or checkpoint (built: recovery, principle 13); hand over (D297, D446); the stall rule's nudge then **rethink** (built, D473); ask |
 | **Finish** | claims done but isn't (D450's checks, `done?`'s ref check) | n/a | the task sent back by the partner (built); asked when it needs judgment |
 | **Partner** | its turn stuck; its harness session gone; the prompt cache expired; a tool call failing; a Bridge or connector error; update all failing; a bad turn (D462's promise-only line) | Its outgoing messages: yes by D106's outbox; its turns: re-run only before anything went out | the turn watchdog (10 min, interrupt); a gone session rebuilt from the Log (principle 1); D435's hold and re-run; D402's back-off and stop for a watched account; D462's settling line. **Counting** is D473's (below) |
 | **Data and state** | a Log inconsistency; a duplicate open (D472); a card out of step with the runner | n/a | repaired at the source (D472); invariants checked by the soak (`packages/soak`) |
@@ -59,7 +59,8 @@ Cheapest first; each rung is one `mend` event on the task's stream, logged befor
    word) on a repository (`place.remote`, never a guessed path) or another agent or computer, and
    Ducter sets the task it names in `replaces` aside (superseded, when it had failed; a finished one leaves On hand, D478) so On hand
    keeps no failure that was mended (D479: by the recorded `replaces`, no longer by titles that
-   look alike). A task that couldn't start on its place is never sent back to that same place:
+   look alike; D747: on the real open, whatever its origin, once per open, the same partner's
+   task only, and a routine's safe retry records it too). A task that couldn't start on its place is never sent back to that same place:
    task_send checks the place first, as task_open does, and when it still doesn't hold the partner
    hears the facts and opens the work again with `replaces` (D479). A stall comes here directly with the same facts, never classified by a threshold: the
    partner judges whether it did the work and only didn't report, stopped partway, or never really
@@ -68,6 +69,43 @@ Cheapest first; each rung is one `mend` event on the task's stream, logged befor
 4. **Ask the person, once** (the partner): the second time a task comes back, or when no other
    way can work: one short line in their language, the one real fix as the choice. No error
    text, no list of what failed.
+
+**A task that ran and can't carry on (#363, D775).** The person's Go (or a reply, or words)
+reached a parked task whose session can't come back: its agent isn't on that computer any more,
+isn't signed in, or errs as it starts. The card goes failed with the cause (`cant.resume`:
+没能接着做 / Couldn't carry on), the answer is held and goes first with the next words that reach
+the task, and code never retries it or starts it again from the brief (it ran). The partner hears it
+at once, however old the task (no quiet line in the steps: nothing was switched yet; the digest leaves it to the partner's one line): it keeps this same task (`task_switch` to another agent there or a
+computer the person allows, then one line to carry on; never `task_open`) and says in one line who
+or where it carries on now, since the Go chose what, not who or where; with no other way, one line
+with the person's own fix (install or sign in, then Try again). A restart's re-send or a Try again
+that meets the same cause tells nobody again. A computer that is away is not this: the answer waits
+through D293's grace and goes when it is back.
+
+**A session slow to open (D804).** An agent can answer its opening readbacks late (task
+8dnq589f: Claude Code past OAR's fixed 30 s on a resume of a 68 MB transcript, on a Mac at load
+60–100; which of the two caused it is inferred). Nothing has reached the agent before those
+readbacks, so this rung is safe inside the runner, before anything above: a resume waits 3 min per
+readback (a fresh open keeps the runtime's 30 s); one that still runs past it is not waited for
+again: a new session of the same agent, model and effort carries on from the brief, every
+checkpoint and the last report, with the same 3 min wait, and one line: **接上次的会话太慢，换了个新会话，从保存的进度接着做 / Picking up the
+last session took too long; carrying on in a new session from its saved progress**. Never another
+agent or model by code. Only when that fails too is the task failed with `cant.why: "slow"`
+(**没能接着做：{agent} 在 {computer} 上接上次的会话太慢 / Couldn't carry on: {agent} took too long
+to pick up the last session on {computer}**, about 6 min at worst) and handed to the partner as above, told what was
+tried and that nothing points at its model or settings. The wait rides `SessionSpec.openWaitMs`
+to a patch of OAR's (`openReadbackMs`) until OAR has it.
+
+**Moving it or putting it down (#371, D785).** A code task moves to another computer like
+any other (its branch pushed behind the person's Go; the Switch sheet offers the other computers,
+and only a folder stays, D142). The computer it leaves may be unable to push (away, its disk gone):
+when origin already has the branch at the commit that computer holds, it moves; when origin may be
+behind (that computer away, commits or changes not on origin), the move says exactly what would
+stay there and waits for a second Go to carry on from origin's commit, and the steps say what
+stayed. Nothing moves until the place there is proven (D807): a move that can't be made there
+leaves the task where it was, in its own state, and says so in one line. When the person asks to stop or drop it instead, the partner puts it down through D633's
+one end (`task_send` mode `end`): its agent is never woken, a failed task becomes dropped, and the
+steps say the person put it down through the partner.
 
 **A cause that holds is never tried again by the same agent there (D549).** Some start failures
 are facts of that computer, not luck: its agent refuses to run as root, isn't installed, isn't

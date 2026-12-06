@@ -5,7 +5,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { HARNESS_IDS, type BodyWhy, type DeviceHarness, type DeviceView, type LogEvent, type RuleView, type ServerFrame, type Settings } from "@ducter/protocol";
-import { brainModelRows, chooseBody, fwCandidates } from "../src/candidates.ts";
+import { brainModelRows, chooseBody, computersOf, fwCandidates, noAgentProblem } from "../src/candidates.ts";
 import { startCore, triggersPartner, type Core } from "../src/core.ts";
 import { createLoadout } from "../src/loadout.ts";
 import { createModelCatalog } from "../src/models.ts";
@@ -344,12 +344,57 @@ test("choose: an explicit model outside the agent's own list is one line, not a 
 });
 
 test("candidates (D206): a picture to make goes only to an agent that makes pictures; none: nobody, with why", () => {
-  const draw = fwCandidates({ work: { title: "画一只猫" }, harnesses: [cc(), cx()], settings: settings(), rules: [], needs: { draw: true } });
-  expect(draw.filter((c) => !c.blocked).map((c) => c.harness)).toEqual(["codex"]);
+  const agy: DeviceHarness = { harness: "antigravity", installed: true, loggedIn: true, canBePartner: false, billing: "plan" };
+  const draw = fwCandidates({ work: { title: "画一只猫" }, harnesses: [cc(), cx(), agy], settings: settings(), rules: [], needs: { draw: true } });
+  expect(draw.filter((c) => !c.blocked).map((c) => c.harness)).toEqual(["codex", "antigravity"]);
   expect(draw.filter((c) => c.harness === "claude-code").every((c) => c.blocked === "no_draw")).toBe(true);
   // The partner names Claude Code by mistake: it moves to Codex, never draws on an agent that can't.
-  expect(chooseBody({ work: { title: "画一只猫" }, harnesses: [cc(), cx()], settings: settings(), rules: [], needs: { draw: true }, pinned: { harness: "claude-code" } })).toMatchObject({ harness: "codex" });
+  expect(chooseBody({ work: { title: "画一只猫" }, harnesses: [cc(), cx(), agy], settings: settings(), rules: [], needs: { draw: true }, pinned: { harness: "claude-code" } })).toMatchObject({ harness: "codex" });
+  expect(chooseBody({ work: { title: "画一只猫" }, harnesses: [cc(), cx(), agy], settings: settings(), rules: [], needs: { draw: true }, pinned: { harness: "antigravity" } })).toMatchObject({ harness: "antigravity" });
   expect(chooseBody({ work: { title: "画一只猫" }, harnesses: [cc()], settings: settings(), rules: [], needs: { draw: true } })).toBeUndefined();
+  expect(noAgentProblem({ work: { title: "画一只猫" }, harnesses: [cc()], settings: settings(), rules: [], needs: { draw: true } })).toContain("only Codex and Antigravity can");
+});
+
+test("switchTask (D206): a multi-computer drawing task on Codex can switch to Antigravity, while Claude Code stays blocked as no_draw", async () => {
+  const t = tempDir();
+  const agy: DeviceHarness = { harness: "antigravity", installed: true, loggedIn: true, canBePartner: false, billing: "plan" };
+  const devices: DeviceView[] = [
+    { id: "local", name: "Laptop", kind: "laptop", home: true, state: "awake", abilities: [], harnesses: [cc(), cx(), agy] },
+    { id: "w1", name: "Workstation", kind: "server", home: false, state: "awake", abilities: [], harnesses: [cx(), agy] },
+  ];
+  const core = startCore({
+    dataDir: t.dir,
+    port: 0,
+    batchMs: 5,
+    deviceProbes: { cua: async () => ({ missing: "test" }), native: async () => "codex", harnesses: async () => [cc(), cx(), agy], kind: async () => "laptop" },
+  });
+  stops.push(t.cleanup, () => core.stop());
+  const loadout = createLoadout({
+    log: core.log,
+    tasks: core.tasks,
+    settings: core.settings,
+    rules: core.rules,
+    devices: () => ({ frame: async () => ({ t: "devices" as const, devices }) }) as any,
+  });
+  core.log.append({
+    stream: "task:t_draw",
+    origin: "partner",
+    kind: "task_open",
+    body: { taskId: "t_draw", title: "画一个头像", brief: "Draw an avatar", place: { kind: "none" }, harness: "codex", needs: { draw: true } },
+  });
+  const switched: { taskId: string; harness: string }[] = [];
+  const fakeRunner = {
+    switchBody: async (taskId: string, harness: string) => {
+      switched.push({ taskId, harness });
+      return { ok: true };
+    },
+  } as any;
+  const blocked = await loadout.switchTask("t_draw", "claude-code", undefined, fakeRunner);
+  expect(blocked).toEqual({ ok: false, message: "Claude Code can't take it right now (no_draw)." });
+  const ok = await loadout.switchTask("t_draw", "antigravity", undefined, fakeRunner);
+  expect(ok).toEqual({ ok: true });
+  expect(switched).toEqual([{ taskId: "t_draw", harness: "antigravity" }]);
+  expect(core.tasks.get("t_draw")?.harness).toBe("antigravity");
 });
 
 test("D372: an errand opens on Sonnet with Opus kept, marked first once; the rules frame carries the defaults", async () => {
@@ -435,12 +480,87 @@ test("choose: multi-computer browser refusal summarizes real blockers without ra
   const loadout = fakeLoadout(devices, { pi: { enabled: false }, "deepseek-harness": { enabled: false } });
   const r = (await loadout.choose({ title: "Check profile", place: { kind: "browser", profile: "default" }, needs: { browse: true } })) as { none: string };
   expect(r.none).toStartWith("no AI agent can take this task right now (");
-  expect(r.none).toContain("Antigravity: it can't work on web pages");
-  expect(r.none).toContain("Use it for tasks is off");
+  expect(r.none).toContain("Antigravity: it doesn't work on web pages in Ducter");
+  // D777 (#365): pi and DeepSeek Harness, off only by their switch, are the fix, said once.
+  expect(r.none).toMatch(/turn Use it for tasks back on for (pi or DeepSeek Harness|DeepSeek Harness or pi) in Settings › Partner\./);
   expect(r.none).not.toContain("can't do what this task needs there");
   expect(r.none).not.toMatch(/:\s*(not_installed|signed_out|no_model|off|reserve)\b/);
   for (const gone of ["Claude Code", "Cursor", "Devin CLI", "Kimi Code CLI", "OpenCode", "Dim", "Codex"]) expect(r.none).not.toContain(gone);
   expect(r.none.split("Antigravity")).toHaveLength(2);
+});
+
+// D777 (issue #365): the reporter's setup, one computer that browses: Antigravity on, pi and
+// DeepSeek Harness signed in with Use it for tasks off. The failure says Antigravity doesn't do web
+// pages in plain words and names the two switches that bring web tasks back, before "Tell the user"
+// (the part the person reads too).
+function issue365(over: Record<string, Partial<DeviceHarness>> = {}, web = true): DeviceView[] {
+  return [
+    {
+      id: "local",
+      name: "MacBook",
+      kind: "laptop",
+      home: true,
+      state: "awake",
+      abilities: web ? [{ id: "web", state: "on", where: "ducter" }] : [],
+      harnesses: fullHarnessFleet({
+        antigravity: { installed: true, loggedIn: true, canBePartner: false, noWebTasks: true },
+        pi: { installed: true, loggedIn: true, canBePartner: true },
+        "deepseek-harness": { installed: true, loggedIn: true, canBePartner: true },
+        ...over,
+      }),
+    },
+  ];
+}
+const OFF365: Settings["taskAccounts"] = { pi: { enabled: false }, "deepseek-harness": { enabled: false } };
+const forPersonPart = (msg: string) => msg.replace(/\s*Tell the user\b[\s\S]*$/, "").trim();
+
+test("issue #365: a web-page task with only Antigravity on names the switches that bring web tasks back", async () => {
+  const r = (await fakeLoadout(issue365(), OFF365).choose({ title: "Read the page", place: { kind: "browser", profile: "default" }, needs: { browse: true } })) as { none: string };
+  const seen = forPersonPart(r.none);
+  expect(seen).toContain("Antigravity: it doesn't work on web pages in Ducter");
+  // The switches are said once, as the fix, not again as reasons.
+  expect(seen).not.toContain("is off for it");
+  expect(seen).toStartWith("no AI agent can take this task right now (Antigravity: it doesn't work on web pages in Ducter). ");
+  expect(seen).toMatch(/(pi and DeepSeek Harness|DeepSeek Harness and pi) can work on web pages: turn Use it for tasks back on for (pi or DeepSeek Harness|DeepSeek Harness or pi) in Settings › Partner\.$/);
+  // The facts for the person's line in their language (protocol refusal.ts): the same, as data.
+  const said = (r as { said?: any }).said;
+  expect(said).toMatchObject({ web: true, why: [{ agent: "Antigravity", block: "no_web" }] });
+  expect([...said.off].sort()).toEqual(["DeepSeek Harness", "pi"]);
+  // Never the old session-isolation plumbing.
+  expect(r.none).not.toContain("its own setup");
+  expect(r.none).not.toContain("left out of a session");
+});
+
+test("issue #365: only agents the switch alone keeps out are named to turn back on", async () => {
+  // Antigravity off too: it still couldn't do web pages, so it is never offered as the fix.
+  const agOff = (await fakeLoadout(issue365(), { ...OFF365, antigravity: { enabled: false } }).choose({ title: "Read the page", needs: { browse: true } })) as { none: string };
+  expect(agOff.none).toMatch(/turn Use it for tasks back on for (pi or DeepSeek Harness|DeepSeek Harness or pi) in/);
+  expect(agOff.none).not.toMatch(/back on for [^.]*Antigravity/);
+  // Its own switch is off too, but it is said by what really stops it.
+  expect(agOff.none).toContain("Antigravity: it doesn't work on web pages in Ducter");
+  // No browser on the computer: turning pi back on wouldn't help, so no switch is named.
+  const noWeb = (await fakeLoadout(issue365({}, false), OFF365).choose({ title: "Read the page", needs: { browse: true } })) as { none: string };
+  expect(noWeb.none).not.toContain("back on");
+  // Not a web task: Antigravity simply takes it, nothing fails.
+  const plain = await fakeLoadout(issue365(), OFF365).choose({ title: "Tidy notes" });
+  expect((plain as { none?: string }).none).toBeUndefined();
+});
+
+test("issue #365: a computer named by the person says the same switch (devicePinProblem)", async () => {
+  const pinned = chooseBody({
+    work: { kind: "errand" } as any,
+    computers: computersOf(issue365()),
+    needs: { browse: true },
+    pinDevice: "MacBook",
+    settings: { brain: { harness: "claude-code" }, taskAccounts: OFF365 },
+    rules: [],
+  });
+  const problem = (pinned as { problem: string }).problem;
+  expect(problem).toStartWith("MacBook can't take this task: ");
+  expect(problem).toContain("Antigravity: it doesn't work on web pages in Ducter");
+  expect(forPersonPart(problem)).toMatch(/(pi and DeepSeek Harness|DeepSeek Harness and pi) can work on web pages: turn Use it for tasks back on for (pi or DeepSeek Harness|DeepSeek Harness or pi) in Settings › Partner\. No task was opened\.$/);
+  expect(problem).toContain("Tell the user in one line: turn that switch back on and ask again");
+  expect((pinned as { said?: any }).said).toMatchObject({ pin: "MacBook", web: true, why: [{ agent: "Antigravity", block: "no_web" }] });
 });
 
 test("choose: all uninstalled or all signed-out collapses to one plain reason", async () => {

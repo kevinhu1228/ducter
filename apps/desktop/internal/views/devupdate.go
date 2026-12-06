@@ -2,6 +2,7 @@ package views
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -538,6 +539,9 @@ func (a *App) updateCannot(dv *protocol.DeviceView) string {
 // updateLine is the one line to run on that computer to update it by hand ("" when none helps).
 func (a *App) updateLine(dv *protocol.DeviceView) string {
 	u := dv.Update
+	if u == nil {
+		return ""
+	}
 	switch u.How {
 	case "manual":
 		if winPlatform(dv.Platform) {
@@ -555,6 +559,115 @@ func (a *App) updateLine(dv *protocol.DeviceView) string {
 	return ""
 }
 
+// updateFromHere: the one 更新 on About updates this computer (how self awake, or an app that asks
+// its app from here). Batch C: such a row says its version only, never a second button.
+func (a *App) updateFromHere(dv *protocol.DeviceView) bool {
+	u := dv.Update
+	if u == nil || !behind(dv) || dv.State != protocol.DeviceAwake {
+		return false
+	}
+	return u.How == "self" || (u.How == "app" && u.FromHere)
+}
+
+// installerLine is one line to run on the computers that can't be updated from here, and their
+// names (Batch C: one block under the group, never one per row).
+type installerLine struct {
+	line  string
+	names []string
+	// why is the key that says, once for all of them, why they can't be updated from here (all
+	// behind for the same reason; "" otherwise, and each row says its own).
+	why string
+}
+
+// installerLines groups the computers that need a hand by their exact line, in the list's order.
+func (a *App) installerLines(shown []*protocol.DeviceView) []installerLine {
+	var out []installerLine
+	for _, dv := range shown {
+		if !behind(dv) || a.updateFromHere(dv) {
+			continue
+		}
+		line := a.updateLine(dv)
+		if line == "" {
+			continue
+		}
+		at := -1
+		for i := range out {
+			if out[i].line == line {
+				at = i
+				break
+			}
+		}
+		if at < 0 {
+			out = append(out, installerLine{line: line, names: []string{dv.Name}})
+			continue
+		}
+		out[at].names = append(out[at].names, dv.Name)
+	}
+	for i := range out {
+		out[i].why = a.sharedWhy(shown, out[i].names)
+	}
+	return out
+}
+
+// sharedWhy is the key that says why every one of names can't be updated from here, when the
+// reason is the same for all (devup.how.{app,manual}.{one,many}): said once, with the line to run.
+func (a *App) sharedWhy(shown []*protocol.DeviceView, names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	in := map[string]bool{}
+	for _, n := range names {
+		in[n] = true
+	}
+	how := ""
+	for _, dv := range shown {
+		if !in[dv.Name] || dv.Update == nil {
+			continue
+		}
+		h := dv.Update.How
+		if h == "source" && winPlatform(dv.Platform) {
+			h = "manual"
+		}
+		if h != "app" && h != "manual" {
+			return ""
+		}
+		if how != "" && how != h {
+			return ""
+		}
+		how = h
+	}
+	if how == "" {
+		return ""
+	}
+	if len(names) == 1 {
+		return "devup.how." + how + ".one"
+	}
+	return "devup.how." + how + ".many"
+}
+
+// versionDevices are the computers About's versions group lists: those the home says a version of.
+func (a *App) versionDevices() []*protocol.DeviceView {
+	var shown []*protocol.DeviceView
+	for i := range a.S.Devices {
+		if a.S.Devices[i].Update != nil || a.S.Devices[i].Version != "" {
+			shown = append(shown, &a.S.Devices[i])
+		}
+	}
+	return shown
+}
+
+// installerNames are the computers the versions group's one line to run names (the settings
+// sweep: the hero doesn't say them a second time, as the web's notNowNotes filter).
+func (a *App) installerNames() map[string]bool {
+	out := map[string]bool{}
+	for _, g := range a.installerLines(a.versionDevices()) {
+		for _, n := range g.names {
+			out[n] = true
+		}
+	}
+	return out
+}
+
 // updateSection is Settings' list of every computer's Ducter version
 // (D148 (9)): a self-contained group, so the Settings page can place it.
 // It shows only when the server says versions. Built from shared pieces
@@ -563,20 +676,44 @@ func (a *App) updateLine(dv *protocol.DeviceView) string {
 // that computer's row (D167); each row and the switch under a hairline, as
 // every card's rows (D374).
 func (a *App) updateSection(c *ui.Context) {
-	var shown []*protocol.DeviceView
-	for i := range a.S.Devices {
-		if a.S.Devices[i].Update != nil || a.S.Devices[i].Version != "" {
-			shown = append(shown, &a.S.Devices[i])
-		}
-	}
+	shown := a.versionDevices()
 	if len(shown) == 0 {
 		return
 	}
 	// D500: no note: the title says what the card is (its note said it again).
 	a.group(c, "versions", a.L.T("settings.versions.title"), "", func() {
 		home := homeDevice(shown)
+		lines := a.installerLines(shown)
+		// D851: the computers behind for the same reason say it once, in their block, with
+		// the line to run: each row keeps only 有新版本 (the why under every row was the same slab
+		// twice, and the block's 在…上各运行一次 a third time).
+		whyOnce := map[string]bool{}
+		for _, g := range lines {
+			if g.why != "" {
+				for _, n := range g.names {
+					whyOnce[n] = true
+				}
+			}
+		}
 		for _, dv := range shown {
-			a.versionRow(c, dv, dv == home)
+			a.versionRow(c, dv, dv == home, whyOnce[dv.Name])
+		}
+		// Batch C: every computer the one 更新 can't reach shares one block under the rows, naming
+		// them; two Macs behind the same way are the same line once, never the same slab twice.
+		for i, g := range lines {
+			key := "ver:run:" + strconv.Itoa(i)
+			group := g
+			a.rowBlock(c, key, func() {
+				switch {
+				case group.why != "":
+					a.note(c, keepClauses(a.L.T(group.why, andList(a.L, group.names))))
+				case len(group.names) == 1:
+					a.note(c, a.L.T("upall.run.one", a.listWords(group.names)))
+				default:
+					a.note(c, a.L.T("upall.run.many", a.listWords(group.names)))
+				}
+				a.lendCopy(c, key, group.line, "line")
+			})
 		}
 		if auto := a.S.Settings; auto != nil {
 			v, ch := auto.AutoUpdate, false
@@ -603,7 +740,7 @@ func (a *App) updateSection(c *ui.Context) {
 // opens its why and the one next step under the row on a tap (D167). The
 // home's 检查更新 is the card's last row's, beside the night switch (D556):
 // every version ends on one right edge; with no switch it stays on the row.
-func (a *App) versionRow(c *ui.Context, dv *protocol.DeviceView, home bool) {
+func (a *App) versionRow(c *ui.Context, dv *protocol.DeviceView, home, whySaid bool) {
 	u := dv.Update
 	v := dv.Version
 	if u != nil {
@@ -614,6 +751,11 @@ func (a *App) versionRow(c *ui.Context, dv *protocol.DeviceView, home bool) {
 	failed := u != nil && u.Phase == "failed"
 	// D337: this Mac's app says the one check and has the one button.
 	current := u != nil && u.Latest != "" && u.Phase == "" && !behind(dv) && !(home && a.homeHere() == dv)
+	// This Mac's row, home or worker, is itself the way to update it (D187); a remote Mac app
+	// that can ask its app updates from here too (D690, #280: it was a dead end in Settings).
+	act := a.updateFromHere(dv) || (behind(dv) && u.How == "app" && a.appOnThisMac(dv))
+	// Batch C: the hero's one 更新 covers what it can reach from here; the row keeps only its version.
+	covered := act && a.updateOfferWaiting()
 	state := func() {
 		if u == nil {
 			return
@@ -633,7 +775,11 @@ func (a *App) versionRow(c *ui.Context, dv *protocol.DeviceView, home bool) {
 				a.open[key] = !open
 			}
 		case behind(dv):
-			a.sideStatus(c, a.L.T("devup.available", u.Latest), sideInk)
+			// Batch C: a computer the hero's one 更新 reaches says its version only; one it can't
+			// speaks (有新版本) because it differs.
+			if !covered {
+				a.sideStatus(c, a.L.T("devup.available", u.Latest), sideInk)
+			}
 		case current && home:
 			// D399: said once, on the home's row; a computer that does tasks is current with it and
 			// says nothing (three rows of the same words were a wall).
@@ -652,21 +798,15 @@ func (a *App) versionRow(c *ui.Context, dv *protocol.DeviceView, home bool) {
 	if home && a.S.Settings == nil {
 		action = a.versionsCheck(c, dv)
 	}
-	// This Mac's row, home or worker, is itself the way to update it (D187); a remote Mac app
-	// that can ask its app updates from here too (D690, #280: it was a dead end in Settings).
-	act := behind(dv) && (u.How == "self" && dv.State == protocol.DeviceAwake || u.How == "app" && (a.appOnThisMac(dv) || u.FromHere && dv.State == protocol.DeviceAwake))
 	retry := failed && open && u.Available && u.How == "self" && dv.State == protocol.DeviceAwake
-	// A computer that is behind and can't be updated from here says why, and the one line to run
-	// on it (D690, #280): never a dead end that reads as if nothing were owed.
-	cant := behind(dv) && !act
+	// A computer that is behind and can't be updated from here says why (D690, #280): never a dead
+	// end that reads as if nothing were owed. Its one line to run is the group's single block.
+	cant := behind(dv) && !act && !whySaid
 	var below func()
-	if act || failed && open || cant {
+	if (act && !covered) || (failed && open) || cant {
 		below = func() {
 			if cant {
 				a.note(c, a.updateCannot(dv))
-				if line := a.updateLine(dv); line != "" {
-					a.lendCopy(c, "ver:"+dv.ID+":line", line, "line")
-				}
 				return
 			}
 			if failed && open {
@@ -675,7 +815,7 @@ func (a *App) versionRow(c *ui.Context, dv *protocol.DeviceView, home bool) {
 					a.note(c, u.Detail)
 				}
 			}
-			if act || retry {
+			if (act && !covered) || retry {
 				a.updateAction(c, dv)
 			}
 		}

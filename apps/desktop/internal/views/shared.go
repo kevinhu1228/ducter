@@ -266,9 +266,26 @@ func (a *App) menuRow(c *ui.Context, key, label string, on, off bool, body func(
 
 // menuRowEl is menuRow, with its row (to bring the chosen one into sight).
 func (a *App) menuRowEl(c *ui.Context, key, label string, on, off bool, body func()) (ui.Element, bool) {
+	return a.menuRowAs(c, key, label, on, off, false, body)
+}
+
+// menuTick is menuRow in a list where several may be chosen (issue #340,
+// Languages I write in): the same look, a check box to a screen reader; a
+// tick or an untick doesn't close the list.
+func (a *App) menuTick(c *ui.Context, key, label string, on bool, body func()) bool {
+	_, hit := a.menuRowAs(c, key, label, on, false, true, body)
+	return hit
+}
+
+func (a *App) menuRowAs(c *ui.Context, key, label string, on, off, tick bool, body func()) (ui.Element, bool) {
 	t := a.T
 	row := ui.Row(c.Key(key)).MinHeight(t.ControlSM).Padding(t.S1+2, t.S3).Gap(t.S3).Radius(t.RadiusSM).AlignItems(ui.Center).
-		Role(ui.RoleRadio).Label(label).AccessSelected(on)
+		Label(label)
+	if tick {
+		row.Role(ui.RoleCheckBox).Checked(on)
+	} else {
+		row.Role(ui.RoleRadio).AccessSelected(on)
+	}
 	switch {
 	case off:
 		row.Opacity(0.5)
@@ -513,6 +530,9 @@ type trayLine struct {
 	open                  *bool
 	act                   func()
 	reserve               bool
+	// here (D813): the row whose conversation is open now: the warmed
+	// surface and its words in ink, said to a screen reader as selected.
+	here bool
 }
 
 // trayRow draws one trayLine; it says whether the row was pressed (only a
@@ -536,9 +556,12 @@ func (a *App) trayRow(c *ui.Context, r trayLine) bool {
 			}
 			main.Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(name).Focusable()
 			hover = main.Hovered()
+			if r.here {
+				main.Selected(true)
+			}
 			if main.Pressed() {
 				main.Background(t.LineSoft)
-			} else if hover {
+			} else if hover || r.here {
 				main.Background(t.Surface)
 			}
 			clicked = main.Clicked()
@@ -561,7 +584,7 @@ func (a *App) trayRow(c *ui.Context, r trayLine) bool {
 			if r.fold {
 				ink = t.InkMuted
 			}
-			if hover {
+			if hover || r.here {
 				ink = t.Ink
 			}
 			uiText(c, r.words).FontSize(t.SM).FontWeight(w).TextColor(ink).SingleLine().MinWidth(0).Shrink(1).Grow(1).Tooltip(r.words)
@@ -651,6 +674,14 @@ func (a *App) othersStack(c *ui.Context) {
 	if n > 0 {
 		label = a.L.T("partners.back.asks", n)
 	}
+	// #407: a face of a partner with words not read yet carries the quiet dot.
+	fresh := false
+	for _, p := range others {
+		fresh = fresh || protocol.PartnerNewDot(p, shown)
+	}
+	if fresh {
+		label = a.L.T("partners.new", label)
+	}
 	b := ui.Row(c.Key("others-stack")).Height(t.ControlSM).AlignItems(ui.Center).Padding(0, t.S1).Radius(t.RadiusSM).Shrink(0).
 		Cursor(ui.CursorPointer).Role(ui.RoleButton).Label(label).Focusable()
 	if b.Hovered() || b.Pressed() || b.FocusVisible() {
@@ -668,7 +699,13 @@ func (a *App) othersStack(c *ui.Context) {
 						disc.Margin(0, 0, 0, -7)
 					}
 					disc.ZIndex(3 - i)
-					disc.Children(func() { a.stone(c, "stack-"+p.ID, p.Look, 20) })
+					disc.Children(func() {
+						a.stone(c, "stack-"+p.ID, p.Look, 20)
+						// #407: the faces overlap, so the dot sits centred under its face.
+						if protocol.PartnerNewDot(p, shown) {
+							a.newDot(c, "stack-"+p.ID, 6, 0, t.Chrome).Absolute().Left(7).Bottom(-9)
+						}
+					})
 				}
 			})
 			if n > 0 {

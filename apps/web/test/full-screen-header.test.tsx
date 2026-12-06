@@ -261,14 +261,14 @@ const keepPage = (id: string, title: string) => ({
   wakes: [],
 });
 
-async function rig(kind: "onhand" | "task" | "item" | "keep", width: number) {
+async function rig(kind: "onhand" | "task" | "item" | "keep", width: number, lang: "zh" | "en" = "en") {
   const { A } = await import("../src/app.ts");
   const { Store } = await import("../src/store.ts");
   const { K } = await import("../src/keep.tsx");
   const { strings } = await import("../src/i18n.ts");
   viewportWidth = width;
   A.S = new Store();
-  A.L = strings("en");
+  A.L = strings(lang);
   A.send = (() => true) as never;
   // A layer another file left open (a live view, a sheet) would make backOne close it instead.
   A.sheet = null;
@@ -292,8 +292,8 @@ async function rig(kind: "onhand" | "task" | "item" | "keep", width: number) {
   return A;
 }
 
-async function draw(kind: "onhand" | "task" | "item" | "keep", width: number) {
-  const A = await rig(kind, width);
+async function draw(kind: "onhand" | "task" | "item" | "keep", width: number, lang: "zh" | "en" = "en") {
+  const A = await rig(kind, width, lang);
   const { render, h } = await import("preact");
   const { Board, Rail } = await import("../src/board.tsx");
   const { OnHand, TaskView } = await import("../src/views.tsx");
@@ -382,6 +382,34 @@ async function drawTask(width: number, full: boolean, fold?: { axis: "vertical" 
 }
 const clsOf = (e: El) => (e.attrs.class ?? "").split(" ").filter(Boolean);
 const hasAny = (root: El, names: string[]) => root.all().filter((e) => names.some((n) => clsOf(e).includes(n)));
+
+// The Keep is called Auto (design/auto-as-code.md §10): On hand with one Keep draws the section
+// head Auto, its page draws the kicker {partner}'s Auto / {partner} 的 Auto, and no 看守 survives
+// in the rendered text, in either language.
+describe("the Keep is called Auto (D831)", () => {
+  for (const lang of ["zh", "en"] as const) {
+    test(`${lang}: On hand's section and the Keep page's kicker say Auto, never 看守`, async () => {
+      const hand = await draw("onhand", 1180, lang);
+      try {
+        const head = hand.root.all().find((e) => e.localName === "h2" && e.textContent.trim() === "Auto");
+        expect(head, "On hand's section head").toBeDefined();
+        expect(hand.root.textContent).not.toContain("看守");
+        expect(hand.root.textContent).not.toContain("Looking after");
+      } finally {
+        hand.done();
+      }
+      const page = await draw("keep", 1180, lang);
+      try {
+        const kicker = page.root.all().find((e) => cls(e).includes("kick"));
+        expect(kicker?.textContent.trim()).toBe(lang === "zh" ? "Ducter 的 Auto" : "Ducter's Auto");
+        expect(page.root.textContent).not.toContain("看守");
+        expect(page.root.textContent).not.toContain("Looking after");
+      } finally {
+        page.done();
+      }
+    });
+  }
+});
 
 describe("every screen opened from full-screen Tasks keeps its bar", () => {
   for (const width of WIDTHS) {

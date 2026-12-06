@@ -1,6 +1,6 @@
 # Conversation Surface: Jobs and the Living Message
 
-> Design note for principles 6, 7 · Evidence: `research/16`, `research/01`.
+> Design note for principles 6, 7 · Evidence: `research/16`, `(private research, 2026-11-08)`.
 
 **One conversation per partner, listed as chats (D513).** The conversation is a messaging app's
 chat with one partner. With more than one partner the person sees them listed as a messaging app
@@ -14,9 +14,12 @@ and draft, and comes back in the next frame. With one partner there is no list a
 **Language (D292, research/99).** The partner answers in the language of the person's latest
 message, any language; each turn names it (`[language] … Korean (한국어)`), a message with none of
 its own (OK, a number, an emoji, code) keeps the conversation's, and the conversation's is read
-from the Log, so a restart keeps it. A fixed **Replies in** language wins. Tasks report in it (the
-task's `language` tag), and a result said in another language is held back and said again once
-(D154). Lines Ducter's code writes itself come from zh/en tables through the fallback chain.
+from the Log, so a restart keeps it. A fixed **Replies in** language wins, and a language the person asks for in the chat sets it
+(`partner do=set language`, D750). **Languages I write in** (D750, issue #340), chosen or
+inferred, narrow detection where the script is shared: short or unaccented Latin text stays among
+them, and only a strong sentence in another Latin language leaves them. Tasks report in the
+conversation's language (the task's `language` tag), and a result said in a language that is none
+of the person's is held back and said again once (D154). Lines Ducter's code writes itself come from zh/en tables through the fallback chain.
 
 **How the partner speaks (D491).** Written as behaviour, not adjectives, at the top of the
 persona and held for every reply: the reply's size follows the question's weight (a status or a
@@ -123,7 +126,8 @@ later** on the default's own line opens the times as chips (今晚 20:00 · 明�
 **{time} 再问你** with **现在就定 / Decide now**, leaves 待你处理 and the living message, and its
 countdown stops; at its time it is back once (**你说晚点再问，现在来问你。**) and pushed by the usual rules (in
 quiet hours with the morning's one notice). No default runs on it until it is seen: its countdown
-starts, with its first length, at the first read past its return on any client.
+starts, with its first length, at the first read past its return on any client, in the conversation
+it is in (another partner's conversation read to the end is not this one seen, D811).
 No partner turn. Not on a card whose moment is the point (`laterable`).
 
 **In a chat app (D276, `channels.md`).** Telegram and Slack are more windows on this one
@@ -369,8 +373,11 @@ learn: the gesture is the one their thumb already knows.
 **What can be replied to.** Any bubble in the conversation: the partner's words (a result, an
 ack, a task's question in its words), the user's own message, a message with pictures, and each
 find of a note (D165) on its own, a living message's sentence (a task that didn't work or came
-back), and **each task card under a message** (D653) on its own (D744, #329). Not a card's
-buttons, not a status line.
+back), and **each task card under a message** (D653) on its own (D744, #329). A task's question is a target wherever it is
+drawn: inside a living message too, where its own row is not drawn, it names its question (the
+partner's words for it, and the files the task showed with it, D640), and an imprint of it finds
+the living message (D776, #364). A picture's tile takes the swipe and the long press like the
+bubble around it; a tap still opens the viewer. Not a card's buttons, not a status line.
 
 **Gestures.** Phone: swipe the bubble **left or right** (D744, #329: left as in Telegram,
 right kept from the start for muscle memory; no other sideways action is planned on a row). The row
@@ -505,7 +512,41 @@ the rules are pure functions in `apps/web/src/follow.ts` and `apps/desktop/inter
   the place.
 - **The draft is kept** when the app is closed, until it is sent.
 - **Not here:** editing a sent message (the partner already acted on it; say a correction), read
-  ticks, reactions. Find in the conversation is in `todo.md`.
+  ticks, reactions.
+
+## Find in the conversation (D838, #437)
+
+The conversation is a messaging app, so search is the gesture people already know: a field, a few
+words, the line with the words marked, a tap that lands on the message. It is built on the Log's
+own search, not a model turn: a summary is not the message, and asking costs a turn when the person
+only wants to re-read the exchange.
+
+- **Where it is.** ⌘F in the conversation on a computer, the magnifier in the phone's header, and
+  **对话里 / In the conversation** (the top three hits) inside 找什么都行 / Find anything (⌘K). ⌘F
+  outside the conversation keeps its own find (a file, Settings, the hand-over sheet), else Find
+  anything; inside the conversation it is this. In the shared find field: **在对话里找 / Find in the
+  conversation**, placeholder **找说过的话、任务卡片、报告 / Find words, task cards, reports**.
+- **What is found.** The Log's search over the conversation streams only: the words either side
+  said (a message, an ack, a question), plus the task cards and reports shown in the conversation
+  (their title and line). Never the inside of a task: its transcript, tools and files are the
+  task's own find (D242), not the conversation's. A report revised in place is found where it is
+  drawn, never in its superseded line.
+- **The answer.** `conv_find { id, q, partner?, beforeSeq? }` → `conv_find_result`: hits
+  `{ seq, ts, partner, who, snippet, marks }`, newest first, 30 a page; `marks` are code point
+  offsets into the snippet. `beforeSeq` asks the page before it. A hit points at the message that
+  draws it: a card's `msgSeq`, a living message's latest revision, one row one hit.
+- **Whose.** The one shown, by default. The switch **所有伙伴 / All partners** searches every one of
+  the person's own partners (D312: the home's list, never another person's), and each row says the
+  partner's name. A hit from another partner switches to that partner first, then lands.
+- **The look.** The shared find field and the shared rows: **你 / You** or the partner's name, when,
+  and the line with the words in the highlight ink. No new control, no ` · ` join, both themes.
+- **Landing and leaving.** A tap (or Enter) closes the find and pages back (D509) until the message
+  is held, scrolls to it and briefly deepens its own tint (D236's found tint); **回到最新 / Jump to
+  latest** still works. Esc or Back closes the find and comes back to the latest. The same open-at-seq
+  path is what the reply imprint now uses: "that message is further back than this screen goes"
+  pages to the original instead of saying it can't be reached.
+- **Not here.** Searching inside an opened task (its own find), finding by meaning ("the slow
+  one"), and a year-scale timeline are later; the partner's own `log_search` is unchanged.
 
 ## A task that didn't go (D473)
 
@@ -602,7 +643,11 @@ the first open on the day after the first run; nothing to set up.
 out: the answer (`decision_resolved`) does not wake the partner, so it never speaks a status of that
 work from before the Go — it waits for the task's report, or says nothing. While the task carries
 the answer out, its card says **在做 / Working** and carries no pre-Go line; the task's next report
-revises that one card, so an older line is replaced rather than stacked. The answers Ducter itself
+revises that one card, so an older line is replaced rather than stacked. An answer that can't reach
+the task is never a silent 在做 (#363, D775): its card says 没能接着做 / Couldn't carry on and
+why, and the partner hears it as a mend hand-over and says one line (who or where it carries on
+now, or the one fix that is the person's). Said once: a failure handed to the partner is left out of
+the living message (the partner speaks for it); with no partner to hear it, the living message says it. The answers Ducter itself
 carries out — a relayed message (D448), another agent's question (X1), a first-message card
 (D334/D604), a kept saying (D379), a trust card (X2) — still wake the partner, which acts on them by
 code before any turn; a partner-level ask's answer wakes it as before. Answering a task's own
@@ -628,7 +673,9 @@ result already names the merge adds nothing.
 Every report revises that one card in place; a report never becomes a message of its own. The
 partner hears a subject only at a needs-you, a first failure and the final verified result — once:
 a progress report never wakes it, a done report from a task still watching (an open PR, an armed
-wait, a loop) only revises the card, and a later done on the same subject wakes nobody. Code
+wait, a loop) only revises the card, and a later done on the same subject wakes nobody. A report
+that shows a file the task has not shown before is the exception: it wakes the partner, since
+shown files reach the conversation only with a turn, and they show once (D746). Code
 decides which report states wake (`packages/core/src/subjects.ts`, with the per-subject key); the
 model still judges what to say when woken ("model judges, code guards"). Information is lighter
 than needs-you: it rides in the card or as a quiet line; a pure-information line not answered by

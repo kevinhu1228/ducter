@@ -123,7 +123,7 @@ test("the manifest makes a bot user with DM-only scopes and Socket Mode, never a
   // D571: and its replies in a thread the partner answered in reach it without an @.
   expect(m.oauth_config.scopes.bot).toContain("channels:history");
   expect(m.oauth_config.scopes.bot).toContain("groups:history");
-  expect(m.settings.event_subscriptions.bot_events).toEqual(["app_mention", "message.channels", "message.groups", "message.im"]);
+  expect(m.settings.event_subscriptions.bot_events).toEqual(["app_mention", "message.channels", "message.groups", "message.im", "reaction_added"]);
 });
 
 const SCOPES = ["app_mentions:read", "channels:history", "groups:history", "chat:write", "chat:write.customize", "im:history", "im:read", "im:write", "users:read", "files:read", "files:write"];
@@ -196,7 +196,7 @@ test("D531: no scope list from Slack: it tries the face, and a missing_scope fal
 });
 
 test("D531: the linked person's @-mention in a channel is answered in a thread under it; anyone else's gets nothing", async () => {
-  rig = channelRig({ zh: false, slackScopes: SCOPES });
+  rig = channelRig({ zh: false, slackScopes: SCOPES, slackNames: { UTEAMMATE: "Steam.yang" } });
   const { hub, sl } = rig;
   await rig.linked("slack");
   const t = sl.mentions("UWEY", "C0TIME", "来吧！");
@@ -216,13 +216,17 @@ test("D531: the linked person's @-mention in a channel is answered in a thread u
   const d = await waitFor(() => rig!.userMsgs()[1]);
   rig.say("Here too.", d.seq);
   expect(await waitFor(() => sl.sent("chat.postMessage").find((m) => m.text === "Here too."))).toMatchObject({ channel: "DUWEY" });
-  // A teammate's mention: nothing logged, nothing said; Settings hears someone tried.
+  // D837: a teammate's @-mention is outside data for the partner to judge (a possible hand-off to
+  // one of the person's Autos), never the person's words: nothing is said to them, no user message
+  // is logged, and it is no longer a stranger line — the partner reads it.
   const before = sl.sent("chat.postMessage").length;
-  sl.mentions("UTEAMMATE", "C0TIME", "who are you?");
-  await waitFor(() => slackView().strangerAt);
+  const tt = sl.mentions("UTEAMMATE", "C0TIME", "who are you?");
+  const other = await waitFor(() => rig!.log.read({ stream: "channel", kinds: ["chat_other"], limit: 10 })[0]);
+  expect(other!.body).toMatchObject({ kind: "slack", chat: "C0TIME", who: "Steam.yang", whoId: "UTEAMMATE", text: "who are you?", messageId: tt, thread: tt });
   await hub.idle();
   expect(sl.sent("chat.postMessage").length).toBe(before);
   expect(rig.userMsgs().length).toBe(2);
+  expect(slackView().strangerAt).toBeUndefined();
 });
 
 test("D531: an app without app_mentions:read is asked to reinstall, even with its faces", async () => {
@@ -319,10 +323,11 @@ test("D580: first @ in a thread someone else started: the thread so far comes al
   rig = channelRig({ slackScopes: SCOPES, slackNames: { USTEAM: "Steam.yang" } });
   const { hub, sl } = rig;
   await rig.linked("slack");
-  // The colleague's post @s the bot: not the linked person, so nothing (the stranger line only).
+  // The colleague's post @s the bot: D837 — outside data for the partner (a possible hand-off ask),
+  // never the person's words; nothing is said back to them.
   const top = sl.mentions("USTEAM", "C0WEB", `<${PR}>\n<@UBOT> ${STEAM}`);
   sl.inChannel("USTEAM", "图在 PR 里", { thread_ts: top }, "C0WEB");
-  await waitFor(() => slackView().strangerAt);
+  await waitFor(() => rig!.log.read({ stream: "channel", kinds: ["chat_other"], limit: 10 })[0]);
   await hub.idle();
   expect(rig.userMsgs()).toEqual([]);
   expect(sl.sent("conversations.replies")).toEqual([]);

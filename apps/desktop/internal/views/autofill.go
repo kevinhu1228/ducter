@@ -2,6 +2,7 @@ package views
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -36,35 +37,165 @@ type autofillState struct {
 	keyVal  map[string]string
 	keyOnce map[string]bool
 	sentAt  time.Time
-	// missing is the field Save was tapped without (the Mac walk of
-	// 0.0.98: a Save that did nothing, silently), said under the form.
+	// D840: a proxy password form's address and password (the password
+	// goes once; editing shows only that one is kept).
+	proxyAddress  string
+	proxyPassword string
+	// missing is the fields Save was tapped without (their labels' keys,
+	// space-separated; the Mac walk of 0.0.98: a Save that did nothing,
+	// silently), each said under its field.
 	missing string
+	// D859: a sign-in's or card's own name ("" goes by its site,
+	// or its network and last four); and the partner's word once the
+	// home's frame shows the save (D296), at its group (saidKey).
+	label            string
+	saidKey, saidWas string
 }
 
-// firstMissing is the label key of the first field that is missing, given
-// as pairs of (missing, key), or "".
-func firstMissing(pairs ...any) string {
+// missingFields is the label keys of every field that is missing, given
+// as pairs of (missing, key), space-separated, or "" (Settings pass 10:
+// each is named under its own field, as on the web, not only the first).
+func missingFields(pairs ...any) string {
+	var out []string
 	for i := 0; i+1 < len(pairs); i += 2 {
 		if pairs[i].(bool) {
-			return pairs[i+1].(string)
+			out = append(out, pairs[i+1].(string))
 		}
+	}
+	return strings.Join(out, " ")
+}
+
+// afMissing keeps the fields Save was tapped without (need, their labels'
+// keys) until each is filled; afErrAt says each under its field (Settings
+// pass 9: under the field, as on the web, never a line under the form).
+func (a *App) afMissing(need string) {
+	s := &a.af
+	if need == "" || s.missing == "" {
+		s.missing = ""
+		return
+	}
+	s.missing = need
+}
+
+// afMissingCode is the words a field still empty after a Save goes by.
+var afMissingCode = map[string]string{
+	"af.signin.site":     "site_missing",
+	"af.signin.user":     "user_missing",
+	"af.signin.password": "password_missing",
+	"af.card.number":     "card_number_missing",
+	"af.card.exp":        "card_exp_missing",
+	"af.card.name":       "card_name",
+	"af.proxy.address":   "proxy_address_missing",
+	"af.proxy.password":  "password_missing",
+	"af.key.env":         "key_env",
+	"af.key.value":       "key_missing",
+}
+
+// afCodeField is the fields (their labels' keys) a home's refusal is about.
+var afCodeField = map[string][]string{
+	"site_missing":              {"af.signin.site"},
+	"user_missing":              {"af.signin.user"},
+	"password_missing":          {"af.signin.password", "af.proxy.password"},
+	"password_line":             {"af.signin.password", "af.proxy.password"},
+	"password_long":             {"af.signin.password", "af.proxy.password"},
+	"card_number":               {"af.card.number"},
+	"card_exp":                  {"af.card.exp"},
+	"card_expired":              {"af.card.exp"},
+	"card_name":                 {"af.card.name"},
+	"key_env":                   {"af.key.env"},
+	"key_env_denied":            {"af.key.env"},
+	"key_taken":                 {"af.key.env"},
+	"key_long":                  {"af.key.value"},
+	"key_line":                  {"af.key.value"},
+	"key_missing":               {"af.key.value"},
+	"proxy_address":             {"af.proxy.address"},
+	"proxy_user":                {"af.proxy.address"},
+	"proxy_socks5":              {"af.proxy.address"},
+	"proxy_password_in_address": {"af.proxy.address"},
+}
+
+// afErrWords is a refusal's words (key_env_denied names the variable and a name that works).
+func (a *App) afErrWords(code, arg string) string {
+	switch code {
+	case "key_env_denied":
+		return a.L.T("af.err.key_env_denied", arg, strings.TrimLeft(arg, "_"))
+	case "key_taken":
+		return a.L.T("af.err.key_taken", arg)
+	}
+	return a.L.T("af.err." + code)
+}
+
+// afErrAt is the words under one field (its label's key): the home's
+// refusal about it, the form's own check (own), or, after a Save, that it
+// is still empty (val, its value now: filled this frame, it says nothing).
+func (a *App) afErrAt(field, own string, val ...string) string {
+	s := &a.af
+	if f := a.savedFrame(); f != nil && !s.sentAt.IsZero() && f.Reason != "" && f.Code != "" {
+		for _, k := range afCodeField[f.Code] {
+			if k == field {
+				return a.afErrWords(f.Code, f.Arg)
+			}
+		}
+	}
+	if own != "" {
+		return own
+	}
+	if slices.Contains(strings.Fields(s.missing), field) && (len(val) == 0 || strings.TrimSpace(val[0]) == "") {
+		return a.L.T("af.err." + afMissingCode[field])
 	}
 	return ""
 }
 
-// afMissing answers a Save that can't go yet: the first field still
-// missing (need, its label's key), named in the failed ink, until it is
-// filled.
-func (a *App) afMissing(c *ui.Context, need string) {
-	s := &a.af
-	if need == "" {
-		s.missing = ""
+// afHomeErr is a refusal no field owns (the item is gone, the save
+// failed), in the person's words only: the home's English never shows.
+func (a *App) afHomeErr(c *ui.Context) {
+	if f := a.savedFrame(); f != nil && !a.af.sentAt.IsZero() && f.Reason != "" && f.Code == "" {
+		uiText(c, a.L.T("af.err."+f.Reason)).FontSize(a.T.SM).FontWeight(600).TextColor(a.T.Failed.Ink).Role(ui.RoleStatus)
 	}
-	if s.missing == "" {
-		return
+}
+
+// luhnOK is a card number's check digit, as the home checks it.
+func luhnOK(raw string) bool {
+	var d []int
+	for _, r := range raw {
+		if r >= '0' && r <= '9' {
+			d = append(d, int(r-'0'))
+		}
 	}
-	s.missing = need
-	uiText(c, a.L.T("af.fill", a.L.T(need))).FontSize(a.T.SM).FontWeight(600).TextColor(a.T.Failed.Ink).Role(ui.RoleStatus)
+	if len(d) < 12 || len(d) > 19 {
+		return false
+	}
+	sum := 0
+	for i := range d {
+		n := d[len(d)-1-i]
+		if i%2 == 1 {
+			n *= 2
+			if n > 9 {
+				n -= 9
+			}
+		}
+		sum += n
+	}
+	return sum%10 == 0
+}
+
+// digitCount is how many digits s has.
+func digitCount(s string) int { return digitsBefore(s, len([]rune(s))) }
+
+// expProblem reads an expiry as the home does: "" when fine, else its
+// words' code (card_exp: not a month and year; card_expired: gone by).
+func expProblem(s string, now time.Time) string {
+	mm, yy, ok := parseExp(s)
+	if !ok {
+		return "card_exp"
+	}
+	if yy < 100 {
+		yy += 2000
+	}
+	if yy*12+mm < now.Year()*12+int(now.Month()) {
+		return "card_expired"
+	}
+	return ""
 }
 
 // expRe reads a card's expiry as people type it (D404): 08/29, 08-29, 08 29,
@@ -111,8 +242,12 @@ func (a *App) autofillPanel(c *ui.Context) {
 		a.paneWait(c, "autofill", a.L.T("conn.connecting"))
 		return
 	}
-	// A save answered: close the form, drop what was typed.
+	// A save answered: close the form, drop what was typed, and the
+	// partner's word under its group (D296: only once the home shows it).
 	if !s.sentAt.IsZero() && f.OK && f.Reason == "" {
+		if s.saidKey != "" {
+			a.say(s.saidKey, s.saidWas)
+		}
 		s.sentAt, s.editing = time.Time{}, ""
 		a.clearForm()
 	}
@@ -130,16 +265,20 @@ func (a *App) autofillPanel(c *ui.Context) {
 				a.afForm(c, "signin", &x)
 				continue
 			}
-			a.afRow(c, "signin:"+x.ID, a.afMonogram(c, "signin:"+x.ID, firstNonEmpty(x.Label, x.Site)), x.Label, x.Username, a.afUsed(x.UsedAt), "••••••", func() { a.afEdit("signin", &x) }) // D291, D618: the web's dots
+			// Batch E: a sign-in is a sign-in; the secret is never shown, so no mask ends its row.
+			a.afRow(c, "signin:"+x.ID, a.afMonogram(c, "signin:"+x.ID, firstNonEmpty(x.Label, x.Site)), x.Label, x.Username, a.afUsed(x.UsedAt), "", func() { a.afEdit("signin", &x) })
 		}
 		if s.editing == "signin:new" {
 			a.afForm(c, "signin", nil)
 		} else {
-			if a.addRow(c, "signin", a.L.T("af.signin.add"), a.L.T("af.signin.why")) { // D289: D273's add row
+			// Settings pass 3, as the web: an add row says what the thing is for only while its list
+			// is empty; with sign-ins above it, the row is its title (the lede says the trust once).
+			if a.addRow(c, "signin", a.L.T("af.signin.add"), afWhy(len(signins), a.L.T("af.signin.why"))) { // D289: D273's add row
 				a.afEdit("signin", nil)
 			}
 		}
 	})
+	a.saidLine(c, "af-signins") // D859: the partner's word after a save or a removal (D296)
 	a.group(c, "af-cards", a.L.T("af.cards"), "", func() {
 		for _, x := range cards {
 			if s.editing == "card:"+x.ID {
@@ -151,11 +290,12 @@ func (a *App) autofillPanel(c *ui.Context) {
 		if s.editing == "card:new" {
 			a.afForm(c, "card", nil)
 		} else {
-			if a.addRow(c, "card", a.L.T("af.card.add"), a.L.T("af.card.why")) {
+			if a.addRow(c, "card", a.L.T("af.card.add"), afWhy(len(cards), a.L.T("af.card.why"))) {
 				a.afEdit("card", nil)
 			}
 		}
 	})
+	a.saidLine(c, "af-cards")
 	a.groupHow(c, "af-details", a.L.T("af.details"), a.L.T("af.d.note"), a.L.T("af.d.how"), func() {
 		if s.editing == "details" {
 			a.afDetails(c, f.SavedDetails)
@@ -214,12 +354,11 @@ func (a *App) autofillPanel(c *ui.Context) {
 		})
 	})
 	a.keysGroup(c, f)
-	// D697: an empty list is a card, not a heading and a note left on the paper; its one row says
-	// what will be kept there (D582's "an empty list is left out with its heading").
+	a.proxiesGroup(c, f) // D840: 出口的密码 / Exit passwords
+	// Batch E: an empty use history is the group's note under its title (D289), no card with an
+	// empty tile column.
 	if len(f.Uses) == 0 {
-		a.group(c, "af-uses", a.L.T("af.uses"), "", func() {
-			a.tileRow(c, "af-uses-none", nil, a.L.T("af.uses.none.title"), a.L.T("af.uses.none.line"), nil)
-		})
+		a.sectionHead(c, a.L.T("af.uses"), a.L.T("af.uses.none"))
 	} else {
 		a.group(c, "af-uses", a.L.T("af.uses"), "", func() {
 			a.sep(c)
@@ -356,7 +495,8 @@ func (a *App) afCardTile(c *ui.Context, key string, x protocol.SavedView) func()
 func (a *App) clearForm() {
 	s := &a.af
 	s.site, s.user, s.password, s.name, s.number, s.exp = "", "", "", "", "", ""
-	s.keyEnv, s.missing = "", ""
+	s.keyEnv, s.missing, s.label, s.saidKey, s.saidWas = "", "", "", "", ""
+	s.proxyAddress, s.proxyPassword = "", ""
 	s.details = nil
 }
 
@@ -370,9 +510,42 @@ func (a *App) afEdit(kind string, x *protocol.SavedView) {
 	}
 	s.editing = kind + ":" + x.ID
 	s.site, s.user, s.name, s.exp = x.Site, x.Username, x.Name, x.Exp
+	// Its own name only when it has one (the list's label is its site, or
+	// its network and last four, when it hasn't).
+	if x.Label != afDefaultLabel(x) {
+		s.label = x.Label
+	}
 }
 
-func (a *App) afInput(c *ui.Context, key, label string, v *string, placeholder string, secret bool) {
+// afDefaultLabel is what a sign-in or card goes by with no name of its own.
+func afDefaultLabel(x *protocol.SavedView) string {
+	if x.Kind == "card" {
+		return protocol.CardLabel(firstNonEmpty(x.Brand, "card"), x.Last4)
+	}
+	return x.Site
+}
+
+// siteShown is a typed site as the home keeps it (saved.ts's siteOf): the
+// host, lower case, without a scheme, www. or a path.
+func siteShown(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if i := strings.Index(s, "://"); i >= 0 {
+		s = s[i+3:]
+	}
+	if i := strings.IndexAny(s, "/?#"); i >= 0 {
+		s = s[:i]
+	}
+	if i := strings.LastIndex(s, "@"); i >= 0 {
+		s = s[i+1:]
+	}
+	return strings.TrimPrefix(s, "www.")
+}
+
+func (a *App) afInput(c *ui.Context, key, label string, v *string, placeholder string, secret bool, errs ...string) {
+	err := ""
+	if len(errs) > 0 {
+		err = errs[0]
+	}
 	t := a.T
 	// An expiry takes its slash as it is typed (D404, D408): 0829 and 829
 	// read 08/29 at once, as on the web, not only once saved.
@@ -384,8 +557,12 @@ func (a *App) afInput(c *ui.Context, key, label string, v *string, placeholder s
 	}
 	ui.Column(c.Key("af-field:" + key)).Gap(t.S1).Children(func() {
 		uiText(c, label).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft)
+		edge := t.LineSoft
+		if err != "" {
+			edge = t.Failed.Ink
+		}
 		in := ui.TextInput(c.Key("af-input:"+key), v).Placeholder(placeholder).Label(label).
-			FontSize(t.MD).Padding(t.S3, t.S4).Radius(t.RadiusSM).Background(t.SurfaceSunken).Border(1, t.LineSoft)
+			FontSize(t.MD).Padding(t.S3, t.S4).Radius(t.RadiusSM).Background(t.SurfaceSunken).Border(1, edge)
 		if secret {
 			in.Password()
 		}
@@ -399,6 +576,10 @@ func (a *App) afInput(c *ui.Context, key, label string, v *string, placeholder s
 			}
 			n = caretAfterDigits(*v, n)
 			in.SetTextSelection(n, n)
+		}
+		// Settings pass 9: what is wrong, under the field, in the person's words.
+		if err != "" {
+			uiText(c.Key("af-err:"+key), err).FontSize(t.SM).FontWeight(600).TextColor(t.Failed.Ink).Role(ui.RoleStatus)
 		}
 	})
 }
@@ -467,26 +648,60 @@ func (a *App) afForm(c *ui.Context, kind string, x *protocol.SavedView) {
 	ui.Column(c.Key("af-form:"+kind)).Gap(t.S3).Padding(t.S4, t.S5).Children(func() {
 		var ok bool
 		var need string
+		var said func() string // the partner's word once saved, read on Save (an empty site says nothing yet)
 		var put protocol.SavedInput
 		if kind == "signin" {
-			a.afInput(c, "site", a.L.T("af.signin.site"), &s.site, "github.com", false)
-			a.afInput(c, "user", a.L.T("af.signin.user"), &s.user, "", false)
-			a.afInput(c, "password", a.L.T("af.signin.password"), &s.password, keep, true)
+			a.afInput(c, "site", a.L.T("af.signin.site"), &s.site, "github.com", false, a.afErrAt("af.signin.site", "", s.site))
+			a.afInput(c, "user", a.L.T("af.signin.user"), &s.user, "", false, a.afErrAt("af.signin.user", "", s.user))
+			a.afInput(c, "password", a.L.T("af.signin.password"), &s.password, keep, true, a.afErrAt("af.signin.password", "", s.password))
+			goesBy := siteShown(s.site)
+			a.afInput(c, "label", a.L.T("af.label"), &s.label, firstNonEmpty(goesBy, a.L.T("af.label.eg")), false)
 			ok = s.site != "" && s.user != "" && (x != nil || s.password != "")
-			need = firstMissing(s.site == "", "af.signin.site", s.user == "", "af.signin.user", x == nil && s.password == "", "af.signin.password")
+			need = missingFields(s.site == "", "af.signin.site", s.user == "", "af.signin.user", x == nil && s.password == "", "af.signin.password")
 			put = protocol.SavedInput{Kind: "signin", Site: s.site, Username: s.user, Password: s.password}
+			said = func() string { return autospace(a.L.T("said.af.signin", goesBy)) }
 		} else {
 			ph := "4242 4242 4242 4242"
 			if x != nil {
 				ph = a.L.T("af.keep.with", "•••• "+x.Last4) // D296: a phrase
 			}
-			a.afInput(c, "number", a.L.T("af.card.number"), &s.number, ph, false)
-			a.afInput(c, "exp", a.L.T("af.card.exp"), &s.exp, "08/29", false)
-			a.afInput(c, "name", a.L.T("af.card.name"), &s.name, "", false)
+			// Settings pass 9: a number speaks once it is as long as most cards (16 digits) and
+			// its check digit fails, an expiry once it has four digits; both on a Save (the web's CardForm).
+			tried := s.missing != ""
+			numOwn, expOwn := "", ""
+			if n := digitCount(s.number); n > 0 && !luhnOK(s.number) && (n >= 16 || tried) {
+				numOwn = a.L.T("af.err.card_number")
+			}
+			if strings.TrimSpace(s.exp) != "" && (digitCount(s.exp) >= 4 || tried) {
+				if p := expProblem(s.exp, a.Now()); p != "" {
+					expOwn = a.L.T("af.err." + p)
+				}
+			}
+			a.afInput(c, "number", a.L.T("af.card.number"), &s.number, ph, false, a.afErrAt("af.card.number", numOwn, s.number))
+			a.afInput(c, "exp", a.L.T("af.card.exp"), &s.exp, "08/29", false, a.afErrAt("af.card.exp", expOwn, s.exp))
+			a.afInput(c, "name", a.L.T("af.card.name"), &s.name, "", false, a.afErrAt("af.card.name", "", s.name))
+			goesBy := ""
+			if x != nil {
+				goesBy = afDefaultLabel(x)
+			}
+			if d := strings.Map(func(r rune) rune {
+				if r >= '0' && r <= '9' {
+					return r
+				}
+				return -1
+			}, s.number); len(d) >= 4 {
+				goesBy = protocol.CardLabel(protocol.CardBrand(d), d[len(d)-4:])
+			}
 			uiText(c, a.L.T("af.card.nocvc")).FontSize(t.SM).TextColor(t.InkMuted)
+			a.afInput(c, "label", a.L.T("af.label"), &s.label, firstNonEmpty(goesBy, a.L.T("af.label.eg.card")), false)
+			said = func() string {
+				return autospace(a.L.T("said.af.card", firstNonEmpty(strings.TrimSpace(s.label), goesBy)))
+			}
 			mm, yy, good := parseExp(s.exp)
-			ok = good && s.name != "" && (x != nil || s.number != "")
-			need = firstMissing(x == nil && s.number == "", "af.card.number", !good, "af.card.exp", s.name == "", "af.card.name")
+			good = good && expProblem(s.exp, a.Now()) == ""
+			numOK := luhnOK(s.number) || (x != nil && digitCount(s.number) == 0)
+			ok = good && s.name != "" && numOK
+			need = missingFields(!numOK, "af.card.number", !good, "af.card.exp", s.name == "", "af.card.name")
 			if good {
 				put = protocol.SavedInput{Kind: "card", Name: s.name, Number: s.number, ExpMonth: mm, ExpYear: yy}
 			}
@@ -494,10 +709,12 @@ func (a *App) afForm(c *ui.Context, kind string, x *protocol.SavedView) {
 		if x != nil {
 			put.ID = x.ID
 		}
-		if f := a.savedFrame(); f != nil && !s.sentAt.IsZero() && f.Reason != "" {
-			uiText(c, a.L.T("af.err."+f.Reason)+" ("+f.Message+")").FontSize(t.SM).TextColor(t.Failed.Ink)
+		// Its own name: sent on an edit (empty clears it) and on a new one only when typed.
+		if l := strings.TrimSpace(s.label); x != nil || l != "" {
+			put.Label = &l
 		}
-		a.afMissing(c, need)
+		a.afHomeErr(c)
+		a.afMissing(need)
 		ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
 			if a.button(c, a.L.T("af.save"), btnPrimary, t.ControlSM, t.Surface) {
 				if !ok {
@@ -505,6 +722,7 @@ func (a *App) afForm(c *ui.Context, kind string, x *protocol.SavedView) {
 				} else {
 					a.send(protocol.SavedPut{T: "saved_put", Item: put})
 					s.sentAt = a.Now()
+					s.saidKey, s.saidWas = "af-"+kind+"s", said()
 				}
 			}
 			if a.button(c, a.L.T("af.cancel"), btnSecondary, t.ControlSM, t.Surface) {
@@ -517,6 +735,7 @@ func (a *App) afForm(c *ui.Context, kind string, x *protocol.SavedView) {
 					if a.buttonFor(c, a.L.T("af.remove.go"), x.Label, btnSecondary, t.ControlSM, t.Surface) {
 						a.send(protocol.SavedRemove{T: "saved_remove", ID: x.ID})
 						s.sentAt = a.Now()
+						s.saidKey, s.saidWas = "af-"+kind+"s", autospace(a.L.T("said.af.removed", x.Label))
 					}
 				} else if a.buttonFor(c, a.L.T("af.remove"), x.Label, btnText, t.ControlSM, t.Surface) {
 					s.sure = true
@@ -697,5 +916,107 @@ func (a *App) fillButtons(c *ui.Context, d *store.DecisionState, st decisionStyl
 		if a.buttonFor(c, a.L.T("fill.hold"), f.Site, btnSecondary, st.height, st.quietBg) {
 			a.Decide(d.DecisionID, "hold", "")
 		}
+	})
+}
+
+// afWhy is an add row's line: what the thing is for, said only while there is none yet (Settings
+// pass 3, as the web's autofill.tsx).
+func afWhy(n int, why string) string {
+	if n > 0 {
+		return ""
+	}
+	return why
+}
+
+// ---------- 出口的密码 / Exit passwords (D840) ----------
+
+// proxiesGroup is 出口的密码 / Exit passwords in Settings › 密码和银行卡:
+// the proxies the Ducter browser signs in to, each password kept only here.
+// A row shows the proxy's host:port and user name, never a password.
+func (a *App) proxiesGroup(c *ui.Context, f *protocol.ServerFrame) {
+	s := &a.af
+	a.group(c, "af-proxies", a.L.T("af.proxies"), a.L.T("af.proxies.note"), func() {
+		for _, x := range f.SavedProxies {
+			x := x
+			if s.editing == "proxy:"+x.ID {
+				a.proxyForm(c, &x)
+				continue
+			}
+			a.afRow(c, "proxy:"+x.ID, a.afMonogram(c, "proxy:"+x.ID, x.Host), x.Host+":"+strconv.Itoa(x.Port), x.Username, a.afUsed(x.UsedAt), "", func() { a.proxyEdit(&x) })
+		}
+		if s.editing == "proxy:new" {
+			a.proxyForm(c, nil)
+		} else {
+			help := ""
+			if len(f.SavedProxies) == 0 {
+				help = a.L.T("af.proxy.why")
+			}
+			if a.addRow(c, "proxy", a.L.T("af.proxy.add"), help) { // D289: D273's add row
+				a.proxyEdit(nil)
+			}
+		}
+	})
+}
+
+func (a *App) proxyEdit(x *protocol.ProxyView) {
+	s := &a.af
+	a.clearForm()
+	s.sure, s.sentAt = false, time.Time{}
+	if x == nil {
+		s.editing = "proxy:new"
+		return
+	}
+	s.editing = "proxy:" + x.ID
+	s.proxyAddress = x.Address
+}
+
+// proxyForm adds or changes one Exit password. The address holds the user
+// name, never the password; the password goes once and is never shown
+// again (editing says only that one is kept).
+func (a *App) proxyForm(c *ui.Context, x *protocol.ProxyView) {
+	t := a.T
+	s := &a.af
+	a.sep(c)
+	ui.Column(c.Key("af-proxy-form")).Gap(t.S3).Padding(t.S4, t.S5).Children(func() {
+		a.afInput(c, "proxy-address", a.L.T("af.proxy.address"), &s.proxyAddress, "http://me@proxy.example.com:8080", false, a.afErrAt("af.proxy.address", "", s.proxyAddress))
+		keep := ""
+		if x != nil {
+			keep = a.L.T("af.keep")
+		}
+		a.afInput(c, "proxy-password", a.L.T("af.proxy.password"), &s.proxyPassword, keep, true, a.afErrAt("af.proxy.password", "", s.proxyPassword))
+		uiText(c, a.L.T("af.proxy.note")).FontSize(t.SM).TextColor(t.InkMuted).LineHeight(1.5)
+		ok := strings.TrimSpace(s.proxyAddress) != "" && (x != nil || strings.TrimSpace(s.proxyPassword) != "")
+		need := missingFields(strings.TrimSpace(s.proxyAddress) == "", "af.proxy.address", x == nil && strings.TrimSpace(s.proxyPassword) == "", "af.proxy.password")
+		a.afHomeErr(c)
+		a.afMissing(need)
+		ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
+			if a.button(c, a.L.T("af.save"), btnPrimary, t.ControlSM, t.Surface) {
+				if !ok {
+					s.missing = need // the Mac walk of 0.0.98: never a Save that silently does nothing
+				} else {
+					in := protocol.SavedInput{Kind: "proxy", Address: strings.TrimSpace(s.proxyAddress), Password: s.proxyPassword}
+					if x != nil {
+						in.ID = x.ID
+					}
+					a.send(protocol.SavedPut{T: "saved_put", Item: in})
+					s.sentAt = a.Now()
+				}
+			}
+			if a.button(c, a.L.T("af.cancel"), btnSecondary, t.ControlSM, t.Surface) {
+				s.editing = ""
+				a.clearForm()
+			}
+			ui.Box(c).Grow(1)
+			if x != nil {
+				if s.sure {
+					if a.buttonFor(c, a.L.T("af.remove.go"), x.Host, btnSecondary, t.ControlSM, t.Surface) {
+						a.send(protocol.SavedRemove{T: "saved_remove", ID: x.ID})
+						s.sentAt = a.Now()
+					}
+				} else if a.buttonFor(c, a.L.T("af.remove"), x.Host, btnText, t.ControlSM, t.Surface) {
+					s.sure = true
+				}
+			}
+		})
 	})
 }

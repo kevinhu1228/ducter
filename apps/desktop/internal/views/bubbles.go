@@ -94,10 +94,10 @@ func (a *App) bare(r row) bool {
 	case e.User != nil:
 		return true
 	case e.AI != nil:
-		return e.AI.Cal == nil && len(a.replyTasks(e)) == 0 && len(a.notedFor(e)) == 0 && a.S.RecalledFor(e.Event.Seq) == nil
+		return e.AI.Cal == nil && len(a.replyTasks(e)) == 0 && len(a.notedFor(e)) == 0 && len(a.setLinesFor(e)) == 0 && a.S.RecalledFor(e.Event.Seq) == nil
 	case e.Job != nil:
 		st := e.Job.Status
-		if len(a.notedFor(e)) > 0 || e.Job.Ack == nil {
+		if len(a.notedFor(e)) > 0 || len(a.setLinesFor(e)) > 0 || e.Job.Ack == nil {
 			return false
 		}
 		if st == nil {
@@ -195,6 +195,13 @@ func (a *App) answeredWordsAbout(d *store.DecisionState, named string) string {
 	case opt == "go" && d.Resolved != nil && d.Resolved.Always: // D601: Go, and Always do this
 		return a.L.T("always.resolved", a.goLabel(d))
 	}
+	// D850: a colleague's ask names the colleague and what they asked about, one quote level.
+	if st := d.Standing; named != "" && st != nil && st.Kind == "ask" && st.Who != "" {
+		if st.About != "" {
+			return a.L.T("colleague.said.about", st.Who, answer, st.About)
+		}
+		return a.L.T("colleague.said", st.Who, answer)
+	}
 	if named != "" && d.Where == nil {
 		return a.L.T("decision.resolved.named", named, answer)
 	}
@@ -243,7 +250,12 @@ func (a *App) decisionTray(c *ui.Context, d *store.DecisionState, task *store.Ta
 		card.Children(func() {
 			var foot func()
 			if details {
-				foot = func() { a.detailsToggle(c, key, task.Title()) }
+				// #379: a Keep's own ask has no task: its Details are about the Keep.
+				detAbout := about
+				if task != nil {
+					detAbout = task.Title()
+				}
+				foot = func() { a.detailsToggle(c, key, detAbout) }
 			}
 			a.decideRow(c, d, about, t.ControlSM, t.Surface, nil, func() {
 				if d.Cal == nil {

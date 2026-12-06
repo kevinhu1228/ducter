@@ -1,0 +1,1661 @@
+// D829 (research/266): an Auto declared in a file in a repository, read one way. The person adopts
+// a file once (`ducter auto apply`, one Go at a terminal or one ask for a new Auto); binding applies
+// what narrows, any widening waits for the keeper's Go; from then on the home reads the file's blob
+// on the default branch at each of the Auto's wakes and every 10 minutes, through its own `gh`:
+//
+//   - the same blob: nothing;
+//   - a change that only narrows what the Auto may do applies at once through `keeps.change(by:
+//     "file")`, one line among its rounds naming the commit;
+//   - a change that widens it (or changes words its rounds read) waits for the keeper's Go: one ask
+//     naming the commit and who made it. Merge rights to a repository never skip a Go (D61);
+//   - a file that doesn't read keeps the last good one running, with one ask;
+//   - a deleted file pauses it; a restored one resumes it (D831, amending D829).
+//
+// D831 (design/auto-as-code.md): the other direction too. A change the keeper makes in Ducter
+// runs at once and joins `pending`; within two minutes, as code, the home writes one commit on
+// `auto/<stem>` changing only those fields' lines, opens or updates one pull request, and
+// writes a commit status saying how the Auto stands. Nothing here writes the default branch.
+import type { AutoFieldChange, AutoPending, AutoPlanRow, AutoPullFile, AutoStanding } from "@ducter/protocol";
+import type { AutoGit } from "./auto-git.ts";
+import type { Bodies, KeepAdoptPlan, KeepBody, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecDiff, KeepSpecField, LangTag, RoutineTrigger } from "@ducter/protocol";
+import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBranch, autoContext, autoStem, diffKeepSpec, fill, homeSlug, keeperOf, ownerOf, parseKeepSpec, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
+import { describeTrigger } from "./schedule.ts";
+import type { LogStore } from "@ducter/protocol/src/internal.ts";
+import { realClock, type Clock } from "./clock.ts";
+import type { Keeps } from "./keeps.ts";
+import type { StandingStore } from "./standing.ts";
+
+/** What the home's `gh` reads of a file on a repository's default branch. */
+export type SpecBlob = { state: "ok"; sha: string } | { state: "gone"; commit?: string } | { state: "error"; why: string };
+export type SpecText = { state: "ok"; sha: string; text: string; commit?: string; author?: string } | { state: "gone"; commit?: string } | { state: "error"; why: string };
+export interface SpecReader {
+  /** The blob's sha only (the cheap look every 10 minutes). */
+  blob(repo: string, path: string): Promise<SpecBlob>;
+  /** The file's text, its blob, and the commit that last touched it (and who made it). */
+  read(repo: string, path: string): Promise<SpecText>;
+}
+
+/** D831: the one parse of a GitHub contents answer, shared by the reader and auto-git. */
+export function specFromContents(j: { sha?: string; content?: string }, at: { commit?: string; author?: string } = {}): SpecText {
+  if (!j.sha || typeof j.content !== "string") return { state: "error", why: "that path isn't a file" };
+  return { state: "ok", sha: j.sha, text: Buffer.from(j.content, "base64").toString("utf8"), ...(at.commit ? { commit: at.commit } : {}), ...(at.author ? { author: at.author } : {}) };
+}
+
+export type Reconciled = "unbound" | "same" | "waiting" | "applied" | "asked" | "broken" | "stopped" | "paused" | "unread" | "moved" | "moving";
+
+export interface ApplyResult {
+  head: string;
+  me: string;
+  rows: AutoPlanRow[];
+  done?: { bound: number; applied: number; asks: number; ended: number };
+}
+
+export interface KeepSpecs {
+  /** `ducter auto export`: the Auto (its id, its mechanism's id or its title) as its file, keeper filled. */
+  exportText(ref: string): Promise<{ ok: true; id: string; text: string } | { ok: false; error: string }>;
+  /** `ducter auto plan`: what the working tree would do, file by file (reads, changes nothing). */
+  plan(repo: string, path: string, keep?: string): Promise<{ ok: true; plan: KeepAdoptPlan } | { ok: false; error: string }>;
+  /** The Go: bind the Auto to the file at the blob the plan showed, apply what narrows, file one widening ask. */
+  adopt(repo: string, path: string, keep: string | undefined, sha: string): Promise<{ ok: true; plan: KeepAdoptPlan; waitsForGo?: true } | { ok: false; error: string }>;
+  /** One look at one bound Auto's file. */
+  reconcile(id: string): Promise<Reconciled>;
+  /** Every bound Auto (the 10-minute look). */
+  sweep(): Promise<void>;
+  /** A wake of this Auto: its file is looked at (at most once a minute). */
+  wake(id: string): void;
+  /** This home as a keeper, `<login>/<home>` ("" for the login while gh is signed out). */
+  me(): Promise<string>;
+  /** D831: the exact `runs-on` value to put in a file (a bare login, or login/name for a second Ducter). */
+  whoami(): Promise<{ runsOn?: string; reason?: "no_gh" | "signed_out" }>;
+  /** D831: the rows of a plan; changes nothing. */
+  planFiles(repo: string, head: string, files: { path: string; text: string | null; base: string | null }[]): Promise<AutoPlanRow[]>;
+  /** D831: `ducter auto apply` and its frame. */
+  apply(repo: string, opts: { paths?: string[]; go?: boolean; head?: string; prune?: boolean; terminal?: boolean }): Promise<{ ok: true; result: ApplyResult } | { ok: false; error: string }>;
+  /** D831: `ducter auto pull`: bring what runs into the checkout's files. */
+  pull(repo: string, files: { path: string; text: string }[]): Promise<AutoPullFile[]>;
+  /** D831: `ducter auto export --all`: every unbound Auto on this home. */
+  exportAll(): Promise<{ ok: true; me: string; files: { stem: string; title: string; text: string }[] } | { ok: false; error: string }>;
+  stop(): void;
+}
+
+const W = {
+  zh: {
+    widen: "「{title}」的文件在 {commit} 改了，有的地方会让它做得更多：{fields}。照文件改吗？",
+    widenBy: "{author} 在 {commit} 改了「{title}」的文件，有的地方会让它做得更多：{fields}。照文件改吗？",
+    widenGo: "照文件改",
+    widenHold: "先不改",
+    broken: "「{title}」的文件在 {commit} 读不了（第 {line} 行有错），还在按 {applied} 的做。",
+    brokenNoLine: "「{title}」的文件在 {commit} 读不了，还在按 {applied} 的做。",
+    brokenGo: "再读一次",
+    brokenHold: "先这样",
+    prTitle1: "{title}：{field} {from} → {to}",
+    prTitleN: "{title}：在 Ducter 里改了 {n} 处",
+    prBody: "在 {keeper} 的 Ducter 里改的，已经在跑。合并就写进文件；关掉就回到文件。",
+    undone: "在 Ducter 里撤销了",
+    carriedBy: "已经由 #{n} 带进文件",
+    closedBack: "PR #{pr} 没合并，按文件改回了{changes}",
+    closedAsk: "PR #{pr} 没合并就关了。回到文件吗？会让它做得更多：{fields}。",
+    closedGo: "回到文件",
+    closedHold: "先按我的",
+    goneLine: "{commit} 删掉了它的文件，先暂停了",
+    goneAsk: "「{title}」的文件在 {commit} 删掉了，先暂停了。结束它吗？",
+    goneGo: "结束",
+    goneHold: "先放着",
+    repoAsk: "读不到 {repo} 了：你的 GitHub 账号没有这个仓库的权限了。「{title}」先暂停了。",
+    repoGo: "结束",
+    repoHold: "先放着",
+    renamedAsk: "这台电脑改名叫 {home} 了，「{title}」的文件还写着 {old}，先暂停了。改一下文件里的 keeper 就好。",
+    renamedGo: "知道了",
+    renamedHold: "知道了",
+    movedAway: "{title} 现在在 {keeper} 上跑（文件在 {commit} 改了），这台不再跑。",
+    newAsk: "从 {repo} 开始跑「{title}」吗？",
+    newGo: "开始",
+    newHold: "先不",
+    writesAsk: "让 {home} 往 {repo} 里写吗：每个 Auto 的文件上一条状态，你在 Ducter 里改了就开一个 PR。",
+    writesGo: "可以",
+    writesHold: "先不",
+    sep: "、",
+    colon: "：",
+    saidLines: "多了 {a} 行，少了 {r} 行",
+    field: KEEP_SPEC_FIELD_WORDS.zh,
+    status: {
+      success: "照这个文件跑",
+      changed: "在 Ducter 里改了，PR #{n} 带着这个改动",
+      waiting: "等 {login} 点头",
+      notNow: "{login} 说先不，还按 {commit} 跑",
+      unreadable: "第 {line} 行读不了，还按 {commit} 跑",
+      paused: "暂停了：{why}",
+      moving: "正在换到 {new}，换好之前还在这里跑",
+      ended: "不再跑了",
+      whyFile: "文件删掉了",
+      whyRepo: "读不到仓库了",
+      whyHome: "这台电脑改名了",
+      whyPerson: "你暂停了",
+    },
+  },
+  en: {
+    widen: "The file of “{title}” changed at {commit}, and some of it lets it do more: {fields}. Apply the file?",
+    widenBy: "{author} changed the file of “{title}” at {commit}, and some of it lets it do more: {fields}. Apply the file?",
+    widenGo: "Apply the file",
+    widenHold: "Not now",
+    broken: "The file of “{title}” at {commit} doesn't read (line {line}: {error}); it keeps running on {applied}.",
+    brokenNoLine: "The file of “{title}” at {commit} doesn't read ({error}); it keeps running on {applied}.",
+    brokenGo: "Read it again",
+    brokenHold: "Leave it",
+    prTitle1: "{title}: {field} {from} → {to}",
+    prTitleN: "{title}: {n} changes made in Ducter",
+    prBody: "Changed in ducter on {keeper}; it already runs this way. Merge to keep it in the file; close it to go back to the file.",
+    undone: "Undone in Ducter",
+    carriedBy: "Carried into the file by #{n}",
+    closedBack: "PR #{pr} was closed, so it's back to the file: {changes}",
+    closedAsk: "PR #{pr} was closed without merging. Go back to the file? It lets it do more: {fields}.",
+    closedGo: "Back to the file",
+    closedHold: "Keep mine",
+    goneLine: "Its file was deleted at {commit}, so it's paused",
+    goneAsk: "The file of “{title}” was deleted at {commit}, so it's paused. End it?",
+    goneGo: "End",
+    goneHold: "Leave it paused",
+    repoAsk: "{repo} doesn't read any more: your GitHub account has lost access to it. “{title}” is paused.",
+    repoGo: "End",
+    repoHold: "Leave it paused",
+    renamedAsk: "This computer is called {home} now and the file of “{title}” still says {old}, so it's paused. Change keeper in the file.",
+    renamedGo: "Got it",
+    renamedHold: "Got it",
+    movedAway: "{title} runs on {keeper} now (the file changed at {commit}); this computer no longer runs it.",
+    newAsk: "Start “{title}” from {repo}?",
+    newGo: "Start",
+    newHold: "Not now",
+    writesAsk: "Let {home} write to {repo}: a status on each Auto's file, and a pull request whenever you change an Auto in Ducter?",
+    writesGo: "Allow",
+    writesHold: "Not now",
+    sep: ", ",
+    colon: ": ",
+    saidLines: "{a} line(s) added, {r} removed",
+    field: KEEP_SPEC_FIELD_WORDS.en,
+    status: {
+      success: "runs as this file says",
+      changed: "changed in Ducter; PR #{n} carries it",
+      waiting: "waiting for {login} to say yes",
+      notNow: "{login} said not now; still runs {commit}",
+      unreadable: "line {line} doesn't read; still runs {commit}",
+      paused: "paused: {why}",
+      moving: "moving to {new}; runs here until then",
+      ended: "not run any more",
+      whyFile: "its file was deleted",
+      whyRepo: "the repository doesn't read",
+      whyHome: "this computer's name changed",
+      whyPerson: "you paused it",
+    },
+  },
+};
+
+export const AUTO_PR_WINDOW_MS = 2 * 60_000;
+export const AUTO_UNREAD_PAUSE_MS = 24 * 3600_000;
+const STATUS_QUIET_DAYS = 7;
+const WAKE_MIN_MS = 60_000;
+const iso = (ms: number) => new Date(ms).toISOString();
+const ended = (k: KeepBody) => k.life === "done" || k.life === "stopped";
+const FIELD_OF: Record<string, KeepSpecField> = { title: "title", said: "said", every: "every", at: "at", until: "until", speaks: "speaks", limits: "limits", cap: "a-day", where: "where", agent: "agent", address: "address" };
+
+/** D831: one ask this module filed, remembered from the Log so a restart still knows what Go does. */
+type AutoAsk =
+  | { kind: "writes"; repo: string }
+  | { kind: "gone"; keepId: string; commit?: string }
+  | { kind: "repo"; keepId: string; repo: string }
+  | { kind: "renamed"; keepId: string; old: string; home: string }
+  | { kind: "closed"; keepId: string; pr: number; sha: string; fields: KeepSpecField[]; spec: KeepSpec }
+  | { kind: "new"; repo: string; path: string; sha: string; commit?: string; spec: KeepSpec; takeover?: string };
+
+type Me = { login?: string; home: string; others?: string[] };
+
+/**
+ * D831 (brief e §3): this home is the file's keeper. A named Ducter (`wey-gu/work`) matches its
+ * own name; a bare login (`wey-gu`) matches when this home knows of no other Ducter of the same
+ * login. Another runtime's file is never this home's, and nobody judges it.
+ */
+function mineState(spec: KeepSpec, me: Me): "mine" | "other" | "ambiguous" {
+  const k = keeperOf(spec);
+  if (k.runtime !== "ducter") return "other";
+  // keep/1 with no keeper: D829's rule, the home that adopts it keeps it.
+  if (spec.version === "keep/1") return !k.home || (!!me.home && k.home.toLowerCase() === me.home.toLowerCase()) ? "mine" : "other";
+  if (!k.login || !me.login || k.login.toLowerCase() !== me.login.toLowerCase()) return "other";
+  if (k.home) return k.home.toLowerCase() === me.home.toLowerCase() ? "mine" : "other";
+  return me.others?.length ? "ambiguous" : "mine";
+}
+const isMine = (spec: KeepSpec, me: Me) => mineState(spec, me) === "mine";
+
+/** The binding's own keeper (for a file that has gone): the same check, without the current file. */
+function bindingMine(b: KeepSpecBinding, me: Me): boolean {
+  const k = keeperOf({ ...(b.version === "keep/1" ? { version: "keep/1" } : {}), keeper: b.keeper ?? "" } as KeepSpec);
+  if (k.runtime !== "ducter") return false;
+  if (b.version === "keep/1") return !k.home || (!!me.home && k.home.toLowerCase() === me.home.toLowerCase());
+  if (!k.login) return !k.home;
+  if (!me.login || k.login.toLowerCase() !== me.login.toLowerCase()) return false;
+  return !k.home || k.home.toLowerCase() === me.home.toLowerCase();
+}
+
+/** The binding's home as it was applied (for telling a rename from a move). */
+const bindingHome = (b: KeepSpecBinding) => (b.keeper ?? "").includes("/") ? b.keeper!.split("/")[1] : b.keeper;
+
+/** D831: how an Auto stands against its file, from the binding (design/auto-as-code.md §5.5). */
+export function standingOf(b: KeepSpecBinding): AutoStanding {
+  if (b.pausedBy === "file") return { kind: "paused", why: "fileDeleted", ...(b.commit ? { commit: b.commit } : {}) };
+  if (b.pausedBy === "repo") return { kind: "paused", why: "repoUnread" };
+  if (b.pausedBy === "home") return { kind: "paused", why: "renamedHome" };
+  if (b.moving) return { kind: "moving", to: b.moving };
+  if (b.pending?.state === "foreign") return { kind: "foreign", pr: b.pending.pr ?? 0 };
+  if (b.pending?.state === "kept") return { kind: "keptAfterClose", pr: b.pending.pr ?? 0, fields: b.pending.fields };
+  if (b.pending?.fields.length && b.bothChanged && b.bothChanged === (b.commit ?? b.sha)) return { kind: "bothChanged", ...(b.pending.pr ? { pr: b.pending.pr } : {}), fields: b.pending.fields };
+  if (b.pending?.fields.length) return { kind: "changedHere", ...(b.pending.pr ? { pr: b.pending.pr } : {}), fields: b.pending.fields };
+  if (b.wait) return { kind: "fileNewer", waits: "go", commit: b.wait.commit ?? b.wait.sha };
+  if (b.declined) return { kind: "fileNewer", waits: "notNow", commit: b.commit ?? b.declined };
+  if (b.broken) return { kind: "unreadable", commit: b.broken.commit ?? b.broken.sha, ...(b.broken.line ? { line: b.broken.line } : {}), error: b.broken.error };
+  return { kind: "asWritten" };
+}
+
+/** D831: one field says something else in two specs (the words compared as text). */
+const differs = (a: KeepSpec, b: KeepSpec, f: KeepSpecField) => (f === "said" ? a.said.trim() !== b.said.trim() : f === "at" ? JSON.stringify(a.at ?? null) !== JSON.stringify(b.at ?? null) : shortValue(a, f) !== shortValue(b, f));
+
+/** D831: the short value a plan or a word names for one field ("10", "45m", "github, slack"). */
+function shortValue(s: KeepSpec, f: KeepSpecField): string | undefined {
+  switch (f) {
+    case "ducter":
+      return s.version === "keep/1" ? "keep/1" : AUTO_SPEC_V1;
+    case "title":
+      return s.title;
+    case "run":
+      return s.run === "perItem" ? "per-item" : s.run;
+    case "keeper":
+      return s.keeper;
+    case "every":
+      return s.every === undefined ? undefined : s.every % 1440 === 0 ? `${s.every / 1440}d` : s.every % 60 === 0 ? `${s.every / 60}h` : `${s.every}m`;
+    case "at":
+      return s.at ? `${s.at.every} ${s.at.time}` : undefined;
+    case "watches":
+      return s.watches;
+    case "check":
+      return s.check?.path;
+    case "address":
+      return s.address;
+    case "a-day":
+      return s.aDay === undefined ? undefined : String(s.aDay);
+    case "until":
+    case "speaks":
+    case "limits":
+    case "agent":
+    case "where":
+      return s[f];
+    case "needs":
+      return s.needs?.length ? s.needs.join(", ") : undefined;
+    case "said":
+      return undefined;
+    // An owner or policy the plan marks shows what it is on each side, never a blank arrow.
+    case "owner":
+      return ownerOf(s);
+    case "policy":
+      return s.policy?.length ? s.policy.join(", ") : undefined;
+  }
+}
+
+function lineCounts(from: string, to: string): { added: number; removed: number } {
+  const count = (s: string) => {
+    const m = new Map<string, number>();
+    for (const l of s.trim().split(/\r?\n/).filter(Boolean)) m.set(l, (m.get(l) ?? 0) + 1);
+    return m;
+  };
+  const a = count(from);
+  const b = count(to);
+  let added = 0;
+  let removed = 0;
+  for (const [l, n] of b) added += Math.max(0, n - (a.get(l) ?? 0));
+  for (const [l, n] of a) removed += Math.max(0, n - (b.get(l) ?? 0));
+  return { added, removed };
+}
+
+/** D831: each field that differs, as the plan names it (move, short from/to, or the words' lines). */
+export function fieldChanges(from: KeepSpec, to: KeepSpec): AutoFieldChange[] {
+  return diffKeepSpec(from, to).fields.map(({ field, move }) => {
+    if (field === "said") return { field, move, lines: lineCounts(from.said, to.said) };
+    const f = shortValue(from, field);
+    const t = shortValue(to, field);
+    return { field, move, ...(f !== undefined ? { from: f } : {}), ...(t !== undefined ? { to: t } : {}) };
+  });
+}
+
+/** D831: the file's fields put onto what runs, for applying only a few of them. */
+function specWith(live: KeepSpec, from: KeepSpec, fields: KeepSpecField[]): KeepSpec {
+  const s: KeepSpec = { ...live };
+  for (const f of fields) {
+    switch (f) {
+      case "title":
+        s.title = from.title;
+        break;
+      case "run":
+        s.run = from.run;
+        break;
+      case "keeper":
+        if (from.keeper) s.keeper = from.keeper;
+        else delete s.keeper;
+        break;
+      case "every":
+        if (from.every === undefined) delete s.every;
+        else s.every = from.every;
+        break;
+      case "at":
+        if (from.at) s.at = { ...from.at };
+        else delete s.at;
+        break;
+      case "watches":
+        if (from.watches) s.watches = from.watches;
+        else delete s.watches;
+        break;
+      case "check":
+        if (from.check) s.check = { ...from.check };
+        else delete s.check;
+        break;
+      case "address":
+        if (from.address) s.address = from.address;
+        else delete s.address;
+        break;
+      case "a-day":
+        if (from.aDay === undefined) delete s.aDay;
+        else s.aDay = from.aDay;
+        break;
+      case "until":
+      case "speaks":
+      case "limits":
+      case "agent":
+      case "where":
+        if (from[f]) s[f] = from[f];
+        else delete s[f];
+        break;
+      case "needs":
+        if (from.needs) s.needs = [...from.needs];
+        else delete s.needs;
+        break;
+      case "said":
+        s.said = from.said;
+        break;
+      case "ducter":
+        break;
+    }
+  }
+  return s;
+}
+
+/** D831 brief f: a new file this home can make from its `when`: each-item needs its inbox, a timed
+ *  one or each-wake needs its `when` (a watch is set up by talking, so a watch-only file can't be made). */
+function newActOf(spec: KeepSpec): AutoPlanRow["act"] {
+  if (spec.run === "perItem") return spec.address ? "new" : "cantMake";
+  if (spec.run === "fresh") return spec.at ? "new" : "cantMake";
+  if (spec.run === "same") return spec.every !== undefined || spec.at ? "new" : "cantMake";
+  return "cantMake";
+}
+
+/** D831 brief f: a file's `when` as the time trigger the schedule code wakes on. */
+function triggerOfWhen(when: KeepSpecAt): Extract<RoutineTrigger, { kind: "time" }> {
+  return { kind: "time", every: when.every, ...(when.days ? { days: when.days } : {}), ...(when.dayOfMonth !== undefined ? { dayOfMonth: when.dayOfMonth } : {}), ...(when.hours ? { hours: when.hours } : {}), ...(when.minutes ? { minutes: when.minutes } : {}), ...(when.window ? { window: when.window } : {}), ...(when.nth ? { nth: when.nth } : {}), time: when.time, zone: when.zone, tz: when.tz ?? "UTC" } as const;
+}
+
+/** D831: a section of a plan/ask line, like `how many a day: 10 → 6`. */
+function changeWords(w: typeof W.zh, c: AutoFieldChange): string {
+  if (c.field === "said" && c.lines) return `${w.field.said}${w.colon}${fill(w.saidLines, { a: String(c.lines.added), r: String(c.lines.removed) })}`;
+  return `${w.field[c.field]}${w.colon}${c.from ?? "—"} → ${c.to ?? "—"}`;
+}
+
+function prWords(w: typeof W.zh, keeper: string, title: string, changes: AutoFieldChange[]): { title: string; body: string } {
+  const first = changes[0];
+  const one = changes.length === 1 && first;
+  const t = one
+    ? fill(w.prTitle1, { title, field: w.field[first.field], from: first.from ?? (first.lines ? `-${first.lines.removed}` : "—"), to: first.to ?? (first.lines ? `+${first.lines.added}` : "—") })
+    : fill(w.prTitleN, { title, n: String(changes.length) });
+  const lines = changes.map((c) =>
+    c.field === "said" && c.lines
+      ? `- ${w.field.said}${w.colon}${fill(w.saidLines, { a: String(c.lines.added), r: String(c.lines.removed) })}`
+      : `- ${w.field[c.field]}${w.colon}${c.from ?? "—"} → ${c.to ?? "—"}`,
+  );
+  return { title: t, body: [...lines, "", fill(w.prBody, { keeper })].join("\n") };
+}
+
+export function createKeepSpecs(o: {
+  keeps: Keeps;
+  log: LogStore;
+  read: SpecReader;
+  git: AutoGit;
+  standing?: StandingStore;
+  home: () => string;
+  login?: () => Promise<string | undefined>;
+  /** The names of the other Ducters this home knows of (so a bare `runs-on` login is ambiguous). */
+  otherDucters?: () => string[];
+  lang?: () => LangTag;
+  clock?: Clock;
+  onChange?: () => void;
+  everyMs?: number;
+  /** D856: the channel bindings, given the repository's channels.md and people.md on apply. */
+  binding?: () => { load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number }; repo(): string | undefined } | undefined;
+  /** D831 brief f: open a file's `task: one` as a task in rounds on its `when` (core wires the runner and the loop). */
+  startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
+}): KeepSpecs {
+  const { keeps, log, git } = o;
+  const clock = o.clock ?? realClock;
+  const lang = () => o.lang?.() ?? "en";
+  const w = () => words(W, lang());
+  const newDecisionId = () => `d_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
+  const busy = new Set<string>();
+  const lastWake = new Map<string, number>();
+  const prTimers = new Map<string, unknown>();
+  const branchN = new Map<string, number>();
+  const autoAsks = new Map<string, AutoAsk>();
+  const closedAsks = new Set<string>();
+  let stopped = false;
+
+  async function meNow(): Promise<Me> {
+    const login = await (o.login ? o.login() : git.whoami()).catch(() => undefined);
+    const home = homeSlug(o.home()) || "home";
+    const others = (o.otherDucters?.() ?? []).map((x) => homeSlug(x)).filter((x) => x && x !== home);
+    return { ...(login ? { login } : {}), home, ...(others.length ? { others } : {}) };
+  }
+  const meString = (me: Me) => `${me.login ?? ""}/${me.home}`;
+  /** D831 (brief e §3): a bare login is the default; a named one only for a second Ducter. */
+  const runsOnOf = (me: Me) => (me.login ? (me.others?.length ? `${me.login}/${me.home}` : me.login) : "");
+
+  async function whoami(): Promise<{ runsOn?: string; reason?: "no_gh" | "signed_out" }> {
+    const me = await meNow();
+    return me.login ? { runsOn: runsOnOf(me) } : { reason: "signed_out" };
+  }
+  async function signedIn(): Promise<string | undefined> {
+    return (await meNow()).login;
+  }
+
+  /** An Auto by its id, its mechanism's id, or its title or address (the one that is not ended first). */
+  function find(ref: string): KeepBody | undefined {
+    const r = ref.trim();
+    const all = keeps.all();
+    const fromId = (k: KeepBody) => (k.from.kind === "loop" ? k.from.taskId : k.from.kind === "routine" ? k.from.routineId : k.from.helperId);
+    const byName = all.filter((k) => k.title.toLowerCase() === r.toLowerCase()).sort((a, b) => Number(ended(a)) - Number(ended(b)));
+    return keeps.get(r) ?? all.find((k) => fromId(k) === r) ?? byName[0];
+  }
+
+  async function exportText(ref: string): Promise<{ ok: true; id: string; text: string } | { ok: false; error: string }> {
+    const k = find(ref);
+    if (!k) return { ok: false, error: `Nothing called “${ref}” is looked after on this home.` };
+    const s = keeps.specOf(k.keepId);
+    if (!s.ok) return s;
+    const me = await meNow();
+    if (!me.login) return { ok: false, error: "GitHub isn't signed in on this computer." };
+    const spec: KeepSpec = { ...s.spec, keeper: runsOnOf(me), version: undefined };
+    delete spec.version;
+    const text = renderKeepSpec(spec);
+    const back = parseKeepSpec(text);
+    if (!back.ok) return { ok: false, error: `It can't be written as a file yet: ${back.error}` };
+    return { ok: true, id: k.keepId, text };
+  }
+
+  /** The Auto a file is about: named, or the one whose title or address the file names. */
+  function matchKeep(spec: KeepSpec, keep?: string): KeepBody | { error: string } {
+    if (keep) {
+      const k = find(keep);
+      return k && !ended(k) ? k : { error: `No Auto on this home is called “${keep}” (or it has ended).` };
+    }
+    const names = [spec.title, spec.address].filter((x): x is string => !!x).map((x) => x.toLowerCase());
+    const hits = keeps.all().filter((k) => !ended(k) && k.run === spec.run && names.includes(k.title.toLowerCase()));
+    if (hits.length === 1) return hits[0]!;
+    return { error: hits.length ? "More than one Auto has that name: say which with --keep <id>." : `No Auto on this home is called “${spec.title}”: say which with --keep <id>.` };
+  }
+
+  const sameSpec = (a: KeepSpec, b: KeepSpec) => diffKeepSpec(a, b).fields.every((f) => f.field === "keeper" || f.field === "ducter");
+
+  async function planOf(repo0: string, path0: string, keep?: string): Promise<{ ok: true; plan: KeepAdoptPlan; spec: KeepSpec; k: KeepBody; commit?: string; author?: string } | { ok: false; error: string }> {
+    const repo = specRepo(repo0);
+    const path = specPath(path0);
+    if (!repo) return { ok: false, error: "The repository is owner/repo (or its GitHub address)." };
+    if (!path) return { ok: false, error: "The path is a Markdown file in the repository, like auto/pr-babysitter.md." };
+    const f = await o.read.read(repo, path);
+    if (f.state === "error") return { ok: false, error: `The file couldn't be read through GitHub: ${f.why}` };
+    if (f.state === "gone") return { ok: false, error: `${repo} has no ${path} on its default branch.` };
+    const p = parseKeepSpec(f.text);
+    if (!p.ok) return { ok: false, error: p.line ? `Line ${p.line}: ${p.error}` : p.error };
+    const me = await meNow();
+    if (!isMine(p.spec, me)) return { ok: false, error: `That file is kept by ${p.spec.keeper ?? "another computer"}, not by ${meString(me)}.` };
+    const k = matchKeep(p.spec, keep);
+    if ("error" in k) return { ok: false, error: k.error };
+    const now = keeps.specOf(k.keepId);
+    if (!now.ok) return now;
+    const d = diffKeepSpec(now.spec, p.spec);
+    const cant = d.fields.find((x) => x.move === "cant");
+    if (cant) return { ok: false, error: `“${k.title}” can't take this file: its ${cant.field} differs, and that can't change by file.` };
+    const already = k.spec && k.spec.repo === repo && k.spec.path === path && k.spec.sha === f.sha;
+    // The keeper is checked above; an Auto not bound yet has none to compare, so it isn't a change.
+    const shown = d.fields.filter((x) => !(x.field === "keeper" && !now.spec.keeper) && x.field !== "ducter");
+    return {
+      ok: true,
+      spec: p.spec,
+      k,
+      ...(f.commit ? { commit: f.commit } : {}),
+      ...(f.author ? { author: f.author } : {}),
+      plan: { keepId: k.keepId, title: k.title, repo, path, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), text: f.text, fields: shown, ...(already ? { already: true as const } : {}) },
+    };
+  }
+
+  /** A file's fields that may apply now: the ones that narrow, never one that widens. */
+  function onlyNarrowing(now: KeepSpec, want: KeepSpec, fields: KeepSpecDiff["fields"]): KeepSpec {
+    // What does less, moves (nobody asked) or is neither applies at once; only a widening waits.
+    return specWith(now, want, fields.filter((f) => f.move === "narrows" || f.move === "moves" || f.move === "neither").map((f) => f.field));
+  }
+
+  /** Apply a file's spec to its Auto through the one change path, and write what was applied. */
+  async function applySpec(k: KeepBody, spec: KeepSpec, b: Omit<KeepSpecBinding, "at"> & { at?: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const now = keeps.specOf(k.keepId);
+    if (!now.ok) return now;
+    const check = await pinCheck(b.repo, spec);
+    if (check && "error" in check) return { ok: false, error: check.error };
+    const d = diffKeepSpec(now.spec, spec);
+    const change = { ...d.change };
+    // The keeper is enforced before this point; a file never changes it by applying.
+    delete (change as { keeper?: string }).keeper;
+    if (Object.keys(change).length) {
+      const r = await keeps.change(k.keepId, change, { by: "file", ...(b.commit ? { commit: shortSha(b.commit) } : {}) });
+      if (!r.ok) return { ok: false, error: r.error };
+    }
+    const cur = keeps.get(k.keepId)!;
+    const old = cur.spec;
+    keeps.bind(k.keepId, {
+      ...old,
+      repo: b.repo,
+      path: b.path,
+      sha: b.sha,
+      ...(b.commit ? { commit: b.commit } : {}),
+      at: b.at ?? old?.at ?? iso(clock.now()),
+      readAt: iso(clock.now()),
+      version: spec.version ?? "auto/1",
+      ...(d.keeper ? { keeper: d.keeper } : {}),
+      ...(d.needs ? { needs: d.needs } : {}),
+      check,
+      wait: undefined,
+      broken: undefined,
+      declined: undefined,
+      unreadSince: undefined,
+      pausedBy: old?.pausedBy === "file" || old?.pausedBy === "repo" || old?.pausedBy === "home" ? undefined : old?.pausedBy,
+      moving: undefined,
+    });
+    return { ok: true };
+  }
+
+  /** D854: a file's check pinned to its script's blob now (what runs until the next Go). */
+  async function pinCheck(repo: string, spec: KeepSpec): Promise<KeepSpecBinding["check"] | { error: string }> {
+    if (!spec.check) return undefined;
+    const blob = await o.read.blob(repo, spec.check.path).catch((err: Error) => ({ state: "error" as const, why: err.message }));
+    if (blob.state !== "ok") return { error: `when's check ${spec.check.path} ${blob.state === "gone" ? "isn't in the repository" : `couldn't be read: ${blob.why}`}` };
+    return { ...spec.check, blob: blob.sha };
+  }
+
+  /** D854: the check's script changed on the default branch while its Auto file didn't: the
+   *  new code runs only after the keeper's Go (one ask per blob), like a widening file. */
+  async function checkMoved(id: string, b: KeepSpecBinding): Promise<boolean> {
+    const c = b.check;
+    if (!c) return false;
+    const now = await o.read.blob(b.repo, c.path).catch(() => undefined);
+    if (stopped || now?.state !== "ok" || now.sha === c.blob || now.sha === c.asked) return false;
+    const k = keeps.get(id);
+    const spec = keeps.specOf(id);
+    if (!k?.spec || !spec.ok) return false;
+    askWidening(k, { sha: b.sha, ...(b.commit ? { commit: b.commit } : {}) }, spec.spec, [{ field: "check", move: "widens" }]);
+    const cur = keeps.get(id)!.spec!;
+    keeps.bind(id, { ...cur, check: { ...c, asked: now.sha } });
+    await writeStatus(id);
+    return true;
+  }
+
+  async function plan(repo: string, path: string, keep?: string) {
+    const p = await planOf(repo, path, keep);
+    return p.ok ? { ok: true as const, plan: p.plan } : p;
+  }
+
+  async function adopt(repo: string, path: string, keep: string | undefined, sha: string) {
+    const p = await planOf(repo, path, keep);
+    if (!p.ok) return p;
+    if (p.plan.sha !== sha) return { ok: false as const, error: "The file changed since it was shown: run apply again to see it." };
+    if (p.plan.already) return { ok: true as const, plan: p.plan, ...(p.k.spec?.wait ? { waitsForGo: true as const } : {}) };
+    closeAsks(p.k);
+    const bound = !p.k.spec || p.k.spec.repo !== p.plan.repo || p.k.spec.path !== p.plan.path;
+    if (bound) keeps.fileLine(p.k.keepId, { ...(p.commit ? { commit: shortSha(p.commit) } : {}), bound: { repo: p.plan.repo, path: p.plan.path } });
+    const now = keeps.specOf(p.k.keepId);
+    if (!now.ok) return now;
+    const d = diffKeepSpec(now.spec, p.spec);
+    const waitsForGo = d.fields.some((x) => x.move === "widens");
+    const r = await applySpec(p.k, waitsForGo ? onlyNarrowing(now.spec, p.spec, d.fields) : p.spec, { repo: p.plan.repo, path: p.plan.path, sha: p.plan.sha, ...(p.commit ? { commit: p.commit } : {}), at: iso(clock.now()) });
+    if (!r.ok) return r;
+    if (waitsForGo) askWidening(keeps.get(p.k.keepId)!, { sha: p.plan.sha, ...(p.commit ? { commit: p.commit } : {}), ...(p.author ? { author: p.author } : {}) }, p.spec, d.fields);
+    o.onChange?.();
+    await writeStatus(p.k.keepId);
+    return { ok: true as const, plan: p.plan, ...(waitsForGo ? { waitsForGo: true as const } : {}) };
+  }
+
+  // ---------- the asks ----------
+
+  const resolve = (decisionId: string) => log.append({ stream: "channel", origin: "system", kind: "decision_resolved", body: { decisionId, option: "hold", by: "ended", settled: true } } as never);
+  const openAutoAsk = (pred: (a: AutoAsk) => boolean) => [...autoAsks.entries()].some(([id, a]) => !closedAsks.has(id) && pred(a));
+
+  function closeAsks(k: KeepBody) {
+    if (k.spec?.wait) resolve(k.spec.wait.decisionId);
+    if (k.spec?.broken?.decisionId) resolve(k.spec.broken.decisionId);
+    for (const [id, a] of autoAsks) if (!closedAsks.has(id) && "keepId" in a && a.keepId === k.keepId) resolve(id);
+  }
+
+  function ask(k: KeepBody | undefined, kind: "file" | "fileBroken", question: string, go: string, hold: string, auto: AutoAsk): string {
+    const decisionId = newDecisionId();
+    const body = {
+      decisionId,
+      question,
+      goLabel: go,
+      holdLabel: hold,
+      defaultOption: "hold" as const,
+      reversible: false,
+      ...(k ? { keep: { id: k.keepId, title: k.title, ask: kind } } : {}),
+      auto,
+    };
+    log.append({ stream: "channel", origin: "system", kind: "decision", body, ...(k?.persona ? { persona: k.persona } : {}) } as never);
+    autoAsks.set(decisionId, auto);
+    return decisionId;
+  }
+
+  function askBroken(k: KeepBody, b: KeepSpecBinding, sha: string, commit: string | undefined, error: string, line?: number) {
+    closeAsks(k);
+    const x = w();
+    const vars = { title: k.title, commit: shortSha(commit) || shortSha(sha), applied: shortSha(b.commit) || shortSha(b.sha), error, line: String(line ?? "") };
+    const decisionId = ask(k, "fileBroken", fill(line ? x.broken : x.brokenNoLine, vars), x.brokenGo, x.brokenHold, { kind: "gone", keepId: k.keepId, ...(commit ? { commit } : {}) });
+    keeps.bind(k.keepId, { ...b, wait: undefined, readAt: iso(clock.now()), broken: { sha, ...(commit ? { commit } : {}), ...(line ? { line } : {}), error, decisionId } });
+  }
+
+  function askWidening(k: KeepBody, f: { sha: string; commit?: string; author?: string }, spec: KeepSpec, fields: KeepSpecDiff["fields"]) {
+    const widens = fields.filter((x) => x.move === "widens");
+    if (!widens.length || !k.spec) return;
+    closeAsks(k);
+    const x = w();
+    const names = [...new Set(widens.map((y) => x.field[y.field]))].join(x.sep);
+    const vars = { title: k.title, commit: shortSha(f.commit) || shortSha(f.sha), fields: names, author: f.author ?? "" };
+    const decisionId = ask(k, "file", fill(f.author ? x.widenBy : x.widen, vars), x.widenGo, x.widenHold, { kind: "gone", keepId: k.keepId, ...(f.commit ? { commit: f.commit } : {}) });
+    keeps.bind(k.keepId, {
+      ...k.spec,
+      broken: undefined,
+      declined: undefined,
+      readAt: iso(clock.now()),
+      wait: { sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), ...(f.author ? { author: f.author } : {}), decisionId, spec },
+    });
+  }
+
+  function askGone(k: KeepBody, b: KeepSpecBinding, commit: string | undefined) {
+    if (openAutoAsk((a) => a.kind === "gone" && a.keepId === k.keepId)) return;
+    const x = w();
+    const c = shortSha(commit) || shortSha(b.sha);
+    ask(k, "file", fill(x.goneAsk, { title: k.title, commit: c }), x.goneGo, x.goneHold, { kind: "gone", keepId: k.keepId, ...(commit ? { commit } : {}) });
+  }
+
+  function askRepo(k: KeepBody, repo: string) {
+    if (openAutoAsk((a) => a.kind === "repo" && a.keepId === k.keepId)) return;
+    const x = w();
+    ask(k, "file", fill(x.repoAsk, { repo, title: k.title }), x.repoGo, x.repoHold, { kind: "repo", keepId: k.keepId, repo });
+  }
+
+  function askRenamed(k: KeepBody, old: string, home: string) {
+    if (openAutoAsk((a) => a.kind === "renamed" && a.keepId === k.keepId)) return;
+    const x = w();
+    ask(k, "file", fill(x.renamedAsk, { title: k.title, old, home }), x.renamedGo, x.renamedHold, { kind: "renamed", keepId: k.keepId, old, home });
+  }
+
+  /** D831 §4.6: one standing go per repository before Ducter writes anything to it. */
+  function askWrites(repo: string) {
+    if (o.standing?.covers("auto_write", { taskId: "", repo })) return;
+    if (o.standing && !o.standing.once(`auto_write:${repo}`)) return;
+    if (openAutoAsk((a) => a.kind === "writes" && a.repo === repo)) return;
+    const x = w();
+    const home = homeSlug(o.home()) || "home";
+    ask(undefined, "file", fill(x.writesAsk, { home, repo }), x.writesGo, x.writesHold, { kind: "writes", repo });
+  }
+
+  const coversWrite = (repo: string) => !!o.standing?.covers("auto_write", { taskId: "", repo });
+
+  // ---------- statuses ----------
+
+  function statusOf(s: AutoStanding, me: Me, b: KeepSpecBinding): { state: string; description: string } | undefined {
+    const x = w().status;
+    const keeper = runsOnOf(me);
+    const commit = shortSha(b.commit ?? b.sha);
+    const head = `ducter ${keeper}: `;
+    const status = (state: string, words: string) => ({ state, description: `${head}${words}` });
+    switch (s.kind) {
+      case "asWritten":
+        return status("success", fill(x.success, { keeper }));
+      case "changedHere":
+      case "keptAfterClose":
+      case "bothChanged":
+      case "foreign":
+        return s.pr ? status("pending", fill(x.changed, { keeper, n: String(s.pr) })) : undefined;
+      case "fileNewer":
+        if (s.waits === "go") return status("pending", fill(x.waiting, { login: me.login ?? keeper }));
+        if (s.waits === "notNow") return status("pending", fill(x.notNow, { login: me.login ?? keeper, commit }));
+        return undefined;
+      case "unreadable":
+        return status("failure", fill(x.unreadable, { line: String(s.line ?? "?"), commit }));
+      case "paused": {
+        const why = s.why === "fileDeleted" ? x.whyFile : s.why === "repoUnread" ? x.whyRepo : s.why === "renamedHome" ? x.whyHome : x.whyPerson;
+        return status("error", fill(x.paused, { why }));
+      }
+      case "moving":
+        return status("pending", fill(x.moving, { new: s.to }));
+      case "ended":
+        return status("error", fill(x.ended, {}));
+      default:
+        return undefined;
+    }
+  }
+
+  async function writeStatus(id: string, forceStanding?: AutoStanding) {
+    const k = keeps.get(id);
+    const b = k?.spec;
+    if (!k || !b || stopped) return;
+    const me = await meNow();
+    if (!me.login) return; // signed out: nothing is written, D829
+    if (!coversWrite(b.repo)) return;
+    const standing = forceStanding ?? (ended(k) ? { kind: "ended" as const } : standingOf(b));
+    const st = statusOf(standing, me, b);
+    if (!st) return;
+    if (st.state === "success" && !(await git.hasCodeowners(b.repo, b.path).catch(() => false))) st.description += "; no CODEOWNERS line";
+    const sha = b.commit ?? b.sha;
+    if (!sha) return;
+    if (b.status && b.status.sha === sha && b.status.state === st.state && b.status.description === st.description) return;
+    await git.setStatus(b.repo, sha, autoContext(autoStem(b.path)), st.state, st.description, specUrl({ repo: b.repo, path: b.path, commit: sha })).catch(() => undefined);
+    const cur = keeps.get(id);
+    if (cur?.spec) keeps.bind(id, { ...cur.spec, status: { sha, state: st.state, description: st.description } });
+  }
+
+  // ---------- the pending pull request ----------
+
+  function clearPrTimer(id: string) {
+    const h = prTimers.get(id);
+    if (h !== undefined) clock.clearTimeout(h);
+    prTimers.delete(id);
+  }
+
+  /** D831 §4.2: a change made in Ducter waits two minutes (a newer change restarts it), then goes out once. */
+  function schedule(id: string) {
+    const p = keeps.get(id)?.spec?.pending;
+    if (!p || p.state === "foreign" || p.state === "kept") return;
+    clearPrTimer(id);
+    const at = Date.parse(p.at) || clock.now();
+    const wait = Math.max(0, at + AUTO_PR_WINDOW_MS - clock.now());
+    prTimers.set(
+      id,
+      clock.setTimeout(() => {
+        prTimers.delete(id);
+        void flushPending(id).catch(() => undefined);
+      }, wait),
+    );
+  }
+
+  async function flushPending(id: string) {
+    const k = keeps.get(id);
+    if (!k?.spec?.pending || stopped) return;
+    const b = k.spec;
+    const p = b.pending!;
+    if (p.state === "foreign" || p.state === "kept" || !p.fields.length) return;
+    if (!coversWrite(b.repo)) {
+      askWrites(b.repo);
+      if (keeps.get(id)?.spec?.pending?.state !== "none") keeps.bind(id, { ...b, pending: { ...p, state: "none" } });
+      return;
+    }
+    const head = await git.defaultHead(b.repo).catch(() => undefined);
+    if (!head) return;
+    const f = await git.readFile(b.repo, b.path, head.branch);
+    if (f.state !== "ok") {
+      if (f.state === "gone") return;
+      return;
+    }
+    const fileSpec = parseKeepSpec(f.text);
+    if (!fileSpec.ok) return;
+    const now = keeps.specOf(id);
+    if (!now.ok) return;
+    const live = now.spec;
+    const liveChanges = fieldChanges(fileSpec.spec, live).filter((c) => p.fields.includes(c.field));
+    if (!liveChanges.length) {
+      // The file already says what runs: there is nothing to carry.
+      if (p.pr) await git.closePr(b.repo, p.pr, fill(w().carriedBy, { n: "—" })).catch(() => undefined);
+      const cur = keeps.get(id);
+      if (cur?.spec) keeps.bind(id, { ...cur.spec, pending: undefined, prBase: undefined });
+      await writeStatus(id);
+      return;
+    }
+    const text = patchSpecText(f.text, live, p.fields);
+    const parsed = parseKeepSpec(text);
+    if (!parsed.ok) return;
+    const baseStem = autoStem(b.path);
+    let n = branchN.get(id) ?? (p.branch.match(/-(\d+)$/)?.[1] ? Number(p.branch.match(/-(\d+)$/)![1]) : 1);
+    const wordsForPr = prWords(w() as typeof W.zh, runsOnOf(await meNow()), live.title, liveChanges);
+    let out: { pr: number; head: string } | { foreign: number } | { error: string } | undefined;
+    for (let tries = 0; tries < 10; tries++) {
+      const stem = n <= 1 ? baseStem : `${baseStem}-${n}`;
+      const prev = n <= 1 && p.pr ? { ...(p.pr ? { pr: p.pr } : {}), ...(p.head ? { head: p.head } : {}) } : undefined;
+      const r = await git.writePending(b.repo, b.path, stem, text, prev, wordsForPr);
+      if ("foreign" in r) {
+        n++;
+        continue;
+      }
+      out = r;
+      if ("pr" in r) {
+        branchN.set(id, n);
+        const cur = keeps.get(id);
+        if (cur?.spec) keeps.bind(id, { ...cur.spec, pending: { ...p, pr: r.pr, head: r.head, branch: autoBranch(stem), state: "open" }, prBase: fileSpec.spec });
+        await writeStatus(id);
+      }
+      break;
+    }
+    if (out && "foreign" in out) {
+      const cur = keeps.get(id);
+      if (cur?.spec) keeps.bind(id, { ...cur.spec, pending: { ...p, ...(out.foreign ? { pr: out.foreign } : {}), state: "foreign" } });
+      await writeStatus(id);
+    }
+  }
+
+  // ---------- what a deleted or closed turn means ----------
+
+  async function pauseFile(k: KeepBody, b: KeepSpecBinding, commit: string | undefined) {
+    closeAsks(k);
+    await keeps.act(k.keepId, { action: "pause" });
+    const cur = keeps.get(k.keepId);
+    if (!cur?.spec) return;
+    keeps.bind(k.keepId, { ...cur.spec, pausedBy: "file", moving: undefined, ...(commit ? { commit } : {}), readAt: iso(clock.now()) });
+    keeps.fileLine(k.keepId, { ...(commit ? { commit: shortSha(commit) } : {}), note: fill(w().goneLine, { commit: shortSha(commit) || shortSha(b.sha) }) });
+    askGone(k, cur.spec, commit);
+    await writeStatus(k.keepId);
+  }
+
+  async function stopMoved(k: KeepBody, b: KeepSpecBinding, to: string, commit: string | undefined) {
+    const next = w();
+    const c = shortSha(commit) || shortSha(b.sha);
+    closeAsks(k);
+    await writeStatus(k.keepId, { kind: "ended" });
+    await keeps.act(k.keepId, { action: "stop" });
+    keeps.fileLine(k.keepId, { ...(commit ? { commit: c } : {}), note: fill(next.movedAway, { title: k.title, keeper: to, commit: c }) });
+  }
+
+  /** A closed pull request: what narrows applies with one line; what widens is one ask, held by default. */
+  async function closedPending(k: KeepBody, b: KeepSpecBinding) {
+    const p = b.pending!;
+    const now = keeps.specOf(k.keepId);
+    if (!now.ok) return;
+    const f = await o.read.read(b.repo, b.path);
+    if (f.state !== "ok") return;
+    const parsed = parseKeepSpec(f.text);
+    if (!parsed.ok) return;
+    const live = now.spec;
+    const file = parsed.spec;
+    const changes = fieldChanges(live, parsed.spec).filter((c) => p.fields.includes(c.field));
+    const narrow = changes.filter((c) => c.move === "narrows" || c.move === "moves" || c.move === "neither");
+    const widen = changes.filter((c) => c.move === "widens");
+    const other = changes.filter((c) => c.move === "cant");
+    let cur = keeps.get(k.keepId)!;
+    // A field that can't change by file stops here: it stays as the person had it.
+    const applyNarrow = narrow.map((c) => c.field);
+    if (applyNarrow.length) {
+      const want = specWith(live, file, applyNarrow);
+      const r = await applySpec(cur, want, { ...cur.spec!, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}) });
+      if (r.ok) {
+        const summary = narrow.map((c) => changeWords(w() as typeof W.zh, c)).join(w().sep);
+        keeps.fileLine(k.keepId, { ...(f.commit ? { commit: shortSha(f.commit) } : {}), note: fill(w().closedBack, { pr: String(p.pr ?? "?"), changes: summary }) });
+      }
+    }
+    cur = keeps.get(k.keepId)!;
+    if (widen.length || other.length) {
+      const x = w();
+      const question = fill(x.closedAsk, { pr: String(p.pr ?? "?"), fields: widen.map((c) => x.field[c.field]).join(x.sep) || other.map((c) => x.field[c.field]).join(x.sep) });
+      // The pending stays (state kept until the person answers): the ask's Go applies exactly its fields.
+      const decisionId = ask(cur, "file", question, x.closedGo, x.closedHold, { kind: "closed", keepId: k.keepId, pr: p.pr ?? 0, sha: f.sha, fields: [...widen, ...other].map((c) => c.field), spec: file });
+      keeps.bind(k.keepId, {
+        ...cur.spec!,
+        pending: { ...p, state: "kept", fields: p.fields },
+        wait: { sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), decisionId, spec: file },
+        declined: undefined,
+      });
+    } else {
+      keeps.bind(k.keepId, { ...cur.spec!, pending: undefined, prBase: undefined, ...(f.commit ? { commit: f.commit } : {}), ...(f.sha ? { sha: f.sha } : {}) });
+    }
+    await writeStatus(k.keepId);
+  }
+
+  // The keeper's answer: Go on a widening applies the file it named; Go on a broken file reads it again;
+  // the Auto asks carry what their Go means.
+  const unsub = log.subscribe((e) => {
+    if (e.kind === "decision") {
+      const b = e.body as Bodies["decision"] & { auto?: AutoAsk };
+      if (b.auto) autoAsks.set(b.decisionId, b.auto);
+      return;
+    }
+    if (e.kind !== "decision_resolved") return;
+    const r = e.body as Bodies["decision_resolved"];
+    closedAsks.add(r.decisionId);
+    const k = keeps.all().find((x) => x.spec?.wait?.decisionId === r.decisionId || x.spec?.broken?.decisionId === r.decisionId);
+    // A closed pull request's ask carries its own Go (only its fields, and pending settles); the
+    // other file asks go through the binding's wait or broken.
+    if (k?.spec && r.by !== "ended" && autoAsks.get(r.decisionId)?.kind !== "closed") {
+      const b = k.spec;
+      queueMicrotask(async () => {
+        if (b.wait?.decisionId === r.decisionId) {
+          if (r.option === "go" && r.by === "user") {
+            const res = await applySpec(k, b.wait.spec, { repo: b.repo, path: b.path, sha: b.wait.sha, ...(b.wait.commit ? { commit: b.wait.commit } : {}) });
+            if (!res.ok) askBroken(keeps.get(k.keepId)!, keeps.get(k.keepId)!.spec!, b.wait.sha, b.wait.commit, res.error);
+          } else keeps.bind(k.keepId, { ...b, wait: undefined, declined: b.wait.sha });
+          o.onChange?.();
+        } else if (b.broken?.decisionId === r.decisionId) {
+          keeps.bind(k.keepId, { ...b, broken: { ...b.broken, decisionId: undefined } });
+          if (r.option === "go") await reconcile(k.keepId, true);
+          o.onChange?.();
+        }
+      });
+      return;
+    }
+    const a = autoAsks.get(r.decisionId);
+    if (!a) return;
+    if (r.by === "ended") return;
+    queueMicrotask(async () => {
+      try {
+        if (a.kind === "writes" && r.option === "go" && r.by === "user") {
+          o.standing?.tap("auto_write", [a.repo], iso(clock.now()), w().writesGo);
+          for (const x of keeps.all()) if (x.spec?.repo === a.repo && x.spec.pending && x.spec.pending.state === "none" && !ended(x)) await flushPending(x.keepId);
+          for (const x of keeps.all()) if (x.spec?.repo === a.repo) await writeStatus(x.keepId);
+        } else if ((a.kind === "gone" || a.kind === "repo") && r.option === "go" && r.by === "user") {
+          await keeps.act(a.keepId, { action: "stop" });
+          await writeStatus(a.keepId, { kind: "ended" });
+        } else if (a.kind === "closed") {
+          const cur = keeps.get(a.keepId);
+          if (!cur?.spec) return;
+          if (r.option === "go" && r.by === "user") {
+            const now = keeps.specOf(a.keepId);
+            if (!now.ok) return;
+            const res = await applySpec(cur, specWith(now.spec, a.spec, a.fields), { ...cur.spec, sha: a.sha });
+            if (!res.ok) askBroken(keeps.get(a.keepId)!, keeps.get(a.keepId)!.spec!, a.sha, cur.spec.commit, res.error);
+            else keeps.bind(a.keepId, { ...keeps.get(a.keepId)!.spec!, pending: undefined, prBase: undefined, wait: undefined });
+          } else {
+            keeps.bind(a.keepId, { ...cur.spec, pending: { ...cur.spec.pending!, state: "kept", ...(a.pr ? { pr: a.pr } : {}) }, wait: undefined, declined: a.sha });
+          }
+          await writeStatus(a.keepId);
+        } else if (a.kind === "new" && r.option === "go" && r.by === "user") {
+          await startFromFile(a);
+        }
+        o.onChange?.();
+      } catch {
+        // a failed answer changes nothing; the ask stays in the Log as answered
+      }
+    });
+  });
+
+  async function startFromFile(a: Extract<AutoAsk, { kind: "new" }>) {
+    if (a.takeover) {
+      await adopt(a.repo, a.path, a.takeover, a.sha);
+      return;
+    }
+    const spec = a.spec;
+    // D831 brief f: a `task: one` is one long task whose rounds wake on its `when` (the full
+    // schedule, or a plain rhythm as before); each-wake and each-item go through keeps.make.
+    let keepId: string | undefined;
+    if (spec.run === "same") {
+      if (!o.startRounds) return;
+      const at = spec.at ? triggerOfWhen(spec.at) : undefined;
+      const everyMs = !at && spec.every !== undefined ? spec.every * 60_000 : undefined;
+      const made = at
+        ? await o.startRounds({ title: spec.title, brief: spec.said, at, atWords: describeTrigger(at, lang()) })
+        : everyMs !== undefined
+          ? await o.startRounds({ title: spec.title, brief: spec.said, everyMs })
+          : undefined;
+      if (!made?.ok) return;
+      keepId = made.keepId;
+    } else {
+      const at = spec.at ? triggerOfWhen(spec.at) : undefined;
+      // A task in rounds starts from a task; a file starts a routine or a helper, and not a watch.
+      const wake = spec.address && spec.run === "perItem" ? { address: true as const } : spec.run === "fresh" && at ? { at } : undefined;
+      if (!wake) return; // a watch can't be made from a file
+      const r = await keeps.make({ title: spec.title, said: spec.said, brief: spec.said, wake, ...(spec.until ? { until: spec.until } : {}), ...(spec.speaks ? { speaks: spec.speaks } : {}), ...(spec.limits ? { limits: spec.limits } : {}) });
+      if (!r.ok) return;
+      keepId = r.keep.keepId;
+    }
+    const now = keeps.specOf(keepId);
+    if (now.ok) {
+      const d = diffKeepSpec(now.spec, spec);
+      const change = { ...d.change };
+      delete (change as { keeper?: string }).keeper;
+      // The loop was made with the file's `when` already: nothing to re-apply for it.
+      delete (change as { at?: unknown }).at;
+      delete (change as { everyMinutes?: number }).everyMinutes;
+      if (Object.keys(change).length) await keeps.change(keepId, change, { by: "file" });
+    }
+    const cur = keeps.get(keepId)!;
+    const check = await pinCheck(a.repo, spec);
+    keeps.bind(keepId, {
+      ...(cur.spec ?? {}),
+      // A check whose script can't be read stays unpinned: its wakes don't run until it reads (fail closed).
+      ...(spec.check ? { check: check && !("error" in check) ? check : { ...spec.check } } : {}),
+      repo: a.repo,
+      path: a.path,
+      sha: a.sha,
+      ...(a.commit ? { commit: a.commit } : {}),
+      at: iso(clock.now()),
+      readAt: iso(clock.now()),
+      keeper: spec.keeper,
+      version: spec.version ?? "auto/1",
+      ...(spec.needs ? { needs: spec.needs } : {}),
+    });
+    await writeStatus(keepId);
+  }
+
+  // ---------- one look ----------
+
+  async function reconcile(id: string, again = false): Promise<Reconciled> {
+    const k0 = keeps.get(id);
+    if (!k0?.spec || ended(k0)) return "unbound";
+    if (busy.has(id)) return "same";
+    busy.add(id);
+    try {
+      let b = k0.spec;
+      const me = await meNow();
+      // 1. Ducter's own pull request, when one is open.
+      if (b.pending?.pr) {
+        const pr = await git.prState(b.repo, b.pending.pr).catch(() => undefined);
+        if (stopped) return "same";
+        if (pr?.state === "merged") {
+          b = { ...b, pending: undefined, prBase: undefined };
+          keeps.bind(id, b);
+        } else if (pr?.state === "closed" && b.pending.state !== "kept") {
+          await closedPending(k0, b);
+          if (stopped) return "same";
+          b = keeps.get(id)!.spec!;
+          // What the close left waits for a person's answer: do not walk past it into the file.
+          if (b.wait) return "asked";
+        } else if (pr && b.pending.head && pr.head && pr.head !== b.pending.head && b.pending.state !== "foreign") {
+          b = { ...b, pending: { ...b.pending, state: "foreign" } };
+          keeps.bind(id, b);
+          await writeStatus(id);
+        }
+      }
+      // 2. What the file says now.
+      const blob = await o.read.blob(b.repo, b.path);
+      if (stopped) return "same";
+      if (blob.state === "error") {
+        if (!(await signedIn())) return "unread"; // signed out: nothing changes (D829)
+        if (!b.unreadSince) {
+          b = { ...b, unreadSince: iso(clock.now()) };
+          keeps.bind(id, b);
+        } else if (clock.now() - Date.parse(b.unreadSince) >= AUTO_UNREAD_PAUSE_MS && b.pausedBy !== "repo") {
+          closeAsks(keeps.get(id)!);
+          await keeps.act(id, { action: "pause" });
+          const cur = keeps.get(id)!;
+          if (cur.spec) {
+            keeps.bind(id, { ...cur.spec, pausedBy: "repo" });
+            askRepo(cur, cur.spec.repo);
+            await writeStatus(id);
+          }
+        }
+        return "unread";
+      }
+      if (blob.state === "gone") {
+        const k = keeps.get(id)!;
+        if (k.spec?.pausedBy === "file") {
+          await writeStatus(id);
+          return "same";
+        }
+        await pauseFile(k, k.spec!, blob.commit);
+        return "paused";
+      }
+      // A file that reads again clears the unread clock, and a restore resumes what only the file paused.
+      if (b.unreadSince) {
+        b = { ...b, unreadSince: undefined };
+        keeps.bind(id, b);
+      }
+      if (b.pausedBy === "file" || b.pausedBy === "repo") {
+        const r = await keeps.act(id, { action: "resume" });
+        if (!r.ok) return "same";
+        const cur = keeps.get(id)!;
+        if (cur.spec) {
+          b = { ...cur.spec, pausedBy: undefined, unreadSince: undefined };
+          keeps.bind(id, b);
+          closeAsks(cur);
+        }
+      }
+      // A file already seen: nothing new to read. A moving copy (it watches for the new keeper's
+      // status), a renamed one, and a binding whose keeper no longer names this home read it whole.
+      if (!b.moving && b.pausedBy !== "home" && (!me.login || bindingMine(b, me))) {
+        const seen = blob.sha === b.sha ? (b.wait?.sha === blob.sha ? "waiting" : "same") : blob.sha === b.wait?.sha ? "waiting" : blob.sha === b.declined ? "same" : blob.sha === b.broken?.sha && !again ? "broken" : undefined;
+        if (seen === "same" && b.check && !b.wait && (await checkMoved(id, b))) return "asked";
+        if (seen) {
+          await writeStatus(id);
+          return seen;
+        }
+      }
+      const f = await o.read.read(b.repo, b.path);
+      const k = keeps.get(id)!;
+      if (!k.spec || ended(k)) return "unbound";
+      if (f.state === "error") return "unread";
+      if (f.state === "gone") {
+        if (k.spec.pausedBy === "file") {
+          await writeStatus(id);
+          return "same";
+        }
+        await pauseFile(k, k.spec, f.commit);
+        return "paused";
+      }
+      const p = parseKeepSpec(f.text);
+      if (!p.ok) {
+        askBroken(k, k.spec, f.sha, f.commit, p.error, p.line);
+        await writeStatus(id);
+        return "broken";
+      }
+      // 3. The keeper is enforced (design/auto-as-code.md §6.2). A bare login with more than one
+      // Ducter known names nobody: no verdict on which home runs it.
+      const owner = mineState(p.spec, me);
+      if (owner === "ambiguous") return "same";
+      if (owner !== "mine") {
+        if (!me.login) return "same"; // signed out: never a verdict on a file
+        const kp = keeperOf(p.spec);
+        const old = bindingHome(k.spec);
+        const renamed = !!kp.home && !!old && !!kp.login && !!me.login && kp.login.toLowerCase() === me.login.toLowerCase() && old.toLowerCase() === kp.home.toLowerCase() && kp.home.toLowerCase() !== me.home.toLowerCase();
+        if (renamed) {
+          closeAsks(k);
+          await keeps.act(id, { action: "pause" });
+          const cur = keeps.get(id)!;
+          if (cur.spec) {
+            keeps.bind(id, { ...cur.spec, pausedBy: "home", moving: undefined, ...(f.commit ? { commit: f.commit } : {}), readAt: iso(clock.now()) });
+            askRenamed(cur, kp.home!, me.home);
+            await writeStatus(id);
+          }
+          return "paused";
+        }
+        // Moved to another keeper: keep running here until its success status exists, then end this copy.
+        const to = p.spec.keeper ?? "";
+        if (k.spec.moving !== to || k.spec.commit !== f.commit) keeps.bind(id, { ...k.spec, moving: to, ...(f.commit ? { commit: f.commit } : {}), readAt: iso(clock.now()) });
+        const statuses = f.commit ? await git.statuses(b.repo, f.commit).catch(() => []) : [];
+        // D831 (brief e §4): a Ducter keeper's status is its own; another runtime's says
+        // "<runtime> <rest>:" and Ducter takes its word for it.
+        const prefix = kp.runtime === "ducter" ? `ducter ${to}:` : `${kp.runtime} ${kp.rest}:`;
+        const success = statuses.some((s) => s.context === autoContext(autoStem(b.path)) && s.state === "success" && (s.description ?? "").startsWith(prefix) && (kp.runtime !== "ducter" || !kp.login || s.creator.toLowerCase() === kp.login.toLowerCase()));
+        if (success) {
+          await stopMoved(k, keeps.get(id)!.spec!, to, f.commit);
+          return "moved";
+        }
+        await writeStatus(id);
+        return "moving";
+      }
+      // It names this computer again: a moved-away or renamed copy keeps its own rules.
+      if (k.spec.moving || k.spec.pausedBy === "home") {
+        keeps.bind(id, { ...k.spec, moving: undefined, pausedBy: undefined, ...(f.commit ? { commit: f.commit } : {}) });
+        if (k.spec.pausedBy === "home") await keeps.act(id, { action: "resume" });
+        closeAsks(keeps.get(id)!);
+      }
+      const now = keeps.specOf(id);
+      if (!now.ok) {
+        askBroken(k, k.spec, f.sha, f.commit, now.error);
+        await writeStatus(id);
+        return "broken";
+      }
+      // 4. Held fields: what the keeper changed in Ducter and its pull request still carries.
+      const bNow = keeps.get(id)!.spec!;
+      const held = bNow.pending && (bNow.pending.state === "open" || bNow.pending.state === "none" || bNow.pending.state === "kept") ? bNow.pending.fields : [];
+      // Everything Ducter's pull request held is already in the file: close it as carried by this merge.
+      if (bNow.pending && held.length && held.every((field) => !differs(p.spec, now.spec, field))) {
+        const n = f.commit ? await git.commitPulls(b.repo, f.commit).catch(() => undefined) : undefined;
+        if (bNow.pending.pr) await git.closePr(b.repo, bNow.pending.pr, fill(w().carriedBy, { n: n ? String(n) : shortSha(f.commit) })).catch(() => undefined);
+        keeps.bind(id, { ...bNow, pending: undefined, prBase: undefined });
+        closeAsks(keeps.get(id)!);
+      }
+      const b2 = keeps.get(id)!.spec!;
+      const heldFields = b2.pending && (b2.pending.state === "open" || b2.pending.state === "none") ? b2.pending.fields : [];
+      const wantSpec = specWith(p.spec, now.spec, heldFields);
+      const d = diffKeepSpec(now.spec, wantSpec);
+      const cant = d.fields.find((x) => x.move === "cant");
+      if (cant) {
+        askBroken(k, b2, f.sha, f.commit, `${cant.field} can't change by file`);
+        await writeStatus(id);
+        return "broken";
+      }
+      // Both changed a held field: the PR is rebuilt on the new head, and the plan says so.
+      const base = b2.prBase;
+      const both = !!base && !!b2.pending && b2.pending.state === "open" && heldFields.some((field) => differs(p.spec, base, field));
+      const widens = d.fields.filter((x) => x.move === "widens");
+      if (widens.length) {
+        askWidening(k, { sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), ...(f.author ? { author: f.author } : {}) }, wantSpec, d.fields);
+        await writeStatus(id);
+        return "asked";
+      }
+      closeAsks(k);
+      // The other fields apply (what narrows; nothing wider reaches here); a held field keeps its value.
+      const res = await applySpec(k, wantSpec, { repo: b2.repo, path: b2.path, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}) });
+      if (!res.ok) {
+        askBroken(keeps.get(id)!, keeps.get(id)!.spec!, f.sha, f.commit, res.error);
+        await writeStatus(id);
+        return "broken";
+      }
+      if (both) {
+        // A newer file changed a held field too: Ducter's pull request is rebuilt on the new head.
+        const cur = keeps.get(id)!.spec!;
+        keeps.bind(id, { ...cur, bothChanged: f.commit ?? f.sha });
+        await flushPending(id);
+        await writeStatus(id);
+        return "waiting";
+      }
+      await writeStatus(id);
+      return d.fields.length ? "applied" : "same";
+    } finally {
+      busy.delete(id);
+      o.onChange?.();
+    }
+  }
+
+  async function sweep() {
+    for (const k of keeps.all()) if (k.spec && !ended(k)) await reconcile(k.keepId).catch(() => "unread");
+    // D856: a channel binding follows its file: a row removed there unbinds within the look.
+    const repo = o.binding?.()?.repo();
+    if (repo) {
+      const head = await git.defaultHead(repo).catch(() => undefined);
+      if (head) await readBinding(repo, head.sha, await filesAt(repo, head.sha).catch(() => [])).catch(() => undefined);
+    }
+  }
+
+  /**
+   * D856: the repository's channels.md (a table of Slack channel → Auto inbox; also read at
+   * doors/channels.md and doors/slack.md, its earlier name) and its people (auto/tables/people.md, else people.md, else every file
+   * in people/), with the Autos' titles and owners by inbox from the files read with them.
+   */
+  async function readBinding(repo: string, sha: string, files: { path: string; text: string | null }[]): Promise<number | undefined> {
+    const binding = o.binding?.();
+    if (!binding) return undefined;
+    const first = async (paths: string[]) => {
+      for (const p of paths) {
+        const f = await git.readFile(repo, p, sha);
+        if (f.state === "ok") return f.text;
+        if (f.state === "error") throw new Error(f.why);
+      }
+      return null;
+    };
+    const channels = await first(["channels.md", "doors/channels.md", "doors/slack.md"]);
+    let people = await first(["auto/tables/people.md", "people.md"]);
+    if (people === null) {
+      const list = (await git.listDir(repo, "people/", sha).catch(() => undefined)) ?? [];
+      const texts: string[] = [];
+      for (const item of list) {
+        if (item.type !== "file" || !/\.md$/i.test(item.path)) continue;
+        const f = await git.readFile(repo, item.path, sha);
+        if (f.state === "ok") texts.push(f.text);
+      }
+      people = texts.length ? texts.join("\n\n") : null;
+    }
+    const autos: { inbox: string; title: string; owner?: string }[] = [];
+    for (const f of files) {
+      const p = f.text ? parseKeepSpec(f.text) : undefined;
+      if (!p?.ok || !p.spec.address) continue;
+      const owner = (p.spec.owner ?? p.spec.keeper)?.split("/")[0];
+      autos.push({ inbox: p.spec.address, title: p.spec.title, ...(owner ? { owner } : {}) });
+    }
+    return binding.load({ repo, commit: sha, channels, people, autos }).rows;
+  }
+
+  // ---------- apply / plan / pull / export ----------
+
+  async function filesAt(repo: string, head: string, paths?: string[]): Promise<{ path: string; text: string | null; sha?: string; commit?: string }[]> {
+    if (paths?.length) {
+      const out: { path: string; text: string | null; sha?: string; commit?: string }[] = [];
+      for (const raw of paths) {
+        const path = specPath(raw);
+        if (!path) continue;
+        const f = await git.readFile(repo, path, head);
+        out.push({ path, text: f.state === "ok" ? f.text : null, ...(f.state === "ok" ? { sha: f.sha } : {}), ...(f.state === "ok" && f.commit ? { commit: f.commit } : {}) });
+      }
+      return out;
+    }
+    for (const dir of AUTO_DIRS) {
+      const list = await git.listDir(repo, dir, head);
+      if (!list) continue;
+      const out: { path: string; text: string | null; sha?: string; commit?: string }[] = [];
+      for (const item of list) {
+        if (item.type !== "file" || !/\.md$/i.test(item.path)) continue;
+        const f = await git.readFile(repo, item.path, head);
+        out.push({ path: item.path, text: f.state === "ok" ? f.text : null, ...(f.state === "ok" ? { sha: f.sha } : {}), ...(f.state === "ok" && f.commit ? { commit: f.commit } : {}) });
+      }
+      return out;
+    }
+    return [];
+  }
+
+  async function statusFromGithub(repo: string, path: string, sha: string | undefined, spec?: KeepSpec): Promise<AutoStanding | undefined> {
+    if (!sha) return undefined;
+    const statuses = await git.statuses(repo, sha).catch(() => []);
+    const ours = statuses.filter((s) => s.context === autoContext(autoStem(path)));
+    if (!ours.length) return { kind: "quiet", days: STATUS_QUIET_DAYS };
+    const newest = ours[0]!;
+    const at = newest.at ? Date.parse(newest.at) : NaN;
+    const days = Number.isFinite(at) ? Math.max(0, Math.floor((clock.now() - at) / 86_400_000)) : 0;
+    if (days > STATUS_QUIET_DAYS) return { kind: "quiet", days };
+    if (newest.state === "success") return { kind: "asWritten" };
+    if (newest.state === "pending") return { kind: "fileNewer", waits: "go", commit: sha };
+    return { kind: "unreadable", commit: sha, error: "" };
+  }
+
+  async function planOne(repo: string, head: string, file: { path: string; text: string | null; base: string | null }, me: Me): Promise<AutoPlanRow> {
+    if (file.text === null) return { path: file.path, whose: "none", act: "unreadable", fields: [], error: { message: "the file isn't on the default branch" } };
+    const p = parseKeepSpec(file.text);
+    if (!p.ok) return { path: file.path, whose: "none", act: "unreadable", fields: [], error: { ...(p.line ? { line: p.line } : {}), message: p.error } };
+    const spec = p.spec;
+    const kp = keeperOf(spec);
+    const state = mineState(spec, me);
+    if (state === "ambiguous" && kp.login) {
+      // A bare login when this home knows more than one Ducter of that person: nothing binds.
+      return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "none", act: "unreadable", fields: [], ambiguous: { login: kp.login } };
+    }
+    if (state !== "mine" || kp.runtime !== "ducter") {
+      // Another runtime's file: shown read-only, never bound, asked about or written for.
+      const base = file.base ? parseKeepSpec(file.base) : undefined;
+      const fields = base?.ok ? fieldChanges(base.spec, spec) : [];
+      if (kp.runtime !== "ducter") return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: kp.runtime, whose: "other", act: "other", fields: [] };
+      const last = await git.lastCommit(repo, file.path, head).catch(() => ({}) as { commit?: string });
+      const standing = await statusFromGithub(repo, file.path, last.commit, spec);
+      return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "other", act: "other", fields, ...(standing ? { standing } : {}) };
+    }
+    const match = matchKeep(spec);
+    const keep = "error" in match ? undefined : match;
+    if (!keep) {
+      const last = await git.lastCommit(repo, file.path, head).catch(() => ({}) as { commit?: string });
+      const standing = await statusFromGithub(repo, file.path, last.commit, spec);
+      const act: AutoPlanRow["act"] = newActOf(spec);
+      return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "mine", act, fields: [], ...(standing ? { standing } : {}) };
+    }
+    const now = keeps.specOf(keep.keepId);
+    if (!now.ok) return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "mine", act: "unreadable", fields: [], error: { message: now.error }, keepId: keep.keepId };
+    const fields = fieldChanges(now.spec, spec).filter((x) => !(x.field === "keeper" && !now.spec.keeper) && x.field !== "ducter");
+    const standing = keep.spec ? standingOf(keep.spec) : undefined;
+    const bound = !!keep.spec && keep.spec.repo === repo && keep.spec.path === file.path;
+    if (bound && keep.spec) {
+      if (keep.spec.pausedBy === "file") return { path: file.path, title: spec.title, keeper: spec.keeper, runtime: "ducter", whose: "mine", act: "apply", fields, ...(standing ? { standing } : {}), keepId: keep.keepId };
+      const narrow = fields.some((x) => x.move === "narrows" || x.move === "moves" || x.move === "neither");
+      const widen = fields.some((x) => x.move === "widens");
+      const act: AutoPlanRow["act"] = !fields.length ? "none" : narrow ? "apply" : widen ? "ask" : "none";
+      // Experiment (research/277): the keeper's examples replayed against the new file, before it applies.
+      const base = file.base ? parseKeepSpec(file.base) : undefined;
+      const rp = fields.length ? await keeps.replaySpec(keep.keepId, spec, base?.ok ? base.spec.examples : undefined).catch(() => undefined) : undefined;
+      const breaks = rp?.breaks.length ? { breaks: rp.breaks.map((b) => ({ situation: b.situation, want: b.want, why: b.why })), replayed: rp.replayed } : {};
+      return { path: file.path, title: spec.title, keeper: spec.keeper, runtime: "ducter", whose: "mine", act, fields, ...(standing ? { standing } : {}), keepId: keep.keepId, ...breaks };
+    }
+    // Not bound to this path: an exact match is a rename or a first bind; a differing one is a takeover.
+    const same = !!keep.spec && sameSpec(now.spec, spec);
+    const elsewhere = !!keep.spec && (keep.spec.repo !== repo || keep.spec.path !== file.path);
+    const takeover = elsewhere && !same;
+    const act: AutoPlanRow["act"] = takeover ? "takeover" : "bind";
+    const newAct: AutoPlanRow["act"] = newActOf(spec);
+    return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "mine", act: keep ? (takeover ? "takeover" : act) : newAct, fields, ...(standing ? { standing } : {}), ...(keep ? { keepId: keep.keepId } : {}) };
+  }
+
+  /** SPEC §9: a file with no CODEOWNERS line is flagged on the plan, though the check stays success. */
+  async function codeownersFor(repo: string, row: AutoPlanRow): Promise<void> {
+    if (row.whose === "none" || row.ambiguous) return;
+    const covered = await git.hasCodeowners(repo, row.path).catch(() => false);
+    if (!covered) row.codeownersMissing = true;
+  }
+
+  async function planFiles(repo: string, head: string, files: { path: string; text: string | null; base: string | null }[]): Promise<AutoPlanRow[]> {
+    const me = await meNow();
+    const rows: AutoPlanRow[] = [];
+    for (const f of files) {
+      const row = await planOne(repo, head, f, me);
+      await codeownersFor(repo, row);
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  async function apply(repo0: string, opts: { paths?: string[]; go?: boolean; head?: string; prune?: boolean; terminal?: boolean }): Promise<{ ok: true; result: ApplyResult } | { ok: false; error: string }> {
+    const repo = specRepo(repo0);
+    if (!repo) return { ok: false, error: "The repository is owner/repo (or its GitHub address)." };
+    const me = await meNow();
+    if (!me.login) return { ok: false, error: "GitHub isn't signed in on this computer." };
+    const head = await git.defaultHead(repo).catch(() => undefined);
+    if (!head) return { ok: false, error: `${repo} couldn't be read through GitHub.` };
+    if (opts.go && opts.head && opts.head !== head.sha) return { ok: false, error: `${head.branch} moved since it was shown: run it again` };
+    const files = await filesAt(repo, head.sha, opts.paths);
+    const rows: AutoPlanRow[] = [];
+    for (const f of files) rows.push(await planOne(repo, head.sha, { path: f.path, text: f.text, base: f.text }, me));
+    // Files whose keeper left this computer, and paused ones the files no longer have.
+    const listed = new Set(rows.map((r) => r.path));
+    if (opts.prune) {
+      for (const k of keeps.all()) {
+        if (!k.spec || ended(k) || k.spec.repo !== repo || listed.has(k.spec.path)) continue;
+        if (k.spec.pausedBy !== "file") continue;
+        rows.push({ path: k.spec.path, title: k.title, whose: "mine", act: "prune", fields: [], ...(k.spec.keeper ? { keeper: k.spec.keeper } : {}), keepId: k.keepId });
+      }
+    }
+    const done = { bound: 0, applied: 0, asks: 0, ended: 0 };
+    if (!opts.go) return { ok: true, result: { head: head.sha, me: meString(me), rows } };
+    const askFor = (row: AutoPlanRow, f: { sha?: string; commit?: string; text: string | null }) => {
+      const parsed = f.text ? parseKeepSpec(f.text) : undefined;
+      if (!parsed?.ok || !f.sha) return;
+      const x = w();
+      if (row.act === "new") {
+        ask(undefined, "file", fill(x.newAsk, { repo, title: parsed.spec.title }), x.newGo, x.newHold, { kind: "new", repo, path: row.path, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), spec: parsed.spec });
+        done.asks++;
+      } else if (row.act === "takeover" && row.keepId) {
+        ask(undefined, "file", fill(x.newAsk, { repo, title: parsed.spec.title }), x.newGo, x.newHold, { kind: "new", repo, path: row.path, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), spec: parsed.spec, takeover: row.keepId });
+        done.asks++;
+      }
+    };
+    for (const row of rows) {
+      const f = files.find((x) => x.path === row.path);
+      const keep = row.keepId ? keeps.get(row.keepId) : undefined;
+      if (row.act === "prune") {
+        if (opts.terminal && keep) {
+          await keeps.act(keep.keepId, { action: "stop" });
+          await writeStatus(keep.keepId, { kind: "ended" });
+          done.ended++;
+        }
+        continue;
+      }
+      if (row.keepId) {
+        const r = await reconcile(row.keepId);
+        if (r === "applied") done.applied++;
+      }
+      if (!opts.terminal) {
+        if (row.act === "new" || row.act === "takeover") askFor(row, f ?? { text: null });
+        continue;
+      }
+      if (row.act === "bind" && row.keepId && f?.sha) {
+        const r = await adopt(repo, row.path, row.keepId, f.sha);
+        if (r.ok) done.bound++;
+      } else if (row.act === "new" || row.act === "takeover") {
+        askFor(row, f ?? { text: null });
+      }
+    }
+    if (opts.terminal) askWrites(repo);
+    // D856: the keeper's own apply binds the channels its channels.md names.
+    if (opts.terminal) await readBinding(repo, head.sha, files).catch(() => undefined);
+    await git.defaultHead(repo).catch(() => head);
+    return { ok: true, result: { head: (await git.defaultHead(repo).catch(() => head)).sha, me: meString(me), rows, done } };
+  }
+
+  async function pull(repo0: string, input: { path: string; text: string }[]): Promise<AutoPullFile[]> {
+    const repo = specRepo(repo0);
+    if (!repo) return input.map((f) => ({ path: f.path, state: "unreadable" as const, error: { message: "the repository is owner/repo" } }));
+    const me = await meNow();
+    const out: AutoPullFile[] = [];
+    for (const f of input) {
+      const path = specPath(f.path);
+      const p = path ? parseKeepSpec(f.text) : undefined;
+      if (!path || !p?.ok) {
+        out.push({ path: f.path, state: "unreadable", error: p && !p.ok ? { ...(p.line ? { line: p.line } : {}), message: p.error } : { message: "not a Markdown file" } });
+        continue;
+      }
+      const stem = autoStem(path);
+      // This home is the keeper and the Auto is bound here: its pending fields are what runs.
+      if (isMine(p.spec, me)) {
+        const keep = matchKeep(p.spec);
+        const b = "error" in keep ? undefined : keep.spec;
+        if (keep && !("error" in keep) && b && b.pending?.fields.length) {
+          const now = keeps.specOf(keep.keepId);
+          if (now.ok && b.repo === repo && b.path === path) {
+            const changes = fieldChanges(p.spec, now.spec).filter((c) => b.pending!.fields.includes(c.field));
+            const text = patchSpecText(f.text, now.spec, b.pending.fields);
+            if (text === f.text) out.push({ path, state: "same" });
+            else out.push({ path, state: "brought", text, brought: changes, ...(b.pending.pr ? { pr: b.pending.pr } : {}) });
+            continue;
+          }
+        }
+      }
+      // Otherwise: Ducter's open pull request for this file, read from GitHub.
+      const pr = await git.openPr(repo, autoBranch(stem)).catch(() => undefined);
+      if (!pr) {
+        out.push({ path, state: "same" });
+        continue;
+      }
+      const st = await git.prState(repo, pr).catch(() => undefined);
+      if (!st) {
+        out.push({ path, state: "same" });
+        continue;
+      }
+      const [theirs, base] = await Promise.all([git.readFile(repo, path, st.head), git.readFile(repo, path)]);
+      if (theirs.state !== "ok" || base.state !== "ok") {
+        out.push({ path, state: "same" });
+        continue;
+      }
+      const theirsSpec = parseKeepSpec(theirs.text);
+      const baseSpec = parseKeepSpec(base.text);
+      if (!theirsSpec.ok || !baseSpec.ok) {
+        out.push({ path, state: "same" });
+        continue;
+      }
+      const changes = fieldChanges(baseSpec.spec, theirsSpec.spec);
+      const fields = changes.map((c) => c.field);
+      const text = patchSpecText(f.text, theirsSpec.spec, fields);
+      if (!fields.length || text === f.text) out.push({ path, state: "same" });
+      else out.push({ path, state: "brought", text, brought: changes, pr });
+    }
+    return out;
+  }
+
+  async function exportAll(): Promise<{ ok: true; me: string; files: { stem: string; title: string; text: string }[] } | { ok: false; error: string }> {
+    const me = await meNow();
+    if (!me.login) return { ok: false, error: "GitHub isn't signed in on this computer." };
+    const files: { stem: string; title: string; text: string }[] = [];
+    for (const k of keeps.all()) {
+      if (ended(k) || k.spec) continue;
+      const s = keeps.specOf(k.keepId);
+      if (!s.ok) continue;
+      const slug = homeSlug(s.spec.address ?? s.spec.title);
+      const stem = slug || `auto-${k.keepId.replace(/^kp_/, "").slice(0, 4)}`;
+      const spec: KeepSpec = { ...s.spec, keeper: runsOnOf(me) };
+      delete spec.version;
+      files.push({ stem, title: k.title, text: renderKeepSpec(spec) });
+    }
+    return { ok: true, me: meString(me), files };
+  }
+
+  // A change made in Ducter arms the two-minute window; an Undo that empties the fields closes its pull request.
+  const pendingUnsub = log.subscribe((e) => {
+    if (e.kind !== "keep_edit") return;
+    const body = e.body as Bodies["keep_edit"];
+    const keep = keeps.get(body.keepId);
+    const b = keep?.spec;
+    if (!b || body.by === "file") return;
+    const p = b.pending;
+    if (!p) return;
+    if (body.undo && !p.fields.length) {
+      if (p.pr) {
+        queueMicrotask(async () => {
+          await git.closePr(b.repo, p.pr!, w().undone).catch(() => undefined);
+          const cur = keeps.get(body.keepId);
+          if (cur?.spec?.pending && !cur.spec.pending.fields.length) keeps.bind(body.keepId, { ...cur.spec, pending: undefined, prBase: undefined });
+          await writeStatus(body.keepId);
+        });
+      } else keeps.bind(body.keepId, { ...b, pending: undefined, prBase: undefined });
+      return;
+    }
+    if (!body.undo && p.fields.length) schedule(body.keepId);
+  });
+
+  // Pending changes survive a restart: their timers are armed again from the binding's own `at`.
+  for (const e of log.read({ stream: "channel", kinds: ["decision"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER })) {
+    const b = e.body as Bodies["decision"] & { auto?: AutoAsk };
+    if (b.auto) autoAsks.set(b.decisionId, b.auto);
+  }
+  for (const e of log.read({ stream: "channel", kinds: ["decision_resolved"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER })) closedAsks.add((e.body as Bodies["decision_resolved"]).decisionId);
+  for (const k of keeps.all()) if (k.spec?.pending && k.spec.pending.state !== "foreign" && k.spec.pending.state !== "kept") queueMicrotask(() => schedule(k.keepId));
+
+  const timer = setInterval(() => void sweep(), o.everyMs ?? KEEP_SPEC_EVERY_MS);
+  (timer as { unref?: () => void }).unref?.();
+
+  return {
+    exportText,
+    plan,
+    adopt,
+    reconcile: (id) => reconcile(id),
+    sweep,
+    async me() {
+      return meString(await meNow());
+    },
+    whoami,
+    planFiles,
+    apply,
+    pull,
+    exportAll,
+    wake(id) {
+      const k = keeps.get(id);
+      if (!k?.spec || ended(k)) return;
+      const now = clock.now();
+      if (now - (lastWake.get(id) ?? 0) < WAKE_MIN_MS) return;
+      lastWake.set(id, now);
+      void reconcile(id).catch(() => undefined);
+    },
+    stop() {
+      stopped = true;
+      clearInterval(timer);
+      unsub();
+      pendingUnsub();
+      for (const h of prTimers.values()) clock.clearTimeout(h);
+      prTimers.clear();
+    },
+  };
+}
+
+/**
+ * The home's reader: `gh api` on the default branch through the home's own sign-in (D272), read-only.
+ * A 404 on the file is "gone" only when the repository itself still reads (a lost sign-in or a private
+ * repository also answers 404, and must never stop an Auto).
+ */
+export function ghSpecReader(gh: (args: string[], outputMax?: number) => Promise<{ ok: boolean; exitCode?: number; output: string }>): SpecReader {
+  const notFound = (s: string) => /Not Found|HTTP 404/.test(s);
+  const repoReads = async (repo: string) => (await gh(["api", `repos/${repo}`, "--jq", ".full_name"])).exitCode === 0;
+  const lastCommit = async (repo: string, path: string): Promise<{ commit?: string; author?: string }> => {
+    const r = await gh(["api", `repos/${repo}/commits?path=${encodeURIComponent(path)}&per_page=1`, "--jq", ".[0] | {sha: .sha, author: (.author.login // .commit.author.name)}"]);
+    if (r.exitCode !== 0) return {};
+    try {
+      const j = JSON.parse(r.output) as { sha?: string; author?: string };
+      return { ...(j.sha ? { commit: j.sha } : {}), ...(j.author ? { author: j.author } : {}) };
+    } catch {
+      return {};
+    }
+  };
+  const contents = (repo: string, path: string) => `repos/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const blob = async (repo: string, path: string): Promise<SpecBlob> => {
+    const r = await gh(["api", contents(repo, path), "--jq", ".sha"]);
+    if (r.exitCode === 0 && /^[0-9a-f]{40}$/.test(r.output.trim())) return { state: "ok", sha: r.output.trim() };
+    if (notFound(r.output) && (await repoReads(repo))) return { state: "gone", ...(await lastCommit(repo, path)) };
+    return { state: "error", why: r.output.trim().split("\n")[0]?.slice(0, 160) || "gh didn't answer" };
+  };
+  return {
+    blob,
+    async read(repo, path) {
+      // One read gives the blob and its text together, so the two always match.
+      const r = await gh(["api", contents(repo, path), "--jq", "{sha: .sha, content: .content}"], 96 * 1024);
+      if (r.exitCode !== 0) {
+        if (notFound(r.output) && (await repoReads(repo))) return { state: "gone", ...(await lastCommit(repo, path)) };
+        return { state: "error", why: r.output.trim().split("\n")[0]?.slice(0, 160) || "gh didn't answer" };
+      }
+      try {
+        return specFromContents(JSON.parse(r.output) as { sha?: string; content?: string }, await lastCommit(repo, path));
+      } catch {
+        return { state: "error", why: "the file was too large or not a file" };
+      }
+    },
+  };
+}

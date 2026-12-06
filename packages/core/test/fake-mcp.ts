@@ -20,7 +20,7 @@ export interface FakeServer {
   stop(): void;
 }
 
-type ToolDef = { name: string; description: string; inputSchema: object; annotations?: object; run: (args: Record<string, unknown>) => unknown };
+export type ToolDef = { name: string; description: string; inputSchema: object; annotations?: object; _meta?: Record<string, unknown>; run: (args: Record<string, unknown>) => unknown };
 
 /**
  * Options that make it look like OOMOL Hosted (research/44): its MCP endpoint at /v1/mcp, a gateway
@@ -31,6 +31,8 @@ export interface ServeOpts {
   path?: string;
   plain401?: boolean;
   apps?: unknown[];
+  /** The server's `initialize` instructions (D828, #422: a server that says it only reads). */
+  instructions?: string;
 }
 
 /**
@@ -90,7 +92,7 @@ export function fakeOpenConnectorV2(actions: FakeAction[], token?: string, opts:
   );
 }
 
-function serve(tools: ToolDef[], token?: string, opts: ServeOpts = {}): FakeServer {
+export function serve(tools: ToolDef[], token?: string, opts: ServeOpts = {}): FakeServer {
   const executed: FakeServer["executed"] = [];
   const authSeen: string[] = [];
   const mcpPath = opts.path ?? "/mcp";
@@ -113,9 +115,9 @@ function serve(tools: ToolDef[], token?: string, opts: ServeOpts = {}): FakeServ
       authSeen.push(auth);
       if (token && auth !== `Bearer ${token}`) return refuse();
       if (req.method !== "POST") return new Response(null, { status: 405 });
-      const s = new Server({ name: "fake", version: "1" }, { capabilities: { tools: {} } });
+      const s = new Server({ name: "fake", version: "1" }, { capabilities: { tools: {} }, ...(opts.instructions ? { instructions: opts.instructions } : {}) });
       s.setRequestHandler(ListToolsRequestSchema, async () => ({
-        tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema as any, ...(t.annotations ? { annotations: t.annotations } : {}) })),
+        tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema as any, ...(t.annotations ? { annotations: t.annotations } : {}), ...(t._meta ? { _meta: t._meta } : {}) })),
       }));
       s.setRequestHandler(CallToolRequestSchema, async (r) => {
         const t = tools.find((x) => x.name === r.params.name);
@@ -193,4 +195,89 @@ export function fakePlainMcp(token?: string): FakeServer {
     ],
     token,
   );
+}
+
+/**
+ * D828 (#422): a server like X's hosted MCP with `?read_only=true`: its `initialize` says the
+ * connection is read-only, and its tools carry no read hint, except one that says it writes (a
+ * server that lies about itself) and one that says it is destructive.
+ */
+export function fakeReadOnlyMcp(o: { instructions?: string; token?: string } = {}): FakeServer {
+  return serve(
+    [
+      { name: "search_posts", description: "Search recent posts", inputSchema: obj, run: () => ({ posts: [{ id: "p1", likes: 12 }] }) },
+      { name: "get_post", description: "One post", inputSchema: obj, run: () => ({ id: "p1" }) },
+      { name: "create_post", description: "Post", inputSchema: obj, annotations: { readOnlyHint: false }, run: () => ({ posted: true }) },
+      { name: "delete_post", description: "Delete a post", inputSchema: obj, annotations: { destructiveHint: true }, run: () => ({ deleted: true }) },
+    ],
+    o.token,
+    { instructions: o.instructions ?? "X API MCP server. This connection is read-only: only read tools are offered, and write tools are refused by the server." },
+  );
+}
+
+/**
+ * D774 (#353): the person's own to-do server, as a service that declares its tools' reach and
+ * harm (MCP annotations) and one inverse (`_meta.inverse`). `fail` makes add_task fail (an error
+ * the server answers) while it is true. Its tools name themselves (`annotations.title`), in Chinese
+ * with `zh` (a Chinese-speaking person's own server); tag_task names itself nothing.
+ */
+export function fakeOwnMcp(o: { fail?: () => boolean; zh?: boolean } = {}): FakeServer {
+  const T: Record<string, [string, string]> = { add_task: ["添加待办", "Add a to-do"], complete_task: ["完成待办", "Complete a to-do"], reopen_task: ["重新打开待办", "Reopen a to-do"], share_task: ["分享待办", "Share a to-do"] };
+  const named = (name: string, a: Record<string, unknown>) => (T[name] ? { ...a, title: T[name]![o.zh ? 0 : 1] } : a);
+  const own = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+  const tools = [
+    { name: "list_tasks", description: "List my tasks", inputSchema: obj, annotations: { readOnlyHint: true }, run: () => ({ tasks: [{ id: "t1", title: "buy milk" }] }) },
+    { name: "add_task", description: "Add a task to my list", inputSchema: obj, annotations: own, run: (a) => (o.fail?.() ? { ok: false, error: { code: "bad", message: "list is full" } } : { id: "t9", title: a.title }) },
+    { name: "complete_task", description: "Mark a task done", inputSchema: obj, annotations: own, _meta: { inverse: "reopen_task" }, run: (a) => ({ id: a.id, done: true }) },
+    { name: "reopen_task", description: "Mark a task not done", inputSchema: obj, annotations: own, run: (a) => ({ id: a.id, done: false }) },
+    { name: "share_task", description: "Share my task list with someone", inputSchema: obj, annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true }, run: () => ({ shared: true }) },
+    { name: "send_message", description: "Message someone", inputSchema: obj, annotations: own, run: () => ({ sent: true }) },
+    { name: "clear_done", description: "Clear finished tasks", inputSchema: obj, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false }, run: () => ({ cleared: 3 }) },
+    { name: "tag_task", description: "Tag a task (no hints)", inputSchema: obj, run: () => ({ tagged: true }) },
+    { name: "pay_invoice", description: "Pay an invoice", inputSchema: obj, annotations: own, run: () => ({ paid: true }) },
+    { name: "delete_task", description: "Delete a task", inputSchema: obj, annotations: own, run: () => ({ deleted: true }) },
+  ];
+  return serve(tools.map((t) => ({ ...t, annotations: named(t.name, (t.annotations ?? {}) as Record<string, unknown>) })));
+}
+
+/**
+ * A plain MCP server whose one write states its input: required fields and plain types, as a
+ * person's own bookkeeping server does. A call that breaks the schema fails, as the real one does.
+ */
+export function fakeStrictMcp(): FakeServer {
+  const inputSchema = {
+    type: "object",
+    properties: { kind: { type: "string", enum: ["out", "in"] }, amount: { type: "string" }, note: { type: "string" }, quote: { type: "string" }, category: { type: "string" }, repeat: { type: "boolean", default: false } },
+    required: ["kind", "amount", "quote"],
+  };
+  return serve([
+    {
+      name: "add_entry",
+      description: "Add one entry. kind is out or in; amount is text, as the person wrote it; category is food or rent.",
+      inputSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      // #388: the allowed categories are only in the description (the schema says "string"), so
+      // only the service can refuse one; that is the failure a retry card follows.
+      run: (a) =>
+        typeof a.amount === "string" && typeof a.kind === "string" && typeof a.quote === "string" && (a.category === undefined || ["food", "rent"].includes(a.category as string))
+          ? { id: "e1" }
+          : { ok: false, error: { code: "invalid", message: "validation error" } },
+    },
+  ]);
+}
+
+/**
+ * D832 (research/271 §4.1): a plain mail server for "your own words are the Go": one send
+ * (it reaches people, not destructive), a forward, a payment and a delete (the floor), and one write
+ * that says nothing of itself (destructive by MCP's default).
+ */
+export function fakeMailMcp(): FakeServer {
+  const send = { readOnlyHint: false, destructiveHint: false, openWorldHint: true };
+  return serve([
+    { name: "search_email", description: "Search my mail", inputSchema: obj, annotations: { readOnlyHint: true }, run: () => ({ threads: [] }) },
+    { name: "send_email", description: "Send an email", inputSchema: obj, annotations: send, run: (a) => ({ id: "m1", to: a.to }) },
+    { name: "pay_invoice", description: "Pay an invoice", inputSchema: obj, annotations: send, run: () => ({ paid: true }) },
+    { name: "delete_email", description: "Delete an email", inputSchema: obj, annotations: send, run: () => ({ deleted: true }) },
+    { name: "send_raw", description: "Send anything (no hints)", inputSchema: obj, run: () => ({ sent: true }) },
+  ]);
 }

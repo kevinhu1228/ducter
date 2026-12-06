@@ -22,10 +22,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { spoken } from "./format.ts";
 import { title } from "./store.ts";
-import { picturesIn, viewerKey } from "./media-keys.ts";
+import { actualScaleOf, levelNext, navigatorEye, nextRotation, rotatedSize, showNavigator, stageClickCloses, stagePress, viewerCommand, viewerKey, viewerLevel, zoomLimit, picturesIn } from "./media-keys.ts";
 import { decode, draw, flights, localOf, type Pic, type ViewCtx } from "./media-up.ts";
 import { aliasGlimpse, FileBadge, FileCard } from "./filecard.tsx";
 import { MemKeep } from "./mem-keep.tsx";
+import { Btn, IconBtn } from "./controls.tsx";
 
 export { picturesIn, viewerKey };
 export { FileCard };
@@ -457,10 +458,9 @@ function taskTitle(id: string): string {
 
 /** The space between one picture and the next in the strip. */
 const SLIDE_GAP = 24;
-const MAX_ZOOM = 5;
 
 /** A picture of the strip: the full one over its tile rendition (or the preview) while it comes. */
-function Slide({ m, stage, k, current, imgRef, z, pull, still }: { m: MediaRef; stage?: DOMRect; k: number; current: boolean; imgRef?: { current: HTMLImageElement | null }; z: { s: number; x: number; y: number }; pull: number; still: boolean }) {
+function Slide({ m, stage, k, current, imgRef, z, pull, still, rot }: { m: MediaRef; stage?: DOMRect; k: number; current: boolean; imgRef?: { current: HTMLImageElement | null }; z: { s: number; x: number; y: number }; pull: number; still: boolean; rot: number }) {
   const f = stage ? fitRect(m.w ?? 1, m.h ?? 1, stage) : undefined;
   const under = localOf.get(m.id) ?? (m.thumb ? mediaUrl(m.thumb) : undefined);
   const bg = [under && `url("${under}")`, m.preview && `url("${m.preview}")`].filter(Boolean).join(", ");
@@ -478,13 +478,31 @@ function Slide({ m, stage, k, current, imgRef, z, pull, still }: { m: MediaRef; 
         style={{
           ...(f ? { width: `${f.w}px`, height: `${f.h}px` } : {}),
           ...(bg ? { backgroundImage: bg } : {}),
-          ...(current ? { transform: `translate(${z.x}px, ${z.y + pull}px) scale(${z.s * (pull > 0 ? Math.max(0.72, 1 - pull / 900) : 1)})` } : {}),
+          ...(current ? { transform: `translate(${z.x}px, ${z.y + pull}px) rotate(${rot}deg) scale(${z.s * (pull > 0 ? Math.max(0.72, 1 - pull / 900) : 1)})` } : {}),
           transition: still ? "none" : undefined,
         }}
       />
     </div>
   );
 }
+
+/** D842: the tools' drawn marks, on the 20-point grid. */
+const MinusMark = () => (
+  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+    <path d="M5 10h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+);
+const PlusMark = () => (
+  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+    <path d="M10 5v10M5 10h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+);
+const RotateMark = () => (
+  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M15.6 8.2A6 6 0 1 0 16 12" />
+    <path d="M16.2 4.4v4.2H12" />
+  </svg>
+);
 
 export function Viewer() {
   const v = A.viewer;
@@ -496,11 +514,38 @@ export function Viewer() {
   const [anim, setAnim] = useState(false);
   const [closing, setClosing] = useState(false);
   const [copied, setCopied] = useState(false);
+  // D842: the tools, the quarter turn, and the toolbar's calm.
+  const [rot, setRot] = useState(0);
+  const [tools, setTools] = useState(true);
+  const [chrome, setChrome] = useState(true);
+  const [dragging, setDragging] = useState(false);
   const [, setTick] = useState(0);
   const index = v?.index ?? 0;
   const m = v?.items[index];
   const sliding = useRef(false);
   const inertia = useRef(0);
+  const fadeTimer = useRef<number | undefined>(undefined);
+  const overTools = useRef(false);
+  const tapTimer = useRef<number | undefined>(undefined);
+  // Where the last press on the stage went down: on the bare stage beside the picture, and how far it moved.
+  const bare = useRef({ on: false, moved: 0 });
+
+  /** D842: with a pointer the tools show on open and on movement, and fade after about 2 s idle;
+   *  on touch a tap on the picture shows or hides the tools and the foot bar together. */
+  const fine = () => typeof matchMedia !== "undefined" && matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const showTools = (linger = 2100) => {
+    if (!fine()) return;
+    setTools(true);
+    clearTimeout(fadeTimer.current);
+    fadeTimer.current = window.setTimeout(() => {
+      if (!overTools.current) setTools(false);
+    }, linger);
+  };
+  const holdTools = (on: boolean) => {
+    overTools.current = on;
+    if (on) clearTimeout(fadeTimer.current);
+    else showTools();
+  };
 
   const stageRect = () => stage.current?.getBoundingClientRect();
   const close = () => {
@@ -513,6 +558,7 @@ export function Viewer() {
       setClosing(false);
       setZ({ s: 1, x: 0, y: 0 });
       setDrag({ x: 0, y: 0 });
+      setRot(0);
       A.changed();
     };
     const el = img.current;
@@ -539,6 +585,7 @@ export function Viewer() {
     v.from = undefined;
     setZ({ s: 1, x: 0, y: 0 });
     setDrag({ x: 0, y: 0 });
+    setRot(0);
     A.changed();
   };
   /** D286: slide to the next (d = 1) or the previous picture: the strip moves, then the index. */
@@ -588,13 +635,28 @@ export function Viewer() {
     return () => (removeEventListener("resize", r), cancelAnimationFrame(inertia.current));
   }, []);
 
+  // D842: the tools are there when it opens, and go quiet after a moment.
+  useEffect(() => {
+    showTools();
+    return () => clearTimeout(fadeTimer.current);
+  }, []);
+
   useEffect(() => {
     if (!v) return;
     const k = (e: KeyboardEvent) => {
-      const r = viewerKey(e.key, { index, count: v.items.length });
+      const r = viewerCommand(e.key, { index, count: v.items.length, zoomed: z.s > 1.001 });
       if (!r) return;
       e.preventDefault();
       if (r === "close") close();
+      else if (r === "zoomIn") zoomStep(1);
+      else if (r === "zoomOut") zoomStep(-1);
+      else if (r === "fit") fitLevel();
+      else if (r === "actual") actualLevel();
+      else if (r === "rotate") rotate();
+      else if (r === "panLeft") panBy(72, 0);
+      else if (r === "panRight") panBy(-72, 0);
+      else if (r === "panUp") panBy(0, 72);
+      else if (r === "panDown") panBy(0, -72);
       else slide(r.index > index ? 1 : -1);
     };
     addEventListener("keydown", k);
@@ -610,10 +672,22 @@ export function Viewer() {
   if (!v || !m) return null;
   const st = stage.current?.getBoundingClientRect();
   const W = st?.width ?? innerWidth;
+  const H = st?.height ?? innerHeight;
   const fitted = st ? fitRect(m.w ?? 1, m.h ?? 1, st) : undefined;
+  // D842: actual size is 1 picture pixel to 1 device pixel; a quarter turn swaps the box.
+  const dpr = typeof devicePixelRatio !== "undefined" ? devicePixelRatio : 1;
+  const pic = rotatedSize(m.w ?? 1, m.h ?? 1, rot);
+  const bbox = fitted ? (rot === 90 || rot === 270 ? { w: fitted.h, h: fitted.w } : { w: fitted.w, h: fitted.h }) : undefined;
+  const actual = bbox ? actualScaleOf(pic.w, bbox.w, dpr) : 1;
+  const maxZoom = zoomLimit(actual);
+  const minZoom = Math.min(1, actual);
+  const zoomed = z.s > 1.001;
+  const level = viewerLevel(z.s, actual);
+  const navShown = showNavigator(z.s, innerWidth);
+  const eye = navShown ? navigatorEye(pic, { w: W, h: H }, z.s, z) : undefined;
 
   /** How far a picture at scale s may pan before its edge leaves the stage's. */
-  const bounds = (s: number) => ({ x: Math.max(0, ((fitted?.w ?? W) * s - W) / 2), y: Math.max(0, ((fitted?.h ?? 0) * s - (st?.height ?? 0)) / 2) });
+  const bounds = (s: number) => ({ x: Math.max(0, ((bbox?.w ?? W) * s - W) / 2), y: Math.max(0, ((bbox?.h ?? 0) * s - H) / 2) });
   const clamp = (o: { s: number; x: number; y: number }) => {
     const b = bounds(o.s);
     return { s: o.s, x: Math.max(-b.x, Math.min(b.x, o.x)), y: Math.max(-b.y, Math.min(b.y, o.y)) };
@@ -622,10 +696,44 @@ export function Viewer() {
   const give = (v0: number, b: number) => (v0 > b ? b + (v0 - b) * 0.35 : v0 < -b ? -b + (v0 + b) * 0.35 : v0);
   /** Zoom to s keeping the point (px, py) of the stage under the finger or the pointer. */
   const zoomAt = (o: { s: number; x: number; y: number }, s: number, px: number, py: number) => {
+    const target = Math.max(minZoom, Math.min(maxZoom, s));
     const cx = px - ((st?.left ?? 0) + W / 2);
-    const cy = py - ((st?.top ?? 0) + (st?.height ?? 0) / 2);
-    const k = s / o.s;
-    return s <= 1.001 ? { s: 1, x: 0, y: 0 } : { s, x: cx - (cx - o.x) * k, y: cy - (cy - o.y) * k };
+    const cy = py - ((st?.top ?? 0) + H / 2);
+    if (target <= minZoom + 0.001) return { s: minZoom, x: 0, y: 0 };
+    if (target <= 1.001) return { s: target, x: 0, y: 0 };
+    const k = target / o.s;
+    return { s: target, x: cx - (cx - o.x) * k, y: cy - (cy - o.y) * k };
+  };
+  /** D842: a zoom from the buttons or the keys centres on the view's centre and glides. */
+  const applyZoom = (s: number, px: number, py: number) => {
+    setAnim(true);
+    showTools();
+    setZ(clamp(zoomAt(z, s, px, py)));
+  };
+  const zoomCentre = (s: number) => applyZoom(s, (st?.left ?? 0) + W / 2, (st?.top ?? 0) + H / 2);
+  const zoomStep = (d: number) => zoomCentre(d > 0 ? z.s * 1.5 : z.s / 1.5);
+  const fitLevel = () => {
+    setAnim(true);
+    showTools();
+    setZ({ s: 1, x: 0, y: 0 });
+  };
+  const actualLevel = () => {
+    setAnim(true);
+    showTools();
+    setZ(clamp({ s: Math.max(minZoom, Math.min(maxZoom, actual)), x: 0, y: 0 }));
+  };
+  const levelToggle = () => (Math.abs(levelNext(z.s, actual) - 1) < 0.001 ? fitLevel() : actualLevel());
+  const rotate = () => {
+    setAnim(true);
+    showTools();
+    setRot(nextRotation(rot));
+    setZ({ s: 1, x: 0, y: 0 });
+  };
+  const panBy = (dx: number, dy: number) => {
+    if (!zoomed) return;
+    setAnim(true);
+    showTools();
+    setZ(clamp({ s: z.s, x: z.x + dx, y: z.y + dy }));
   };
   const fling = (vx: number, vy: number) => {
     cancelAnimationFrame(inertia.current);
@@ -646,10 +754,41 @@ export function Viewer() {
     inertia.current = requestAnimationFrame(step);
   };
 
+  // D842: dragging the outline, or clicking the overview, moves there.
+  const navDrag = useRef(false);
+  const navTo = (e: PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const fx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const fy = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    const bw = (bbox?.w ?? 1) * z.s;
+    const bh = (bbox?.h ?? 1) * z.s;
+    setZ(clamp({ s: z.s, x: -(fx - 0.5) * bw, y: -(fy - 0.5) * bh }));
+  };
+  const navDown = (e: PointerEvent) => {
+    e.stopPropagation();
+    navDrag.current = true;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    navTo(e);
+  };
+  const navMove = (e: PointerEvent) => {
+    if (!navDrag.current) return;
+    e.stopPropagation();
+    navTo(e);
+  };
+  const navUp = (e: PointerEvent) => {
+    navDrag.current = false;
+    e.stopPropagation();
+  };
+
   const onDown = (e: PointerEvent) => {
     cancelAnimationFrame(inertia.current);
     if (sliding.current) return;
+    if (e.pointerType !== "touch") showTools();
     setAnim(false);
+    if (stagePress(z.s, e.button) === "pan") setDragging(true);
+    const target = e.target as HTMLElement;
+    bare.current = { on: target === e.currentTarget || target.classList.contains("v-slide"), moved: 0 };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = [...pts.current.values()];
@@ -660,6 +799,7 @@ export function Viewer() {
     vel.current = { x: 0, y: 0, t: performance.now(), lx: e.clientX, ly: e.clientY };
   };
   const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== "touch") showTools();
     if (!pts.current.has(e.pointerId) || !start.current) return;
     pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = [...pts.current.values()];
@@ -669,13 +809,14 @@ export function Viewer() {
     vel.current = { x: (e.clientX - vel.current.lx) / dt, y: (e.clientY - vel.current.ly) / dt, t: now, lx: e.clientX, ly: e.clientY };
     if (p.length > 1 && s0.d) {
       const d = Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y);
-      const s = Math.max(1, Math.min(MAX_ZOOM, (s0.s * d) / s0.d));
-      setZ(zoomAt({ s: s0.s, x: s0.x, y: s0.y }, s, s0.cx, s0.cy));
+      const s = Math.max(1, Math.min(maxZoom, (s0.s * d) / s0.d));
+      setZ(clamp(zoomAt({ s: s0.s, x: s0.x, y: s0.y }, s, s0.cx, s0.cy)));
       return;
     }
     const dx = e.clientX - s0.px;
     const dy = e.clientY - s0.py;
     if (z.s > 1.01) {
+      setDragging(true);
       const b = bounds(z.s);
       return setZ({ s: z.s, x: give(s0.x + dx, b.x), y: give(s0.y + dy, b.y) });
     }
@@ -686,21 +827,28 @@ export function Viewer() {
   };
   const onUp = (e: PointerEvent) => {
     const s0 = start.current;
+    setDragging(false);
     pts.current.delete(e.pointerId);
     if (pts.current.size) return;
     start.current = null;
     if (!s0) return;
     const moved = Math.hypot(e.clientX - s0.px, e.clientY - s0.py);
+    bare.current.moved = moved;
     const quick = Date.now() - s0.t < 250;
     if (moved < 8 && quick) {
       // A double tap zooms in where it was tapped, or back to fit.
-      if (Date.now() - lastTap.current < 300) {
+      const double = Date.now() - lastTap.current < 300;
+      if (double) {
         lastTap.current = 0;
+        clearTimeout(tapTimer.current);
         setAnim(true);
         setZ(z.s > 1.01 ? { s: 1, x: 0, y: 0 } : clamp(zoomAt(z, 2.5, e.clientX, e.clientY)));
         return;
       }
       lastTap.current = Date.now();
+      // D842: on touch a tap on the picture shows or hides the tools and the foot bar together
+      // (after the double tap's window, so a second tap still zooms instead).
+      if (e.pointerType === "touch") tapTimer.current = window.setTimeout(() => (setTools(true), setChrome((c) => !c)), 260);
       return;
     }
     if (z.s > 1.01) {
@@ -721,9 +869,10 @@ export function Viewer() {
     e.preventDefault();
     cancelAnimationFrame(inertia.current);
     setAnim(false);
+    showTools();
     if (e.ctrlKey || e.metaKey) {
       // A trackpad pinch (or ⌘ and the wheel): zoom where the pointer is.
-      const s = Math.max(1, Math.min(MAX_ZOOM, z.s * Math.exp(-e.deltaY / 100)));
+      const s = Math.max(1, Math.min(maxZoom, z.s * Math.exp(-e.deltaY / 100)));
       return setZ(clamp(zoomAt(z, s, e.clientX, e.clientY)));
     }
     if (z.s > 1.01) return setZ(clamp({ s: z.s, x: z.x - e.deltaX, y: z.y - e.deltaY }));
@@ -798,7 +947,13 @@ export function Viewer() {
   const still = !anim || !!start.current;
   const near = [-1, 0, 1].flatMap((k) => (v.items[index + k] ? [{ k, r: v.items[index + k]! }] : []));
   return (
-    <div class={`viewer${closing ? " closing" : ""}${z.s > 1.01 ? " zoomed" : ""}`} role="dialog" aria-modal="true" aria-label={t("media.viewer", index + 1, v.items.length)}>
+    <div
+      class={`viewer${closing ? " closing" : ""}${zoomed ? " zoomed" : ""}${tools && chrome ? "" : " tools-off"}${chrome ? "" : " chrome-off"}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("media.viewer", index + 1, v.items.length)}
+      onPointerMove={(e) => e.pointerType !== "touch" && showTools()}
+    >
       <div class="scrim" style={{ opacity: dim }} onClick={close} />
       <div class="v-top" style={{ opacity: dim }}>
         <button type="button" class="btn text icon" aria-label={t("media.close")} onClick={close}>
@@ -809,21 +964,72 @@ export function Viewer() {
         {v.items.length > 1 && <span class="count">{t("media.count", index + 1, v.items.length)}</span>}
       </div>
       <div
-        class="stage"
+        class={`stage${zoomed ? " can-pan" : ""}${zoomed && dragging ? " panning" : ""}`}
         ref={stage}
         onPointerDown={onDown as any}
         onPointerMove={onMove as any}
         onPointerUp={onUp as any}
         onPointerCancel={onUp as any}
         onWheel={onWheel as any}
-        onClick={(e) => (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("v-slide")) && z.s <= 1.01 && Math.abs(drag.x) < 4 && close()}
+        onClick={() => stageClickCloses(bare.current.on, bare.current.moved, z.s) && Math.abs(drag.x) < 4 && close()}
       >
         <div class={`v-strip${still ? " still" : ""}`} style={{ transform: `translateX(${drag.x}px)` }}>
           {near.map(({ k, r }) => (
-            <Slide key={r.id} m={r} k={k} stage={st} current={k === 0} {...(k === 0 ? { imgRef: img } : {})} z={z} pull={k === 0 ? drag.y : 0} still={still} />
+            <Slide key={r.id} m={r} k={k} stage={st} current={k === 0} {...(k === 0 ? { imgRef: img } : {})} z={z} pull={k === 0 ? drag.y : 0} still={still} rot={k === 0 ? rot : 0} />
           ))}
         </div>
       </div>
+      {/* D842: the tools, a small clay pill, built from the shared controls. */}
+      <div
+        class={`v-tools${tools && chrome ? "" : " off"}`}
+        role="toolbar"
+        aria-label={t("media.tools")}
+        onPointerEnter={() => holdTools(true)}
+        onPointerLeave={() => holdTools(false)}
+      >
+        <IconBtn
+          label={t("media.zoomOut")}
+          tip={t("media.zoomOut.key")}
+          disabled={z.s <= (minZoom < 0.999 ? minZoom + 0.001 : 1.001)}
+          onClick={() => zoomStep(-1)}
+        >
+          <MinusMark />
+        </IconBtn>
+        <Btn
+          kind="text"
+          size="sm"
+          class="v-level"
+          label={level.fit ? t("media.fit") : `${level.pct}%`}
+          about={level.fit ? t("media.actual.key") : t("media.fit.key")}
+          onClick={levelToggle}
+        />
+        <IconBtn label={t("media.zoomIn")} tip={t("media.zoomIn.key")} disabled={z.s >= maxZoom - 0.001} onClick={() => zoomStep(1)}>
+          <PlusMark />
+        </IconBtn>
+        <span class="v-sep" aria-hidden="true" />
+        <IconBtn label={t("media.rotate")} tip={t("media.rotate.key")} onClick={rotate}>
+          <RotateMark />
+        </IconBtn>
+      </div>
+      {/* D842: the navigator only while zoomed past fit, and only where there is room. */}
+      {navShown && (
+        <div
+          class="v-nav"
+          role="group"
+          aria-label={t("media.navigator")}
+          onPointerDown={navDown}
+          onPointerMove={navMove}
+          onPointerUp={navUp}
+          onPointerCancel={navUp}
+        >
+          <img src={mediaUrl(m)} alt="" draggable={false} />
+          <span
+            class="v-nav-eye"
+            aria-hidden="true"
+            style={{ left: `${(eye?.left ?? 0) * 100}%`, top: `${(eye?.top ?? 0) * 100}%`, width: `${(eye?.width ?? 1) * 100}%`, height: `${(eye?.height ?? 1) * 100}%` }}
+          />
+        </div>
+      )}
       {v.items.length > 1 && (
         <>
           <button type="button" class="v-step prev" style={{ opacity: dim }} aria-label={t("media.prev")} disabled={index === 0} onClick={() => slide(-1)}>
@@ -838,7 +1044,7 @@ export function Viewer() {
           </button>
         </>
       )}
-      <div class="v-bar" style={{ opacity: dim }}>
+      <div class={`v-bar${chrome ? "" : " off"}`} style={{ opacity: dim }}>
         {from && (
           <button type="button" class="from" onClick={() => ((A.viewer = undefined), A.go({ name: "task", id: from }))}>
             {t("media.from", ttl || t("media.task"))}

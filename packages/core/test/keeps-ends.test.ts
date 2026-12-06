@@ -1,4 +1,4 @@
-// D650 (research/245 §3.8): a Keep says when it ends, how long it has gone, and ends. Replays hel's
+// D650 (private research, 2026-11-27 §3.8): a Keep says when it ends, how long it has gone, and ends. Replays hel's
 // five Keeps with their real `until` texts (fixtures/keeps-ends.ts), and a consumer's second shape:
 // each end is read once into a testable sentence + look or noEnd; a rule, a no-end and a this-round
 // ask are never an end; six unchanged rounds ask once in 待你处理; stop is an end; a budget pause is an
@@ -10,7 +10,7 @@ import type { Bodies, KeepBody, TaskLoopBody } from "@ducter/protocol";
 import { FakeClock } from "../src/clock.ts";
 import { startCore, type Core } from "../src/core.ts";
 import { cleanTokensUp } from "../src/routines.ts";
-import { keepEndAsk, type KeepEndAsk, type KeepRoundAsk } from "../src/keeps.ts";
+import { keepEndAsk, keepRoundAsk, roundLineOf, type KeepEndAsk, type KeepRoundAsk } from "../src/keeps.ts";
 import { tempDir, tick } from "./helpers.ts";
 import { HEL_ENDS, NOW, seedEnds, seedHeldLoop, seedStall } from "./fixtures/keeps-ends.ts";
 
@@ -225,6 +225,61 @@ describe("D650: stop, the head's line, reviews and the rhythm", () => {
     expect(core.keeps.get(k.keepId)!.pausedUntil).toBeUndefined();
   });
 
+  // #379: the person decides End vs more rounds seeing what the round did, never blind.
+  test("a round that says done asks with what it did: its line read first, the report, evidence and task behind Details", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedEnds(t.dir);
+    seedStall(t.dir, "t_done", ["看过 #11230，还在等 CI。"]);
+    const heard: string[] = [];
+    const fakeRound: KeepRoundAsk = async (w) => {
+      heard.push(w.report);
+      return { line: w.report.includes("已合并") ? "#11230 已合并，CI 全绿" : "还在等 CI" };
+    };
+    const { core } = boot(t.dir, { roundAsk: fakeRound });
+    await flush();
+    const id = keepOf(core, "loop", "t_done").keepId;
+    expect(core.keeps.get(id)!.end?.look).toBeUndefined();
+    const summary = "Ducter: #11230 已合并到 main，CI 全绿（42 项检查通过）。\n不用再看了。";
+    const evidence = [
+      { kind: "url" as const, label: "#11230", ref: "https://github.com/nowledge-co/mem/pull/11230" },
+      { kind: "ci" as const, label: "CI 42/42", ref: "https://github.com/nowledge-co/mem/actions/runs/1" },
+    ];
+    core.log.append({ stream: "channel", origin: "waiter", kind: "waiter", body: { waiterId: "w_done_1", taskId: "t_done", wakes: "task", reason: "#11230", state: "fired", at: new Date().toISOString() } as Bodies["waiter"] });
+    core.log.append({ stream: "task:t_done", origin: "task", kind: "report", body: { taskId: "t_done", state: "done", summary, questions: [], evidence } });
+    // A second done report while the line is read still asks once.
+    core.log.append({ stream: "task:t_done", origin: "task", kind: "report", body: { taskId: "t_done", state: "done", summary, questions: [], evidence } });
+    await flush();
+    const asks = decisions(core).filter((x) => x.keep?.ask === "stall" && x.keep.id === id);
+    expect(asks).toHaveLength(1);
+    const d = asks[0]!;
+    expect(d.question).toMatch(/这一轮说做完了|done this round/);
+    expect(d.taskId).toBeUndefined(); // a Keep's own ask: never a task's question (no relay, no task title)
+    expect(d.keep!.round).toMatchObject({ line: "#11230 已合并，CI 全绿", report: summary, evidence, taskId: "t_done", done: true });
+    // The line was read once and recorded: the page shows the same line and never asks again.
+    expect(heard.filter((x) => x === summary).length).toBe(1);
+    expect(core.keeps.page(id)!.rounds[0]!.did).toBe("#11230 已合并，CI 全绿");
+  });
+
+  test("with no reader the done ask says the report's first sentence; a stall ask says the latest round", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedEnds(t.dir);
+    seedStall(t.dir, "t_done2", ["看过。"]);
+    seedStall(t.dir, "t_same", Array(6).fill("没有新变化。"));
+    const { core } = boot(t.dir);
+    await flush();
+    const stall = decisions(core).find((x) => x.keep?.ask === "stall" && x.keep.id === keepOf(core, "loop", "t_same").keepId)!;
+    expect(stall.keep!.round).toMatchObject({ line: "没有新变化。", taskId: "t_same" });
+    expect(stall.keep!.round!.done).toBeUndefined();
+    expect(stall.keep!.round!.report).toBeUndefined(); // the same as its line: never said twice
+    core.log.append({ stream: "task:t_done2", origin: "task", kind: "report", body: { taskId: "t_done2", state: "done", summary: "PR 已合并。\n细节在 CI 里。", questions: [], evidence: [] } });
+    await flush();
+    const d = decisions(core).find((x) => x.keep?.ask === "stall" && x.keep.id === keepOf(core, "loop", "t_done2").keepId)!;
+    expect(d.keep!.round).toMatchObject({ line: "PR 已合并。", report: "PR 已合并。\n细节在 CI 里。", taskId: "t_done2", done: true });
+    expect(d.keep!.round!.evidence).toBeUndefined();
+  });
+
   test("the head's line is the newest round's own or its report's first sentence, never an older one", async () => {
     const t = tempDir();
     stops.push(t.cleanup);
@@ -242,7 +297,15 @@ describe("D650: stop, the head's line, reviews and the rhythm", () => {
     expect(core.keeps.page(id)!.line).toBeUndefined();
   });
 
-  test("a failed line is retried at most 3 times, spaced; the third reading stands", async () => {
+  test("a round's line is read from a fenced or noisy answer, even a raw newline in its JSON", async () => {
+    const ask = (text: string) => keepRoundAsk(async () => ({ text }));
+    expect(await ask('Here it is:\n```json\n{"line": "新增 1 个产品。"}\n```')({ title: "t", said: "", report: "r", lang: "zh" })).toEqual({ line: "新增 1 个产品。" });
+    expect(await ask('{"note":{"a":1}}\n{"line":"读好了"}')({ title: "t", said: "", report: "r", lang: "zh" })).toEqual({ line: "读好了" });
+    expect(await ask('{"line":"第一行\n第二行"}')({ title: "t", said: "", report: "r", lang: "zh" })).toEqual({ line: "第一行 第二行" });
+    expect(roundLineOf("not JSON")).toBe("");
+  });
+
+  test("a failed reading is retried in memory; a done round writes one line, never a failed row", async () => {
     const t = tempDir();
     stops.push(t.cleanup);
     seedEnds(t.dir);
@@ -266,9 +329,95 @@ describe("D650: stop, the head's line, reviews and the rhythm", () => {
     await flush();
     const lines = core.log.read({ fromSeq: 0, limit: 100_000, kinds: ["keep_round"] }).filter((e) => (e.body as Bodies["keep_round"]).keepId === id);
     expect(lines.filter((e) => (e.body as Bodies["keep_round"]).line).length).toBe(1);
-    expect(lines.filter((e) => (e.body as Bodies["keep_round"]).failed).length).toBe(2);
+    // A reader that couldn't answer is not the round's failure: no failed row for it, ever.
+    expect(lines.filter((e) => (e.body as Bodies["keep_round"]).failed).length).toBe(0);
     expect(core.keeps.page(id)!.rounds[0]!.did).toBe("读好了");
     expect(calls).toBe(3);
+  });
+
+  test("a done round whose reader never answers still writes one line, never a failed round", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedEnds(t.dir);
+    seedStall(t.dir, "t_noread", ["新增 1 个产品和 3 篇论文。"]);
+    let calls = 0;
+    const fakeRound: KeepRoundAsk = async () => {
+      calls++;
+      throw new Error("the cheap model timed out");
+    };
+    const { core, clock } = boot(t.dir, { roundAsk: fakeRound });
+    await flush();
+    const id = keepOf(core, "loop", "t_noread").keepId;
+    core.keeps.page(id);
+    await flush();
+    clock.advance(31_000);
+    core.keeps.page(id);
+    await flush();
+    clock.advance(2 * 60_000);
+    core.keeps.page(id);
+    await flush();
+    const rows = core.log.read({ fromSeq: 0, limit: 100_000, kinds: ["keep_round"] }).filter((e) => (e.body as Bodies["keep_round"]).keepId === id).map((e) => e.body as Bodies["keep_round"]);
+    expect(calls).toBe(3);
+    expect(rows.filter((b) => b.line).length).toBe(1);
+    expect(rows.filter((b) => b.failed).length).toBe(0);
+    expect(rows[0]!.line).toBe("新增 1 个产品和 3 篇论文。");
+    expect(core.keeps.page(id)!.rounds[0]!.did).toBe("新增 1 个产品和 3 篇论文。");
+  });
+
+  test("a routine run ending done writes exactly one keep_round with a line", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedEnds(t.dir);
+    const log = (await import("../src/log.ts")).openLog({ path: join(t.dir, "ducter.db"), persona: "default" });
+    log.append({ stream: "task:t_done_run", origin: "partner", kind: "task_open", body: { taskId: "t_done_run", title: "早报", project: "", place: { kind: "none" }, harness: "codex", brief: "读邮件。", language: "zh" } as never });
+    log.append({ stream: "task:t_done_run", origin: "system", kind: "task_state", body: { taskId: "t_done_run", attention: "done", residency: "cold" } });
+    log.append({ stream: "task:t_done_run", origin: "task", kind: "report", body: { taskId: "t_done_run", state: "done", summary: "新增 1 个产品和 3 篇论文；arXiv 尚有未发布内容待下次补查。", questions: [], evidence: [] } });
+    log.append({ stream: "routine:rt_digest", origin: "system", kind: "routine_run", body: { routineId: "rt_digest", runId: "run_done", scheduledFor: new Date(Date.now() - 60 * 60_000).toISOString(), state: "started", taskId: "t_done_run" } });
+    log.append({ stream: "routine:rt_digest", origin: "system", kind: "routine_run", body: { routineId: "rt_digest", runId: "run_done", scheduledFor: new Date(Date.now() - 60 * 60_000).toISOString(), state: "done", taskId: "t_done_run", tokens: 1200 } });
+    log.close?.();
+    const fakeRound: KeepRoundAsk = async () => ({ line: "新增 1 个产品和 3 篇论文；arXiv 尚有未发布内容待下次补查。" });
+    const { core } = boot(t.dir, { roundAsk: fakeRound });
+    await flush();
+    const id = keepOf(core, "routine", "rt_digest").keepId;
+    core.keeps.page(id);
+    await flush();
+    core.keeps.page(id);
+    await flush();
+    const rows = core.log.read({ fromSeq: 0, limit: 100_000, kinds: ["keep_round"] }).filter((e) => (e.body as Bodies["keep_round"]).keepId === id).map((e) => e.body as Bodies["keep_round"]).filter((b) => b.round === "run:run_done");
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.line).toBe("新增 1 个产品和 3 篇论文；arXiv 尚有未发布内容待下次补查。");
+    expect(rows[0]!.failed).toBeUndefined();
+  });
+
+  test("a round that really failed writes one failed row, never a line", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedEnds(t.dir);
+    const log = (await import("../src/log.ts")).openLog({ path: join(t.dir, "ducter.db"), persona: "default" });
+    log.append({ stream: "task:t_failed_run", origin: "partner", kind: "task_open", body: { taskId: "t_failed_run", title: "早报", project: "", place: { kind: "none" }, harness: "codex", brief: "读邮件。", language: "zh" } as never });
+    log.append({ stream: "task:t_failed_run", origin: "system", kind: "task_state", body: { taskId: "t_failed_run", attention: "failed", residency: "cold" } });
+    log.append({ stream: "task:t_failed_run", origin: "task", kind: "report", body: { taskId: "t_failed_run", state: "failed", summary: "GitHub 未登录，评审没做成。", questions: [], evidence: [] } });
+    log.append({ stream: "routine:rt_digest", origin: "system", kind: "routine_run", body: { routineId: "rt_digest", runId: "run_failed", scheduledFor: new Date(Date.now() - 60 * 60_000).toISOString(), state: "started", taskId: "t_failed_run" } });
+    log.append({ stream: "routine:rt_digest", origin: "system", kind: "routine_run", body: { routineId: "rt_digest", runId: "run_failed", scheduledFor: new Date(Date.now() - 60 * 60_000).toISOString(), state: "failed", taskId: "t_failed_run", reason: "GitHub 未登录" } });
+    log.close?.();
+    let calls = 0;
+    const fakeRound: KeepRoundAsk = async () => {
+      calls++;
+      return { line: "读好了" };
+    };
+    const { core } = boot(t.dir, { roundAsk: fakeRound });
+    await flush();
+    const id = keepOf(core, "routine", "rt_digest").keepId;
+    core.keeps.page(id);
+    await flush();
+    core.keeps.page(id);
+    await flush();
+    const rows = core.log.read({ fromSeq: 0, limit: 100_000, kinds: ["keep_round"] }).filter((e) => (e.body as Bodies["keep_round"]).keepId === id).map((e) => e.body as Bodies["keep_round"]).filter((b) => b.round === "run:run_failed");
+    expect(calls).toBe(0);
+    expect(rows.length).toBe(1);
+    expect(rows[0]!.failed).toBe(true);
+    expect(rows[0]!.line).toBeUndefined();
+    expect(core.keeps.page(id)!.rounds.some((r) => r.state === "failed" && r.taskId === "t_failed_run")).toBe(true);
   });
 
   test("a review standing belongs only to a review Keep and expires with its round", async () => {

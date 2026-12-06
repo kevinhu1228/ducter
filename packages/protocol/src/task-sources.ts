@@ -33,10 +33,17 @@ export interface SourceItemRef {
   url?: string;
   /** github: a pull request rather than an issue. */
   pr?: boolean;
-  /** What the app said when this was bound (research/245 B2): an item already closed then never reads as "closed by someone". */
+  /** What the app said when this was bound (private research, 2026-11-27) B2): an item already closed then never reads as "closed by someone". */
   state?: "open" | "closed" | "gone";
   /** github: who closed it, when GitHub names them (a closed `source_seen` says by whom). */
   closedBy?: string;
+  /**
+   * github: a pull request waiting for the person's review (review requested, not assigned). It
+   * stays on the ref (D806): an offer of one says so, and its task reviews it, never takes it.
+   */
+  review?: boolean;
+  /** github: who opened it (a review request's author). */
+  author?: string;
 }
 
 /** An item as a list shows it (the composer's pick, the partner's list). */
@@ -56,8 +63,6 @@ export interface SourceItem extends SourceItemRef {
   repeats?: boolean;
   /** The live task already bound to it, so a pick opens that task instead of a second one. */
   taskId?: string;
-  /** github: who opened it (a review request's author). */
-  author?: string;
   /** D428: github: who it is assigned to (logins; the person is one of them for an assigned one). */
   assignees?: string[];
   /** D428: github: who assigned it to the person (the last assignment's actor), when GitHub's timeline was read. */
@@ -66,11 +71,6 @@ export interface SourceItem extends SourceItemRef {
   createdAt?: string;
   /** D428: github: its milestone's title. */
   milestone?: string;
-  /**
-   * github: a pull request waiting for the person's review (review requested, not assigned). It is
-   * opened, never taken (D341 offers only what is assigned).
-   */
-  review?: boolean;
   /** github: how many comments it has (a sign of a discussion, for the sort). */
   comments?: number;
 }
@@ -345,6 +345,11 @@ export interface SourceAsk {
   taskId?: string;
   /** trust: which standing go. */
   trust?: "take" | "write";
+  /**
+   * offer: D781 (offers-batch): time-sensitive to-dos (a review request, a mention, due by
+   * tomorrow), offered at the next quiet moment outside the spacing and the day's cap.
+   */
+  urgent?: true;
   /** batch, picks: the to-dos (batch: with the line each one gets). */
   items?: { item: SourceItemRef; text?: string }[];
   /*

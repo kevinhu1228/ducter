@@ -10,7 +10,6 @@ package views
 
 import (
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -40,6 +39,10 @@ type setupStepView struct {
 	Account     bool
 	// D705 (issue 284): pick: the "Only me" places the person chooses between (no single action).
 	Choices []protocol.BridgeSpace
+	// D755 (D705 (4)): a done place step with several places: 换个地方 reveals the rows.
+	Change bool
+	// Current is the place in use now: its row is checked in the 换个地方 list.
+	Current string
 	// Checking: the next step while a look again is under way: its mark is the spinner; its words
 	// and action stay.
 	Checking bool
@@ -217,7 +220,7 @@ func memStepSignin(m *protocol.MemView, b *protocol.BridgeView, home, why string
 	}
 	switch b.State {
 	case "sign_in":
-		s.Title, s.Line, s.Act, s.Label = mw("mem.step.signin"), mwp("bridge.mem.signin", home), "sign_in", "bridge.mem.signin.go"
+		s.Title, s.Line, s.Act, s.Label = mw("mem.step.signin"), mwp("bridge.mem.signin"), "sign_in", "bridge.mem.signin.go"
 		switch b.SignIn {
 		case "used":
 			s.Why = mwp("bridge.mem.signin.used")
@@ -276,7 +279,17 @@ func memStepSpace(m *protocol.MemView, b *protocol.BridgeView, mailbox bool) (se
 	case b == nil:
 		s.Look, s.Title = "later", mw("memsetup.space")
 	case b.Space != nil && b.Space.Label != "":
-		s.Look, s.Title, s.Line = "done", mw("memsetup.space.done"), mwp("memsetup.space.line", b.Space.Label)
+		// D755 (D705 (4)): on Agent messaging Mem's own answer is the place, said in one
+		// line; the other places wait behind 换个地方. On Memory the step stays the fact where
+		// files are kept (D664), with no agent words.
+		if mailbox {
+			s.Look, s.Title = "done", mw("memsetup.space.found", b.Space.Label)
+			if len(b.Candidates) > 1 {
+				s.Change, s.Choices, s.Current = true, b.Candidates, b.Space.ID
+			}
+		} else {
+			s.Look, s.Title, s.Line = "done", mw("memsetup.space.done"), mwp("memsetup.space.line", b.Space.Label)
+		}
 	case !mailbox:
 		return s, false
 	case b.State == "local_mem":
@@ -315,12 +328,12 @@ func memStepMailbox(m *protocol.MemView, b *protocol.BridgeView, home, why, part
 	case "connected", "disconnecting", "elsewhere":
 		s.Look, s.Title = "done", mw("memsetup.mailbox.done")
 	case "connecting":
-		s.Look, s.Line = "busy", mwp("peers.joining", partner)
+		s.Look, s.Line = "busy", mwp("peers.joining")
 	case "ready":
 		if b.Asks {
 			s.Look, s.Line, s.Act, s.Label = "now", mwp("memsetup.mailbox.asks"), "connect", "memsetup.mailbox.go"
 		} else {
-			s.Look, s.Line = "busy", mwp("peers.joining", partner)
+			s.Look, s.Line = "busy", mwp("peers.joining")
 		}
 	case "remote_no_bridge": // D691: same line as the space step's; memory still works.
 		s.Look, s.Title, s.Line, s.Act, s.Label = "failed", mw("bridge.remote.title"), mwp("bridge.remote.line"), "check_again", "mem.health.again"
@@ -482,13 +495,14 @@ func (a *App) memSetup(c *ui.Context, key string, mailbox bool, intro func(), af
 				}
 			}
 		}
-		a.headRow(c, key, a.memTile(c, !v.Done), "Nowledge Mem", a.memWord(v.Head), tone, ctl)
+		a.headRow(c, key, a.memTile(c, !v.Done), a.L.T("mem.group"), a.memWord(v.Head), tone, ctl)
 		if intro != nil {
 			intro()
 		}
 		if shown {
 			a.memSetupSteps(c, key, v)
 		}
+		a.memClipSettle()
 		if after != nil {
 			after(shown)
 		}
@@ -521,6 +535,16 @@ func (a *App) memSetupSteps(c *ui.Context, key string, v memSetupView) {
 				}
 				if s.Look != "later" && s.Look != "busy" && s.Look != "done" {
 					a.memSetupAct(c, s)
+				} else if s.Look == "done" && s.Change {
+					// D755 (D705 (4)): one line, then 换个地方; only then are the other places drawn.
+					if a.quietButton(c, key+"-space", a.L.T("memsetup.space.change"), "Nowledge Mem", false, map[bool]int{false: 1, true: 2}[a.memSpaceOpen]) {
+						a.memSpaceOpen = !a.memSpaceOpen
+					}
+					if a.memSpaceOpen {
+						pick := s
+						pick.Act = "pick"
+						a.memSetupAct(c, pick)
+					}
 				} else if s.Look == "later" && s.Account {
 					if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), a.L.T("mem.step.account.go")) {
 						a.openLink(memSite)
@@ -620,13 +644,15 @@ func (a *App) memSetupAct(c *ui.Context, s setupStepView) {
 			for _, ch := range s.Choices {
 				ch := ch
 				fact := a.memSpaceFact(ch.Fact)
-				if a.selectRow(c, "pick:"+ch.ID, spoken(a.L, ch.Label, fact), a.memPicked == ch.ID, false, true, func() {
+				on := a.memPicked == ch.ID || (a.memPicked == "" && s.Current == ch.ID)
+				if a.selectRow(c, "pick:"+ch.ID, spoken(a.L, ch.Label, fact), on, false, true, func() {
 					uiText(c, ch.Label).FontSize(t.SM).FontWeight(700).LineHeight(a.leading(1.4))
 					if fact != "" {
 						uiText(c, fact).FontSize(t.XS).TextColor(t.InkMuted).LineHeight(a.leading(1.45))
 					}
 				}) {
 					a.memPicked = ch.ID
+					a.memSpaceOpen = false
 					a.memLookedAt, a.memChecking, a.memLookFrom = a.Now(), true, a.S.SettingsN
 					a.send(protocol.BridgePickSpace{T: "bridge_pick_space", SpaceID: ch.ID})
 				}
@@ -643,19 +669,11 @@ func (a *App) memSetupAct(c *ui.Context, s setupStepView) {
 		if s.Why != nil {
 			uiText(c, keepClauses(a.memWord(*s.Why))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.Failed.Ink)
 		}
-		ui.Row(c).Gap(t.S2).AlignItems(ui.End).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-				a.field(c, "bridge-link", a.L.T("bridge.mem.signin.link"), &a.bridgeLink, a.L.T("bridge.mem.signin.ph"), "")
-			})
-			if a.buttonFor(c, label, home, btnPrimary, t.ControlMD, t.Surface) && strings.TrimSpace(a.bridgeLink) != "" && b != nil {
-				b.State = "signing_in"
-				a.send(protocol.BridgeMemSignIn{T: "bridge_mem_sign_in", Link: strings.TrimSpace(a.bridgeLink)})
-				a.bridgeLink = ""
-			}
-		})
+		// D816: the way to Mem's page, the offer of a link just copied (memclip.go), the field.
+		a.memSignInRow(c, b, label, home)
 		if s.Account {
 			// D554: a fresh user learns here that this needs a Nowledge Mem account.
-			a.note(c, a.L.T("mem.step.account", home))
+			a.note(c, a.L.T("mem.step.account.none"))
 			if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), a.L.T("mem.step.account.go")) {
 				a.openLink(memSite)
 			}

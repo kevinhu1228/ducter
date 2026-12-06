@@ -22,6 +22,8 @@ import { cmdProactive } from "./proactive-cmd.ts";
 import { cmdRepairs } from "./repairs-cmd.ts";
 import { cmdUsage } from "./usage-cmd.ts";
 import { cmdWorktrees } from "./worktrees-cmd.ts";
+import { cmdKeep } from "./keep-cmd.ts";
+import { cmdAuto } from "./auto-cmd.ts";
 import { cmdDevices, cmdPair, cmdService, ducterCommand, fetchPublicIp, isLoopback, publicUrl, selfCommand } from "./remote.ts";
 import { cmdAnywhere } from "./anywhere-cmd.ts";
 import { stopSavedTunnel } from "@ducter/core/src/anywhere.ts";
@@ -34,6 +36,9 @@ import { agentLabel, executeUninstall, formatPlan, planUninstall } from "./unins
 import { cmdMove } from "./move.ts";
 import { cmdImport } from "./import.ts";
 import { cmdPlugin } from "./plugin-cmd.ts";
+import { cmdPartner } from "./partner-kit-cmd.ts";
+import { cmdTake, ducterHereBy } from "./take-cmd.ts";
+import { createLocalAgents } from "@ducter/core/src/local-agents/index.ts";
 import { osText, versionsText, writeReport } from "./report.ts";
 import { parentPid, watchParent } from "./parent.ts";
 import { scriptedRunnerModule } from "./scripted.ts";
@@ -84,6 +89,8 @@ export function helpText(t: T): string {
     cmd("repairs", t("help.repairs")),
     cmd("usage", t("help.usageCmd")),
     cmd("worktrees", t("help.worktrees")),
+    cmd("auto", t("help.auto")),
+    cmd("take", t("help.take")),
     cmd("service", t("help.service")),
     cmd("anywhere", t("help.anywhere")),
     cmd("tailscale", t("help.tailscale")),
@@ -93,6 +100,7 @@ export function helpText(t: T): string {
     cmd("move", t("help.move")),
     cmd("import", t("help.import")),
     cmd("plugin", t("help.plugin")),
+    cmd("partner", t("help.partner")),
     cmd("uninstall", t("help.uninstall")),
     cmd("report", t("help.report")),
     cmd("update", t("help.update")),
@@ -111,6 +119,7 @@ export function helpText(t: T): string {
     opt("--base <branch>", t("help.base")),
     opt("--timeout <s>", t("help.timeout")),
     opt("--json", t("help.json")),
+    opt("--verbose", t("help.verbose")),
     opt("--local", t("help.local")),
     opt("--home <address>", t("help.homeFlag")),
     opt("--remove", t("help.remove")),
@@ -287,7 +296,7 @@ async function cmdDoctor(ctx: Ctx): Promise<number> {
   report.checks.push(...cliChecks(ctx.t, { dataDir: ctx.dataDir, realExecPath: real, compiled: ctx.host.compiled, platform: process.platform, appInstalled: Boolean(appCli), ...(appCli ? { appCli } : {}) }));
   // D440: nothing to think with: the Mac's first run shows the fastest ways to a key from here.
   if (ctx.args.json) console.log(JSON.stringify(report.harnessReady ? report : { ...report, keyRoutes: keyRoutes({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: detectLocale() }) }, null, 2));
-  else console.log(formatReport(report, ctx.t, ctx.style));
+  else console.log(formatReport(report, ctx.t, ctx.style, { verbose: !!ctx.args.verbose }));
   if (report.ok) writeFileSync(join(ctx.dataDir, DOCTOR_MARKER), new Date().toISOString());
   return report.ok ? 0 : 1;
 }
@@ -509,10 +518,17 @@ async function cmdUp(ctx: Ctx): Promise<number | "running"> {
       // A server keeps running with nothing signed in: the user pairs a device and signs in later.
       console.log(formatReport(report, t, style, { closing: false }) + "\n");
       console.log(t("headless.notReady") + "\n");
+    } else if (state !== "busy" && onlyNoAgent(report)) {
+      // The first hour (research/264): a bare computer has no AI agent yet, and that is the one
+      // thing missing. The window installs one or takes a key (D440), so Ducter starts and says so;
+      // it never stops at a curl line the person may not know what to do with.
+      console.log(formatBlocked(report, t, style) + "\n");
+      console.log("  " + t("up.noAgent") + "\n");
     } else {
       // Only what blocks, each with its one fix.
       console.log(formatBlocked(report, t, style) + "\n");
-      const n = report.checks.filter((k) => k.required && k.status !== "ok").length;
+      // The lines shown: with no agent, the agents are one sentence, not a line to run.
+      const n = report.checks.filter((k) => k.required && k.status !== "ok" && !(!report.harnessReady && (k.id === "claude" || k.id === "codex"))).length;
       console.log(t(n === 1 ? "up.blocked" : "up.blocked.many"));
       return 1;
     }
@@ -587,6 +603,12 @@ async function cmdUp(ctx: Ctx): Promise<number | "running"> {
     if (!stopping) console.log(style.dim(t("up.desktop.closed", { name })));
   });
   return "running"; // core's own signal handlers stop the process
+}
+
+/** Nothing blocks but having no AI agent to think with (the window offers both ways to one). */
+export function onlyNoAgent(r: DoctorReport): boolean {
+  const blocking = r.checks.filter((k) => k.required && k.status !== "ok");
+  return !r.harnessReady && blocking.length > 0 && blocking.every((k) => k.id === "claude" || k.id === "codex");
 }
 
 /**
@@ -717,7 +739,7 @@ export async function run(argv: string[]): Promise<number | "running"> {
   fixEnv();
   const style = ansiStyle(Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && !args.json);
   const ctx: Ctx = { args, t, style, host, port, dataDir, target: { kind: "local", port } };
-  // D651 (research/246): --check only reads the stream; it never needs a running home.
+  // D651 (private research, 2026-11-28): --check only reads the stream; it never needs a running home.
   if (args.command === "import" && args.check)
     return cmdImport({ t, target: ctx.target, dataDir, json: args.json, check: true, ...(args.rest?.[0] ? { path: args.rest[0] } : {}) });
   // The CLI itself: which Ducter it follows (D147).
@@ -773,11 +795,35 @@ export async function run(argv: string[]): Promise<number | "running"> {
         return { ...(agents ? { agents } : {}), github: gh };
       },
     });
-  // D651 (research/246): `ducter import` hands a reader's stream to the home.
+  // D651 (private research, 2026-11-28): `ducter import` hands a reader's stream to the home.
   if (args.command === "import")
     return cmdImport({ t, target: ctx.target, dataDir, json: args.json, check: false, ...(args.rest?.[0] ? { path: args.rest[0] } : {}) });
-  // D668 (research/246 §3.6): `ducter plugin` installs a reader or a look; only `check --stream` runs one.
+  // D668 (private research, 2026-11-28 §3.6): `ducter plugin` installs a reader or a look; only `check --stream` runs one.
   if (args.command === "plugin") return cmdPlugin({ t, dataDir, json: args.json, rest: args.rest ?? [], ...(args.stream ? { stream: args.stream } : {}), port, ...(args.stop ? { stop: true } : {}) });
+  // #374: `ducter partner` prints the Partner Creation Kit, validates blueprints/figures, and registers custom partners.
+  if (args.command === "partner") return cmdPartner({ t, dataDir, json: args.json, rest: args.rest ?? [] });
+  // D809: 交给 Ducter / Hand it to Ducter, run inside the conversation itself; kept on this computer.
+  if (args.command === "take")
+    return cmdTake({
+      t,
+      dataDir,
+      json: args.json,
+      env: process.env,
+      reader: createLocalAgents(process.env.DUCTER_OUTSIDE_HOME ? { home: process.env.DUCTER_OUTSIDE_HOME, env: {} } : {}),
+      ducterHere: ducterHereBy({ dataDir, homeAnswers: async () => (await host.port(port)) === "ducter" }),
+      parentOf: (pid) => {
+        const r = Bun.spawnSync(["ps", "-o", "ppid=", "-p", String(pid)]);
+        const n = Number(r.stdout.toString().trim());
+        return Number.isInteger(n) && n > 0 ? n : undefined;
+      },
+      pid: process.pid,
+      cwd: process.cwd(),
+      ...(args.note ? { note: args.note } : {}),
+      ...(args.ongoing ? { ongoing: args.ongoing } : {}),
+      ...(args.session ? { session: args.session } : {}),
+      ...(args.agent ? { agent: args.agent } : {}),
+      ...(args.cancel ? { cancel: true } : {}),
+    });
   host.writable(dataDir); // creates it; doctor reports if it can't
   host.pairedDevices = () => {
     try {
@@ -891,6 +937,14 @@ export async function run(argv: string[]): Promise<number | "running"> {
     case "usage":
       // D588: what tasks used, counted from the home's Log.
       return cmdUsage({ t, target: ctx.target, json: args.json, ...(args.days ? { days: args.days } : {}) });
+    case "auto":
+      // D831 (design/auto-as-code.md): Auto as code: plan, apply, pull, export --all;
+      // export <name> is `keep export`.
+      return cmdAuto({ t, target: ctx.target, json: args.json, rest: args.rest ?? [], ...(args.all ? { all: true } : {}), ...(args.dir ? { dir: args.dir } : {}), ...(args.prune ? { prune: true } : {}), ...(args.repo ? { repo: args.repo } : {}) });
+    case "keep":
+      // D829 (research/266): a Keep as a file for a repository (export), or following one (adopt,
+      // after one Go). D831: plan|apply|pull|export --all are `auto`'s verbs now.
+      return cmdKeep({ t, target: ctx.target, json: args.json, rest: args.rest ?? [], ...(args.all ? { all: true } : {}), ...(args.dir ? { dir: args.dir } : {}), ...(args.prune ? { prune: true } : {}), ...(args.repo ? { repo: args.repo } : {}) });
     case "worktrees":
       // D514: the working copies, what is tidied when and what stays; --plan is the same list (nothing changes either way).
       return cmdWorktrees({ t, target: ctx.target, json: args.json, lang: detectLocale(), rest: args.rest ?? [] });

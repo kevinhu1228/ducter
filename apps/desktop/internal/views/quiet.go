@@ -35,7 +35,7 @@ func (a *App) quietButton(c *ui.Context, key, label, about string, strong bool, 
 	t := a.T
 	name := spoken(a.L, label, about)
 	b := ui.Row(c.Key("qb:" + key)).Gap(4).AlignItems(ui.Center).MinHeight(28).Cursor(ui.CursorPointer).
-		Role(ui.RoleButton).Label(name).Focusable().Shrink(0)
+		Role(ui.RoleButton).Label(name).Tooltip(name).Focusable().Shrink(0)
 	hover := b.Hovered() || b.Pressed()
 	b.Children(func() {
 		col, w := t.InkMuted, 500
@@ -294,10 +294,10 @@ func (a *App) notedLine(c *ui.Context, n noted) {
 	}
 	act := func() {
 		if a.S.LastUserSeq < n.seq {
-			if a.quietButton(c, "undo", a.L.T("memory.undo"), n.title, false, 0) {
+			if a.noteAction(c, "undo", a.L.T("memory.undo"), n.title) {
 				a.undoNoted(n.seq)
 			}
-		} else if a.quietButton(c, "forget", a.L.T("partner.memory.forget"), n.title, false, 0) {
+		} else if a.noteAction(c, "forget", a.L.T("partner.memory.forget"), n.title) {
 			a.forgetNoted(n.seq, n.title)
 		}
 	}
@@ -317,10 +317,23 @@ func (a *App) notedLine(c *ui.Context, n noted) {
 		})
 		return
 	}
-	ui.Row(c.Key(n.seq)).Gap(t.S3).Wrap().AlignItems(ui.Center).Children(func() {
+	a.noteLineRow(c.Key(n.seq), func() {
 		title()
 		act()
 	})
+}
+
+// noteLineRow is the row of a quiet line under a reply (a Noted line, a setting said): its words
+// shrink and wrap, its one action never wraps and stays beside the words' last line (a wrapping
+// row had dropped the action onto a line of its own, orphaned from its words). The web's twin is
+// `.noted-line` in app.css.
+func (a *App) noteLineRow(key *ui.Context, children func()) {
+	ui.Row(key).Gap(a.T.S3).AlignItems(ui.Baseline).Children(children)
+}
+
+// noteAction is a quiet line's one action, in the web's qlink emphasis: bold, in ink.
+func (a *App) noteAction(c *ui.Context, key, label, about string) bool {
+	return a.quietButton(c, key, label, about, true, 0)
 }
 
 func (a *App) notedUndone(seq int64) bool {
@@ -453,6 +466,11 @@ func (a *App) ask(c *ui.Context, d *store.DecisionState, taskID string) {
 		a.handPlanCard(c, d, false)
 		return
 	}
+	// D808: a partner drawn by another: its whole card, the figure in its states.
+	if d.PartnerDraft != nil {
+		a.partnerDraftCard(c, d)
+		return
+	}
 	col := ui.Column(c.Key("ask:" + d.DecisionID)).Gap(t.S2)
 	// D535: found by a needs-you count's door: a needs-you wash behind the
 	// question and its buttons deepens once and settles (room for it kept
@@ -469,11 +487,17 @@ func (a *App) ask(c *ui.Context, d *store.DecisionState, taskID string) {
 		if d.Asker != nil {
 			a.peerAskerRow(c, d.Asker) // X1: who asks, before the question
 		}
+		// #379: a Keep's own ask names the Keep as the way to its page, as it does in Tasks.
+		a.keepAsker(c, d, false)
 		a.partnerAskWords(c, d.DecisionID, words, askKind(d)) // D599: its links and codes real; D642: its kind mark
 		a.askFiles(c, d, "conv")                              // D640 (#254): what came with the question
 		// D437: what another AI still found in what this Go sends.
 		if d.Look != nil && openAsk(d) {
 			a.underBubble(c, func() { a.lookLine(c, "ask:"+d.DecisionID, d.Look.Left) })
+		}
+		// #379: what the round the Keep asks about did, before End.
+		if openAsk(d) && a.keepRoundLineText(d) != "" {
+			a.underBubble(c, func() { a.keepRoundLine(c, d) })
 		}
 		// D341: a write-back's comment, whole as it goes out, or the to-do's chip.
 		if d.Src != nil && openAsk(d) {
@@ -544,7 +568,14 @@ func (a *App) ask(c *ui.Context, d *store.DecisionState, taskID string) {
 			return
 		}
 		details := task != nil && task.Title() != "" && !inTask
-		a.decisionTray(c, d, task, key, details)
+		// #379: a Keep's own ask has no task; its Details are the round it is about.
+		keepDetails := task == nil && a.keepRoundDetails(d)
+		a.decisionTray(c, d, task, key, details || keepDetails)
+		if keepDetails && a.detailsOpen(key) {
+			a.underBubble(c, func() {
+				a.detailsPane(c, key, func() { a.keepRoundDetailsBody(c, d) })
+			})
+		}
 		if details && a.detailsOpen(key) {
 			a.underBubble(c, func() {
 				a.detailsPane(c, key, func() {
@@ -621,8 +652,11 @@ func (a *App) livingQuiet(c *ui.Context, e *store.Entry, away bool) {
 			a.timeLine(c, a.L.T("living.away"), clockOf(e.Event.TS))
 		}
 		for i, it := range news {
+			// #329, #364: the living message's sentence is a reply target like any of the partner's.
+			a.rp.next = &replyTo{seq: e.FirstSeq, from: "partner", quote: a.livingWords(it)}
 			a.news(c.Key(i), "l"+itoa(e.FirstSeq)+":"+it.TaskID, it, a.chipOwner[it.TaskID] == e.FirstSeq)
 		}
+		a.rp.next = nil
 		if len(lines) > 0 {
 			ui.Column(c).Gap(t.S2).Children(func() {
 				for i, it := range lines {
@@ -630,14 +664,18 @@ func (a *App) livingQuiet(c *ui.Context, e *store.Entry, away bool) {
 				}
 			})
 		}
+		// #364: each question here is the reply and quote target its own (undrawn) row would be.
 		for _, x := range answered {
+			a.rp.next = a.replyOfAsk(x.d)
 			a.ask(c, x.d, x.it.TaskID)
 		}
 		asked := false
 		for _, x := range head {
+			a.rp.next = a.replyOfAsk(x.d)
 			a.ask(c, x.d, x.it.TaskID)
 			asked = true
 		}
+		a.rp.next = nil
 		// D586: what stays is 「n 个都按默认」, one act on all of them, under an ask that is shown
 		// (never alone under a presence still putting the ask into words).
 		if defaults >= 2 && asked {

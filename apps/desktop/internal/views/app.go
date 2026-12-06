@@ -57,12 +57,17 @@ type pendingMsg struct {
 	reply *replyTo
 	// refs (D534): what its words refer to with @ or /.
 	refs []protocol.Ref
+	// quotes (D737): the parts of earlier messages it quotes, with their notes.
+	quotes []quoteDraft
 }
 
 // App is the window's state.
 type App struct {
 	// railSeen is the Settings tab last brought into the rail's view (settings.go railTab).
 	railSeen string
+	// railScroll is where the Settings rail's tabs are scrolled (D851: their edges fade
+	// where more tabs are out of view, so a tab never runs cut under the version).
+	railScroll ui.ScrollState
 	// figs, when set (tests), collects every figure a frame draws and whom
 	// it stands for (D568, speaker.go).
 	figs *[]drawnFig
@@ -95,6 +100,11 @@ type App struct {
 	// OpenAppWindow (D405) opens one of the person's apps in its own window
 	// (main.go: a web view on the app's own scheme); nil records it only.
 	OpenAppWindow func(id, name string)
+	// PageView (#395) makes the web view an HTML file is read in, as the
+	// page it is (pagewindow.go: someone else's page on its own scheme,
+	// sandboxed, its links opened in the browser), and the func that lets
+	// it go; nil, or no web view made, shows its source.
+	PageView func(html []byte) (ui.NativeWebView, func())
 	// Dock (D562) is this Mac's apps kept in the Dock (main.go); docked the
 	// ids kept there, read again after a change.
 	Dock   AppDock
@@ -122,12 +132,19 @@ type App struct {
 	// Local is what the client knows about this Mac (first-run hints,
 	// whether the first result was celebrated); in memory unless set.
 	Local *hints.Local
+	// DraftsDir is the app's own folder where the unsent composers are kept
+	// (#378, composer_kept.go); empty: in memory only. RestoreDrafts reads it.
+	DraftsDir string
+	// dk is what composer_kept.go last kept, and what waits to be.
+	dk draftKeep
 
 	Status client.Status
 	// Media is the app's hands for pictures (D206): the picker, the
 	// pasteboard, the home's address; nil hides adding pictures.
 	Media MediaHands
 	media mediaState
+	// figs is the home's figure folders as fetched (#374, customfigs.go).
+	figFolders figState
 	// Voice and Speaker are this Mac's own speech engines (D305): hold to
 	// talk and Read aloud; nil says voice isn't available here.
 	Voice   voice.Recognizer
@@ -184,11 +201,15 @@ type App struct {
 	memLookedAt    time.Time
 	memLookFrom    int
 	memSetupActive bool
-	memTriedStep   string
+	// D816: the offer of a Mem sign-in link just copied (memclip.go); never the link itself.
+	memClip      memClipState
+	memTriedStep string
 	// D705 (issue 284): the personal place whose choice row was tapped, checked until the
 	// home's settings frame (or the setup's wait) answers.
 	memPicked string
-	StatusErr string
+	// D755 (D705 (4)): the done place step's 换个地方 is open, showing the other places.
+	memSpaceOpen bool
+	StatusErr    string
 	// Failed is set once a connection attempt failed, and cleared by a
 	// welcome: until the first welcome it shows the first-run screen.
 	Failed bool
@@ -264,6 +285,9 @@ type App struct {
 	// D521: background jobs asked to stop ("task|job"), and a stop its agent refused, by task.
 	bgStopping map[string]bool
 	bgRefused  map[string]time.Time
+	// D813: the subagent whose own conversation is open, by task; what was read of each.
+	agentOpen  map[string]string
+	agentConvs map[string]*agentConv
 	heldFocus  bool
 	replyOpen  map[string]bool
 	// D722: the backstory timeline's open and middle-expanded cards, and the subject lens.
@@ -353,6 +377,8 @@ type App struct {
 	forgotten map[int64]bool
 	// recall is the 想起了 line's card and 这周记下的 (D304, recall.go).
 	recall recallState
+	// memTalkJustOn (D822) is the 想起了 line the offer was answered with 打开 under, here.
+	memTalkJustOn int64
 	// shadow is the week's review of what it noticed and didn't say (D674, shadow.go).
 	shadow shadowState
 	// thinkingSince is when this app sent the message it waits on (the
@@ -377,6 +403,11 @@ type App struct {
 	firstHow map[string]bool
 	// rp is replying to one message (D236, reply.go).
 	rp replyState
+	// qs (D737): 引用 / Quote, the parts quoted into the conversation's composer.
+	qs quoteState
+	// taskPoints (D706, #294 Phase 3): the pins pointed at in a task's pages
+	// (the Browser page's live view), waiting in its composer.
+	taskPoints map[string][]protocol.AppPoint
 	// doneAt is when a task last came back done (the done glow).
 	doneAt time.Time
 	// historyAsked marks the tasks whose stream was asked for.
@@ -421,9 +452,11 @@ type App struct {
 	wr         workerRecordsState // D377: the person's own agents' records on a computer for tasks
 	cu         computerUseState   // D235: 用电脑
 	sites      sitesState
+	exit       exitState                    // D840: 出口 / Exit forms, and when each card was asked
 	af         autofillState                // D191: 设置 › 密码和银行卡
 	chats      chatsState                   // D276: 设置 › 聊天软件
 	todos      todosState                   // D341: 设置 › 待办来源, and New task's pick
+	library    libraryState                 // D847: 账号's three source tiles
 	pile       pileState                    // D359: the pile's sheet
 	ho         handState                    // D385: 交给{name}, the hand-over sheet (handover.go)
 	sets       map[string]map[string]bool   // D385: a set card's ticks, by set
@@ -512,13 +545,16 @@ type App struct {
 	openFailed string
 	// D220: 工作副本 / Working copy: its panel open, and when its path was copied.
 	infoOpen   bool
+	infoTask   string
 	ctune      composerTuneState // D354: the model and effort chips under the task's composer
 	infoCopied time.Time
-	past       pastState // D285: 做过的事 / Past tasks (past.go)
-	pal        palState  // D391: 找任何东西 / Find anything, ⌘K (palette.go)
-	keysOpen   bool      // D456: 键盘 / Keyboard, ⌘/ (keymap.go)
-	did        didState  // D300: 替你做过的 / Done for you (did.go)
-	conv       convState // D573: ⌘W's layer, ⌘[ ⌘]'s places (conventions.go)
+	past       pastState     // D285: 做过的事 / Past tasks (past.go)
+	pal        palState      // D391: 找任何东西 / Find anything, ⌘K (palette.go)
+	cf         convFindState // D838: 在对话里找 / Find in the conversation (convfind.go)
+	openAt     *openAt       // D838: a message being paged back to
+	keysOpen   bool          // D456: 键盘 / Keyboard, ⌘/ (keymap.go)
+	did        didState      // D300: 替你做过的 / Done for you (did.go)
+	conv       convState     // D573: ⌘W's layer, ⌘[ ⌘]'s places (conventions.go)
 }
 
 // UndoWindow is how long a drop can be undone (D52).
@@ -586,6 +622,9 @@ func (a *App) send(frame any) {
 		}
 		return
 	}
+	if _, ok := frame.(protocol.Hello); ok {
+		a.saidHello() // #382: one welcome owed
+	}
 	if f, ok := frame.(protocol.TaskAction); ok && (f.Action == "merge" || f.Action == "open_pr") {
 		if a.actSent == nil {
 			a.actSent = map[string]string{}
@@ -608,7 +647,7 @@ func (a *App) resendUnechoed() {
 	for _, p := range a.pending {
 		// A message whose pictures are still going up goes when they land.
 		if !echoed[p.clientID] && (len(p.atts) == 0 || allReady(p.atts)) {
-			a.send(protocol.Send{T: "send", Text: p.text, ClientID: p.clientID, Media: idsOf(p.atts), Reply: p.reply.want(), Refs: p.refs})
+			a.send(protocol.Send{T: "send", Text: p.text, ClientID: p.clientID, Media: idsOf(p.atts), Reply: p.reply.want(), Refs: p.refs, Quotes: quoteWants(p.quotes)})
 		}
 	}
 	for _, t := range a.S.Tasks {
@@ -618,7 +657,7 @@ func (a *App) resendUnechoed() {
 				for _, m := range sd.Media {
 					ids = append(ids, m.ID)
 				}
-				a.send(protocol.TaskSend{T: "task_send", TaskID: t.ID, Text: sd.Text, ClientID: sd.ClientID, Media: ids, Refs: sd.Refs})
+				a.send(protocol.TaskSend{T: "task_send", TaskID: t.ID, Text: sd.Text, ClientID: sd.ClientID, Media: ids, Refs: sd.Refs, Points: sd.Points})
 			}
 		}
 	}
@@ -661,8 +700,9 @@ func (a *App) flushOutbox() {
 
 // View is the window's content.
 func (a *App) View(c *ui.Context) {
-	a.convFrame(c) // D573: the layers counted, the place noted, the zoom
-	a.talkFeed(c)  // D442: while talking hands-free, what came is said, on any page
+	a.convFrame(c)             // D573: the layers counted, the place noted, the zoom
+	a.talkFeed(c)              // D442: while talking hands-free, what came is said, on any page
+	defer a.keepDraftsFrame(c) // #378: what the composers hold, kept once this frame has typed it
 	if a.followAppearance(c) {
 		a.uiTheme = nil
 	}
@@ -735,6 +775,7 @@ func (a *App) View(c *ui.Context) {
 		a.newTaskCard(c)
 		a.addFolderSheet(c) // D455
 		a.switcher(c)       // D216: ⌘O, 打开任务
+		a.convFindSheet(c)  // D838: ⌘F, 在对话里找
 		a.keysSheet(c)      // D456: 键盘 / Keyboard
 		a.liveView(c)
 		a.phoneInstallSheet(c) // D217
@@ -767,7 +808,7 @@ func (a *App) shortcuts(c *ui.Context) {
 	}
 	a.railKeys(c)    // D244: ⌘⇧] and ⌘⇧[ walk the tasks, from anywhere
 	a.taskKeys(c)    // D456: ⌃1–⌃9 the nth task on hand; ⌘/ every key
-	a.partnerKeys(c) // D497: ⌥⌘1–⌥⌘4 the partners
+	a.partnerKeys(c) // D497, D787: ⌥⌘1–⌥⌘8 the partners
 	if a.navKeys(c) {
 		return // D573: ⌘[ ⌘], a swipe between pages, a mouse's side buttons
 	}
@@ -817,6 +858,14 @@ func (a *App) shortcuts(c *ui.Context) {
 		if a.closePops() {
 			break // D534: Esc closes a composer's @ or / list first, and nothing else
 		}
+		if a.S.Live != nil && a.live.pointing {
+			a.setLivePointing(false) // #294: Esc lets Point go; the chips stay
+			break
+		}
+		if a.Route == RouteConversation && a.qs.open != "" {
+			a.qs.open = "" // D737: a quote's note closes; the chip stays
+			break
+		}
 		if a.Route == RoutePast {
 			a.pastEsc() // D285: clears, then goes back
 			break
@@ -842,6 +891,10 @@ func (a *App) shortcuts(c *ui.Context) {
 		}
 		if a.locatorEsc() {
 			break // D325: the locator's card closes first
+		}
+		if _, ok := a.agentOpen[a.TaskID]; ok && a.Route == RouteTask {
+			a.CloseAgent(a.TaskID) // D813: a subagent's conversation goes back to its task
+			break
 		}
 		if a.Route == RouteOnHand && a.keepEsc() {
 			break // D533: a Keep's open editor closes first
@@ -979,7 +1032,8 @@ type heldSend struct {
 // keeps it, until the user says Send anyway or Don't send.
 func (a *App) SendMessage(text string) bool {
 	text = strings.TrimSpace(text)
-	if text == "" && len(a.med().trays["conv"]) == 0 {
+	// D737: quotes alone may go ("say more about these").
+	if text == "" && len(a.med().trays["conv"]) == 0 && len(a.qs.list) == 0 {
 		return false
 	}
 	if LooksSecret(text) {
@@ -1007,11 +1061,12 @@ func (a *App) sendMessage(text string) {
 		a.rp.pressIn[id] = true
 	}
 	refs := a.takeRefs("", text) // D534
-	a.pending = append(a.pending, pendingMsg{clientID: id, text: text, atts: atts, sent: ready, reply: reply, refs: refs})
+	quotes := a.takeQuotes()     // D737
+	a.pending = append(a.pending, pendingMsg{clientID: id, text: text, atts: atts, sent: ready, reply: reply, refs: refs, quotes: quotes})
 	a.thinkingSince = a.Now()
 	a.markRead()
 	if ready {
-		a.send(protocol.Send{T: "send", Text: text, ClientID: id, Media: idsOf(atts), Reply: reply.want(), Refs: refs})
+		a.send(protocol.Send{T: "send", Text: text, ClientID: id, Media: idsOf(atts), Reply: reply.want(), Refs: refs, Quotes: quoteWants(quotes)})
 	}
 	a.list.ScrollToEnd()
 }
@@ -1078,7 +1133,7 @@ func (a *App) decideRefused() {
 // keeps a standing permission where the card acted and says Go once.
 func (a *App) DecideAlways(id string) {
 	d := a.S.Decisions[id]
-	if d == nil || d.Always == nil {
+	if d == nil || (d.Always == nil && d.HandFrom == nil) {
 		return
 	}
 	d.Pending, d.AnsweredAt = "go", a.Now()
@@ -1118,7 +1173,8 @@ func (a *App) SendToTask(id, text string) bool { return a.SendToTaskMode(id, tex
 // for the runner's own choice.
 func (a *App) SendToTaskMode(id, text, mode string) bool {
 	text = strings.TrimSpace(text)
-	if text == "" && len(a.med().trays["task:"+id]) == 0 {
+	// D706: a send with only pins is allowed (the notes carry the ask).
+	if text == "" && len(a.med().trays["task:"+id]) == 0 && len(a.taskPoints[id]) == 0 {
 		return false
 	}
 	if LooksSecret(text) {
@@ -1135,12 +1191,13 @@ func (a *App) sendToTask(id, text, mode string) {
 	cid := fmt.Sprintf("t%d-%d", a.Now().UnixMilli(), a.nextClient)
 	// D206: pictures still going up hold the message (shown) until they land.
 	atts := a.takeTray("task:" + id)
+	points := a.takeTaskPoints(id) // D706: the pins leave the composer with the words
 	if !allReady(atts) {
 		m := a.med()
-		m.taskWait = append(m.taskWait, &taskWait{taskID: id, text: text, clientID: cid, mode: mode, atts: atts, at: a.Now()})
+		m.taskWait = append(m.taskWait, &taskWait{taskID: id, text: text, clientID: cid, mode: mode, atts: atts, points: points, at: a.Now()})
 		return
 	}
-	a.sendToTaskWith(id, text, cid, mode, atts)
+	a.sendToTaskWith(id, text, cid, mode, atts, points...)
 }
 
 // SendHeld sends the held message after all, and empties its composer.
@@ -1289,7 +1346,7 @@ func (a *App) Welcomed() {
 	if a.S.Settings != nil || inSettings || a.Desktop != nil {
 		a.send(protocol.SettingsReq{T: "settings"})
 	}
-	// D673 (research/248 phase 1): the active theme applies on every open, not just in Settings.
+	// D673 (private research, 2026-11-28) phase 1): the active theme applies on every open, not just in Settings.
 	a.send(protocol.ThemesReq{T: "themes"})
 	// Connections (D96): same, once the Partner page asked.
 	if a.S.ConnAsked || inSettings {
@@ -1306,6 +1363,7 @@ func (a *App) Welcomed() {
 // app now talks to another Ducter.
 func (a *App) forgetShown() {
 	a.forgetKept()
+	a.dropGoneDrafts(-1) // #378: quotes and replies named that Log's messages; the words stay
 	a.S.Reset()
 	a.pending, a.diffs = nil, map[string]*diffPane{}
 	a.actSent, a.inDoubt = nil, nil
@@ -1322,12 +1380,17 @@ func (a *App) forgetShown() {
 // that started over (its head behind our cursor) resets the store and
 // says hello again from the start.
 func (a *App) Receive(f protocol.ServerFrame) {
-	switched := f.T == "welcome" && a.sw.to != "" && a.sw.sameSock
-	if a.switchFrame(&f) {
+	earlier := f.T == "welcome" && a.heardWelcome()
+	switched := f.T == "welcome" && a.sw.to != "" && a.sw.sameSock && !earlier
+	if a.switchFrame(&f, earlier) {
 		return // D541: the conversation the switch left
 	}
 	if f.T == "partner_peek" {
 		a.tookPeek(f)
+		return
+	}
+	if f.T == "conv_find_result" {
+		a.tookConvFind(f)
 		return
 	}
 	if a.S.Stale(f) {
@@ -1339,6 +1402,22 @@ func (a *App) Receive(f protocol.ServerFrame) {
 		a.actResolve(f) // D715 (tapnow): the tap whose id it echoes is released
 	}
 	a.S.Apply(f)
+	if f.T == "welcome" {
+		a.dropGoneDrafts(f.HeadSeq) // #378: a kept quote or reply past the Log's head names nothing
+	}
+	if f.T == "agents" {
+		noteAcpAgents(f.Agents) // D760: installed ACP agents wear ACP's coin
+	}
+	if f.T == "devices" {
+		// D772: every computer's own ACP agents, as its card's tiles say them.
+		for _, dv := range a.S.Devices {
+			for _, h := range dv.Harnesses {
+				if h.Acp {
+					noteAcpAgent(h.Harness, h.Name)
+				}
+			}
+		}
+	}
 	if a.bridge != nil {
 		a.bridge.receive(f) // D405: an app window's data, answers, refusals
 	}
@@ -1357,11 +1436,14 @@ func (a *App) Receive(f protocol.ServerFrame) {
 			a.switchWelcomed()
 		} else {
 			a.sw.peeked = nil // a new socket asks again
+			a.ctune.askedFor = ""
 			a.Welcomed()
 		}
 		a.peekOthers()
 	case "partners":
 		a.peekOthers()
+		a.syncFigures()  // #374: a partner's own figure's frames
+		a.drawnArrived() // D808: a partner added from its card here walks in
 	case "settings":
 		// D296: a trust change's word waits for the home's own settings frame.
 		a.flushSaidAfter()
@@ -1383,6 +1465,11 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	case "media_keys":
 		a.keysCame(f.MediaKeys)
 	case "devices":
+		// The open switch's group heads read this frame; refresh its candidates too,
+		// whose waits were computed from the device states in the previous one.
+		if a.lo.switchFor != "" {
+			a.send(protocol.CandidatesReq{T: "candidates", TaskID: a.lo.switchFor})
+		}
 		a.hintThisMac()
 		a.restartForPlan() // D224: this app's own step comes last
 	case "update_all_result":
@@ -1402,6 +1489,9 @@ func (a *App) Receive(f protocol.ServerFrame) {
 		}
 	case "task_bulk_result", "task_bulk_undone":
 		a.bulkCame(f) // D662: said with its Undo on the next frame (onhandtable.go)
+	case "live_point":
+		// #294 Phase 3: what a click in Point found on the live view's frame.
+		a.livePointCame(f.LivePoint)
 	case "mem_done":
 		// D652: 改 / 忘掉 on Memory answered after Nowledge Mem did (or didn't).
 		a.memDone(f.MemDone)
@@ -1547,6 +1637,17 @@ func clock(ts string) string {
 	return i18n.Clock(t)
 }
 
+// agentName is who does a task in words: an ACP agent plugin's own name (issue #343), never its id.
+func (a *App) agentName(task *store.Task) string {
+	if task != nil && task.Card != nil && task.Card.HarnessName != "" {
+		return task.Card.HarnessName
+	}
+	if task == nil {
+		return ""
+	}
+	return harnessName(task.Harness())
+}
+
 func harnessName(h string) string {
 	switch h {
 	case "claude-code":
@@ -1569,6 +1670,9 @@ func harnessName(h string) string {
 		return "OpenCode"
 	case "dim":
 		return "Dim"
+	}
+	if n := acpAgentNames[h]; n != "" {
+		return n
 	}
 	return h
 }

@@ -61,7 +61,7 @@ test("the lines, in en: each part in its own line, short counts, the empty day, 
   expect(s).toContain("In all: 1.3M input (1.2M of it cached), 12k output. Turns: 2. Tasks: 2.");
   expect(s).toContain("Codex (gpt-6): 1.2M input (1.2M of it cached), 9k output. Turns: 1. Tasks: 1.");
   expect(s).toContain("You: 80k input, 3k output");
-  expect(s).toContain("The partner (and what it is looking after): 1.2M input (1.2M of it cached), 9k output");
+  expect(s).toContain("The partner (Auto included): 1.2M input (1.2M of it cached), 9k output");
   expect(s).toContain("Review PR #10932 every 45 minutes, by Codex (gpt-6)");
   expect(s).toContain("2026-11-24: nothing");
   expect(s).toContain("Not counted yet: money");

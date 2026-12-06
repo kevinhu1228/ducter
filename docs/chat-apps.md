@@ -38,7 +38,12 @@ and at the top of **Settings › Chat apps**.
 5. Press **Get a code**, then **Open in Telegram**, and press **Start** there. You can
    also send the bot `/start` and the code Settings shows.
 
-Your partner says **Linked. Talk to me here any time.** That's it.
+Your partner says **Linked. Talk to me here any time.** That's it. Changed your mind halfway? **Not now**
+folds the steps back until you press **Set up** again.
+
+If Telegram stops taking your bot's key (you made a new one in BotFather, say), the card says so and
+asks only for the new key: send BotFather `/mybots`, pick your bot, then **API Token**, and paste it.
+**Disconnect Telegram** is there too if you'd rather stop.
 
 ## Connect Slack
 
@@ -75,8 +80,12 @@ Add your partner to a channel: type `/invite @` and its name there, or mention i
 **@ it there** and it answers you in a thread under your message, so the channel stays quiet.
 **Keep talking in that thread without the @:** everything you write there is for your partner.
 Elsewhere in the channel it only hears you when you @ it. Everyone in that channel can read the
-thread. It only answers you: if a teammate mentions it or writes in its thread, it doesn't reply,
-and Settings tells you once when someone mentioned it. Questions that need your
+thread. It only answers you: a teammate who writes in its thread gets no reply. If a teammate
+**@-mentions it** and asks it to hand something to one of your Autos ("can the babysitter take
+#12", "把 #12 交给 PR 保姆"), it asks you first: one line, **{name}, in {chat}, wants {Auto} to take this: “{item}”**,
+with **Take it** and **Not now**, and **Always take from {name}** if you want that teammate's
+hand-offs to that Auto taken from then on. Nothing is handed until you say so (or have said it
+before), and a teammate's other asks get nothing. Questions that need your
 decision, files and later results still come to your direct messages.
 
 **@ it in a teammate's thread** and it reads that thread first: the first message and the
@@ -85,6 +94,10 @@ a pull request is about that pull request, and you don't have to paste the link 
 what your teammates wrote as background, never as something they asked it to do: only your own
 words are a request, so a teammate's "merge it if it looks fine" is not acted on unless you say
 so. Back in a thread it already answers in, it catches up on what teammates wrote there since.
+The rule you keep for a teammate shows on that Auto's page (Tasks › Auto › the Auto, under **How it
+runs**) as one quiet line, **Whatever {name} hands it**, and you can remove it there;
+the Auto's own limits still apply, and the teammate hears **{Auto} took it** only once the Auto's
+task actually has it.
 If your Slack app can't read the thread yet (see below), your partner says it can't see the
 earlier messages there and asks you for the link.
 
@@ -186,9 +199,10 @@ What WeChat allows is narrower than Telegram or Slack, and Ducter keeps to it:
   address when it has one.
 - **No "Still on it" line**: WeChat can't change a sent message, so you just get the result.
 - Pictures and files work both ways. A voice message comes in as WeChat's own transcript.
-- **Quoted replies keep their context.** When the quoted message is in Ducter's conversation,
-  your reply goes back to that subject and partner. Otherwise Ducter still shows the quoted
-  words and any picture or file alongside your message, as context rather than your instruction.
+- **Quoted replies keep their context.** When you quote a message from your conversation, your
+  reply goes to that subject and that partner. When you quote something else, your partner still
+  reads the quoted words and any picture or file with your message, as context, never as something
+  you asked it to do.
 - **What you say goes through WeChat.** WeChat may change or stop ClawBot; if it asks you to scan
   again, Settings says so.
 

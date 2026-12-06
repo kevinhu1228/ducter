@@ -10,8 +10,8 @@ import { ago, spoken } from "./format.ts";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandMark, BrandTile } from "./brand.tsx";
-import { AddRow, Btn, Chev, DangerButton, Facts, KindMark, OpenRow, Seg } from "./controls.tsx";
-import { GBlock, GFoot, Said, say, SecHead, Tile, Waiting } from "./set-grid.tsx";
+import { AddRow, Btn, Chev, DangerButton, KindMark, OpenRow, Seg } from "./controls.tsx";
+import { GBlock, Said, say, SecHead, Tile, Waiting } from "./set-grid.tsx";
 import { GhSignIn } from "./gh-signin.tsx";
 import { onPileFrame, openRead, ReadLine } from "./pile.tsx";
 import { onHandFrame } from "./handover.tsx";
@@ -332,7 +332,8 @@ export function todoSetSaid(patch: { whenNew?: WhenNew; whenDone?: WhenDone }, k
 /** The source's own sub line: whose issues, or which part of the vault. */
 function subOf(v: SourceView): string {
   if (v.kind === "github") return v.name && v.name !== "GitHub" ? t("todos.github.sub", v.name) : t("todos.github.sub.none");
-  return t("todos.obsidian.sub", v.folder ? v.folder : t("todos.obsidian.all"));
+  // Pass 10: the whole vault is its own line, one key as on the Mac.
+  return v.folder ? t("todos.obsidian.sub", v.folder) : t("todos.obsidian.sub.all");
 }
 
 function problem(v: SourceView): string | undefined {
@@ -351,27 +352,29 @@ export function countOf(v: Pick<SourceView, "state" | "open" | "checkedAt">): "l
   return v.checkedAt && v.open !== undefined ? "counted" : "looking";
 }
 
-/** The counts, each its own fact (D291): open (the true total, or "at least"), being done, PRs waiting for review. */
-export function countWords(v: Pick<SourceView, "open" | "openAtLeast" | "taken" | "review">): (string | false)[] {
+/** The source's one count: open (the true total, or "at least"). */
+export function countWord(v: Pick<SourceView, "open" | "openAtLeast">): string {
   const n = v.open ?? 0;
-  const open = v.openAtLeast ? t("todos.open.atleast", n) : n === 1 ? t("todos.open.one") : t("todos.open", n);
-  const review = (v.review ?? 0) > 0 && (v.review === 1 ? t("todos.review.one") : t("todos.review", v.review));
-  return [open, (v.taken ?? 0) > 0 && t("todos.taken", v.taken), review];
+  return v.openAtLeast ? t("todos.open.atleast", n) : n === 1 ? t("todos.open.one") : t("todos.open", n);
 }
 
 /**
- * D357: the counts, each its own fact (D291); what can be seen is a link to it on On hand (the open
- * ones, the PRs waiting for review), never a list here.
+ * D801 (D697's leftover): one count, one door. The open count is what the source holds, and
+ * (D357) a link to its to-dos on Tasks, never a list here. PRs waiting for review are the pane
+ * head's sentence (todosSay) and Tasks' own row; what is being done is on Tasks. Never two
+ * touching links with two chevrons on one line.
  */
-function CountLinks({ v }: { v: SourceView }) {
-  const [open, taken, review] = countWords(v);
-  const link = (words: string, o: { review?: boolean }) => (
-    <button class="past-link todo-count-link" title={t("todos.see")} aria-label={spoken(A.L, words, t("todos.see"))} onClick={() => seeTodos({ source: v.id, ...o })}>
-      <span>{words}</span>
+function CountLink({ v }: { v: SourceView }) {
+  const open = countWord(v);
+  const door = (
+    <button class="past-link todo-count-link" title={t("todos.see")} aria-label={spoken(A.L, open, t("todos.see"))} onClick={() => seeTodos({ source: v.id })}>
+      <span>{open}</span>
       <Chev />
     </button>
   );
-  return <Facts class="todo-counts" items={[open && ((v.open ?? 0) > 0 ? link(open, {}) : open), taken, review && link(review, { review: true })]} />;
+  // Settings pass 5: the count stands at the head's right end, as on the Mac, never a row of its own
+  // under the head (it sat 4px off the text edge, on a hairline of its own).
+  return (v.open ?? 0) > 0 ? door : <small class="muted todo-count-none">{open}</small>;
 }
 
 /** 再试一次 / Try again: asking for the sources again makes the home look now. */
@@ -395,7 +398,7 @@ export function TodoSourcesSettings() {
   return (
     <>
       {/* D365: who owns what, close under the lede, as on the Mac. */}
-      <p class="small todo-own">{t("todos.own")}</p>
+      <p class="small lede-note todo-own">{t("todos.own")}</p>
       {f.sources.map((v) => (
         <SourceCard key={v.id} v={v} />
       ))}
@@ -436,8 +439,6 @@ export function TodoSourcesSettings() {
           </div>
         ))}
         <VaultPath />
-        {/* D296: Jira is one whole line, not a row with a mark and nothing to do. */}
-        <GFoot note={t("todos.jira.line")} />
       </section>
       {TS.said && <p class="small tone-bad">{TS.said}</p>}
     </>
@@ -449,7 +450,7 @@ function VaultPath() {
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState("");
   // D365: the group's add row, as the Mac's (a plus in the tile column, the title on the text edge).
-  if (!open) return <AddRow label={t("todos.add.path")} onClick={() => setOpen(true)} />;
+  if (!open) return <AddRow label={t("todos.add.path")} help={t("todos.add.path.help")} onClick={() => setOpen(true)} />;
   const go = () => {
     if (!path.trim()) return;
     TS.busy.path = true;
@@ -495,6 +496,7 @@ function SourceCard({ v }: { v: SourceView }) {
           <SourceName name={name} />
           <small class={bad ? "tone-bad" : v.kind === "github" && A.ghConnected ? "tone-done" : undefined}>{bad ?? (v.kind === "github" && A.ghConnected ? t("todos.connected", A.ghConnected) : subOf(v))}</small>
         </span>
+        {count === "counted" && <CountLink v={v} />}
       </div>
       {count === "looking" && <small class="muted todo-counts">{t("todos.looking")}</small>}
       {v.state === "error" && (
@@ -511,7 +513,6 @@ function SourceCard({ v }: { v: SourceView }) {
         </GBlock>
       )}
       {v.kind === "github" && bad && A.ghTodo && <GhSignIn which="todos" inline />}
-      {count === "counted" && <CountLinks v={v} />}
       <div class="chat-row">
         <span class="grow">
           <b>{t("todos.new")}</b>

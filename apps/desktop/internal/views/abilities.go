@@ -34,6 +34,8 @@ type devicesState struct {
 	ability  string // the ability in the detail card
 	removing string // the ability whose 取下 is being confirmed
 	fx       *equipFx
+	// acp (D772): a computer's own ACP agents on its card (devacp.go).
+	acp acpDevState
 	// optimistic: abilities the server said yes to, until its next
 	// devices frame shows them on.
 	optimistic map[string]time.Time
@@ -397,6 +399,10 @@ func (a *App) listWord(dv *protocol.DeviceView) (string, ui.Color) {
 		return a.L.T("list.state.asleep"), t.Asleep.Ink
 	case dv.State == protocol.DeviceUnreachable:
 		return a.L.T("list.state.away"), t.Failed.Ink
+	case dv.Home && a.S.First != nil && a.S.First.NoBrain: // the home's own word, as the hello's
+		// research/264 finding 9: where I run, and that nothing there can think yet (the
+		// card beside it holds Add an AI agent and the key).
+		return a.L.T("list.state.home.blind"), t.NeedsYou.Ink
 	case dv.Home:
 		return a.L.T("list.state.home"), t.InkMuted
 	case dv.Kind == "phone":

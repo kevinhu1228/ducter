@@ -5,6 +5,7 @@ import { afterEach, expect, test } from "bun:test";
 import type { DidItem, ServerFrame } from "@ducter/protocol";
 import { realClock } from "../src/clock.ts";
 import { startCore } from "../src/core.ts";
+import { editActionOf } from "../src/connections.ts";
 import { createDid, rangeOf, writeKind } from "../src/did.ts";
 import { tempDir } from "./helpers.ts";
 import { seedDidDay } from "./did-day.ts";
@@ -189,4 +190,44 @@ test("D443: a filled detail carries its key, so each client names it in its own 
   const details = by(did.query(today()).items, "filled", "detail").filter((i) => i.to === "shop.example");
   expect(details.find((i) => i.line === "Phone")).toMatchObject({ detail: "phone" });
   expect(details.find((i) => i.line === "Odd")?.detail).toBeUndefined();
+});
+
+test("D834: a send offers a correction, and an edit where the service declares one for its sent messages", () => {
+  const t = tempDir();
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5 });
+  stops.push(t.cleanup, () => core.stop());
+  const send = (callId: string, action: string, connection: string, to: string, edit?: string) =>
+    core.log.append({
+      stream: "channel",
+      origin: "partner",
+      kind: "connection_call",
+      body: { callId, connectionId: "c_chat", connection, action, op: "write", state: "done", input: { to, text: "See you at 12" }, summary: "See you at 12", ...(edit ? { edit } : {}) },
+    });
+  send("c_send", "chat.send_message", "Chat", "a@example.com");
+  send("c_edit", "chat.send_message", "Chat", "b@example.com", "chat.edit_message");
+  send("c_mail", "gmail.send_email", "Gmail", "c@example.com");
+  const items = createDid({ log: core.log, tasks: core.tasks }).query({ since: "2020-01-01T00:00:00Z", before: "2100-01-01T00:00:00Z" }).items;
+  const correctOf = (to: string) => items.find((i) => i.kind === "sent" && i.to === to)?.correct;
+  expect(correctOf("a@example.com")).toEqual({ kind: "send" });
+  expect(correctOf("b@example.com")).toEqual({ kind: "edit" });
+  expect(correctOf("c@example.com")).toEqual({ kind: "send" });
+  // A calendar create is not a send: no correction.
+  core.log.append({ stream: "channel", origin: "partner", kind: "decision", body: { decisionId: "d_cal", question: "Add?", goLabel: "Add", defaultOption: "hold", reversible: false, cal: { kind: "create", title: "Dentist", calendar: "", start: "2026-11-18T10:00:00+09:00", end: "2026-11-18T11:00:00+09:00", notify: [] } } });
+  core.log.append({
+    stream: "channel",
+    origin: "partner",
+    kind: "connection_call",
+    body: { callId: "c_cal", connectionId: "c_cal", connection: "Google Calendar", action: "googlecalendar.create_event", op: "write", state: "done", decisionId: "d_cal", summary: "Dentist" },
+  });
+  const cal = createDid({ log: core.log, tasks: core.tasks }).query({ since: "2020-01-01T00:00:00Z", before: "2100-01-01T00:00:00Z" }).items.find((i) => i.sub === "calendar")!;
+  expect(cal.correct).toBeUndefined();
+});
+
+test("D834: the service's own catalog names the edit action for the medium it sent on", () => {
+  const tools = (...names: string[]) => names.map((name) => ({ name }));
+  expect(editActionOf(tools("chat.send_message", "chat.edit_message", "chat.delete_message"), "chat.send_message")).toBe("chat.edit_message");
+  expect(editActionOf(tools("chat.post_message", "chat.update_message"), "chat.post_message")).toBe("chat.update_message");
+  // A different medium's edit is not this message's.
+  expect(editActionOf(tools("docs.update_page"), "gmail.send_email")).toBeUndefined();
+  expect(editActionOf(tools("gmail.send_email"), "gmail.send_email")).toBeUndefined();
 });

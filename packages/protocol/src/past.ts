@@ -44,7 +44,7 @@ export interface PastMarkPatch {
 export type PastField = "name" | "title" | "tag" | "words" | "report" | "file" | "branch" | "project" | "agent" | "brief";
 
 /**
- * D651 (research/246): a past task copied in from another app, read only. `app` is the pill
+ * D651 (private research, 2026-11-28): a past task copied in from another app, read only. `app` is the pill
  * 从 {app} 带进来的 / From {app}; `at` is the source's own last time (the card's day); `gone` says
  * its folder isn't on this computer any more (文件夹不在了 / Folder gone).
  */
@@ -92,7 +92,7 @@ export interface PastItem {
   from?: { taskId: string; title: string; step?: number };
   /** D299: carried on from a session the person ran in their own agent outside Ducter. */
   outside?: { agent: OutsideAgent; startedAt: string };
-  /** D651 (research/246): brought in from another app, read only. */
+  /** D651 (private research, 2026-11-28): brought in from another app, read only. */
   imported?: PastImported;
   /** D391: the agent's last words in it, one line (where it stopped, in its own voice). */
   lastWords?: string;
@@ -322,7 +322,8 @@ export type PastClientFrame =
   // D299: carry on a session the person ran outside Ducter: the same agent resumes it in a new
   // task (harness absent or the same), or another agent starts from what it said. Answered with
   // outside_adopted (and the new task's events like any task's).
-  | { t: "outside_continue"; agent: OutsideAgent; id: string; harness?: string; model?: string }
+  // D809: wait: still open where the person runs it: pick it up when it closes there (等你在那边退出就接上).
+  | { t: "outside_continue"; agent: OutsideAgent; id: string; harness?: string; model?: string; wait?: true }
   // D299: stop (or start again) showing one agent's own sessions; every window is told.
   | { t: "outside_hide"; agent: OutsideAgent; hidden: boolean }
   // 一直在跑的 / Ongoing: answered with ongoing_result; every window gets a fresh one after an action.
@@ -331,7 +332,7 @@ export type PastClientFrame =
   | { t: "keep"; id: string }
   | ({ t: "keep_action"; id: string; /** D715 (tapnow): the tap's own id, echoed in action_result. */ clientId?: string } & import("./keeps.ts").KeepAction)
   // D533: an edit on a Keep's page (the one path the partner's keep_change takes too), and edited words to read into rules.
-  | { t: "keep_change"; id: string; change: import("./keeps.ts").KeepChange; undo?: boolean }
+  | { t: "keep_change"; id: string; change: import("./keeps.ts").KeepChange & { /** D837: the page's 移除 / Remove on the quiet rule that takes what a teammate hands it (not a rule its file holds). */ handRuleRemove?: string }; undo?: boolean }
   | { t: "keep_words"; id: string; said: string }
   // D616: 手上的事's two actions on a hand-off nobody took: ask the helper to take it now (a fresh
   // arrival wakes its round), or stop following it (the record is withdrawn and the sender hears once).
@@ -350,7 +351,8 @@ export type PastServerFrame =
   | { t: "past_steps_result"; id?: string; taskId: string; steps: PastStep[]; report?: string; repo?: boolean; elsewhere?: boolean }
   // D391: the new task (taskId) redoing step `step` of `from`, or why it couldn't open.
   | { t: "past_forked"; from: string; step: number; ok: boolean; taskId?: string; message?: string }
-  | { t: "outside_adopted"; agent: OutsideAgent; id: string; ok: boolean; taskId?: string; message?: string }
+  // D809: open: refused because it is still open there (running: its process; recent: written a moment ago); waiting: it is picked up when it closes there.
+  | { t: "outside_adopted"; agent: OutsideAgent; id: string; ok: boolean; taskId?: string; message?: string; open?: "running" | "recent"; waiting?: true }
   | { t: "outside_hidden"; agent: OutsideAgent; hidden: boolean }
   | { t: "past_marked"; taskId: string; mark: PastMark | null }
   | { t: "ongoing_result"; id?: string; items: OngoingItem[] }

@@ -88,7 +88,7 @@ type onHandState struct {
 	// D360: the group being renamed in place, and its draft name; the
 	// selection's name for a new group (bulk 放进一个分组).
 	groupRename, groupDraft string
-	// D654 (research/245 §3.2): the project being renamed in place, its
+	// D654 (private research, 2026-11-27 §3.2): the project being renamed in place, its
 	// draft, and 来自 / From's filter (a source, never a lens).
 	projRename, projDraft, source string
 	// A drag on a project row keeps the person's order (the Mac and the wide web).
@@ -181,7 +181,7 @@ func (a *App) eventStory(task *store.Task, ev *protocol.LogEvent) (rowStory, boo
 func (a *App) storyOf(task *store.Task) rowStory {
 	att := task.Attention()
 	rep := task.Report()
-	// D645 (research/245 §3.7, B1): no computer could read GitHub for it; after its quiet the
+	// D645 (private research, 2026-11-27 §3.7, B1): no computer could read GitHub for it; after its quiet the
 	// row says so, with the fix (install gh there, or read it on the home).
 	if c := task.Card; c != nil && c.GitHubBlind != nil && (att == protocol.Blocked || att == protocol.Working || att == protocol.Queued) {
 		if since, err := time.Parse(time.RFC3339, c.GitHubBlind.Since); err == nil && time.Since(since) >= 30*time.Minute {
@@ -190,7 +190,7 @@ func (a *App) storyOf(task *store.Task) rowStory {
 	}
 	switch att {
 	case protocol.NeedsYou:
-		// D661 (research/245 §3.3): the truth's one line of what it waits for is the row's
+		// D661 (private research, 2026-11-27 §3.3): the truth's one line of what it waits for is the row's
 		// words; a question is never wrapped in 它说.
 		if t := task.Truth(); t != nil && strings.TrimSpace(t.WaitsFor) != "" {
 			return rowStory{words: t.WaitsFor, tone: "needs"}
@@ -238,7 +238,7 @@ func (a *App) storyOf(task *store.Task) rowStory {
 			}
 			return rowStory{words: a.L.T("onhand.wait.agent", who)}
 		}
-		// D661 (research/245 §3.3 rule 4): the report's one person-language line; without
+		// D661 (private research, 2026-11-27 §3.3 rule 4): the report's one person-language line; without
 		// one, the raw report is shown muted as what it said.
 		if g := task.Gist(); g != nil && strings.TrimSpace(g.Text) != "" {
 			return rowStory{words: g.Text}
@@ -267,7 +267,7 @@ func (a *App) storyOf(task *store.Task) rowStory {
 		if task.Card != nil && task.Card.TurnAt != "" && len(stepsHeld(task)) > 0 {
 			return rowStory{words: a.L.T("onhand.turn.fresh")}
 		}
-		// D661 (research/245 §3.3 rule 4): no live step yet; its latest report's one
+		// D661 (private research, 2026-11-27 §3.3 rule 4): no live step yet; its latest report's one
 		// person-language line says where it is.
 		if g := task.Gist(); g != nil && strings.TrimSpace(g.Text) != "" {
 			return rowStory{words: g.Text}
@@ -283,7 +283,7 @@ func (a *App) storyOf(task *store.Task) rowStory {
 		return rowStory{words: s}
 	}
 	s := rowStory{}
-	// D661 (research/245 §3.3 rule 4): its latest report's one person-language line; without
+	// D661 (private research, 2026-11-27 §3.3 rule 4): its latest report's one person-language line; without
 	// a gist, the raw report is shown muted as what it said.
 	if g := task.Gist(); g != nil && strings.TrimSpace(g.Text) != "" {
 		s.words = g.Text
@@ -433,7 +433,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	for id := range inGroup {
 		hidden[id] = true
 	}
-	// D511: 看守中 / Looking after takes the place of 你的帮手 and 一直在跑的
+	// D511: Auto takes the place of 你的帮手 and 一直在跑的
 	// when the home sends Keeps: a task a Keep owns stands under it, never in
 	// 在做 or 在等; one that waits for the person stays in 等你, naming it.
 	// D702: with a filter on, only what the filter shows stands: a Keep, a helper or a to-do
@@ -1014,11 +1014,11 @@ func (a *App) rowActs(c *ui.Context, task *store.Task, hover bool) bool {
 func (a *App) findField(c *ui.Context) ui.Element {
 	t := a.T
 	var in ui.Element
-	ui.Row(c.Key("find")).Grow(1).Shrink(1).MinWidth(200).Height(40).Gap(t.S2).Padding(0, t.S3+2).AlignItems(ui.Center).
+	// The lens's ink t.S2 from the words' and on their middle line (leadMark, glyphInput).
+	ui.Row(c.Key("find")).Grow(1).Shrink(1).MinWidth(200).Height(40).Gap(t.S2).Padding(0, t.S3+2, 0, t.S3+2+lensInset(16)).AlignItems(ui.Center).
 		Radius(t.RadiusSM).Background(t.Sunken).Children(func() {
-		a.glyph(c, 16, drawLens(t.InkMuted))
-		in = ui.TextInput(c.Key("find-in"), &a.oh.find).Placeholder(a.L.T("onhand.find.placeholder")).Label(a.L.T("onhand.find.placeholder")).
-			FontSize(t.MD).Grow(1).Background(ui.Color{}).Border(0, ui.Color{})
+		leadMark(c, 16, lensInset(16), drawLens(t.InkMuted))
+		in = glyphInput(c.Key("find-in"), &a.oh.find, a.L.T("onhand.find.placeholder"), t.MD)
 	})
 	return in
 }

@@ -40,7 +40,7 @@ export interface JudgeCtx {
 export type FindJudge = (cands: Candidate[], ctx: JudgeCtx) => Promise<{ verdicts: Verdict[]; tokens: number }>;
 
 /** Kinds whose words are the help: they need no next step (a join, a time, a correction). */
-const INFORMS = new Set<FindKind>(["mismatch", "meeting", "plan_changed", "coming_up", "service", "update"]);
+const INFORMS = new Set<FindKind>(["mismatch", "meeting", "plan_changed", "coming_up", "service", "update", "acted_changed"]);
 
 /** The offer's tests, as far as code can tell (D453: the floor is set by the mode, never learned: learning ranks, it never gates). */
 export function preBar(c: Candidate, _bars?: JudgeCtx["bars"], floor = OFFER_FLOOR): { pass: boolean; why: string } {

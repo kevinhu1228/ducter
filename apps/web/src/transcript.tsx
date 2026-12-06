@@ -31,11 +31,13 @@ import { A, effortWord } from "./app.ts";
 import { handoffTaskWords } from "./handoff.ts";
 import { duration, harnessName, modelName } from "./format.ts";
 import { markdown } from "./markdown.ts";
+import { MarkdownHtml } from "./mermaid-view.tsx";
 import { CopyButton } from "./copy-button.tsx";
 import { cantClause, cantLine } from "./cant.tsx";
 import { MediaBlock } from "./media.tsx";
 import { DocLine } from "./doc-line.tsx";
 import { attention, effortOf, endable, finished, harnessOf, modelOf, placeOf, title, type Task } from "./store.ts";
+import { openAgentTask } from "./agent-view.tsx";
 import { manyComputers, taskWhere } from "./where.ts";
 import { rangeOf, topsOf } from "./vlist.ts";
 import { Menu, MenuItem, MenuSep } from "./menu.tsx";
@@ -284,7 +286,8 @@ const OUTPUT_LINES = 12;
  * held event and opened as plain text in the browser's own viewer, never laid out in the page.
  */
 function fullText(seq: number): string {
-  const task = A.route.name === "task" ? A.S.tasks.get(A.route.id) : undefined;
+  // D813: a subagent's conversation open in its place reads its own events.
+  const task = openAgentTask() ?? (A.route.name === "task" ? A.S.tasks.get(A.route.id) : undefined);
   const ev = task?.events[lowerBound(task.events, seq)];
   if (!ev || ev.seq !== seq) return "";
   const b = ev.body as { text?: string; summary?: string; brief?: string; tool?: { output?: string } };
@@ -686,7 +689,7 @@ function Voice({ task, b, took, times, last }: { task: Task; b: Extract<Block, {
   const at = Number.isFinite(ms) ? clock(new Date(ms).toISOString()) : "";
   return (
     <div class="voice">
-      <div class={`tx assistant md${hanClass(b.text)}`} dir="auto" dangerouslySetInnerHTML={{ __html: markdown(b.text, t("reply.copy")) }} />
+      <MarkdownHtml class={`tx assistant md${hanClass(b.text)}`} dir="auto" html={markdown(b.text, t("reply.copy"))} />
       {b.full ? <ShowAll seq={b.seq} n={b.full} /> : null}
       <small class={`vmeta${b.saved || last ? " kept" : ""}${last ? " shown" : ""}`}>
         {b.saved && <span class="saved">{t("task.saved")}</span>}
@@ -786,7 +789,7 @@ function SaidWords({ b }: { b: Extract<Block, { k: "report" }> }) {
       <Btn kind="text" size="sm" chev expanded={open} label={t("result.said")} onClick={() => setOpen(!open)} />
       {open && (
         <div class="rc-said-body" dir="auto">
-          <div class="tx assistant md" dangerouslySetInnerHTML={{ __html: markdown(b.said.text) }} />
+          <MarkdownHtml class="tx assistant md" html={markdown(b.said.text)} />
           {b.said.full ? <ShowAll seq={b.said.seq} n={b.said.full} /> : null}
         </div>
       )}
@@ -848,7 +851,7 @@ function BlockView({ task, b, live, took, times, last }: { task: Task; b: Block;
           </div>
         );
       // D282: who does it changed inside the task: one hairline, its time apart (D291).
-      if (b.say === "switched" || b.say === "retuned" || b.say === "moved")
+      if (b.say === "switched" || b.say === "retuned" || b.say === "moved" || b.say === "account" || b.say === "account_other")
         return (
           <div class="tx-divider wake" role="separator">
             <span>{switchLine(b)}</span>
@@ -874,7 +877,17 @@ function BlockView({ task, b, live, took, times, last }: { task: Task; b: Block;
       // D207: the runner's lines in the user's words; the line as logged only on hover, for an error.
       // D472: an attempt that couldn't start says its real reason (its cant), as the page does.
       // D471 round 2: the same failure again is one line with how many tries.
-      const line = (b.tries ?? 1) > 1 ? (b.cant ? t("note.tries", b.tries, cantClause(b.cant)) : t("note.tries.bare", b.tries)) : b.cant ? cantLine(b.cant) : t(`note.${b.say}`, noteName(b));
+      // #363: words that didn't get through say why inline (消息没送到：windows-book 上还没装 pi), never only on hover.
+      const line =
+        b.say === "error_delivery" && b.cant
+          ? t("note.error_delivery.why", cantClause(b.cant))
+          : (b.tries ?? 1) > 1
+            ? b.cant
+              ? t("note.tries", b.tries, cantClause(b.cant))
+              : t("note.tries.bare", b.tries)
+            : b.cant
+              ? cantLine(b.cant)
+              : t(`note.${b.say}`, noteName(b));
       return (
         <div class={`step note${b.bad ? " bad" : ""}`}>
           {b.bad ? GLYPHS.error!() : GLYPHS.other!()}
@@ -1169,7 +1182,7 @@ class TurnView extends Component<{ task: Task; turn: Turn; queued: boolean; live
         {ag?.first && <AgainLine id={ag.id} n={ag.n} at={clockOf(ag.at)} />}
         {/* D677: what Ducter told it, one line in the person's words; what it read opens under it. */}
         {(p?.k === "wake" || p?.k === "told") && <RelayLine line={promptLine(p, A.nameOf(task.card?.persona))} at={seqClock(task, p.seq)} raw={p.text || undefined} persona={task.card?.persona} figure={p.k === "told"} />}
-        {p?.k === "brief" && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : t("task.asked", A.nameOf(task.card?.persona))} />}
+        {p?.k === "brief" && <PromptCard task={task} b={p} label={p.by === "you" ? t("task.asked.you") : p.by === "agent" ? t("agent.asked", harnessName(harnessOf(task))) : t("task.asked", A.nameOf(task.card?.persona))} />}
         {p?.k === "brief" && <RecalledLine task={task} />}
         {p?.k === "partner" && <PartnerRelay task={task} b={p} at={seqClock(task, p.seq)} />}
         {p?.k === "you" && <YouBubble task={task} b={p} />}
@@ -2130,7 +2143,7 @@ export function headFacts(task: Task, chip: boolean): string[] {
   const e = effortOf(task);
   const p = placeOf(task);
   const where = whereParts(p).filter((x) => p.kind !== "repo" || x !== p.branch);
-  return [harnessName(harnessOf(task)), !chip && m && modelName(m), !chip && e && effortWord(A.L, e), ...where].filter((x): x is string => !!x);
+  return [task.card?.harnessName ?? harnessName(harnessOf(task)), !chip && m && modelName(m), !chip && e && effortWord(A.L, e), ...where].filter((x): x is string => !!x);
 }
 
 export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabel: string; onSwitch?: () => void }) {
@@ -2187,6 +2200,11 @@ export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabe
       </span>
     </div>
     {why && on.why && <div class="where-why small sub">{on.why}</div>}
+    {task.card?.acp && task.card.acp.degraded.length > 0 && (
+      <div class="where-why small sub" role="status">
+        {task.card.acp.degraded.map((k) => t(`acp.cant.${k}`)).join(" ")}
+      </div>
+    )}
     </>
   );
 }

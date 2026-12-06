@@ -90,7 +90,7 @@ const tuwa = fakeTuwa();
 // GitHub with the author's load; an Obsidian vault with a long name.
 const gh = fakeGh(pileIssues(), { login: "wey-gu" });
 const home = join(scratch, "home");
-const vault = join(scratch, zh ? "个人知识库（工作、生活和读书笔记）" : "Second Brain — work, life and reading notes");
+const vault = join(home, zh ? "个人知识库（工作、生活和读书笔记）" : "Second Brain — work, life and reading notes");
 mkdirSync(join(vault, "Inbox"), { recursive: true });
 writeFileSync(join(vault, "Inbox", zh ? "这周.md" : "This week.md"), (zh ? ["- [ ] 给房东回邮件，问暖气什么时候修", "- [ ] 整理 11 月的报销单", "- [ ] 订下周去上海的高铁票"] : ["- [ ] Reply to the landlord about the heating", "- [ ] Sort November's expense receipts", "- [ ] Book the train to Shanghai next week"]).join("\n") + "\n");
 const cfg = join(home, ".config", "obsidian");
@@ -126,6 +126,12 @@ const harnessesHome = [
   { harness: "codex", installed: true, loggedIn: true, version: "0.169.1", how: "npm", canBePartner: true, billing: "plan", allowance: { left: 0.64, resetsAt: new Date(Date.now() + 3 * 86400_000).toISOString() } },
   { harness: "claude-code", installed: true, loggedIn: true, version: "2.1.400", how: "installer", canBePartner: true, billing: "plan", allowance: { left: 0.31, resetsAt: new Date(Date.now() + 9 * 3600_000).toISOString() } },
 ];
+// D820 (where.md §21), DEMO_ACCOUNTS=1: Claude Code signed in twice on the home, the person's own
+// sign-in and a second account in a folder Ducter keeps, each with its own limit.
+if (process.env.DEMO_ACCOUNTS) {
+  Object.assign(harnessesHome[1]!, { who: "wey@nowledge.co", allowance: { left: 0.08, resetsAt: new Date(Date.now() + 3 * 3600_000).toISOString() } });
+  harnessesHome.push({ harness: "claude-code", slot: 2, who: "wey.gu@work.example", installed: true, loggedIn: true, canBePartner: false, billing: "plan", allowance: { left: 0.71, resetsAt: new Date(Date.now() + 4 * 86400_000).toISOString() } } as never);
+}
 const none = async () => new Response("", { status: 404 });
 // DEMO_NEEDS: a scripted nmem (never the real one): connected, healthy, and Mem's own asks.
 const ok = (j: unknown) => ({ code: 0, out: JSON.stringify(j), err: "" });
@@ -169,12 +175,21 @@ const nmemRun = async (args: string[]) => {
 const NMEM = "/home/wey/.local/pipx/venvs/nmem-cli/bin/nmem";
 const memTools: Record<string, string> = { nmem: NMEM, pipx: "/usr/bin/pipx" };
 const memSys = { which: (c: string) => memTools[c], exists: (p: string) => p === NMEM, read: () => undefined, list: () => [], real: (p: string) => p, home: "/home/wey", platform: "linux" as const, uid: 1000 };
+let ccMem = "0.7.34"; // Claude Code's Nowledge Mem plugin on the home, as the fake check reads it
 const needsOpts = needs
   ? {
       bridgeLink: { run: nmemRun, env: {}, sys: memSys, exec: async () => new Promise<never>(() => {}) },
       memPlugins: {
-        inspectLocal: async () => ({ "claude-code": { state: "installed", version: "0.7.34" }, codex: { state: "installed", version: "0.1.53" } }),
+        inspectLocal: async () => ({ "claude-code": { state: "installed", version: ccMem }, codex: { state: "installed", version: "0.1.53" } }),
         checkUpdates: async () => ({ "claude-code": "0.7.37" }),
+        // D597's direct update, faked: never the real agents' commands on this computer. It takes
+        // DEMO_MEMP_MS (default 3 s) and moves Claude Code's plugin to 0.7.37, so the update can be
+        // walked from 更新 through 更新中… to the word after it (D773).
+        updateLocal: async () => {
+          await Bun.sleep(Number(process.env.DEMO_MEMP_MS ?? 3000));
+          ccMem = "0.7.37";
+          return { ok: true, steps: [] };
+        },
         everyMs: 0,
         connected: () => true,
       },
@@ -267,6 +282,47 @@ const ts = core.taskSources;
 await ts.add("github");
 await ts.add("obsidian", vault);
 await ts.look();
+
+// D847: the three source tiles at a real shape — a Mac Contacts feed, a notes folder with the
+// Bali passport note and a lease note, and one allowed papers folder with the signed lease. The
+// readers themselves are the Mac slice; the feed files are the seam they write.
+const notesRoot = join(home, zh ? "我的笔记" : "Notes");
+const papersRoot = join(home, zh ? "合同和票据" : "Contracts");
+mkdirSync(notesRoot, { recursive: true });
+mkdirSync(join(papersRoot, "2026"), { recursive: true });
+writeFileSync(join(notesRoot, "巴厘岛.md"), zh ? "# 巴厘岛\n订机票之前：Mia 的护照 2027-05-10 到期。\n酒店想在海边。\n" : "# Bali\nBefore booking: Mia's passport expires 2027-05-10.\nA hotel by the sea.\n");
+writeFileSync(join(notesRoot, "续租.md"), zh ? "# 续租\n房东说押金下个月退。\n合同已经签好了。\n" : "# Lease\nThe landlord says the deposit comes back next month.\nThe contract is signed.\n");
+writeFileSync(join(papersRoot, "2026", zh ? "签好的续租合同.pdf" : "signed lease.pdf"), "%PDF-1.4\n");
+writeFileSync(join(papersRoot, "2026", zh ? "11 月房租收据.pdf" : "rent receipt 11.pdf"), "%PDF-1.4\n");
+writeFileSync(join(papersRoot, zh ? "房屋交接清单.md" : "handover checklist.md"), zh ? "# 交接清单\n钥匙两把、门禁卡一张。\n" : "# Handover\nTwo keys, one door card.\n");
+const feed = [
+  { id: "ab1", name: zh ? "陈丽娜" : "Lina Chen", addresses: ["lina.chen@acme.example"], phones: ["+86 138 0000 0111"], note: zh ? "旧同事" : "former colleague" },
+  { id: "ab2", name: zh ? "吴丽娜" : "Lina Wu", addresses: ["lina.wu@example.org"], phones: ["+86 139 0000 0222"] },
+  { id: "ab3", name: "Mia Chen", addresses: ["mia@old.example", "mia.chen@new.example"], phones: ["+1 555 0104"], address: "12 Old Lane, Springfield", note: zh ? "喜欢茶" : "likes tea" },
+  { id: "ab4", name: zh ? "王先生（房东）" : "Mr Wang (landlord)", addresses: ["landlord@rent.example"], phones: ["+86 137 0000 0333"], address: zh ? "上海市徐汇区漕溪北路 88 号" : "88 Caoxi North Road, Shanghai" },
+  { id: "ab5", name: "Sam Park", addresses: ["sam@nowledge-labs.ai"] },
+  { id: "ab6", name: "Jenny Liu", addresses: ["jenny@acme.example"] },
+  { id: "ab7", name: "Devon Reed", addresses: ["devon@partner-firm.example"] },
+  { id: "ab8", name: "Aki Tanaka", addresses: ["aki@example.jp"] },
+  { id: "ab9", name: "Noah Williams", addresses: ["noah@example.com"] },
+  { id: "ab10", name: "Priya Shah", addresses: ["priya@example.in"] },
+];
+// DEMO_LIBRARY=empty: none of the three set up yet; DEMO_LIBRARY=missing: the allowed papers folder
+// and a notes folder gone from the disk (the rows' 找不到了 / missing state).
+const library = process.env.DEMO_LIBRARY ?? "";
+if (library !== "empty") {
+  writeFileSync(join(dataDir, "contacts-mac.json"), JSON.stringify({ at: new Date().toISOString(), contacts: feed }));
+  await core.contacts?.refresh();
+  core.notes?.setRoots([notesRoot, vault]);
+  core.folders?.setRoots([papersRoot]);
+  if (library === "missing") {
+    const gone = join(home, zh ? "旧电脑上的合同" : "Contracts from the old laptop");
+    core.notes?.setRoots([notesRoot, vault, join(home, zh ? "旧笔记" : "Old notes")]);
+    core.folders?.setRoots([papersRoot, gone]);
+  }
+}
+// DEMO_NIGHTASKS=1: D846's night asks to colleagues' partners switched on.
+if (process.env.DEMO_NIGHTASKS === "1") core.settings.set({ peers: { reach: "own", trusted: [], muted: [], knowledgeAsks: true } } as never);
 
 // Passwords & cards at a traveller's count.
 const S = core.autofill.store;

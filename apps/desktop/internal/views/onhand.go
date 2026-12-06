@@ -128,7 +128,7 @@ func (a *App) onHand(c *ui.Context) {
 							if a.oh.filter == 0 && a.oh.source == "" {
 								switch lens {
 								case "":
-									if a.S.OnHand == nil || a.S.OnHand.Keeps == nil { // D511: routines are Keeps, under 看守中
+									if a.S.OnHand == nil || a.S.OnHand.Keeps == nil { // D511: routines are Keeps, under Auto
 										a.routineShelf(c, false)
 									}
 								case lensOther:

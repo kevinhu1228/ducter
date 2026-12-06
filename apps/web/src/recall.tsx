@@ -17,7 +17,7 @@ import { Coin } from "./coin.tsx";
 import { Btn, Chev, DangerButton, Facts, LinkBtn, TextBox } from "./controls.tsx";
 import { ago, calDay } from "./format.ts";
 import { MEM_SITE, Notebook, PastPair } from "./memory.tsx";
-import { recallLine, weekNoted } from "./mem-view.ts";
+import { recallLine, threadLines, weekNoted } from "./mem-view.ts";
 import { Check } from "./views.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -34,6 +34,55 @@ export function RecallLine({ seq }: { seq: number }) {
       <span class="recall-words">{t(key, ...args)}</span>
       <Chev />
     </button>
+  );
+}
+
+/** D822: the 想起了 line the offer was just answered with 打开 under (this device only, until reload). */
+let memTalkJustOn: number | undefined;
+
+/**
+ * D822: memTalk's one offer, a quiet line under the first 想起了 from another AI tool: what it
+ * would do, 打开 / Turn on and 不用了 / No thanks. Never a dialog; after a no it never comes back
+ * (the home keeps the answer). After 打开 it says where to turn it off, once, here.
+ */
+export function MemTalkOffer({ seq }: { seq: number }) {
+  const r = A.recalledUnder(seq);
+  const s = A.settings;
+  if (!r || !s) return null;
+  if (s.memTalk && memTalkJustOn === r.seq)
+    return (
+      <p class="memtalk-offer done" role="status">
+        <span class="memtalk-offer-words">{t("memtalk.offer.done")}</span>
+      </p>
+    );
+  if (s.memTalk || s.memTalkOffer !== r.seq) return null;
+  return (
+    <div class="memtalk-offer" data-seq={r.seq}>
+      <span class="memtalk-offer-words">{t("memtalk.offer")}</span>
+      <span class="memtalk-offer-acts">
+        <Btn
+          kind="text"
+          size="sm"
+          label={t("memtalk.offer.go")}
+          about={t("memtalk.row")}
+          onClick={() => {
+            memTalkJustOn = r.seq;
+            A.setSettings({ memTalk: true });
+          }}
+        />
+        <Btn
+          kind="text"
+          size="sm"
+          label={t("memtalk.offer.no")}
+          about={t("memtalk.row")}
+          onClick={() => {
+            A.setSettings({ memTalkDecline: true });
+            if (A.settings) delete A.settings.memTalkOffer;
+            A.changed();
+          }}
+        />
+      </span>
+    </div>
   );
 }
 
@@ -105,6 +154,8 @@ export function RecallSheet({ seq }: { seq: number }) {
   const thread = !!r.thread && !!tool;
   const from = thread ? t("recall.from.thread", tool) : tool ? t("recall.from.tool", tool) : r.by === "said" ? t("recall.from.said") : t("recall.from.you");
   const coin = tool ? COINS[tool] : undefined;
+  // D799: which part of the conversation it was: the lines Mem returned to that turn's search.
+  const said = thread ? threadLines(r) : [];
   const busy = A.memBusy?.id === id && A.memBusy.op === "fix" ? A.memBusy : undefined;
   const failed = A.memFailed?.id === id && A.memFailed.op === "fix" ? A.memFailed : undefined;
   const saveFix = () => {
@@ -165,12 +216,24 @@ export function RecallSheet({ seq }: { seq: number }) {
                 ]}
               />
               {past && showPast && !fixing && <PastPair past={past} />}
+              {said.length > 0 && (
+                <dl class="recall-said">
+                  {said.map((l, i) => [
+                    <dt key={`w${i}`}>{l.who === "you" ? t("recall.thread.you") : l.who}</dt>,
+                    <dd key={`t${i}`} dir="auto">
+                      {l.text}
+                    </dd>,
+                  ])}
+                </dl>
+              )}
             </div>
           </div>
-          <p class="recall-why">{thread ? t("recall.thread.why") : t("recall.why")}</p>
+          <p class="recall-why">{thread ? t(said.length ? "recall.thread.said" : "recall.thread.why") : t("recall.why")}</p>
           {thread ? (
-            // D433: the conversation is the tool's: nothing to fix or forget here, only where to read it.
+            // D433: the conversation is the tool's: nothing to fix or forget here. D799: the line
+            // can be hidden (nothing is written to Mem), and Open still leads to where to read it.
             <div class="recall-acts">
+              <Btn kind="text" size="sm" label={t("recall.thread.hide")} about={title} onClick={() => (A.forget(r.seq), closeSheet())} />
               <LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("recall.open")} />
             </div>
           ) : busy ? (
@@ -197,7 +260,7 @@ export function RecallSheet({ seq }: { seq: number }) {
             <>
               {/* D652/D708: a refusal leaves the card as it was, with why and the one way
                   through; the actions stay so it can be tried again. */}
-              {failed && <p class="mem-failed" role="alert">{t(`mem.done.failed.${failed.op}`, t(`mem.done.why.${failed.why}`))}</p>}
+              {failed && <p class="mem-failed" role="alert">{failed.why === "copy_left" ? t("mem.done.why.copy_left") : t(`mem.done.failed.${failed.op}`, t(`mem.done.why.${failed.why}`))}</p>}
               <div class="recall-acts">
                 <Btn kind="text" size="sm" label={t("learned.fix")} about={title} onClick={() => (setFixing(true), setWords(title))} />
                 <DangerButton quiet label={t("partner.memory.forget")} about={title} onClick={() => setAsking(true)} />

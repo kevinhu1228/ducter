@@ -1,4 +1,4 @@
-// research/248 phase 1 (D673): the ducter-plugin/2 manifest (one kind object, reserved kinds
+// (private research, 2026-11-28) phase 1 (D673): the ducter-plugin/2 manifest (one kind object, reserved kinds
 // refused, closed permissions), the theme's validation (both papers, contrast floors, missing
 // tokens falling back to Pebble), and the theme runtime (install, consent, apply, revert).
 import { expect, test } from "bun:test";
@@ -50,7 +50,7 @@ test("a v2 theme manifest parses; a reserved kind is refused with a clear messag
   expect(m.kind).toBe("theme");
   expect(m.theme?.file).toBe("theme.json");
 
-  for (const kind of ["ui", "connector", "source"]) {
+  for (const kind of ["ui", "connector"]) {
     expect(() =>
       parseManifestV2({ format: PLUGIN_FORMAT_V2, id: "x-1", kind, version: "0.1.0", name: { en: "X" }, author: { name: "A" }, ducter: "^0.1", permissions: {} }),
     ).toThrow(/reserved|not read yet/i);

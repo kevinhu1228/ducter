@@ -29,7 +29,7 @@ export interface WorkerHello {
   /** laptop | mini | server: how the device is drawn on Your devices and abilities. */
   kind?: string;
   /** D156: version and how each agent was installed ride along. */
-  harnesses?: { id: string; installed: boolean; loggedIn: boolean; version?: string; how?: string; account?: string; installable?: boolean; setup?: import("@ducter/protocol").AgentSetupState; login?: import("@ducter/protocol").AgentLoginState; /** D549 */ trouble?: import("@ducter/protocol").AgentTrouble }[];
+  harnesses?: { id: string; installed: boolean; loggedIn: boolean; version?: string; how?: string; account?: string; installable?: boolean; setup?: import("@ducter/protocol").AgentSetupState; login?: import("@ducter/protocol").AgentLoginState; /** D549 */ trouble?: import("@ducter/protocol").AgentTrouble; /** D772: an ACP agent plugin there, by its plugin name (an older Ducter says neither). */ name?: string; acp?: true }[];
   /** D148: how it updates (self · app · source), and the outcome of its last update when it restarted for one. */
   how?: string;
   /** D187: how "app", and it can ask the app on its Mac to update (app-update.ts). */
@@ -54,6 +54,8 @@ export interface WorkerHello {
   held?: string[];
   /** D538: what that computer has and has free (its own look), updated on each heartbeat. */
   resources?: import("@ducter/protocol").DeviceResources;
+  /** D840 (issue #433): this computer's Exit, as it stores it (the home fills in the kept password). */
+  exit?: import("@ducter/protocol").ExitView;
   /** D204: its Ducter folder and why it is there (env means DUCTER_FOLDER is set there). */
   folder?: { path: string; why?: "env" | "chosen" | "data" | "default" | "fallback" };
 }
@@ -228,6 +230,8 @@ export function createWorkers(opts: {
   welcome?: () => { ways?: ReachWay[]; key?: string; fp?: string };
   /** D293: how long a dropped worker's sessions are held for it (HOLD_MS plus a little). */
   holdMs?: number;
+  /** D809: what a worker sees of the conversations handed to Ducter there (its hello, then a `handovers` frame per change). */
+  onHandovers?: (deviceId: string, items: unknown) => void;
 }): Workers {
   const now = opts.now ?? (() => new Date());
   type Live = { ws: ServerWebSocket<WorkerSocketData>; hello?: WorkerHello };
@@ -444,11 +448,17 @@ export function createWorkers(opts: {
             lost(st, held);
             if (held) for (const [key, fn] of st.sessions) fn({ t: "back", key });
           }
+          // D778 (fencing): a session it still holds that no task here listens for (the task
+          // moved to another agent or computer while it was away, or the home restarted) is
+          // nobody's: it is closed there, so it never runs on or reports late.
+          if (Array.isArray(f.held))
+            for (const key of f.held) if (typeof key === "string" && !st.sessions.has(key)) send(ws, { t: "req", id: `orphan:${key}`, op: "close", args: { key } });
           send(ws, { t: "welcome", personaName: opts.personaName(), deviceId: ws.data.device.id, at: now().toISOString(), ...(opts.welcome?.() ?? {}) });
           for (const fn of st.onOnline) queueMicrotask(fn);
           changed();
           if (f.update?.t === "update") opts.onUpdate?.(ws.data.device.id, nameOf(st), f.update);
           opts.onHello?.(ws.data.device.id, nameOf(st), f as WorkerHello, { restarted });
+          if (Array.isArray(f.handovers)) opts.onHandovers?.(ws.data.device.id, f.handovers);
         } else if (f?.t === "ping") {
           send(ws, { t: "pong" });
           // D538: the computer's own look on its heartbeat: kept for placement on every beat, told
@@ -471,6 +481,11 @@ export function createWorkers(opts: {
           const entry = live.get(ws.data.device.id);
           if (entry?.hello && Array.isArray(f.abilities)) (entry.hello.abilities = f.abilities), changed();
         }
+        // D840: its Exit changed (set from its card on the home, kept in its own file there).
+        else if (f?.t === "exit") {
+          const entry = live.get(ws.data.device.id);
+          if (entry?.hello && f.exit && typeof f.exit === "object") (entry.hello.exit = f.exit), changed();
+        }
         // D366: Nowledge Mem there changed (installed, signed in, its agents connected).
         else if (f?.t === "mem") {
           const entry = live.get(ws.data.device.id);
@@ -481,6 +496,8 @@ export function createWorkers(opts: {
           const entry = live.get(ws.data.device.id);
           if (entry?.hello && f.records && typeof f.records === "object") (entry.hello.records = f.records), changed();
         }
+        // D809: the conversations handed to Ducter there, as that computer sees them now.
+        else if (f?.t === "handovers") opts.onHandovers?.(ws.data.device.id, f.items);
         else if (f?.t === "agents") {
           const entry = live.get(ws.data.device.id);
           if (entry?.hello && Array.isArray(f.harnesses)) (entry.hello.harnesses = f.harnesses), changed();
@@ -492,7 +509,7 @@ export function createWorkers(opts: {
           clearTimeout(p.timer);
           if (f.ok) p.resolve(f.result);
           else p.reject(new Error(String(f.error ?? "worker error")));
-        } else if (f?.t === "ev" || f?.t === "end" || f?.t === "cdp") {
+        } else if (f?.t === "ev" || f?.t === "end" || f?.t === "cdp" || f?.t === "perm") {
           st.sessions.get(f.key)?.(f as WorkerSessionFrame);
           if (f.t === "end") st.sessions.delete(f.key);
           else if (f.t === "cdp" && f.closed) st.sessions.delete(f.key);

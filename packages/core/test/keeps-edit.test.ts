@@ -65,7 +65,7 @@ describe("D533: a rule changed in place", () => {
     expect(await keeps.change(k.keepId, { everyMinutes: 2 }, { by: "you" })).toMatchObject({ ok: false, error: expect.stringContaining("5 minutes") });
     expect(await keeps.change(k.keepId, { cap: 5 }, { by: "you" })).toMatchObject({ ok: false });
     expect(await keeps.change(k.keepId, { where: "auto" }, { by: "you" })).toMatchObject({ ok: false });
-    expect(await keeps.change(k.keepId, { speaks: "x".repeat(400) }, { by: "you" })).toMatchObject({ ok: false });
+    expect(await keeps.change(k.keepId, { speaks: "x".repeat(2001) }, { by: "you" })).toMatchObject({ ok: false });
     expect(core.log.read({ stream: `keep:${k.keepId}`, kinds: ["keep_edit"], limit: 10 })).toHaveLength(0);
 
     const r = await keeps.change(k.keepId, { everyMinutes: 60 }, { by: "you" });

@@ -3,7 +3,8 @@
 //   DUCTER_PORT=7981 DUCTER_DATA_DIR=$(mktemp -d) DEMO_SLACK=off bun apps/web/demo-slack-setup.ts
 // then open http://127.0.0.1:7981/app#settings=chats.
 // DEMO_SLACK: off (the steps, after 设置 / Set up), unlinked (获得口令 / Get a code, then the code with
-// 在 Slack 里打开 / Open in Slack), linked, reinstall (an app made before the current manifest).
+// 在 Slack 里打开 / Open in Slack), linked, reinstall (an app made before the current manifest),
+// bound (D856: two channels a team's channels.md binds to Autos).
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Channel } from "../../packages/core/src/channels/port.ts";
@@ -39,4 +40,16 @@ const core = startCore({
 core.setRunner(stubRunner(core));
 core.setPartner({ onTrigger() {} });
 core.settings.set({ language: zh ? "zh" : "en" } as never);
+if (state === "bound") {
+  core.channelBind.load({
+    repo: "nowledge-co/flow",
+    commit: "demo",
+    channels: "| Channel | Channel id | Feeds inbox | Auto |\n|---|---|---|---|\n| #claim | | expenses | auto/expense-check.md |\n| #release | C0BQZJ7HU87 | mem-release | auto/mem-release.md |\n",
+    people: null,
+    autos: [
+      { inbox: "expenses", title: "报销核对", owner: "wey-gu" },
+      { inbox: "mem-release", title: "Mem release", owner: "wey-gu" },
+    ],
+  });
+}
 console.log(`[demo] http://127.0.0.1:${core.port}/app#settings=chats (${state})`);

@@ -112,7 +112,7 @@ export function escUp(e: KeyboardEvent) {
  *  viewer, the file viewer, or an open menu (the clay menu, a message's long-press menu). One Esc
  *  closes it alone; the place under it never moves on the same key. */
 export function layerUp(): boolean {
-  if (A.sheet || A.live || A.viewer || A.fileView || A.fileLink) return true;
+  if (A.sheet || A.live || A.viewer || A.fileView || A.fileLink || A.agentView) return true;
   // Reads menu.tsx's open menu (it builds none).
   return typeof document !== "undefined" && !!document.querySelector?.("[role=menu]");
 }
@@ -143,6 +143,9 @@ export function tabTitle(needs: number, name = "Ducter"): string {
  *  (clamp(300px, 22vw, 340px)), then the task with at least ~800 of its own, so an 11" iPad held
  *  across (1180–1194) has it. Keep in step with `.with-rail` in static/app.css. */
 export const ROOMY = "(min-width: 1120px)";
+/** D754 (Batch A): from 1000 the web Settings is a place with the Mac's rail (settings-page,
+ *  app.css), not a phone sheet over a dimmed app; below it keeps the sheet. */
+export const SETTINGS_PAGE = "(min-width: 1000px)";
 /** All three (rail, task, workbench) from here, as on the Mac; under it an open workbench takes the
  *  rail's place (Lody's two-slot rule), never a sheet. */
 export const ROOMY_BENCH = "(min-width: 1560px)";

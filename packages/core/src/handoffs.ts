@@ -21,9 +21,9 @@ export interface Handoffs {
   ofTask(taskId: string): HandoffBody | undefined;
   ofHelper(helperId: string): HandoffBody[];
   /** A local door handed work to a helper: writes the record and (when it is new) the arrival that wakes it. */
-  giveLocal(a: { helper: Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string }): { handoff: HandoffBody; created: boolean; message?: LogEvent<"bridge_msg"> };
+  giveLocal(a: { helper: Helper; text: string; fromTask?: string; fromTaskTitle?: string; fromName: string; head?: string; item?: Partial<HandoffItem>; ask?: string; persona?: string; at?: string; /** D837: the work came from a teammate in a chat-app thread. */ fromChat?: import("@ducter/protocol").HandoffFromChat }): { handoff: HandoffBody; created: boolean; message?: LogEvent<"bridge_msg"> };
   /** Bridge mail to a helper, already logged as bridge_msg: records it as work or merges it. */
-  givenAgent(a: { body: Bodies["bridge_msg"]; at: string; persona?: string }): HandoffBody | undefined;
+  givenAgent(a: { body: Bodies["bridge_msg"]; at: string; persona?: string; /** D856: the item's title when the words aren't it. */ title?: string }): HandoffBody | undefined;
   /** A helper's task took the record one of its messages is the arrival of. */
   claim(messageId: string, taskId: string, at?: string): HandoffBody | undefined;
   /** Done, returned, declined or withdrawn; `say` sends the outcome back to the sender (default true). */
@@ -43,6 +43,8 @@ export interface Handoffs {
 }
 
 const newId = () => `ho_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+/** D856: a bound channel's thread is one item, named by its first words, whatever they link. */
+const boundItem = (b: Bodies["bridge_msg"], title?: string): HandoffItem => ({ kind: "text", ref: `bound:${b.binding!.conversation}`, title: title ?? handoffItem({ text: b.text }).title ?? b.binding!.via.channel });
 const iso = (ms: number) => new Date(ms).toISOString();
 const DAY = 86_400_000;
 
@@ -54,6 +56,9 @@ export function createHandoffs(o: {
   tellTask?: (taskId: string, text: string) => Promise<boolean>;
   /** The partner's answer into the sender's Space; absent in a home with no partner. */
   tellAgent?: (h: HandoffBody, text: string) => Promise<boolean>;
+  /** D837: a record was taken by one of the receiver's tasks (the fact the teammate's one line
+   *  waits for). The teammate is told 交给 {auto} 了 only here, never before "taken". */
+  onTaken?: (h: HandoffBody) => void;
   /** The language a record's words read as, for the outcome said back to an agent. */
   lang?: () => string;
   /** A task's title, for the sender a view shows. */
@@ -82,7 +87,7 @@ export function createHandoffs(o: {
     if (h.from.messageId) byMessage.set(h.from.messageId, h.handoffId);
   };
 
-  // D645 (research/245 §3.7, B7): one record per `repo#n`. Older homes (hel, 11-26) made two
+  // D645 (private research, 2026-11-27 §3.7, B7): one record per `repo#n`. Older homes (hel, 11-26) made two
   // for one item, `issue:…` and `pr:…`; they are one record when read, never rewritten in the Log.
   const RANK: Record<HandoffBody["state"], number> = { settled: 9, done: 8, declined: 7, returned: 7, withdrawn: 6, taken: 5, unclaimed: 4, given: 3 };
   const mergeOld = (a: HandoffBody, b: HandoffBody): HandoffBody => {
@@ -137,7 +142,7 @@ export function createHandoffs(o: {
 
   const GITHUB_REF = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/;
   const settleIfOver = (h: HandoffBody): HandoffBody => {
-    // D645 (research/245 §3.7, B7): repo#n is one item, so either the PR's merge/close or the
+    // D645 (private research, 2026-11-27 §3.7, B7): repo#n is one item, so either the PR's merge/close or the
     // issue's close settles it, whichever kind the record was first written as.
     if (!GITHUB_REF.test(h.item.ref)) return h;
     const p = byPr(h.item.ref);
@@ -169,7 +174,8 @@ export function createHandoffs(o: {
   };
 
   /** The record a new hand-off joins: the open one under its key, if any. */
-  const sameFrom = (x: HandoffFrom, y: HandoffFrom) => (x.task ? x.task === y.task : !y.task && x.agent === y.agent && (x.space ?? "") === (y.space ?? ""));
+  const sameFrom = (x: HandoffFrom, y: HandoffFrom) =>
+    x.task ? x.task === y.task : !y.task && x.agent === y.agent && (x.space ?? "") === (y.space ?? "") && (x.chat ?? "") === (y.chat ?? "") && (x.who ?? "") === (y.who ?? "") && (x.binding ?? "") === (y.binding ?? "");
   const join = (a: { from: HandoffFrom; to: HandoffTo; item: HandoffItem; said: string; ask?: string; messageId?: string; at: string; persona?: string; backfilled?: true }): { handoff: HandoffBody; created: boolean } => {
     // Words with no reference (a follow-up on the work: "只差 /lgtm 了") are the same item as the one
     // open record from this sender to this helper; only a reference makes a second item.
@@ -261,12 +267,14 @@ export function createHandoffs(o: {
         if (b.direction !== "in" || !b.helper || seen.has(b.messageId) || !isHelperWork(b, questions)) continue;
         const helper = o.helper(b.helper);
         if (!helper) continue;
-        const item = handoffItem({ text: b.text, refs: b.refs });
+        const item = b.binding ? boundItem(b) : handoffItem({ text: b.text, refs: b.refs });
         const from: HandoffFrom = b.fromTask
           ? { task: b.fromTask, ...(b.from ? { name: b.from } : {}), ...(o.taskTitle?.(b.fromTask) ? { taskTitle: o.taskTitle(b.fromTask) } : {}) }
           : b.local
             ? { name: b.from ?? "you" }
-            : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
+            : b.binding
+              ? { agent: b.agent ?? b.from ?? "Slack", name: b.binding.who, binding: b.binding.conversation }
+              : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
         join({ from, to: { helper: helper.id, name: helper.name }, item, said: b.text ?? "", messageId: b.messageId, at: e.ts, ...(e.persona ? { persona: e.persona } : {}), backfilled: true });
         seen.add(b.messageId);
       }
@@ -288,7 +296,13 @@ export function createHandoffs(o: {
       const messageId = `${LOCAL_MSG}${randomUUID()}`;
       const at = a.at ?? iso(o.now());
       const title = a.fromTaskTitle ?? (a.fromTask ? o.taskTitle?.(a.fromTask) : undefined);
-      const from: HandoffFrom = a.fromTask ? { task: a.fromTask, name: a.fromName, ...(title ? { taskTitle: title } : {}) } : { name: a.fromName };
+      // D837: a teammate in a chat-app thread is its own sender: the record's from names the chat
+      // app and the teammate, so the taken line can go back to their thread and the rule's key held.
+      const from: HandoffFrom = a.fromTask
+        ? { task: a.fromTask, name: a.fromName, ...(title ? { taskTitle: title } : {}) }
+        : a.fromChat
+          ? { name: a.fromChat.name, chat: a.fromChat.chat, who: a.fromChat.who, ...(a.fromChat.thread ? { thread: a.fromChat.thread } : {}), ...(a.fromChat.messageId ? { messageId: a.fromChat.messageId } : {}) }
+          : { name: a.fromName };
       const r = join({ from, to: { helper: helper.id, name: helper.name }, item, said: a.text, ...(a.ask ? { ask: a.ask } : {}), messageId, at, ...(a.persona ? { persona: a.persona } : {}) });
       if (!r.created) return { handoff: r.handoff, created: false };
       const message = log.append({
@@ -308,17 +322,24 @@ export function createHandoffs(o: {
       if (!helper) return undefined;
       const questions = helperQuestions(log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }));
       if (!isHelperWork(b, questions)) return undefined;
-      const item = handoffItem({ text: b.text, refs: b.refs });
+      // D856: a bound channel's thread is one item, named by its first words, whatever they link.
+      const item = b.binding ? boundItem(b, a.title) : handoffItem({ text: b.text, refs: b.refs });
       const from: HandoffFrom = b.fromTask
         ? { task: b.fromTask, ...(b.from ? { name: b.from } : {}), ...(o.taskTitle?.(b.fromTask) ? { taskTitle: o.taskTitle(b.fromTask) } : {}) }
-        : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
+        : b.binding
+          ? { agent: b.agent ?? b.from ?? "Slack", name: b.binding.who, binding: b.binding.conversation }
+          : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
       return join({ from, to: { helper: helper.id, name: helper.name }, item, said: b.text ?? "", messageId: b.messageId, at: a.at, ...(a.persona ? { persona: a.persona } : {}) }).handoff;
     },
     claim(messageId, taskId, at) {
       const id = byMessage.get(messageId);
       const h = id ? byId.get(id) : undefined;
       if (!h || h.state === "taken" || HANDOFF_TERMINAL.has(h.state)) return h;
-      return put({ ...h, state: "taken", taskId, at: at ?? iso(o.now()) });
+      // D837: taken is a fact: the teammate is told 交给 {auto} 了 only once one of the Auto's
+      // tasks claimed the record (the rule's whole point), never on the record being made.
+      const next = put({ ...h, state: "taken", taskId, at: at ?? iso(o.now()) });
+      if (h.from.chat) o.onTaken?.(next);
+      return next;
     },
     finish,
     wake(handoffId, at) {
@@ -362,7 +383,7 @@ export function createHandoffs(o: {
         return;
       }
       if (state !== "closed") return;
-      // D645 (research/245 §3.7, B7): the same ref, whichever kind the record carries.
+      // D645 (private research, 2026-11-27 §3.7, B7): the same ref, whichever kind the record carries.
       for (const h of [...byId.values()]) {
         if (h.item.ref.trim().toLowerCase() !== r) continue;
         if (!HANDOFF_TERMINAL.has(h.state)) settle(h, "closed");

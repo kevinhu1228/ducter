@@ -217,6 +217,7 @@ export function KeyCard({ inSettings = false }: { inSettings?: boolean } = {}) {
         </p>
       )}
       {!waiting && !r && <KeyRoutes />}
+      {!inSettings && !waiting && !r && <AgentInstead />}
       {mine && r && !waiting && (
         <p class={`key-say${r.ok ? " ok" : " bad"}`} role={r.ok ? "status" : "alert"}>
           {say(r)}
@@ -225,6 +226,33 @@ export function KeyCard({ inSettings = false }: { inSettings?: boolean } = {}) {
       {mine && r?.ok && r.needs === "pi" && r.install && <code class="key-install">{r.install}</code>}
     </div>
   );
+}
+
+/**
+ * The first hour (research/264): the partner's words name two ways to think (an agent or a key);
+ * the conversation's card holds the key, and this line is the door to the other: Settings ›
+ * Partner's 添一个 AI agent / Add an AI agent, where Claude Code and Codex install and sign in.
+ * Only while nothing on the home can think.
+ */
+function AgentInstead() {
+  if (!A.S.first?.noBrain) return null;
+  return (
+    <div class="key-agent">
+      <span>{t("key.agent.line")}</span>
+      <Btn kind="text" size="sm" flush label={t("key.agent.go")} onClick={() => A.openSettings("partner")} />
+    </div>
+  );
+}
+
+/**
+ * research/264 finding 5: the hello as it reads now. Its blind sentence ("I have nothing to think
+ * with yet…") stays in the Log as said; once the home can think (its first screen says so), the
+ * hello shows without it, and the partner's canThink line below marks the moment.
+ */
+export function helloText(text: string, fw: FirstWords | undefined): string {
+  const line = fw?.blindLine;
+  if (!line || !A.S.first || A.S.first.noBrain || !text.includes(line)) return text;
+  return text.replace(line, "").trimEnd();
 }
 
 /** D440: which way to a key the person is looking at (0: the best for where the home is). */
@@ -264,6 +292,7 @@ export function KeyRoutes() {
           <Btn
             kind="text"
             size="sm"
+            flush // research/264 finding 12: wrapped under the link at 390, it keeps the card's left edge
             label={t("key.route.other", words(other.name, A.L.lang))}
             onClick={() => {
               routeAt = (routeAt + 1) % routes.length;

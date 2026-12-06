@@ -16,9 +16,10 @@
 import { useState } from "preact/hooks";
 import { memKeeps, type MediaRef, type MemFileShared, type MemFileWhy } from "@ducter/protocol";
 import { A } from "./app.ts";
-import { keepClauses } from "./format.ts";
 import { Btn, TextLink } from "./controls.tsx";
+import { landOn } from "./set-land.ts";
 import { keepInMem, keepNow, memKeepReady, memKeepWire } from "./mem-keep-state.ts";
+import { sharedSentence } from "./mem-place.ts";
 
 memKeepWire((f) => A.send(f), () => A.changed());
 
@@ -40,15 +41,14 @@ export function keepLook(m: MediaRef): "save" | "saving" | "saved" | "failed" | 
 /** The one fix for a reason: Sign in or Open Settings (Settings › Memory), Try again, or none. */
 function Fix({ m, why }: { m: MediaRef; why: MemFileWhy }) {
   if (why === "signed_out" || why === "missing" || why === "off")
-    return <Btn kind="text" size="sm" class="mk-fix" chev label={t(why === "signed_out" ? "memfile.signin" : "memfile.settings")} about="Nowledge Mem" onClick={() => ((A.fileView = undefined), A.openSettings("memory"))} />;
+    return <Btn kind="text" size="sm" class="mk-fix" chev label={t(why === "signed_out" ? "memfile.signin" : "memfile.settings")} about="Nowledge Mem" onClick={() => ((A.fileView = undefined), landOn("memory", [why === "off" ? t("memfile.row") : "Nowledge Mem"]))} />;
   if (why === "unreachable" || why === "refused" || why === "no_space") return <Btn kind="text" size="sm" class="mk-fix" label={t("memfile.retry")} about={m.name ?? ""} onClick={() => keepInMem(m.id)} />;
   return null;
 }
 
 /** D575: where Mem would put it and who reads it, in one sentence. */
 export function sharedWords(s: MemFileShared): string {
-  const key = `memfile.shared${s.personal ? "" : ".only"}${s.readers ? "" : ".some"}`;
-  return keepClauses(s.readers ? t(key, s.label, String(s.readers)) : t(key, s.label));
+  return sharedSentence(A.L, s);
 }
 
 /** D575: the question asked once: the person's own Space (the default) or the shared one. */

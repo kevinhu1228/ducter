@@ -39,7 +39,7 @@ import { defaultLine, inQuiet, quietEndsAt, type Quiet } from "../push.ts";
 import { logUserMessage, type ReplyDecisions } from "../reply.ts";
 import { cutPoints, plainMarkdown } from "./format.ts";
 import { createOutbox, type Outbox } from "./outbox.ts";
-import { ChannelError, type BotInfo, type Channel, type InMessage, type InTap, type OutButton, type Trouble } from "./port.ts";
+import { ChannelError, type BotInfo, type Channel, type BoundEvent, type MissedSource, type InMessage, type InTap, type OutButton, type Trouble } from "./port.ts";
 import { createDingtalk } from "./dingtalk.ts";
 import { createWecom } from "./wecom.ts";
 import { createFeishu, feishuAppLink, type FeishuDomain } from "./feishu.ts";
@@ -95,6 +95,7 @@ const HUB_WORDS = {
     alwaysPost: "以后直接发",
     often: "这类你已经点过两次了，以后直接做？",
     alwaysSaid: "你点了「{label}」，以后这类直接做",
+    takeFrom: "以后 {name} 交来的都接",
   },
   en: {
     linked: "Linked. Talk to me here any time.",
@@ -119,6 +120,7 @@ const HUB_WORDS = {
     alwaysPost: "Always post",
     often: "You've said go to this twice. Do it without asking from now on?",
     alwaysSaid: "You tapped “{label}”: this kind goes without asking from now on",
+    takeFrom: "Always take from {name}",
   },
 };
 
@@ -167,6 +169,18 @@ export interface Channels {
   claimed(key: string): boolean;
   /** Where the person last spoke to the partner. */
   lastRoute(): ChannelKind | "app";
+  /** D837: Ducter's own line into a chat where a teammate wrote (the taken line): never a card,
+   *  never a reply to the person. */
+  post(kind: ChannelKind, chat: string, text: string, replyTo?: string): void;
+  /** D856: the channel bindings (core's channel-bind.ts): what a bound channel's messages
+   *  and reactions go to, and the lines Settings shows. */
+  setBinding(d: ChannelBinding | undefined): void;
+  /** D856: an Auto's reply into the thread it answers, under its own name; the message's ts. */
+  postAs(kind: ChannelKind, chat: string, text: string, thread: string, as: { name: string; icon?: string }): Promise<string | undefined>;
+  /** D856: a channel's name without the #, when the chat app says. */
+  chatName(kind: ChannelKind, chat: string): Promise<string | undefined>;
+  /** D856: Settings' 解除 / Unbind on one bound channel's line. */
+  unbind(kind: ChannelKind, id: string): boolean;
   onChange(fn: () => void): () => void;
   /** The partner's turn ended (core's activity went quiet): no more typing. */
   turnEnded(): void;
@@ -182,8 +196,20 @@ export interface Channels {
 
 type Policy = "buttons" | "open" | "never";
 
+/** D856: what the hub needs of the channel bindings. */
+export interface ChannelBinding {
+  incoming(e: BoundEvent): Promise<boolean>;
+  lines(): { id: string; channel: string; auto: string }[];
+  unbind(id: string): boolean;
+  /** What a bound channel said while nobody read it (start, and every reconnect). */
+  catchUp?(src: MissedSource): Promise<void>;
+}
+
 /** research/79 §6: which cards a chat app may answer with a button. */
 export function cardPolicy(d: Bodies["decision"]): Policy {
+  // D837: a teammate's ask to hand work to an Auto: Take it / Not now (and Always take from
+  // {name}) are safe here — the record is one like any hand-off, bound by the Auto's own file.
+  if (d.handFrom) return "buttons";
   if (d.pay || d.key || d.copyKey || d.fill || d.signIn || d.checkout) return "never"; // D436: paying is in the live view
   // D505 (rev.): where a sign-in happens widens access to their Chrome: answered in Ducter itself (and 我在这里登录 opens a live view).
   if (!d.reversible || d.signInWhere || d.phone || d.computer || d.handset || d.call || d.cal || d.anywhere || d.memPlugin || d.asker || d.trust || d.findId) return "open";
@@ -321,6 +347,7 @@ export function createChannels(deps: ChannelDeps): Channels {
   let lastUser: { seq: number; via?: ChannelKind; at: number } | undefined;
   let fromChat = 0; // >0 while the hub itself logs a message or a decision (synchronous appends)
   let paused = false;
+  let binding: ChannelBinding | undefined; // D856
   const w = () => wordsIn(HUB_WORDS, deps.lang());
   const W = {
     linked: () => w().linked,
@@ -340,6 +367,7 @@ export function createChannels(deps: ChannelDeps): Channels {
     always: (d: Bodies["decision"]) => (d.always?.action === "pr_review" ? w().alwaysPost : w().always),
     often: () => w().often,
     alwaysSaid: (label: string) => fill(w().alwaysSaid, { label }),
+    takeFrom: (name: string) => fill(w().takeFrom, { name }),
   };
 
   // ---------- D516: several partners in one thread ----------
@@ -621,9 +649,12 @@ export function createChannels(deps: ChannelDeps): Channels {
       if (l?.trouble) return { ...base, state: "cant_connect", reason: l.trouble };
       if (!l?.up) return { ...base, state: "starting" };
       const until = rec.linked ? openUntil(kind) : undefined;
+      // D856: the channels bound to an Auto's inbox, one line each (Slack only).
+      const bound = kind === "slack" ? (binding?.lines() ?? []) : [];
       // D531: a Slack app made before chat:write.customize: Settings asks for a reinstall.
-      const reinstall = l.ch.caps.as && (l.bot?.customize === false || l.bot?.reinstall === true);
-      return { ...base, state: rec.linked ? "linked" : "unlinked", ...(until ? { openUntil: new Date(until).toISOString() } : {}), ...(reinstall ? { reinstall: true } : {}) };
+      // D856: and one without reactions:read or channels:read, while a channel is bound.
+      const reinstall = l.ch.caps.as && (l.bot?.customize === false || l.bot?.reinstall === true || (bound.length > 0 && l.bot?.bindScopes === false));
+      return { ...base, state: rec.linked ? "linked" : "unlinked", ...(until ? { openUntil: new Date(until).toISOString() } : {}), ...(reinstall ? { reinstall: true } : {}), ...(bound.length ? { bound } : {}) };
     });
 
   const setTrouble = (kind: ChannelKind, t: Trouble | undefined) => {
@@ -938,7 +969,10 @@ export function createChannels(deps: ChannelDeps): Channels {
       text = `${card.words}\n\n_${defaultLine(d, deps.lang(), clock.now(), buttoned && d.goLabel ? W.go(d.goLabel) : undefined)}_`;
       // No buttons there (WeChat): say which words answer it; the hub reads them (GO_WORDS).
       if (!buttoned) text += `\n\n${W.reply(d.goLabel)}`;
-      buttons = [{ label: W.go(d.goLabel), data: tapData("go", d.decisionId), style: "primary" }, ...(d.always && deps.always ? [{ label: W.always(d), data: tapData("always", d.decisionId) }] : []), { label: W.hold(), data: tapData("hold", d.decisionId) }];
+      // D837: a teammate's ask also offers 以后 {name} 交来的都接 / Always take from {name}
+      // (the tap keeps the rule and takes this one; core's always dep carries it out).
+      const second = d.always && deps.always ? { label: W.always(d), data: tapData("always", d.decisionId) } : d.handFrom && deps.always ? { label: W.takeFrom(d.handFrom.name), data: tapData("always", d.decisionId) } : undefined;
+      buttons = [{ label: W.go(d.goLabel), data: tapData("go", d.decisionId), style: "primary" }, ...(second ? [second] : []), { label: W.hold(), data: tapData("hold", d.decisionId) }];
     }
     text += hintOf(kind);
     void say(kind, text, { buttons, seq, who }).then((ids) => {
@@ -1201,10 +1235,19 @@ export function createChannels(deps: ChannelDeps): Channels {
     // D580: dropped unread; the thread notes it missed something, so the person's next words there bring it.
     if (thread && (!acc || m.from.id !== acc.id)) return missedIn(kind, m.chat, thread.ts, m.id), note(kind, "ignored: a thread reply, not from the linked person");
     if (m.mention && (!acc || m.from.id !== acc.id)) {
-      // Anyone else's mention gets nothing, in the channel or anywhere (the bot is one person's).
-      note(kind, acc ? "ignored: a mention, not from the linked person" : "ignored: a mention before an account is linked");
-      if (m.replyTo) missedIn(kind, m.chat, m.replyTo, m.id);
-      return void (acc && stranger(kind));
+      // D837: a teammate's @-mention is judged by the partner. A chat-app account is not a Space
+      // member, so their ask to hand work to an Auto can only become one line to the person (the
+      // card) — never a Go, and nothing is said back to the teammate. Other asks get nothing.
+      if (!acc) return note(kind, "ignored: a mention before an account is linked");
+      const t = m.replyTo ?? m.id; // Slack's own thread for the answer (D531: the thread it was in, else the mention)
+      const known = threadOf(kind, m.chat, t);
+      // The partner is reading these words now, so the person's next words there need not bring them again (D580).
+      if (known) keepThread(kind, m.chat, t, known.with, { caught: true });
+      const text = m.text.trim();
+      if (!text && !(m.files ?? []).length) return note(kind, "ignored: a mention from a teammate with no words");
+      log.append({ stream: "channel", origin: "peer", kind: "chat_other", body: { kind, chat: m.chat, thread: t, who: m.from.name || m.from.id, whoId: m.from.id, text, messageId: m.id } });
+      note(kind, "taken: a mention from a teammate, for the partner to judge");
+      return;
     }
     if (!acc) {
       // Not linked yet: only a live code links, and a wrong one gets silence.
@@ -1373,6 +1416,15 @@ export function createChannels(deps: ChannelDeps): Channels {
         },
         trouble: (t) => live.get(kind) === l && setTrouble(kind, t),
         changed: () => live.get(kind) === l && changed(),
+        // D856: a bound channel's messages and reactions go to the Auto, before the partner's rules.
+        ...(kind === "slack" ? { bound: (e: BoundEvent) => (binding && !paused ? binding.incoming(e) : Promise.resolve(false)) } : {}),
+        ...(kind === "slack"
+          ? {
+              connected: () => {
+                if (binding?.catchUp && ch.missed && !paused) void binding.catchUp(ch.missed).catch((err) => console.warn(`[channels] slack: reading back a bound channel: ${(err as Error).message}`));
+              },
+            }
+          : {}),
       });
       l.bot = bot;
       l.up = true;
@@ -1557,6 +1609,45 @@ export function createChannels(deps: ChannelDeps): Channels {
       for (const j of jobs.values()) if (j.timer) clock.clearTimeout(j.timer);
       for (const k of [...typing.keys()]) stopTyping(k);
       if (releaseTimer) clock.clearTimeout(releaseTimer);
+    },
+    /** D837: a line from Ducter's code into a chat where a teammate wrote (the taken line). It is
+     *  never a card, never a reply to the person, and answers nothing. */
+    post(kind, chat, text, replyTo) {
+      if (!live.get(kind)?.up) return;
+      void say(kind, text, { chat, ...(replyTo ? { replyTo } : {}) });
+    },
+    setBinding(d) {
+      binding = d;
+      changed();
+    },
+    async postAs(kind, chat, text, thread, as) {
+      const l = live.get(kind);
+      if (!l?.up) return undefined;
+      text = redact(text);
+      const max = l.ch.caps.maxText - 64;
+      let first: string | undefined;
+      // One line per chat (Slack's Retry-After is the outbox's); the Auto's name on each part.
+      for (const [s0, e0] of cutPoints(text, max)) {
+        try {
+          const id = await outbox.run(`${kind}:${chat}`, () => l.ch.send(chat, { text: text.slice(s0, e0), replyTo: thread, ...(l.ch.caps.as ? { as: { name: as.name.slice(0, 80), icon: as.icon ?? "" } } : {}) }));
+          first ??= id;
+        } catch (err) {
+          troubled(kind, err);
+          console.warn(`[channels] ${kind}: an Auto's reply wasn't sent: ${(err as Error).message}`);
+          return first;
+        }
+      }
+      return first;
+    },
+    async chatName(kind, chat) {
+      const l = live.get(kind);
+      return l?.up && l.ch.chatName ? l.ch.chatName(chat) : undefined;
+    },
+    unbind(kind, id) {
+      if (kind !== "slack" || !binding) return false;
+      const ok = binding.unbind(id);
+      if (ok) changed();
+      return ok;
     },
     idle: () => (flushDeferredReplies(), outbox.idle()),
   };

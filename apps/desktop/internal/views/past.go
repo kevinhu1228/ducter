@@ -80,6 +80,9 @@ type pastState struct {
 	// D299: adopting is the outside session being carried on (agent:id),
 	// opened when its task is there; outMsg why one couldn't be.
 	adopting, outMsg string
+	// D809: outside sessions still open where they run (agent:id),
+	// whose card offers 等你在那边退出就接上, and the ones waited for.
+	stillOpen, waiting map[string]bool
 	// D391: computer and ended narrow the list on their own, beside
 	// filter (one computer, one ending, each a chip that toggles).
 	computer *string
@@ -307,13 +310,11 @@ func (a *App) pastField(c *ui.Context, res *protocol.PastFrame) ui.Element {
 		find = "made.find"
 	}
 	ui.Column(c.Key("past-field")).Gap(t.S2).Children(func() {
-		ui.Row(c.Key("track")).Height(52).Gap(t.S3).Padding(0, t.S4).AlignItems(ui.Center).Radius(t.RadiusMD).
+		ui.Row(c.Key("track")).Height(52).Gap(t.S3).Padding(0, t.S4, 0, t.S4+lookInset).AlignItems(ui.Center).Radius(t.RadiusMD).
 			Background(t.SurfaceSunken).InsetShadow(0, 1.5, 3, 0, t.Line).Children(func() {
-			ui.Box(c).Size(20, 20).Shrink(0).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
-				drawPastGlyph("look", t.InkMuted)(p, r)
-			})
-			in = ui.TextInput(c.Key("past-in"), &ps.q).Placeholder(a.L.T(find)).Label(a.L.T(find)).
-				FontSize(t.LG-1).Grow(1).MinWidth(0).Background(ui.Color{}).Border(0, ui.Color{})
+			// The look glyph's ink t.S3 from the words' and on their middle line (leadMark, glyphInput).
+			leadMark(c, 20, lookInset, drawPastGlyph("look", t.InkMuted))
+			in = glyphInput(c.Key("past-in"), &ps.q, a.L.T(find), t.LG-1)
 			if ps.focusField {
 				in.Focus()
 				ps.focusField = false
@@ -957,7 +958,7 @@ func (a *App) pastActs(c *ui.Context, it *protocol.PastItem) {
 		if a.buttonFor(c, a.L.T("past.seed"), it.Title, btnText, t.ControlSM, t.Surface) {
 			a.pastSeed(it)
 		}
-		// D651 (research/246): what another app had is read only: Open, never Continue.
+		// D651 (private research, 2026-11-28): what another app had is read only: Open, never Continue.
 		if it.Imported != nil {
 			if a.buttonFor(c, a.L.T("past.open"), it.Title, btnSecondary, t.ControlSM, t.Surface) {
 				a.pastOpen(it)
@@ -1046,7 +1047,7 @@ func (a *App) pastOpen(it *protocol.PastItem) {
 // pastContinue is 接着做 / Continue (with another agent when harness is set):
 // the same task goes back to work, and opens. Still going: it opens.
 func (a *App) pastContinue(it *protocol.PastItem, harness string) {
-	// D651 (research/246): a brought-in task is read only; a key or a menu only opens it.
+	// D651 (private research, 2026-11-28): a brought-in task is read only; a key or a menu only opens it.
 	if it.Imported != nil {
 		a.pastOpen(it)
 		return

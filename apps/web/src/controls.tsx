@@ -4,14 +4,15 @@
 import type { ComponentChildren, Ref } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A, routeHash } from "./app.ts";
-import { inApp } from "./native.ts";
+import { haptic, inApp } from "./native.ts";
 import { Coin } from "./coin.tsx";
-import { spoken } from "./format.ts";
+import { keepClauses, spoken } from "./format.ts";
 import { Menu, MenuItem } from "./menu.tsx";
 import { askTokens } from "@ducter/protocol/src/ask-text.ts";
 import { copyAndSay } from "./conv-copy.ts";
 import { COPY_GLYPH } from "./markdown.ts";
 import { CHECK_GLYPH } from "./copy-button.tsx";
+import { lookRowStep } from "./look-step.ts";
 import { ASK_KIND_GLYPHS, ASK_KIND_STROKE } from "@ducter/protocol/src/ask-kind.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -29,7 +30,7 @@ export function Btn(p: { kind: "primary" | "secondary" | "text" | "accent"; size
     <button
       class={`btn ${p.kind}${p.size ? ` ${p.size}` : ""}${p.grow ? " grow" : ""}${p.busy ? " busy" : ""}${p.busy && p.fill ? " filling" : ""}${p.flush ? " flush" : ""}${p.two ? " two" : ""}${p.class ? ` ${p.class}` : ""}`}
       onClick={p.onClick}
-      title={p.kind === "primary" ? p.label : undefined}
+      title={p.kind === "primary" ? p.label : p.about}
       aria-label={p.about ? spoken(A.L, p.label, p.about) : undefined}
       disabled={p.disabled || p.busy}
       aria-busy={p.busy || undefined}
@@ -192,14 +193,14 @@ export function LinkBtn(p: { kind: "primary" | "secondary" | "text"; size?: "sm"
 
 /** D482: a page named in running words (a source under 怎么知道的): underlined words that wrap
  *  inside their column, never a one-line button past the card's edge; its chevron after them. */
-export function TextLink(p: { href?: string; label: string; class?: string; about?: string; onClick?: () => void }) {
+export function TextLink(p: { href?: string; label: string; class?: string; about?: string; onClick?: () => void; expanded?: boolean }) {
   // D566: about, what a short link acts on ("Open": the file in Nowledge Mem), for its accessible name.
   // D611: onClick makes it a link to somewhere in the app (a row in Settings), not a page elsewhere.
   if (p.onClick)
     return (
-      <button type="button" class={`tlink${p.class ? ` ${p.class}` : ""}`} aria-label={p.about ? spoken(A.L, p.label, p.about) : undefined} onClick={p.onClick}>
+      <button type="button" class={`tlink${p.class ? ` ${p.class}` : ""}`} aria-label={p.about ? spoken(A.L, p.label, p.about) : undefined} aria-expanded={p.expanded} onClick={p.onClick}>
         {p.label}
-        <Chev cls="btn-chev" />
+        <Chev cls="btn-chev" open={p.expanded} />
       </button>
     );
   return (
@@ -254,11 +255,21 @@ export function CountPebble(p: { n: number }) {
   );
 }
 
+/** #407 (D810): something new said that needs nothing: a small quiet dot in the accent (app.css
+ *  .new-dot), beside a partner's name or on its face in the bar. Never a number and never counted
+ *  (D517); the words for a reader are the row's own label. The Mac's newDot. */
+export function NewDot(p: { on?: "face" }) {
+  return <span class={p.on === "face" ? "new-dot on-face" : "new-dot"} aria-hidden="true" />;
+}
+
 /** D273: a group's "add" row, the row anatomy of every Settings row: a plus in its icon tile, the
  *  title, one muted line. */
-export function AddRow(p: { label: string; help?: string; onClick: () => void }) {
+/** `flush` (D820, another account): under an agent's own rows, on the agent row's geometry:
+ *  no side inset and the ＋ in a column as wide as its coin, so the ＋ centres on the coin above
+ *  and the title starts on the agent's name. */
+export function AddRow(p: { label: string; help?: string; flush?: boolean; onClick: () => void }) {
   return (
-    <button class="set-row set-add" onClick={p.onClick}>
+    <button class={`set-row set-add${p.flush ? " flush" : ""}`} onClick={p.onClick}>
       <span class="set-tile" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 14 14">
           <path d="M7 2.5v9M2.5 7h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -282,7 +293,8 @@ export function Toggle(p: { label: string; help?: string; checked: boolean; onCh
         {p.label}
         {p.help && <small>{p.help}</small>}
       </span>
-      <input type="checkbox" role="switch" checked={p.checked} disabled={p.disabled} onChange={(e) => p.onChange((e.target as HTMLInputElement).checked)} />
+      {/* D758: a switch is one of the moments a phone app gives a light tap; nothing else added. */}
+      <input type="checkbox" role="switch" checked={p.checked} disabled={p.disabled} onChange={(e) => (haptic("light"), p.onChange((e.target as HTMLInputElement).checked))} />
     </label>
   );
   // D424: the explanation one quiet tap away, outside the label so the tap never flips the switch.
@@ -546,6 +558,27 @@ export function ListRow(p: { art: string; name: string; word: string; tone?: str
 }
 
 /** Back to the list a page was pushed from. */
+/** A Settings rail tab (D754, Batch A: the wide web's Settings rail; the Mac's `railTab`,
+ *  settings.go): the clay at 40, the name, its one quiet line of state; the chosen one stands on
+ *  the sliding knob. Shared: design/ui.md "Shared controls", the Settings rail tab row. */
+export function RailTab(p: { art: ComponentChildren; label: string; line?: string; on?: boolean; badge?: string; onClick: () => void }) {
+  return (
+    <button
+      class={`sr-tab${p.on ? " on" : ""}`}
+      onClick={p.onClick}
+      aria-current={p.on ? "page" : undefined}
+      aria-label={p.line || p.badge ? spoken(A.L, p.label, p.line ?? "", p.badge ?? "") : p.label}
+    >
+      <span class="g-tile">{p.art}</span>
+      <span class="grow">
+        <b>{p.label}</b>
+        {p.line && <small>{keepClauses(p.line)}</small>}
+        {p.badge && <small class="sr-badge">{p.badge}</small>}
+      </span>
+    </button>
+  );
+}
+
 export function BackRow(p: { label: string; onClick: () => void }) {
   return (
     <button class="set-back" onClick={p.onClick}>
@@ -764,23 +797,47 @@ export function CalLeaf(p: { month: string; day: string; weekday: string; color?
 }
 
 /** D289: a row that opens more under it (a source's service, a setup's step): its tile, words and
- *  chevron are the button; a switch may stand apart at its right edge. The Mac's `openRow`. */
-export function OpenRow(p: { tile: ComponentChildren; title: string; line?: string; warn?: boolean; state?: { text: string; tone?: "done" | "bad" }; open: boolean; onClick: () => void; sw?: { label: string; on: boolean; onChange: (v: boolean) => void } }) {
+ *  chevron are the button; a switch may stand apart at its right edge. The Mac's `openRow`.
+ *  Settings sweep 2: the line is the closed row's state, so it goes while the row is open (what
+ *  opens under it says it); keep holds a line that names the row (Slack / Slack bot) or says what
+ *  nothing under it repeats (做事的's allowance), the Mac's `openRowKept`. */
+export function OpenRow(p: { tile: ComponentChildren; title: string; line?: string; keep?: boolean; warn?: boolean; state?: { text: string; tone?: "done" | "bad" }; open: boolean; onClick: () => void; sw?: { label: string; on: boolean; onChange: (v: boolean) => void } }) {
+  const line = p.open && !p.keep ? undefined : p.line;
   return (
     <div class="g-open-row">
       <button class="g-open" aria-expanded={p.open} onClick={p.onClick}>
         {p.tile}
         <span class="grow">
           <b>
-            {p.title}
+            {/* D857: the title is its own piece that may wrap inside a long address, so its
+                chevron never runs into the switch at 320 (weyl.gu@gmail.com ›). */}
+            <span class="g-open-t">{p.title}</span>
             <Chev open={p.open} />
           </b>
-          {p.line && <small class={p.warn ? "warn" : undefined}>{p.line}</small>}
+          {/* The settings sweep: a line of several facts (做事的's allowance per agent) is one fact
+              per line, never one run-on line; the Mac's openRow. */}
+          {line &&
+            line.split("\n").map((l, i) => (
+              <small key={i} class={p.warn ? "warn" : undefined}>
+                {l}
+              </small>
+            ))}
         </span>
       </button>
       {p.state && <span class={`g-state${p.state.tone ? ` tone-${p.state.tone}` : ""}`}>{p.state.text}</span>}
       {p.sw && <Switch label={p.sw.label} on={p.sw.on} onChange={p.sw.onChange} />}
     </div>
+  );
+}
+
+/** Batch B: a row whose whole body is the act (伙伴们's rows: the row opens that partner's edit
+ *  in place; 正在聊 and its chevron sit at its trailing edge). `open` is the row's opened state,
+ *  for the chevron and for a reader. The Mac's `actRow` (`settings_rows.go`). */
+export function RowAct(p: { label: string; open?: boolean; children: ComponentChildren; onClick: () => void }) {
+  return (
+    <button type="button" class="g-row-act" aria-label={p.label} aria-expanded={p.open} onClick={p.onClick}>
+      {p.children}
+    </button>
   );
 }
 
@@ -888,7 +945,7 @@ export function SectionHead(p: { label: string; end?: ComponentChildren }) {
   );
 }
 
-/** D519: a small state word on its own tint (a Keep's 照看中, 1 件在等你, 从 11 月 22 日起): on, needs, or plain. */
+/** D519: a small state word on its own tint (an Auto's 运行中, 1 件在等你, 从 11 月 22 日起): on, needs, or plain. */
 /** D542: a Tag's tint: on (done), needs, and the other states' own (working, waiting, failed); plain sunken. */
 export type TagTone = "on" | "needs" | "working" | "waiting" | "failed" | "";
 export function Tag(p: { text: string; tone?: TagTone }) {
@@ -995,7 +1052,28 @@ export function EditRow(p: {
   children?: ComponentChildren;
   /** A foot of the row's own (the doorbell's quiet actions and one primary Done): replaces 保存/取消. */
   foot?: ComponentChildren;
+  /** D829: a row that opens a page elsewhere (a Keep's file on GitHub): the same row, a link, its chevron. */
+  href?: string;
 }) {
+  if (p.href && !p.editable)
+    return (
+      <a class="edit-row er-btn" href={p.href} target="_blank" rel="noopener noreferrer" aria-label={spoken(A.L, p.label, ...p.values, p.muted)}>
+        <span class="er-head" aria-hidden="true">
+          <span class="k">{p.label}</span>
+          <Chev />
+        </span>
+        {p.values.map((v) => (
+          <span key={v} class={`v${p.mono ? " mono" : ""}`} aria-hidden="true">
+            {v}
+          </span>
+        ))}
+        {p.muted && (
+          <span class="v m" aria-hidden="true">
+            {p.muted}
+          </span>
+        )}
+      </a>
+    );
   // D592: at rest, a row that may change is one button (iOS Settings' way, never a lone 改): its name
   // with the drawn chevron at the right, its values; the one row hover (D529); 修改「…」 for a reader.
   if (p.editable && !p.open)
@@ -1096,7 +1174,7 @@ export function IconBtn(p: { label: string; about?: string; tip?: string; presse
  * words). goes (D591): the row goes elsewhere (a task), its chevron pointing on, never expanded. The
  * Mac's `trayRow`.
  */
-export function TrayRow(p: { mark?: ComponentChildren; markAbout?: string; words: string; head?: boolean; tone?: string; side?: ComponentChildren; open?: boolean; goes?: boolean; onClick?: () => void; act?: ComponentChildren; children?: ComponentChildren }) {
+export function TrayRow(p: { mark?: ComponentChildren; markAbout?: string; words: string; /** D813: what a tap does, spoken (a row that goes: 打开它的对话，{words}). */ about?: string; head?: boolean; tone?: string; side?: ComponentChildren; open?: boolean; goes?: boolean; onClick?: () => void; act?: ComponentChildren; children?: ComponentChildren }) {
   const inner = (
     <>
       {p.mark && (
@@ -1115,7 +1193,7 @@ export function TrayRow(p: { mark?: ComponentChildren; markAbout?: string; words
     <div class={`tray-row${p.head ? " head" : ""}${p.tone ? ` ${p.tone}` : ""}${p.act !== undefined ? " has-act" : ""}`}>
       <div class="tray-line">
         {p.onClick ? (
-          <button type="button" class="tray-main" aria-expanded={p.open} onClick={p.onClick}>
+          <button type="button" class="tray-main" aria-expanded={p.open} aria-label={p.about} aria-current={p.tone?.split(" ").includes("here") ? "true" : undefined} onClick={p.onClick}>
             {inner}
           </button>
         ) : (
@@ -1394,7 +1472,7 @@ export function AskText({ text }: { text: string }) {
 }
 
 /**
- * D662 (research/245 §3.5): one row of the dense table (列表 / List). A shared control so the
+ * D662 (private research, 2026-11-27 §3.5): one row of the dense table (列表 / List). A shared control so the
  * list view draws no row of its own: 32 pt, the keys' row outlined, a picked row's own tint, the
  * whole row one click that opens it (⌘-click and Shift-click pick: the caller says through onPick).
  * It holds cells, not a title: the columns and their order belong to the list (the shared table
@@ -1457,7 +1535,7 @@ export function TableRow(p: { at: boolean; selected: boolean; label: string; row
 }
 
 /**
- * D662 (research/245 §3.5): the bar a selection raises at the list's foot. Its count, exactly
+ * D662 (private research, 2026-11-27 §3.5): the bar a selection raises at the list's foot. Its count, exactly
  * the actions that fit the selection, its one ask in place, and 取消选择 / Clear; the whole bar is
  * the shared control, so every client's many-at-once reads the same.
  */
@@ -1489,7 +1567,7 @@ export function SelectionBar(p: { label: string; children: ComponentChildren; on
   );
 }
 
-/** D662 (research/245 §3.5): the keys said once at a list's foot (D457's drawn caps): each pair
+/** D662 (private research, 2026-11-27 §3.5): the keys said once at a list's foot (D457's drawn caps): each pair
  *  a cap and what it does, in the small muted type. The Mac's `keyCaps`. */
 export function KeyCaps(p: { items: { keys: string; words: string }[] }) {
   return (
@@ -1534,6 +1612,72 @@ export function PluginCard(p: { id?: string; name: string; art: ComponentChildre
       </div>
       <div class="plug-foot">{p.foot}</div>
     </article>
+  );
+}
+
+/** One look in Look and sound's tiles: its miniature's paper (`--mw-*` vars of its own tokens in the
+ *  current paper), its name, whether it is in use, and a line only when it can't be worn. */
+export type LookTile = { id: string; name: string; spoken?: string; on: boolean; line?: string; vars: Record<string, string> };
+
+/** D802: Look and sound's looks as one row of tiles, the one way a look is shown in a list
+ *  (the Mac's `lookTiles`): each is the look's own window in miniature (Plugins' card drawing
+ *  without its words, which can't be read at this size: the bubbles as their shapes), its name under
+ *  it; the look in use wears the accent ring (Plugins' card ring) with its name in ink 700. A radio
+ *  group: arrows move between tiles, Enter or Space wears one; reduced motion keeps the colours
+ *  without the lift. A look that can't be worn is grey by colour (D374) with its why under the name. */
+export function LookTiles(p: { label: string; looks: LookTile[]; stone: ComponentChildren; onPick: (id: string) => void }) {
+  const at = p.looks.findIndex((l) => l.on);
+  const key = (e: KeyboardEvent, i: number) => {
+    const across = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const down = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (!across && !down) return;
+    e.preventDefault();
+    const tiles = [...((e.currentTarget as HTMLElement).parentElement?.children ?? [])] as HTMLElement[];
+    const n = across ? (i + across + tiles.length) % tiles.length : lookRowStep(tiles.map((t) => t.getBoundingClientRect()), i, down);
+    if (n >= 0) tiles[n]?.focus();
+  };
+  return (
+    <div class="look-tiles" role="radiogroup" aria-label={p.label}>
+      {p.looks.map((l, i) => (
+        <button
+          type="button"
+          key={l.id}
+          class={`look-tile${l.on ? " on" : ""}${l.line ? " faded" : ""}`}
+          role="radio"
+          aria-checked={l.on}
+          aria-label={l.spoken ?? l.name}
+          tabIndex={i === (at < 0 ? 0 : at) ? 0 : -1}
+          onKeyDown={(e) => key(e as unknown as KeyboardEvent, i)}
+          onClick={() => !l.on && (haptic("light"), p.onPick(l.id))}
+        >
+          <span class="lt-frame" aria-hidden="true">
+            <span class="lt-mini" style={l.vars}>
+              <i class="lt-you" />
+              <span class="lt-them">
+                {p.stone}
+                <span class="lt-talk">
+                  <i class="lt-reply" />
+                  <span class="lt-noted">
+                    <svg width="11" height="11" viewBox="0 0 20 20">
+                      <path d="M5 10.5l3.5 3.5L15 6.5" />
+                    </svg>
+                    <i />
+                  </span>
+                </span>
+              </span>
+            </span>
+          </span>
+          <span class="lt-name" aria-hidden="true">
+            {l.name}
+          </span>
+          {l.line && (
+            <small class="lt-line" aria-hidden="true">
+              {l.line}
+            </small>
+          )}
+        </button>
+      ))}
+    </div>
   );
 }
 

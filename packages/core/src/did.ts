@@ -4,9 +4,10 @@
 // that allowed it, where it happened, its task, and an Undo only where one truly exists.
 //
 // It never carries a secret (Autofill uses carry none), a read's content (reads are counts), or a
-// message's whole text (DID_LINE characters of its start).
+// message's whole text (DID_LINE characters of its start), except a send in the person's own words
+// (D832, research/271 §4.1): its whole text, so they can see what went in their name.
 import type { Bodies, CalChange, EventKind, DidGo, DidItem, DidKind, DidQuery, DidSub, DidWhere, DidWho, DetailKey, FolderSummary, LogEvent, SavedUse } from "@ducter/protocol";
-import { DETAIL_KEYS, DID_KINDS, DID_LINE, OWN_PHONE } from "@ducter/protocol";
+import { DETAIL_KEYS, DID_KINDS, DID_LINE, OWN_PHONE, wordsRecipient } from "@ducter/protocol";
 import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
 
 const isDetailKey = (k: string): k is DetailKey => (DETAIL_KEYS as string[]).includes(k);
@@ -36,7 +37,7 @@ export interface Did {
 }
 
 const WEEK = 7 * 24 * 3600_000;
-const KINDS: EventKind[] = ["decision", "decision_resolved", "connection_call", "bridge_msg", "phone_call", "job_status", "report", "source_write", "tool_install"];
+const KINDS: EventKind[] = ["decision", "decision_resolved", "connection_call", "bridge_msg", "phone_call", "job_status", "report", "source_write", "tool_install", "standing_act"];
 
 const clip = (s: string | undefined, n = DID_LINE): string | undefined => {
   const t = (s ?? "").replace(/\s+/g, " ").trim();
@@ -140,7 +141,19 @@ export function createDid(d: DidDeps): Did {
       const events = d.log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: KINDS as never });
       const decisions = new Map<string, LogEvent<"decision">>();
       const answers = new Map<string, LogEvent<"decision_resolved">>();
+      // D774 (#353): writes done without asking that their Undo took back.
+      const undone = new Set<string>();
+      const after = new Map<number, { state: "withdrawn" | "paid"; at: string }>();
       for (const e of events) {
+        if (e.kind === "connection_call") {
+          const b = e.body as Bodies["connection_call"];
+          if (b.undoOf && b.state === "done") undone.add(b.undoOf);
+        }
+        // D850 addendum: what was written later about an Auto's decided act (withdrawn by the owner, or paid), by its seq.
+        if (e.kind === "standing_act") {
+          const b = e.body as Bodies["standing_act"];
+          if (b.of && (b.state === "withdrawn" || b.state === "paid") && !after.has(b.of)) after.set(b.of, { state: b.state, at: e.ts });
+        }
         if (e.kind === "decision") decisions.set((e.body as Bodies["decision"]).decisionId, e as LogEvent<"decision">);
         else if (e.kind === "decision_resolved") {
           const b = e.body as Bodies["decision_resolved"];
@@ -168,7 +181,20 @@ export function createDid(d: DidDeps): Did {
         switch (e.kind) {
           case "connection_call": {
             const b = e.body as Bodies["connection_call"];
-            if (b.state !== "done" || !inRange(e.ts)) break;
+            // D832 (research/271 §4.1): a send in the person's own words: its go is their quote,
+            // its whole text is kept; one taken back inside its window shows as 撤回了 / Undone.
+            const undoneWords = !!b.words && b.state === "denied" && b.error === "undone";
+            if ((b.state !== "done" && !undoneWords) || !inRange(e.ts)) break;
+            if (b.words) {
+              const k = writeKind(b.action, b.connection);
+              const to = b.words.recipients.map(wordsRecipient).join(", ") || addressee(b.input);
+              const line = clip(b.what ?? b.words.text);
+              // D834: a send that still says the old thing can be corrected; on a service that
+              // declares an edit action for its own messages, edited instead.
+              const correct = !undoneWords && k.kind === "sent" && (k.sub === "mail" || k.sub === "message") ? { correct: { kind: (b.edit ? "edit" : "send") as "send" | "edit" } } : {};
+              items.push({ id: `e${e.seq}`, ...k, at: e.ts, via: b.connection, who: who(b.taskId), where: { kind: "home", name: b.connection }, go: { by: "words", at: e.ts, words: b.words.quote }, ...(to ? { to: clip(to, 80) } : {}), ...(line ? { line } : {}), text: b.words.text, ...correct, ...(undoneWords ? { undone: true as const } : { noUndo: true as const }), ...(b.taskId ? { taskId: b.taskId } : {}) });
+              break;
+            }
             if (b.op === "read") {
               const key = `${localDay(e.ts)}:${b.connectionId}:${b.taskId ?? ""}`;
               const r = reads.get(key);
@@ -179,18 +205,24 @@ export function createDid(d: DidDeps): Did {
                 reads.set(key, { id: `r${key}`, kind: "read", sub: "account", at: e.ts, via: b.connection, count: 1, who: who(b.taskId), where: { kind: "home", name: b.connection }, ...(b.taskId ? { taskId: b.taskId } : {}) });
               break;
             }
+            // D774 (#353): an Undo is shown on the write it took back (撤回了 / Undone), not as its own row.
+            if (b.undoOf) break;
             const card = b.decisionId ? decisions.get(b.decisionId)?.body : undefined;
             const cal: CalChange | undefined = card?.cal;
-            const go = goOf(b.decisionId);
-            const base = { id: `e${e.seq}`, at: e.ts, via: b.connection, who: who(b.taskId), where: { kind: "home" as const, name: b.connection }, ...(go ? { go } : {}), ...(b.taskId ? { taskId: b.taskId } : {}), ...(b.link ? { link: b.link } : {}) };
+            // D774 (#353): done without asking under a kept go: its words (or the tapped label), and Undo only where an inverse exists.
+            const go: DidGo | undefined = b.standing ? { by: "said", at: e.ts, ...(b.said ? { words: b.said } : {}), ...(b.tapped ? { tapped: true as const } : {}) } : goOf(b.decisionId);
+            const undo = b.standing ? (undone.has(b.callId) ? { undone: true as const } : b.inverse ? { undoWrite: { callId: b.callId } } : { noUndo: true as const }) : {};
+            const base = { id: `e${e.seq}`, at: e.ts, via: b.connection, who: who(b.taskId), where: { kind: "home" as const, name: b.connection }, ...(go ? { go } : {}), ...(b.taskId ? { taskId: b.taskId } : {}), ...(b.link ? { link: b.link } : {}), ...undo };
             if (cal) {
               items.push({ ...base, kind: cal.kind === "cancel" ? "deleted" : "changed", sub: "calendar", cal: cal.kind, ...(cal.title ? { line: clip(cal.title) } : {}), ...(cal.calendar ? { to: cal.calendar } : {}) });
               break;
             }
             const k = writeKind(b.action, b.connection);
             const to = k.kind === "sent" ? addressee(b.input) : undefined;
-            const line = clip(b.summary);
-            items.push({ ...base, ...k, ...(to ? { to } : {}), ...(line ? { line } : {}) });
+            const line = clip(b.what ?? b.summary);
+            // D834: a send (mail or message) offers a correction; edit it where the service declares an edit action.
+            const correct = k.kind === "sent" && (k.sub === "mail" || k.sub === "message") ? { correct: { kind: (b.edit ? "edit" : "send") as "send" | "edit" } } : {};
+            items.push({ ...base, ...k, ...(to ? { to } : {}), ...(line ? { line } : {}), ...correct });
             break;
           }
           case "decision": {
@@ -259,6 +291,22 @@ export function createDid(d: DidDeps): Did {
           case "report": {
             const b = e.body as Bodies["report"];
             if (b.folder) folders.set(b.taskId, e as LogEvent<"report">);
+            break;
+          }
+          // D850: an act one of the person's Autos did for a teammate: under a clause of a document
+          // its owner confirmed (allowed before), or the person's own tap on its card.
+          case "standing_act": {
+            const b = e.body as Bodies["standing_act"];
+            // A record about an act (withdrawn, paid) is that act's card's state, never a card of its own.
+            if (b.of || !inRange(e.ts)) break;
+            const later = after.get(e.seq);
+            // Decided and not yet withdrawn or paid: 撤回同意 is offered; once paid, undoing it is the bank's.
+            const state = later?.state === "withdrawn" ? { withdrawn: later.at } : later?.state === "paid" ? { paid: true as const } : b.state === "decided" && b.act ? { withdraw: { seq: e.seq } } : {};
+            // The act is the title; the rule, the amount and what stays with a person are their own elements.
+            // Marking a claim agreed is a record: withdrawn in its own system until the step that can't be
+            // undone (paying), which is never Ducter's; so not "can't be undone here".
+            const line = clip(b.head ?? b.did);
+            items.push({ id: `e${e.seq}`, kind: "changed", sub: "auto", at: e.ts, to: b.person, via: b.title, ...(line ? { line } : {}), ...(b.amount ? { amount: b.amount } : {}), ...(b.rule ? { rule: b.rule } : {}), ...(b.rest ? { rest: b.rest } : {}), ...state, who: { by: "auto", auto: b.title }, ...(b.by === "tap" ? { go: { by: "you", at: e.ts } } : {}), ...(b.rest || b.state === "done" ? {} : { noUndo: true }) });
             break;
           }
           // D345: a tool put on the home because the person tapped for it (gh for GitHub's sign-in).
@@ -360,7 +408,8 @@ export function createDid(d: DidDeps): Did {
       items.push(...reads.values());
 
       const counts: Partial<Record<DidKind, number>> = {};
-      for (const it of items) counts[it.kind] = (counts[it.kind] ?? 0) + 1;
+      // D832 (research/271 §4.1): a send in their words taken back in its window never went: not counted.
+      for (const it of items) if (!(it.undone && it.text !== undefined)) counts[it.kind] = (counts[it.kind] ?? 0) + 1;
 
       const kinds = (q.kinds ?? []).filter((k) => (DID_KINDS as readonly string[]).includes(k));
       const words = (q.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);

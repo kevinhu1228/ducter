@@ -3,11 +3,39 @@ package co.nowledge.ducter.android
 import android.webkit.WebViewClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // D743 (native feel): no zoom but the person's own text size; never the WebView's error page.
 class NativeFeelTest {
+    @Test fun identicalInsetsAreOneFrame() {
+        val open = InsetKey(top = 96, right = 0, bottom = 72, left = 0, ime = 846, density = 3f)
+        assertEquals(open, InsetKey(top = 96, right = 0, bottom = 72, left = 0, ime = 846, density = 3f))
+        assertTrue(open != open.copy(ime = 840))
+        assertTrue(open != open.copy(bottom = 0))
+        assertTrue(open != open.copy(density = 2f))
+    }
+
+    @Test fun insetWorkCoalescesAndReadsTheLatestFrame() {
+        val frames = mutableListOf<Runnable>()
+        var latest = 0
+        val applied = mutableListOf<Int>()
+        val work = LatestFrame(post = { frames.add(it) }, apply = { applied.add(latest) })
+        latest = 300
+        work.request()
+        latest = 600
+        work.request()
+        latest = 840
+        work.request()
+        assertEquals(1, frames.size)
+        assertTrue(applied.isEmpty())
+        frames.removeAt(0).run()
+        assertEquals(listOf(840), applied)
+        work.request()
+        assertEquals(1, frames.size)
+    }
+
     @Test fun textZoomIsThePhonesFontScale() {
         assertEquals(100, NativeFeel.textZoom(1.0f))
         assertEquals(85, NativeFeel.textZoom(0.85f))
@@ -36,6 +64,22 @@ class NativeFeelTest {
         assertTrue(NativeFeel.badGateway(503))
         assertFalse(NativeFeel.badGateway(200))
         assertFalse(NativeFeel.badGateway(404))
+    }
+
+    @Test fun theBarIconsFollowThePaper() {
+        // D758: a light paper gets dark icons, a dark paper light ones (the status and navigation bars).
+        assertTrue(NativeFeel.lightPaper(0xFFF4F1EA.toInt()))
+        assertTrue(NativeFeel.lightPaper(0xFFFFFFFF.toInt()))
+        assertFalse(NativeFeel.lightPaper(0xFF0E1420.toInt()))
+        assertFalse(NativeFeel.lightPaper(0xFF000000.toInt()))
+    }
+
+    @Test fun thePaperSettingIsOnlyLightOrDark() {
+        // D758: a forced paper, or null for the phone's own (an older page sends nothing).
+        assertEquals("dark", NativeFeel.paperMode("dark"))
+        assertEquals("light", NativeFeel.paperMode("light"))
+        assertNull(NativeFeel.paperMode("system"))
+        assertNull(NativeFeel.paperMode(null))
     }
 
     @Test fun onlyDuctersOwnPageIsShown() {

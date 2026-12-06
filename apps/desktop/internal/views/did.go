@@ -208,13 +208,11 @@ func (a *App) didField(c *ui.Context) ui.Element {
 	t := a.T
 	ds := &a.did
 	var in ui.Element
-	ui.Row(c.Key("did-field")).Height(52).Gap(t.S3).Padding(0, t.S4).AlignItems(ui.Center).Radius(t.RadiusMD).
+	ui.Row(c.Key("did-field")).Height(52).Gap(t.S3).Padding(0, t.S4, 0, t.S4+lookInset).AlignItems(ui.Center).Radius(t.RadiusMD).
 		Background(t.SurfaceSunken).InsetShadow(0, 1.5, 3, 0, t.Line).Children(func() {
-		ui.Box(c).Size(20, 20).Shrink(0).AccessHidden(true).Draw(func(p *ui.Painter, r ui.Rect) {
-			drawPastGlyph("look", t.InkMuted)(p, r)
-		})
-		in = ui.TextInput(c.Key("did-in"), &ds.q).Placeholder(a.L.T("did.find")).Label(a.L.T("did.find")).
-			FontSize(t.LG-1).Grow(1).MinWidth(0).Background(ui.Color{}).Border(0, ui.Color{})
+		// The look glyph's ink t.S3 from the words' and on their middle line (leadMark, glyphInput).
+		leadMark(c, 20, lookInset, drawPastGlyph("look", t.InkMuted))
+		in = glyphInput(c.Key("did-in"), &ds.q, a.L.T("did.find"), t.LG-1)
 		if ds.focusField {
 			in.Focus()
 			ds.focusField = false
@@ -392,6 +390,10 @@ func (a *App) didDaySection(c *ui.Context, g didDayGroup, now time.Time) {
 	t := a.T
 	counts := map[string]int{}
 	for _, it := range g.items {
+		// D832 (research/271 §4.1): a send in their words taken back in its window never went.
+		if it.Undone && it.Text != "" {
+			continue
+		}
 		counts[it.Kind]++
 	}
 	outward := counts["sent"] + counts["paid"] + counts["called"]
@@ -469,6 +471,13 @@ func didTint(kind string) string { return didTints[kind] }
 func (a *App) didLine(it *protocol.DidItem) string {
 	l := a.L
 	k, s := it.Kind, it.Sub
+	// D832 (research/271 §4.1): a send in their words taken back in its window never went.
+	if it.Undone && it.Text != "" {
+		if s == "mail" {
+			return l.T("did.never.mail", it.To)
+		}
+		return l.T("did.never.message", it.To)
+	}
 	switch {
 	case k == "changed" && s == "calendar":
 		return l.T("did.l.changed.calendar." + firstNonEmpty(it.Cal, "create"))
@@ -482,6 +491,8 @@ func (a *App) didLine(it *protocol.DidItem) string {
 		return l.N("did.l.changed.files", n, n)
 	case k == "sent" && s == "message" && it.To == "":
 		return l.T("did.l.sent.message.none")
+	case k == "changed" && s == "auto" && it.Line != "":
+		return it.Line // D850: the act itself is the title
 	}
 	// The ones that name what they reached, or what they went through.
 	arg := it.To
@@ -516,8 +527,15 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 		if it.Who.Routine != "" {
 			out = append(out, l.T("did.who.routine", it.Who.Routine))
 		}
+	case "auto":
+		if it.Who.Auto != "" {
+			out = append(out, l.T("did.who.auto", it.Who.Auto))
+		}
 	case "you":
 		out = append(out, l.T("did.who.you"))
+	}
+	if it.Rule != nil { // D850: the rule it rests on, its own line
+		out = append(out, l.T("did.rule", it.Rule.Title, it.Rule.Version))
 	}
 	if g := it.Go; g != nil {
 		switch g.By {
@@ -532,7 +550,17 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 		case "before":
 			out = append(out, l.T("did.go.before"))
 		case "said":
-			out = append(out, l.T("did.go.said", g.Words))
+			if g.Tapped { // D774 (#353): a go kept by a tap, said as a tap
+				out = append(out, l.T("did.go.tapped", g.Words))
+			} else {
+				out = append(out, l.T("did.go.said", g.Words))
+			}
+		case "words": // D832 (research/271 §4.1): their own words this turn were the Go
+			if it.Undone { // taken back in its window: not sent, only their words
+				out = append(out, l.T("did.go.words.never", g.Words))
+			} else {
+				out = append(out, l.T("did.go.words", g.Words))
+			}
 		case "paid": // D436: the person paid it themselves at the checkout
 			at := store.ParseTime(g.At)
 			if at.IsZero() {
@@ -554,7 +582,7 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 		case "own_number":
 			out = append(out, l.T("did.where.own_number"))
 		case "home":
-			if v := firstNonEmpty(w.Name, it.Via); v != "" {
+			if v := firstNonEmpty(w.Name, it.Via); v != "" && it.Sub != "auto" {
 				out = append(out, l.T("did.where.home", v))
 			}
 		case "browser":
@@ -564,8 +592,28 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 			}
 		}
 	}
+	// D850 addendum: withdrawn says when; paid says undoing it is the bank's; otherwise
+	// what stays with a person, and, while 撤回同意 is offered, until when it is.
+	switch {
+	case it.Withdrawn != "":
+		out = append(out, l.T("did.withdrawn", a.didWhen(it.Withdrawn, it.At)))
+	case it.Paid:
+		out = append(out, l.T("did.paid.bank"))
+	case it.Rest != "":
+		out = append(out, l.T("did.rest."+it.Rest))
+	}
+	if it.Withdraw != nil && it.Withdrawn == "" && !it.Paid {
+		out = append(out, l.T("did.reverse.pay"))
+	}
 	if it.Kind == "read" && it.Count > 0 {
 		out = append(out, l.N("did.times", it.Count, it.Count))
+	}
+	// D774 (#353): done without asking: undone, or said plainly that
+	// nothing takes it back here.
+	if it.Undone {
+		out = append(out, l.T("did.undone"))
+	} else if it.NoUndo {
+		out = append(out, l.T("did.noUndo"))
 	}
 	return out
 }
@@ -578,28 +626,44 @@ func (a *App) didCard(c *ui.Context, it *protocol.DidItem) {
 		Background(t.Surface).Role(ui.RoleGroup).Label(line)
 	card.Shadow(0, 2, 6, -2, t.Ink.Alpha(0.04)).Shadow(0, 2, 0, 0, t.Line)
 	card.Children(func() {
-		a.pastPebbleDraw(c, "art", didTint(it.Kind), pastPebble, drawDidGlyph(it.Kind, it.Sub))
+		tint := didTint(it.Kind)
+		// D832: never went out; D850: withdrawn. The pebble fades to the sunken ground (D374).
+		faded := (it.Undone && it.Text != "") || it.Withdrawn != ""
+		if faded {
+			tint = ""
+		}
+		a.pastPebbleDraw(c, "art", tint, pastPebble, drawDidGlyph(it.Kind, it.Sub))
 		ui.Column(c.Key("main")).Grow(1).Shrink(1).MinWidth(0).Gap(t.S1 + 1).Children(func() {
-			// The line, the amount beside it, the time at the end.
+			// The line, then the amount in its one place, the trailing slot before the time
+			// (D850 addendum: the same on every card at every width).
 			ui.Row(c.Key("l1")).Gap(t.S2).AlignItems(ui.Center).MinWidth(0).MinHeight(22).Children(func() {
-				uiText(c, keepWords(autospace(line))).FontSize(t.MD).FontWeight(600).TextColor(t.Ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(line)
-				if it.Amount != "" {
-					uiText(c.Key("amount"), it.Amount).FontSize(t.SM).FontWeight(700).TextColor(t.Ink).FontFeatures("tnum").
-						Padding(1, t.S2).Radius(t.RadiusXS).Background(t.SurfaceSunken).SingleLine().Shrink(0)
+				ink := t.Ink
+				if faded { // faded by colour (D374)
+					ink = t.InkMuted
 				}
+				uiText(c, keepWords(autospace(line))).FontSize(t.MD).FontWeight(600).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(line)
 				if it.Unsure != "" {
 					uiText(c.Key("unsure"), a.L.T("did.unsure."+it.Unsure)).FontSize(t.XS).FontWeight(700).TextColor(t.NeedsYou.Ink).
 						Padding(1, t.S2).Radius(t.RadiusXS).Background(t.NeedsYou.Surface).SingleLine().Shrink(0)
 				}
 				ui.Spacer(c)
+				if it.Amount != "" {
+					uiText(c.Key("amount"), it.Amount).FontSize(t.SM).FontWeight(700).TextColor(ink).FontFeatures("tnum").
+						Padding(1, t.S2).Radius(t.RadiusXS).Background(t.SurfaceSunken).SingleLine().Shrink(0)
+				}
 				uiText(c.Key("at"), i18n.Clock(store.ParseTime(it.At))).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0)
 			})
 			if s := strings.TrimSpace(a.didOwn(it)); s != "" {
 				uiText(c.Key("own"), keepWords(autospace(s))).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(leadingFor(s, 1.45)).MaxLines(2).MinWidth(0)
 			}
+			// D832 (research/271 §4.1): a send in their own words: the whole text that went, a quiet block.
+			if s := strings.TrimSpace(it.Text); s != "" {
+				uiText(c.Key("text"), autospace(s)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(leadingFor(s, 1.5)).MinWidth(0).
+					Padding(t.S2, t.S3).Radius(t.RadiusSM).Background(t.SurfaceSunken).Margin(t.S1, 0, 0, 0)
+			}
 			// The facts, then the card's ways on at the row's end.
 			facts := a.didFacts(it)
-			if a.didUndoable(it) {
+			if a.didUndoable(it) && it.Undo != nil {
 				until := i18n.Day(a.L.Lang, store.ParseTime(it.Undo.Until), a.Now())
 				facts = append(facts, a.L.T("did.undo.until", until))
 			}
@@ -621,7 +685,8 @@ func (a *App) didActs(c *ui.Context, it *protocol.DidItem) {
 	t := a.T
 	task := firstNonEmpty(it.TaskID, it.Who.TaskID)
 	undo := a.didUndoable(it)
-	if task == "" && it.Link == "" && !undo {
+	withdraw := it.Withdraw != nil && it.Withdrawn == "" && !it.Paid
+	if task == "" && it.Link == "" && !undo && it.Correct == nil && !withdraw {
 		return
 	}
 	about := a.didLine(it)
@@ -638,6 +703,28 @@ func (a *App) didActs(c *ui.Context, it *protocol.DidItem) {
 				a.didUndo(it)
 			}
 		}
+		// D850 addendum: 撤回同意, the owner's own act (no second card); its spinner holds
+		// until the list comes back saying 已撤回.
+		if withdraw {
+			if _, busy := a.did.undoing[it.ID]; busy {
+				ui.Box(c.Key("withdraw-wait")).Size(t.ControlSM, t.ControlSM).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+					ui.Spinner(c).Size(14, 14)
+				})
+			} else if a.buttonFor(c, a.L.T("did.withdraw"), about, btnText, t.ControlSM, t.Surface) {
+				a.didWithdraw(it)
+			}
+		}
+		// D834 (research/271 §4.3): a send that says the old thing: the tap is the person
+		// speaking, and the partner drafts the correction and puts it on a card.
+		if it.Correct != nil {
+			label := a.L.T("did.correct")
+			if it.Correct.Kind == "edit" {
+				label = a.L.T("did.edit")
+			}
+			if a.buttonFor(c, label, about, btnText, t.ControlSM, t.Surface) {
+				a.didCorrect(it)
+			}
+		}
 		if task != "" && a.buttonFor(c, a.L.T("did.open"), about, btnText, t.ControlSM, t.Surface) {
 			a.OpenTask(task)
 			a.back = &returnTo{task: task, route: RouteDid}
@@ -648,19 +735,71 @@ func (a *App) didActs(c *ui.Context, it *protocol.DidItem) {
 	})
 }
 
-// didUndoable: an Undo truly exists (a folder task's copy, still kept).
+// didUndoable: an Undo truly exists (a folder task's copy, still kept, or
+// D774 (#353) a connection write's inverse the service or the person named).
 func (a *App) didUndoable(it *protocol.DidItem) bool {
+	if it.UndoWrite != nil && it.UndoWrite.CallID != "" {
+		return true
+	}
 	return it.Undo != nil && it.Undo.TaskID != "" && store.ParseTime(it.Undo.Until).After(a.Now())
 }
 
+// didCorrect (D834, research/271 §4.3): a send that is no longer true. It asks the partner,
+// in the person's own voice, to draft the correction from the newer fact and show it before
+// anything goes; the tap itself sends nothing.
+func (a *App) didCorrect(it *protocol.DidItem) {
+	if it.Correct == nil {
+		return
+	}
+	to := ""
+	if it.To != "" {
+		to = a.L.T("did.correct.to", it.To)
+	}
+	line := firstNonEmpty(it.Line, it.Text)
+	key := "did.correct.ask"
+	if it.Correct.Kind == "edit" {
+		key = "did.edit.ask"
+	}
+	a.Route = RouteConversation
+	a.SendMessage(a.L.T(key, to, line))
+}
+
+// didWithdraw is 撤回同意 / Withdraw agreement (D850 addendum): standing_withdraw
+// for the act's record; the list is asked again a moment later (didUndoTick).
+func (a *App) didWithdraw(it *protocol.DidItem) {
+	ds := &a.did
+	if ds.undoing == nil {
+		ds.undoing = map[string]time.Time{}
+	}
+	if _, busy := ds.undoing[it.ID]; busy || it.Withdraw == nil {
+		return
+	}
+	ds.undoing[it.ID] = time.Time{}
+	a.send(protocol.StandingWithdraw{T: "standing_withdraw", Seq: it.Withdraw.Seq})
+}
+
+// didWhen is when an act was withdrawn: the time on the card's own day, else the day.
+func (a *App) didWhen(iso, of string) string {
+	at, card := store.ParseTime(iso), store.ParseTime(of)
+	if at.Local().Format("2006-01-02") == card.Local().Format("2006-01-02") {
+		return i18n.Clock(at)
+	}
+	return i18n.Day(a.L.Lang, at, a.Now())
+}
+
 // didUndo is 改回去 / Undo: the existing task_action undo for the folder
-// task (D142); the list is asked again a moment later.
+// task (D142), or a connection write's inverse (write_undo); the list is
+// asked again a moment later.
 func (a *App) didUndo(it *protocol.DidItem) {
 	ds := &a.did
 	if ds.undoing == nil {
 		ds.undoing = map[string]time.Time{}
 	}
 	ds.undoing[it.ID] = time.Time{} // the view's clock starts the wait (didUndoTick)
+	if it.UndoWrite != nil {
+		a.send(protocol.WriteUndo{T: "write_undo", CallID: it.UndoWrite.CallID})
+		return
+	}
 	if task := a.S.Task(it.Undo.TaskID); task != nil {
 		task.Acting = "undo"
 	}
@@ -679,6 +818,9 @@ func (a *App) didLink(c *ui.Context, key string) {
 // didOwn is a row's own words; a filled detail is named in the person's
 // language (电话, not the store's "Phone") (D443).
 func (a *App) didOwn(it *protocol.DidItem) string {
+	if it.Sub == "auto" {
+		return "" // its line is the title already
+	}
 	if it.Detail != "" {
 		k := "did.detail." + it.Detail
 		if s := a.L.T(k); s != k {

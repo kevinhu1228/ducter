@@ -216,6 +216,11 @@ func (a *App) taskList(id string) *ui.ListState {
 // taskBody is the task's page under its header: its rows in one list,
 // the locator and Jump to latest over it, its foot and its composer.
 func (a *App) taskBody(c *ui.Context, task *store.Task) {
+	// D813: a subagent's own conversation opened from the tray stands in its place.
+	if j, ok := a.agentJobFor(task); ok {
+		a.agentBody(c, task, j)
+		return
+	}
 	t := a.T
 	m := a.memoOf(task)
 	ls := a.taskList(task.ID)
@@ -282,7 +287,11 @@ func (a *App) taskBody(c *ui.Context, task *store.Task) {
 					top = t.S4
 				}
 			}
-			ui.Row(c).Justify(ui.Center).Padding(top, t.S5, bottom, t.S5).Children(func() {
+			padX := t.S5
+			if a.columnsOn {
+				padX = t.S4
+			}
+			ui.Row(c).Justify(ui.Center).Padding(top, padX, bottom, padX).Children(func() {
 				// D268: one centered reading measure for the whole task.
 				ui.Column(c).Grow(1).MaxWidth(readMeasure).MinWidth(0).Children(func() {
 					switch {
@@ -1323,6 +1332,11 @@ func (a *App) taskHeadCompact(c *ui.Context, task *store.Task, m *taskMemo) {
 		// D542: the line under the title on the page's own left edge, as the web's.
 		ui.Column(c.Key("headmeta")).Gap(t.S2).MinWidth(0).Children(func() {
 			a.taskStanding(c, task)
+			// issue #343: an ACP plugin agent says in plain words what it can't do, under whose
+			// line it is (the web's TaskMeta has the same line).
+			if note := a.acpNote(task); note != "" {
+				a.note(c, note)
+			}
 			// D602: 结束任务 asks in place, one line under the meta line.
 			a.endAsk(c, task)
 			// D549: the title, its meta line, then why it couldn't start and the fix.
@@ -1344,4 +1358,17 @@ func (a *App) taskHeadCompact(c *ui.Context, task *store.Task, m *taskMemo) {
 			uiText(c, a.L.T("task.loading")).FontSize(t.SM).TextColor(t.InkMuted)
 		}
 	})
+}
+
+// acpNote is what an ACP plugin agent can't do, in plain words (issue #343): each degraded key
+// is its own sentence, never joined by a "·". "" for every built-in harness.
+func (a *App) acpNote(task *store.Task) string {
+	if task.Card == nil || task.Card.Acp == nil || len(task.Card.Acp.Degraded) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(task.Card.Acp.Degraded))
+	for _, k := range task.Card.Acp.Degraded {
+		parts = append(parts, a.L.T("acp.cant."+k))
+	}
+	return strings.Join(parts, " ")
 }

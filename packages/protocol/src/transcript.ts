@@ -77,7 +77,8 @@ export interface Turn {
 export type Block =
   // media (D206): the pictures that came with it (a brief, your words, the partner's) or that a report showed.
   // full (D320): the whole text's length when it was cut at TEXT_MAX (brief, voice, you, partner, report).
-  | { k: "brief"; seq: number; text: string; full?: number; by: "you" | "partner"; media?: MediaRef[] }
+  // by "agent" (D813): in a subagent's own conversation, what the task's own agent asked it.
+  | { k: "brief"; seq: number; text: string; full?: number; by: "you" | "partner" | "agent"; media?: MediaRef[] }
   /** The agent's own words, said once; `saved` when its checkpoint said the same words. */
   | { k: "voice"; seq: number; text: string; full?: number; saved?: boolean }
   /**
@@ -154,7 +155,7 @@ export function relayNewsOf(b: Bodies["owned_news"]): RelayNews | undefined {
 export type ToldSay = "adopted" | "lent" | "returned" | "stopped" | "declined" | "reopened" | "taken_back" | "given_back" | "loan_lost" | "looked" | "other";
 
 /** What a note says (D207). Every other system line (session started, memory recalled, a retry, an archive) says nothing. */
-export type NoteSay = "earlier" | "limit" | "compacted" | "compact_failed" | "interrupted" | "retry" | "stalled" | "offline" | "reconnecting" | "back" | "waiting_device" | "fresh" | "moved" | "switched" | "retuned" | "effort_dropped" | "model_refused" | "guard" | "to_own_browser" | "error" | "error_delivery" | "error_start" | "error_resume" | "mend_reopen" | "mend_clone_here" | "mend_start_at" | "mend_clear_lock" | "mend_rethink" | "mend_stall";
+export type NoteSay = "earlier" | "limit" | "compacted" | "compact_failed" | "interrupted" | "retry" | "stalled" | "offline" | "reconnecting" | "back" | "waiting_device" | "fresh" | "fresh_slow" | "fresh_large" | "moved" | "switched" | "retuned" | "account" | "account_other" | "effort_dropped" | "model_refused" | "guard" | "to_own_browser" | "error" | "error_delivery" | "error_start" | "error_resume" | "mend_reopen" | "mend_clone_here" | "mend_start_at" | "mend_clear_lock" | "mend_rethink" | "mend_stall";
 
 const KICKOFF = /^(<brief>|Start the task ")/;
 
@@ -189,6 +190,10 @@ export function noteOf(text: string, raw: unknown): { say: NoteSay; name?: strin
   if (r.stall) return { say: "stalled" };
   // D528: only a resume the agent refused is said. A round's fresh session (D394's designed path:
   // a long rest or a compaction, seeded from the checkpoints) is silent: it was said every round.
+  // D804: picking up the last session took too long, so a new one carries on: said as that.
+  if (r.fresh === "slow_open") return { say: "fresh_slow" };
+  // D809: a handed-over conversation too large to resume: a new session from its own summary.
+  if (r.fresh === "large") return { say: "fresh_large" };
   if (r.fresh && r.fresh !== "round") return { say: "fresh" };
   if (r.effortDropped) return { say: "effort_dropped", ...(str(r.effortDropped) ? { name: str(r.effortDropped) } : {}) };
   // D698 (#289): OAR refused a session that asked for one model and would have run another
@@ -201,6 +206,9 @@ export function noteOf(text: string, raw: unknown): { say: NoteSay; name?: strin
   // D282: the same agent with another model or effort: its model (the clients word it) and effort.
   const rt = o("retuned");
   if (rt) return { say: "retuned", ...(str(rt.model) ? { name: str(rt.model) } : {}), ...(str(rt.effort) ? { effort: str(rt.effort) } : {}) };
+  // D820 (where.md §21): the same agent on another of its accounts here: who, when it is known.
+  const am = o("accountMoved");
+  if (am) return str(am.who) ? { say: "account", name: str(am.who) } : { say: "account_other", ...(str(am.harness) ? { name: harnessName(String(am.harness)) } : {}) };
   const sw = o("switched");
   const mv = o("moved");
   // D157: another computer ("换到 hel 接着做"); D282: another agent ("换成 Codex 接着做"), both with their time.
@@ -211,7 +219,11 @@ export function noteOf(text: string, raw: unknown): { say: NoteSay; name?: strin
   if (r.device !== undefined && r.offline === true) return { say: "offline", ...((n) => (n ? { name: n } : {}))(str(r.name) ?? from(/^(.+?) disconnected/)) };
   if (r.device !== undefined && r.offline === false) return { say: "back", ...((n) => (n ? { name: n } : {}))(str(r.name) ?? from(/^(.+?) is back/)) };
   if (r.waits === "asleep" || r.waits === "unreachable") return { say: "waiting_device", ...((n) => (n ? { name: n } : {}))(str(r.name) ?? from(/^waiting for (.+?):/)) };
-  if (/^delivery failed/i.test(text)) return { say: "error_delivery", bad: true };
+  // #363: the words that didn't get through say why inline (its cant), never only on hover.
+  if (/^delivery failed/i.test(text)) {
+    const c = o("cant");
+    return { say: "error_delivery", bad: true, ...(c && typeof c.why === "string" ? { cant: c as unknown as CantStart } : {}) };
+  }
   // D472: each attempt says why it couldn't start, in the clients' words for its cant (never a bare 没能开始).
   if (/^failed to start/i.test(text)) {
     const c = o("cant");
@@ -517,6 +529,8 @@ export function promptOf(ev: LogEvent, briefed: boolean): Block | undefined {
   const text = (b.text ?? "").trim();
   if (!text && !b.media?.length) return undefined;
   const media = b.media?.length ? { media: b.media } : {};
+  // D813: in a subagent's own conversation, what the task's agent asked it opens each turn.
+  if (b.from === "agent") return { k: "brief", seq: ev.seq, ...words(text), by: "agent" };
   // The runner's kickoff (the brief again in tags) is not what anyone said.
   if (b.from === "runner" || (!b.from && KICKOFF.test(text))) return undefined;
   const fromPartner = b.from === "partner" || ev.origin === "partner";

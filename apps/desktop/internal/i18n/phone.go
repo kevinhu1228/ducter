@@ -7,7 +7,7 @@ package i18n
 
 var zhPhone = Table{
 	"phone.offer.title":       "用 Tuwa 打",
-	"phone.offer.lede":        "让 Ducter 替你打电话：订位、问诊所、催货。用 Tuwa，每分钟约 $0.30 起。",
+	"phone.offer.lede":        "让我替你打电话：订位、问诊所、催货。用 Tuwa，每分钟约 $0.30 起。",
 	"phone.offer.go":          "连接 Tuwa",
 	"phone.offer.going":       "正在连接…",
 	"phone.offer.how":         "在手机上登录一下 Tuwa 就好。每通电话都先问你。",
@@ -48,7 +48,7 @@ var zhPhone = Table{
 	"phone.voice.record":     "去 Tuwa 录",
 	"phone.voice.recorded":   "录好了",
 	"phone.voice.consent":    "你在 Tuwa 那边同意并朗读；声音由 Tuwa 的语音服务商在中国保存。只用你自己的声音，不用别人的。",
-	"phone.voice.use":        "用我的声音打",
+	"phone.voice.use":        "用你的声音",
 	"phone.voice.use.help":   "对方听到的就是你的声音。",
 	"phone.voice.delete":     "删除我的声音",
 	"phone.voice.delete.ask": "让 Tuwa 删掉你的声音？删了要用就得重新录。",
@@ -145,7 +145,7 @@ var zhPhone = Table{
 
 var enPhone = Table{
 	"phone.offer.title":       "Call through Tuwa",
-	"phone.offer.lede":        "Let Ducter make calls for you: bookings, clinics, deliveries. Through Tuwa, from about $0.30 a minute.",
+	"phone.offer.lede":        "Let me make calls for you: bookings, clinics, deliveries. Through Tuwa, from about $0.30 a minute.",
 	"phone.offer.go":          "Connect Tuwa",
 	"phone.offer.going":       "Connecting…",
 	"phone.offer.how":         "One sign-in to Tuwa on your phone. Every call asks you first.",
@@ -177,7 +177,7 @@ var enPhone = Table{
 	"phone.card.rails":       "I ask you before every call, and open by saying I'm an AI calling for you.",
 	"phone.card.cap":         "Daily limit",
 	"phone.card.cap.help":    "Calls stop there, and Tuwa caps it too.",
-	"phone.card.off":         "I turned these off on Tuwa",
+	"phone.card.off":         "I turned these off for you on Tuwa",
 	"phone.card.sampling":    "Tuwa doesn't sample your voice",
 	"phone.card.shared":      "Nothing goes to Tuwa Friends",
 	"phone.card.dnc":         "%d numbers never called",
@@ -186,7 +186,7 @@ var enPhone = Table{
 	"phone.voice.record":     "Record on Tuwa",
 	"phone.voice.recorded":   "Done recording",
 	"phone.voice.consent":    "You agree and read aloud there; Tuwa's voice provider stores it, in China. Only ever your own voice, never anyone else's.",
-	"phone.voice.use":        "Call in my voice",
+	"phone.voice.use":        "Use your voice",
 	"phone.voice.use.help":   "The other side hears your own voice.",
 	"phone.voice.delete":     "Delete my voice",
 	"phone.voice.delete.ask": "Ask Tuwa to delete your voice? To use it again you'd record it again.",

@@ -254,9 +254,10 @@ func (a *App) ZoomBy(dir int) {
 }
 
 // FindAsked is Edit › Find (⌘F): the file viewer's find while it shows a
-// text that can be found in, the hand-over sheet's words, else Find
-// anything (D391). The menu bar takes ⌘F before any view sees it, so this
-// is the one way in.
+// text that can be found in, the hand-over sheet's words, Settings' own
+// find, else the conversation's find (D838), and outside it Find anything
+// (D391). The menu bar takes ⌘F before any view sees it, so this is the one
+// way in.
 func (a *App) FindAsked() {
 	if fv := a.fileView; fv != nil && fv.open {
 		if fileFindable(fv) {
@@ -278,6 +279,11 @@ func (a *App) FindAsked() {
 	}
 	if a.conv.topNow > 0 && !a.oh.sw {
 		return // another sheet is up: nothing there to find in
+	}
+	// D838 (#437): in the conversation, ⌘F is the conversation's own find, not Find anything.
+	if a.Route == RouteConversation {
+		a.OpenConvFind()
+		return
 	}
 	if !a.oh.sw {
 		a.OpenSwitcher()

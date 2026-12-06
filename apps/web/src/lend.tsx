@@ -6,6 +6,7 @@
 // waited for, awake and swelling once as it joins; then its name, its OS and the AI agents
 // signed in on it, and a new name. A failure is one sentence and one next step. The same words
 // and steps as the Mac's (apps/desktop/internal/views/lend.go). The partner says nothing about it.
+import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BackRow, Btn, ListRow } from "./controls.tsx";
@@ -16,6 +17,7 @@ import { arrived, lendHead, lendStep, minutesLeft, type LendKind } from "./lend-
 import { copy } from "./conv-copy.ts";
 import type { DeviceView } from "@ducter/protocol";
 import { AgentRow, SetupAnswer } from "./agent-setup.tsx";
+import { AnywhereInfo } from "./anywhere-info.tsx";
 import { anyInstalling, anyReady, offerable } from "./agent-setup-view.ts";
 import { MemOnDevice } from "./worker-mem.tsx";
 import { lendShowsMem } from "./worker-mem-view.ts";
@@ -56,7 +58,16 @@ export function CopyLine({ text, kind }: { text: string; kind: "line" | "ask" | 
             $
           </span>
         )}
-        <code>{text}</code>
+        {/* Settings pass 3: a line too long for a phone breaks after a path's slash, never inside a
+            name (「install.s / h」 at 390); <wbr> adds no character, so what is copied is the line. */}
+        <code>
+          {text.split(/(?<=\/)(?!\/)/).map((p, i) => (
+            <Fragment key={i}>
+              {i > 0 && <wbr />}
+              {p}
+            </Fragment>
+          ))}
+        </code>
       </span>
       <Btn kind="secondary" size="sm" label={t(copied ? "lend.copied" : "lend.copy")} onClick={doCopy} />
     </div>
@@ -196,16 +207,7 @@ function Pair() {
         </div>
       </div>
     );
-  if (!p.address || !p.link)
-    return (
-      <div class="lend-body">
-        <Hero kind="phone" phase="stopped" />
-        <p class="lend-say">{t("add.pair.noaddress", home)}</p>
-        <div class="lend-acts center">
-          <Btn kind="primary" label={t("lend.noaddress.go")} onClick={() => A.anywhereOn(true)} />
-        </div>
-      </div>
-    );
+  if (!p.address || !p.link) return <PairNoAddress />;
   if (Date.now() >= Date.parse(p.expiresAt))
     return (
       <div class="lend-body">
@@ -228,6 +230,49 @@ function Pair() {
           <code class="pair-addr">{p.address}</code>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * research/264 finding 7: a phone can't reach a home with no address that opens from outside. The
+ * step comes before the concept: what the phone needs and that Ducter sets it up with the person,
+ * on their own domain on Cloudflare (D228); the setup runs right here, its steps ticking in place
+ * (the home's own From outside card), and once the address lands a fresh code carries it, as the
+ * Mac's pairing sign does. A tunnel made before and turned off is turned on again instead. Same
+ * Wi-Fi is not offered: the home listens only to itself (D347), and a phone on plain http would
+ * carry its key in the clear and lose what needs a secure page (the home's signed word, voice).
+ */
+let recodedFor = "";
+function PairNoAddress() {
+  const home = homeName();
+  const dv = A.devices?.find((d) => d.home);
+  const any = A.reach?.anywhere;
+  const address = A.reach?.address;
+  useEffect(() => {
+    // The address landed: a new code that carries it (once per address, as the Mac's recodeFor).
+    if (address && recodedFor !== address) {
+      recodedFor = address;
+      A.addPair();
+    }
+  }, [address]);
+  const awake = dv?.state === "awake";
+  const busy = !!any && (any.state === "setup" || any.state === "starting" || any.state === "failed");
+  return (
+    <div class="lend-body">
+      <Hero kind="phone" phase={busy ? "waiting" : "stopped"} />
+      {!busy && <p class="lend-say lend-why">{t(any?.state === "off" ? "add.pair.noaddress.off" : "add.pair.noaddress", home)}</p>}
+      {busy && dv ? (
+        <div class="lend-anywhere">
+          <AnywhereInfo dv={dv} />
+        </div>
+      ) : (
+        awake && (
+          <div class="lend-acts center">
+            {any?.state === "off" ? <Btn kind="primary" label={t("lend.noaddress.go")} onClick={() => A.anywhereOn(true)} /> : <Btn kind="primary" label={t("anywhere.setup")} onClick={() => A.beginAnywhere()} />}
+          </div>
+        )
+      )}
     </div>
   );
 }

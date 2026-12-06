@@ -4,7 +4,7 @@
 // Pure data; tested without a DOM.
 import { countDoneToday, endedUnmet, prGoesOn, prsCarried } from "@ducter/protocol";
 import type { KeyResult } from "@ducter/protocol";
-import type { ActivityStep, Attention, Bodies, BridgeReceipt, ClientFrame, Delivery, EvidenceRef, FirstScreen, FolderChanges, LogEvent, OnHand, Place, RecalledMemory, RoutineView, ServerFrame, TaskBody, TaskCard, TruthState, UndoConfirm, UntilView, WaiterView } from "@ducter/protocol";
+import type { ActivityStep, Attention, Bodies, BridgeReceipt, ClientFrame, Delivery, EvidenceRef, FirstScreen, FolderChanges, LogEvent, OnHand, Place, RecalledMemory, RoutineView, ServerFrame, TaskBody, TaskCard, TaskTruth, TruthState, UndoConfirm, UntilView, WaiterView } from "@ducter/protocol";
 import { hasBranchChanges } from "@ducter/protocol";
 import { outwardOf, type OutwardAct } from "@ducter/protocol/src/outward.ts";
 import { askOpen } from "@ducter/protocol/src/open-asks.ts";
@@ -47,6 +47,8 @@ export interface Entry {
   asks?: Bodies["asks"];
   /** D653: the living cards of the work that message started, latest per subject. */
   cards?: SubjectCard[];
+  /** D832 (research/271 §4.1): a send the person's own words allowed: its quiet line, Undo inside the window (latest state by callId in wordsSends). */
+  words?: Bodies["connection_call"];
 }
 
 export type DecisionState = Bodies["decision"] & {
@@ -179,7 +181,7 @@ export function laneOf(a: Attention): Lane {
 // D285: the person's own name for it comes first, then the latest retitle.
 export const title = (t: Task) => t.card?.mark?.name || t.open?.title || t.card?.title || "";
 /**
- * D661 (research/245 §3.3): the snapshot's derived state is the one every surface reads. A
+ * D661 (private research, 2026-11-27 §3.3): the snapshot's derived state is the one every surface reads. A
  * live `task_state` event that disagrees with the card is newer than the snapshot, so it wins; else
  * truth decides the lane. `waiting` and `stopped` both read as Waiting here: D467's rows tell a
  * fresh stop from old news by the clock (`stoppedWait`), never by a second lane.
@@ -193,9 +195,12 @@ const TRUTH_LANE: Record<TruthState, Attention> = {
   failed: "failed",
   ended: "dropped",
 };
+/** D661: core's derived state on the card, while it is still the answer: a live `task_state` that
+ *  moved past the card is newer, and then the card's truth is old news. */
+export const truthNow = (t: Task): TaskTruth | undefined => (t.card?.truth && (!t.state || t.state.attention === t.card.attention) ? t.card.truth : undefined);
 export const attention = (t: Task): Attention => {
-  const truth = t.card?.truth?.state;
-  if (truth && (!t.state || t.state.attention === t.card?.attention)) {
+  const truth = truthNow(t)?.state;
+  if (truth) {
     // Issue #293: an ending is off the board, not a stop. Keep the card's own ending word for
     // anything that opens it (dropped or superseded); both lanes are hidden.
     if (truth === "ended") return t.card?.attention === "superseded" ? "superseded" : "dropped";
@@ -241,7 +246,7 @@ export const harnessOf = (t: Task) => whoOf(t)?.harness || t.open?.harness || t.
 export const modelOf = (t: Task) => { const w = whoOf(t); return w ? w.model ?? "" : t.open?.model || t.card?.model || ""; };
 /** D202: the effort it runs at, when the user picked one ("" = the model's own default). */
 export const effortOf = (t: Task) => { const w = whoOf(t); return w ? w.effort ?? "" : t.open?.effort || t.card?.effort || ""; };
-// D654 (research/245 §3.2): the card carries the project's identity and name from core. The
+// D654 (private research, 2026-11-27 §3.2): the card carries the project's identity and name from core. The
 // web never derives either from a folder name again; `project` stays only for an older home.
 export const projectOf = (t: Task) => t.open?.projectKey ?? t.card?.projectKey ?? t.open?.project ?? t.card?.project ?? "";
 export const projectNameOf = (t: Task) => t.open?.projectName ?? t.card?.projectName ?? projectOf(t);
@@ -321,9 +326,11 @@ export class Store {
   cardsWaiting = new Map<number, SubjectCard[]>();
   jobs = new Map<string, Job>();
   decisions = new Map<string, DecisionState>();
+  /** #388: a write card whose write failed on Go → the card that asks again, corrected (it says so). */
+  retriedBy = new Map<string, string>();
   tasks = new Map<string, Task>();
   onHand?: OnHand;
-  /** D662 (research/245 §3.5): the person's saved views, from the home. */
+  /** D662 (private research, 2026-11-27 §3.5): the person's saved views, from the home. */
   views: import("@ducter/protocol").BoardView[] = [];
   /** D454: tasks and groups removed from Tasks on this screen, before the home's next On hand says so. */
   awayNow = new Set<string>();
@@ -335,6 +342,8 @@ export class Store {
   errors: string[] = [];
   /** 记下了 / Noted lines in the channel, shown inside the Details of the reply they belong to (D104). */
   noted: { seq: number; title: string; memoryId?: string; replyTo?: number; replaced?: string; waiting?: true }[] = [];
+  /** D815: 说一声就改: the setting lines under the partner's replies (setting_said), oldest first. */
+  setLines: (Bodies["setting_said"] & { seq: number })[] = [];
   /**
    * D433: each outgoing Bridge message's latest word (by its op): sending, sent, failed, unknown or
    * unconfirmed, so 最近 / Recently can say one that hasn't gone, not only the ones that did.
@@ -370,11 +379,13 @@ export class Store {
   /** What the partner is doing while the user waits (D104): its step, when this client first saw
    *  that step (local clock, so a skewed server clock can't make it look slow), and the channel
    *  seq at which a turn last ended (a user message at or before it has had its turn). */
-  activity?: { step: ActivityStep; at: number; about?: string; source?: "calendar" | "todos" | "accounts" };
+  activity?: { step: ActivityStep; at: number; about?: string; source?: "calendar" | "todos" | "accounts" | "contacts" | "notes" | "files" };
   activityEndedAt = 0;
   actionResults: Extract<ServerFrame, { t: "action_result" }>[] = [];
   /** D222: what a Go on a change card ran (the connection_call with its decision id), the latest by seq. */
   calRuns = new Map<string, { state: Bodies["connection_call"]["state"]; link?: string; error?: string; seq: number }>();
+  /** D832 (research/271 §4.1): each send in the person's own words, its latest state, by callId (sending until ts + SEND_UNDO_MS). */
+  wordsSends = new Map<string, { state: Bodies["connection_call"]["state"]; at: string; error?: string; seq: number }>();
   /** D539: what a copy card's Go did: the computers that got the key, and those that didn't (why). */
   keyCopies = new Map<string, Bodies["key_copy"]>();
 
@@ -628,6 +639,15 @@ export class Store {
       const c = ev.body as Bodies["connection_call"];
       const had = c.decisionId ? this.calRuns.get(c.decisionId) : undefined;
       if (c.decisionId && c.op === "write" && (!had || had.seq <= ev.seq)) this.calRuns.set(c.decisionId, { state: c.state, ...(c.link ? { link: c.link } : {}), ...(c.error ? { error: c.error } : {}), seq: ev.seq });
+      // D832 (research/271 §4.1): a send in their own words is one quiet line, from its sending record on.
+      if (c.words && ev.stream === "channel") {
+        const was = this.wordsSends.get(c.callId);
+        if (!was || was.seq <= ev.seq) this.wordsSends.set(c.callId, { state: c.state, at: was?.at ?? ev.ts, ...(c.error ? { error: c.error } : {}), seq: ev.seq });
+        if (this.bySeq.has(ev.seq)) return;
+        if (c.state === "sending" && !was) return void this.add({ ev, firstSeq: ev.seq, revision: 0, words: c });
+        for (const e of this.channel) if (e.words?.callId === c.callId) e.revision++;
+        return void this.bySeq.set(ev.seq, null);
+      }
     }
     if (ev.kind === "key_copy") {
       const b = ev.body as Bodies["key_copy"];
@@ -809,6 +829,9 @@ export class Store {
         this.noted.push({ seq: ev.seq, title: b.title, ...(b.memoryId ? { memoryId: b.memoryId } : {}), ...(b.replyTo != null ? { replyTo: b.replyTo } : {}), ...(b.replaced?.title ? { replaced: b.replaced.title } : {}), ...(b.waiting ? { waiting: true as const } : {}) });
         return void this.bySeq.set(ev.seq, null);
       }
+      case "setting_said":
+        this.setLines.push({ ...(ev.body as Bodies["setting_said"]), seq: ev.seq });
+        return void this.bySeq.set(ev.seq, null);
       case "memory_recalled": {
         // D304: one line under the message it names, never an entry of its own.
         const b = ev.body as Bodies["memory_recalled"];
@@ -1003,6 +1026,8 @@ export class Store {
     for (const k of sc.sentReplies) this.sentReplies.add(k);
     const notedHas = new Set(this.noted.map((n) => n.seq));
     this.noted = sc.noted.filter((n) => !notedHas.has(n.seq)).concat(this.noted);
+    const setHas = new Set(this.setLines.map((n) => n.seq));
+    this.setLines = sc.setLines.filter((n) => !setHas.has(n.seq)).concat(this.setLines);
     this.taskPeers = sc.taskPeers.concat(this.taskPeers);
     this.readUpTo = Math.max(this.readUpTo, sc.readUpTo);
     this.lastUserSeq = Math.max(this.lastUserSeq, sc.lastUserSeq);
@@ -1077,6 +1102,7 @@ export class Store {
   }
 
   private addDecision(ev: Ev<"decision">) {
+    if (ev.body.retries) this.retriedBy.set(ev.body.retries, ev.body.decisionId);
     const d = this.decisions.get(ev.body.decisionId);
     if (d) {
       Object.assign(d, ev.body);
@@ -1206,10 +1232,10 @@ export class Store {
   /** What to send again after a welcome, in order: messages to the partner not yet echoed, then
    *  direct task messages not yet acked. Core dedupes both by clientId, so a copy it already has
    *  is echoed (or acked) again, never appended twice. */
-  resends(pending: { clientId: string; text: string; media?: string[]; reply?: import("@ducter/protocol").ReplyWant; refs?: import("@ducter/protocol").Ref[]; quotes?: import("@ducter/protocol").QuoteWant[] }[]): ClientFrame[] {
+  resends(pending: { clientId: string; text: string; persona?: string; media?: string[]; reply?: import("@ducter/protocol").ReplyWant; refs?: import("@ducter/protocol").Ref[]; quotes?: import("@ducter/protocol").QuoteWant[] }[]): ClientFrame[] {
     const echoed = new Set<string>();
     for (const e of this.channel) if (e.user?.clientId) echoed.add(e.user.clientId);
-    const out: ClientFrame[] = pending.filter((p) => !echoed.has(p.clientId)).map((p) => ({ t: "send", text: p.text, clientId: p.clientId, ...(p.media?.length ? { media: p.media } : {}), ...(p.reply ? { reply: p.reply } : {}), ...(p.refs?.length ? { refs: p.refs } : {}), ...(p.quotes?.length ? { quotes: p.quotes } : {}) }));
+    const out: ClientFrame[] = pending.filter((p) => !echoed.has(p.clientId)).map((p) => ({ t: "send", text: p.text, clientId: p.clientId, ...(p.persona ? { persona: p.persona } : {}), ...(p.media?.length ? { media: p.media } : {}), ...(p.reply ? { reply: p.reply } : {}), ...(p.refs?.length ? { refs: p.refs } : {}), ...(p.quotes?.length ? { quotes: p.quotes } : {}) }));
     for (const t of this.tasks.values())
       for (const sd of t.sends)
         if (sd.clientId && !sd.delivered && !sd.failed && (!sd.pics || sd.media)) out.push({ t: "task_send", taskId: t.id, text: sd.text, clientId: sd.clientId, ...(sd.media?.length ? { media: sd.media } : {}), ...(sd.mode ? { mode: sd.mode } : {}), ...(sd.refs?.length ? { refs: sd.refs } : {}), ...(sd.points?.length ? { points: sd.points } : {}) });
@@ -1321,7 +1347,7 @@ export class Store {
     const extra = [...this.tasks.values()].filter((t) => !seen.has(t.id) && (t.open || t.card) && !stale(t)).sort((a, b) => (b.events[0]?.seq ?? 0) - (a.events[0]?.seq ?? 0));
     for (const t of [...extra, ...fromSnap]) {
       if (away.has(t.id)) continue;
-      // D661 (research/245 §3.3): a PR shown under its holder's row appears once, never twice.
+      // D661 (private research, 2026-11-27 §3.3): a PR shown under its holder's row appears once, never twice.
       if (t.card?.heldUnder) continue;
       const l = laneOf(attention(t));
       if (l !== LANE.hidden) lanes[l]!.push(t);

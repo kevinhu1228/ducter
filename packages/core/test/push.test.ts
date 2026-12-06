@@ -7,6 +7,7 @@ import {
   coalescedMessage,
   createPusher,
   decisionMessage,
+  doneMessage,
   defaultLine,
   encryptPayload,
   fitMessage,
@@ -210,7 +211,7 @@ describe("quiet hours", () => {
 });
 
 describe("the pusher", () => {
-  async function setup(o: { start?: string; channelUp?: (via: string) => boolean } = {}) {
+  async function setup(o: { start?: string; channelUp?: (via: string) => boolean; conversationOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined; partnerOf?: (e: import("@ducter/protocol").LogEvent) => string | undefined } = {}) {
     const t = tempDir();
     const clock = new FakeClock(Date.parse(o.start ?? "2026-11-09T04:00:00Z")); // 12:00 Shanghai
     const log = openLog({ path: `${t.dir}/d.db`, persona: "default", clock });
@@ -229,6 +230,8 @@ describe("the pusher", () => {
         coalesceMs: 15 * 60_000,
         fetcher: async (url, init) => (sent.push({ url, body: init.body as Uint8Array }), new Response(null, { status: 201 })),
         ...(o.channelUp ? { channelUp: o.channelUp } : {}),
+        ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}),
+        ...(o.partnerOf ? { partnerOf: o.partnerOf } : {}),
       });
     const pusher = make();
     const restart = () => {
@@ -286,6 +289,55 @@ describe("the pusher", () => {
     s.clock.advance(60 * 60_000);
     await s.pusher.idle();
     expect(s.sent.length).toBe(1);
+  });
+
+  test("#407: reading one partner's conversation never marks another's unseen question seen", async () => {
+    const s = await setup();
+    s.store.subscribe(s.sub);
+    // Partner b asks in its own conversation; the person reads further in the default's.
+    const b = s.log.append({ stream: "channel:b", origin: "system", kind: "decision", body: { decisionId: "db", taskId: "t1", question: "要 rebase 吗？", goLabel: "rebase", defaultOption: "go", reversible: true } });
+    const later = s.log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: "好的" } });
+    s.log.append({ stream: "channel", origin: "user", kind: "read_receipt", body: { upToSeq: later.seq } });
+    expect(later.seq).toBeGreaterThan(b.seq);
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1); // b's question was never seen: it is pushed
+    // A read in b's own conversation is what cancels b's next one.
+    const b2 = s.log.append({ stream: "channel:b", origin: "system", kind: "decision", body: { decisionId: "db2", taskId: "t1", question: "要合并吗？", goLabel: "合并", defaultOption: "go", reversible: true } });
+    s.log.append({ stream: "channel:b", origin: "user", kind: "read_receipt", body: { upToSeq: b2.seq } });
+    s.clock.advance(20 * 60_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+  });
+
+  test("#407: a task's done is seen by reading its own partner's conversation, not another's", async () => {
+    const s = await setup({ conversationOf: (e) => (e.stream === "task:t1" ? "channel:b" : undefined) });
+    s.store.subscribe(s.sub);
+    s.store.setSettings({ done: true });
+    const done = s.log.append({ stream: "task:t1", origin: "system", kind: "task_state", body: { taskId: "t1", attention: "done", residency: "warm" } });
+    s.log.append({ stream: "channel", origin: "user", kind: "read_receipt", body: { upToSeq: done.seq + 1 } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+  });
+
+  test("D497: another partner's task, done, links to that partner first; the default's task links as before", async () => {
+    const s = await setup({
+      conversationOf: (e) => (e.stream === "task:t2" ? "channel:p2" : undefined),
+      partnerOf: (e) => (e.stream === "task:t2" ? "小家" : "Ducter"),
+    });
+    s.store.subscribe(s.sub);
+    s.store.setSettings({ done: true });
+    s.log.append({ stream: "task:t2", origin: "system", kind: "task_state", body: { taskId: "t2", attention: "done", residency: "warm" } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    expect(JSON.parse(await decrypt(s.sent[0]!.body, s.r))).toMatchObject({ title: "小家：修 fix-ci", url: "app#p=p2/task=t2" });
+    s.log.append({ stream: "task:t1", origin: "system", kind: "task_state", body: { taskId: "t1", attention: "done", residency: "warm" } });
+    s.clock.advance(16 * 60_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
+    expect(JSON.parse(await decrypt(s.sent[1]!.body, s.r))).toMatchObject({ url: "app#task=t1" });
   });
 
   test("at most one push per 15 min: the rest go out together", async () => {
@@ -392,4 +444,10 @@ test("another partner's question links to its conversation", () => {
   const d = { decisionId: "d_home", question: "约周六 9:30 吗？", defaultOption: "hold" } as Parameters<typeof decisionMessage>[0];
   expect(decisionMessage(d, { persona: "Ducter", locale: "zh", platform: "android", now: 0, who: "小家", pid: "p2" }).url).toBe("app#p=p2/d=d_home");
   expect(decisionMessage(d, { persona: "Ducter", locale: "zh", platform: "android", now: 0 }).url).toBe("app#d=d_home");
+});
+
+test("D497: another partner's finished task links to that partner first", () => {
+  const t = { taskId: "t_mail", title: "看邮件" };
+  expect(doneMessage(t, { persona: "Ducter", locale: "zh", who: "小家", pid: "p2" }).url).toBe("app#p=p2/task=t_mail");
+  expect(doneMessage(t, { persona: "Ducter", locale: "zh" }).url).toBe("app#task=t_mail");
 });

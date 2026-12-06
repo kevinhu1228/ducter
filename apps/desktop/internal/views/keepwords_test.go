@@ -14,9 +14,15 @@ func TestKeepWords(t *testing.T) {
 	if strings.Contains(got, "修⁠") {
 		t.Fatalf("a one-character run gained a joiner: %q", got)
 	}
+	// D827: a long run breaks between its words, never inside one (账单, 整理).
 	long := keepWords("把上个月的账单和收据整理成一张表")
-	if strings.Contains(long, "⁠") {
+	if strings.Count(long, string(wordJoiner)) == len([]rune(unjoin(long)))-1 {
 		t.Fatalf("a long run lost its breaks: %q", long)
+	}
+	for _, w := range []string{"账", "整"} {
+		if i := strings.Index(long, w); i < 0 || !strings.HasPrefix(long[i+len(w):], string(wordJoiner)) {
+			t.Fatalf("broke inside a word after %s: %q", w, long)
+		}
 	}
 	if strings.ReplaceAll(got, "⁠", "") != "修 compaction 测试" {
 		t.Fatalf("text changed: %q", got)
@@ -35,6 +41,11 @@ func TestKeepWords(t *testing.T) {
 func TestKeepClauses(t *testing.T) {
 	s := "早上好。值得说的三条，第一条：ducter.ai 的域名后天到期，还没续费。"
 	got := keepClauses(s)
+	// D855: the name keeps its particle (「ducter.ai 的」), the space a no-break one.
+	if !strings.Contains(got, "ducter.ai\u00a0的") {
+		t.Fatalf("name and particle apart in %q", got)
+	}
+	got = strings.ReplaceAll(got, "\u00a0", " ")
 	if unjoin(got) != s {
 		t.Fatalf("text changed: %q", got)
 	}
@@ -48,9 +59,9 @@ func TestKeepClauses(t *testing.T) {
 	if !strings.Contains(got, "的"+j+"域"+j+"名"+j+"后"+j+"天"+j+"到"+j+"期，") {
 		t.Fatalf("a short clause not kept whole: %q", got)
 	}
-	// A longer run keeps its breaks but for its last four.
+	// A longer run breaks between its words only (D827) and keeps its last four.
 	long := keepClauses("我会把上个月的账单和收据都整理成一张表。")
-	if strings.Contains(long, "我"+j+"会") || !strings.Contains(long, "一"+j+"张"+j+"表。") {
+	if !strings.Contains(long, "账"+j+"单") || !strings.Contains(long, "整"+j+"理") || !strings.Contains(long, "一"+j+"张"+j+"表。") || !strings.Contains(long, "的账") {
 		t.Fatalf("a long run: %q", long)
 	}
 	// D561: a short Latin token keeps its hyphens; D564: a text kept twice is kept once.
@@ -72,5 +83,30 @@ func TestKeepClauses(t *testing.T) {
 	}
 	if got := keepClauses("Two ways to fix CI."); got != "Two ways to fix\u00a0CI." {
 		t.Fatalf("latin changed: %q", got)
+	}
+}
+
+// D857 (D855's leftover): a short quote is said whole on the Mac as on the web, a digit,
+// a Latin word or a space in it too; a long one wraps as its words do.
+func TestKeepClausesKeepsAShortQuote(t *testing.T) {
+	j := string(wordJoiner)
+	got := keepClauses("日历连上了，可以问我「3 点提醒我开会」。")
+	if !strings.Contains(got, "「3\u00a0点"+j+"提"+j+"醒"+j+"我"+j+"开"+j+"会」") {
+		t.Fatalf("a short quote not kept whole: %q", got)
+	}
+	if got = keepClauses("说「打开 Ducter」就行。"); !strings.Contains(got, "打"+j+"开\u00a0D"+j+"u") {
+		t.Fatalf("a quote with a name not kept whole: %q", got)
+	}
+	long := keepClauses("你可以说「把上个月的账单和收据都整理成一张表」。")
+	if strings.Contains(long, "账"+j+"单"+j+"和"+j+"收") && strings.Contains(long, "表"+j+"」") {
+		t.Fatalf("a long quote was joined whole: %q", long)
+	}
+	for _, s := range []string{got, long} {
+		if keepClauses(s) != s {
+			t.Fatalf("not idempotent: %q", s)
+		}
+	}
+	if strings.ReplaceAll(unjoin(got), "\u00a0", " ") != "说「打开 Ducter」就行。" {
+		t.Fatalf("text changed: %q", got)
 	}
 }

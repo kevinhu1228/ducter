@@ -1,0 +1,244 @@
+// D831 (design/auto-as-code.md §4.2, §7): what the keeper's home writes to a repository, as
+// code: one branch per Auto, one pull request carrying the fields changed in Ducter, one commit
+// status saying how it runs. Never a task and never a model; all of it through the home's own
+// `gh` sign-in. Reads are cheap and ordinary (`gh api`); writes happen only behind the standing go
+// `auto_write` the caller checks before it calls anything here.
+import type { Clock } from "./clock.ts";
+import { realClock } from "./clock.ts";
+import { autoBranch } from "@ducter/protocol";
+import { specFromContents, type SpecText } from "./keep-specs.ts";
+
+export type GhRun = { ok: boolean; exitCode?: number; output: string };
+export type GhApi = (args: string[], outputMax?: number) => Promise<GhRun>;
+
+const SHA = /^[0-9a-f]{40}$/;
+const notFound = (s: string) => /Not Found|HTTP 404/.test(s);
+const repoOf = (repo: string) => repo.split("/")[0]!;
+const enc = (path: string) => path.split("/").map(encodeURIComponent).join("/");
+const firstLine = (s: string) => s.trim().split("\n")[0]?.slice(0, 200) || "gh didn't answer";
+
+/** The words one Ducter pull request carries: its title and body, already in the keeper's language. */
+export interface PrWords {
+  title: string;
+  body: string;
+}
+
+export interface AutoGit {
+  /** This home's GitHub login (cached an hour); undefined while `gh` is signed out. */
+  whoami(): Promise<string | undefined>;
+  /** The repository's default branch and its head. */
+  defaultHead(repo: string): Promise<{ branch: string; sha: string }>;
+  /** A file at a ref (a commit sha, a branch, or the default branch when omitted). */
+  readFile(repo: string, path: string, ref?: string): Promise<SpecText>;
+  /** The commit that last touched a file (on the default branch, or at a ref). */
+  lastCommit(repo: string, path: string, ref?: string): Promise<{ commit?: string; author?: string }>;
+  /** The files in one repository directory at a ref (undefined when the directory doesn't exist). */
+  listDir(repo: string, dir: string, ref: string): Promise<{ path: string; name: string; type: string }[] | undefined>;
+  /** Whether .github/CODEOWNERS has a line covering `path` (SPEC §9; a missing file is false). */
+  hasCodeowners(repo: string, path: string): Promise<boolean>;
+  /** The number of the open pull request a merged commit came through, if one names it. */
+  commitPulls(repo: string, sha: string): Promise<number | undefined>;
+  /** The open pull request from one branch (the Auto's own), if any. */
+  openPr(repo: string, branch: string): Promise<number | undefined>;
+  /**
+   * Ducter's one pull request for this Auto: set a fresh branch to the default head, put one commit
+   * changing the file, open the PR or update its title and body. `prev`: the branch and commit this
+   * home wrote last; a head that is not it means someone else pushed, and nothing is touched.
+   */
+  writePending(repo: string, path: string, stem: string, text: string, prev: { pr?: number; head?: string } | undefined, words: PrWords): Promise<{ pr: number; head: string } | { foreign: number } | { error: string }>;
+  prState(repo: string, pr: number): Promise<{ state: "open" | "merged" | "closed"; head: string } | undefined>;
+  closePr(repo: string, pr: number, comment: string): Promise<void>;
+  setStatus(repo: string, sha: string, context: string, state: string, description: string, url: string): Promise<void>;
+  statuses(repo: string, sha: string): Promise<{ context: string; state: string; creator: string; at?: string; description?: string }[]>;
+}
+
+function createCall(gh: GhApi) {
+  return async (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, o: { jq?: string; fields?: Record<string, string>; outputMax?: number } = {}): Promise<GhRun> => {
+    const args = ["api"];
+    if (method !== "GET") args.push("-X", method);
+    args.push(url);
+    if (o.jq) args.push("--jq", o.jq);
+    for (const [k, v] of Object.entries(o.fields ?? {})) args.push("-f", `${k}=${v}`);
+    try {
+      return await gh(args, o.outputMax);
+    } catch (err) {
+      return { ok: false, exitCode: 1, output: (err as Error).message };
+    }
+  };
+}
+
+const json = <T>(s: string): T | undefined => {
+  try {
+    return JSON.parse(s) as T;
+  } catch {
+    return undefined;
+  }
+};
+
+export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
+  const clock = o.clock ?? realClock;
+  const call = createCall(o.gh);
+  let me: { at: number; login?: string } | undefined;
+
+  async function whoami(): Promise<string | undefined> {
+    if (me && clock.now() - me.at < 3600_000) return me.login;
+    const r = await call("GET", "user", { jq: ".login" });
+    const login = r.exitCode === 0 ? r.output.trim() || undefined : undefined;
+    me = { at: clock.now(), ...(login ? { login } : {}) };
+    return login;
+  }
+
+  async function defaultHead(repo: string) {
+    const r = await call("GET", `repos/${repo}`, { jq: ".default_branch" });
+    if (r.exitCode !== 0) throw new Error(firstLine(r.output));
+    const branch = r.output.trim() || "main";
+    const h = await call("GET", `repos/${repo}/commits/${encodeURIComponent(branch)}`, { jq: ".sha" });
+    if (h.exitCode !== 0 || !SHA.test(h.output.trim())) throw new Error(firstLine(h.output));
+    return { branch, sha: h.output.trim() };
+  }
+
+  const readFile: AutoGit["readFile"] = async (repo, path, ref) => {
+    const r = await call("GET", `repos/${repo}/contents/${enc(path)}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`, { jq: "{sha: .sha, content: .content}", outputMax: 96 * 1024 });
+    if (r.exitCode !== 0) {
+      if (notFound(r.output)) {
+        const repoReads = (await call("GET", `repos/${repo}`, { jq: ".full_name" })).exitCode === 0;
+        if (repoReads) return { state: "gone" };
+      }
+      return { state: "error", why: firstLine(r.output) };
+    }
+    const j = json<{ sha?: string; content?: string }>(r.output);
+    if (!j) return { state: "error", why: "the file was too large or not a file" };
+    return specFromContents(j, ref && SHA.test(ref) ? { commit: ref } : {});
+  };
+
+  const lastCommit: AutoGit["lastCommit"] = async (repo, path, ref) => {
+    const r = await call("GET", `repos/${repo}/commits?path=${encodeURIComponent(path)}&per_page=1${ref ? `&sha=${encodeURIComponent(ref)}` : ""}`, { jq: ".[0] | {sha: .sha, author: (.author.login // .commit.author.name)}" });
+    if (r.exitCode !== 0) return {};
+    const j = json<{ sha?: string; author?: string }>(r.output);
+    return { ...(j?.sha ? { commit: j.sha } : {}), ...(j?.author ? { author: j.author } : {}) };
+  };
+
+  async function findPr(repo: string, branch: string): Promise<number | undefined> {
+    const r = await call("GET", `repos/${repo}/pulls?head=${encodeURIComponent(`${repoOf(repo)}:${branch}`)}&state=open`, { jq: ".[0].number" });
+    const n = Number(r.output.trim());
+    return r.exitCode === 0 && Number.isFinite(n) && n > 0 ? n : undefined;
+  }
+
+  const codeownersCache = new Map<string, { at: number; ok: boolean }>();
+  async function hasCodeowners(repo: string, path: string): Promise<boolean> {
+    const at = clock.now();
+    const key = `${repo}\0${path}`;
+    const cached = codeownersCache.get(key);
+    if (cached && at - cached.at < 3600_000) return cached.ok;
+    const r = await call("GET", "repos/" + repo + "/contents/.github/CODEOWNERS", { jq: ".content", outputMax: 96 * 1024 });
+    // A CODEOWNERS that couldn't be read (no access, offline) is not a missing line: the plan says
+    // nothing rather than "add one" to a repo that has it (hel, 2026-12-06).
+    if (r.exitCode !== 0 && !notFound(r.output)) return true;
+    const j = r.exitCode === 0 ? json<{ content?: string }>(r.output) : undefined;
+    const text = j?.content ? Buffer.from(j.content, "base64").toString("utf8") : "";
+    const ok = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#"))
+      .some((l) => codeownersCovers(l.split(/\s+/)[0] ?? "", path));
+    codeownersCache.set(key, { at, ok });
+    return ok;
+  }
+  return {
+    whoami,
+    defaultHead,
+    readFile,
+    lastCommit,
+    hasCodeowners,
+    async listDir(repo, dir, ref) {
+      const r = await call("GET", `repos/${repo}/contents/${enc(dir.replace(/\/+$/, ""))}?ref=${encodeURIComponent(ref)}`, { jq: "[.[] | {path, name, type}]" });
+      if (r.exitCode !== 0) return undefined;
+      const j = json<{ path?: string; name?: string; type?: string }[]>(r.output);
+      return Array.isArray(j) ? j.filter((x): x is { path: string; name: string; type: string } => !!x.path && !!x.name && !!x.type) : undefined;
+    },
+    async commitPulls(repo, sha) {
+      const r = await call("GET", `repos/${repo}/commits/${sha}/pulls`, { jq: ".[0].number" });
+      const n = Number(r.output.trim());
+      return r.exitCode === 0 && Number.isFinite(n) && n > 0 ? n : undefined;
+    },
+    openPr: (repo, branch) => findPr(repo, branch),
+    async writePending(repo, path, stem, text, prev, words) {
+      const branch = autoBranch(stem);
+      const head = await defaultHead(repo);
+      const ref = await call("GET", `repos/${repo}/git/ref/heads/${branch.split("/").map(encodeURIComponent).join("/")}`, { jq: ".object.sha" });
+      const exists = ref.exitCode === 0 && SHA.test(ref.output.trim());
+      if (exists && ref.output.trim() !== prev?.head) return { foreign: (await findPr(repo, branch)) ?? prev?.pr ?? 0 };
+      if (exists) {
+        const moved = await call("PATCH", `repos/${repo}/git/refs/heads/${branch.split("/").map(encodeURIComponent).join("/")}`, { fields: { sha: head.sha, force: "true" } });
+        if (moved.exitCode !== 0) return { error: firstLine(moved.output) };
+      } else {
+        const made = await call("POST", `repos/${repo}/git/refs`, { fields: { ref: `refs/heads/${branch}`, sha: head.sha } });
+        if (made.exitCode !== 0) return { error: firstLine(made.output) };
+      }
+      const onBranch = await call("GET", `repos/${repo}/contents/${enc(path)}?ref=${encodeURIComponent(branch)}`, { jq: ".sha" });
+      const blob = onBranch.exitCode === 0 && SHA.test(onBranch.output.trim()) ? onBranch.output.trim() : undefined;
+      const put = await call("PUT", `repos/${repo}/contents/${enc(path)}`, {
+        jq: "{commit: .commit.sha}",
+        fields: { message: words.title, content: Buffer.from(text, "utf8").toString("base64"), branch, ...(blob ? { sha: blob } : {}) },
+      });
+      const commit = put.exitCode === 0 ? json<{ commit?: string }>(put.output)?.commit : undefined;
+      if (!commit) return { error: firstLine(put.output) };
+      const had = await findPr(repo, branch);
+      if (had) {
+        const patched = await call("PATCH", `repos/${repo}/pulls/${had}`, { fields: { title: words.title, body: words.body } });
+        if (patched.exitCode !== 0) return { error: firstLine(patched.output) };
+        return { pr: had, head: commit };
+      }
+      const opened = await call("POST", `repos/${repo}/pulls`, { jq: ".number", fields: { title: words.title, body: words.body, head: branch, base: head.branch } });
+      const pr = Number(opened.output.trim());
+      if (opened.exitCode !== 0 || !Number.isFinite(pr) || pr <= 0) return { error: firstLine(opened.output) };
+      return { pr, head: commit };
+    },
+    async prState(repo, pr) {
+      const r = await call("GET", `repos/${repo}/pulls/${pr}`, { jq: "{state: .state, merged: .merged, head: .head.sha}" });
+      if (r.exitCode !== 0) return undefined;
+      const j = json<{ state?: string; merged?: boolean; head?: string }>(r.output);
+      if (!j) return undefined;
+      return { state: j.merged ? "merged" : j.state === "closed" ? "closed" : "open", head: j.head ?? "" };
+    },
+    async closePr(repo, pr, comment) {
+      const st = await call("GET", `repos/${repo}/pulls/${pr}`, { jq: "{ref: .head.ref, merged: .merged}" });
+      const j = st.exitCode === 0 ? json<{ ref?: string; merged?: boolean }>(st.output) : undefined;
+      if (j?.merged) return;
+      await call("POST", `repos/${repo}/issues/${pr}/comments`, { fields: { body: comment } });
+      await call("PATCH", `repos/${repo}/pulls/${pr}`, { fields: { state: "closed" } });
+      if (j?.ref) await call("DELETE", `repos/${repo}/git/refs/heads/${j.ref.split("/").map(encodeURIComponent).join("/")}`);
+    },
+    async setStatus(repo, sha, context, state, description, url) {
+      await call("POST", `repos/${repo}/statuses/${sha}`, {
+        fields: { state, context, description: [...description].slice(0, 140).join(""), target_url: url },
+      });
+    },
+    async statuses(repo, sha) {
+      const r = await call("GET", `repos/${repo}/commits/${sha}/statuses`, { jq: "[.[] | {context, state, creator: .creator.login, at: .created_at, description}]" });
+      if (r.exitCode !== 0) return [];
+      const j = json<{ context?: string; state?: string; creator?: string; at?: string; description?: string }[]>(r.output);
+      return Array.isArray(j)
+        ? j.filter((x): x is { context: string; state: string; creator: string; at?: string; description?: string } => typeof x.context === "string" && typeof x.state === "string" && typeof x.creator === "string")
+        : [];
+    },
+  };
+}
+
+/**
+ * Whether one CODEOWNERS pattern covers a path, as GitHub reads it: `*` and `**` cover everything,
+ * a pattern with no slash matches a name at any depth (`*.md`), a leading `/` anchors at the root,
+ * and a trailing `/` (or `/*`, `/**`) covers a folder.
+ */
+export function codeownersCovers(pattern: string, path: string): boolean {
+  if (!pattern) return false;
+  if (pattern === "*" || pattern === "**" || pattern === "/*" || pattern === "/**") return true;
+  const anchored = pattern.startsWith("/") || pattern.replace(/\/+$/, "").includes("/");
+  let p = pattern.replace(/^\/+/, "");
+  if (/\/\*\*?$/.test(p)) p = p.replace(/\*+$/, "");
+  const folder = p.endsWith("/");
+  const esc = p.replace(/\/$/, "").replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]").replace(/\u0000/g, ".*");
+  const re = new RegExp(`${anchored ? "^" : "(^|/)"}${esc}${folder ? "/" : "(/|$)"}`);
+  return re.test(path);
+}
+

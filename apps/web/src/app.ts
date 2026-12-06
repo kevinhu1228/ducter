@@ -10,7 +10,7 @@ import { onAppsFrame, openApp } from "./apps.tsx";
 import { onDidFrame, openDid } from "./did.tsx";
 import { onUsageFrame } from "./usage-week.tsx";
 import { say } from "./set-grid.tsx";
-import type { AgentModels, AgentReason, MemPluginReason, BrainNow, BrainOption, Brain, BridgeView, Candidate, ModelChoice, ClientFrame, Place, PlaceChoice, ConnectionReason, ConnectionView, DeviceHarness, DeviceView, DucterFolderView, GhInstallPlan, GitLoginState, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemView, OoDetect, Reach, KindDefault, RuleView, ServerFrame, StandingView, Settings, SettingsPatch, UpdateAllView, UpdateReason } from "@ducter/protocol";
+import type { AgentModels, AgentReason, MemPluginReason, BrainNow, BrainOption, Brain, BridgeView, HarnessId, Candidate, ModelChoice, ClientFrame, Place, PlaceChoice, ConnectionReason, ConnectionView, DeviceHarness, DeviceView, DucterFolderView, GhInstallPlan, GitLoginState, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemView, OoDetect, Reach, KindDefault, RuleView, ServerFrame, StandingView, ConnNever, Settings, SettingsPatch, UpdateAllView, UpdateReason } from "@ducter/protocol";
 import { APP_POINTS_MAX, MEDIA_LIMITS, QUOTES_MAX, TUWA_MCP, WATCH_LIVE, liveRefs, type MediaRef, type FileOpenError, type QuoteWant } from "@ducter/protocol";
 import { PINS_MAX, type PinView } from "@ducter/protocol/src/pins.ts";
 import { keepLocal, noteFlights, prepare, tooBigWords, upload, type Pic, type ViewerState } from "./media-up.ts";
@@ -23,31 +23,35 @@ import { ANSWER_TTL_MS, frameOf, Outbox, type OutItem } from "./outbox.ts";
 import { taskWindows } from "./taskwin.ts";
 import { destructiveChoice } from "@ducter/protocol/src/destructive.ts";
 import { detectLang, langOfText, strings, TABLE_LANGS, type Handheld, type Lang, type Strings, type TableLang } from "./i18n.ts";
-import { languageOfTexts, normalizeTag } from "@ducter/protocol/src/lang.ts";
+import { moveRefusedWords } from "./move-refused.ts";
+import { languageOfTexts, normalizeTag, yourLanguagesFor } from "@ducter/protocol/src/lang.ts";
 import { pushState, type PushState } from "./push-client.ts";
 import { isLayerEntry } from "./layer-history.ts";
 import { haptic, inApp, nativeCall, nativeInfo, tellReach, tellWays } from "./native.ts";
 import { copy } from "./conv-copy.ts";
 import { applyLend, LEND_WAIT_MS, lendError, type LendKind, type LendState } from "./lend-view.ts";
 import { attention, doneTodayOf, finished, LANE, laneOf, looksSecret, olderPage, placeOf, Store, title, windowAsk, type DecisionState, type Entry } from "./store.ts";
-import { harnessName, learnModelLabels, modelName, shownDeviceName, spoken, stamp, withoutStaleAgentUpdate, withoutStaleFailure } from "./format.ts";
+import { harnessName, learnModelLabels, modelName, noteAgentNames, shownDeviceName, spoken, stamp, withoutStaleAgentUpdate, withoutStaleFailure } from "./format.ts";
+import { noteAcpAgents } from "./coin.tsx";
 import { canFillNow, currentSplit, wideNow } from "./fold.ts";
 import { BESIDE_MAX, readBeside, stepColumn, visibleColumns, writeBeside, columnsAt, SPLIT_FROM } from "./beside.ts";
 import { kindOf, navMove } from "./nav.ts";
 import { forgetGlance, keepEvents, loadGlance, saveGlance, type Glance } from "./glance.ts";
 import { gotKeys } from "./media-fresh.ts";
-import { keepDraft, keepTaskDrafts, readDraft, readTaskDrafts } from "./follow.ts";
+import { forgetCompose, keepCompose, keepDraft, keepTaskDrafts, readCompose, readDraft, readTaskDrafts, withoutGone } from "./follow.ts";
 import type { AccountUsage, LogEvent, PartnerAsk, ReplyWant } from "@ducter/protocol";
 import { switchPlace } from "./conv-place.ts";
-import { DEFAULT_PARTNER, type PartnerFigure, type PartnerInfo, type PartnerLook } from "@ducter/protocol/src/partners.ts";
-/** D565: how a partner's figure is drawn: its figure (absent: the pebble) in its clay (absent: as drawn). */
-export type Wear = { figure?: PartnerFigure; look?: PartnerLook };
+import { customFigureRules } from "./custom-figures.ts";
+import { DEFAULT_PARTNER, type CustomFigureInfo, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
+/** D565 / #374: how a partner's figure is drawn: its figure (absent: the pebble) in its clay (absent: as drawn) plus optional custom tint. */
+export type Wear = { figure?: PartnerFigureId; look?: PartnerLook; tint?: PartnerTint };
 /** D568: who a figure stands for (A.speakerFor). */
 export type Speaker = { id?: string; name: string; wear: Wear; brand?: true };
 /** D568: the product itself, for A.speakerFor. */
 export const SPEAK_BRAND = "brand";
 import { spokenPeers } from "./mem-view.ts";
 import { bulkSaid } from "./bulk-said.ts";
+import { firstResultSeen, markFirstResultSeen } from "./first-result.ts";
 
 /** D543: a Map whose every change is kept a moment later (the task drafts, kept on this device). */
 class KeptMap extends Map<string, string> {
@@ -193,7 +197,7 @@ export function morph(apply: () => void) {
 }
 /** Settings (D150) is a list of sections; page is the one pushed ("" is the list). */
 export type SettingsPage = "" | "partner" | "memory" | "peers" | "notify" | "accounts" | "todos" | "import" | "chats" | "autofill" | "devices" | "phone" | "plugins";
-export type Sheet = { kind: "decision"; id: string } | { kind: "settings"; page?: SettingsPage } | { kind: "newtask" } | { kind: "switch" } | { kind: "past" } | { kind: "did" } | { kind: "pins" } | { kind: "app"; id: string } | { kind: "apps" } | { kind: "recall"; seq: number } | { kind: "learned" } | { kind: "shadow" } | { kind: "pile" } | { kind: "hand" } | { kind: "review"; groupId: string } | { kind: "addfolder" } | { kind: "keys" } | null;
+export type Sheet = { kind: "decision"; id: string } | { kind: "settings"; page?: SettingsPage } | { kind: "newtask" } | { kind: "switch" } | { kind: "convfind" } | { kind: "past" } | { kind: "did" } | { kind: "pins" } | { kind: "app"; id: string } | { kind: "apps" } | { kind: "recall"; seq: number } | { kind: "learned" } | { kind: "shadow" } | { kind: "pile" } | { kind: "hand" } | { kind: "review"; groupId: string } | { kind: "addfolder" } | { kind: "keys" } | null;
 
 /**
  * D455: what is typed over the folder browser: a path (it starts with / or ~) names the folder to
@@ -477,6 +481,8 @@ class AppState {
   rules?: RuleView[];
   /** D413: 不用问我的 / Without asking, from the rules frame. */
   standing: StandingView[] = [];
+  /** D774 (#353): connection writes set to Never (Settings lists them beside the goes). */
+  nevers: ConnNever[] = [];
   /** D381: 置顶 / Pinned, newest first, from the home (the default conversation only). */
   pins: PinView[] = [];
   /** D372: the built-in default per kind of work, from the rules frame. */
@@ -496,12 +502,16 @@ class AppState {
   folderFocus?: string;
   /** D151: the signed-in sites of Ducter's browser on the home, once asked for. */
   sites?: Extract<ServerFrame, { t: "browser_sites" }>;
+  /** D840 (issue #433): 出口 / Exit on the computer whose card is open: its setting, or the answer to a change. */
+  exit?: Extract<ServerFrame, { t: "browser_exit" }>;
   /** D191: 密码和银行卡 / Passwords & cards (D336; Autofill in code) (names, last four, where used; never a secret). */
   saved?: Extract<ServerFrame, { t: "saved" }>;
   /** D539: Ducter 存着的密钥 / Keys Ducter keeps, per computer (names only), as each last answered. */
   keptKeys = new Map<string, Extract<ServerFrame, { t: "kept_keys" }>>();
   /** The last save or remove from this window failed (its form shows why). */
   savedFailed = false;
+  /** Settings pass 9: the kind the last put was, so a refusal speaks under that form's field. */
+  savedKind = "";
   private savedDone?: () => void;
   reach?: Reach;
   /** D293: the ways to reach the home and its key, as it last said them (right after every welcome). */
@@ -537,6 +547,8 @@ class AppState {
   switching = "";
   /** The user's connections (D96) and what oo is set up with, once asked for. */
   connections?: ConnectionView[];
+  /** D847: Settings › Accounts' three source tiles (contacts, notes, folders), once asked for. */
+  library?: import("@ducter/protocol").LibraryView;
   oo?: OoDetect;
   /** A connection being checked (the add button waits). */
   connecting = false;
@@ -565,6 +577,8 @@ class AppState {
   arrived?: { name: string; at: number };
   /** D309: every partner on the home (absent: a home without them, or one only). */
   partners?: PartnerInfo[];
+  /** #374: validated custom clay figures registered on this home, keyed by slug. */
+  customFigures = new Map<string, CustomFigureInfo>();
   /** D309: the partner this page shows; the hello asks for it. */
   partnerShown = savedPartner();
   /** D309: a partner_add or partner_set on its way, and what came back for it. */
@@ -628,10 +642,12 @@ class AppState {
   previewPoints = new Map<string, import("@ducter/protocol").AppPoint[]>();
   /** D534: the home's answers to the composers' @ and / lists (mentions.ts sets this; no import cycle). */
   mentionFrame?: (f: Extract<ServerFrame, { t: "mention_list" } | { t: "slash_list" }>) => void;
+  /** #378: the quotes and the reply this partner's composer held when the page last closed. */
+  private composeKept = readCompose(savedPartner());
   /** D236: the one message the composer replies to (its imprint sits above the field). */
-  replying?: Replying;
+  replying?: Replying = this.composeKept.replying as Replying | undefined;
   /** #307 (D737): the parts quoted into the conversation's composer, in the order made (at most QUOTES_MAX). */
-  quotes: QuoteDraft[] = [];
+  quotes: QuoteDraft[] = this.composeKept.quotes;
   /** #307: the quote whose note is open (its one-line field under the chips). */
   quoteNote?: string;
   /** D206: pictures picked for a message not sent yet: "" the conversation, a task id, "new" the New task card. */
@@ -650,7 +666,24 @@ class AppState {
   }
   set draft(v: string) {
     this.draftNow = v;
-    keepDraft(v, this.partnerShown);
+    // #378: words that look like a key are held in memory only, never written down.
+    keepDraft(looksSecret(v) ? "" : v, this.partnerShown);
+  }
+  /** #378: the composer's quotes (with their notes) and its reply, kept on this device beside its draft. */
+  private keepCompose() {
+    const quotes = this.quotes.map((q) => (looksSecret(q.note) ? { ...q, note: "" } : q));
+    keepCompose({ quotes, ...(this.replying ? { replying: this.replying } : {}) }, this.partnerShown);
+  }
+  /** #378: a welcome says where the Log ends: a kept quote or reply past it names a message that
+   *  is gone (the Log started over, or another home), and goes quietly. The home also drops a quote
+   *  naming nothing in this conversation, and logs a reply to one it can't find as a plain message. */
+  dropGoneCompose(head: number) {
+    const now = withoutGone({ quotes: this.quotes, replying: this.replying }, head);
+    if (now.quotes.length === this.quotes.length && now.replying === this.replying) return;
+    this.quotes = now.quotes;
+    this.replying = now.replying;
+    if (this.quoteNote && !this.quotes.some((q) => q.id === this.quoteNote)) this.quoteNote = undefined;
+    this.keepCompose();
   }
   /** D543: each partner's draft is its own, and a task's draft survives the page too. */
   taskDrafts: Map<string, string> = new KeptMap(readTaskDrafts(), keepTaskDrafts);
@@ -694,6 +727,10 @@ class AppState {
   /** D655: Settings › 导入 / Import and Past tasks' offer (imports.tsx keeps its own state). */
   onImportsFrame?: (f: import("@ducter/protocol").ImportsServerFrame) => void;
   onThemesFrame?: (f: import("@ducter/protocol").ThemesServerFrame) => void;
+  /** D830: Settings › Plugins › Sites (market.tsx keeps its own state). */
+  onSourcePluginsFrame?: (f: import("@ducter/protocol").SourcePluginsServerFrame) => void;
+  /** issue #343: a person's own local ACP agents (market.tsx keeps its own state). */
+  onAgentsFrame?: (f: import("@ducter/protocol").AgentsServerFrame) => void;
   /** D674: shadow_review_result, handed to the review sheet (shadow-review.tsx sets it). */
   onShadowFrame?: (f: Extract<import("@ducter/protocol").ServerFrame, { t: "shadow_review_result" }>) => void;
   /** D357: a to-do handed over from Tasks (todos.tsx): true when the answer was its. */
@@ -781,6 +818,7 @@ class AppState {
       (f) => this.receive(f),
       (s) => {
         this.status = s;
+        if (s === "offline") this.switchSameSock = false;
         // D209: the app, which opened this page from its cache, learns whether the home answers.
         // D543: a page that shows a kept screen never asks the app for its can't-reach screen: the
         // last screen stays readable and the page says the link itself. Only a page with nothing
@@ -1001,7 +1039,10 @@ class AppState {
     // D513: the sidebar is named in the same first frame as the conversation; the socket's hello
     // refreshes it, but it is never an empty column while that answer is on its way.
     if (g.partners?.length) this.partners = g.partners;
-    if (g.partnerShown) this.partnerShown = g.partnerShown;
+    // #374: with the figure folders they wear, so a partner's own figure is in the first frame too
+    // (else figArt can't place its slug and the pebble stands in until the partners frame).
+    if (g.figures?.length && !this.customFigures.size) this.setCustomFigures(g.figures);
+    if (g.partnerShown && (!g.persona || g.partnerShown === g.persona)) this.partnerShown = g.partnerShown;
     if (g.first) this.S.apply({ t: "first_screen", first: g.first });
     for (const ev of g.events) {
       this.kept.set(ev.seq, ev);
@@ -1015,7 +1056,7 @@ class AppState {
 
   /** Keeps the screen as it is now, a moment after it settles (and at once when the page hides). */
   keepGlance(now = false) {
-    if (!this.glanceDevice || !this.S.persona) return;
+    if (!this.glanceDevice || !this.S.persona || this.switchTo) return;
     clearTimeout(this.glanceTimer);
     const save = () => {
       this.glanceTimer = undefined;
@@ -1031,6 +1072,7 @@ class AppState {
         events,
         ...(this.S.onHand ? { onHand: this.S.onHand } : {}),
         ...(this.partners?.length ? { partners: this.partners } : {}),
+        ...(this.customFigures.size ? { figures: [...this.customFigures.values()] } : {}),
         ...(this.partnerShown ? { partnerShown: this.partnerShown } : {}),
         ...(this.S.first ? { first: this.S.first } : {}),
         ...(this.me ? { me: this.me } : {}),
@@ -1079,10 +1121,18 @@ class AppState {
     if (onAppsFrame(f)) return;
     if (f.t === "partner_peek") return void this.tookPeek(f);
     // D541: until a switch's welcome, what comes of the conversation it left is not this one's.
-    const switched = f.t === "welcome" && !!this.switchTo;
+    // #382: the home answers each hello with one welcome, in order: a welcome that leaves a hello
+    // owed answers an earlier one (the person switched again before it came), so it and what
+    // follows it belong to a conversation no longer asked for. The last one is the answer, even
+    // when it names another partner than asked (that one was removed: the home shows the default's).
+    const earlier = f.t === "welcome" && (this.conn?.helloOwed ?? 0) > 0;
+    const switched = f.t === "welcome" && !!this.switchTo && !earlier && f.persona === this.switchTo && this.switchSameSock;
     if (this.switchTo) {
-      if (f.t === "welcome") this.switchTo = undefined;
-      else if (f.t === "activity" || f.t === "first_screen" || f.t === "channel_history") return;
+      if (f.t === "welcome") {
+        if (earlier) return;
+        this.switchTo = undefined;
+        this.switchSameSock = false;
+      } else if (f.t === "activity" || f.t === "first_screen" || f.t === "channel_history" || f.t === "pins" || f.t === "apps") return;
       else if (f.t === "events") {
         const evs = f.events.filter((e) => e.stream !== "channel");
         if (!evs.length) return;
@@ -1101,6 +1151,7 @@ class AppState {
     if (f.t === "welcome" && this.S.persona && f.persona !== this.S.persona) {
       this.startOver();
       this.pending = [];
+      this.switchTo = this.partnerShown;
       this.conn?.rehello();
       return;
     }
@@ -1115,9 +1166,15 @@ class AppState {
       this.inDoubt = undefined;
       this.historyAsked.clear();
       this.livingAway.clear();
+      // #378: the quotes and replies kept named its messages; the words typed stay.
+      forgetCompose();
+      this.quotes = [];
+      this.replying = undefined;
+      this.quoteNote = undefined;
       this.route = { name: "conv" };
       this.conn?.rehello();
     }
+    if (f.t === "welcome") this.dropGoneCompose(f.headSeq);
     if (f.t === "live" || f.t === "live_frame" || f.t === "live_turn" || f.t === "live_doing") return this.liveFrame(f);
     if (f.t === "live_point") return this.livePointFrame(f);
     // D217: Ducter's phone (phone-use.tsx keeps its own state).
@@ -1126,6 +1183,8 @@ class AppState {
     if (f.t === "channels" || f.t === "channel_result") return void this.onChannelFrame?.(f);
     if (f.t === "imports" || f.t === "import_answer") return void this.onImportsFrame?.(f as import("@ducter/protocol").ImportsServerFrame);
     if (f.t === "themes" || f.t === "theme_answer") return void this.onThemesFrame?.(f as import("@ducter/protocol").ThemesServerFrame);
+    if (f.t === "source_plugins" || f.t === "source_plugin_answer") return void this.onSourcePluginsFrame?.(f as import("@ducter/protocol").SourcePluginsServerFrame);
+    if (f.t === "agents" || f.t === "agents_found" || f.t === "agent_added") return void this.onAgentsFrame?.(f as import("@ducter/protocol").AgentsServerFrame);
     if (f.t === "sources" || f.t === "source_items_result" || f.t === "source_result" || f.t === "pile_items_result" || f.t === "pile_result" || f.t === "pile_find_result" || f.t === "pile_how_result" || f.t === "group_review_result") return void this.onSourcesFrame?.(f);
     // D238: the person's own phone (handset.tsx relays the home's calls to this phone's app).
     if (f.t.startsWith("handset_")) return void this.onHandsetFrame?.(f as import("@ducter/protocol").HandsetServerFrame);
@@ -1133,6 +1192,8 @@ class AppState {
       if (f.ok === false && f.message) this.toast(f.message);
       return void ((this.sites = f), this.changed());
     }
+    // D840: the Exit on one computer's card, as that computer stores it (or why a change was refused).
+    if (f.t === "browser_exit") return void ((this.exit = f), this.changed());
     if (f.t === "kept_keys") return void (this.keptKeys.set(f.device, f), this.changed());
     if (f.t === "saved") {
       this.saved = f;
@@ -1172,6 +1233,7 @@ class AppState {
       this.rules = f.rules;
       this.ruleDefaults = f.defaults ?? [];
       this.standing = f.standing ?? [];
+      this.nevers = f.nevers ?? [];
       this.flushSaidAfter(); // D296: a rule's removal is said once the home's rules no longer have it
       return void this.changed();
     }
@@ -1191,11 +1253,18 @@ class AppState {
       // D291: a name from before shows as the model alone ("iPad · Ducter" → "iPad").
       const devices = f.devices.map((d) => ({ ...d, name: shownDeviceName(d.name), ...(d.update ? { update: withoutStaleFailure(d.update) } : {}), harnesses: d.harnesses.map(withoutStaleAgentUpdate) }));
       learnModelLabels(devices.flatMap((d) => d.harnesses)); // D355: a model in its agent's own words
+      // D772: each computer's own ACP agents wear ACP's coin (D760) and say their plugin's name.
+      const acps = devices.flatMap((d) => d.harnesses.filter((h) => h.acp));
+      noteAcpAgents(acps.map((h) => h.harness));
+      noteAgentNames(acps.filter((h) => h.name).map((h): [string, string] => [h.harness, h.name!]));
       this.updateAll = f.updateAll;
       this.cua = f.cua;
       this.afterUpdateAll(f.updateAll);
       // D532: the home's name, for the link's words on a later open while it can't be reached.
       if (home?.name && this.linkMemo.get().home !== home.name) this.linkMemo.set({ ...this.linkMemo.get(), home: home.name });
+      // The open switch's group heads read this frame; refresh its candidates too, whose waits
+      // were computed from the device states in the previous one.
+      if (this.switchFor) this.send({ t: "candidates", taskId: this.switchFor });
       return void ((this.agents = devices.find((d) => d.home)?.harnesses ?? home?.harnesses ?? []), (this.homeName = home?.name), (this.devices = devices), (this.reach = f.reach && { ...f.reach, clients: f.reach.clients.map((c) => ({ ...c, name: shownDeviceName(c.name) })) }), this.changed());
     }
     if (f.t === "lend") return void ((this.lend = applyLend(this.lend, f)), this.changed());
@@ -1249,6 +1318,8 @@ class AppState {
     if (f.t === "usage_days_result") return onUsageFrame(f);
     // D391: the find-anything field asks with its own ids (k…): its answers are its own.
     if ((f.t === "made_result" || f.t === "past_result") && f.id?.startsWith("k")) return void this.palette?.frame(f);
+    if (f.t === "conv_find_result" && f.id?.startsWith("k")) return void this.palette?.frame(f);
+    if (f.t === "conv_find_result" && f.id?.startsWith("cf")) return void this.convFind?.frame(f);
     if (f.t === "made_result") return onMadeFrame(f);
     if (f.t === "past_result" || f.t === "past_marked" || f.t === "ongoing_result" || f.t === "outside_adopted" || f.t === "outside_hidden") return onPastFrame(f);
     if (f.t === "keep_result") return this.onKeepFrame?.(f);
@@ -1268,6 +1339,7 @@ class AppState {
     // D566: a file kept in Nowledge Mem, or why not (mem-keep-state.ts).
     if (f.t === "mem_file_save") return onMemFileFrame(f as Parameters<typeof onMemFileFrame>[0]);
     if (f.t === "connections") return (this.connections = f.connections), (this.oo = f.oo), (this.ownPhone = f.ownPhone), this.changed();
+    if (f.t === "library") return (this.library = f), this.changed();
     if (f.t === "own_phone_result") return (this.ownAnswer = f.reason ?? "phone"), this.changed();
     if (f.t === "connection_reads") return void (this.connReads.set(f.id, f.reads), this.changed());
     if (f.t === "media_keys") return gotKeys(f.mediaKeys);
@@ -1335,7 +1407,14 @@ class AppState {
       // D541: a switch on a socket that stayed up: what it asked for it still hears; only this
       // partner's unsent messages go (the home drops a repeat).
       this.pins = [];
-      for (const r of this.S.resends(this.pending.filter((p) => !p.pics || p.pics.every((x) => x.ref)).map((p) => ({ ...p, media: p.pics?.map((x) => x.ref!.id), ...(p.reply ? { reply: wantOf(p.reply) } : {}), ...(p.quotes?.length ? { quotes: p.quotes.map(quoteWant) } : {}) })))) this.send(r);
+      const persona = this.S.persona || this.partnerShown || DEFAULT_PARTNER;
+      const resent = new Set<string>();
+      for (const r of this.S.resends(this.pending.filter((p) => !p.pics || p.pics.every((x) => x.ref)).map((p) => ({ ...p, persona, media: p.pics ? p.pics.map((x) => x.ref!.id) : p.media, ...(p.reply ? { reply: wantOf(p.reply) } : {}), ...(p.quotes?.length ? { quotes: p.quotes.map(quoteWant) } : {}) })))) {
+        if ("clientId" in r && r.clientId) resent.add(r.clientId);
+        this.send(r);
+      }
+      for (const p of this.pending) resent.add(p.clientId);
+      this.flushOutbox(resent);
     } else if (f.t === "welcome") {
       this.peeked.clear(); // D541: a new socket asks again
       this.memBusy = undefined; // D652: the socket that was waiting for Mem is gone; a fresh page asks again
@@ -1361,8 +1440,9 @@ class AppState {
       this.actSent.clear();
       this.acts.clear(); // D715 (tapnow): a new socket will carry no older tap's outcome
       // A message whose pictures are still going up goes when they are (afterUpload).
+      const persona = this.S.persona || this.partnerShown || DEFAULT_PARTNER;
       const resent = new Set<string>();
-      for (const r of this.S.resends(this.pending.filter((p) => !p.pics || p.pics.every((x) => x.ref)).map((p) => ({ ...p, media: p.pics ? p.pics.map((x) => x.ref!.id) : p.media, ...(p.reply ? { reply: wantOf(p.reply) } : {}), ...(p.quotes?.length ? { quotes: p.quotes.map(quoteWant) } : {}) })))) {
+      for (const r of this.S.resends(this.pending.filter((p) => !p.pics || p.pics.every((x) => x.ref)).map((p) => ({ ...p, persona, media: p.pics ? p.pics.map((x) => x.ref!.id) : p.media, ...(p.reply ? { reply: wantOf(p.reply) } : {}), ...(p.quotes?.length ? { quotes: p.quotes.map(quoteWant) } : {}) })))) {
         if ("clientId" in r && r.clientId) resent.add(r.clientId);
         this.send(r);
       }
@@ -1391,7 +1471,7 @@ class AppState {
       // D157: every task says which computer it runs on once there are two: know them. D435: and the
       // settings, so the header says when the partner answers again while its own agent is held.
       else this.send({ t: "devices" }), this.send({ t: "settings" });
-      // D673 (research/248 phase 1): the active theme applies on every open, not just in Settings.
+      // D673 (private research, 2026-11-28) phase 1): the active theme applies on every open, not just in Settings.
       this.send({ t: "themes" });
       if (this.connections || this.sheet?.kind === "settings") this.send({ t: "connections" });
       // D226: the day, and the reading problem that shows without opening, once asked: a
@@ -1412,6 +1492,7 @@ class AppState {
     if (f.t === "events") for (const ev of f.events) if (ev.stream === "channel") this.kept.set(ev.seq, ev);
     if (f.t === "on_hand") (this.fromGlance = false), void this.checkBuild();
     if (f.t === "events" || f.t === "on_hand" || f.t === "first_screen" || f.t === "welcome" || f.t === "task_history") this.keepGlance();
+    if (f.t === "events") this.noteFirstResult(f.events);
     if (f.t === "events") for (const ev of f.events) if (!this.livingAway.has(ev.seq) && ev.kind === "living_msg") this.livingAway.set(ev.seq, (ev.seq <= this.S.headSeq && ev.seq > this.S.readUpTo) || (typeof document === "object" && document.hidden));
     this.followUserLanguage();
     this.drainActionResults();
@@ -1446,6 +1527,24 @@ class AppState {
   }
 
   /** Opens this phone's Settings sheet, asking for the partner's settings. */
+  /** The first hour (research/264): the first task this person sees finish, as it happens (never a
+   *  replay, never when the Log already held a finished one): one line over the composer, once ever
+   *  on this device, as the Mac's (views/welcome.go noteFirstResult). */
+  firstDone?: { taskId: string; at: number };
+  noteFirstResult(evs: readonly LogEvent[]) {
+    if (this.firstDone || firstResultSeen()) return;
+    for (const ev of evs) {
+      if (ev.kind !== "task_state" || ev.seq <= this.S.headSeq) continue;
+      const id = (ev.body as { taskId?: string }).taskId;
+      const task = id ? this.S.tasks.get(id) : undefined;
+      if (!id || !task || attention(task) !== "done") continue;
+      markFirstResultSeen();
+      if ([...this.S.tasks.values()].some((x) => x !== task && attention(x) === "done")) return;
+      this.firstDone = { taskId: id, at: Date.now() };
+      return;
+    }
+  }
+
   openSettings(page: SettingsPage = "") {
     this.lend = undefined;
     this.sheet = { kind: "settings", page };
@@ -1578,7 +1677,9 @@ class AppState {
   /** D244: opens the next (1) or the previous (-1) task in On hand's order (onhand.tsx sets it). */
   walk?: (by: number) => void;
   /** D391: the find-anything field's own answers and its reset (palette.tsx sets them; no import cycle). */
-  palette?: { frame: (f: Extract<ServerFrame, { t: "past_result" } | { t: "made_result" }>) => void; reset: () => void };
+  palette?: { frame: (f: Extract<ServerFrame, { t: "past_result" } | { t: "made_result" } | { t: "conv_find_result" }>) => void; reset: () => void };
+  /** D838: the conversation find's own answers (conv-find.tsx sets it; no import cycle). */
+  convFind?: { frame: (f: Extract<ServerFrame, { t: "conv_find_result" }>) => void; reset: () => void };
   /** D391: past.tsx registers its opener, so a link (#past, #past=words) opens Past tasks. */
   openPast?: (q?: string, tab?: "past" | "made" | "ongoing") => void;
   /** D535: set by keep.tsx: On hand was left, its Keep's page closes. */
@@ -2658,11 +2759,18 @@ class AppState {
     return this.ownerOf(persona)?.look;
   }
 
+  /** #374, D791 (e): "none" when the partner's figure is a custom one painted in its own colours (no look tints it). */
+  tintOf(p?: { figure?: PartnerFigureId }): PartnerTint | undefined {
+    return this.customFig(p?.figure)?.tint;
+  }
+
   /** D565: the owner's figure and clay for an object's art (an opened task's mark, a row's face, a
    *  wait's figure): undefined with one partner, so the art is the pebble as drawn. */
   wearOf(persona?: string): Wear | undefined {
     const p = this.ownerOf(persona);
-    return p && { figure: p.figure, look: p.look };
+    if (!p) return undefined;
+    const tint = this.tintOf(p);
+    return { figure: p.figure, look: p.look, ...(tint !== undefined ? { tint } : {}) };
   }
 
   /** D565: the page's own figure: the shown partner's figure and clay (D568: speakerFor's, with one partner too). */
@@ -2681,7 +2789,10 @@ class AppState {
     if (who === SPEAK_BRAND) return { name: "Ducter", wear: { look: "sand" }, brand: true };
     const id = who || this.S.persona || this.partnerShown || DEFAULT_PARTNER;
     const p = this.partners?.find((x) => x.id === id) ?? (who ? this.partners?.find((x) => x.id === DEFAULT_PARTNER) : undefined);
-    if (p) return { id: p.id, name: p.name, wear: { figure: p.figure, look: p.look } };
+    if (p) {
+      const tint = this.tintOf(p);
+      return { id: p.id, name: p.name, wear: { figure: p.figure, look: p.look, ...(tint !== undefined ? { tint } : {}) } };
+    }
     return { id: DEFAULT_PARTNER, name: this.S.personaName || this.defaultName() || "Ducter", wear: {} };
   }
 
@@ -2694,6 +2805,47 @@ class AppState {
   /** D565: a partner made here a moment ago, walking into its conversation (its id and when). */
   meet?: { id: string; at: number };
 
+  /** D808: drawn partners' figures while they are drafts (their cards), by draft slug: drawn
+   *  like the person's own figures, never offered among them. */
+  draftFigures = new Map<string, CustomFigureInfo>();
+  /** D808: a drawn partner's Add it tapped here: it walks into its conversation when it arrives. */
+  drawnAdd?: { name: string; at: number };
+
+  /** #374, D808: a figure folder the home lists, or a drawn partner's draft. */
+  customFig(slug: string | undefined): CustomFigureInfo | undefined {
+    return slug ? (this.customFigures.get(slug) ?? this.draftFigures.get(slug)) : undefined;
+  }
+
+  /** D808: a draft's figure, as its card shows it (its frames' stand rules with the others'). */
+  noteDraftFigure(fig: CustomFigureInfo) {
+    if (this.draftFigures.has(fig.slug)) return;
+    this.draftFigures.set(fig.slug, fig);
+    this.applyFigureRules();
+  }
+
+  /** D808: Add it on a drawn partner's card: the person's own Go, and the walk when it comes. */
+  addDrawn(decisionId: string, name: string) {
+    this.drawnAdd = { name, at: Date.now() };
+    this.decide(decisionId, "go");
+  }
+
+  /** #374: each custom figure frame (a folder's, a draft's) stands where a built-in one does. */
+  private applyFigureRules() {
+    if (typeof document === "undefined") return;
+    const rules = customFigureRules([...this.customFigures.values(), ...this.draftFigures.values()]);
+    let st = document.querySelector<HTMLStyleElement>("style[data-custom-figures]");
+    if (rules) {
+      if (!st) {
+        st = document.createElement("style");
+        st.dataset.customFigures = "";
+        document.head.append(st);
+      }
+      st.textContent = rules;
+    } else if (st) {
+      st.remove();
+    }
+  }
+
   /** D546: the owner's name for an object's words (「小玛交给它的事」); with one partner the one
    *  partner's own name, whatever it was given. */
   nameOf(persona?: string): string {
@@ -2703,12 +2855,31 @@ class AppState {
   /** D513: #partners came before the home said who its partners are. */
   partnersAsked = false;
 
+  /** #374: the home's figure folders by slug, and the stylesheet that stands each frame on its feet
+   *  (from the partners frame, or the kept last screen before it). */
+  private setCustomFigures(figs: readonly CustomFigureInfo[]) {
+    this.customFigures = new Map(figs.map((fig) => [fig.slug, fig]));
+    this.applyFigureRules();
+  }
+
   private applyPartners(f: Extract<ServerFrame, { t: "partners" }>) {
     const before = new Set((this.partners ?? []).map((p) => p.id));
     // D513: a home always has at least its default partner. An empty snapshot (a socket answer
     // mid-restart, a page resuming) never blanks a sidebar that already had names: keep the last.
     if (!f.partners.length && this.partners?.length) return;
     this.partners = f.partners;
+    this.setCustomFigures(f.figures ?? []);
+    // D808: the partner drawn and added from its card here walks into its own conversation (D565).
+    const drawn = this.drawnAdd && Date.now() - this.drawnAdd.at < 60_000 ? f.partners.find((p) => p.name === this.drawnAdd!.name) : undefined;
+    if (drawn) {
+      this.drawnAdd = undefined;
+      this.meet = { id: drawn.id, at: Date.now() };
+      this.partnersOpen = false;
+      this.sheet = null;
+      this.route = { name: "conv" };
+      this.partners = f.partners;
+      this.switchPartner(drawn.id);
+    }
     if (this.partnersAsked) (this.partnersAsked = false), (this.partnersOpen = this.manyPartners() && !wideNow());
     // D513: back to one partner (another removed): no list stands in for the conversation.
     if (!this.manyPartners()) this.partnersOpen = false;
@@ -2739,9 +2910,12 @@ class AppState {
       if (wasShowing && f.partners.some((p) => p.id === DEFAULT_PARTNER)) return void this.switchPartner(DEFAULT_PARTNER);
       savePartner((this.partnerShown = f.shown));
     }
-    const shown = f.partners.find((p) => p.id === f.shown);
+    const shownId = this.S.persona || this.partnerShown || f.shown;
+    const shown = f.partners.find((p) => p.id === shownId);
     if (shown && shown.name !== this.S.personaName) this.S.personaName = shown.name;
     this.peekOthers();
+    // D770 (#361): a partner's task default is said once the home's partners frame has it.
+    this.flushSaidAfter();
     this.changed();
   }
 
@@ -2794,11 +2968,13 @@ class AppState {
   }
 
   /** D541: each partner's conversation this page has shown (or peeked), held aside with its draft,
-   *  its unsent messages and its reply, by partner. */
-  private convs = new Map<string, { S: Store; kept: Map<number, LogEvent>; pending: AppState["pending"]; draft: string; replying?: Replying; quotes?: QuoteDraft[] }>();
+   *  its staged attachments, its unsent messages and its reply, by partner. */
+  private convs = new Map<string, { S: Store; kept: Map<number, LogEvent>; pending: AppState["pending"]; draft: string; picks?: Pic[]; refs?: import("@ducter/protocol").Ref[]; replying?: Replying; quotes?: QuoteDraft[]; readSent?: number }>();
   /** D541: the partner a switch's hello went for, until its welcome: frames of the conversation it
    *  left that were already on their way are dropped. */
   private switchTo?: string;
+  /** D541: the switch went out on a live socket that stayed up (cleared if the socket drops). */
+  private switchSameSock = false;
   /** D541: the partners whose newest stretch this socket asked for. */
   private peeked = new Set<string>();
 
@@ -2816,8 +2992,11 @@ class AppState {
     // D543: the partner left keeps its last screen under its own name (a cold start, or a switch
     // back after this page is gone, shows it with the link down).
     if (this.S.persona) this.keepGlance(true);
+    const sameSock = this.S.welcomed && this.status !== "offline";
     savePartner((this.partnerShown = id));
-    this.convs.set(from, { S: this.S, kept: this.kept, pending: this.pending, draft: this.draft, replying: this.replying, quotes: this.quotes });
+    const fromPicks = this.picks.get("");
+    const fromRefs = this.refsFor.get("");
+    this.convs.set(from, { S: this.S, kept: this.kept, pending: this.pending, draft: this.draft, ...(fromPicks?.length ? { picks: fromPicks } : {}), ...(fromRefs?.length ? { refs: fromRefs } : {}), replying: this.replying, quotes: this.quotes, readSent: this.readSent });
     const next = this.convs.get(id);
     this.convs.delete(id);
     const S = next?.S ?? new Store();
@@ -2834,15 +3013,25 @@ class AppState {
     this.kept = next?.kept ?? new Map();
     // D543: a partner this page holds nothing of reads from its kept last screen at once.
     const g = !next && this.glanceDevice ? loadGlance(this.glanceDevice, undefined, id) : undefined;
-    if (g?.events.length) {
+    if (g?.events.length && (!g.persona || g.persona === id)) {
       S.apply({ t: "events", events: g.events });
       for (const ev of g.events) this.kept.set(ev.seq, ev);
     }
     this.pending = next?.pending ?? [];
+    // #407: how far a read was sent is this conversation's own. Seqs are global across the Log, so
+    // the last partner's (often higher) number kept here would hold back every read of this one,
+    // and its dot in the list would never clear (the Mac keeps it per partner the same way).
+    this.readSent = next?.readSent ?? 0;
+    if (next?.picks?.length) this.picks.set("", next.picks);
+    else this.picks.delete("");
+    if (next?.refs?.length) this.refsFor.set("", next.refs);
+    else this.refsFor.delete("");
     // D543: its draft is its own, kept on this device (the setter would write this one's as "").
     this.draftNow = next?.draft ?? readDraft(id);
-    this.replying = next?.replying;
-    this.quotes = next?.quotes ?? [];
+    // #378: and its quotes and reply too, held by this page or kept on this device.
+    const kept = next ? undefined : readCompose(id);
+    this.replying = next ? next.replying : (kept!.replying as Replying | undefined);
+    this.quotes = next ? (next.quotes ?? []) : kept!.quotes;
     this.quoteNote = undefined;
     // D543: what waited for this partner in the outbox shows again with its pending mark.
     this.restoreOutbox();
@@ -2850,6 +3039,7 @@ class AppState {
     this.route = { name: "conv" };
     this.sheet = null;
     this.switchTo = id;
+    this.switchSameSock = sameSock;
     this.conn?.rehello();
     this.changed();
   }
@@ -2876,7 +3066,7 @@ class AppState {
   }
 
   /** D309: 再加一个伙伴 / Add a partner; D486: with what it looks after. */
-  addPartner(name: string, look: PartnerLook, about = "", figure?: PartnerFigure) {
+  addPartner(name: string, look: PartnerLook, about = "", figure?: PartnerFigureId) {
     const cid = `pa-${Date.now().toString(36)}`;
     this.partnerAsk = { cid, kind: "add", name: name.trim() };
     this.send({ t: "partner_add", name, look, ...(figure ? { figure } : {}), ...(about.trim() ? { about: about.trim() } : {}), clientId: cid });
@@ -2893,7 +3083,7 @@ class AppState {
   }
 
   /** D309: a partner's new name or look (the default's name is setSettings'). */
-  setPartner(id: string, patch: { name?: string; look?: PartnerLook; /** D565 */ figure?: PartnerFigure; about?: string; /** D536: null: the same as the default partner's. */ brain?: Brain | null }) {
+  setPartner(id: string, patch: { name?: string; look?: PartnerLook; /** D565 / #374 */ figure?: PartnerFigureId; about?: string; /** D536: null: the same as the default partner's. */ brain?: Brain | null; /** D770: null: the same as New tasks start. */ taskAgent?: HarnessId | null }) {
     if (id === DEFAULT_PARTNER && patch.name) {
       this.setSettings({ name: patch.name });
       const { name: _n, ...rest } = patch;
@@ -2902,13 +3092,15 @@ class AppState {
     }
     const cid = `ps-${Date.now().toString(36)}`;
     this.partnerAsk = { cid, kind: "set" };
-    const { brain, ...words } = patch;
+    const { brain, taskAgent, ...words } = patch;
     if (this.partners)
       this.partners = this.partners.map((p) => {
         if (p.id !== id) return p;
         const next = { ...p, ...words };
         if (brain === null) delete next.brain;
         else if (brain) next.brain = brain;
+        if (taskAgent === null) delete next.taskAgent;
+        else if (taskAgent) next.taskAgent = taskAgent;
         return next;
       });
     this.send({ t: "partner_set", id, ...patch, clientId: cid });
@@ -2917,7 +3109,11 @@ class AppState {
 
   /** Changes partner settings: shown at once, then confirmed by the server's frame. */
   setSettings(patch: SettingsPatch) {
-    if (this.settings) this.settings = { ...this.settings, ...patch };
+    if (this.settings) {
+      // Issue #340: languages go as a list and come back as the person's (chosen, else inferred again).
+      const { languages, ...rest } = patch;
+      this.settings = { ...this.settings, ...rest, ...(languages?.length ? { languages: { tags: languages, by: "chosen" as const } } : {}) };
+    }
     if (patch.name && this.showsDefault()) this.S.personaName = patch.name;
     this.send({ t: "settings_set", patch });
     this.changed();
@@ -2926,6 +3122,16 @@ class AppState {
   /** Connections (D96): ask once; the server keeps this socket up to date. */
   askConnections() {
     if (this.S.welcomed) this.send({ t: "connections" });
+  }
+  /** D847: the three source tiles (contacts, notes, folders); the server keeps this socket up to date. */
+  askLibrary() {
+    if (this.S.welcomed) this.send({ t: "library" });
+  }
+  refreshLibrary(what: "contacts" | "notes") {
+    this.send({ t: "library_refresh", what });
+  }
+  setLibraryRoot(kind: "notes" | "folders", op: "add" | "remove", path: string) {
+    this.send({ t: "library_root", kind, op, path });
   }
   addConnection(url: string, token: string) {
     this.connecting = true;
@@ -3199,7 +3405,7 @@ class AppState {
   peerSpoken = new Set<number>();
   peerOrigin = new Map<number, NonNullable<Entry["peer"]>>();
   /** D363: put agents on a device, sign one in there, a pasted code, cancel, or look again. */
-  agentSetup(device: string, action: "install" | "login" | "code" | "cancel" | "look" | "logout", o: { harnesses?: string[]; harness?: string; code?: string } = {}) {
+  agentSetup(device: string, action: "install" | "login" | "code" | "cancel" | "look" | "logout", o: { harnesses?: string[]; harness?: string; code?: string; slot?: number | "new" } = {}) {
     if (action !== "look") this.setupAnswer = undefined;
     this.send({ t: "agent_setup", device, action, ...o });
     if (action !== "look") this.changed();
@@ -3481,10 +3687,16 @@ class AppState {
   /** D292: the conversation's language, from the person's own messages (oldest first). */
   get convLang(): Lang | undefined {
     const ch = this.S.channel;
-    const key = `${ch.length}:${ch[0]?.firstSeq ?? 0}:${ch[ch.length - 1]?.firstSeq ?? 0}:${ch[ch.length - 1]?.revision ?? 0}`;
+    // Issue #340: within the person's languages where the script is shared.
+    const mine = yourLanguagesFor(this.settings?.languages);
+    const key = `${ch.length}:${ch[0]?.firstSeq ?? 0}:${ch[ch.length - 1]?.firstSeq ?? 0}:${ch[ch.length - 1]?.revision ?? 0}:${mine?.join(",") ?? ""}`;
     if (key !== this.convKey) {
       this.convKey = key;
-      this.convVal = languageOfTexts(ch.flatMap((e) => (e.user?.text ? [e.user.text] : [])));
+      this.convVal = languageOfTexts(
+        ch.flatMap((e) => (e.user?.text ? [e.user.text] : [])),
+        undefined,
+        mine,
+      );
     }
     return this.convVal;
   }
@@ -3509,7 +3721,7 @@ class AppState {
         // D354: an in-place model or effort (nothing named as switching) is said by its own quiet line, not a toast.
         if (f.ok) {
           if (this.switching) (this.switchFor = ""), this.toast(this.L.t("who.done", this.switching));
-        } else this.toast(this.L.t("who.failed", f.message ?? ""));
+        } else this.toast(this.L.t("who.failed", f.moveRefused ? moveRefusedWords(this.L, f.moveRefused) : (f.message ?? "")));
         this.switching = "";
         // A draft PR that didn't open says why on the task itself (it stays), not in a toast.
       } else if (!f.ok && f.action !== "open_pr") this.toast(this.L.t("result.action.failed", f.message ?? ""));
@@ -3724,6 +3936,8 @@ class AppState {
     // D535: the drill-ins are true to the place shown: once On hand is left, a Keep's page open
     // there closes, so On hand opens on its overview next time (a deep link opens the page straight).
     if (r.name !== "onhand") this.leftOnHand?.();
+    // D813: a subagent's conversation belongs to its task: another place closes it.
+    if (this.agentView && (r.name !== "task" || r.id !== this.agentView.taskId)) this.agentView = undefined;
     // D548: every way into the conversation (对话, ‹ 对话, ⌘1, back from a task or On hand) is the
     // conversation of the partner shown last; the list of partners opens only from its own control
     // (the others' faces), the edge swipe or #partners.
@@ -3938,9 +4152,79 @@ class AppState {
 
   // ---------- actions ----------
 
+  /** D838 (#437): the find sheet, a fresh field each time. */
+  openConvFind() {
+    this.convFind?.reset();
+    this.sheet = { kind: "convfind" };
+    this.changed();
+  }
+
+  /**
+   * D838: open at a message: switch to its partner first (when another), then page back until the
+   * seq is held and land on it. The reply imprint's "further back than this screen goes" comes here.
+   */
+  openAtSeq(seq: number, partner?: string) {
+    this.landAt = { seq, ...(partner ? { partner } : {}), tries: 0, until: Date.now() + 12_000 };
+    if (partner && partner !== (this.S.persona || this.partnerShown)) this.switchPartner(partner);
+    this.tryLand();
+  }
+  /** The message being paged back to, until it is held (or the home has no older ones). */
+  private landAt?: { seq: number; partner?: string; tries: number; until: number };
+
+  private tryLand() {
+    const land = this.landAt;
+    if (!land) return;
+    const shown = this.S.persona || this.partnerShown;
+    // A switch's welcome has not landed yet: wait for it, never land in the partner we left.
+    if (land.partner && shown !== land.partner) return void this.landSoon();
+    const el = document.querySelector<HTMLElement>(`[data-seq="${land.seq}"]`) ?? document.querySelector<HTMLElement>(`[data-seqs~="${land.seq}"]`);
+    if (el) {
+      this.landAt = undefined;
+      this.convFound(el);
+      return;
+    }
+    if (this.S.older.asked) return void this.landSoon();
+    if (this.S.moreOlder()) {
+      this.moreOlder();
+      return void this.landSoon();
+    }
+    if (Date.now() < land.until && land.tries < 12) return void this.landSoon(); // the home had nothing older: let the page draw once, then say so
+    this.landAt = undefined;
+    this.toast(this.L.t("reply.gone"));
+  }
+
+  private landSoon() {
+    const land = this.landAt;
+    if (!land) return;
+    land.tries++;
+    setTimeout(() => this.tryLand(), 80);
+  }
+
+  /** The found tint, once (D236's jump; the same mark the find's results land with). */
+  private convFound(el: HTMLElement) {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+    el.classList.remove("found");
+    void el.offsetWidth;
+    el.classList.add("found");
+    setTimeout(() => el.classList.remove("found"), 1600);
+  }
+
+  /** D838: Esc / Back from the find comes back to the latest message. */
+  toLatestConversation() {
+    if (this.route.name !== "conv") return;
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(".scroll");
+      if (!el) return;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollTo({ top: el.scrollHeight, behavior: still ? "auto" : "smooth" });
+    });
+  }
+
   /** D236: reply to this message: its imprint slides into the composer and the field takes focus. */
   startReply(r: Replying) {
     this.replying = r;
+    this.keepCompose();
     haptic("light");
     this.changed();
     requestAnimationFrame(() => (document.getElementById("composer") as HTMLTextAreaElement | null)?.focus());
@@ -3948,6 +4232,7 @@ class AppState {
   cancelReply() {
     if (!this.replying) return;
     this.replying = undefined;
+    this.keepCompose();
     this.changed();
   }
   /** #307: parts quoted into the composer (one per message a selection touched), in order; the
@@ -3960,17 +4245,19 @@ class AppState {
     if (!add.length) return;
     this.quotes.push(...add);
     this.quoteNote = add.at(-1)!.id;
+    this.keepCompose();
     haptic("light");
     this.changed();
   }
   removeQuote(id?: string) {
     this.quotes = id ? this.quotes.filter((q) => q.id !== id) : [];
     if (!id || this.quoteNote === id) this.quoteNote = undefined;
+    this.keepCompose();
     this.changed();
   }
   noteQuote(id: string, note: string) {
     const q = this.quotes.find((x) => x.id === id);
-    if (q) (q.note = note), this.changed();
+    if (q) (q.note = note), this.keepCompose(), this.changed();
   }
   openQuoteNote(id: string | undefined) {
     this.quoteNote = id;
@@ -3980,17 +4267,13 @@ class AppState {
    *  deepens once, and it settles). One no longer on this screen says so in a toast. */
   jumpTo(seq: number): boolean {
     const el = document.querySelector<HTMLElement>(`[data-seq="${seq}"]`) ?? document.querySelector<HTMLElement>(`[data-seqs~="${seq}"]`);
-    if (!el) {
-      this.toast(this.L.t("reply.gone"));
-      return false;
+    if (el) {
+      this.convFound(el);
+      return true;
     }
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
-    el.classList.remove("found");
-    void el.offsetWidth; // found twice: the animation starts again
-    el.classList.add("found");
-    setTimeout(() => el.classList.remove("found"), 1600);
-    return true;
+    // D838: not on this screen: page back until it is, instead of saying it can't be reached.
+    this.openAtSeq(seq);
+    return false;
   }
 
   /** D303: words a tap says for the person (a choice, a checklist's progress): sent as their reply,
@@ -3998,11 +4281,12 @@ class AppState {
   sendWords(text: string, corrects?: string) {
     text = text.trim();
     if (!text) return;
+    const persona = this.S.persona || this.partnerShown || DEFAULT_PARTNER;
     const clientId = this.cid("p");
     this.pending.push({ clientId, text });
     this.thinkingSince = Date.now();
     this.markRead();
-    this.sendKept({ t: "send", text, clientId, ...(corrects ? { corrects } : {}) });
+    this.sendKept({ t: "send", persona, text, clientId, ...(corrects ? { corrects } : {}) }, undefined, persona);
     haptic("light");
     this.changed();
   }
@@ -4012,11 +4296,15 @@ class AppState {
    * survives the page, then sent if the link is up. After every welcome what the home hasn't
    * echoed or acked goes again (core dedupes by clientId); its echo takes it out of the outbox.
    */
-  sendKept(f: Extract<ClientFrame, { t: "send" } | { t: "task_send" }>, quote?: Replying) {
+  sendKept(f: Extract<ClientFrame, { t: "send" } | { t: "task_send" }>, quote?: Replying, targetPersona?: string) {
     const device = this.glanceDevice || "local";
-    if (f.t === "send")
-      this.outbox.put({ kind: "send", device, persona: this.S.persona || this.partnerShown, clientId: f.clientId, text: f.text, ...(f.media?.length ? { media: f.media } : {}), ...(f.reply ? { reply: f.reply } : {}), ...(quote ? { quote: { from: quote.from, quote: quote.quote, seq: quote.seq } } : {}), ...(f.refs?.length ? { refs: f.refs } : {}), ...(f.corrects ? { corrects: f.corrects } : {}), ...(f.quotes?.length ? { quotes: f.quotes } : {}), at: Date.now() });
-    else if (f.clientId) this.outbox.put({ kind: "task_send", device, taskId: f.taskId, clientId: f.clientId, text: f.text, ...(f.media?.length ? { media: f.media } : {}), ...(f.mode ? { mode: f.mode } : {}), ...(f.refs?.length ? { refs: f.refs } : {}), ...(f.points?.length ? { points: f.points } : {}), at: Date.now() });
+    if (f.t === "send") {
+      const persona = targetPersona || f.persona || this.S.persona || this.partnerShown || DEFAULT_PARTNER;
+      const frame = f.persona ? f : { ...f, persona };
+      this.outbox.put({ kind: "send", device, persona, clientId: frame.clientId, text: frame.text, ...(frame.media?.length ? { media: frame.media } : {}), ...(frame.reply ? { reply: frame.reply } : {}), ...(quote ? { quote: { from: quote.from, quote: quote.quote, seq: quote.seq } } : {}), ...(frame.refs?.length ? { refs: frame.refs } : {}), ...(frame.corrects ? { corrects: frame.corrects } : {}), ...(frame.quotes?.length ? { quotes: frame.quotes } : {}), at: Date.now() });
+      this.send(frame);
+      return;
+    } else if (f.clientId) this.outbox.put({ kind: "task_send", device, taskId: f.taskId, clientId: f.clientId, text: f.text, ...(f.media?.length ? { media: f.media } : {}), ...(f.mode ? { mode: f.mode } : {}), ...(f.refs?.length ? { refs: f.refs } : {}), ...(f.points?.length ? { points: f.points } : {}), at: Date.now() });
     this.send(f);
   }
 
@@ -4155,11 +4443,13 @@ class AppState {
       return false;
     }
     this.held = undefined;
+    const persona = this.S.persona || this.partnerShown || DEFAULT_PARTNER;
     const clientId = this.cid("p");
     const reply = this.replying;
     this.replying = undefined;
     this.quotes = [];
     this.quoteNote = undefined;
+    this.keepCompose(); // #378: sent, so it never comes back
     const refs = liveRefs(text, this.refsFor.get("") ?? []);
     this.refsFor.delete("");
     const p: AppState["pending"][number] = { clientId, text, ...(pics.length ? { pics } : {}), ...(reply ? { reply } : {}), ...(refs.length ? { refs } : {}), ...(quotes.length ? { quotes } : {}) };
@@ -4168,9 +4458,11 @@ class AppState {
     this.pending.push(p);
     this.thinkingSince = Date.now();
     this.markRead();
+    haptic("light"); // D758: a message sent, the one light tap a messaging app gives
     // D206: the pictures went up when they were picked; one still going holds the message (with its words).
+    // Pin the target partner at send time so switching partners mid-upload never misroutes it.
     const want = reply ? { reply: wantOf(reply) } : {};
-    this.afterUpload(pics, (media) => this.sendKept({ t: "send", text, clientId, ...(media.length ? { media } : {}), ...want, ...(refs.length ? { refs } : {}), ...(quotes.length ? { quotes: quotes.map(quoteWant) } : {}) }, reply), () => ((p.failed = true), this.changed()));
+    this.afterUpload(pics, (media) => this.sendKept({ t: "send", persona, text, clientId, ...(media.length ? { media } : {}), ...want, ...(refs.length ? { refs } : {}), ...(quotes.length ? { quotes: quotes.map(quoteWant) } : {}) }, reply, persona), () => ((p.failed = true), this.changed()));
     this.changed();
     return true;
   }
@@ -4291,9 +4583,10 @@ class AppState {
   retryPending(clientId: string) {
     const p = this.pending.find((x) => x.clientId === clientId);
     if (!p?.pics) return;
+    const persona = this.S.persona || this.partnerShown || DEFAULT_PARTNER;
     p.failed = false;
     for (const x of p.pics) if (x.state === "failed") void this.lift(x);
-    this.afterUpload(p.pics, (media) => this.send({ t: "send", text: p.text, clientId, ...(media.length ? { media } : {}), ...(p.reply ? { reply: wantOf(p.reply) } : {}) }), () => ((p.failed = true), this.changed()));
+    this.afterUpload(p.pics, (media) => this.sendKept({ t: "send", persona, text: p.text, clientId, ...(media.length ? { media } : {}), ...(p.reply ? { reply: wantOf(p.reply) } : {}), ...(p.refs?.length ? { refs: p.refs } : {}), ...(p.quotes?.length ? { quotes: p.quotes.map(quoteWant) } : {}) }, p.reply, persona), () => ((p.failed = true), this.changed()));
     this.changed();
   }
 
@@ -4345,6 +4638,7 @@ class AppState {
     }
     this.held = undefined;
     const clientId = this.cid("t");
+    haptic("light"); // D758: a message sent to a task, the same one light tap
     const sd = this.S.addSend(id, text, Date.now(), clientId);
     if (pics.length) noteFlights(pics), (sd.pics = pics), this.picks.delete(id);
     // D706 (#294, Phase 2): the pins leave the composer with the words; a resend carries them too
@@ -4547,6 +4841,7 @@ class AppState {
   /** D191: save one sign-in, card or the details; `done` runs when the home says it is saved. */
   savedPut(item: import("@ducter/protocol").SavedInput, done?: () => void) {
     this.savedFailed = false;
+    this.savedKind = item.kind;
     this.savedDone = done;
     this.send({ t: "saved_put", item });
   }
@@ -4628,7 +4923,7 @@ class AppState {
    */
   decideAlways(id: string) {
     const d = this.S.decisions.get(id);
-    if (!d?.always) return;
+    if (!d?.always && !d?.handFrom) return;
     if (!this.linkUp()) return this.askAgainLater();
     d.pending = "go";
     this.replyOpen.delete(id);
@@ -4642,12 +4937,13 @@ class AppState {
   /** D481: the words left in a card's reply box after it was answered elsewhere: sent as a message quoting the card. */
   sendLeftDraft(d: DecisionState, text: string) {
     this.replyDraft.delete(d.decisionId);
+    const persona = this.S.persona || this.partnerShown || DEFAULT_PARTNER;
     const clientId = this.cid("p");
     const reply: Replying | undefined = d.seq ? { seq: d.seq, from: "partner", quote: (d.said || d.question).slice(0, 120) } : undefined;
     this.pending.push({ clientId, text, ...(reply ? { reply } : {}) });
     this.thinkingSince = Date.now();
     this.markRead();
-    this.sendKept({ t: "send", text, clientId, ...(reply ? { reply: wantOf(reply) } : {}) }, reply);
+    this.sendKept({ t: "send", persona, text, clientId, ...(reply ? { reply: wantOf(reply) } : {}) }, reply, persona);
     haptic("light");
     this.changed();
   }
@@ -4678,7 +4974,7 @@ class AppState {
   /** D602: the task whose 结束任务 asks in place (its one line under the head), or none. */
   ending?: string;
 
-  /** D662 (research/245 §3.5): On hand is in 列表 / List now (set by the board each render), so
+  /** D662 (private research, 2026-11-27 §3.5): On hand is in 列表 / List now (set by the board each render), so
    *  its keys and the wide layout know; and the one way a saved view is applied. */
   listMode = false;
   /** The board has eight tasks or more, so the toggle (and its ⌘1 / ⌘2) is offered. */
@@ -4697,7 +4993,7 @@ class AppState {
     this.taskActionKey(`task:${id}:${action}`, id, action); // D715 (tapnow): its own id and busy
   }
 
-  /** D662 (research/245 §3.5): one gesture on a selection; core runs each through its own
+  /** D662 (private research, 2026-11-27 §3.5): one gesture on a selection; core runs each through its own
    *  path and answers once. The bar asks first; this only sends. */
   bulk(taskIds: string[], op: import("@ducter/protocol").BulkOp, opts: { device?: string; harness?: string; model?: string } = {}) {
     if (!taskIds.length) return;
@@ -4709,7 +5005,7 @@ class AppState {
     this.send({ t: "task_bulk_undo", batchId });
   }
 
-  /** D662 (research/245 §3.5): 存成视图 / Save as view, and removing one of the person's own. */
+  /** D662 (private research, 2026-11-27 §3.5): 存成视图 / Save as view, and removing one of the person's own. */
   viewSave(view: import("@ducter/protocol").BoardView, remove = false) {
     this.send({ t: "view_save", view, ...(remove ? { remove: true } : {}) });
   }
@@ -4731,6 +5027,19 @@ class AppState {
     if (this.bgStopping.has(k)) return;
     this.bgStopping.set(k, Date.now());
     this.taskActionKey(`task:${id}:sb:${job}`, id, "stop_background", { job }); // D715 (tapnow)
+  }
+
+  /** D813: the subagent whose own conversation stands in its task's place (Esc, Back or its back row close it). */
+  agentView: { taskId: string; job: string } | undefined;
+  openAgent(taskId: string, job: string) {
+    if (this.agentView?.taskId === taskId && this.agentView.job === job) return;
+    this.agentView = { taskId, job };
+    this.changed();
+  }
+  closeAgent() {
+    if (!this.agentView) return;
+    this.agentView = undefined;
+    this.changed();
   }
 
   /** D395: a task that couldn't start: start it on another computer's copy, clone it here, or ask again. */
@@ -4953,6 +5262,15 @@ class AppState {
     // D517: the same items as On hand's 等你 and the badges (a stop, a failure and a PR to merge too).
     const needs = this.manyPartners() ? this.needsCount(this.S.persona || this.partnerShown || DEFAULT_PARTNER) : this.needsCount();
     if (needs) add(1, L.t("header.needs", needs));
+    // #363: what didn't work out is said here as Tasks' own head says it, never "nothing on hand":
+    // the one truth keeps failures out of needs-you (D661), so they are named apart (the old split
+    // already counts them in needs).
+    const truth = this.S.onHand?.truth;
+    if (truth) {
+      const onBoard = new Set(b.lanes.flat().map((x) => x.id));
+      const failed = truth.failed.filter((x) => x.taskId && onBoard.has(x.taskId)).length;
+      if (failed) add(0, L.t("header.failed", failed));
+    }
     // Thinking is said where the reply will appear (Presence, D104), not here.
     if (b.lanes[LANE.working]!.length) add(2, L.t("header.working", b.lanes[LANE.working]!.length));
     // What it waits for is felt here, not in the conversation (D104, D115).

@@ -381,6 +381,12 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 		return Block{Say: "mend_" + str(obj("mend")["how"]), Name: str(obj("mend")["name"])}, true
 	case truthy(r["stall"]):
 		return Block{Say: "stalled"}, true
+	// D804: picking up the last session took too long, so a new one carries on.
+	case r["fresh"] == "slow_open":
+		return Block{Say: "fresh_slow"}, true
+	// D809: a handed-over conversation too large to resume: a new session from its own summary.
+	case r["fresh"] == "large":
+		return Block{Say: "fresh_large"}, true
 	// D528: a round's designed fresh session is silent; only a refused resume is said.
 	case truthy(r["fresh"]) && r["fresh"] != "round":
 		return Block{Say: "fresh"}, true
@@ -399,6 +405,17 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 	case obj("retuned") != nil:
 		rt := obj("retuned")
 		return Block{Say: "retuned", Name: str(rt["model"]), Effort: str(rt["effort"])}, true
+	// D820 (where.md §21): the same agent on another of its accounts here.
+	case obj("accountMoved") != nil:
+		am := obj("accountMoved")
+		if w := str(am["who"]); w != "" {
+			return Block{Say: "account", Name: w}, true
+		}
+		agent := ""
+		if h := str(am["harness"]); h != "" {
+			agent = harnessName(h)
+		}
+		return Block{Say: "account_other", Name: agent}, true
 	// D157: another computer; D282: another agent.
 	case obj("moved") != nil:
 		return Block{Say: "moved", Name: str(obj("moved")["to"])}, true
@@ -418,7 +435,8 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 	case r["waits"] == "asleep" || r["waits"] == "unreachable":
 		return Block{Say: "waiting_device", Name: or(str(r["name"]), from(waitingForRe))}, true
 	case deliveryRe.MatchString(text):
-		return Block{Say: "error_delivery", Bad: true}, true
+		// #363: with why it didn't get through, said inline.
+		return Block{Say: "error_delivery", Bad: true, Cant: cantOfRaw(r["cant"])}, true
 	case startFailRe.MatchString(text):
 		// D472: each attempt says why it couldn't start, as the page does.
 		return Block{Say: "error_start", Bad: true, Cant: cantOfRaw(r["cant"])}, true
@@ -857,6 +875,11 @@ func promptOf(ev *protocol.LogEvent, briefed bool) (Block, bool) {
 		text := strings.TrimSpace(b.Text)
 		if text == "" && len(b.Media) == 0 {
 			return Block{}, false
+		}
+		// D813: in a subagent's own conversation, what the task's agent asked it opens each turn.
+		if b.From == "agent" {
+			t, full := clipWords(text)
+			return Block{K: "brief", Seq: ev.Seq, Text: t, Full: full, By: "agent"}, true
 		}
 		if b.From == "runner" || b.From == "" && (strings.HasPrefix(text, `Start the task "`) || strings.HasPrefix(text, "<brief>")) {
 			return Block{}, false // the runner's kickoff, not something anyone said

@@ -353,15 +353,17 @@ func (a *App) peersOn() bool {
 // peersSay is the partner's sentence at the head of Agent messaging.
 func (a *App) peersSay() string {
 	st := a.S.Settings
+	// Batch D: the resting head is the pane's long name as its lede (Agent 通信 / 和你的其他
+	// agent 通信), so the short title and the long name are not two names one click apart.
 	if st == nil || st.Peers == nil {
-		return a.L.T("say.peers")
+		return a.L.T("settings.lede.peers")
 	}
 	on := peersSwitchOn(st.Peers.Reach, a.S.Bridge)
 	if !on {
 		return a.L.T("say.peers.off")
 	}
 	if peersPhase(a.S.Bridge, on) != "on" {
-		return a.L.T("say.peers")
+		return a.L.T("settings.lede.peers")
 	}
 	reach, one, notYet := reachSplit(a.peersReachRows())
 	// D489: both ways only where Mem said so; an agent whose way back Mem hasn't told is said as what it does.
@@ -398,6 +400,9 @@ func (a *App) peersSay() string {
 		return a.L.T("say.peers.to", a.listWords(toolsOf(to)))
 	case len(talk) > 0:
 		return a.L.T("say.peers.talk", a.listWords(toolsOf(talk)))
+	case len(notYet) > 0 && allUnknown(notYet):
+		// mem-pane: none of them read yet: say so, never that they all need the plugin.
+		return a.L.T("say.peers.unknown")
 	case len(notYet) > 0:
 		return a.L.T("say.peers.notyet")
 	}
@@ -427,6 +432,16 @@ func toolsOf(rows []reachRow) []string {
 // unknown, relay (no Bridge in its Mem plugin; Ducter's tasks on it carry messages), none (no Bridge
 // in its Mem plugin: Mem's to add). D576, an agent whose plugin carries Bridge itself (pi): ask (it
 // reads the reply when the person asks it to look), talk (its plugin's update lets it pass messages at all).
+// allUnknown: every row's plugin is still unread (standing "unknown").
+func allUnknown(rs []reachRow) bool {
+	for _, r := range rs {
+		if standing(r) != "unknown" {
+			return false
+		}
+	}
+	return true
+}
+
 func standing(r reachRow) string {
 	if r.Can == "relay" || r.Can == "none" {
 		return r.Can
@@ -459,7 +474,7 @@ func standing(r reachRow) string {
 // peersAgents is 你的 agent / Your agents (D489): a literal row per agent whose Mem plugin carries
 // Bridge (its coin, its name, what it can do with the partner, when it last came; never a
 // diagram), and the ones whose plugin doesn't on one quiet row.
-func (a *App) peersAgents(c *ui.Context, name string) {
+func (a *App) peersAgents(c *ui.Context) {
 	rows := a.peersReachRows()
 	if len(rows) == 0 {
 		return
@@ -477,7 +492,7 @@ func (a *App) peersAgents(c *ui.Context, name string) {
 			a.peerAgentRow(c, r)
 		}
 		if len(rest) > 0 {
-			a.noBridgeRow(c, rest, name)
+			a.noBridgeRow(c, rest)
 		}
 	})
 }
@@ -531,7 +546,7 @@ func (a *App) peerAgentRow(c *ui.Context, r reachRow) {
 
 // noBridgeRow is the agents whose own Mem plugin carries no Bridge, together: what Ducter's tasks on
 // them can do, never drawn as a fault.
-func (a *App) noBridgeRow(c *ui.Context, rows []reachRow, name string) {
+func (a *App) noBridgeRow(c *ui.Context, rows []reachRow) {
 	relay := false
 	var tools []string
 	for _, r := range rows {
@@ -544,7 +559,7 @@ func (a *App) noBridgeRow(c *ui.Context, rows []reachRow, name string) {
 	}
 	line := a.L.T("peers.st.none" + one)
 	if relay {
-		line = a.L.T("peers.st.relay"+one, name)
+		line = a.L.T("peers.st.relay" + one)
 	}
 	tile := func() {
 		ui.Row(c.Key("nb-coins")).Width(44).Height(40).Shrink(0).AlignItems(ui.Center).AccessHidden(true).Children(func() {
@@ -625,7 +640,11 @@ func (a *App) peersThreads(c *ui.Context, name string, threads []exThread, p *pr
 	t := a.T
 	if len(threads) == 0 {
 		a.group(c, "peers-ex", a.L.T("peers.ex.title"), "", func() {
-			a.tileRow(c, "ex-empty", func() { a.avatar(c, theme.Idle, 40) }, a.L.T("peers.ex.empty"), "", nil)
+			// The loaded conversation can hold no exchange while the Log says a message came (an older
+			// one past the window): never "no agent has come yet" beside 上一条 … 到; the try pair stays.
+			if b := a.S.Bridge; b == nil || b.LastArrival == 0 {
+				a.tileRow(c, "ex-empty", func() { a.avatar(c, theme.Idle, 40) }, a.L.T("peers.ex.empty"), "", nil)
+			}
 			a.textBlock(c, "ex-try", func() { a.tryPair(c, name) })
 		})
 		return

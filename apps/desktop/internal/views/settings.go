@@ -99,7 +99,10 @@ type settingsState struct {
 	cheer int64
 	// said is when a change the partner answers was made (saidLine, D296).
 	said map[string]saidWord
-	// memTried: 再试一次 was pressed while the home still lacked the tool
+	// homeMemp (D773): the Mem plugin updates Overview saw under way, by "device:harness", so
+	// the partner's word follows on Overview when the check says it took.
+	homeMemp map[string]bool
+	// memTried:再试一次 was pressed while the home still lacked the tool
 	// to install Mem with, so the step says it was tried (D404).
 	memTried bool
 	// railFrom is the tab shown before this one, so the pane comes in
@@ -124,6 +127,9 @@ type settingsState struct {
 	// trailAlign is true while a card's foot draws its actions: their text, not their padding,
 	// ends on the switches' right edge (D618; D582 keeps the padding).
 	trailAlign bool
+	// bareCol is true while a group with no art draws (mem-pane: Memory's rules): its foot and its
+	// asking-in-place line sit on the text edge with its rows (tileRowBare), never beside an empty column.
+	bareCol bool
 }
 
 // saidPendingWord is one word the home owes (D296): the state that proves the change, and when it
@@ -238,6 +244,10 @@ func (a *App) openTab(tab string) {
 		a.todos.removing, a.todos.addErr = "", ""
 		a.send(protocol.SourcesReq{T: "sources"})
 	}
+	// D847: 账号 / Accounts' three source tiles (subscribed after).
+	if tab == TabAccounts {
+		a.send(protocol.LibraryReq{T: "library"})
+	}
 	// D655: 导入 / Import (subscribed after; the home looks at the source's index).
 	if tab == TabImport {
 		a.imports.notice = ""
@@ -252,6 +262,8 @@ func (a *App) openTab(tab string) {
 	if tab == TabPlugins {
 		a.imports.repoNotice = ""
 		a.send(protocol.ImportsReq{T: "imports"})
+		// D830: and the public sites Ducter can read.
+		a.send(protocol.SourcePluginsReq{T: "source_plugins"})
 	}
 }
 
@@ -322,7 +334,12 @@ func (a *App) settingsView(c *ui.Context) {
 	}, nil)
 	w, _ := c.Size()
 	ui.Row(c.Key("settings-body")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		a.settingsRail(c, tab)
+		// D851: while Find a setting's rows stand in the pane, no tab is lit (概览 isn't shown).
+		lit := tab
+		if a.sf.showing && strings.TrimSpace(a.sf.q) != "" {
+			lit = ""
+		}
+		a.settingsRail(c, lit)
 		a.toastsOver(ui.Scroll(c.Key("settings-scroll:" + tab)).Grow(1).Basis(0).MinWidth(0)).Children(func() {
 			ui.Row(c).Justify(ui.Center).Padding(t.S6, t.S6, t.S7, t.S6).Children(func() {
 				// D289: 24 between sections, 8 within one (D273's rhythm).
@@ -394,7 +411,11 @@ func (a *App) settingsRail(c *ui.Context, shown string) {
 		ui.Column(c.Key("rail-find")).Padding(0, t.S4, 0, t.S5).Children(func() { a.setFindField(c) })
 		// The tabs scroll when the window is shorter than all of them (14 tabs need about 860 pt);
 		// the find field above and the version below stay where they are.
-		ui.Scroll(c.Key("rail-tabs-scroll")).Grow(1).Basis(0).MinHeight(0).Children(func() {
+		sc := ui.Scroll(c.Key("rail-tabs-scroll")).TrackScroll(&a.railScroll).Grow(1).Basis(0).MinHeight(0)
+		// D851: in a short window the tabs ran cut under the version with no edge; they
+		// fade where more of them is out of view, top or bottom, as a wide table's sides do.
+		railFade(sc, &a.railScroll)
+		sc.Children(func() {
 			ui.Column(c.Key("rail-tabs")).Padding(0, t.S4, t.S2, t.S5).Gap(t.S2).Children(func() {
 				// D296: the chosen tab's knob is its own piece under the tabs, so it
 				// slides from the tab left to the tab shown, as the places' knob
@@ -417,6 +438,33 @@ func (a *App) settingsRail(c *ui.Context, shown string) {
 		// The version, quietly, where a game puts its build number.
 		uiText(c, "Ducter "+a.versionText()).FontSize(t.XS).TextColor(t.InkMuted).Padding(0, t.S4, 0, t.S5+t.S3).SingleLine().Selectable()
 	})
+}
+
+// railFade fades the rail's tabs at the top or bottom where more of them is scrolled out of view.
+func railFade(e ui.Element, st *ui.ScrollState) {
+	h := e.Bounds().H
+	if h <= 0 {
+		return
+	}
+	f := min(0.25, 36/h)
+	black := ui.RGB(0, 0, 0)
+	top := st.Y > 1
+	bottom := st.MaxY > 1 && st.Y < st.MaxY-1
+	if !top && !bottom {
+		return
+	}
+	var stops []ui.GradientStop
+	if top {
+		stops = append(stops, ui.GradientStop{Color: ui.Transparent, At: 0}, ui.GradientStop{Color: black, At: f})
+	} else {
+		stops = append(stops, ui.GradientStop{Color: black, At: 0})
+	}
+	if bottom {
+		stops = append(stops, ui.GradientStop{Color: black, At: 1 - f}, ui.GradientStop{Color: ui.Transparent, At: 1})
+	} else {
+		stops = append(stops, ui.GradientStop{Color: black, At: 1})
+	}
+	e.MaskLinearGradient(ui.LinearGradient{Angle: 180, Stops: stops})
 }
 
 func (a *App) railTab(c *ui.Context, tab string, on bool) {
@@ -616,7 +664,9 @@ func (a *App) panelHead(c *ui.Context, tab, lede string) {
 // said once at the top, never left under the last card.
 func (a *App) ledeNote(c *ui.Context, key, text string) {
 	t := a.T
-	uiText(c.Key(key), keepClauses(text)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Margin(-t.S3, 0, 0, 0).Padding(0, t.S5)
+	ui.Row(c.Key("lede-note:"+key)).Margin(-t.S3, 0, 0, 0).Padding(0, 0, 0, 40+t.S3).Children(func() {
+		uiText(c.Key(key), keepClauses(text)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted)
+	})
 }
 
 // how is the quiet tap that keeps an explanation reachable without showing it (D424): 怎么做到的 /
@@ -664,7 +714,7 @@ func (a *App) explainedRow(c *ui.Context, key, label, help, detail string, contr
 
 // ledeHow is how under a pane's lede note (D424): the note stays one short line.
 func (a *App) ledeHow(c *ui.Context, key, about, detail string) {
-	ui.Column(c.Key("ledehow:"+key)).Margin(-a.T.S4, 0, 0, 0).Padding(0, a.T.S5).Children(func() {
+	ui.Column(c.Key("ledehow:"+key)).Margin(-a.T.S4, 0, 0, 0).Padding(0, 40+a.T.S3).Children(func() {
 		a.how(c, key, about, detail)
 	})
 }

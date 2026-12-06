@@ -32,16 +32,16 @@ test("Look and sound's looks are one group titled above its card, Pebble always 
   const p = src("plugins.tsx");
   // Never a heading drawn as an empty row inside the card, never a bare line on the card's edge.
   expect(p).not.toContain("<span />");
-  expect(p).not.toContain('<p class="small muted">{t("settings.look.back.note")}</p>');
   expect(p).toContain("<h3>{t(title)}</h3>");
-  expect(p).toContain("<PebbleRow on=");
-  expect(p).toContain('<GFoot note={t("plugins.none")}>');
-  expect(p).toContain('<LinkBtn kind="text" size="sm" href={PLUGINS_DOCS} label={t("plugins.how")} />');
+  // D802: the looks are the shared tiles, Pebble first; no palette swatches anywhere.
+  expect(p).toContain('{ id: "pebble", name: "Pebble"');
+  expect(p).toContain("<LookTiles ");
+  expect(p).not.toContain("theme-tile");
   // The one name: Pebble, never 卵石 beside it.
-  expect(strings("zh").t("settings.look.back.note")).not.toContain("卵石");
+  expect(strings("zh").t("settings.look.back")).not.toContain("卵石");
 });
 
-test("Import: the head is what was brought in; what else can be brought in lives in Plugins", async () => {
+test("Import: the head is what was brought in, and Import lists its importers itself (Batch E)", async () => {
   const { A } = await import("../src/app.ts");
   const { IM } = await import("../src/imports.tsx");
   const { paneSay } = await import("../src/settings-home.tsx");
@@ -53,8 +53,11 @@ test("Import: the head is what was brought in; what else can be brought in lives
   IM.frame = undefined;
   const pane = src("imports.tsx");
   expect(pane).not.toContain("import-lede");
-  // D678 (D677 part 4): the Available group moved to Plugins; Import links there.
-  expect(pane).not.toContain('<h3>{t("imports.avail.title")}</h3>');
+  // Batch E: the importers are listed here, each with 安装; only the repositories still live in Plugins.
+  // Settings pass 9: with every importer's app away the head says they come in once their apps are here.
+  expect(pane).toContain('<h3>{(f.available ?? []).some(importerCanInstall) ? t("imports.avail.title") : t("imports.avail.title.away")}</h3>');
+  expect(pane).toContain('t("plugins.install")');
+  expect(pane).toContain("importerCanInstall(");
   expect(pane).toContain('t("imports.more.plugins.go")');
   // The repositories are the same group, drawn on Plugins now.
   expect(pane).toContain('<h3>{t("imports.repo.title")}</h3>');
@@ -64,14 +67,14 @@ test("Import: the head is what was brought in; what else can be brought in lives
   expect(pane).toContain('<DangerButton quiet label={t("imports.repo.remove")}');
 });
 
-test("a phone paired but never here says so on Overview, as Your devices does", async () => {
+test("D754 (Batch A): a phone paired but never here is Your devices' own row, not Overview's map", async () => {
   const { A } = await import("../src/app.ts");
   const h = await import("../src/settings-home.tsx");
   A.L = strings("zh");
   A.devices = [] as never;
   A.reach = { clients: [{ id: "c1", name: "iPad", platform: "ios-app", connected: false }] } as never;
-  const ps = h.mapPlaces();
-  expect(ps.map((p) => [p.role, p.now])).toEqual([["随时找我", "还没连上过"]]);
+  // The map is gone: the Overview no longer draws the handhelds; Your devices' rows carry them.
+  expect(h).not.toHaveProperty("mapPlaces");
   A.reach = undefined as never;
 });
 

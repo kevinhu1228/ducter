@@ -49,7 +49,8 @@ func (a *App) keysGroup(c *ui.Context, f *protocol.ServerFrame) {
 				continue
 			}
 			// D291: the name a task asks for is its line; when it was used, its own element at the right.
-			a.afRow(c, "key:"+x.ID, a.afPebble(c, "key:"+x.ID, drawKey), x.Name, x.Env, a.afUsed(x.UsedAt), firstNonEmpty(x.Hint, a.L.T("af.key.kept")), func() { a.keyEdit(&x) })
+			// Batch E: 已存 never varied, so the column is out; a key's state speaks only when it differs.
+			a.afRow(c, "key:"+x.ID, a.afPebble(c, "key:"+x.ID, drawKey), x.Name, x.Env, a.afUsed(x.UsedAt), "", func() { a.keyEdit(&x) })
 		}
 		if s.editing == "key:new" {
 			a.keyForm(c, nil)
@@ -84,7 +85,11 @@ func (a *App) keyForm(c *ui.Context, x *protocol.KeyView) {
 	a.sep(c)
 	ui.Column(c.Key("af-key-form")).Gap(t.S3).Padding(t.S4, t.S5).Children(func() {
 		a.afInput(c, "key-name", a.L.T("af.key.name"), &s.name, a.L.T("af.key.name.eg"), false)
-		a.afInput(c, "key-env", a.L.T("af.key.env"), &s.keyEnv, "DO_TOKEN", false)
+		envOwn := ""
+		if e := strings.ToUpper(strings.TrimSpace(s.keyEnv)); e != "" && !keyEnvRe.MatchString(e) {
+			envOwn = a.L.T("af.err.key_env")
+		}
+		a.afInput(c, "key-env", a.L.T("af.key.env"), &s.keyEnv, "DO_TOKEN", false, a.afErrAt("af.key.env", envOwn, s.keyEnv))
 		s.keyEnv = strings.ToUpper(strings.TrimSpace(s.keyEnv))
 		ph := ""
 		if x != nil {
@@ -94,13 +99,11 @@ func (a *App) keyForm(c *ui.Context, x *protocol.KeyView) {
 			}
 			ph = a.L.T("af.keep.with", ph) // D296: a phrase
 		}
-		a.afInput(c, "key-value", a.L.T("af.key.value"), &s.password, ph, true)
+		a.afInput(c, "key-value", a.L.T("af.key.value"), &s.password, ph, true, a.afErrAt("af.key.value", "", s.password))
 		ok := keyEnvRe.MatchString(s.keyEnv) && (x != nil || strings.TrimSpace(s.password) != "")
-		need := firstMissing(!keyEnvRe.MatchString(s.keyEnv), "af.key.env", x == nil && strings.TrimSpace(s.password) == "", "af.key.value")
-		if f := a.savedFrame(); f != nil && !s.sentAt.IsZero() && f.Reason != "" {
-			uiText(c, a.L.T("af.err."+f.Reason)+" ("+f.Message+")").FontSize(t.SM).TextColor(t.Failed.Ink)
-		}
-		a.afMissing(c, need)
+		need := missingFields(!keyEnvRe.MatchString(s.keyEnv), "af.key.env", x == nil && strings.TrimSpace(s.password) == "", "af.key.value")
+		a.afHomeErr(c)
+		a.afMissing(need)
 		ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
 			if a.button(c, a.L.T("af.save"), btnPrimary, t.ControlSM, t.Surface) {
 				if !ok {

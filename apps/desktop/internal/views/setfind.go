@@ -37,6 +37,9 @@ type setEntry struct {
 	home  bool
 	args  func(a *App) []any
 	value func(a *App) string
+	// shown: drawn only some of the time (Settings pass 9: the colleague
+	// switches with an Auto's inbox); not found while it isn't.
+	shown func(a *App) bool
 }
 
 func sfOnOff(a *App, on bool) string {
@@ -70,13 +73,25 @@ var setIndex = []setEntry{
 	{id: "talk", tab: TabPartner, key: "settings.talk.row", near: "partner.talk.title"},
 	{id: "records", tab: TabPartner, key: "records.look", near: "records.title"},
 	{id: "trust", tab: TabPartner, key: "partner.trust.title"},
+	{id: "nightasks", tab: TabPartner, key: "nightasks.row", near: "partner.more", value: sfSet(func(a *App) string {
+		p := a.S.Settings.Peers
+		return sfOnOff(a, p != nil && p.KnowledgeAsks != nil && *p.KnowledgeAsks)
+	}), shown: (*App).colleaguesShown},
+	{id: "standingyes", tab: TabPartner, key: "standingyes.row", near: "partner.more", value: sfSet(func(a *App) string {
+		p := a.S.Settings.Autos
+		return sfOnOff(a, p != nil && p.StandingYes != nil && *p.StandingYes)
+	}), shown: (*App).colleaguesShown},
 	{id: "partners", tab: TabPartner, key: "partners.add", alt: []string{"partners.title"}},
 	// 记忆 / Memory
 	{id: "memory", tab: TabMemory, key: "partner.memory.switch", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.Memory) })},
 	{id: "about", tab: TabMemory, key: "mem.about.title"},
 	{id: "rules", tab: TabMemory, key: "mem.rules.title"},
+	// D803's row, drawn once a file is in play; until then a find lands on the Mem group's heading.
+	{id: "memplace", tab: TabMemory, key: "memfile.place.row", near: "mem.group"},
+	// D822's switch, drawn with Nowledge Mem connected; without it a find lands on the Mem group's heading.
+	{id: "memtalk", tab: TabMemory, key: "memtalk.row", near: "mem.group", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.MemTalk) })},
 	// Agent 通信 / Agent messaging
-	{id: "peers", tab: TabPeers, key: "peers.switch.title", args: func(a *App) []any { return []any{a.personaName()} }},
+	{id: "peers", tab: TabPeers, key: "peers.switch.title"},
 	{id: "peerrules", tab: TabPeers, key: "peers.rules.title"},
 	// 通知 / Notifications
 	{id: "notify", tab: TabNotify, key: "partner.notify.on", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.Notify) })},
@@ -164,6 +179,7 @@ var setIndex = []setEntry{
 	{id: "autoupdate", tab: TabAbout, key: "settings.versions.night", near: "settings.versions.title", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.AutoUpdate) })},
 	{id: "docs", tab: TabAbout, key: "settings.about.docs"},
 	{id: "report", tab: TabAbout, key: "settings.about.report"},
+	{id: "welcome", tab: TabAbout, key: "settings.about.title_replay"},
 }
 
 // ---------- matching (the web's setFind, word for word) ----------
@@ -315,7 +331,7 @@ func (a *App) setFind(q string) []sfHit {
 	}
 	var out []sfHit
 	for i, e := range setIndex {
-		if !shown[e.tab] {
+		if !shown[e.tab] || (e.shown != nil && !e.shown(a)) {
 			continue
 		}
 		fields := sfFields(e)
@@ -389,21 +405,45 @@ func (a *App) setJump(e setEntry) {
 	if e.args != nil {
 		args = e.args(a)
 	}
-	l := &sfLand{tab: e.tab} // asked: on the first frame that draws it, on the window's clock
+	var own []string
 	if e.brand != "" {
-		l.own = append(l.own, sfNorm(e.brand))
+		own = append(own, e.brand)
 	}
 	for _, k := range append([]string{e.key}, e.alt...) {
 		if k != "" {
-			l.own = append(l.own, sfNorm(a.L.T(k, args...)))
+			own = append(own, a.L.T(k, args...))
 		}
 	}
+	near := ""
 	if e.near != "" {
-		l.near = sfNorm(a.L.T(e.near))
+		near = a.L.T(e.near)
+	}
+	a.landNear(e.tab, near, own...)
+}
+
+// landOn (D773) is the one way a link in Settings opens another pane for one row: an
+// Overview need, a way over from another pane (带进来, 去设置), a found setting. The pane opens
+// landed on the row whose title is one of titles, as the pane draws it: scrolled to the centre,
+// tinted on the find's curve, the keyboard on its control (sfMark). No titles: the pane's top.
+func (a *App) landOn(tab string, titles ...string) { a.landNear(tab, "", titles...) }
+
+// landNear is landOn with the group heading landed on when the row itself isn't drawn.
+func (a *App) landNear(tab, near string, titles ...string) {
+	l := &sfLand{tab: tab} // asked: on the first frame that draws it, on the window's clock
+	for _, w := range titles {
+		if w = sfNorm(w); w != "" {
+			l.own = append(l.own, w)
+		}
+	}
+	if near != "" {
+		l.near = sfNorm(near)
 	}
 	a.sf.showing = false
-	a.openTab(e.tab)
-	a.sf.land = l
+	a.openTab(tab)
+	a.sf.land = nil
+	if len(l.own) > 0 || l.near != "" {
+		a.sf.land = l
+	}
 }
 
 // sfMark is every Settings row's and heading's part in a landing: the row whose words are the
@@ -545,7 +585,9 @@ func (a *App) setFindPanel(c *ui.Context) {
 func (a *App) setNone(c *ui.Context, q string) {
 	t := a.T
 	name := a.personaName()
-	ui.Row(c.Key("sf-none")).Gap(t.S3).Padding(t.S2, t.S5).AlignItems(ui.Start).Children(func() {
+	// Settings pass 10: on the title's edge, as every pane's head (pane-says); it stood a card's
+	// inset in, with no card around it.
+	ui.Row(c.Key("sf-none")).Gap(t.S3).Padding(t.S2, 0).AlignItems(ui.Start).Children(func() {
 		a.avatar(c, theme.Idle, 40)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(t.S1).Padding(6, 0, 0, 0).Children(func() {
 			uiText(c, a.L.T("setfind.none", q)).FontSize(t.MD).FontWeight(600).LineHeight(a.leading(1.5)).TextColor(t.Ink)
