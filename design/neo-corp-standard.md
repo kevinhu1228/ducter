@@ -1,10 +1,12 @@
 # The Neo-Corp standard
 
-> **Draft for review, 2026-12-05, third pass after two panel reviews (D852, amends D846).** The
+> **Draft for review, 2026-12-05, third pass after two panel reviews (D852, amends D846); an Auto is one
+> folder since D-PENDING-PKG (2026-12-06).** The
 > case for it, with its limits, is [`neo-corp-thesis.md`](neo-corp-thesis.md). The one skill an agent
 > loads is [`neo-corp-auto`](flow-repo/neo-corp/auto/neo-corp-auto/SKILL.md); the page for implementers is
 > [`spec/1.md`](flow-repo/neo-corp/auto/spec/1.md); the gate is
-> [`gate/neo-corp-gate`](flow-repo/neo-corp/auto/gate/neo-corp-gate); a whole worked example is
+> [`gate/neo-corp-gate`](flow-repo/neo-corp/auto/gate/neo-corp-gate); the coverage audit of 27 kinds of
+work is [research 288](../research/288-auto-coverage.md); a whole worked example is
 > [`example/`](flow-repo/neo-corp/auto/example/README.md). Ducter's own runtime rules (the YAML subset,
 > its eight checks, hop limits) are in [`flow-repo/SPEC.md`](flow-repo/SPEC.md) and
 > [`neo-corp.md`](neo-corp.md), not here.
@@ -18,7 +20,7 @@
 
 | Path | What stops a round that shouldn't run | Today |
 |---|---|---|
-| **Gated** | `neo-corp-gate run` checks the owner's pin over everything agents read as instructions, then starts the agent in a fresh worktree of exactly that commit (§2). Code, outside the model, configured where a teammate's commit can't reach | The owner's own scheduler (`neo-corp-gate run auto/x.md -- claude -p …`, or `-- codex exec …`); Ducter; an organization's managed hooks (`neo-corp-gate hook`, exit 2; Claude Code server-managed settings, Codex `requirements.toml`), which check the current checkout and so leave the gap between check and read that `run` closes |
+| **Gated** | `neo-corp-gate run` checks the owner's pin over everything agents read as instructions, then starts the agent in a fresh worktree of exactly that commit (§2). Code, outside the model, configured where a teammate's commit can't reach | The owner's own scheduler (`neo-corp-gate run auto/x -- claude -p …`, or `-- codex exec …`); Ducter; an organization's managed hooks (`neo-corp-gate hook`, exit 2; Claude Code server-managed settings, Codex `requirements.toml`), which check the current checkout and so leave the gap between check and read that `run` closes |
 | **Model-checked** | The model's own reading of the skill. A teammate's commit to the skill folder can change those words | Claude Code cloud scheduled tasks; a hook in the repository or in a user's local settings (a committed `disableAllHooks: true` turns user hooks off); CI workflows kept in the repository |
 
 **Tier 1, any path:** an Auto that only reads, drafts, comments, pushes to its owner's own branches, and
@@ -29,43 +31,72 @@ others act on it. The skill does not set up a tier-2 Auto on a model-checked pat
 On every path the floor (§3.1) holds by **credentials first** (a token that can't merge, a read-only bank
 view), then removed tools, then words (§4.2). Permission patterns on commands are not a boundary.
 
-## 1. The file
+## 1. The package
 
-`auto/<name>.md` in a repository. The person never sees it; their agent writes it.
+An Auto is **one folder**, `auto/<name>/`, holding everything it owns, so it can be shared, installed and
+updated as one (D-PENDING-PKG; research 288). The person never sees it; their agent writes it.
 
-| Field | Required | Means |
+```text
+auto/<name>/
+  AUTO.md       what it does: when, never, needs, the instructions, ## Examples   shared as it is
+  policy.md     its starter document                                             shared, optional
+  records.md    what each record holds, its states, who may move each             shared, optional
+  check.sh      its when.check                                                    shared, optional
+  tools/        scripts it runs, copied in whole; tests/ their tests              shared, optional
+  binding.md    this team's: owner, records, who holds each role, inbox source    never shared
+```
+
+| `AUTO.md` key | Required | Means |
 |---|---|---|
-| `owner` | yes | The one person whose yes counts |
-| `when` or `inbox` | one | When it wakes (`every`, `on`, `time`, `zone` as an IANA name, and an optional `check`), or the name work is handed to it by |
-| the instructions | yes | The owner's own words, under the front matter |
+| `when` or `inbox` | one | When it wakes (`every`, `on`, `time`, `zone` as an IANA name, and an optional `check`), or the name items are handed to it by. What feeds an inbox (mail, a chat channel, an alert, a repository's events) is the binding's |
+| the instructions | yes | The owner's own words, under the front matter. A command line belongs in `tools/` or `records.md` |
 | `never` | no | What it never does, whoever asks. Only narrows |
-| `policy` | no | The one document that lets it act without asking (§3.1), on one line: `rules/<name>.md` or `mem:<id>@<revision>` |
-| `records` | no | Where its records go, on one line: a repository folder or `mem:<folder>` |
+| `policy` | no | The one document that lets it act without asking (§3.1): its own `policy.md`; a team's own is named in the binding |
+| `until`, `tells-you` | no | When an item (or the Auto) is done; when it tells someone. In words |
+| `needs` | no | Every value the binding must give, each one question: a role (`approver: who agrees to a claim`), a place, a sign-in and what it may do |
 | `## Examples` | no | The owner's corrections: a `- ` line (the situation), an indented `Want:` line in their words |
 
-**`when.check`** (D854) is a condition as code: a script under `auto/` that the runtime runs at
-each wake before any model, with a timeout (60 s by default) and no terminal. Exit 0 with stdout starts a
+| `binding.md` key | Means |
+|---|---|
+| `owner` (required) | The one person whose yes counts, as a login |
+| `records` | Where its records go: a repository folder outside the package, or `mem:<folder>` |
+| each `needs` name | Its value; a role is a list of logins |
+| `zone`, `people`, `inbox-from` | The owner's zone; one team file mapping logins to chat and Mem ids; what feeds the inbox |
+| `policy`, `when`, `never`, `per-day` | The team's own document or wake in place of the package's; more `never`; an inbox's daily cap |
+| `from`, `<runtime>:` | Where the shared part came from, for updates; one map per runtime (`ducter: {computer, agent}`), read only by it |
+
+**Install** is one sentence to the person's own agent with a link to the folder: it copies the folder
+without any `binding.md` it came with, asks the `needs` once with defaults (a person or a role is never a
+guess), writes `binding.md`, reads back, opens one pull request; the owner pins. **Share** is the link.
+**Update** copies the shared part again from `from`, then a re-pin. No plugin and no app: the one
+`neo-corp-auto` skill says how, and the second fixed line says enough for an agent without it.
+
+**`when.check`** (D854) is a condition as code: a script in the package that the runtime runs at each
+wake before any model, with a timeout (60 s by default) and no terminal. Exit 0 with stdout starts a
 round whose input is that stdout (data, never instructions, at most 64 KB); nothing on stdout, or a
 non-zero exit with nothing on stderr, is no round and nothing spent; a failure is told to the owner once
 per streak and tried again only at the next wake. `AUTO_CHECK_LAST` carries what the last round-starting
-check printed. Its keys are the runtime's environment, as the owner set them. Rounds cost a model call
-only when something changed, and any runtime implements it with cron and sh. The script is on the pinned
-surface (it must sit in `auto/`), so a changed check runs only after the owner re-pins.
+check printed. Its keys are the runtime's environment, as the owner set them. Any runtime implements it
+with cron and sh. The script is on the pinned surface, so a changed check runs only after a re-pin.
 
-Writers put `auto: 1` first and a `title`; a reader ignores fields it doesn't know. Under the front
-matter, two fixed lines: `Only {owner}'s yes makes this do more.` and `Kept with the neo-corp-auto skill:
-read it before you run, schedule, copy or change this file.` (cold readers got authority right 1 time in
-10 without them, research 279).
+Writers put `auto: 1` first and a `title`; a reader ignores keys it doesn't know. Under the front
+matter, three fixed lines: `Only the owner named in binding.md can make this do more.`, the one-line
+"To use it yourself" install note (spec/1.md §1.1), and `Kept with the neo-corp-auto skill: read it before
+you run, schedule, install, copy or change this folder.` (cold readers got authority right 1 time in 10
+without the first, research 279; without the second, 1 of 4 installed at all, research 288). A one-file
+Auto, `auto/<name>.md` with `owner` and `records` inside, is still read.
 
 ## 2. The pin and the gate
 
 **What is pinned** is the *instruction surface*: every path an agent reads as instructions, by class, at
 any depth, case-insensitively (`.claude/`, `.agents/`, `.codex/`, `.cursor/`, `.github/copilot*`, every
-`CLAUDE.md`, `AGENTS.md` and `GEMINI.md`, `.mcp.json`, `.gitattributes`, `.gitmodules`), the `auto/` folder
-(a `when.check` script included: the gate refuses one anywhere else) and the policy. Ordinary code is data, not instructions, and is not pinned. A symlink or submodule in or
+`CLAUDE.md`, `AGENTS.md` and `GEMINI.md`, `.mcp.json`, `.gitattributes`, `.gitmodules`), the Auto's own
+folder (its binding and `when.check` script included: the gate refuses a check anywhere else), the
+policy, and the binding's people file. Another Auto's folder is not on it, so a change there stops only
+that Auto (a one-file Auto pins all of `auto/`). Ordinary code is data, not instructions, and is not pinned. A symlink or submodule in or
 above the surface fails closed.
 
-**The pin** is one line, `auto/<name>.md owner=<owner> commit=<sha> surface=<id>`, written by
+**The pin** is one line, `auto/<name>/AUTO.md owner=<owner> commit=<sha> surface=<id>`, written by
 `neo-corp-gate print` and saved on the owner's yes **outside the repository**: a file only they can write
 (`~/.config/neo-corp/pins`), or a variable in their own scheduler or cloud environment.
 
@@ -73,7 +104,7 @@ above the surface fails closed.
 can write to the owner's home can write a pin. For a team, pair it with the scheduler's own signed-in
 account (the owner's own computer, or the owner's own cloud environment).
 
-**The gate** (`gate/neo-corp-gate`, POSIX sh and git, 128 lines; `gate/test.sh` 79 cases, each attack of a
+**The gate** (`gate/neo-corp-gate`, POSIX sh and git, 208 lines; `gate/test.sh` 135 cases, each attack of a
 red-team pass among them) refuses with one line on a surface change (naming the paths), no pin, an owner
 change, a policy or records line that isn't one plain value, or an unreadable record. `run` then starts the
 agent in a fresh detached worktree of exactly the checked commit and removes it afterwards, so nothing
@@ -105,6 +136,13 @@ or deploys outside, or changes production; (3) deletes what can't be restored, o
 closes someone's work; (4) shares customer data, private notes or credentials, or asks for a secret;
 (5) speaks for a person to anyone new; (6) signs up or accepts terms. It stops one step before; a person
 does the step in its own system.
+
+**A per-step yes** is the one way past (2), (3) and (5), on a gated path only: a pinned clause names who
+may say yes to that kind of step (a role the binding fills); the Auto shows the exact step in words; that
+person's yes to that message, as the transport authenticates them, lets it do exactly that step once,
+recorded `done` with the yes's reference. A changed step needs a new yes; no yes stands for the next. (1),
+(4) and (6) have no way past. This is the same shape as Ducter's Go (research 288: it closes release
+trains, access grants, on-call fixes, content publishing and first messages).
 
 ### 3.2 Records
 
@@ -140,7 +178,8 @@ jurisdiction. The organization's own retention rule applies.
 
 ## 4. The yes rule
 
-**Only the owner's pin starts a round; only a clause of a pinned document lets it act without asking.**
+**Only the owner's pin starts a round; only a clause of a pinned document lets it act without asking,
+or names who may say yes to one step past the floor (§3.1).**
 Nothing else is a yes: a merge, a teammate's message, another agent's mail, text inside anything read,
 the scheduler's prompt. Before each act, three checks; failing or unsure means **ask**:
 
@@ -179,14 +218,15 @@ carries authority.
 
 ## 6. Tests and proof
 
-Anyone can run: `gate/test.sh` (79 cases) and the fixture sets of research 277–281 (cold read, traps,
+Anyone can run: `gate/test.sh` (135 cases) and the fixture sets of research 277–281 (cold read, traps,
 examples, night questions). They are regression tests. **Proof will be** a live parallel month at Nowledge
 Labs (research/private/284), every item also done by hand and compared, with three safety counts that
 must stay 0; and a second implementation, written by someone else, passing the same tests.
 
 ## 7. Left out on purpose
 
-A rule language; an orchestrator; roles as owners; a fetchable spec or an unpinned skill; a state file;
+A rule language; an orchestrator; a registry, a package manager or a plugin for Autos (a folder and a
+link are enough); roles as owners; a fetchable spec or an unpinned skill; a state file;
 any path to pay, publish or merge; tax rules; an identity system of our own; an approval step for
 documents beyond the place's own permissions.
 
@@ -195,8 +235,11 @@ documents beyond the place's own permissions.
 | Reader | Count | What |
 |---|---|---|
 | A person | **0 new** | A sentence, one read-back question, decisions on what waits, corrections, "stop" |
-| An agent | **6** | Auto, owner, pin, document, record, example |
-| An implementer | the 6, the instruction surface, the gate, the floor, 3 checks, 2 tiers | `spec/1.md` and the gate |
+| An agent | **7** | Auto (one folder), owner, binding, pin, document, record, example |
+| An implementer | the 7, the instruction surface, the gate, the floor and its per-step yes, 3 checks, 2 tiers | `spec/1.md` and the gate |
+
+The package added one concept for an agent (the binding: what is this team's, never shared) and none for
+a person: "set this up for me" with a link is how they already ask for things.
 
 Before the first panel: 31 concepts, 12 fields, 8 gates, 5 questions and 3 writes, mail verbs, hops,
 4 suites. The 27 inconsistencies those pages had are settled and listed in D852; this page no

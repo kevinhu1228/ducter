@@ -40,7 +40,7 @@ work is one small file any agent can keep.** How far the rules hold depends on t
   agent in the repository reads as instructions (the Auto files, the policy, the skill, `.claude/`,
   `CLAUDE.md`, `AGENTS.md` and the like, at any depth) is exactly what the owner pinned, then runs the agent
   in a fresh copy of that commit. That is code, outside the model, out of a teammate's commit. It exists
-  today in the owner's own scheduler (`neo-corp-gate run auto/x.md -- codex exec …`), in Ducter, and in an
+  today in the owner's own scheduler (`neo-corp-gate run auto/x -- codex exec …`), in Ducter, and in an
   organization's managed hooks (research 285). The pin proves that the owner's account on that machine
   said yes; it is not identity.
 - **Model-checked:** everywhere else, including Claude Code's cloud scheduled tasks, which have no

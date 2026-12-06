@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **An Auto is one folder,** `auto/<name>/`: `AUTO.md` and everything it owns (its policy, the shape of
+  its records, its tools and tests) are shared as they are; `binding.md` holds one team's owner, records
+  and people and is never copied. A colleague installs one by giving their agent the folder's link
+  (`references/install.md`). New keys: `until`, `tells-you`, `needs`; `owner` and `records` move to the
+  binding. The one-file form is still read.
+- The gate takes `auto/<name>` and pins only that Auto's own folder (with its policy and people file), so
+  a change to one Auto stops only that one; 27 new tests (135 in all).
+- A per-step yes: a release, a merge or a first message may be taken by the Auto on the named person's
+  own yes to that exact step, on a gated path only. Paying stays a person's.
+
 - The gate no longer strips the letter t from values on macOS (`[ \t]` in BSD `sed` and `grep` is not a
   tab): owners, policies and signed records with a t in them now pass; tests for them.
 - The agent never edits or installs the gate, writes a pin or touches the owner's home: pinning is the

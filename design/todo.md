@@ -4733,6 +4733,14 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
 - [ ] Feishu / DingTalk / WeCom channels bound the same way (their adapters are direct-only). Trigger: a team asks.
 
+## An Auto as one folder, after D-PENDING-PKG (`neo-corp-package-migration.md`, research 288)
+
+- [ ] Ducter's reader (`ducter auto plan | apply | pull | export`, `keep adopt`) reads `auto/<name>/AUTO.md` with its `binding.md` (owner, records, the `ducter:` map, `per-day`), derives `task` from `when` or `inbox`, and keeps reading `auto/<name>.md`. Trigger: before the flow re-lay.
+- [ ] Re-lay `nowledge-co/flow` as four folders, `people.md` at the root, the ledger tool copied into each, its tools reading only the folder's files. Trigger: the reader above, and the author's yes on D-PENDING-PKG.
+- [ ] Fix in flow's expense code what the cold readers found: the moves table vs the words (claimant correction from `checked`, close on receipt), `paid` without the bank's reference, the 2000-artifact listing cap, the policy read from the working copy, the Python 3.12-only f-string. Trigger: the re-lay.
+- [ ] Run the second fixed line's last wording ("as front matter", "never inside this folder") cold once more, and the four real flow folders with one colleague persona each. Trigger: before any folder is linked publicly.
+- [ ] The per-step yes in Ducter: a role-holder's yes on an exact step, through a bound channel, recorded `done` with the yes's reference (Ducter's Go reaching someone other than the owner). Trigger: the release or access Auto's first gated week.
+
 ## Neo-Corp's standing desk, after D850 (`neo-corp.md` §4, §12)
 
 - [ ] A live Auto at the home: `standing.autos` is empty in production, so the desk steps aside; wire the person's own Autos (their file, owner, policy and the systems of record each acts on). Trigger: the owner's week on hel with `autos.standingYes` on.

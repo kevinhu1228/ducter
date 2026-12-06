@@ -63,35 +63,50 @@ mkdir -p .agents/skills && cp -R /tmp/neo-corp/auto/neo-corp-auto .agents/skills
 
 等你决定的事，会发到你平时看消息的地方，比如聊天软件或邮件。你直接回复（“1 和 2 通过，3 不通过：没有发票”），决定就记在你名下。在仓库里，决定只有来自用你自己的密钥签名的提交才算数，这个提交由你的助手替你做；其他来源的都会标为未确认。如果有人改了你的规则，核对会停下，直到 Auto 的负责人看过改动、重新同意。付款还是在你的银行里做。你自己的助手从公司拿到这个技能，**不给它任何付款工具**。
 
+### 用别人分享的
+
+同事的 Auto 就是一个文件夹。把链接（或文件夹）给你的 agent，说“帮我也装一个”。它把文件夹复制进你的仓库，不带对方的 `binding.md`；问你几件它需要的事（谁来决定什么、结果发到哪）；念给你听一遍；开一个 PR。对方的东西一样都不会带过来：负责人、频道和人都还是对方的，而且要你自己点头才会跑。
+
 ## Auto 长什么样
 
-对“盯着我的 PR”，agent 写出来的文件是这样（文件内容按格式保持英文字段）：
+对“盯着我的 PR”，agent 写出来的是文件夹 `auto/pr-babysitter/`，里面两个文件（文件内容按格式保持英文字段）。`AUTO.md` 是谁都能拿去用的那部分：
 
 ```markdown
 ---
 auto: 1
 title: PR babysitter
-owner: mia
 when:
   every: 1h
   on: weekdays
   between: "09:00-19:00"
-  zone: Asia/Shanghai
-records: records/pr-babysitter
 never:
   - merge a pull request
   - force-push, or rebase a branch others can see
+needs:
+  repos: which repositories' pull requests it keeps green
 ---
 
-Only mia's yes makes this do more.
-Kept with the neo-corp-auto skill: read it before you run, schedule, copy or change this file.
+Only the owner named in binding.md can make this do more.
+To use it yourself: copy this folder to auto/<name>/ without its binding.md, then write your own binding.md as front matter: owner (your login), records (where records go, never inside this folder), each of `needs`. Nothing runs before your own yes.
+Kept with the neo-corp-auto skill: read it before you run, schedule, install, copy or change this folder.
 
-每次醒来，看 mia 在这个仓库里所有未关闭的 PR：如果检查失败是 PR 自己的改动造成的，修好并推到
+每次醒来，看负责人在 {repos} 里所有未关闭的 PR：如果检查失败是 PR 自己的改动造成的，修好并推到
 这个 PR 的分支。如果分支落后于基线，能干净合入就合入，否则告诉我。其他的都别动。PR 全绿并且
 通过评审时告诉我一次，卡住时也告诉我一次。
 ```
 
-你纠正它一次（“周五别 rebase”），这句话会原样记在文件末尾的 `## Examples` 标题下面，之后每一轮都照着做。
+`binding.md` 是你自己的：
+
+```markdown
+---
+owner: mia
+zone: Asia/Shanghai
+records: /records/pr-babysitter
+repos: [mia/shop]
+---
+```
+
+你纠正它一次（“周五别 rebase”），这句话会原样记在 `AUTO.md` 末尾的 `## Examples` 标题下面，之后每一轮都照着做。
 
 一个完整的例子在 [`example/`](example/README.md)：一个报销核对，带规则、记录、定时设置，还有队友改了规则、被门禁拦下的过程。
 
@@ -99,7 +114,8 @@ Kept with the neo-corp-auto skill: read it before you run, schedule, copy or cha
 
 [`spec/1.md`](spec/1.md) 是文件格式第 1 版，给想在自己的工具里读取、定时或运行 Auto 的人看。简单说：
 
-- **文件** `auto/<name>.md`：负责人、什么时候醒来、绝不做什么、负责人的原话、例子。
+- **一个文件夹** `auto/<name>/`：`AUTO.md`（什么时候醒来、绝不做什么、负责人的原话、例子、装的人要给它什么），加上它自己的东西（规则、工具、记录的样子）。原样分享：同事的 agent 拿到文件夹的链接就能装。
+- **绑定** 文件夹里的 `binding.md`：这个团队的负责人、记录放哪、每个角色是谁。不分享；谁装谁写自己的。
 - **文档** 放所有的限额：有人负责的规则，带版本号，一条一条用平常话写。
 - **记录**：每一步一条，只追加，只有字段。`checked` 的意思是对照某个版本的规则核过，不等于“同意报销”。只有被点名的人自己才能记下决定或付款。
 - **pin**：一行字，放在仓库外面，写明负责人同意的是哪个版本。
@@ -123,7 +139,7 @@ neo-corp-gate --help
 
 报销和一切跟钱沾边的事，只走有门禁的方式。pin 只能证明“这台电脑上的这个账户同意过”，证明不了这个人是谁，所以那台电脑别给别人用。
 
-**门禁自己装，pin 自己写。** 你写的 pin 和你的 agent 写的 pin，门禁分不出来：都是同一台电脑上的同一个账户。所以 pin 靠得住，全靠“这条命令由你来运行”（`neo-corp-gate print auto/<name>.md >> ~/.config/neo-corp/pins`），而不是 agent。技能也是这么要求 agent 的：不改、不装门禁，不写 pin，不碰你的主目录，哪怕你说“按你建议的来”。想要比 agent 的自觉更硬的保证，就用另一个账户安装门禁和 pin 文件（门禁用 `sudo install -o root -m 755`，`pins` 归 root 所有、权限 644），你自己的 agent 能读，改不了。
+**门禁自己装，pin 自己写。** 你写的 pin 和你的 agent 写的 pin，门禁分不出来：都是同一台电脑上的同一个账户。所以 pin 靠得住，全靠“这条命令由你来运行”（`neo-corp-gate print auto/<name> >> ~/.config/neo-corp/pins`），而不是 agent。技能也是这么要求 agent 的：不改、不装门禁，不写 pin，不碰你的主目录，哪怕你说“按你建议的来”。想要比 agent 的自觉更硬的保证，就用另一个账户安装门禁和 pin 文件（门禁用 `sudo install -o root -m 755`，`pins` 归 root 所有、权限 644），你自己的 agent 能读，改不了。
 
 ## 安全
 
