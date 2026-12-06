@@ -125,6 +125,31 @@ export interface KeepSpec {
    *  `## Examples` / `## 例子` section at the end of the words. Checks, never instructions: a
    *  round never reads them; a rule change is replayed against them before it applies. */
   examples?: KeepSpecExample[];
+  /** D864: read from a package, `auto/<name>/AUTO.md` with its `binding.md`: what the binding gave. */
+  package?: AutoPackageInfo;
+}
+
+/**
+ * D864 (`spec/1.md` §1): what an Auto read as a folder carries besides its fields. `owner`,
+ * `records` and `policy` are the spec's own fields; `never`, `when`, `max-per-day` (the binding's
+ * `per-day`) and Ducter's `agent`/`computer`/`runs-on` (the binding's `ducter:` map) are merged into
+ * them. The rest is here.
+ */
+export interface AutoPackageInfo {
+  /** The folder, `auto/<name>` (no trailing slash). */
+  dir: string;
+  /** Each `needs` of AUTO.md with the binding's value, in AUTO.md's order (a list as `a, b`; empty: ""). */
+  values: { name: string; value: string }[];
+  /** The team's people file the binding names, from the repository's root. */
+  people?: string;
+  /** What feeds the inbox, as the binding says it (`slack #claim (C0…)`). */
+  inboxFrom?: string[];
+  /** Where the shared part came from. */
+  from?: string;
+  /** The binding names a `ducter:` map: Ducter runs it. */
+  ducter: boolean;
+  /** The surface's other files (the folder's, the policy, the people file), path → blob, when read with them. */
+  files?: Record<string, string>;
 }
 
 /** D854: a wake's condition, as code. The path is the repository's own (under an `auto/`
@@ -196,10 +221,13 @@ export interface KeepSpecBinding {
   declined?: string;
   /** A newer file that doesn't read: the last good one keeps running (one ask per blob). */
   broken?: { sha: string; commit?: string; line?: number; error: string; decisionId?: string };
+  /** D846, D864: the file's owner, documents, records and (a package) what its binding gave, as
+   *  applied, so a later look compares the file with what runs rather than with nothing. */
+  neo?: { owner?: string; policy?: string[]; records?: string; backup?: string; package?: AutoPackageInfo };
 }
 
 /** The fields a file holds, by their names in the file. */
-export type KeepSpecField = "ducter" | "title" | "run" | "keeper" | "every" | "at" | "check" | "watches" | "address" | "a-day" | "until" | "speaks" | "limits" | "agent" | "where" | "needs" | "said" | "owner" | "policy";
+export type KeepSpecField = "ducter" | "title" | "run" | "keeper" | "every" | "at" | "check" | "watches" | "address" | "a-day" | "until" | "speaks" | "limits" | "agent" | "where" | "needs" | "said" | "owner" | "policy" | "binding" | "files";
 
 const RUN_IN: Record<string, KeepRun> = { same: "same", fresh: "fresh", "per-item": "perItem" };
 const RUN_OUT: Record<KeepRun, string> = { same: "same", fresh: "fresh", perItem: "per-item" };
@@ -224,7 +252,7 @@ const NEO_KEYS = ["spec", "owner", "policy", "records", "backup"] as const;
 /** A person by their Mem identity (a login-like name, optionally the team's: mia, wey-gu, nowledge/mia). */
 const PERSON = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$/;
 /** A document a policy line names: a Mem Artifact, or a path in the repository (no spaces, no ..). */
-const POLICY_DOC = /^(mem:artifact\/[A-Za-z0-9_-]{1,80}|(?!.*\.\.)(?!\/)[^\s:]{1,200})$/;
+const POLICY_DOC = /^(mem:artifact\/[A-Za-z0-9_-]{1,80}|mem:[A-Za-z0-9_-]{1,80}@[A-Za-z0-9._-]{1,40}|(?!.*\.\.)(?!\/)[^\s:]{1,200})$/;
 export const KEEP_POLICY_MAX = 8;
 const NEED = /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -238,6 +266,8 @@ class Bad extends Error {
   constructor(
     message: string,
     readonly line?: number,
+    /** D864: the line is binding.md's, not AUTO.md's. */
+    readonly file?: "binding.md",
   ) {
     super(message);
   }
@@ -360,8 +390,24 @@ function valueOf(raw: string, line: number): { scalar?: Scalar; list?: Scalar[] 
 }
 
 /** The front matter's lines into fields: strict, every line accounted for. */
-function readFront(lines: string[], first: number): Map<string, Value> {
+function readFront(lines: string[], first: number, o: { flowMaps?: boolean } = {}): Map<string, Value> {
   const out = new Map<string, Value>();
+  // D864: a binding may write a runtime's map on one line, `ducter: {computer: hel, agent: codex}`.
+  const flow = new Map<number, Map<string, { line: number; scalar?: Scalar; list?: Scalar[] }>>();
+  if (o.flowMaps)
+    lines.forEach((raw, i) => {
+      const m = /^([A-Za-z][A-Za-z0-9-]*):\s+\{(.*)\}\s*$/.exec(uncomment(raw));
+      if (!m) return;
+      const map = new Map<string, { line: number; scalar?: Scalar; list?: Scalar[] }>();
+      const n = first + i;
+      for (const part of m[2]!.split(",").map((x) => x.trim()).filter(Boolean)) {
+        const kv = /^([A-Za-z][A-Za-z0-9-]*):\s+(.+)$/.exec(part);
+        if (!kv) throw new Bad("a map on one line is {name: value, name: value}", n);
+        if (map.has(kv[1]!)) throw new Bad(`${kv[1]} is said twice`, n);
+        map.set(kv[1]!, { line: n, ...valueOf(kv[2]!, n) });
+      }
+      flow.set(i, map);
+    });
   let open: { key: string; v: Value; sub?: { key: string } } | undefined;
   for (let i = 0; i < lines.length; i++) {
     const n = first + i;
@@ -376,6 +422,11 @@ function readFront(lines: string[], first: number): Map<string, Value> {
       if (!m) throw new Bad("each line is `name: value`", n);
       const key = m[1]!;
       if (out.has(key)) throw new Bad(`${key} is said twice`, n);
+      if (flow.has(i)) {
+        out.set(key, { line: n, map: flow.get(i)! });
+        open = undefined;
+        continue;
+      }
       const rest = (m[2] ?? "").trim();
       const v: Value = { line: n, ...(rest ? valueOf(rest, n) : {}) };
       out.set(key, v);
@@ -445,6 +496,276 @@ export function parseKeepSpec(text: string): KeepSpecRead {
   }
 }
 
+// ---------- D864: an Auto as one folder ----------
+
+/** The binding's lines are numbered from here inside the merged fields, so a refusal names its file. */
+const BIND_LINE = 1_000_000;
+/** The binding's own keys (spec/1.md §1.2); every other key is a `needs` name or another runtime's map. */
+const BINDING_KEYS = ["owner", "records", "people", "zone", "inbox-from", "policy", "when", "never", "per-day", "from", "backup", "ducter"] as const;
+/** Keys an AUTO.md never holds: they are this team's, and the folder is shared as it is. */
+const NOT_IN_AUTO: Record<string, string> = {
+  owner: "owner belongs in binding.md, so the folder can be shared as it is",
+  records: "records belongs in binding.md, so the folder can be shared as it is",
+  people: "people belongs in binding.md, so the folder can be shared as it is",
+  "runs-on": "runs-on goes in binding.md's ducter: map",
+  keeper: "runs-on goes in binding.md's ducter: map",
+  ducter: "ducter: goes in binding.md, as this team's map",
+  agent: "agent goes in binding.md's ducter: map",
+  computer: "computer goes in binding.md's ducter: map",
+  where: "computer goes in binding.md's ducter: map",
+  watches: "watches goes in binding.md's ducter: map",
+  "max-per-day": "per-day goes in binding.md",
+  "a-day": "per-day goes in binding.md",
+  "per-day": "per-day goes in binding.md",
+  "inbox-from": "inbox-from goes in binding.md",
+  zone: "zone goes in binding.md, or under when",
+  backup: "backup goes in binding.md",
+  from: "from goes in binding.md",
+  accounts: "write each sign-in under needs, as name: what it may do",
+  address: "inbox is its name in Bridge: inbox: <name>",
+};
+/** The three fixed lines under an AUTO.md's front matter (and the one-file form's first two). */
+const FIXED_LINE = /^(Only the owner named in binding\.md\b|Only \S+'s yes makes this do more\.|To use it yourself: copy this folder|Kept with the neo-corp-auto skill)/;
+/** The one line the round's words take the binding's values under (never written to AUTO.md). */
+export const AUTO_BINDING_HEAD = "This team's values, from binding.md:";
+const LOGIN = /^[A-Za-z0-9._@-]{1,64}$/;
+
+/** D864: `auto/<name>/AUTO.md` (also under `.ducter/auto/`): an Auto that is a folder. */
+export function isAutoPackagePath(path: string): boolean {
+  return /(^|\/)auto\/[A-Za-z0-9_-][A-Za-z0-9._-]*\/AUTO\.md$/.test(path);
+}
+/** The folder of a package's AUTO.md (`auto/expense-check`). */
+export const autoPackageDir = (path: string) => path.replace(/\/AUTO\.md$/, "");
+/** The binding beside a package's AUTO.md. */
+export const autoBindingPath = (path: string) => `${autoPackageDir(path)}/binding.md`;
+
+/** A path the binding names, from the repository's root: `/rules/x.md` and `rules/x.md` alike; never `.` or `..`. */
+function rootPath(v: string, what: string, line: number): string {
+  const p = v.replace(/^\/+/, "");
+  if (!p || p.split("/").some((x) => x === "." || x === ".." || x === "") || /[\s\p{Cc}]/u.test(p)) throw new Bad(`${what} is a path from the repository's root, like /${what === "people" ? "people.md" : "rules/x.md"}`, line, "binding.md");
+  return p;
+}
+/** A file AUTO.md names: the folder's own (`policy.md`, `check.sh`), never outside it. */
+function ownPath(dir: string, v: string, what: string, line: number): string {
+  const p = v.replace(/^\.\/+/, "");
+  if (!p || p.startsWith("/") || p.split("/").some((x) => x === "." || x === ".." || x === "") || /[\s\p{Cc}:]/u.test(p)) throw new Bad(`${what} is a file in this folder, like ${what === "policy" ? "policy.md" : "check.sh"}`, line);
+  return `${dir}/${p}`;
+}
+
+/** The paths a binding names outside its folder (its policy and its people file), for a reader that pins them. */
+export function autoBindingPaths(bindingText: string): { policy?: string; people?: string } {
+  try {
+    const { f } = readParts(bindingText, { flowMaps: true });
+    const one = (k: string) => (f.get(k)?.scalar?.s.trim() || undefined);
+    const policy = one("policy");
+    const people = one("people");
+    return { ...(policy && !policy.startsWith("mem:") ? { policy: policy.replace(/^\/+/, "") } : {}), ...(people ? { people: people.replace(/^\/+/, "") } : {}) };
+  } catch {
+    return {};
+  }
+}
+
+/** The words a round reads, the binding's values said once under them (D864). */
+function bindingBlock(s: { owner?: string; records?: string; policy?: string[] }, pkg: AutoPackageInfo): string {
+  const out = [AUTO_BINDING_HEAD];
+  if (s.owner) out.push(`- owner: ${s.owner}`);
+  if (s.records) out.push(`- records: ${s.records}`);
+  if (s.policy?.length) out.push(`- policy: ${s.policy.join(", ")}`);
+  if (pkg.people) out.push(`- people: ${pkg.people}`);
+  for (const v of pkg.values) out.push(`- {${v.name}}: ${v.value || "nobody yet"}`);
+  return out.join("\n");
+}
+
+/** A package's own words: the round's words without the binding's block. */
+export function autoPackageWords(said: string): string {
+  const at = said.indexOf(`\n\n${AUTO_BINDING_HEAD}`);
+  return (at >= 0 ? said.slice(0, at) : said.startsWith(AUTO_BINDING_HEAD) ? "" : said).trim();
+}
+
+/** The binding's values as one comparable list (`records: x`, `{approver}: lin`, `inbox-from: …`). */
+function bindingItems(s: KeepSpec): string[] {
+  const p = s.package;
+  if (!p) return [];
+  return [
+    ...(s.records ? [`records: ${s.records}`] : []),
+    ...(p.people ? [`people: ${p.people}`] : []),
+    ...p.values.map((v) => `${v.name}: ${v.value || "—"}`),
+    ...(p.inboxFrom ?? []).map((x) => `inbox-from: ${x}`),
+  ];
+}
+
+/** The folder's files that differ between two reads of it (both read with their files). */
+function filesChanged(a: KeepSpec, b: KeepSpec): string[] {
+  const fa = a.package?.files ?? {};
+  const fb = b.package?.files;
+  if (!fb) return [];
+  const dir = b.package!.dir;
+  const out: string[] = [];
+  for (const p of [...new Set([...Object.keys(fa), ...Object.keys(fb)])].sort()) if (fa[p] !== fb[p]) out.push(p.startsWith(`${dir}/`) ? p.slice(dir.length + 1) : p);
+  return out;
+}
+
+/**
+ * D864 (`spec/1.md` §1): an Auto read as a folder: AUTO.md (shared as it is) and the team's
+ * binding.md beside it, as one spec. AUTO.md names only its folder's files; the binding gives the
+ * owner, where records go, each `needs`, the people file, what feeds the inbox, a replacing
+ * `policy` or `when`, added `never`, `per-day` and Ducter's `ducter:` map (agent, computer,
+ * runs-on: default the owner's own Ducter). A folder without a binding is not installed here.
+ * `files` is the surface the reader saw besides the two (the folder's other files, the policy and
+ * the people file, path → blob): a change in it waits for the keeper's Go.
+ */
+export function parseAutoPackage(path: string, autoText: string, bindingText: string | null, files?: Record<string, string>): KeepSpecRead {
+  try {
+    return { ok: true, spec: readPackage(path, autoText, bindingText, files) };
+  } catch (e) {
+    if (!(e instanceof Bad)) throw e;
+    const inBinding = e.file === "binding.md" || (e.line ?? 0) >= BIND_LINE;
+    if (!inBinding) return { ok: false, error: e.message, ...(e.line ? { line: e.line } : {}) };
+    const line = e.line && e.line >= BIND_LINE ? e.line - BIND_LINE : e.line;
+    return { ok: false, error: `binding.md${line ? ` line ${line}` : ""}: ${e.message}` };
+  }
+}
+
+function readPackage(path: string, autoText: string, bindingText: string | null, files?: Record<string, string>): KeepSpec {
+  if (!isAutoPackagePath(path)) throw new Bad("a folder's Auto is auto/<name>/AUTO.md");
+  const dir = autoPackageDir(path);
+  const a = readParts(autoText);
+  const firstKey = [...a.f.keys()][0];
+  if (firstKey !== "auto") throw new Bad("the first field is the format: auto: 1", a.f.get(firstKey ?? "")?.line ?? 2);
+  for (const [k, v] of a.f) if (NOT_IN_AUTO[k]) throw new Bad(NOT_IN_AUTO[k]!, v.line);
+  const needsV = a.f.get("needs");
+  if (needsV && !needsV.map) throw new Bad("needs is one `name: what it is` line each, indented two spaces", needsV.line);
+  const needs = [...(needsV?.map ?? new Map())].map(([name, v]) => ({ name, line: v.line, what: v.scalar?.s.trim() ?? "" }));
+  for (const n of needs) if (!n.what) throw new Bad(`needs: ${n.name} says what it is, as one question an installer can ask`, n.line);
+  if (bindingText === null) throw new Bad(`${dir} is not installed here: no binding.md beside AUTO.md (its owner writes one when installing)`);
+
+  let b: ReturnType<typeof readParts>;
+  try {
+    b = readParts(bindingText, { flowMaps: true });
+  } catch (e) {
+    if (e instanceof Bad) throw new Bad(e.message, e.line, "binding.md");
+    throw e;
+  }
+  // The binding's lines, renumbered so a refusal from the merged fields still names binding.md.
+  const bf = new Map<string, Value>();
+  const shift = <T extends { line: number }>(v: T): T => ({ ...v, line: v.line + BIND_LINE });
+  for (const [k, v] of b.f) bf.set(k, { ...shift(v), ...(v.map ? { map: new Map([...v.map].map(([mk, mv]) => [mk, shift(mv)])) } : {}) });
+  const bad = (msg: string, v?: { line: number }) => new Bad(msg, v ? v.line - BIND_LINE : undefined, "binding.md");
+  const others: string[] = [];
+  for (const [k, v] of bf) {
+    if ((BINDING_KEYS as readonly string[]).includes(k) || needs.some((n) => n.name === k)) continue;
+    if (v.map && BLOCK_NAME.test(k)) {
+      others.push(k);
+      continue;
+    }
+    throw bad(`${k} isn't one of AUTO.md's needs or a key of binding.md`, v);
+  }
+  const one = (k: string): { s: string; line: number } | undefined => {
+    const v = bf.get(k);
+    if (!v) return undefined;
+    if (!v.scalar || !v.scalar.s.trim()) throw bad(`${k} is one value on one line`, v);
+    return { s: v.scalar.s.trim(), line: v.line };
+  };
+  const owner = one("owner");
+  if (!owner) throw bad("owner is the login of the one person who answers for it, like wey-gu");
+  if (!LOGIN.test(owner.s)) throw bad("owner is a login (letters, digits, . _ @ -), never a display name", owner);
+  const records = one("records");
+  let recordsV: string | undefined;
+  if (records) {
+    recordsV = records.s.startsWith("mem:") ? records.s : rootPath(records.s, "records", records.line - BIND_LINE);
+    if (!recordsV.startsWith("mem:") && (recordsV.toLowerCase() === dir.toLowerCase() || recordsV.toLowerCase().startsWith(`${dir.toLowerCase()}/`))) throw bad("records go outside the Auto's folder (every record would change what the owner pinned)", records);
+  }
+  const people = one("people");
+  const peopleV = people ? rootPath(people.s, "people", people.line - BIND_LINE) : undefined;
+  const zone = one("zone");
+  if (zone && !validZone(zone.s)) throw bad("zone is the owner's time zone, like Asia/Shanghai", zone);
+  const from = one("from");
+  const listOf = (k: string): string[] | undefined => {
+    const v = bf.get(k);
+    if (!v) return undefined;
+    if (v.map) throw bad(`${k} is a value or a list`, v);
+    return (v.list ?? (v.scalar ? [v.scalar] : [])).map((x) => x.s.trim()).filter(Boolean);
+  };
+  const inboxFrom = listOf("inbox-from");
+  const values = needs.map((n) => {
+    const v = bf.get(n.name);
+    if (!v) throw bad(`binding.md gives no value for ${n.name} (AUTO.md needs it: ${n.what})`);
+    if (v.map) throw bad(`${n.name} is a value or a list`, v);
+    return { name: n.name, value: (v.list ?? (v.scalar ? [v.scalar] : [])).map((x) => x.s.trim()).filter(Boolean).join(", ") };
+  });
+
+  // The merged fields: AUTO.md's, the binding's in place of what it replaces, Ducter's map last.
+  const m = new Map<string, Value>();
+  for (const [k, v] of a.f) {
+    if (k === "needs" || k === "policy" || k === "when" || k === "never") continue;
+    m.set(k, v);
+  }
+  // policy: the binding's own document in place of the starter (from the root, or mem:), else the folder's.
+  const bp = one("policy");
+  const ap = a.f.get("policy");
+  if (ap && !ap.scalar) throw new Bad("policy is one file in this folder, like policy.md", ap.line);
+  const policy = bp ? (bp.s.startsWith("mem:") ? bp.s : rootPath(bp.s, "policy", bp.line - BIND_LINE)) : ap ? (ap.scalar!.s.trim().startsWith("mem:") ? ap.scalar!.s.trim() : ownPath(dir, ap.scalar!.s.trim(), "policy", ap.line)) : undefined;
+  if (policy) m.set("policy", { line: (bp ?? ap)!.line, scalar: { s: policy, quoted: false } });
+  // when: the binding's own wake in place of AUTO.md's; its check is always a file in the folder.
+  const wv = bf.get("when") ?? a.f.get("when");
+  if (wv) {
+    if (!wv.map) throw (wv === bf.get("when") ? bad("when is a few lines under it: every, on, time and the rest", wv) : new Bad("when is a few lines under it: every, on, time and the rest", wv.line));
+    const map = new Map(wv.map);
+    const c = map.get("check");
+    if (c?.scalar) {
+      const own = wv === bf.get("when") ? ownPath(dir, c.scalar.s.trim(), "check", c.line) : ownPath(dir, c.scalar.s.trim(), "check", c.line);
+      map.set("check", { ...c, scalar: { s: own, quoted: false } });
+    }
+    if (zone && !map.has("zone")) map.set("zone", { line: zone.line, scalar: { s: zone.s, quoted: false } });
+    m.set("when", { ...wv, map });
+  }
+  // never: AUTO.md's, and what the binding adds (it never removes).
+  const an = a.f.get("never");
+  const bn = bf.get("never");
+  if (an || bn) {
+    const items = [...(an ? (an.list ?? (an.scalar ? [an.scalar] : [])) : []), ...(bn ? (bn.list ?? (bn.scalar ? [bn.scalar] : [])) : [])];
+    m.set("never", { line: (an ?? bn)!.line, list: items, blockList: true });
+  }
+  if (needs.length) m.set("needs", { line: needsV!.line, list: needs.map((n) => ({ s: n.name, quoted: false })) });
+  m.set("owner", { line: owner.line, scalar: { s: owner.s, quoted: false } });
+  if (recordsV) m.set("records", { line: records!.line, scalar: { s: recordsV, quoted: false } });
+  const backup = bf.get("backup");
+  if (backup) m.set("backup", backup);
+  const perDay = bf.get("per-day");
+  if (perDay) {
+    if (!a.f.has("inbox")) throw bad("per-day is for an Auto with an inbox", perDay);
+    m.set("max-per-day", perDay);
+  }
+  for (const k of others) m.set(k, bf.get(k)!);
+  const dv = bf.get("ducter");
+  if (dv) {
+    if (!dv.map) throw bad("ducter is a map: {computer: hel, agent: codex}", dv);
+    const dm = new Map(dv.map);
+    const runsOn = dm.get("runs-on");
+    dm.delete("runs-on");
+    if (dm.size) m.set("ducter", { ...dv, map: dm });
+    const keeper = runsOn?.scalar?.s.trim() ?? owner.s;
+    m.set("runs-on", { line: (runsOn ?? owner).line, scalar: { s: keeper, quoted: false } });
+  }
+
+  // The words: the instructions without the fixed lines, then the binding's values.
+  const body = a.said.split("\n");
+  let i = 0;
+  while (i < body.length && (!body[i]!.trim() || FIXED_LINE.test(body[i]!.trim()))) i++;
+  const words = body.slice(i).join("\n").trim();
+  if (!words) throw new Bad("the instructions under the fixed lines are what every round hears first: they can't be empty");
+  const pkg: AutoPackageInfo = { dir, values, ...(peopleV ? { people: peopleV } : {}), ...(inboxFrom?.length ? { inboxFrom } : {}), ...(from ? { from: from.s } : {}), ducter: !!dv, ...(files ? { files: { ...files } } : {}) };
+  const said = `${words}\n\n${bindingBlock({ owner: owner.s, ...(recordsV ? { records: recordsV } : {}), ...(policy ? { policy: [policy] } : {}) }, pkg)}`;
+  const spec = specFrom(m, said, a.examples, a.end, { saidMax: `the instructions and binding.md's values together are at most ${KEEP_SAID_MAX} characters` });
+  spec.package = pkg;
+  return spec;
+}
+
+/** D864: one reader for both forms: a folder's AUTO.md with its binding, or one file. */
+export function parseAutoFile(path: string, text: string, binding?: string | null, files?: Record<string, string>): KeepSpecRead {
+  return isAutoPackagePath(path) ? parseAutoPackage(path, text, binding ?? null, files) : parseKeepSpec(text);
+}
+
 /** Which of a field's two names the file used, refusing one that names both. */
 function oneName(f: Map<string, Value>, a: string, b: string, name: string): { key: string; v: Value } | undefined {
   const va = f.get(a);
@@ -455,7 +776,8 @@ function oneName(f: Map<string, Value>, a: string, b: string, name: string): { k
   return undefined;
 }
 
-function readSpec(text0: string): KeepSpec {
+/** A file's front matter read into fields, its words and its examples (the parts every form shares). */
+function readParts(text0: string, o: { flowMaps?: boolean } = {}): { f: Map<string, Value>; said: string; examples: KeepSpecExample[]; end: number } {
   if (new TextEncoder().encode(text0).length > KEEP_SPEC_BYTES_MAX) throw new Bad(`the file is over ${KEEP_SPEC_BYTES_MAX / 1024} KB`);
   const text = text0.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
   const lines = text.split("\n");
@@ -464,9 +786,19 @@ function readSpec(text0: string): KeepSpec {
   if (end < 0) throw new Bad("the rules end with a --- line, then the words");
   // Never a key in the file, anywhere: a secret is named under accounts, its value stays on the home.
   for (let i = 0; i < lines.length; i++) if (redactWith(lines[i]!, () => "", { strict: true }) !== lines[i]) throw new Bad("this line looks like a secret: name it under accounts and keep its value on the home", i + 1);
-  const f = readFront(lines.slice(1, end), 2);
+  const f = readFront(lines.slice(1, end), 2, o);
   // Experiment (research/277): an `## Examples` section at the end is checks, not words a round reads.
   const { said, examples } = splitExamples(lines.slice(end + 1).join("\n"), end + 2);
+  return { f, said, examples, end };
+}
+
+function readSpec(text0: string): KeepSpec {
+  const { f, said, examples, end } = readParts(text0);
+  return specFrom(f, said, examples, end);
+}
+
+/** The fields, words and examples of one Auto as one spec: every check the file's form has. */
+function specFrom(f: Map<string, Value>, said: string, examples: KeepSpecExample[], end: number, o: { saidMax?: string } = {}): KeepSpec {
   // The first field is the format: `auto: 1` (D831's open file), or an older header read forever.
   const keys = [...f.keys()];
   const firstKey = keys[0];
@@ -598,7 +930,7 @@ function readSpec(text0: string): KeepSpec {
   const title = str(f.get("title"), "title", "title", KEEP_TITLE_MAX);
   if (!title) throw new Bad("title is its short name", 1);
   if (!said) throw new Bad("the words under the rules are what every round hears first: they can't be empty");
-  if (chars(said) > KEEP_SAID_MAX) throw new Bad(`the words are at most ${KEEP_SAID_MAX} characters`, end + 2);
+  if (chars(said) > KEEP_SAID_MAX) throw new Bad(o.saidMax ?? `the words are at most ${KEEP_SAID_MAX} characters`, end + 2);
   const spec: KeepSpec = { ...(version ? { version } : {}), title, run, said };
   if (others.length) spec.others = others;
   // The `spec:` line names the spec the file follows, like JSON's $schema: kept as text, never fetched.
