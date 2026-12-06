@@ -959,6 +959,13 @@ and `TestEveryWindowRemembersItsPlace` (apps/desktop), `TestDialogsCloseWithCmdW
   frame), and the app hands the page its bottom inset with its new size (`--native-safe-bottom`,
   preferred by `--safe-bottom`), so the header never moves and the composer never hops. Every
   bottom inset in the styles reads `--safe-bottom`, never `env(safe-area-inset-bottom)` directly.
+- **The status bar stays on the paper (D-PENDING-SCRIM).** Nothing a person reads passes under
+  the clock: the page lays itself out under the bars and the band behind them is always a bar's or a
+  frame's own paper (`--safe-top` inside one bar height, D270; a whole-screen sheet's frame, D865),
+  never a scroller's padding and never a native scrim. A whole-screen sheet's list fades out over its
+  own top padding (a `mask-image` over `--s3`, at rest only padding), so what scrolls up softens into
+  the paper instead of a hard cut under the clock. Every top inset reads `--safe-top`; only `:root`
+  reads `env(safe-area-inset-top)` (Android's app sets `--safe-top` itself).
 - iOS: one back gesture on the left edge, the page's own (WebKit's history swipe is off, D578); a
   tap on the status bar moves the view being read to its top (a relay view, `ducterTop`).
 - **No form bar, bars on the paper (D758).** The iPhone app's keyboard has no WebKit bar above it
