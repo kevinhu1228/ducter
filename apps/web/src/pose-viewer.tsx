@@ -1,4 +1,4 @@
-// D-PENDING-POSE (#374): a pose seen large. A tap on a pose of a figure card (a new partner's, or
+// D867 (#374): a pose seen large. A tap on a pose of a figure card (a new partner's, or
 // a redraw's six states, D860) opens the picture viewer holding that pose instead of pictures: the
 // figure twice, side by side, on a light and on a dark ground (one above the other where that makes
 // each larger), so a cutout's stray pixels, floor shadow or holes show before the person answers.

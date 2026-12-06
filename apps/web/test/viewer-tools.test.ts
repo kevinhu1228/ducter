@@ -162,8 +162,8 @@ describe("the hand: which press pans, and which click closes", () => {
   });
 });
 
-// D-PENDING-POSE: a pose seen large, in the same viewer.
-describe("the pose viewer (D-PENDING-POSE)", () => {
+// D867: a pose seen large, in the same viewer.
+describe("the pose viewer (D867)", () => {
   test("its keys: Esc and Space close, arrows step and stop at the ends, nothing zooms or turns", () => {
     expect(poseCommand("Escape", { index: 2, count: 6 })).toBe("close");
     expect(poseCommand(" ", { index: 2, count: 6 })).toBe("close");

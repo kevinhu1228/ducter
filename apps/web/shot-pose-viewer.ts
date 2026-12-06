@@ -1,4 +1,4 @@
-// D-PENDING-POSE (#374): a pose seen large. The figure card in a demo core (fakes, never the network,
+// D867 (#374): a pose seen large. The figure card in a demo core (fakes, never the network,
 // D808's DEMO_PARTNER_DRAFT), then a tap on a pose: the viewer with that pose on a light and a dark
 // ground. 390 and 1400, zh and en, light and dark app paper; three poses (working, needs you with no
 // frame of its own, done); 2x crops of the cutout edges; Esc back to the card, its Go untouched; and

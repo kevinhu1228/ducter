@@ -197,7 +197,7 @@ export interface ViewerState {
   ctx: ViewCtx;
   /** The tile it grew out of (for the way back). */
   from?: DOMRect;
-  /** D-PENDING-POSE: the viewer holds a figure card's poses instead of pictures (items is empty):
+  /** D867: the viewer holds a figure card's poses instead of pictures (items is empty):
    *  the card they stand on, whose they are, the figure they wear, and the states in the card's order. */
   poses?: { card: string; name: string; wear: Wear; list: PartnerPose[]; /** which copy of the card it opened from */ nth?: number };
 }

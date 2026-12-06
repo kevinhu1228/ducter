@@ -141,7 +141,7 @@ export function stageClickCloses(downOnBare: boolean, moved: number, scale: numb
   return downOnBare && moved < 4 && scale <= 1.01;
 }
 
-// ---------- D-PENDING-POSE: a pose seen large, on a light and a dark ground ----------
+// ---------- D867: a pose seen large, on a light and a dark ground ----------
 
 /** The pose viewer's keys: the picture viewer's (Esc and Space close, ←/→ step and stop at the
  *  ends), with nothing to zoom, pan or turn. */

@@ -339,7 +339,7 @@ test("answered: Add it says it came, Not now that the draft stays, a newer drawi
   expect(ended.all().filter((e) => e.localName === "button" && !cls(e).includes("pd-pose-btn")).length).toBe(0);
 });
 
-// D-PENDING-POSE: each pose on the card opens large, on a light and a dark ground, in the picture
+// D867: each pose on the card opens large, on a light and a dark ground, in the picture
 // viewer's layer; it never answers the card.
 test("a pose opens large on a light and a dark ground, and the card's Go is untouched", async () => {
   const { A, sent } = await setUp();

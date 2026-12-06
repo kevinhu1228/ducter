@@ -245,7 +245,7 @@ again.
   Esc, ⌘C copies, a pinch, ⌘ and the wheel or a mouse wheel zoom at the pointer, a two-finger
   scroll pans or steps, a double click zooms, drag out to Finder; it grows from the tile and
   shrinks back into it.
-- **A pose seen large (D-PENDING-POSE, #374):** the same viewer layer (one history entry, Esc,
+- **A pose seen large (D867, #374):** the same viewer layer (one history entry, Esc,
   Back, ⌘W, a tap on the scrim) opens from a pose on a partner's figure card (`personas.md`,
   the new-partner card and the redraw card). Its strip holds the card's six poses instead of
   pictures; each slide is the pose twice on two grounds of their own, Pebble's light paper

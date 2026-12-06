@@ -178,7 +178,7 @@ type Tokens struct {
 	// PDFPage is a PDF page's paper (D242): printed matter, white in every theme.
 	PDFPage ui.Color
 	// PoseLight and PoseDark are the grounds a pose seen large stands on
-	// (D-PENDING-POSE): Pebble's two papers, the same in every theme, so a
+	// (D867): Pebble's two papers, the same in every theme, so a
 	// cutout's floor shadow, specks or holes show on one or the other.
 	PoseLight, PoseDark ui.Color
 	MediaGap            float32

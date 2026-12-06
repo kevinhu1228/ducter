@@ -51,7 +51,7 @@ export function PartnerDraftBody({ d }: { d: DecisionState }) {
       <div class="q">{t(redraw ? "pdraft.redraw.q" : "pdraft.q", pd.name)}</div>
       <div class={`pd-stage${open ? "" : " settled"}`} role="group" aria-label={t("pdraft.stage", pd.name)}>
         <div class="pd-row">
-          {/* D-PENDING-POSE: each pose opens large on a light and a dark ground; never the card's Go. */}
+          {/* D867: each pose opens large on a light and a dark ground; never the card's Go. */}
           {poses.map((p) => (
             <span key={p} class="pd-pose" data-pose-tile={`${d.decisionId}:${p}`}>
               <IconBtn label={t("pdraft.pose.open")} about={poseWords(p, pd.name)} cls="pd-pose-btn" onClick={() => openPoses({ card: d.decisionId, name: pd.name, wear, list: poses }, p)}>

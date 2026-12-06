@@ -58,7 +58,7 @@
   --highlight-ink: #6b5000;
   /* D242: a PDF page is printed matter: white paper in every theme. */
   --pdf-page: #fff;
-  /* D-PENDING-POSE: a pose seen large stands on Pebble's two papers, the same in every theme. */
+  /* D867: a pose seen large stands on Pebble's two papers, the same in every theme. */
   --pose-light: #fff6ea;
   --pose-dark: #17120e;
 
@@ -30145,7 +30145,7 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .pd-about { color: var(--ink); font-weight: 600; }
 .pd-talk { color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) { .pd-stage.settled { transition: none; } }
-/* D-PENDING-POSE: each pose is a button that opens it large (the shared IconBtn, the whole cell):
+/* D867: each pose is a button that opens it large (the shared IconBtn, the whole cell):
    a zoom-in pointer, a sunken ground and a small lift on hover, the press sinks it. */
 .pd-pose .icon-btn.pd-pose-btn { width: 100%; height: auto; min-height: 60px; align-items: flex-end; padding: var(--s1) 0 2px; border-radius: var(--r-sm); cursor: zoom-in; }
 .pd-pose .icon-btn.pd-pose-btn:hover { background: var(--sunken); }

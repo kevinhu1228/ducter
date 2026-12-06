@@ -192,7 +192,7 @@ func (a *App) draftStage(c *ui.Context, d *store.DecisionState, open bool) {
 				for _, pose := range draftStage[row*cols : min(len(draftStage), row*cols+cols)] {
 					pose := pose
 					face := a.L.T(faceLabelKey(pose), pd.Name)
-					// D-PENDING-POSE: each pose opens large on a light and a dark ground; never the card's Go.
+					// D867: each pose opens large on a light and a dark ground; never the card's Go.
 					open, at := a.poseTile(c, "p:"+string(pose), spoken(a.L, a.L.T("pdraft.pose.open"), face), a.L.T("pdraft.pose.open"), draftFace+12, draftFace, func(pt *ui.Painter, r ui.Rect) {
 						bmp := theme.FaceAs(wear, pose, draftFace*2)
 						if bmp == nil {

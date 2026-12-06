@@ -504,7 +504,7 @@ const RotateMark = () => (
   </svg>
 );
 
-/** The viewer's top bar: Close, then the count (D206; the pose viewer's too, D-PENDING-POSE). */
+/** The viewer's top bar: Close, then the count (D206; the pose viewer's too, D867). */
 export function ViewerTop({ dim, index, count, close }: { dim: number; index: number; count: number; close: () => void }) {
   return (
     <div class="v-top" style={{ opacity: dim }}>

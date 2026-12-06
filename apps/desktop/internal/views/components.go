@@ -702,7 +702,7 @@ func (a *App) iconButtonTip(c *ui.Context, key, label, tip string, size float32,
 }
 
 // poseTile is one pose of a figure card that opens it large
-// (D-PENDING-POSE; the web's IconBtn .pd-pose-btn): the whole cell is the
+// (D867; the web's IconBtn .pd-pose-btn): the whole cell is the
 // button, named by what it does and which state it is, its tooltip the
 // action; a zoom-in pointer, a sunken ground on hover with the face lifted
 // 2, the face settled again on a press. face draws the figure into its

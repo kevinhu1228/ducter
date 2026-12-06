@@ -17,7 +17,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
 )
 
-// D-PENDING-POSE (#374): a pose of the figure card opens large, on a light
+// D867 (#374): a pose of the figure card opens large, on a light
 // and a dark ground, in the picture viewer's layer; ←/→ step, Esc closes,
 // and the card's Go is never touched.
 

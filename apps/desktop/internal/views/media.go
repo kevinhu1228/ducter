@@ -1072,7 +1072,7 @@ type viewerState struct {
 	navDrag     bool
 	lastX       float32
 	lastY       float32
-	// D-PENDING-POSE: the viewer holds a figure card's poses instead of
+	// D867: the viewer holds a figure card's poses instead of
 	// pictures (items is empty; poseview.go).
 	poses *poseSet
 }
