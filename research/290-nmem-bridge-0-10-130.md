@@ -122,6 +122,12 @@ VERIFIED). Whether that identity should carry the partner's own character as its
 
 ## 4. What stays unverified
 
+- **Tried live, read only, on hel (nmem 0.10.129, 2026-12-06):** `bridge follow <operation> --max-pages 3
+  --json` on each of the home's 15 sent operations. All 15 exit 1 with `cloud_mailbox_send_original_body_unavailable`
+  (HTTP 410): "The stored send body was removed. Preserve the original send identity; this does not settle its
+  earlier outcome." (VERIFIED). Mem keeps a sent body only for a while, and `follow` refuses once it is gone, so
+  for an old original S3's look falls back to the line as before (that is the built path, a failed call). A
+  reply's correlation should not need the body: asked of Mem as an issue. The success shape is still unread.
 - **The `follow` answer's JSON** is still INFERRED (D656: `{replies: [{message, in_reply_to, body,
   sender, created_at_us}]}`); no real answer has been read. The new look inherits D656's rule: an
   answer whose shape isn't read takes nothing, so a wrong guess costs only the old behaviour. One

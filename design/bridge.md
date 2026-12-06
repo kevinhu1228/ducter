@@ -606,7 +606,7 @@ stays parked as X5.
     **…它看过了，还没回。 / …it read it but hasn't answered.**). Never after the answer, never after the task
     ended. One line per task covers its unanswered messages to the same agent; two tasks asking the same agent
     get a line each.
-  - **One look before the line (D-PENDING-BRIDGE, research/290).** Where the CLI lists `bridge follow`, each
+  - **One look before the line (D862, research/290).** Where the CLI lists `bridge follow`, each
     original the line names is followed once, in its own Space, right before the line would be said. An answer
     found there is delivered as any answer and the line is not said; nothing found, a failure or an answer shape
     the branch doesn't read leaves the line as before. Never a poll: once per original.
@@ -1905,7 +1905,7 @@ Evidence: `research/237`; D595; the inbox check Ducter already runs.
   words whole; `receiptOf` adds `recipients` for the outbox and inspect shapes. Every field is read
   when present, so an older nmem shows less and never an error.
 
-## After nmem 0.10.130: a look before "hasn't answered" (D-PENDING-BRIDGE)
+## After nmem 0.10.130: a look before "hasn't answered" (D862)
 
 Evidence: research/290 (0.10.130's help, all 392 pages compared with research/272's 0.10.129 dump; every
 `bridge` page byte-identical; nothing called).

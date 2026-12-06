@@ -1400,7 +1400,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       (VERIFIED in help); the JSON the branch reads is INFERRED (`design/bridge.md`), and one real answer's fields
       go into research before the shape is called verified. Trigger: the next live Bridge pass, with the
       author's go; nothing is sent or opened, and the answer's body is not kept.
-      D-PENDING-BRIDGE now also reads it before S3's line (research/290), so the same read settles both.
+      D862 now also reads it before S3's line (research/290), so the same read settles both.
 - [ ] **`--return-host` from the person's own window** (research/290 §3c): the person's Claude Code asks Ducter
       with `--return-host claude-code`, and Ducter's `bridge reply` lands in that window. Nothing to build if it
       does. Trigger: the next live Bridge pass; read only on Ducter's side.
