@@ -9,6 +9,20 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Bringing your AI along (D-PENDING-MOVEIN, `from-another-ai.md`)
+
+- **Phase 2: the card in the conversation.** A ChatGPT zip dropped on the conversation or given on
+  Settings › 导入 › **从 ChatGPT 带进来** opens the card; Go runs `applyMoveIn` with the partner's Mem
+  client and `routines.propose`; the after-line; the pasted-list path (a long paste of "what you
+  remember about me" as the same card); shots zh/en, light/dark, 390 and 1400. Trigger: the author
+  takes phase 1's shape.
+- **A live export.** Read one real ChatGPT export (the author's, on his computer, nothing kept) to
+  settle research/292's open questions 1 and 2: are `bio` and `automations.create` calls still in
+  conversations, and are the newer personalization fields anywhere.
+- **Phase 3.** Conversations into Mem through `nmem t import --file` (off by default, after a live
+  check on a throwaway Space); Claude.ai's export (`memories.json`, `projects.json`); Gemini's Gems;
+  Grok once its format is known.
+
 ## The phone app's status bar (ios-0178)
 
 - [ ] **Scrolled content runs under the status-bar clock with no backdrop** in the iPhone app: a

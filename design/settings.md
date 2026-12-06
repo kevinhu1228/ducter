@@ -1378,6 +1378,9 @@ Leaving an app shouldn't mean leaving the months of conversations in it. Setting
 brings what the person did elsewhere into 做过的事 / Past tasks, read only. A reader is a **plugin**
 from a **plugin repository**: Ducter's official one (`https://github.com/wey-gu/ducter-plugins`) or
 one the person adds. The conversations themselves are written only by the import service (D651).
+Bringing the partner itself along from a consumer AI (what it noted, the custom instructions, its
+scheduled tasks) is not this: it is one row here, **从 ChatGPT 带进来 / Bring in from ChatGPT**, and
+its card in the conversation (`from-another-ai.md`, D-PENDING-MOVEIN).
 The pane sits beside 待办来源 / To-do sources, after it in the rail, and is built from the shared
 pieces: a group per installed source (`a.group`), its first row (`a.headRow`), the shared clay menu
 on its ⋯, the in-place confirmation (`a.confirmRow`), the shared text field, and one literal read

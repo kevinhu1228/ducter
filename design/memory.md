@@ -1149,3 +1149,9 @@ Mem's own thread search. **Off by default, pending the author's principle call (
   turns the switch on and says **打开了。在 设置 › 记忆 里随时能关。/ Turned on. Turn it off any time in
   Settings › Memory.** on that device; 不用了 (`memTalkDecline`) or any change of the switch in Settings
   settles it for good. Memory off: no offer is placed.
+
+## Memories brought from another AI (D-PENDING-MOVEIN)
+
+What a ChatGPT export shows the model noted about the person comes into their Mem as facts labelled
+`from-chatgpt`, and their custom instructions as one preference, behind one Go; the reader, the card
+and what the export can't hold are in `from-another-ai.md` (research/292).

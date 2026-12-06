@@ -5,13 +5,15 @@
 // is preferred (its clients see the imported tasks at once); when this machine's Ducter isn't
 // running, the same service runs here against the local Log. `--check` only validates and counts:
 // it writes nothing and never touches the data folder.
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { ImportAnswer, ServerFrame } from "@ducter/protocol";
 import { openLog } from "@ducter/core/src/log.ts";
 import { createRegistry } from "@ducter/core/src/registry.ts";
 import { importInto } from "@ducter/core/src/imports/service.ts";
 import { parseImport } from "@ducter/core/src/imports/format.ts";
+import { moveInProposal, readChatGptExport } from "@ducter/core/src/imports/move-in.ts";
+import { describeTrigger } from "@ducter/core/src/schedule.ts";
 import { connect } from "./client.ts";
 import type { T } from "./i18n.ts";
 import type { Target } from "./home.ts";
@@ -28,6 +30,53 @@ export interface ImportCmdCtx {
   print?: (s: string) => void;
   /** Injected in tests: the whole stream (stdin or a file). */
   read?: () => Promise<string>;
+  /** D-PENDING-MOVEIN: the person's language and zone, for a ChatGPT export's proposal. */
+  lang?: "zh" | "en";
+  tz?: string;
+}
+
+/** A ChatGPT export is a zip or a folder; a reader's stream is a file of JSON lines. */
+export function isExportPath(path: string | undefined): path is string {
+  if (!path || path === "-" || !existsSync(path)) return !!path && /\.zip$/i.test(path);
+  return /\.zip$/i.test(path) || statSync(path).isDirectory();
+}
+
+/**
+ * D-PENDING-MOVEIN (research/292): what a ChatGPT export would bring, read on this computer. Phase 1
+ * only shows it: nothing is written, and bringing it in behind the person's Go comes next.
+ */
+export function cmdMoveInPlan(c: ImportCmdCtx & { path: string }): number {
+  const print = c.print ?? ((s: string) => console.log(s));
+  const lang = c.lang ?? "en";
+  const r = readChatGptExport(c.path, { tz: c.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone });
+  if (!r.ok) {
+    if (c.json) print(JSON.stringify(r, null, 2));
+    else
+      print(
+        r.why === "not_found" ? c.t("import.moveIn.notFound", { path: c.path })
+        : r.why === "too_large" ? c.t("import.moveIn.tooLarge")
+        : r.why === "unreadable" ? c.t("import.moveIn.unreadable", { detail: r.detail ?? "" })
+        : c.t("import.moveIn.notExport"),
+      );
+    return 1;
+  }
+  const p = moveInProposal(r, lang, (t) => describeTrigger(t, lang));
+  if (c.json) {
+    print(JSON.stringify({ ok: true, from: r.from, conversations: r.conversations, memories: r.memories.length, instructions: !!r.instructions, tasks: r.tasks.length, skipped: r.skipped, files: r.files, proposal: p }, null, 2));
+    return 0;
+  }
+  if (p.empty) print(p.empty);
+  else {
+    print(p.head);
+    for (const s of p.sections) {
+      print(`  ${s.line}`);
+      for (const e of s.examples) print(`    ${e}`);
+    }
+    print(p.note);
+  }
+  print(c.t("import.moveIn.read", { files: r.files.join(", ") }));
+  print(c.t("import.moveIn.notYet"));
+  return 0;
 }
 
 const CHUNK = 512 * 1024;
@@ -78,6 +127,7 @@ async function directly(data: string, dataDir: string): Promise<ImportAnswer> {
 
 export async function cmdImport(c: ImportCmdCtx): Promise<number> {
   const print = c.print ?? ((s: string) => console.log(s));
+  if (isExportPath(c.path)) return cmdMoveInPlan({ ...c, path: c.path });
   const raw = await readInput(c);
   if (raw === undefined) {
     print(c.t("import.usage"));
