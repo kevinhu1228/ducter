@@ -4169,8 +4169,8 @@ Codex first, once OAR is near 1.0. See `research/17`.
   coalescing; a failure stays its own. Needs its own decision (it changes what the setting means).
   Trigger: the lead's call, or attention-week's done pushes still over 5 a day after a week of
   `push_sent`.
-  Done in D-PENDING-DONEBATCH: one push at most once an hour, naming how many; a failure alone.
-- [ ] **Re-run attention-week on hel a week after D-PENDING-DONEBATCH ships**: done pushes a day
+  Done in D872: one push at most once an hour, naming how many; a failure alone.
+- [ ] **Re-run attention-week on hel a week after D872 ships**: done pushes a day
   should fall to the waking hours' count at most (≤ 15) and, on the author's days, to a few.
   Trigger: a release with it on hel and a week of `push_sent`.
 

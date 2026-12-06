@@ -8,7 +8,7 @@
 //   (15 min), the rest wait and go out as one; quiet hours hold everything (D52 Q12: nothing
 //   breaks through) and release at most one push at the end if something still waits. A done
 //   result pushes only when the user turned "also when done" on (I-results: done is level 2), and
-//   then as one push at most once an hour naming how many (D-PENDING-DONEBATCH); a failure still
+//   then as one push at most once an hour naming how many (D872); a failure still
 //   goes on its own, with the asks.
 // - iOS gets tap-to-open only (D52 Q11); Android also gets Go / Hold actions, answered through
 //   POST /api/decide by the service worker.
@@ -286,7 +286,7 @@ const COPY = {
     hour: (n: number) => `${n} 小时`,
     done: (s: string) => `做完了：${s}`,
     failed: (s: string) => `没成：${s}`,
-    // D-PENDING-DONEBATCH: finished tasks held to one push an hour (D434: 个任务, never 件).
+    // D872: finished tasks held to one push an hour (D434: 个任务, never 件).
     doneMany: (n: number, names: string[], more: number) => `做完了 ${n} 个任务：${names.join("、")}${more ? `，还有 ${more} 个` : ""}`,
     many: (n: number) => `${n} 个待你处理`,
     morning: (n: number) => `早上好。${n} 个待你处理。`,
@@ -415,7 +415,7 @@ export function doneMessage(t: { taskId: string; title: string; summary?: string
   return { title: partnerTitle(t.title, o.who, o.locale) || o.who || o.persona, body: t.failed ? c.failed(line) : c.done(line), tag: `t:${t.taskId}`, url: at };
 }
 
-/** D-PENDING-DONEBATCH: the finished tasks held this hour, as one push: how many, the first one or two by name. */
+/** D872: the finished tasks held this hour, as one push: how many, the first one or two by name. */
 export function doneBatchMessage(titles: string[], o: { persona: string; locale: LangTag }): PushMessage {
   const c = copy(o.locale);
   const cut = (s: string) => ([...s].length > 40 ? [...s].slice(0, 39).join("") + "…" : s);
@@ -496,7 +496,7 @@ export async function sendPush(sub: PushSub, msg: PushMessage, v: Vapid, fetcher
 
 export const PUSH_HOLD_MS = 30_000;
 export const PUSH_COALESCE_MS = 15 * 60_000;
-/** D-PENDING-DONEBATCH: with "also when done" on, finished tasks go as one push at most this often. */
+/** D872: with "also when done" on, finished tasks go as one push at most this often. */
 export const DONE_BATCH_MS = 60 * 60_000;
 
 interface Item {
@@ -538,7 +538,7 @@ export function createPusher(opts: {
   clock?: Clock;
   holdMs?: number;
   coalesceMs?: number;
-  /** D-PENDING-DONEBATCH: at most one push of finished tasks this often (default an hour). */
+  /** D872: at most one push of finished tasks this often (default an hour). */
   doneBatchMs?: number;
   fetcher?: Fetcher;
   /** Sends to the iPhone app's subscriptions (apns.ts). */
@@ -570,7 +570,7 @@ export function createPusher(opts: {
   const reads = createReadPositions();
   let lastVia: string | undefined; // D277: where the person's last words came from (absent: an app)
   let lastPushAt = -Infinity;
-  // D-PENDING-DONEBATCH: when finished tasks last went out, read back from the Log's push_sent so a
+  // D872: when finished tasks last went out, read back from the Log's push_sent so a
   // restart doesn't let the next one through early.
   let lastDoneAt = (() => {
     const last = opts.log.read({ stream: "partner", kinds: ["push_sent"], limit: 50 }).filter((e) => (e.body as Bodies["push_sent"]).why === "done").at(-1);
@@ -674,7 +674,7 @@ export function createPusher(opts: {
       if (now - lastPushAt < coalesce) wakes.push(lastPushAt + coalesce);
       else await deliver(asks);
     }
-    // D-PENDING-DONEBATCH: finished tasks wait for one push an hour; the first after a quiet hour
+    // D872: finished tasks wait for one push an hour; the first after a quiet hour
     // goes after the hold, so a single finish still comes promptly. Every one still unseen then
     // rides in it (a just-finished one too); none goes inside the asks' coalescing window.
     if (ready.some(batched)) {

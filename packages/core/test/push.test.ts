@@ -335,7 +335,7 @@ describe("the pusher", () => {
     expect(s.sent.length).toBe(1);
     expect(JSON.parse(await decrypt(s.sent[0]!.body, s.r))).toMatchObject({ title: "小家：修 fix-ci", url: "app#p=p2/task=t2" });
     s.log.append({ stream: "task:t1", origin: "system", kind: "task_state", body: { taskId: "t1", attention: "done", residency: "warm" } });
-    s.clock.advance(61 * 60_000); // D-PENDING-DONEBATCH: the next finished task waits for the hour
+    s.clock.advance(61 * 60_000); // D872: the next finished task waits for the hour
     await s.pusher.idle();
     expect(s.sent.length).toBe(2);
     expect(JSON.parse(await decrypt(s.sent[1]!.body, s.r))).toMatchObject({ url: "app#task=t1" });
@@ -437,7 +437,7 @@ describe("the pusher", () => {
     expect(s.sent.length).toBe(1);
   });
 
-  describe("D-PENDING-DONEBATCH: finished tasks, one push an hour", () => {
+  describe("D872: finished tasks, one push an hour", () => {
     const finish = (log: Awaited<ReturnType<typeof setup>>["log"], id: string, failed = false) =>
       log.append({ stream: `task:${id}`, origin: "system", kind: "task_state", body: { taskId: id, attention: failed ? "failed" : "done", residency: "warm" } });
     const pushes = (s: Awaited<ReturnType<typeof setup>>) => s.log.read({ stream: "partner", kinds: ["push_sent"] }).map((e) => e.body);
