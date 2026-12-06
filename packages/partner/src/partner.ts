@@ -6797,6 +6797,13 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
    */
   const lookedFor = new Set<string>();
   const heardByFollow: BridgeMessage[] = [];
+  /** D-PENDING-BRIDGEHONEST: originals whose `follow` Mem refused because it no longer keeps the
+   *  body (by message id, when it said so): never followed again this run; S3 leans on the inbox. */
+  const followGone = new Map<string, number>();
+  /** When the inbox was last read whole and well (a check whose `bridge.check` answered ok). */
+  let inboxReadAt = -Infinity;
+  /** Set while a check that has just read the inbox says its follow-through. */
+  let sayingFromCheck = false;
   async function lookBeforeSaying(group: OutOp[]): Promise<boolean> {
     if (!bridge?.follow || !bridge.canFollow) return false;
     const todo = group.filter((o) => !!o.last.operation && !lookedFor.has(o.last.messageId));
@@ -6806,6 +6813,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     let found = false;
     for (const o of todo) {
       const got = await bridge.follow(o.last.operation!, o.last.space).catch(() => undefined);
+      if (got && !got.ok && got.gone) followGone.set(o.last.messageId, now());
       if (!got?.ok || !got.adopted) continue;
       for (const m of got.messages) {
         // Only a reply that names this very original; anything else in the answer is left to the inbox.
@@ -6835,6 +6843,18 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     let group = dueToSay();
     if (!group.length) return;
     if (await lookBeforeSaying(group)) return;
+    // D-PENDING-BRIDGEHONEST: Mem no longer keeps an original's body (`bridge follow` answered 410
+    // `cloud_mailbox_send_original_body_unavailable`, hel 2026-12-06), so the look couldn't read it.
+    // The line then rests on the bounded inbox read instead: it is said only after one that worked
+    // since that answer (the check that called this has just read it; otherwise one check runs
+    // first, without saying anything itself). A check already running, or one that failed: nothing
+    // is said now, and the next check comes back here.
+    const goneSince = Math.max(...group.map((o) => followGone.get(o.last.messageId) ?? -Infinity));
+    if (goneSince > -Infinity && !sayingFromCheck && inboxReadAt < goneSince) {
+      if (bridgeChecking) return;
+      await checkBridge({ thenSay: false });
+      if (inboxReadAt < goneSince) return;
+    }
     group = dueToSay(); // the look took time: the windows and the Log are read again
     const t = now();
     const due = group.at(-1);
@@ -6847,7 +6867,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const asked = card ? core.log.read({ stream: "channel", kinds: ["user_msg"], beforeSeq: card.seq, limit: 1 })[0] : undefined;
       return { op, asked: (asked?.body as Bodies["user_msg"] | undefined)?.text };
     });
-    const line = followLine(items, t, userLang() ?? NO_WORDS_YET, group.every((o) => lastReads[o.last.messageId]));
+    // D-PENDING-BRIDGEHONEST: read or unread only where Mem said so for every message in the line;
+    // otherwise (Mem Cloud's `receipt_available: false`) the line claims neither.
+    const marks = group.map((o) => lastReads[o.last.messageId]);
+    const read = marks.every((x) => x === true) ? true : marks.every((x) => x === false) ? false : undefined;
+    const line = followLine(items, t, userLang() ?? NO_WORDS_YET, read);
     const also = group.filter((o) => o !== due).map((o) => o.last.messageId);
     core.log.append({ stream: "channel", origin: "partner", kind: "bridge_msg", body: { ...due.last, direction: "out", state: "followed", text: line, ...(also.length ? { alsoFollowed: also } : {}) } });
     tellUser(line);
@@ -6913,12 +6937,15 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     if (!bridge?.follow || !bridge.canFollow) return [];
     const waiting = taskWaits(loggedBridge(), now(), taskLive).filter((o) => {
       const c = o.last.taskId ? core.tasks.get(o.last.taskId) : undefined;
-      return !!c && c.residency !== "hot" && !!o.last.operation;
+      // D-PENDING-BRIDGEHONEST: an original whose body Mem no longer keeps is left to the inbox, so
+      // one old question never takes every check's follow (and nothing else gets followed).
+      return !!c && c.residency !== "hot" && !!o.last.operation && !followGone.has(o.last.messageId);
     });
     const op = waiting[0];
     if (!op) return [];
     if (!(await bridge.canFollow().catch(() => false))) return [];
     const got = await bridge.follow(op.last.operation!, op.last.space).catch(() => undefined);
+    if (got && !got.ok && got.gone) followGone.set(op.last.messageId, now());
     if (!got?.ok || !got.adopted) return [];
     // `follow` is one original: a reply that names the message it answers is taken, and the identity
     // it came from is the one the task asked (the op's own record), so a sparse follow answer still
@@ -7075,7 +7102,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       }),
     );
   }
-  async function checkBridge(): Promise<number> {
+  async function checkBridge(opts?: { thenSay?: boolean }): Promise<number> {
     if (!bridge || closed) return 0;
     if (bridgeChecking) return bridgeChecking; // one check at a time
     bridgeChecking = (async () => {
@@ -7099,6 +7126,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const r = await bridge.check(forInbox);
       if (!r.ok) setStuck(r.stuck ? r.code : undefined);
       if (!r.ok || closed) return 0;
+      inboxReadAt = now();
       setStuck(undefined, r.stuckIn?.code);
       lastOutcome = "ok";
       // D444: the pane was looked at and Mem's grouped contact list is stale: read it in the background.
@@ -7106,6 +7134,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const b0 = bridge;
         void b0.mailboxes!().then((x) => x.ok && core.bridgeLink?.setMailboxes?.(x.list)).catch(onError);
       }
+      // Only what Mem said: a message with no receipt has no entry (unknown), never false.
       if (r.reads) lastReads = { ...lastReads, ...r.reads };
       if (r.receipts) for (const [id, rc] of Object.entries(r.receipts)) lastReads[id] = rc.count !== undefined ? rc.count > 0 : rc.state !== "unread";
       noteReceipts(r.receipts);
@@ -7220,7 +7249,14 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       }
       if (pings.length) await answerPings(pings).catch(onError);
       for (const x of forTasks) await intoTask(x.b, x.asked).catch(onError);
-      if (!n) await followThrough();
+      if (!n && opts?.thenSay !== false) {
+        sayingFromCheck = true;
+        try {
+          await followThrough();
+        } finally {
+          sayingFromCheck = false;
+        }
+      }
       syncTaskWaits();
       await notYetPeers().catch(onError);
       return n;

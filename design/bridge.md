@@ -1934,6 +1934,44 @@ Evidence: research/290 (0.10.130's help, all 392 pages compared with research/27
 - **Still INFERRED.** `follow`'s answer shape (D656); one real `follow --json` read is owed (`todo.md`). A wrong
   guess costs only the old behaviour: the line is said.
 
+## Against Mem Cloud's real answers: nothing said from an unknown (D-PENDING-BRIDGEHONEST)
+
+Evidence (VERIFIED read-only on hel, nmem 0.10.129/0.10.130 against Mem Cloud, 2026-12-06; research/290 §4):
+`bridge follow` on an older original exits 1 with HTTP 410 `cloud_mailbox_send_original_body_unavailable`
+("The stored send body was removed … this does not settle its earlier outcome"); every outbox op says
+`receipt_available: false`, `read_state: "unknown"`; `bridge contact-status` answers 400
+`cloud_agent_recipients_request_invalid` (since 2026-11-26).
+
+```
+Mem answers                        before                                  now
+no receipt on a sent message       S3 said 「…它可能停了」 (no receipt         S3 claims neither read nor unread:
+                                   read as "not read")                      「还没收到{who}的回话：…」
+follow 410 (body gone)             a failed look; the line said at once;    gone: never retried, never shown; that
+                                   every check followed it again            original is not followed again; the line
+                                                                            waits for one inbox read that worked
+contact-status 400                 unknown, asked again on every card       unknown, asked once per nmem version
+```
+
+- **Read state is three-valued.** `outgoingReads` and `outgoingReceipts` leave out a row with
+  `receipt_available: false` or `read_state: "unknown"`, whatever status word sits beside it. S3 says
+  **看过 / read** only when Mem said read for every message in the line, **它可能停了 / it may have
+  stopped** only when Mem said unread for every one; otherwise **还没收到{who}的回话：你{when}问的{gists}。
+  回了我马上告诉你。 / I haven't heard back from {who} on what you asked {when} ({gists}). I'll tell you as
+  soon as I do.** A task's line, without a receipt, ends at the question (no 「，还没回」). The clients'
+  已送达 / 已读 (D619) already showed nothing without a receipt.
+- **A 410 falls back to the inbox (amends D862's "a failure leaves the line as before").** The client
+  returns `gone`; the partner remembers it per original for the run, so D656's task follow moves on to the
+  next waiting question and S3's look never repeats. Before S3's line names a gone original, the inbox has
+  been read whole and well since: the check that calls S3 has just read it; from the person's own activity
+  one check runs first (saying nothing itself); a check already running or failing means nothing is said now,
+  and the next check comes back. No card, no Settings line, no error: the person never sees the 410.
+- **contact-status's 400 is "can't tell".** It adds nothing to the S2 card (D848's unknown), and it is
+  asked once per nmem version per run, so no card waits 5 s on the same refusal.
+- **Fakes replay the answers.** `fake-bridge-nmem.ts`: `NMEM_FAKE_FOLLOW_GONE=1` (the 410),
+  `NMEM_FAKE_RECEIPTS=unknown` (no receipt anywhere, no counts), `NMEM_FAKE_CONTACT_STATUS=400` (Mem's code).
+- **Mem's side still (asked, never sent from here):** a correlated reply readable without the send body;
+  receipts on Cloud; contact-status answering. Each, once shipped, is read where it appears with no version gate.
+
 ## Open questions
 
 These are in `flows/OPEN-QUESTIONS.md` §J, each with a default.

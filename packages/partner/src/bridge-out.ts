@@ -41,6 +41,10 @@ const W = {
     // D656: a task's own question, said with the task's name: the line stands alone.
     followTaskRead: "「{task}」还在等{who}回话：{when}问的{gists}，它看过了，还没回。回了我马上告诉你。",
     followTaskUnread: "「{task}」还在等{who}回话：{when}问的{gists}，还没回。回了我马上告诉你。",
+    // D-PENDING-BRIDGEHONEST: Mem gave no receipt (`receipt_available: false`, `read_state: "unknown"`):
+    // only what Ducter itself knows (no answer has reached it), never read, unread or "it may have stopped".
+    followUnknown: "还没收到{who}的回话：你{when}问的{gists}。回了我马上告诉你。",
+    followTaskUnknown: "「{task}」还在等{who}回话：{when}问的{gists}。回了我马上告诉你。",
     quoted: "「{gist}」",
     and: "和",
     more: "等 {all} 条",
@@ -79,6 +83,8 @@ const W = {
     followUnread: '{who} hasn\'t answered what you asked {when} ({gists}); it may have stopped. I\'ll tell you as soon as it does.',
     followTaskRead: '"{task}" is still waiting for {who}: it read what the task asked {when} ({gists}) but hasn\'t answered. I\'ll tell you as soon as it does.',
     followTaskUnread: '"{task}" is still waiting for {who} to answer what it asked {when}: {gists}. I\'ll tell you as soon as it does.',
+    followUnknown: "I haven't heard back from {who} on what you asked {when} ({gists}). I'll tell you as soon as I do.",
+    followTaskUnknown: '"{task}" is still waiting for {who} to answer what it asked {when}: {gists}. I\'ll tell you as soon as it does.',
     quoted: '"{gist}"',
     and: " and ",
     more: " and {rest} more",
@@ -435,7 +441,8 @@ export interface FollowItem {
 
 /**
  * The one line (D110). It reports silence and never claims the other side was reminded: Bridge
- * wakes nobody. Read and unread are different facts, said only when the inbox told us. D412: one
+ * wakes nobody. Read and unread are different facts, said only when Mem gave a receipt; with none
+ * (`read` undefined) the line says only that no answer has reached Ducter (D-PENDING-BRIDGEHONEST). D412: one
  * line for every unanswered message to the same agent, newest first, aged by the oldest.
  * D656: a task's question names the task and the agent it waits on, one line per task per agent.
  */
@@ -450,7 +457,8 @@ export function followLine(op: OutOp | FollowItem[], now: number, lang: LangTag,
   const when = ago(now - oldest, lang);
   // D273: an agent's own name stays as it is; the unnamed one starts the sentence capitalised.
   const Who = capWho(who);
-  if (first.last.by === "task") return say(lang, read ? "followTaskRead" : "followTaskUnread", { task: titleOf(items[0]!.task), who: Who, when, gists });
+  if (first.last.by === "task") return say(lang, read === true ? "followTaskRead" : read === false ? "followTaskUnread" : "followTaskUnknown", { task: titleOf(items[0]!.task), who: Who, when, gists });
+  if (read === undefined) return say(lang, "followUnknown", { who, when, gists });
   return say(lang, read ? "followRead" : "followUnread", { who: Who, when, gists });
 }
 
