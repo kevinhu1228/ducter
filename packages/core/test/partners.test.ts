@@ -362,8 +362,10 @@ test("partner_add and partner_set over the socket: every socket hears the change
   a.send({ t: "partner_set", id: "p2", look: "sky", about: "孩子和看病", clientId: "k3" });
   expect(((await a.until((f) => f.t === "partners" && f.clientId === "k3")) as Extract<ServerFrame, { t: "partners" }>).partners[1]).toMatchObject({ look: "sky", about: "孩子和看病" });
   // D486: a removal: every socket hears it, and one that showed it shows the default's again.
+  // The hello's own partners frame shows p2. A broadcast of k3's change can still land after the
+  // hello was sent, showing this socket's earlier partner, so wait for the hello's, never the first.
   const n = await b.hi({ persona: "p2" });
-  expect((b.frames.slice(n).find((f) => f.t === "partners") as Extract<ServerFrame, { t: "partners" }>).shown).toBe("p2");
+  expect(await b.until((f) => f.t === "partners" && f.shown === "p2", n)).toMatchObject({ shown: "p2" });
   const b1 = b.frames.length;
   a.send({ t: "partner_remove", id: "p2", clientId: "k4" });
   expect(((await a.until((f) => f.t === "partners" && f.clientId === "k4")) as Extract<ServerFrame, { t: "partners" }>).partners.map((p) => p.id)).toEqual(["default"]);
