@@ -1,4 +1,4 @@
-# 从别的 AI 带进来 / Bring your AI along (D869; phases 1 and 2 built 2026-12-07, D-PENDING-MOVEIN2)
+# 从别的 AI 带进来 / Bring your AI along (D869; phases 1 and 2 built 2026-12-07, D873)
 
 > A person moving from ChatGPT (later Claude.ai, Gemini, Grok) brings their partner's side of it:
 > what it knew about them, the instructions they gave it, and the things it did on a schedule.
@@ -36,7 +36,7 @@ memories and no scheduled tasks (DOCUMENTED). After the card, the partner says s
 offers the one sentence to say to ChatGPT ("List everything you remember about me, one per line,
 with the date") so the person can paste the answer back. A pasted answer is the person's own
 message, so the partner's grounded save already applies (D490); it never becomes a card
-(D-PENDING-MOVEIN2 (3)). Tasks are said the same way ("每天早上八点给我讲新闻" → routine_propose).
+(D873 (3)). Tasks are said the same way ("每天早上八点给我讲新闻" → routine_propose).
 
 ## The card
 
@@ -64,7 +64,7 @@ One partner-level decision card, never a dialog (zh and en designed together):
 **正在读这份 ChatGPT 导出… / Reading this ChatGPT export…**; the nothing-found line stands in the same
 place. A zip that holds no conversations file is not an export: nothing is said and nothing waits.
 The partner's turn for that message waits until the card (or that line) is in the Log, so it never
-answers the file blind (D-PENDING-MOVEIN2 (1)).
+answers the file blind (D873 (1)).
 
 **After Go**, the card folds to its head and one quiet line (**正在带… / Bringing them in…**, then
 what went in, in the home's words): what was kept, what waits for Mem (the outbox,
@@ -92,7 +92,7 @@ card comes again under it, answerable once memory is on. The answer wakes nobody
    pictures kept out), the proposal in zh and en, the Go over fakes (`applyMoveIn`), and `ducter
    import <export.zip|folder>`, which shows the proposal and writes nothing. Tests:
    `packages/core/test/import-move-in.test.ts`, `packages/cli/test/import-move-in.test.ts`.
-2. **Built (D-PENDING-MOVEIN2):** the card in the conversation, Ducter's own (no partner tool):
+2. **Built (D873):** the card in the conversation, Ducter's own (no partner tool):
    a sent zip or conversations.json is read on the home (`packages/core/src/imports/move-in-card.ts`;
    only the conversations entries are inflated), the card is a partner-level decision with
    `moveIn`, how it went is the `move_in` event (reading, empty, failed, ready, bringing, done), and
