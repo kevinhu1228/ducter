@@ -1,23 +1,23 @@
 ---
 auto: 1
 title: Release check
-owner: {their login, e.g. mia}
 when:
   every: day
   on: weekdays
   time: "09:07"
-  zone: {their time zone, e.g. Asia/Shanghai}
-policy: {rules/release-runbook.md}
-records: {mem:<folder id> when Mem is connected, else records/releases}
+policy: policy.md
+needs:
+  repos: the repository whose release candidates it checks
 never:
   - publish, tag or deploy a release
   - change the version of anything already released
 ---
 
-Only {owner}'s yes makes this do more.
-Kept with the neo-corp-auto skill: read it before you run, schedule, copy or change this file.
+Only the owner named in binding.md can make this do more.
+To use it yourself: copy this folder to auto/<name>/ without its binding.md, then write your own binding.md as front matter: owner (your login), records (where records go, never inside this folder), each of `needs`. Nothing runs before your own yes.
+Kept with the neo-corp-auto skill: read it before you run, schedule, install, copy or change this folder.
 
-Each wake, take the release candidate the runbook names in {repository}, walk the runbook's checks in
+Each wake, take the release candidate the runbook names in {repos}, walk the runbook's checks in
 order up to the step before publish, and stop there. Record each check that passed or failed with the
 runbook's clause and version. When every check passes, tell me it is ready for me to publish; when one
 fails, tell me which, why, and what would fix it.

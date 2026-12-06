@@ -159,4 +159,51 @@ no "a check that is a symlink" "$G" print auto/e.md
 mk c5 nopin; mkdir -p auto/checks; echo x > auto/checks/a.sh; ck '"./auto/checks/a.sh" # the PRs'; commit c
 ok "a quoted ./ path with a comment reads" "$G" print auto/e.md
 
+echo "== packages: auto/<name>/ with AUTO.md (shared) and binding.md (this team's)"
+mkp() { # a fresh repository with one installed, pinned package
+  t=$base/$1; mkdir -p "$t/repo"; cd "$t/repo" || exit 1
+  git init -q . && git config user.email t@example.invalid && git config user.name t
+  export HOME="$t/home" NEO_CORP_HOME="$t/home/.config/neo-corp"; unset NEO_CORP_PINS
+  mkdir -p "$NEO_CORP_HOME" auto/exp auto/other records/exp .agents/skills/neo-corp-auto
+  printf -- '---\nauto: 1\ntitle: Expense\ninbox: expenses\npolicy: policy.md\nneeds:\n  approver: who agrees to a claim\n---\nCheck claims.\n' > auto/exp/AUTO.md
+  echo policy > auto/exp/policy.md; printf '#!/bin/sh\necho\n' > auto/exp/check.sh
+  printf -- '---\nowner: mia\nrecords: /records/exp\npeople: /people.md\napprover: [lin]\n---\n' > auto/exp/binding.md
+  printf -- '---\nauto: 1\nowner: kai\n---\nx\n' > auto/other/AUTO.md; printf -- '---\nowner: kai\n---\n' > auto/other/binding.md
+  echo 'mia lin' > people.md; echo skill > .agents/skills/neo-corp-auto/SKILL.md; echo k > records/exp/.keep
+  git add -A && git commit -qm one
+  [ "${2:-}" = nopin ] || "$G" print auto/exp > "$NEO_CORP_HOME/pins"; chmod 600 "$NEO_CORP_HOME/pins" 2>/dev/null; }
+P() { "$G" check auto/exp; }
+mkp p1; ok "an installed package, pinned" P
+ok "auto/exp/ and auto/exp/AUTO.md name it too" sh -c '"$1" check auto/exp/ && "$1" check auto/exp/AUTO.md' _ "$G"
+ok "the pin line names auto/exp/AUTO.md" sh -c '"$1" print auto/exp | grep -q "^auto/exp/AUTO.md owner=mia "' _ "$G"
+ok "run: the agent starts in the package's commit" "$G" run auto/exp -- test -f auto/exp/policy.md
+echo y > auto/other/AUTO.md; commit other; ok "another Auto's change leaves this one running" P
+echo wider > auto/exp/policy.md; commit widen; no "the package's own policy changed" P
+mkp p2; printf -- '---\nowner: mia\nrecords: /records/exp\npeople: /people.md\napprover: [lin, kai]\n---\n' > auto/exp/binding.md; commit b
+no "the binding changed (a new approver)" P
+mkp p3; echo 'mia lin kai' > people.md; commit ppl; no "the people file its binding names changed" P
+mkp p4 nopin; git rm -q auto/exp/binding.md; commit nob; no "no binding.md: not installed" "$G" print auto/exp
+mkp p5 nopin; printf -- '---\nauto: 1\nowner: mia\ninbox: e\n---\nx\n' > auto/exp/AUTO.md; commit o; no "owner inside AUTO.md" "$G" print auto/exp
+mkp p6 nopin; printf -- '---\nauto: 1\ninbox: e\nrecords: /records/exp\n---\nx\n' > auto/exp/AUTO.md; commit o; no "records inside AUTO.md" "$G" print auto/exp
+mkp p7 nopin; printf -- '---\nowner: mia\nrecords: auto/exp/log\n---\n' > auto/exp/binding.md; commit r; no "records inside the package" "$G" print auto/exp
+printf -- '---\nowner: mia\nrecords: records/exp\n---\n' > auto/exp/binding.md; commit r; ok "a binding's records, from the root without a slash" "$G" print auto/exp
+printf -- '---\nauto: 1\ninbox: e\npolicy: /people.md\n---\nx\n' > auto/exp/AUTO.md; commit r; no "AUTO.md's policy outside its folder" "$G" print auto/exp
+mkp p8 nopin; printf -- '---\nowner: mia\npolicy: ../../etc/hosts\n---\n' > auto/exp/binding.md; commit r; no "a binding policy with .." "$G" print auto/exp
+mkp p9 nopin; mkdir -p rules; echo team > rules/x.md; printf -- '---\nowner: mia\npolicy: /rules/x.md\n---\n' > auto/exp/binding.md; commit r
+ok "a binding's team policy from the repository's root" "$G" print auto/exp
+printf -- '---\nowner: mia\npolicy: rules/x.md\n---\n' > auto/exp/binding.md; commit r; ok "the same without the slash" "$G" print auto/exp; "$G" print auto/exp > "$NEO_CORP_HOME/pins"
+echo wider > rules/x.md; commit widen; no "that team policy changed" P
+mkp p10 nopin; printf -- '---\nauto: 1\ninbox: e\nwhen:\n  every: 1h\n  check: check.sh\n---\nx\n' > auto/exp/AUTO.md; commit c
+ok "a check in the package's own folder" "$G" print auto/exp
+printf -- '---\nauto: 1\ninbox: e\nwhen:\n  every: 1h\n  check: ../other/x.sh\n---\nx\n' > auto/exp/AUTO.md; commit c; no "a check outside the package" "$G" print auto/exp
+mkp p11 nopin; mkdir -p scripts; echo x > scripts/x.sh; printf -- '---\nowner: mia\nwhen:\n  every: 1h\n  check: /scripts/x.sh\n---\n' > auto/exp/binding.md; commit c
+no "a binding's check from the root" "$G" print auto/exp
+mkp p12; printf '{"prompt":"Run one round of auto/exp with the neo-corp-auto skill."}' | "$G" hook >/dev/null 2>&1; ok "hook lets a pinned package through" test $? -eq 0
+echo wider > auto/exp/policy.md; commit widen
+printf '{"prompt":"Run one round of auto/exp with the neo-corp-auto skill."}' | "$G" hook >/dev/null 2>&1; e=$?; ok "hook blocks a changed package (exit 2)" test "$e" -eq 2
+printf '{"prompt":"look at auto/tables please"}' | "$G" hook >/dev/null 2>&1; ok "hook ignores auto/<word> that is no package" test $? -eq 0
+(cd "$base" && printf '{"prompt":"hello"}' | "$G" hook >/dev/null 2>&1); ok "hook outside a repository, no Auto named: passes" test $? -eq 0
+mkp p13 nopin; mkdir -p auto/exp/sub; echo x > shared.md; ln -s ../../../shared.md auto/exp/sub/l.md; commit l; no "a symlink inside the package" "$G" print auto/exp
+mkp p14; keys; printf -- '---\nitem: r\nstatus: paid\nby: mia\n---\n' > records/exp/a.md; commit u; no "a package's unsigned paid record" P
+
 echo "gate tests: $pass pass, $fail fail"; [ "$fail" -eq 0 ]
