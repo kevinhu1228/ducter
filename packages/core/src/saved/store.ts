@@ -126,8 +126,8 @@ export function keyHint(value: string): string | undefined {
 /** D233: a key's variable name, checked. */
 export function checkEnv(raw: unknown): string {
   const env = String(raw ?? "").trim();
-  if (!KEY_ENV.test(env)) throw new SavedError("invalid", "a key's name is an environment variable in capitals, like DO_TOKEN");
-  if (KEY_ENV_DENIED.test(env)) throw new SavedError("invalid", `${env} changes how a shell or a program starts, so it can't hold a key; use another name (like ${env.replace(/^_+/, "")}_KEY)`);
+  if (!KEY_ENV.test(env)) throw new SavedError("invalid", "a key's name is an environment variable in capitals, like DO_TOKEN", "key_env");
+  if (KEY_ENV_DENIED.test(env)) throw new SavedError("invalid", `${env} changes how a shell or a program starts, so it can't hold a key; use another name (like ${env.replace(/^_+/, "")}_KEY)`, "key_env_denied", env);
   return env;
 }
 const USES_KEPT = 300;
@@ -143,10 +143,17 @@ export type Resolved =
 export const SIGNIN_PARTS = ["username", "password"] as const;
 export const CARD_PARTS = ["number", "exp", "exp_month", "exp_year", "cvc", "name", "postcode"] as const;
 
+/** Settings pass 9: the check a put failed, so each client says it in the person's language at the field. */
+export type SavedErrorCode = import("@ducter/protocol").SavedErrorCode;
+
 export class SavedError extends Error {
   constructor(
     public reason: "invalid" | "not_found" | "failed",
     message: string,
+    /** Settings pass 9: which check failed, for the clients' own words (SavedErrorCode). */
+    public code?: SavedErrorCode,
+    /** The name the words carry (a key's variable name). */
+    public arg?: string,
   ) {
     super(message);
   }
@@ -333,13 +340,13 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         const env = checkEnv(input.env);
         const name = String(input.name ?? "").trim().slice(0, 120) || env;
         const value = keyValue(input.value);
-        if (value.length > 16_384) throw new SavedError("invalid", "that key is too long to keep");
-        if (/[\r\n\0]/.test(value)) throw new SavedError("invalid", "a key is one line: paste just the key");
+        if (value.length > 16_384) throw new SavedError("invalid", "that key is too long to keep", "key_long");
+        if (/[\r\n\0]/.test(value)) throw new SavedError("invalid", "a key is one line: paste just the key", "key_line");
         // An edit by id, or the key already kept under this name (one value per variable).
         const was = input.id ? v.keys.find((k) => k.id === input.id) : v.keys.find((k) => k.env === env);
         if (input.id && !was) throw new SavedError("not_found", "that key is gone");
-        if (!was && !value) throw new SavedError("invalid", "paste the key to keep it");
-        if (was && was.env !== env && v.keys.some((k) => k.env === env && k.id !== was.id)) throw new SavedError("invalid", `a key named ${env} is kept already`);
+        if (!was && !value) throw new SavedError("invalid", "paste the key to keep it", "key_missing");
+        if (was && was.env !== env && v.keys.some((k) => k.env === env && k.id !== was.id)) throw new SavedError("invalid", `a key named ${env} is kept already`, "key_taken", env);
         const k: Key = was ? { ...was, env, name, ...(value ? { value } : {}) } : { id: newId(), env, name, value, addedAt: at };
         v.keys = was ? v.keys.map((x) => (x.id === was.id ? k : x)) : [...v.keys, k];
         // Renamed: a task holding it under the old name keeps it under the new one.
@@ -349,14 +356,14 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
       }
       if (input.kind === "proxy") {
         const a = parseExitAddress(input.address);
-        if (!a.ok) throw new SavedError("invalid", a.problem === "socks5_password" ? "Chrome can't send a socks5 proxy's password" : a.problem === "password_in_address" ? "the address must not hold the password: keep it here instead" : "that proxy address doesn't look right");
+        if (!a.ok) throw new SavedError("invalid", a.problem === "socks5_password" ? "Chrome can't send a socks5 proxy's password" : a.problem === "password_in_address" ? "the address must not hold the password: keep it here instead" : "that proxy address doesn't look right", a.problem === "socks5_password" ? "proxy_socks5" : a.problem === "password_in_address" ? "proxy_password_in_address" : "proxy_address");
         const password = String(input.password ?? "");
-        if (/[\r\n\0]/.test(password)) throw new SavedError("invalid", "a password is one line");
-        if (password.length > 1024) throw new SavedError("invalid", "that password is too long to keep");
+        if (/[\r\n\0]/.test(password)) throw new SavedError("invalid", "a password is one line", "password_line");
+        if (password.length > 1024) throw new SavedError("invalid", "that password is too long to keep", "password_long");
         const was = input.id ? (v.proxies ?? []).find((x) => x.id === input.id) : (v.proxies ?? []).find((x) => exitProxyKey(x) === exitProxyKey(a.proxy));
         if (input.id && !was) throw new SavedError("not_found", "that Exit password is gone");
-        if (!was && !password) throw new SavedError("invalid", "paste the password to keep it");
-        if (!a.proxy.username) throw new SavedError("invalid", "the address needs a user name, as in http://me@proxy.example.com:8080");
+        if (!was && !password) throw new SavedError("invalid", "paste the password to keep it", "password_missing");
+        if (!a.proxy.username) throw new SavedError("invalid", "the address needs a user name, as in http://me@proxy.example.com:8080", "proxy_user");
         const p: ProxyItem = was
           ? { ...was, scheme: a.proxy.scheme, host: a.proxy.host, port: a.proxy.port, username: a.proxy.username, ...(password ? { password } : {}) }
           : { id: newId(), scheme: a.proxy.scheme, host: a.proxy.host, port: a.proxy.port, username: a.proxy.username, password, addedAt: at };
@@ -368,13 +375,13 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         const site = siteOf(input.site);
         const username = String(input.username ?? "").trim();
         const password = String(input.password ?? "");
-        if (!site) throw new SavedError("invalid", "a sign-in needs its site (github.com)");
-        if (!username) throw new SavedError("invalid", "a sign-in needs the user name or email");
+        if (!site) throw new SavedError("invalid", "a sign-in needs its site (github.com)", "site_missing");
+        if (!username) throw new SavedError("invalid", "a sign-in needs the user name or email", "user_missing");
         const was = input.id ? v.signins.find((s) => s.id === input.id) : undefined;
         if (input.id && !was) throw new SavedError("not_found", "that sign-in is gone");
-        if (!was && !password) throw new SavedError("invalid", "a sign-in needs its password");
+        if (!was && !password) throw new SavedError("invalid", "a sign-in needs its password", "password_missing");
         const s: SignIn = was
-          ? { ...was, site, username, ...(password ? { password } : {}), ...(input.label?.trim() ? { label: input.label.trim() } : { label: undefined }) }
+          ? { ...was, site, username, ...(password ? { password } : {}), ...(input.label === undefined ? {} : input.label.trim() ? { label: input.label.trim() } : { label: undefined }) }
           : { id: newId(), handle: unique(v, `signin:${site}`), site, username, password, ...(input.label?.trim() ? { label: input.label.trim() } : {}), addedAt: at, okSites: [] };
         // A sign-in moved to another site keeps no OK from the old one.
         if (was && was.site !== site) (s.okSites = []), (s.handle = unique({ ...v, signins: v.signins.filter((x) => x.id !== was.id) }, `signin:${site}`));
@@ -386,24 +393,26 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         const was = input.id ? v.cards.find((c) => c.id === input.id) : undefined;
         if (input.id && !was) throw new SavedError("not_found", "that card is gone");
         const number = input.number ? digits(input.number) : was?.number ?? "";
-        if (!luhn(number)) throw new SavedError("invalid", "that card number doesn't look right");
+        if (!luhn(number)) throw new SavedError("invalid", "that card number doesn't look right", "card_number");
         const expMonth = Math.trunc(Number(input.expMonth));
         let expYear = Math.trunc(Number(input.expYear));
         if (expYear < 100) expYear += 2000;
-        if (!(expMonth >= 1 && expMonth <= 12) || !(expYear >= 2000 && expYear < 2100)) throw new SavedError("invalid", "the expiry date doesn't look right");
-        if (expYear * 12 + expMonth < now.getUTCFullYear() * 12 + now.getUTCMonth() + 1) throw new SavedError("invalid", "that card has expired");
+        if (!(expMonth >= 1 && expMonth <= 12) || !(expYear >= 2000 && expYear < 2100)) throw new SavedError("invalid", "the expiry date doesn't look right", "card_exp");
+        if (expYear * 12 + expMonth < now.getUTCFullYear() * 12 + now.getUTCMonth() + 1) throw new SavedError("invalid", "that card has expired", "card_expired");
         // D191: the security code is never kept (PCI DSS 3.3.1.2; private research, 2026-11-11): each Go asks for it.
         const name = String(input.name ?? "").trim();
-        if (!name) throw new SavedError("invalid", "a card needs the name on it");
+        if (!name) throw new SavedError("invalid", "a card needs the name on it", "card_name");
         const brand = cardBrand(number);
         const base: Card = was
           ? { ...was }
           : { id: newId(), handle: unique(v, `card:${brand}-${number.slice(-4)}`), name, number, expMonth, expYear, addedAt: at, paidSites: [] };
         const c: Card = { ...base, name, number, expMonth, expYear };
+        // Settings pass 9: a field the form doesn't send is kept (the edit forms never sent the
+        // name a card or sign-in goes by, and saving a new expiry wiped 招商银行信用卡); "" clears it.
         if (input.postcode?.trim()) c.postcode = input.postcode.trim();
-        else delete c.postcode;
+        else if (input.postcode !== undefined) delete c.postcode;
         if (input.label?.trim()) c.label = input.label.trim();
-        else delete c.label;
+        else if (input.label !== undefined) delete c.label;
         if (was && was.number !== number) (c.paidSites = []), (c.handle = unique({ ...v, cards: v.cards.filter((x) => x.id !== was.id) }, `card:${brand}-${number.slice(-4)}`));
         v.cards = was ? v.cards.map((x) => (x.id === was.id ? c : x)) : [...v.cards, c];
         save(v);

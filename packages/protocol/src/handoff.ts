@@ -57,6 +57,8 @@ export interface HandoffFrom {
   who?: string;
   /** D837: the thread the ask was made in (where the taken line goes back). */
   thread?: string;
+  /** D856: the conversation (one Slack thread) a bound channel delivered it in: each is its own item. */
+  binding?: string;
 }
 
 /** D837: a standing rule that an Auto takes what one teammate in one chat app hands it, without
@@ -221,7 +223,8 @@ export function handoffItem(a: { text?: string; refs?: readonly { uri?: string; 
 export function handoffKey(from: HandoffFrom, to: HandoffTo, item: HandoffItem): string {
   // D837: a teammate in a chat-app thread is its own sender (chat + who), so two teammates can
   // hand the same item and each keeps its own record, and a teammate never merges into "you".
-  const who = from.task ? `task:${from.task}` : from.chat && from.who ? `chat:${from.chat}/${from.who.toLowerCase()}` : from.agent ? `agent:${from.agent}${from.space ? `@${from.space}` : ""}` : "you";
+  // D856: a bound channel's thread is its own sender, whoever writes in it.
+  const who = from.task ? `task:${from.task}` : from.binding ? `bound:${from.binding}` : from.chat && from.who ? `chat:${from.chat}/${from.who.toLowerCase()}` : from.agent ? `agent:${from.agent}${from.space ? `@${from.space}` : ""}` : "you";
   const ref = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/.test(item.ref) ? item.ref.toLowerCase() : `${item.kind}:${item.ref}`;
   return `${who}|helper:${to.helper}|${ref}`;
 }

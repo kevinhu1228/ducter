@@ -4816,6 +4816,13 @@ textarea,
 .acct-field input.wrong {
   border-color: var(--failed-ink);
 }
+/* Settings pass 9: what is wrong, under the field in the failed ink, in the person's words. */
+.acct-field .af-field-err {
+  color: var(--failed-ink);
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
 .acct-key .qlink {
   flex: none;
   min-height: 44px;
@@ -13227,12 +13234,8 @@ button.chip-file {
    words broke at half the card's width, the contacts note in three short lines). */
 .lib-cards .lib-facts,
 .lib-cards .lib-note { padding-right: var(--set-in, var(--s4)); }
-/* On a phone the tiles' rows drop the tile column (Batch E) and the last line follows them (One left
-   edge); the pair and the note stand on that same edge, not on a second one under the head's name. */
-@media (max-width: 480px) {
-  .lib-cards .lib-facts,
-  .lib-cards .lib-note { padding-left: var(--set-in, var(--s4)); }
-}
+/* D857: on a phone too the pair and the note keep the head's words column (the card keeps
+   its art), with the rows and the last line (Settings pass 8's one text edge, below). */
 
 .lib-add {
   display: flex;
@@ -20697,7 +20700,8 @@ a.pr:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
 .pv-head small { flex: none; font-size: var(--xs); color: var(--ink-muted); }
 .pv-ask { font-size: var(--md); line-height: 1.45; }
 .pv-wait { font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
-.pv-under { margin: 0; text-align: center; font-size: var(--sm); font-weight: 600; line-height: 1.5; color: var(--ink-soft); animation: said-in var(--t-across) var(--ease-push); }
+/* D855: the caption stands further from the notes than they stand from each other. */
+.pv-under { margin: var(--s2) 0 0; text-align: center; font-size: var(--sm); font-weight: 600; line-height: 1.5; color: var(--ink-soft); animation: said-in var(--t-across) var(--ease-push); }
 .look-pv .pv-talk { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .pv-you { align-self: flex-end; max-width: 84%; padding: 10px 14px; border-radius: var(--bubble); background: var(--user-bubble); color: var(--on-user-bubble); font-size: var(--md); line-height: 1.5; }
 .pv-reply { align-self: flex-start; max-width: 84%; padding: 10px 14px; border-radius: var(--bubble-partner); background: var(--partner-bubble); color: var(--on-partner-bubble); box-shadow: 0 2px 0 var(--line); font-size: var(--md); line-height: 1.5; }
@@ -23600,6 +23604,15 @@ html[data-text-size="large"] .brand-mark > svg {
 @media (max-width: 599px) {
   .pro-row .pro-seg { display: none; }
   .pro-row .pro-pick { display: flex; justify-content: flex-end; }
+  /* D855: one rule for a row's pill on a phone. The pill stands on its title's line and the
+     note runs under both at the row's whole width, so 发现了就说's wider pill never drops under its
+     words while 够用多久's stays beside them (D618's 12rem floor measured each pill against its own
+     note). The pill's 33 is pulled into the title's line, its tap area kept. */
+  .chat-row.pro-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); row-gap: 2px; align-items: center; }
+  .chat-row.pro-row > .grow { display: contents; }
+  .chat-row.pro-row > .grow > b { grid-column: 1; grid-row: 1; min-width: 0; }
+  .chat-row.pro-row > .grow > small { grid-column: 1 / -1; grid-row: 2; }
+  .chat-row.pro-row > .pro-pick { grid-column: 2; grid-row: 1; margin-block: -5px; }
 }
 /* A card keeps the 40 tile column, so every saved thing's words start on one text edge. */
 .set-row .af-card { width: 40px; height: 28px; padding: 2px 4px; border-radius: 6px; font-size: var(--xs); }
@@ -30335,3 +30348,54 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
   .g-group.mem-setup .chat-row.tiled { padding-left: var(--set-in, var(--s4)); }
   .g-group.mem-setup .chat-row.tiled > .g-tile { display: none; }
 }
+
+/* ---------- Settings pass 8 (D857) ---------- */
+/* One text edge in a card on a phone. Batch E drops the tile column from a row with no mark, but a
+   card whose head keeps its art (Accounts' contacts, notes and folders, the call card) or whose steps
+   keep their numbers (the Nowledge Mem setup in Agent messaging and Memory) has its words on that
+   column: its untiled rows, its facts and its last line stand there too, never on a second edge at
+   the card's inset (D855's leftover: two text edges at 390). */
+@media (max-width: 480px) {
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-row:not(.tiled),
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-foot,
+  .set-page .lib-cards .set-card.g-group > .chat-row:not(.tiled),
+  .set-page .lib-cards .set-card.g-group > .chat-foot,
+  .set-page .calls-sec .set-card.g-group:has(> .chat-head > .g-tile) > .chat-foot {
+    padding-left: calc(var(--set-in, var(--s4)) + var(--chat-col));
+  }
+}
+/* An open row's title (an address, a workspace) wraps inside itself when one word is wider than the
+   words column, so its chevron stays beside it and never runs into the row's switch (Accounts at 320). */
+.g-open b > .g-open-t { min-width: 0; overflow-wrap: anywhere; }
+/* To-do sources on a phone: a source's count is one line under its head's words, on their column.
+   Before, GitHub's 558 个没做完 dropped under a long line to the right edge, leaving a hole beside it,
+   while a vault's shorter 3 个没做完 stayed beside a title cut to 「个人知识库（工作、…」: two heads in one
+   pane on two rules. Now both read name, line, count, on one text edge, and the name keeps its width. */
+@media (max-width: 480px) {
+  .set-page .chat-head:has(> .todo-count-link, > .todo-count-none) { justify-content: flex-start; row-gap: 0; }
+  .set-page .chat-head:has(> .todo-count-link, > .todo-count-none) > .grow { flex: 1 1 calc(100% - 40px - var(--s3)); }
+  .chat-head > .todo-count-link,
+  .chat-head > .todo-count-none { margin-left: calc(40px + var(--s3)); margin-right: 0; }
+  .chat-head > .todo-count-link { padding: 0; }
+}
+
+/* ---------- Settings pass 9 (D858) ---------- */
+/* A computer's card keeps one text edge: its Ducter folder row (the shared rule row, D592) stood on
+   the card's inner edge while 或者，贴一个 API 密钥, 关于这台 and Ducter 存着的密钥 stand a fold row's
+   8 in, and its chevron ended 8 further right than theirs. */
+.dc > .edit-row { padding-inline: 8px; }
+/* The Nowledge Mem setup's 了解 Nowledge Mem on the narrowest phones: beside 查看 its words column was
+   about 140 wide, so the title broke before the name (了解 / Nowledge Mem). There the button drops
+   under the words at the right edge (D618's rule), and the title stays one line. */
+@media (max-width: 360px) {
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-row:not(.tiled):has(> .btn) { flex-wrap: wrap; }
+  .set-page .set-card.g-group:has(> .setup-steps) > .chat-row:not(.tiled):has(> .btn) > .grow { flex-basis: 100%; }
+}
+/* A form's Save and Cancel stand on the form's own edge, under its fields. They took the generic
+   `.row` look (a clay card with its own ledge and an 18 inset), so every Passwords & cards form (and
+   Accounts' form for adding an account) held a card inside its card with the buttons standing in from the fields. */
+.acct-form > .row { padding: var(--s2) 0 0; background: none; box-shadow: none; border-radius: 0; }
+/* A partner's edit: its stone stands beside the name it is called, not centred between the two
+   fields now that each says what it is (叫它什么, 它管什么). */
+.partners-set .partner-editing .partner-top { align-items: flex-start; }
+.partners-set .partner-editing .partner-top > .stone { margin-top: calc(var(--sm) * 1.5 + 6px + 2px); }

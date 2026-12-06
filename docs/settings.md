@@ -32,7 +32,7 @@ On the left is a row of tabs; the one you pick shows on the right. Settings open
 | **Notifications** | When I come to you, quiet hours, and how long it waits if you don't answer |
 | **Accounts** | The mail, calendars and other accounts it can read |
 | **Passwords & cards** | Sign-ins, cards, your details and keys, for signing in, paying and filling in addresses; locked on your computer |
-| **Look and sound** | The look, light or dark, the menu bar, the window's language, Details in the conversation, the intro's sound, voice |
+| **Look and sound** | The look, light or dark, the menu bar, the window's language, Details in the conversation, the sound on open, voice |
 | **Where it runs** | Which computer Ducter runs on, stopping it, data and logs, and Remove Ducter |
 | **Updates and about** | The version, updates, help links and credits |
 
@@ -756,8 +756,7 @@ something.
   partner says, with each message's checks, changes and task one click away under **Details**.
   **Shown** opens them all, lists what is still being worked on, and shows every question that
   waits for you. On a phone, the same choice is under **This phone**.
-- **Sound on open:** the sound when Ducter opens. **Watch the welcome again** plays the welcome
-  (with its sound) again.
+- **Sound on open:** the sound when Ducter opens; **Play** beside it lets you hear it.
 - **Voice:** **Key to hold** to talk (**Right Option**, **Fn** or **None**) and **Read replies aloud
   when I talk by voice**. See [Voice](voice.md).
 
@@ -796,8 +795,8 @@ button cover both the app and Ducter itself. Below are **Ducter on each computer
 version. A computer that can't be updated from here says why, and the computers that need the same
 command share it once: run it on each of them. **Update automatically** names the computers it
 covers. When a new version is ready, **Restart Now** installs it: the window says it's putting the
-new version in, and Ducter opens again on it. Under **Help** are the docs, **Report a problem…** and
-the licenses; **Credits** opens the recordings behind the intro's sound.
+new version in, and Ducter opens again on it. Under **Help** are the docs, **Watch the welcome again**
+(the welcome, with its sound), **Report a problem…** and the licenses; **Credits** opens the recordings behind the sound on open.
 
 ## The menu bar
 

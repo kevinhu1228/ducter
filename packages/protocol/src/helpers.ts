@@ -22,6 +22,8 @@ export const HELPER_TAKE_MS = 10 * 60_000;
 
 /** D598: a message id Ducter gave a hand-off on this home (never one of Mem's). */
 export const LOCAL_MSG = "local-";
+/** D856: what a Slack channel bound to an Auto's inbox delivered: its reply goes into the thread, never through Mem. */
+export const BOUND_MSG = "bound-slack-";
 
 type HelperMailBody = { direction: "in" | "out"; messageId: string; helper?: string; inReplyTo?: string; state?: string };
 

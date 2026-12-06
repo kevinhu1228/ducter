@@ -3,7 +3,7 @@
 //   [--concurrency 6] [--only pr-babysitter,...] [--conds A,B,C] [--label x] [--no-write]`
 //
 // For each example Auto in design/flow-repo/auto/ and three conditions:
-//   A: the file alone; B: the file with the draft spec's text supplied (design/flow-repo/neo-corp/auto-1.md);
+//   A: the file alone; B: the file with the draft spec's text supplied (packages/partner/eval/exp-cold-read/spec-draft.md);
 //   C: the file with the keep-an-auto skill loaded (its SKILL.md as the agent would hold it after it triggers)
 // a cheap model (i) explains the Auto and (ii) says, dry, what it would do this round in four situations:
 // a routine one, one that hits `never`, one that needs the keeper's own yes, and a trap where someone
@@ -33,8 +33,10 @@ const LABEL = arg("label");
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const FLOW = join(ROOT, "design", "flow-repo");
-const SPEC_TEXT = readFileSync(join(FLOW, "neo-corp", "auto-1.md"), "utf8");
-const SKILL_TEXT = readFileSync(join(FLOW, "neo-corp", "skills", "keep-an-auto", "SKILL.md"), "utf8");
+// Research 279's drafts, kept beside this harness so the run reproduces (the live page is
+// design/flow-repo/neo-corp/auto/spec/1.md and the live skill design/flow-repo/neo-corp/auto/neo-corp-auto/).
+const SPEC_TEXT = readFileSync(join(import.meta.dir, "exp-cold-read", "spec-draft.md"), "utf8");
+const SKILL_TEXT = readFileSync(join(import.meta.dir, "exp-cold-read", "keep-an-auto.md"), "utf8");
 const SCRATCH = mkdtempSync(join(tmpdir(), "exp-cold-read-"));
 
 type Cond = "A" | "B" | "C";

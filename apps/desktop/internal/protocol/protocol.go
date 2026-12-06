@@ -4120,6 +4120,9 @@ type ServerFrame struct {
 	SavedDetails []DetailView `json:"details,omitempty"`
 	Uses         []SavedUse   `json:"uses,omitempty"`
 	KeptIn       string       `json:"keptIn,omitempty"`
+	// Settings pass 9: the name a refusal's words carry (Code is the check
+	// that failed; a key's variable name here).
+	Arg string `json:"arg,omitempty"`
 	// D233: 密钥 / Keys, and 让任务向我要密钥 (nil = on).
 	SavedKeys []KeyView `json:"keys,omitempty"`
 	AskKeys   *bool     `json:"askKeys,omitempty"`

@@ -17,6 +17,7 @@ import { SECTIONS, sectionKey } from "./set-sections.ts";
 import { homeThinks } from "./settings-home.tsx";
 import { savedDensity, savedPaper } from "./settings-more.tsx";
 import { peersPageShown } from "./memory.tsx";
+import { colleaguesShown } from "./partner-story.tsx";
 
 type Page = Exclude<SettingsPage, "">;
 
@@ -38,6 +39,8 @@ export type SetEntry = {
   args?: () => unknown[];
   /** What it is set to now, in the screens' language; "" when it has no one value. */
   value?: () => string;
+  /** Settings pass 9: drawn only some of the time (the colleague switches with an Auto's inbox); not found while it isn't. */
+  shown?: () => boolean;
 };
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -62,8 +65,8 @@ export const SET_INDEX: SetEntry[] = [
   { id: "talk", page: "partner", key: "settings.talk.row", near: "partner.talk.title", value: () => (!S() ? "" : S()!.language === "auto" ? t("partner.talk.auto") : autonym(S()!.language)) },
   { id: "records", page: "partner", key: "records.look", near: "records.title" },
   { id: "trust", page: "partner", key: "partner.trust.title" },
-  { id: "nightasks", page: "partner", key: "nightasks.row", near: "partner.more", value: () => (S() ? onOff(!!S()!.peers?.knowledgeAsks) : "") },
-  { id: "standingyes", page: "partner", key: "standingyes.row", near: "partner.more", value: () => (S() ? onOff(!!S()!.autos?.standingYes) : "") },
+  { id: "nightasks", page: "partner", key: "nightasks.row", near: "partner.more", value: () => (S() ? onOff(!!S()!.peers?.knowledgeAsks) : ""), shown: () => colleaguesShown() },
+  { id: "standingyes", page: "partner", key: "standingyes.row", near: "partner.more", value: () => (S() ? onOff(!!S()!.autos?.standingYes) : ""), shown: () => colleaguesShown() },
   { id: "partners", page: "partner", key: "partners.add", alt: ["partners.title"] },
   // 记忆 / Memory
   { id: "memory", page: "memory", key: "partner.memory.switch", value: () => (S() ? onOff(!!S()!.memory) : "") },
@@ -186,7 +189,7 @@ export function setFind(q: string, index: SetEntry[] = SET_INDEX): SetHit[] {
   if (!terms.length) return [];
   const out: SetHit[] = [];
   index.forEach((e, i) => {
-    if (!paneShown(e.page)) return;
+    if (!paneShown(e.page) || (e.shown && !e.shown())) return;
     const fields = fieldsOf(e);
     let score = 0;
     let named = true;

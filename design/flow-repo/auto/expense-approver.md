@@ -1,5 +1,7 @@
 ---
 auto: 1
+# Kept only as the standing-yes engine's test fixture (research/280 rounds 1-2). Superseded by expense-checker.md:
+# an Auto verifies a claim against the policy and never approves or pays (D846, the Neo-Corp standard).
 spec: neo-corp.co/auto/1
 title: Expense check
 task: each-item

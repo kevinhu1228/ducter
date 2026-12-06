@@ -1739,6 +1739,8 @@ export function createKeeps(o: {
     if (!title) return { ok: false, error: "It needs a short title." };
     const said = input.said?.trim() || input.brief?.trim();
     if (!said) return { ok: false, error: "It needs the user's words (said)." };
+    // D853: a rule's words are taken only at a length its file reads back.
+    for (const f of ["until", "speaks", "limits"] as const) if (input[f] !== undefined && [...input[f]!].length > KEEP_RULE_MAX) return { ok: false, error: `${f}: keep it under ${KEEP_RULE_MAX} characters.` };
     const kinds = [input.wake?.at, input.wake?.watch, input.wake?.address].filter(Boolean).length;
     if (kinds !== 1) return { ok: false, error: "Give exactly one wake: at (times on the clock), watch (a fact to look at), or address (other agents hand it work)." };
     const firstEver = ![...byId.values()].some((k) => k.made === "keep_make");
@@ -2140,6 +2142,8 @@ export function createKeeps(o: {
     const said = own && !k.said.includes(own) ? `${k.said.trim()}\n\n${own}` : k.said.trim();
     const s: KeepSpec = { ...(k.spec?.version === "keep/1" ? { version: "keep/1" as const } : {}), title: k.title, run: k.run, said: [...said].slice(0, KEEP_SAID_MAX).join("") };
     if (k.spec?.keeper) s.keeper = k.spec.keeper;
+    // D854: the file's check as applied (it lives on the binding: Ducter never makes one).
+    if (k.spec?.check && f.kind !== "helper") s.check = { path: k.spec.check.path, ...(k.spec.check.timeout !== undefined ? { timeout: k.spec.check.timeout } : {}) };
     if (f.kind === "loop") {
       const bound = o.loops.get(f.taskId);
       // D831 brief f: a full `when` schedule reads back into the file's `when:`; a plain rhythm keeps the top-level `every`.

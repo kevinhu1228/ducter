@@ -4,7 +4,6 @@ spec: neo-corp.co/auto/1
 title: Scripts from topics
 task: each-item
 owner: lin
-runs-on: lin-writes
 inbox: script-desk
 max-per-day: 6
 tells-you: when a script has gone to the shoot desk, and at once when someone asks to change a story

@@ -255,7 +255,7 @@ export function createKeys(o: {
         return;
       }
       const value = String(a.value ?? "");
-      if (!value.trim()) throw new SavedError("invalid", "paste the key first");
+      if (!value.trim()) throw new SavedError("invalid", "paste the key first", "key_missing");
       if (a.once) store.grant({ taskId, env, value, name: d.key.name, ...(card?.title ? { task: card.title } : {}) });
       else {
         const kv = store.put({ kind: "key", env, name: d.key.name, value }) as KeyView;

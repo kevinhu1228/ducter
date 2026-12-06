@@ -4725,6 +4725,14 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] The person's "以后 {name} 交来的都接" said in Ducter after a card in a chat app: the partner has to carry the chat app and the teammate from the conversation (the card's data is not in its context); the spoken path is `keep_change takes_from` with the two of them. Trigger: a live miss, or research/271's follow-up.
 - Draft the Bridge chat-app adapter proposal for the Mem team; send only on the author's go.
 
+## Channel binding (D856, `channels.md` §18)
+
+- [ ] Live: one test thread in #claim on the author's workspace after the manifest update (`reactions:read`, `channels:read`, `reaction_added`), watched in the journal (`[channel-binding]`). Trigger: the author reinstalls the app.
+- [x] Catch up events missed while the home was down: history after the last read `ts`, replies and `reactions.get` in threads under 14 days old, on start and every reconnect, each once (`channels.md` §18).
+- [ ] A removed reaction (taking an OK back) for an Auto whose policy reads `people/approvers.md`. Trigger: the release or access Auto bound live.
+- [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
+- [ ] Feishu / DingTalk / WeCom channels bound the same way (their adapters are direct-only). Trigger: a team asks.
+
 ## Neo-Corp's standing desk, after D850 (`neo-corp.md` §4, §12)
 
 - [ ] A live Auto at the home: `standing.autos` is empty in production, so the desk steps aside; wire the person's own Autos (their file, owner, policy and the systems of record each acts on). Trigger: the owner's week on hel with `autos.standingYes` on.
@@ -4732,9 +4740,10 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **D851 leftovers (Settings, the sixth pass).** (1) On a phone 发现了就说's pill drops under its
-  words while 够用多久's stays beside (D618's 12rem rule; the wider pill); one rule for a row's pill on a
-  phone. (2) The Overview list's To-do sources line breaks after **GitHub、Obsidian** at 390.
-  (3) Notifications' preview caption sits close under the second bubble. Trigger: the next settings pass.
+- **Settings pass 9 leftovers (D858; D857's five closed there).** (1) The Mac names only the first
+  empty field after a Save; the web names each. (2) A sign-in's or card's own name (**United MileagePlus**,
+  **招商银行信用卡**) can't be set or changed in the forms; only the partner or a fill sets it. (3) The Exit
+  password's note and its address error both show the example address. (4) Least walked now: Overview,
+  To-do sources and Plugins (the coverage map in `settings.md`). Trigger: the next settings pass.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.

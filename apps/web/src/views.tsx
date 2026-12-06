@@ -4323,12 +4323,15 @@ function PhoneSettings() {
     {/* D445: Look and sound's preview stage, as the Mac's: a choice here shows at once. */}
     <LookPreview />
     {/* D673: the installed themes, Pebble first, 换回 Pebble always one tap away. */}
-    <LookThemes onWear={cheer} />
+    <LookThemes onWear={cheer}>
+      <PaperRow />
+      <DensityRow />
+    </LookThemes>
+    {/* D857: the second card has its heading, as the Mac's 语言和对话 group. */}
     <section class="set">
-      {/* D720 (setpolish-web): its four choices share one column, so their tracks line up. */}
+      <h3>{t("settings.lang.group")}</h3>
+      {/* D720 (setpolish-web): its choices share one column, so their tracks line up. */}
       <div class="set-card choice-col">
-        <PaperRow />
-        <DensityRow />
         <GRow cls="flat" title={t("settings.lang.title")} line={t("settings.lang.help")}>
           <Seg label={t("settings.lang.title")} value={A.uiLang} options={(["auto", "zh", "en"] as const).map((v) => ({ v, label: t(`settings.lang.${v}`) }))} onPick={(v) => (A.setUiLang(v), cheer())} />
         </GRow>
@@ -4536,10 +4539,13 @@ function SettingsRail({ page, go, close }: { page: SettingsPage; go: (p: Setting
   const home = A.devices?.find((d) => d.home);
   const homeArt = home ? deviceArt(home).replace(/^app\/art\//, "").replace(/\.webp$/, "") : HOME_SECTION.art;
   const rows = [{ ...HOME_SECTION, art: homeArt }, ...SECTIONS.filter((x) => x.page !== "peers" || peersPageShown())];
-  const at = Math.max(0, rows.findIndex((x) => (x.page || "") === (page || "")));
+  const found = rows.findIndex((x) => (x.page || "") === (page || ""));
+  const at = Math.max(0, found);
   // D851: while Find a setting's rows stand in the pane, 概览 isn't lit (the pane isn't it);
   // a tap on 概览 puts the words away and shows it, as any other tab shows its pane.
-  const finding = !page && !!SF.q.trim();
+  // D855: a pane reached by a link whose tab isn't in the rail (Agent messaging before an agent
+  // can use it) lights no tab either; the knob fell back on 概览.
+  const finding = (!page && !!SF.q.trim()) || found < 0;
   const badge = (p: string) => (p === "memory" ? memWaiting() : p === "devices" ? updatesWaiting() : "");
   return (
     <aside class="settings-rail" aria-label={t("nav.settings")}>

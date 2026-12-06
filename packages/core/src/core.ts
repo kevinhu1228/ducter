@@ -106,6 +106,7 @@ import { openSettings, type SettingsStore } from "./settings.ts";
 import { createHelpers, HELPER_RETRY_MS, helperItems, helperSaidWords, type Helpers } from "./helpers.ts";
 import { createHandoffs } from "./handoffs.ts";
 import { createTeamHands, type TeamHands } from "./team-hands.ts";
+import { createChannelBind, type ChannelBind } from "./channel-bind.ts";
 import { createHoldings, HOLDINGS_EVERY_MS, type Holdings } from "./holdings.ts";
 import { createCloseLoopRepair } from "./close-loop-repair.ts";
 import { isHelperWork } from "@ducter/protocol/src/helpers.ts";
@@ -113,6 +114,7 @@ import { helperQuestions } from "@ducter/protocol/src/handoff.ts";
 import { createKeeps, keepEndAsk, keepRoundAsk, keepRulesAsk, nextRoundLine, registerKeepTools, type Keeps } from "./keeps.ts";
 import { keepExampleJudge, keepExamplePicker } from "./keep-examples.ts";
 import { createKeepSpecs, ghSpecReader } from "./keep-specs.ts";
+import { createAutoChecks, fileCheckMemory, gitCheckExec } from "./auto-check.ts";
 import { createAutoGit } from "./auto-git.ts";
 import { createBridgeLink, lastArrivalIn, nmemCall, type NmemCall } from "./bridge-link.ts";
 import { connectLinkFrom } from "./mem-cli.ts";
@@ -446,7 +448,7 @@ export interface CoreOptions {
    * Absent: no Auto acts for teammates (the Autos' documents and systems of record aren't wired on a live home yet).
    */
   standing?: { autos?: () => import("./standing-desk.ts").DeskAuto[]; read?: import("./standing-yes.ts").StandingYesDeps["read"]; draft?: import("./standing-desk.ts").Drafter; receiptFields?: import("./standing-yes.ts").StandingYesDeps["receiptFields"] };
-  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[] };
+  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
   /** D661 demo/test seam: false leaves the old board (no derived truth, no gists), for a before shot. */
@@ -597,6 +599,8 @@ export interface Core extends CoreApi {
   settingTalk: SettingTalk;
   /** D850: a teammate's request for an act in one of the person's Autos, behind autos.standingYes. */
   standingDesk: import("./standing-desk.ts").StandingDesk;
+  /** D856: a Slack channel bound to an Auto's inbox (channel-bind.ts). */
+  channelBind: ChannelBind;
   /** #374: validated custom clay figure packs under <dataDir>/figures/. */
   customFigures: CustomFigures;
   /**
@@ -974,7 +978,10 @@ export function startCore(opts: CoreOptions = {}): Core {
   // Declared before the work, because the loop keeper asks it which tasks are a Keep's own rounds
   // (D711: one owner of the cadence; a routine's run task is never a loop of its own).
   let keepsRef: Keeps | undefined;
+  let channelBindRef: ChannelBind | undefined;
+  let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
+  let autoChecksRef: import("./auto-check.ts").AutoChecks | undefined;
   // D234, D235: an ability as a worker last said it (its hello, then its abilities frames).
   const workerAbility = (id: string, ability: "phone" | "computer") => workersRef?.online().find((w) => w.deviceId === id)?.hello?.abilities?.find((a) => a.id === ability);
   // D805: the person's own zone, undefined until a client, Settings, or the home's configured
@@ -1021,6 +1028,9 @@ export function startCore(opts: CoreOptions = {}): Core {
       return lines.length ? lines.join("\n\n") : undefined;
     },
     standing: (taskId, l) => ((text, k) => (text && k ? { title: k.name, text } : undefined))(keepsRef?.standingFor(taskId, l), keepsRef?.ofTask(taskId)),
+    // D854: an Auto's `when.check`, run by code before its wake.
+    checkGate: (taskId) => autoChecksRef?.forTask(taskId),
+    routineGate: (routineId) => autoChecksRef?.forRoutine(routineId),
     // D429: the late line names the computer, and offers another awake one (the home first: it is the one keeping time).
     loopsWhere: {
       nameOf: (dev) => (dev === "local" ? computers.homeName() : computers.nameOf(dev)),
@@ -1807,6 +1817,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D837: taken is a fact: a teammate in a chat-app thread is told 交给 {auto} 了 only once one
     // of the Auto's tasks claimed the record (core's team-hands posts it into the thread).
     onTaken: (h) => teamHandsRef?.onTaken(h),
+    // D856: a bound channel's follow-ups wait for the task that takes their conversation.
     tellTask: async (taskId, text) => {
       const c = tasks.get(taskId);
       if (!c) return false;
@@ -1818,7 +1829,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       await runner.send(taskId, text, undefined, "partner");
       return true;
     },
-    onChange: () => onHandChanged(),
+    onChange: () => (onHandChanged(), void channelBindRef?.flush().catch(() => {})),
     // D628: an issue hand-off settles when GitHub says the issue is closed (a merged PR is
     // the usual way); the look runs only for an issue a helper was handed.
     ...(process.env.NODE_ENV === "test"
@@ -1855,6 +1866,45 @@ export function startCore(opts: CoreOptions = {}): Core {
   // The taken line goes back into the thread the ask came from (the hub's own say: no buttons,
   // no reply route; the teammate is not the linked person). Wired once the hub exists.
   teamHands.setTellChat((to, text) => channels.post(to.kind as import("@ducter/protocol").ChannelKind, to.chat, text, to.thread));
+  // D856: a Slack channel a team's flow repository binds to an Auto's inbox, carried by this
+  // home's own Slack app (Slack splits an app's events across its readers: a second one would take
+  // them). What arrives is Bridge mail to the Auto's inbox, as any agent's; its reply goes into the thread.
+  const channelBind = (channelBindRef = createChannelBind({
+    dataDir,
+    log,
+    now: () => clock.now(),
+    lang: () => langNow(),
+    handoffs,
+    local: (inbox) => {
+      const h = helpers.byName(inbox);
+      if (!h) return undefined;
+      const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");
+      const owner = k?.spec?.keeper?.split("/")[0] || undefined;
+      return { helper: h.id, title: k?.title ?? h.name, ...(owner ? { owner } : {}) };
+    },
+    tellTask: async (taskId, text) => {
+      if (!runner) return false;
+      await runner.send(taskId, text, undefined, "partner");
+      return true;
+    },
+    atWork: (taskId) => {
+      const c = tasks.get(taskId);
+      return !!c && !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention);
+    },
+    post: (chat, text, thread, as) => channels.postAs("slack", chat, text, thread, as),
+    chatName: (chat) => channels.chatName("slack", chat),
+    // Attachments are kept in Nowledge Mem (D566's path) and passed as its references.
+    saveFile: async (bytes, name) => {
+      const mf = bindingMemFiles;
+      if (!mf) return undefined;
+      const m = media.put(bytes, { name, sent: true });
+      const r = await mf.save(m.id, "partner");
+      return r.ok ? r.saved.uri : undefined;
+    },
+    onChange: () => channels.setBinding(channelBind),
+  }));
+  channels.setBinding(channelBind);
+
   // D633: one settle path for everything Ducter holds about an outside thing (a task, a
   // hand-off, a Keep's item and a wait). Its own looks (owned_news) and a new hand-off settle at
   // once; GitHub is read on start and hourly for the rest. Tests enable the read with holdingsEveryMs.
@@ -2006,6 +2056,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.importsGit ? { git: opts.importsGit } : {}),
   });
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
+  api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
   // D654 (private research, 2026-11-27 §3.2): a place's project identity, the one derivation every surface reads.
   api.projectKeyFor = async (place) => {
     const id = await projectIdentities.read(place);
@@ -2340,6 +2391,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     return { files: memFiles.view(), ...(trouble ? { fileTrouble: trouble } : {}), ...(place ? { filesPlace: place } : {}) };
   });
   (api as { memFiles?: MemFiles }).memFiles = memFiles;
+  bindingMemFiles = memFiles;
   // D299: the sessions the person ran in their own agents here (read only when Past tasks asks).
   const outsideReader = opts.localAgents ?? (process.env.NODE_ENV === "test" || process.env.DUCTER_OUTSIDE === "0" ? createLocalAgents({ home: join(dataDir, "no-outside"), env: {} }) : createLocalAgents(process.env.DUCTER_OUTSIDE_HOME ? { home: process.env.DUCTER_OUTSIDE_HOME, env: {} } : {}));
   // D298: the first words read the same records (D299's reader), or a scratch home's in tests.
@@ -2517,6 +2569,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     onChange: () => (onHandChanged(), wsUp && ws.ongoingChanged()),
     ...(opts.keeps?.specEveryMs ? { everyMs: opts.keeps.specEveryMs } : {}),
     read: opts.keeps?.specRead ?? ghSpecReader(ghLook),
+    binding: () => channelBindRef,
     // D831 brief f: a file's `task: one` becomes one long task, woken by its file's `when`.
     startRounds: async ({ title, brief, at, atWords, everyMs }) => {
       if (!runner) return { ok: false, error: "The agent harness isn't connected yet: try again in a moment." };
@@ -2533,6 +2586,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       return k ? { ok: true, keepId: k.keepId } : { ok: false, error: "The Auto didn't start." };
     },
   }));
+  autoChecksRef = createAutoChecks({ keeps, exec: opts.keeps?.checkExec ?? gitCheckExec(dataDir), memory: fileCheckMemory(dataDir), keys: () => readKeys(dataDir), clock, lang: () => langNow() });
   log.subscribe((e) => {
     // A Keep's wake (a round's timer or look fired, a routine's run, work at a helper's address, a ring): its file is looked at.
     const b = e.body as { taskId?: string; state?: string; routineId?: string; direction?: string; helper?: string; keepId?: string };
@@ -4135,6 +4189,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     handovers,
     made,
     memFiles,
+    channelBind,
     past,
     marks,
     redo,

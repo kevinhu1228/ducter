@@ -108,6 +108,14 @@ Remove** asks once (**确定删掉**). Editing a secret replaces it (empty keeps
 revealed, to anyone, the owner included: the owner's own password manager is where to look one up.
 Removing a thing deletes its secret at once; its history lines stay.
 
+**What is wrong is said under its field (D858).** The home names the check a save failed
+(`code`: a card number's check digit, an expiry, a missing site, a variable name a key can't use, an
+address with no user name, and the rest of `SavedErrorCode`), and each client says it at that field in
+the person's words (**这张卡已经过期了 / This card has expired**); the home's own English never shows.
+The forms check what the home would refuse as it is typed, and Save never goes grey without a word: a
+tap names what is still empty. A field the form doesn't send (a sign-in's or card's name, a postcode)
+is kept by an edit; sent empty, it is cleared.
+
 Art: the 上网 clay (`ab_web`) for now, since Autofill lives in Ducter's browser; a dedicated clay
 object goes through the metaphor process first (`todo.md`).
 

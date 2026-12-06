@@ -2567,8 +2567,165 @@ first home, Find with hits and with none; the Mac's `TestD475Shots` and `TestSet
   is gone from the pane on both clients (pages and connectors are reserved kinds a manifest is refused
   for, `RESERVED_KINDS`); the docs keep their own "come later".
 
-Left, noted: on a phone 发现了就说's pill drops under its words while 够用多久's stays beside (D618's
-12rem rule; the pill is wider); Look and sound keeps 再看一遍欢迎 under 声音 (the welcome is the opening and
-its sound); the Overview list's
-To-do sources line breaks after **GitHub、Obsidian** at 390; Notifications' preview caption sits close
-under the second bubble.
+Left, noted (all four closed by the seventh pass, below): the two pills on a phone, 再看一遍欢迎's
+place, the To-do sources line at 390 and Notifications' preview caption.
+
+## The seventh pass (settings-pass7, D855, 2026-12-05)
+
+D851's four leftovers, then the panes the last passes walked least (Agent messaging, Accounts, This
+computer), with Overview and Notifications again: the web at 320, 390, 1000 and 1400 and the Mac at
+1000, 1150 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass7.ts`, 8 states from the demo
+cores; the Mac's `TestD475Shots` against `demo-settings-real.ts`; `.shots/settings-pass7/{before,after}`).
+No new object or state; two control words change (below).
+
+- **One rule for a row's pill on a phone.** A pill (one choice, D469 round 2) stands on its title's line at
+  the row's right edge, and the row's note runs under both at the row's whole width. Before, D618's 12rem
+  floor measured each pill against its own note, so 发现了就说's wider **每天最多 3 条** dropped under its
+  words with a hole to its left while 够用多久's **平常** stayed beside (web, `.chat-row.pro-row` as a grid
+  on a phone; the pill's height is pulled into the title's line, its tap area kept).
+- **A Latin name keeps the Chinese after it.** The space between a Latin word and the Chinese that follows
+  (**Obsidian 里**, **ducter.ai 的**, **Server 上**) never breaks, so a line ends at its clause:
+  **GitHub、Obsidian 里的待办，/ 我能接过来做** (it read **GitHub、Obsidian / 里的待办，我能接过来做** at 390), and
+  the preview's **第一条：/ ducter.ai 的域名…** (both clients, `keepClauses`). On the web a short quote
+  (**「今天有什么安排」**, at most ten characters) is said whole: a line breaks before it, never inside.
+- **The preview's caption stands apart from the notes.** **23:00 到 08:00 不响…** sat as close under the
+  second note as the notes sit to each other; it is S2 further now (both).
+- **再看一遍欢迎 / Watch the welcome again is in About's Help**, after the docs: it shows the product's
+  own first moment, as the docs do, and Find a setting finds it there (Mac). Under 声音 it said the same
+  words twice, once as the row and once as the sound row's button, which only plays the sound: that
+  button is **试听 / Play** again.
+- **A pane whose tab isn't in the rail lights none** (web): Agent messaging opened from a link before
+  its tab is shown left the rail's knob on 概览.
+- **了解 Nowledge Mem keeps 查看 beside its line on a phone** (Memory and Agent messaging, web): D583
+  dropped the button under its words when it was the long 打开看看; with the short 查看 the shared 12rem
+  rule holds, and the row is no longer a line of words over an empty line with a button.
+- **Credits says the sound's name:** **打开时的声音用到的录音和混响 / The recordings and reverb in the sound on
+  open** (it said 开场的声音, the internal word D752 retired) (Mac, and the docs).
+- **Calendar's first line asks with a control word:** **日历连上了，可以问我「今天有什么安排」。** with
+  **去问 / Ask** (was **试试 / Try it**, D592's retired word, in Accounts and the calendar card).
+
+Left, noted: the Mac's `keepClauses` doesn't keep a short quote whole (Core Text never broke one at the
+Mac's widths); This computer's second card (浅色和深色 to 对话里的细节) has no heading on the web while
+the Mac titles 外观 and 语言和对话; Agent messaging's and Accounts' notes cards keep two text edges on a
+phone (Batch E's choice: the tile column drops, the number tiles of the steps stay).
+
+## The eighth pass (settings-pass8, D857, 2026-12-06)
+
+D855's three leftovers, then the panes and sheets the passes walked least, on the web at 320, 390, 1000
+and 1400 and the Mac at 1000, 1150 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass8.ts`,
+16 states from the demo cores; the Mac's `TestD475Shots` against `demo-settings-real.ts`,
+`demo-cnchats.ts` and `demo-slack-setup.ts` with `DEMO_SLACK=bound`; `.shots/settings-pass8/{before,after}`).
+No new object, state or name.
+
+**Coverage map.** Which pass walked each pane and sheet since the settings sweep (D817 walked every pane
+once; D697 and earlier are above). A later pass starts from the shortest lines.
+
+| Pane or sheet | Walked by |
+|---|---|
+| 概览 / Overview | D817, D851, D855 |
+| 伙伴 / Partner | D817, D818, D845; another account D820; a partner's edit pass 9 |
+| 伙伴 › 更多 / More | D817, D818, pass 8, pass 9 |
+| 记忆 / Memory | D817, D818, D826, mem-pane, D851; the setup at 320 pass 9 |
+| Agent 通信 / Agent messaging | D817, mem-pane, D855, pass 8 |
+| 通知 / Notifications | D817, pass 4, D851, D855 |
+| 账号 / Accounts | D817, pass 4, D855, pass 8 |
+| 待办来源 / To-do sources | D817, D845, pass 8 |
+| 导入 / Import | D817, D845, pass 8, pass 9 |
+| 聊天软件 / Chat apps | D817, pass 4, D851; Slack's bound channels (D856) pass 8 |
+| 密码和银行卡 / Passwords & cards | D817, D826, D845; Exit passwords D840; every form pass 9 |
+| 外观和声音 / This computer | D817, D851, D855, pass 8 |
+| 插件 / Plugins | D817, D851, pass 8 |
+| 在哪儿运行 / Your devices | D817, D826, D851; a computer's Exit D840; a computer's card pass 9 |
+| 关于 / About (Mac) | D817, D818, D826, D851, D855 |
+| 找设置 / Find a setting | D851, pass 8 |
+
+Least walked after this pass: a computer's card in Your devices (its Exit block walked only by D840),
+Passwords & cards' add and edit forms, and a partner's edit in 伙伴们.
+
+What it changed, most felt first:
+
+- **An open row's chevron never runs into its switch** (web, every `OpenRow`): at 320 an address wider
+  than the words column (**weyl.gu@gmail.com**) pushed its › over the switch's edge in Accounts. The
+  title is its own piece that wraps inside a long word (`.g-open-t`), so the chevron stays beside it.
+- **One text edge in a card whose head or steps keep their mark** (web, on a phone; D855's leftover 3).
+  Batch E drops the tile column from a row with no mark, but the Nowledge Mem setup's steps keep their
+  numbers, and Accounts' contacts, notes and folders and the call card keep their art: their untiled
+  rows (了解 Nowledge Mem), the 会看 / 先问你 pair, the note and the last line now stand on that words
+  column, never on a second edge at the card's inset.
+- **To-do sources' count is one line under the head's words on a phone** (web): GitHub's **558 个没做完 ›**
+  dropped to the right edge under a long line with a hole beside it, while a vault's shorter count stayed
+  beside a title cut to 「个人知识库（工作、…」. Both heads now read name, line, count on one edge (the
+  count still 44 tall), and the name keeps its width.
+- **This computer's second card has its heading** (web; D855's leftover 2): 浅色和深色 and 打开的任务 join
+  the themes under **外观 / Look**, as in the Mac's group, and the language, the details, the voice switch
+  and the Android app's row stand under **语言和对话 / Language and conversation**.
+- **A bound channel's 解除 / Unbind is a quiet destructive action** (both): it ends on the card's one
+  right edge where **断开 Slack** ends (on the Mac it stood a text button's padding in from it) and takes
+  the failed ink only under the pointer, as 断开 does (D289).
+- **The Mac keeps a short quote whole** (D855's leftover 1, `keepQuotes`): inside 「…」 of at most ten
+  characters every break is shut, with a digit, a Latin word or a space in it too (「3 点提醒我开会」); an
+  all-Chinese quote was already one run. The web's short quote keeps its spaces too.
+
+Looked at and kept: Find a setting with no match (the button names the person's partner, D663); Plugins
+on both clients; Import with nothing brought in; More's order and lines; To-do sources with nothing added.
+
+Left, noted: Import's head **可以带进来的** stands over importers whose apps are all away; at 320 **了解
+Nowledge Mem** breaks before the name; More's **你的 AI agent 留下的记录** line ends with a stop where its
+neighbours' lines don't; More's two colleague switches (D846) describe what they do while no Auto is live
+at the home.
+
+## The ninth pass (settings-pass9, D858, 2026-12-06)
+
+The panes the coverage map listed as least walked, in every state (empty, first time, real data, long
+values, many items, error), then D857's four leftovers: the web at 320, 390, 1000 and 1400 and the Mac at
+1000, 1150 and 1400, zh and en, light and dark (`apps/web/shot-settings-pass9.ts`, 22 states from the
+demo cores; the Mac's `TestSettingsPass9Shots` against `demo-settings-real.ts`; `.shots/settings-pass9/`).
+No new object, state or name.
+
+After this pass the shortest lines in the coverage map are Overview, To-do sources and Plugins (three passes
+each); the next pass starts there.
+
+What it changed, most felt first:
+
+- **Changing a sign-in or a card keeps the name it goes by** (the home; both clients). The edit forms never
+  send the name (**United MileagePlus**, **招商银行信用卡**), and the home read a missing name as "clear it":
+  a new user name or expiry turned the card back into **Visa •••• 0002**. Now a field the form doesn't send
+  is kept, and an empty one clears it (the postcode too).
+- **What is wrong is said under the field, in the person's words** (both). A refusal read **格式不对 (that
+  card has expired)**, the home's English in a Chinese form, under the whole form. The home now names the
+  check it failed (`code`, `SavedErrorCode`: 19 of them, from **site_missing** to
+  **proxy_password_in_address**) and each client says it at its field: **这张卡已经过期了**, **卡号对不上，再核对一下**,
+  **PATH 会改变程序怎么启动，放不了密钥；换个名字，比如 PATH_KEY**. A refusal no field owns says **没能保存** or
+  **这一项已经不在了**, never the English. The form's own checks speak as the person types: a card number
+  once it has 16 digits and its check digit fails (the home's Luhn), an expiry once it has four digits
+  (**写成 08/29 这样**, or expired). On the web **Save is never a grey button that says nothing**: a tap names
+  every field still empty under it (**写上用户名或邮箱**), as the Mac named the first one.
+- **A form's Save and Cancel stand on the form's edge** (web): they took the generic clay `.row`, so every
+  Passwords & cards form (and Accounts' form for adding an account) held a card inside its card, the buttons 18 in from
+  the fields.
+- **A partner's edit labels its fields and has a Cancel** (both). The name field had no label and the second
+  field only a placeholder (**比如：家里的事、看病、孩子**), so a person couldn't tell what it was once typed in;
+  now **叫它什么** and **它管什么** stand over them, as in the add form, the stone beside the name, and
+  **取消 / Cancel** leaves without keeping what was typed (Esc was the only way out, none on a phone).
+- **A computer's card keeps one text edge** (both): its **Ducter 文件夹** row stood on the card's inner
+  edge while **或者，贴一个 API 密钥**, **关于这台** and **Ducter 存着的密钥** stand a fold row's inset in, and its
+  chevron ended further right than theirs.
+- **D857's leftovers.** (1) Import's head over importers whose apps are all away says **装上这些 app 后能带进来的 /
+  Can come in once their apps are here** (both). (2) At 320 and below, the Nowledge Mem setup's **查看** drops
+  under **了解 Nowledge Mem**'s words, so the title is one line (web). (3) More's closed lines end without a
+  stop, as their neighbours do: **它们的对话在「做过的事」里，点一下就能接着做**, and with one agent **只有一个 AI
+  agent 能做事，额度用完就等它恢复** (both). (4) **The two colleague switches (D846, D850) show once an Auto has
+  an inbox here** (a Keep with an address, or an older home's helper), or while either is on so it can be
+  turned off; Find a setting finds them only then (both, `colleaguesShown`). Before, a person with no Auto
+  read two switches about colleagues' partners that could do nothing. Saying 停 still turns standing yes off.
+
+Looked at and kept: a computer's card for a worker and for a fresh home (the hero, the coins, the chips,
+the guard, the folds); the details form (twelve fields, private ones say only that they are kept); the
+lock line (**锁着存在 … 上，不会同步到别处**) and 怎么做到的; every payment still asks on its Go card (the
+security code is never kept); the remove pair (删除, then 删除 in the failed ink); a partner's figures and
+colours, which take at once.
+
+Left, noted: the Mac names only the first empty field after a Save (the web names each); a sign-in's or
+card's own name (**United MileagePlus**) can't be set or changed in the forms yet; the Exit password's
+note and its address error both show the example address.
+

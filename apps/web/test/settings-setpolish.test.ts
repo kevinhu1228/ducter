@@ -54,7 +54,8 @@ test("Import: the head is what was brought in, and Import lists its importers it
   const pane = src("imports.tsx");
   expect(pane).not.toContain("import-lede");
   // Batch E: the importers are listed here, each with 安装; only the repositories still live in Plugins.
-  expect(pane).toContain('<h3>{t("imports.avail.title")}</h3>');
+  // Settings pass 9: with every importer's app away the head says they come in once their apps are here.
+  expect(pane).toContain('<h3>{(f.available ?? []).some(importerCanInstall) ? t("imports.avail.title") : t("imports.avail.title.away")}</h3>');
   expect(pane).toContain('t("plugins.install")');
   expect(pane).toContain("importerCanInstall(");
   expect(pane).toContain('t("imports.more.plugins.go")');

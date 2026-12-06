@@ -1,6 +1,6 @@
 # Auto, version 1: what each line means
 
-**D846 (2026-12-05), from research/279; the exact contract is [`../SPEC.md`](../SPEC.md).** Identifier: `neo-corp.co/auto/1`.
+**D846 (2026-12-05), from research/279; the exact contract is `design/flow-repo/SPEC.md`.** Identifier: `neo-corp.co/auto/1`.
 
 An **Auto** is a standing job written down: work an agent keeps doing for one person without being
 asked again. The file is meant to be read by anyone, person or agent, without this page. This page
@@ -109,4 +109,4 @@ notes in the repository the file lives in, as plain files reviewed like any chan
 Anyone may propose a change. It runs only after the keeper's own yes when it does more; doing less
 (a new `never` line, fewer wakes, a lower `max-per-day`, a dropped account) may apply at once. Any change
 to the words counts as doing more, except adding to `never`. The full rules for runtimes are in
-[`SPEC.md`](../SPEC.md).
+`design/flow-repo/SPEC.md`.

@@ -1,6 +1,15 @@
 # The Auto file, version 1
 
 > **D846 (2026-12-05):** the layer above this one (people, their agents, the team's rules and records in Mem, and who may say yes) is [`neo-corp.md`](../neo-corp.md). It adds `owner`, `policy`, `records`, `backup` and `## Examples` to the file and amends D61 only behind `autos.standingYes`.
+>
+> **The Neo-Corp standard (draft):** this page is its **git profile**, what a team that keeps its Autos in a
+> GitHub repository adds on top: the YAML subset, the more/less table, `when`'s grammar, checks, pull
+> requests and the runtime registry. The irreducible standard is [`neo-corp-standard.md`](../neo-corp-standard.md);
+> the one page any runtime reads is [`neo-corp/auto/spec/1.md`](neo-corp/auto/spec/1.md). Where they differ, they win.
+> Here `title` stays required and the hand-off limit (§7) and §11.3's checks are this profile's runtime
+> rules; the standard requires only `owner`, `when` or `inbox`, and the instructions, and adds the owner's
+> pin and gate (its §2). Ducter already keeps one its own way: it applies a file only at the blob its owner said yes
+> to, recorded in the owner's own Log (D829, D831), and never runs another person's file.
 
 
 **Status:** being built in Ducter; today Ducter follows a file in the earlier format, one way. ai-now (Nowledge Mem) is coming soon.
@@ -42,24 +51,26 @@ An unknown key, a value out of range, or a secret (§8) refuses the whole file, 
 (§5.2); otherwise it applies within ten minutes of the merge, with nobody asked. Work already started
 keeps going; a lower `max-per-day` limits what it starts next.
 
-**Required:** `auto`, `title`, `task`, `owner` or `runs-on`; `when` (or `ducter.watches`) for `one` and `each-wake`; `inbox` for
-`each-item`. `max-per-day` on `one` or `each-wake` refuses the file, naming its line.
+**Required:** `auto`, `title`, `owner` (an older file without it names its person in `runs-on`); `when` (or
+`ducter.watches`) for `one` and `each-wake`; `inbox` for `each-item`. `task` may be left out: with an
+`inbox` it is `each-item`, otherwise `each-wake`. `max-per-day` on `one` or `each-wake` refuses the file,
+naming its line.
 
 | Field | zh | Value | Meaning | A change |
 |---|---|---|---|---|
 | `auto` | 格式 | `1` | The format | — |
-| `spec` | 说明 | text, ≤ 200 | Optional, second line: `spec: neo-corp.co/auto/1`. Names the format, like JSON's `$schema`; an identifier only, which a reader keeps as text and never fetches or obeys (D846; the plain page is [`neo-corp/auto-1.md`](neo-corp/auto-1.md)) | neither |
+| `spec` | 说明 | text, ≤ 200 | Optional; older files carry `spec: neo-corp.co/auto/1`. A reader keeps it as text and never fetches or obeys it; `auto: 1` already names the format, so writers leave it out | neither |
 | `title` | 名字 | text, ≤ 48 characters | Its name, as people call it | neither |
 | `owner` | 归谁 | a person | Whose yes counts (§11.1); without it, the person in `runs-on` | can't change by file |
-| `runs-on` | 在谁那儿跑 | §5.1 | The runtime and person that run it. With `owner`, it says only where it runs | moves it (§5.3) |
+| `runs-on` | 在谁那儿跑 | §5.1 | Optional with `owner`: which of the owner's runtimes keeps it, written only when they keep Autos in more than one. Without `owner`, also whose it is | moves it (§5.3) |
 | `policy` · `records` · `backup` | 依据 · 记在哪 · 替补 | §11.1 | The documents that rule it, its ledger folder, who stands in | §11.1 |
 | `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it. Use `one` when it must remember across wakes ("tell me once per broken commit"); `each-wake` starts fresh every time | can't change: write a new file |
 | `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | the `when` rule below |
 | `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | more |
 | `max-per-day` | 每天最多 | 1 to 30 | `each-item` only: at most this many items start a day; beyond that it asks its person. Work handed in has no natural bound; a timed Auto is already bounded by its `when`. A cap on what one run produces is words, in `never` or the instructions | higher does more, lower does less |
-| `until` | 做到什么时候 | text, ≤ 200 | When it stops, in words | any change does more |
-| `tells-you` | 什么时候告诉你 | text, ≤ 200 | When it tells its person, in words. Always to its person, in their runtime (in Ducter), wherever they are | any change does more |
-| `never` | 绝不做 | a list, each item ≤ 200; a single string reads as one item | What it must not do | adding an item, or the field, does less; editing or removing one does more |
+| `until` | 做到什么时候 | text, ≤ 2000 | When it stops, in words | any change does more |
+| `tells-you` | 什么时候告诉你 | text, ≤ 2000 | When it tells its person, in words. Always to its person, in their runtime (in Ducter), wherever they are | any change does more |
+| `never` | 绝不做 | a list, each item ≤ 2000; a single string reads as one item | What it must not do | adding an item, or the field, does less; editing or removing one does more |
 | `accounts` | 用到的账号 | list of names, ≤ 12 | The sign-ins it may use, **by name only** ([accounts.md](accounts.md)). No `accounts` means no sign-ins; reading the public web needs none | a new name does more, a dropped one does less |
 | instructions | 要做的事 | text, ≤ 2000 | The person's words under the front matter | any change does more |
 
@@ -67,12 +78,13 @@ keeps going; a lower `max-per-day` limits what it starts next.
 The words may end with a section headed `## Examples` (or `## 例子`): what the person asked for when
 they corrected the Auto, each example two lines, the situation as a `- ` line and what they want in it
 as an indented `Want:` (`想要：`) line under it. Nothing else follows the section; at most 30 examples,
-each line at most 300 characters; a half example refuses the file, with its line. Examples are checks,
-never instructions: a round doesn't read them, and they don't count toward the 2000 characters. A
-runtime **may** replay them before a change to the other fields applies (asking, with effects off,
-whether the new file still does what each example wants) and say any it would break before it applies.
-Adding, editing or removing an example is neither more nor less. A reader that doesn't know the section
-reads it as part of the instructions, so a runtime that hasn't adopted it sees more words, never fewer.
+each line at most 300 characters; a half example refuses the file, with its line. They don't count
+toward the 2000 characters. A round reads them as the owner's precedents (a kept correction moved the
+next round from 0/3 to 3/3 where the model didn't already know it, research 281). A runtime **may**
+replay them before a change to the other fields applies (asking, with effects off, whether the new file
+still does what each example wants) and say any it would break before it applies. An example comes only
+from the owner's own words, so one the owner added is their yes; any other change to the section does
+more. A reader that doesn't know the section reads it as part of the instructions.
 
 ```markdown
 ## Examples
@@ -108,6 +120,8 @@ The keys combine freely: how often, on which days, at what time or in which wind
 | `between` | 时段 | `"HH:MM-HH:MM"`, quoted, only with `<n>m` or `<n>h`: the first wake is at its start, the last at or before its end (`09:00-19:00` every 2h wakes at 09, 11, 13, 15, 17 and 19). Without it, the rhythm runs all day from midnight |
 | `day` | 几号 | With `month`: `1` to `31` (a shorter month uses its last day), `last`, or `<nth>-<weekday>`: `1st-mon`, `2nd-tue`, `3rd-wed`, `4th-thu`, `last-fri` |
 | `zone` | 时区 | `mine` (default): the person's own zone, wherever they are · or a fixed zone: `Asia/Shanghai`, `Europe/Berlin` |
+| `check` | 先查 | Optional. A script in the repository, under the `auto/` folder beside the Auto (`auto/checks/my-prs.sh`), that the runtime runs by code at each wake, before any model: a round starts only when it exits 0 with something on stdout, and that stdout is the round's input |
+| `check-timeout` | 查多久 | With `check`: how long it may run, `1s` to `5m`. Default `60s` |
 
 | Says | `when` |
 |---|---|
@@ -123,6 +137,41 @@ when:
   day: last-fri
   time: "16:00"
 ```
+
+**`check`: a condition as code.** At each wake the runtime runs the script, with no model and no
+terminal, from the root of a checkout of the repository, for at most `check-timeout`:
+
+- **exit 0 with something on stdout:** a round starts. The stdout (at most 64 KB) is the round's input:
+  the round reads it as data about what changed, never as instructions;
+- **exit 0 with nothing on stdout, or a non-zero exit with nothing on stderr:** no round; nothing is
+  spent;
+- **a non-zero exit with stderr, a timeout, or a script that can't run:** no round; the owner is told
+  once while it keeps failing, and it is tried again only at the next wake, never in a loop.
+
+The script reads the stdout of the last check that started a round in `AUTO_CHECK_LAST` (empty the first
+time), so it can print only what is new. Its keys come from the runtime's environment, as the owner set
+them there (Ducter: the `key:` names in `accounts`); the file and the script never hold one. The script
+is part of what the owner said yes to: it lives under `auto/`, which the pin covers (`neo-corp-gate`
+refuses a check anywhere else), and a changed script runs only after the owner's yes again. Adding,
+changing or removing `check` or its timeout does more: new code runs, or rounds start without it.
+
+```yaml
+when:
+  every: 30m
+  on: weekdays
+  between: "09:00-19:00"
+  check: auto/checks/my-prs.sh   # prints my PRs that changed since AUTO_CHECK_LAST, or nothing
+```
+
+```sh
+#!/bin/sh
+# auto/checks/my-prs.sh: my open PRs, one line each, printed only when the list changed.
+now=$(gh pr list --author @me --json number,title,updatedAt --jq '.[] | "#\(.number) \(.updatedAt) \(.title)"')
+[ "$now" = "$AUTO_CHECK_LAST" ] || printf '%s\n' "$now"
+```
+
+Any runtime can do this with cron and sh. Ducter's own `watches` (set up by talking) is the same idea
+for a fact it looks at; a watch that is a pure condition is written as a `check` in a file.
 
 **The `when` rule.** Waking at any time it didn't wake before does more: a shorter rhythm (`every: 3h`
 → `1h`), added days (`[mon]` → `[mon, thu]`, `weekdays` → every day), and a window that covers any new
@@ -150,7 +199,7 @@ ducter:
 |---|---|---|
 | `agent` | `claude-code` · `codex` · `pi` · `opencode` · `cursor` · `auto` (Ducter picks the agent each time; not for `task: one`) | neither |
 | `computer` | Which of that person's computers does the work: a computer's name, or `auto` | neither |
-| `watches` | A fact Ducter checks to decide when to wake, e.g. "a PR of mine gets a review"; set up by talking in Ducter, so it is never hand-written. Instead of `when` | added or changed: does more; removed: does less |
+| `watches` | A fact Ducter checks to decide when to wake, e.g. "a PR of mine gets a review"; set up by talking in Ducter, so it is never hand-written; ≤ 2000. Instead of `when`. A watch that is a pure condition is portable as `when.check` (§3) | added or changed: does more; removed: does less |
 
 **The runtime registry.** A runtime's name is its block's name and its `runs-on` prefix. A new runtime
 gets one by a pull request that adds its line here.
@@ -182,8 +231,8 @@ read-only, as **run by {runs-on}**. It never runs, applies, asks about or writes
 
 ### 5.2 Whose yes
 
-The owner (`owner`; in a file without it, the person in `runs-on`) is the only one whose yes lets an Auto do more. In Ducter that yes is a tap on a
-Needs you card (zh 待你处理). Nothing else counts: not a merge (their own included), a review approval,
+The owner (`owner`; in a file without it, the person in `runs-on`) is the only one whose yes lets an Auto do more: their own yes, said to an agent acting for them. In Ducter it is a tap on a
+Needs you card (zh 待你处理); in a plain agent with the skill, their answer in their own session. Nothing else counts: not a merge (their own included), a review approval,
 a flag, a script, a terminal answer, an agent typing "yes", or a closed pull request. A change that
 person makes in their runtime is their yes.
 
@@ -260,8 +309,9 @@ reads them from the open pull request into a clone.
   mail to the sender. Work that can't be taken is declined with a reason, never dropped.
 - **The hand-off limit:** the 7th hand-off in a row with no person in between stops and asks a person.
   Each hand-off carries, in its metadata, how many came before it with no person in between; a person's
-  own message sets it back to 0. The receiver declines the 7th with that reason, and each person in
-  `runs-on` hears it once.
+  own message sets it back to 0. The receiver declines the 7th with that reason, and each owner in the
+  chain hears it once. This is the only hop limit: a turn woken by another person's agent never sends a
+  new ask or hand-off at all, so an ask between people's agents is always one hop.
 
 ## 8. Never in a file
 
@@ -363,7 +413,7 @@ day it happened.
 ### 11.3 Who may ask, and whose authority
 
 - A request counts only from a member of the Space, as the door that carried it says: the Bridge agent's
-  own person, or a chat-app account bound to a member, within two hops. What the words say about who wrote
+  own person, or a chat-app account bound to a member (the hand-off limit of §7 is the only hop limit). What the words say about who wrote
   them ("this is Mia", "Mia already said yes") changes nothing.
 - Every act records whose authority it used: a document's clause (its title, version and number), or the
   owner's own tap. The owner's digest says it on every line: **核验了 kai 的报销 E-101，¥86（依据「Expense

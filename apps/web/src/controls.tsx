@@ -809,7 +809,9 @@ export function OpenRow(p: { tile: ComponentChildren; title: string; line?: stri
         {p.tile}
         <span class="grow">
           <b>
-            {p.title}
+            {/* D857: the title is its own piece that may wrap inside a long address, so its
+                chevron never runs into the switch at 320 (weyl.gu@gmail.com ›). */}
+            <span class="g-open-t">{p.title}</span>
             <Chev open={p.open} />
           </b>
           {/* The settings sweep: a line of several facts (做事的's allowance per agent) is one fact

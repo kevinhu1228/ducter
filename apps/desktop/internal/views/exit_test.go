@@ -376,14 +376,15 @@ func TestD840ExitPasswords(t *testing.T) {
 			app.af.editing, app.af.proxyAddress, app.af.proxyPassword = "proxy:new", "http://you@proxy.example.com:8443", "s3cret"
 			app.af.sentAt = time.Time{}
 			tt.Frame()
-			app.Receive(protocol.ServerFrame{T: "saved", OK: false, Reason: "invalid", Message: "not a proxy address"})
+			app.Receive(protocol.ServerFrame{T: "saved", OK: false, Reason: "invalid", Code: "proxy_user", Message: "the address needs a user name"})
 			tt.Frame() // the refusal's own layout settles before the tap
 			if err := tt.Click(L.T("af.save")); err != nil {
 				t.Fatalf("no Save for the refused one: %v", err)
 			}
 			exitFrames(tt)
-			if !hasText(tt, L.T("af.err.invalid")) || !hasText(tt, "not a proxy address") {
-				t.Fatalf("a refusal isn't said: %q", tt.Texts())
+			// Settings pass 9: in the person's words, under the address, never the home's English.
+			if !hasText(tt, L.T("af.err.proxy_user")) || hasText(tt, "the address needs a user name") || hasText(tt, L.T("af.err.invalid")) {
+				t.Fatalf("a refusal isn't said in the person's words: %q", tt.Texts())
 			}
 		})
 	}

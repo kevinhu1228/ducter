@@ -273,6 +273,8 @@ function shortValue(s: KeepSpec, f: KeepSpecField): string | undefined {
       return s.at ? `${s.at.every} ${s.at.time}` : undefined;
     case "watches":
       return s.watches;
+    case "check":
+      return s.check?.path;
     case "address":
       return s.address;
     case "a-day":
@@ -341,6 +343,10 @@ function specWith(live: KeepSpec, from: KeepSpec, fields: KeepSpecField[]): Keep
       case "watches":
         if (from.watches) s.watches = from.watches;
         else delete s.watches;
+        break;
+      case "check":
+        if (from.check) s.check = { ...from.check };
+        else delete s.check;
         break;
       case "address":
         if (from.address) s.address = from.address;
@@ -420,6 +426,8 @@ export function createKeepSpecs(o: {
   clock?: Clock;
   onChange?: () => void;
   everyMs?: number;
+  /** D856: the channel bindings, given the repository's channels.md and people.md on apply. */
+  binding?: () => { load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number }; repo(): string | undefined } | undefined;
   /** D831 brief f: open a file's `task: one` as a task in rounds on its `when` (core wires the runner and the loop). */
   startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
 }): KeepSpecs {
@@ -534,6 +542,8 @@ export function createKeepSpecs(o: {
   async function applySpec(k: KeepBody, spec: KeepSpec, b: Omit<KeepSpecBinding, "at"> & { at?: string }): Promise<{ ok: true } | { ok: false; error: string }> {
     const now = keeps.specOf(k.keepId);
     if (!now.ok) return now;
+    const check = await pinCheck(b.repo, spec);
+    if (check && "error" in check) return { ok: false, error: check.error };
     const d = diffKeepSpec(now.spec, spec);
     const change = { ...d.change };
     // The keeper is enforced before this point; a file never changes it by applying.
@@ -555,6 +565,7 @@ export function createKeepSpecs(o: {
       version: spec.version ?? "auto/1",
       ...(d.keeper ? { keeper: d.keeper } : {}),
       ...(d.needs ? { needs: d.needs } : {}),
+      check,
       wait: undefined,
       broken: undefined,
       declined: undefined,
@@ -563,6 +574,31 @@ export function createKeepSpecs(o: {
       moving: undefined,
     });
     return { ok: true };
+  }
+
+  /** D854: a file's check pinned to its script's blob now (what runs until the next Go). */
+  async function pinCheck(repo: string, spec: KeepSpec): Promise<KeepSpecBinding["check"] | { error: string }> {
+    if (!spec.check) return undefined;
+    const blob = await o.read.blob(repo, spec.check.path).catch((err: Error) => ({ state: "error" as const, why: err.message }));
+    if (blob.state !== "ok") return { error: `when's check ${spec.check.path} ${blob.state === "gone" ? "isn't in the repository" : `couldn't be read: ${blob.why}`}` };
+    return { ...spec.check, blob: blob.sha };
+  }
+
+  /** D854: the check's script changed on the default branch while its Auto file didn't: the
+   *  new code runs only after the keeper's Go (one ask per blob), like a widening file. */
+  async function checkMoved(id: string, b: KeepSpecBinding): Promise<boolean> {
+    const c = b.check;
+    if (!c) return false;
+    const now = await o.read.blob(b.repo, c.path).catch(() => undefined);
+    if (stopped || now?.state !== "ok" || now.sha === c.blob || now.sha === c.asked) return false;
+    const k = keeps.get(id);
+    const spec = keeps.specOf(id);
+    if (!k?.spec || !spec.ok) return false;
+    askWidening(k, { sha: b.sha, ...(b.commit ? { commit: b.commit } : {}) }, spec.spec, [{ field: "check", move: "widens" }]);
+    const cur = keeps.get(id)!.spec!;
+    keeps.bind(id, { ...cur, check: { ...c, asked: now.sha } });
+    await writeStatus(id);
+    return true;
   }
 
   async function plan(repo: string, path: string, keep?: string) {
@@ -987,8 +1023,11 @@ export function createKeepSpecs(o: {
       if (Object.keys(change).length) await keeps.change(keepId, change, { by: "file" });
     }
     const cur = keeps.get(keepId)!;
+    const check = await pinCheck(a.repo, spec);
     keeps.bind(keepId, {
       ...(cur.spec ?? {}),
+      // A check whose script can't be read stays unpinned: its wakes don't run until it reads (fail closed).
+      ...(spec.check ? { check: check && !("error" in check) ? check : { ...spec.check } } : {}),
       repo: a.repo,
       path: a.path,
       sha: a.sha,
@@ -1079,6 +1118,7 @@ export function createKeepSpecs(o: {
       // status), a renamed one, and a binding whose keeper no longer names this home read it whole.
       if (!b.moving && b.pausedBy !== "home" && (!me.login || bindingMine(b, me))) {
         const seen = blob.sha === b.sha ? (b.wait?.sha === blob.sha ? "waiting" : "same") : blob.sha === b.wait?.sha ? "waiting" : blob.sha === b.declined ? "same" : blob.sha === b.broken?.sha && !again ? "broken" : undefined;
+        if (seen === "same" && b.check && !b.wait && (await checkMoved(id, b))) return "asked";
         if (seen) {
           await writeStatus(id);
           return seen;
@@ -1204,6 +1244,50 @@ export function createKeepSpecs(o: {
 
   async function sweep() {
     for (const k of keeps.all()) if (k.spec && !ended(k)) await reconcile(k.keepId).catch(() => "unread");
+    // D856: a channel binding follows its file: a row removed there unbinds within the look.
+    const repo = o.binding?.()?.repo();
+    if (repo) {
+      const head = await git.defaultHead(repo).catch(() => undefined);
+      if (head) await readBinding(repo, head.sha, await filesAt(repo, head.sha).catch(() => [])).catch(() => undefined);
+    }
+  }
+
+  /**
+   * D856: the repository's channels.md (a table of Slack channel → Auto inbox; also read at
+   * doors/channels.md and doors/slack.md, its earlier name) and its people (auto/tables/people.md, else people.md, else every file
+   * in people/), with the Autos' titles and owners by inbox from the files read with them.
+   */
+  async function readBinding(repo: string, sha: string, files: { path: string; text: string | null }[]): Promise<number | undefined> {
+    const binding = o.binding?.();
+    if (!binding) return undefined;
+    const first = async (paths: string[]) => {
+      for (const p of paths) {
+        const f = await git.readFile(repo, p, sha);
+        if (f.state === "ok") return f.text;
+        if (f.state === "error") throw new Error(f.why);
+      }
+      return null;
+    };
+    const channels = await first(["channels.md", "doors/channels.md", "doors/slack.md"]);
+    let people = await first(["auto/tables/people.md", "people.md"]);
+    if (people === null) {
+      const list = (await git.listDir(repo, "people/", sha).catch(() => undefined)) ?? [];
+      const texts: string[] = [];
+      for (const item of list) {
+        if (item.type !== "file" || !/\.md$/i.test(item.path)) continue;
+        const f = await git.readFile(repo, item.path, sha);
+        if (f.state === "ok") texts.push(f.text);
+      }
+      people = texts.length ? texts.join("\n\n") : null;
+    }
+    const autos: { inbox: string; title: string; owner?: string }[] = [];
+    for (const f of files) {
+      const p = f.text ? parseKeepSpec(f.text) : undefined;
+      if (!p?.ok || !p.spec.address) continue;
+      const owner = (p.spec.owner ?? p.spec.keeper)?.split("/")[0];
+      autos.push({ inbox: p.spec.address, title: p.spec.title, ...(owner ? { owner } : {}) });
+    }
+    return binding.load({ repo, commit: sha, channels, people, autos }).rows;
   }
 
   // ---------- apply / plan / pull / export ----------
@@ -1379,6 +1463,8 @@ export function createKeepSpecs(o: {
       }
     }
     if (opts.terminal) askWrites(repo);
+    // D856: the keeper's own apply binds the channels its channels.md names.
+    if (opts.terminal) await readBinding(repo, head.sha, files).catch(() => undefined);
     await git.defaultHead(repo).catch(() => head);
     return { ok: true, result: { head: (await git.defaultHead(repo).catch(() => head)).sha, me: meString(me), rows, done } };
   }

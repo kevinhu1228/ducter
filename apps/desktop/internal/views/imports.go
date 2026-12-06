@@ -201,11 +201,13 @@ func (a *App) importsPanel(c *ui.Context) {
 	if len(v.Available) > 0 {
 		// Settings pass 5: "choosing one shows what it reads first" only when one can be chosen; with every
 		// importer's app missing here, each row already says so.
-		note := ""
+		// Settings pass 9 (D857's leftover): with every importer's app away the head says what is
+		// true, that they can come in once their apps are here, never 可以带进来的 over none that can.
+		note, head := "", a.L.T("imports.avail.title.away")
 		if _, n := a.canInstall(); n > 0 {
-			note = a.L.T("imports.avail.note")
+			note, head = a.L.T("imports.avail.note"), a.L.T("imports.avail.title")
 		}
-		a.group(c, "imports-avail", a.L.T("imports.avail.title"), note, func() {
+		a.group(c, "imports-avail", head, note, func() {
 			for _, p := range v.Available {
 				a.availableImporterRow(c, p)
 			}

@@ -22,7 +22,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { spoken } from "./format.ts";
 import { title } from "./store.ts";
-import { actualScaleOf, levelNext, navigatorEye, nextRotation, rotatedSize, showNavigator, viewerCommand, viewerKey, viewerLevel, zoomLimit, picturesIn } from "./media-keys.ts";
+import { actualScaleOf, levelNext, navigatorEye, nextRotation, rotatedSize, showNavigator, stageClickCloses, stagePress, viewerCommand, viewerKey, viewerLevel, zoomLimit, picturesIn } from "./media-keys.ts";
 import { decode, draw, flights, localOf, type Pic, type ViewCtx } from "./media-up.ts";
 import { aliasGlimpse, FileBadge, FileCard } from "./filecard.tsx";
 import { MemKeep } from "./mem-keep.tsx";
@@ -527,6 +527,8 @@ export function Viewer() {
   const fadeTimer = useRef<number | undefined>(undefined);
   const overTools = useRef(false);
   const tapTimer = useRef<number | undefined>(undefined);
+  // Where the last press on the stage went down: on the bare stage beside the picture, and how far it moved.
+  const bare = useRef({ on: false, moved: 0 });
 
   /** D842: with a pointer the tools show on open and on movement, and fade after about 2 s idle;
    *  on touch a tap on the picture shows or hides the tools and the foot bar together. */
@@ -784,7 +786,9 @@ export function Viewer() {
     if (sliding.current) return;
     if (e.pointerType !== "touch") showTools();
     setAnim(false);
-    if (z.s > 1.001 && e.button === 0) setDragging(true);
+    if (stagePress(z.s, e.button) === "pan") setDragging(true);
+    const target = e.target as HTMLElement;
+    bare.current = { on: target === e.currentTarget || target.classList.contains("v-slide"), moved: 0 };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = [...pts.current.values()];
@@ -829,6 +833,7 @@ export function Viewer() {
     start.current = null;
     if (!s0) return;
     const moved = Math.hypot(e.clientX - s0.px, e.clientY - s0.py);
+    bare.current.moved = moved;
     const quick = Date.now() - s0.t < 250;
     if (moved < 8 && quick) {
       // A double tap zooms in where it was tapped, or back to fit.
@@ -966,7 +971,7 @@ export function Viewer() {
         onPointerUp={onUp as any}
         onPointerCancel={onUp as any}
         onWheel={onWheel as any}
-        onClick={(e) => (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("v-slide")) && z.s <= 1.01 && Math.abs(drag.x) < 4 && close()}
+        onClick={() => stageClickCloses(bare.current.on, bare.current.moved, z.s) && Math.abs(drag.x) < 4 && close()}
       >
         <div class={`v-strip${still ? " still" : ""}`} style={{ transform: `translateX(${drag.x}px)` }}>
           {near.map(({ k, r }) => (

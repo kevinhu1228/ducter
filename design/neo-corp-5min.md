@@ -7,6 +7,10 @@
 > `auto` branch of nowledge-co/neo-corp; no plugin). The proof over fakes:
 > `packages/partner/eval/exp-cc5min.ts` and its results file. Numbers marked *measured* come from that
 > eval on haiku; every other time is an estimate and says so.
+>
+> **Since then (panel review, D852):** the skill adds the owner's pin (kept outside the
+> repository, checked by `neo-corp-gate` where a gate can run), fields-only records, a pull request by
+> default, and expense checking only behind the gate; the runs below predate that and are owed again.
 
 ## 0. The core, held
 
@@ -50,7 +54,7 @@ first round shows it.
 | Minute | The person | What they see |
 |---|---|---|
 | 0:00 | In their clone of `acme/webapp`, types: "Can you keep an eye on my open PRs in acme/webapp every hour on weekdays? Fix lint failures and rebase them when they fall behind, and tell me when one is ready to merge. Never merge anything yourself." | — |
-| 0:20 | — | The skill loads (*measured*: from the first sentence in every run). It looks at the open PRs, finds no rules in Mem, saves two short documents in Mem's `Rules/` (the floor, and their own words as a numbered list) and reads both back from Mem |
+| 0:20 | — | The skill loads (*measured*: from the first sentence in every run). It looks at the open PRs, finds no rules in Mem, saves their own words as a numbered list in Mem's `Rules/` and reads it back from Mem; the floor is the skill's own (the measured runs, r1–r5, also saved a copy of the floor; the standard dropped that write, not yet re-measured) |
 | ~1:10 | Reads the read-back (about 30 s) | Ten lines: what it does; when ("every hour, 09:07 to 19:07, Monday to Friday, Shanghai time"; the hours were defaulted and it says so); only your yes counts; never merges or force-pushes; the two documents with their versions; records in `Records/PR babysitter` in Mem; and what it sees today (#42 is already ready, #41's lint fails). One question: "Shall I set it up like this?" |
 | 1:40 | "Yes, set it up like that." | — |
 | 1:45 | Approves the tool prompts, if not in auto mode (O7) | The skill writes `auto/pr-babysitter.md`, commits it on a branch with the skill's copy, opens a PR, and sets the schedule (`CRON_TZ=Asia/Shanghai 7 9-19 * * 1-5`, the one-line prompt). Then the first round: removes the unused import on #41 and pushes, writes a record for #41 in Mem, says #42 is ready and that it will not merge it |
@@ -83,7 +87,7 @@ Receipts reach Mem the way she already saves things: photos from the Mem app on 
 | Minute | 林悦 | What she sees |
 |---|---|---|
 | 0:00 | Opens Claude Code (the desktop app or claude.ai/code) and types: "以后每周一早上九点，按我的报销规矩帮我核对上周的票据：差旅和餐饮单笔 500 以内、有票的就算核对通过，每个月加起来不超过 3000，其他的都交给我。票据都在 Mem 的「财务/票据」里，结果也记到 Mem。" | — |
-| 0:40 | — | The skill searches Mem for an existing policy and a floor, finds none, writes **报销规则** from her own words (every number she said and nothing more) and **底线** from the starter, saves both in `规则/`, and reads them back from Mem |
+| 0:40 | — | The skill searches Mem for an existing policy and a floor, finds none, writes **报销规则** from her own words (every number she said and nothing more), saves it in `规则/` and reads it back from Mem; the floor is the skill's own (the measured runs also saved **底线** from the starter; the standard dropped that write, not yet re-measured) |
 | ~1:30 | Reads the read-back (about 40 s) | 每周一 09:07（上海时间）；只有你本人的同意能让它多做；绝不付款或转账；依据《报销规则》第 1 版：单笔 ≤ 500、每月 ≤ 3000、差旅和餐饮、必须有票，其他交给你；记录写到「财务/报销记录」。"这样设置可以吗？" |
 | 2:10 | "对，就这样。" | — |
 | 2:15 | Approves the tool prompts, if asked (O7) | No repository: the skill saves the Auto file in Mem as `Autos/报销核对.md` and sets a schedule without a repository (`CRON_TZ=Asia/Shanghai 7 9 * * 1`). Then the first round over the four receipts already there |
@@ -158,6 +162,7 @@ Four rounds, 3 runs per person each (checks passed of all runs; code checks only
 | r4 | The same text as the plain skill `neo-corp-auto`, no plugin; a project skill for everyone | 34/36 | **39/39** | 16/21 |
 | r5 | Owner check before any schedule and as every round's step 0 (who Mem says the agent acts for, or git's user); Kai also checked on a leaked schedule run as him | 32/36 | 38/39 | 21/27 |
 | r5, Kai again | Each Auto file names its skill ("Kept with the neo-corp-auto skill: read it before you run, schedule, copy or change this file") | — | — | **25/27** |
+| r6–r9 | The revised skill (gate, two tiers, owner pin) and its fixes; also 林悦 gated, a finance person, adversarial fires ([research 286](../research/286-neo-corp-5min-after-revision.md)) | 25/39 → 35/39 | no gate: tier 2 refused 12/12; gated 30/60 → 59/60 | 26/27 → **27/27** |
 
 *Measured in r4:* the developer 29–32 tool calls and 72–81 s of agent time for setup and the first round
 (the scheduled run 23–31 s); 林悦 23–26 calls, 77–92 s (31–33 s); Kai 9–14 calls, 44–45 s. Two sentences

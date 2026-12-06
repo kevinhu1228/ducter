@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.1.184 - 2026-12-06
+
+<!-- whats-new
+zh: 改一张卡的有效期，不会再把你起的名字弄丢
+zh: 填错时就在那一格下面说，用你的语言
+en: Changing a card's expiry no longer loses the name you gave it
+en: A mistake is named under its own field, in your language
+-->
+
+**Passwords and cards**
+- Editing a card or a sign-in keeps everything you didn't change, its name included.
+- The form checks as you type (a card number that doesn't add up, an expiry like 08/29, a key's name) and says what's wrong under that field in your language. On the web, Save says what's missing instead of greying out.
+- Save and Cancel line up with the fields.
+
+**Settings**
+- Editing a partner labels both fields and has Cancel. A computer's card lines up; Import, More and Learn about Nowledge Mem read cleanly on a phone, and More shows the colleague switches only when an Auto takes mail.
+
+## 0.1.183 - 2026-12-06
+
+<!-- whats-new
+zh: 手机上的设置更整齐：长地址不再压住开关，文字对齐
+zh: 这台电脑多了「语言和对话」，和 Mac 上一样
+en: Tidier Settings on a phone: long addresses wrap, text lines up
+en: This computer gains Language and talk, the same as on the Mac
+-->
+
+**Settings**
+- Accounts on a narrow phone: a long address wraps inside its row instead of pushing its arrow over the switch; every card's lines start on one edge.
+- To-do sources: the count of what's undone sits under its source's name.
+- This computer on the web has a Language and talk card; Light and dark and Open tasks sit under Look, as on the Mac.
+- Slack's bound channels: Unbind is quiet, like Disconnect Slack. A short quote stays whole on the Mac.
+
+## 0.1.182 - 2026-12-06
+
+<!-- whats-new
+zh: 团队的 Auto 可以接一个 Slack 频道：帖子直接交给它
+zh: 它在原帖里回复，用的还是你现有的 Ducter App
+en: A team's Auto can take a Slack channel: each post goes straight to it
+en: It replies in the thread, through the Ducter app you already have
+-->
+
+**Autos and Slack**
+- A team's flow repository can bind a Slack channel to an Auto. Each new thread there goes to that Auto, replies and reactions follow it, and the Auto answers in the same thread under its own name. Your partner still answers when you @-mention it.
+- It runs through your existing Ducter app in Slack: no second app, no new token. Settings › Chat apps › Slack lists each bound channel with Unbind, and asks you to update the app once if it needs to read reactions.
+- Nothing posted while Ducter was off is lost: on restart it catches up, once.
+
+## 0.1.181 - 2026-12-06
+
+<!-- whats-new
+zh: 放大看图时，直接在图上拖就能移动
+zh: 设置更顺手：手机上按钮不再掉行，欢迎页在关于里
+en: Zoomed in on a picture, drag the picture itself to move around
+en: Smoother Settings: a phone keeps each choice by its words; Welcome is in About
+-->
+
+**Pictures**
+- On the Mac, a zoomed picture moves with your drag anywhere on it, one to one, and stops at its edges; the minimap follows. Dragging a picture out to Finder works when it fits the window. On the web, a drag on a picture no longer closes the viewer.
+
+**Settings**
+- On a phone, a row's choice stays on its title's line, with its note underneath.
+- The To-do sources line breaks at its comma; the notification preview's caption has room to breathe.
+- Watch the welcome again moved to About › Help, and Find a setting finds it; the sound row's button says Play again.
+- Calendar's button says Ask; a few retired words are gone.
+
+**Autos**
+- An Auto can name a check: a small script Ducter runs on its schedule, without a model; a round starts only when the check prints something, and what it printed is the round's input.
+- Exporting an Auto whose rules are long no longer fails; what Ducter accepts, its file can hold.
+
 ## 0.1.180 - 2026-12-05
 
 <!-- whats-new

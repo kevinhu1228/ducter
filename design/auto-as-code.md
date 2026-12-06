@@ -237,7 +237,10 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    comment on issues"). The full list, with each one's zh word and whether a change does less or more,
    is [SPEC §3](flow-repo/SPEC.md#3-fields): `title`, `runs-on`, `task` (`one` / `each-wake` /
    `each-item`), `when` (`every`, `time`, `on`, `day`, `zone`), `inbox`, `max-per-day`, `until`,
-   `tells-you`, `never`, `accounts`, and the instructions under the front matter. Ranges are D829's.
+   `tells-you`, `never`, `accounts`, and the instructions under the front matter. Ranges are D829's,
+   except that a rule's words (`until`, `tells-you`, each `never` item, `ducter.watches`) are at most 2000
+   characters, like the instructions: Ducter takes them by talking at that length, and export never
+   refuses an Auto it runs (D853).
    `never` instructs the agent; the lock is `accounts`.
 3. **Runtime options go in a block named after the runtime.** For Ducter, `ducter:` with `agent`
    (`claude-code`, `codex`, `pi`, `opencode`, `cursor`, or `auto`), `computer` (which of the person's
@@ -258,6 +261,30 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    `a-day`, `speaks`, `limits`, `needs`, top-level `every` and `at` with its sub-fields, top-level
    `agent`/`where`/`watches`. A pull request Ducter opens rewrites only a changed field's line, and
    writes it under its new name.
+
+6. **`when.check`: a condition as code (D854).** `when` may name a script in the repository,
+   under an `auto/` folder beside the Auto (`check: auto/checks/my-prs.sh`, `check-timeout: 30s`; default
+   60 s, at most 5 min). How Ducter runs it:
+   - **Pinned by blob.** Applying the file reads the script's blob on the default branch and keeps it in the
+     binding; that exact blob is what runs. The ten-minute look also reads the script's blob: a new one is
+     one widening ask (**when: check**), and it runs only after the keeper's Go. Adding, changing or
+     removing `check` in the file widens too (new code runs, or rounds start without it).
+   - **Where.** A shallow checkout of the repository's default branch under the home's data folder
+     (`auto-checks/repos/`), fetched with the home's own `gh` credentials; the script runs from its root
+     only when its blob there is the pinned one, with no TTY, the basic environment with nothing
+     secret-shaped, the keys `accounts` names as `key:NAME`, and `AUTO_CHECK_LAST`.
+   - **Before a wake.** A `task: one` Auto's timed wake (work.ts) and an `each-wake` run (routines.ts) ask
+     the check first. Exit 0 with stdout (≤ 64 KB): the round wakes and hears the output inside
+     `<check-output>`, as data. Nothing on stdout, or a non-zero exit with nothing on stderr: the loop
+     rests on its next wake, nothing is spent and nothing is said. A failure (stderr, a timeout, a script
+     that can't be read): one line on the Auto's page per streak, no retry before the next wake. A round
+     the person asked for (Run now) and a retry of one that couldn't start skip the check.
+   - **Memory.** The output that last started a round, and the failure streak, live in
+     `auto-checks/memo/<keep>.json` under the data folder, never in the Log.
+   - Export writes it back inside `when:`; a file exported and planned again changes nothing.
+
+   A `ducter: watches` that is a pure condition ("a PR of mine changed") is portable as a check: the same
+   wake, written as a script any runtime can run. A watch that judges with a model stays Ducter's own.
 
 A newer common field (phase 2's `hands-to`, `takes-from`, `skills`) comes with `auto: 2`, so an older
 reader refuses the file by its header and keeps its last good version running.
@@ -646,6 +673,16 @@ person's own message resets it. Past **6**, the receiver declines with that reas
 and each keeper hears it once: **转了 6 手还没有人看过，先停下了：{item} / Passed on 6 times with no person
 in between, so it stopped: {item}**. `ducter auto plan` draws the `hands-to` graph across every file in
 `auto/` and refuses a cycle with exit 4.
+
+### 9.0 A chat channel bound to an inbox (D856)
+
+A team may bind a Slack channel to an Auto's `inbox` in the repository's `channels.md` (`| Channel |
+Channel id | Feeds inbox | Auto |`), with people by Slack id in `auto/tables/people.md`. The keeper's `ducter
+auto apply` reads both, and their Ducter's own Slack app carries the channel: a thread's first message
+is an `act` to the inbox, its replies and reactions follow-ups on the same conversation, the Auto's reply
+goes back into the thread. To an Auto this Ducter runs it is the same inbox path as Bridge mail; to one on
+another runtime it is real Bridge mail. It widens nothing: what arrives is work, bounded by the Auto's
+own file. Details: `channels.md` §18.
 
 ### 9.1 Between runtimes (described, not built)
 
