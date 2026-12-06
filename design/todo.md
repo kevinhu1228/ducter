@@ -1401,6 +1401,13 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       (VERIFIED in help); the JSON the branch reads is INFERRED (`design/bridge.md`), and one real answer's fields
       go into research before the shape is called verified. Trigger: the next live Bridge pass, with the
       author's go; nothing is sent or opened, and the answer's body is not kept.
+      D862 now also reads it before S3's line (research/290), so the same read settles both.
+- [ ] **`--return-host` from the person's own window** (research/290 §3c): the person's Claude Code asks Ducter
+      with `--return-host claude-code`, and Ducter's `bridge reply` lands in that window. Nothing to build if it
+      does. Trigger: the next live Bridge pass; read only on Ducter's side.
+- [ ] **The partner's identity carries its character** (nmem 0.10.130 `agents draft`, `enroll --from-draft`;
+      research/290 §3e): Ducter enrolls with a fixed description (`mem-identity.ts`). Trigger: Mem shows an
+      identity's soul to the person or another agent anywhere.
 - [ ] A new message (not an answer) from another agent that names a task ("tell the agy task on the CI fix…")
       offered to that task by the partner without a turn of its own. Trigger: it happens in the author's use.
 - [ ] **在 Nowledge Mem 里打开** opens that conversation (a `nowledgemem://` thread link). Trigger: Mem names one.
