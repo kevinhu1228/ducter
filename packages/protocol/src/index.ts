@@ -1247,6 +1247,10 @@ export interface Bodies {
   // D502: one shadow pass of cross-source findings (the cheap model over the ledger's facts), on the
   // "partner" stream: never shown, never wakes the partner; read by `ducter proactive week`.
   shadow_finds: import("./proactive.ts").ShadowRun;
+  // D871: a notification core actually sent (the pusher, a proactive note) or handed to the
+  // chat app the person last wrote from: why, how many items it carried, how many offers among them,
+  // how many devices took it. Partner stream, never shown; no message text. attention-week counts it.
+  push_sent: { why: "ask" | "morning" | "done" | "call" | "now" | "passive"; count: number; via: "push" | "chat"; offers?: number; devices?: number };
   // D674: the person's verdict on one shadow item (应该早说 / 不该说, or 这类以后都别标 as a
   // "no" with stop), from the review card or `ducter proactive review --label`; the same verdict
   // twice is one event. Partner stream: never shown, never wakes the partner; read by the gate.

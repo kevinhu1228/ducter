@@ -4147,6 +4147,29 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **The live check on hel:** a week of offers on 有用就说 (how many a morning, what was taken up, the weights it learned); the replay estimate (research/197 §4) is a python approximation of the detectors. Trigger: the next release on hel. Check: `ducter check run offers-week` after a week.
 - [ ] **The live check on hel:** a week of offers on 有用就说 (how many a morning, what was taken up, the weights it learned); the replay estimate (research/197 §4) is a python approximation of the detectors. Trigger: the next release on hel. D464 built the readout: `ducter proactive week` on hel answers it.
 
+## attention-week: run the built check on hel after the next release
+
+- [ ] **The live check on hel:** a week of what reached the author against the attention budget
+  (D871, `design/connectors.md` §5.2). Trigger: the next release on hel. Check: `ducter check
+  run attention-week` (it now reads core's `push_sent`; the first week after the release mixes
+  logged and replayed days, and says which).
+- Tried live: 2026-12-07, by hand before release (a read-only Python port of the same rules, checked
+  against the TypeScript on a random Log; counts only; quiet 23:00–08:00 Asia/Tokyo, also when done
+  on, 3 phones). Fail: interruptions a day 17, 8, 14, 7, 4, 2, 0 for 11-30..12-06 (11-30 from 01:30),
+  of which to-do offer cards pushed alone 11, 4, 8, 2, 0, 2, 0; to-do offer cards 15, 7, 6, 2, 0, 2, 0
+  (D781's cap of three held from 12-03); offers with a find (notes, fold-ins, picks) 1, 6, 4, 1, 3, 3, 2; no "now" note at night,
+  no call question; asks held overnight 13 in the week, 3 of them still unseen at 08:00 and sent in
+  that morning's one push; done pushes 9, 7, 5, 13, 19, 15, 9 (the author's setting, outside the budget); asks
+  18, 9, 11, 10, 8, 2, 4; tasks done 170, 129 of them silently.
+- [x] **A to-do offer card was pushed like an ask** (found by the run above): fixed in D871
+  (6); the pusher now skips `offer` as it skips `findId`, a time-sensitive one still goes.
+- [ ] **Done pushes, 5–19 a day on hel**, all from the person's own 做完了也说一声 / Also say when
+  something's done. Idea: under that setting, finished tasks go as one push at the next quiet gap
+  (or at most one an hour), naming how many, instead of one per task inside the 15-minute
+  coalescing; a failure stays its own. Needs its own decision (it changes what the setting means).
+  Trigger: the lead's call, or attention-week's done pushes still over 5 a day after a week of
+  `push_sent`.
+
 ## Counting the aha (D464)
 
 - [ ] **Run it on hel for a week** (research/201 #6) and cite the result in research: offered, taken up, the 1/20 line, by source. Trigger: a release with D464 on hel and a week of mornings.

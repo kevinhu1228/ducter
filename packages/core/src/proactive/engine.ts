@@ -1260,7 +1260,7 @@ export function createProactive(o: ProactiveOptions): Proactive {
 
   const notify = (level: "passive" | "time-sensitive", body: string, noteId: string, title = o.persona.name, url = "app") => {
     if (!o.pusher || o.push.settings().off || o.claimed?.(`n:${noteId}`)) return;
-    void o.pusher.sendNow(() => ({ title, body, tag: `n:${noteId}`, url, level })).catch(() => {});
+    void o.pusher.sendNow(() => ({ title, body, tag: `n:${noteId}`, url, level }), undefined, level === "time-sensitive" ? "now" : "passive").catch(() => {});
   };
 
   /** The default partner's note said this morning, if any (for fold-ins: account finds are its own). */
