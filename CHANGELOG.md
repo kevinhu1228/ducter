@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.186 - 2026-12-06
+
+<!-- whats-new
+zh: 说一声，就能给已有的伙伴换个新样子
+zh: 在微信里引用一条消息回复，伙伴知道你在回哪句
+en: Ask, and a partner you already have gets a new look
+en: Quote a message in WeChat and your partner knows what you're answering
+-->
+
+**Partners**
+- Ask any partner to redraw one you already have ("give the penguin a pirate captain's look"). The same drawing task makes it, one card shows it in all six states, and Wear it changes only the figure: the partner keeps its name, memory, conversations and tasks.
+- On the Mac, a partner's own figure is there as soon as the app opens, from the frames it kept last time, instead of the pebble until they load again.
+- The drawing task looks at its own frames on a light and a dark background before its checks, for stray letters, floor shadows and holes that shouldn't be there.
+
+**Chat apps**
+- In WeChat, quoting a message to reply works again: a quote of something from your conversation goes to that subject and that partner, even after a restart. Your partner also reads a quote of anything else, as context and never as an instruction.
+- WeChat answers keep their links when the formatting is taken out, long answers send their text before their pictures, and typing stops before each message is sent.
+
+**Phone**
+- On Android, voice typing no longer makes the messages bounce while it revises what you said.
+
+**Mac**
+- An ask's mark sits on the middle of its first line.
+
 ## 0.1.185 - 2026-12-06
 
 <!-- whats-new
