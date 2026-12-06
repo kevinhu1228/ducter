@@ -3,20 +3,11 @@
 // a row with no art starts on the card's text edge, and inside an opened row the note and lists
 // start on the row title's edge. Rendered under the real app.css in headless Chrome at 390 and 1180.
 import { describe, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { CHROME, withChrome } from "./chrome-probe.ts";
 
 const css = readFileSync(join(import.meta.dir, "../static/app.css"), "utf8");
-const CHROME = [
-  process.env.CHROME_PATH,
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  `${homedir()}/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`,
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-].find((p): p is string => !!p && existsSync(p));
 
 const stone = `<span class="stone" data-look="sand" style="width:40px;height:40px"><img src="app/art/idle.webp" alt=""></span>`;
 const partnerRow = (name: string, shown: boolean) => `<div class="set-row partner-row">
@@ -78,66 +69,16 @@ window.__partnerGeometry = () => {
 };
 </script></body></html>`;
 
-async function cdp(port: number) {
-  for (let i = 0; i < 100; i++) {
-    try {
-      const v = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()) as { webSocketDebuggerUrl: string };
-      if (v.webSocketDebuggerUrl) return v.webSocketDebuggerUrl;
-    } catch {}
-    await Bun.sleep(100);
-  }
-  throw new Error("Chrome's debugging port never answered");
-}
-
 if (!CHROME) {
   test.skip("the partner rows and More keep one geometry (no Chrome or Chromium here)", () => {});
 } else {
   describe("the partner rows and More keep one geometry, at 390 and 1180", () => {
     test("each partner row is one normal row; More's rows and opened blocks share one x", async () => {
-      const dir = mkdtempSync(join(tmpdir(), "ducter-settings-partner-geometry-"));
-      const html = join(dir, "probe.html");
-      const port = 9900 + Math.floor(Math.random() * 300);
-      const proc = spawn(CHROME, [
-        "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-crash-reporter", "--no-first-run",
-        "--no-default-browser-check", "--hide-scrollbars", `--remote-debugging-port=${port}`,
-        `--user-data-dir=${join(dir, "profile")}`, "about:blank",
-      ], { stdio: "ignore" });
-      try {
-        const ws = new WebSocket(await cdp(port));
-        await new Promise<void>((ok, bad) => ((ws.onopen = () => ok()), (ws.onerror = () => bad(new Error("ws")))));
-        let id = 0;
-        const pend = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
-        ws.onmessage = (m) => {
-          const msg = JSON.parse(String(m.data));
-          if (msg.id && pend.has(msg.id)) {
-            const p = pend.get(msg.id)!;
-            pend.delete(msg.id);
-            msg.error ? p.bad(new Error(JSON.stringify(msg.error))) : p.ok(msg.result);
-          }
-        };
-        const send = (method: string, params: Record<string, unknown> = {}) =>
-          new Promise<any>((ok, bad) => {
-            const n = ++id;
-            pend.set(n, { ok, bad });
-            ws.send(JSON.stringify({ id: n, method, params }));
-          });
-        const { targetId } = await send("Target.createTarget", { url: "about:blank" });
-        const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-        const sc = (m: string, p: Record<string, unknown> = {}) =>
-          new Promise<any>((ok, bad) => {
-            const n = ++id;
-            pend.set(n, { ok, bad });
-            ws.send(JSON.stringify({ id: n, method: m, params: p, sessionId }));
-          });
-        await sc("Page.enable");
-        await sc("Runtime.enable");
+      await withChrome(async (tab) => {
         for (const w of [390, 1180]) {
-          writeFileSync(html, probe(w));
-          await sc("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 700, screenWidth: w, screenHeight: 900 });
-          await sc("Page.navigate", { url: `file://${html}` });
-          await Bun.sleep(250);
-          const r = await sc("Runtime.evaluate", { expression: "window.__partnerGeometry()", returnByValue: true });
-          const v = r.result?.value as { heights: number[]; addHeight: number; title: number; plain: number; note: number; own: number; asks: number };
+          await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 700, screenWidth: w, screenHeight: 900 });
+          await tab.show(probe(w), "__partnerGeometry");
+          const v = await tab.probe<{ heights: number[]; addHeight: number; title: number; plain: number; note: number; own: number; asks: number }>("window.__partnerGeometry()");
           for (const h of v.heights) expect(Math.abs(h - v.addHeight), `${w}px: a partner row is a normal row (${h} vs ${v.addHeight})`).toBeLessThanOrEqual(1);
           const near = (name: string, x: number) => expect(Math.abs(x - v.title), `${w}px: ${name} at ${x}, the title at ${v.title}`).toBeLessThanOrEqual(1);
           near("a row with no art", v.plain);
@@ -145,11 +86,7 @@ if (!CHROME) {
           near("自己就做", v.own);
           near("先问你", v.asks);
         }
-        await send("Target.closeTarget", { targetId });
-        ws.close();
-      } finally {
-        proc.kill();
-      }
-    });
+      });
+    }, 60000);
   });
 }

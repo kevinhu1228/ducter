@@ -2,20 +2,11 @@
 // list at 390 scrolls within itself, never past the card and never under 开始. Rendered under the
 // real app.css in headless Chrome (the geometry tests' technique).
 import { describe, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { CHROME, withChrome } from "./chrome-probe.ts";
 
 const css = readFileSync(join(import.meta.dir, "../static/app.css"), "utf8");
-const CHROME = [
-  process.env.CHROME_PATH,
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  `${homedir()}/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`,
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-].find((p): p is string => !!p && existsSync(p));
 
 const caret = `<svg class="caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.7 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 const folder = `<svg class="nt-glyph" viewBox="0 0 16 16" aria-hidden="true"></svg>`;
@@ -72,17 +63,6 @@ window.__geo = () => {
 };
 </script></body></html>`;
 
-async function cdp(port: number) {
-  for (let i = 0; i < 100; i++) {
-    try {
-      const v = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()) as { webSocketDebuggerUrl: string };
-      if (v.webSocketDebuggerUrl) return v.webSocketDebuggerUrl;
-    } catch {}
-    await Bun.sleep(100);
-  }
-  throw new Error("Chrome's debugging port never answered");
-}
-
 type Geo = {
   pillLeft: number; stepLeft: number; gap: number; stepGap: number;
   list: { right: number; bottom: number; scroll: number; client: number } | null;
@@ -92,51 +72,12 @@ type Geo = {
 describe("D698: the model step aligns with the pills and its list stays on the card", () => {
   test("the step's first pill is on the pills' left edge at 390 and 1180, and the open list scrolls within the card at 390", async () => {
     if (!CHROME) return; // a machine without Chrome skips the rendered geometry tests
-    const dir = mkdtempSync(join(tmpdir(), "ducter-tunegeom-"));
-    const html = join(dir, "probe.html");
-    const port = 9300 + Math.floor(Math.random() * 500);
-    const proc = spawn(CHROME, [
-      "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-crash-reporter", "--no-first-run",
-      "--no-default-browser-check", "--hide-scrollbars", `--remote-debugging-port=${port}`,
-      `--user-data-dir=${join(dir, "profile")}`, "about:blank",
-    ], { stdio: "ignore" });
-    try {
-      const ws = new WebSocket(await cdp(port));
-      await new Promise<void>((ok, bad) => ((ws.onopen = () => ok()), (ws.onerror = () => bad(new Error("ws")))));
-      let id = 0;
-      const pend = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
-      ws.onmessage = (m) => {
-        const msg = JSON.parse(String(m.data));
-        if (msg.id && pend.has(msg.id)) {
-          const p = pend.get(msg.id)!;
-          pend.delete(msg.id);
-          msg.error ? p.bad(new Error(JSON.stringify(msg.error))) : p.ok(msg.result);
-        }
-      };
-      const send = (method: string, params: Record<string, unknown> = {}) =>
-        new Promise<any>((ok, bad) => {
-          const n = ++id;
-          pend.set(n, { ok, bad });
-          ws.send(JSON.stringify({ id: n, method, params }));
-        });
-      const { targetId } = await send("Target.createTarget", { url: "about:blank" });
-      const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-      const sc = (m: string, p: Record<string, unknown> = {}) =>
-        new Promise<any>((ok, bad) => {
-          const n = ++id;
-          pend.set(n, { ok, bad });
-          ws.send(JSON.stringify({ id: n, method: m, params: p, sessionId }));
-        });
-      await sc("Page.enable");
-      await sc("Runtime.enable");
+    await withChrome(async (tab) => {
       for (const w of [390, 1180]) {
         for (const open of [false, true]) {
-          writeFileSync(html, card(open));
-          await sc("Emulation.setDeviceMetricsOverride", { width: w, height: 844, deviceScaleFactor: 1, mobile: w < 700, screenWidth: w, screenHeight: 844 });
-          await sc("Page.navigate", { url: `file://${html}` });
-          await Bun.sleep(200);
-          const r = await sc("Runtime.evaluate", { expression: "window.__geo()", returnByValue: true });
-          const g = r.result?.value as Geo;
+          await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 844, deviceScaleFactor: 1, mobile: w < 700, screenWidth: w, screenHeight: 844 });
+          await tab.show(card(open), "__geo");
+          const g = await tab.probe<Geo>("window.__geo()");
           expect(g.stepLeft, `${w}${open ? " open" : ""}: the step's first pill on the pills' left edge`).toBeCloseTo(g.pillLeft, 0);
           expect(g.stepGap, `${w}${open ? " open" : ""}: the pills' own row gap above the step`).toBeCloseTo(g.gap, 0);
           expect(g.sideways, `${w}: no sideways scroll`).toBeLessThanOrEqual(1);
@@ -147,12 +88,7 @@ describe("D698: the model step aligns with the pills and its list stays on the c
           }
         }
       }
-      await send("Target.closeTarget", { targetId });
-      ws.close();
-    } finally {
-      proc.kill("SIGKILL");
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
   }, 90000);
 
   test("the step keeps no indent of its own and joins the pills' group", () => {

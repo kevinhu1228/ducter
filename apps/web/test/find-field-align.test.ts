@@ -7,21 +7,12 @@
 //
 // FINDALIGN_WEB_SHOTS=<dir> also writes each state's window and a 2x crop of the field there.
 import { expect, test } from "bun:test";
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CHROME, withChrome } from "./chrome-probe.ts";
 
 const stat = join(import.meta.dir, "../static");
 const css = readFileSync(join(stat, "app.css"), "utf8");
-const CHROME = [
-  process.env.CHROME_PATH,
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  `${homedir()}/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`,
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-].find((p): p is string => !!p && existsSync(p));
 
 // The component's own marks, as controls.tsx draws them (JSX attributes are HTML's here).
 const src = readFileSync(join(import.meta.dir, "../src/controls.tsx"), "utf8");
@@ -86,71 +77,29 @@ window.__ink = (url) => new Promise((ok) => {
 </script></body></html>`;
 };
 
-async function cdp(port: number) {
-  for (let i = 0; i < 100; i++) {
-    try {
-      const v = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()) as { webSocketDebuggerUrl: string };
-      if (v.webSocketDebuggerUrl) return v.webSocketDebuggerUrl;
-    } catch {}
-    await Bun.sleep(100);
-  }
-  throw new Error("Chrome's debugging port never answered");
-}
-
 test("the find field's lens and words share a middle line and the gap, at 390 and 1000 (D663)", async () => {
   if (!CHROME) return;
   const shots = process.env.FINDALIGN_WEB_SHOTS;
   if (shots) mkdirSync(shots, { recursive: true });
-  const dir = mkdtempSync(join(tmpdir(), "ducter-findalign-"));
-  const html = join(dir, "probe.html");
-  const port = 9800 + Math.floor(Math.random() * 150);
-  const proc = spawn(CHROME, ["--headless=new", "--disable-gpu", "--no-sandbox", "--disable-crash-reporter", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--allow-file-access-from-files", `--remote-debugging-port=${port}`, `--user-data-dir=${join(dir, "profile")}`, "about:blank"], { stdio: "ignore" });
   const bad: string[] = [];
   const noCjk: string[] = [];
-  try {
-    const ws = new WebSocket(await cdp(port));
-    await new Promise<void>((ok, no) => ((ws.onopen = () => ok()), (ws.onerror = () => no(new Error("ws")))));
-    let id = 0;
-    const pend = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
-    ws.onmessage = (m) => {
-      const msg = JSON.parse(String(m.data));
-      if (msg.id && pend.has(msg.id)) {
-        const p = pend.get(msg.id)!;
-        pend.delete(msg.id);
-        msg.error ? p.bad(new Error(JSON.stringify(msg.error))) : p.ok(msg.result);
-      }
-    };
-    let sessionId = "";
-    const send = (method: string, params: Record<string, unknown> = {}) =>
-      new Promise<any>((ok, no) => {
-        const n = ++id;
-        pend.set(n, { ok, bad: no });
-        ws.send(JSON.stringify({ id: n, method, params, ...(sessionId ? { sessionId } : {}) }));
-      });
-    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
-    sessionId = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId;
-    await send("Page.enable");
-    await send("Runtime.enable");
+  await withChrome(async (tab) => {
     for (const w of [390, 1000]) {
       const touch = w < 700;
       for (const lang of ["zh", "en"] as const) {
         for (const dark of [false, true]) {
           for (const typed of [false, true]) {
-            writeFileSync(html, probe(w, lang, dark, typed));
-            await send("Emulation.setDeviceMetricsOverride", { width: w, height: 240, deviceScaleFactor: 2, mobile: touch, screenWidth: w, screenHeight: 240 });
-            await send("Emulation.setTouchEmulationEnabled", { enabled: touch, maxTouchPoints: touch ? 5 : 1 });
-            await send("Page.navigate", { url: `file://${html}` });
-            await Bun.sleep(300);
-            await send("Runtime.evaluate", { expression: "document.fonts.ready.then(() => true)", awaitPromise: true });
-            const png = await send("Page.captureScreenshot", { format: "png" });
-            const r = await send("Runtime.evaluate", { expression: `window.__ink("data:image/png;base64,${png.data}")`, awaitPromise: true, returnByValue: true });
-            const k = r.result?.value as { glyph?: Run; words?: Run | null; runs: Run[]; field: { x: number; y: number; w: number; h: number } };
+            await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 240, deviceScaleFactor: 2, mobile: touch, screenWidth: w, screenHeight: 240 });
+            await tab.send("Emulation.setTouchEmulationEnabled", { enabled: touch, maxTouchPoints: touch ? 5 : 1 });
+            await tab.show(probe(w, lang, dark, typed), "__ink");
+            const png = await tab.send("Page.captureScreenshot", { format: "png" });
+            const k = await tab.probe<{ glyph?: Run; words?: Run | null; runs: Run[]; field: { x: number; y: number; w: number; h: number } }>(`window.__ink("data:image/png;base64,${png.data}")`, { awaitPromise: true });
             const what = `${w} ${lang} ${dark ? "dark" : "light"} ${typed ? "typed" : "empty"}`;
             if (shots) {
               const name = `web-${w}-${lang}-${dark ? "dark" : "light"}-${typed ? "typed" : "empty"}`;
               writeFileSync(join(shots, `${name}.png`), Buffer.from(png.data, "base64"));
               const f = k.field;
-              const crop = await send("Page.captureScreenshot", { format: "png", clip: { x: f.x - 8, y: f.y - 8, width: f.w + 16, height: f.h + 16, scale: 1 } });
+              const crop = await tab.send("Page.captureScreenshot", { format: "png", clip: { x: f.x - 8, y: f.y - 8, width: f.w + 16, height: f.h + 16, scale: 1 } });
               writeFileSync(join(shots, `${name}-field-2x.png`), Buffer.from(crop.data, "base64"));
             }
             // A machine with no CJK font (the Linux CI runner) draws no ink for 找设置: only the lens is
@@ -171,11 +120,7 @@ test("the find field's lens and words share a middle line and the gap, at 390 an
         }
       }
     }
-    ws.close();
-  } finally {
-    proc.kill("SIGKILL");
-    rmSync(dir, { recursive: true, force: true });
-  }
+  }, { args: ["--allow-file-access-from-files"] });
   if (noCjk.length) console.warn(`find-field-align: no CJK font on this machine; zh not measured (${noCjk.length} cases)`);
   expect(bad).toEqual([]);
 }, 120000);
