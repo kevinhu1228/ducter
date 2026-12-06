@@ -65,7 +65,7 @@ describe("the setting line", () => {
     A.L = strings("en");
     const dark = SetLine({ n: { seq: 21, id: "theme", did: "device", to: "dark" } }) as V;
     expect(flat(dark)).toContain("“Light and dark” is per device");
-    expect(buttons(dark).map((b) => b.text)).toEqual(["Make this one dark"]);
+    expect(buttons(dark).map((b) => b.text)).toEqual(["Make it dark here"]);
     const tg = SetLine({ n: { seq: 22, id: "telegram", did: "where" } }) as V;
     expect(flat(tg)).toContain("“Telegram” is yours to set up");
     expect(buttons(tg).map((b) => b.text)).toEqual(["Open in Settings"]);
@@ -107,7 +107,7 @@ describe("a device's own setting said in the chat", () => {
     expect(savedDensity()).toBe("compact");
     expect(readbackOn()).toBe(true);
     const lang = SetLine({ n: { seq: 41, id: "uilang", did: "device", to: "en", replyTo: 40 } }) as V;
-    expect(flat(lang)).toContain("Changed “Language” on this one");
+    expect(flat(lang)).toContain("Changed “Language” here");
     expect(flat(lang)).toContain("English");
     const [undo] = buttons(lang);
     expect(undo!.text).toBe("Undo");
@@ -141,11 +141,11 @@ describe("a device's own setting said in the chat", () => {
     const d = SetLine({ n: { seq: 51, id: "density", did: "device", to: "compact", replyTo: 50 } }) as V;
     expect(flat(d)).toContain("“An opened task” is per device");
     const [go] = buttons(d);
-    expect(go!.text).toBe("Make this one compact");
+    expect(go!.text).toBe("Make it compact here");
     go!.onClick();
     expect(savedDensity()).toBe("compact");
-    expect(flat(SetLine({ n: { seq: 51, id: "density", did: "device", to: "compact", replyTo: 50 } }) as V)).toContain("This one: Compact");
-    expect(buttons(SetLine({ n: { seq: 52, id: "readback", did: "device", to: "off", replyTo: 50 } }) as V).map((b) => b.text)).toEqual(["Stop reading aloud on this one"]);
+    expect(flat(SetLine({ n: { seq: 51, id: "density", did: "device", to: "compact", replyTo: 50 } }) as V)).toContain("Here: Compact");
+    expect(buttons(SetLine({ n: { seq: 52, id: "readback", did: "device", to: "off", replyTo: 50 } }) as V).map((b) => b.text)).toEqual(["Stop reading aloud here"]);
     // A value this page doesn't have is never drawn as a tap: the line opens Settings instead.
     expect(buttons(SetLine({ n: { seq: 53, id: "uilang", did: "device", to: "fr" } }) as V).map((b) => b.text)).toEqual(["Open in Settings"]);
     setDensity("comfortable");
