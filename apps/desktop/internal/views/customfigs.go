@@ -89,6 +89,9 @@ func (a *App) syncFigures() {
 	if !ok {
 		return
 	}
+	if len(keep) > 0 {
+		forgetKeptFigures(a.figKeptDir(home), keep)
+	}
 	for _, f := range a.figuresToHave() {
 		sig, _ := json.Marshal(f)
 		if fs.have[f.Slug] == string(sig) || fs.busy[f.Slug] {
@@ -99,9 +102,27 @@ func (a *App) syncFigures() {
 		}
 		f := f
 		fs.busy[f.Slug] = true
+		// #374: the frames this Mac kept last time stand in at once (a
+		// cold start, a home across the internet), never the pebble; the
+		// home's own come next and replace them.
+		kept := a.figKeptDir(home)
+		if kept != "" && !theme.IsCustomFigure(f.Slug) {
+			var was map[string]image.Image
+			a.later(func() { was = loadKeptFigure(kept, f, string(sig)) }, func() {
+				if was != nil && fs.busy[f.Slug] && !theme.IsCustomFigure(f.Slug) {
+					_ = theme.SetCustomFigure(customOf(f), was)
+				}
+			})
+		}
 		var frames map[string]image.Image
+		var raw map[string][]byte
 		var err error
-		a.later(func() { frames, err = fetchFigure(home, f) }, func() {
+		a.later(func() {
+			frames, raw, err = fetchFigure(home, f)
+			if err == nil && kept != "" {
+				keepFigure(kept, f, string(sig), raw)
+			}
+		}, func() {
 			delete(fs.busy, f.Slug)
 			if err == nil {
 				err = theme.SetCustomFigure(customOf(f), frames)
@@ -137,13 +158,14 @@ func figurePoses(f protocol.CustomFigureInfo) []string {
 	return poses
 }
 
-// fetchFigure gets and decodes a listing's frames. The idle must come; a
-// pose that doesn't is left out (its idle stands in).
-func fetchFigure(home media.Home, f protocol.CustomFigureInfo) (map[string]image.Image, error) {
+// fetchFigure gets and decodes a listing's frames, and hands back their
+// bytes to keep. The idle must come; a pose that doesn't is left out (its
+// idle stands in).
+func fetchFigure(home media.Home, f protocol.CustomFigureInfo) (map[string]image.Image, map[string][]byte, error) {
 	if f.Format != "png" && f.Format != "webp" {
-		return nil, fmt.Errorf("format %q", f.Format)
+		return nil, nil, fmt.Errorf("format %q", f.Format)
 	}
-	out := map[string]image.Image{}
+	out, raw := map[string]image.Image{}, map[string][]byte{}
 	for _, pose := range figurePoses(f) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		data, err := home.FetchHead(ctx, fmt.Sprintf("app/art/custom-fig/%s/%s.%s", f.Slug, pose, f.Format), customFrameMax)
@@ -157,13 +179,13 @@ func fetchFigure(home media.Home, f protocol.CustomFigureInfo) (map[string]image
 		}
 		if err != nil {
 			if pose == string(theme.Idle) {
-				return nil, fmt.Errorf("idle: %w", err)
+				return nil, nil, fmt.Errorf("idle: %w", err)
 			}
 			continue
 		}
-		out[pose] = img
+		out[pose], raw[pose] = img, data
 	}
-	return out, nil
+	return out, raw, nil
 }
 
 // standMark is the drawn mark a partner's own figure wears on its shoulder

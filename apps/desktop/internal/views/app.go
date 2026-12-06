@@ -135,6 +135,9 @@ type App struct {
 	// DraftsDir is the app's own folder where the unsent composers are kept
 	// (#378, composer_kept.go); empty: in memory only. RestoreDrafts reads it.
 	DraftsDir string
+	// FiguresDir is where the frames of the partners' own figures are kept
+	// between launches (#374, figkept.go); empty: fetched every time.
+	FiguresDir string
 	// dk is what composer_kept.go last kept, and what waits to be.
 	dk draftKeep
 

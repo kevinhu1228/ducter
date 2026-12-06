@@ -504,12 +504,15 @@ made from a file").
     cached per change of the pack's files.
   - **On the Mac (D800):** the same figure from the same files. The partners frame lists the
     home's checked folders; the Mac fetches each changed one's frames from the home's address
-    (`app/art/custom-fig/…`, as it fetches pictures), keeps them for the session and registers the
+    (`app/art/custom-fig/…`, as it fetches pictures), keeps them in the app's own folder (one per
+    home and figure, beside the listing they came with; #374) and registers the
     slug as a figure, so every place that draws a partner's face draws it at its usual size. A PNG
     is cut to its outline and stood at the pebble's height by the home's rule, measured from the same
     pixels; a WebP is drawn whole at its `optical`. A missing pose is its idle wearing the state's
-    mark (`standMark`) or, resting, faded; with no `idle_closed` it doesn't blink. Until the frames
-    come, or when they can't be had, the pebble stands in.
+    mark (`standMark`) or, resting, faded; with no `idle_closed` it doesn't blink. The next launch
+    draws the kept frames at once when the home lists the figure the same way, and the home's own
+    replace them when they come; a figure the home no longer lists is let go. With nothing kept,
+    until the frames come, or when they can't be had, the pebble stands in.
   - **How it looks (D800 (7), Mac and web):** in a partner's open row the folders the person
     added come first, each a chip like the six, named by its folder and drawn from its idle; the one
     it wears is chosen, and every usable folder stays there, so a figure picked away can be picked
