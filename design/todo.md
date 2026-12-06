@@ -4154,6 +4154,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
   (D871, `design/connectors.md` §5.2). Trigger: the next release on hel. Check: `ducter check
   run attention-week` (it now reads core's `push_sent`; the first week after the release mixes
   logged and replayed days, and says which).
+- Seen live: 2026-12-07, `ducter check run attention-week` on hel (0.1.189): fail, over budget on 2026-11-30 (17 interruptions, 15 to-do offer cards) and 2026-12-01 (8), all replayed days before D871's offer fix; result in `/home/w/.ducter/checks/2026-12-06-attention-week.json`. Run again a week after 0.1.190 (D872) to read logged days.
 - Tried live: 2026-12-07, by hand before release (a read-only Python port of the same rules, checked
   against the TypeScript on a random Log; counts only; quiet 23:00–08:00 Asia/Tokyo, also when done
   on, 3 phones). Fail: interruptions a day 17, 8, 14, 7, 4, 2, 0 for 11-30..12-06 (11-30 from 01:30),
