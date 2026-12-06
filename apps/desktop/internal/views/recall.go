@@ -294,7 +294,7 @@ func (a *App) recallCard(c *ui.Context, key string, r *store.Recalled) {
 			rs.fixRecall, rs.asking = r.Seq, false
 			rs.fixText = title
 		}
-		if a.dangerText(c, key+":forget", a.L.T("partner.memory.forget"), title) {
+		if a.quietDanger(c, key+":forget", a.L.T("partner.memory.forget"), title) {
 			rs.asking, rs.fixRecall = true, 0
 		}
 		a.recallOpenMem(c, key)
@@ -579,7 +579,7 @@ func (a *App) learnedRow(c *ui.Context, n protocol.Noted) {
 				if a.quietButton(c, key+":fix", a.L.T("learned.fix"), title, false, 0) {
 					rs.fixing, rs.fixText, rs.forgetAsk = n.Seq, title, 0
 				}
-				if a.dangerText(c, key+":forget", a.L.T("partner.memory.forget"), title) {
+				if a.quietDanger(c, key+":forget", a.L.T("partner.memory.forget"), title) {
 					rs.forgetAsk, rs.fixing = n.Seq, 0
 				}
 			})

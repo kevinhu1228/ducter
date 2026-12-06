@@ -59,7 +59,7 @@ export const memoryWords: { zh: Record<string, string>; en: Record<string, strin
     "home.mem.local_unsupported": "你的 agent 还找不到我",
     "need.mem.local_unsupported": "你的 agent 还找不到我：Nowledge Mem 服务器还没开放收发。",
     "mem.app.where": "在 %s 上",
-    "mem.app.what": "一个免费的记忆工具，跑在你自己的电脑上；你在别处用的 AI 工具也能读写同一份记忆。",
+    "mem.app.what": "一个记忆工具，装在你自己的电脑上免费用，也可以用它的云端；你在别处用的 AI 工具也能读写同一份记忆。",
     "mem.app.learn": "它是什么",
 
     "mem.update.newer": "Nowledge Mem 有新版本 %s",
@@ -479,7 +479,7 @@ export const memoryWords: { zh: Record<string, string>; en: Record<string, strin
     "home.mem.local_unsupported": "Your agents can't reach me",
     "need.mem.local_unsupported": "Your agents can't reach me yet: the Nowledge Mem server doesn't offer messaging yet.",
     "mem.app.where": "On %s",
-    "mem.app.what": "A free memory app that runs on your own computer; the AI tools you use elsewhere can read and write the same memory.",
+    "mem.app.what": "A memory app, free on your own computer, or in its cloud; the AI tools you use elsewhere can read and write the same memory.",
     "mem.app.learn": "What it is",
 
     "mem.update.newer": "Nowledge Mem %s is out",
