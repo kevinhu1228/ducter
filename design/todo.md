@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## Bringing your AI along (D-PENDING-MOVEIN, `from-another-ai.md`)
+## Bringing your AI along (D869, `from-another-ai.md`)
 
 - **Phase 2: the card in the conversation.** A ChatGPT zip dropped on the conversation or given on
   Settings › 导入 › **从 ChatGPT 带进来** opens the card; Go runs `applyMoveIn` with the partner's Mem

@@ -1,4 +1,4 @@
-# 从别的 AI 带进来 / Bring your AI along (D-PENDING-MOVEIN, phase 1 built 2026-12-07)
+# 从别的 AI 带进来 / Bring your AI along (D869, phase 1 built 2026-12-07)
 
 > A person moving from ChatGPT (later Claude.ai, Gemini, Grok) brings their partner's side of it:
 > what it knew about them, the instructions they gave it, and the things it did on a schedule.

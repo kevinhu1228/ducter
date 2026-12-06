@@ -1,4 +1,4 @@
-// D-PENDING-MOVEIN (research/292): reading a ChatGPT export into one proposal, and the Go. A small
+// D869 (research/292): reading a ChatGPT export into one proposal, and the Go. A small
 // fake export written here (never real data): the custom-instructions message in both shapes, the
 // memory tool's notes, the tasks tool's schedules, a secret, a picture, a split export, a zip.
 import { describe, expect, test } from "bun:test";

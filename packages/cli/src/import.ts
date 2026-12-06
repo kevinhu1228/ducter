@@ -30,7 +30,7 @@ export interface ImportCmdCtx {
   print?: (s: string) => void;
   /** Injected in tests: the whole stream (stdin or a file). */
   read?: () => Promise<string>;
-  /** D-PENDING-MOVEIN: the person's language and zone, for a ChatGPT export's proposal. */
+  /** D869: the person's language and zone, for a ChatGPT export's proposal. */
   lang?: "zh" | "en";
   tz?: string;
 }
@@ -42,7 +42,7 @@ export function isExportPath(path: string | undefined): path is string {
 }
 
 /**
- * D-PENDING-MOVEIN (research/292): what a ChatGPT export would bring, read on this computer. Phase 1
+ * D869 (research/292): what a ChatGPT export would bring, read on this computer. Phase 1
  * only shows it: nothing is written, and bringing it in behind the person's Go comes next.
  */
 export function cmdMoveInPlan(c: ImportCmdCtx & { path: string }): number {

@@ -1,4 +1,4 @@
-// D-PENDING-MOVEIN (research/292): `ducter import <ChatGPT export>` shows what it would bring and writes nothing.
+// D869 (research/292): `ducter import <ChatGPT export>` shows what it would bring and writes nothing.
 import { expect, test } from "bun:test";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

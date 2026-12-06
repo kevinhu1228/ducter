@@ -1,4 +1,4 @@
-// D-PENDING-MOVEIN (research/292): 从 ChatGPT 带进来 / Bring in from ChatGPT. A person leaving a
+// D869 (research/292): 从 ChatGPT 带进来 / Bring in from ChatGPT. A person leaving a
 // consumer AI brings their partner's side of it along: what it noted about them, the instructions
 // they gave it, and the tasks it ran on a schedule. This file reads the export they downloaded (the
 // zip, or the folder it unpacks to), on this computer, and turns it into one proposal; nothing here

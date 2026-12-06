@@ -740,7 +740,7 @@ export async function run(argv: string[]): Promise<number | "running"> {
   const style = ansiStyle(Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && !args.json);
   const ctx: Ctx = { args, t, style, host, port, dataDir, target: { kind: "local", port } };
   // D651 (private research, 2026-11-28): --check only reads the stream; it never needs a running home.
-  // D-PENDING-MOVEIN: a ChatGPT export (its zip or folder) is read here and only shown, home or not.
+  // D869: a ChatGPT export (its zip or folder) is read here and only shown, home or not.
   if (args.command === "import" && (args.check || isExportPath(args.rest?.[0])))
     return cmdImport({ t, target: ctx.target, dataDir, json: args.json, check: true, lang: detectLocale(), ...(args.rest?.[0] ? { path: args.rest[0] } : {}) });
   // The CLI itself: which Ducter it follows (D147).
