@@ -32,8 +32,9 @@ export interface AutoGit {
   readFile(repo: string, path: string, ref?: string): Promise<SpecText>;
   /** The commit that last touched a file (on the default branch, or at a ref). */
   lastCommit(repo: string, path: string, ref?: string): Promise<{ commit?: string; author?: string }>;
-  /** The files in one repository directory at a ref (undefined when the directory doesn't exist). */
-  listDir(repo: string, dir: string, ref: string): Promise<{ path: string; name: string; type: string }[] | undefined>;
+  /** The files in one repository directory at a ref (the default branch when omitted; undefined when
+   *  the directory doesn't exist). `sha`: a file's blob, a folder's tree. */
+  listDir(repo: string, dir: string, ref?: string): Promise<{ path: string; name: string; type: string; sha?: string }[] | undefined>;
   /** Whether .github/CODEOWNERS has a line covering `path` (SPEC §9; a missing file is false). */
   hasCodeowners(repo: string, path: string): Promise<boolean>;
   /** The number of the open pull request a merged commit came through, if one names it. */
@@ -42,10 +43,11 @@ export interface AutoGit {
   openPr(repo: string, branch: string): Promise<number | undefined>;
   /**
    * Ducter's one pull request for this Auto: set a fresh branch to the default head, put one commit
-   * changing the file, open the PR or update its title and body. `prev`: the branch and commit this
-   * home wrote last; a head that is not it means someone else pushed, and nothing is touched.
+   * per file changed (one for a one-file Auto; AUTO.md and binding.md for a folder, D864), open the
+   * PR or update its title and body. `prev`: the branch and commit this home wrote last; a head that
+   * is not it means someone else pushed, and nothing is touched.
    */
-  writePending(repo: string, path: string, stem: string, text: string, prev: { pr?: number; head?: string } | undefined, words: PrWords): Promise<{ pr: number; head: string } | { foreign: number } | { error: string }>;
+  writePending(repo: string, files: { path: string; text: string }[], stem: string, prev: { pr?: number; head?: string } | undefined, words: PrWords): Promise<{ pr: number; head: string } | { foreign: number } | { error: string }>;
   prState(repo: string, pr: number): Promise<{ state: "open" | "merged" | "closed"; head: string } | undefined>;
   closePr(repo: string, pr: number, comment: string): Promise<void>;
   setStatus(repo: string, sha: string, context: string, state: string, description: string, url: string): Promise<void>;
@@ -151,10 +153,10 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
     lastCommit,
     hasCodeowners,
     async listDir(repo, dir, ref) {
-      const r = await call("GET", `repos/${repo}/contents/${enc(dir.replace(/\/+$/, ""))}?ref=${encodeURIComponent(ref)}`, { jq: "[.[] | {path, name, type}]" });
+      const r = await call("GET", `repos/${repo}/contents/${enc(dir.replace(/\/+$/, ""))}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`, { jq: "[.[] | {path, name, type, sha}]" });
       if (r.exitCode !== 0) return undefined;
-      const j = json<{ path?: string; name?: string; type?: string }[]>(r.output);
-      return Array.isArray(j) ? j.filter((x): x is { path: string; name: string; type: string } => !!x.path && !!x.name && !!x.type) : undefined;
+      const j = json<{ path?: string; name?: string; type?: string; sha?: string }[]>(r.output);
+      return Array.isArray(j) ? j.filter((x): x is { path: string; name: string; type: string; sha?: string } => !!x.path && !!x.name && !!x.type) : undefined;
     },
     async commitPulls(repo, sha) {
       const r = await call("GET", `repos/${repo}/commits/${sha}/pulls`, { jq: ".[0].number" });
@@ -162,7 +164,7 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
       return r.exitCode === 0 && Number.isFinite(n) && n > 0 ? n : undefined;
     },
     openPr: (repo, branch) => findPr(repo, branch),
-    async writePending(repo, path, stem, text, prev, words) {
+    async writePending(repo, files, stem, prev, words) {
       const branch = autoBranch(stem);
       const head = await defaultHead(repo);
       const ref = await call("GET", `repos/${repo}/git/ref/heads/${branch.split("/").map(encodeURIComponent).join("/")}`, { jq: ".object.sha" });
@@ -175,14 +177,18 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
         const made = await call("POST", `repos/${repo}/git/refs`, { fields: { ref: `refs/heads/${branch}`, sha: head.sha } });
         if (made.exitCode !== 0) return { error: firstLine(made.output) };
       }
-      const onBranch = await call("GET", `repos/${repo}/contents/${enc(path)}?ref=${encodeURIComponent(branch)}`, { jq: ".sha" });
-      const blob = onBranch.exitCode === 0 && SHA.test(onBranch.output.trim()) ? onBranch.output.trim() : undefined;
-      const put = await call("PUT", `repos/${repo}/contents/${enc(path)}`, {
-        jq: "{commit: .commit.sha}",
-        fields: { message: words.title, content: Buffer.from(text, "utf8").toString("base64"), branch, ...(blob ? { sha: blob } : {}) },
-      });
-      const commit = put.exitCode === 0 ? json<{ commit?: string }>(put.output)?.commit : undefined;
-      if (!commit) return { error: firstLine(put.output) };
+      let commit: string | undefined;
+      for (const { path, text } of files) {
+        const onBranch = await call("GET", `repos/${repo}/contents/${enc(path)}?ref=${encodeURIComponent(branch)}`, { jq: ".sha" });
+        const blob = onBranch.exitCode === 0 && SHA.test(onBranch.output.trim()) ? onBranch.output.trim() : undefined;
+        const put = await call("PUT", `repos/${repo}/contents/${enc(path)}`, {
+          jq: "{commit: .commit.sha}",
+          fields: { message: words.title, content: Buffer.from(text, "utf8").toString("base64"), branch, ...(blob ? { sha: blob } : {}) },
+        });
+        commit = put.exitCode === 0 ? json<{ commit?: string }>(put.output)?.commit : undefined;
+        if (!commit) return { error: firstLine(put.output) };
+      }
+      if (!commit) return { error: "nothing to write" };
       const had = await findPr(repo, branch);
       if (had) {
         const patched = await call("PATCH", `repos/${repo}/pulls/${had}`, { fields: { title: words.title, body: words.body } });

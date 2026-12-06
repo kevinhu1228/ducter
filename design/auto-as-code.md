@@ -329,6 +329,54 @@ Ducter tracks the path it is bound to. A rename merges as a deleted file plus a 
 pauses the Auto (§6.3), and `ducter auto apply` binds the new path to the paused Auto when the file is
 the same Auto, with no further question.
 
+### 4.1 An Auto as a folder (D864, built 2026-12-06)
+
+Since D864 an Auto may be a folder, `auto/<name>/AUTO.md` with what it owns and the team's
+`binding.md` ([spec/1.md](flow-repo/neo-corp/auto/spec/1.md) §1). Ducter reads both forms side by side;
+nothing running on the old form changes.
+
+- **One Auto, two files.** Ducter reads `AUTO.md` and `binding.md` at the same commit as one Auto.
+  - `owner`, `records`, `runs-on` and `accounts` in `AUTO.md` are refused, each with its line and where
+    it goes.
+  - A folder without a `binding.md` is not installed here.
+  - An error names its file: "binding.md line 7: …".
+- **What the binding gives.**
+  - **Values:** a value for each `needs`, `people`, and `inbox-from`.
+  - **Overrides:** a replacing `policy` (a repository path or `mem:<id>@<rev>`) or `when`, and its
+    `zone`.
+  - **Limits:** `never` added to the folder's own, and `per-day` (read as `max-per-day`).
+  - **Runtime:** the `ducter:` map (`agent`, `computer`, `watches`, `runs-on`). The keeper is
+    `ducter.runs-on`, else the owner.
+  - **No `ducter:` map:** another runtime runs it, and `plan` says it isn't run by Ducter.
+- **Paths.** `AUTO.md` names the folder's own files. The binding names the repository's from its root
+  (`/people.md`), or `mem:`. Records never sit inside the folder.
+- **What a round sees.** It gets the instructions without the three fixed lines, then one block, "This
+  team's values, from binding.md:", listing the owner, records, policy, people and each
+  `{need}: value`.
+- **The version is the folder.** The sha Ducter watches covers `AUTO.md`, `binding.md`, every other
+  file in the folder, and the policy and people files the binding names. A change to any of them is a
+  new version.
+  - A change to a value in the binding shows as **binding.md** (`approver: lin → mia`).
+  - A change to another file shows as **the folder's files**, by path.
+  - Both do more, so both wait for the keeper's Go. A lower `per-day` does less and applies at once.
+  - Another Auto's folder never touches this one: the pin narrows as the gate's does.
+- **Moving from one file to a folder.** The running Auto pauses once its old file is gone. The keeper's
+  own `ducter auto apply` then binds it to the folder in the same repository: the same Auto, resumed,
+  never a second one. What the folder adds waits for the Go.
+- **A change made in Ducter** goes back into the file each field lives in, in one pull request on
+  `auto/<name>`.
+  - Into `AUTO.md`: the words (the fixed lines kept), `until`, `tells-you`, `when` and its own `never`.
+  - Into `binding.md`: `per-day`, the `ducter:` map (written out as lines) and the `never` items only
+    it had.
+  - A value from the binding is never written into `AUTO.md`.
+- **The CLI.**
+  - `ducter auto plan` lists a folder as `<name>/` and sends its binding and the folder's file ids
+    from both the working tree and the default branch.
+  - `ducter auto pull` writes both files back.
+  - `ducter auto plan mem-release`, `auto/mem-release` and `auto/mem-release/` all name the folder.
+- **`inbox-from`** feeds the channel binding (§9.0) in place of a `channels.md` row; the same channel
+  in both is one binding. Ducter reads the `slack #name (C…)` form; quote it in YAML.
+
 ## 5. Two-way change
 
 ### 5.1 One invariant
@@ -682,7 +730,8 @@ auto apply` reads both, and their Ducter's own Slack app carries the channel: a 
 is an `act` to the inbox, its replies and reactions follow-ups on the same conversation, the Auto's reply
 goes back into the thread. To an Auto this Ducter runs it is the same inbox path as Bridge mail; to one on
 another runtime it is real Bridge mail. It widens nothing: what arrives is work, bounded by the Auto's
-own file. Details: `channels.md` §18.
+own file. Details: `channels.md` §18. Since D864 a folder's `binding.md` may say the same thing
+itself, `inbox-from: "slack #claim (C0…)"`, which the keeper's apply reads as one more row (§4.1).
 
 ### 9.1 Between runtimes (described, not built)
 

@@ -113,8 +113,9 @@ export interface ChannelBindDeps {
 }
 
 export interface ChannelBind {
-  /** `ducter auto apply` read the repository: its channels.md (null: none) and auto/tables/people.md, and the Autos' titles by inbox. */
-  load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number };
+  /** `ducter auto apply` read the repository: its channels.md (null: none) and its people file, and the
+   *  Autos' titles by inbox; D864: a folder's binding names what feeds its inbox itself (`from`, its `inbox-from`). */
+  load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string; from?: string[] }[] }): { rows: number };
   /** The repository the binding came from (the 10-minute look reads it again). */
   repo(): string | undefined;
   /** A bound channel's message or reaction (true: it was the binding's). */
@@ -183,6 +184,18 @@ export function parseChannelsMd(text: string): BindRow[] {
     return out;
   }
   return [];
+}
+
+/**
+ * D864: one `inbox-from` line of a folder's binding.md, when it is a Slack channel:
+ * `slack #claim (C0123ABCD)`, `slack #claim`, or `slack C0123ABCD`. Other feeds (mail, GitHub) are
+ * not this binding's and read as nothing.
+ */
+export function parseInboxFrom(value: string, inbox: string): BindRow | undefined {
+  const m = /^slack\s+(?:#([A-Za-z0-9._-]{1,80}))?\s*(?:\(?\s*([CG][A-Z0-9]{6,})\s*\)?)?\s*$/i.exec(value.trim());
+  if (!m || (!m[1] && !m[2]) || !/^[a-z0-9-]{1,48}$/.test(inbox)) return undefined;
+  const channel = `#${m[1] ?? m[2]}`;
+  return { id: hash(`${channel}|${inbox}`).slice(0, 12), channel, ...(m[2] ? { channelId: m[2] } : {}), inbox };
 }
 
 /**
@@ -353,7 +366,11 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   const api: ChannelBind = {
     load(a) {
       const autos = new Map(a.autos.map((x) => [x.inbox, x]));
-      const rows = a.channels === null ? [] : parseChannelsMd(a.channels).map((r) => ({ ...r, ...(autos.get(r.inbox) ? { title: autos.get(r.inbox)!.title, ...(autos.get(r.inbox)!.owner ? { owner: autos.get(r.inbox)!.owner } : {}) } : {}) }));
+      const fed = a.autos.flatMap((x) => (x.from ?? []).map((v) => parseInboxFrom(v, x.inbox)).filter((r): r is BindRow => !!r));
+      const listed = a.channels === null ? [] : parseChannelsMd(a.channels);
+      // A channel said in both places is one binding (the same channel and inbox, the same id).
+      const all = [...listed, ...fed.filter((r) => !listed.some((l) => l.id === r.id))];
+      const rows = all.map((r) => ({ ...r, ...(autos.get(r.inbox) ? { title: autos.get(r.inbox)!.title, ...(autos.get(r.inbox)!.owner ? { owner: autos.get(r.inbox)!.owner } : {}) } : {}) }));
       for (const r of rows) if (r.channelId) st.last[r.channelId] ??= nowTs();
       st = { ...st, repo: a.repo, commit: a.commit, at: iso(), rows, people: a.people === null ? [] : parsePeopleMd(a.people), off: st.off.filter((id) => rows.some((r) => r.id === id)) };
       names.clear();

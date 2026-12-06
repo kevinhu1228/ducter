@@ -1,6 +1,8 @@
 # Migrating nowledge-co/flow to one folder per Auto
 
-> **Plan, not done (D864, 2026-12-06).** Nothing here has been pushed to `nowledge-co/flow`. Read
+> **Plan, not done (D864, 2026-12-06).** Step 2 of §4, Ducter's reader, is built (2026-12-06; see
+> [`auto-as-code.md`](auto-as-code.md) §4.1); the re-lay itself is prepared as a branch, not pushed.
+> Nothing here has been pushed to `nowledge-co/flow`. Read
 > against a fresh clone at `f3ea360`. The shape is [`spec/1.md`](flow-repo/neo-corp/auto/spec/1.md) §1;
 > why, and what the cold readers found in a trial re-lay, is [research 289](../research/289-auto-coverage.md).
 
@@ -54,7 +56,7 @@ tools/ledger/README.md                  tools/ledger/ stays as the upstream copy
   command lines move to `records.md` (how to append, transition, sweep).
 - **binding.md** (ours): `owner: wey-gu`, `records: mem:<the 报销 folder id>`, `people: /people.md`,
   `expense-owner: [wey-gu]`, `expense-finance: []` (still unnamed, as today), `claimants: users.md in
-  the records folder`, `bank: Mercury`, `inbox-from: slack #claim (<channel id>)`, `ducter: {computer:
+  the records folder`, `bank: Mercury`, `inbox-from: "slack #claim (<channel id>)"` (quoted: ` #` starts a YAML comment), `ducter: {computer:
   hel}`.
 - **The policy** in the package is the starter with every `{____}` kept; it names no channel and no bank
   (`#claim` and Mercury move to the binding). Our filled version, when wey-gu fills it, lives in Mem and
@@ -80,7 +82,7 @@ tools/ledger/README.md                  tools/ledger/ stays as the upstream copy
   (who drafts notes, read-only). The publish and GA steps become the per-step yes of spec/1.md §5: the
   plan's ok and the publish's ok each come from a `release-approver`, on that exact message.
 - **binding.md**: `owner: wey-gu`, `records`, `people: /people.md`, `release-approver:` the three release approvers
-  by login, `repo: nowledge-co/mem`, `inbox-from: slack #release (<its channel id>)`, `per-day: 5`,
+  by login, `repo: nowledge-co/mem`, `inbox-from: "slack #release (<its channel id>)"`, `per-day: 5`,
   `ducter: {agent: codex}`.
 - **Hand-off** to the PR babysitter stays mail to its inbox; no path between folders.
 
@@ -90,8 +92,8 @@ tools/ledger/README.md                  tools/ledger/ stays as the upstream copy
   binding, so nothing internal travels with the folder. The package's `policy.md` is a starter with the
   same shape and no names. Granting is a production change: each plan's run is a per-step yes from an
   `access-approver`, never the grantee.
-- **binding.md**: `policy: /rules/access.md`, `access-approver:` the two access approvers by login, `inbox-from: slack
-  #infra (<its channel id>)`, `per-day: 20`, `ducter: {agent: codex}`.
+- **binding.md**: `policy: /rules/access.md`, `access-approver:` the two access approvers by login, `inbox-from: "slack
+  #infra (<its channel id>)"`, `per-day: 20`, `ducter: {agent: codex}`.
 
 ### 2.4 PR babysitter
 
@@ -119,8 +121,11 @@ tools/ledger/README.md                  tools/ledger/ stays as the upstream copy
 
 1. **The gate** reads packages (this branch, `gate/test.sh` 135/135). Install it on hel from the new
    commit by wey-gu's own hand.
-2. **Ducter's reader** (`ducter auto plan | apply | pull | export`, `auto-as-code.md`) reads
-   `auto/<name>/AUTO.md` and its binding, and keeps reading `auto/<name>.md`. Owed (`todo.md`).
+2. **Ducter's reader** (`ducter auto plan | apply | pull | export`, `auto-as-code.md` §4.1) reads
+   `auto/<name>/AUTO.md` and its binding, and keeps reading `auto/<name>.md`. **Built 2026-12-06.** The
+   PR babysitter moves by itself: once its old file is gone, the keeper's own `ducter auto apply` binds
+   the running Auto to its folder (no new Auto, no `keep adopt`), and what the folder adds waits for
+   the keeper's Go.
 3. **One pull request to `nowledge-co/flow`** with the four folders, `people.md`, the slimmer
    `channels.md` and README; the old files removed in the same change. CODEOWNERS asks wey-gu.
 4. **After the merge,** wey-gu re-pins each gated Auto (`neo-corp-gate print auto/<name> >>

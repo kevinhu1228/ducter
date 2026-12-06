@@ -583,7 +583,7 @@ export function autoPackageWords(said: string): string {
 }
 
 /** The binding's values as one comparable list (`records: x`, `{approver}: lin`, `inbox-from: …`). */
-function bindingItems(s: KeepSpec): string[] {
+export function autoBindingItems(s: KeepSpec): string[] {
   const p = s.package;
   if (!p) return [];
   return [
@@ -595,7 +595,7 @@ function bindingItems(s: KeepSpec): string[] {
 }
 
 /** The folder's files that differ between two reads of it (both read with their files). */
-function filesChanged(a: KeepSpec, b: KeepSpec): string[] {
+export function autoFilesChanged(a: KeepSpec, b: KeepSpec): string[] {
   const fa = a.package?.files ?? {};
   const fb = b.package?.files;
   if (!fb) return [];
@@ -1305,6 +1305,8 @@ function oldFieldLines(s: KeepSpec, k: KeepSpecField): string[] {
     case "owner": // D846's fields exist only in the open format
     case "policy":
     case "check":
+    case "binding": // D864: a folder's, never a line of one file
+    case "files":
       return [];
   }
 }
@@ -1493,6 +1495,9 @@ function newFieldLines(s: KeepSpec, f: KeepSpecField): string[] {
       return s.owner ? [`owner: ${show(s.owner)}`] : [];
     case "policy":
       return s.policy?.length ? [`policy: [${s.policy.map(show).join(", ")}]`] : [];
+    case "binding":
+    case "files":
+      return [];
   }
 }
 
@@ -1625,6 +1630,85 @@ function patchDucter(lines: string[], want: KeepSpec, f: KeepSpecField, closeOf:
   if (!blockLines.length) lines.splice(block.start, block.end - block.start);
   else lines.splice(block.start + 1, block.end - block.start - 1, ...blockLines);
   return lines;
+}
+
+/**
+ * D864: a change made in Ducter written back into a folder: each field into the file it lives in.
+ * AUTO.md takes the words (its fixed lines kept, the binding's values never copied in), title,
+ * until, tells-you, its own `never` items and its `when` (unless the binding has its own); the
+ * binding takes `per-day`, Ducter's map, the `never` items it added and a `when` of its own.
+ * Nothing team-specific is ever written into AUTO.md.
+ */
+export function patchAutoPackage(path: string, autoText: string, bindingText: string, want: KeepSpec, fields: KeepSpecField[]): { auto: string; binding: string } {
+  const dir = autoPackageDir(path);
+  const bLines0 = bindingText.split("\n");
+  const bClose0 = bLines0.findIndex((l, i) => i > 0 && l.trim() === "---");
+  const bindingFront = bClose0 > 0 ? bLines0.slice(1, bClose0) : [];
+  const bindingHas = (k: string) => !!fieldAt(bindingFront, k);
+  // The binding's own never items: what AUTO.md doesn't have.
+  let bindingNever: string[] = [];
+  try {
+    const bn = readParts(bindingText, { flowMaps: true }).f.get("never");
+    bindingNever = bn ? (bn.list ?? (bn.scalar ? [bn.scalar] : [])).map((x) => x.s.trim()) : [];
+  } catch {
+    bindingNever = [];
+  }
+  const wantNever = neverItems(want.limits);
+  const relCheck = want.check ? { ...want.check, path: want.check.path.startsWith(`${dir}/`) ? want.check.path.slice(dir.length + 1) : want.check.path } : undefined;
+  const whenInBinding = bindingHas("when");
+  const isWhen = (f: KeepSpecField) => f === "every" || f === "at" || f === "check";
+
+  // AUTO.md: its fixed lines stay above the words.
+  const autoFields = fields.filter((f) => ["title", "said", "until", "speaks", "limits", "address"].includes(f) || (isWhen(f) && !whenInBinding));
+  const aLines = autoText.split("\n");
+  const aClose = aLines.findIndex((l, i) => i > 0 && l.trim() === "---");
+  const body = aLines.slice(aClose + 1);
+  const fixed: string[] = [];
+  for (const l of body) {
+    if (!l.trim() && !fixed.length) continue;
+    if (FIXED_LINE.test(l.trim())) fixed.push(l);
+    else break;
+  }
+  const wantAuto: KeepSpec = { ...want, said: [...(fixed.length ? [fixed.join("\n"), ""] : []), autoPackageWords(want.said)].join("\n"), ...(relCheck ? { check: relCheck } : {}) };
+  // The binding's zone stays the binding's: AUTO.md's `when` is written without it.
+  const zoneLine = /^zone:\s*(\S+)/m.exec(bindingFront.join("\n"));
+  if (wantAuto.at && zoneLine && wantAuto.at.zone === "world" && wantAuto.at.tz === zoneLine[1]) {
+    const at = { ...wantAuto.at, zone: "personal" as const };
+    delete at.tz;
+    delete at.zoneGiven;
+    wantAuto.at = at;
+  }
+  const autoOwnNever = wantNever.filter((x) => !bindingNever.includes(x));
+  if (autoOwnNever.length) wantAuto.limits = autoOwnNever.join("\n");
+  else delete wantAuto.limits;
+  const auto = autoFields.length ? patchSpecText(autoText, wantAuto, autoFields) : autoText;
+
+  // binding.md: per-day, Ducter's map, its never items, its own when.
+  let lines = bindingText.split("\n");
+  const closeOf = () => lines.findIndex((l, i) => i > 0 && l.trim() === "---");
+  if (closeOf() < 0) return { auto, binding: bindingText };
+  const set = (key: string, wantLines: string[]) => {
+    const at = fieldAt(lines.slice(0, closeOf()), key);
+    if (at) lines.splice(at.start, at.end - at.start, ...(wantLines.length ? rekeyed(wantLines, lines[at.start]!) : []));
+    else if (wantLines.length) lines.splice(closeOf(), 0, ...wantLines);
+  };
+  for (const f of fields) {
+    if (f === "a-day") set("per-day", want.aDay !== undefined ? [`per-day: ${want.aDay}`] : []);
+    else if (f === "agent" || f === "where" || f === "watches") {
+      // A map written on one line is opened into lines first, so one option can change.
+      const at = fieldAt(lines.slice(0, closeOf()), "ducter");
+      const flowM = at ? /^ducter:\s+\{(.*)\}\s*$/.exec(lines[at.start]!.trim()) : null;
+      if (at && flowM) {
+        const parts = flowM[1]!.split(",").map((x) => x.trim()).filter(Boolean).map((x) => `  ${x}`);
+        lines.splice(at.start, 1, "ducter:", ...parts);
+      }
+      lines = patchDucter(lines, want, f, closeOf);
+    } else if (f === "limits") {
+      const keep = bindingNever.filter((x) => wantNever.includes(x));
+      if (keep.join("\n") !== bindingNever.join("\n")) set("never", neverLines({ ...want, limits: keep.join("\n") }));
+    } else if (isWhen(f) && whenInBinding) set("when", whenLines({ ...want, ...(relCheck ? { check: relCheck } : {}) }));
+  }
+  return { auto, binding: lines.join("\n") };
 }
 
 /** D831: who a file runs on: a runtime, and for Ducter a login and (for a second Ducter) its name. */
@@ -1807,7 +1891,13 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
     else if ((now.watches ?? "") !== want.watches) mark("watches", "widens");
   }
   if (now.title !== want.title) mark("title", "narrows"), (change.title = want.title);
-  if (now.said.trim() !== want.said.trim()) mark("said", "widens"), (change.said = want.said.trim());
+  // D864: a folder's words and its binding's values are named apart; either one changes what a round reads.
+  if (now.package || want.package) {
+    if (autoPackageWords(now.said) !== autoPackageWords(want.said)) mark("said", "widens");
+    if (autoBindingItems(now).join("\n") !== autoBindingItems(want).join("\n")) mark("binding", "widens");
+    if (autoFilesChanged(now, want).length) mark("files", "widens");
+    if (now.said.trim() !== want.said.trim()) change.said = want.said.trim();
+  } else if (now.said.trim() !== want.said.trim()) mark("said", "widens"), (change.said = want.said.trim());
   // D854: a check is code the keeper's home runs, so a new one, another path or a
   // longer timeout waits for the keeper's Go; dropping one wakes more. Either way the person decides.
   if (JSON.stringify(now.check ?? null) !== JSON.stringify(want.check ?? null)) mark("check", "widens");
@@ -1853,8 +1943,8 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
 
 /** Each field of a file as a person says it, where a change to it is named (an ask, the CLI's plan). */
 export const KEEP_SPEC_FIELD_WORDS: { zh: Record<KeepSpecField, string>; en: Record<KeepSpecField, string> } = {
-  zh: { said: "要做的事", until: "until（做到什么时候）", speaks: "tells-you（什么时候告诉你）", limits: "never（绝不做）", "a-day": "max-per-day（每天最多）", every: "when（什么时候醒）", check: "when: check（先查什么）", address: "inbox（收件名）", agent: "ducter: agent（谁来做）", where: "ducter: computer（哪台电脑）", needs: "accounts（用到的账号）", title: "title（名字）", at: "when（什么时候醒）", keeper: "runs-on（在谁那儿跑）", watches: "ducter: watches（看什么）", run: "task（怎么开任务）", ducter: "auto（格式）", owner: "owner（归谁）", policy: "policy（依据）" },
-  en: { said: "instructions", until: "until", speaks: "tells-you", limits: "never", "a-day": "max-per-day", every: "when", check: "when: check", address: "inbox", agent: "ducter: agent", where: "ducter: computer", needs: "accounts", title: "title", at: "when", keeper: "runs-on", watches: "ducter: watches", run: "task", ducter: "auto", owner: "owner", policy: "policy" },
+  zh: { binding: "binding.md（团队填的值）", files: "文件夹里的文件", said: "要做的事", until: "until（做到什么时候）", speaks: "tells-you（什么时候告诉你）", limits: "never（绝不做）", "a-day": "max-per-day（每天最多）", every: "when（什么时候醒）", check: "when: check（先查什么）", address: "inbox（收件名）", agent: "ducter: agent（谁来做）", where: "ducter: computer（哪台电脑）", needs: "accounts（用到的账号）", title: "title（名字）", at: "when（什么时候醒）", keeper: "runs-on（在谁那儿跑）", watches: "ducter: watches（看什么）", run: "task（怎么开任务）", ducter: "auto（格式）", owner: "owner（归谁）", policy: "policy（依据）" },
+  en: { binding: "binding.md", files: "the folder's files", said: "instructions", until: "until", speaks: "tells-you", limits: "never", "a-day": "max-per-day", every: "when", check: "when: check", address: "inbox", agent: "ducter: agent", where: "ducter: computer", needs: "accounts", title: "title", at: "when", keeper: "runs-on", watches: "ducter: watches", run: "task", ducter: "auto", owner: "owner", policy: "policy" },
 };
 
 /** A repository as `owner/repo` (or its GitHub URL), or undefined. */
@@ -1865,7 +1955,9 @@ export function specRepo(raw: string): string | undefined {
 
 /** A path in a repository: relative, no `..`, a Markdown file. */
 export function specPath(raw: string): string | undefined {
-  const s = raw.trim().replace(/^\.\/+/, "");
+  let s = raw.trim().replace(/^\.\/+/, "");
+  // D864: a folder names its AUTO.md (`auto/pr-babysitter`, `auto/pr-babysitter/`).
+  if (/(^|\/)auto\/[A-Za-z0-9_-]+\/?$/.test(s)) s = `${s.replace(/\/+$/, "")}/AUTO.md`;
   if (!s || s.startsWith("/") || s.split("/").some((x) => x === ".." || x === "") || !/\.md$/i.test(s) || /[\s\p{Cc}]/u.test(s)) return undefined;
   return s;
 }

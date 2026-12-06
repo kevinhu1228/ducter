@@ -12,7 +12,12 @@ export const autoBranch = (stem: string) => `auto/${stem}`;
 /** The commit status context for one Auto's file. */
 export const autoContext = (stem: string) => `auto/${stem}`;
 /** A file's stem: its name without the folder and `.md`. */
-export const autoStem = (path: string) => (path.split("/").pop() ?? path).replace(/\.md$/i, "");
+export const autoStem = (path: string) => {
+  const parts = path.split("/");
+  // D864: a folder's AUTO.md is named by its folder (auto/expense-check/AUTO.md → expense-check).
+  if (parts.length > 1 && parts.at(-1) === "AUTO.md") return parts.at(-2)!;
+  return (parts.pop() ?? path).replace(/\.md$/i, "");
+};
 /** Exit codes of every `ducter auto` verb. */
 export const AUTO_EXIT = { done: 0, couldNot: 1, usage: 2, waits: 3, unreadable: 4 } as const;
 
@@ -91,21 +96,35 @@ export interface AutoPullFile {
   /** same: nothing to bring; brought: `text` holds the file with the pending change; unreadable. */
   state: "same" | "brought" | "unreadable";
   text?: string;
+  /** D864: a folder's binding.md with the change brought in, when it changed too. */
+  binding?: string;
   brought?: AutoFieldChange[];
   pr?: number;
   error?: { line?: number; message: string };
 }
 
+/** One Auto as the CLI read it, working tree and default branch (null: absent). D864: a folder's
+ *  AUTO.md comes with its binding.md and its surface's other files (path → blob) on both sides. */
+export interface AutoPlanFile {
+  path: string;
+  text: string | null;
+  base: string | null;
+  binding?: string | null;
+  bindingBase?: string | null;
+  files?: Record<string, string>;
+  filesBase?: Record<string, string>;
+}
+
 /** Client → home. Each is answered by its `_result`. */
 export type AutoClientFrame =
   /** The working tree's files and the default branch's, as the CLI read them (null: absent). */
-  | { t: "auto_plan"; repo: string; head: string; files: { path: string; text: string | null; base: string | null }[] }
+  | { t: "auto_plan"; repo: string; head: string; files: AutoPlanFile[] }
   /** Without go: the plan (reads the default branch through the home's gh; changes nothing).
    *  With go and the head the plan showed: terminal true binds, applies what narrows, prunes and files
    *  the asks; terminal false only looks now and files the asks. No frame ever applies a widening. */
   | { t: "auto_apply"; repo: string; paths?: string[]; go?: boolean; head?: string; prune?: boolean; terminal?: boolean }
   /** The working tree's clean files; the home answers each with the keeper's pending change brought in. */
-  | { t: "auto_pull"; repo: string; files: { path: string; text: string }[] }
+  | { t: "auto_pull"; repo: string; files: { path: string; text: string; binding?: string | null }[] }
   /** Every Auto on this home that isn't bound, as its file with `runs-on` filled. */
   | { t: "auto_export_all" }
   /** The exact `runs-on` value this home writes in a file (a bare login, or login/name for a second Ducter). */
