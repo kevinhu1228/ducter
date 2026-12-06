@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/client"
+	"github.com/wey-gu/ducter/apps/desktop/internal/hints"
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
@@ -25,6 +26,7 @@ import (
 func setSaidConversation(t *testing.T, lang i18n.Lang) (*App, *[]any) {
 	t.Helper()
 	app, sent := iaApp(t, lang)
+	app.Local = hints.Open(t.TempDir())
 	app.Status = client.Connected
 	pick := func(z, e string) string {
 		if lang == i18n.ZH {
@@ -81,7 +83,7 @@ func setSaidShot(t *testing.T, tt *ui.Tester, name string, dark bool, lang i18n.
 	}
 	b := img.Bounds()
 	x0, x1 := max(0, int((r.X-24)*2)), min(b.Max.X, int((r.X+640)*2))
-	y0, y1 := max(0, int((r.Y-24)*2)), min(b.Max.Y, int((r.Y+r.H+56)*2))
+	y0, y1 := max(0, int((r.Y-24)*2)), min(b.Max.Y, int((r.Y+r.H+168)*2))
 	write(fmt.Sprintf("mac-%s-%s-%s-lines-2x.png", name, theme, lang), img.SubImage(image.Rect(x0, y0, x1, y1)))
 }
 
@@ -96,7 +98,7 @@ func TestSetSaidLines(t *testing.T) {
 			if hasText(tt, L.T("setsaid.set", title)) {
 				t.Fatalf("%s: a line after the person spoke: %q", lang, tt.Texts())
 			}
-			for _, w := range []string{L.T("setsaid.device", L.T("settings.look.mode")), L.T("setsaid.device.go.dark"), L.T("setsaid.where", "Telegram"), L.T("setsaid.where.go")} {
+			for _, w := range []string{L.T("setsaid.device", L.T("settings.look.mode")), L.T("setsaid.device.go.theme.dark"), L.T("setsaid.where", "Telegram"), L.T("setsaid.where.go")} {
 				if !hasText(tt, w) {
 					t.Fatalf("%s: no %q in %q", lang, w, tt.Texts())
 				}
@@ -126,6 +128,91 @@ func TestSetSaidLines(t *testing.T) {
 				t.Fatalf("%s: undone: %q", lang, tt.Texts())
 			}
 			setSaidShot(t, tt, "undone", dark, lang, L.T("setsaid.undone", title))
+		}
+	}
+}
+
+// D866: the interface language, an opened task's density and reading aloud, said
+// from this Mac, change it as the lines arrive, once, each with Undo back to what this Mac had;
+// said from another device, each line offers it on the tap. The web's twin is set-said.test.tsx.
+func TestSetSaidOwnDevice(t *testing.T) {
+	for _, start := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		for _, dark := range []bool{false, true} {
+			other := map[i18n.Lang]string{i18n.ZH: "en", i18n.EN: "zh"}[start]
+			app, sent := iaApp(t, start)
+			app.Local = hints.Open(t.TempDir())
+			app.SetInterfaceLanguage(string(start))
+			app.Status = client.Connected
+			words := map[i18n.Lang]string{i18n.ZH: "界面换成英文，紧凑一点，回答读给我听", i18n.EN: "Switch the app to Chinese, make it compact, and read your replies aloud"}[start]
+			app.sendMessage(words)
+			s, ok := lastSent[protocol.Send](*sent)
+			if !ok || s.ClientID == "" {
+				t.Fatalf("no send: %#v", *sent)
+			}
+			reply := map[i18n.Lang]string{i18n.ZH: "好，这台改成英文、紧凑，你用语音说的时候我念给你听。", i18n.EN: "Done: this Mac is in Chinese and compact now, and I'll read replies aloud when you talk."}[start]
+			evs := []protocol.LogEvent{
+				d329Ev(1, "user", protocol.KindUserMsg, protocol.UserMsg{Text: words, ClientID: s.ClientID}),
+				d329Ev(2, "partner", protocol.KindSettingSaid, protocol.SettingSaid{ID: "uilang", Did: "device", To: other, ReplyTo: 1}),
+				d329Ev(3, "partner", protocol.KindSettingSaid, protocol.SettingSaid{ID: "density", Did: "device", To: "compact", ReplyTo: 1}),
+				d329Ev(4, "partner", protocol.KindSettingSaid, protocol.SettingSaid{ID: "readback", Did: "device", To: "on", ReplyTo: 1}),
+				d329Ev(5, "partner", protocol.KindAIMsg, protocol.AIMsg{Text: reply, ReplyTo: 1}),
+			}
+			app.Receive(protocol.ServerFrame{T: "events", Events: evs})
+			if app.Local.Lang() != other || string(app.L.Lang) != other || app.Local.Density() != "compact" || !app.Local.ReadBack() {
+				t.Fatalf("%s: not changed here: lang %s/%s density %s readback %v", start, app.Local.Lang(), app.L.Lang, app.Local.Density(), app.Local.ReadBack())
+			}
+			L := app.L
+			tt := d329Tester(app, 1150, 760, dark)
+			for _, w := range []string{L.T("setsaid.device.here", L.T("settings.lang.title")), L.T("settings.lang." + other), L.T("setsaid.device.here", L.T("density.title")), L.T("density.compact"), L.T("setsaid.undo")} {
+				if !hasText(tt, w) {
+					t.Fatalf("%s: no %q in %q", start, w, tt.Texts())
+				}
+			}
+			setSaidShot(t, tt, "own", dark, start, L.T("setsaid.device.here", L.T("settings.lang.title")))
+			// Arriving again (a reconnect's replay) changes nothing twice.
+			app.Local.SetDensity("comfortable")
+			app.Receive(protocol.ServerFrame{T: "events", Events: evs})
+			if app.Local.Density() != "comfortable" {
+				t.Fatalf("%s: changed twice", start)
+			}
+			app.Local.SetDensity("compact")
+			// Undo on the language line: this Mac's own language back.
+			if err := tt.Click(L.T("setsaid.undo")); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if app.Local.Lang() != string(start) {
+				t.Fatalf("%s: undo left %s", start, app.Local.Lang())
+			}
+			tt.Frame()
+			if !hasText(tt, app.L.T("setsaid.device.back", app.L.T("settings.lang.title"))) {
+				t.Fatalf("%s: no back line in %q", start, tt.Texts())
+			}
+			setSaidShot(t, tt, "own-back", dark, start, app.L.T("setsaid.device.back", app.L.T("settings.lang.title")))
+
+			// Said from another device: this Mac only offers it.
+			app2, _ := iaApp(t, start)
+			app2.Local = hints.Open(t.TempDir())
+			app2.Status = client.Connected
+			evs[0] = d329Ev(1, "user", protocol.KindUserMsg, protocol.UserMsg{Text: words, ClientID: "p1-otherpage-1"})
+			app2.Receive(protocol.ServerFrame{T: "events", Events: evs})
+			if app2.Local.Density() != "comfortable" || app2.Local.ReadBack() || app2.Local.Lang() != "auto" {
+				t.Fatalf("%s: changed from another device's words", start)
+			}
+			L2 := app2.L
+			tt2 := d329Tester(app2, 1150, 760, dark)
+			for _, w := range []string{L2.T("setsaid.device", L2.T("density.title")), L2.T("setsaid.device.go.density.compact"), L2.T("setsaid.device.go.readback.on"), L2.T("setsaid.device.go.uilang." + other)} {
+				if !hasText(tt2, w) {
+					t.Fatalf("%s: no %q in %q", start, w, tt2.Texts())
+				}
+			}
+			setSaidShot(t, tt2, "elsewhere", dark, start, L2.T("setsaid.device", L2.T("settings.lang.title")))
+			if err := tt2.Click(L2.T("setsaid.device.go.density.compact")); err != nil {
+				t.Fatal(err)
+			}
+			if app2.Local.Density() != "compact" {
+				t.Fatalf("%s: the tap changed nothing", start)
+			}
 		}
 	}
 }

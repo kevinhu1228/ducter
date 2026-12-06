@@ -69,8 +69,10 @@ something next.
 
 A few things work differently:
 
-- **Light and dark** belong to each device, so the line under the reply offers **Make this one
-  dark** on whichever screen you tap it.
+- **Light and dark, the language, how compact an opened task is, and reading replies aloud** belong
+  to each device. Say "switch the app to English" and the screen you said it on changes, with
+  **Undo** under the reply; on your other devices the same line offers it, like **Use English on this
+  one**, for a tap.
 - **Turning Agent messaging on** lets your other agents reach your partner, so it is never changed
   from words alone: a card asks, and only your tap turns it on.
 - **Sign-ins, keys, cards, chat apps and plugins** are yours to set up. Your partner says so, and
