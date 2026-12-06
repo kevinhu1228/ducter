@@ -380,6 +380,7 @@ const W = {
     aboutYou: "About you",
     howToRespond: "How to answer",
     colon: ": ",
+    month: (y: number, m: number) => `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]} ${y}`,
     tasks: (n: number, k: number) => `${n === 1 ? "1 scheduled task" : `${n} scheduled tasks`}: each comes in as a draft and starts only after its own Go${k ? `; ${k === 1 ? "1 needs" : `${k} need`} its time said again` : ""}.`,
     conversations: (n: number, a?: string, b?: string) => `${n === 1 ? "1 conversation" : `${n} conversations`}${a && b ? `, ${a} to ${b}` : ""}: they stay on this computer for now.`,
     note: "It goes only to your own memory. Nothing is sent to anyone, and nothing runs until you say Go.",
@@ -394,6 +395,7 @@ const W = {
     aboutYou: "关于你",
     howToRespond: "怎么回答",
     colon: "：",
+    month: (y: number, m: number) => `${y} 年 ${m} 月`,
     tasks: (n: number, k: number) => `${n} 个定时任务：带进来是草稿，每个都等你点「好」才开始${k ? `；其中 ${k} 个的时间要你再说一次` : ""}。`,
     conversations: (n: number, a?: string, b?: string) => `${n} 段对话${a && b ? `（${a}到${b}）` : ""}：先留在这台电脑上。`,
     note: "只放进你自己的记忆，不发给任何人；你点「好」之前什么都不会跑。",
@@ -406,7 +408,7 @@ const W = {
 const day = (s: string | undefined, lang: "zh" | "en") => {
   if (!s) return undefined;
   const d = new Date(s);
-  return lang === "zh" ? `${d.getUTCFullYear()} 年 ${d.getUTCMonth() + 1} 月` : d.toLocaleDateString("en-US", { year: "numeric", month: "short", timeZone: "UTC" });
+  return W[lang].month(d.getUTCFullYear(), d.getUTCMonth() + 1);
 };
 const short = (s: string, n = 90) => {
   const one = s.replace(/\s+/g, " ").trim();
