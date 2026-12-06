@@ -160,12 +160,13 @@ of the radius scale), tiles `--pic-gap` (2) apart, laid out by `gridLayout` (one
 partner's. A file is a white card on the clay base, one line. The upload ring is white on
 `--ring-back`. The viewer lies on the theme's paper (`--viewer-scrim`: Pebble's paper at 97%, the
 dark ground at 96%), its controls text buttons in ink; it grows out of the tile and shrinks back,
-and only fades under reduced motion. Mac: `Lightbox`, `LightboxInk`, `MediaGap`. A figure card's
+and only fades under reduced motion. Mac: `ViewerScrim`, `Lightbox` and `LightboxInk` (a tile's veils), `MediaGap`. A figure card's
 pose opens in the same viewer on two grounds (D867): `--pose-light` (#fff6ea) and
 `--pose-dark` (#17120e), the same in both themes so a cutout is checked against both whatever
 the app's theme; each ground has the `--line` hairline and the base drop. Mac: `PoseLight`,
 `PoseDark`, on `ViewerScrim` (the web's `--viewer-scrim`) with the theme's ink (D870); the
-Mac's picture viewer still lies on the dark `Lightbox` (`todo.md` "Settings pass 1207 leftovers").
+Mac's picture viewer lies on the same `ViewerScrim` with the same ink (D-PENDING-SET9), and `Lightbox`
+is only a tile's own veil (the "+n", the upload ring's back).
 D286: five to nine in rows (2+3, 3+3, a 2:1 banner over 3+3, 2+3+3, 3×3), inner corners
 `--r-tile` (4); a picture clears out of its blurred preview (blur, scale 1.04, opacity over
 `t-med`); a pressed tile sinks to .965 over `t-press`; a landed picture's ring closes, ticks and

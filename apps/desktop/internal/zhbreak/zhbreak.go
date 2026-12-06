@@ -111,6 +111,26 @@ const LeansBack = "的地得了着过吗呢吧啊呀么们里上下性者化度�
 // NeverStarts is a suffix no word starts with, where both models still split (文件/夹, 浏览/器).
 const NeverStarts = "夹器员们性者化率钟"
 
+// KeepWhole is a name the glossary gives as one word, which both models read as two (聊天/软件):
+// never a break inside it (D-PENDING-SET9). The web's KEEP_WHOLE (phrases.ts) is the same list.
+var KeepWhole = []string{"聊天软件"}
+
+// insideWhole is the rune indexes strictly inside each KeepWhole name in rs.
+func insideWhole(rs []rune) map[int]bool {
+	out := map[int]bool{}
+	for _, w := range KeepWhole {
+		ws := []rune(w)
+		for i := 0; i+len(ws) <= len(rs); i++ {
+			if string(rs[i:i+len(ws)]) == w {
+				for k := i + 1; k < i+len(ws); k++ {
+					out[k] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
 var (
 	cacheMu sync.Mutex
 	cache   = map[string]map[int]bool{}
@@ -151,8 +171,9 @@ func Breaks(rs []rune) map[int]bool {
 			}
 		}
 		starts := map[int]bool{}
+		inside := insideWhole(rs)
 		for _, k := range bx {
-			if (both == nil || both[k]) && !strings.ContainsRune(NeverStarts, rs[k]) {
+			if (both == nil || both[k]) && !strings.ContainsRune(NeverStarts, rs[k]) && !inside[k] {
 				starts[k] = true
 			}
 		}

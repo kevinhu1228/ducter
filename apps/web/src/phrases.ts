@@ -87,6 +87,9 @@ export const TAIL = 4;
 export const LEANS_BACK = "的地得了着过吗呢吧啊呀么们里上下性者化度时前后";
 /** A suffix no word starts with, where both models still split (文件/夹, 浏览/器): never a break before it. */
 export const NEVER_STARTS = "夹器员们性者化率钟";
+/** A name the glossary gives as one word, which both models read as two (聊天/软件): never a break
+ *  inside it (D-PENDING-SET9). The Mac's zhbreak.KeepWhole is the same list. */
+export const KEEP_WHOLE = ["聊天软件"];
 
 const cache = new Map<string, Set<number>>();
 
@@ -107,6 +110,7 @@ export function runBreaks(s: string): Set<number> {
     const words = wordStarts(s);
     const both = words ? new Set(words) : undefined;
     const starts = new Set((both ? bx.filter((k) => both.has(k)) : bx).filter((k) => !NEVER_STARTS.includes(cps[k]!)));
+    for (const k of insideWhole(cps)) starts.delete(k);
     for (let i = 0; i < cps.length; ) {
       if (!han(cps[i])) {
         i++;
@@ -120,6 +124,20 @@ export function runBreaks(s: string): Set<number> {
   }
   if (cache.size > 4000) cache.clear();
   cache.set(s, out);
+  return out;
+}
+
+/** The indexes strictly inside each KEEP_WHOLE name in cps. */
+function insideWhole(cps: string[]): number[] {
+  const out: number[] = [];
+  const text = cps.join("");
+  for (const w of KEEP_WHOLE) {
+    const n = [...w].length;
+    for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) {
+      const at = [...text.slice(0, i)].length;
+      for (let k = at + 1; k < at + n; k++) out.push(k);
+    }
+  }
   return out;
 }
 

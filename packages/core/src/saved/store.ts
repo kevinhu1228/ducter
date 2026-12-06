@@ -123,6 +123,11 @@ export function keyHint(value: string): string | undefined {
   return head ? `${head}${HIDDEN}` : undefined;
 }
 
+/** The longest name a sign-in or a card goes by (D-PENDING-SET9): the form stops there, and a row
+ *  shows it on one line, cut with an ellipsis, the whole name in its tooltip and the form. */
+export const LABEL_MAX = 40;
+const labelOf = (l: string) => [...l.trim()].slice(0, LABEL_MAX).join("").trim();
+
 /** D233: a key's variable name, checked. */
 export function checkEnv(raw: unknown): string {
   const env = String(raw ?? "").trim();
@@ -383,8 +388,8 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         if (input.id && !was) throw new SavedError("not_found", "that sign-in is gone");
         if (!was && !password) throw new SavedError("invalid", "a sign-in needs its password", "password_missing");
         const s: SignIn = was
-          ? { ...was, site, username, ...(password ? { password } : {}), ...(input.label === undefined ? {} : input.label.trim() ? { label: input.label.trim() } : { label: undefined }) }
-          : { id: newId(), handle: unique(v, `signin:${site}`), site, username, password, ...(input.label?.trim() ? { label: input.label.trim() } : {}), addedAt: at, okSites: [] };
+          ? { ...was, site, username, ...(password ? { password } : {}), ...(input.label === undefined ? {} : labelOf(input.label) ? { label: labelOf(input.label) } : { label: undefined }) }
+          : { id: newId(), handle: unique(v, `signin:${site}`), site, username, password, ...(input.label && labelOf(input.label) ? { label: labelOf(input.label) } : {}), addedAt: at, okSites: [] };
         // A sign-in moved to another site keeps no OK from the old one.
         if (was && was.site !== site) (s.okSites = []), (s.handle = unique({ ...v, signins: v.signins.filter((x) => x.id !== was.id) }, `signin:${site}`));
         v.signins = was ? v.signins.map((x) => (x.id === was.id ? s : x)) : [...v.signins, s];
@@ -413,7 +418,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         // name a card or sign-in goes by, and saving a new expiry wiped 招商银行信用卡); "" clears it.
         if (input.postcode?.trim()) c.postcode = input.postcode.trim();
         else if (input.postcode !== undefined) delete c.postcode;
-        if (input.label?.trim()) c.label = input.label.trim();
+        if (input.label && labelOf(input.label)) c.label = labelOf(input.label);
         else if (input.label !== undefined) delete c.label;
         if (was && was.number !== number) (c.paidSites = []), (c.handle = unique({ ...v, cards: v.cards.filter((x) => x.id !== was.id) }, `card:${brand}-${number.slice(-4)}`));
         v.cards = was ? v.cards.map((x) => (x.id === was.id ? c : x)) : [...v.cards, c];

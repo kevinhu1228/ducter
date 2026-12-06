@@ -5,7 +5,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { cardBrand, luhn, onSite, siteOf } from "@ducter/protocol/src/saved.ts";
 import { fileKey, keychainKey, keySource, KEYCHAIN_SERVICE } from "../src/saved/key.ts";
-import { openSaved, scrub } from "../src/saved/store.ts";
+import { LABEL_MAX, openSaved, scrub } from "../src/saved/store.ts";
 import { tempDir } from "./helpers.ts";
 
 const PAN = "4242424242424242"; // Stripe's test Visa
@@ -219,5 +219,17 @@ describe("Settings pass 9", () => {
     // Another user name on the same site is its own sign-in.
     s.put({ kind: "signin", site: "github.com", username: "other", password: "p" });
     expect(s.view().items.filter((x) => x.kind === "signin")).toHaveLength(2);
+  });
+});
+
+describe("a saved name's length (D-PENDING-SET9)", () => {
+  test("a sign-in's and a card's name stop at LABEL_MAX characters, counted as characters", () => {
+    const td = tempDir();
+    const s = open(td.dir);
+    const long = "招商银行信用卡".repeat(10);
+    const si = s.put({ kind: "signin", site: "github.com", username: "ada", password: "p", label: long }, NOW) as { label: string };
+    expect([...si.label]).toHaveLength(LABEL_MAX);
+    const card = s.put({ kind: "card", name: "Ada", number: PAN, expMonth: 8, expYear: 29, label: "x".repeat(99) }, NOW) as { label: string };
+    expect(card.label).toHaveLength(LABEL_MAX);
   });
 });

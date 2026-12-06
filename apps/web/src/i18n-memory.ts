@@ -245,7 +245,7 @@ export const memoryWords: { zh: Record<string, string>; en: Record<string, strin
     // D583: the picture above names them; the switch's title says 它们, its accessible name stays whole.
     "peers.switch.title": "让它们能找到我",
     "peers.switch.off": "关着时，我也不会去问它们。",
-    "peers.off.kept": "之前的来往都还在你们的对话里。",
+    "peers.off.kept": "之前的来往都还在我们的对话里。",
     "said.peers.on": "好，它们现在能找到我了。",
     "said.peers.trust.ask": "好，以后 %s 交给我的事，我先问过你。",
     "said.peers.trust.mute": "好，以后 %s 说的我不再听了。",
@@ -663,7 +663,7 @@ export const memoryWords: { zh: Record<string, string>; en: Record<string, strin
     "peers.switch": "Let agents connected to Nowledge Mem reach me",
     "peers.switch.title": "Let them reach me",
     "peers.switch.off": "While it's off, I won't ask them either.",
-    "peers.off.kept": "What came and went before stays in your conversation.",
+    "peers.off.kept": "What came and went before stays in our conversation.",
     "said.peers.on": "Done: they can reach me now.",
     "said.peers.trust.ask": "Got it: what %s hands me waits for your OK.",
     "said.peers.trust.mute": "Got it: I won't listen to %s any more.",

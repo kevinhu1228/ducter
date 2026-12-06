@@ -4813,19 +4813,14 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D870: Find a
-  setting's answer has its title on the web from 1000; an edit says **改好了**; a sign-in added again for a
-  site and user name already kept changes that one; Find a setting walked a fourth time. Still open: (2) at
-  320 a zh list line can break between two words of one name (**聊天 / 软件** on Overview), which the phrase
-  model allows; (3) a saved entry's name has no length limit beyond the row's cut; a form's fields are
-  filled on the Mac and outlined on the web. Trigger: the next settings pass.
-- **Settings pass 1207 leftovers (D870).** (1) The Mac's picture viewer (media.go) keeps the dark
-  Lightbox while the web's picture viewer stands on the theme's paper (`--viewer-scrim`); only the pose
-  viewer follows the theme now. Decide whether a photo is better on dark (a lightbox) or on the paper,
-  then make both clients one. (2) **你们的对话** in the
-  partner's voice (the home's card on Where it runs, the Telegram foot, Agent messaging's off line):
-  D501 says 我 and 你, so 我们 may be truer; a copy pass with agy. (3) Contacts' and notes' count is bold
-  ink on the Mac and the muted line on the web. Trigger: the next settings pass.
+- [x] **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D870 (Find a setting's
+  title, an edit says **改好了**, one sign-in per account) and D-PENDING-SET9: 聊天软件 is never broken at 320
+  (`KEEP_WHOLE`, `zhbreak.KeepWhole`); a saved name stops at 40 characters, one line in its row with the
+  whole name in its tooltip and form; the form's fields are D161's one-line field on both clients.
+- [x] **Settings pass 1207 leftovers (D870).** Closed by D-PENDING-SET9: the Mac's picture viewer stands on
+  the theme's paper (`ViewerScrim`), as the web's; the partner says **我们的对话 / our conversation** of its
+  own conversation (Where it runs, the chat apps' privacy lines, Agent messaging's off line, iMessage's
+  ask); Contacts' and Notes' count is the muted line on both.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
 
