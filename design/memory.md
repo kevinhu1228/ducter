@@ -279,7 +279,7 @@ read is never shown; only the one memory that changed an answer is.
   after the message. No new tool and no persona change (the tool list's fingerprint is unchanged).
 - **Tapped:** 我想起的这条 / What I remembered: title, source and date as separate facts, 改 (D708, below),
   **改过了 {day}** (D710, below) when the memory was corrected, 忘掉 (asks; for another tool's: "…，{tool} 那边也一样"),
-  在 Nowledge Mem 里打开 (the person's own Mem where it lives, as 查看 opens it, D-PENDING-MEMPOLISH; a link to the one memory is todo). A forgotten line is hidden everywhere
+  在 Nowledge Mem 里打开 (the person's own Mem where it lives, as 查看 opens it, D878; a link to the one memory is todo). A forgotten line is hidden everywhere
   (`MemView.forgotten`: the hidden seqs among `memory_recalled`).
 - **In the other windows (D709).** A chat app (Telegram, Slack, WeChat ClawBot — and Feishu / Lark,
   DingTalk, WeCom, as the same hub) gets the same line once, **never ringing the phone a second time**:
@@ -387,7 +387,7 @@ and only the core's success answer says the partner's line; a refusal leaves the
 the failed ink says why (signed out, out of reach, refused) and the one way through. **你别的 AI 也在用这份记忆**: a row per tool, its mark, **这周记了 N 条工作笔记**
 (**N 条以上** when the whole read was this week), and the foot that says why they aren't listed. Then the
 Nowledge Mem group (where it's kept, its name, **Nowledge Mem 里一共有 N 条记忆** with **查看**
-(Cloud's own app, `cloud.nowledge.co/app`, never Mem's product page (D-PENDING-MEMPOLISH); a local Mem or your own server opens the app on that computer, and a server's
+(Cloud's own app, `cloud.nowledge.co/app`, never Mem's product page (D878); a local Mem or your own server opens the app on that computer, and a server's
 label names it — D669 #4),
 D459's **你的其他 agent 也通过它找到我** with **查看 ›** when Agent messaging is shown, an update, 详情).
 A forget or a fix is answered in the partner's word under the section (**好，忘掉「…」。 / 好，改成「…」。**, D459) only after Nowledge Mem did it (D652); a refusal says **没忘掉：… / 没改成功：…** in the failed ink with the reason and the way through, and the row comes back exactly as it was. Searching replaces the groups with **找到的** until cleared.

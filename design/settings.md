@@ -2991,7 +2991,7 @@ about their chats; a fresh user on a phone at 320; the person naming a sign-in a
 Shots: `.shots/settings-leftovers-1207/{before,after,compare}` (web 320, 390, 1400; Mac 1000, 1400; zh and
 en, light and dark).
 
-## Nowledge Mem, walked as three people (mem-polish-1207, D-PENDING-MEMPOLISH, 2026-12-07)
+## Nowledge Mem, walked as three people (mem-polish-1207, D878, 2026-12-07)
 
 Every place a person meets Nowledge Mem, on the web at 390 and 1400 and the Mac at 1150, zh and en, light and
 dark (`apps/web/shot-mem-polish.ts`, 15 states: Memory in each Mem state, Agent messaging's sign-in, and the

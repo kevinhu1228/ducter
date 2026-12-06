@@ -4840,7 +4840,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   the theme's paper (`ViewerScrim`), as the web's; the partner says **我们的对话 / our conversation** of its
   own conversation (Where it runs, the chat apps' privacy lines, Agent messaging's off line, iMessage's
   ask); Contacts' and Notes' count is the muted line on both.
-- [ ] **Mem walk leftovers (D-PENDING-MEMPOLISH).** The Mac 想起了 card's and week sheet's 忘掉 are the red
+- [ ] **Mem walk leftovers (D878).** The Mac 想起了 card's and week sheet's 忘掉 are the red
   `dangerText` while the web's and the Settings row's are quiet; **它是什么**'s line says Mem runs on your own
   computer, which a person about to sign in to Nowledge Mem Cloud reads as untrue; on a phone a plugin's
   update row under Mem's group stands on the card's edge while Mem's rows keep the tile column (D863). Also
