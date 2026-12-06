@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.187 - 2026-12-06
+
+<!-- whats-new
+zh: 记忆和 Agent 通信页更清楚，每种状态只说一次
+zh: 你的 agent 回了话，伙伴先看见，不再误说它没回
+en: Memory and agent messaging settings say each state once, clearly
+en: When your agent has replied, your partner sees it instead of saying it hasn't
+-->
+
+**Settings**
+- Memory: if you already have Nowledge Mem, a closed or older app no longer asks you to sign up; signing up shows only before Mem is on the computer.
+- Memory: the switch keeps its name, I remember you, when it's off, and says off once underneath.
+- Memory: the line at the top says what was noted this week, not only that Mem is connected.
+- Agent messaging: a question still being delivered reads as waiting for its answer, not as failed; one that didn't go out says so once.
+
+**Your agents**
+- Before your partner tells you one of your agents hasn't answered, it checks that message once more with Nowledge Mem, and brings you the reply if one came.
+
 ## 0.1.186 - 2026-12-06
 
 <!-- whats-new
