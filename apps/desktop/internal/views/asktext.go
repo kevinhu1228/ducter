@@ -308,9 +308,14 @@ func (a *App) askWords(c *ui.Context, d *store.DecisionState, q string, lines in
 // kind "" — its date leaf is the mark.
 func (a *App) partnerAskWords(c *ui.Context, key, text, kind string) {
 	t := a.T
+	// The mark sits on the first line's middle, not its top: a line is the size times its leading
+	// (1.75 with Chinese), taller than the 16-point mark (the author's nit, 2026-12-06).
 	mark := func() {
 		if kind != "" {
-			a.kindMark(c, kind, 16, t.OnPartnerBubble.Alpha(0.72))
+			inset := max(0, (t.PartnerSize*leadingFor(text, 1.5)-16)/2)
+			ui.Column(c.Key("ask-mark-at")).Shrink(0).Padding(inset, 0, 0, 0).Children(func() {
+				a.kindMark(c, kind, 16, t.OnPartnerBubble.Alpha(0.72))
+			})
 		}
 	}
 	if !askHasPieces(text) {
