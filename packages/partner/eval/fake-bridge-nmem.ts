@@ -102,7 +102,7 @@
 //   NMEM_FAKE_CONTACT_STATUS=available|unavailable|400|absent  D848: `bridge contact-status`; absent
 //      (the default) is clap's unrecognized subcommand, so every older test is unchanged. 400 is Mem
 //      Cloud's answer since 2026-11-26: exit 1, `cloud_agent_recipients_request_invalid`, HTTP 400.
-// D-PENDING-BRIDGEHONEST, Mem Cloud as read on hel (nmem 0.10.129/0.10.130, 2026-12-06):
+// D874, Mem Cloud as read on hel (nmem 0.10.129/0.10.130, 2026-12-06):
 //   NMEM_FAKE_FOLLOW_GONE=1  every `bridge follow` exits 1 with HTTP 410
 //      `cloud_mailbox_send_original_body_unavailable` (the stored send body was removed).
 //   NMEM_FAKE_RECEIPTS=unknown  no receipts anywhere: every outbox op and every `outgoing[]` row says

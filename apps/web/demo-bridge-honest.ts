@@ -1,4 +1,4 @@
-// D-PENDING-BRIDGEHONEST: the person asked their Codex something through a card 2 h ago and no answer
+// D874: the person asked their Codex something through a card 2 h ago and no answer
 // came. Mem Cloud gives no read receipt (`receipt_available: false`) and its `bridge follow` answers
 // 410 for an older original, so the line says only what Ducter knows. BRIDGE_HONEST_BEFORE=1 draws
 // the old line (「…它可能停了」, said from an unknown). The line is the partner's own copy

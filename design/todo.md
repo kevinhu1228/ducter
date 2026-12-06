@@ -1425,8 +1425,8 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       D862 now also reads it before S3's line (research/290), so the same read settles both. Seen on hel 2026-12-06:
       every one of the 15 older originals answered 410 `cloud_mailbox_send_original_body_unavailable`, so the read
       needs an original young enough that Mem still keeps its body.
-- [x] **Bridge says nothing from an unknown against Mem Cloud's answers.** Done as D-PENDING-BRIDGEHONEST: no receipt
-      is neither read nor unread (S3's 「还没收到{who}的回话」 line), a 410 on follow falls back to one inbox read that
+- [x] **Bridge says nothing from an unknown against Mem Cloud's answers.** Done as D874: no receipt
+      is neither read nor unread (S3's 「…，还没收到回话」 line), a 410 on follow falls back to one inbox read that
       worked and is never retried or shown, contact-status's 400 is "can't tell", asked once per nmem version; the
       fake nmem replays all three (`bridge-honest-unknowns.test.ts`, shots `.shots/bridge-honest/`).
 - [ ] **Mem's side, from what hel saw on 2026-12-06 (to ask Mem; nothing sent from here):** (1) a correlated reply

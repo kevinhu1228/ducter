@@ -42,7 +42,7 @@ describe("the wait record is the outgoing op: it settles on the answer or the ta
     expect(wait.map((o) => o.opId)).toEqual(["bo-1"]);
     expect(followCandidates(events, at, () => true).map((o) => o.opId)).toEqual(["bo-1"]);
     const line = followLine([{ op: wait[0]!, task: "Fix the Linux CI" }], at, "zh");
-    // D-PENDING-BRIDGEHONEST: no receipt: the task waits, and nothing more is claimed.
+    // D874: no receipt: the task waits, and nothing more is claimed.
     expect(line).toBe("「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」。回了我马上告诉你。");
     expect(followLine([{ op: wait[0]!, task: "Fix the Linux CI" }], at, "zh", false)).toBe("「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」，还没回。回了我马上告诉你。");
     expect(followLine([{ op: wait[0]!, task: "Fix the Linux CI" }], at, "en")).toBe(

@@ -41,9 +41,9 @@ const W = {
     // D656: a task's own question, said with the task's name: the line stands alone.
     followTaskRead: "「{task}」还在等{who}回话：{when}问的{gists}，它看过了，还没回。回了我马上告诉你。",
     followTaskUnread: "「{task}」还在等{who}回话：{when}问的{gists}，还没回。回了我马上告诉你。",
-    // D-PENDING-BRIDGEHONEST: Mem gave no receipt (`receipt_available: false`, `read_state: "unknown"`):
+    // D874: Mem gave no receipt (`receipt_available: false`, `read_state: "unknown"`):
     // only what Ducter itself knows (no answer has reached it), never read, unread or "it may have stopped".
-    followUnknown: "还没收到{who}的回话：你{when}问的{gists}。回了我马上告诉你。",
+    followUnknown: "你{when}问{who}的{gists}，还没收到回话。回了我马上告诉你。",
     followTaskUnknown: "「{task}」还在等{who}回话：{when}问的{gists}。回了我马上告诉你。",
     quoted: "「{gist}」",
     and: "和",
@@ -442,7 +442,7 @@ export interface FollowItem {
 /**
  * The one line (D110). It reports silence and never claims the other side was reminded: Bridge
  * wakes nobody. Read and unread are different facts, said only when Mem gave a receipt; with none
- * (`read` undefined) the line says only that no answer has reached Ducter (D-PENDING-BRIDGEHONEST). D412: one
+ * (`read` undefined) the line says only that no answer has reached Ducter (D874). D412: one
  * line for every unanswered message to the same agent, newest first, aged by the oldest.
  * D656: a task's question names the task and the agent it waits on, one line per task per agent.
  */

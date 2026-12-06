@@ -14,7 +14,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
 )
 
-// D-PENDING-BRIDGEHONEST: the conversation's S3 line when Mem gives no read receipt (Mem Cloud's
+// D874: the conversation's S3 line when Mem gives no read receipt (Mem Cloud's
 // `receipt_available: false`). Before: 「…它可能停了」 said from an unknown; after: only that no
 // answer has reached Ducter. The lines are the partner's own copy (packages/partner/src/bridge-out.ts).
 //
@@ -31,7 +31,7 @@ func TestBridgeHonestShots(t *testing.T) {
 			"q":      "bridge 那块写到哪了，今晚能不能提 PR？",
 			"later":  "在吗，CI 那边怎么样",
 			"before": "Codex 还没回你 2 小时前问的「bridge 那块写到哪了，今晚能不能提 PR？」，它可能停了。回了我马上告诉你。",
-			"after":  "还没收到 Codex 的回话：你 2 小时前问的「bridge 那块写到哪了，今晚能不能提 PR？」。回了我马上告诉你。",
+			"after":  "你 2 小时前问 Codex 的「bridge 那块写到哪了，今晚能不能提 PR？」，还没收到回话。回了我马上告诉你。",
 		},
 		i18n.EN: {
 			"asked":  "Ask my Codex how far the bridge work got, and whether it can open the PR tonight.",

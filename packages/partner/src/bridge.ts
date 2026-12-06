@@ -187,7 +187,7 @@ export type BridgeFailure = {
   operation?: string;
   code?: string;
   stuck?: true;
-  /** D-PENDING-BRIDGEHONEST: `follow` only: Mem no longer keeps this original's body (410), so it can't be followed again. */
+  /** D874: `follow` only: Mem no longer keeps this original's body (410), so it can't be followed again. */
   gone?: true;
 };
 export type BridgeResult<T> = ({ ok: true } & T) | BridgeFailure;
@@ -361,7 +361,7 @@ export const mailboxStuck = (e: MailboxError) => /^cloud_mailbox_\w*_unreconcile
  */
 const DEFINITE = /^(mailbox_message_unavailable|mailbox_request_conflict)$/;
 /**
- * D-PENDING-BRIDGEHONEST (VERIFIED read-only on hel, nmem 0.10.129/0.10.130 against Mem Cloud,
+ * D874 (VERIFIED read-only on hel, nmem 0.10.129/0.10.130 against Mem Cloud,
  * 2026-12-06, research/290 §4): `bridge follow` on an older original exits 1 with HTTP 410
  * `cloud_mailbox_send_original_body_unavailable` ("The stored send body was removed. Preserve the
  * original send identity; this does not settle its earlier outcome."). Gone for good, never "right
@@ -699,7 +699,7 @@ export function outgoingReads(j: any): Record<string, boolean> | undefined {
     // D595: `read_recipients` is an integer (Mem's contract, #11262; VERIFIED 0.10.124), read first; the
     // words only when there is no count, and whole ("unread" is never a read).
     if (!id) continue;
-    // D-PENDING-BRIDGEHONEST: Mem says it has no receipt (`receipt_available: false`, `read_state:
+    // D874: Mem says it has no receipt (`receipt_available: false`, `read_state:
     // "unknown"`, every Cloud op on hel 2026-12-06): nothing is said, never "not read".
     if (m?.receipt_available === false || /^unknown$/i.test(str(m?.read_state) ?? "")) continue;
     const n = m?.read_recipients;
@@ -727,7 +727,7 @@ export function outgoingReceipts(j: any): Record<string, OpRead> | undefined {
   for (const m of list) {
     const id = str(m?.message) ?? str(m?.message_id) ?? str(m?.id);
     if (!id) continue;
-    if (m?.receipt_available === false) continue; // D-PENDING-BRIDGEHONEST: Mem has no receipt for it
+    if (m?.receipt_available === false) continue; // D874: Mem has no receipt for it
     const rr = m?.read_recipients;
     const count = Number.isInteger(rr) && rr >= 0 ? (rr as number) : Array.isArray(rr) ? rr.length : undefined;
     const rt = m?.recipients;
@@ -1715,7 +1715,7 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       const r = await run(["follow", operation, "--max-pages", "3"], { ctx: ctxFor(space) });
       refusal("follow", r);
       if (!("missing" in r) && r.code !== 0) {
-        // D-PENDING-BRIDGEHONEST: the body is gone on Mem's side; the inbox is the path for this one.
+        // D874: the body is gone on Mem's side; the inbox is the path for this one.
         const e = mailboxError(`${r.err}\n${r.out}`);
         if (followGone(e)) return { ok: false, reason: "refused", gone: true, code: e.code ?? "http_410", message: "Nowledge Mem no longer keeps this message, so it can't be followed; the inbox still brings its answer." };
       }
@@ -1735,7 +1735,7 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       // Five seconds, no --watch, with the Space's own Context (D784's Local rule).
       const r = await run(["contact-status", contact], { ctx: ctxFor(space), limitMs: 5_000 });
       if (!("missing" in r) && r.code !== 0) {
-        // D-PENDING-BRIDGEHONEST: Mem Cloud has answered 400 (`cloud_agent_recipients_request_invalid`)
+        // D874: Mem Cloud has answered 400 (`cloud_agent_recipients_request_invalid`)
         // since 2026-11-26 (D595, D848). That is Mem's request failing, not this contact: "can't tell",
         // asked once per nmem version, so no later card waits on the same refusal.
         const e = mailboxError(`${r.err}\n${r.out}`);

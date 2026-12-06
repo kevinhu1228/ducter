@@ -1,4 +1,4 @@
-// D-PENDING-BRIDGEHONEST: the conversation's S3 line when Mem gives no receipt, from a real demo core
+// D874: the conversation's S3 line when Mem gives no receipt, from a real demo core
 // (apps/web/demo-bridge-honest.ts) in headless Chrome, at 390 and 1400, zh or en, light or dark.
 //   DUCTER_PORT=7682 DEMO_LANG=zh bun apps/web/demo-bridge-honest.ts &
 //   SHOT_PORT=7682 SHOT_LANG=zh SHOT_DARK=0 SHOT_NAME=after bun apps/web/shot-bridge-honest.ts

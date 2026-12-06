@@ -1934,7 +1934,7 @@ Evidence: research/290 (0.10.130's help, all 392 pages compared with research/27
 - **Still INFERRED.** `follow`'s answer shape (D656); one real `follow --json` read is owed (`todo.md`). A wrong
   guess costs only the old behaviour: the line is said.
 
-## Against Mem Cloud's real answers: nothing said from an unknown (D-PENDING-BRIDGEHONEST)
+## Against Mem Cloud's real answers: nothing said from an unknown (D874)
 
 Evidence (VERIFIED read-only on hel, nmem 0.10.129/0.10.130 against Mem Cloud, 2026-12-06; research/290 §4):
 `bridge follow` on an older original exits 1 with HTTP 410 `cloud_mailbox_send_original_body_unavailable`
@@ -1945,7 +1945,7 @@ Evidence (VERIFIED read-only on hel, nmem 0.10.129/0.10.130 against Mem Cloud, 2
 ```
 Mem answers                        before                                  now
 no receipt on a sent message       S3 said 「…它可能停了」 (no receipt         S3 claims neither read nor unread:
-                                   read as "not read")                      「还没收到{who}的回话：…」
+                                   read as "not read")                      「你{when}问{who}的…，还没收到回话」
 follow 410 (body gone)             a failed look; the line said at once;    gone: never retried, never shown; that
                                    every check followed it again            original is not followed again; the line
                                                                             waits for one inbox read that worked
@@ -1955,7 +1955,7 @@ contact-status 400                 unknown, asked again on every card       unkn
 - **Read state is three-valued.** `outgoingReads` and `outgoingReceipts` leave out a row with
   `receipt_available: false` or `read_state: "unknown"`, whatever status word sits beside it. S3 says
   **看过 / read** only when Mem said read for every message in the line, **它可能停了 / it may have
-  stopped** only when Mem said unread for every one; otherwise **还没收到{who}的回话：你{when}问的{gists}。
+  stopped** only when Mem said unread for every one; otherwise **你{when}问{who}的{gists}，还没收到回话。
   回了我马上告诉你。 / I haven't heard back from {who} on what you asked {when} ({gists}). I'll tell you as
   soon as I do.** A task's line, without a receipt, ends at the question (no 「，还没回」). The clients'
   已送达 / 已读 (D619) already showed nothing without a receipt.

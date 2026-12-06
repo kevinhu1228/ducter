@@ -6797,7 +6797,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
    */
   const lookedFor = new Set<string>();
   const heardByFollow: BridgeMessage[] = [];
-  /** D-PENDING-BRIDGEHONEST: originals whose `follow` Mem refused because it no longer keeps the
+  /** D874: originals whose `follow` Mem refused because it no longer keeps the
    *  body (by message id, when it said so): never followed again this run; S3 leans on the inbox. */
   const followGone = new Map<string, number>();
   /** When the inbox was last read whole and well (a check whose `bridge.check` answered ok). */
@@ -6843,7 +6843,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     let group = dueToSay();
     if (!group.length) return;
     if (await lookBeforeSaying(group)) return;
-    // D-PENDING-BRIDGEHONEST: Mem no longer keeps an original's body (`bridge follow` answered 410
+    // D874: Mem no longer keeps an original's body (`bridge follow` answered 410
     // `cloud_mailbox_send_original_body_unavailable`, hel 2026-12-06), so the look couldn't read it.
     // The line then rests on the bounded inbox read instead: it is said only after one that worked
     // since that answer (the check that called this has just read it; otherwise one check runs
@@ -6867,7 +6867,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       const asked = card ? core.log.read({ stream: "channel", kinds: ["user_msg"], beforeSeq: card.seq, limit: 1 })[0] : undefined;
       return { op, asked: (asked?.body as Bodies["user_msg"] | undefined)?.text };
     });
-    // D-PENDING-BRIDGEHONEST: read or unread only where Mem said so for every message in the line;
+    // D874: read or unread only where Mem said so for every message in the line;
     // otherwise (Mem Cloud's `receipt_available: false`) the line claims neither.
     const marks = group.map((o) => lastReads[o.last.messageId]);
     const read = marks.every((x) => x === true) ? true : marks.every((x) => x === false) ? false : undefined;
@@ -6937,7 +6937,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     if (!bridge?.follow || !bridge.canFollow) return [];
     const waiting = taskWaits(loggedBridge(), now(), taskLive).filter((o) => {
       const c = o.last.taskId ? core.tasks.get(o.last.taskId) : undefined;
-      // D-PENDING-BRIDGEHONEST: an original whose body Mem no longer keeps is left to the inbox, so
+      // D874: an original whose body Mem no longer keeps is left to the inbox, so
       // one old question never takes every check's follow (and nothing else gets followed).
       return !!c && c.residency !== "hot" && !!o.last.operation && !followGone.has(o.last.messageId);
     });

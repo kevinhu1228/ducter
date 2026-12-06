@@ -540,9 +540,9 @@ describe("S3 / D110: follow-through on silence", () => {
     t.user("CI 怎么样了");
     await t.partner.idle();
     // Said before this turn's reply, in the user's own words, so the turn knows it was said.
-    // D-PENDING-BRIDGEHONEST: this fake gives no receipt, so the line claims neither read nor "it may have stopped".
-    expect(t.said()).toEqual(["好。", "还没收到 codex-mem 的回话：你 2 小时前问的「问问我那个 Codex bridge 写到哪了，今晚能不能提 PR」。回了我马上告诉你。", "好。"]);
-    expect(t.fr.sessions.at(-1)!.inputs.at(-1)).toContain("[Ducter told the user, for you] 还没收到 codex-mem 的回话");
+    // D874: this fake gives no receipt, so the line claims neither read nor "it may have stopped".
+    expect(t.said()).toEqual(["好。", "你 2 小时前问 codex-mem 的「问问我那个 Codex bridge 写到哪了，今晚能不能提 PR」，还没收到回话。回了我马上告诉你。", "好。"]);
+    expect(t.fr.sessions.at(-1)!.inputs.at(-1)).toContain("[Ducter told the user, for you] 你 2 小时前问 codex-mem 的");
     t.clock.advance(HOUR);
     t.user("嗯");
     await t.partner.idle();
@@ -573,7 +573,7 @@ describe("S3 / D110: follow-through on silence", () => {
     t.user("在吗，CI 那边怎么样");
     await t.partner.idle();
     const lines = t.said().filter((x) => x.includes("还没收到"));
-    expect(lines).toEqual(["还没收到 codex-mem 的回话：你 2 小时前问的「昨晚 CI 那个红是不是 flaky？」和「bridge 那块写到哪了」。回了我马上告诉你。"]);
+    expect(lines).toEqual(["你 2 小时前问 codex-mem 的「昨晚 CI 那个红是不是 flaky？」和「bridge 那块写到哪了」，还没收到回话。回了我马上告诉你。"]);
     t.clock.advance(HOUR);
     t.user("好");
     await t.partner.idle();
@@ -610,8 +610,8 @@ describe("S3 / D110: follow-through on silence", () => {
     expect(followLine(op, at, "en", false)).toBe('codex-mem hasn\'t answered what you asked 3 hours ago ("bridge 那块写到哪了？"); it may have stopped. I\'ll tell you as soon as it does.');
     const alex = { ...op, last: { ...op.last, to: "reviewer (Alex)", agent: "reviewer", mine: undefined } };
     expect(followLine(alex, at + 24 * HOUR, "zh", false)).toBe("reviewer (Alex) 还没回你昨天问的「bridge 那块写到哪了？」，它可能停了。回了我马上告诉你。");
-    // D-PENDING-BRIDGEHONEST: no receipt (Mem Cloud's `receipt_available: false`): only what Ducter knows.
-    expect(followLine(op, at, "zh")).toBe("还没收到 codex-mem 的回话：你 3 小时前问的「bridge 那块写到哪了？」。回了我马上告诉你。");
+    // D874: no receipt (Mem Cloud's `receipt_available: false`): only what Ducter knows.
+    expect(followLine(op, at, "zh")).toBe("你 3 小时前问 codex-mem 的「bridge 那块写到哪了？」，还没收到回话。回了我马上告诉你。");
     expect(followLine(alex, at + 24 * HOUR, "en")).toBe('I haven\'t heard back from reviewer (Alex) on what you asked yesterday ("bridge 那块写到哪了？"). I\'ll tell you as soon as I do.');
     for (const lang of ["zh", "en"] as const) expect(followLine(op, at, lang)).not.toMatch(/可能停了|may have stopped|看过|read what/);
     expect(inQuiet(Date.parse("2026-11-09T23:30:00Z"), { start: "23:00", end: "08:00", tz: "UTC" })).toBe(true);

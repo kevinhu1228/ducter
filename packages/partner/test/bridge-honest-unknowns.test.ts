@@ -1,4 +1,4 @@
-// D-PENDING-BRIDGEHONEST: Ducter's Bridge paths against Mem Cloud's answers as read on hel with nmem
+// D874: Ducter's Bridge paths against Mem Cloud's answers as read on hel with nmem
 // 0.10.129/0.10.130 (2026-12-06, research/290 §4, design/todo.md's mem-shapes line):
 //   - `bridge follow` on an older original: exit 1, HTTP 410 `cloud_mailbox_send_original_body_unavailable`;
 //   - every outbox op (and every outgoing row): `receipt_available: false`, `read_state: "unknown"`;
@@ -151,7 +151,7 @@ describe("S3 against Mem Cloud: a 410 falls back to the inbox, and no read state
     await w.active();
     await w.partner.idle();
     const lines = w.said().filter((x) => x.includes("还没收到"));
-    expect(lines).toEqual(["还没收到 Claude 收尾协调的回话：你 2 小时前问的「CI 那个红是不是 flaky？」。回了我马上告诉你。"]);
+    expect(lines).toEqual(["你 2 小时前问 Claude 收尾协调的「CI 那个红是不是 flaky？」，还没收到回话。回了我马上告诉你。"]);
     expect(w.said().some((x) => /可能停了|看过|已读|没读/.test(x))).toBe(false);
     expect(w.counts.follow).toBe(1);
     expect(w.counts.check).toBeGreaterThanOrEqual(1); // the inbox, read after the 410 and before the line
