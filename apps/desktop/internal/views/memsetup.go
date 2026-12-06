@@ -548,7 +548,7 @@ func (a *App) memSetupSteps(c *ui.Context, key string, v memSetupView) {
 						a.memSetupAct(c, pick)
 					}
 				} else if s.Look == "later" && s.Account {
-					if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), a.L.T("mem.step.account.go")) {
+					if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), spoken(a.L, a.L.T("mem.step.account.go"), "Nowledge Mem")) {
 						a.openLink(memSite)
 					}
 				}
@@ -674,11 +674,14 @@ func (a *App) memSetupAct(c *ui.Context, s setupStepView) {
 		// D816: the way to Mem's page, the offer of a link just copied (memclip.go), the field.
 		a.memSignInRow(c, b, label, home)
 		if s.Account {
-			// D554: a fresh user learns here that this needs a Nowledge Mem account.
-			a.note(c, a.L.T("mem.step.account.none"))
-			if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), a.L.T("mem.step.account.go")) {
-				a.openLink(memSite)
-			}
+			// D554: a fresh user learns here that this needs a Nowledge Mem account. D865: the
+			// way to one ends that line (还没有账号？去注册 ›), as on the web, not a line of its own.
+			ui.Row(c.Key("mem-account-line")).Gap(t.S1).AlignItems(ui.Center).Wrap().Children(func() {
+				a.note(c, a.L.T("mem.step.account.none"))
+				if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), spoken(a.L, a.L.T("mem.step.account.go"), "Nowledge Mem")) {
+					a.openLink(memSite)
+				}
+			})
 		}
 	}
 }

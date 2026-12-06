@@ -1,32 +1,37 @@
 #!/bin/sh
 # neo-corp-gate: the owner's pin, checked by code before an agent starts a round of an Auto. POSIX sh + git.
 #
-#   neo-corp-gate print auto/<name>.md               the pin line for what is committed now; the owner saves it
-#   neo-corp-gate run auto/<name>.md -- <agent ...>  check, then run the agent in a fresh detached worktree of
+#   neo-corp-gate print auto/<name>                  the pin line for what is committed now; the owner saves it
+#   neo-corp-gate run auto/<name> -- <agent ...>     check, then run the agent in a fresh detached worktree of
 #                                                    exactly the checked commit, then remove it (the only way
 #                                                    to start a gated round: no `&&`, no pipes)
-#   neo-corp-gate check auto/<name>.md               check the current checkout; exit 1 with one line why
+#   neo-corp-gate check auto/<name>                  check the current checkout; exit 1 with one line why
 #   neo-corp-gate hook                               a Claude Code or Codex hook: reads the prompt on stdin,
-#                                                    checks any auto/<name>.md it names, exits 2 to block
+#                                                    checks any Auto it names, exits 2 to block
 # Options before the file: --ref <commit-ish> (default HEAD).
 #
+# An Auto is a package, the folder auto/<name>/ with AUTO.md (shared as it is) and binding.md (this team's
+# owner, records and people), or one file auto/<name>.md (the older form, everything in it).
 # The pin is kept outside the repository: $NEO_CORP_PINS (the text), or the file
 # ${NEO_CORP_HOME:-$HOME/.config/neo-corp}/pins (not group- or world-writable). Holding it proves only that
 # this account on this machine approved; pair it with the scheduler's own signed-in account.
-# Line:  auto/<name>.md owner=<owner> commit=<sha> surface=<oid>
+# Line:  auto/<name>/AUTO.md owner=<owner> commit=<sha> surface=<oid>
 # The surface is every path an agent reads as instructions, by class, at any depth, case-insensitively:
 # .claude/ .agents/ .codex/ .cursor/ .github/copilot* CLAUDE.md CLAUDE.local.md AGENTS.md AGENTS.override.md
-# GEMINI.md .mcp.json .gitattributes .gitmodules, the auto/ folder (with any `when.check` script, which must be
-# in it), and the policy. Ordinary code is data.
+# GEMINI.md .mcp.json .gitattributes .gitmodules; the Auto's own folder (one file: the whole auto/ folder),
+# with any `when.check` script, which must be in it; the policy; and the people file its binding names.
+# Ordinary code is data.
 set -u
 code=1
 die() { printf 'neo-corp-gate: %s\n' "$*" >&2; exit "$code"; }
 usage() { cat <<'EOF'
 neo-corp-gate: start an agent on an Auto only if its owner said yes to exactly what the agent will read.
 
-  neo-corp-gate print auto/<name>.md                 print the pin line for what is committed now
-  neo-corp-gate run   auto/<name>.md -- <agent ...>  check, then run the agent on exactly that commit
-  neo-corp-gate check auto/<name>.md                 check the current checkout (exit 1 with the reason)
+  neo-corp-gate print auto/<name>                    print the pin line for what is committed now
+  neo-corp-gate run   auto/<name> -- <agent ...>     check, then run the agent on exactly that commit
+  neo-corp-gate check auto/<name>                    check the current checkout (exit 1 with the reason)
+
+  auto/<name> is a folder with AUTO.md and binding.md; auto/<name>.md, one file, also works.
   neo-corp-gate hook                                 for a UserPromptSubmit hook (exit 2 blocks)
 
   Option, after the command: --ref <commit> (default HEAD).
@@ -36,8 +41,8 @@ The owner keeps the pin outside the repository: in $NEO_CORP_PINS, or in ~/.conf
 it does not prove who that is.
 
 Example:
-  neo-corp-gate print auto/pr-babysitter.md >> ~/.config/neo-corp/pins
-  neo-corp-gate run auto/pr-babysitter.md -- claude -p "Run one round of auto/pr-babysitter.md with the neo-corp-auto skill."
+  neo-corp-gate print auto/pr-babysitter >> ~/.config/neo-corp/pins
+  neo-corp-gate run auto/pr-babysitter -- claude -p "Run one round of auto/pr-babysitter with the neo-corp-auto skill."
 EOF
 }
 
@@ -45,49 +50,92 @@ case "${1:-}" in -h|--help|help) usage; exit 0 ;; '') usage >&2; exit 1 ;; esac
 mode=$1; shift
 ref=HEAD
 [ "${1:-}" = --ref ] && { ref=${2:-}; shift 2; }
-[ "$mode" = hook ] && { code=2; auto=$(tr -d '\r' | grep -o 'auto/[A-Za-z0-9._-]*\.md' | head -n 1); [ -n "$auto" ] || exit 0; }
+[ "$mode" = hook ] && { code=2; cand=$(tr -d '\r' | grep -Eo 'auto/[A-Za-z0-9._-]+(/AUTO\.md)?' | head -n 20); [ -n "$cand" ] || exit 0; }
 [ "$mode" = hook ] || { auto=${1:-}; [ $# -gt 0 ] && shift; }
 case "$mode" in print|check|run|hook) ;; *) die "unknown command '$mode'; see neo-corp-gate --help" ;; esac
-printf '%s' "$auto" | grep -qx 'auto/[A-Za-z0-9._-]*\.md' || die "an Auto is auto/<name>.md, letters, digits, . _ - only"
 top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repository"
 cd "$top" || die "cannot reach $top"
 C=$(git rev-parse -q --verify "$ref^{commit}") || die "no commit $ref"
+# An Auto is a package, auto/<name>/AUTO.md (auto/<name> and auto/<name>/ name it too), or one file, auto/<name>.md.
+if [ "$mode" = hook ]; then # the first Auto the prompt names; a bare auto/<name> only if it is a package
+  auto=; for a in $cand; do case "$a" in *.md) auto=$a; break ;; esac
+    git cat-file -e "$C:$a/AUTO.md" 2>/dev/null && { auto=$a/AUTO.md; break; }; done
+  [ -n "$auto" ] || exit 0
+fi
+case "$auto" in auto/*/) auto=${auto%/} ;; esac
+printf '%s' "$auto" | grep -Eqx 'auto/[A-Za-z0-9._-]+' && git cat-file -e "$C:$auto/AUTO.md" 2>/dev/null && auto=$auto/AUTO.md
+if printf '%s' "$auto" | grep -Eqx 'auto/[A-Za-z0-9_-][A-Za-z0-9._-]*/AUTO\.md'; then pkg=${auto%/AUTO.md}
+elif printf '%s' "$auto" | grep -qx 'auto/[A-Za-z0-9._-]*\.md'; then pkg=
+else die "an Auto is a folder auto/<name>/AUTO.md, or one file auto/<name>.md; letters, digits, . _ - only"; fi
 git cat-file -e "$C:$auto" 2>/dev/null || die "$auto is not committed at $ref (merge the pull request first)"
 
 # Front matter of a committed file, CRLF and leading blank lines removed; dies on anything it can't read.
 fm() { git cat-file blob "$C:$1" 2>/dev/null | tr -d '\r' | awk '
   !s && /^[ \t]*$/ {next}  !s {if ($0 != "---") exit 3; s=1; next}  $0 == "---" {e=1; exit}  {print}
   END {if (!e) exit 3}' || die "$1 has no front matter the gate can read"; }
+src=$auto
 one() { # one() <front matter> <key> <regex>: the key exactly once, its value matching the regex, or nothing
   v=$(printf '%s\n' "$1" | grep -i "^$2[[:blank:]]*:" ) || return 0
-  [ "$(printf '%s\n' "$v" | wc -l)" -eq 1 ] || die "$auto: $2 appears more than once"
+  [ "$(printf '%s\n' "$v" | wc -l)" -eq 1 ] || die "$src: $2 appears more than once"
   v=$(printf '%s' "$v" | sed "s/^[^:]*:[[:blank:]]*//; s/[[:blank:]]*\$//; s/^[\"']\\(.*\\)[\"']\$/\\1/")
-  printf '%s' "$v" | grep -Eqx "$3" || die "$auto: '$2: $v' is not one plain value the gate accepts"
+  printf '%s' "$v" | grep -Eqx "$3" || die "$src: '$2: $v' is not one plain value the gate accepts"
   printf '%s' "$v"; }
+whencheck() { printf '%s\n' "$1" | awk '/^[^[:blank:]#]/ {w = ($0 ~ /^[Ww][Hh][Ee][Nn][[:blank:]]*:/)} w && /^[[:blank:]]+check[[:blank:]]*:/ {print}'; }
 F=$(fm "$auto") || exit $code
-owner=$(one "$F" owner '[A-Za-z0-9._@-]+') || exit $code; [ -n "$owner" ] || die "$auto has no owner"
 P='[A-Za-z0-9_-][A-Za-z0-9._/-]*'
-policy=$(one "$F" policy "$P|mem:[A-Za-z0-9_-]+@[A-Za-z0-9._-]+") || exit $code
 M='mem:[^][:space:]#,{}"*?|&;<>$`'"'"'\\]+' # a Mem folder may have any name (财务/报销记录), still one plain value
-records=$(one "$F" records "$P|$M") || exit $code
-printf '%s\n' "$F" | grep -Eqi '^(policy|records)[[:blank:]]*:[[:blank:]]*$' && die "$auto: policy and records take one value on one line"
-for v in $policy $records; do case "/$v/" in */../*|*/./*|*//*) die "$auto: a path with . or .. or // is refused" ;; esac; done
+if [ -z "$pkg" ]; then
+  owner=$(one "$F" owner '[A-Za-z0-9._@-]+') || exit $code
+  policy=$(one "$F" policy "$P|mem:[A-Za-z0-9_-]+@[A-Za-z0-9._-]+") || exit $code
+  records=$(one "$F" records "$P|$M") || exit $code; people=
+  printf '%s\n' "$F" | grep -Eqi '^(policy|records)[[:blank:]]*:[[:blank:]]*$' && die "$auto: policy and records take one value on one line"
+  chk=$(whencheck "$F")
+else
+  # The folder is what is shared; binding.md is this team's: its owner, where records go, who holds each role.
+  for k in owner records people; do printf '%s\n' "$F" | grep -qi "^$k[[:blank:]]*:" && die "$auto: $k belongs in $pkg/binding.md, so the folder can be shared as it is"; done
+  git cat-file -e "$C:$pkg/binding.md" 2>/dev/null || die "$pkg is not installed here: no $pkg/binding.md (its owner's, written when installing)"
+  B=$(fm "$pkg/binding.md") || exit $code
+  policy=$(one "$F" policy "$P|mem:[A-Za-z0-9_-]+@[A-Za-z0-9._-]+") || exit $code # shared: only its own files
+  case "$policy" in mem:*|'') ;; *) policy=$pkg/$policy ;; esac
+  src=$pkg/binding.md
+  owner=$(one "$B" owner '[A-Za-z0-9._@-]+') || exit $code
+  bp=$(one "$B" policy "/?$P|mem:[A-Za-z0-9_-]+@[A-Za-z0-9._-]+") || exit $code; [ -n "$bp" ] && policy=$bp
+  records=$(one "$B" records "/?$P|$M") || exit $code
+  people=$(one "$B" people "/?$P") || exit $code
+  printf '%s\n%s\n' "$F" "$B" | grep -Eqi '^(policy|records|people)[[:blank:]]*:[[:blank:]]*$' && die "$pkg: policy, records and people take one value on one line"
+  # AUTO.md names the folder's own files (policy.md); binding.md, this team's, names the repository's, from its
+  # root (/rules/x.md and rules/x.md alike).
+  [ -n "$bp" ] && policy=${bp#/}; records=${records#/}; people=${people#/}
+  case "$(printf '%s/' "$records" | tr 'A-Z' 'a-z')" in "$(printf '%s/' "$pkg" | tr 'A-Z' 'a-z')"*) die "$pkg: records go outside the Auto's folder (every record would change what the owner pinned)" ;; esac
+  if printf '%s\n' "$B" | grep -qi '^when[[:blank:]]*:'; then chk=$(whencheck "$B"); else chk=$(whencheck "$F"); fi
+fi
+[ -n "$owner" ] || die "${pkg:+$pkg/binding.md}${pkg:-$auto} has no owner"
+for v in $policy $records $people; do case "/$v/" in */../*|*/./*|*//*) die "$auto: a path with . or .. or // is refused" ;; esac; done
 case "$policy" in mem:*|'') pol= ;; *) pol=$policy; git cat-file -e "$C:$pol" 2>/dev/null || die "policy $pol is not committed" ;; esac
-# when.check: the script a runtime runs before a wake is code the owner said yes to, so it sits under auto/, where
-# the surface below pins it; one plain path, committed, a regular file (a link under auto/ fails below).
-chk=$(printf '%s\n' "$F" | awk '/^[^[:blank:]#]/ {w = ($0 ~ /^[Ww][Hh][Ee][Nn][[:blank:]]*:/)} w && /^[[:blank:]]+check[[:blank:]]*:/ {print}')
+[ -z "$people" ] || git cat-file -e "$C:$people" 2>/dev/null || die "people $people is not committed"
+# when.check: the script a runtime runs before a wake is code the owner said yes to, so it sits under auto/ (in a
+# package, in its own folder), where the surface below pins it; one plain path, committed, a regular file.
 if [ -n "$chk" ]; then
   [ "$(printf '%s\n' "$chk" | wc -l)" -eq 1 ] || die "$auto: when's check appears more than once"
   chk=$(printf '%s' "$chk" | sed "s/^[^:]*:[[:blank:]]*//; s/[[:blank:]]#.*\$//; s/[[:blank:]]*\$//; s/^[\"']\\(.*\\)[\"']\$/\\1/; s,^\./,,")
-  printf '%s' "$chk" | grep -Eqx 'auto/[A-Za-z0-9._/-]+' || die "$auto: when's check '$chk' is not one script under auto/, where the pin covers it"
+  if [ -n "$pkg" ]; then
+    printf '%s' "$chk" | grep -Eqx '[A-Za-z0-9_-][A-Za-z0-9._/-]*' || die "$auto: when's check '$chk' is not one script in $pkg/, where the pin covers it"
+    chk=$pkg/$chk
+  else
+    printf '%s' "$chk" | grep -Eqx 'auto/[A-Za-z0-9._/-]+' || die "$auto: when's check '$chk' is not one script under auto/, where the pin covers it"
+  fi
   case "/$chk/" in */../*|*/./*|*//*) die "$auto: a path with . or .. or // is refused" ;; esac
   [ "$(git ls-tree --full-tree "$C" -- "$chk" | cut -c1-6)" = 100755 ] || [ "$(git ls-tree --full-tree "$C" -- "$chk" | cut -c1-6)" = 100644 ] || die "check $chk is not a committed file"
 fi
 
 surface() { # mode oid path, one per line; a link or submodule in or above the surface prints LINK
-  git -c core.quotepath=off ls-tree -r -z --full-tree "$1" | tr '\n\0' '\001\n' | awk -v pol="$(printf '%s' "$pol" | tr 'A-Z' 'a-z')" '{
+  git -c core.quotepath=off ls-tree -r -z --full-tree "$1" | tr '\n\0' '\001\n' | awk -v pol="$(printf '%s' "$pol" | tr 'A-Z' 'a-z')" \
+    -v ppl="$(printf '%s' "$people" | tr 'A-Z' 'a-z')" -v pkg="$(printf '%s' "$pkg" | tr 'A-Z' 'a-z')" '{
     i = index($0, "\t"); split(substr($0, 1, i - 1), m, " "); path = substr($0, i + 1); lp = tolower(path)
-    n = split(lp, c, "/"); hit = (c[1] == "auto") || (pol != "" && (lp == pol || index(pol, lp "/") == 1))
+    n = split(lp, c, "/")
+    hit = (pkg == "" ? c[1] == "auto" : (lp == pkg || index(lp, pkg "/") == 1 || index(pkg, lp "/") == 1))
+    if (pol != "" && (lp == pol || index(pol, lp "/") == 1)) hit = 1
+    if (ppl != "" && (lp == ppl || index(ppl, lp "/") == 1)) hit = 1
     for (k = 1; k <= n; k++) {
       if (c[k] == ".claude" || c[k] == ".agents" || c[k] == ".codex" || c[k] == ".cursor") hit = 1
       if (c[k] == ".github" && k < n && index(c[k + 1], "copilot") == 1) hit = 1 }

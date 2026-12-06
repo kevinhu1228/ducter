@@ -22,9 +22,21 @@ import (
 // coinsTile is two of the person's agents' coins, overlapping, in the tile
 // column: the rail's own mark for this tab.
 func (a *App) coinsTile(c *ui.Context, faded bool) func() {
+	return a.pairTile(c, "coins-tile", faded, "coin_claude_code", "coin_codex")
+}
+
+// teamTile is the same pair in the generic clay token any agent without a
+// coin of its own wears (coinArt): a colleague's agents, whose tools the
+// person doesn't know (D865; it was a drawn glyph beside clay).
+func (a *App) teamTile(c *ui.Context) func() {
+	return a.pairTile(c, "team-tile", false, coinArt("", false), coinArt("", false))
+}
+
+// pairTile is two clay objects, overlapping, in the tile column.
+func (a *App) pairTile(c *ui.Context, key string, faded bool, arts ...string) func() {
 	return func() {
-		ui.Row(c.Key("coins-tile")).Width(44).Height(40).Shrink(0).AlignItems(ui.Center).AccessHidden(true).Children(func() {
-			for i, art := range []string{"coin_claude_code", "coin_codex"} {
+		ui.Row(c.Key(key)).Width(44).Height(40).Shrink(0).AlignItems(ui.Center).AccessHidden(true).Children(func() {
+			for i, art := range arts {
 				if i == 1 {
 					ui.Box(c).Width(0).Margin(0, 0, 0, -14)
 				}
