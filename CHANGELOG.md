@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.191 - 2026-12-07
+
+<!-- whats-new
+zh: 你的 agent 没回时，伙伴不再瞎猜它停了
+zh: 看大图跟着浅色主题，表单和数字两端一致
+en: When your agent hasn't answered, your partner no longer guesses it stopped
+en: Pictures open on the light theme's paper; forms and counts match on every device
+-->
+
+**Your agents**
+- When Nowledge Mem can't tell whether your agent read a message (the usual case on Mem Cloud), your partner says it hasn't heard back yet and will tell you when it does, instead of guessing it may have stopped.
+- An older message Mem no longer keeps the body of is checked once in your inbox, quietly; no error shows.
+
+**Settings**
+- On the Mac, a picture opens on the theme's own paper, as on the web.
+- Your partner says our conversation, not your conversation, wherever it speaks about it.
+- Counts under Contacts and Notes are muted on the Mac too; 聊天软件 never breaks in the middle on a narrow phone.
+- A saved sign-in's name is at most 40 characters; long ones end in an ellipsis in the list.
+- Sign-in and card fields on the Mac look like the web's.
+
 ## 0.1.190 - 2026-12-07
 
 <!-- whats-new
