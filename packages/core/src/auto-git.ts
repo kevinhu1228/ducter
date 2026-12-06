@@ -131,22 +131,16 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
     const cached = codeownersCache.get(key);
     if (cached && at - cached.at < 3600_000) return cached.ok;
     const r = await call("GET", "repos/" + repo + "/contents/.github/CODEOWNERS", { jq: ".content", outputMax: 96 * 1024 });
-    let ok = false;
-    if (r.exitCode === 0) {
-      const j = json<{ content?: string }>(r.output);
-      const text = j?.content ? Buffer.from(j.content, "base64").toString("utf8") : "";
-      ok = text
-        .split("\n")
-        .map((l) => l.trim())
-        .filter((l) => l && !l.startsWith("#"))
-        .some((l) => {
-          const pat = l.split(/\s+/)[0] ?? "";
-          const norm = pat.replace(/^\/+/, "");
-          if (norm === path) return true;
-          const dir = norm.replace(/\/\*+$/, "/");
-          return dir.length > 0 && path.startsWith(dir);
-        });
-    }
+    // A CODEOWNERS that couldn't be read (no access, offline) is not a missing line: the plan says
+    // nothing rather than "add one" to a repo that has it (hel, 2026-12-06).
+    if (r.exitCode !== 0 && !notFound(r.output)) return true;
+    const j = r.exitCode === 0 ? json<{ content?: string }>(r.output) : undefined;
+    const text = j?.content ? Buffer.from(j.content, "base64").toString("utf8") : "";
+    const ok = text
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith("#"))
+      .some((l) => codeownersCovers(l.split(/\s+/)[0] ?? "", path));
     codeownersCache.set(key, { at, ok });
     return ok;
   }
@@ -230,3 +224,21 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
     },
   };
 }
+
+/**
+ * Whether one CODEOWNERS pattern covers a path, as GitHub reads it: `*` and `**` cover everything,
+ * a pattern with no slash matches a name at any depth (`*.md`), a leading `/` anchors at the root,
+ * and a trailing `/` (or `/*`, `/**`) covers a folder.
+ */
+export function codeownersCovers(pattern: string, path: string): boolean {
+  if (!pattern) return false;
+  if (pattern === "*" || pattern === "**" || pattern === "/*" || pattern === "/**") return true;
+  const anchored = pattern.startsWith("/") || pattern.replace(/\/+$/, "").includes("/");
+  let p = pattern.replace(/^\/+/, "");
+  if (/\/\*\*?$/.test(p)) p = p.replace(/\*+$/, "");
+  const folder = p.endsWith("/");
+  const esc = p.replace(/\/$/, "").replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]").replace(/\u0000/g, ".*");
+  const re = new RegExp(`${anchored ? "^" : "(^|/)"}${esc}${folder ? "/" : "(/|$)"}`);
+  return re.test(path);
+}
+

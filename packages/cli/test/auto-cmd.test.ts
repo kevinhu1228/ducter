@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AutoPlanRow, ClientFrame, ServerFrame } from "@ducter/protocol";
-import { cmdAuto } from "../src/auto-cmd.ts";
+import { cmdAuto, planLines } from "../src/auto-cmd.ts";
 import { cmdKeep } from "../src/keep-cmd.ts";
 import type { Conn } from "../src/client.ts";
 import { translator } from "../src/i18n.ts";
@@ -423,4 +423,28 @@ test("the plan says a widening change with the new field and direction words, en
   const zh: string[] = [];
   expect(await cmdAuto({ t: translator("zh"), target: { kind: "local", port: 1 }, json: false, rest: ["plan"], conn: fakeConn([plan]).conn, git, cwd: root, tty: false, print: (l) => zh.push(l) })).toBe(0);
   expect(zh).toContain("    max-per-day（每天最多）：6 → 10   多做：合并后等 wey-gu 点头");
+});
+
+test("the plan stays readable: a long until is cut, its field named once, an owner never a blank arrow", () => {
+  // hel, 2026-12-06: one 300-character until padded every move word past the screen's edge.
+  const en = translator("en");
+  const long = "对接手的 Mem PR 主动维护到可合并：逐条读取 change request、行内和普通评论，对照最新代码，缺的修改自己修、测试并推送；".repeat(3);
+  const row = {
+    path: "auto/pr-babysitter.md",
+    whose: "mine",
+    keeper: "wey-gu",
+    act: "ask",
+    fields: [
+      { field: "said", move: "widens", lines: { added: 4, removed: 4 } },
+      { field: "until", move: "widens", from: long, to: "a PR can merge\nor is stuck" },
+      { field: "owner", move: "cant", to: "wey-gu" },
+      { field: "agent", move: "neither", to: "codex" },
+    ],
+  } as unknown as AutoPlanRow;
+  const lines = planLines(en, [row], "f3ea360aaaa", "nowledge-co/flow", "main");
+  for (const l of lines) expect(l.length).toBeLessThan(140);
+  expect(lines.some((l) => l.includes("instructions: 4 lines added,  4 lines removed"))).toBe(true);
+  expect(lines.some((l) => l.includes("…") && l.includes("→ a PR can merge or is stuck"))).toBe(true);
+  expect(lines.some((l) => l.includes("owner: — → wey-gu"))).toBe(true);
+  expect(lines.some((l) => /agent: — → codex {3}/.test(l))).toBe(true);
 });
