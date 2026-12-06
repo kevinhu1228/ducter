@@ -227,7 +227,7 @@ describe("offers-week (D453, D458)", () => {
   });
 });
 
-describe("attention-week (D-PENDING-ATTN)", () => {
+describe("attention-week (D871)", () => {
   const quiet = { start: "23:00", end: "08:00", tz: "UTC" };
   const pushJson = JSON.stringify({ subs: [{ endpoint: "x" }], settings: { quiet, done: false } });
   const env = (events: LoggedEvent[]) => fakeEnv({ events, readText: (p) => (p.endsWith("push.json") ? pushJson : undefined) });

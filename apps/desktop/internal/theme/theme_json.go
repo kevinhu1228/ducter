@@ -57,6 +57,7 @@ func (out *Tokens) clayFollows() {
 		out.Scrim = out.Ink.Alpha(0.14)
 		out.Lightbox = out.Ink.Alpha(0.92)
 		out.LightboxInk = out.Bg
+		out.ViewerScrim = out.Bg.Alpha(0.97)
 	} else {
 		deep := out.Bg.Mix(black, 0.45)
 		pp.Color, pp.Seam, pp.Top = out.Ink.Mix(out.Bg, 0.45), out.Ink.Mix(out.Bg, 0.3), out.Ink
@@ -64,6 +65,7 @@ func (out *Tokens) clayFollows() {
 		pa.Color, pa.Seam = out.Accent.Mix(out.Bg, 0.3), out.Accent.Mix(out.Bg, 0.3)
 		out.Raised = Elevation{Y: out.Raised.Y, Blur: out.Raised.Blur, Color: deep}
 		out.Lightbox = out.Bg.Mix(black, 0.3).Alpha(0.96)
+		out.ViewerScrim = out.Lightbox
 		// Floating, Drop, DropPressed and Scrim keep Pebble dark's black: a shadow is black.
 	}
 	out.PressPrimary, out.PressSecondary, out.PressAccent = pp, ps, pa

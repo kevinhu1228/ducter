@@ -34,7 +34,7 @@ import { cmdWorker, pickWay } from "./worker.ts";
 import { cmdUpdate } from "./update.ts";
 import { agentLabel, executeUninstall, formatPlan, planUninstall } from "./uninstall.ts";
 import { cmdMove } from "./move.ts";
-import { cmdImport } from "./import.ts";
+import { cmdImport, isExportPath } from "./import.ts";
 import { cmdPlugin } from "./plugin-cmd.ts";
 import { cmdPartner } from "./partner-kit-cmd.ts";
 import { cmdTake, ducterHereBy } from "./take-cmd.ts";
@@ -740,8 +740,9 @@ export async function run(argv: string[]): Promise<number | "running"> {
   const style = ansiStyle(Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && !args.json);
   const ctx: Ctx = { args, t, style, host, port, dataDir, target: { kind: "local", port } };
   // D651 (private research, 2026-11-28): --check only reads the stream; it never needs a running home.
-  if (args.command === "import" && args.check)
-    return cmdImport({ t, target: ctx.target, dataDir, json: args.json, check: true, ...(args.rest?.[0] ? { path: args.rest[0] } : {}) });
+  // D869: a ChatGPT export (its zip or folder) is read here and only shown, home or not.
+  if (args.command === "import" && (args.check || isExportPath(args.rest?.[0])))
+    return cmdImport({ t, target: ctx.target, dataDir, json: args.json, check: true, lang: detectLocale(), ...(args.rest?.[0] ? { path: args.rest[0] } : {}) });
   // The CLI itself: which Ducter it follows (D147).
   if (args.command === "connect") return cmdConnect({ t, style, dataDir, json: args.json, rest: args.rest ?? [], ...(args.code ? { code: args.code } : {}) });
   if (args.command === "disconnect") return cmdDisconnect({ t, style, dataDir, json: args.json });
@@ -797,7 +798,7 @@ export async function run(argv: string[]): Promise<number | "running"> {
     });
   // D651 (private research, 2026-11-28): `ducter import` hands a reader's stream to the home.
   if (args.command === "import")
-    return cmdImport({ t, target: ctx.target, dataDir, json: args.json, check: false, ...(args.rest?.[0] ? { path: args.rest[0] } : {}) });
+    return cmdImport({ t, target: ctx.target, dataDir, json: args.json, check: false, lang: detectLocale(), ...(args.rest?.[0] ? { path: args.rest[0] } : {}) });
   // D668 (private research, 2026-11-28 §3.6): `ducter plugin` installs a reader or a look; only `check --stream` runs one.
   if (args.command === "plugin") return cmdPlugin({ t, dataDir, json: args.json, rest: args.rest ?? [], ...(args.stream ? { stream: args.stream } : {}), port, ...(args.stop ? { stop: true } : {}) });
   // #374: `ducter partner` prints the Partner Creation Kit, validates blueprints/figures, and registers custom partners.

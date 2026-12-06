@@ -374,7 +374,7 @@ describe("the pusher", () => {
     expect(s.sent.length).toBe(1);
   });
 
-  test("D-PENDING-ATTN: each push that goes out is in the Log as push_sent (why, how many, never words)", async () => {
+  test("D871: each push that goes out is in the Log as push_sent (why, how many, never words)", async () => {
     const s = await setup({ start: "2026-11-09T15:00:00Z" }); // 23:00 Shanghai
     s.store.setSettings({ quiet: { start: "23:00", end: "08:00", tz: "Asia/Shanghai" }, done: true });
     s.store.subscribe(s.sub);

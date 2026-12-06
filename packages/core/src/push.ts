@@ -577,7 +577,7 @@ export function createPusher(opts: {
       return false;
     });
 
-  /** D-PENDING-ATTN: what went out, in the Log (counts only), so the attention budget is read, not replayed. */
+  /** D871: what went out, in the Log (counts only), so the attention budget is read, not replayed. */
   const sent = (why: Bodies["push_sent"]["why"], count: number, via: "push" | "chat", extra: { offers?: number; devices?: number } = {}) =>
     opts.log.append({ stream: "partner", origin: "system", kind: "push_sent", body: { why, count, via, ...(extra.offers ? { offers: extra.offers } : {}), ...(extra.devices !== undefined ? { devices: extra.devices } : {}) } });
   const whyOf = (list: Item[], morning: boolean, urgent: boolean): Bodies["push_sent"]["why"] => (urgent ? "call" : morning ? "morning" : list.every((it) => it.kind === "done") ? "done" : "ask");
@@ -654,7 +654,7 @@ export function createPusher(opts: {
         asked.set(d.decisionId, d);
         // D165: a find's next step rides in its note, which is the one notification.
         if (d.findId) return;
-        // D453, D-PENDING-ATTN: an offer never needs the person, so it is never pushed; a
+        // D453, D871: an offer never needs the person, so it is never pushed; a
         // time-sensitive to-do offer (a review request, a mention, due by tomorrow: D781) still is.
         if (d.offer && !d.src?.urgent) return;
         // D189 (5): a question from a live call goes out at once, also in quiet hours and inside

@@ -527,7 +527,7 @@ is broken. *First time:* under the chips in Settings › 通知 / Notifications,
   两处对不上's joins (§4, D226); the second is 在等你回 only when a person wrote (unchanged until
   the eval shows the bar is too strict).
 
-### 5.2 The attention budget, measured (D-PENDING-ATTN)
+### 5.2 The attention budget, measured (D871)
 
 Every rung above has its own cap; the promise is the sum of them, as the person feels it on one day
 (motivation.md: "a handful a day at most, batched into one message instead of a stream of pings,

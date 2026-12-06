@@ -1566,6 +1566,12 @@ func (a *App) findBox(c *ui.Context, key, label string, v *string, submit func()
 // while it runs or is looked at again, a drawn cross on the failed tint. Its title, one line, then
 // the next step's one action (aside) under the words. state says it in words for VoiceOver.
 func (a *App) setupStep(c *ui.Context, n int, look, title, line, state string, aside func()) {
+	a.setupStepTail(c, n, look, title, line, nil, state, aside)
+}
+
+// setupStepTail is setupStep with words that end its line (a quiet link: the waiting sign-in's
+// 去注册 ›, D870), on the line itself where it fits, as on the web.
+func (a *App) setupStepTail(c *ui.Context, n int, look, title, line string, tail func(), state string, aside func()) {
 	t := a.T
 	ui.Row(c.Key("setup-step:" + strconv.Itoa(n))).Gap(t.S3).AlignItems(ui.Start).Label(state + " " + title).Children(func() {
 		ui.Row(c).Width(40).Shrink(0).Justify(ui.Center).Padding(1, 0, 0, 0).Children(func() {
@@ -1607,8 +1613,16 @@ func (a *App) setupStep(c *ui.Context, n int, look, title, line, state string, a
 			// The title and its line read as one, as a row's do (gap 2); the action stands apart.
 			ui.Column(c).Gap(2).MinWidth(0).Children(func() {
 				uiText(c, keepClauses(title)).FontSize(t.MD).FontWeight(600).LineHeight(a.leading(1.5)).TextColor(col)
-				if line != "" {
+				switch {
+				case line != "" && tail != nil:
+					ui.Row(c.Key("step-line")).Gap(t.S1).AlignItems(ui.Center).Wrap().Children(func() {
+						uiText(c, keepClauses(line)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted)
+						tail()
+					})
+				case line != "":
 					uiText(c, keepClauses(line)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted)
+				case tail != nil:
+					tail()
 				}
 			})
 			if aside != nil {

@@ -54,7 +54,7 @@ export function offersWeek(events: readonly LoggedEvent[], now: number, zone?: s
 }
 
 /**
- * D-PENDING-ATTN: the attention budget (motivation.md: "a handful a day at most, batched, held
+ * D871: the attention budget (motivation.md: "a handful a day at most, batched, held
  * overnight"), written once so the check and design/connectors.md §5.2 say the same numbers.
  *   interruptionsADay  notifications that may sound outside quiet hours, a day: a handful, five
  *   nightWakes         a "now" note said in quiet hours (only a kind the person said may wake them)
@@ -74,7 +74,7 @@ export interface AttentionDay {
   /** Deliveries of finished tasks alone ("also when done" on), and of offer cards alone (D453: an offer never needs the person). */
   donePushes: number;
   offerPushes: number;
-  /** The pushes were read from the Log's push_sent (core logs each send since D-PENDING-ATTN), not replayed. */
+  /** The pushes were read from the Log's push_sent (core logs each send since D871), not replayed. */
   pushesLogged: boolean;
   /** The proactive "now" notes (time-sensitive), each its own notification. */
   nowNotes: number;
@@ -100,7 +100,7 @@ export interface AttentionDay {
 }
 
 /**
- * D-PENDING-ATTN: a week of what reached the person, per day, from the Log. From the first
+ * D871: a week of what reached the person, per day, from the Log. From the first
  * `push_sent` on, pushes are read as core logged them; before it (a home on an older Ducter) they
  * are replayed from the Log by the pusher's rules as they were then (an offer card pushed too)
  * (push.ts: a decision without a find, or a time's decision_back, unseen in its conversation and
@@ -275,7 +275,7 @@ export function attentionWeek(events: readonly LoggedEvent[], o: { now: number; 
   return { days: list, span: first === Infinity ? 0 : Math.max(1, Math.ceil((o.now - first) / DAY)) };
 }
 
-/** D-PENDING-ATTN: each day against the budget: what broke it, by day and kind. */
+/** D871: each day against the budget: what broke it, by day and kind. */
 export function attentionBreaks(days: readonly AttentionDay[], budget = ATTENTION_BUDGET): string[] {
   const out: string[] = [];
   for (const d of days) {
@@ -861,7 +861,7 @@ const offers: Check = {
   ],
 };
 
-/** D-PENDING-ATTN: the push settings in force on this home (push.json; its keys and phones are never read past a count). */
+/** D871: the push settings in force on this home (push.json; its keys and phones are never read past a count). */
 export function pushSettingsOf(text: string | undefined): { settings: PushSettings; phones: number } {
   const j = jsonOf(text ?? "") ?? {};
   const s = j.settings && typeof j.settings === "object" ? j.settings : {};
