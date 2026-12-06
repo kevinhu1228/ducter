@@ -85,8 +85,9 @@ func (a *App) memHead(c *ui.Context, st *protocol.Settings) {
 		// Batch D: the card is 记得你 / I remember you (the head speaks as 我, never its own
 		// name), and the week is said only when there is something this week.
 		title, line, tone := a.L.T("mem.hero.on"), "", sideMuted
+		// settings-mem-r1: a switch keeps its name; off is said in its line.
 		if !st.Memory {
-			title, line = a.L.T("mem.hero.off"), a.L.T("mem.off.line")
+			line = a.L.T("mem.off.line")
 		} else if m := a.S.Mem; m != nil {
 			if n := memWeek(m.Noted, a.Now()); n > 0 {
 				line, tone = a.L.T("mem.week.count", strconv.Itoa(n)), sideDone

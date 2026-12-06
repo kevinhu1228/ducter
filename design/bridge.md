@@ -319,7 +319,8 @@ message arrived — and turn the two real failures into the existing one-fix row
   off from, or a refusal that named no code). The tap is the read-only `mem_health` setup look: no connect, no
   revoke, no write.
 - **The quiet line.** Under the Nowledge Mem card: **上一条 {ago}到 / Last message arrived {ago}**, or
-  **还没有消息来过 / No messages yet**. A fact, never a needs-you.
+  **还没有消息来过 / No messages yet** where 来往 / Back and forth doesn't already say no agent has come
+  (settings-mem-r1: said once). A fact, never a needs-you.
 - **The check.** `ducter check run bridge-health` (D463's kit) reads `connections list`, `notices status`, each
   place's `bridge inbox` (listing never acknowledges), and the Log's last arrival; two homes or a place nobody
   reads fails it and names the row. It never runs a write, send, connect, setup or revoke.

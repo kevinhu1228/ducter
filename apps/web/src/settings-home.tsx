@@ -185,9 +185,11 @@ export function paneSay(page: SettingsPage): string {
         const g = A.mem?.glance;
         // D697: until the glance is here, the page says only that Mem is connected; then what is
         // true of the list (kept, or nothing yet).
+        // settings-mem-r1: once the page lists what was noted, the head says what it keeps, not only
+        // that Mem is connected (the Nowledge Mem group already says that).
+        if ((A.mem?.noted?.length ?? 0) > 0 || (g?.about.length ?? 0) > 0) return t("say.memory.on");
         if (!g) return t("say.memory.connected");
-        if (!g.about.length && !(A.mem?.noted?.length ?? 0)) return t("say.memory.empty");
-        return t("say.memory.on");
+        return t("say.memory.empty");
       }
       return ph === "off" ? t("say.memory.off") : ph === "closed" ? t("say.memory.closed") : t("say.memory.first");
     }
