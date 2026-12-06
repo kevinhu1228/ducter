@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.188 - 2026-12-06
+
+<!-- whats-new
+zh: 点开角色卡上的姿势，浅色深色并排看大图
+zh: 说「这台用深色」，就只改你说话的这台设备
+en: Tap a pose on a figure card to see it large, on light and dark side by side
+en: Say "make it dark here" and only the device you spoke from changes
+-->
+
+**Your partner**
+- A pose on a figure card opens large, on a light and a dark ground side by side; the arrows step through the poses (web, phone and Mac). Thanks to the person who asked in #374.
+
+**Settings**
+- Theme, language, density and reading aloud are per device: say "make it dark here" and the device you spoke from changes at once, with Undo.
+- Memory: the setup steps say Nowledge Mem once, at the top, and each step says what it does.
+- Agent messaging: your colleagues' agents wear the same clay coin as your own.
+- On iPhone, the status bar keeps its backdrop when settings scroll under it.
+
+**Your agents**
+- An agent that can't keep your own MCP servers, skills and hooks out of web pages (Antigravity, Cursor) now has its own switch, Work on web pages too, under its row in Your devices. Off by default; when on, it browses in Ducter's own browser. Thanks to HamsteRider-m (#483).
+
+**Autos**
+- An Auto can live in its own folder: AUTO.md with a binding.md for the team's own values (who owns it, its channel, its limits). Moving one file into a folder keeps the same Auto; you confirm it once with `ducter auto apply` in your own terminal.
+
 ## 0.1.187 - 2026-12-06
 
 <!-- whats-new
