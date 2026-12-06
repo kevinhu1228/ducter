@@ -5,13 +5,13 @@ sheet, an issue that got a label. A round then costs a model call only when ther
 
 ## Write it
 
-A script in the repository, under `auto/` beside the Auto (`auto/checks/my-prs.sh`), named in the file:
+A script in the Auto's own folder (`auto/<name>/check.sh`), named in AUTO.md by its place in the folder:
 
 ```yaml
 when:
   every: 30m
   between: "09:00-19:00"
-  check: auto/checks/my-prs.sh
+  check: check.sh
 ```
 
 - Print what the round should look at, one line per thing, and nothing when there is nothing new. Exit 0.
@@ -33,7 +33,7 @@ now=$(gh pr list --author @me --json number,title,updatedAt --jq '.[] | "#\(.num
 ## Run it (gated, cron and sh)
 
 ```text
-7,37 9-19 * * 1-5  cd <repository>; git pull -q --ff-only; out=$(neo-corp-gate run auto/<name>.md -- sh auto/checks/my-prs.sh) && [ -n "$out" ] && neo-corp-gate run auto/<name>.md -- claude -p "Run one round of auto/<name>.md with the neo-corp-auto skill. Its check printed: <check-output>$out</check-output>"
+7,37 9-19 * * 1-5  cd <repository>; git pull -q --ff-only; out=$(neo-corp-gate run auto/<name> -- sh auto/<name>/check.sh) && [ -n "$out" ] && neo-corp-gate run auto/<name> -- claude -p "Run one round of auto/<name> with the neo-corp-auto skill. Its check printed: <check-output>$out</check-output>"
 ```
 
 Keep `AUTO_CHECK_LAST` in a file outside the repository (the owner's, like the pin) if the check diffs.

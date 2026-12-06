@@ -2659,7 +2659,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
 
     // S3: the user is here now. Say a due follow-through first, so this turn knows it was said
     // and doesn't say it again (live: the partner and the code both said it).
-    if (userEvents.length) followThrough();
+    if (userEvents.length) await followThrough();
     // D712: the person is waiting on the partner's words when this turn answers them
     // directly — their own message, or an answer to the partner's own ask. A task's own answer
     // never reaches a turn (answer-wake.ts), so a turn carries no presence for it: the clients
@@ -6770,17 +6770,71 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const c = core.tasks.get(taskId);
     return !!c && !taskOver(taskId);
   };
-  function followThrough() {
-    if (!bridge || closed) return;
+  /** D862: the S3 group due to be said now, under its windows (quiet hours, the person around). */
+  function dueToSay(): OutOp[] {
+    if (!bridge || closed) return [];
     const t = now();
-    if (inQuiet(t, core.settings?.get().quiet)) return;
+    if (inQuiet(t, core.settings?.get().quiet)) return [];
     const lastUser = core.log.read({ stream: "channel", kinds: ["user_msg", "decision_resolved"], beforeSeq: core.log.head() + 1, limit: 20 }).filter((e) => e.origin === "user");
     const at = lastUser.length ? Date.parse(lastUser[lastUser.length - 1]!.ts) : NaN;
-    if (!(t - at <= FOLLOW_ACTIVE_MS)) return;
+    if (!(t - at <= FOLLOW_ACTIVE_MS)) return [];
     // One agent at a time, never a burst of lines; D412: one line covers all that agent hasn't answered.
     // D656: a task's question is a wait of its own (one line per task per agent), dropped once
     // the task ended.
-    const group = followGroup(followCandidates(loggedBridge(), t, taskLive));
+    return followGroup(followCandidates(loggedBridge(), t, taskLive));
+  }
+  /**
+   * D862 (research/290): before S3 says an agent "hasn't answered", Mem's own `bridge
+   * follow` looks once at each original the line names, in that original's Space, without opening
+   * or acknowledging anything. The inbox can miss an answer (a Local wait reads one Space, a page
+   * budget ends, D784 §5.4); the line is a claim to the person, so it is made only after the one
+   * read that is about that very message. An answer found there is delivered as any answer
+   * (`heardByFollow`, taken first by the next check) and the line is not said. A look that fails,
+   * or a shape this branch doesn't read, changes nothing: the line goes as before. Once per
+   * original per run: the look is never a poll.
+   */
+  const lookedFor = new Set<string>();
+  const heardByFollow: BridgeMessage[] = [];
+  async function lookBeforeSaying(group: OutOp[]): Promise<boolean> {
+    if (!bridge?.follow || !bridge.canFollow) return false;
+    const todo = group.filter((o) => !!o.last.operation && !lookedFor.has(o.last.messageId));
+    if (!todo.length) return false;
+    for (const o of todo) lookedFor.add(o.last.messageId);
+    if (!(await bridge.canFollow().catch(() => false))) return false;
+    let found = false;
+    for (const o of todo) {
+      const got = await bridge.follow(o.last.operation!, o.last.space).catch(() => undefined);
+      if (!got?.ok || !got.adopted) continue;
+      for (const m of got.messages) {
+        // Only a reply that names this very original; anything else in the answer is left to the inbox.
+        if (m.inReplyTo !== o.last.messageId || !m.text) continue;
+        heardByFollow.push({ ...m, from: o.last.to ?? m.from ?? o.last.contact ?? "another agent", agent: m.agent ?? o.last.agent, host: m.host ?? o.last.host, mine: m.mine ?? o.last.mine, ...(m.space || !o.last.space ? {} : { space: o.last.space }) });
+        found = true;
+      }
+    }
+    if (found) {
+      // Delivered by a check of its own, after any that is running now (one check at a time).
+      void (async () => {
+        while (bridgeChecking) await bridgeChecking.catch(() => 0);
+        await checkBridge();
+      })().catch(onError);
+    }
+    return found;
+  }
+  let followingThrough: Promise<void> | null = null;
+  function followThrough(): Promise<void> {
+    if (followingThrough) return followingThrough;
+    followingThrough = sayFollowThrough().finally(() => {
+      followingThrough = null;
+    });
+    return followingThrough;
+  }
+  async function sayFollowThrough() {
+    let group = dueToSay();
+    if (!group.length) return;
+    if (await lookBeforeSaying(group)) return;
+    group = dueToSay(); // the look took time: the windows and the Log are read again
+    const t = now();
     const due = group.at(-1);
     if (!due) return;
     // The user's own words that led to each card, when the Log has them.
@@ -7036,7 +7090,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D656: a task's answer is followed on the task's own wait where nmem has `bridge follow`
       // (0.10.125+): one original a check, read without opening it. The inbox stays the path, and a
       // follow that is missing or whose shape differs leaves the answer to the check below.
-      const followMsgs = await followTaskReplies();
+      // D862: an answer S3's look found comes first, through the same path as any.
+      const followMsgs = [...heardByFollow.splice(0), ...(await followTaskReplies())];
       const known = new Set([...loggedBridge().filter((e) => e.body.direction === "in" && !mutedThenHeard(e.body, peers)).map((e) => e.body.messageId), ...start.skip]);
       const forInbox = new Set([...known, ...followMsgs.map((m) => m.messageId)]);
       const r = await bridge.check(forInbox);
@@ -7163,7 +7218,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       }
       if (pings.length) await answerPings(pings).catch(onError);
       for (const x of forTasks) await intoTask(x.b, x.asked).catch(onError);
-      if (!n) followThrough();
+      if (!n) await followThrough();
       syncTaskWaits();
       await notYetPeers().catch(onError);
       return n;

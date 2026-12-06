@@ -376,7 +376,9 @@ func memSetupOf(m *protocol.MemView, b *protocol.BridgeView, o memSetupOpts) mem
 	for _, s := range raw {
 		if next >= 0 {
 			later := setupStepView{ID: s.ID, Look: "later", Title: mw(setupLater[s.ID]), Act: "none"}
-			if s.ID == "signin" {
+			// settings-mem-r1: only while Nowledge Mem isn't on the home yet; a person whose Mem is
+			// closed, out of reach or too old already has an account, and is never sent to sign up.
+			if s.ID == "signin" && raw[next].ID == "nmem" && raw[next].Look != "failed" {
 				// D554: the sign-in says, even before its turn, that it needs a Nowledge Mem account.
 				// D730 review: on the person's own server, where it signs in instead; no sign-up link.
 				if setupWhereOf(b) == "server" {

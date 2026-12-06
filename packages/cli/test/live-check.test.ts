@@ -447,6 +447,9 @@ describe("mem-shapes (D433, D444, D458)", () => {
     const out = (j: any) => ({ "--agent-context ducter-hel bridge outbox": { code: 0, out: JSON.stringify(j), err: "" } });
     const step = async (j: any) => (await runCheck(checkNamed("mem-shapes")!, env(out(j)))).steps.find((s) => s.id === "receipts")!;
     expect(receiptShapes({ operations: [{ operation: "bo1:a", phase: "settled" }] })).toMatchObject({ ops: 1, receiptField: 0, read: 0 });
+    // VERIFIED on hel, nmem 0.10.129 (2026-12-06): every accepted op says receipt_available false,
+    // read_state "unknown": Mem has no receipt yet, which is not-yet, never a parse failure.
+    expect(receiptShapes({ operations: [{ operation: "bo1:b", phase: "accepted", receipt_available: false, read_state: "unknown" }] })).toMatchObject({ ops: 1, receiptField: 1, confirmed: 0, read: 0 });
     expect((await step({ operations: [{ operation: "bo1:a", phase: "settled" }] })).outcome).toBe("not-yet"); // 0.10.121's bare entry
     expect((await step({ operations: [] })).outcome).toBe("not-yet");
     const odd = await step({ operations: [{ operation: "bo1:a", read_receipt: { receipt_available: true, opened: 1 } }] });
