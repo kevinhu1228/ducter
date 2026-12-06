@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.190 - 2026-12-07
+
+<!-- whats-new
+zh: 把 ChatGPT 的导出发给伙伴，它记得的关于你的事一起带过来
+zh: 做完了也说一声：一小时最多一条，一次说做完了几个
+en: Send your partner a ChatGPT export to bring what it knew about you along
+en: Also say when something's done: at most one push an hour, with how many finished
+-->
+
+**Bring your AI along**
+- Drop your ChatGPT export into the conversation, or pick Bring in from ChatGPT in Settings › Import. Your partner reads it on your computer and shows one card: what ChatGPT noted about you, your custom instructions, your recurring tasks, with a few examples each.
+- Bring it in puts the notes and your instructions in your own Nowledge Mem; each recurring task becomes a draft that waits for your OK. Nothing is sent to anyone.
+- ChatGPT's saved memories aren't in its export: your partner gives you one line to ask ChatGPT for them, and keeps what you paste back.
+
+**Attention**
+- With Also say when something's done on, the first finished task still arrives promptly; after that, at most one push an hour says how many finished. A failed task still tells you at once.
+- The waiting-for-you pill no longer shows while the card it points to is already on screen.
+
 ## 0.1.189 - 2026-12-07
 
 <!-- whats-new
