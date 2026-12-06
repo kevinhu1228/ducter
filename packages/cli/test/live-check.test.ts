@@ -312,6 +312,24 @@ describe("attention-week (D-PENDING-ATTN)", () => {
     expect(d).toMatchObject({ pushes: 3, donePushes: 2, offerPushes: 1, interruptions: 1, done: 2, silentDone: 2 });
   });
 
+  test("pushes core logged (push_sent) are read as they are; days before them are replayed, and it says which", async () => {
+    const sentEv = (t: number, why: string, count = 1, offers = 0) => ev("push_sent", t, { why, count, via: "push", devices: 1, ...(offers ? { offers } : {}) }, "partner");
+    const events = [
+      ask(at(2, 10)), // before any push_sent: replayed, one push
+      ask(at(1, 10)), // logged from here: the replay's push is not counted again
+      sentEv(at(1, 10) + 31_000, "ask"),
+      sentEv(at(1, 11), "done"),
+      sentEv(at(1, 12), "now"), // counted from its note, not twice
+      sentEv(at(1, 13), "ask", 2, 2),
+      sentEv(at(1, 8, 1), "morning", 3),
+    ].sort((x, y) => x.ts.localeCompare(y.ts));
+    const w = attentionWeek(events, { now: T0, quiet });
+    expect(w.days.map((d) => [d.day, d.pushesLogged, d.pushes, d.interruptions, d.donePushes, d.offerPushes, d.deliveredLater])).toEqual([
+      ["2026-11-20", false, 1, 1, 0, 0, 0],
+      ["2026-11-21", true, 4, 3, 1, 1, 3],
+    ]);
+  });
+
   test("three days is not yet a week; no Log says where to run it", async () => {
     const short = calm().filter((e) => Date.parse(e.ts) >= at(2, 0));
     expect((await runCheck(checkNamed("attention-week")!, env(short))).outcome).toBe("not-yet");

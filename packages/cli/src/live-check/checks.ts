@@ -74,6 +74,8 @@ export interface AttentionDay {
   /** Deliveries of finished tasks alone ("also when done" on), and of offer cards alone (D453: an offer never needs the person). */
   donePushes: number;
   offerPushes: number;
+  /** The pushes were read from the Log's push_sent (core logs each send since D-PENDING-ATTN), not replayed. */
+  pushesLogged: boolean;
   /** The proactive "now" notes (time-sensitive), each its own notification. */
   nowNotes: number;
   /** Questions from a live call, which come through at once, also at night (D189). */
@@ -98,8 +100,9 @@ export interface AttentionDay {
 }
 
 /**
- * D-PENDING-ATTN: a week of what reached the person, per day, from the Log. Pushes are not logged
- * (core's pusher keeps them in memory), so they are replayed from the Log by the pusher's own rules
+ * D-PENDING-ATTN: a week of what reached the person, per day, from the Log. From the first
+ * `push_sent` on, pushes are read as core logged them; before it (a home on an older Ducter) they
+ * are replayed from the Log by the pusher's rules as they were then (an offer card pushed too)
  * (push.ts: a decision without a find, or a time's decision_back, unseen in its conversation and
  * unsettled after PUSH_HOLD_MS; one push per PUSH_COALESCE_MS, the rest wait and go as one; quiet
  * hours hold every ask to their end and drop a done; a done only with "also when done" on). The
@@ -113,7 +116,7 @@ export function attentionWeek(events: readonly LoggedEvent[], o: { now: number; 
   const dayAt = (at: number) => {
     const d = dayOf(at, zone);
     let x = days.get(d);
-    if (!x) days.set(d, (x = { day: d, interruptions: 0, pushes: 0, donePushes: 0, offerPushes: 0, nowNotes: 0, callQuestions: 0, nightWakes: 0, asks: 0, needsYou: 0, offers: 0, todoOffers: 0, findOffers: 0, mornings: 0, heldOvernight: 0, deliveredLater: 0, done: 0, silentDone: 0 }));
+    if (!x) days.set(d, (x = { day: d, interruptions: 0, pushes: 0, donePushes: 0, offerPushes: 0, pushesLogged: false, nowNotes: 0, callQuestions: 0, nightWakes: 0, asks: 0, needsYou: 0, offers: 0, todoOffers: 0, findOffers: 0, mornings: 0, heldOvernight: 0, deliveredLater: 0, done: 0, silentDone: 0 }));
     return x;
   };
   const convOf = (stream: string) => (partnerOfStream(stream) !== undefined ? stream : "channel");
@@ -125,6 +128,8 @@ export function attentionWeek(events: readonly LoggedEvent[], o: { now: number; 
   const askedTasks = new Set<string>();
   const backToWork = new Map<string, number[]>();
   let first = Infinity;
+  const firstLogged = events.find((e) => e.kind === "push_sent");
+  const loggedFrom = firstLogged ? Date.parse(firstLogged.ts) : Infinity;
   for (const e of events) {
     const at = Date.parse(e.ts);
     if (!Number.isFinite(at)) continue;
@@ -149,6 +154,17 @@ export function attentionWeek(events: readonly LoggedEvent[], o: { now: number; 
         }
         asked.set(b.decisionId, !!b.offer);
         items.push({ key: `d:${b.decisionId}`, conv: convOf(e.stream), seq: e.seq, at, kind: "decision", ids: [b.decisionId], cleared: Infinity, ...(b.offer ? { offer: true } : {}) });
+        break;
+      }
+      case "push_sent": {
+        // The "now" and passive notes are counted from their notes, a call's question from its card.
+        if (b.why !== "ask" && b.why !== "morning" && b.why !== "done") break;
+        const d = dayAt(at);
+        d.pushes++;
+        if (b.why === "done") d.donePushes++;
+        else d.interruptions++;
+        if (b.offers && b.offers === b.count) d.offerPushes++;
+        if (b.why === "morning") d.deliveredLater += Number(b.count) || 0;
         break;
       }
       case "decision_back":
@@ -210,6 +226,7 @@ export function attentionWeek(events: readonly LoggedEvent[], o: { now: number; 
   const deliver = (list: Item[], t: number, morning: boolean) => {
     for (const it of list) pushed.add(it.key);
     lastPush = t;
+    if (t >= loggedFrom) return; // read from push_sent instead
     const d = dayAt(t);
     d.pushes++;
     if (list.every((it) => it.kind === "done")) d.donePushes++;
@@ -254,6 +271,7 @@ export function attentionWeek(events: readonly LoggedEvent[], o: { now: number; 
     deliver(ready, t, false);
   }
   const list = [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+  for (const d of list) d.pushesLogged = loggedFrom !== Infinity && d.day >= dayOf(loggedFrom, zone);
   return { days: list, span: first === Infinity ? 0 : Math.max(1, Math.ceil((o.now - first) / DAY)) };
 }
 
@@ -271,7 +289,7 @@ export function attentionBreaks(days: readonly AttentionDay[], budget = ATTENTIO
 
 /** One day on one line, each count named (a result file is read by people). */
 export const attentionLine = (d: AttentionDay) =>
-  `${d.day} interruptions ${d.interruptions} (pushes ${d.pushes - d.donePushes}, of offers alone ${d.offerPushes}, now ${d.nowNotes}, calls ${d.callQuestions}, at night ${d.nightWakes}); done pushes ${d.donePushes}; asks ${d.asks}; needs-you ${d.needsYou}; offers ${d.offers} (to-do ${d.todoOffers}, finds ${d.findOffers}); morning notes ${d.mornings}; held overnight ${d.heldOvernight}, delivered later ${d.deliveredLater}; done ${d.done}, silently ${d.silentDone}`;
+  `${d.day} interruptions ${d.interruptions} (pushes ${d.pushes - d.donePushes} ${d.pushesLogged ? "logged" : "replayed"}, of offers alone ${d.offerPushes}, now ${d.nowNotes}, calls ${d.callQuestions}, at night ${d.nightWakes}); done pushes ${d.donePushes}; asks ${d.asks}; needs-you ${d.needsYou}; offers ${d.offers} (to-do ${d.todoOffers}, finds ${d.findOffers}); morning notes ${d.mornings}; held overnight ${d.heldOvernight}, delivered later ${d.deliveredLater}; done ${d.done}, silently ${d.silentDone}`;
 
 export interface Hold {
   harness: string;
@@ -850,7 +868,7 @@ export function pushSettingsOf(text: string | undefined): { settings: PushSettin
   return { settings: effectiveSettings({ quiet: s.quiet ?? null, done: !!s.done, ...(s.quietOff ? { quietOff: true } : {}), ...(s.off ? { off: true } : {}) }), phones: Array.isArray(j.subs) ? j.subs.length : 0 };
 }
 
-const ATTENTION_KINDS = ["decision", "decision_resolved", "decision_later", "decision_back", "read_receipt", "finds", "task_state"];
+const ATTENTION_KINDS = ["push_sent", "decision", "decision_resolved", "decision_later", "decision_back", "read_receipt", "finds", "task_state"];
 
 const attention: Check = {
   name: "attention-week",
@@ -874,6 +892,7 @@ const attention: Check = {
         const sum = (k: keyof AttentionDay) => w.days.reduce((n, d) => n + (d[k] as number), 0);
         const observed: Observed = {
           days: w.days.map(attentionLine),
+          pushes: w.days.every((d) => d.pushesLogged) ? "logged" : w.days.some((d) => d.pushesLogged) ? `logged from ${w.days.find((d) => d.pushesLogged)!.day}, replayed before` : "replayed",
           interruptions: sum("interruptions"),
           donePushes: sum("donePushes"),
           offerPushes: sum("offerPushes"),

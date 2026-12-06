@@ -508,7 +508,7 @@ export interface Pusher {
   /** Resolves once every send the policy has started is done (tests advance a fake clock, then wait on this). */
   idle(): Promise<void>;
   /** Sends a message to every subscription now (bypasses the policy). */
-  sendNow(msg: (sub: PushSub) => PushMessage, only?: (s: PushSub) => boolean): Promise<SendResult[]>;
+  sendNow(msg: (sub: PushSub) => PushMessage, only?: (s: PushSub) => boolean, why?: "now" | "passive"): Promise<SendResult[]>;
   stop(): void;
 }
 
@@ -577,10 +577,16 @@ export function createPusher(opts: {
       return false;
     });
 
+  /** D-PENDING-ATTN: what went out, in the Log (counts only), so the attention budget is read, not replayed. */
+  const sent = (why: Bodies["push_sent"]["why"], count: number, via: "push" | "chat", extra: { offers?: number; devices?: number } = {}) =>
+    opts.log.append({ stream: "partner", origin: "system", kind: "push_sent", body: { why, count, via, ...(extra.offers ? { offers: extra.offers } : {}), ...(extra.devices !== undefined ? { devices: extra.devices } : {}) } });
+  const whyOf = (list: Item[], morning: boolean, urgent: boolean): Bodies["push_sent"]["why"] => (urgent ? "call" : morning ? "morning" : list.every((it) => it.kind === "done") ? "done" : "ask");
+  const offersIn = (list: Item[]) => list.filter((it) => it.decision?.offer).length;
   const deliver = async (list: Item[], morning = false, urgent = false) => {
     if (opts.store.settings().off) return; // the user switched notifications off (D71)
     if (!urgent && lastVia && opts.channelUp?.(lastVia)) {
       for (const it of list) pushed.add(it.key); // D277: the chat app carried it
+      if (list.length) sent(whyOf(list, morning, urgent), list.length, "chat", { offers: offersIn(list) });
       return;
     }
     const subs = liveSubs();
@@ -603,6 +609,7 @@ export function createPusher(opts: {
       }),
     );
     for (const r of results) if (r.gone) opts.store.unsubscribe(r.endpoint);
+    sent(whyOf(list, morning, urgent), list.length, "push", { offers: offersIn(list), devices: results.filter((r) => r.status >= 200 && r.status < 300).length });
   };
 
   const tick = async () => {
@@ -647,6 +654,9 @@ export function createPusher(opts: {
         asked.set(d.decisionId, d);
         // D165: a find's next step rides in its note, which is the one notification.
         if (d.findId) return;
+        // D453, D-PENDING-ATTN: an offer never needs the person, so it is never pushed; a
+        // time-sensitive to-do offer (a review request, a mention, due by tomorrow: D781) still is.
+        if (d.offer && !d.src?.urgent) return;
         // D189 (5): a question from a live call goes out at once, also in quiet hours and inside
         // the coalescing window: the owner approved a live call, and someone is on the line.
         if (d.call?.kind === "question") {
@@ -739,11 +749,12 @@ export function createPusher(opts: {
       // Until the chain stops growing: a tick queued while we wait is waited for too.
       for (let last: Promise<void> | undefined; last !== running; ) await (last = running);
     },
-    async sendNow(make, only) {
+    async sendNow(make, only, why) {
       const v = await opts.store.vapid();
       const subs = liveSubs().filter((s) => !only || only(s));
       const results = await Promise.all(subs.map((s) => { const m = make(s); return sendPush(s, m, v, opts.fetcher, m.level === "passive" ? "low" : "high", opts.apns); }));
       for (const r of results) if (r.gone) opts.store.unsubscribe(r.endpoint);
+      if (why && subs.length) sent(why, 1, "push", { devices: results.filter((r) => r.status >= 200 && r.status < 300).length });
       return results;
     },
     stop() {

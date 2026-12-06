@@ -4137,7 +4137,8 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 - [ ] **The live check on hel:** a week of what reached the author against the attention budget
   (D-PENDING-ATTN, `design/connectors.md` §5.2). Trigger: the next release on hel. Check: `ducter check
-  run attention-week`.
+  run attention-week` (it now reads core's `push_sent`; the first week after the release mixes
+  logged and replayed days, and says which).
 - Tried live: 2026-12-07, by hand before release (a read-only Python port of the same rules, checked
   against the TypeScript on a random Log; counts only; quiet 23:00–08:00 Asia/Tokyo, also when done
   on, 3 phones). Fail: interruptions a day 17, 8, 14, 7, 4, 2, 0 for 11-30..12-06 (11-30 from 01:30),
@@ -4146,11 +4147,14 @@ Codex first, once OAR is near 1.0. See `research/17`.
   no call question; asks held overnight 13 in the week, 3 of them still unseen at 08:00 and sent in
   that morning's one push; done pushes 9, 7, 5, 13, 19, 15, 9 (the author's setting, outside the budget); asks
   18, 9, 11, 10, 8, 2, 4; tasks done 170, 129 of them silently.
-- [ ] **A to-do offer card is pushed like an ask.** `push.ts` skips only a find's step (`findId`), so a
-  to-do offer card (`offer`, `src.kind: "offer"`, no `findId`), which D453 says never needs the
-  person, goes out as a push when unseen for 30 s (the picks and every find's offer carry a `findId`
-  and are not): on hel, most of the interruptions over budget on 11-30..12-02. Proposed: skip `offer`
-  in the pusher as it skips `findId` (a time-sensitive to-do offer, `src.urgent`, stays pushed). Trigger: the lead's call on D-PENDING-ATTN.
+- [x] **A to-do offer card was pushed like an ask** (found by the run above): fixed in D-PENDING-ATTN
+  (6); the pusher now skips `offer` as it skips `findId`, a time-sensitive one still goes.
+- [ ] **Done pushes, 5–19 a day on hel**, all from the person's own 做完了也说一声 / Also say when
+  something's done. Idea: under that setting, finished tasks go as one push at the next quiet gap
+  (or at most one an hour), naming how many, instead of one per task inside the 15-minute
+  coalescing; a failure stays its own. Needs its own decision (it changes what the setting means).
+  Trigger: the lead's call, or attention-week's done pushes still over 5 a day after a week of
+  `push_sent`.
 
 ## Counting the aha (D464)
 

@@ -544,9 +544,9 @@ the home's last 7 days (the day in the quiet hours' zone):
 
 A push of finished tasks alone is the person's own **做完了也说一声 / Also say when something's done** and stays outside
 the five (shown beside them). Tasks that end done with no ask on the way are counted next to the
-interruptions: silence is what the budget protects. Pushes are not in the Log, so the check replays
-them by the pusher's rules (`push.ts`); a restart's lost queue and a chat app carrying a push are not
-modelled.
+interruptions: silence is what the budget protects. Core logs each notification it sends
+(`push_sent`: why, how many, never words) and the check reads those; days before them are replayed by
+the pusher's rules. An offer card is never pushed (D453); a time-sensitive to-do offer (D781) is.
 
 ## 6. The morning note
 

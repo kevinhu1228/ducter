@@ -359,6 +359,46 @@ describe("the pusher", () => {
     expect(JSON.parse(await decrypt(s.sent[1]!.body, r)).body).toBe("2 个待你处理");
   });
 
+  test("D453: an offer card is never pushed; a time-sensitive to-do offer is (D781)", async () => {
+    const s = await setup();
+    s.store.subscribe(s.sub);
+    const offer = (id: string, urgent?: boolean) =>
+      s.log.append({ stream: "channel", origin: "partner", kind: "decision", body: { decisionId: id, question: "这 3 个待办我可以接", goLabel: "接", defaultOption: "hold", reversible: false, offer: true, src: { kind: "offer", ...(urgent ? { urgent: true } : {}) } } as Bodies["decision"] });
+    offer("o1");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(0);
+    offer("o2", true);
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+  });
+
+  test("D-PENDING-ATTN: each push that goes out is in the Log as push_sent (why, how many, never words)", async () => {
+    const s = await setup({ start: "2026-11-09T15:00:00Z" }); // 23:00 Shanghai
+    s.store.setSettings({ quiet: { start: "23:00", end: "08:00", tz: "Asia/Shanghai" }, done: true });
+    s.store.subscribe(s.sub);
+    const pushes = () => s.log.read({ stream: "partner", kinds: ["push_sent"] }).map((e) => e.body);
+    decision(s.log, "d1");
+    decision(s.log, "d2");
+    s.clock.advance(4 * 3600_000);
+    await s.pusher.idle();
+    expect(pushes()).toEqual([]);
+    s.clock.advance(5 * 3600_000 + 120_000); // past 08:00
+    await s.pusher.idle();
+    expect(pushes()).toEqual([{ why: "morning", count: 2, via: "push", devices: 1 }]);
+    s.clock.advance(20 * 60_000);
+    s.log.append({ stream: "task:t1", origin: "system", kind: "task_state", body: { taskId: "t1", attention: "done", residency: "hot" } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(pushes().at(-1)).toEqual({ why: "done", count: 1, via: "push", devices: 1 });
+    await s.pusher.sendNow(() => coalescedMessage(1, { persona: "D", locale: "en" }), undefined, "now");
+    expect(pushes().at(-1)).toEqual({ why: "now", count: 1, via: "push", devices: 1 });
+    await s.pusher.sendNow(() => coalescedMessage(1, { persona: "D", locale: "en" })); // a test message: not counted
+    expect(pushes().length).toBe(3);
+    expect(JSON.stringify(pushes())).not.toContain("rebase");
+  });
+
   test("quiet hours: nothing breaks through; one push at the end if it still waits", async () => {
     const s = await setup({ start: "2026-11-09T15:00:00Z" }); // 23:00 Shanghai
     s.store.setSettings({ quiet: { start: "23:00", end: "08:00", tz: "Asia/Shanghai" } });

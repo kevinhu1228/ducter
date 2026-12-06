@@ -370,7 +370,7 @@ first:
 | `mem-shapes` | D433 D444 D458 | nmem signed in; optional `--uri`, `--message <saved bridge open>`, `--query` | automatic: `bridge contacts`, `connections list --include-activity`, `m search`, `resources get`, a message's references, each through Ducter's own reader |
 | `talk-mic` | D442 | one platform a run (`--platform`), speakers and earphones | you answer each: the gaps in zh and en, the echo guard, talking over it, a long silence, the screen, a card by voice |
 | `offers-week` | D453 D458 | a week of offers (hel) | automatic: offers a morning (≤ 3), taken up (≥ 1 in 20), the wider kinds |
-| `attention-week` | D453 D781 | a week of use (hel) | automatic: per day, interruptions (≤ 5; pushes replayed by the pusher's rules, done-only pushes apart), none at night, asks held overnight and sent as one, to-do offer cards (≤ 3), offers with a find (≤ 10), tasks done silently |
+| `attention-week` | D453 D781 | a week of use (hel) | automatic: per day, interruptions (≤ 5; pushes read from `push_sent`, replayed for days before it, done-only pushes apart), none at night, asks held overnight and sent as one, to-do offer cards (≤ 3), offers with a find (≤ 10), tasks done silently |
 | `add-folder` | D455 | hel and an awake worker | automatic: the home's folders, `/` refused outside the roots, each awake worker's folders |
 | `poppler` | D439 | nothing | automatic: Poppler and LibreOffice on this home |
 | `ios-device` | D447 D452 D425 D431 | an iPhone with the latest build | you answer each: the keyboard, Accessibility sizes, the waiting line's motion, apps, the long-press menu |
