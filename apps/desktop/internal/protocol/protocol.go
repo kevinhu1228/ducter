@@ -343,6 +343,10 @@ type Decision struct {
 	// Go (加进来 / Add it) is the person's own tap; Hold (先不要 / Not now)
 	// keeps the draft with its task. No default.
 	PartnerDraft *PartnerDraftAsk `json:"partnerDraft,omitempty"`
+	// MoveIn (D869 phase 2): 从 ChatGPT 带进来 / From ChatGPT: what a sent
+	// ChatGPT export would bring. Go (带进来 / Bring them in) is the person's
+	// own tap; the home brings it in. No default.
+	MoveIn *MoveInAsk `json:"moveIn,omitempty"`
 	// FindID (D165): a find's one next step; shown inside its note, never
 	// as a card of its own in the conversation.
 	FindID string `json:"findId,omitempty"`
@@ -1186,6 +1190,8 @@ func (e LogEvent) Typed() (any, error) {
 		v = &DecisionSeen{}
 	case KindKeyCopy:
 		v = &KeyCopy{}
+	case KindMoveIn:
+		v = &MoveIn{}
 	case KindReadReceipt:
 		v = &ReadReceipt{}
 	case KindTaskOpen:

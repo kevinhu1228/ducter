@@ -50,7 +50,9 @@ type importsState struct {
 	offerSent bool
 	// notice is the one thing the pane says after an action on a source (a removal or an update),
 	// under the sources; repoNotice the same for a repository, under the repositories (D666).
-	notice     string
+	notice string
+	// moveInBig (D869 phase 2): the chosen export was over the file cap; its row says what to send instead.
+	moveInBig  bool
 	repoNotice string
 }
 
@@ -197,6 +199,7 @@ func (a *App) importsPanel(c *ui.Context) {
 	for _, s := range v.Sources {
 		a.importGroup(c, s)
 	}
+	a.chatGptRow(c) // D869 phase 2: 从 ChatGPT 带进来
 	// Batch E: Import lists the importers itself, the same rows Plugins shows, each with 安装.
 	if len(v.Available) > 0 {
 		// Settings pass 5: "choosing one shows what it reads first" only when one can be chosen; with every

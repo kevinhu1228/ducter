@@ -633,6 +633,36 @@ function AvailableImportRow({ a }: { a: ImportAvailable }) {
   );
 }
 
+/** D869 phase 2: 从 ChatGPT 带进来 / Bring in from ChatGPT. The export the person chooses goes into
+ *  the conversation as their own message, as if dropped there, and the card comes there. */
+function ChatGptRow() {
+  const input = useRef<HTMLInputElement>(null);
+  const [big, setBig] = useState(false);
+  return (
+    <section class="set">
+      <Group class="imports movein-row" label={t("imports.chatgpt")}>
+        <GRow tile={<ImportTile app="ChatGPT" />} title={t("imports.chatgpt")} line={big ? t("imports.chatgpt.big") : t("imports.chatgpt.line")} tone={big ? "bad" : undefined}>
+          <Btn kind="secondary" size="sm" label={t("imports.chatgpt.pick")} onClick={() => input.current?.click()} />
+        </GRow>
+        <input
+          ref={input}
+          type="file"
+          accept=".zip,.json,application/zip,application/json"
+          hidden
+          onChange={(e) => {
+            const f = (e.currentTarget as HTMLInputElement).files?.[0];
+            (e.currentTarget as HTMLInputElement).value = "";
+            if (!f) return;
+            const ok = A.sendExport(f);
+            setBig(!ok);
+          }}
+        />
+      </Group>
+      <p class="g-note">{t("imports.chatgpt.how")}</p>
+    </section>
+  );
+}
+
 /** Settings › 导入 / Import: the lede, the installed rows and what they brought in, and (Batch E)
  *  the importers still available, each with 安装; the repositories are on Plugins. */
 export function ImportSettings() {
@@ -653,6 +683,7 @@ export function ImportSettings() {
       {f.sources.map((r) => (
         <ImportRow key={r.id} r={r} />
       ))}
+      <ChatGptRow />
       {/* Batch E: Import lists the importers itself, the same rows Plugins shows, each with 安装;
           one place for "bring my history in". */}
       {(f.available ?? []).length > 0 && (

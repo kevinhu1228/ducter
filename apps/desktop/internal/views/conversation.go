@@ -748,6 +748,8 @@ func (a *App) entry(c *ui.Context, e *store.Entry) {
 	case e.User != nil:
 		// D426: the several things it asked for stand under its words, line by line.
 		defer a.askLines(c, e)
+		// D869 phase 2: a ChatGPT export it carried: reading now, or nothing to bring.
+		defer a.moveInLine(c, e)
 		if len(e.User.Media) > 0 {
 			// D206: the pictures first, then the words, on the user's side.
 			// D256: one pebble beside the whole message, on its last line;
@@ -1059,6 +1061,10 @@ func (a *App) decisionBody(c *ui.Context, d *store.DecisionState, taskID string)
 	}
 	if d.PartnerDraft != nil {
 		a.partnerDraftBody(c, d) // D808: a partner drawn by another
+		return
+	}
+	if d.MoveIn != nil {
+		a.moveInBody(c, d) // D869 phase 2: 从 ChatGPT 带进来
 		return
 	}
 	question := a.questionOf(d)

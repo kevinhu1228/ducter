@@ -4493,6 +4493,31 @@ class AppState {
     return true;
   }
 
+  /**
+   * D869 phase 2: Settings › 导入's 从 ChatGPT 带进来: the export goes into the default conversation as
+   * the person's own message (only the file), as if dropped there; the card comes under it. False:
+   * over the home's cap (the row says to send its conversations.json instead).
+   */
+  sendExport(file: File): boolean {
+    if (file.size > MEDIA_LIMITS.file) return false;
+    const key = "move-in";
+    this.picks.delete(key);
+    this.addFiles(key, [file]);
+    const pics = this.picks.get(key) ?? [];
+    this.picks.delete(key);
+    if (!pics.length) return false;
+    const persona = DEFAULT_PARTNER;
+    const clientId = this.cid("p");
+    const p: AppState["pending"][number] = { clientId, text: "", pics };
+    noteFlights(pics);
+    this.pending.push(p);
+    this.thinkingSince = Date.now();
+    this.sheet = null;
+    this.afterUpload(pics, (media) => this.sendKept({ t: "send", persona, text: "", clientId, ...(media.length ? { media } : {}) }, undefined, persona), () => ((p.failed = true), this.changed()));
+    this.changed();
+    return true;
+  }
+
   // ---------- pictures (D206) ----------
 
   /** Pictures and files picked, pasted or dropped: a picture made ready on this phone, a file as it

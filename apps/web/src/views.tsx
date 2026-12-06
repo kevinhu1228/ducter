@@ -5,6 +5,7 @@ import { PicksBlock } from "./picks.tsx";
 import { openPhone, PhoneAskBody } from "./phone-use.tsx";
 import { seeDraft } from "./finds.tsx";
 import { PartnerDraftBody } from "./partner-draft.tsx";
+import { MoveInBody, MoveInLine } from "./move-in.tsx";
 import { AppUpdateRow } from "./app-update.tsx";
 import { ComputerLine } from "./computer-use.tsx";
 import { AutoText, ComposerBox, ComposerHints, WordsWithRefs } from "./composer.tsx";
@@ -643,6 +644,8 @@ export function DecisionBody({ d, taskId, inTask }: { d: DecisionState; taskId?:
   })();
   // D808: a partner drawn by another: the figure in its states, Add it and Not now.
   if (d.partnerDraft) return <PartnerDraftBody d={d} />;
+  // D869 phase 2: 从 ChatGPT 带进来: what the export would bring, Bring them in and Not now.
+  if (d.moveIn) return <MoveInBody d={d} />;
   // D436: the errand's stop, and a step on a page that's the person's: both open the task's tab live.
   if (d.checkout) return <CheckoutBody d={d} />;
   if (d.signIn?.step) return <StepBody d={d} />;
@@ -1408,6 +1411,15 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
         </div>
       </div>
     );
+  // D869 phase 2: 从 ChatGPT 带进来: its whole card, in the conversation too.
+  if (d.moveIn)
+    return (
+      <div ref={ref} class={`partner askq movein${flash ? " flash" : ""}`} id={`d-${d.decisionId}`} data-reply={rk} data-seq={seq}>
+        <div class="decision">
+          <MoveInBody d={d} />
+        </div>
+      </div>
+    );
   // D151: a sign-in ask opens the live view instead of Go.
   // D193: a call's Go card or a question from the line: the whole card, in the conversation too.
   if (d.call)
@@ -1843,10 +1855,14 @@ function EntryView(p: { e: Entry; chipOwner: Map<string, number>; livingItems: (
   // D653: the work that message started stands under it as one living card per subject.
   const cards = p.e.cards;
   const asks = a && a.lines.length >= 2;
-  if (asks || cards?.length)
+  // D869 phase 2: a ChatGPT export it carried: reading now, or nothing to bring.
+  const mi = p.e.user ? A.S.moveInsByMsg.get(p.e.firstSeq) : undefined;
+  const miLine = mi && (mi.state === "reading" || ((mi.state === "empty" || mi.state === "failed") && !!mi.line));
+  if (asks || cards?.length || miLine)
     return (
       <>
         <EntryBody {...p} />
+        {miLine && <MoveInLine b={mi!} />}
         {asks && <AskLines a={a!} />}
         {!!cards?.length && <SubjectCards cards={cards} msgSeq={p.e.firstSeq} />}
       </>

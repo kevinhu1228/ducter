@@ -4,6 +4,18 @@ package i18n
 // removal. The same keys and words as the web client (apps/web/src/i18n-imports.ts).
 
 var zhImports = Table{
+	// D869 phase 2: 从 ChatGPT 带进来, the card and its Settings row (glossary).
+	"movein.reading":                      "正在读这份 ChatGPT 导出…",
+	"movein.bringing":                     "正在带…",
+	"movein.hold":                         "先不",
+	"movein.held":                         "先不带。什么都没放进去。",
+	"movein.ended":                        "不用回了",
+	"movein.memory":                      "去打开记忆",
+	"imports.chatgpt":                     "从 ChatGPT 带进来",
+	"imports.chatgpt.line":                "选 ChatGPT 发给你的导出文件，我在对话里给你看能带进来什么。",
+	"imports.chatgpt.how":                 "还没有导出：在 ChatGPT 里打开 设置 › 数据控制 › 导出数据。邮件可能要等一会儿，里面的链接 24 小时有效。",
+	"imports.chatgpt.pick":                "选导出文件",
+	"imports.chatgpt.big":                 "这个文件超过 50 MB。把它解压，选里面的 conversations.json。",
 	"settings.tab.import":                 "导入",
 	"settings.list.import":                "从别的 app 把做过的事带进「做过的事」",
 	"imports.lede":                        "把你在别的 app 里做过的事带进「做过的事」。只读，那边什么都不改。",
@@ -122,6 +134,18 @@ var zhImports = Table{
 }
 
 var enImports = Table{
+	// D869 phase 2: Bring in from ChatGPT, the card and its Settings row (glossary).
+	"movein.reading":                      "Reading this ChatGPT export…",
+	"movein.bringing":                     "Bringing them in…",
+	"movein.hold":                         "Not now",
+	"movein.held":                         "Not now. Nothing went in.",
+	"movein.ended":                        "No longer needed",
+	"movein.memory":                      "Turn memory on",
+	"imports.chatgpt":                     "Bring in from ChatGPT",
+	"imports.chatgpt.line":                "Choose the export ChatGPT emailed you, and I'll show you in our conversation what can come in.",
+	"imports.chatgpt.how":                 "No export yet? In ChatGPT, open Settings › Data controls › Export data. The email can take a while, and its link lasts 24 hours.",
+	"imports.chatgpt.pick":                "Choose the export",
+	"imports.chatgpt.big":                 "That file is over 50 MB. Unzip it and choose the conversations.json inside.",
 	"settings.tab.import":                 "Import",
 	"settings.list.import":                "Bring what you did in other apps into Past tasks",
 	"imports.lede":                        "Bring what you did in other apps into Past tasks. Read only; nothing changes there.",
