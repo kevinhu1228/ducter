@@ -52,7 +52,8 @@ async function page(p: number, lang: string, paper: string, w: number, hash = ""
   await evalIn(conn!, `localStorage.setItem("ducter.lang", ${JSON.stringify(lang)}); localStorage.setItem("ducter.theme", ${JSON.stringify(paper)})`, s);
   await conn!.send("Page.navigate", { url: `http://127.0.0.1:${p}/app${hash}` }, s);
   await sleep(2600);
-  await evalIn(conn!, `(document.querySelector('.askq.movein')||document.querySelector('.mi-under'))?.scrollIntoView({block:'center'})`, s);
+  // The card's foot in view (its buttons and bottom edge, the door line below if any); a line under the message centred.
+  await evalIn(conn!, `(()=>{const c=document.querySelector('.askq.movein');if(c)c.scrollIntoView({block:'end'});else document.querySelector('.mi-under')?.scrollIntoView({block:'center'})})()`, s);
   await sleep(600);
   return { s, targetId };
 }
@@ -64,7 +65,7 @@ const shoot = async (s: string, name: string, sel?: string) => {
   writeFileSync(join(OUT, `${name}.png`), Buffer.from(shot.data, "base64"));
 };
 const facts = async (s: string, tag: string) => {
-  const f = await evalIn(conn!, `(()=>{const c=document.querySelector('.askq.movein .decision')?.getBoundingClientRect();return {sideways:document.documentElement.scrollWidth>innerWidth,card:c?[Math.round(c.left),Math.round(c.right),Math.round(c.height)]:null,under:document.querySelector('.mi-under')?.textContent||null,buttons:[...document.querySelectorAll('.askq.movein button')].map(b=>b.textContent?.trim())}})()`, s);
+  const f = await evalIn(conn!, `(()=>{const c=document.querySelector('.askq.movein .decision')?.getBoundingClientRect();return {sideways:document.documentElement.scrollWidth>innerWidth,card:c?[Math.round(c.left),Math.round(c.right),Math.round(c.height)]:null,under:document.querySelector('.mi-under')?.textContent||null,buttons:[...document.querySelectorAll('.askq.movein button')].map(b=>b.textContent?.trim()),cardBottom:Math.round(document.querySelector('.askq.movein .decision')?.getBoundingClientRect().bottom??0),door:Math.round(document.querySelector('.door-line')?.getBoundingClientRect().top??0),viewport:innerHeight}})()`, s);
   console.log(tag, JSON.stringify(f));
 };
 

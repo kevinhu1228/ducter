@@ -641,7 +641,7 @@ function ChatGptRow() {
   return (
     <section class="set">
       <Group class="imports movein-row" label={t("imports.chatgpt")}>
-        <GRow tile={<ImportTile app="ChatGPT" />} title={t("imports.chatgpt")} line={big ? t("imports.chatgpt.big") : t("imports.chatgpt.line")} tone={big ? "bad" : undefined}>
+        <GRow tile={<Tile art="app/art/wait_file.webp" />} title={t("imports.chatgpt")} line={big ? t("imports.chatgpt.big") : t("imports.chatgpt.line")} tone={big ? "bad" : undefined}>
           <Btn kind="secondary" size="sm" label={t("imports.chatgpt.pick")} onClick={() => input.current?.click()} />
         </GRow>
         <input

@@ -2845,7 +2845,8 @@ function DoorLine({ scroller }: { scroller: preact.RefObject<HTMLElement> }) {
     const r = box && scroller.current?.querySelector(`#d-${CSS.escape(id)}`)?.getBoundingClientRect();
     return !!r && !!box && r.bottom > box.top && r.top < box.bottom;
   };
-  if (items.every((i) => i.decisionId && inView(i.decisionId))) return null;
+  // A partner's own question comes from core as an ask whose id is its decision's (truth.ts), so either id finds its card.
+  if (items.every((i) => !!(i.decisionId ?? i.askId) && inView((i.decisionId ?? i.askId)!))) return null;
   return (
     <div class="door-line">
       <NeedsDoor words={t("door.line", items.length)} about={t("door.line.about")} onClick={() => A.openDoor?.(p)} />

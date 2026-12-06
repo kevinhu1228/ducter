@@ -30489,3 +30489,5 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 @media (max-width: 520px) {
   .chat-foot > small.grow.short { flex: 1 1 auto; min-width: auto; }
 }
+/* D869 phase 2: on a phone each example is one line (the whole text is what goes in), so the card stays about a screen tall. */
+@media (max-width: 520px) { .askq.movein .mi-ex li { display: block; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: none; } }

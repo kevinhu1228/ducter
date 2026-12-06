@@ -128,7 +128,7 @@ func (a *App) chatGptRow(c *ui.Context) {
 		line = a.L.T("imports.chatgpt.big")
 	}
 	a.group(c, "imports-chatgpt", "", "", func() {
-		a.tileRow(c, "imports-chatgpt-row", a.importTile(c, "ChatGPT", "", false), a.L.T("imports.chatgpt"), line, func() {
+		a.tileRow(c, "imports-chatgpt-row", a.clayTile(c, importsArt, false), a.L.T("imports.chatgpt"), line, func() {
 			if a.Media != nil && a.buttonFor(c, a.L.T("imports.chatgpt.pick"), a.L.T("imports.chatgpt"), btnSecondary, t.ControlSM, t.Bg) {
 				a.pickExport()
 			}
