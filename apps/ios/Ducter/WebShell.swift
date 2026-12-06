@@ -549,6 +549,24 @@ extension Shell: UIScrollViewDelegate {
         return false
     }
 
+    /// #446: while the page is fitted above the keyboard (D447), nothing but a finger moves the
+    /// document. Focusing a field makes WebKit reveal it (`_zoomToFocusRect`) against the layout it
+    /// still has, the full-height one, so it animates the document up by the keyboard's height; the
+    /// page's new, shorter layout lands a few milliseconds later and UIKit puts the offset back to 0
+    /// without animation, but the reveal's additive `bounds.origin` animation keeps running: the page
+    /// was drawn a keyboard-height low for a frame and slid up. Here the offset goes straight back
+    /// and that animation is dropped, so the page moves once, with the web view's frame and the
+    /// keyboard (whose own `bounds.size` and `position` animations are left alone).
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard scrollView === web.scrollView, scrollView.contentOffset != .zero,
+              !scrollView.isDragging, !scrollView.isDecelerating,
+              let host = web.superview, web.frame.height < host.bounds.height - 1 else { return }
+        UIView.performWithoutAnimation { scrollView.contentOffset = .zero }
+        for key in scrollView.layer.animationKeys() ?? [] where (scrollView.layer.animation(forKey: key) as? CAPropertyAnimation)?.keyPath == "bounds.origin" {
+            scrollView.layer.removeAnimation(forKey: key)
+        }
+    }
+
     /// D743: nothing to zoom, in the web view or the relay.
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { nil }
 
@@ -595,6 +613,7 @@ struct WebShellView: UIViewRepresentable {
             super.init(frame: frame)
             NotificationCenter.default.addObserver(self, selector: #selector(keyboard(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
             NotificationCenter.default.addObserver(self, selector: #selector(keyboard(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(keyboardGone(_:)), name: UIResponder.keyboardDidHideNotification, object: nil)
         }
 
         required init?(coder: NSCoder) { fatalError("not from a storyboard") }
@@ -616,6 +635,26 @@ struct WebShellView: UIViewRepresentable {
             let duration = (n.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
             let curve = (n.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt) ?? 7
             UIView.animate(withDuration: duration, delay: 0, options: UIView.AnimationOptions(rawValue: curve << 16)) { self.fit() }
+            tellSafeBottom()
+        }
+
+        /// The keyboard gone, WebKit's own env(safe-area-inset-bottom) is right again: the page goes back to it.
+        @objc private func keyboardGone(_ n: Notification) {
+            if keyboardTop == nil { webView?.evaluateJavaScript("document.documentElement.style.removeProperty('--native-safe-bottom')") }
+        }
+
+        private var webView: WKWebView? { subviews.first(where: { $0 is WKWebView }) as? WKWebView }
+
+        /// #446: WebKit hands the page its new size at once but its new bottom safe area only with
+        /// its next visible-rect update, so for one frame the page was laid out at the new height
+        /// with the old inset (the composer 34 pt off, then a hop). The app knows both: it gives the
+        /// page the inset its new frame has (`--native-safe-bottom`, which `--safe-bottom` prefers),
+        /// sent right after the frame so the two reach the page together.
+        private func tellSafeBottom() {
+            guard let web = webView, let window else { return }
+            let bottom = convert(CGPoint(x: 0, y: web.frame.maxY), to: window).y
+            let inset = max(0, window.safeAreaInsets.bottom - (window.bounds.height - bottom))
+            web.evaluateJavaScript("document.documentElement.style.setProperty('--native-safe-bottom','\(Int(inset.rounded()))px')")
         }
 
         override func layoutSubviews() {

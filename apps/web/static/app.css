@@ -223,7 +223,9 @@
   --look-tilt: -7deg;
 
   --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* #446: while the iPhone app's keyboard moves or is up, the app gives the bottom inset itself
+     (--native-safe-bottom) together with the new size; WebKit's own env() arrives a frame later. */
+  --safe-bottom: var(--native-safe-bottom, env(safe-area-inset-bottom, 0px));
   /* A phone on its side, a foldable's vertical bar (D176). */
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -6741,7 +6743,7 @@ button.dev-name {
 .signin-why svg { flex: none; margin-top: 2px; color: var(--ink-muted); }
 .askq.signin > .signin-why { padding: 2px 4px 0; }
 .askq.signin > .tray, .askq.signin > .said { margin-top: 2px; }
-.live { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top) var(--safe-right) env(safe-area-inset-bottom) var(--safe-left); }
+.live { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .live-top, .live-bottom { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 .live-top { min-height: 56px; border-bottom: 1px solid var(--line-soft); }
 .live-where { flex: 1; min-width: 0; text-align: center; }
@@ -19011,7 +19013,7 @@ textarea.wmem-paste { display: block; box-sizing: border-box; height: auto; widt
 /* On a phone (and narrow): where it stopped fills the sheet, back goes to the list. */
 .pv-sheet { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; background: var(--bg); animation: rise 180ms var(--ease); }
 .pv-sheet .pv { flex: 1; width: auto; margin: 0 12px 12px; }
-.pv-sheet .pv-foot { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+.pv-sheet .pv-foot { padding-bottom: max(14px, var(--safe-bottom)); }
 .pv-sheet-head { display: flex; align-items: center; padding: calc(var(--safe-top) + 10px) 8px 8px; }
 .pv-back {
   display: inline-flex;
@@ -19105,7 +19107,7 @@ textarea.wmem-paste { display: block; box-sizing: border-box; height: auto; widt
   .past-sheet, .pv-sheet, .redo-sheet { overflow-x: clip; }
   .redo-head { padding: 18px 16px 6px 16px; }
   .redo-pick, .redo-body { padding: 6px 16px 10px; }
-  .redo-foot { padding: 10px 16px max(14px, env(safe-area-inset-bottom)); }
+  .redo-foot { padding: 10px 16px max(14px, var(--safe-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .redo-sheet, .pv-sheet, .redo-step, .pv-redo { animation: none; transition: none; }

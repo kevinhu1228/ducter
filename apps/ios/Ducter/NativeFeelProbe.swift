@@ -17,6 +17,8 @@ import WebKit
 /// - `paper`: forces the page's paper (localStorage `ducter.paper`) and reloads; the window's
 ///   interface style and the status bar must follow the paper the page draws, not the phone's
 ///   light/dark (D758 (2)). Four runs: the phone light/dark x the paper light/dark.
+/// - `keyboardOpen` (#446; `-probeHide YES` closes it again): raises the real software keyboard on
+///   the composer and logs the web view's geometry and the page's layout every frame.
 /// - `top`: `window.ducterTop` (D578) must move the conversation, Tasks and Settings to their top.
 /// - `talk` (D819, a talk through the lock; the page opened with `-open 'app/?voice-fake'`
 ///   against apps/web/demo-talk.ts): starts a talk through the page's fake recognizer, so the app's
@@ -32,6 +34,7 @@ enum NativeFeelProbe {
         case "top": top(shell)
         case "talk": talk(shell)
         case "js": js(shell)
+        case "keyboardOpen": keyboardOpen(shell)
         case let other?: report("scenario", false, "unknown \(other)")
         case nil: break
         }
@@ -242,6 +245,104 @@ extension NativeFeelProbe {
                 let info = MPNowPlayingInfoCenter.default().nowPlayingInfo
                 report("talk.after-away.hold", true, "now playing \(info == nil ? "cleared" : "shown"), idle timer \(UIApplication.shared.isIdleTimerDisabled ? "off" : "on")")
             }
+        }
+    }
+}
+
+extension NativeFeelProbe {
+    // MARK: #446, the keyboard opening frame by frame
+
+    /// `-nativeFeelProbe keyboardOpen [-probeWait s]`: focuses the composer as a tap would, so the
+    /// software keyboard really opens in a headless Simulator (WebKit starts an input session for a
+    /// script's focus only once its content view is first responder and the input delegate allows
+    /// it; a person's tap needs neither), and logs the web view's geometry every display frame for
+    /// 1.5 s, and every write to the document's offset with its caller: record the screen with
+    /// `simctl io recordVideo` meanwhile. The low frame of #446 shows as `svbounds` starting near
+    /// minus the keyboard's height.
+    static func keyboardOpen(_ shell: Shell) {
+        let web = shell.web
+        web.perform(NSSelectorFromString("_setInputDelegate:"), with: ProbeFocusAllower.shared)
+        let wait = UserDefaults.standard.double(forKey: "probeWait")
+        DispatchQueue.main.asyncAfter(deadline: .now() + (wait > 0 ? wait : 3)) {
+            ProbeFrameLog.start(web)
+            // The page's own frames: its height, its bottom safe area and the composer's bottom,
+            // each animation frame, read back once the keyboard is up.
+            web.evaluateJavaScript("(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;visibility:hidden;padding-bottom:env(safe-area-inset-bottom)';document.body.append(d);const t0=performance.now();const log=window.__kbFrames=[];const c=document.getElementById('composer');const f=()=>{const r=c&&c.getBoundingClientRect();log.push(Math.round(performance.now()-t0)+':'+innerHeight+'/'+getComputedStyle(d).paddingBottom+'/'+(r?Math.round(r.bottom):-1)+'/'+(document.documentElement.style.getPropertyValue('--native-safe-bottom')||'-'));if(performance.now()-t0<1500)requestAnimationFrame(f)};requestAnimationFrame(f)})()")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                web.evaluateJavaScript("(window.__kbFrames||[]).join(' ')") { r, _ in report("keyboardOpen.page-frames", true, String(describing: r ?? "nil")) }
+                // `-probeHide YES`: then the keyboard goes down again, the same frames logged.
+                guard UserDefaults.standard.bool(forKey: "probeHide") else { return }
+                ProbeFrameLog.start(web)
+                web.evaluateJavaScript("(()=>{const t0=performance.now();const log=window.__kbFrames=[];const c=document.getElementById('composer');const f=()=>{const r=c&&c.getBoundingClientRect();log.push(Math.round(performance.now()-t0)+':'+innerHeight+'/'+(r?Math.round(r.bottom):-1)+'/'+(document.documentElement.style.getPropertyValue('--native-safe-bottom')||'-'));if(performance.now()-t0<1500)requestAnimationFrame(f)};requestAnimationFrame(f);document.activeElement&&document.activeElement.blur()})()")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                    web.evaluateJavaScript("(window.__kbFrames||[]).join(' ')") { r, _ in report("keyboardOpen.hide-frames", true, String(describing: r ?? "nil")) }
+                }
+            }
+            let content0 = web.scrollView.subviews.first { String(describing: type(of: $0)).hasPrefix("WKContent") || String(describing: type(of: $0)).hasPrefix("DucterNoKeyboardBar_") }
+            report("keyboardOpen.become", content0?.becomeFirstResponder() == true, "window key: \(String(describing: web.window?.isKeyWindow))")
+            web.evaluateJavaScript("(()=>{const e=document.getElementById('composer');if(!e)return 'missing';e.focus();return document.activeElement===e?'focused':'not'})()") { r, _ in
+                report("keyboardOpen.focus", (r as? String) == "focused", String(describing: r))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    let content = web.scrollView.subviews.first { String(describing: type(of: $0)).hasPrefix("WKContent") || String(describing: type(of: $0)).hasPrefix("DucterNoKeyboardBar_") }
+                    report("keyboardOpen.input-session", content?.isFirstResponder == true, "first responder: \(String(describing: content?.isFirstResponder))")
+                }
+            }
+        }
+    }
+}
+
+/// Lets a script's focus start the input session (Debug probe only).
+private final class ProbeFocusAllower: NSObject {
+    static let shared = ProbeFocusAllower()
+    @objc(_webView:focusShouldStartInputSession:) func focusShouldStart(_ web: WKWebView, _ info: AnyObject) -> Bool { true }
+    @objc(_webView:decidePolicyForFocusedElement:) func decide(_ web: WKWebView, _ info: AnyObject) -> Int { 1 }
+}
+
+/// Every display frame for 1.5 s: the web view's frame and its layer's on-screen frame, its scroll
+/// view's offset and insets, and each keyboard notification.
+@MainActor
+private enum ProbeFrameLog {
+    static var link: CADisplayLink?
+    static var t0: CFTimeInterval = 0
+    static weak var web: WKWebView?
+    static var token: NSObjectProtocol?
+    static var offsetWatch: NSKeyValueObservation?
+
+    static func start(_ w: WKWebView) {
+        web = w
+        t0 = CACurrentMediaTime()
+        link?.invalidate()
+        if let token { NotificationCenter.default.removeObserver(token) }
+        token = NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: .main) { n in
+            let end = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+            MainActor.assumeIsolated { line("kbWillChange end=\(end)") }
+        }
+        offsetWatch = w.scrollView.observe(\.contentOffset, options: [.old, .new]) { _, c in
+            let anim = UIView.inheritedAnimationDuration
+            let stack = Thread.callStackSymbols.prefix(16).dropFirst(7).map { $0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).dropLast(2).joined(separator: " ") }.joined(separator: " < ")
+            MainActor.assumeIsolated { line("offset \(c.oldValue?.y ?? .nan) -> \(c.newValue?.y ?? .nan) animated=\(anim) via \(stack)") }
+        }
+        let l = CADisplayLink(target: Tick.shared, selector: #selector(Tick.tick))
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    static func line(_ s: String) {
+        let ms = Int((CACurrentMediaTime() - t0) * 1000)
+        NSLog("%@", "DUCTER_FRAME \(ms) \(s)")
+    }
+
+    final class Tick: NSObject {
+        static let shared = Tick()
+        @objc func tick() {
+            MainActor.assumeIsolated {
+                guard let web, CACurrentMediaTime() - t0 < 1.5 else { link?.invalidate(); link = nil; return }
+                let sv = web.scrollView
+                let pres = web.layer.presentation()?.frame ?? .zero
+                let svp = sv.layer.presentation()
+                let content = sv.subviews.first { String(describing: type(of: $0)).hasPrefix("WKContent") || String(describing: type(of: $0)).hasPrefix("DucterNoKeyboardBar_") }
+                let cp = content?.layer.presentation()?.frame ?? .zero
+                line("frame=\(web.frame.height) pres=\(pres.minY)/\(pres.height) sv=\(sv.frame.height) svpres=\(svp?.frame.minY ?? -1)/\(svp?.frame.height ?? -1) svbounds=\(svp?.bounds.minY ?? -1)/\(svp?.bounds.height ?? -1) content=\(content?.frame.minY ?? -1)/\(content?.frame.height ?? -1) cpres=\(cp.minY)/\(cp.height) off=\(sv.contentOffset.y) inset=\(sv.contentInset.bottom) size=\(sv.contentSize.height) safe=\(web.safeAreaInsets.bottom)")            }
         }
     }
 }
