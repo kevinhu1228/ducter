@@ -1,4 +1,4 @@
-// D-PENDING-S10: Settings pass 10. A sign-in's or card's own name in its form (optional, empty goes by
+// D859: Settings pass 10. A sign-in's or card's own name in its form (optional, empty goes by
 // what the list showed), the partner's word after a save or a removal, the proxy's example said once,
 // a vault's line saying what it brings.
 import { expect, test } from "bun:test";

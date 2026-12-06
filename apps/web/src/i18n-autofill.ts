@@ -18,7 +18,7 @@ export const autofill: Record<"zh" | "en", Record<string, string>> = {
     "af.card.exp": "有效期（月/年）",
     "af.card.name": "持卡人姓名",
     "af.card.nocvc": "安全码不存。每次付款时你在确认卡片上输一次。",
-    // D-PENDING-S10: a sign-in's or card's own name, optional; empty is what the list shows today.
+    // D859: a sign-in's or card's own name, optional; empty is what the list shows today.
     "af.label": "叫它什么",
     "af.label.eg": "比如：工作邮箱",
     "af.label.eg.card": "比如：差旅卡",

@@ -2729,7 +2729,7 @@ Left, noted: the Mac names only the first empty field after a Save (the web name
 card's own name (**United MileagePlus**) can't be set or changed in the forms yet; the Exit password's
 note and its address error both show the example address.
 
-## The tenth pass (settings-pass10, D-PENDING-S10, 2026-12-06)
+## The tenth pass (settings-pass10, D859, 2026-12-06)
 
 D858's three leftovers, then the panes the coverage map listed as least walked (Find a setting, Overview,
 To-do sources and Plugins) in every state, and what makes a pane feel answered: the web at 320, 390, 1000

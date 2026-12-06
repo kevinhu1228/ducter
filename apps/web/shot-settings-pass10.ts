@@ -1,4 +1,4 @@
-// Settings pass 10 (D-PENDING-S10): D858's three leftovers (a saved entry's name in the sign-in and
+// Settings pass 10 (D859): D858's three leftovers (a saved entry's name in the sign-in and
 // card forms, every empty field named on the Mac, the proxy example said once) and the panes the
 // coverage map lists as least walked: Find a setting, Overview, To-do sources and Plugins, from demo
 // cores (stub runners and fakes: never the network, a real account or agent sign-in, never port 7777

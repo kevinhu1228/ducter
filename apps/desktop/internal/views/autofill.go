@@ -45,7 +45,7 @@ type autofillState struct {
 	// space-separated; the Mac walk of 0.0.98: a Save that did nothing,
 	// silently), each said under its field.
 	missing string
-	// D-PENDING-S10: a sign-in's or card's own name ("" goes by its site,
+	// D859: a sign-in's or card's own name ("" goes by its site,
 	// or its network and last four); and the partner's word once the
 	// home's frame shows the save (D296), at its group (saidKey).
 	label            string
@@ -278,7 +278,7 @@ func (a *App) autofillPanel(c *ui.Context) {
 			}
 		}
 	})
-	a.saidLine(c, "af-signins") // D-PENDING-S10: the partner's word after a save or a removal (D296)
+	a.saidLine(c, "af-signins") // D859: the partner's word after a save or a removal (D296)
 	a.group(c, "af-cards", a.L.T("af.cards"), "", func() {
 		for _, x := range cards {
 			if s.editing == "card:"+x.ID {

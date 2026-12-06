@@ -4740,7 +4740,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **Settings pass 10 leftovers (D-PENDING-S10; D858's four closed there).** (1) On the web, Find a
+- **Settings pass 10 leftovers (D859; D858's four closed there).** (1) On the web, Find a
   setting's nothing-found state has no page title while the Mac's says **找设置**. (2) At 320 a zh list line
   can break between two words of one name (**聊天 / 软件** on Overview), which the phrase model allows. (3) A
   saved entry's name has no length limit beyond the row's cut; a form's fields are filled on the Mac and

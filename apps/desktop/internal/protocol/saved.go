@@ -108,7 +108,7 @@ type SavedInput struct {
 	ExpMonth int               `json:"expMonth,omitempty"`
 	ExpYear  int               `json:"expYear,omitempty"`
 	Values   map[string]string `json:"values,omitempty"`
-	// D-PENDING-S10: a sign-in's or card's own name. nil keeps it; a
+	// D859: a sign-in's or card's own name. nil keeps it; a
 	// pointer to "" clears it, and the list shows its site or its network
 	// and last four again.
 	Label *string `json:"label,omitempty"`

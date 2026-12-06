@@ -135,7 +135,7 @@ function SignInForm({ item, done }: { item?: SavedView; done: () => void }) {
   const [site, setSite] = useState(item?.site ?? "");
   const [user, setUser] = useState(item?.username ?? "");
   const [pw, setPw] = useState("");
-  // D-PENDING-S10: its own name, optional; empty goes by its site, as the list shows it today.
+  // D859: its own name, optional; empty goes by its site, as the list shows it today.
   const [label, setLabel] = useState(item && item.label !== item.site ? item.label : "");
   const [sure, setSure] = useState(false);
   const P = useProblems("signin");
@@ -168,7 +168,7 @@ function CardForm({ item, done }: { item?: SavedView; done: () => void }) {
   const [name, setName] = useState(item?.name ?? "");
   const [num, setNum] = useState("");
   const [exp, setExp] = useState(item?.exp ?? "");
-  // D-PENDING-S10: its own name, optional; empty goes by its network and last four (Visa ••0002).
+  // D859: its own name, optional; empty goes by its network and last four (Visa ••0002).
   const shownByDefault = item ? cardLabel(item.brand ?? "card", item.last4 ?? "") : "";
   const [label, setLabel] = useState(item && item.label !== shownByDefault ? item.label : "");
   const [sure, setSure] = useState(false);
