@@ -3,9 +3,10 @@
 // same way:
 //  - Chrome picks its own debugger port and writes it to DevToolsActivePort (a random 9xxx port
 //    can be taken, D663), and a loaded CI runner gets 30 s to start it;
-//  - a probe is read only after its page has loaded, its fonts are ready and two frames have
-//    drawn, never after a fixed sleep (a 250 ms wait raced the load on a slow runner, and the
-//    probe read undefined: CI run 47703363725);
+//  - a probe is read only after its page has loaded, its fonts are ready, two frames have drawn
+//    and its finite animations have run to their end, never after a fixed sleep (a 250 ms wait
+//    raced the load on a slow runner, and the probe read undefined: CI run 47703363725; a short
+//    one caught a pushed page mid-slide);
 //  - a probe that throws fails with the page's own error.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -94,9 +95,12 @@ export async function withChrome<T>(fn: (tab: Tab) => Promise<T>, o: { args?: st
     await send("Page.enable");
     await send("Runtime.enable");
 
-    // Load, fonts, then two frames: the layout a person would see.
+    // Load, fonts, two frames, then every finite entry animation and transition run to its end (a
+    // pushed Settings page slides in over 300 ms): the resting layout a person would see.
+    // An endless one (a spinner) is left running.
     const settled = `new Promise((ok) => {
-      const go = () => document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))));
+      const rest = () => { for (const a of document.getAnimations()) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish(); };
+      const go = () => document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => { rest(); requestAnimationFrame(() => ok(true)); })));
       document.readyState === "complete" ? go() : addEventListener("load", go, { once: true });
     })`;
     let pages = 0;
