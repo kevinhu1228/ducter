@@ -165,7 +165,7 @@ var setIndex = []setEntry{
 	{id: "details2", tab: TabLook, key: "settings.details.title"},
 	{id: "sound", tab: TabLook, key: "settings.sound.row"},
 	{id: "voicekey", tab: TabLook, key: "voice.settings.key"},
-	{id: "readback", tab: TabLook, key: "voice.settings.readback"},
+	{id: "readback", tab: TabLook, key: "voice.settings.readback", value: func(a *App) string { return sfOnOff(a, a.Local != nil && a.Local.ReadBack()) }},
 	// 插件 / Plugins (D673): the looks a person manages as code.
 	{id: "plugins", tab: TabPlugins, key: "plugins.shelf.looks"},
 	// 在哪儿运行 / Where it runs

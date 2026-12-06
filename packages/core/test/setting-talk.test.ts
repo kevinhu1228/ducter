@@ -110,6 +110,42 @@ describe("D61's floor and what talk never changes", () => {
     expect(lines().at(-1)).toMatchObject({ id: "theme", did: "device", to: "dark" });
     expect(core.settingTalk.change({ id: "theme", value: "purple" })).toMatchObject({ ok: false });
   });
+
+  // D-PENDING-TALKDEV: the interface language, an opened task's density and reading aloud are each
+  // device's own too: one line, the value said in the clients' own words, the home's settings untouched.
+  test("language, density and reading aloud: a device line each, values from the clients' own choices", () => {
+    const home = JSON.stringify(core.settings.get());
+    expect(core.settingTalk.change({ id: "uilang", value: "en", replyTo: 30 })).toMatchObject({ ok: true, device: true });
+    expect(lines().at(-1)).toMatchObject({ id: "uilang", did: "device", to: "en", replyTo: 30 });
+    expect(core.settingTalk.change({ id: "uilang", value: "auto" })).toMatchObject({ ok: true });
+    expect(lines().at(-1)).toMatchObject({ id: "uilang", to: "system" });
+    expect(core.settingTalk.change({ id: "density", value: "compact" })).toMatchObject({ ok: true, device: true });
+    expect(lines().at(-1)).toMatchObject({ id: "density", to: "compact" });
+    expect(core.settingTalk.change({ id: "readback", value: "false" })).toMatchObject({ ok: true });
+    expect(lines().at(-1)).toMatchObject({ id: "readback", to: "off" });
+    const before = lines().length;
+    expect(core.settingTalk.change({ id: "uilang", value: "fr" })).toMatchObject({ ok: false });
+    expect(core.settingTalk.change({ id: "density", value: "bigger" })).toMatchObject({ ok: false });
+    expect(lines().length).toBe(before);
+    expect(JSON.stringify(core.settings.get())).toBe(home);
+  });
+
+  test("from a chat app there is no screen: the note says nothing changed yet", () => {
+    const r = core.settingTalk.change({ id: "uilang", value: "en", via: "telegram" });
+    expect(r).toMatchObject({ ok: true, changed: false, device: true });
+    expect(String(r.note)).toContain("telegram");
+    const here = core.settingTalk.change({ id: "uilang", value: "en" });
+    expect(here.changed).toBeUndefined();
+    expect(String(here.note)).toContain("Undo");
+  });
+
+  test("the list says each device's own with what it is, and that text size isn't one", () => {
+    const l = core.settingTalk.list() as { eachDevice: { id: string; what: string; values: string }[]; textSize: string };
+    expect(l.eachDevice.map((d) => d.id)).toEqual(["theme", "uilang", "density", "readback"]);
+    expect(l.eachDevice.find((d) => d.id === "uilang")!.values).toBe("system | zh | en");
+    for (const d of l.eachDevice) expect(d.what).not.toBe(d.id);
+    expect(l.textSize).toContain("⌘+");
+  });
 });
 
 describe("one index", () => {

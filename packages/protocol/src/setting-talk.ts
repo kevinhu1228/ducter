@@ -8,8 +8,10 @@
 //             set, the same one settings_set calls) and a line under its reply says so with Undo.
 //             A change that lets something in (D61's floor: sends, pays, deletes, grants access,
 //             widens Without asking) is not applied: it becomes a card the person taps.
-//   device:   each device's own (light and dark): a line under the reply changes the device it is
-//             tapped on; the home can't reach into a device's own choice.
+//   device:   each device's own (light and dark, the interface language, an opened task's density,
+//             reading replies aloud; D-PENDING-TALKDEV): the Ducter app the person wrote from changes
+//             at once and its line offers Undo; every other device's line changes the device it is
+//             tapped on. The home never reaches into a device's own choice.
 //   verb:     another of the partner's verbs keeps it already (brain_switch, new_tasks, …).
 //   settings: never by talk: a sign-in, a key, a pairing, a connection, something that installs,
 //             a device's own choice, or a page to look at. A line under the reply opens it in
@@ -101,14 +103,24 @@ export const SETTING_TALK: Record<string, TalkEntry> = {
   look: { how: "settings", why: "device" },
   looks: { how: "settings", why: "device" },
   plugins: { how: "settings", why: "install" },
-  density: { how: "settings", why: "device" },
+  density: { how: "device" },
   menubar: { how: "settings", why: "device" },
-  uilang: { how: "settings", why: "device" },
+  uilang: { how: "device" },
   details2: { how: "settings", why: "device" },
   sound: { how: "settings", why: "device" },
   voicekey: { how: "settings", why: "device" },
-  readback: { how: "settings", why: "device" },
+  readback: { how: "device" },
 };
 
-/** The device-own settings a line can change on the device it is tapped on, and their values. */
-export const DEVICE_VALUES: Record<string, readonly string[]> = { theme: ["system", "light", "dark"] };
+/**
+ * The device-own settings talk can change, and their values as both clients have them (web
+ * settings-more.tsx, app.ts setUiLang, voice.tsx; Mac hints.go Local): the look (D302), the interface
+ * language ("system" is the clients' "auto"), an opened task's density (D457) and reading the reply to
+ * a voice message aloud (D305).
+ */
+export const DEVICE_VALUES: Record<string, readonly string[]> = {
+  theme: ["system", "light", "dark"],
+  uilang: ["system", "zh", "en"],
+  density: ["comfortable", "compact"],
+  readback: ["on", "off"],
+};

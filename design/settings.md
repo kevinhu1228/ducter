@@ -47,7 +47,7 @@ with the author's accounts laid over it (`.shots/d296/before`, `.shots/d296/afte
 | A row that goes elsewhere, with its tile | `tileLinkRow` (`settings_rows.go`) | the list rows of the phone's Settings | AI accounts → Devices (the agents' coins); Your devices and AI accounts (a clay laptop) |
 | A switch alone at a row's right edge | `switchControl` in `tileRow` | `Switch` (`controls.tsx`, D295) | Use my voice; a service's 自己留意 |
 | The partner's one word after a change | `say` / `saidLine` (`settings_rows.go`) | `say` / `Said` (`set-grid.tsx`) | Quiet hours, the default wait, a service's watch switch, To-do sources' choices and removal, Agent messaging's trust changes, a rule's removal, a folder move |
-| A setting said in the conversation, under the reply (D815) | `setLine` (`setsaid.go`), the Noted line's look | `SetLine` (`set-said.tsx`), `proof noted-line` | 改好了 with 撤销, 改回去了, this device's look, 在设置里打开 |
+| A setting said in the conversation, under the reply (D815) | `setLine` (`setsaid.go`), the Noted line's look | `SetLine` (`set-said.tsx`), `proof noted-line` | 改好了 with 撤销, 改回去了, a device's own (这台改好了 with 撤销 where it was said, a tap elsewhere; D-PENDING-TALKDEV), 在设置里打开 |
 | A list of names of one kind | `listWords` (、 / , ) | `t("acct.sep")` | oo's accounts; your details |
 | A thing never set up, resting until chosen (D337, D365) | `chatHeadWith` + `chatSetUp` (`chats.go`); the own number's group | `RestRow`, the rows of one 还能连上 / You can also connect group (`channels.tsx`, D720 setpolish-web); `own-phone.tsx` | Chat apps (Telegram, Slack, Feishu / Lark, WeChat); calls from your own number |
 | A choice of a few as a row, the choice at the right edge (D432) | `tileRow` with `choices` | `chat-row` with `Seg` | 等多久再按默认做, 每天最多, To-do sources' 新的来了 and 做完以后 |
@@ -2276,8 +2276,17 @@ asking, what it thinks with, New tasks start and projects, and for every other r
   partner) is never applied from words: the verb puts a card in the conversation, **让你的其他 agent 通过
   Nowledge Bridge 找到我？** with **打开 Agent 通信** and **先不要**, no default, and core applies it on the
   person's own Go. Without asking stays its own verb's (D495), which checks the person's words.
-- **Each device's own.** Light and dark are kept by each device (D302). The home can't reach in, so the
-  line offers **这台换成深色** on whatever device it is read on, and reads **这台：深色** once it is.
+- **Each device's own (D-PENDING-TALKDEV).** Light and dark (D302), the interface language, an opened
+  task's density (D457) and reading replies aloud (D305) are kept by each device; protocol
+  `DEVICE_VALUES` holds their values as both clients have them. The home never reaches in. The screen
+  the words were said on (the client whose own `clientId` the message carries) changes through its own
+  Settings write as the line arrives, once, and the line reads **这台改好了「界面语言」** with the value
+  apart and **撤销**, which puts this screen's value back (**这台改回去了「界面语言」**). Anywhere else,
+  after a reload, or for words from a chat app, the line offers it: **「界面语言」每台设备各自设** with
+  **这台用英文** (one action per value), and reads **这台：English** once it is. A value a client doesn't keep
+  opens Settings instead of a tap. Text size is not a setting: the partner says ⌘+ on the Mac, the
+  browser's or phone's own elsewhere. The partner's word says what is true: this screen changed, or,
+  from a chat app, nothing yet.
 - **Never by talk.** Sign-ins, keys, cards, pairings, chat apps, connecting accounts and to-do sources,
   plugins and the device's own choices: the partner says so in one line and the line under it, **「Telegram」
   要你自己在设置里弄** with **在设置里打开**, opens the pane landed on that row (D663's jump, `jumpTo` /
@@ -2288,7 +2297,8 @@ asking, what it thinks with, New tasks start and projects, and for every other r
   `setLine`), `jumpTo` / `setJump`, `setPaper` / `SetAppearance`.
 - Shots: `.shots/setting-by-talk/web/` (1180, 390 and 320, zh and en, light and dark; the line taken
   back; the look tapped) and `.shots/setting-by-talk/mac/` (1150, zh and en, light and dark: changed,
-  taken back, the look and a chat app).
+  taken back, the look and a chat app); `.shots/talk-device/{web,mac}/` (D-PENDING-TALKDEV: 1180 and
+  390, zh and en, light and dark; another device's lines, this screen changed, Undo).
 
 ## The settings sweep (D817, 2026-12-04)
 

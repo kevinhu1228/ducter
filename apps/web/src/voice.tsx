@@ -33,6 +33,12 @@ const store = {
 };
 const ASKED = "ducter.voice.asked";
 const READBACK = "ducter.voice.readback";
+/** D305's switch, read and set without making the page's voice (D-PENDING-TALKDEV: a setting said in the chat). */
+export const readbackOn = () => store.get(READBACK) === "1";
+export function setReadbackOn(on: boolean) {
+  store.set(READBACK, on ? "1" : "0");
+  A.changed();
+}
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export type Phase = "idle" | "ask" | "listening" | "finishing" | "denied" | "off" | "empty" | "tap";

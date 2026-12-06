@@ -63,6 +63,9 @@ type pendingMsg struct {
 
 // App is the window's state.
 type App struct {
+	// saidHere (D-PENDING-TALKDEV, setsaid.go): the messages this Mac sent and the device
+	// lines it changed by itself, for a device's own setting said in the chat.
+	saidHere saidHere
 	// railSeen is the Settings tab last brought into the rail's view (settings.go railTab).
 	railSeen string
 	// railScroll is where the Settings rail's tabs are scrolled (D851: their edges fade
@@ -602,6 +605,9 @@ func (a *App) send(frame any) {
 	// said welcome (just launched, or reconnecting), it waits in the
 	// outbox and goes out right after the welcome.
 	keep, msg := false, false
+	if s, ok := frame.(protocol.Send); ok {
+		a.saidHere.sent(s.ClientID)
+	}
 	switch frame.(type) {
 	case protocol.Send, protocol.TaskSend:
 		msg = true
@@ -1405,6 +1411,9 @@ func (a *App) Receive(f protocol.ServerFrame) {
 		a.actResolve(f) // D715 (tapnow): the tap whose id it echoes is released
 	}
 	a.S.Apply(f)
+	if f.T == "events" {
+		a.applyOwnLines(f.Events) // D-PENDING-TALKDEV: a device's own setting said from this Mac
+	}
 	if f.T == "welcome" {
 		a.dropGoneDrafts(f.HeadSeq) // #378: a kept quote or reply past the Log's head names nothing
 	}

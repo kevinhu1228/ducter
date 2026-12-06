@@ -1,7 +1,7 @@
 // D815: 说一声就改. The line under the partner's reply after a setting said in the chat: under the
 // last reply to that message, only until the person speaks again; Undo sends setting_undo; a taken-back
 // line says so alone; the look is this device's own tap; a sign-in opens its row in Settings.
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Bodies, LogEvent } from "@ducter/protocol";
 import { strings } from "../src/i18n.ts";
 import { setFindWords } from "../src/i18n-setfind.ts";
@@ -22,7 +22,7 @@ const ev = (seq: number, kind: string, body: unknown, origin = "partner"): LogEv
 describe("the setting line", () => {
   test("zh and en name the same keys", () => {
     const zh = Object.keys(setFindWords.zh).filter((k) => k.startsWith("setsaid."));
-    expect(zh.length).toBe(10);
+    expect(zh.length).toBe(19);
     expect(Object.keys(setFindWords.en).filter((k) => k.startsWith("setsaid.")).sort()).toEqual(zh.sort());
   });
 
@@ -69,6 +69,87 @@ describe("the setting line", () => {
     const tg = SetLine({ n: { seq: 22, id: "telegram", did: "where" } }) as V;
     expect(flat(tg)).toContain("“Telegram” is yours to set up");
     expect(buttons(tg).map((b) => b.text)).toEqual(["Open in Settings"]);
+  });
+});
+
+// D-PENDING-TALKDEV: the interface language, an opened task's density and reading aloud are each
+// device's own: the page the words were sent from changes at once with Undo; another page offers it.
+describe("a device's own setting said in the chat", () => {
+  // This device's own choices live in its storage: a fresh one here, the shared one put back.
+  const g = globalThis as any;
+  const had = g.localStorage;
+  beforeAll(() => {
+    const mem = new Map<string, string>();
+    g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, String(v)), removeItem: (k: string) => void mem.delete(k), key: (i: number) => [...mem.keys()][i] ?? null, get length() { return mem.size; } };
+  });
+  afterAll(() => {
+    g.localStorage = had;
+  });
+
+  test("sent from this page: changed here at once, once; Undo puts this page's value back", async () => {
+    const { A } = await import("../src/app.ts");
+    const { SetLine, applyOwnLines } = await import("../src/set-said.tsx");
+    const { savedDensity, setDensity } = await import("../src/settings-more.tsx");
+    const { readbackOn, setReadbackOn } = await import("../src/voice.tsx");
+    A.setUiLang("zh");
+    setDensity("comfortable");
+    setReadbackOn(false);
+    const mine = A.cid("p");
+    const evs = [
+      ev(40, "user_msg", { text: "界面换成英文，紧凑一点，回答读给我听", clientId: mine }, "user"),
+      ev(41, "setting_said", { id: "uilang", did: "device", to: "en", replyTo: 40 }),
+      ev(42, "setting_said", { id: "density", did: "device", to: "compact", replyTo: 40 }),
+      ev(43, "setting_said", { id: "readback", did: "device", to: "on", replyTo: 40 }),
+    ];
+    for (const e of evs) A.S.applyEvent(e);
+    applyOwnLines(evs);
+    expect(A.uiLang).toBe("en");
+    expect(savedDensity()).toBe("compact");
+    expect(readbackOn()).toBe(true);
+    const lang = SetLine({ n: { seq: 41, id: "uilang", did: "device", to: "en", replyTo: 40 } }) as V;
+    expect(flat(lang)).toContain("Changed “Language” on this one");
+    expect(flat(lang)).toContain("English");
+    const [undo] = buttons(lang);
+    expect(undo!.text).toBe("Undo");
+    undo!.onClick();
+    expect(A.uiLang).toBe("zh");
+    expect(flat(SetLine({ n: { seq: 41, id: "uilang", did: "device", to: "en", replyTo: 40 } }) as V)).toBe("这台改回去了「界面语言」");
+    // Arriving again (a reconnect) changes nothing twice.
+    applyOwnLines(evs);
+    expect(A.uiLang).toBe("zh");
+    setDensity("comfortable");
+    setReadbackOn(false);
+  });
+
+  test("sent elsewhere (another page, a chat app): this page only offers it, on the tap", async () => {
+    const { A } = await import("../src/app.ts");
+    const { SetLine, applyOwnLines } = await import("../src/set-said.tsx");
+    const { savedDensity, setDensity } = await import("../src/settings-more.tsx");
+    const { readbackOn, setReadbackOn } = await import("../src/voice.tsx");
+    A.setUiLang("en");
+    setDensity("comfortable");
+    setReadbackOn(true);
+    const evs = [
+      ev(50, "user_msg", { text: "紧凑一点，别读出来了", clientId: "p1-other-1" }, "user"),
+      ev(51, "setting_said", { id: "density", did: "device", to: "compact", replyTo: 50 }),
+      ev(52, "setting_said", { id: "readback", did: "device", to: "off", replyTo: 50 }),
+    ];
+    for (const e of evs) A.S.applyEvent(e);
+    applyOwnLines(evs);
+    expect(savedDensity()).toBe("comfortable");
+    expect(readbackOn()).toBe(true);
+    const d = SetLine({ n: { seq: 51, id: "density", did: "device", to: "compact", replyTo: 50 } }) as V;
+    expect(flat(d)).toContain("“An opened task” is per device");
+    const [go] = buttons(d);
+    expect(go!.text).toBe("Make this one compact");
+    go!.onClick();
+    expect(savedDensity()).toBe("compact");
+    expect(flat(SetLine({ n: { seq: 51, id: "density", did: "device", to: "compact", replyTo: 50 } }) as V)).toContain("This one: Compact");
+    expect(buttons(SetLine({ n: { seq: 52, id: "readback", did: "device", to: "off", replyTo: 50 } }) as V).map((b) => b.text)).toEqual(["Stop reading aloud on this one"]);
+    // A value this page doesn't have is never drawn as a tap: the line opens Settings instead.
+    expect(buttons(SetLine({ n: { seq: 53, id: "uilang", did: "device", to: "fr" } }) as V).map((b) => b.text)).toEqual(["Open in Settings"]);
+    setDensity("comfortable");
+    A.setUiLang("auto");
   });
 });
 

@@ -4918,14 +4918,17 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "setting_change",
-      'Change one of the user\'s Settings because they asked in their own words ("别半夜吵我", "换成深色", "把 agent 通信关了", "发现什么别主动说了"). No id: lists every setting (id, what it is, now, values) to pick from by meaning; then id and value. It changes at once with Undo under your line; one that lets others in becomes a card they tap; a sign-in, key or pairing isn\'t changed by talk (a line opens it in Settings). Then one short line.',
+      'Change one of the user\'s Settings because they asked in their own words ("别半夜吵我", "换成深色", "界面换成英文", "把 agent 通信关了", "发现什么别主动说了"). No id: lists every setting (id, what it is, now, values) to pick from by meaning; then id and value. It changes at once with Undo under your line (a device\'s own, such as the look, on the screen they wrote from); one that lets others in becomes a card they tap; a sign-in, key or pairing isn\'t changed by talk (a line opens it in Settings). Then one short line.',
       { type: "object", properties: { id: { type: "string" }, value: { type: "string" } } },
       async (a: { id?: unknown; value?: unknown }) => {
         const id = typeof a?.id === "string" ? a.id.trim() : "";
         if (!id) return { ok: true, ...(talk.list() as object) };
-        if (!turn || !turn.triggers.some((e) => e.kind === "user_msg" && e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded))
-          return { ok: false, error: "Only the user changes their settings, in their own words this turn. Nothing changed." };
-        return talk.change({ id, ...(typeof a.value === "string" || typeof a.value === "number" ? { value: String(a.value) } : {}), persona: core.persona.id, ...(turn.replyTo !== undefined ? { replyTo: turn.replyTo } : {}) });
+        const said = turn?.triggers.filter((e) => e.kind === "user_msg" && e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded) ?? [];
+        if (!turn || !said.length) return { ok: false, error: "Only the user changes their settings, in their own words this turn. Nothing changed." };
+        // D-PENDING-TALKDEV: a device's own setting changes the Ducter app the words came from; a chat app has no screen.
+        const from = (said.at(-1)!.body as Bodies["user_msg"]).via;
+        const via = from && from !== "share" ? from : undefined;
+        return talk.change({ id, ...(typeof a.value === "string" || typeof a.value === "number" ? { value: String(a.value) } : {}), persona: core.persona.id, ...(turn.replyTo !== undefined ? { replyTo: turn.replyTo } : {}), ...(via ? { via } : {}) });
       },
     );
   }

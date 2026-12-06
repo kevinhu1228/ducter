@@ -16815,6 +16815,9 @@ svg .wave.w2.on {
 .noted-line > .mk,
 .noted-line > .nq { flex: 0 1 auto; min-width: 0; }
 .noted-line > .qlink { flex-shrink: 0; white-space: nowrap; overflow-wrap: normal; }
+/* D-PENDING-TALKDEV: a setting line's value (开着, Compact, This one: Off) is a few words that never
+   break; the setting's name is what shrinks and wraps. */
+.set-said > .nq { flex-shrink: 0; white-space: nowrap; }
 
 /* D329: the Nowledge Mem app closed: its sentence, then the one way to open it, under the head. */
 .mem-closed-line { color: var(--ink-muted); line-height: 1.5; }

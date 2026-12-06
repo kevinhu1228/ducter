@@ -635,6 +635,12 @@ class AppState {
   cid(kind: string) {
     return `${kind}${Date.now()}-${this.pageTag}-${++this.nextClient}`;
   }
+  /** D-PENDING-TALKDEV: set-said.tsx's applyOwnLines (a hook, so this file doesn't import the views). */
+  ownLines?: (events: LogEvent[]) => void;
+  /** D-PENDING-TALKDEV: whether this page sent the words with this id (its cid carries the page's tag). */
+  sentHere(clientId?: string) {
+    return !!clientId && clientId.includes(`-${this.pageTag}-`);
+  }
   /** D534: what was picked with @ or / into a composer's words ("" the partner's, else the task's id). */
   refsFor = new Map<string, import("@ducter/protocol").Ref[]>();
   /** D706 (#294, Phase 2): the pins pointed at in a task's preview, in the order they dropped, in
@@ -1380,6 +1386,8 @@ class AppState {
     }
     const before = new Map([...this.S.tasks].map(([id, t]) => [id, attention(t)]));
     this.S.apply(f);
+    // D-PENDING-TALKDEV: a device's own setting said from this page changes it here.
+    if (f.t === "events") this.ownLines?.(f.events);
     this.settleOutbox(f);
     this.onAmbient?.();
     if (f.t === "task_history" || f.t === "task_index") this.pageHistory(f.taskId);

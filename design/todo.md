@@ -71,8 +71,14 @@ line.
 
 - **Live.** Only fakes and the haiku eval have seen it. *Trigger:* the next release on hel: say 「别半夜吵我」
   and 「把 agent 通信关了」 there, tap Undo, and write the "Seen live:" line.
-- **More device-own choices by a line.** Density, the interface language and read-aloud are still "only in
-  Settings"; the look's line is the pattern. *Trigger:* someone asks for one of them in the chat.
+- **Text size by talk.** D-PENDING-TALKDEV made the language, density and read-aloud device lines;
+  「字大一点」 still gets one line naming ⌘+ (the Mac's zoom, D573). The Mac's zoom could be a device
+  setting (`zoom`, its steps). *Trigger:* someone says it in the chat twice.
+- **The rest of a device's own.** The menu bar, Details in the conversation, the sound, the voice key and
+  where Mem lives stay "only in Settings". *Trigger:* someone asks for one of them in the chat.
+- **The device line seen live.** The screen it was said on changing by itself has only been seen with
+  fakes and a demo core (`.shots/talk-device/`). *Trigger:* the next release: say 「界面换成英文」 on the
+  phone and the Mac, tap Undo, and write the "Seen live:" line.
 - **The installed looks (Pebble, Midnight).** A look is chosen per device and is a plugin's; talk can't
   pick one yet. *Trigger:* 「换成 Midnight」 said in a walk or an issue.
 - **A second floor item.** Only Agent messaging on is a card today; any new settable that lets something
