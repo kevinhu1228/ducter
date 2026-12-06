@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ServerFrame } from "@ducter/protocol";
-import { activityShapes, CHECKS, checkNamed, checkoutOf, contactShapes, expectedManager, firstAnswer, holdsOf, holdVerdict, inboxSpaceShapes, limitShapes, loopsOf, offersWeek, receiptShapes } from "../src/live-check/checks.ts";
+import { activityShapes, attentionBreaks, attentionWeek, CHECKS, checkNamed, checkoutOf, contactShapes, expectedManager, firstAnswer, holdsOf, holdVerdict, inboxSpaceShapes, limitShapes, loopsOf, offersWeek, pushSettingsOf, receiptShapes } from "../src/live-check/checks.ts";
 import { realCheckEnv } from "../src/live-check/env.ts";
 import { askHome, automatic, type CheckEnv, type CheckResult, latest, listText, type LoggedEvent, outcomeOf, readResults, reportText, resultText, runCheck, todoLine, writeResult } from "../src/live-check/kit.ts";
 import { checkMain, parseOpts } from "../src/live-check/main.ts";
@@ -169,7 +169,7 @@ describe("the catalogue", () => {
   });
 
   test("the checks that need nobody read the Log, Mem, the home and the tools", () => {
-    expect(CHECKS.filter(automatic).map((c) => c.name).sort()).toEqual(["add-folder", "bridge-health", "limit-hit", "loops", "mem-shapes", "offers-week", "pkg-line", "poppler"]);
+    expect(CHECKS.filter(automatic).map((c) => c.name).sort()).toEqual(["add-folder", "attention-week", "bridge-health", "limit-hit", "loops", "mem-shapes", "offers-week", "pkg-line", "poppler"]);
   });
 
   test("only free-key-429 spends anything outside, and it says so", () => {
@@ -224,6 +224,106 @@ describe("offers-week (D453, D458)", () => {
     const r = await runCheck(checkNamed("offers-week")!, fakeEnv());
     expect(r.outcome).toBe("fail");
     expect(r.steps[0]!.note).toContain("run it on the home");
+  });
+});
+
+describe("attention-week (D-PENDING-ATTN)", () => {
+  const quiet = { start: "23:00", end: "08:00", tz: "UTC" };
+  const pushJson = JSON.stringify({ subs: [{ endpoint: "x" }], settings: { quiet, done: false } });
+  const env = (events: LoggedEvent[]) => fakeEnv({ events, readText: (p) => (p.endsWith("push.json") ? pushJson : undefined) });
+  const H = 3_600_000;
+  // Day d before T0's day at hh:mm UTC.
+  const at = (d: number, h: number, m = 0) => Date.parse("2026-11-22T00:00:00Z") - d * DAY + h * H + m * MIN;
+  let n = 0;
+  const ask = (t: number, taskId?: string) => ev("decision", t, { decisionId: `a${++n}`, question: "?", goLabel: "Go", defaultOption: "hold", reversible: false, ...(taskId ? { taskId } : {}) }, taskId ? `task:${taskId}` : "channel");
+  const state = (taskId: string, attention: string, t: number) => ev("task_state", t, { taskId, attention, residency: "hot" }, `task:${taskId}`);
+  /** A calm week: two asks a day nobody saw at once, a task done silently and one done after an ask. */
+  const calm = () => {
+    const out: LoggedEvent[] = [];
+    for (let d = 6; d >= 0; d--) {
+      out.push(ask(at(d, 10)), ask(at(d, 15)));
+      out.push(state(`s${d}`, "working", at(d, 9)), state(`s${d}`, "done", at(d, 9, 40)));
+      out.push(state(`k${d}`, "working", at(d, 11)), ask(at(d, 11, 10), `k${d}`), state(`k${d}`, "done", at(d, 12)));
+    }
+    return out;
+  };
+
+  test("a calm week passes: each unseen ask one push, tasks done silently counted", async () => {
+    const w = attentionWeek(calm(), { now: T0 + 12 * H, quiet });
+    expect(w.days.length).toBe(7);
+    const d = w.days.find((x) => x.day === "2026-11-20")!;
+    expect(d).toMatchObject({ asks: 3, pushes: 3, interruptions: 3, done: 2, silentDone: 1 });
+    const r = await runCheck(checkNamed("attention-week")!, env(calm()));
+    expect(r.outcome).toBe("pass");
+    expect(r.steps[0]!.observed.phones).toBe(1);
+  });
+
+  test("asks inside the coalescing window go as one; an ask seen within the hold is never pushed", () => {
+    const a = ask(at(1, 10)), b = ask(at(1, 10, 2)), c = ask(at(1, 10, 5));
+    const seen = ask(at(1, 14));
+    const read = ev("read_receipt", at(1, 14) + 10_000, { upToSeq: seen.seq });
+    const d = attentionWeek([a, b, c, seen, read], { now: T0, quiet }).days[0]!;
+    expect(d.asks).toBe(4);
+    expect(d.pushes).toBe(2); // a at once; b and c together at the end of the 15 minutes
+  });
+
+  test("a read in another partner's conversation never counts as seen (D811)", () => {
+    const a = ask(at(1, 10));
+    const read = ev("read_receipt", at(1, 10) + 5_000, { upToSeq: a.seq + 5 }, "channel:p2");
+    expect(attentionWeek([a, read], { now: T0, quiet }).days[0]!.pushes).toBe(1);
+  });
+
+  test("asks at night are held to the morning and go as one push; one answered before morning is not delivered", () => {
+    const a = ask(at(1, 2)), b = ask(at(1, 3));
+    const c = ask(at(1, 4));
+    const done = ev("decision_resolved", at(1, 6), { decisionId: (c.body as any).decisionId, option: "go", by: "user" });
+    const d = attentionWeek([a, b, c, done], { now: T0, quiet }).days[0]!;
+    expect(d).toMatchObject({ heldOvernight: 3, deliveredLater: 2, pushes: 1, nightWakes: 0 });
+  });
+
+  test("a loud day fails, naming the day and the kind", async () => {
+    const loud = calm().filter((e) => !e.ts.startsWith("2026-11-19"));
+    for (let i = 0; i < 8; i++) loud.push(ask(at(3, 9 + i)));
+    loud.sort((x, y) => x.ts.localeCompare(y.ts));
+    const r = await runCheck(checkNamed("attention-week")!, env(loud));
+    expect(r.outcome).toBe("fail");
+    expect(r.steps[0]!.note).toContain("2026-11-19 interruptions 8 > 5");
+  });
+
+  test("a now note at night breaks quiet hours; a live call's question comes through and is no break", () => {
+    const night = ev("finds", at(1, 3), { noteId: "n1", rung: "now", opening: "", finds: [] });
+    const call = ev("decision", at(2, 3), { decisionId: "c1", question: "?", goLabel: "", defaultOption: "hold", reversible: false, call: { kind: "question" } });
+    const w = attentionWeek([call, night], { now: T0, quiet });
+    expect(w.days.map((d) => [d.day, d.interruptions, d.nightWakes, d.callQuestions])).toEqual([["2026-11-20", 1, 0, 1], ["2026-11-21", 1, 1, 0]]);
+    expect(attentionBreaks(w.days)).toEqual(["2026-11-21 night wakes 1 > 0"]);
+  });
+
+  test("four ordinary to-do offer cards in a day break D781's three; a time-sensitive one is outside the count", () => {
+    const offer = (t: number, urgent = false) => ev("decision", t, { decisionId: `o${++n}`, question: "?", offer: true, src: { kind: "offer", ...(urgent ? { urgent: true } : {}) } });
+    const w = attentionWeek([offer(at(1, 9)), offer(at(1, 12)), offer(at(1, 15)), offer(at(1, 16), true), offer(at(1, 18))], { now: T0, quiet });
+    expect(w.days[0]).toMatchObject({ offers: 5, todoOffers: 4 });
+    expect(attentionBreaks(w.days)).toEqual(["2026-11-21 to-do offer cards 4 > 3"]);
+  });
+
+  test("a push of finished tasks alone is the person's own setting, outside the interruptions; an offer card pushed is counted as one", () => {
+    const t = (id: string, h: number) => [state(id, "working", at(1, h)), state(id, "done", at(1, h, 30))];
+    const offer = ev("decision", at(1, 18), { decisionId: "of1", question: "?", offer: true, src: { kind: "offer" } });
+    const d = attentionWeek([...t("x", 10), ...t("y", 12), offer], { now: T0, quiet, done: true }).days[0]!;
+    expect(d).toMatchObject({ pushes: 3, donePushes: 2, offerPushes: 1, interruptions: 1, done: 2, silentDone: 2 });
+  });
+
+  test("three days is not yet a week; no Log says where to run it", async () => {
+    const short = calm().filter((e) => Date.parse(e.ts) >= at(2, 0));
+    expect((await runCheck(checkNamed("attention-week")!, env(short))).outcome).toBe("not-yet");
+    expect((await runCheck(checkNamed("attention-week")!, fakeEnv())).steps[0]!.note).toContain("run it on the home");
+  });
+
+  test("push.json: the quiet hours in force and a count of phones, nothing else", () => {
+    expect(pushSettingsOf(pushJson)).toMatchObject({ phones: 1, settings: { quiet } });
+    const none = pushSettingsOf(undefined);
+    expect(none.phones).toBe(0);
+    expect(none.settings.quiet).toMatchObject({ start: "23:00", end: "08:00" });
+    expect(pushSettingsOf(JSON.stringify({ settings: { quiet: null, quietOff: true } })).settings.quiet).toBeNull();
   });
 });
 

@@ -527,6 +527,27 @@ is broken. *First time:* under the chips in Settings › 通知 / Notifications,
   两处对不上's joins (§4, D226); the second is 在等你回 only when a person wrote (unchanged until
   the eval shows the bar is too strict).
 
+### 5.2 The attention budget, measured (D-PENDING-ATTN)
+
+Every rung above has its own cap; the promise is the sum of them, as the person feels it on one day
+(motivation.md: "a handful a day at most, batched into one message instead of a stream of pings,
+and held overnight"). One budget holds the sum, and `ducter check run attention-week` measures it on
+the home's last 7 days (the day in the quiet hours' zone):
+
+| Line | Budget | Why |
+|---|---|---|
+| Interruptions a day (a push that asks, a "now" note, a live call's question) | ≤ 5 | a handful: three "now" finds (D243) and a couple of task asks fit; a stream does not |
+| A "now" note in quiet hours | 0 | quiet hours hold everything (D59); only a kind the person said may wake them, which the check can't see, so it names the day |
+| Asks raised at night | one morning push | held to the end of quiet hours and sent as one (counted: held, delivered later) |
+| Ordinary to-do offer cards a day | ≤ 3 | D781 |
+| Offers with a find a day (the morning note's, fold-ins, the picks) | ≤ 10 | D453 |
+
+A push of finished tasks alone is the person's own **做完了也说一声 / Also say when something's done** and stays outside
+the five (shown beside them). Tasks that end done with no ask on the way are counted next to the
+interruptions: silence is what the budget protects. Pushes are not in the Log, so the check replays
+them by the pusher's rules (`push.ts`); a restart's lost queue and a chat app carrying a push are not
+modelled.
+
 ## 6. The morning note
 
 - **When:** at the end of quiet hours (08:00 by default), in the person's zone. If they open
