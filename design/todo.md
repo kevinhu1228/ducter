@@ -606,10 +606,10 @@ line.
   composer and a sheet, overscroll. The Simulator can't be touched from the shell. *Trigger:* a driver that
   can tap the Simulator, or a real iPhone in hand.
 - [ ] **The keyboard's form bar with the software keyboard up (D758).** The probe verifies the no-bar
-  content-view class, the runtime override and typing; since D-PENDING-KEYBOARD the Simulator raises
+  content-view class, the runtime override and typing; since D877 the Simulator raises
   the real software keyboard headlessly (`-nativeFeelProbe keyboardOpen`), and its frames show no form
   bar above the predictive bar. Dictation stays owed. *Trigger:* a real iPhone in hand.
-- [ ] **The keyboard opening on a real iPhone (D-PENDING-KEYBOARD, #446).** Checked in the Simulator
+- [ ] **The keyboard opening on a real iPhone (D877, #446).** Checked in the Simulator
   frame by frame (no low frame, no hop, the document's offset never leaves 0); a person's tap, a
   sheet's field and a hardware keyboard's bar are owed on a phone. *Trigger:* a real iPhone in hand.
 - [ ] **The launch screen is Pebble's** (Info.plist `Paper`): a non-Pebble look, or a forced paper on
