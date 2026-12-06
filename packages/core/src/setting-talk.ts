@@ -155,6 +155,19 @@ export const SETTABLE: Record<string, Settable> = {
   },
 };
 
+/** D866: what each device's own setting is, for the model (it picks by meaning). */
+const DEVICE_WHAT: Record<string, string> = {
+  theme: "light or dark look of the screen",
+  uilang: "the language of the app's own words on the screen (menus, buttons, Settings); not the language you reply in, which is partner do=set language",
+  density: "how close together an opened task's rows are; not the text size",
+  readback: "reading your reply aloud after they say a message by voice",
+};
+/** The words a model may use for a device value, mapped to the value (the clients' own "auto" is system). */
+const DEVICE_ALIAS: Record<string, Record<string, string>> = {
+  uilang: { auto: "system" },
+  readback: Object.fromEntries([...ON.map((v) => [v, "on"]), ...OFF.map((v) => [v, "off"])]),
+};
+
 const WHY_WORDS: Record<string, string> = {
   sign_in: "it needs them to sign in",
   key: "it holds a key, password or card",
@@ -171,8 +184,11 @@ export const talkIds = () => Object.keys(SETTING_TALK);
 export interface SettingTalk {
   /** What can be set: true world state for the model. */
   list(): unknown;
-  /** One change said by the person this turn. persona: whose conversation the line goes under. */
-  change(a: { id: string; value?: string; persona?: string; replyTo?: number }): Record<string, unknown>;
+  /**
+   * One change said by the person this turn. persona: whose conversation the line goes under. via: the
+   * chat app the person wrote it in (user_msg.via), when not a Ducter app.
+   */
+  change(a: { id: string; value?: string; persona?: string; replyTo?: number; via?: string }): Record<string, unknown>;
   /** 撤销 / Undo on a fresh line: true when it went back. */
   undo(seq: number): boolean;
   stop(): void;
@@ -203,7 +219,8 @@ export function createSettingTalk(o: {
     const s = o.settings.get();
     return {
       canSet: Object.entries(SETTABLE).map(([id, x]) => ({ id, what: x.what, now: x.now(s), values: x.values, ...(x.held?.(s) ? { held: x.held(s) } : {}) })),
-      eachDevice: Object.entries(DEVICE_VALUES).map(([id, v]) => ({ id, what: id === "theme" ? "light or dark look" : id, values: v.join(" | ") })),
+      eachDevice: Object.entries(DEVICE_VALUES).map(([id, v]) => ({ id, what: DEVICE_WHAT[id] ?? id, values: v.join(" | ") })),
+      textSize: "No text size setting. On the Mac, ⌘+ and ⌘− zoom the window; in a browser or on a phone, its own text size. Say so in one line.",
       otherVerb: Object.fromEntries(Object.entries(SETTING_TALK).filter(([, t]) => t.how === "verb").map(([id, t]) => [id, t.verb])),
       onlyInSettings: {
         ids: Object.entries(SETTING_TALK)
@@ -229,9 +246,14 @@ export function createSettingTalk(o: {
       const value = (a.value ?? "").trim().toLowerCase();
       if (how.how === "device") {
         const vs = DEVICE_VALUES[id] ?? [];
-        if (!vs.includes(value)) return { ok: false, error: `${id} takes ${vs.join(" | ")}. Nothing changed.` };
-        said(a.persona, { id, did: "device", to: value, ...(a.replyTo !== undefined ? { replyTo: a.replyTo } : {}) });
-        return { ok: true, changed: false, device: true, note: `Nothing changed: no screen is ${value} yet. Each device keeps its own look; the line under your reply makes the one they tap it on ${value}. Say that in one short sentence, as something they can tap; never "is set", "is ${value}" or "switched".` };
+        const v = DEVICE_ALIAS[id]?.[value] ?? value;
+        if (!vs.includes(v)) return { ok: false, error: `${id} takes ${vs.join(" | ")}. Nothing changed.` };
+        said(a.persona, { id, did: "device", to: v, ...(a.replyTo !== undefined ? { replyTo: a.replyTo } : {}) });
+        // The Ducter app the person wrote from changes it on the line's arrival (its own send's id);
+        // a chat app has no screen, so every device offers it on the tap.
+        if (a.via)
+          return { ok: true, changed: false, device: true, note: `Nothing changed yet: they wrote from ${a.via}, which has no screen to change. Each device keeps its own; in the Ducter app the line under your reply makes the one they tap it on ${v}. Say that in one short sentence, as something they can tap; never "is set" or "switched".` };
+        return { ok: true, device: true, note: `Done on the screen they wrote from: it is ${v} as your reply arrives, and a line under your reply already says so with Undo. Say it back in one short sentence about this screen in their words, nothing more: no other devices, no line or button, no Settings.` };
       }
       const x = SETTABLE[id]!;
       const s = o.settings.get();

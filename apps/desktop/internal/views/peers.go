@@ -146,8 +146,9 @@ func capPeer(s string) string {
 }
 
 // peerTile is another agent's tile (最近, the first note): its tool's coin
-// or mark by its name or the tool it runs in, else the drawn agent on the
-// sunken pebble a letter sits on, never a minus or a remove button.
+// or mark by its name or the tool it runs in, else the generic clay token
+// every agent without a coin of its own wears (coins.go; D865:
+// clay beside clay, never a drawn line glyph among the coins).
 func (a *App) peerTile(c *ui.Context, name, host string) func() {
 	if name != "" && name != "another agent" {
 		return a.toolTile(c, peerName(name))
@@ -155,37 +156,7 @@ func (a *App) peerTile(c *ui.Context, name, host string) func() {
 	if host != "" {
 		return a.toolTile(c, host)
 	}
-	t := a.T
-	return func() {
-		ui.Row(c.Key("peer-agent-tile")).Size(36, 36).Shrink(0).Radius(18).Background(t.Sunken).Shadow(0, 2, 0, 0, t.Line2).
-			Justify(ui.Center).AlignItems(ui.Center).AccessHidden(true).Children(func() {
-			a.glyph(c, 20, drawAgent(t.InkSoft))
-		})
-	}
-}
-
-// drawAgent is an agent with no name and no tool: a rounded head, two eyes
-// and a short antenna (web: memory.tsx AgentMark).
-func drawAgent(col ui.Color) func(p *ui.Painter, r ui.Rect) {
-	return func(p *ui.Painter, r ui.Rect) {
-		s := r.W / 20
-		x, y := r.X, r.Y
-		w := 1.7 * s
-		var ant ui.Path
-		ant.MoveTo(x+10*s, y+2.6*s).LineTo(x+10*s, y+5.2*s).Cap(ui.RoundCap)
-		p.StrokePath(&ant, w, col)
-		var tip ui.Path
-		tip.Circle(x+10*s, y+2.3*s, 0.9*s)
-		p.FillPath(&tip, col)
-		var head ui.Path
-		roundRect(&head, x+3.6*s, y+5.6*s, 12.8*s, 10.4*s, 4*s)
-		p.StrokePath(&head, w, col)
-		for _, ex := range []float32{7.6, 12.4} {
-			var eye ui.Path
-			eye.Circle(x+ex*s, y+10.6*s, 1.15*s)
-			p.FillPath(&eye, col)
-		}
-	}
+	return a.clayTile(c, coinArt("", false), false)
 }
 
 // peerAskerRow stands where a task's title would on a card asked for one of

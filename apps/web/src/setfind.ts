@@ -16,6 +16,7 @@ import { TABLES } from "./i18n.ts";
 import { SECTIONS, sectionKey } from "./set-sections.ts";
 import { homeThinks } from "./settings-home.tsx";
 import { savedDensity, savedPaper } from "./settings-more.tsx";
+import { readbackOn } from "./voice.tsx";
 import { peersPageShown } from "./memory.tsx";
 import { colleaguesShown } from "./partner-story.tsx";
 
@@ -130,7 +131,7 @@ export const SET_INDEX: SetEntry[] = [
   { id: "density", page: "phone", key: "density.title", value: () => t(`density.${savedDensity()}`) },
   { id: "uilang", page: "phone", key: "settings.lang.title", value: () => t(`settings.lang.${A.uiLang}`) },
   { id: "details2", page: "phone", key: "settings.details.title", value: () => t(`settings.details.${A.details}`) },
-  { id: "readback", page: "phone", key: "voice.settings.readback" },
+  { id: "readback", page: "phone", key: "voice.settings.readback", value: () => onOff(readbackOn()) },
 ];
 
 // ---------- matching ----------
