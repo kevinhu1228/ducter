@@ -46,6 +46,7 @@ export type TalkUi = "idle" | "ask" | "on" | "off" | "denied" | "cant";
 
 export interface TalkHost {
   changed(): void;
+  /** A turn said aloud: sent marked spoken, so the partner answers to be heard (D-PENDING-VOICEEVAL). */
   send(text: string): boolean;
   decide(id: string, option: "go" | "hold"): void;
   /** The conversation's language (the recognizer's), and the interface's. */
@@ -369,7 +370,7 @@ export function talk(engines?: () => { rec: Recognizer; spk: Speaker }): TalkCtl
   const { rec, spk } = engines!();
   ctl = new TalkCtl(rec, spk, {
     changed: () => A.changed(),
-    send: (text) => A.sendMessage(text),
+    send: (text) => A.sendMessage(text, false, true),
     decide: (id, option) => A.decide(id, option),
     lang: () => A.convLang ?? A.L.locale,
     ui: () => A.L.locale,

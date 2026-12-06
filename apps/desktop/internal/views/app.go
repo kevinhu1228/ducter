@@ -59,6 +59,8 @@ type pendingMsg struct {
 	refs []protocol.Ref
 	// quotes (D737): the parts of earlier messages it quotes, with their notes.
 	quotes []quoteDraft
+	// spoken (D-PENDING-VOICEEVAL): said aloud in a hands-free talk.
+	spoken bool
 }
 
 // App is the window's state.
@@ -656,7 +658,7 @@ func (a *App) resendUnechoed() {
 	for _, p := range a.pending {
 		// A message whose pictures are still going up goes when they land.
 		if !echoed[p.clientID] && (len(p.atts) == 0 || allReady(p.atts)) {
-			a.send(protocol.Send{T: "send", Text: p.text, ClientID: p.clientID, Media: idsOf(p.atts), Reply: p.reply.want(), Refs: p.refs, Quotes: quoteWants(p.quotes)})
+			a.send(protocol.Send{T: "send", Text: p.text, ClientID: p.clientID, Media: idsOf(p.atts), Reply: p.reply.want(), Refs: p.refs, Quotes: quoteWants(p.quotes), Spoken: p.spoken})
 		}
 	}
 	for _, t := range a.S.Tasks {
@@ -1054,7 +1056,25 @@ func (a *App) SendMessage(text string) bool {
 	return true
 }
 
-func (a *App) sendMessage(text string) {
+// SendSpoken sends a turn said aloud in a hands-free talk (D442), marked spoken so the partner
+// answers to be heard (D-PENDING-VOICEEVAL). A secret said aloud is held as a typed one is.
+func (a *App) SendSpoken(text string) bool {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return false
+	}
+	if LooksSecret(text) {
+		a.held = &heldSend{text: text}
+		return false
+	}
+	a.held = nil
+	a.sendTurn(text, true)
+	return true
+}
+
+func (a *App) sendMessage(text string) { a.sendTurn(text, false) }
+
+func (a *App) sendTurn(text string, spoken bool) {
 	a.nextClient++
 	id := fmt.Sprintf("c%d-%d", a.Now().UnixMilli(), a.nextClient)
 	// D206: the pictures in the tray go with it; until they're all up it waits, shown.
@@ -1071,11 +1091,11 @@ func (a *App) sendMessage(text string) {
 	}
 	refs := a.takeRefs("", text) // D534
 	quotes := a.takeQuotes()     // D737
-	a.pending = append(a.pending, pendingMsg{clientID: id, text: text, atts: atts, sent: ready, reply: reply, refs: refs, quotes: quotes})
+	a.pending = append(a.pending, pendingMsg{clientID: id, text: text, atts: atts, sent: ready, reply: reply, refs: refs, quotes: quotes, spoken: spoken})
 	a.thinkingSince = a.Now()
 	a.markRead()
 	if ready {
-		a.send(protocol.Send{T: "send", Text: text, ClientID: id, Media: idsOf(atts), Reply: reply.want(), Refs: refs, Quotes: quoteWants(quotes)})
+		a.send(protocol.Send{T: "send", Text: text, ClientID: id, Media: idsOf(atts), Reply: reply.want(), Refs: refs, Quotes: quoteWants(quotes), Spoken: spoken})
 	}
 	a.list.ScrollToEnd()
 }

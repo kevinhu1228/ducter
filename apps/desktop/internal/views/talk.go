@@ -205,7 +205,7 @@ func (a *App) talkRun(f voice.TalkEffect) {
 	switch f.Do {
 	case "send":
 		tk.card = nil
-		a.SendMessage(f.Text)
+		a.SendSpoken(f.Text)
 	case "decide":
 		tk.card = nil
 		tk.asked[f.ID] = true
