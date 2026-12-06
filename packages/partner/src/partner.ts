@@ -6767,7 +6767,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     const c = core.tasks.get(taskId);
     return !!c && !taskOver(taskId);
   };
-  /** D-PENDING-BRIDGE: the S3 group due to be said now, under its windows (quiet hours, the person around). */
+  /** D862: the S3 group due to be said now, under its windows (quiet hours, the person around). */
   function dueToSay(): OutOp[] {
     if (!bridge || closed) return [];
     const t = now();
@@ -6781,7 +6781,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     return followGroup(followCandidates(loggedBridge(), t, taskLive));
   }
   /**
-   * D-PENDING-BRIDGE (research/290): before S3 says an agent "hasn't answered", Mem's own `bridge
+   * D862 (research/290): before S3 says an agent "hasn't answered", Mem's own `bridge
    * follow` looks once at each original the line names, in that original's Space, without opening
    * or acknowledging anything. The inbox can miss an answer (a Local wait reads one Space, a page
    * budget ends, D784 §5.4); the line is a claim to the person, so it is made only after the one
@@ -7087,7 +7087,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D656: a task's answer is followed on the task's own wait where nmem has `bridge follow`
       // (0.10.125+): one original a check, read without opening it. The inbox stays the path, and a
       // follow that is missing or whose shape differs leaves the answer to the check below.
-      // D-PENDING-BRIDGE: an answer S3's look found comes first, through the same path as any.
+      // D862: an answer S3's look found comes first, through the same path as any.
       const followMsgs = [...heardByFollow.splice(0), ...(await followTaskReplies())];
       const known = new Set([...loggedBridge().filter((e) => e.body.direction === "in" && !mutedThenHeard(e.body, peers)).map((e) => e.body.messageId), ...start.skip]);
       const forInbox = new Set([...known, ...followMsgs.map((m) => m.messageId)]);

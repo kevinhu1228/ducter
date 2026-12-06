@@ -22,30 +22,31 @@ key>`, one key per person); never ask for keys otherwise.
   way to start a gated round (never `gate && agent`, never through a pipe):
   ```text
   CRON_TZ=Asia/Shanghai
-  7 9 * * 1  cd <this repository's full path, from pwd>; git pull -q --ff-only; neo-corp-gate run auto/<name>.md -- claude -p "Run one round of auto/<name>.md with the neo-corp-auto skill."
+  7 9 * * 1  cd <this repository's full path, from pwd>; git pull -q --ff-only; neo-corp-gate run auto/<name> -- claude -p "Run one round of auto/<name> with the neo-corp-auto skill."
   ```
   A file whose `when` has a `check` runs it first and the agent only when it printed something
   ([`check.md`](check.md)). For Codex, end with `-- codex exec "…"`. `run` checks, starts the agent in a fresh worktree of exactly
   the checked commit, and removes it afterwards, so the agent must push what it keeps.
 - **An organization's managed hook,** set by its admin: `neo-corp-gate hook` as a `UserPromptSubmit`
-  hook. It reads the prompt, checks any `auto/<name>.md` it names in the current checkout, and exits **2**,
+  hook. It reads the prompt, checks any `auto/<name>` it names in the current checkout, and exits **2**,
   which blocks the prompt in Claude Code and in Codex (exit 1 does not block). It can't close the gap
   between the check and the agent's reads the way `run` does; prefer `run`.
 - **A runtime that runs the same checks itself** before it starts the agent counts as gated.
 
-A change to any file in `auto/`, the policy, the skill, or any `.claude/`, `.agents/`, `.codex/`,
-`.cursor/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` or `.gitattributes` stops every gated Auto in
-the repository until its owner re-pins. Say so when you set one up.
+A change to the Auto's own folder (its binding included), its policy, its people file, the skill, or any
+`.claude/`, `.agents/`, `.codex/`, `.cursor/`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.mcp.json` or
+`.gitattributes` stops that gated Auto until its owner re-pins; a change to the skill or those files stops
+every gated Auto in the repository. Say so when you set one up.
 
 ## Model-checked (tier 1 only: read, draft, comment, push to their own branches, records)
 
 Claude Code's cloud scheduled tasks run while the computer is off, but nothing runs before the model in
 each session, so the check is yours (`round.md` step 0). Use `/schedule` (or the scheduled-task tool):
 name, the file's `when` (at least an hour apart; `CRON_TZ=<zone>`, a few minutes past the hour), this
-repository, only the connectors it needs, and the prompt `Run one round of auto/<name>.md with the
+repository, only the connectors it needs, and the prompt `Run one round of auto/<name> with the
 neo-corp-auto skill.` Save the pin in a variable of their **own** cloud environment (never a shared one):
 `NEO_CORP_PINS=<the pin line>`. Never set this up for an expense Auto. If `neo-corp-gate` is installed in the
-environment's setup script, run `neo-corp-gate check auto/<name>.md` as step 0; it is still the model
+environment's setup script, run `neo-corp-gate check auto/<name>` as step 0; it is still the model
 choosing to run it.
 
 ## Credentials and permission rules
