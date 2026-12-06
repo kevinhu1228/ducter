@@ -140,3 +140,28 @@ export function stagePress(scale: number, button: number): "pan" | "strip" | "no
 export function stageClickCloses(downOnBare: boolean, moved: number, scale: number): boolean {
   return downOnBare && moved < 4 && scale <= 1.01;
 }
+
+// ---------- D867: a pose seen large, on a light and a dark ground ----------
+
+/** The pose viewer's keys: the picture viewer's (Esc and Space close, ←/→ step and stop at the
+ *  ends), with nothing to zoom, pan or turn. */
+export function poseCommand(key: string, v: { index: number; count: number }): "close" | { index: number } | undefined {
+  const r = viewerCommand(key, { ...v, zoomed: false });
+  return r === "close" || typeof r === "object" ? r : undefined;
+}
+
+/** The space between the two grounds. */
+export const POSE_GAP = 16;
+
+/**
+ * The two grounds in a stage of w × h: side by side, or one above the other where that makes each
+ * larger (a phone held upright). Each ground is a square as large as fits (at most 600), and the
+ * figure stands in it at 84% of its side.
+ */
+export function poseLayout(w: number, h: number, gap = POSE_GAP): { dir: "row" | "column"; ground: number; figure: number } {
+  const row = Math.min((w - gap) / 2, h);
+  const col = Math.min(w, (h - gap) / 2);
+  const dir = col > row ? "column" : "row";
+  const ground = Math.max(72, Math.floor(Math.min(dir === "row" ? row : col, 600)));
+  return { dir, ground, figure: Math.round(ground * 0.84) };
+}

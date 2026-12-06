@@ -58,6 +58,9 @@
   --highlight-ink: #6b5000;
   /* D242: a PDF page is printed matter: white paper in every theme. */
   --pdf-page: #fff;
+  /* D867: a pose seen large stands on Pebble's two papers, the same in every theme. */
+  --pose-light: #fff6ea;
+  --pose-dark: #17120e;
 
   --needs-dot: #ff8a3d;
   --needs-surface: #ffe3cf;
@@ -30142,6 +30145,31 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .pd-about { color: var(--ink); font-weight: 600; }
 .pd-talk { color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) { .pd-stage.settled { transition: none; } }
+/* D867: each pose is a button that opens it large (the shared IconBtn, the whole cell):
+   a zoom-in pointer, a sunken ground and a small lift on hover, the press sinks it. */
+.pd-pose .icon-btn.pd-pose-btn { width: 100%; height: auto; min-height: 60px; align-items: flex-end; padding: var(--s1) 0 2px; border-radius: var(--r-sm); cursor: zoom-in; }
+.pd-pose .icon-btn.pd-pose-btn:hover { background: var(--sunken); }
+.pd-pose .pd-pose-btn .avatar { transition: transform var(--t-hover) var(--ease); }
+.pd-pose .pd-pose-btn:hover .avatar { transform: translateY(-2px); }
+.pd-pose .pd-pose-btn:active .avatar { transform: none; transition-duration: var(--t-press); }
+/* The pose viewer (pose-viewer.tsx): the picture viewer holding one pose twice, on Pebble's light and
+   dark papers, side by side (one above the other where that makes each larger), each a clay ground
+   with a hairline and its ledge; the figure stands on its bottom, still; the state said under it. */
+.viewer.poses .stage { cursor: default; }
+.viewer.poses .pv-pair { display: flex; align-items: center; justify-content: center; }
+.viewer.poses .pv-pair.pv-column { flex-direction: column; }
+.viewer.poses .pv-ground { --pv-ground: var(--pose-light); position: relative; flex: none; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6%; box-sizing: border-box; border-radius: var(--r-lg); }
+.viewer.poses .pv-paper { position: absolute; inset: 0; border-radius: inherit; background: var(--pv-ground); box-shadow: inset 0 0 0 1px var(--line), var(--base); }
+.viewer.poses .pv-ground.dark { --pv-ground: var(--pose-dark); }
+.viewer.poses .pv-fig { position: relative; display: block; flex: none; }
+.viewer.poses .v-slide img { cursor: default; }
+.viewer.poses .pv-ground .avatar > .pose-mark { width: max(28px, 14%); height: max(28px, 14%); box-shadow: 0 0 0 2px var(--pv-ground), 0 2px 0 2px color-mix(in srgb, var(--pm-surface) 60%, var(--pm-ink)); }
+.viewer.poses .pv-bar { justify-content: center; }
+.viewer.poses .pv-says { font-size: var(--sm); font-weight: 700; color: var(--ink-soft); text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .pd-pose .pd-pose-btn .avatar,
+  .pd-pose .pd-pose-btn:hover .avatar { transition: none; transform: none; }
+}
 /* The drawn partner's card is set in to the text like everything under a bubble (an app's card too), at the bubble's measure. */
 .askq.pdraft > .decision { box-sizing: border-box; width: min(100% - 14px, var(--bubble-measure)); gap: var(--s3); }
 /* D813: a subagent's own conversation in its task's place (agent-view.tsx): its back row and a

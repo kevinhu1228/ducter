@@ -1072,6 +1072,17 @@ type viewerState struct {
 	navDrag     bool
 	lastX       float32
 	lastY       float32
+	// D867: the viewer holds a figure card's poses instead of
+	// pictures (items is empty; poseview.go).
+	poses *poseSet
+}
+
+// count is how many the viewer steps through: its pictures, or its poses.
+func (v *viewerState) count() int {
+	if v.poses != nil {
+		return len(v.poses.list)
+	}
+	return len(v.items)
 }
 
 // mediaOf is every picture of a scope, in order: "conv" or "task:<id>".
@@ -1144,7 +1155,7 @@ func (a *App) OpenViewer(scope, id string) {
 
 // viewerStep moves through the pictures (no wrap).
 func (v *viewerState) step(d int) {
-	n := max(0, min(len(v.items)-1, v.i+d))
+	n := max(0, min(v.count()-1, v.i+d))
 	if n != v.i {
 		v.dir = d
 	}
@@ -1163,6 +1174,10 @@ func (a *App) viewer(c *ui.Context) {
 	}
 	if !v.open {
 		m.viewer = nil
+		return
+	}
+	if v.poses != nil {
+		a.poseViewer(c, v)
 		return
 	}
 	t := a.T
@@ -1250,20 +1265,7 @@ func (a *App) viewer(c *ui.Context) {
 					c.Invalidate()
 				}
 			})
-			// Top: the count, then Close.
-			// The window's own bar: the count clear of the traffic lights (a full-window sheet keeps their room).
-			bl, br := chromeInset(c)
-			ui.Row(c).Height(ChromeH).Padding(0, br, 0, bl).AlignItems(ui.Center).Gap(t.S3).Children(func() {
-				if len(v.items) > 1 {
-					uiText(c, a.L.T("media.count", v.i+1, len(v.items))).FontSize(t.SM).TextColor(t.LightboxInk.Alpha(0.7))
-				}
-				ui.Spacer(c)
-				cl := ui.Box(c.Key("v-close")).Size(t.ControlMD, t.ControlMD).Radius(t.ControlMD / 2).Role(ui.RoleButton).
-					Label(a.L.T("media.close")).Cursor(ui.CursorPointer).Focusable().Draw(drawCross(t.LightboxInk))
-				if cl.Clicked() {
-					a.closeViewer(c, v)
-				}
-			})
+			a.viewerTop(c, v)
 			// The picture, fitted (a double-click shows it at its own size).
 			ui.Row(c.Key("v-stage")).Grow(1).MinHeight(0).Padding(t.S2, t.S5).AlignItems(ui.Center).Gap(t.S3).Children(func() {
 				a.viewerArrow(c, v, -1)
@@ -1319,6 +1321,24 @@ func (a *App) viewer(c *ui.Context) {
 	if !v.closing.IsZero() && a.Win != nil {
 		c.After(closeDur)
 	}
+}
+
+// viewerTop is the viewer's own bar: the count clear of the traffic lights
+// (a full-window sheet keeps their room), then Close (the pose viewer's too).
+func (a *App) viewerTop(c *ui.Context, v *viewerState) {
+	t := a.T
+	bl, br := chromeInset(c)
+	ui.Row(c).Height(ChromeH).Padding(0, br, 0, bl).AlignItems(ui.Center).Gap(t.S3).Children(func() {
+		if v.count() > 1 {
+			uiText(c, a.L.T("media.count", v.i+1, v.count())).FontSize(t.SM).TextColor(t.LightboxInk.Alpha(0.7))
+		}
+		ui.Spacer(c)
+		cl := ui.Box(c.Key("v-close")).Size(t.ControlMD, t.ControlMD).Radius(t.ControlMD / 2).Role(ui.RoleButton).
+			Label(a.L.T("media.close")).Cursor(ui.CursorPointer).Focusable().Draw(drawCross(t.LightboxInk))
+		if cl.Clicked() {
+			a.closeViewer(c, v)
+		}
+	})
 }
 
 // closeDur is how long the picture takes to shrink back into its tile.
@@ -1489,7 +1509,7 @@ func (a *App) viewerArrow(c *ui.Context, v *viewerState, d int) {
 		k = "v-next"
 	}
 	box := ui.Box(c.Key(k)).Size(t.ControlLG, t.ControlLG).Shrink(0)
-	if (d < 0 && v.i == 0) || (d > 0 && v.i == len(v.items)-1) || len(v.items) < 2 {
+	if (d < 0 && v.i == 0) || (d > 0 && v.i == v.count()-1) || v.count() < 2 {
 		return
 	}
 	box.Radius(t.ControlLG / 2).Role(ui.RoleButton).Cursor(ui.CursorPointer).Focusable().Label(fmt.Sprintf("%d", v.i+1+d)).

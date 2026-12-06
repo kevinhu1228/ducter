@@ -65,6 +65,7 @@ import { shownAi } from "./shown.ts";
 import { FIRST_RESULT_MS } from "./first-result.ts";
 import { CalFacts, calAsk, calHold, CalSettle, DayCard, TodayRow } from "./calendar.tsx";
 import { AddPictures, DropHint, MediaBlock, Tray, useDropPaste, Viewer } from "./media.tsx";
+import { PoseViewer } from "./pose-viewer.tsx";
 import { DocLine } from "./doc-line.tsx";
 import { FileLinkSheet, FileViewer } from "./fileview.tsx";
 import { NewTaskSheet } from "./newtask.tsx";
@@ -4586,7 +4587,7 @@ export function Sheets() {
 }
 
 function SheetsMain() {
-  if (A.viewer) return <Viewer />;
+  if (A.viewer) return A.viewer.poses ? <PoseViewer /> : <Viewer />;
   if (A.fileView) return <FileViewer />;
   if (A.fileLink) return <FileLinkSheet />;
   if (!A.sheet) return null;

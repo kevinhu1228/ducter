@@ -4777,3 +4777,8 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   passes; the coverage map in `settings.md`). Trigger: the next settings pass.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
+
+- [ ] Zoom on a pose seen large (D867): the pose viewer shows each pose up to 600 px on
+  its two grounds with no zoom, which shows a floor shadow, specks and holes at a figure's real
+  sizes. Trigger: a person or a drawing task misses a one-pixel fringe at that size, or asks to
+  zoom in.

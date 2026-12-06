@@ -108,6 +108,10 @@ export const partnersWords: { zh: Record<string, string>; en: Record<string, str
     "pdraft.redraw.go": "换上",
     "pdraft.wearing": "正在给它换上…",
     "pdraft.worn": "%s 换上了。",
+    "pdraft.pose.open": "放大看",
+    "pdraft.pose.light": "%s，在浅色底上",
+    "pdraft.pose.dark": "%s，在深色底上",
+    "pdraft.poses": "%s 的样子，%d / %d",
   },
   en: {
     "partners.title": "Your partners",
@@ -216,5 +220,9 @@ export const partnersWords: { zh: Record<string, string>; en: Record<string, str
     "pdraft.redraw.go": "Wear it",
     "pdraft.wearing": "Putting it on…",
     "pdraft.worn": "%s is wearing it.",
+    "pdraft.pose.open": "See it large",
+    "pdraft.pose.light": "%s, on a light ground",
+    "pdraft.pose.dark": "%s, on a dark ground",
+    "pdraft.poses": "How %s looks, %d of %d",
   },
 };

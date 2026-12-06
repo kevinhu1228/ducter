@@ -124,7 +124,7 @@ func TestPartnerDraftCard(t *testing.T) {
 		}
 	}
 	for _, p := range draftStage {
-		if _, ok := tt.Access(app.L.T(faceLabelKey(p), name)); !ok {
+		if _, ok := tt.Access(spoken(app.L, app.L.T("pdraft.pose.open"), app.L.T(faceLabelKey(p), name))); !ok {
 			t.Errorf("no face for %s", p)
 		}
 	}

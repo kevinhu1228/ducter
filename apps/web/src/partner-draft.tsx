@@ -6,7 +6,8 @@
 // the new partner walks into its own conversation (app.ts addDrawn, D565).
 import { PARTNERS_MAX, PARTNER_POSES, type PartnerPose } from "@ducter/protocol/src/partners.ts";
 import { A } from "./app.ts";
-import { Btn } from "./controls.tsx";
+import { Btn, IconBtn } from "./controls.tsx";
+import { openPoses, poseWords } from "./pose-viewer.tsx";
 import type { DecisionState } from "./store.ts";
 import { Avatar, Check } from "./views.tsx";
 
@@ -29,6 +30,7 @@ export function PartnerDraftBody({ d }: { d: DecisionState }) {
   const redraw = !!pd.target;
   const full = !redraw && draftFull(pd.name);
   const wear = { figure: pd.figure.slug, look: pd.look ?? "sand" };
+  const poses = STAGE.filter((p) => (PARTNER_POSES as readonly string[]).includes(p));
   const settled = d.resolved
     ? d.resolved.by === "ended"
       ? t("pdraft.replaced")
@@ -49,9 +51,12 @@ export function PartnerDraftBody({ d }: { d: DecisionState }) {
       <div class="q">{t(redraw ? "pdraft.redraw.q" : "pdraft.q", pd.name)}</div>
       <div class={`pd-stage${open ? "" : " settled"}`} role="group" aria-label={t("pdraft.stage", pd.name)}>
         <div class="pd-row">
-          {STAGE.filter((p) => (PARTNER_POSES as readonly string[]).includes(p)).map((p) => (
-            <span key={p} class="pd-pose">
-              <Avatar size={52} state={p} wear={wear} who={pd.name} />
+          {/* D867: each pose opens large on a light and a dark ground; never the card's Go. */}
+          {poses.map((p) => (
+            <span key={p} class="pd-pose" data-pose-tile={`${d.decisionId}:${p}`}>
+              <IconBtn label={t("pdraft.pose.open")} about={poseWords(p, pd.name)} cls="pd-pose-btn" onClick={() => openPoses({ card: d.decisionId, name: pd.name, wear, list: poses }, p)}>
+                <Avatar size={52} state={p} wear={wear} who={pd.name} />
+              </IconBtn>
             </span>
           ))}
         </div>
