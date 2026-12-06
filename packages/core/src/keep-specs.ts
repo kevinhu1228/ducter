@@ -18,7 +18,7 @@
 import type { AutoFieldChange, AutoPending, AutoPlanRow, AutoPullFile, AutoStanding } from "@ducter/protocol";
 import type { AutoGit } from "./auto-git.ts";
 import type { Bodies, KeepAdoptPlan, KeepBody, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecDiff, KeepSpecField, LangTag, RoutineTrigger } from "@ducter/protocol";
-import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBranch, autoContext, autoStem, diffKeepSpec, fill, homeSlug, keeperOf, parseKeepSpec, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
+import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBranch, autoContext, autoStem, diffKeepSpec, fill, homeSlug, keeperOf, ownerOf, parseKeepSpec, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
 import { describeTrigger } from "./schedule.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
@@ -289,6 +289,11 @@ function shortValue(s: KeepSpec, f: KeepSpecField): string | undefined {
       return s.needs?.length ? s.needs.join(", ") : undefined;
     case "said":
       return undefined;
+    // An owner or policy the plan marks shows what it is on each side, never a blank arrow.
+    case "owner":
+      return ownerOf(s);
+    case "policy":
+      return s.policy?.length ? s.policy.join(", ") : undefined;
   }
 }
 

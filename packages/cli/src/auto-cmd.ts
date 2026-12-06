@@ -454,10 +454,27 @@ function fieldDesc(t: T, c: AutoFieldChange, name: string): string {
   if (c.lines) {
     const parts: string[] = [];
     if (c.lines.added) parts.push(counted(t("auto.field.added", { field: name, n: c.lines.added }), c.lines.added));
-    if (c.lines.removed) parts.push(counted(t("auto.field.removed", { field: name, n: c.lines.removed }), c.lines.removed));
+    if (c.lines.removed) {
+      const removed = counted(t("auto.field.removed", { field: name, n: c.lines.removed }), c.lines.removed);
+      // The field is named once: "instructions: 4 lines added, 4 lines removed".
+      parts.push(parts.length ? removed.slice(removed.indexOf(name) + name.length).replace(/^[:：]\s?/, "") : removed);
+    }
     return parts.length ? parts.join(t("auto.sep")) : counted(t("auto.field.added", { field: name, n: 0 }), 0);
   }
-  return t("auto.field.change", { field: name, from: c.from ?? "", to: c.to ?? "" });
+  return t("auto.field.change", { field: name, from: shortCell(c.from), to: shortCell(c.to) });
+}
+
+/** A value as one short line: the words' lines run together, cut with "…" past 40 columns (a Han character is two); none is "—". */
+export function shortCell(v: string | undefined, cols = 40): string {
+  const one = (v ?? "").replace(/\s+/g, " ").trim();
+  if (!one) return "—";
+  if (width(one) <= cols) return one;
+  let out = "";
+  for (const ch of one) {
+    if (width(out + ch) > cols - 1) break;
+    out += ch;
+  }
+  return out + "…";
 }
 
 function moveText(t: T, c: AutoFieldChange, row: AutoPlanRow): string {
@@ -518,7 +535,7 @@ function standingText(t: T, row: AutoPlanRow): string | undefined {
 }
 
 /** The plan's lines after the head: rows, their fields and what stands in the way. */
-function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string, branch: string): string[] {
+export function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string, branch: string): string[] {
   const out: string[] = [t("auto.plan.head", { repo, branch, commit: shortSha(head) }), ""];
   const names = rows.map((r) => baseName(r.path));
   const nameW = maxWidth(names) + 3;
@@ -529,7 +546,8 @@ function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string, branch
   }));
   // The description cell is the widest `field: value` cell plus the design's three spaces; every
   // row's move words then start in one column, whatever its field name's width in either language.
-  const descW = maxWidth(fielded.flat().map((x) => x.desc)) + 3;
+  // Capped, so one long value never pushes every row's move words off the screen.
+  const descW = Math.min(maxWidth(fielded.flat().map((x) => x.desc)), 64) + 3;
   rows.forEach((row, i) => {
     const name = names[i]!;
     if (row.ambiguous) {
@@ -559,7 +577,7 @@ function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string, branch
     out.push("  " + pad(name, nameW) + whose);
     if (row.codeownersMissing) out.push("    " + t("auto.codeowners"));
     if (stand) out.push("    " + stand);
-    for (const f of fields) out.push("    " + pad(f.desc, descW) + f.move);
+    for (const f of fields) out.push(width(f.desc) + 3 > descW ? "    " + f.desc + "   " + f.move : "    " + pad(f.desc, descW) + f.move);
     // Experiment (research/277): an example the keeper gave that this change would break, one line each.
     for (const b of row.breaks ?? []) out.push("    " + t("auto.plan.breaks", { want: b.want, situation: b.situation }));
     if (row.breaks?.length && row.replayed?.capped) out.push("    " + t("auto.plan.capped", { n: row.replayed.n, rest: row.replayed.capped }));

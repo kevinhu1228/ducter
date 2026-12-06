@@ -2,7 +2,7 @@
 // commands that talk to it: task, say, tail, answer, open <task>. It says hello as a CLI, so
 // Ducter never asks it to show a task (open_task goes to the apps).
 import type { ClientFrame, LogEvent, OnHand, ServerFrame } from "@ducter/protocol";
-import { openSocket, type Target } from "./home.ts";
+import { GREETING_MS, openSocket, type Target } from "./home.ts";
 
 export interface Conn {
   personaName: string;
@@ -45,7 +45,7 @@ export async function connect(target: Target | number, opts: { cursor?: number; 
           ws.close();
         } catch {}
       }
-    }, opts.timeoutMs ?? (typeof target === "object" && target.kind === "remote" ? 10_000 : 3000));
+    }, opts.timeoutMs ?? (typeof target === "object" && target.kind === "remote" ? GREETING_MS.remote : GREETING_MS.local));
     ws.onopen = () => ws.send(JSON.stringify({ t: "hello", client: "cli", ...(opts.cursor != null ? { cursor: opts.cursor } : {}) } satisfies ClientFrame));
     ws.onerror = () => {
       if (!greeted) {

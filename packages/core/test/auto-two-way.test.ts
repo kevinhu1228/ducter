@@ -12,7 +12,7 @@ import { autoBranch, autoContext, parseKeepSpec } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { FakeClock } from "../src/clock.ts";
 import { startCore } from "../src/core.ts";
-import { createAutoGit } from "../src/auto-git.ts";
+import { codeownersCovers, createAutoGit } from "../src/auto-git.ts";
 import { AUTO_PR_WINDOW_MS, ghSpecReader } from "../src/keep-specs.ts";
 import type { CoreMcpHub } from "../src/mcp.ts";
 import { fakeGitHubWorld } from "./fixtures/fake-github.ts";
@@ -497,6 +497,13 @@ describe("the standing go for writes (§4.6)", () => {
     await core.keepSpecs!.reconcile(k.keepId);
     expect(ourStatuses(github, commit)).toHaveLength(1);
     expect(ourStatuses(github, commit)[0]).toMatchObject({ state: "success" });
+  });
+});
+
+describe("CODEOWNERS read as GitHub does", () => {
+  test("`*`, a folder, a glob and an exact path cover; another folder doesn't", () => {
+    for (const [p, ok] of [["*", true], ["/auto/", true], ["auto/", true], ["/auto/*", true], ["*.md", true], ["auto/pr.md", true], ["/docs/", false], ["/auto/other.md", false]] as const)
+      expect([p, codeownersCovers(p, "auto/pr.md")]).toEqual([p, ok]);
   });
 });
 

@@ -107,7 +107,7 @@ func TestSourceNameStaysOneLine(t *testing.T) {
 		if !hasText(tt, name) {
 			t.Fatalf("%d: the vault name is not drawn", w)
 		}
-		if !hasText(tt, app.L.T("todos.obsidian.all")) {
+		if !hasText(tt, app.L.T("todos.obsidian.sub.all")) {
 			t.Fatalf("%d: the source row lost its line", w)
 		}
 	}

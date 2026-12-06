@@ -193,7 +193,9 @@ func (a *App) todoSourceGroup(c *ui.Context, s protocol.SourceView) {
 		case s.Kind == "obsidian" && s.Folder != "":
 			sub = a.L.T("todos.obsidian.sub", s.Folder)
 		case s.Kind == "obsidian":
-			sub = a.L.T("todos.obsidian.all")
+			// Settings pass 10: what it brings, as the web; the scope alone said 整个库 twice
+			// (here and in 看哪些 under it).
+			sub = a.L.T("todos.obsidian.sub.all")
 		case s.Name != "":
 			sub = a.L.T("todos.github.sub", s.Name)
 		}

@@ -108,6 +108,7 @@ const en = {
   "open.none": "The desktop app isn't installed. Run scripts/install.sh with Go present, or set DUCTER_DESKTOP.",
 
   "status.notRunning": "Ducter isn't running on port {port}. Start it with: {up}",
+  "status.noAnswer": "Ducter is running on port {port} but didn't answer in time. Try again in a moment.",
   "status.header": "{name} · running at {url}",
   "status.needsYou": "Needs you",
   "status.working": "Working",
@@ -1350,6 +1351,7 @@ const zh: Record<MsgKey, string> = {
   "open.none": "桌面端未安装。在装有 Go 的机器上运行 scripts/install.sh，或设置 DUCTER_DESKTOP。",
 
   "status.notRunning": "端口 {port} 上没有运行 Ducter。启动：{up}",
+  "status.noAnswer": "端口 {port} 上的 Ducter 在运行，但没及时回应。稍等再试一次。",
   "status.header": "{name} · 在 {url} 运行",
   "status.needsYou": "待你处理",
   "status.working": "在做",

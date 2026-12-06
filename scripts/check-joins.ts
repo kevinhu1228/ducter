@@ -69,6 +69,7 @@ export const ALLOW: { file: string; has?: string; why: string }[] = [
   { file: "apps/desktop/internal/imessage/words.go", has: 'mdBullet.ReplaceAllString(s, "· ")', why: "a list marker, not a joiner" },
   // Masking dots hide a secret or a card number; they join nothing.
   { file: "packages/protocol/src/saved.ts", has: "••${last4}", why: "a masked card number" },
+  { file: "apps/desktop/internal/protocol/saved.go", has: "\" ••\" + last4", why: "a masked card number (saved.ts twin)" },
   { file: "packages/core/src/saved/index.ts", has: '"•••"', why: "masks a one-time code" },
   { file: "packages/core/src/saved/fill.ts", has: '"••••••"', why: "masks a secret in an error" },
   { file: "packages/core/src/saved/store.ts", has: "•••", why: "masks a secret or its hint" },
