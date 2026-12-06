@@ -9,7 +9,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandTile } from "./brand.tsx";
-import { Btn, Field, LinkBtn, SelectRow, SetupStep } from "./controls.tsx";
+import { Btn, Field, LinkBtn, SelectRow, SetupStep, TextLink } from "./controls.tsx";
 import { ago, spoken } from "./format.ts";
 import { CopyLine } from "./lend.tsx";
 import { MEM_SITE, memGetLink, memSetup, spaceFactWords, type MemSetupView, type SetupStep as Step } from "./mem-setup-view.ts";
@@ -62,13 +62,21 @@ function SignIn({ s, b }: { s: Step; b: BridgeView | undefined }) {
         <Field value={link} label={t("bridge.mem.signin.link")} placeholder={t("bridge.mem.signin.ph")} onInput={setLink} onKeyDown={(e) => e.key === "Enter" && !e.isComposing && (e.preventDefault(), go())} />
         <Btn kind="primary" size="sm" disabled={!link.trim()} label={t(s.label ?? "bridge.mem.signin.go")} about={home} onClick={go} />
       </span>
-      {s.account && (
-        <>
-          <small>{t("mem.step.account.none")}</small>
-          <LinkBtn kind="text" size="sm" href={MEM_SITE} label={t("mem.step.account.go")} />
-        </>
-      )}
+      {s.account && <SignUp words={t("mem.step.account.none")} />}
     </>
+  );
+}
+
+/**
+ * D865: the way to an account, in running words at the end of the line that says one is
+ * needed (还没有账号？去注册 / No account yet? Sign up), never a row of its own: a 44 row there made
+ * the gap before the next step larger than between the others. The link keeps a finger's 44 (D311).
+ */
+function SignUp({ words }: { words: string }) {
+  return (
+    <small class="setup-signup">
+      {words} <TextLink href={MEM_SITE} label={t("mem.step.account.go")} about="Nowledge Mem" />
+    </small>
   );
 }
 
@@ -128,7 +136,8 @@ export function MemSetupSteps({ v }: { v: MemSetupView }) {
   return (
     <ol class="setup-steps">
       {v.steps.map((s, i) => (
-        <SetupStep key={s.id} n={i + 1} look={s.checking ? "busy" : s.look} title={word(s.title)} line={s.line ? word(s.line) : undefined} state={s.checking ? t("memsetup.checking") : t(`memsetup.look.${s.look}`)}>
+        <SetupStep key={s.id} n={i + 1} look={s.checking ? "busy" : s.look} title={word(s.title)} line={s.line && !(s.look === "later" && s.account) ? word(s.line) : undefined} state={s.checking ? t("memsetup.checking") : t(`memsetup.look.${s.look}`)}>
+          {s.look === "later" && s.account && s.line && <SignUp words={word(s.line)} />}
           {s.also && <small>{word(s.also)}</small>}
           {tried === key(s) && s.id === "nmem" && s.look !== "busy" && <small class="mem-tried">{t("mem.retry.same")}</small>}
           {s.look !== "later" && s.look !== "busy" && s.look !== "done" && (
@@ -142,7 +151,6 @@ export function MemSetupSteps({ v }: { v: MemSetupView }) {
               {changing === s.id && <Act s={{ ...s, act: "pick" }} b={b} onLook={() => {}} onPicked={() => setChanging("")} />}
             </span>
           )}
-          {s.look === "later" && s.account && <LinkBtn kind="text" size="sm" href={MEM_SITE} label={t("mem.step.account.go")} />}
           {s.detail && <More label={t("bridge.mem.more")} text={s.detail} />}
           {s.fact && <More label={t("mem.details")} text={word(s.fact)} />}
         </SetupStep>
