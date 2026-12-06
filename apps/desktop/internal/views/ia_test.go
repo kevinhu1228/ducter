@@ -137,7 +137,7 @@ func TestPartnerTabShowsTheBrainInUse(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	// D664: the setup group says how far it is ("还差 3 步") and lists the steps, not a bare 还没连上.
-	for _, want := range []string{"我们聊过的我都记着；连上 Nowledge Mem，你的偏好、定下的事就能一直记得，你别的 AI 也用得上。", "还差 3 步", "安装 Nowledge Mem", "了解 Nowledge Mem"} {
+	for _, want := range []string{"我们聊过的我都记着；连上 Nowledge Mem，你的偏好、定下的事就能一直记得，你别的 AI 也用得上。", "还差 3 步", "装上它", "它是什么"} {
 		if !hasText(tt, want) {
 			t.Errorf("Memory: no %q in %q", want, tt.Texts())
 		}
