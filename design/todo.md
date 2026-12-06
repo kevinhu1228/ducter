@@ -983,6 +983,7 @@ line.
 
 ## Settings polish (D432, research/182)
 
+- Seen live: `2026-12-06-pkg-line.json` (pass, linux, Ducter 0.1.185)
 - [ ] **The author's review** of `.shots/settings-polish/after` against `before`, pane by pane.
 - [x] **The missing-tool line on a real home** names the home's package manager (`dnf`, `pacman`, `zypper`,
   else `apt`) (D445). Still owed: seen on a real Fedora or Arch home. Check: `ducter check run pkg-line`.
@@ -1440,6 +1441,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 ## Mem in the person's day (D444, `memory.md` "Mem in the person's day", research/191)
 
+- Tried live: `2026-12-06-mem-shapes.json` (search and inbox Spaces pass; receipts: all 15 accepted ops say `receipt_available: false`, `read_state: "unknown"` on nmem 0.10.129, so Mem has confirmed no read yet; the check now says not-yet there instead of blaming the parse)
 - [ ] A read-only live check against the real Mem of what D444 reads by INFERRED shapes: `bridge contacts` (grouped)
       cards' `mailbox_available` / `unavailable` and member, `resources get --json`'s title and body fields, and where a
       received message's `KnowledgeReference`s sit on `bridge open`. Trigger: the next live Bridge pass (the 2026-11-25
@@ -1573,6 +1575,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 ## Documents you'd send (D439, `documents.md`, research/188)
 
+- Seen live: `2026-12-06-poppler-2.json` (pass, linux, Ducter 0.1.185, after `apt install poppler-utils` on hel; the first run that day failed without it)
 - [ ] **The real measure.** On the author's own asks for a week (a weekly PDF, a deck, a visa pack): how
   often the check fires, what the task fixed, what was left, and what the person still found after a
   clean check. The eval's documents are made to carry one known defect each, so 22/23 is an upper
@@ -1618,6 +1621,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 ## Usage limits (D297, research/101)
 
+- Tried live: `2026-12-06-limit-hit.json` (not-yet: no limit hit in 14 days; the D297 step passed)
 - Prove it on a real limit hit: Claude Code's 5-hour window and Codex's, the reset read, the
   wait, the resume in the same session, and the hand-off (all checked only with fakes). Check: `ducter check
   run limit-hit` after a real hit (it reads the last 14 days).
@@ -2706,6 +2710,7 @@ note and a `Dn`) before it is built.
 
 ## Folders anywhere and GitHub sign-in (D272, research/87)
 
+- Seen live: `2026-12-06-add-folder.json` (pass, linux, Ducter 0.1.185)
 - [ ] **A live GitHub sign-in.** Only a fake gh has run the flow. Run 在 {computer} 上登录 GitHub
       once against a scratch Linux server with a throwaway GitHub account (never this Mac's own
       gh), check the code and link reach the phone, `gh auth setup-git` lands in its git config,
@@ -3195,6 +3200,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## Nowledge Bridge (D105–D111, D162–D164, D170–D171, D205, D225, D249, `design/bridge.md`)
 
+- Seen live: `2026-12-06-bridge-health.json` (pass, linux, Ducter 0.1.185)
 - [x] Connect the persona in Only me (D205): connected 2026-11-13 by the author; the live trial ran (D249).
 - [x] File B17 with the Nowledge team (filed as nowledge-co/mem #10194; Cloud fixed by #10278, D294): `open` names no sender and links
       no reply; `contacts` lists an Agent with no registered mailbox; the 409's "previous unknown send" wording on
@@ -4077,6 +4083,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## D427: a task in rounds is kept (`core/src/loops.ts`, research/177)
 
+- Seen live: `2026-12-06-loops.json` (pass, linux, Ducter 0.1.185)
 - [ ] **See it on hel after the upgrade.** The review loop is recorded as a loop with nothing said (it already runs since 10:37); watch one round report done and stay on 等下一次. Trigger: the next release on hel. Check: `ducter check run loops`. Tried live on hel (0.1.30): a false fail, a replaced waiter's cancel read as the task's (fixed in D506); run it again after the next release.
 - [x] **Say a round, not "done", in the report tool.** A task in rounds could be told in its wake text that a round's end is `progress` (D427 makes "done" harmless, but the words would match). Default: add one line to the wake for a task in rounds. Trigger: a task tool change with its eval. Done as D429 (the wake's round paragraph).
 - [x] **A computer's name on the late card for a worker.** The keeper names it only when the place names a paired worker; a home's own task says "its computer". Trigger: the first late loop on a worker Mac. Done as D429 (named wherever known, the home too).
@@ -4109,6 +4116,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## Offers, not interruptions (D453)
 
+- Tried live: `2026-12-06-offers-week.json` (fail: 64 offers in 7 days, 9.1 a morning, 5 taken up. By day 21, 12, 14, 8, 3, 4 from 11-30 to 12-05: 44 are to-do offers, which D781's cap of three a day (12-02) brought down; 13 are the partner's own and 7 picks. Run again on 12-09 for a week inside the cap)
 - [ ] **The live check on hel:** a week of offers on 有用就说 (how many a morning, what was taken up, the weights it learned); the replay estimate (research/197 §4) is a python approximation of the detectors. Trigger: the next release on hel. Check: `ducter check run offers-week` after a week.
 - [ ] **The live check on hel:** a week of offers on 有用就说 (how many a morning, what was taken up, the weights it learned); the replay estimate (research/197 §4) is a python approximation of the detectors. Trigger: the next release on hel. D464 built the readout: `ducter proactive week` on hel answers it.
 
