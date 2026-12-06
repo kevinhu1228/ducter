@@ -1,4 +1,4 @@
-// D-PENDING-TALKDEV: shots of a device's own setting said in the chat, in the web and phone client.
+// D866: shots of a device's own setting said in the chat, in the web and phone client.
 // Drives the real client (demo-talkdev.ts) in headless Chrome over CDP, at 1180 and 390, zh and en,
 // light and dark, 2x: the lines from another device (each offers the tap), the person's own words
 // sent from this page (it changes itself; each line says so with Undo), and Undo on the language.

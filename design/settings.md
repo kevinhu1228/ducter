@@ -47,7 +47,7 @@ with the author's accounts laid over it (`.shots/d296/before`, `.shots/d296/afte
 | A row that goes elsewhere, with its tile | `tileLinkRow` (`settings_rows.go`) | the list rows of the phone's Settings | AI accounts → Devices (the agents' coins); Your devices and AI accounts (a clay laptop) |
 | A switch alone at a row's right edge | `switchControl` in `tileRow` | `Switch` (`controls.tsx`, D295) | Use my voice; a service's 自己留意 |
 | The partner's one word after a change | `say` / `saidLine` (`settings_rows.go`) | `say` / `Said` (`set-grid.tsx`) | Quiet hours, the default wait, a service's watch switch, To-do sources' choices and removal, Agent messaging's trust changes, a rule's removal, a folder move |
-| A setting said in the conversation, under the reply (D815) | `setLine` (`setsaid.go`), the Noted line's look | `SetLine` (`set-said.tsx`), `proof noted-line` | 改好了 with 撤销, 改回去了, a device's own (这台改好了 with 撤销 where it was said, a tap elsewhere; D-PENDING-TALKDEV), 在设置里打开 |
+| A setting said in the conversation, under the reply (D815) | `setLine` (`setsaid.go`), the Noted line's look | `SetLine` (`set-said.tsx`), `proof noted-line` | 改好了 with 撤销, 改回去了, a device's own (这台改好了 with 撤销 where it was said, a tap elsewhere; D866), 在设置里打开 |
 | A list of names of one kind | `listWords` (、 / , ) | `t("acct.sep")` | oo's accounts; your details |
 | A thing never set up, resting until chosen (D337, D365) | `chatHeadWith` + `chatSetUp` (`chats.go`); the own number's group | `RestRow`, the rows of one 还能连上 / You can also connect group (`channels.tsx`, D720 setpolish-web); `own-phone.tsx` | Chat apps (Telegram, Slack, Feishu / Lark, WeChat); calls from your own number |
 | A choice of a few as a row, the choice at the right edge (D432) | `tileRow` with `choices` | `chat-row` with `Seg` | 等多久再按默认做, 每天最多, To-do sources' 新的来了 and 做完以后 |
@@ -2276,7 +2276,7 @@ asking, what it thinks with, New tasks start and projects, and for every other r
   partner) is never applied from words: the verb puts a card in the conversation, **让你的其他 agent 通过
   Nowledge Bridge 找到我？** with **打开 Agent 通信** and **先不要**, no default, and core applies it on the
   person's own Go. Without asking stays its own verb's (D495), which checks the person's words.
-- **Each device's own (D-PENDING-TALKDEV).** Light and dark (D302), the interface language, an opened
+- **Each device's own (D866).** Light and dark (D302), the interface language, an opened
   task's density (D457) and reading replies aloud (D305) are kept by each device; protocol
   `DEVICE_VALUES` holds their values as both clients have them. The home never reaches in. The screen
   the words were said on (the client whose own `clientId` the message carries) changes through its own
@@ -2297,7 +2297,7 @@ asking, what it thinks with, New tasks start and projects, and for every other r
   `setLine`), `jumpTo` / `setJump`, `setPaper` / `SetAppearance`.
 - Shots: `.shots/setting-by-talk/web/` (1180, 390 and 320, zh and en, light and dark; the line taken
   back; the look tapped) and `.shots/setting-by-talk/mac/` (1150, zh and en, light and dark: changed,
-  taken back, the look and a chat app); `.shots/talk-device/{web,mac}/` (D-PENDING-TALKDEV: 1180 and
+  taken back, the look and a chat app); `.shots/talk-device/{web,mac}/` (D866: 1180 and
   390, zh and en, light and dark; another device's lines, this screen changed, Undo).
 
 ## The settings sweep (D817, 2026-12-04)
@@ -2847,3 +2847,44 @@ Mem 里的名字**), eleven times on the sign-in screen; the step titles are glo
 needs, so trimming them is its own change. On the web the waiting sign-in step's **去注册** stands on its own 44
 row, so the gap before step 3 is larger than between the other steps. The **同事的 agent** row's tile is a drawn
 glyph beside clay coins.
+
+## The Nowledge Mem card, its name once; clay beside clay; the phone's status bar (settings-mem-r2, D865, 2026-12-06)
+
+D863's three leftovers and one found on the phone, Mac and web together. Shot before and after at 320, 390,
+1000 and 1400 on the web and 1000 and 1400 on the Mac, zh and en, light and dark
+(`apps/web/shot-settings-mem-r2.ts`, which also draws an iPhone's 47-point status bar over a scrolled
+Memory; the Mac's `TestMemStateShots`; `.shots/settings-mem-r2/{before,after,compare}`). No new object, state
+or control.
+
+**Who is here.** F, meeting Nowledge Mem cold on Memory or Agent messaging, reads the card top to bottom
+while it walks them through installing and signing in. *Before:* the card said **Nowledge Mem** eleven
+times on the sign-in screen (its head, 了解 Nowledge Mem, the line under it, every step's title, the
+button, the field, the sign-up line and link, the foot), so the steps read as the brand repeated rather than
+as things to do. *After:* the head names it once and every step says what F does.
+
+- **The name once, at the head** (both). Under the **Nowledge Mem** head: **它是什么 / What it is** with
+  **一个免费的记忆工具… / A free memory app…**; the steps **装上它 / Install it** (done: **安装好了 /
+  Installed**), **登录 / Sign in**, **我在 Nowledge Mem 里的名字 / My name in Nowledge Mem** (done: **在 Nowledge Mem 里我叫「{name}」/
+  In Nowledge Mem I'm “{name}”**), the place **在「{label}」里 / In “{label}”**; the sign-in's **去拿连接链接 / Get a
+  connect link**, **把复制的整段贴在这里 / Paste everything it copied**, **还没有账号？去注册 / No account
+  yet? Sign up**; the foot **已经在用它的应用？/ Already use its app?**. Lines that told where to click in
+  Mem say **它的 Connectors / its Connectors**. **Nowledge Mem Cloud** stays where it names the place the
+  memory lives (a place's own name, as a computer's). The page's own head line, Overview's
+  **记得：还没连上 Nowledge Mem**, the needs and the partner's words stand outside the card and keep the
+  name: none of them reads a step title (checked: the step titles' keys are the card's only).
+- **去注册 / Sign up ends its line** (web; the Mac's sign-in step too). The waiting sign-in step's link stood
+  on its own 44 row, so the gap before step 3 was larger than between the other steps. It is now running
+  words at the end of the line that says an account is needed, the shared `TextLink` in the step's ink,
+  with an invisible 44 box (D311). The Mac's quiet link already had text height; its 还没有账号？ and
+  去注册 now share one line as on the web.
+- **A colleague's agents are clay** (both). **同事的 agent / Colleagues' agents** wore a drawn line glyph
+  beside **你自己的 agent**'s clay coins. It now wears the same overlapping pair in the generic clay token
+  any agent without a coin of its own wears (coin.tsx, coins.go: `token_ink`, with its dark rendition); an
+  agent that left no name in 最近 wears the one token at a coin's size. The drawn agent glyph is gone.
+- **Nothing passes under the clock** (web, phone). Below 700, Settings opens at its top detent; the safe
+  area was the scroller's padding, so a scrolled pane slid its cards under the status bar's clock with
+  no paper behind. The safe area is now the frame's padding on its own `--bg`, as Past tasks' and the
+  hand-over sheets do; the scroller starts under it, in both themes.
+
+Looked at and kept: the steps' order, marks and single button; the failure titles (**Nowledge Mem 没开着**,
+**Nowledge Mem 太旧了**), which say what is wrong with the thing itself, as the panes' needs say it.

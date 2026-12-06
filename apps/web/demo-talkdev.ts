@@ -1,4 +1,4 @@
-// A demo core for D-PENDING-TALKDEV: a device's own setting said in the chat (the interface
+// A demo core for D866: a device's own setting said in the chat (the interface
 // language, an opened task's density, reading aloud). The stand-in partner answers a message by
 // calling the partner's own verb (core.settingTalk.change, the write setting_change makes) for each,
 // then one line, so the page the words were sent from changes itself and its lines offer Undo.

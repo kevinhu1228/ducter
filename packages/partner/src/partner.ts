@@ -4925,7 +4925,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         if (!id) return { ok: true, ...(talk.list() as object) };
         const said = turn?.triggers.filter((e) => e.kind === "user_msg" && e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded) ?? [];
         if (!turn || !said.length) return { ok: false, error: "Only the user changes their settings, in their own words this turn. Nothing changed." };
-        // D-PENDING-TALKDEV: a device's own setting changes the Ducter app the words came from; a chat app has no screen.
+        // D866: a device's own setting changes the Ducter app the words came from; a chat app has no screen.
         const from = (said.at(-1)!.body as Bodies["user_msg"]).via;
         const via = from && from !== "share" ? from : undefined;
         return talk.change({ id, ...(typeof a.value === "string" || typeof a.value === "number" ? { value: String(a.value) } : {}), persona: core.persona.id, ...(turn.replyTo !== undefined ? { replyTo: turn.replyTo } : {}), ...(via ? { via } : {}) });

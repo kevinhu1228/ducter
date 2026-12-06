@@ -72,7 +72,7 @@ describe("the setting line", () => {
   });
 });
 
-// D-PENDING-TALKDEV: the interface language, an opened task's density and reading aloud are each
+// D866: the interface language, an opened task's density and reading aloud are each
 // device's own: the page the words were sent from changes at once with Undo; another page offers it.
 describe("a device's own setting said in the chat", () => {
   // This device's own choices live in its storage: a fresh one here, the shared one put back.

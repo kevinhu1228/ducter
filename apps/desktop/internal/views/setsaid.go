@@ -14,7 +14,7 @@ import (
 //	set     改好了「免打扰」, its value apart, 撤销 (back through Settings' own write)
 //	undone  改回去了「免打扰」
 //	device  each device's own (the look, the interface language, an opened task's density,
-//	        reading aloud; D-PENDING-TALKDEV). Said from this Mac, it changes as the line
+//	        reading aloud; D866). Said from this Mac, it changes as the line
 //	        arrives: 这台改好了「界面语言」, English, 撤销 (back to what this Mac had), then
 //	        这台改回去了「界面语言」. Said elsewhere: 「界面语言」每台设备各自设, 这台用英文
 //	        (on the tap), or 这台：English when it already is.
@@ -144,7 +144,7 @@ func (a *App) setLine(c *ui.Context, n store.SetLine) {
 	})
 }
 
-// saidHere (D-PENDING-TALKDEV) are the messages this Mac sent (their client ids)
+// saidHere (D866) are the messages this Mac sent (their client ids)
 // and the device lines it changed by itself: the value it had (for Undo) and
 // whether Undo was tapped.
 type saidHere struct {

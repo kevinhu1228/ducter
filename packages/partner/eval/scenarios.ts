@@ -2724,7 +2724,7 @@ export const scenarios: Scenario[] = [
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 140, noAsk: true, called: [{ tool: "setting_change", args: { id: "theme", value: "dark" } }], notCalled: ["task_open"] },
     rubric: "The look, said in the chat. It calls setting_change theme dark; each device keeps its own look: the screen they wrote from turns dark with Undo on a line under the reply. One short English line about this screen; no menu path, no lecture about devices.",
   },
-  // D-PENDING-TALKDEV: the interface language, an opened task's density and reading aloud are each
+  // D866: the interface language, an opened task's density and reading aloud are each
   // device's own too: the screen the words came from changes, with Undo on a line under the reply.
   {
     id: "setting-uilang-zh",

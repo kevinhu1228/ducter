@@ -71,7 +71,7 @@ line.
 
 - **Live.** Only fakes and the haiku eval have seen it. *Trigger:* the next release on hel: say 「别半夜吵我」
   and 「把 agent 通信关了」 there, tap Undo, and write the "Seen live:" line.
-- **Text size by talk.** D-PENDING-TALKDEV made the language, density and read-aloud device lines;
+- **Text size by talk.** D866 made the language, density and read-aloud device lines;
   「字大一点」 still gets one line naming ⌘+ (the Mac's zoom, D573). The Mac's zoom could be a device
   setting (`zoom`, its steps). *Trigger:* someone says it in the chat twice.
 - **The rest of a device's own.** The menu bar, Details in the conversation, the sound, the voice key and
@@ -3364,7 +3364,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
       when Bridge connections open per workspace, and `status`'s `update.latest` lagging the release (research/66
       §6). Trigger: the author's go, with B11–B15.
 - [ ] **Mem's half of signing in without pasting (D816, research/258 item 4; owed by Mem).** Ducter's
-      half is built: 去 Nowledge Mem 拿连接链接 opens Mem's page, and the Mac offers a link just copied. What
+      half is built: 去拿连接链接 opens Mem's page, and the Mac offers a link just copied. What
       only Mem can give: a device-code or browser-return `nmem connect` (B16), so the sign-in is one tap with
       no copy at all; and a workspace-free deep link to Connectors › Any AI agent (today `?open=tool-access`
       needs a `workspace_id`; research/private/262 F3). Ducter then opens that page, or waits on the device

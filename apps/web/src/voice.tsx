@@ -33,7 +33,7 @@ const store = {
 };
 const ASKED = "ducter.voice.asked";
 const READBACK = "ducter.voice.readback";
-/** D305's switch, read and set without making the page's voice (D-PENDING-TALKDEV: a setting said in the chat). */
+/** D305's switch, read and set without making the page's voice (D866: a setting said in the chat). */
 export const readbackOn = () => store.get(READBACK) === "1";
 export function setReadbackOn(on: boolean) {
   store.set(READBACK, on ? "1" : "0");

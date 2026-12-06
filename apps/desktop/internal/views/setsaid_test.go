@@ -132,7 +132,7 @@ func TestSetSaidLines(t *testing.T) {
 	}
 }
 
-// D-PENDING-TALKDEV: the interface language, an opened task's density and reading aloud, said
+// D866: the interface language, an opened task's density and reading aloud, said
 // from this Mac, change it as the lines arrive, once, each with Undo back to what this Mac had;
 // said from another device, each line offers it on the tap. The web's twin is set-said.test.tsx.
 func TestSetSaidOwnDevice(t *testing.T) {

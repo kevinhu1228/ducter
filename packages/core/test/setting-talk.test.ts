@@ -111,7 +111,7 @@ describe("D61's floor and what talk never changes", () => {
     expect(core.settingTalk.change({ id: "theme", value: "purple" })).toMatchObject({ ok: false });
   });
 
-  // D-PENDING-TALKDEV: the interface language, an opened task's density and reading aloud are each
+  // D866: the interface language, an opened task's density and reading aloud are each
   // device's own too: one line, the value said in the clients' own words, the home's settings untouched.
   test("language, density and reading aloud: a device line each, values from the clients' own choices", () => {
     const home = JSON.stringify(core.settings.get());

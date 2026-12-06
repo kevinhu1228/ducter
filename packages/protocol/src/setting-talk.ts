@@ -9,7 +9,7 @@
 //             A change that lets something in (D61's floor: sends, pays, deletes, grants access,
 //             widens Without asking) is not applied: it becomes a card the person taps.
 //   device:   each device's own (light and dark, the interface language, an opened task's density,
-//             reading replies aloud; D-PENDING-TALKDEV): the Ducter app the person wrote from changes
+//             reading replies aloud; D866): the Ducter app the person wrote from changes
 //             at once and its line offers Undo; every other device's line changes the device it is
 //             tapped on. The home never reaches into a device's own choice.
 //   verb:     another of the partner's verbs keeps it already (brain_switch, new_tasks, …).

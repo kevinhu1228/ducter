@@ -783,7 +783,7 @@ func (a *App) exRow(c *ui.Context, x exItem) {
 func (a *App) peersRules(c *ui.Context, p *protocol.Peers) {
 	a.group(c, "peers-rules", a.L.T("peers.rules.title"), "", func() {
 		a.tileRow(c, "rules-own", a.coinsTile(c, false), a.L.T("peers.rules.own.title"), a.L.T("peers.rules.own.line", senderDaily), nil)
-		a.tileRow(c, "rules-team", a.peerTile(c, "", ""), a.L.T("peers.rules.team.title"), a.L.T("peers.rules.team.line"), nil)
+		a.tileRow(c, "rules-team", a.teamTile(c), a.L.T("peers.rules.team.title"), a.L.T("peers.rules.team.line"), nil)
 		for _, agent := range p.Muted {
 			agent := agent
 			a.tileRow(c, "muted:"+agent, a.toolTile(c, peerName(agent)), a.L.T("peers.muted", agent), "", func() {

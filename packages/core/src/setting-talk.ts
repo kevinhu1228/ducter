@@ -155,7 +155,7 @@ export const SETTABLE: Record<string, Settable> = {
   },
 };
 
-/** D-PENDING-TALKDEV: what each device's own setting is, for the model (it picks by meaning). */
+/** D866: what each device's own setting is, for the model (it picks by meaning). */
 const DEVICE_WHAT: Record<string, string> = {
   theme: "light or dark look of the screen",
   uilang: "the language of the app's own words on the screen (menus, buttons, Settings); not the language you reply in, which is partner do=set language",

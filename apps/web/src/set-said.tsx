@@ -4,7 +4,7 @@
 //   set     改好了「免打扰」 , 23:00 到 08:00, 撤销 (each its own element; Undo goes back through Settings' write)
 //   undone  改回去了「免打扰」
 //   device  each device's own (the look, the interface language, an opened task's density, reading
-//           aloud; D-PENDING-TALKDEV). On the page the words were sent from it changes as the line
+//           aloud; D866). On the page the words were sent from it changes as the line
 //           arrives: 这台改好了「界面语言」, English, 撤销 (back to what this page had), then
 //           这台改回去了「界面语言」. On any other device: 「界面语言」每台设备各自设, 这台用英文 (on the
 //           tap), or 这台：English when it already is.
