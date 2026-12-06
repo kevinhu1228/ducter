@@ -19,7 +19,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { AddRow, BackRow, Btn, Chip, LinkBtn, CoinButton, DangerButton, Facts, Field, Fold, ListRow, MoreButton, RenameTitle, Seg, SocketButton, TextBox, Toggle, TextLink } from "./controls.tsx";
 import { Coin } from "./coin.tsx";
-import { noBrain } from "./partner-story.tsx";
+import { noBrain, webOptIn } from "./partner-story.tsx";
 import { AboutComputer } from "./about-computer.tsx";
 import { ago, behind, harnessName, keepNames, memWords, phaseLine as phaseWords, spoken } from "./format.ts";
 import { agentBehind, agentRunning, androidApp, chipsFor, type ChipLook, type Client, lendWord, listWord, statusLine, versionFacts, viaText } from "./sheet.ts";
@@ -616,8 +616,10 @@ function CoinDetail({ dv, h }: { dv: DeviceView; h: DeviceHarness }) {
           {(behindNow || retry) && dv.state === "awake" && <Btn kind="primary" size="sm" label={t(retry ? "agentv.retry" : "agentv.button")} about={name} onClick={() => A.updateAgent(dv.id, h.harness)} />}
         </div>
       )}
-      {/* D777 (#365): an agent that never takes web-page work says so under its switch (D43). */}
-      {A.settings && <Toggle label={t("loadout.acct.tasks")} help={h.noWebTasks ? t("switch.cant.webpages") : undefined} checked={ready} onChange={(v) => A.setSettings({ taskAccounts: { ...(A.settings?.taskAccounts ?? {}), [h.harness]: { enabled: v } } })} />}
+      {A.settings && <Toggle label={t("loadout.acct.tasks")} checked={ready} onChange={(v) => A.setSettings({ taskAccounts: { [h.harness]: { enabled: v } } })} />}
+      {/* D868 (#469): an agent that can't keep the person's setup out of web pages takes
+          them only after its own switch, with what that lets it see said under it (D777's line moves here). */}
+      {A.settings && h.noWebTasks && <Toggle label={t("loadout.acct.web")} help={t("loadout.acct.web.help")} checked={webOptIn(h.harness)} onChange={(v) => A.setSettings({ taskAccounts: { [h.harness]: { web: v } } })} />}
       {/* D820 (where.md §21): its other accounts here, each a row of its own, and one more. */}
       {dv.home && <OtherAccounts dv={dv} h={h} />}
       {/* D416: an agent Ducter can sign out with its own sign-out (Antigravity). */}

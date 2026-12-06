@@ -172,8 +172,12 @@ that can work on web pages, signed in on a computer that browses and can be reac
 for now. That leaves no AI agent for work on web pages; turn pi or DeepSeek Harness back on if you need it.**),
 never a floating toast. An agent that never takes work on web pages (D416: Antigravity, Cursor, Devin CLI,
 Kimi Code CLI, OpenCode, Dim) says **不在网页上做事 / Doesn't work on web pages** as a muted line on its row here
-and under its **用它做事** in its detail on Your devices (D43: the limit shown where the switch is, from the
-device view's `noWebTasks`). The tray, the socket
+(D43: the limit shown where the switch is, from the device view's `noWebTasks`) until the person turns on its own
+**也在网页上做事 / Work on web pages too** (D868, #469). That switch is on the agent's row in its
+computer's card on Your devices, under its **用它做事**, with one line: **打开后，它替你上网时也带着你自己的 MCP
+服务器、技能和钩子。 / Turned on, it browses for you with your own MCP servers, skills and hooks still loaded.** Off by
+default; on, the person's choice of that agent holds for web pages, in Ducter's own browser only, and the
+unprompted pick still puts the agents that keep the setup out first. The tray, the socket
 and the token's flight stay where they belong, on Devices (D89's game moment moves there whole).
 
 Shots: `.shots/d322/before`, `.shots/d322/after` (Mac 1280 and 900, web 1400 and 390, zh and en, light

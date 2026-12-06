@@ -133,11 +133,11 @@ test("batched turn with two tasks keeps each jobId separate and still flushes fa
 // D777 (issue #365): a refusal that carries its facts is said in the person's language; the
 // partner still hears core's whole English line.
 test("issue #365: a web-page task refused for the reporter's setup reads in Chinese for a Chinese conversation", async () => {
-  const NONE = "no AI agent can take this task right now (Antigravity: it doesn't work on web pages in Ducter). pi and DeepSeek Harness can work on web pages: turn Use it for tasks back on for pi or DeepSeek Harness in Settings › Partner. Tell the user in one line and offer what would make one available.";
+  const NONE = "no AI agent can take this task right now (Antigravity: it can't keep the user's own setup out of web pages, and Work on web pages too is off for it in Settings › Your devices). pi and DeepSeek Harness can work on web pages: turn Use it for tasks back on for pi or DeepSeek Harness in Settings › Partner. Tell the user in one line and offer what would make one available.";
   const said = { web: true, why: [{ agent: "Antigravity", block: "no_web" }], off: ["pi", "DeepSeek Harness"] };
   for (const [ask, title, want] of [
-    ["帮我读一下这个网页，看看新版本改了什么", "读一下这篇发布说明", "现在没有 AI agent 能接「读一下这篇发布说明」：Antigravity 在 Ducter 里不做网页上的事。pi 和 DeepSeek Harness 可以做网页上的事，在 设置 › 伙伴 里把「用它做事」打开就行。"],
-    ["Read this page and tell me what changed in the new version", "Read the release notes page", "Read the release notes page: No AI agent can take this task right now (Antigravity: it doesn't work on web pages in Ducter). pi and DeepSeek Harness can work on web pages: turn Use it for tasks back on for pi or DeepSeek Harness in Settings › Partner."],
+    ["帮我读一下这个网页，看看新版本改了什么", "读一下这篇发布说明", "现在没有 AI agent 能接「读一下这篇发布说明」：Antigravity 没法在网页上把你自己的设置留在外面，在 设置 › 你的设备 里它的「也在网页上做事」关着。pi 和 DeepSeek Harness 可以做网页上的事，在 设置 › 伙伴 里把「用它做事」打开就行。"],
+    ["Read this page and tell me what changed in the new version", "Read the release notes page", "Read the release notes page: No AI agent can take this task right now (Antigravity: it can't keep your own setup out of web pages, and Work on web pages too is off for it in Settings › Your devices). pi and DeepSeek Harness can work on web pages: turn Use it for tasks back on for pi or DeepSeek Harness in Settings › Partner."],
   ] as const) {
     const clock = new FakeClock();
     const fc = fakeCore(clock, mkdtempSync(join(tmpdir(), "ducter-refused-365-")));
