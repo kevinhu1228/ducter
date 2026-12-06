@@ -6,7 +6,8 @@ package views
 // pictures: the figure twice, side by side, on a light and on a dark ground
 // (Pebble's two papers in every theme, PoseLight and PoseDark; one above the
 // other where that makes each larger), so a cutout's stray pixels, floor
-// shadow or holes show before the person answers. The viewer's own layer,
+// shadow or holes show before the person answers. The viewer's own layer
+// (the theme's paper, ViewerScrim, as the web's; D-PENDING-SET8),
 // bar, side arrows and keys: ←/→ step, Esc, Space, ⌘W and a click beside
 // the grounds close; a sideways two-finger swipe steps. No zoom tools and
 // no Copy or Save (a draft's frames are not pictures of the conversation).
@@ -107,7 +108,7 @@ func (a *App) poseViewer(c *ui.Context, v *viewerState) {
 		return
 	}
 	a.dialogBase(c, &v.open, func(back, panel ui.Element) {
-		back.Background(t.Lightbox)
+		back.Background(t.ViewerScrim)
 		panel.Width(w).Height(h).Label(a.L.T("pdraft.poses", ps.name, v.i+1, len(ps.list)))
 		bp := ui.Pose{}
 		if closing {
@@ -135,7 +136,7 @@ func (a *App) poseViewer(c *ui.Context, v *viewerState) {
 				foot.AnimatePose(ui.Pose{Fade: 1}, t.Snappy)
 			}
 			foot.Children(func() {
-				uiText(c.Key("w"), autospace(a.poseWords(pose, ps.name))).FontSize(t.SM).FontWeight(700).TextColor(t.LightboxInk).Role(ui.RoleStatus)
+				uiText(c.Key("w"), autospace(a.poseWords(pose, ps.name))).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft).Role(ui.RoleStatus)
 			})
 		})
 	})

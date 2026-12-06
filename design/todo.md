@@ -214,9 +214,9 @@ line.
 
 ## The Mac's Settings said once, after D719 (`settings.md` "Every pane on the Mac, said once")
 
-- [ ] The web takes the rest of D719's copy: the details' **还存着{things}。/ Also kept: {things}.**,
+- [x] The web takes the rest of D719's copy: the details' **还存着{things}。/ Also kept: {things}.**,
   and the en auto-update line agreeing in number (**{name} doesn't update itself.** for one
-  computer). The resting chat-apps group (还能连上 with each trust line), Agent messaging's
+  computer). Done by D-PENDING-SET8 (the details' line was already shared). The resting chat-apps group (还能连上 with each trust line), Agent messaging's
   elsewhere title and line, and Memory's note in one voice are shared since D720.
   Trigger: the next web Settings pass.
 - [ ] The Partner pane's length on the Mac (nine groups): decide what folds behind its group.
@@ -4770,12 +4770,19 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **Settings pass 10 leftovers (D859; D858's four closed there).** (1) On the web, Find a
-  setting's nothing-found state has no page title while the Mac's says **找设置**. (2) At 320 a zh list line
-  can break between two words of one name (**聊天 / 软件** on Overview), which the phrase model allows. (3) A
-  saved entry's name has no length limit beyond the row's cut; a form's fields are filled on the Mac and
-  outlined on the web; after an edit the sign-in's word reads as after an add; the home adds a second sign-in for a site and user name already kept (`saved/store.ts` put matches by id only). (4) Least walked now: Find a setting (three
-  passes; the coverage map in `settings.md`). Trigger: the next settings pass.
+- **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D-PENDING-SET8: Find a
+  setting's answer has its title on the web from 1000; an edit says **改好了**; a sign-in added again for a
+  site and user name already kept changes that one; Find a setting walked a fourth time. Still open: (2) at
+  320 a zh list line can break between two words of one name (**聊天 / 软件** on Overview), which the phrase
+  model allows; (3) a saved entry's name has no length limit beyond the row's cut; a form's fields are
+  filled on the Mac and outlined on the web. Trigger: the next settings pass.
+- **Settings pass 1207 leftovers (D-PENDING-SET8).** (1) The Mac's picture viewer (media.go) keeps the dark
+  Lightbox while the web's picture viewer stands on the theme's paper (`--viewer-scrim`); only the pose
+  viewer follows the theme now. Decide whether a photo is better on dark (a lightbox) or on the paper,
+  then make both clients one. (2) **你们的对话** in the
+  partner's voice (the home's card on Where it runs, the Telegram foot, Agent messaging's off line):
+  D501 says 我 and 你, so 我们 may be truer; a copy pass with agy. (3) Contacts' and notes' count is bold
+  ink on the Mac and the muted line on the web. Trigger: the next settings pass.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
 

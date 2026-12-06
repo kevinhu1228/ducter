@@ -175,6 +175,11 @@ type Tokens struct {
 	// gives way to warm dark so the picture is what you see; LightboxInk is
 	// the bar's words and marks on it, MediaGap the hairline between tiles.
 	Lightbox, LightboxInk ui.Color
+	// ViewerScrim is the paper the pose viewer stands on (the web's
+	// --viewer-scrim, D-PENDING-SET8): the theme's own paper, light in light
+	// and dark in dark, so a pose seen large follows the theme as on the web.
+	// Its words and marks are Ink and InkSoft.
+	ViewerScrim ui.Color
 	// PDFPage is a PDF page's paper (D242): printed matter, white in every theme.
 	PDFPage ui.Color
 	// PoseLight and PoseDark are the grounds a pose seen large stands on
@@ -437,6 +442,7 @@ func Pebble() *Tokens {
 		Floating:       Elevation{Y: 10, Blur: 32, Color: hex("#2B2118").Alpha(0.14)},
 		Scrim:          hex("#3C2814").Alpha(0.14),
 		Lightbox:       hex("#1A130D").Alpha(0.92),
+		ViewerScrim:    hex("#FFF6EA").Alpha(0.97),
 		PDFPage:        hex("#FFFFFF"),
 		PoseLight:      hex("#FFF6EA"),
 		PoseDark:       hex("#17120E"),

@@ -314,7 +314,7 @@ func TestMemSetupOneComponent(t *testing.T) {
 			t.Errorf("memory_pane.go still has %s", gone)
 		}
 	}
-	if !strings.Contains(read("memsetup.go"), "a.setupStep(c, i+1,") {
+	if !strings.Contains(read("memsetup.go"), "a.setupStepTail(c, i+1,") {
 		t.Error("the steps are not drawn by the shared setupStep")
 	}
 }

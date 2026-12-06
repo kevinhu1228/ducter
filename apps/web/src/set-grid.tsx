@@ -95,11 +95,21 @@ export function GBlock(p: { children: ComponentChildren }) {
 export function GFoot(p: { note?: string; children?: ComponentChildren }) {
   return (
     <div class="chat-foot">
-      {/* D583: kept as a row's line is (keepClauses): a lone 「，」 stood on a line of its own at 390. */}
-      {p.note && <small class="grow"><Kept s={p.note} /></small>}
+      {/* D583: kept as a row's line is (keepClauses): a lone 「，」 stood on a line of its own at 390.
+          D-PENDING-SET8: a note narrower than the phone's 12rem words column (刚刚读过) keeps its action
+          beside it; reserving the whole column dropped 重新读一遍 to a line of its own under it. */}
+      {p.note && <small class={`grow${shortNote(p.note) ? " short" : ""}`}><Kept s={p.note} /></small>}
       {p.children && <span class="g-acts">{p.children}</span>}
     </div>
   );
+}
+
+/** A note under about 160 wide at the phone's type (ten Chinese characters, or twenty Latin ones):
+ *  shorter than the 12rem words column a row keeps before its control may stay beside it (D618). */
+export function shortNote(s: string): boolean {
+  let w = 0;
+  for (const ch of s) w += /[\u2e80-\u9fff\uff00-\uffef\u3000-\u303f]/.test(ch) ? 2 : 1;
+  return w <= 20;
 }
 
 /** A destructive action asking in place, as the group's last line. */
