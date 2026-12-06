@@ -128,9 +128,19 @@ describe("the steps, from the facts", () => {
     const later = v.steps.slice(1);
     expect(later.every((s) => s.look === "later" && s.act === "none")).toBe(true);
     expect(later.map((s) => s.title.key)).toEqual(["mem.step.signin", "memsetup.space", "memsetup.mailbox", "memsetup.name"]);
-    // D554: the sign-in says it needs an account even before its turn (a line, not a state).
-    expect(later[0]!.line).toEqual({ key: "mem.step.account", args: ["hel"] });
-    expect(later.slice(1).every((s) => !s.line)).toBe(true);
+    // settings-mem-r1: a Mem that is there (too old here) means an account already: no sign-up line.
+    expect(later.every((s) => !s.line && !s.account)).toBe(true);
+  });
+
+  test("the sign-up line waits only while Nowledge Mem isn't on the home yet (D554, settings-mem-r1)", () => {
+    const fresh = memSetup(undefined, b({ state: "install_mem", canRun: true }), O);
+    expect(fresh.steps[1]).toMatchObject({ id: "signin", look: "later", line: { key: "mem.step.account", args: ["hel"] }, account: true });
+    for (const st of ["mem_closed", "update_mem"] as const) {
+      const v = memSetup(mem(), b({ state: st, canRun: true, canOpen: true, version: "0.10.100" }), O);
+      expect(v.steps[1]).toMatchObject({ id: "signin", look: "later" });
+      expect(v.steps[1]!.line).toBeUndefined();
+      expect(v.steps[1]!.account).toBeUndefined();
+    }
   });
 
   test("a look again: the next step's mark is the spinner, its words and action stay; a done setup shows none", () => {

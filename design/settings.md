@@ -2625,8 +2625,8 @@ once; D697 and earlier are above). A later pass starts from the shortest lines.
 | 概览 / Overview | D817, D851, D855, pass 10 |
 | 伙伴 / Partner | D817, D818, D845; another account D820; a partner's edit pass 9 |
 | 伙伴 › 更多 / More | D817, D818, pass 8, pass 9 |
-| 记忆 / Memory | D817, D818, D826, mem-pane, D851; the setup at 320 pass 9 |
-| Agent 通信 / Agent messaging | D817, mem-pane, D855, pass 8 |
+| 记忆 / Memory | D817, D818, D826, mem-pane, D851; the setup at 320 pass 9; every state mem-r1 |
+| Agent 通信 / Agent messaging | D817, mem-pane, D855, pass 8, mem-r1 |
 | 通知 / Notifications | D817, pass 4, D851, D855 |
 | 账号 / Accounts | D817, pass 4, D855, pass 8 |
 | 待办来源 / To-do sources | D817, D845, pass 8, pass 10 |
@@ -2786,3 +2786,54 @@ Left, noted: on the web Find a setting's nothing-found state has no page title w
 visible on this form-heavy pane); after an edit the sign-in's word reads as after an add; adding a sign-in for a site and user name already kept makes a second row, not a change of the first (the shot `af-signin-saved` saves once per width and shows it); at 320 a zh list line can break between two words of one name (**聊天 / 软件**), which the
 phrase model allows; the name field has no length limit beyond the row's own cut.
 
+
+## Memory and Agent messaging, every state said once (settings-mem-r1, D-PENDING-SET, 2026-12-06)
+
+Deep Mem integration is a priority, so this round walked only 记忆 / Memory and Agent 通信 / Agent messaging,
+in every state a person meets: no Mem on the home, installing, signing in, connected (with what it noted,
+with nothing yet, with a newer Mem), Mem's app closed, out of reach, refused, stuck, memory off; Bridge with
+no agent read yet, one agent, several (Claude Code, Codex, Antigravity, pi), a question that didn't go and
+one still being confirmed, off. The web at 320, 390, 1000 and 1400, the Mac at 1000, 1150 and 1400, zh and
+en, light and dark (`apps/web/shot-settings-mem-r1.ts`, 19 states; the Mac's `TestMemStateShots` against
+`demo-memory.ts` and `demo-mem-bridge.ts`; `.shots/settings-mem-r1/{before,after}`). No new object, state or name.
+
+**Who is here.** F, the fresh user, meets Memory cold: the partner's one line of what memory gives, then
+one Nowledge Mem card whose next step carries the only button. C, whose Mem is already theirs (Cloud or the
+app), comes to see what is kept and that it stays theirs; their Mem is sometimes closed or out of reach. H,
+the multi-agent developer, opens Agent messaging to see which of their agents reach the partner and what came
+and went. *Before:* each of them read the same thing two or three times on one screen, and two read
+something untrue. *After:* every fact is said once, where it belongs, and nothing claims what isn't so.
+
+What it changed, most felt first:
+
+- **No sign-up offer to a person who already has Nowledge Mem** (both). The sign-in step, waiting its turn,
+  said **这一步要一个 Nowledge Mem 账号** with **去注册 Nowledge Mem** under a closed Mem app, a Mem out of
+  reach or one too old, while the card below said **这周新记了 5 条**. The line and its link now wait only
+  while Nowledge Mem isn't on the home yet (amends D554's "even before its turn").
+- **A question not yet confirmed isn't called failed** (Mac). Agent messaging's 来往 said **我替你问的，没送出去**
+  in the failed ink beside **确认送达中**; the Mac now says the wait (**我替你问的，在等它回话**), as the web did.
+- **A question that didn't go says so once** (both): its line says **没送出去** in the failed ink and the
+  right edge keeps its time, where it said **发送失败** a second time. A reply that didn't go still says
+  it at the edge, since its line is the reply's words.
+- **Memory's head says what it keeps once the list is there** (both). With the noted lines on the page but
+  Mem's glance not yet read, the head said only **Nowledge Mem 连上了。**, which the Nowledge Mem group's
+  line says too; now **你说过的偏好、定下的事，我都记在 Nowledge Mem 里；随时能看，也能让我忘掉。**
+- **The memory switch keeps its name** (both): off, the row read **现在不记新的事 / 不回想，也不记新的**
+  under the head **记忆关着，我不记新的。** (three times), and the switch's own label changed with its state.
+  The row is **记得你 / I remember you** either way; off, its line is **关着：不回想，也不记新的 / Off: I
+  don't recall or note anything new**.
+- **Agents not read yet are names** (both): the head says **你的 agent 装没装 Nowledge Mem 插件，我还没看到** and
+  each of the three rows said **还不知道它有没有安装 Nowledge Mem 插件** again. While every agent is unread the
+  rows are their coin and name; once one is read, every row says its own state as before.
+- **Nothing-come-yet is said in 来往 only** (both): the Nowledge Mem card's foot said **还没有消息来过** under
+  来往's **还没有 agent 找过我。照着说一句试试**. The foot now shows once a message has come (**上一条 {ago}到**).
+
+Looked at and kept: the setup's steps and their one button; the sign-in step's link, field and Mac clipboard
+offer (D816); Mem's own update as a secondary row; the 试试看 pair; the rules group; the off foot.
+
+Left, noted: inside the Nowledge Mem card the name is said in nearly every step (**安装 Nowledge Mem**,
+**登录你的 Nowledge Mem**, **去 Nowledge Mem 拿连接链接**, **把 Nowledge Mem 复制的整段贴在这里**, **我在 Nowledge
+Mem 里的名字**), eleven times on the sign-in screen; the step titles are glossary words and shared with Overview's
+needs, so trimming them is its own change. On the web the waiting sign-in step's **去注册** stands on its own 44
+row, so the gap before step 3 is larger than between the other steps. The **同事的 agent** row's tile is a drawn
+glyph beside clay coins.
