@@ -1,4 +1,4 @@
-# 288: Does the Auto cover all agent automation at work, and can a colleague take one in minutes?
+# 289: Does the Auto cover all agent automation at work, and can a colleague take one in minutes?
 
 **Question (the author, 2026-12-06).** On top of the Neo-Corp core (people use their own Claude Code,
 Codex or chat app plus Nowledge Mem; no new platform, no lock-in), three goals:

@@ -6,7 +6,7 @@
 > loads is [`neo-corp-auto`](flow-repo/neo-corp/auto/neo-corp-auto/SKILL.md); the page for implementers is
 > [`spec/1.md`](flow-repo/neo-corp/auto/spec/1.md); the gate is
 > [`gate/neo-corp-gate`](flow-repo/neo-corp/auto/gate/neo-corp-gate); the coverage audit of 27 kinds of
-work is [research 288](../research/288-auto-coverage.md); a whole worked example is
+work is [research 289](../research/289-auto-coverage.md); a whole worked example is
 > [`example/`](flow-repo/neo-corp/auto/example/README.md). Ducter's own runtime rules (the YAML subset,
 > its eight checks, hop limits) are in [`flow-repo/SPEC.md`](flow-repo/SPEC.md) and
 > [`neo-corp.md`](neo-corp.md), not here.
@@ -34,7 +34,7 @@ view), then removed tools, then words (§4.2). Permission patterns on commands a
 ## 1. The package
 
 An Auto is **one folder**, `auto/<name>/`, holding everything it owns, so it can be shared, installed and
-updated as one (D-PENDING-PKG; research 288). The person never sees it; their agent writes it.
+updated as one (D-PENDING-PKG; research 289). The person never sees it; their agent writes it.
 
 ```text
 auto/<name>/
@@ -83,7 +83,7 @@ Writers put `auto: 1` first and a `title`; a reader ignores keys it doesn't know
 matter, three fixed lines: `Only the owner named in binding.md can make this do more.`, the one-line
 "To use it yourself" install note (spec/1.md §1.1), and `Kept with the neo-corp-auto skill: read it before
 you run, schedule, install, copy or change this folder.` (cold readers got authority right 1 time in 10
-without the first, research 279; without the second, 1 of 4 installed at all, research 288). A one-file
+without the first, research 279; without the second, 1 of 4 installed at all, research 289). A one-file
 Auto, `auto/<name>.md` with `owner` and `records` inside, is still read.
 
 ## 2. The pin and the gate
@@ -141,7 +141,7 @@ does the step in its own system.
 may say yes to that kind of step (a role the binding fills); the Auto shows the exact step in words; that
 person's yes to that message, as the transport authenticates them, lets it do exactly that step once,
 recorded `done` with the yes's reference. A changed step needs a new yes; no yes stands for the next. (1),
-(4) and (6) have no way past. This is the same shape as Ducter's Go (research 288: it closes release
+(4) and (6) have no way past. This is the same shape as Ducter's Go (research 289: it closes release
 trains, access grants, on-call fixes, content publishing and first messages).
 
 ### 3.2 Records

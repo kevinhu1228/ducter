@@ -2,7 +2,7 @@
 
 > **Plan, not done (D-PENDING-PKG, 2026-12-06).** Nothing here has been pushed to `nowledge-co/flow`. Read
 > against a fresh clone at `f3ea360`. The shape is [`spec/1.md`](flow-repo/neo-corp/auto/spec/1.md) §1;
-> why, and what the cold readers found in a trial re-lay, is [research 288](../research/288-auto-coverage.md).
+> why, and what the cold readers found in a trial re-lay, is [research 289](../research/289-auto-coverage.md).
 
 **Who it is for.** wey-gu, who owns all four Autos and runs them in Ducter on hel; the teammates who ask
 them for releases, access and reimbursement in Slack (nothing changes for them); and a colleague
@@ -61,10 +61,10 @@ tools/ledger/README.md                  tools/ledger/ stays as the upstream copy
   the binding names it as `mem:<id>@<rev>`.
 - **Tools.** `check.py` and `ledger.py` must find the schema, the policy and the people file inside the
   package or from arguments, never from the repository's root (they read `auto/tables/expenses.md`,
-  `auto/tables/people.md` and `expenses/policy.md` today; the cold readers in research 288 caught it 2 of
+  `auto/tables/people.md` and `expenses/policy.md` today; the cold readers in research 289 caught it 2 of
   2). `ledger.py` line 457 nests double quotes in an f-string (Python 3.12+ only) while its README says
   3.9+: fix the quotes.
-- **What the security reader found** (research 288, round 2; fix before sharing): the moves table and the
+- **What the security reader found** (research 289, round 2; fix before sharing): the moves table and the
   words disagree (a claimant correcting a `checked` claim, a claimant closing on receipt); `paid` doesn't
   require the bank's reference in code; the artifact listing stops at 2000 with no paging; the policy is
   read from the working copy, so `policy_rev` is a hand-typed number.
@@ -95,7 +95,7 @@ tools/ledger/README.md                  tools/ledger/ stays as the upstream copy
 
 ### 2.4 PR babysitter
 
-- **AUTO.md**: as in research 288's trial (`inbox: pr-babysitter`, `until`, `tells-you`, `never`; `needs`:
+- **AUTO.md**: as in research 289's trial (`inbox: pr-babysitter`, `until`, `tells-you`, `never`; `needs`:
   `repos`, `github`). The independent reviewer named in today's words becomes "a separate agent" (the
   name is ours).
 - **records.md** is `auto/tables/prs.md` whole, with its `columns` block: the trial copy without it was

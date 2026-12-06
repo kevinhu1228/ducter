@@ -4733,7 +4733,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
 - [ ] Feishu / DingTalk / WeCom channels bound the same way (their adapters are direct-only). Trigger: a team asks.
 
-## An Auto as one folder, after D-PENDING-PKG (`neo-corp-package-migration.md`, research 288)
+## An Auto as one folder, after D-PENDING-PKG (`neo-corp-package-migration.md`, research 289)
 
 - [ ] Ducter's reader (`ducter auto plan | apply | pull | export`, `keep adopt`) reads `auto/<name>/AUTO.md` with its `binding.md` (owner, records, the `ducter:` map, `per-day`), derives `task` from `when` or `inbox`, and keeps reading `auto/<name>.md`. Trigger: before the flow re-lay.
 - [ ] Re-lay `nowledge-co/flow` as four folders, `people.md` at the root, the ledger tool copied into each, its tools reading only the folder's files. Trigger: the reader above, and the author's yes on D-PENDING-PKG.
