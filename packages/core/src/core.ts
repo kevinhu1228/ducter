@@ -919,8 +919,17 @@ export function startCore(opts: CoreOptions = {}): Core {
     return p === DEFAULT_PARTNER ? undefined : p;
   });
   const rules = openRules(dataDir);
+  // D763 phase 2 (Option A): the partner's tools may name an installed & consented ACP agent by id.
+  // The readers resolve lazily (agentPlugins/workers are assembled later). Only a remote online
+  // worker may stand in for a missing Home plugin: Home's launch result is authoritative for its
+  // consent, manifest hash and capability checks, even if its device row also lists the id.
+  const taskAgentCheck = {
+    agents: { launch: (id: string) => agentPlugins.launch(id) },
+    onDevices: (id: string) => (workersRef?.list() ?? []).some((w) => w.online && w.harnesses?.some((h) => h.id === id)),
+  };
+
   // D538: a computer rule names one of the home's computers (checked when the rule is saved).
-  registerRuleTools(mcp, rules, { computers: () => whereComputers() });
+  registerRuleTools(mcp, rules, { computers: () => whereComputers(), ...taskAgentCheck });
   // D381: what the person pinned at the top of the conversation.
   const pins = openPins({ dataDir, log });
   // D405: the apps the partner made (the partner frees an app's ask when it answers it).
@@ -1782,7 +1791,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const closing = createClosing({ log, tasks, loadout, runner: () => runner });
   registerClosingTool(mcp, closing, langNow);
   // D352: the partner's 换成 … / "use … for this": a task's model, effort or agent, as the person said it.
-  registerSwitchTool(mcp, { loadout, tasks, models: modelCatalog, runner: () => runner });
+  registerSwitchTool(mcp, { loadout, tasks, models: modelCatalog, runner: () => runner, ...taskAgentCheck });
   // D390: 用 astra 跟我聊 / "switch yourself to Opus": what the partner itself thinks with.
   registerBrainSwitchTool(mcp, { settings, models: modelCatalog, home: () => devicesView?.harnessesNow(), partners });
   // D372: an errand on a fast tier that fails or stalls carries on on the smartest, once.
@@ -2115,6 +2124,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
   api.channelDoor = channelDoor; // D883: a bound item's outcome is the door's to say, never the partner's
+  api.taskAgentCheck = taskAgentCheck; // D763 phase 2: partner tools name installed & consented ACP agents
   // D654 (private research, 2026-11-27 §3.2): a place's project identity, the one derivation every surface reads.
   api.projectKeyFor = async (place) => {
     const id = await projectIdentities.read(place);
@@ -2272,7 +2282,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     noRoom: async () => (await noRoomNow()).map((x) => x.id),
   });
   // D510: 以后默认在 hel 上跑，用 Codex: the partner sets New tasks start from the person's words.
-  registerNewTasksTool(mcp, { settings, computers: whereComputers, partners });
+  registerNewTasksTool(mcp, { settings, computers: whereComputers, partners, ...taskAgentCheck });
   // D815: 说一声就改 / a setting changed by saying it: the partner's setting_change, through the same write.
   api.settingTalk = settingTalk;
   api.standingDesk = standingDesk;

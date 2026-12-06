@@ -12,7 +12,7 @@ export * from "./lang.ts";
 export * from "./said-in.ts";
 export * from "./move-in.ts";
 import type { LangTag, YourLanguages } from "./lang.ts";
-import type { HarnessId } from "./harnesses.ts";
+import type { HarnessId, TaskAgentId } from "./harnesses.ts";
 import type { KeyResult } from "./api-keys.ts";
 export * from "./loadout.ts";
 export * from "./proactive.ts";
@@ -2283,7 +2283,7 @@ export type ClientFrame =
   // read at most every few minutes; fresh: true reads again now). D820: harness may be an
   // account key (`claude-code@2`, harnesses.ts accountKey) for an extra account on the home.
   | { t: "account_usage"; harness: string; fresh?: boolean }
-  | { t: "task_switch"; taskId: string; harness: string; model?: string; effort?: string; device?: string } // device (D157): continue on another computer; effort (D282): the same agent keeps its session
+  | { t: "task_switch"; taskId: string; harness: TaskAgentId; model?: string; effort?: string; device?: string } // device (D157): continue on another computer; effort (D282): the same agent keeps its session
   // D157: 合上之前搬走 / Move before closing, from a computer's card: one decision (close_result answers;
   // none = nothing runs there, close it whenever).
   | { t: "close_computer"; device: string }
@@ -3961,7 +3961,7 @@ export interface Settings {
  */
 export interface NewTasks {
   where?: string;
-  agent?: HarnessId;
+  agent?: TaskAgentId;
 }
 
 /**
@@ -4592,7 +4592,7 @@ export const DEFAULT_AFTER_CHOICES = [10, 30, 60, 120] as const;
 // role "task:<id>": report_to_main, log_search, log_read, checkpoint
 
 export interface ToolArgs {
-  task_open: { title: string; brief: string; place?: Place; project?: string; harness?: string; model?: string; /** D426 */ asks?: string[] };
+  task_open: { title: string; brief: string; place?: Place; project?: string; harness?: TaskAgentId; model?: string; /** D426 */ asks?: string[] };
   task_send: { taskId: string; text: string; mode?: "steer" | "queue"; /** D426 */ asks?: string[] };
   task_read: { taskId: string; level?: "card" | "report" | "transcript"; limit?: number };
   log_search: { query: string; stream?: string; limit?: number };

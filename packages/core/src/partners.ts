@@ -9,7 +9,8 @@
 // another can be removed: its id is never given again, so its conversation is never inherited.
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { HARNESSES, isHarnessId, type Bodies, type Brain, type HarnessId, type LogEvent, type PartnerAsk } from "@ducter/protocol";
+import { HARNESSES, isHarnessId, type Bodies, type Brain, type HarnessId, type LogEvent, type PartnerAsk, type TaskAgentId } from "@ducter/protocol";
+import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { DEFAULT_PARTNER, PARTNERS_MAX, channelOf, cleanAbout, cleanPartnerProfile, isCustomFigureSlug, isFigure, isLook, lookForFigure, nextFigure, partnerNameProblem, lastLine, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLast, type PartnerLook, type PartnerProfile } from "@ducter/protocol/src/partners.ts";
 import { askOpen } from "@ducter/protocol/src/open-asks.ts";
@@ -32,12 +33,12 @@ interface Kept {
   /** D536: what it thinks with, when the person gave it its own (absent: the default partner's). */
   brain?: Brain;
   /** D770: the agent its tasks go to, when the person gave it its own (absent: New tasks start). */
-  taskAgent?: HarnessId;
+  taskAgent?: TaskAgentId;
 }
 
 /** D770: an agent another partner's tasks may go to: one that does tasks; else none. */
-export function cleanTaskAgent(v: unknown): HarnessId | undefined {
-  return typeof v === "string" && isHarnessId(v) && HARNESSES[v].task ? v : undefined;
+export function cleanTaskAgent(v: unknown): TaskAgentId | undefined {
+  return typeof v === "string" && (isHarnessId(v) ? HARNESSES[v].task : agentIdOk(v)) ? v : undefined;
 }
 
 /** D536: a model or effort id as kept: one short token, no spaces or control characters. */

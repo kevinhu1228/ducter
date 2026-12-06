@@ -1,9 +1,9 @@
 // Who does the tasks (D89): picks who does a new task (fw_candidates v0), lists who else could
 // (换谁来做 / Switch who does it), moves a task when the person switches it, keeps 你的规则 / Your
 // rules, and after two switches the same way asks the partner to offer a rule once.
-import type { Bodies, BodyWhy, Candidate, DeviceHarness, RuleView, KindDefault, LogEvent, MoveRefused, Place, TaskBound, TaskNeeds, WorkKind } from "@ducter/protocol";
+import type { Bodies, BodyWhy, Candidate, DeviceHarness, RuleView, KindDefault, LogEvent, MoveRefused, NewTasks, Place, TaskBound, TaskNeeds, WorkKind } from "@ducter/protocol";
 import { allowedBy } from "./bound.ts";
-import { HARNESSES, HARNESS_IDS, PARTNER_NAMED_HARNESS_IDS, harnessName, isHarnessId, isWorkKind, NO_LOOK_KIND, whichPhone, WORK_KINDS, type HarnessId } from "@ducter/protocol";
+import { HARNESSES, HARNESS_IDS, PARTNER_NAMED_HARNESS_IDS, harnessName, isHarnessId, isWorkKind, NO_LOOK_KIND, whichPhone, WORK_KINDS, taskAgentError, type HarnessId, type TaskAgentCheck, type TaskAgentId } from "@ducter/protocol";
 import { effectiveBrain } from "./brain.ts";
 import { resolveModel } from "@ducter/protocol/src/harness-facts.ts";
 import type { BodyChoice, LogStore, MoveBehind, Runner } from "@ducter/protocol/src/internal.ts";
@@ -32,9 +32,11 @@ export const BODY_NOTE_PREFIX = "body_";
 /** The note that wakes the partner to offer a rule (core.ts triggersPartner). */
 export const RULE_HINT_SUFFIX = "_rule_hint";
 
+export type { TaskAgentCheck } from "@ducter/protocol";
+
 export interface Loadout {
   /** Who does a new task: the pick and why, "none" with a reason when nobody can, undefined without device info. */
-  choose(work: { title: string; brief?: string; place?: Place; harness?: string; model?: string; effort?: string; by?: "you"; needs?: TaskNeeds; workKind?: WorkKind; /** D476: the person's word on where it runs */ bound?: TaskBound; /** D770: whose task it is (its own task default) */ persona?: string; /** D770: a run nobody asked for in the moment (a routine's, a Keep's) */ unattended?: true }): Promise<BodyChoice | { none: string } | undefined>;
+  choose(work: { title: string; brief?: string; place?: Place; harness?: TaskAgentId; model?: string; effort?: string; by?: "you"; needs?: TaskNeeds; workKind?: WorkKind; /** D476: the person's word on where it runs */ bound?: TaskBound; /** D770: whose task it is (its own task default) */ persona?: string; /** D770: a run nobody asked for in the moment (a routine's, a Keep's) */ unattended?: true }): Promise<BodyChoice | { none: string } | undefined>;
   /** every (#371): every row, not the sheet's first few per computer (a move checks the one it names). */
   candidates(taskId: string, opts?: { every?: true }): Promise<Candidate[]>;
   /** D538: whether that computer ("local" the home) has room for heavy work now (a task waiting for room asks). */
@@ -50,7 +52,7 @@ export interface Loadout {
   // effort (D282): the same agent with another model or effort keeps its native session.
   // by (D376): the partner moved it for the person's follow-up (the note says so); D503 "limit": Ducter moved it, same agent and model, off a used-up account; else the person did.
   // fromPushed (#371): the person's Go to move a repo task from its branch as origin has it (the computer it leaves can't push); `behind` asks for it.
-  switchTask(taskId: string, harness: string, model: string | undefined, runner: Runner | undefined, device?: string, effort?: string, by?: "partner" | "limit", move?: { fromPushed?: boolean }): Promise<{ ok: boolean; message?: string; behind?: MoveBehind; refused?: MoveRefused }>;
+  switchTask(taskId: string, harness: TaskAgentId, model: string | undefined, runner: Runner | undefined, device?: string, effort?: string, by?: "partner" | "limit", move?: { fromPushed?: boolean }): Promise<{ ok: boolean; message?: string; behind?: MoveBehind; refused?: MoveRefused }>;
   /**
    * D505: a task's browser asked for the person's sign-in to a site on a computer they don't sit at
    * (a server home). `to`: an awake computer already has that sign-in (Ducter's browser signed in
@@ -541,7 +543,7 @@ export function createLoadout(o: {
 }
 
 /** The partner's rule tools: save a rule the person agreed to, list the rules (role "partner"). */
-export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { computers?: () => { id: string; name: string; home: boolean }[] }) {
+export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { computers?: () => { id: string; name: string; home: boolean }[] } & TaskAgentCheck) {
   mcp.register(
     "partner",
     "rule_save",
@@ -550,7 +552,7 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
       type: "object",
       properties: {
         text: { type: "string", description: 'The rule in one line, in the user\'s language, as "<kind of work> → <AI agent>", e.g. "后端的事 → Codex" or "跑腿的事 → 不用 Claude Code"' },
-        harness: { type: "string", enum: [...PARTNER_NAMED_HARNESS_IDS] },
+        harness: { type: "string", description: "A built-in agent, or an installed & consented custom ACP agent's id as [devices] lists it" },
         model: { type: "string", description: "Only when the user named a model" },
         device: { type: "string", description: "D157: only when the rule names a computer (\"要登录的网页都在 MacBook 上做\"): its name from the [devices] line" },
         match: { type: "array", items: { type: "string" }, description: "3–10 words that mark this kind of work in a task title or brief, in both Chinese and English (e.g. [\"后端\", \"backend\", \"api\", \"server\"])" },
@@ -581,9 +583,14 @@ export function registerRuleTools(mcp: CoreMcpHub, rules: RulesStore, o?: { comp
           const r = rules.addNotice({ text: String(a.text ?? ""), kind: NO_LOOK_KIND, ...(kinds.length ? { kinds } : {}) });
           return { ok: true, rule: r, note: "Saved: another AI no longer looks these over first. Say it back in one short line." };
         }
+        const namedHarness = typeof a.harness === "string" ? a.harness.trim() : "";
+        if (namedHarness) {
+          const bad = taskAgentError(namedHarness, o ?? {});
+          if (bad) return { ok: false, error: bad };
+        }
         const r = rules.add({
           text: String(a.text ?? ""),
-          harness: String(a.harness ?? ""),
+          harness: namedHarness,
           ...(typeof a.model === "string" && a.model.trim() ? { model: a.model.trim() } : {}),
           match: Array.isArray(a.match) ? a.match.map(String) : [],
           ...(typeof a.device === "string" && a.device.trim() ? { device: a.device.trim() } : {}),
@@ -609,7 +616,7 @@ const SWITCH_LIST_MS = 8_000;
  * the registry): the same agent keeps its own session and runs the new model from its next turn
  * (a running turn finishes on the old one, D282); another agent carries on from saved progress.
  */
-export function registerSwitchTool(mcp: CoreMcpHub, o: { loadout: Loadout; tasks: CoreRegistry; models?: ModelCatalog; runner: () => Runner | undefined }) {
+export function registerSwitchTool(mcp: CoreMcpHub, o: { loadout: Loadout; tasks: CoreRegistry; models?: ModelCatalog; runner: () => Runner | undefined } & TaskAgentCheck) {
   mcp.register(
     "partner",
     "task_switch",
@@ -618,7 +625,7 @@ export function registerSwitchTool(mcp: CoreMcpHub, o: { loadout: Loadout; tasks
       type: "object",
       properties: {
         taskId: { type: "string" },
-        harness: { type: "string", enum: [...PARTNER_NAMED_HARNESS_IDS], description: "Only to change the agent" },
+        harness: { type: "string", description: "Only to change the agent: a built-in agent, or an installed & consented custom ACP agent's id as [devices] lists it" },
         model: { type: "string" },
         effort: { type: "string" },
         device: {
@@ -635,8 +642,10 @@ export function registerSwitchTool(mcp: CoreMcpHub, o: { loadout: Loadout; tasks
       const taskId = String(a.taskId ?? "");
       const card = o.tasks.get(taskId);
       if (!card) return { ok: false, error: "I can't find that task." };
-      const harness = typeof a.harness === "string" && a.harness ? a.harness : card.harness;
-      if (!isHarnessId(harness)) return { ok: false, error: `${harness} isn't an AI agent Ducter runs.` };
+      const rawHarness = typeof a.harness === "string" ? a.harness.trim() : "";
+      const harness = rawHarness || card.harness;
+      const badAgent = taskAgentError(harness, o);
+      if (badAgent) return { ok: false, error: badAgent };
       const said = typeof a.model === "string" ? a.model.trim() : "";
       const effort = typeof a.effort === "string" && a.effort.trim() ? a.effort.trim().toLowerCase() : undefined;
       // D376: another computer, checked here so a name that isn't one never quietly does nothing.
@@ -663,13 +672,17 @@ export function registerSwitchTool(mcp: CoreMcpHub, o: { loadout: Loadout; tasks
       const list = await o.models?.get(device, harness, SWITCH_LIST_MS);
       let model: string | undefined;
       if (said) {
-        const r = resolveModel(harness, said, list);
-        if ("ambiguous" in r) return { ok: false, error: `"${said}" could be ${r.ambiguous.join(", ")}. Ask the user which, in one line.` };
-        if ("none" in r) {
-          // Nothing to check it against (no list, an empty registry): as they said it; the agent refuses an unknown one.
-          if (!r.none.length) model = said;
-          else return { ok: false, error: `${harnessName(harness)} has no model "${said}" here. It offers: ${r.none.join(", ")}.` };
-        } else model = r.id;
+        // A custom ACP agent has no model registry of ours: as the person said it, else its own list.
+        if (!isHarnessId(harness)) model = said;
+        else {
+          const r = resolveModel(harness, said, list);
+          if ("ambiguous" in r) return { ok: false, error: `"${said}" could be ${r.ambiguous.join(", ")}. Ask the user which, in one line.` };
+          if ("none" in r) {
+            // Nothing to check it against (no list, an empty registry): as they said it; the agent refuses an unknown one.
+            if (!r.none.length) model = said;
+            else return { ok: false, error: `${harnessName(harness)} has no model "${said}" here. It offers: ${r.none.join(", ")}.` };
+          } else model = r.id;
+        }
       } else if (harness === card.harness) model = card.model;
       if (effort) {
         const ok = checkEffort(harness, model, effort, list);
@@ -782,8 +795,8 @@ export function neverPick<P extends { harness: string; model?: string; why: Body
  * 用 Codex"): the same setting Settings › Partner writes (Settings.newTasks). The partner judges the
  * words; code only checks the names (a computer of this home, an agent that does tasks).
  */
-export function registerNewTasksTool(mcp: CoreMcpHub, o: { settings: SettingsStore; computers: () => { id: string; name: string; home: boolean; aliases?: string[] }[]; /** D770 */ partners?: Partners }) {
-  const agents = PARTNER_NAMED_HARNESS_IDS.filter((h) => HARNESSES[h].task);
+export function registerNewTasksTool(mcp: CoreMcpHub, o: { settings: SettingsStore; computers: () => { id: string; name: string; home: boolean; aliases?: string[] }[]; /** D770 */ partners?: Partners } & TaskAgentCheck) {
+  const agentWords = "a built-in task agent, or an installed & consented custom ACP agent's id as [devices] lists it";
   mcp.register(
     "partner",
     "new_tasks",
@@ -792,7 +805,7 @@ export function registerNewTasksTool(mcp: CoreMcpHub, o: { settings: SettingsSto
       type: "object",
       properties: {
         where: { type: "string" },
-        agent: { type: "string", enum: [...agents, "auto"] },
+        agent: { type: "string", description: `An AI agent or "auto": ${agentWords}` },
         partner: { type: "string" },
       },
     },
@@ -807,16 +820,19 @@ export function registerNewTasksTool(mcp: CoreMcpHub, o: { settings: SettingsSto
         if (who.id === DEFAULT_PARTNER) return { ok: false, error: `${who.name}'s tasks follow New tasks start: leave partner out to change that.` };
         if (typeof a.where === "string" && a.where.trim() && a.where.trim().toLowerCase() !== "auto") return { ok: false, error: "A partner's own default is only which AI agent; where every task starts is New tasks start (leave partner out)." };
         if (typeof a.agent !== "string" || !a.agent) return { ok: false, error: "Say which AI agent, or auto." };
-        if (a.agent !== "auto" && !(isHarnessId(a.agent) && HARNESSES[a.agent].task)) return { ok: false, error: `${a.agent} isn't an AI agent that does tasks.` };
+        if (a.agent !== "auto") {
+          const bad = taskAgentError(a.agent, o);
+          if (bad) return { ok: false, error: bad };
+        }
         const r = ps!.set(who.id, { taskAgent: a.agent === "auto" ? null : a.agent });
         if (!r.ok) return { ok: false, error: `Couldn't change ${who.name}'s tasks (${r.error}).` };
-        const agent = a.agent === "auto" ? undefined : (a.agent as HarnessId);
+        const agent = a.agent === "auto" ? undefined : a.agent;
         // D594: an agent that works only when asked: work that waits, wakes on a timer or repeats goes to another.
-        const direct = agent && HARNESSES[agent].directOnly ? ` ${harnessName(agent)} works only when the user asks, so a routine's or a Keep's runs of ${who.name}'s go to another AI; say that too.` : "";
+        const direct = agent && isHarnessId(agent) && HARNESSES[agent].directOnly ? ` ${harnessName(agent)} works only when the user asks, so a routine's or a Keep's runs of ${who.name}'s go to another AI; say that too.` : "";
         return { ok: true, partner: who.name, agent: agent ?? "same as New tasks start", note: `Saved; Settings shows it on ${who.name}'s row. An agent the user names for one task, and their rules for a kind of work, still come first.${direct} Say it back in one short line in their words, nothing more.` };
       }
       const cur = o.settings.get().newTasks ?? {};
-      const next: { where?: string; agent?: HarnessId } = { ...cur };
+      const next: NewTasks = { ...cur };
       const comps = o.computers();
       if (typeof a.where === "string" && a.where.trim()) {
         const w = a.where.trim().toLowerCase();
@@ -829,8 +845,12 @@ export function registerNewTasksTool(mcp: CoreMcpHub, o: { settings: SettingsSto
       }
       if (typeof a.agent === "string" && a.agent) {
         if (a.agent === "auto") delete next.agent;
-        else if (isHarnessId(a.agent) && HARNESSES[a.agent].task) next.agent = a.agent;
-        else return { ok: false, error: `${a.agent} isn't an AI agent that does tasks.` };
+        else {
+          const bad = taskAgentError(a.agent, o);
+          if (bad) return { ok: false, error: bad };
+          next.agent = a.agent;
+        }
+
       }
       o.settings.set({ newTasks: next });
       const where = next.where ? comps.find((x) => (x.home ? "local" : x.id) === next.where)?.name : undefined;

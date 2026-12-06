@@ -6,6 +6,7 @@ import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 import type { Bodies, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemItemPast, MemView, NewTasks, PeersSettings, QuietHours, Settings, SettingsPatch, TalkLanguage, TaskAccount } from "@ducter/protocol";
 import { DEFAULT_PROACTIVE_BUDGET, FIRST_MEETS, isFirstMeet, DEFAULT_AFTER_CHOICES, DEFAULT_PROACTIVE, HARNESSES, PROACTIVE_MODES, baseTag, inferLanguages, isHarnessId, normalizeTag, type Brain, type HarnessId, type LangTag, type ProactiveMode, type YourLanguages } from "@ducter/protocol";
+import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore, MemIdentity, SettingsApi } from "@ducter/protocol/src/internal.ts";
 import { resolveWindows, type WindowsInput } from "@ducter/protocol/src/harness-facts.ts";
 import type { PushStore } from "./push.ts";
@@ -128,7 +129,7 @@ function cleanTaskAccounts(raw: unknown): Partial<Record<HarnessId, TaskAccount>
 export function cleanNewTasks(v: unknown): NewTasks {
   const o = (v && typeof v === "object" ? v : {}) as { where?: unknown; agent?: unknown };
   const where = typeof o.where === "string" ? o.where.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 64) : "";
-  const agent = typeof o.agent === "string" && isHarnessId(o.agent) && HARNESSES[o.agent].task ? o.agent : undefined;
+  const agent = typeof o.agent === "string" && (isHarnessId(o.agent) ? HARNESSES[o.agent].task : agentIdOk(o.agent)) ? o.agent : undefined;
   return { ...(where ? { where } : {}), ...(agent ? { agent } : {}) };
 }
 

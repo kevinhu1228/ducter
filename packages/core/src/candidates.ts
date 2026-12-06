@@ -288,7 +288,7 @@ function rank(inp: CandidateInput): { rows: Row[]; multi: boolean } {
     for (const h of c.harnesses) {
       // issue #343: an ACP agent plugin is a task agent too; its row says its own name.
       const builtin = isHarnessId(h.harness);
-      const info = builtin ? HARNESSES[h.harness as HarnessId] : undefined;
+      const info = isHarnessId(h.harness) ? HARNESSES[h.harness] : undefined;
       if (builtin ? !info!.task : !h.acp) continue;
       // D206: a picture to make goes only to an agent that makes pictures. D416: web pages only to
       // an agent whose session can be held to the browser's rules (D241).
@@ -363,7 +363,7 @@ function rank(inp: CandidateInput): { rows: Row[]; multi: boolean } {
           ...(f.needsSignIn ? { needsSignIn: true } : {}),
           // A plugin agent's picture input is only known once it negotiated; until then it is
           // never assumed (a picture's work waits for a session's own answer).
-          ...(!builtin || !HARNESSES[t.harness as HarnessId].images ? { noImages: true as const } : {}),
+          ...(!info?.images ? { noImages: true as const } : {}),
           ...(h.name ? { name: h.name } : {}),
           ...(f.uses === "chrome" && inp.current && inp.current.uses !== "chrome" && (inp.current.uses || inp.place?.kind === "browser") ? { widens: true } : {}),
           key,
