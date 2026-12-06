@@ -536,7 +536,7 @@ const counted = (s: string, n: number) => s.replace("line(s)", n === 1 ? "line" 
 /** A field line's description: `{field}: {from} → {to}`, or the words' lines added/removed. */
 function fieldDesc(t: T, c: AutoFieldChange, name: string): string {
   // D864: the folder's files that changed, by path: no arrow, there is nothing to show on the left.
-  if (c.field === "files") return `${name}: ${c.to ?? ""}`;
+  if (c.field === "files") return t("auto.field.files", { field: name, paths: c.to ?? "" });
   if (c.lines) {
     const parts: string[] = [];
     if (c.lines.added) parts.push(counted(t("auto.field.added", { field: name, n: c.lines.added }), c.lines.added));

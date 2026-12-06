@@ -488,4 +488,7 @@ test("plan reads a folder (D864): its binding and other files go with it, both s
   expect(f.filesBase).toEqual({ "auto/mem-release/tools/ledger.py": SHA("c"), "people.md": SHA("d") });
   expect(out.join("\n")).toContain("mem-release/");
   expect(out.join("\n")).toContain("the folder's files: tools/ledger.py");
+  const zh: string[] = [];
+  expect(await cmdAuto({ t: translator("zh"), target: { kind: "local", port: 1 }, json: false, rest: ["plan", "mem-release"], conn: fakeConn([result]).conn, git, cwd: root, tty: false, print: (l) => zh.push(l) })).toBe(0);
+  expect(zh.join("\n")).toContain("文件夹里的文件：tools/ledger.py");
 });

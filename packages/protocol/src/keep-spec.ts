@@ -585,7 +585,8 @@ export function autoPackageWords(said: string): string {
 /** The binding's values as one comparable list (`records: x`, `{approver}: lin`, `inbox-from: …`). */
 export function autoBindingItems(s: KeepSpec): string[] {
   const p = s.package;
-  if (!p) return [];
+  // A one-file Auto's records are the same value a binding gives: moving it to a folder is no change there.
+  if (!p) return s.records ? [`records: ${s.records}`] : [];
   return [
     ...(s.records ? [`records: ${s.records}`] : []),
     ...(p.people ? [`people: ${p.people}`] : []),

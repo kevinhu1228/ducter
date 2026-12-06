@@ -130,6 +130,11 @@ describe("an Auto as a folder (D864)", () => {
     const one = `---\nauto: 1\ntitle: PR babysitter\nowner: wey-gu\nruns-on: wey-gu\ninbox: pr-babysitter\n---\n\nWatch it.\n`;
     expect(parseKeepSpec(one)).toMatchObject({ ok: true, spec: { owner: "wey-gu", keeper: "wey-gu", address: "pr-babysitter" } });
     expect(parseAutoFile("auto/pr-babysitter.md", one)).toEqual(parseKeepSpec(one));
+    // Moving it to a folder with the same records is no change to them.
+    const withRecords = parseKeepSpec(one.replace("inbox: pr-babysitter\n", "inbox: mem-release\nrecords: mem:e4565ef2-36f9-4548-9be3-407ee1b02699\n"));
+    const folder = parseAutoPackage(pkg, AUTO, BINDING);
+    if (!withRecords.ok || !folder.ok) throw new Error("reads");
+    expect(diffKeepSpec(withRecords.spec, folder.spec).fields.find((f) => f.field === "records")).toBeUndefined();
   });
 
   test("a change made in Ducter goes back into the file it lives in, nothing of the team's into AUTO.md", () => {
