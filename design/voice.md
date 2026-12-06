@@ -215,8 +215,22 @@ decide, speak, hush, listen again, end).
 **The spoken form** (`spokenReply`): the message's words as read (`speakable`), whole sentences up to
 about fifteen seconds (a Han character weighs 1, another word 1.5, 60 in all), the first always
 whole; cut short, **其余的写在屏幕上了。/ The rest is on the screen.** A card's own message is said as
-the card. Only what comes after the talk began is said. No partner persona change: it already writes
-short (research/190 §4).
+the card. Only what comes after the talk began is said.
+
+**A partner that knows it is heard (D876).** Every turn the talk sends is marked
+`spoken` (the `send` frame and the `user_msg`; the web talk and the Mac's), and on such a turn the
+partner reads one more context line, `[said aloud]` (`spokenTurn` in `packages/partner/src/partner.ts`):
+a voice reads the reply, maybe with the screen out of sight, and about fifteen seconds of it are
+said; so at most two short sentences, what needs the person first, plain speech with no list, markup,
+links, file names, paths or ids; a longer answer is its gist and an offer to put the rest on the
+screen; a yes said aloud names what it acts on, and with two or more tasks' questions open it acts on
+none and asks which. The line lists the tasks' questions open now (code reads them from the Log), so
+the partner never guesses which one a yes was for. A typed turn never gets the line; no persona or
+tool changed. The partner eval holds it (`category: "spoken"`, zh and en): how are my tasks (the one
+that needs you first, two sentences), one Go said aloud (named, in one sentence, sent to its task),
+an ambiguous yes with two open (asks which, acts on neither), a long answer (the gist and an offer).
+Code counts what can be counted (`expect.heard`: sentences, the whole reply within one breath of
+`spokenReply`, no markup or plumbing); the judge reads meaning only.
 
 **Talking over it**: while it speaks, what is heard has the voice's own words taken off its front
 (`afterEcho`); two units or more, **停 / stop**, or (while a card is asked) an answer, stops the voice.
@@ -282,7 +296,8 @@ meet: the talk the person already started keeps going.
 - **Trust:** the microphone is held only between the person's own start and the talk's end; iOS's
   orange dot and the Lock Screen say it is on; the session is let go the moment the talk ends.
 - **Elsewhere:** a browser, the Android app and the Mac have no hold; their talk is unchanged.
-- **Owed:** a real iPhone locked, walking and on the speaker; the Lock Screen's Now Playing seen;
+- **Owed:** a real iPhone locked, walking and on the speaker, the answers heard short and a Go said
+  aloud named back; the Lock Screen's Now Playing seen;
   battery (`todo.md`). If the knocks don't keep a locked page or its socket alive, the page capturing
   its own microphone during a talk, or the shell carrying a turn, comes next.
 

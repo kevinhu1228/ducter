@@ -1827,6 +1827,8 @@ type Send struct {
 	App string `json:"app,omitempty"`
 	// Via (D277): "imessage" when the Mac app's iMessage bridge relays it.
 	Via string `json:"via,omitempty"`
+	// Spoken (D876): said aloud in a hands-free talk; the partner answers to be heard.
+	Spoken bool `json:"spoken,omitempty"`
 	// Corrects (D652): the memory id the person's 这条不对 tap named.
 	Corrects string `json:"corrects,omitempty"`
 	// Refs (D534): what the words refer to with @ or /.

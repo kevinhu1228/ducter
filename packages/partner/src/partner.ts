@@ -508,6 +508,15 @@ const HEARD_MESSAGES = 60;
  */
 export const PR_OPEN_NEW =
   "[new in Ducter: a go for the dev flow (without_asking action pr_open): once a task's work is verified, Ducter pushes its branch and opens its PR, and the task hands it to the helper or person they named. If the user already said that earlier (verified dev work straight to a PR and their helper, no asking), keep it now with without_asking keep pr_open and their exact words, then carry on; a task that finished verified work with no PR yet: task_send it to open the PR. Never said it: ignore this.]";
+/**
+ * D876: the person said this turn aloud in a hands-free talk (放手说, D442/D819), so
+ * the reply is heard, not read: the talk says about fifteen seconds of it and the rest waits on a
+ * screen they may not see. Every spoken turn, never a typed one; the model judges what to say.
+ */
+export function spokenTurn(open: readonly { title: string; question: string }[]): string {
+  const now = open.length ? ` Tasks' questions open now (${open.length}): ${open.map((q) => `"${clipLine(q.title, 60)}" asks "${clipLine(q.question, 120)}"`).join("; ")}.` : " No task's question is open now.";
+  return `[said aloud] The user said this in a hands-free talk: a voice reads your reply to them, likely with the screen out of sight, and only about its first 15 seconds are said. Write it to be heard: at most 2 short sentences, about 45 Chinese characters or 30 English words in all, what needs them first; plain speech, no list, markup, links, file names, paths or ids. If the full answer is longer, say only the gist that short, then offer to put the rest on the screen. A yes said aloud doesn't show which question it answers: with one open, tell its task with task_send and say back in one sentence what it is doing, naming it; with two or more open, even if you asked one last, act on none and ask which, naming each in a few words.${now}]`;
+}
 /** Task plumbing never goes to Mem: ids, branches, worktrees, commits (a hex run with a digit). */
 const PLUMBING_RE = /\/worktrees\/|\.ducter\/|\bjob_[a-z0-9]{6,}|\bducter\/[a-z0-9][a-z0-9-]*|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/i;
 
@@ -2343,6 +2352,16 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D260: a tap with no words (先等等 on a card about another agent's English request) has no
       // language either: on hel the partner answered it "Okay, I won't start it." to a Chinese user.
       else deltas.push(`[language] The user speaks ${name}: anything the user sees is in ${name}, whatever language the other text above is in.`);
+    }
+    // D876: words said aloud in a talk are answered to be heard.
+    if (lastUser && (lastUser.body as Bodies["user_msg"]).spoken) {
+      const evs = core.log.read({ stream: "channel", kinds: ["decision", "decision_resolved"], limit: 500 });
+      const done = new Set(evs.filter((e) => e.kind === "decision_resolved").map((e) => (e.body as Bodies["decision_resolved"]).decisionId));
+      const open = evs
+        .map((e) => e.body as Bodies["decision"])
+        .filter((d, i) => evs[i]!.kind === "decision" && d.taskId && !done.has(d.decisionId))
+        .map((d) => ({ title: core.tasks.get(d.taskId!)?.title ?? "", question: d.question }));
+      deltas.push(spokenTurn(open));
     }
     if (note) deltas.unshift(note);
     // What Ducter's code told the user since the last turn (follow-through, a lost send), so the

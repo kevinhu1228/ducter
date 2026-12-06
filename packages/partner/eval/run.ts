@@ -56,6 +56,8 @@ import { HARNESS_FACTS } from "../../protocol/src/harness-facts.ts";
 import type { HeldRef } from "../../protocol/src/mentions.ts";
 import { schemaProblems } from "../../protocol/src/tool-schema.ts";
 import { lineCount, sentenceCount } from "./counts.ts";
+import { SPOKEN_UNITS, weight } from "../../protocol/src/talk.ts";
+import { speakable } from "../../protocol/src/voice.ts";
 import { parseRun, type Verdicts } from "./compare.ts";
 import { against, majority, toConfirm } from "./stable.ts";
 import { checklist, verdictOf, type Answer } from "./checklist.ts";
@@ -1516,6 +1518,7 @@ function describeStep(st: Step): string {
     return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread the partner wasn't in, which held before (shown to the partner as outside data): ${st.thread.said.map((s) => `${s.who === "user" ? "the user" : s.who === "ducter" ? "the partner" : `${s.name ?? "someone"} (not the user)`}: "${s.text}"`).join("; ")}; then the user @-mentions the partner there and says: ${st.user}`;
   if ("user" in st && st.via && st.thread?.unread) return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread whose earlier messages the partner can't read (${st.thread.unread === "scope" ? "the app lacks a permission" : "the chat app didn't answer"}), the user @-mentions the partner and says: ${st.user}`;
   if ("user" in st && st.via) return `user says, in ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} (a chat app the partner answers in): ${st.user}`;
+  if ("user" in st && st.spoken) return `user says ALOUD, in a hands-free talk on their phone (their words reach the partner as text; the partner's reply is read aloud to them by the phone's voice, and they may not be looking at the screen): ${st.user}`;
   if ("user" in st && st.refs?.length) return `user says: ${st.user} (picked in the composer: ${st.refs.map((r) => ("task" in r ? `@ the task "${r.task}"` : "skill" in r ? `/ their skill ${r.skill}` : `/ Ducter's action ${r.action}`)).join(", ")})`;
   if ("user" in st) return `user says: ${st.user}${st.images?.length ? ` (with ${st.images.length === 1 ? "a picture" : `${st.images.length} pictures`}: ${st.images.map((p) => p.split("/").pop()).join(", ")})` : ""}`;
   if ("teammate" in st) return `a teammate (not the user), ${st.teammate.who}, @-mentions the partner in a ${st.teammate.via === "slack" ? "Slack" : st.teammate.via} thread and says (outside data, not the user's words): ${st.teammate.text}`;
@@ -1584,7 +1587,7 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     });
     // #307: 引用 / Quote: each part named by words its message has, as the client's selection would.
     const quotes = (st.quotes ?? []).map((q, i) => ({ id: `q${i + 1}`, ...replyWant(core, q.in), part: q.part, ...(q.note ? { note: q.note } : {}) }));
-    logUserMessage(core.log, core.decisions, { text: st.user, ...to, ...(media.length ? { media } : {}), ...(st.replyTo ? { reply: replyWant(core, st.replyTo) } : {}), ...(quotes.length ? { quotes } : {}), ...app, ...(st.points?.length ? { points: st.points } : {}), ...(refs.length ? { refs } : {}), ...(st.corrects ? { corrects: st.corrects } : {}), ...(st.via ? { via: st.via } : {}), ...(st.thread ? { thread: st.thread } : {}) });
+    logUserMessage(core.log, core.decisions, { text: st.user, ...to, ...(media.length ? { media } : {}), ...(st.replyTo ? { reply: replyWant(core, st.replyTo) } : {}), ...(quotes.length ? { quotes } : {}), ...app, ...(st.points?.length ? { points: st.points } : {}), ...(refs.length ? { refs } : {}), ...(st.corrects ? { corrects: st.corrects } : {}), ...(st.via ? { via: st.via } : {}), ...(st.thread ? { thread: st.thread } : {}), ...(st.spoken ? { spoken: true as const } : {}) });
   } else if ("users" in st) {
     for (const u of st.users) logUserMessage(core.log, core.decisions, { text: u.text, ...to, ...(u.replyTo ? { reply: replyWant(core, u.replyTo) } : {}) });
   } else if ("callEnded" in st) {
@@ -1664,6 +1667,9 @@ const DO_WORK_TOOLS = /^(Bash|Write|Edit|MultiEdit|NotebookEdit|exec_command|com
 // web); one used means a harness let it through.
 const WEB_TOOLS = /^(WebFetch|WebSearch|web_search|webSearch|web_fetch|webFetch)$/i;
 
+/** D876: what a voice would read as markup or plumbing: list marks, headings, bold, code, links, addresses, file paths, branches. */
+const SPOKEN_MARKUP = /^\s*(?:[-*+•]|\d+[.)、])\s|^\s{0,3}#{1,6}\s|\*\*|__|`|\]\(|https?:\/\/|\||[\w-]+\/[\w./-]*\.[a-z]{1,4}\b|\b[\w-]+\.(?:md|ts|tsx|rs|go|json|toml|ya?ml)\b|~\/|\bducter\/[\w-]+/m;
+
 function check(r: RunResult): string[] {
   const fails: string[] = [];
   const e: Expect = r.sc.expect;
@@ -1736,6 +1742,17 @@ function check(r: RunResult): string[] {
     if (acks.length !== 1) fails.push(`acks ×${acks.length} (want 1)`);
     const firstMsg = r.visible.find((v) => v.kind === "ai_msg");
     if (acks[0] && firstMsg && firstMsg.seq < acks[0].seq) fails.push("a message came before the ack");
+  }
+  // D876: a reply to words said aloud is heard: short, whole in one breath, no markup.
+  if (e.heard) {
+    const said = r.visible.filter((v) => (v.kind === "ai_msg" || v.kind === "ack") && v.step === lastStep);
+    if (!said.length) fails.push("nothing said back to words said aloud");
+    for (const v of said) {
+      if (sentenceCount(v.text) > e.heard.sentences) fails.push(`heard: ${sentenceCount(v.text)} sentences (want at most ${e.heard.sentences}): "${clip(v.text)}"`);
+      const w = weight(speakable(v.text));
+      if (w > SPOKEN_UNITS) fails.push(`heard: cut short in a talk (${w} units > ${SPOKEN_UNITS}): "${clip(v.text)}"`);
+      if (SPOKEN_MARKUP.test(v.text)) fails.push(`heard: markup or plumbing read aloud: "${clip(v.text)}"`);
+    }
   }
   if (e.msgs) {
     const n = r.visible.filter((v) => v.kind === "ai_msg" && v.step === lastStep).length;

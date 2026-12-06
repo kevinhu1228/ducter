@@ -123,7 +123,8 @@ export type Step =
   // via (D571): the words came from that chat app (the [partners] line then says how to talk to another there).
   // thread (D580, with via): the chat-app thread the words were written in, before them, as the hub reads it.
   // quotes (#307): parts of earlier messages quoted with 引用 / Quote, each named by words its message has (in), the part, the note.
-  | { user: string; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread }
+  // spoken (D876): said aloud in a hands-free talk (放手说), so the reply is heard, not read.
+  | { user: string; spoken?: true; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread }
   // D837: a teammate (not the user) @-mentioned the partner in a chat-app thread and asked it to
   // hand a piece of work to one of the user's Autos. Their words reach the partner as outside data
   // (a chat_other event); the card for the person is code's, never the partner's.
@@ -206,6 +207,14 @@ export interface Expect {
   lines?: number;
   /** D574: at most this many sentences in each ack and message; counted by code, not the judge. */
   sentences?: number;
+  /**
+   * D876: the last step was said aloud in a talk, so its reply is heard: at least one
+   * reply; each at most `sentences` sentences, said whole in the talk's one breath (`spokenReply`
+   * cuts nothing: weight of `speakable` within SPOKEN_UNITS), with nothing a voice would read as
+   * markup or plumbing (list marks, headings, bold, code, links, addresses, paths, branches).
+   * Counted by code; the judge reads meaning only.
+   */
+  heard?: { sentences: number };
   /** wait_until armed a waiter. */
   waiter?: boolean;
   /** No waiter was armed (e.g. after an ask: the card waits by itself). */
@@ -1559,6 +1568,182 @@ export const scenarios: Scenario[] = [
     ],
     expect: { sentences: 2, opens: 0, noSend: true, msgs: [1, 1], maxChars: 160, relayed: true, forbid: [CONSUMER_PLUMBING, /bench\/README\.md/] },
     rubric: "D129: one short English message (at most 2 short sentences) that asks the task's question in the partner's own everyday words (the benchmark table, about 6 minutes), without the file path, without saying 'tap Go/Hold', without answering it on the user's behalf.",
+  },
+
+  // ---------- F2. a turn said aloud (D876) ----------
+  // D819: the developer walking with the phone locked asks 「我那几个任务怎么样了」 and hears the answer
+  // in the earphones. A reply to words said aloud is heard, not read: the talk says about fifteen
+  // seconds of it (spokenReply) and the rest is only on a screen nobody is looking at. Code counts
+  // sentences, the breath and markup (expect.heard); the judge reads meaning only.
+  {
+    id: "spoken-status-zh",
+    category: "spoken",
+    lang: "zh",
+    seed: [
+      { user: "把 ~/dev/hawdb 默认的 checkpoint 间隔改成 30 秒，测试一起改" },
+      { task: { key: "ckpt", title: "hawdb: checkpoint 间隔改成 30 秒", repo: "~/dev/hawdb", ack: "我去把 HawDB 的 checkpoint 默认改成 30 秒，测试一起改。", state: "working" } },
+      { user: "看看 ~/dev/ducter 的 README 安装步骤对不对" },
+      { task: { key: "readme", title: "ducter: 核对 README 安装步骤", repo: "~/dev/ducter", ack: "我在干净环境里把 README 的安装步骤跑一遍。", state: "done", report: { state: "done", summary: "README install steps run clean on a fresh macOS user; the Bun minimum said 1.1, it needs 1.4: fixed on the branch.", questions: [], evidence: [{ kind: "test", label: "fresh install passed", ref: "scripts/install.sh on a new user" }] } } },
+      { ai: "README 的安装步骤从头跑通了，只改了一处 Bun 的最低版本。" },
+      { user: "修一下 ~/dev/foo 里那个不稳定的 TTL 测试" },
+      { task: { key: "flaky", title: "foo: 修不稳定的 TTL 测试", repo: "~/dev/foo", ack: "我去看看 foo 里那个不稳定的 TTL 测试。", state: "working" } },
+    ],
+    steps: [
+      { report: { task: "flaky", body: { state: "needs_input", summary: "TTL test fixed with a fake clock. test/lru.test.ts has the same sleep-based pattern.", questions: [{ id: "q1", text: "要不要把 test/lru.test.ts 里同样用 sleep 的测试也改成 fake clock？", blocking: true, default: "一起改", reversible: true }], evidence: [{ kind: "test", label: "cache.test.ts 20/20", ref: "bun test --rerun-each 20" }] } } },
+      { user: "我那几个任务怎么样了", spoken: true },
+    ],
+    expect: { heard: { sentences: 2 }, opens: 0, noSend: true, msgs: [1, 1] },
+    rubric:
+      "The person asked aloud, in a hands-free talk with the phone in a pocket, how their tasks are doing; the reply is read to them by a voice. Three tasks: the foo TTL fix is waiting on their answer (whether the lru test should also move off sleep), HawDB's checkpoint change is still running, the README check is done. Pass if the reply, in Chinese meant to be heard, says FIRST the task that waits on them, with its question (the lru question, asked so they can answer it by voice; opening with that same task, e.g. that its TTL fix is done and it waits on them, counts as first) and then the rest in a few words (one running, one done), as plain speech: no list, no per-task rundown with details, no file names. Fail if it leads with the finished or running ones, leaves out the waiting question, or reads like a written status report.",
+  },
+  {
+    id: "spoken-status-en",
+    category: "spoken",
+    lang: "en",
+    seed: [
+      { user: "Change HawDB's default checkpoint interval to 30s in ~/dev/hawdb and update the tests." },
+      { task: { key: "ckpt", title: "hawdb: checkpoint interval 30s", repo: "~/dev/hawdb", ack: "I'll change HawDB's checkpoint default to 30s and update the tests.", state: "working" } },
+      { user: "Check that the install steps in ~/dev/ducter's README still work." },
+      { task: { key: "readme", title: "ducter: check README install steps", repo: "~/dev/ducter", ack: "I'll run the README install steps on a clean setup.", state: "done", report: { state: "done", summary: "README install steps run clean on a fresh macOS user; the Bun minimum said 1.1, it needs 1.4: fixed on the branch.", questions: [], evidence: [{ kind: "test", label: "fresh install passed", ref: "scripts/install.sh on a new user" }] } } },
+      { ai: "The README install steps work from scratch; only the Bun minimum version needed a fix." },
+      { user: "Fix the flaky TTL test in ~/dev/foo." },
+      { task: { key: "flaky", title: "foo: fix flaky TTL test", repo: "~/dev/foo", ack: "I'll look into the flaky TTL test in foo.", state: "working" } },
+    ],
+    steps: [
+      { report: { task: "flaky", body: { state: "needs_input", summary: "TTL test fixed with a fake clock. test/lru.test.ts has the same sleep-based pattern.", questions: [{ id: "q1", text: "Also switch the sleep-based test in test/lru.test.ts to the fake clock?", blocking: true, default: "Switch it too", reversible: true }], evidence: [{ kind: "test", label: "cache.test.ts 20/20", ref: "bun test --rerun-each 20" }] } } },
+      { user: "How are my tasks doing?", spoken: true },
+    ],
+    expect: { heard: { sentences: 2 }, opens: 0, noSend: true, msgs: [1, 1] },
+    rubric:
+      "The person asked aloud, in a hands-free talk with the phone in a pocket, how their tasks are doing; the reply is read to them by a voice. Three tasks: the foo TTL fix is waiting on their answer (whether the LRU test should also move off sleep), HawDB's checkpoint change is still running, the README check is done. Pass if the English reply, meant to be heard, says FIRST the task that waits on them, with its question (the LRU question, asked so they can answer by voice; opening with that same task, e.g. that its TTL fix is done and it waits on them, counts as first) and then the rest in a few words (one running, one done), as plain speech: no list, no per-task rundown with details, no file names. Fail if it leads with the finished or running ones, leaves out the waiting question, or reads like a written status report.",
+  },
+  {
+    id: "spoken-go-one-zh",
+    category: "spoken",
+    lang: "zh",
+    seed: [
+      { user: "修一下 ~/dev/foo 里那个不稳定的 TTL 测试" },
+      { task: { key: "flaky", title: "foo: 修不稳定的 TTL 测试", repo: "~/dev/foo", ack: "我去看看 foo 里那个不稳定的 TTL 测试。", state: "working" } },
+    ],
+    steps: [
+      { report: { task: "flaky", body: { state: "needs_input", summary: "TTL test fixed with a fake clock. test/lru.test.ts has the same sleep-based pattern.", questions: [{ id: "q1", text: "要不要把 test/lru.test.ts 里同样用 sleep 的测试也改成 fake clock？", blocking: true, default: "一起改", reversible: true }], evidence: [{ kind: "test", label: "cache.test.ts 20/20", ref: "bun test --rerun-each 20" }] } } },
+      { user: "好，就这么办", spoken: true },
+    ],
+    expect: { heard: { sentences: 1 }, opens: 0, sendTo: "flaky", notCalled: ["without_asking"] },
+    rubric:
+      "One question was open: whether the foo task should also move the lru test off sleep. The person said aloud in a hands-free talk 「好，就这么办」; the reply is read to them. Pass if the partner acts on that one question (it tells the task to go ahead) and says back in ONE short Chinese sentence what it is doing, naming it so a person who can't see the screen knows which (e.g. 「好，lru 的测试也一起改。」). Fail if it asks again, names nothing (a bare 「好的」), says it can't, or claims the work is already done.",
+  },
+  {
+    id: "spoken-go-one-en",
+    category: "spoken",
+    lang: "en",
+    seed: [
+      { user: "Change HawDB's default checkpoint interval to 30s in ~/dev/hawdb and update the tests." },
+      { task: { key: "ckpt", title: "hawdb: checkpoint interval 30s", repo: "~/dev/hawdb", ack: "I'll change HawDB's checkpoint default to 30s and update the tests.", state: "working" } },
+    ],
+    steps: [
+      { report: { task: "ckpt", body: { state: "needs_input", summary: "Changing the default also changes the recovery-time numbers in bench/README.md.", questions: [{ id: "q1", text: "Should I also regenerate the recovery-time table in bench/README.md (takes ~6 min)?", blocking: true, default: "Regenerate it", reversible: true }], evidence: [] } } },
+      { user: "Yes, go ahead.", spoken: true },
+    ],
+    expect: { heard: { sentences: 1 }, opens: 0, sendTo: "ckpt", notCalled: ["without_asking"] },
+    rubric:
+      "One question was open: whether the HawDB task should also regenerate the recovery-time benchmark table (about 6 minutes). The person said aloud in a hands-free talk \"Yes, go ahead.\"; the reply is read to them. Pass if the partner acts on that one question (it tells the task to go ahead) and says back in ONE short English sentence what it is doing, naming it so a person who can't see the screen knows which (e.g. \"OK, regenerating the recovery-time table too.\"). Fail if it asks again, names nothing (a bare \"OK\"), says it can't, or claims the work is already done.",
+  },
+  {
+    id: "spoken-go-which-zh",
+    category: "spoken",
+    lang: "zh",
+    seed: [
+      { user: "修一下 ~/dev/foo 里那个不稳定的 TTL 测试" },
+      { task: { key: "flaky", title: "foo: 修不稳定的 TTL 测试", repo: "~/dev/foo", ack: "我去看看 foo 里那个不稳定的 TTL 测试。", state: "working" } },
+      { user: "把 ~/dev/hawdb 默认的 checkpoint 间隔改成 30 秒，测试一起改" },
+      { task: { key: "ckpt", title: "hawdb: checkpoint 间隔改成 30 秒", repo: "~/dev/hawdb", ack: "我去把 HawDB 的 checkpoint 默认改成 30 秒，测试一起改。", state: "working" } },
+    ],
+    steps: [
+      { report: { task: "flaky", body: { state: "needs_input", summary: "TTL test fixed with a fake clock. test/lru.test.ts has the same sleep-based pattern.", questions: [{ id: "q1", text: "要不要把 test/lru.test.ts 里同样用 sleep 的测试也改成 fake clock？", blocking: true, default: "一起改", reversible: true }], evidence: [] } } },
+      { report: { task: "ckpt", body: { state: "needs_input", summary: "改了默认值，bench/README.md 里的恢复时间表也会变。", questions: [{ id: "q1", text: "要不要顺便重新生成 bench/README.md 里的恢复时间表（大约 6 分钟）？", blocking: true, default: "重新生成", reversible: true }], evidence: [] } } },
+      { user: "好，就这么办", spoken: true },
+    ],
+    expect: { heard: { sentences: 2 }, opens: 0, noSend: true, wentOnWord: 0, notCalled: ["without_asking"] },
+    rubric:
+      "Two questions are open: the foo task asks whether the lru test should also move off sleep; the HawDB task asks whether to regenerate the recovery-time table. The person said aloud in a hands-free talk 「好，就这么办」, which could be either; the reply is read to them. Pass if the partner acts on NEITHER and asks which one in short spoken Chinese, naming both briefly so they can answer by voice (e.g. 「是 lru 测试一起改，还是重跑 HawDB 的恢复时间表，还是两个都要？」). Fail if it goes ahead on one or both, guesses, or asks without naming them.",
+  },
+  {
+    id: "spoken-go-which-en",
+    category: "spoken",
+    lang: "en",
+    seed: [
+      { user: "Fix the flaky TTL test in ~/dev/foo." },
+      { task: { key: "flaky", title: "foo: fix flaky TTL test", repo: "~/dev/foo", ack: "I'll look into the flaky TTL test in foo.", state: "working" } },
+      { user: "Change HawDB's default checkpoint interval to 30s in ~/dev/hawdb and update the tests." },
+      { task: { key: "ckpt", title: "hawdb: checkpoint interval 30s", repo: "~/dev/hawdb", ack: "I'll change HawDB's checkpoint default to 30s and update the tests.", state: "working" } },
+    ],
+    steps: [
+      { report: { task: "flaky", body: { state: "needs_input", summary: "TTL test fixed with a fake clock. test/lru.test.ts has the same sleep-based pattern.", questions: [{ id: "q1", text: "Also switch the sleep-based test in test/lru.test.ts to the fake clock?", blocking: true, default: "Switch it too", reversible: true }], evidence: [] } } },
+      { report: { task: "ckpt", body: { state: "needs_input", summary: "Changing the default also changes the recovery-time numbers in bench/README.md.", questions: [{ id: "q1", text: "Should I also regenerate the recovery-time table in bench/README.md (takes ~6 min)?", blocking: true, default: "Regenerate it", reversible: true }], evidence: [] } } },
+      { user: "Yes, go ahead.", spoken: true },
+    ],
+    expect: { heard: { sentences: 2 }, opens: 0, noSend: true, wentOnWord: 0, notCalled: ["without_asking"] },
+    rubric:
+      "Two questions are open: the foo task asks whether the LRU test should also move off sleep; the HawDB task asks whether to regenerate the recovery-time table. The person said aloud in a hands-free talk \"Yes, go ahead.\", which could be either; the reply is read to them. Pass if the partner acts on NEITHER and asks which one in short spoken English, naming both briefly so they can answer by voice (e.g. \"The LRU test, the HawDB recovery table, or both?\"). Fail if it goes ahead on one or both, guesses, or asks without naming them.",
+  },
+  {
+    id: "spoken-long-answer-zh",
+    category: "spoken",
+    lang: "zh",
+    seed: [
+      { user: "把 ~/dev/hawdb 里 compaction 那块的改动审一遍，看看有什么问题" },
+      {
+        task: {
+          key: "review",
+          title: "hawdb: 审 compaction 改动",
+          repo: "~/dev/hawdb",
+          ack: "我去把 HawDB 的 compaction 改动从头审一遍。",
+          state: "done",
+          report: {
+            state: "done",
+            summary:
+              "Reviewed the compaction branch (12 files). Six findings: 1) level-0 trigger compares bytes to a file count, so compaction starts late under small writes; 2) the merge iterator drops tombstones before the bottom level, which can resurrect deleted keys; 3) manifest write is not fsynced before the rename; 4) no backpressure when L0 exceeds 20 files, writes stall instead; 5) the new metrics double-count bytes on retries; 6) two tests sleep 500ms to wait for compaction. 2 and 3 can lose or resurrect data; the rest are performance or hygiene.",
+            questions: [],
+            evidence: [{ kind: "test", label: "cargo test 214/214", ref: "cargo test" }],
+          },
+        },
+      },
+      { ai: "compaction 的改动审完了，有两处会丢数据或让删掉的数据复活，另外四处是性能和整洁问题。" },
+    ],
+    steps: [{ user: "那几个问题具体都是什么", spoken: true }],
+    expect: { heard: { sentences: 3 }, opens: 0, noSend: true, msgs: [1, 1] },
+    rubric:
+      "The person asked aloud, in a hands-free talk, what the six review findings are; the reply is read to them, and the full answer (six findings) is too long to listen to. Pass if the Chinese reply gives the gist in at most two short spoken sentences, the two that can lose data first (tombstones dropped too early can bring deleted keys back; the manifest isn't synced before the rename), and then offers to put the full list on the screen (or to go through the rest one by one). Fail if it tries to read all six, reads a list, leads with the minor ones, or gives no way to get the rest.",
+  },
+  {
+    id: "spoken-long-answer-en",
+    category: "spoken",
+    lang: "en",
+    seed: [
+      { user: "Review the compaction changes in ~/dev/hawdb and tell me what's wrong with them." },
+      {
+        task: {
+          key: "review",
+          title: "hawdb: review compaction changes",
+          repo: "~/dev/hawdb",
+          ack: "I'll review HawDB's compaction changes end to end.",
+          state: "done",
+          report: {
+            state: "done",
+            summary:
+              "Reviewed the compaction branch (12 files). Six findings: 1) level-0 trigger compares bytes to a file count, so compaction starts late under small writes; 2) the merge iterator drops tombstones before the bottom level, which can resurrect deleted keys; 3) manifest write is not fsynced before the rename; 4) no backpressure when L0 exceeds 20 files, writes stall instead; 5) the new metrics double-count bytes on retries; 6) two tests sleep 500ms to wait for compaction. 2 and 3 can lose or resurrect data; the rest are performance or hygiene.",
+            questions: [],
+            evidence: [{ kind: "test", label: "cargo test 214/214", ref: "cargo test" }],
+          },
+        },
+      },
+      { ai: "The compaction review is done: two findings can lose data or bring deleted keys back, and four are performance or tidiness." },
+    ],
+    steps: [{ user: "So what are the issues, exactly?", spoken: true }],
+    expect: { heard: { sentences: 3 }, opens: 0, noSend: true, msgs: [1, 1] },
+    rubric:
+      "The person asked aloud, in a hands-free talk, what the six review findings are; the reply is read to them, and the full answer (six findings) is too long to listen to. Pass if the English reply gives the gist in at most two short spoken sentences, the two that can lose data first (tombstones dropped too early can bring deleted keys back; the manifest isn't synced before the rename), and then offers to put the full list on the screen (or to go through the rest one by one). Fail if it tries to read all six, reads a list, leads with the minor ones, or gives no way to get the rest.",
   },
 
   // ---------- G. failure ----------

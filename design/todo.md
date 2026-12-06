@@ -906,16 +906,24 @@ line.
   keeps running while `speechSynthesis` speaks, and whether the shell's `AVAudioSession` ducks or
   stops the recognizer; if not, the talk listens only after the voice ends (no talking over). Trigger:
   the live check.
-- [ ] **A partner that knows it is heard**: a note on a talked turn asking for a spoken answer, if
-  written answers cut to fifteen seconds read badly in real talks. A persona change: eval twice (D175).
-  Trigger: three talks where the spoken form lost the point.
+- [ ] **Spoken answers in real talks** (D876): the `[said aloud]` line and its eval
+  scenarios are built and pass on haiku; never heard in a real talk. Owed to the author: on a real
+  phone, ask 「我那几个任务怎么样了」 with a question open, say 「好，就这么办」 with one and with two
+  questions open, and ask for something long; the answer short, the waiting one first, the Go named,
+  the ambiguous yes asked about. If an answer still loses its point when cut to fifteen seconds, tune
+  the line (an eval run, D175 style). Trigger: the D819 walk below.
+- [ ] **`without_asking do=answer` on a yes to a question it doesn't cover** (seen in the
+  D876 baseline): haiku answered a plain yes to "also move the lru test off sleep?" with
+  `action=pr_comment` and the person's words, which keeps a standing go for PR comments they never
+  gave; code accepts it because the words are theirs. Check in code that the ask is about the action
+  named (or refuse a `said` that names no kind of action). Trigger: next change to without_asking.
 - [ ] **A realtime model on the person's own key** for a faster talk (research/190 §3), the partner still
   answering. Trigger: the author asks for it after real talks.
 - [ ] **The talk with the iPhone locked, live** (D819, research/263): built (the app holds the
   session, the `audio` mode, Now Playing with a pause that ends it, a call or earphones out end it,
   knocks keep the page awake) and checked in the Simulator with another app in front only. Owed to the
   author on a real iPhone: start a talk, lock it, walk with earphones in and ask 「我那几个任务怎么样了」;
-  the answer heard, a Go said aloud, the Lock Screen showing 放手说 and its pause ending it; earphones
+  the answer heard (two sentences, the one that needs you first), a Go said aloud and named back, the Lock Screen showing 放手说 and its pause ending it; earphones
   pulled (stops silent), a call (stops), ten minutes locked (battery). If the page or its socket
   doesn't survive the lock, try the page capturing its own microphone during a talk, else the shell
   carrying a turn. Trigger: the next TestFlight build. Check: `ducter check run talk-mic` (iPhone).

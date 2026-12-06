@@ -1,10 +1,10 @@
 {
-  "file": "2026-12-06-haiku-talkdev2.md",
-  "date": "2026-12-06",
+  "file": "2026-12-07-haiku-spoken.md",
+  "date": "2026-12-07",
   "harness": "claude-code",
   "model": "haiku",
-  "pass": "324/384",
-  "against": "2026-12-06-haiku-talkdev.md",
+  "pass": "334/392",
+  "against": "2026-12-06-haiku-talkdev2.md",
   "persona": "235c6ccef1c46ec2",
   "tools": "36420d9756644acd"
 }
