@@ -388,6 +388,10 @@ export class Store {
   wordsSends = new Map<string, { state: Bodies["connection_call"]["state"]; at: string; error?: string; seq: number }>();
   /** D539: what a copy card's Go did: the computers that got the key, and those that didn't (why). */
   keyCopies = new Map<string, Bodies["key_copy"]>();
+  /** D869 phase 2: how a sent ChatGPT export went: the latest per message (its reading and nothing-found
+   *  lines stand under it) and per card (its bringing and done lines). */
+  moveInsByMsg = new Map<number, Bodies["move_in"]>();
+  moveIns = new Map<string, Bodies["move_in"]>();
 
   /** A welcome from a Log that no longer holds what we've seen (its data was reset). */
   stale(f: ServerFrame) {
@@ -648,6 +652,16 @@ export class Store {
         for (const e of this.channel) if (e.words?.callId === c.callId) e.revision++;
         return void this.bySeq.set(ev.seq, null);
       }
+    }
+    if (ev.kind === "move_in") {
+      const b = ev.body as Bodies["move_in"];
+      this.moveInsByMsg.set(b.msgSeq, b);
+      if (b.decisionId) this.moveIns.set(b.decisionId, b);
+      const at = this.bySeq.get(b.msgSeq);
+      if (at) at.revision++;
+      for (const e of this.channel) if (b.decisionId && e.decision?.decisionId === b.decisionId) e.revision++;
+      if (ev.stream === "channel") this.bySeq.set(ev.seq, null);
+      return;
     }
     if (ev.kind === "key_copy") {
       const b = ev.body as Bodies["key_copy"];

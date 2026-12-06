@@ -369,7 +369,8 @@ export function pdfFindings(f: PdfFacts, ask: DocAsk, reads: Script | undefined)
 // ---------- Office files (zip + XML) ----------
 
 /** The entries of a zip (stored or deflated), by name. */
-export function unzip(bytes: Uint8Array): Map<string, Uint8Array> {
+/** The entries of a zip; with `want`, only the entries it names are inflated (the rest never read). */
+export function unzip(bytes: Uint8Array, want?: (name: string) => boolean): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>();
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   // The end of the central directory: its signature within the last 64 KiB.
@@ -392,6 +393,7 @@ export function unzip(bytes: Uint8Array): Map<string, Uint8Array> {
     const local = dv.getUint32(p + 42, true);
     const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen));
     p += 46 + nameLen + extraLen + commentLen;
+    if (want && !want(name)) continue;
     if (local + 30 > bytes.length || dv.getUint32(local, true) !== 0x04034b50) continue;
     const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
     const data = bytes.subarray(start, start + csize);

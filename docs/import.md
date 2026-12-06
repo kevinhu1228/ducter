@@ -18,20 +18,35 @@ with an `index.json` at its root — and Ducter knows two kinds: the one officia
 ## From ChatGPT
 
 Leaving ChatGPT? Ask it for your data first: in ChatGPT, **Settings › Data controls › Export data**.
-The email can take a while, and its link lasts 24 hours. Then, on the computer where the zip is:
+The email can take a while, and its link lasts 24 hours.
 
-```sh
-ducter import ~/Downloads/chatgpt-export.zip
-```
+Then send the zip to Ducter in the conversation, as you would any file, or open **Settings › 导入 /
+Import › 从 ChatGPT 带进来 / Bring in from ChatGPT** and choose it there. Ducter reads it on your own
+computer and shows one card, **从 ChatGPT 带进来 / From ChatGPT**, with what it would bring and a few
+examples of each:
 
-It reads the zip (or the folder it unzips to) on this computer and says what it would bring: the
-notes ChatGPT kept about you that still show in your conversations, the instructions you gave it
-about you and how to answer, its scheduled tasks, and how many conversations there are. Pictures,
-files and anything that looks like a password are left out. It writes nothing and sends nothing.
+- the notes ChatGPT kept about you that still show in your conversations, which go to your memory
+  as they were noted then;
+- what you told it about you and how to answer, kept as how you like things done, so Ducter's
+  replies follow it from the next one;
+- its scheduled tasks, each coming in as a draft that starts only after you say Go to it, with its
+  next runs shown; one whose rhythm Ducter can't keep the same way asks you to say when again;
+- how many conversations there are. They stay on your computer.
 
-ChatGPT's export doesn't include its saved memories or scheduled tasks as such, so the list may be
-shorter than what ChatGPT shows you. Bringing them in from the conversation, with one **带进来 /
-Bring them in**, is coming soon.
+Nothing goes anywhere until you tap **带进来 / Bring them in**, and then only to your own memory.
+**先不 / Not now** keeps nothing. Pictures, files and anything that looks like a password are never
+read or kept. Sending the same export again brings nothing in twice.
+
+ChatGPT's export doesn't include its saved memories or scheduled tasks as such, so the card may show
+fewer than ChatGPT does. Ducter says so and gives you one sentence to ask ChatGPT for the rest; paste
+its answer into the conversation and Ducter remembers what's in it.
+
+If your memory is off, nothing is written: the card says so, and the same card comes back once you
+turn memory on. A file can be up to 50 MB; for a larger export, unzip it and send the
+`conversations.json` inside.
+
+On a computer with the zip, `ducter import ~/Downloads/chatgpt-export.zip` shows the same list in a
+terminal and writes nothing.
 
 ## The official plugins
 

@@ -453,6 +453,13 @@ export interface CoreApi {
    * identity) for the morning's offers; read-only. Never set: offers never read Mem.
    */
   setMemLook?(m: MemLookPort | undefined): void;
+  /**
+   * D869 phase 2: the partner hands core its Mem client's add (the same switch, identity and outbox
+   * as remember) for 从 ChatGPT 带进来's Go. Never set: the Go says memory isn't set up.
+   */
+  setMoveInMem?(m: import("./move-in.ts").MoveInMemoryAdd | undefined): void;
+  /** D869 phase 2, tests: every export read and Go in flight has finished. */
+  moveInIdle?(): Promise<void>;
   /** D380: a quick web look for one live fact (core/src/web-look.ts); absent in tests and stubs (then a browsing task does it). */
   webLook?: WebLookPort;
   /**

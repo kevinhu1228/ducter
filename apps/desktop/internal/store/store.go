@@ -609,6 +609,11 @@ type Store struct {
 	// KeyCopies (D539): what a copy card's Go did, by decision: the
 	// computers that got the key and those that didn't (why).
 	KeyCopies map[string]*protocol.KeyCopy
+	// MoveIns (D869 phase 2): how a sent ChatGPT export went, the latest
+	// per card (its bringing and done lines) and per message (its reading
+	// and nothing-found lines, under it).
+	MoveIns      map[string]*protocol.MoveIn
+	MoveInsByMsg map[int64]*protocol.MoveIn
 	// KeptKeys (D539): the keys Ducter keeps on each computer, by device,
 	// as it last answered (names only).
 	KeptKeys map[string]*protocol.ServerFrame
@@ -1599,6 +1604,20 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 			m.EndedAt = ev.TS
 			s.Missed[w.WaiterID] = &m
 		}
+	}
+	if mi, ok := body.(*protocol.MoveIn); ok {
+		if s.MoveInsByMsg == nil {
+			s.MoveInsByMsg = map[int64]*protocol.MoveIn{}
+		}
+		s.MoveInsByMsg[mi.MsgSeq] = mi
+		if mi.DecisionID != "" {
+			if s.MoveIns == nil {
+				s.MoveIns = map[string]*protocol.MoveIn{}
+			}
+			s.MoveIns[mi.DecisionID] = mi
+		}
+		s.bySeq[ev.Seq] = nil
+		return
 	}
 	if kc, ok := body.(*protocol.KeyCopy); ok {
 		if kc.DecisionID != "" {

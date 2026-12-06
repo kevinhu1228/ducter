@@ -39,6 +39,7 @@ import { createMarks, createPast } from "./past.ts";
 import { importInto } from "./imports/service.ts";
 import { createImportSources } from "./imports/sources.ts";
 import { createPluginRuntime } from "./imports/plugins.ts";
+import { createMoveInCard } from "./imports/move-in-card.ts";
 import { createAgentPlugins } from "./plugins/agent.ts";
 import { acpOp } from "./plugins/acp-ops.ts";
 import { createThemeRuntime } from "./plugins/theme.ts";
@@ -460,6 +461,8 @@ export interface CoreOptions {
   proactive?: { triage?: Triage; judge?: FindJudge; drafter?: import("./proactive/reply.ts").Drafter; spotter?: import("./proactive/wider.ts").Spotter; cross?: import("./proactive/cross.ts").CrossAsk; actedExtract?: import("./proactive/acted.ts").ActedExtract; actedAsk?: import("./proactive/acted.ts").ActedAsk; monthTokens?: number; zone?: string };
   /** D458 test seam: a fake Mem the offers read (the partner sets the real one with setMemLook). */
   memLook?: MemLookPort;
+  /** D869 phase 2 test seams: a fake Mem the card's Go writes to, and the reading line's pause. */
+  moveIn?: { mem?: import("./imports/move-in.ts").MoveInMemoryAdd; readDelayMs?: number };
   /** D276 test seams for 聊天软件 / Chat apps: the adapters against fake servers, the outbox's sleep. */
   channels?: Pick<ChannelDeps, "make" | "sleep" | "gapMs" | "openUrl" | "wechat" | "dingtalk" | "wecom">;
   /**
@@ -1594,8 +1597,26 @@ export function startCore(opts: CoreOptions = {}): Core {
   // asker is set once the runner exists (below); until then reports wait in its queue.
   const gists: Gists = createGists({ log, ...(opts.gists?.ask ? { ask: opts.gists.ask } : {}) });
   log.subscribe((e) => gists.onEvent(e));
+  // D869 phase 2: 从 ChatGPT 带进来: a ChatGPT export the person sent is read into Ducter's own card;
+  // that message's turn waits for it (the media store and the partner's Mem are set below).
+  let moveInMedia: ReturnType<typeof createMediaStore> | undefined;
+  const moveIn = createMoveInCard({
+    log,
+    decisions: () => decisions,
+    media: () => moveInMedia,
+    routines: () => ({
+      propose: (d) => work.routines.propose(d as never),
+      has: (name, brief) => work.routines.views().some((r) => r.name === name.slice(0, 60) && r.brief === brief.trim() && (r.state === "proposed" || r.state === "active" || r.state === "paused")),
+    }),
+    lang: () => langNow(),
+    zone: () => settings.get().quiet?.tz ?? opts.work?.defaultZone ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"),
+    persona: () => persona.id,
+    release: (e) => wake(e),
+    ...(opts.moveIn?.mem ? { mem: opts.moveIn.mem } : {}),
+    ...(opts.moveIn?.readDelayMs !== undefined ? { readDelayMs: opts.moveIn.readDelayMs } : {}),
+  });
   const unsubscribePartner = log.subscribe((e) => {
-    if (!triggersPartner(e, (id) => decisions.get(id)) || (e.kind === "report" && !subjects.shouldWake(e)) || !asks.wakes(e) || !work.wakes(e) || (proactiveRef && !proactiveRef.wakes(e)) || (calendarRef && !calendarRef.wakes(e)) || (taskSourcesRef && !taskSourcesRef.wakes(e)) || (kindRetryRef && !kindRetryRef.wakes(e)) || !appFill.wakes(e)) return;
+    if (!triggersPartner(e, (id) => decisions.get(id)) || !moveIn.wakes(e) || (e.kind === "report" && !subjects.shouldWake(e)) || !asks.wakes(e) || !work.wakes(e) || (proactiveRef && !proactiveRef.wakes(e)) || (calendarRef && !calendarRef.wakes(e)) || (taskSourcesRef && !taskSourcesRef.wakes(e)) || (kindRetryRef && !kindRetryRef.wakes(e)) || !appFill.wakes(e)) return;
     wake(e);
   });
   // D832 (research/271 §4.1): a send in the person's own words cut off by a restart inside its
@@ -1974,6 +1995,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D206: pictures and files, content-addressed on the home (media.ts).
   const media = createMediaStore(dataDir);
   mediaRef.store = media;
+  moveInMedia = media;
   // D293: its ways to be reached (the address book, reach-book.ts); the home's own key is made above.
   let reachRef: ReachWatch | undefined;
   const waysFrame = () => ({ t: "ways" as const, ways: reachRef?.ways() ?? [], key: identity.key, fp: identity.fp });
@@ -2102,6 +2124,9 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D458: the default partner's own read of Mem (memory_search's path), for the morning's offers; read-only.
   let memLookRef: MemLookPort | undefined = opts.memLook;
   api.setMemLook = (m) => void (memLookRef = m ?? opts.memLook);
+  // D869 phase 2: the partner's own Mem client (its switch, identity and outbox) for the card's Go.
+  api.setMoveInMem = (m) => moveIn.setMem(m);
+  api.moveInIdle = () => moveIn.idle();
   // D486: who the person's partners are, for every partner's [partners] line (the view sets `me`).
   if (partners.on()) api.partnersNow = () => ({ me: DEFAULT_PARTNER, list: partners.list() });
   // D486: another partner's own Mem bundle (the person's profile, its own rules), read at its session's start.
@@ -4310,6 +4335,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     async stop() {
       handovers.stop(); // D809: the look at handed-over conversations here
+      moveIn.stop(); // D869 phase 2: the card's Go listener
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
       keepSpecsRef?.stop();
       pluginDev.close(); // D741: its folder watch ends with the home

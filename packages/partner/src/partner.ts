@@ -1002,6 +1002,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         }
       : {}),
   });
+  // D869 phase 2: 从 ChatGPT 带进来's Go writes through this same client (the switch, identity, outbox).
+  core.setMoveInMem?.({ add: (m) => memory.add(m) });
   if (memoryOn.forget) core.settings?.setForgetter((id) => memoryOn.forget!(id));
   if (memoryOn.correct) core.settings?.setCorrector?.((id, title) => memoryOn.correct!(id, title));
   // D652: the page's 改 retires the memory by id: the corrected words are a new memory, and

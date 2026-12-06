@@ -317,10 +317,11 @@ export function readChatGptConversations(lists: unknown[][], o: { tz: string; fi
 const CONVERSATIONS_RE = /(^|\/)conversations(-\d+)?\.json$/;
 
 /**
- * Reads a ChatGPT export the person gave: its zip, or the folder it unpacks to. Only the
+ * Reads a ChatGPT export the person gave: its zip, the folder it unpacks to, or its conversations
+ * file on its own. Only the
  * conversations files are opened; pictures, audio and other files in it are never read.
  */
-export function readChatGptExport(path: string, o: { tz: string }): MoveInRead {
+export function readChatGptExport(path: string, o: { tz: string; /** The file's own name when it is stored under another (a sent file). */ name?: string }): MoveInRead {
   if (!existsSync(path)) return { ok: false, why: "not_found" };
   const files: { name: string; text: () => string }[] = [];
   try {
@@ -336,8 +337,16 @@ export function readChatGptExport(path: string, o: { tz: string }): MoveInRead {
       walk(path, "", 0);
     } else {
       if (st.size > MOVE_IN_BYTES_MAX) return { ok: false, why: "too_large" };
-      const entries = unzip(new Uint8Array(readFileSync(path)));
-      for (const [name, bytes] of entries) if (CONVERSATIONS_RE.test(name)) files.push({ name, text: () => new TextDecoder().decode(bytes) });
+      const bytes = new Uint8Array(readFileSync(path));
+      // A conversations file sent on its own (a large export's zip unpacked, that one file sent).
+      if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+        const name = o.name ?? basename(path);
+        if (CONVERSATIONS_RE.test(name)) files.push({ name, text: () => new TextDecoder().decode(bytes) });
+      } else {
+        // Only the conversations entries are inflated: pictures and other files are never read.
+        const entries = unzip(bytes, (n) => CONVERSATIONS_RE.test(n));
+        for (const [name, b] of entries) files.push({ name, text: () => new TextDecoder().decode(b) });
+      }
     }
   } catch (e) {
     return { ok: false, why: "unreadable", detail: (e as Error).message };
@@ -444,24 +453,16 @@ export function moveInProposal(r: Extract<MoveInRead, { ok: true }>, lang: "zh" 
  * The one Mem verb the Go needs: the partner's MemoryClient.add (packages/partner/src/memory.ts),
  * passed in by core (core never imports the partner).
  */
-export interface MoveInMemoryAdd {
-  add(m: {
-    title: string;
-    content: string;
-    importance?: number;
-    provenance: { persona: string };
-    id?: string;
-    plain?: boolean;
-    labels?: string[];
-    unitType?: "fact" | "preference";
-  }): Promise<({ ok: true } & { waiting?: string }) | { ok: false; reason: string; message: string; why?: string }>;
-}
+export type { MoveInMemoryAdd } from "@ducter/protocol/src/move-in.ts";
+import type { MoveInMemoryAdd } from "@ducter/protocol/src/move-in.ts";
 
 export interface MoveInDeps {
   memory: MoveInMemoryAdd;
   persona: string;
   /** Proposes one routine draft (core's `routines.propose`): nothing runs until its own Go. */
   propose?: (d: { name: string; trigger: TimeTrigger; triggerWords?: string; brief: string; reports: "every"; effect: "read_only" }) => Promise<unknown>;
+  /** A routine with this name and brief is already here (brought in before): not proposed again. */
+  already?: (t: { name: string; brief: string }) => boolean;
 }
 
 export interface MoveInResult {
@@ -472,6 +473,9 @@ export interface MoveInResult {
   askAgain: MoveInTask[];
   /** Mem missing, off or signed out: nothing was written, and why. */
   noMem?: string;
+  noMemWhy?: "off" | "missing" | "signed_out" | "unreachable";
+  /** Tasks already here as routines from an earlier Go: not proposed again. */
+  already: number;
 }
 
 const LABEL = "from-chatgpt";
@@ -484,7 +488,12 @@ const titleOf = (text: string) => short(text, 60);
  * session), and each task as a routine draft. Mem unreachable stops at the first refusal and says why.
  */
 export async function applyMoveIn(r: Extract<MoveInRead, { ok: true }>, deps: MoveInDeps): Promise<MoveInResult> {
-  const out: MoveInResult = { memories: { saved: 0, waiting: 0, failed: 0 }, instructions: "none", drafts: 0, askAgain: [] };
+  const out: MoveInResult = { memories: { saved: 0, waiting: 0, failed: 0 }, instructions: "none", drafts: 0, askAgain: [], already: 0 };
+  const stop = (a: { reason: string; message: string; why?: string }) => {
+    out.noMem = a.message;
+    out.noMemWhy = a.why === "off" || a.why === "missing" || a.why === "signed_out" ? a.why : a.reason === "not_configured" ? "off" : "unreachable";
+    return out;
+  };
   const provenance = { persona: deps.persona };
   for (const m of r.memories) {
     const a = await deps.memory.add({
@@ -497,10 +506,7 @@ export async function applyMoveIn(r: Extract<MoveInRead, { ok: true }>, deps: Mo
       plain: true,
       provenance,
     });
-    if (!a.ok && (a.reason === "not_configured" || a.why)) {
-      out.noMem = a.message;
-      return out;
-    }
+    if (!a.ok && (a.reason === "not_configured" || a.why)) return stop(a);
     if (!a.ok) out.memories.failed++;
     else if (a.waiting) out.memories.waiting++;
     else out.memories.saved++;
@@ -517,15 +523,16 @@ export async function applyMoveIn(r: Extract<MoveInRead, { ok: true }>, deps: Mo
       plain: true,
       provenance,
     });
-    if (!a.ok && (a.reason === "not_configured" || a.why)) {
-      out.noMem = a.message;
-      return out;
-    }
+    if (!a.ok && (a.reason === "not_configured" || a.why)) return stop(a);
     out.instructions = !a.ok ? "failed" : a.waiting ? "waiting" : "saved";
   }
   for (const t of r.tasks) {
     if (!t.trigger || !deps.propose) {
       out.askAgain.push(t);
+      continue;
+    }
+    if (deps.already?.({ name: t.title, brief: t.prompt })) {
+      out.already++;
       continue;
     }
     await deps.propose({ name: t.title, trigger: t.trigger, brief: t.prompt, reports: "every", effect: "read_only" });

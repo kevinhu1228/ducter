@@ -1,4 +1,4 @@
-# 从别的 AI 带进来 / Bring your AI along (D869, phase 1 built 2026-12-07)
+# 从别的 AI 带进来 / Bring your AI along (D869; phases 1 and 2 built 2026-12-07, D873)
 
 > A person moving from ChatGPT (later Claude.ai, Gemini, Grok) brings their partner's side of it:
 > what it knew about them, the instructions they gave it, and the things it did on a schedule.
@@ -35,8 +35,8 @@
 memories and no scheduled tasks (DOCUMENTED). After the card, the partner says so in one line and
 offers the one sentence to say to ChatGPT ("List everything you remember about me, one per line,
 with the date") so the person can paste the answer back. A pasted answer is the person's own
-message, so the partner's grounded save already applies (D490); a long paste becomes the same
-card (phase 2). Tasks are said the same way ("每天早上八点给我讲新闻" → routine_propose).
+message, so the partner's grounded save already applies (D490); it never becomes a card
+(D873 (3)). Tasks are said the same way ("每天早上八点给我讲新闻" → routine_propose).
 
 ## The card
 
@@ -60,9 +60,17 @@ One partner-level decision card, never a dialog (zh and en designed together):
   **这份导出里没有可以带进来的记忆、说明或定时任务。 / That export holds no notes, instructions or
   scheduled tasks to bring in.**, and no card.
 
-**After Go**, one quiet line where the card was: what was kept, what waits for Mem (the outbox,
+**While it reads**, one quiet line under the message that carried it, with a breathing dot:
+**正在读这份 ChatGPT 导出… / Reading this ChatGPT export…**; the nothing-found line stands in the same
+place. A zip that holds no conversations file is not an export: nothing is said and nothing waits.
+The partner's turn for that message waits until the card (or that line) is in the Log, so it never
+answers the file blind (D873 (1)).
+
+**After Go**, the card folds to its head and one quiet line (**正在带… / Bringing them in…**, then
+what went in, in the home's words): what was kept, what waits for Mem (the outbox,
 D329), how many drafts wait for their Go. Memory off, missing or signed out: nothing is written,
-the line says why and leads to Settings › 记忆 / Memory (D563); the card stays answerable.
+the line says why with **去打开记忆 / Turn memory on** (Settings › 记忆 / Memory, D563), and the same
+card comes again under it, answerable once memory is on. The answer wakes nobody.
 
 ## Rules
 
@@ -84,8 +92,15 @@ the line says why and leads to Settings › 记忆 / Memory (D563); the card sta
    pictures kept out), the proposal in zh and en, the Go over fakes (`applyMoveIn`), and `ducter
    import <export.zip|folder>`, which shows the proposal and writes nothing. Tests:
    `packages/core/test/import-move-in.test.ts`, `packages/cli/test/import-move-in.test.ts`.
-2. **Owed:** the card in the conversation (a zip dropped on it, the Settings row), Go wired to the
-   partner's Mem client and `routines.propose`, the pasted-list path, shots; a live check on a real
-   export (research/292 open questions 1, 2).
+2. **Built (D873):** the card in the conversation, Ducter's own (no partner tool):
+   a sent zip or conversations.json is read on the home (`packages/core/src/imports/move-in-card.ts`;
+   only the conversations entries are inflated), the card is a partner-level decision with
+   `moveIn`, how it went is the `move_in` event (reading, empty, failed, ready, bringing, done), and
+   Go writes through the partner's own Mem client (its switch, identity and outbox, D329) and
+   `routines.propose`. The Settings row on the web, the phone and the Mac sends the chosen file as
+   the person's own message. Shots: `.shots/consumer-import/`. Tests:
+   `packages/core/test/move-in-card.test.ts`, `apps/desktop/internal/views/movein_test.go`.
+   **Still owed:** a live check on a real export (research/292 open questions 1, 2); the card on
+   another partner's conversation (preview) reads nothing yet.
 3. **Later:** conversations into Mem through `nmem t import --file`; Claude.ai's export
    (`memories.json`, `projects.json`); Gemini's Gems; Grok when its format is known.

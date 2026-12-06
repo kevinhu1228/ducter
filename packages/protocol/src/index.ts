@@ -10,6 +10,7 @@ export * from "./api-keys.ts";
 export * from "./key-routes.ts";
 export * from "./lang.ts";
 export * from "./said-in.ts";
+export * from "./move-in.ts";
 import type { LangTag, YourLanguages } from "./lang.ts";
 import type { HarnessId } from "./harnesses.ts";
 import type { KeyResult } from "./api-keys.ts";
@@ -565,6 +566,10 @@ export interface Bodies {
     // person's own tap; core installs its figure and adds it, and it walks into its own conversation.
     // Hold (先不要 / Not now) keeps the draft with its task. No default, never on its own.
     partnerDraft?: import("./partners.ts").PartnerDraftAsk;
+    // D869 phase 2: 从 ChatGPT 带进来 / From ChatGPT: what a ChatGPT export the person sent would bring
+    // (counts and up to three examples a kind). Go (带进来 / Bring them in) is the person's own tap; core
+    // writes to their own Mem and proposes each scheduled task as its own routine draft. No default.
+    moveIn?: import("./move-in.ts").MoveInAsk;
     // D815: a setting the person asked for by talk that lets something in (D61's floor: Agent
     // messaging on): Go is the person's own tap, and core applies the patch through Settings' own
     // write. No default, never on its own.
@@ -996,6 +1001,8 @@ export interface Bodies {
   // Settings' own write; undo is the patch that puts it back, offered as 撤销 / Undo), "undone" (that
   // Undo, of: the line's seq), "device" (each device's own: the line changes the device it is tapped
   // on to `to`), "where" (not by talk: the line opens the setting in Settings, landed on its row).
+  // D869 phase 2: how a ChatGPT export the person sent went (move-in.ts): the latest per msgSeq wins.
+  move_in: import("./move-in.ts").MoveInBody;
   setting_said: { id: string; did: "set" | "undone" | "device" | "where"; replyTo?: number; undo?: SettingsPatch; to?: string; of?: number };
   // D846 phase 2 (D850): one act an Auto did for a teammate's request, behind autos.standingYes:
   // under a clause of a document in force (by "clause", `cite` names it: 「{doc}」第 {v} 版第 {n} 条) or the

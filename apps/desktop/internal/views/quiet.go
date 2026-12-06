@@ -471,6 +471,11 @@ func (a *App) ask(c *ui.Context, d *store.DecisionState, taskID string) {
 		a.partnerDraftCard(c, d)
 		return
 	}
+	// D869 phase 2: 从 ChatGPT 带进来: its whole card, the kinds and their examples.
+	if d.MoveIn != nil {
+		a.moveInCard(c, d)
+		return
+	}
 	col := ui.Column(c.Key("ask:" + d.DecisionID)).Gap(t.S2)
 	// D535: found by a needs-you count's door: a needs-you wash behind the
 	// question and its buttons deepens once and settles (room for it kept
