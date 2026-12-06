@@ -35,7 +35,8 @@ describe("the web keeps paste and never reads the clipboard", () => {
     const tsx = src("mem-setup.tsx");
     expect(tsx).toContain('<LinkBtn kind="secondary" size="sm" href={get.url} label={t("bridge.mem.signin.get")} />');
     expect(tsx).toContain("A.openBridgeMem()");
-    expect(TABLES.zh["bridge.mem.signin.get"]).toBe("去 Nowledge Mem 拿连接链接");
-    expect(TABLES.en["bridge.mem.signin.get"]).toBe("Get a connect link from Nowledge Mem");
+    // settings-mem-r2: under the Nowledge Mem head the button says what it does, not the name again.
+    expect(TABLES.zh["bridge.mem.signin.get"]).toBe("去拿连接链接");
+    expect(TABLES.en["bridge.mem.signin.get"]).toBe("Get a connect link");
   });
 });

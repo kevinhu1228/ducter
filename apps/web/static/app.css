@@ -3666,7 +3666,10 @@ textarea,
    split pane under 700 the sheet opens at its top detent — the whole screen, the safe area at
    the top, the list's ‹ 对话 and each pane's ‹ 设置 as the ways back; no rounded top, no grab, and
    no conversation behind it. A pointer drag down at the top still closes (sheetmotion.ts), and a
-   wide screen keeps the 640 form sheet below. */
+   wide screen keeps the 640 form sheet below.
+   D-PENDING-SET2: the safe area is the frame's, on its paper, not the scroller's: scrolled, the
+   panes' cards stop under the status bar instead of passing beneath the clock (as Past tasks' and the
+   hand-over sheets already do). */
 @media (max-width: 699px) {
   .sheet-frame.settings-sheet {
     top: 0;
@@ -3675,6 +3678,7 @@ textarea,
     max-width: none;
     height: 100dvh;
     max-height: none;
+    padding-top: var(--safe-top);
     border-radius: 0;
     box-shadow: none;
   }
@@ -3682,7 +3686,7 @@ textarea,
     display: none;
   }
   .sheet-frame.settings-sheet > .sheet {
-    padding-top: calc(var(--safe-top) + 12px);
+    padding-top: 12px;
   }
   .sheet-frame.settings-sheet .list-back {
     display: flex;
@@ -15423,8 +15427,6 @@ button.chip-file {
 .g-tile .mem-dot { margin: 0; width: 10px; height: 10px; box-shadow: 0 2px 0 var(--press-accent); }
 .mem-tool-letter { display: grid; place-items: center; font-family: var(--head); font-weight: 800; line-height: 1; }
 .mem-tool-letter { width: 36px; height: 36px; border-radius: 50%; background: var(--surface-sunken); color: var(--ink-soft); font-size: var(--md); box-shadow: 0 2px 0 var(--line); }
-/* D332: an agent with no name and no tool: the drawn agent on the letter's pebble, never a minus. */
-.mem-agent svg { width: 20px; height: 20px; }
 .mem-coins { display: flex; align-items: center; }
 .mem-coins > * + * { margin-left: -8px; }
 .mem-glyph { display: grid; place-items: center; color: var(--accent); }
@@ -28495,6 +28497,35 @@ button.fd-link,
 .setup-step .setup-picks { display: flex; flex-direction: column; gap: var(--s1); width: 100%; max-width: 32rem; }
 /* A quiet link in a step lines its words up with the step's text (its padding is for the hover, D554). */
 .setup-step .grow .btn.text { margin-inline-start: -10px; }
+/* D-PENDING-SET2: 去注册 / Sign up as running words at the end of the line that says an account is
+   needed: the step keeps the list's rhythm (a 44 row of its own made the gap before the next step
+   larger than the others). The words are the step's ink and weight, underlined on hover; an
+   invisible box keeps a finger's 44 (D311). */
+.setup-step .setup-signup .tlink {
+  position: relative;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.setup-step .setup-signup .tlink:hover,
+.setup-step .setup-signup .tlink:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.setup-step .setup-signup .tlink::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 22px);
+  bottom: calc(50% - 22px);
+  left: calc(-1 * var(--s1));
+  right: calc(-1 * var(--s1));
+}
+.setup-step .setup-signup .tlink .btn-chev {
+  margin-inline-start: 2px;
+  vertical-align: -1px;
+}
 .chat-head .setup-checking { display: inline-flex; align-items: center; gap: var(--s2); }
 @media (prefers-reduced-motion: reduce) { .setup-step .setup-mark { transition: none; } }
 /* D670: the Available list, the app's own icon, and the plugin repositories. */

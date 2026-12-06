@@ -203,9 +203,9 @@ and tools (principle 17). The slice gives the partner two tools, both through th
 - **A fresh user without Mem.** Before: they never thought about "memory"; repeating themselves is a
   quiet tax they accept. After: a small partner holding its notebook says **让 {name} 记住你 / Let
   {name} remember you** and one sentence of what it gives (never repeating yourself; it knows what
-  Claude Code or Codex saved too). How it starts: two steps on one card, **安装 Nowledge Mem** (one
-  tap on the home) and **登录你的 Nowledge Mem** (a one-time link), and the app's way as its note
-  (already have the Nowledge Mem app? open it). No concept to learn: no "CLI", "Space", "identity".
+  Claude Code or Codex saved too). How it starts: two steps on one card under its **Nowledge Mem** head, **装上它** (one
+  tap on the home) and **登录** (a one-time link), and the app's way as its note
+  (already have its app? open it); the card says the name once (D-PENDING-SET2). No concept to learn: no "CLI", "Space", "identity".
 - **A Mem user (Cloud, or the local app / Vault).** Before: Mem is theirs, and they want to see that
   Ducter treats it as theirs, not as a private store. After: the page leads with what it learned
   this week, then **你别的 AI 记下的 / Saved by your other AI tools** (Claude Code, Codex, Cursor…
@@ -951,9 +951,9 @@ the consumer whose sign-in expired. The fresh user never meets it (no Mem, nothi
 `research/144`.
 
 - **Before Mem is connected (D554):** step 2, sign in, says what it needs in the person's words: while
-  it waits its turn, **这一步要一个 Nowledge Mem 账号（在 {home} 上登录）。**; once it is the next step, under
-  its field, **还没有 Nowledge Mem 账号？** (`settings.md`, mem-pane); both with the quiet link
-  **去注册 Nowledge Mem** to mem.nowledge.co, from the first phase on. The waiting line and its link show
+  it waits its turn, **这一步要一个账号，在 {home} 上登录。**; once it is the next step, under
+  its field, **还没有账号？** (`settings.md`, mem-pane); each ends with the link
+  **去注册** to mem.nowledge.co, in its running words (D-PENDING-SET2), from the first phase on. The waiting line and its link show
   only while Nowledge Mem isn't on the home yet (D863): a Mem that is closed, out of reach or too
   old means an account already, and its later sign-in step is its title alone.
 - **The read:** Mem's own `nmem --json doctor` (`protocol/src/mem-health.ts`): old (no doctor),

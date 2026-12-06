@@ -217,7 +217,7 @@ func TestMemoryTabEmptyHidesList(t *testing.T) {
 	if hasText(tt, "What it noted") {
 		t.Errorf("an empty noted list still has its heading")
 	}
-	if !hasText(tt, "About Nowledge Mem") {
+	if !hasText(tt, app.L.T("mem.app.learn")) { // settings-mem-r2: 它是什么 / What it is, under the Nowledge Mem head
 		t.Errorf("no way to get Mem when it is missing: %q", tt.Texts())
 	}
 }

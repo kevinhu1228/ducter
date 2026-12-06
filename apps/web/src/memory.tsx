@@ -140,28 +140,16 @@ const ToolTile = ({ from }: { from: string }) => {
 };
 
 /**
- * An agent that left no name and no tool (D332): a drawn agent, a rounded head with two eyes and a short
- * antenna, on the same sunken pebble as a letter, so it never reads as a minus or a remove button.
+ * Another agent's tile in 最近 and 不再听的: its tool's coin or mark by its name or the tool it runs in,
+ * else the generic clay token every agent without a coin of its own wears (coin.tsx; D-PENDING-SET2:
+ * clay beside clay, never a drawn line glyph among the coins).
  */
-export const AgentMark = () => (
-  <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M10 2.6v2.6" />
-    <circle cx="10" cy="2.3" r="0.9" fill="currentColor" stroke="none" />
-    <rect x="3.6" y="5.6" width="12.8" height="10.4" rx="4" />
-    <circle cx="7.6" cy="10.6" r="1.15" fill="currentColor" stroke="none" />
-    <circle cx="12.4" cy="10.6" r="1.15" fill="currentColor" stroke="none" />
-  </svg>
-);
-
-/** Another agent's tile in 最近 and 不再听的: its tool's coin or mark by its name or the tool it runs in, else the drawn agent. */
 const PeerTile = ({ agent, host }: { agent: string; host?: string }) =>
   agent || host ? (
     <ToolTile from={agent ? peerTool(agent) : host!} />
   ) : (
     <Tile>
-      <span class="mem-tool-letter mem-agent">
-        <AgentMark />
-      </span>
+      <Coin harness="" size={36} />
     </Tile>
   );
 
@@ -852,6 +840,17 @@ const CoinsTile = ({ faded }: { faded?: boolean }) => (
   </Tile>
 );
 
+/** A colleague's agents: the same pair in the generic clay token, since the person doesn't know their
+ *  tools (D-PENDING-SET2; it was a drawn glyph beside the clay coins). The Mac's teamTile. */
+const TeamTile = () => (
+  <Tile>
+    <span class="mem-coins">
+      <Coin harness="" size={24} />
+      <Coin harness="" size={24} />
+    </span>
+  </Tile>
+);
+
 /** D324: the other home(s) that also answer, in the person's words: its name, or another computer. */
 export const otherWhere = (b: BridgeView) => {
   const o = b.others ?? [];
@@ -1289,13 +1288,7 @@ function PeersRules({ p }: { p: PeersSettings }) {
       <Group class="mem-g" label={t("peers.rules.title")}>
         <GRow tile={<CoinsTile />} title={t("peers.rules.own.title")} line={t("peers.rules.own.line", SENDER_DAILY)} />
         <GRow
-          tile={
-            <Tile>
-              <span class="mem-tool-letter mem-agent">
-                <AgentMark />
-              </span>
-            </Tile>
-          }
+          tile={<TeamTile />}
           title={t("peers.rules.team.title")}
           line={t("peers.rules.team.line")}
         />
