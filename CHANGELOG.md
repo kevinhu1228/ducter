@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.192 - 2026-12-07
+
+<!-- whats-new
+zh: 放手说时，伙伴的回答短到能听完
+zh: 在 Nowledge Mem 里打开，打开的是你自己的记忆
+en: In a hands-free talk, your partner answers short enough to hear in full
+en: Open in Nowledge Mem opens your own memories, wherever your Mem lives
+-->
+
+**Talking**
+- What you say aloud in a hands-free talk reaches your partner as said aloud: it answers in a sentence or two, with no lists or links, and offers to put a longer answer on the screen.
+- A yes said aloud while two of your tasks are asking something: your partner asks which one, instead of answering the last.
+
+**Nowledge Mem**
+- Open in Nowledge Mem, on a memory, a past conversation and Memory's count, opens your own Mem: its web app for Mem Cloud, your server's page, or the app on your computer. With no Mem to open, no link shows.
+- When Mem's sign-in has lapsed, the step says once how to sign in again.
+- On the Mac, the first 忘掉 / Forget is quiet; only its confirmation is red, as on the web and phone.
+
+**iPhone**
+- Opening the keyboard moves the page once: no frame drawn a keyboard-height low first.
+
 ## 0.1.191 - 2026-12-07
 
 <!-- whats-new
