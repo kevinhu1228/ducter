@@ -70,6 +70,7 @@ const NOT_SETTINGS: Record<string, string> = {
   "newtask.effort": "indexed as effort",
   "key.settings.row": "indexed as key",
   "loadout.acct.tasks": "an agent's own switch on its device card",
+  "loadout.acct.web": "an agent's own switch on its device card (D-PENDING-WEBOPT)",
   "own.prefer": "a step of calling from your own number",
   "own.away.how": "a step of calling from your own number",
   "own.away.speak": "what is coming soon on a server home, beside its tag (D720 setpolish-web)",
