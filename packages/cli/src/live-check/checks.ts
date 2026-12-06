@@ -207,6 +207,9 @@ export function receiptShapes(j: any): Observed {
     ops: list.length,
     fields: fieldsOf(list),
     receiptField: withField.length,
+    // Mem's own confirmation: `receipt_available: true` at the top (or a nested receipt). False with
+    // read_state "unknown" is Mem saying it has no receipt yet, not a field Ducter misreads.
+    confirmed: withField.filter((o) => o.receipt_available === true || (o.read_receipt && typeof o.read_receipt === "object") || (o.receipt && typeof o.receipt === "object")).length,
     // D595: Mem's contract puts the fields at the top of each op (VERIFIED 0.10.124); a nested one is an older nmem's.
     receiptFields: fieldsOf(withField.map((o) => ("receipt_available" in o ? o : o.read_receipt && typeof o.read_receipt === "object" ? o.read_receipt : o.receipt && typeof o.receipt === "object" ? o.receipt : o))),
     read: list.filter((o) => receiptOf(o)).length,
@@ -438,6 +441,7 @@ const memShapes: Check = {
         const s = receiptShapes(j);
         if (!s.ops) return { outcome: "not-yet", observed: s, note: "nothing in the outbox yet: send one message through the partner first" };
         if (!s.receiptField) return { outcome: "not-yet", observed: s, note: "no op carries a read receipt: Mem's server may not give them yet" };
+        if (!s.confirmed) return { outcome: "not-yet", observed: s, note: "Mem has confirmed no read for any sent message yet (receipt_available false): run again after a recipient opens one" };
         return { outcome: s.read ? "pass" : "fail", observed: s, ...(s.read ? {} : { note: "a receipt is there but not where Ducter reads it (receiptOf): fix the parse from these fields" }) };
       },
     },
@@ -605,7 +609,10 @@ const offers: Check = {
         const observed = { ...w, wider: Object.entries(w.wider).map(([k, n]) => `${k}:${n}`), meetsOneInTwenty: w.takenRate >= 0.05 };
         if (!w.offers) return { outcome: "not-yet", observed, note: "no offers in the Log yet" };
         if (w.days < 5) return { outcome: "not-yet", observed, note: `only ${w.days} days of offers: a week is owed` };
-        if (w.perMorning > 3) return { outcome: "fail", observed, note: `${w.perMorning} offers a morning: more than the one or two meant` };
+        // The last three days on their own, so a fix inside the week shows as a trend, not hidden by older days.
+        const recent = offersWeek(ev.filter((e) => Date.parse(e.ts) >= c.env.now() - 3 * 86_400_000), c.env.now());
+        Object.assign(observed, { lastThreePerMorning: recent.perMorning });
+        if (w.perMorning > 3) return { outcome: "fail", observed, note: `${w.perMorning} offers a morning: more than the one or two meant (the last three days: ${recent.perMorning})` };
         if (w.takenRate < 0.05) return { outcome: "fail", observed, note: `taken up ${w.taken} of ${w.offers}: under the 1-in-20 bar` };
         return { outcome: "pass", observed };
       },

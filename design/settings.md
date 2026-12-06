@@ -2787,7 +2787,7 @@ visible on this form-heavy pane); after an edit the sign-in's word reads as afte
 phrase model allows; the name field has no length limit beyond the row's own cut.
 
 
-## Memory and Agent messaging, every state said once (settings-mem-r1, D-PENDING-SET, 2026-12-06)
+## Memory and Agent messaging, every state said once (settings-mem-r1, D863, 2026-12-06)
 
 Deep Mem integration is a priority, so this round walked only 记忆 / Memory and Agent 通信 / Agent messaging,
 in every state a person meets: no Mem on the home, installing, signing in, connected (with what it noted,

@@ -954,7 +954,7 @@ the consumer whose sign-in expired. The fresh user never meets it (no Mem, nothi
   it waits its turn, **这一步要一个 Nowledge Mem 账号（在 {home} 上登录）。**; once it is the next step, under
   its field, **还没有 Nowledge Mem 账号？** (`settings.md`, mem-pane); both with the quiet link
   **去注册 Nowledge Mem** to mem.nowledge.co, from the first phase on. The waiting line and its link show
-  only while Nowledge Mem isn't on the home yet (D-PENDING-SET): a Mem that is closed, out of reach or too
+  only while Nowledge Mem isn't on the home yet (D863): a Mem that is closed, out of reach or too
   old means an account already, and its later sign-in step is its title alone.
 - **The read:** Mem's own `nmem --json doctor` (`protocol/src/mem-health.ts`): old (no doctor),
   unreachable (a saved address not answering; on the home also Mem's built-in default), signed_out
