@@ -100,7 +100,13 @@
 //      (`contact: "ss-<ctx>"`, `display_name`, `host`, `space_id`) beside `contacts`; `send --to
 //      ss-<ctx>` delivers to that identity's mailbox like `ct-<ctx>`.
 //   NMEM_FAKE_CONTACT_STATUS=available|unavailable|400|absent  D848: `bridge contact-status`; absent
-//      (the default) is clap's unrecognized subcommand, so every older test is unchanged.
+//      (the default) is clap's unrecognized subcommand, so every older test is unchanged. 400 is Mem
+//      Cloud's answer since 2026-11-26: exit 1, `cloud_agent_recipients_request_invalid`, HTTP 400.
+// D874, Mem Cloud as read on hel (nmem 0.10.129/0.10.130, 2026-12-06):
+//   NMEM_FAKE_FOLLOW_GONE=1  every `bridge follow` exits 1 with HTTP 410
+//      `cloud_mailbox_send_original_body_unavailable` (the stored send body was removed).
+//   NMEM_FAKE_RECEIPTS=unknown  no receipts anywhere: every outbox op and every `outgoing[]` row says
+//      `receipt_available: false`, `read_state: "unknown"`, with no counts (a missing count is never 0).
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 interface Msg { id: string; op: string; from: string; to: string; body: string; in_reply_to?: string; created_at: string; read_at?: string; pending?: boolean; space?: string; request_id?: string }
@@ -229,6 +235,9 @@ const NAMED_SESSIONS = (process.env.NMEM_FAKE_NAMED ?? "")
   })
   .filter((x): x is { name: string; host: string; ctx: string } => !!x);
 const CONTACT_STATUS = process.env.NMEM_FAKE_CONTACT_STATUS ?? "absent";
+const NO_RECEIPTS = process.env.NMEM_FAKE_RECEIPTS === "unknown";
+/** An outgoing row's read status as this fake's Mem says it (none at all under NMEM_FAKE_RECEIPTS=unknown). */
+const readRow = (m: Msg) => (NO_RECEIPTS ? { message: m.id, receipt_available: false, read_state: "unknown" } : { message: m.id, status: m.read_at ? "read" : "delivered", read_recipients: m.read_at ? 1 : 0, recipients: 1 });
 if (argv[0] === "agents" && argv[1] === "context" && argv[2] === "show") {
   // Local read of a saved context (0.10.118 shape): its custodian and exact Space.
   const name = argv[argv.indexOf("--name") + 1] ?? "";
@@ -605,7 +614,7 @@ const lose = (kind: "send" | "reply", m: Msg): boolean => {
   if (process.env.NMEM_FAKE_BRIDGE_LOSE_MODE === "pending") m.pending = true;
   return true;
 };
-const opView = (m: Msg) => ({ operation: m.op, state: m.pending ? "pending" : "sent", message: m.pending ? undefined : m.id, to: card(m.to), ...(m.in_reply_to ? { in_reply_to: m.in_reply_to } : {}), created_at: m.created_at });
+const opView = (m: Msg) => ({ operation: m.op, state: m.pending ? "pending" : "sent", message: m.pending ? undefined : m.id, to: card(m.to), ...(m.in_reply_to ? { in_reply_to: m.in_reply_to } : {}), created_at: m.created_at, ...(NO_RECEIPTS ? { receipt_available: false, read_state: "unknown" } : {}) });
 
 // D409: Mem Cloud's own pace (the live trial, 2026-11-20: the identity inbox 44 to 52 s, contacts 31 to 40 s).
 // NMEM_FAKE_LATENCY=<verb>:<ms>[,<verb>:<ms>] holds that verb's answer that long first.
@@ -713,7 +722,7 @@ switch (verb) {
       process.exit(2);
     }
     if (CONTACT_STATUS === "400") {
-      console.error(JSON.stringify({ error_code: "bad_request", http_status: 400 }));
+      console.error(JSON.stringify({ error_code: "cloud_agent_recipients_request_invalid", http_status: 400, retryable: false }));
       process.exit(1);
     }
     // The Local answer is one JSON line (the client reads the first JSON line, never a pretty page).
@@ -843,6 +852,10 @@ switch (verb) {
     const wanted = unref(argv[2]);
     const orig = s.messages.find((m) => (m.op === wanted || m.id === wanted || (!!m.request_id && m.request_id === wanted)) && m.from === me);
     if (!orig) fail("not_found", "No such operation.");
+    if (process.env.NMEM_FAKE_FOLLOW_GONE === "1") {
+      console.error(JSON.stringify({ error_code: "cloud_mailbox_send_original_body_unavailable", http_status: 410, retryable: false, message: "The stored send body was removed. Preserve the original send identity; this does not settle its earlier outcome." }));
+      process.exit(1);
+    }
     const replies = s.messages.filter((m) => m.in_reply_to === orig!.id && m.from !== me && !m.pending);
     if (ANSWER_LOCAL) {
       // VERIFIED live (0.10.127 Local): replies by id with their sender's address, no body, no time.
@@ -1020,7 +1033,7 @@ switch (verb) {
     const mine = all.slice(at, at + size);
     const next = at + size < all.length ? Buffer.from(`at:${at + size}:${crypto.randomUUID()}`).toString("base64url") : "";
     // 0.10.118: handles only; our own sent messages' read status beside them.
-    const outgoing = s.messages.filter((m) => m.from === me && !m.pending).map((m) => ({ message: m.id, status: m.read_at ? "read" : "delivered", read_recipients: m.read_at ? 1 : 0, recipients: 1 }));
+    const outgoing = s.messages.filter((m) => m.from === me && !m.pending).map(readRow);
     if (IDENT) {
       // D400, D409: nmem 0.10.121's identity inbox as read live (2026-11-19, research/161 §8; the live
       // trial's raw answers of 2026-11-20, §9): each entry its Space by id alone, `mine` (the sender is
@@ -1033,7 +1046,7 @@ switch (verb) {
       const expired = (process.env.NMEM_FAKE_EXPIRED ?? "").split(",").filter(Boolean);
       const shown = mine.filter((m) => !stuck.includes(msgSpace(m)));
       const ref = (m: Msg) => `bm1:${Buffer.from(JSON.stringify({ message: m.id })).toString("base64url")}`;
-      const sentIn = (id: string) => s.messages.filter((m) => m.from === me && !m.pending && msgSpace(m) === id).map((m) => ({ message: m.id, status: m.read_at ? "read" : "delivered", read_recipients: m.read_at ? 1 : 0, recipients: 1 }));
+      const sentIn = (id: string) => s.messages.filter((m) => m.from === me && !m.pending && msgSpace(m) === id).map(readRow);
       const more = (id: string) => all.slice(at + size).some((m) => msgSpace(m) === id);
       const spaces = (s.spaces?.length ? s.spaces : [SPACE])
         .filter((x) => cursor === undefined || more(x.id) || shown.some((m) => msgSpace(m) === x.id))
