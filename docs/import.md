@@ -15,6 +15,24 @@ Ducter has no reader built in. A reader comes from a **plugin repository** — a
 with an `index.json` at its root — and Ducter knows two kinds: the one official repository
 (`https://github.com/wey-gu/ducter-plugins`) and the ones you add yourself.
 
+## From ChatGPT
+
+Leaving ChatGPT? Ask it for your data first: in ChatGPT, **Settings › Data controls › Export data**.
+The email can take a while, and its link lasts 24 hours. Then, on the computer where the zip is:
+
+```sh
+ducter import ~/Downloads/chatgpt-export.zip
+```
+
+It reads the zip (or the folder it unzips to) on this computer and says what it would bring: the
+notes ChatGPT kept about you that still show in your conversations, the instructions you gave it
+about you and how to answer, its scheduled tasks, and how many conversations there are. Pictures,
+files and anything that looks like a password are left out. It writes nothing and sends nothing.
+
+ChatGPT's export doesn't include its saved memories or scheduled tasks as such, so the list may be
+shorter than what ChatGPT shows you. Bringing them in from the conversation, with one **带进来 /
+Bring them in**, is coming soon.
+
 ## The official plugins
 
 Open **Settings › 导入 / Import** (the same rows are on **插件 / Plugins**' **带进来 / Importers**
