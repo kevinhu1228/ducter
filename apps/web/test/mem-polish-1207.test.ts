@@ -36,3 +36,12 @@ describe("D822's offer on a phone", () => {
     expect(css()).toMatch(/\.memtalk-offer-acts \{[^}]*margin-inline-start: -10px;/);
   });
 });
+
+describe("an agent's plugin row under Mem's group on a phone (D863's leftover)", () => {
+  test("while the numbered steps show, its mark stays in the tile column and its words on the steps' column", () => {
+    expect(css()).toContain(".set-page .g-group.mem-setup:has(> .setup-steps) > .chat-row.tiled > .g-tile { display: flex; }");
+  });
+  test("its title keeps a hyphenated computer name whole (home-server)", () => {
+    expect(src("mem-plugin.tsx")).toContain('title={keepTokens(t("memp.row", agent, shownDeviceName(dv.name)))}');
+  });
+});

@@ -8,7 +8,7 @@ import { useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { Coin } from "./coin.tsx";
 import { Btn } from "./controls.tsx";
-import { harnessName, memAsk, memWords, shownDeviceName, spoken } from "./format.ts";
+import { harnessName, keepTokens, memAsk, memWords, shownDeviceName, spoken } from "./format.ts";
 import { GBlock, GRow, Tile } from "./set-grid.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
@@ -112,7 +112,7 @@ function MemPluginRow({ dv, h }: { dv: DeviceView; h: DeviceHarness }) {
   const answer = answerFor(dv, h);
   return (
     <>
-      <GRow tile={<Tile><Coin harness={h.harness} size={36} /></Tile>} title={t("memp.row", agent, shownDeviceName(dv.name))} line={w.line}>
+      <GRow tile={<Tile><Coin harness={h.harness} size={36} /></Tile>} title={keepTokens(t("memp.row", agent, shownDeviceName(dv.name)))} line={w.line}>
         {w.busy ? (
           <Btn kind="secondary" size="sm" label={w.busy} about={spoken(A.L, agent, "Nowledge Mem")} busy onClick={() => {}} />
         ) : (
