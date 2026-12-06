@@ -37,7 +37,7 @@ import { realClock, type Clock } from "../clock.ts";
 import type { MediaStore } from "../media.ts";
 import { defaultLine, inQuiet, quietEndsAt, type Quiet } from "../push.ts";
 import { logUserMessage, type ReplyDecisions } from "../reply.ts";
-import { cutPoints } from "./format.ts";
+import { cutPoints, plainMarkdown } from "./format.ts";
 import { createOutbox, type Outbox } from "./outbox.ts";
 import { ChannelError, type BotInfo, type Channel, type InMessage, type InTap, type OutButton, type Trouble } from "./port.ts";
 import { createDingtalk } from "./dingtalk.ts";
@@ -244,6 +244,8 @@ export function createChannels(deps: ChannelDeps): Channels {
   const seenIds = new Set<string>(); // clientIds already logged
   const seqOf = new Map<string, number>(); // "<kind>:<chat>:<service id>" → Log seq
   const svcOf = new Map<number, { kind: ChannelKind; chat: string; id: string }>(); // Log seq → the message there
+  const accountGeneration = new Map<ChannelKind, number>();
+  const bumpAccount = (kind: ChannelKind) => accountGeneration.set(kind, (accountGeneration.get(kind) ?? 0) + 1);
   // D709: the quiet memory line, one per reply, never ringing a second time:
   //  - a surface that can send silently (Telegram) gets the line as one silent message;
   //  - a surface that can edit (Slack, Feishu / Lark) gets it appended to the reply by an edit,
@@ -264,6 +266,51 @@ export function createChannels(deps: ChannelDeps): Channels {
   let deferScheduled = false;
   const keepFew = <K, V>(map: Map<K, V> | Set<K>, n = 500) => {
     if (map.size > n) map.delete(map.keys().next().value!);
+  };
+  for (const r of store.get("wechat")?.messageRefs ?? []) {
+    seqOf.set(`wechat:${r.chat}:${r.id}`, r.seq);
+    if (!svcOf.has(r.seq)) svcOf.set(r.seq, { kind: "wechat", chat: r.chat, id: r.id });
+  }
+  const accountKey = (kind: ChannelKind) => JSON.stringify([store.get(kind)?.bot?.id ?? "", store.get(kind)?.linked?.id ?? "", accountGeneration.get(kind) ?? 0]);
+  const persistMessageRef = (kind: ChannelKind, chat: string, id: string, seq: number, account: string, canonical: boolean) => {
+    if (kind !== "wechat" || !store.get(kind) || accountKey(kind) !== account) return;
+    const key = `${kind}:${chat}:${id}`;
+    seqOf.set(key, seq);
+    if (canonical || !svcOf.has(seq)) svcOf.set(seq, { kind, chat, id });
+    const before = store.get(kind)?.messageRefs ?? [];
+    const refs = before.filter((r) => r.chat !== chat || r.id !== id);
+    refs.push({ chat, id, seq });
+    const kept = refs.slice(-500);
+    const removed = refs.slice(0, Math.max(0, refs.length - 500));
+    store.patch(kind, { messageRefs: kept });
+    for (const old of removed) {
+      seqOf.delete(`${kind}:${old.chat}:${old.id}`);
+      const current = svcOf.get(old.seq);
+      if (current?.kind === kind && current.chat === old.chat && current.id === old.id) {
+        const replacement = kept.find((r) => r.seq === old.seq);
+        if (replacement) svcOf.set(old.seq, { kind, chat: replacement.chat, id: replacement.id });
+        else svcOf.delete(old.seq);
+      }
+    }
+  };
+  const mapMessageRef = (kind: ChannelKind, chat: string, id: string, seq: number, account: string, canonical = true) => {
+    if (kind === "wechat") return persistMessageRef(kind, chat, id, seq, account, canonical);
+    seqOf.set(`${kind}:${chat}:${id}`, seq);
+    if (canonical || !svcOf.has(seq)) svcOf.set(seq, { kind, chat, id });
+  };
+  const clearMessageRefs = (kind: ChannelKind) => {
+    for (const key of seqOf.keys()) if (key.startsWith(`${kind}:`)) seqOf.delete(key);
+    for (const [seq, ref] of svcOf) if (ref.kind === kind) svcOf.delete(seq);
+  };
+  const replySeqOf = (kind: ChannelKind, chat: string, id: string) => {
+    const key = `${kind}:${chat}:${id}`;
+    const seq = seqOf.get(key);
+    if (seq === undefined) return undefined;
+    if (log.read({ fromSeq: seq, limit: 1 })[0]?.seq === seq) return seq;
+    seqOf.delete(key);
+    svcOf.delete(seq);
+    if (kind === "wechat") store.patch(kind, { messageRefs: (store.get(kind)?.messageRefs ?? []).filter((r) => r.seq !== seq) });
+    return undefined;
   };
   const cards = new Map<string, Card>();
   const words = new Map<string, { timer: unknown; send: (w: string) => void }>();
@@ -492,6 +539,8 @@ export function createChannels(deps: ChannelDeps): Channels {
     const before = store.get("wechat");
     const same = before?.linked?.id === r.ilink_user_id && before?.bot?.id === r.ilink_bot_id;
     // The one who scanned is the one account: WeChat lets nobody else add this ClawBot.
+    bumpAccount("wechat");
+    if (!same) clearMessageRefs("wechat");
     const rec: ChannelRec = {
       token: r.bot_token,
       ...(r.baseurl ? { base: r.baseurl } : {}),
@@ -500,7 +549,11 @@ export function createChannels(deps: ChannelDeps): Channels {
       ...(same && before?.buf ? { buf: before.buf } : {}),
       ...(same && before?.hinted ? { hinted: before.hinted } : {}),
       ...(same && before?.with ? { with: before.with } : {}),
-      ...(same && before?.ctx ? { ctx: before.ctx, ...(before.heardAt ? { heardAt: before.heardAt } : {}), sentSince: before.sentSince ?? 0 } : {}),
+      ...(same && before?.contexts ? { contexts: before.contexts } : {}),
+      ...(same && before?.messageRefs ? { messageRefs: before.messageRefs } : {}),
+      ...(same && before?.ctx ? { ctx: before.ctx } : {}),
+      ...(same && before?.heardAt ? { heardAt: before.heardAt } : {}),
+      ...(same ? { sentSince: before?.sentSince ?? 0 } : {}),
     };
     store.set("wechat", rec);
     if (!same) withOf.delete("wechat"), heardIn.delete("wechat");
@@ -590,6 +643,8 @@ export function createChannels(deps: ChannelDeps): Channels {
     stopTyping(kind);
     // D152: every key in it hidden, exactly as a client sees the Log.
     text = redact(text);
+    if (kind === "wechat") text = plainMarkdown(text);
+    const account = accountKey(kind);
     const max = l.ch.caps.maxText - 64;
     const parts = cutPoints(text, max).map(([s, e]) => text.slice(s, e));
     const ids: string[] = [];
@@ -611,10 +666,7 @@ export function createChannels(deps: ChannelDeps): Channels {
           });
           if (!id) return ids;
           ids.push(id);
-          if (o.seq !== undefined) {
-            seqOf.set(`${kind}:${chat}:${id}`, o.seq);
-            if (i === 0) svcOf.set(o.seq, { kind, chat, id });
-          }
+          if (o.seq !== undefined) mapMessageRef(kind, chat, id, o.seq, account, i === 0);
         } catch (err) {
           troubled(kind, err);
           console.warn(`[channels] ${kind}: a message wasn't sent: ${(err as Error).message}`);
@@ -639,22 +691,26 @@ export function createChannels(deps: ChannelDeps): Channels {
       .catch((err) => (troubled(kind, err), console.warn(`[channels] ${kind}: an edit wasn't made: ${(err as Error).message}`)));
   };
 
-  const sendMedia = (kind: ChannelKind, media: Bodies["ai_msg"]["media"]) => {
-    const l = live.get(kind);
-    const acc = linkedOf(kind);
-    if (!l || !acc || !media?.length || !l.ch.caps.files || !deps.media) return;
-    for (const m of media.slice(0, 10)) {
-      const path = deps.media.path(m.id);
-      if (!path || m.bytes > l.ch.caps.maxUpload) continue;
-      void outbox
-        .run(`${kind}:${acc.chat}`, async () => {
-          if (l.ch.caps.replyWindowMs && !reach(kind)) return "";
-          const id = await l.ch.sendFile(acc.chat, { path, name: m.name ?? (m.type.startsWith("image/") ? `picture.${m.type.split("/")[1]}` : "file"), type: m.type });
-          spend(kind);
-          return id;
-        })
-        .catch((err) => (troubled(kind, err), console.warn(`[channels] ${kind}: a file wasn't sent: ${(err as Error).message}`)));
-    }
+  const sendMedia = (kind: ChannelKind, media: Bodies["ai_msg"]["media"], seq: number, afterText: Promise<void> = Promise.resolve()) => {
+    void afterText.then(() => {
+      const l = live.get(kind);
+      const acc = linkedOf(kind);
+      if (!l || !acc || !media?.length || !l.ch.caps.files || !deps.media) return;
+      const account = accountKey(kind);
+      for (const m of media.slice(0, 10)) {
+        const path = deps.media.path(m.id);
+        if (!path || m.bytes > l.ch.caps.maxUpload) continue;
+        void outbox
+          .run(`${kind}:${acc.chat}`, async () => {
+            if (l.ch.caps.replyWindowMs && !reach(kind)) return "";
+            const id = await l.ch.sendFile(acc.chat, { path, name: m.name ?? (m.type.startsWith("image/") ? `picture.${m.type.split("/")[1]}` : "file"), type: m.type });
+            spend(kind);
+            if (id) mapMessageRef(kind, acc.chat, id, seq, account, false);
+            return id;
+          })
+          .catch((err) => (troubled(kind, err), console.warn(`[channels] ${kind}: a file wasn't sent: ${(err as Error).message}`)));
+      }
+    });
   };
 
   // Telegram's typing, while a turn started there waits for its first words.
@@ -745,9 +801,11 @@ export function createChannels(deps: ChannelDeps): Channels {
   };
   /** D709: sends a reply on the next microtask (so a same-batch recall is folded in where the
    *  surface cannot edit or send silently), then remembers where and how it went. */
-  const deferSay = (seq: number, kind: ChannelKind, replyTo: number | undefined, who: string, at: SentTo | undefined, text: string, options: { seq: number; who: string; chat?: string; replyTo?: string }) => {
+  const deferSay = (seq: number, kind: ChannelKind, replyTo: number | undefined, who: string, at: SentTo | undefined, text: string, options: { seq: number; who: string; chat?: string; replyTo?: string }): Promise<void> => {
     replyKind.set(seq, kind);
     keepFew(replyKind);
+    let complete!: () => void;
+    const done = new Promise<void>((resolve) => (complete = resolve));
     deferReply(() => {
       const line = pendingLine.get(seq);
       // Fold only when the whole reply plus the line fits in one message: a split would be a
@@ -757,8 +815,9 @@ export function createChannels(deps: ChannelDeps): Channels {
       const final = fold ? `${text}\n\n${line}` : text;
       pendingLine.delete(seq);
       // The words as they leave: redacted, and the reply an edit may append to (Slack / Feishu).
-      sent(seq, replyTo, at, redact(final), say(kind, final, options), who);
+      void sent(seq, replyTo, at, redact(final), say(kind, final, options), who).finally(complete);
     });
+    return done;
   };
   /** D709: remembers where a reply went once its send finished, which reply answers which words,
    *  and lets a memory line that was waiting for it act (edit or silent follow-up). */
@@ -1028,13 +1087,14 @@ export function createChannels(deps: ChannelDeps): Channels {
           // A late answer quotes the message it answers, so it never reads as about the last one.
           const quoted = r.mode === "own" && b.replyTo !== undefined ? svcOf.get(b.replyTo) : undefined;
           const run = () => {
+            let textSent: Promise<void> | undefined;
             if (b.text.trim()) {
               const to = whereOf(r);
               const who = whoseOf(e.stream);
               const options = { seq: e.seq, who, ...(r.chat ? { chat: r.chat, ...(r.thread ? { replyTo: r.thread } : {}) } : quoted && quoted.kind === r.kind ? { replyTo: quoted.id } : {}) };
-              deferSay(e.seq, r.kind, b.replyTo, who, to, voiced(r.kind, who, b.text, !r.thread), options);
+              textSent = deferSay(e.seq, r.kind, b.replyTo, who, to, voiced(r.kind, who, b.text, !r.thread), options);
             }
-            sendMedia(r.kind, b.media);
+            sendMedia(r.kind, b.media, e.seq, textSent);
           };
           if (r.mode === "own") own(run);
           else run();
@@ -1109,8 +1169,14 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (seenIds.size > 5000) seenIds.delete(seenIds.values().next().value!);
   };
   for (const e of log.read({ stream: "channel", kinds: ["user_msg"], limit: 500 })) {
-    const id = (e.body as Bodies["user_msg"]).clientId;
+    const body = e.body as Bodies["user_msg"];
+    const id = body.clientId;
     if (id && /^(telegram|slack|feishu|dingtalk|wecom|wechat):/.test(id)) remember(id);
+    const chat = store.get("wechat")?.linked?.chat;
+    if (chat && body.via === "wechat" && id?.startsWith(`wechat:${chat}:`)) {
+      const serviceId = id.slice(`wechat:${chat}:`.length);
+      if (!seqOf.has(`wechat:${chat}:${serviceId}`)) mapMessageRef("wechat", chat, serviceId, e.seq, accountKey("wechat"));
+    }
   }
 
   /** D531: why the person's words were taken or dropped, at info level (never the words or who). */
@@ -1125,6 +1191,7 @@ export function createChannels(deps: ChannelDeps): Channels {
   const inbound = async (kind: ChannelKind, m: InMessage) => {
     const rec = store.get(kind);
     if (!rec) return;
+    const account = accountKey(kind);
     // Groups and channels are never the person's window: silence. D531: an @-mention of the bot
     // in a Slack channel it was added to is, for the linked person only. D571: so is a reply in a
     // thread a partner answers in, without an @ (a teammate's there: silence, no stranger line).
@@ -1166,26 +1233,34 @@ export function createChannels(deps: ChannelDeps): Channels {
     const text = m.text.trim();
     if (kind === "telegram" && /^\/start\b/.test(text)) return; // Telegram's own start, not words
     // A typed 好 / 先等等 answers the newest card with buttons, as its button would.
-    if (!m.forwarded && !m.files?.length && !m.replyTo) {
+    if (!m.forwarded && !m.files?.length && !m.replyTo && !m.externalQuote) {
       const goWord = GO_WORDS.test(text) ? "go" : HOLD_WORDS.test(text) ? "hold" : undefined;
       if (goWord) {
         const newest = [...cards].filter(([id, c]) => c.kind === kind && c.policy === "buttons" && clock.now() - c.at < GO_WORD_MS && decisions.isPending(id)).sort((a, b) => b[1].at - a[1].at)[0];
         if (newest) return decideFromChat(kind, newest[0], goWord);
       }
     }
-    const media = [];
-    for (const f of m.files ?? []) {
-      const max = live.get(kind)?.ch.caps.maxDownload ?? 20 * 1024 * 1024;
-      if (!deps.media || (f.bytes !== undefined && f.bytes > max)) continue;
-      try {
-        media.push(deps.media.put(await f.fetch(), { ...(f.name ? { name: f.name } : {}), sent: true }));
-      } catch (err) {
-        console.warn(`[channels] ${kind}: a file wasn't kept: ${(err as Error).message}`);
+    const download = async (files: typeof m.files) => {
+      const out = [];
+      for (const f of files ?? []) {
+        const max = live.get(kind)?.ch.caps.maxDownload ?? 20 * 1024 * 1024;
+        if (!deps.media || (f.bytes !== undefined && f.bytes > max)) continue;
+        try {
+          out.push(deps.media.put(await f.fetch(), { ...(f.name ? { name: f.name } : {}), sent: true }));
+        } catch (err) {
+          console.warn(`[channels] ${kind}: a file wasn't kept: ${(err as Error).message}`);
+        }
       }
-    }
-    if (!text && !media.length) return;
+      return out;
+    };
+    const media = await download(m.files);
     // D571: in a channel thread the words carry on the thread, not a reply to its first message.
-    const replySeq = m.replyTo && !channel ? seqOf.get(`${kind}:${m.chat}:${m.replyTo}`) : undefined;
+    const replySeq = m.replyTo && !channel ? replySeqOf(kind, m.chat, m.replyTo) : undefined;
+    const externalQuote = m.externalQuote && replySeq === undefined
+      ? { ...(m.externalQuote.title ? { title: m.externalQuote.title } : {}), ...(m.externalQuote.text ? { text: m.externalQuote.text } : {}), media: await download(m.externalQuote.files) }
+      : undefined;
+    if (accountKey(kind) !== account) return void seenIds.delete(clientId);
+    if (!text && !media.length && !externalQuote) return;
     const threadTs = channel ? (m.replyTo ?? m.id) : undefined;
     const known = threadTs ? (thread ?? threadOf(kind, m.chat, threadTs)) : undefined;
     const reply: ReplyWant | undefined = replySeq !== undefined ? { seq: replySeq } : undefined;
@@ -1209,11 +1284,11 @@ export function createChannels(deps: ChannelDeps): Channels {
     // in: the thread so far comes along, as outside data with who said each part.
     const before = threadTs && m.replyTo && !m.forwarded ? await readThread(kind, m.chat, threadTs, m.id.replace(/#\d+$/, ""), acc.id, known) : undefined;
     if (before) note(kind, before.unread ? `the thread couldn't be read (${before.unread})` : `read the thread: ${before.said?.length ?? 0} message(s)${before.since ? " it missed" : ""}`);
+    if (accountKey(kind) !== account) return void seenIds.delete(clientId);
     fromChat++;
     try {
-      const e = logUserMessage(log, decisions, { text, clientId, media, ...(reply ? { reply } : {}), via: kind, ...(m.forwarded ? { forwarded: m.forwarded } : {}), ...(before ? { thread: before } : {}), ...(to !== DEFAULT_PARTNER ? { stream: channelOf(to) } : {}) });
-      seqOf.set(clientId, e.seq);
-      svcOf.set(e.seq, { kind, chat: m.chat, id: m.id });
+      const e = logUserMessage(log, decisions, { text, clientId, media, ...(externalQuote ? { externalQuote } : {}), ...(reply ? { reply } : {}), via: kind, ...(m.forwarded ? { forwarded: m.forwarded } : {}), ...(before ? { thread: before } : {}), ...(to !== DEFAULT_PARTNER ? { stream: channelOf(to) } : {}) });
+      mapMessageRef(kind, m.chat, m.id, e.seq, account);
       // D531: its answer goes in a thread under the mention (or in the thread it was made in).
       // D571: and the thread is one it answers in from now on: the person's replies there need no @.
       if (threadTs) mentionOf.set(e.seq, { chat: m.chat, thread: threadTs }), keepThread(kind, m.chat, threadTs, to, { caught: !m.forwarded });
@@ -1279,7 +1354,7 @@ export function createChannels(deps: ChannelDeps): Channels {
             : kind === "wecom"
               ? createWecom({ botId: rec.appId ?? "", secret: rec.token, ...(deps.wecom ?? {}) })
               : kind === "wechat"
-                ? createWechat({ token: rec.token, ...(rec.base ? { base: rec.base } : {}), botId: rec.bot?.id ?? "", state: () => wechatState(store), save: (p) => store.patch("wechat", p) })
+                ? createWechat({ token: rec.token, ...(rec.base ? { base: rec.base } : {}), botId: rec.bot?.id ?? "", chatId: rec.linked?.chat ?? "", state: () => wechatState(store), save: (p) => store.patch("wechat", p) })
                 : createSlack({ botToken: rec.token, appToken: rec.appToken ?? "" });
 
   const bring = async (kind: ChannelKind, rec: ChannelRec): Promise<BotInfo> => {
@@ -1290,8 +1365,12 @@ export function createChannels(deps: ChannelDeps): Channels {
     changed();
     try {
       const bot = await ch.start({
-        message: (m) => inbound(kind, m),
-        tap: (t) => tap(kind, t),
+        message: async (m) => {
+          if (live.get(kind) === l) await inbound(kind, m);
+        },
+        tap: async (t) => {
+          if (live.get(kind) === l) await tap(kind, t);
+        },
         trouble: (t) => live.get(kind) === l && setTrouble(kind, t),
         changed: () => live.get(kind) === l && changed(),
       });
@@ -1312,6 +1391,8 @@ export function createChannels(deps: ChannelDeps): Channels {
     if (kind === "wechat") scan?.stop.abort(), (scan = undefined), (scanFail = undefined);
     live.get(kind)?.ch.stop();
     live.delete(kind);
+    bumpAccount(kind);
+    clearMessageRefs(kind);
     store.set(kind, undefined);
     withOf.delete(kind), heardIn.delete(kind);
     if (store.lastRoute() === kind) store.setLastRoute("app");
@@ -1481,8 +1562,8 @@ export function createChannels(deps: ChannelDeps): Channels {
   };
 }
 
-/** What WeChat's adapter keeps between runs: the newest context_token and getupdates' cursor. */
+/** What WeChat's adapter keeps between runs: per-chat context tokens and getupdates' cursor. */
 function wechatState(store: ChannelStore) {
   const r = store.get("wechat");
-  return { ...(r?.ctx ? { ctx: r.ctx } : {}), ...(r?.buf ? { buf: r.buf } : {}) };
+  return { ...(r?.ctx ? { ctx: r.ctx } : {}), ...(r?.contexts ? { contexts: r.contexts } : {}), ...(r?.buf ? { buf: r.buf } : {}) };
 }

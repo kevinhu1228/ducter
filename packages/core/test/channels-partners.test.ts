@@ -234,25 +234,27 @@ test("WeChat quotes resolve their partner after restarts, with msg_id fallback a
   await rig.linked("wechat");
   wx.says(SCANNER, "多比，问题");
   const q = await waitFor(() => msgsIn(rig!, "channel:dobby")[0]);
-  log.append({ stream: "channel:dobby", origin: "partner", kind: "ai_msg", body: { text: "dobby answer", replyTo: q.seq } });
+  const answer = log.append({ stream: "channel:dobby", origin: "partner", kind: "ai_msg", body: { text: "dobby answer", replyTo: q.seq } });
   await waitFor(() => wx.texts().some((t) => t.includes("dobby answer")));
   const id = wx.idOf("多比：dobby answer")!;
   expect(id).toBeDefined();
 
   rig.hub.stop();
+  await new Promise((r) => setTimeout(r, 350));
   rig.hub = rig.make(rig.dir);
   await rig.hub.start();
   wx.quote(SCANNER, "svr 引用", { svr_id: id, title: "多比：dobby answer" });
   const bySvr = await waitFor(() => msgsIn(rig!, "channel:dobby").find((u) => u.text === "svr 引用"));
-  expect(bySvr.reply?.seq).toBe(q.seq);
+  expect(bySvr.reply?.seq).toBe(answer.seq);
   expect((bySvr as any).externalQuote).toBeUndefined();
 
   rig.hub.stop();
+  await new Promise((r) => setTimeout(r, 350));
   rig.hub = rig.make(rig.dir);
   await rig.hub.start();
   wx.quote(SCANNER, "msg 引用", { title: "多比：dobby answer", message_item: { type: 1, msg_id: id, text_item: { text: "dobby answer" } } });
   const byMsg = await waitFor(() => msgsIn(rig!, "channel:dobby").find((u) => u.text === "msg 引用"));
-  expect(byMsg.reply?.seq).toBe(q.seq);
+  expect(byMsg.reply?.seq).toBe(answer.seq);
   expect((byMsg as any).externalQuote).toBeUndefined();
 
   wx.says(SCANNER, "Ducter，回到默认");

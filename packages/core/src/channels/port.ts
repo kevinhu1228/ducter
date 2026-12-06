@@ -80,6 +80,8 @@ export interface InMessage {
   replyTo?: string;
   /** Forwarded or shared from someone else: outside data. */
   forwarded?: { from?: string };
+  /** A quoted message that may not be in Ducter's Log: outside data, never a trusted reply. */
+  externalQuote?: { title?: string; text?: string; files?: InFile[] };
   files?: InFile[];
 }
 

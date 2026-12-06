@@ -63,6 +63,21 @@ export function parseMarkdown(src: string): Parsed {
   return { text: out, spans };
 }
 
+/** WeChat has no message entities: remove decoration before splitting, and keep a link's target. */
+export function plainMarkdown(src: string): string {
+  const parsed = parseMarkdown(src);
+  let out = "";
+  let at = 0;
+  for (const span of parsed.spans) {
+    if (span.kind !== "link" || !span.url || span.start < at) continue;
+    out += parsed.text.slice(at, span.start);
+    const label = parsed.text.slice(span.start, span.end);
+    out += label === span.url ? label : `${label} (${span.url})`;
+    at = span.end;
+  }
+  return out + parsed.text.slice(at);
+}
+
 /** One line's inline marks; spans get offsets in the whole output (base). */
 function inline(s: string, base: number, spans: Span[]): string {
   let out = "";

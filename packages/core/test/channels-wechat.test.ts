@@ -1,6 +1,6 @@
 // D301: the partner in the person's own WeChat, through WeChat's ClawBot, against a fake iLink.
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { WECHAT_WINDOW_SENDS } from "../src/channels/index.ts";
 import { parseLossless } from "../src/channels/wechat.ts";
@@ -228,6 +228,8 @@ test("context tokens and typing tickets stay with their chat, and typing stops b
   wx.says(OTHER, "other", { context_token: "ctx-other" });
   await new Promise((r) => setTimeout(r, 100));
   await rig.hub.idle();
+  const saved = JSON.parse(readFileSync(join(rig.dir, "channels.json"), "utf8")).wechat;
+  expect(saved.contexts?.[OTHER]).toBeUndefined();
   rig.say("scanner reply", first.seq);
   await waitFor(() => wx.texts().includes("scanner reply"));
   const send = wx.calls.find((c) => c.path === "sendmessage")!;
@@ -241,15 +243,36 @@ test("context tokens and typing tickets stay with their chat, and typing stops b
   expect(wx.sent("getconfig")).toHaveLength(1);
 });
 
+test("a delayed typing start still stops before the answer", async () => {
+  rig = channelRig();
+  const { wx } = rig;
+  await rig.linked("wechat");
+  wx.delayConfig(100);
+  wx.says(SCANNER, "在吗");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  rig.say("马上看", u.seq);
+  await waitFor(() => wx.texts().includes("马上看"));
+  const start = wx.calls.find((c) => c.path === "sendtyping" && c.body.status === 1)!;
+  const stop = wx.calls.find((c) => c.path === "sendtyping" && c.body.status === 2)!;
+  const send = wx.calls.find((c) => c.path === "sendmessage")!;
+  expect(wx.calls.indexOf(start)).toBeLessThan(wx.calls.indexOf(stop));
+  expect(wx.calls.indexOf(stop)).toBeLessThan(wx.calls.indexOf(send));
+});
+
 test("outbound plain text drops markdown decoration", async () => {
   rig = channelRig();
   const { wx } = rig;
   await rig.linked("wechat");
   wx.says(SCANNER, "在吗");
   const u = await waitFor(() => rig!.userMsgs()[0]);
-  rig.say("**hello**", u.seq);
-  await waitFor(() => wx.texts().includes("hello"));
+  rig.say("**hello** [说明](https://example.com)", u.seq);
+  await waitFor(() => wx.texts().includes("hello 说明 (https://example.com)"));
   expect(wx.texts()).not.toContain("**hello**");
+  rig.say(`**${"a".repeat(4005)}**`, u.seq);
+  await waitFor(() => wx.texts().join("").includes("a".repeat(4005)));
+  expect(wx.texts().join("")).not.toContain("**");
+  rig.say("Use `**literal**` and `[x](y)`", u.seq);
+  await waitFor(() => wx.texts().includes("Use **literal** and [x](y)"));
 });
 
 test("keyless files are omitted instead of storing ciphertext", async () => {
@@ -277,6 +300,117 @@ test("a transient CDN upload failure is retried", async () => {
   expect(new Uint8Array(wx.opened(sent.msg.item_list[0].image_item)!)).toEqual(png(6, 6));
 });
 
+test("a sent picture can be replied to after a restart", async () => {
+  rig = channelRig();
+  const { wx, media } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "发张图");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  const before = wx.ids().length;
+  const answer = rig.say("", u.seq, { media: [media.put(png(6, 6), { name: "chart.png" })] });
+  await waitFor(() => wx.sent("sendmessage").some((b) => b.msg.item_list[0].type === 2));
+  await waitFor(() => wx.ids().length > before);
+  const id = wx.lastId()!;
+  expect(id).toBeDefined();
+  rig.hub.stop();
+  await new Promise((r) => setTimeout(r, 350));
+  rig.hub = rig.make(rig.dir);
+  await rig.hub.start();
+  wx.quote(SCANNER, "就是这张", { svr_id: id, title: "chart.png" });
+  const quoted = await waitFor(() => rig!.userMsgs().find((m) => m.text === "就是这张"));
+  expect(quoted.reply?.seq).toBe(answer.seq);
+  expect((quoted as any).externalQuote).toBeUndefined();
+});
+
+test("text and media ids from one answer both survive a restart", async () => {
+  rig = channelRig();
+  const { wx, media } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "发来看看");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  const before = wx.ids();
+  const answer = rig.say("看图", u.seq, { media: [media.put(png(6, 6), { name: "chart.png" })] });
+  await waitFor(() => wx.sent("sendmessage").some((b) => b.msg.item_list[0].type === 2));
+  await waitFor(() => wx.ids().length >= before.length + 2);
+  const parts = wx.sent("sendmessage");
+  expect(parts.findIndex((b) => b.msg.item_list[0].text_item?.text === "看图")).toBeLessThan(parts.findIndex((b) => b.msg.item_list[0].type === 2));
+  const textId = wx.idOf("看图")!;
+  const mediaId = wx.ids().find((id) => !before.includes(id) && id !== textId)!;
+  expect(mediaId).not.toBe(textId);
+  rig.hub.stop();
+  await new Promise((r) => setTimeout(r, 350));
+  rig.hub = rig.make(rig.dir);
+  await rig.hub.start();
+  for (const [id, words] of [[textId, "引用文字"], [mediaId, "引用图片"]] as const) {
+    wx.quote(SCANNER, words, { svr_id: id, title: "原回复" });
+    const quoted = await waitFor(() => rig!.userMsgs().find((m) => m.text === words));
+    expect(quoted.reply?.seq).toBe(answer.seq);
+  }
+});
+
+test("every long-text part is sent before the answer's media", async () => {
+  rig = channelRig();
+  const { wx, media } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "写长一点并附图");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  const text = "长".repeat(5000);
+  rig.say(text, u.seq, { media: [media.put(png(6, 6), { name: "chart.png" })] });
+  await waitFor(() => wx.sent("sendmessage").some((b) => b.msg.item_list[0].type === 2));
+  const parts = wx.sent("sendmessage");
+  const mediaAt = parts.findIndex((b) => b.msg.item_list[0].type === 2);
+  const textParts = parts.filter((b) => b.msg.item_list[0].type === 1);
+  expect(textParts.length).toBeGreaterThan(1);
+  expect(parts.findLastIndex((b) => b.msg.item_list[0].type === 1)).toBeLessThan(mediaAt);
+  expect(textParts.map((b) => b.msg.item_list[0].text_item!.text).join("")).toBe(text);
+});
+
+test("a resolved quote does not download a duplicate of its media", async () => {
+  rig = channelRig();
+  const { wx } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "在吗");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  const answer = rig.say("原回复", u.seq);
+  await waitFor(() => wx.texts().includes("原回复"));
+  wx.quotedPicture(SCANNER, "继续", "原回复", wx.idOf("原回复")!);
+  const quoted = await waitFor(() => rig!.userMsgs().find((m) => m.text === "继续"));
+  expect(quoted.reply?.seq).toBe(answer.seq);
+  expect((quoted as any).externalQuote).toBeUndefined();
+  expect(wx.sent("cdn/download")).toHaveLength(0);
+});
+
+test("forgetting WeChat invalidates old reply ids even after relinking", async () => {
+  rig = channelRig();
+  const { wx } = rig;
+  await rig.linked("wechat");
+  const oldId = wx.says(SCANNER, "旧消息");
+  await waitFor(() => rig!.userMsgs()[0]);
+  await rig.hub.idle();
+  rig.hub.forget("wechat");
+  await rig.linked("wechat");
+  wx.quote(SCANNER, "还引用旧消息", { svr_id: oldId, title: "旧消息" });
+  const quoted = await waitFor(() => rig!.userMsgs().find((m) => m.text === "还引用旧消息"));
+  expect(quoted.reply).toBeUndefined();
+  expect((quoted as any).externalQuote?.title).toBe("旧消息");
+});
+
+test("a send already in flight cannot refill a forgotten account's reply map", async () => {
+  rig = channelRig();
+  const { wx } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "在吗");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  wx.delaySend(100);
+  const answer = rig.say("迟到的回复", u.seq);
+  await waitFor(() => wx.texts().includes("迟到的回复"));
+  rig.hub.forget("wechat");
+  await rig.linked("wechat");
+  await new Promise((r) => setTimeout(r, 150));
+  const saved = JSON.parse(readFileSync(join(rig.dir, "channels.json"), "utf8")).wechat;
+  expect(saved.messageRefs?.some((r: { seq: number }) => r.seq === answer.seq)).toBeFalsy();
+});
+
 test("an unresolvable quote keeps its title and picture", async () => {
   rig = channelRig();
   const { wx, media } = rig;
@@ -285,7 +419,90 @@ test("an unresolvable quote keeps its title and picture", async () => {
   const u = await waitFor(() => rig!.userMsgs()[0]);
   const quote = (u as any).externalQuote;
   expect(quote.title).toBe("康康：原始回复");
-  expect(quote.text).toBe("");
+  expect(quote.text ?? "").toBe("");
   expect(quote.media).toHaveLength(1);
   expect(new Uint8Array(readFileSync(media.path(quote.media[0].id)!))).toEqual(picture);
+});
+
+test("re-confirming the same account preserves the reply window", async () => {
+  rig = channelRig();
+  const { wx, hub } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "在吗");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  rig.say("在", u.seq);
+  await waitFor(() => wx.texts().includes("在"));
+  const before = JSON.parse(readFileSync(join(rig.dir, "channels.json"), "utf8")).wechat;
+  expect(before.sentSince).toBeGreaterThan(0);
+  await hub.connect("wechat", {});
+  wx.confirm();
+  await waitFor(() => wechat().state === "linked");
+  const after = JSON.parse(readFileSync(join(rig.dir, "channels.json"), "utf8")).wechat;
+  expect(after.heardAt).toBe(before.heardAt);
+  expect(after.sentSince).toBe(before.sentSince);
+  expect(after.ctx).toBeUndefined();
+});
+
+test("forgetting another channel does not invalidate an in-flight WeChat send", async () => {
+  rig = channelRig();
+  const { wx, hub } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "在吗");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  wx.delaySend(100);
+  const answer = rig.say("仍然会记住", u.seq);
+  await waitFor(() => wx.texts().includes("仍然会记住"));
+  hub.forget("telegram");
+  await waitFor(() => wx.idOf("仍然会记住") !== undefined);
+  await hub.idle();
+  const saved = JSON.parse(readFileSync(join(rig.dir, "channels.json"), "utf8")).wechat;
+  expect(saved.messageRefs?.some((r: { seq: number }) => r.seq === answer.seq)).toBe(true);
+});
+
+test("a send uses the latest context token after typing has stopped", async () => {
+  rig = channelRig();
+  const { wx } = rig;
+  await rig.linked("wechat");
+  wx.delayConfig(100);
+  wx.says(SCANNER, "第一句", { context_token: "ctx-old" });
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  rig.say("回复", u.seq);
+  await waitFor(() => wx.sent("getconfig").length > 0);
+  wx.says(SCANNER, "第二句", { context_token: "ctx-new" });
+  await waitFor(() => wx.texts().includes("回复"));
+  expect(wx.sent("sendmessage")[0]!.msg.context_token).toBe("ctx-new");
+});
+
+test("a quote still resolves when the id map was lost after the Log write", async () => {
+  rig = channelRig();
+  const { wx } = rig;
+  await rig.linked("wechat");
+  const id = wx.says(SCANNER, "原消息");
+  const original = await waitFor(() => rig!.userMsgs()[0]);
+  rig.hub.stop();
+  await new Promise((r) => setTimeout(r, 350));
+  const path = join(rig.dir, "channels.json");
+  const saved = JSON.parse(readFileSync(path, "utf8"));
+  saved.wechat.messageRefs = [];
+  writeFileSync(path, JSON.stringify(saved), { mode: 0o600 });
+  rig.hub = rig.make(rig.dir);
+  await rig.hub.start();
+  wx.quote(SCANNER, "引用原消息", { svr_id: id, title: "原消息" });
+  const quoted = await waitFor(() => rig!.userMsgs().find((m) => m.text === "引用原消息"));
+  expect(quoted.reply?.seq).toBe(original.seq);
+  expect((quoted as any).externalQuote).toBeUndefined();
+});
+
+test("an old account's delayed inbound media cannot log after relinking", async () => {
+  rig = channelRig();
+  const { wx, hub } = rig;
+  await rig.linked("wechat");
+  wx.delayDownload(150);
+  wx.quotedPicture(SCANNER, "旧账号的引用", "旧账号");
+  await waitFor(() => wx.sent("cdn/download").length > 0);
+  hub.forget("wechat");
+  await rig.linked("wechat");
+  await new Promise((r) => setTimeout(r, 250));
+  await hub.idle();
+  expect(rig.userMsgs().some((m) => m.text === "旧账号的引用")).toBe(false);
 });

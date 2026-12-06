@@ -33,6 +33,9 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
   let stale = false;
   let nextId = 7000000000000000001n; // uint64, beyond a JS number's exact range
   let buf = 0;
+  let configDelayMs = 0;
+  let sendDelayMs = 0;
+  let downloadDelayMs = 0;
 
   const server = Bun.serve({
     port: 0,
@@ -49,7 +52,10 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
         return new Response("", { headers: { "x-encrypted-param": param } });
       }
       if (url.pathname === "/cdn/download") {
-        const b = cdn.get(url.searchParams.get("encrypted_query_param") ?? "");
+        const param = url.searchParams.get("encrypted_query_param") ?? "";
+        calls.push({ path: "cdn/download", body: { param }, headers });
+        if (downloadDelayMs) await new Promise((r) => setTimeout(r, downloadDelayMs));
+        const b = cdn.get(param);
         return b ? new Response(new Uint8Array(b)) : new Response("no", { status: 404 });
       }
       if (url.pathname === "/ilink/bot/get_qrcode_status") {
@@ -74,6 +80,7 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
         case "sendtyping":
           return Response.json({ ret: 0 });
         case "getconfig":
+          if (configDelayMs) await new Promise((r) => setTimeout(r, configDelayMs));
           return Response.json({ ret: 0, typing_ticket: "dHlwaW5n" });
         case "getupdates": {
           if (!msgs.length) await new Promise<void>((r) => ((wake = r), setTimeout(r, 300)));
@@ -86,6 +93,7 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
         case "sendmessage": {
           const ret = sendRets.shift() ?? 0;
           if (ret) return Response.json({ ret });
+          if (sendDelayMs) await new Promise((r) => setTimeout(r, sendDelayMs));
           const id = String(nextId++);
           sentIds.push(id);
           return raw(`{"ret":0,"message_id":${id}}`);
@@ -99,8 +107,10 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
   });
   const api = `http://127.0.0.1:${server.port}`;
   const push = (m: any) => {
-    msgs.push({ message_id: String(nextId++), message_type: 1, context_token: `ctx-${nextId}`, ...m });
+    const id = String(nextId++);
+    msgs.push({ message_id: id, message_type: 1, context_token: `ctx-${nextId}`, ...m });
     wake?.();
+    return id;
   };
 
   return {
@@ -120,12 +130,12 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
       statuses.push({ status: "confirmed", bot_token: token, ilink_bot_id: botId, baseurl: api, ilink_user_id: user });
     },
     says(from: string, text: string, extra: Record<string, unknown> = {}) {
-      push({ from_user_id: from, to_user_id: botId, item_list: [{ type: 1, text_item: { text } }], ...extra });
+      return push({ from_user_id: from, to_user_id: botId, item_list: [{ type: 1, text_item: { text } }], ...extra });
     },
     quote(from: string, text: string, refMsg: Record<string, unknown>) {
       push({ from_user_id: from, to_user_id: botId, item_list: [{ type: 1, text_item: { text }, ref_msg: refMsg }] });
     },
-    quotedPicture(from: string, text: string, title: string) {
+    quotedPicture(from: string, text: string, title: string, svrId = "7000000000000000999") {
       const bytes = png(5, 5);
       const key = randomBytes(16);
       const param = `quoted-${randomBytes(4).toString("hex")}`;
@@ -137,7 +147,7 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
           type: 1,
           text_item: { text },
           ref_msg: {
-            svr_id: "7000000000000000999",
+            svr_id: svrId,
             title,
             message_item: {
               type: 2,
@@ -174,7 +184,12 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
     inGroup(from: string, text: string) {
       push({ from_user_id: from, group_id: "g1@chatroom", item_list: [{ type: 1, text_item: { text } }] });
     },
-    /** What a sent picture or file decrypts to, with the key the client sent. */
+    ids(): string[] {
+      return [...sentIds];
+    },
+    lastId(): string | undefined {
+      return sentIds.at(-1);
+    },
     idOf(text: string): string | undefined {
       const i = calls.filter((c) => c.path === "sendmessage").findIndex((c) => String(c.body.msg?.item_list?.[0]?.text_item?.text ?? "").startsWith(text));
       return i < 0 ? undefined : sentIds[i];
@@ -182,6 +197,16 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
     failUploads(...statuses: number[]) {
       uploadRets.push(...statuses);
     },
+    delayConfig(ms: number) {
+      configDelayMs = ms;
+    },
+    delaySend(ms: number) {
+      sendDelayMs = ms;
+    },
+    delayDownload(ms: number) {
+      downloadDelayMs = ms;
+    },
+    /** What a sent picture or file decrypts to, with the key the client sent. */
     opened(item: any): Buffer | undefined {
       const m = item?.media;
       const b = cdn.get(m?.encrypt_query_param ?? "");
