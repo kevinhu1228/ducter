@@ -33,8 +33,10 @@ const STALE = -14;
 const WINDOW_SPENT = -2;
 
 export interface WechatState {
-  /** The newest context_token from the person's words; replies carry it. */
+  /** Legacy token kept for store compatibility; sends never borrow it. */
   ctx?: string;
+  /** The newest context_token for each chat; replies never borrow another chat's token. */
+  contexts?: Record<string, string>;
   /** getupdates' cursor, kept only after the messages it brought were handled. */
   buf?: string;
 }
@@ -55,9 +57,32 @@ const headers = (token?: string): Record<string, string> => ({
 });
 const baseInfo = () => ({ channel_version: `${PROTOCOL.join(".")}-ducter`, bot_agent: `Ducter/${DUCTER_VERSION.replace(/[^A-Za-z0-9_.+-]/g, "") || "0"}` });
 
-/** uint64 ids arrive as bare numbers: quote them before JSON.parse loses digits. */
+/** uint64 ids arrive as bare numbers: quote them before JSON.parse loses digits, never inside strings. */
 export function parseLossless<T>(raw: string): T {
-  return JSON.parse(raw.replace(/"(message_id|msg_id|svr_id)"\s*:\s*(-?\d+)/g, '"$1":"$2"')) as T;
+  let out = "";
+  let quoted = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i]!;
+    if (quoted) {
+      out += c;
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === '"') quoted = false;
+      continue;
+    }
+    if (c === '"') {
+      const m = raw.slice(i).match(/^"(message_id|msg_id|svr_id)"\s*:\s*(-?\d+)/);
+      if (m) {
+        out += `"${m[1]}":"${m[2]}"`;
+        i += m[0].length - 1;
+        continue;
+      }
+      quoted = true;
+    }
+    out += c;
+  }
+  return JSON.parse(out) as T;
 }
 
 async function post<T>(f: typeof fetch, base: string, path: string, body: unknown, o: { token?: string; ms?: number; signal?: AbortSignal } = {}): Promise<T> {
@@ -138,7 +163,7 @@ type Item = {
   voice_item?: { text?: string };
   file_item?: { media?: CDNMedia; file_name?: string; len?: string };
   video_item?: { media?: CDNMedia; video_size?: number };
-  ref_msg?: { svr_id?: string; message_item?: { msg_id?: string } };
+  ref_msg?: { svr_id?: string; title?: string; partial_text?: string; message_item?: Item & { msg_id?: string } };
 };
 type WxMessage = { message_id?: string; from_user_id?: string; group_id?: string; message_type?: number; context_token?: string; item_list?: Item[] };
 type Updates = { ret?: number; errcode?: number; msgs?: WxMessage[]; get_updates_buf?: string; longpolling_timeout_ms?: number };
@@ -176,6 +201,8 @@ export interface WechatOpts extends Opts {
   base?: string;
   cdn?: string;
   botId: string;
+  /** The one linked person; tokens from strangers and groups are never persisted. */
+  chatId: string;
   state: () => WechatState;
   save: (p: WechatState) => void;
   /** Long-poll timeout (35 s in use; tests make it short) and the pause after a failed poll. */
@@ -190,12 +217,13 @@ export function createWechat(o: WechatOpts): Channel {
   const token = o.token.trim();
   let running = false;
   let abort: AbortController | undefined;
-  const tickets = new Map<string, string>(); // context_token → typing_ticket
+  const tickets = new Map<string, string>(); // chat → its typing ticket
+  const typingQueues = new Map<string, Promise<void>>();
 
   const call = <T>(path: string, body: unknown, ms = 15_000) => post<T>(f, base, `ilink/bot/${path}`, body, { token, ms, signal: abort?.signal });
 
   const fileOf = (m: CDNMedia | undefined, key: Buffer | undefined, name: string | undefined, bytes?: number): InFile | undefined => {
-    if (!m?.full_url && !m?.encrypt_query_param) return undefined;
+    if (!key || (!m?.full_url && !m?.encrypt_query_param) || (bytes !== undefined && bytes > MAX_FILE)) return undefined;
     return {
       ...(name ? { name } : {}),
       ...(bytes ? { bytes } : {}),
@@ -203,13 +231,15 @@ export function createWechat(o: WechatOpts): Channel {
         const url = m.full_url || `${cdn}/download?encrypted_query_param=${encodeURIComponent(m.encrypt_query_param!)}`;
         let res: Response;
         try {
-          res = await f(url);
+          res = await f(url, { signal: AbortSignal.timeout(15_000) });
         } catch {
           throw new ChannelError("network", "WeChat's file can't be reached");
         }
         if (!res.ok) throw new ChannelError("refused", `WeChat's file answered ${res.status}`);
+        if (Number(res.headers.get("content-length")) > MAX_FILE) throw new ChannelError("refused", "WeChat's file is too large");
         const b = Buffer.from(await res.arrayBuffer());
-        return new Uint8Array(key ? ecb(key).dec(b) : b);
+        if (b.length > MAX_FILE) throw new ChannelError("refused", "WeChat's file is too large");
+        return new Uint8Array(ecb(key).dec(b));
       },
     };
   };
@@ -218,24 +248,37 @@ export function createWechat(o: WechatOpts): Channel {
     const words: string[] = [];
     const files: InFile[] = [];
     let replyTo: string | undefined;
-    for (const it of m.item_list ?? []) {
-      if (it.ref_msg?.svr_id) replyTo = it.ref_msg.svr_id;
-      if (it.type === TEXT && it.text_item?.text) words.push(it.text_item.text);
-      // Voice comes in as WeChat's own transcript.
-      else if (it.type === VOICE && it.voice_item?.text) words.push(it.voice_item.text);
-      else if (it.type === IMAGE) {
+    let externalQuote: InMessage["externalQuote"];
+    const readFiles = (it: Item, out: InFile[]) => {
+      if (it.type === IMAGE) {
         const i = it.image_item;
         const x = fileOf(i?.media, cdnKey(i?.aeskey, i?.media?.aes_key), "photo.jpg", i?.hd_size ?? i?.mid_size);
-        if (x) files.push(x);
+        if (x) out.push(x);
       } else if (it.type === FILE) {
         const i = it.file_item;
         const x = fileOf(i?.media, cdnKey(undefined, i?.media?.aes_key), i?.file_name, Number(i?.len) || undefined);
-        if (x) files.push(x);
+        if (x) out.push(x);
       } else if (it.type === VIDEO) {
         const i = it.video_item;
         const x = fileOf(i?.media, cdnKey(undefined, i?.media?.aes_key), "video.mp4", i?.video_size);
-        if (x) files.push(x);
+        if (x) out.push(x);
       }
+    };
+    for (const it of m.item_list ?? []) {
+      const ref = it.ref_msg;
+      if (ref) {
+        replyTo = ref.svr_id || ref.message_item?.msg_id;
+        const quoted = ref.message_item;
+        const title = ref.title?.trim();
+        const text = quoted?.text_item?.text?.trim() || quoted?.voice_item?.text?.trim() || ref.partial_text?.trim() || "";
+        const quotedFiles: InFile[] = [];
+        if (quoted) readFiles(quoted, quotedFiles);
+        if (title || text || quotedFiles.length) externalQuote = { ...(title ? { title } : {}), ...(text ? { text } : {}), ...(quotedFiles.length ? { files: quotedFiles } : {}) };
+      }
+      if (it.type === TEXT && it.text_item?.text) words.push(it.text_item.text);
+      // Voice comes in as WeChat's own transcript.
+      else if (it.type === VOICE && it.voice_item?.text) words.push(it.voice_item.text);
+      else readFiles(it, files);
     }
     const from = m.from_user_id ?? "";
     return {
@@ -245,6 +288,7 @@ export function createWechat(o: WechatOpts): Channel {
       direct: !m.group_id,
       text: words.join("\n"),
       ...(replyTo ? { replyTo } : {}),
+      ...(externalQuote ? { externalQuote } : {}),
       ...(files.length ? { files } : {}),
     };
   };
@@ -285,7 +329,12 @@ export function createWechat(o: WechatOpts): Channel {
         if (!running) return;
         if (m.message_type !== undefined && m.message_type !== 1) continue; // only the person's words
         try {
-          if (m.context_token) o.save({ ctx: m.context_token });
+          if (m.context_token && m.from_user_id === o.chatId && !m.group_id) {
+            const contexts = { ...o.state().contexts, [m.from_user_id]: m.context_token };
+            const keys = Object.keys(contexts);
+            if (keys.length > 50) delete contexts[keys[0]!];
+            o.save({ contexts, ctx: undefined });
+          }
           await on.message(toIn(m));
         } catch (err) {
           console.warn("[wechat] a message:", (err as Error).message);
@@ -295,9 +344,32 @@ export function createWechat(o: WechatOpts): Channel {
     }
   };
 
+  const contextOf = (chat: string) => o.state().contexts?.[chat];
+  const typeNow = async (chat: string, status: 1 | 2) => {
+    const ctx = contextOf(chat);
+    let ticket = tickets.get(chat);
+    if (status === 2 && !ticket) return;
+    if (!ticket) {
+      const r = await call<{ typing_ticket?: string }>("getconfig", { ilink_user_id: chat, ...(ctx ? { context_token: ctx } : {}) }, 10_000);
+      if (!r.typing_ticket) return;
+      ticket = r.typing_ticket;
+      tickets.set(chat, ticket);
+    }
+    await call("sendtyping", { ilink_user_id: chat, typing_ticket: ticket, status }, 10_000);
+  };
+  const channelTyping = (chat: string, status: 1 | 2 = 1) => {
+    const previous = typingQueues.get(chat) ?? Promise.resolve();
+    const next = previous.catch(() => {}).then(() => typeNow(chat, status));
+    typingQueues.set(chat, next);
+    void next.finally(() => {
+      if (typingQueues.get(chat) === next) typingQueues.delete(chat);
+    }).catch(() => {});
+    return next;
+  };
   const sendItem = async (to: string, item: Item): Promise<string> => {
     const client = `ducter-${randomUUID()}`;
-    const ctx = o.state().ctx;
+    await channelTyping(to, 2).catch(() => {});
+    const ctx = contextOf(to);
     const r = await call<{ ret?: number; message_id?: string }>("sendmessage", { msg: { from_user_id: "", to_user_id: to, client_id: client, message_type: 2, message_state: 2, item_list: [item], ...(ctx ? { context_token: ctx } : {}) } });
     if (r.ret === STALE) throw new ChannelError("token", "WeChat refused the token (sendmessage)");
     if (r.ret === WINDOW_SPENT) throw new ChannelError("refused", "WeChat: wait for the person's next words (sendmessage)");
@@ -325,17 +397,7 @@ export function createWechat(o: WechatOpts): Channel {
     async edit() {
       throw new ChannelError("refused", "WeChat can't edit a message");
     },
-    async typing(chat) {
-      const ctx = o.state().ctx;
-      let ticket = ctx ? tickets.get(ctx) : undefined;
-      if (!ticket) {
-        const r = await call<{ typing_ticket?: string }>("getconfig", { ilink_user_id: chat, ...(ctx ? { context_token: ctx } : {}) }, 10_000);
-        if (!r.typing_ticket) return;
-        ticket = r.typing_ticket;
-        if (ctx) tickets.set(ctx, ticket);
-      }
-      await call("sendtyping", { ilink_user_id: chat, typing_ticket: ticket, status: 1 }, 10_000);
-    },
+    typing: (chat) => channelTyping(chat),
     async answerTap() {},
     async sendFile(chat, file) {
       const plain = readFileSync(file.path);

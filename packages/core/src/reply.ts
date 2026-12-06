@@ -291,7 +291,7 @@ function resolveQuote(log: LogStore, decisions: Pick<ReplyDecisions, "get" | "pe
 export function logUserMessage(
   log: LogStore,
   decisions: ReplyDecisions,
-  m: { text: string; clientId?: string; media?: MediaRef[]; reply?: ReplyWant; via?: Bodies["user_msg"]["via"]; forwarded?: Bodies["user_msg"]["forwarded"]; /** D580: the chat-app thread before these words. */ thread?: Bodies["user_msg"]["thread"]; /** D405: about one of the person's apps, or its ask. */ app?: Bodies["user_msg"]["app"]; /** D537: through the share sheet. */ shared?: Bodies["user_msg"]["shared"]; /** D511: typed on a Keep's page. */ keep?: Bodies["user_msg"]["keep"]; /** D534: what the words refer to with @ or /, resolved. */ refs?: Bodies["user_msg"]["refs"]; /** D704 (#294): the pins pointed at in the app, as the home cleaned them. */ points?: Bodies["user_msg"]["points"]; /** #307: 引用 / Quote, the parts quoted with their notes, as the client sent them (resolved here). */ quotes?: unknown; /** D652: the memory id a 这条不对 tap named. */ corrects?: Bodies["user_msg"]["corrects"]; /** D309: a second partner's conversation (channelOf); absent: the default's. */ stream?: string },
+  m: { text: string; clientId?: string; media?: MediaRef[]; reply?: ReplyWant; /** A chat-app quote that could not be resolved to a trusted Log reply. */ externalQuote?: Bodies["user_msg"]["externalQuote"]; via?: Bodies["user_msg"]["via"]; forwarded?: Bodies["user_msg"]["forwarded"]; /** D580: the chat-app thread before these words. */ thread?: Bodies["user_msg"]["thread"]; /** D405: about one of the person's apps, or its ask. */ app?: Bodies["user_msg"]["app"]; /** D537: through the share sheet. */ shared?: Bodies["user_msg"]["shared"]; /** D511: typed on a Keep's page. */ keep?: Bodies["user_msg"]["keep"]; /** D534: what the words refer to with @ or /, resolved. */ refs?: Bodies["user_msg"]["refs"]; /** D704 (#294): the pins pointed at in the app, as the home cleaned them. */ points?: Bodies["user_msg"]["points"]; /** #307: 引用 / Quote, the parts quoted with their notes, as the client sent them (resolved here). */ quotes?: unknown; /** D652: the memory id a 这条不对 tap named. */ corrects?: Bodies["user_msg"]["corrects"]; /** D309: a second partner's conversation (channelOf); absent: the default's. */ stream?: string },
 ): LogEvent<"user_msg"> {
   let reply: ReplyRef | undefined;
   if (m.reply) {
@@ -313,6 +313,7 @@ export function logUserMessage(
     ...(m.clientId ? { clientId: m.clientId } : {}),
     ...(m.media?.length ? { media: m.media } : {}),
     ...(reply ? { reply } : {}),
+    ...(m.externalQuote && !reply ? { externalQuote: m.externalQuote } : {}),
     ...(m.via ? { via: m.via } : {}),
     ...(m.forwarded ? { forwarded: m.forwarded } : {}),
     ...(m.thread ? { thread: m.thread } : {}),

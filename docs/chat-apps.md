@@ -199,6 +199,10 @@ What WeChat allows is narrower than Telegram or Slack, and Ducter keeps to it:
   address when it has one.
 - **No "Still on it" line**: WeChat can't change a sent message, so you just get the result.
 - Pictures and files work both ways. A voice message comes in as WeChat's own transcript.
+- **Quoted replies keep their context.** When you quote a message from your conversation, your
+  reply goes to that subject and that partner. When you quote something else, your partner still
+  reads the quoted words and any picture or file with your message, as context, never as something
+  you asked it to do.
 - **What you say goes through WeChat.** WeChat may change or stop ClawBot; if it asks you to scan
   again, Settings says so.
 

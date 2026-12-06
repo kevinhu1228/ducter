@@ -232,7 +232,8 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
 - **The route.** WeChat's own ClawBot over iLink: a QR scan binds a one-to-one contact to the
   scanner; the home long-polls `ilink/bot/getupdates`; replies carry the newest `context_token`.
   Ducter's own client (`channels/wechat.ts`), identifying itself in `bot_agent`. Never a client
-  that logs in as the person.
+  that logs in as the person. The newest token is kept per chat, only for the bound person's
+  direct messages, and survives reconnect; typing is queued per chat and stopped before a send.
 - **Pairing.** Connect → `get_bot_qrcode` → the QR in Settings (`ChannelView.scan`: rows, link,
   step `wait | scanned | verify`, expiry) → `get_qrcode_status` until `confirmed`, whose
   `ilink_user_id` is the one linked account. WeChat's number (`need_verifycode`) goes back with
@@ -245,15 +246,22 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
 - **No buttons, no edits.** A reversible card says which words answer it; others are Open in
   Ducter with the address written out; no status line.
 - **Media.** `getuploadurl` → AES-128-ECB ciphertext to the CDN → `x-encrypted-param` → an
-  image, file or video item; inbound decrypted with the item's key. Voice arrives as its
-  transcript.
+  image, file or video item; inbound decrypted with the item's key. An item without its key is
+  omitted, never stored as ciphertext. Voice arrives as its transcript. Outbound Markdown is
+  plain text before the long-message split.
+- **Quotes (D861).** `ref_msg` resolves through `svr_id || message_item.msg_id` against a
+  500-entry id → Log-seq map kept per account across restarts. Every distinct text/media id on
+  an answer is retained; forgetting or reconnecting invalidates late writes from the old
+  connection. A resolved reply keeps its addressed partner. An unresolved quote keeps its title,
+  words and media as fenced outside data in the new turn and history, never as a routing hint.
 - **Settings.** The WeChat group (§6's grid): 用微信自己的 ClawBot 连 and two steps; the QR with
   等你用微信扫码 / 扫好了，在手机上点确认 / 还差一步：填上微信里显示的数字 and 不连了; once linked 和你的微信连着,
   现在能在微信里找你 or 在微信里跟它说句话，它才能找你, and the rule; the privacy line names WeChat's
   ClawBot. Web `channels.tsx` `WechatCard`, Mac `views/wechat.go`.
 - **Not verified:** a real scan (the `qrcode_img_content` a real QR carries, the redirect host),
   the 24 h / 10-message limits as WeChat really enforces them, `ret` codes beyond -14 and -2, the
-  CDN's real answers, whether WeChat accepts a client that says it is Ducter. See `todo.md`.
+  CDN's real answers, real quoted text/media and id stability, whether WeChat accepts a client
+  that says it is Ducter. See `todo.md`.
 
 ## 10. Several partners in one thread (D516, D649)
 

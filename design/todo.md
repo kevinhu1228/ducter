@@ -1760,7 +1760,7 @@ platform + long connection).
 - [ ] **A bot of its own per partner** on Telegram and Slack: Settings › Chat apps binds a second bot (or Slack app) to a chosen partner, so it is its own contact in the chat app's list (D513's shape); the one thread stays for WeChat and iMessage. Trigger: a person with several partners asks, or the author's review.
 - [ ] **iMessage on its own connection to the home** so it follows the one-thread rules (a name first, a reply keeps, asking switches, the thread stays until they move it) instead of the partner the Mac shows (today it speaks for the shown one, labelled). Trigger: a person uses iMessage with two partners.
 - [ ] **A naive-rater check of the name address** (do people find 「小家，…」 from the one line, and read **小家：** as another partner in the same contact?). Trigger: the next rater round.
-- [ ] **WeChat quoted replies** keep the partner only if iLink's `ref_msg` names a message the hub sent; check live, and map its id if needed. Trigger: the WeChat live run.
+- [ ] **WeChat quoted replies, live** (D861): check `svr_id` and `msg_id` stability, text/picture/file quotes, quotes after a home restart, and the partner kept by a resolved reply on a test account. The fake-iLink regressions cover the mapping and outside-data fence; no physical WeChat session has checked them. Trigger: the WeChat live run.
 
 ### Feishu / Lark (D622, `channels.md` §14)
 
