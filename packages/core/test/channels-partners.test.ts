@@ -227,3 +227,38 @@ test("WeCom: the same rules (a switch passes the words, the answer leads with th
   await waitFor(() => words().some((t) => t.includes("多比：在，想聊什么？")));
   expect(words().some((t) => t.includes("这里能跟 Ducter、小家、多比 聊"))).toBe(true);
 });
+
+test("WeChat quotes resolve their partner after restarts, with msg_id fallback and an isolated external snapshot", async () => {
+  rig = channelRig({ partners: PARTNERS });
+  const { wx, log } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "多比，问题");
+  const q = await waitFor(() => msgsIn(rig!, "channel:dobby")[0]);
+  log.append({ stream: "channel:dobby", origin: "partner", kind: "ai_msg", body: { text: "dobby answer", replyTo: q.seq } });
+  await waitFor(() => wx.texts().some((t) => t.includes("dobby answer")));
+  const id = wx.idOf("多比：dobby answer")!;
+  expect(id).toBeDefined();
+
+  rig.hub.stop();
+  rig.hub = rig.make(rig.dir);
+  await rig.hub.start();
+  wx.quote(SCANNER, "svr 引用", { svr_id: id, title: "多比：dobby answer" });
+  const bySvr = await waitFor(() => msgsIn(rig!, "channel:dobby").find((u) => u.text === "svr 引用"));
+  expect(bySvr.reply?.seq).toBe(q.seq);
+  expect((bySvr as any).externalQuote).toBeUndefined();
+
+  rig.hub.stop();
+  rig.hub = rig.make(rig.dir);
+  await rig.hub.start();
+  wx.quote(SCANNER, "msg 引用", { title: "多比：dobby answer", message_item: { type: 1, msg_id: id, text_item: { text: "dobby answer" } } });
+  const byMsg = await waitFor(() => msgsIn(rig!, "channel:dobby").find((u) => u.text === "msg 引用"));
+  expect(byMsg.reply?.seq).toBe(q.seq);
+  expect((byMsg as any).externalQuote).toBeUndefined();
+
+  wx.says(SCANNER, "Ducter，回到默认");
+  await waitFor(() => msgsIn(rig!, "channel").some((u) => u.text === "Ducter，回到默认"));
+  wx.quote(SCANNER, "继续", { svr_id: "7000000000000000998", title: "多比：不要按标题切换伙伴", message_item: { type: 1, text_item: { text: "原始上下文" } } });
+  const external = await waitFor(() => msgsIn(rig!, "channel").find((u) => u.text === "继续"));
+  expect(external.reply).toBeUndefined();
+  expect((external as any).externalQuote).toMatchObject({ title: "多比：不要按标题切换伙伴", text: "原始上下文" });
+});

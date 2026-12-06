@@ -214,6 +214,78 @@ test("a stale token reads as Can't connect, and Connect scans again", async () =
   expect(JSON.stringify(rig.hub.frame())).not.toContain(wx.token);
 });
 
-test("uint64 ids are read without losing digits", () => {
+test("uint64 ids are read without losing digits or rewriting quoted digits", () => {
   expect(parseLossless<{ message_id: string; n: number }>('{"message_id":7000000000000000123,"n":5}')).toEqual({ message_id: "7000000000000000123", n: 5 });
+  expect(parseLossless<{ text: string; message_id: string }>('{"text":"9007199254740993","message_id":9007199254740993}')).toEqual({ text: "9007199254740993", message_id: "9007199254740993" });
+});
+
+test("context tokens and typing tickets stay with their chat, and typing stops before the answer", async () => {
+  rig = channelRig();
+  const { wx } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "first", { context_token: "ctx-scanner" });
+  const first = await waitFor(() => rig!.userMsgs()[0]);
+  wx.says(OTHER, "other", { context_token: "ctx-other" });
+  await new Promise((r) => setTimeout(r, 100));
+  await rig.hub.idle();
+  rig.say("scanner reply", first.seq);
+  await waitFor(() => wx.texts().includes("scanner reply"));
+  const send = wx.calls.find((c) => c.path === "sendmessage")!;
+  expect(send.body.msg.context_token).toBe("ctx-scanner");
+  expect(wx.sent("getconfig")).toHaveLength(1);
+  const stop = wx.calls.find((c) => c.path === "sendtyping" && c.body.status === 2)!;
+  expect(stop).toBeDefined();
+  expect(wx.calls.indexOf(stop)).toBeLessThan(wx.calls.indexOf(send));
+  wx.says(SCANNER, "second", { context_token: "ctx-scanner-2" });
+  await waitFor(() => wx.sent("sendtyping").filter((b) => b.status === 1).length >= 2);
+  expect(wx.sent("getconfig")).toHaveLength(1);
+});
+
+test("outbound plain text drops markdown decoration", async () => {
+  rig = channelRig();
+  const { wx } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "在吗");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  rig.say("**hello**", u.seq);
+  await waitFor(() => wx.texts().includes("hello"));
+  expect(wx.texts()).not.toContain("**hello**");
+});
+
+test("keyless files are omitted instead of storing ciphertext", async () => {
+  rig = channelRig();
+  const { wx } = rig;
+  await rig.linked("wechat");
+  wx.document(SCANNER, new TextEncoder().encode("secret"), false);
+  const first = await waitFor(() => rig!.userMsgs()[0]);
+  expect(first.media ?? []).toHaveLength(0);
+  wx.document(SCANNER, new TextEncoder().encode("readable"), true);
+  const second = await waitFor(() => rig!.userMsgs()[1]);
+  expect(second.media).toHaveLength(1);
+});
+
+test("a transient CDN upload failure is retried", async () => {
+  rig = channelRig();
+  const { wx, media } = rig;
+  await rig.linked("wechat");
+  wx.says(SCANNER, "发张图");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  wx.failUploads(500);
+  rig.say("这是图。", u.seq, { media: [media.put(png(6, 6), { name: "chart.png" })] });
+  await waitFor(() => wx.sent("getuploadurl").length >= 2);
+  const sent = await waitFor(() => wx.sent("sendmessage").find((b) => b.msg.item_list[0].type === 2));
+  expect(new Uint8Array(wx.opened(sent.msg.item_list[0].image_item)!)).toEqual(png(6, 6));
+});
+
+test("an unresolvable quote keeps its title and picture", async () => {
+  rig = channelRig();
+  const { wx, media } = rig;
+  await rig.linked("wechat");
+  const picture = wx.quotedPicture(SCANNER, "继续", "康康：原始回复");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  const quote = (u as any).externalQuote;
+  expect(quote.title).toBe("康康：原始回复");
+  expect(quote.text).toBe("");
+  expect(quote.media).toHaveLength(1);
+  expect(new Uint8Array(readFileSync(media.path(quote.media[0].id)!))).toEqual(picture);
 });

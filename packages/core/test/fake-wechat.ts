@@ -2,6 +2,7 @@
 // research/105 §2.2 describes them), plus its CDN, so the scan, the window, pictures and files are
 // tested end to end without a real WeChat account. Nothing here talks to WeChat.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { png } from "./fixtures-media.ts";
 
 export interface WxCall {
   path: string;
@@ -25,6 +26,8 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
   const statuses: any[] = []; // the next answers of get_qrcode_status (else "wait")
   const cdn = new Map<string, Buffer>(); // download param → ciphertext
   const sendRets: number[] = []; // the next sendmessage answers' ret
+  const uploadRets: number[] = []; // the next CDN upload HTTP statuses
+  const sentIds: string[] = [];
   let qrN = 0;
   let wake: (() => void) | undefined;
   let stale = false;
@@ -38,6 +41,8 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
       const headers: Record<string, string> = {};
       req.headers.forEach((v, k) => (headers[k] = v));
       if (url.pathname === "/cdn/upload" && req.method === "POST") {
+        const status = uploadRets.shift() ?? 200;
+        if (status !== 200) return new Response("retry", { status });
         const param = `dl-${url.searchParams.get("filekey")}`;
         cdn.set(param, Buffer.from(await req.arrayBuffer()));
         calls.push({ path: "cdn/upload", body: { filekey: url.searchParams.get("filekey") }, headers });
@@ -82,6 +87,7 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
           const ret = sendRets.shift() ?? 0;
           if (ret) return Response.json({ ret });
           const id = String(nextId++);
+          sentIds.push(id);
           return raw(`{"ret":0,"message_id":${id}}`);
         }
         case "getuploadurl":
@@ -116,6 +122,45 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
     says(from: string, text: string, extra: Record<string, unknown> = {}) {
       push({ from_user_id: from, to_user_id: botId, item_list: [{ type: 1, text_item: { text } }], ...extra });
     },
+    quote(from: string, text: string, refMsg: Record<string, unknown>) {
+      push({ from_user_id: from, to_user_id: botId, item_list: [{ type: 1, text_item: { text }, ref_msg: refMsg }] });
+    },
+    quotedPicture(from: string, text: string, title: string) {
+      const bytes = png(5, 5);
+      const key = randomBytes(16);
+      const param = `quoted-${randomBytes(4).toString("hex")}`;
+      cdn.set(param, ecb(key, true, Buffer.from(bytes)));
+      push({
+        from_user_id: from,
+        to_user_id: botId,
+        item_list: [{
+          type: 1,
+          text_item: { text },
+          ref_msg: {
+            svr_id: "7000000000000000999",
+            title,
+            message_item: {
+              type: 2,
+              image_item: { aeskey: key.toString("hex"), media: { encrypt_query_param: param, full_url: `${api}/cdn/download?encrypted_query_param=${param}` }, mid_size: bytes.length },
+            },
+          },
+        }],
+      });
+      return bytes;
+    },
+    document(from: string, bytes: Uint8Array, withKey: boolean) {
+      const key = randomBytes(16);
+      const param = `file-${randomBytes(4).toString("hex")}`;
+      cdn.set(param, ecb(key, true, Buffer.from(bytes)));
+      push({
+        from_user_id: from,
+        to_user_id: botId,
+        item_list: [
+          { type: 1, text_item: { text: "文件来了" } },
+          { type: 4, file_item: { file_name: "note.bin", len: String(bytes.length), media: { encrypt_query_param: param, full_url: `${api}/cdn/download?encrypted_query_param=${param}`, ...(withKey ? { aes_key: Buffer.from(key.toString("hex")).toString("base64") } : {}) } } },
+        ],
+      });
+    },
     voice(from: string, transcript: string) {
       push({ from_user_id: from, to_user_id: botId, item_list: [{ type: 3, voice_item: { text: transcript, encode_type: 6 } }] });
     },
@@ -130,6 +175,13 @@ export function fakeWechat(o: { token?: string; botId?: string } = {}) {
       push({ from_user_id: from, group_id: "g1@chatroom", item_list: [{ type: 1, text_item: { text } }] });
     },
     /** What a sent picture or file decrypts to, with the key the client sent. */
+    idOf(text: string): string | undefined {
+      const i = calls.filter((c) => c.path === "sendmessage").findIndex((c) => String(c.body.msg?.item_list?.[0]?.text_item?.text ?? "").startsWith(text));
+      return i < 0 ? undefined : sentIds[i];
+    },
+    failUploads(...statuses: number[]) {
+      uploadRets.push(...statuses);
+    },
     opened(item: any): Buffer | undefined {
       const m = item?.media;
       const b = cdn.get(m?.encrypt_query_param ?? "");
