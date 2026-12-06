@@ -65,19 +65,19 @@ const CSS = (await Bun.file(join(import.meta.dir, "../static/app.css")).text());
 
 const browser = CHROME ?? (Bun.which("google-chrome") || Bun.which("chromium") || undefined);
 
-function cdp(port: number): Promise<string> {
-  return (async () => {
-    for (let i = 0; i < 80; i++) {
-      try {
-        const list = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as { webSocketDebuggerUrl: string }[];
-        if (list.length) return list[0]!.webSocketDebuggerUrl;
-      } catch {
-        /* opening */
-      }
-      await sleep(100);
+/** The debugger's address. Chrome picks its own port and writes it to DevToolsActivePort (a random
+ *  port can be taken, D663); a loaded CI runner can take well over 10 s to start it. */
+async function debuggerUrl(profile: string): Promise<string> {
+  for (let i = 0; i < 300; i++) {
+    try {
+      const [p, path] = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n");
+      if (p && path) return `ws://127.0.0.1:${p.trim()}${path.trim()}`;
+    } catch {
+      /* opening */
     }
-    throw new Error("Chrome did not open its debugger");
-  })();
+    await sleep(100);
+  }
+  throw new Error("headless Chrome did not open its debugger in 30 s");
 }
 
 interface Geo {
@@ -99,10 +99,9 @@ async function measure(html: string, w: number): Promise<Geo> {
   const dir = mkdtempSync(join(tmpdir(), "ducter-mempast-geo-"));
   const file = join(dir, "probe.html");
   writeFileSync(file, html);
-  const port = 9300 + Math.floor(Math.random() * 500);
-  const proc = spawn(browser!, ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-crash-reporter", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", `--remote-debugging-port=${port}`, `--user-data-dir=${join(dir, "profile")}`, "about:blank"], { stdio: "ignore" });
+  const proc = spawn(browser!, ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-crash-reporter", "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--remote-debugging-port=0", `--user-data-dir=${join(dir, "profile")}`, "about:blank"], { stdio: "ignore" });
   try {
-    const ws = new WebSocket(await cdp(port));
+    const ws = new WebSocket(await debuggerUrl(join(dir, "profile")));
     await new Promise<void>((ok, bad) => ((ws.onopen = () => ok()), (ws.onerror = () => bad(new Error("ws")))));
     let id = 0;
     const pend = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
@@ -132,11 +131,25 @@ async function measure(html: string, w: number): Promise<Geo> {
     await sc("Runtime.enable");
     await sc("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: w < 700, screenWidth: w, screenHeight: 900 });
     await sc("Page.navigate", { url: `file://${file}` });
-    await sleep(250);
+    // Measure only once the page has loaded and its fonts and layout have settled. A fixed 250 ms
+    // wait raced the load: on a slow runner the probe's script hadn't run yet, window.__geo was
+    // undefined, and the test read nothing (CI run 47703363725).
+    const settled = `new Promise((ok) => {
+      const go = () => document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))));
+      document.readyState === "complete" ? go() : addEventListener("load", go, { once: true });
+    })`;
+    let ready = false;
+    for (let i = 0; i < 300 && !ready; i++) {
+      const s = await sc("Runtime.evaluate", { expression: `typeof window.__geo === "function" && ${settled}`, awaitPromise: true, returnByValue: true });
+      ready = s.result?.value === true;
+      if (!ready) await sleep(100);
+    }
+    if (!ready) throw new Error(`the probe at ${w} never loaded`);
     const r = await sc("Runtime.evaluate", { expression: "window.__geo()", returnByValue: true });
+    if (r.exceptionDetails) throw new Error(`the probe at ${w} threw: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
     await send("Target.closeTarget", { targetId });
     ws.close();
-    return r.result?.value as Geo;
+    return r.result.value as Geo;
   } finally {
     proc.kill("SIGKILL");
     rmSync(dir, { recursive: true, force: true });
@@ -159,7 +172,7 @@ if (!browser) {
         expect(g.factLeft, `${w}: the inline fact one facts gap after the one before`).toBeCloseTo(g.prevRight + g.gap, 0);
       }
       expect(g.pairLeft, `${w}: the pair's first line on the card's left edge`).toBeCloseTo(g.textLeft, 0);
-    });
+    }, 60000);
 
     test(`the week's line keeps the same left edge at ${w}`, async () => {
       const g = await measure(learned(), w);
@@ -170,7 +183,7 @@ if (!browser) {
         expect(g.factLeft, `${w}: the week's inline fact one facts gap after the one before`).toBeCloseTo(g.prevRight + g.gap, 0);
       }
       expect(g.pairLeft, `${w}: the week's pair on the same edge`).toBeCloseTo(g.textLeft, 0);
-    });
+    }, 60000);
   }
 }
 
