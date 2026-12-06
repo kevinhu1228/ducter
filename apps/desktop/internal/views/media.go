@@ -1344,7 +1344,7 @@ func (a *App) viewerTop(c *ui.Context, v *viewerState) {
 
 // viewerInk is the ink of the viewer's own marks: cream on the picture
 // viewer's dark Lightbox, the theme's Ink on the pose viewer's paper
-// (ViewerScrim, D-PENDING-SET8).
+// (ViewerScrim, D870).
 func (a *App) viewerInk(v *viewerState) ui.Color {
 	if v.poses != nil {
 		return a.T.Ink

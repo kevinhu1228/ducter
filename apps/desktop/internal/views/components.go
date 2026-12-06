@@ -1570,7 +1570,7 @@ func (a *App) setupStep(c *ui.Context, n int, look, title, line, state string, a
 }
 
 // setupStepTail is setupStep with words that end its line (a quiet link: the waiting sign-in's
-// 去注册 ›, D-PENDING-SET8), on the line itself where it fits, as on the web.
+// 去注册 ›, D870), on the line itself where it fits, as on the web.
 func (a *App) setupStepTail(c *ui.Context, n int, look, title, line string, tail func(), state string, aside func()) {
 	t := a.T
 	ui.Row(c.Key("setup-step:" + strconv.Itoa(n))).Gap(t.S3).AlignItems(ui.Start).Label(state + " " + title).Children(func() {

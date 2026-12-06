@@ -176,7 +176,7 @@ type Tokens struct {
 	// the bar's words and marks on it, MediaGap the hairline between tiles.
 	Lightbox, LightboxInk ui.Color
 	// ViewerScrim is the paper the pose viewer stands on (the web's
-	// --viewer-scrim, D-PENDING-SET8): the theme's own paper, light in light
+	// --viewer-scrim, D870): the theme's own paper, light in light
 	// and dark in dark, so a pose seen large follows the theme as on the web.
 	// Its words and marks are Ink and InkSoft.
 	ViewerScrim ui.Color

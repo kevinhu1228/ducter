@@ -1,4 +1,4 @@
-// D-PENDING-SET8: the settings pass of 2026-12-07. A short last line keeps its action beside it on a
+// D870: the settings pass of 2026-12-07. A short last line keeps its action beside it on a
 // phone, Find a setting's answer stands under its own title from 1000, an edit says it changed, the
 // Agent messaging card says what Nowledge Mem is, one computer agrees in number (D719's words).
 import { expect, test } from "bun:test";

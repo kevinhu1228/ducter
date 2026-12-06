@@ -4439,7 +4439,7 @@ export function SettingsSheet() {
           )}
           {SF.q.trim() ? (
             <>
-              {/* D-PENDING-SET8: from 1000 the field is in the rail, so what it finds stands under its own
+              {/* D870: from 1000 the field is in the rail, so what it finds stands under its own
                   title, as on the Mac (a phone has the field right above it). */}
               {wide && <h2 class="set-title">{t("setfind.field")}</h2>}
               <SetFindResults art={(p) => <SectionArt art={SECTIONS.find((x) => x.page === p)!.art} size={32} />} />

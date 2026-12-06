@@ -7,7 +7,7 @@ package views
 // (Pebble's two papers in every theme, PoseLight and PoseDark; one above the
 // other where that makes each larger), so a cutout's stray pixels, floor
 // shadow or holes show before the person answers. The viewer's own layer
-// (the theme's paper, ViewerScrim, as the web's; D-PENDING-SET8),
+// (the theme's paper, ViewerScrim, as the web's; D870),
 // bar, side arrows and keys: ←/→ step, Esc, Space, ⌘W and a click beside
 // the grounds close; a sideways two-finger swipe steps. No zoom tools and
 // no Copy or Save (a draft's frames are not pictures of the conversation).

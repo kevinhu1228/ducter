@@ -529,7 +529,7 @@ func (a *App) memSetupSteps(c *ui.Context, key string, v memSetupView) {
 			}
 			var tail func()
 			if s.Look == "later" && s.Account {
-				// D-PENDING-SET8: 去注册 › ends the line that says an account is needed, as on the web
+				// D870: 去注册 › ends the line that says an account is needed, as on the web
 				// (D865 did it for the sign-in step's own 还没有账号？); it stood on a line of its own.
 				tail = func() {
 					if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), spoken(a.L, a.L.T("mem.step.account.go"), "Nowledge Mem")) {

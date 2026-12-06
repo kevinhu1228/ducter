@@ -30462,7 +30462,7 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .partners-set .partner-editing .partner-top { align-items: flex-start; }
 .partners-set .partner-editing .partner-top > .stone { margin-top: calc(var(--sm) * 1.5 + 6px + 2px); }
 
-/* ---------- Settings pass 1207 (D-PENDING-SET8) ---------- */
+/* ---------- Settings pass 1207 (D870) ---------- */
 /* A last line whose note is shorter than the phone's 12rem words column (刚刚读过) keeps its action
    beside it: the column's floor is for words that need it, and 重新读一遍 stood alone under a short note. */
 @media (max-width: 520px) {

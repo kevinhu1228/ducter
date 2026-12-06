@@ -11,7 +11,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
 )
 
-// D-PENDING-SET8: the settings pass of 2026-12-07 on the Mac. The pose viewer stands on the theme's
+// D870: the settings pass of 2026-12-07 on the Mac. The pose viewer stands on the theme's
 // paper (ViewerScrim) with the theme's ink, as the web's; Contacts wears the clay set_contacts as its
 // neighbours do; the waiting sign-in step's 去注册 ends its line; an edit says it changed.
 func TestSettingsPass1207(t *testing.T) {

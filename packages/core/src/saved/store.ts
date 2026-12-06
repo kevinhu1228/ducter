@@ -377,7 +377,7 @@ export function openSaved(o: { dataDir: string; persona: string; key?: KeySource
         const password = String(input.password ?? "");
         if (!site) throw new SavedError("invalid", "a sign-in needs its site (github.com)", "site_missing");
         if (!username) throw new SavedError("invalid", "a sign-in needs the user name or email", "user_missing");
-        // An edit by id, or the sign-in already kept for this site and user name (D-PENDING-SET8: adding
+        // An edit by id, or the sign-in already kept for this site and user name (D870: adding
         // it again changes that one, as a key's name or a proxy's address does, never a second row).
         const was = input.id ? v.signins.find((s) => s.id === input.id) : v.signins.find((s) => s.site === site && s.username.toLowerCase() === username.toLowerCase());
         if (input.id && !was) throw new SavedError("not_found", "that sign-in is gone");

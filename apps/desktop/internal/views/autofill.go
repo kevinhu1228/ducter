@@ -660,7 +660,7 @@ func (a *App) afForm(c *ui.Context, kind string, x *protocol.SavedView) {
 			need = missingFields(s.site == "", "af.signin.site", s.user == "", "af.signin.user", x == nil && s.password == "", "af.signin.password")
 			put = protocol.SavedInput{Kind: "signin", Site: s.site, Username: s.user, Password: s.password}
 			said = func() string {
-				// D-PENDING-SET8: an edit says it changed, never the word after an add.
+				// D870: an edit says it changed, never the word after an add.
 				if x != nil {
 					return autospace(a.L.T("said.af.changed", firstNonEmpty(strings.TrimSpace(s.label), goesBy)))
 				}

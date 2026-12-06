@@ -2893,7 +2893,7 @@ as things to do. *After:* the head names it once and every step says what F does
 Looked at and kept: the steps' order, marks and single button; the failure titles (**Nowledge Mem 没开着**,
 **Nowledge Mem 太旧了**), which say what is wrong with the thing itself, as the panes' needs say it.
 
-## A fresh-eyes pass, every pane (settings-pass-1207, D-PENDING-SET8, 2026-12-07)
+## A fresh-eyes pass, every pane (settings-pass-1207, D870, 2026-12-07)
 
 Every pane walked again as the three people (H, the heavy multi-agent developer; C, the consumer who
 wants the same powers; F, the fresh user who has never heard of a subagent): the web at 390 and 1400

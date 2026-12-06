@@ -15,7 +15,7 @@ import (
 )
 
 // TestSettingsPass1207Shots walks every Settings pane on the Mac for the settings pass of
-// 2026-12-07 (D-PENDING-SET8) against a demo core (DUCTER_SHELL_URL, apps/web/demo-settings-real.ts
+// 2026-12-07 (D870) against a demo core (DUCTER_SHELL_URL, apps/web/demo-settings-real.ts
 // with DEMO_PARTNERS=1 DEMO_USAGE=1 DEMO_AUTOUPDATE=0). Headless (the test window, never the screen).
 //
 //	DUCTER_SHELL_URL=ws://127.0.0.1:7951/ws DUCTER_SHOTS_DIR=.shots/settings-pass-1207/after/mac \

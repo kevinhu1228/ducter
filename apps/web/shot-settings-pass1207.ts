@@ -1,4 +1,4 @@
-// Settings pass 1207 (D-PENDING-SET8): one fresh-eyes walk of every pane, from demo cores (stub runners
+// Settings pass 1207 (D870): one fresh-eyes walk of every pane, from demo cores (stub runners
 // and fakes: never the network, a real account or agent sign-in, never port 7777 or ~/.ducter), in
 // headless Chrome, zh and en, light and dark, 2x.
 //   SHOT_TAG=before bun apps/web/shot-settings-pass1207.ts

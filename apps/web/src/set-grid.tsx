@@ -96,7 +96,7 @@ export function GFoot(p: { note?: string; children?: ComponentChildren }) {
   return (
     <div class="chat-foot">
       {/* D583: kept as a row's line is (keepClauses): a lone 「，」 stood on a line of its own at 390.
-          D-PENDING-SET8: a note narrower than the phone's 12rem words column (刚刚读过) keeps its action
+          D870: a note narrower than the phone's 12rem words column (刚刚读过) keeps its action
           beside it; reserving the whole column dropped 重新读一遍 to a line of its own under it. */}
       {p.note && <small class={`grow${shortNote(p.note) ? " short" : ""}`}><Kept s={p.note} /></small>}
       {p.children && <span class="g-acts">{p.children}</span>}
