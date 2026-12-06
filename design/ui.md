@@ -954,6 +954,11 @@ and `TestEveryWindowRemembersItsPlace` (apps/desktop), `TestDialogsCloseWithCmdW
 - Android Back closes the top layer first, then goes up a level, then leaves (`ducterBack`).
 - iOS: the keyboard never covers the composer; long-press opens the message's menu; the share
   sheet shares. Edge-to-edge insets on Android (`--safe-*`).
+- iOS: the keyboard moves the page once (D-PENDING-KEYBOARD). While the page is fitted above the
+  keyboard nothing but a finger scrolls the document (WebKit's focus reveal is undone in the same
+  frame), and the app hands the page its bottom inset with its new size (`--native-safe-bottom`,
+  preferred by `--safe-bottom`), so the header never moves and the composer never hops. Every
+  bottom inset in the styles reads `--safe-bottom`, never `env(safe-area-inset-bottom)` directly.
 - iOS: one back gesture on the left edge, the page's own (WebKit's history swipe is off, D578); a
   tap on the status bar moves the view being read to its top (a relay view, `ducterTop`).
 - **No form bar, bars on the paper (D758).** The iPhone app's keyboard has no WebKit bar above it

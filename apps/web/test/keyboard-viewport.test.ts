@@ -188,4 +188,18 @@ describe("software keyboard viewport", () => {
     expect(css).toContain("html.kb-moving .sheet-frame { transition: none; }");
     expect(css).toContain("html.kb-moving .ho-sheet { transition: none; }");
   });
+
+  // #446: the page is drawn a keyboard-height low for a frame unless WebKit's focus reveal is
+  // undone at once, and hops by the home indicator unless the app hands over the bottom inset.
+  test("the iPhone shell keeps the document still and gives the bottom inset with the new size", () => {
+    const swift = readFileSync(join(import.meta.dir, "../../ios/Ducter/WebShell.swift"), "utf8");
+    expect(swift).toContain("func scrollViewDidScroll(");
+    expect(swift).toContain('keyPath == "bounds.origin"');
+    expect(swift).toContain("--native-safe-bottom','");
+    expect(swift).toContain("removeProperty('--native-safe-bottom')");
+    const css = readFileSync(join(import.meta.dir, "../static/app.css"), "utf8");
+    expect(css).toContain("--safe-bottom: var(--native-safe-bottom, env(safe-area-inset-bottom, 0px));");
+    // Every bottom inset goes through --safe-bottom, so the app's value reaches each of them.
+    expect(css.match(/env\(safe-area-inset-bottom/g)).toHaveLength(1);
+  });
 });
