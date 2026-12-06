@@ -25,6 +25,10 @@ export interface Refusal {
 const ZH_PATH = "设\u2060置\u00a0›\u00a0伙\u2060伴";
 const ZH_SWITCH = "「用\u2060它\u2060做\u2060事」";
 const EN_PATH = "Settings\u00a0›\u00a0Partner";
+/** D-PENDING-WEBOPT: the opt-in on the agent's own row, and where that row is. */
+const ZH_WEB = "「也\u2060在\u2060网\u2060页\u2060上\u2060做\u2060事」";
+const ZH_DEVICES = "设\u2060置\u00a0›\u00a0你\u2060的\u2060设\u2060备";
+const EN_DEVICES = "Settings\u00a0›\u00a0Your\u00a0devices";
 
 type Why = Record<CandidateBlock | "other", string>;
 
@@ -68,7 +72,7 @@ const TABLE: { en: Words; zh: Words } = {
       no_app: "要用 Mac 上的应用，它不在 Mac 上",
       elsewhere: "要用的文件夹在另一台电脑上",
       no_draw: DRAW_AGENTS.length ? `不会画图（只有 ${list(DRAW_AGENTS, "、", " 和 ")} 会）` : "不会画图",
-      no_web: "在 Ducter 里不做网页上的事",
+      no_web: `没法在网页上把你自己的设置留在外面，在 ${ZH_DEVICES} 里它的${ZH_WEB}关着`,
       no_phone: "要用手机，还没设置好",
       other: "在那里做不了这件事要的",
     },
@@ -109,7 +113,7 @@ const TABLE: { en: Words; zh: Words } = {
       no_app: "it needs a Mac app, and it isn't on a Mac",
       elsewhere: "the folder is on another computer",
       no_draw: DRAW_AGENTS.length ? `it can't make pictures (only ${list(DRAW_AGENTS, ", ", " and ")} can)` : "it can't make pictures",
-      no_web: "it doesn't work on web pages in Ducter",
+      no_web: `it can't keep your own setup out of web pages, and Work on web pages too is off for it in ${EN_DEVICES}`,
       no_phone: "it needs a phone, and none is set up yet",
       other: "it can't do what this task needs there",
     },

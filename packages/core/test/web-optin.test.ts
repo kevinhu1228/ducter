@@ -106,7 +106,7 @@ test("opt-in (taskAccounts.antigravity.web=true): newTasks.agent=antigravity tak
 
 test("opt-in: automatic unprompted ranking still prefers isolated agents over unisolated opted-in agents", () => {
   const settings = baseSettings({
-    taskAccounts: { antigravity: { enabled: true, web: true }, devin: { enabled: true, web: true } },
+    taskAccounts: { antigravity: { enabled: true, web: true }, devin: { enabled: true, web: true }, cursor: { enabled: true, web: true } },
   });
   const comps = computersOf([
     {
@@ -116,7 +116,8 @@ test("opt-in: automatic unprompted ranking still prefers isolated agents over un
       home: true,
       state: "awake",
       abilities: [{ id: "web", state: "on", where: "ducter" }],
-      harnesses: [dh("antigravity"), dh("devin"), dh("pi")],
+      // Cursor keeps the person's setup out natively, but its tools can't be denied: it waits too.
+      harnesses: [dh("antigravity"), dh("devin"), dh("cursor", { noWebTasks: true }), dh("pi")],
     },
   ]);
   const list = fwCandidates({
@@ -130,6 +131,7 @@ test("opt-in: automatic unprompted ranking still prefers isolated agents over un
   });
   expect(list.every((c) => !c.blocked)).toBe(true);
   expect(list[0]!.harness).toBe("pi");
+  expect(list.findIndex((c) => c.harness === "cursor")).toBeGreaterThan(list.findIndex((c) => c.harness === "pi"));
   // Explicit pin beats isolated-first auto ranking.
   const pinned = chooseBody({
     work: { title: "Check prices", kind: "errand" },

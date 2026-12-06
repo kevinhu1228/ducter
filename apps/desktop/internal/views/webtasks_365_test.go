@@ -102,7 +102,9 @@ func TestWebTasksLimitBesideTheSwitch365(t *testing.T) {
 				}
 				webTasksShot(t, tt, "mac-webtasks-doingwork-off-"+itoa(int64(w))+"-"+mode+"-"+string(lang))
 
-				// The agent's detail on Devices: the same line under Use it for tasks.
+				// The agent's detail on Devices (D-PENDING-WEBOPT, #469): its own Work on web pages too
+				// switch under Use it for tasks, off, with what turning it on lets it see under it; the
+				// limit line is that switch now, not a note on Use it for tasks.
 				app.OpenDevices()
 				app.devState().sel = "local"
 				app.devState().card.sheet.coin = coinKey("local", "antigravity")
@@ -111,16 +113,30 @@ func TestWebTasksLimitBesideTheSwitch365(t *testing.T) {
 					t.Fatalf("%s %d: Antigravity's detail isn't open: %q", lang, w, tt.Texts())
 				}
 				sw, ok := tt.Find(L.T("loadout.acct.tasks"))
-				at, ok2 := tt.Find(limit)
-				if !ok || !ok2 || at.Y <= sw.Y || at.Y-sw.Y > 40 {
-					t.Errorf("%s %d: the agent's detail doesn't say %q under Use it for tasks: %q", lang, w, limit, tt.Texts())
+				web, ok2 := tt.Find(L.T("loadout.acct.web"))
+				help, ok3 := tt.Find(L.T("loadout.acct.web.help"))
+				if !ok || !ok2 || !ok3 || web.Y <= sw.Y || help.Y <= web.Y || help.Y-web.Y > 40 {
+					t.Errorf("%s %d: the agent's detail doesn't have its web-page switch and line under Use it for tasks: %q", lang, w, tt.Texts())
+				}
+				if hasText(tt, limit) {
+					t.Errorf("%s %d: the detail still says %q beside its own switch", lang, w, limit)
 				}
 				webTasksShot(t, tt, "mac-webtasks-agent-detail-"+itoa(int64(w))+"-"+mode+"-"+string(lang))
-				// pi's detail: nothing said.
+				wsw, ok := tt.AccessByRole(ui.RoleSwitch, L.T("loadout.acct.web"))
+				if !ok {
+					t.Fatalf("%s %d: no Work on web pages too switch", lang, w)
+				}
+				tt.ClickAt(wsw.Bounds.X+wsw.Bounds.W/2, wsw.Bounds.Y+wsw.Bounds.H/2)
+				settle()
+				if ta := app.S.Settings.TaskAccounts["antigravity"]; !ta.WebAllowed() || !ta.Enabled {
+					t.Errorf("%s %d: turning on Work on web pages too left %+v", lang, w, ta)
+				}
+				webTasksShot(t, tt, "mac-webtasks-agent-detail-on-"+itoa(int64(w))+"-"+mode+"-"+string(lang))
+				// pi's detail: nothing said, no switch of this kind.
 				app.devState().card.sheet.coin = coinKey("local", "pi")
 				settle()
-				if hasText(tt, limit) {
-					t.Errorf("%s %d: pi's detail says %q", lang, w, limit)
+				if hasText(tt, limit) || hasText(tt, L.T("loadout.acct.web")) {
+					t.Errorf("%s %d: pi's detail says %q or has the web-page switch", lang, w, limit)
 				}
 			}
 		}
@@ -166,8 +182,8 @@ func TestSaidTasksOffWebPages365(t *testing.T) {
 // language (protocol refusal.ts): the Mac draws it as it came, whole, in either language.
 func TestWebTaskRefusedLine365(t *testing.T) {
 	cases := map[i18n.Lang][2]string{
-		i18n.ZH: {"帮我读一下这个网页，看看新版本改了什么", "现在没有 AI agent 能接「读一下这篇发布说明」：Antigravity 在 Ducter 里不做网页上的事。pi 和 DeepSeek Harness 可以做网页上的事，在 设置 › 伙伴 里把「用它做事」打开就行。"},
-		i18n.EN: {"Read this page and tell me what changed in the new version", "Read the release notes page: No AI agent can take this task right now (Antigravity: it doesn't work on web pages in Ducter). pi and DeepSeek Harness can work on web pages: turn Use it for tasks back on for pi or DeepSeek Harness in Settings › Partner."},
+		i18n.ZH: {"帮我读一下这个网页，看看新版本改了什么", "现在没有 AI agent 能接「读一下这篇发布说明」：Antigravity 没法在网页上把你自己的设置留在外面，在 设置 › 你的设备 里它的「也在网页上做事」关着。pi 和 DeepSeek Harness 可以做网页上的事，在 设置 › 伙伴 里把「用它做事」打开就行。"},
+		i18n.EN: {"Read this page and tell me what changed in the new version", "Read the release notes page: No AI agent can take this task right now (Antigravity: it can't keep your own setup out of web pages, and Work on web pages too is off for it in Settings › Your devices). pi and DeepSeek Harness can work on web pages: turn Use it for tasks back on for pi or DeepSeek Harness in Settings › Partner."},
 	}
 	for lang, c := range cases {
 		for _, w := range []int{1000, 1400} {

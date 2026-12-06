@@ -921,7 +921,8 @@ export function adaptSpec(spec: SessionSpec, ctx0: { env?: Record<string, string
     }
     case "antigravity": {
       // D416 (OAR 0.124 docs/runtimes/antigravity.md). Tool denial is refused (the task keeps agy's
-      // own tools; no browser place ever comes here: candidates' no_web).
+      // own tools; a browser place comes here only after the person's opt-in on its row,
+      // D-PENDING-WEBOPT, with withBrowser's UNISOLATED_BROWSER_NOTE).
       disallowed = [];
       // agy writes a session's MCP entries, env and headers included, into its conversation
       // database, and OAR refuses an entry carrying either. Ducter's endpoint goes through its

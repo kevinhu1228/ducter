@@ -62,6 +62,20 @@ describe("Ducter's browser for browser places (D151)", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  test("D-PENDING-WEBOPT: an agent opted into web pages gets Ducter's own browser only, on a Mac too, or the task can't open", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ducter-db-"));
+    for (const h of ["antigravity", "cursor", "kimi"]) {
+      const { p } = port();
+      // Even with the person's env pinning cua-driver and a native probe that would answer: never those.
+      const sc = await browserSidecar(input(dir, h), { ducter: p, platform: "darwin", env: { DUCTER_BROWSER_DRIVER: "cua" }, nativeProbe: () => "claude-in-chrome", which: () => "/usr/local/bin/cua-driver" });
+      expect(sc!.driver).toBe("ducter");
+      expect(sc!.mcp).toBeUndefined();
+    }
+    await expect(browserSidecar(input(dir, "antigravity"), { ducter: port(false).p, platform: "darwin", env: {} })).rejects.toThrow(/^Antigravity works on web pages only in Ducter's own browser: /);
+    await expect(browserSidecar(input(dir, "antigravity"), { platform: "darwin", env: {} })).rejects.toThrow(/^Antigravity works on web pages only in Ducter's own browser, and it isn't available/);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   test("D191: a brief naming a saved handle gets Ducter's browser on a Mac with native tools, before task_open is logged", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ducter-db-"));
     const { p } = port();

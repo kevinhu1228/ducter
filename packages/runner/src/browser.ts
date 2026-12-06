@@ -37,7 +37,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Place } from "@ducter/protocol";
+import { HARNESSES, isHarnessId, type Place } from "@ducter/protocol";
 import type { DucterBrowserPort, StdioMcpConfig } from "@ducter/protocol/src/internal.ts";
 import { readAbilitySettings } from "@ducter/protocol/src/abilities.ts";
 import { profileName, profileRoot } from "@ducter/protocol/src/browser-profile.ts";
@@ -500,6 +500,16 @@ export async function browserSidecar(input: SidecarInput, opts: BrowserOptions =
         ? "browser tasks are turned off on this device (DUCTER_BROWSER=0)"
         : "browser tasks are turned off on this device: the user removed Browse the web (上网) in Your devices and abilities",
     );
+  }
+  // D-PENDING-WEBOPT (#469): an agent the person opted into web pages can't have its tools denied
+  // (D416), so it gets Ducter's own browser only: its tools are Ducter's browser_* and its stops are
+  // code. Never cua-driver, whose whole tool set reaches the desktop, and never the person's Chrome.
+  const held = input.harness && isHarnessId(input.harness) && HARNESSES[input.harness].noWebTasks ? HARNESSES[input.harness].name : undefined;
+  if (held) {
+    if (!opts.ducter) throw new Error(`${held} works on web pages only in Ducter's own browser, and it isn't available on this computer`);
+    const st = await opts.ducter.status();
+    if (!st.ok) throw new Error(`${held} works on web pages only in Ducter's own browser: ${st.why}`);
+    return ducterSidecar(input, opts.ducter);
   }
   // D191: a task that fills from Autofill needs Ducter's own browser (only there does a fill by
   // reference keep the value from the model); when it can't start here, the usual order follows
