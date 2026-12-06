@@ -1,4 +1,4 @@
-// D-PENDING-BRIDGE (research/290, nmem 0.10.130): before S3 says an agent "hasn't answered" the
+// D862 (research/290, nmem 0.10.130): before S3 says an agent "hasn't answered" the
 // person's question, `bridge follow` looks once at that very original. An answer found there is
 // delivered as any answer and the line is not said; a look that finds nothing, fails or isn't
 // offered leaves the line as before. Fakes only: nothing here reaches Mem.
