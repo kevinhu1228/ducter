@@ -16,6 +16,8 @@ import {
   viewerCommand,
   viewerLevel,
   zoomLimit,
+  poseCommand,
+  poseLayout,
 } from "../src/media-keys.ts";
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
@@ -157,5 +159,52 @@ describe("the hand: which press pans, and which click closes", () => {
     expect(media).toContain("stagePress(z.s, e.button)");
     expect(media).toContain("stageClickCloses(bare.current.on, bare.current.moved, z.s)");
     expect(media).toMatch(/navDown = \(e: PointerEvent\) => \{\s*e\.stopPropagation\(\)/);
+  });
+});
+
+// D867: a pose seen large, in the same viewer.
+describe("the pose viewer (D867)", () => {
+  test("its keys: Esc and Space close, arrows step and stop at the ends, nothing zooms or turns", () => {
+    expect(poseCommand("Escape", { index: 2, count: 6 })).toBe("close");
+    expect(poseCommand(" ", { index: 2, count: 6 })).toBe("close");
+    expect(poseCommand("ArrowRight", { index: 2, count: 6 })).toEqual({ index: 3 });
+    expect(poseCommand("ArrowLeft", { index: 2, count: 6 })).toEqual({ index: 1 });
+    expect(poseCommand("ArrowRight", { index: 5, count: 6 })).toBeUndefined();
+    expect(poseCommand("ArrowLeft", { index: 0, count: 6 })).toBeUndefined();
+    for (const k of ["+", "=", "-", "0", "1", "r", "ArrowUp", "ArrowDown"]) expect(poseCommand(k, { index: 2, count: 6 })).toBeUndefined();
+  });
+
+  test("two grounds side by side on a wide screen, one above the other on a phone held upright, each as large as fits", () => {
+    const wide = poseLayout(1400 - 168, 900 - 128);
+    expect(wide.dir).toBe("row");
+    expect(wide.ground).toBeGreaterThanOrEqual(560);
+    const mac = poseLayout(1000 - 168, 760 - 128);
+    expect(mac.dir).toBe("row");
+    expect(mac.ground * 2 + 16).toBeLessThanOrEqual(1000 - 168);
+    const phone = poseLayout(390 - 32, 844 - 128);
+    expect(phone.dir).toBe("column");
+    expect(phone.ground).toBeGreaterThan(300);
+    expect(phone.ground * 2 + 16).toBeLessThanOrEqual(844 - 128);
+    expect(phone.figure).toBe(Math.round(phone.ground * 0.84));
+  });
+
+  test("the grounds are Pebble's two papers in every theme, never the theme's own", () => {
+    const root = blocks(":root").join("");
+    expect(root).toContain("--pose-light: #fff6ea");
+    expect(root).toContain("--pose-dark: #17120e");
+    for (const b of blocks(':root[data-theme="dark"]')) expect(b).not.toContain("--pose-");
+    expect(blocks(".viewer.poses .pv-paper").join("")).toContain("var(--pv-ground)");
+    expect(src("theme.ts")).not.toContain("--pose-");
+  });
+
+  test("it is the picture viewer's layer: its top bar and side steps, opened as A.viewer, and it never answers the card", () => {
+    const pv = src("pose-viewer.tsx");
+    expect(pv).toContain("class={`viewer poses");
+    expect(pv).toContain("<ViewerTop ");
+    expect(pv).toContain("<ViewerSteps ");
+    expect(pv).toContain("A.viewer = {");
+    expect(pv).not.toMatch(/A\.decide|A\.addDrawn|"decide"/);
+    expect(src("views.tsx")).toContain("A.viewer.poses ? <PoseViewer /> : <Viewer />");
+    expect(src("partner-draft.tsx")).toMatch(/onClick=\{\(\) => openPoses\(/);
   });
 });

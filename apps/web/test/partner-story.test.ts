@@ -102,7 +102,7 @@ test("issue #365: turning off the last agent that can work on web pages says so,
 test("issue #365: Doing work says the web-page limit beside Use it for tasks; an agent's detail has its own switch (#469)", () => {
   // The same words as the switch sheet's (switch.cant.webpages), from the protocol's noWebTasks (hidden when opted in via web: true).
   expect(src("partner-story.tsx")).toMatch(/if \(h\.noWebTasks && !webOptIn\(h\.harness\)\) lines\.push\(t\("switch\.cant\.webpages"\)\)/);
-  // D-PENDING-WEBOPT: on its row in its computer's card, only for an agent marked noWebTasks, the patch carrying web alone.
+  // D868: on its row in its computer's card, only for an agent marked noWebTasks, the patch carrying web alone.
   expect(src("devcard.tsx")).toMatch(/h\.noWebTasks && <Toggle label=\{t\("loadout\.acct\.web"\)\} help=\{t\("loadout\.acct\.web\.help"\)\} checked=\{webOptIn\(h\.harness\)\} onChange=\{\(v\) => A\.setSettings\(\{ taskAccounts: \{ \[h\.harness\]: \{ web: v \} \} \}\)\}/);
   expect(strings("zh").t("loadout.acct.web")).toBe("也在网页上做事");
   expect(strings("en").t("loadout.acct.web")).toBe("Work on web pages too");

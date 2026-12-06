@@ -102,7 +102,7 @@ func TestWebTasksLimitBesideTheSwitch365(t *testing.T) {
 				}
 				webTasksShot(t, tt, "mac-webtasks-doingwork-off-"+itoa(int64(w))+"-"+mode+"-"+string(lang))
 
-				// The agent's detail on Devices (D-PENDING-WEBOPT, #469): its own Work on web pages too
+				// The agent's detail on Devices (D868, #469): its own Work on web pages too
 				// switch under Use it for tasks, off, with what turning it on lets it see under it; the
 				// limit line is that switch now, not a note on Use it for tasks.
 				app.OpenDevices()

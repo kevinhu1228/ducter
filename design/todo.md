@@ -4612,7 +4612,7 @@ Phase 1 is built: the plugin kind `agent` (manifest `ducter-plugin/1`, consent b
 - [ ] **The partner naming a plugin agent by name** (task_open/switch tools stay the built-ins in phase 1; the person's pick is the New task card).
 - [ ] **Mid-turn steering** for an agent whose capabilities advertise it, when a baseline exists; until then `canSteer` is false and the composer says so.
 - [ ] **A next v2 spec release**: re-pin `ACP_V2_SPEC` deliberately (a Preview breaking change), never assume it.
-- [ ] **The word after turning off the last agent for web pages, on Your devices** (D777, issue #365): an agent's detail has its **用它做事** (and, D-PENDING-WEBOPT, its **也在网页上做事**), but its switches have no word slot, so turning pi off there is still silent about web pages (做事的 says it). *Trigger:* a word slot for an agent's detail, or a report of a person losing web pages from there.
+- [ ] **The word after turning off the last agent for web pages, on Your devices** (D777, issue #365): an agent's detail has its **用它做事** (and, D868, its **也在网页上做事**), but its switches have no word slot, so turning pi off there is still silent about web pages (做事的 says it). *Trigger:* a word slot for an agent's detail, or a report of a person losing web pages from there.
 
 
 ## The partner's tools in a session (D778 (2))
@@ -4778,8 +4778,13 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
 
+- [ ] Zoom on a pose seen large (D867): the pose viewer shows each pose up to 600 px on
+  its two grounds with no zoom, which shows a floor shadow, specks and holes at a figure's real
+  sizes. Trigger: a person or a drawing task misses a one-pixel fringe at that size, or asks to
+  zoom in.
 
-## Web pages for an agent that can't keep the setup out (D-PENDING-WEBOPT, #469, #483)
+
+## Web pages for an agent that can't keep the setup out (D868, #469, #483)
 
 - [ ] **External ACP agents** (D763) under the same rule: fail-closed for web pages, the same switch on their row. *Trigger:* the first ACP agent someone picks for a task that reads web pages.
 - [ ] **A read-only lookup outside a browser place** for these agents (a quick read of one page). *Trigger:* a persona change that runs the D175 eval.

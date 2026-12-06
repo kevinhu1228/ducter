@@ -139,7 +139,7 @@ export interface CandidateInput {
 }
 
 /**
- * D-PENDING-WEBOPT (#469): whether this agent may take a task that reads web pages. An agent held
+ * D868 (#469): whether this agent may take a task that reads web pages. An agent held
  * to D241 there always may; one marked `noWebTasks` (D416) only after the person's own opt-in on
  * its row (`settings.taskAccounts[harness].web === true`), so the default stays fail-closed.
  */
@@ -334,7 +334,7 @@ function rank(inp: CandidateInput): { rows: Row[]; multi: boolean } {
         // Strongest (D372: the tier for this kind of work); plan before pay-per-use; then the most
         // limit left (the agent's own rank, D89).
         // D416: an agent that is picked, never chosen, comes after every other one that can take it.
-        // D-PENDING-WEBOPT: an agent opted into web pages (it can't be held to D241 there) still
+        // D868: an agent opted into web pages (it can't be held to D241 there) still
         // ranks after every agent that can on a browsing task; the person's own choice (a pin, a
         // rule, this partner's default, New tasks start) ranks above STEP.agent and wins.
         const heldLess = browses && info?.noWebTasks ? 500 : 0;

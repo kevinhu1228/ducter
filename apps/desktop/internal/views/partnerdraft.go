@@ -181,23 +181,32 @@ func (a *App) draftStage(c *ui.Context, d *store.DecisionState, open bool) {
 	}
 	// The Mac's narrowest card (a 1000-point window) still holds the six in a row.
 	cols := len(draftStage)
+	set := &poseSet{card: d.DecisionID, name: pd.Name, wear: wear, list: draftStage}
+	m := a.med()
+	if m.tileAt == nil {
+		m.tileAt = map[string]ui.Rect{}
+	}
 	tray.Children(func() {
 		for row := 0; row*cols < len(draftStage); row++ {
 			ui.Row(c.Key("r" + string(rune('0'+row)))).Gap(t.S1).Children(func() {
 				for _, pose := range draftStage[row*cols : min(len(draftStage), row*cols+cols)] {
 					pose := pose
-					label := a.L.T(faceLabelKey(pose), pd.Name)
-					ui.Box(c.Key("p:" + string(pose))).Grow(1).Height(draftFace + 8).AlignItems(ui.Center).Justify(ui.End).
-						Role(ui.RoleImage).Label(label).Children(func() {
-						ui.Box(c.Key("f")).Size(draftFace, draftFace).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
-							bmp := theme.FaceAs(wear, pose, draftFace*2)
-							if bmp == nil {
-								return
-							}
-							pt.Image(bmp, figureIn(bmp, r, wear, fitIn(bmp, r)), ui.Contain)
-							drawStandMark(pt, a.T, r, wear, pose, a.T.Surface)
-						})
+					face := a.L.T(faceLabelKey(pose), pd.Name)
+					// D867: each pose opens large on a light and a dark ground; never the card's Go.
+					open, at := a.poseTile(c, "p:"+string(pose), spoken(a.L, a.L.T("pdraft.pose.open"), face), a.L.T("pdraft.pose.open"), draftFace+12, draftFace, func(pt *ui.Painter, r ui.Rect) {
+						bmp := theme.FaceAs(wear, pose, draftFace*2)
+						if bmp == nil {
+							return
+						}
+						pt.Image(bmp, figureIn(bmp, r, wear, fitIn(bmp, r)), ui.Contain)
+						drawStandMark(pt, a.T, r, wear, pose, a.T.Surface)
 					})
+					if at.W > 0 {
+						m.tileAt[poseTileKey(d.DecisionID, pose)] = at
+					}
+					if open {
+						a.openPoses(set, pose)
+					}
 				}
 			})
 		}

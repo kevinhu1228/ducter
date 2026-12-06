@@ -1,4 +1,4 @@
-// D-PENDING-WEBOPT (#469): a demo core for an agent's own Work on web pages too switch on Your
+// D868 (#469): a demo core for an agent's own Work on web pages too switch on Your
 // devices › this computer. The home has Claude Code, pi and Antigravity signed in (nothing is run);
 // DEMO_WEB=on turns Antigravity's switch on.
 //   DUCTER_PORT=7554 DUCTER_DATA_DIR=$(mktemp -d) DEMO_LANG=zh bun apps/web/demo-webopt.ts

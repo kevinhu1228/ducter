@@ -501,7 +501,7 @@ export async function browserSidecar(input: SidecarInput, opts: BrowserOptions =
         : "browser tasks are turned off on this device: the user removed Browse the web (上网) in Your devices and abilities",
     );
   }
-  // D-PENDING-WEBOPT (#469): an agent the person opted into web pages can't have its tools denied
+  // D868 (#469): an agent the person opted into web pages can't have its tools denied
   // (D416), so it gets Ducter's own browser only: its tools are Ducter's browser_* and its stops are
   // code. Never cua-driver, whose whole tool set reaches the desktop, and never the person's Chrome.
   const held = input.harness && isHarnessId(input.harness) && HARNESSES[input.harness].noWebTasks ? HARNESSES[input.harness].name : undefined;

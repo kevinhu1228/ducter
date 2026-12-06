@@ -757,7 +757,7 @@ func (a *App) coinDetail(c *ui.Context, dv *protocol.DeviceView, h protocol.Devi
 				st.TaskAccounts[h.Harness] = protocol.TaskAccount{Enabled: v, Web: prev.Web}
 				a.SetSettings(protocol.SettingsPatch{TaskAccounts: map[string]protocol.TaskAccount{h.Harness: {Enabled: v}}})
 			}
-			// D-PENDING-WEBOPT (#469): an agent that can't keep the person's setup out of web pages
+			// D868 (#469): an agent that can't keep the person's setup out of web pages
 			// takes them only after its own switch, with what that lets it see said under it (D777's
 			// line moves here).
 			if h.NoWebTasks {

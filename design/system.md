@@ -221,7 +221,7 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
   allowed since D126; the harness's own browser tools are in "Screen places" below.
 - **An agent that can't be held to this** (`noWebTasks`, D416: Antigravity, Cursor, Devin CLI, Kimi
   Code CLI, OpenCode, Dim) takes no browser place unless the person turned on its **也在网页上做事 / Work
-  on web pages too** (`settings.taskAccounts[agent].web`, D-PENDING-WEBOPT). Then its browser place is
+  on web pages too** (`settings.taskAccounts[agent].web`, D868). Then its browser place is
   Ducter's own browser only (D151; never cua-driver, whose tools can't be denied to it, nor the
   person's Chrome), it ranks after the held agents unless the person chose it, and one with no setup
   isolation gets the brief's isolation note (`UNISOLATED_BROWSER_NOTE`); Cursor's own `exclude` leaves

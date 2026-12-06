@@ -1,4 +1,4 @@
-// D-PENDING-WEBOPT (#469): Antigravity's row in this computer's card on the web, its Work on web
+// D868 (#469): Antigravity's row in this computer's card on the web, its Work on web
 // pages too switch off and on. Web at 390 and 1400, zh and en, light and dark, 2x, into
 // <DUCTER_SHOTS_DIR>/web. Drives demo-webopt.ts in headless Chrome.
 //

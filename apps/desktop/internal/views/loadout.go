@@ -801,7 +801,7 @@ func (a *App) tasksGroup(c *ui.Context) {
 			}
 			if h.NoWebTasks && (a.S.Settings == nil || !a.S.Settings.TaskAccounts[h.Harness].WebAllowed()) {
 				// D777 (#365): an agent that never takes web-page work says so beside its switch (D43),
-				// until the person turns on its Work on web pages too (D-PENDING-WEBOPT).
+				// until the person turns on its Work on web pages too (D868).
 				lines = append(lines, a.L.T("switch.cant.webpages"))
 			}
 			var control func()

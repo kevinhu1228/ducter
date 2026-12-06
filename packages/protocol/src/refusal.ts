@@ -25,7 +25,7 @@ export interface Refusal {
 const ZH_PATH = "设\u2060置\u00a0›\u00a0伙\u2060伴";
 const ZH_SWITCH = "「用\u2060它\u2060做\u2060事」";
 const EN_PATH = "Settings\u00a0›\u00a0Partner";
-/** D-PENDING-WEBOPT: the opt-in on the agent's own row, and where that row is. */
+/** D868: the opt-in on the agent's own row, and where that row is. */
 const ZH_WEB = "「也\u2060在\u2060网\u2060页\u2060上\u2060做\u2060事」";
 const ZH_DEVICES = "设\u2060置\u00a0›\u00a0你\u2060的\u2060设\u2060备";
 const EN_DEVICES = "Settings\u00a0›\u00a0Your\u00a0devices";

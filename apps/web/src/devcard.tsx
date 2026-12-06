@@ -617,7 +617,7 @@ function CoinDetail({ dv, h }: { dv: DeviceView; h: DeviceHarness }) {
         </div>
       )}
       {A.settings && <Toggle label={t("loadout.acct.tasks")} checked={ready} onChange={(v) => A.setSettings({ taskAccounts: { [h.harness]: { enabled: v } } })} />}
-      {/* D-PENDING-WEBOPT (#469): an agent that can't keep the person's setup out of web pages takes
+      {/* D868 (#469): an agent that can't keep the person's setup out of web pages takes
           them only after its own switch, with what that lets it see said under it (D777's line moves here). */}
       {A.settings && h.noWebTasks && <Toggle label={t("loadout.acct.web")} help={t("loadout.acct.web.help")} checked={webOptIn(h.harness)} onChange={(v) => A.setSettings({ taskAccounts: { [h.harness]: { web: v } } })} />}
       {/* D820 (where.md §21): its other accounts here, each a row of its own, and one more. */}

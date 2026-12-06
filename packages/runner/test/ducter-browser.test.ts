@@ -62,7 +62,7 @@ describe("Ducter's browser for browser places (D151)", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  test("D-PENDING-WEBOPT: an agent opted into web pages gets Ducter's own browser only, on a Mac too, or the task can't open", async () => {
+  test("D868: an agent opted into web pages gets Ducter's own browser only, on a Mac too, or the task can't open", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ducter-db-"));
     for (const h of ["antigravity", "cursor", "kimi"]) {
       const { p } = port();
