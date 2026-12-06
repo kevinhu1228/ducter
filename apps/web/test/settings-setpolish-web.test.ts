@@ -9,10 +9,9 @@
 // - Passwords & cards and This computer: one left edge and one choice column per card
 //   (rendered under the real app.css in headless Chrome at 390 and 1180).
 import { describe, expect, test } from "bun:test";
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { CHROME, withChrome } from "./chrome-probe.ts";
 import { keepClauses, keepNames } from "../src/format.ts";
 import { strings } from "../src/i18n.ts";
 import { chatRuns, chatWhere } from "../src/channels.tsx";
@@ -246,15 +245,6 @@ describe("Updates are said once (Batch C)", () => {
 
 // ---------- geometry, under the real app.css ----------
 
-const CHROME = [
-  process.env.CHROME_PATH,
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-  `${homedir()}/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`,
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-].find((p): p is string => !!p && existsSync(p));
-
 const seg = (id: string, opts: string[]) =>
   `<div class="seg" id="${id}" role="radiogroup">${opts.map((o, i) => `<button class="${i === 0 ? "on" : ""}">${o}</button>`).join("")}</div>`;
 
@@ -293,59 +283,21 @@ window.__align = () => {
 };
 </script></body></html>`;
 
-async function cdp(port: number) {
-  for (let i = 0; i < 100; i++) {
-    try {
-      const v = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()) as { webSocketDebuggerUrl: string };
-      if (v.webSocketDebuggerUrl) return v.webSocketDebuggerUrl;
-    } catch {}
-    await Bun.sleep(100);
-  }
-  throw new Error("Chrome's debugging port never answered");
-}
-
 describe("one left edge, one choice column", () => {
   test("the keys switch keeps the card's text column; a card's choice tracks share one column (390 and 1180)", async () => {
     if (!CHROME) return;
-    const dir = mkdtempSync(join(tmpdir(), "ducter-setpolish-web-"));
-    const html = join(dir, "probe.html");
-    const port = 9100 + Math.floor(Math.random() * 400);
-    const proc = spawn(CHROME, [
-      "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-crash-reporter", "--no-first-run",
-      "--no-default-browser-check", "--hide-scrollbars", `--remote-debugging-port=${port}`,
-      `--user-data-dir=${join(dir, "profile")}`, "about:blank",
-    ], { stdio: "ignore" });
-    try {
-      await cdp(port);
-      const targets = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
-      const page = targets.find((t) => t.type === "page")!;
-      const ws = new WebSocket(page.webSocketDebuggerUrl);
-      await new Promise<void>((ok, bad) => ((ws.onopen = () => ok()), (ws.onerror = () => bad(new Error("socket")))));
-      let id = 0;
-      const wait = new Map<number, (v: any) => void>();
-      ws.onmessage = (e) => {
-        const m = JSON.parse(String(e.data));
-        if (m.id && wait.has(m.id)) (wait.get(m.id)!(m.result), wait.delete(m.id));
-      };
-      const send = (method: string, params: object = {}) => new Promise<any>((ok) => (wait.set(++id, ok), ws.send(JSON.stringify({ id, method, params }))));
-      const out: string[] = [];
+    const out: string[] = [];
+    await withChrome(async (tab) => {
       for (const w of [390, 1180]) {
-        writeFileSync(html, probe(w));
-        await send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
-        await send("Page.navigate", { url: `file://${html}` });
-        await Bun.sleep(500);
-        const r = await send("Runtime.evaluate", { expression: "window.__align()", returnByValue: true });
+        await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+        await tab.show(probe(w), "__align");
         // At 390 the tracks drop under their words at the text column's width: they share edges too.
-        for (const b of (r.result.value as string[]) ?? []) out.push(`${w}: ${b}`);
+        for (const b of (await tab.probe<string[]>("window.__align()")) ?? []) out.push(`${w}: ${b}`);
       }
-      ws.close();
-      expect(out).toEqual([]);
-    } finally {
-      proc.kill();
-    }
-  }, 30000);
+    });
+    expect(out).toEqual([]);
+  }, 60000);
 });
-
 
 // Batch E: one left edge in each pane head (the lede, its note, its 怎么做到的), and a row without
 // a tile loses the tile column at 480 and under (the craft list).
@@ -384,34 +336,11 @@ html,body{margin:0;background:var(--bg)} #probe{margin:0 auto;width:${w < 700 ? 
 
   test("the lede, its note and 怎么做到的 share one x; a tileless row drops its column at 390", async () => {
     if (!CHROME) return;
-    const dir = mkdtempSync(join(tmpdir(), "ducter-setE-head-"));
-    const port = 9600 + Math.floor(Math.random() * 300);
-    const proc = spawn(CHROME, [
-      "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-crash-reporter", "--no-first-run",
-      "--no-default-browser-check", "--hide-scrollbars", `--remote-debugging-port=${port}`,
-      `--user-data-dir=${join(dir, "profile")}`, "about:blank",
-    ], { stdio: "ignore" });
-    try {
-      await cdp(port);
-      const targets = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
-      const page = targets.find((t) => t.type === "page")!;
-      const ws = new WebSocket(page.webSocketDebuggerUrl);
-      await new Promise<void>((ok, bad) => ((ws.onopen = () => ok()), (ws.onerror = () => bad(new Error("socket")))));
-      let id = 0;
-      const wait = new Map<number, (v: any) => void>();
-      ws.onmessage = (e) => {
-        const m = JSON.parse(String(e.data));
-        if (m.id && wait.has(m.id)) (wait.get(m.id)!(m.result), wait.delete(m.id));
-      };
-      const send = (method: string, params: object = {}) => new Promise<any>((ok) => (wait.set(++id, ok), ws.send(JSON.stringify({ id, method, params }))));
+    await withChrome(async (tab) => {
       for (const w of [390, 1180]) {
-        const file = join(dir, `setE-${w}.html`);
-        writeFileSync(file, probe(w));
-        await send("Emulation.setDeviceMetricsOverride", { width: w, height: 1000, deviceScaleFactor: 1, mobile: false });
-        await send("Page.navigate", { url: `file://${file}` });
-        await Bun.sleep(400);
-        const r = await send("Runtime.evaluate", { expression: "document.getElementById('result').textContent", returnByValue: true });
-        const got = JSON.parse(r.result.value) as { headOneEdge: number; barePad: number; tiledPad: number; bareInset: number; orowInset: number };
+        await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 1000, deviceScaleFactor: 1, mobile: false });
+        await tab.show(probe(w), "document.getElementById('result')?.textContent");
+        const got = JSON.parse(await tab.probe<string>("document.getElementById('result').textContent")) as { headOneEdge: number; barePad: number; tiledPad: number; bareInset: number; orowInset: number };
         expect(got.headOneEdge, `${w}: the pane head has more than one left edge`).toBeLessThanOrEqual(1);
         if (w === 390) {
           expect(got.barePad, "390: a row without a tile keeps the tile column").toBe(16);
@@ -424,10 +353,6 @@ html,body{margin:0;background:var(--bg)} #probe{margin:0 auto;width:${w < 700 ? 
         }
         expect(got.tiledPad, `${w}: a tiled row keeps its tile`).toBe(16);
       }
-      ws.close();
-    } finally {
-      proc.kill();
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }, 30000);
+    });
+  }, 60000);
 });
