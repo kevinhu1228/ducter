@@ -39,7 +39,7 @@ describe("a name stays whole in a Chinese line", () => {
     expect(keepClauses("任务做完时，报告和文档存进 Nowledge Mem 的「Ducter」文件夹。")).toContain("Nowledge\u00a0Mem");
   });
   test("a row's title is kept by the shared row", () => {
-    expect(src("set-grid.tsx")).toMatch(/<b>\{keepNames\(p\.title\)\}<\/b>/);
+    expect(src("set-grid.tsx")).toMatch(/<b><Kept s=\{p\.title\} \/><\/b>/);
   });
 });
 
