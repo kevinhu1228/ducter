@@ -3,14 +3,13 @@
 // Intel gets "Download for Intel" first and primary, Apple silicon gets the arm64 one, and an
 // unknown browser keeps both (arm64 first by markup). No network: the pages come from dist.
 import { describe, expect, test } from "bun:test";
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+// The web client's headless-Chrome probe: Chrome's own debugger port, a page read once it is there.
+import { CHROME, withChrome } from "../../web/test/chrome-probe.ts";
 
 const SITE = join(import.meta.dir, "..");
 const DIST = join(SITE, "dist");
-const CHROME = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
 const ready = Boolean(CHROME) && existsSync(join(DIST, "download.html")) && existsSync(join(DIST, "start.html"));
 
 const FALLBACK = '<span class="dl-meta">The Intel build ships with the next release.</span>';
@@ -22,74 +21,29 @@ function fixture(page: "download.html" | "start.html"): string {
   return html.includes('data-asset="dmgIntel"') ? html : html.split(FALLBACK).join(INTEL);
 }
 
-async function cdp(port: number): Promise<string> {
-  for (let i = 0; i < 100; i++) {
-    try {
-      const v = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()) as { webSocketDebuggerUrl: string };
-      if (v.webSocketDebuggerUrl) return v.webSocketDebuggerUrl;
-    } catch {}
-    await Bun.sleep(100);
-  }
-  throw new Error("Chrome's debugging port never answered");
-}
-
 type Group = { first: string | null; firstSecondary: boolean; all: string[] };
 
-async function groupsFor(chrome: string, base: string, page: "download.html" | "start.html", arch: "intel" | "arm" | "unknown"): Promise<Group[]> {
-  const dir = mkdtempSync(join(tmpdir(), "ducter-mac-pick-"));
-  const port = 9900 + Math.floor(Math.random() * 300);
-  const proc = spawn(chrome, [
-    "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-crash-reporter", "--no-first-run",
-    "--no-default-browser-check", "--hide-scrollbars", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${join(dir, "profile")}`, "about:blank",
-  ], { stdio: "ignore" });
-  try {
-    const ws = new WebSocket(await cdp(port));
-    await new Promise<void>((ok, bad) => ((ws.onopen = () => ok()), (ws.onerror = () => bad(new Error("ws")))));
-    let id = 0;
-    const pend = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
-    ws.onmessage = (m) => {
-      const msg = JSON.parse(String(m.data));
-      if (msg.id && pend.has(msg.id)) {
-        const p = pend.get(msg.id)!;
-        pend.delete(msg.id);
-        msg.error ? p.bad(new Error(JSON.stringify(msg.error))) : p.ok(msg.result);
-      }
-    };
-    const send = (method: string, params: Record<string, unknown> = {}) =>
-      new Promise<any>((ok, bad) => {
-        const n = ++id;
-        pend.set(n, { ok, bad });
-        ws.send(JSON.stringify({ id: n, method, params }));
-      });
-    const { targetId } = await send("Target.createTarget", { url: "about:blank" });
-    const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-    const sc = (method: string, params: Record<string, unknown> = {}) =>
-      new Promise<any>((ok, bad) => {
-        const n = ++id;
-        pend.set(n, { ok, bad });
-        ws.send(JSON.stringify({ id: n, method, params, sessionId }));
-      });
-    await sc("Page.enable");
-    await sc("Runtime.enable");
+const GROUPS = `JSON.stringify([...document.querySelectorAll("[data-mac-acts]")].map((a) => ({ first: a.querySelector("[data-arch]")?.getAttribute("data-arch") ?? null, firstSecondary: a.querySelector("[data-arch]")?.classList.contains("secondary") ?? false, all: [...a.querySelectorAll("[data-arch]")].map((b) => b.getAttribute("data-arch")) })))`;
+
+/** The page's Mac button groups once its pick has run. The pick is async (the CPU comes from a
+ *  promise), so a known CPU is read once its link leads, up to 15 s, never after a fixed sleep
+ *  (a 1200 ms wait raced it on a loaded runner); if it never leads, the unpicked groups are read
+ *  and the test says so. An unknown CPU changes nothing, so it is read once the page has settled. */
+async function groupsFor(base: string, page: "download.html" | "start.html", arch: "intel" | "arm" | "unknown"): Promise<Group[]> {
+  return withChrome(async (tab) => {
     const fake =
       arch === "unknown"
         ? 'Object.defineProperty(navigator, "userAgentData", { configurable: true, get: () => ({ platform: "macOS" }) });'
         : `Object.defineProperty(navigator, "userAgentData", { configurable: true, get: () => ({ platform: "macOS", getHighEntropyValues: async () => ({ architecture: "${arch === "intel" ? "x86" : "arm"}" }) }) });`;
-    await sc("Page.addScriptToEvaluateOnNewDocument", { source: fake });
-    await sc("Page.navigate", { url: `${base}/fixture/${page}` });
-    await Bun.sleep(1200);
-    const r = await sc("Runtime.evaluate", {
-      expression: `JSON.stringify([...document.querySelectorAll("[data-mac-acts]")].map((a) => ({ first: a.querySelector("[data-arch]")?.getAttribute("data-arch") ?? null, firstSecondary: a.querySelector("[data-arch]")?.classList.contains("secondary") ?? false, all: [...a.querySelectorAll("[data-arch]")].map((b) => b.getAttribute("data-arch")) })))`,
-      returnByValue: true,
-    });
-    await send("Target.closeTarget", { targetId });
-    ws.close();
-    return JSON.parse(String(r.result?.value ?? "[]")) as Group[];
-  } finally {
-    proc.kill("SIGKILL");
-    rmSync(dir, { recursive: true, force: true });
-  }
+    await tab.send("Page.addScriptToEvaluateOnNewDocument", { source: fake });
+    await tab.open(`${base}/fixture/${page}`, `document.querySelector("[data-mac-acts]")`);
+    let groups = JSON.parse(String((await tab.probe<string>(GROUPS)) ?? "[]")) as Group[];
+    for (const until = Date.now() + 15_000; arch !== "unknown" && Date.now() < until && !groups.every((g) => g.first === arch); ) {
+      await Bun.sleep(50);
+      groups = JSON.parse(String((await tab.probe<string>(GROUPS)) ?? "[]")) as Group[];
+    }
+    return groups;
+  });
 }
 
 describe.skipIf(!ready)("the Mac CPU pick on /download and /start", () => {
@@ -128,7 +82,7 @@ describe.skipIf(!ready)("the Mac CPU pick on /download and /start", () => {
       ];
       for (const c of cases) {
         for (const arch of ["intel", "arm", "unknown"] as const) {
-          const groups = await groupsFor(CHROME!, base, c.page, arch);
+          const groups = await groupsFor(base, c.page, arch);
           expect(groups, `${c.page} ${arch} groups`).toHaveLength(c.n);
           for (const g of groups) {
             expect(g.all, `${c.page} ${arch} keeps both`).toEqual(expect.arrayContaining(["arm", "intel"]));
