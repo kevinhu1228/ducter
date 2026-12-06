@@ -761,7 +761,12 @@ func (a *App) coinDetail(c *ui.Context, dv *protocol.DeviceView, h protocol.Devi
 			// takes them only after its own switch, with what that lets it see said under it (D777's
 			// line moves here).
 			if h.NoWebTasks {
-				if v, ch := a.switchRow(c, "web:"+dv.ID+":"+h.Harness, a.L.T("loadout.acct.web"), a.L.T("loadout.acct.web.help"), st.TaskAccounts[h.Harness].WebAllowed()); ch {
+				// Its own row, a step below Use it for tasks (two switches never touch).
+				ui.Column(c.Key("web-row")).MinWidth(0).Padding(t.S2, 0, 0, 0).Children(func() {
+					v, ch := a.switchRow(c, "web:"+dv.ID+":"+h.Harness, a.L.T("loadout.acct.web"), a.L.T("loadout.acct.web.help"), st.TaskAccounts[h.Harness].WebAllowed())
+					if !ch {
+						return
+					}
 					if st.TaskAccounts == nil {
 						st.TaskAccounts = map[string]protocol.TaskAccount{}
 					}
@@ -770,7 +775,7 @@ func (a *App) coinDetail(c *ui.Context, dv *protocol.DeviceView, h protocol.Devi
 					acct := protocol.TaskAccount{Enabled: !ok || cur.Enabled, Web: &v}
 					st.TaskAccounts[h.Harness] = acct
 					a.SetSettings(protocol.SettingsPatch{TaskAccounts: map[string]protocol.TaskAccount{h.Harness: acct}})
-				}
+				})
 			}
 		}
 		// D820 (where.md §21): its other accounts here, each a row of its own, and one more.
