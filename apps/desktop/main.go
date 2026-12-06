@@ -87,6 +87,7 @@ func main() {
 	// build's own), never Ducter's data folder; a bare `go run` keeps none.
 	if inApp {
 		app.DraftsDir = local.SupportDir(bid)
+		app.FiguresDir = filepath.Join(local.SupportDir(bid), "figures")
 	}
 	app.RestoreDrafts()
 	app.SystemLang = system

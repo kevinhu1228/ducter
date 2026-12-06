@@ -182,11 +182,12 @@ export function draftBrief(o: { asker: string; name?: string; about?: string; lo
     "",
     "## How",
     "1. Draw idle first with your own image tool, then each pose you can. Cut the background to real transparency and scale each frame to the same square.",
-    `2. Write partner.json and figure/${FIGURE_FILE}.`,
-    `3. Call \`partner_draft_check\` with the full path of your \`${DRAFT_FOLDER}\` folder (as \`pwd\` prints it, plus /${DRAFT_FOLDER}). It runs the kit's own checks (\`ducter partner figures check\` and \`ducter partner check\`) on the home and says what to fix; fix it and call it again until it checks out.`,
+    "2. Look at every frame yourself, large, on a light and on a dark ground: no letters, numbers or words anywhere (on a prop too), no floor shadow or leftover background, holes only where the figure really has them, the same character in every pose. The checks below measure pixels; only your eyes catch these.",
+    `3. Write partner.json and figure/${FIGURE_FILE}.`,
+    `4. Call \`partner_draft_check\` with the full path of your \`${DRAFT_FOLDER}\` folder (as \`pwd\` prints it, plus /${DRAFT_FOLDER}). It runs the kit's own checks (\`ducter partner figures check\` and \`ducter partner check\`) on the home and says what to fix; fix it and call it again until it checks out.`,
     o.redraw
-      ? "4. Then report done in one short line in the user's language (e.g. 画好了：一只海盗船船长造型的企鹅). Ducter shows the user the figure in its states with one card and its Wear it (换上); never ask them yourself and never show the frames in your report."
-      : "4. Then report done in one short line in the user's language (e.g. 画好了：一只泥塑猫头鹰). Ducter shows the user the figure in its states with one card and its Add it; never ask them yourself and never show the frames in your report.",
+      ? "5. Then report done in one short line in the user's language (e.g. 画好了：一只海盗船船长造型的企鹅). Ducter shows the user the figure in its states with one card and its Wear it (换上); never ask them yourself and never show the frames in your report."
+      : "5. Then report done in one short line in the user's language (e.g. 画好了：一只泥塑猫头鹰). Ducter shows the user the figure in its states with one card and its Add it; never ask them yourself and never show the frames in your report.",
     "",
     "If the user asks for a change later in this task, change the files, check again and report done again: a new card replaces the old one.",
   ].join("\n");
