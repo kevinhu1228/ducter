@@ -701,6 +701,32 @@ func (a *App) iconButtonTip(c *ui.Context, key, label, tip string, size float32,
 	return b.Clicked()
 }
 
+// poseTile is one pose of a figure card that opens it large
+// (D867; the web's IconBtn .pd-pose-btn): the whole cell is the
+// button, named by what it does and which state it is, its tooltip the
+// action; a zoom-in pointer, a sunken ground on hover with the face lifted
+// 2, the face settled again on a press. face draws the figure into its
+// square; at reports where that square sat (to grow out of and back into).
+func (a *App) poseTile(c *ui.Context, key, label, tip string, h, face float32, draw func(p *ui.Painter, r ui.Rect)) (clicked bool, at ui.Rect) {
+	t := a.T
+	b := ui.Box(c.Key(key)).Grow(1).Height(h).AlignItems(ui.Center).Justify(ui.End).Padding(0, 0, 2, 0).Radius(t.RadiusSM).
+		Role(ui.RoleButton).Label(label).Tooltip(tip).Cursor(ui.CursorZoomIn).Focusable()
+	lift := float32(0)
+	if b.Hovered() {
+		b.Background(t.SurfaceSunken)
+		lift = -2
+	}
+	if b.Pressed() {
+		lift = 0
+	}
+	b.Children(func() {
+		f := ui.Box(c.Key("f")).Size(face, face).Shrink(0).AccessHidden(true).Draw(draw)
+		f.AnimatePose(ui.Pose{Y: lift}, t.Snappy)
+		at = f.Bounds()
+	})
+	return b.Clicked(), at
+}
+
 // ---------- notices ----------
 
 // noticeTone is what a notice is about.

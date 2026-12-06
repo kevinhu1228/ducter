@@ -4,7 +4,7 @@
 // and quiet hours in push.json (push.ts), the rest in settings.json.
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Bodies, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemItemPast, MemView, NewTasks, PeersSettings, QuietHours, Settings, SettingsPatch, TalkLanguage } from "@ducter/protocol";
+import type { Bodies, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemItemPast, MemView, NewTasks, PeersSettings, QuietHours, Settings, SettingsPatch, TalkLanguage, TaskAccount } from "@ducter/protocol";
 import { DEFAULT_PROACTIVE_BUDGET, FIRST_MEETS, isFirstMeet, DEFAULT_AFTER_CHOICES, DEFAULT_PROACTIVE, HARNESSES, PROACTIVE_MODES, baseTag, inferLanguages, isHarnessId, normalizeTag, type Brain, type HarnessId, type LangTag, type ProactiveMode, type YourLanguages } from "@ducter/protocol";
 import type { LogStore, MemIdentity, SettingsApi } from "@ducter/protocol/src/internal.ts";
 import { resolveWindows, type WindowsInput } from "@ducter/protocol/src/harness-facts.ts";
@@ -37,7 +37,7 @@ interface SettingsFile {
   defaultAfterMin?: number;
   /** D85: what the partner thinks with, and which accounts tasks may use. */
   brain?: Brain;
-  taskAccounts?: Partial<Record<HarnessId, { enabled: boolean }>>;
+  taskAccounts?: Partial<Record<HarnessId, TaskAccount>>;
   /** D135: context windows, in tokens (env DUCTER_PARTNER_* / DUCTER_TASK_* override them). */
   windows?: WindowsInput;
   /** 记下了 lines forgotten here, by seq (Mem forgot them, or they are only hidden); D304: 想起了 lines too. */
@@ -106,6 +106,23 @@ export function cleanLanguages(v: unknown): LangTag[] | undefined {
 /** A list of agent names as kept: trimmed, one line, at most 80 characters, 50 names, no repeats. */
 const agentList = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim().replace(/\s+/g, " ").slice(0, 80)).filter(Boolean))].slice(0, 50) : undefined;
+
+/** Non-destructive read projection for taskAccounts: ignores malformed fields without mutating disk. */
+function cleanTaskAccounts(raw: unknown): Partial<Record<HarnessId, TaskAccount>> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: Partial<Record<HarnessId, TaskAccount>> = {};
+  let any = false;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!v || typeof v !== "object") continue;
+    const o = v as { enabled?: unknown; web?: unknown };
+    const enabled = typeof o.enabled === "boolean" ? o.enabled : true;
+    const web = isHarnessId(k) && HARNESSES[k].noWebTasks && o.web === true;
+    if (typeof o.enabled !== "boolean" && !web) continue;
+    (out as Record<string, TaskAccount>)[k] = web ? { enabled, web: true } : { enabled };
+    any = true;
+  }
+  return any ? out : undefined;
+}
 
 /** D510: a New tasks start value as kept: a computer id (one line, ≤ 64) and a harness that runs tasks. */
 export function cleanNewTasks(v: unknown): NewTasks {
@@ -268,7 +285,7 @@ export function openSettings(opts: {
       quiet: p.quiet,
       defaultAfterMin: data.defaultAfterMin ?? 30,
       brain: data.brain ?? defaultBrain(opts.env ?? process.env),
-      ...(data.taskAccounts ? { taskAccounts: data.taskAccounts } : {}),
+      ...((ta) => (ta ? { taskAccounts: ta } : {}))(cleanTaskAccounts(data.taskAccounts)),
       windows: windowsNow().windows,
       autoUpdate: data.autoUpdate === true,
       ...(data.limitHandoff ? { limitHandoff: true } : {}),
@@ -715,12 +732,20 @@ export function openSettings(opts: {
       }
       const ta = patch.taskAccounts;
       if (ta && typeof ta === "object") {
-        const merged = { ...(data.taskAccounts ?? {}) };
+        const merged = { ...(cleanTaskAccounts(data.taskAccounts) ?? {}) };
         let touched = false;
         for (const [k, v] of Object.entries(ta)) {
-          if (!isHarnessId(k) || !v || typeof v.enabled !== "boolean") continue;
-          if ((merged[k]?.enabled ?? true) === v.enabled) continue;
-          merged[k] = { enabled: v.enabled };
+          if (!isHarnessId(k) || !v || typeof v !== "object") continue;
+          const prev = merged[k];
+          const hasEnabled = typeof v.enabled === "boolean";
+          const hasWeb = typeof v.web === "boolean" && !!HARNESSES[k].noWebTasks;
+          if (!hasEnabled && !hasWeb) continue;
+          const nextEnabled = hasEnabled ? v.enabled! : (prev?.enabled ?? true);
+          const nextWeb = hasWeb ? v.web! : prev?.web === true;
+          const prevEnabled = prev?.enabled ?? true;
+          const prevWeb = prev?.web === true;
+          if (nextEnabled === prevEnabled && nextWeb === prevWeb) continue;
+          merged[k] = nextWeb ? { enabled: nextEnabled, web: true } : { enabled: nextEnabled };
           touched = true;
         }
         if (touched) (data.taskAccounts = merged), did.push("taskAccounts");

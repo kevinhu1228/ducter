@@ -71,8 +71,14 @@ line.
 
 - **Live.** Only fakes and the haiku eval have seen it. *Trigger:* the next release on hel: say 「别半夜吵我」
   and 「把 agent 通信关了」 there, tap Undo, and write the "Seen live:" line.
-- **More device-own choices by a line.** Density, the interface language and read-aloud are still "only in
-  Settings"; the look's line is the pattern. *Trigger:* someone asks for one of them in the chat.
+- **Text size by talk.** D866 made the language, density and read-aloud device lines;
+  「字大一点」 still gets one line naming ⌘+ (the Mac's zoom, D573). The Mac's zoom could be a device
+  setting (`zoom`, its steps). *Trigger:* someone says it in the chat twice.
+- **The rest of a device's own.** The menu bar, Details in the conversation, the sound, the voice key and
+  where Mem lives stay "only in Settings". *Trigger:* someone asks for one of them in the chat.
+- **The device line seen live.** The screen it was said on changing by itself has only been seen with
+  fakes and a demo core (`.shots/talk-device/`). *Trigger:* the next release: say 「界面换成英文」 on the
+  phone and the Mac, tap Undo, and write the "Seen live:" line.
 - **The installed looks (Pebble, Midnight).** A look is chosen per device and is a plugin's; talk can't
   pick one yet. *Trigger:* 「换成 Midnight」 said in a walk or an issue.
 - **A second floor item.** Only Agent messaging on is a card today; any new settable that lets something
@@ -4606,7 +4612,7 @@ Phase 1 is built: the plugin kind `agent` (manifest `ducter-plugin/1`, consent b
 - [ ] **The partner naming a plugin agent by name** (task_open/switch tools stay the built-ins in phase 1; the person's pick is the New task card).
 - [ ] **Mid-turn steering** for an agent whose capabilities advertise it, when a baseline exists; until then `canSteer` is false and the composer says so.
 - [ ] **A next v2 spec release**: re-pin `ACP_V2_SPEC` deliberately (a Preview breaking change), never assume it.
-- [ ] **The word after turning off the last agent for web pages, on Your devices** (D777, issue #365): an agent's detail shows **不在网页上做事** under **用它做事**, but its switch has no word slot, so turning pi off there is still silent about web pages (做事的 says it). *Trigger:* a word slot for an agent's detail, or a report of a person losing web pages from there.
+- [ ] **The word after turning off the last agent for web pages, on Your devices** (D777, issue #365): an agent's detail has its **用它做事** (and, D868, its **也在网页上做事**), but its switches have no word slot, so turning pi off there is still silent about web pages (做事的 says it). *Trigger:* a word slot for an agent's detail, or a report of a person losing web pages from there.
 
 
 ## The partner's tools in a session (D778 (2))
@@ -4772,3 +4778,15 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   passes; the coverage map in `settings.md`). Trigger: the next settings pass.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
+
+- [ ] Zoom on a pose seen large (D867): the pose viewer shows each pose up to 600 px on
+  its two grounds with no zoom, which shows a floor shadow, specks and holes at a figure's real
+  sizes. Trigger: a person or a drawing task misses a one-pixel fringe at that size, or asks to
+  zoom in.
+
+
+## Web pages for an agent that can't keep the setup out (D868, #469, #483)
+
+- [ ] **External ACP agents** (D763) under the same rule: fail-closed for web pages, the same switch on their row. *Trigger:* the first ACP agent someone picks for a task that reads web pages.
+- [ ] **A read-only lookup outside a browser place** for these agents (a quick read of one page). *Trigger:* a persona change that runs the D175 eval.
+- [ ] **The live check**: Antigravity with the switch on, a real page task on Ducter's own browser on a Mac. *Trigger:* agy on the author's Mac or hel.

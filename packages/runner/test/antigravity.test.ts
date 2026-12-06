@@ -12,6 +12,8 @@ import { ResumeCwdError, type Runtime } from "@botiverse/oar/browser";
 import { antigravityRuntime } from "@botiverse/oar/runtimes/antigravity";
 import type { SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { adaptSpec, createOarHarnessPort } from "../src/oar.ts";
+import { UNISOLATED_BROWSER_NOTE, withBrowser } from "../src/runner.ts";
+import { ducterBrowserBrief } from "../src/browser.ts";
 import { childEnvironment } from "../src/child-env.ts";
 
 let dir: string;
@@ -154,4 +156,30 @@ test("D416 sign-out through the port: OAR's logout, confirmed by agy's own statu
   const none = createOarHarnessPort({ loadRuntime: async () => ({ installation: async () => ({ kind: "available" }) }) as any, dataDir: dir });
   expect((await none.logout!("codex")).ok).toBe(false);
   expect(asked).toBe(2);
+});
+
+test("opted-in browser task: withBrowser appends ducterBrowserBrief + UNISOLATED_BROWSER_NOTE and adaptSpec sends nothing OAR refuses", () => {
+  const sc = {
+    driver: "ducter" as const,
+    brief: ducterBrowserBrief({ partnerName: "Ducter", evidenceDir: join(dir, "ev") }),
+    claude: { disallowedTools: ["Agent", "Workflow"], launchArgs: [], userConfiguration: "exclude" as const },
+    ready: async () => {},
+    close: async () => true,
+    statusFor: () => undefined,
+    profileDir: join(dir, "prof"),
+    evidenceDir: join(dir, "ev"),
+    socket: "",
+  };
+  const spec = withBrowser(task(), sc, "Ducter");
+  expect(spec.userConfiguration).toBeUndefined();
+  expect(spec.appendSystemPrompt).toContain("## Your browser");
+  expect(spec.appendSystemPrompt).toContain(UNISOLATED_BROWSER_NOTE);
+  const adapted = adaptSpec(spec, { dataDir: dir, refused });
+  for (const k of Object.keys(refused)) expect(k in adapted.options).toBe(false);
+  expect(adapted.options.appendSystemPrompt).toContain(UNISOLATED_BROWSER_NOTE);
+  expect((adapted.options.mcpServers as { name: string }[]).map((m) => m.name)).toEqual(["ducter"]);
+  // Cursor has native isolation: withBrowser sets userConfiguration: "exclude" and omits UNISOLATED_BROWSER_NOTE.
+  const cur = withBrowser(task({ harness: "cursor" }), sc, "Ducter");
+  expect(cur.userConfiguration).toBe("exclude");
+  expect(cur.appendSystemPrompt).not.toContain(UNISOLATED_BROWSER_NOTE);
 });

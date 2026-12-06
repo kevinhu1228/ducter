@@ -176,8 +176,12 @@ type Tokens struct {
 	// the bar's words and marks on it, MediaGap the hairline between tiles.
 	Lightbox, LightboxInk ui.Color
 	// PDFPage is a PDF page's paper (D242): printed matter, white in every theme.
-	PDFPage  ui.Color
-	MediaGap float32
+	PDFPage ui.Color
+	// PoseLight and PoseDark are the grounds a pose seen large stands on
+	// (D867): Pebble's two papers, the same in every theme, so a
+	// cutout's floor shadow, specks or holes show on one or the other.
+	PoseLight, PoseDark ui.Color
+	MediaGap            float32
 	// Family is a file's family colour (D286, --fam-* on the web): its
 	// badge's band and mark; FamilyOn the extension written on the band.
 	Family            map[string]ui.Color
@@ -434,6 +438,8 @@ func Pebble() *Tokens {
 		Scrim:          hex("#3C2814").Alpha(0.14),
 		Lightbox:       hex("#1A130D").Alpha(0.92),
 		PDFPage:        hex("#FFFFFF"),
+		PoseLight:      hex("#FFF6EA"),
+		PoseDark:       hex("#17120E"),
 		LightboxInk:    hex("#FFF6EA"),
 		MediaGap:       3,
 		Family: map[string]ui.Color{

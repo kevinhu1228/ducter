@@ -69,8 +69,10 @@ something next.
 
 A few things work differently:
 
-- **Light and dark** belong to each device, so the line under the reply offers **Make this one
-  dark** on whichever screen you tap it.
+- **Light and dark, the language, how compact an opened task is, and reading replies aloud** belong
+  to each device. Say "switch the app to English" and the screen you said it on changes, with
+  **Undo** under the reply; on your other devices the same line offers it, like **Use English on this
+  one**, for a tap.
 - **Turning Agent messaging on** lets your other agents reach your partner, so it is never changed
   from words alone: a card asks, and only your tap turns it on.
 - **Sign-ins, keys, cards, chat apps and plugins** are yours to set up. Your partner says so, and
@@ -141,7 +143,10 @@ own behind **More** — shown only once an AI agent is signed in.
   limit left, or the one your rule names. Each signed-in AI agent's limit is said once, on this
   card, one agent per line, with the agent's name. Open it to see each agent: with two or
   more, each has **Use it for tasks** (on unless you turn it off); one paid per use says so, and one
-  that never takes work on web pages (Antigravity, for one) says **Doesn't work on web pages**. If
+  that can't keep your own setup out of web pages (Antigravity, for one) says **Doesn't work on web
+  pages** until you turn on its **Work on web pages too**, on its row on **Your devices**. Turned on,
+  it browses for you in Ducter's own browser with your own MCP servers, skills and hooks still
+  loaded, and when you pick it for a task that reads web pages, it takes it. If
   turning one off leaves no AI agent that can work on web pages, your partner says so right there
   and names the ones to turn back on. With only one, the line says every task goes to it.
 - **Another account.** If you have a second Claude Code or Codex subscription, open **Who does

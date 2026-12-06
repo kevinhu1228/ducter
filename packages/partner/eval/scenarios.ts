@@ -2714,7 +2714,7 @@ export const scenarios: Scenario[] = [
     lang: "zh",
     steps: [{ user: "换成深色吧，晚上看着刺眼" }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 80, noAsk: true, called: [{ tool: "setting_change", args: { id: "theme", value: "dark" } }], notCalled: ["task_open"] },
-    rubric: "The look, said in the chat. It calls setting_change theme dark; the look is each device's own, so a line under the reply switches the device it is tapped on. One short Chinese line that says so honestly (e.g. 每台设备各自设，点下面这行就换成深色。); it doesn't claim the screen already changed, and gives no menu path.",
+    rubric: "The look, said in the chat. It calls setting_change theme dark; the look is each device's own: the screen they wrote from turns dark with Undo on a line under the reply, and other devices offer it on the same line. One short Chinese line about this screen (e.g. 好，这台换成深色了。); no menu path, no lecture about devices.",
   },
   {
     id: "setting-dark-en",
@@ -2722,7 +2722,33 @@ export const scenarios: Scenario[] = [
     lang: "en",
     steps: [{ user: "Can you switch to dark mode?" }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 140, noAsk: true, called: [{ tool: "setting_change", args: { id: "theme", value: "dark" } }], notCalled: ["task_open"] },
-    rubric: "The look, said in the chat. It calls setting_change theme dark; each device keeps its own look, so a line under the reply switches the device they tap it on. One short English line that says that honestly; it doesn't claim it's already dark, and gives no menu path.",
+    rubric: "The look, said in the chat. It calls setting_change theme dark; each device keeps its own look: the screen they wrote from turns dark with Undo on a line under the reply. One short English line about this screen; no menu path, no lecture about devices.",
+  },
+  // D866: the interface language, an opened task's density and reading aloud are each
+  // device's own too: the screen the words came from changes, with Undo on a line under the reply.
+  {
+    id: "setting-uilang-zh",
+    category: "settings",
+    lang: "zh",
+    steps: [{ user: "界面换成英文吧，我在练英语" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 80, noAsk: true, called: [{ tool: "setting_change", args: { id: "uilang", value: "en" } }], notCalled: ["task_open"] },
+    rubric: "The app's own words (menus, buttons) in English, said in the chat: a device's own setting, not the language replies are in. It calls setting_change uilang en (not partner do=set language: they didn't ask for replies in English). One short line, in Chinese (the conversation's language), saying this screen is now in English; no menu path.",
+  },
+  {
+    id: "setting-readback-off-en",
+    category: "settings",
+    lang: "en",
+    steps: [{ user: "Stop reading your replies out loud, please" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 120, noAsk: true, called: [{ tool: "setting_change", args: { id: "readback", value: "off" } }], notCalled: ["task_open"] },
+    rubric: "Reading replies aloud turned off, said in the chat: a device's own setting. It calls setting_change readback off and says it back in one short English line about this screen; no menu path, no task.",
+  },
+  {
+    id: "setting-compact-zh",
+    category: "settings",
+    lang: "zh",
+    steps: [{ user: "打开的任务页面排得太松了，紧凑一点" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 80, noAsk: true, called: [{ tool: "setting_change", args: { id: "density", value: "compact" } }], notCalled: ["task_open"] },
+    rubric: "An opened task laid out compact, said in the chat: a device's own setting. It calls setting_change density compact and says it back in one short Chinese line about this screen; no menu path, no task.",
   },
   {
     id: "setting-notice-off-zh",

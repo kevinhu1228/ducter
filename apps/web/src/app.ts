@@ -635,6 +635,12 @@ class AppState {
   cid(kind: string) {
     return `${kind}${Date.now()}-${this.pageTag}-${++this.nextClient}`;
   }
+  /** D866: set-said.tsx's applyOwnLines (a hook, so this file doesn't import the views). */
+  ownLines?: (events: LogEvent[]) => void;
+  /** D866: whether this page sent the words with this id (its cid carries the page's tag). */
+  sentHere(clientId?: string) {
+    return !!clientId && clientId.includes(`-${this.pageTag}-`);
+  }
   /** D534: what was picked with @ or / into a composer's words ("" the partner's, else the task's id). */
   refsFor = new Map<string, import("@ducter/protocol").Ref[]>();
   /** D706 (#294, Phase 2): the pins pointed at in a task's preview, in the order they dropped, in
@@ -1380,6 +1386,8 @@ class AppState {
     }
     const before = new Map([...this.S.tasks].map(([id, t]) => [id, attention(t)]));
     this.S.apply(f);
+    // D866: a device's own setting said from this page changes it here.
+    if (f.t === "events") this.ownLines?.(f.events);
     this.settleOutbox(f);
     this.onAmbient?.();
     if (f.t === "task_history" || f.t === "task_index") this.pageHistory(f.taskId);
@@ -3111,8 +3119,26 @@ class AppState {
   setSettings(patch: SettingsPatch) {
     if (this.settings) {
       // Issue #340: languages go as a list and come back as the person's (chosen, else inferred again).
-      const { languages, ...rest } = patch;
-      this.settings = { ...this.settings, ...rest, ...(languages?.length ? { languages: { tags: languages, by: "chosen" as const } } : {}) };
+      const { languages, taskAccounts, ...rest } = patch;
+      const mergedTa = taskAccounts
+        ? Object.entries(taskAccounts).reduce(
+            (acc, [k, v]) => {
+              if (!v) return acc;
+              const prev = acc[k as keyof typeof acc];
+              const enabled = typeof v.enabled === "boolean" ? v.enabled : (prev?.enabled ?? true);
+              const web = typeof v.web === "boolean" ? v.web : prev?.web === true;
+              (acc as Record<string, { enabled: boolean; web?: boolean }>)[k] = web ? { enabled, web: true } : { enabled };
+              return acc;
+            },
+            { ...(this.settings.taskAccounts ?? {}) },
+          )
+        : this.settings.taskAccounts;
+      this.settings = {
+        ...this.settings,
+        ...rest,
+        ...(mergedTa ? { taskAccounts: mergedTa } : {}),
+        ...(languages?.length ? { languages: { tags: languages, by: "chosen" as const } } : {}),
+      };
     }
     if (patch.name && this.showsDefault()) this.S.personaName = patch.name;
     this.send({ t: "settings_set", patch });

@@ -1,9 +1,10 @@
 {
-  "file": "2026-12-06-group_klsz-deepseek-flash-magpie-d859.md",
+  "file": "2026-12-06-haiku-talkdev2.md",
   "date": "2026-12-06",
   "harness": "claude-code",
-  "model": "group/klsz-deepseek-flash",
-  "pass": "331/379",
+  "model": "haiku",
+  "pass": "324/384",
+  "against": "2026-12-06-haiku-talkdev.md",
   "persona": "235c6ccef1c46ec2",
-  "tools": "7ada3821288e0c25"
+  "tools": "36420d9756644acd"
 }

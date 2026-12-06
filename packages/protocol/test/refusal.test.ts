@@ -10,9 +10,9 @@ const refusalTitled = (...a: Parameters<typeof titled0>) => plain(titled0(...a))
 const issue = { web: true as const, why: [{ agent: "Antigravity", block: "no_web" as const }], off: ["pi", "DeepSeek Harness"] };
 
 test("the reporter's case: Antigravity can't do web pages, two switches bring them back", () => {
-  expect(refusalLine("zh", issue)).toBe("现在没有 AI agent 能接这件事：Antigravity 在 Ducter 里不做网页上的事。pi 和 DeepSeek Harness 可以做网页上的事，在 设置 › 伙伴 里把「用它做事」打开就行。");
-  expect(refusalLine("en", issue)).toBe("No AI agent can take this task right now (Antigravity: it doesn't work on web pages in Ducter). pi and DeepSeek Harness can work on web pages: turn Use it for tasks back on for pi or DeepSeek Harness in Settings › Partner.");
-  expect(refusalTitled("zh", "读一下这篇发布说明", issue)).toBe("现在没有 AI agent 能接「读一下这篇发布说明」：Antigravity 在 Ducter 里不做网页上的事。pi 和 DeepSeek Harness 可以做网页上的事，在 设置 › 伙伴 里把「用它做事」打开就行。");
+  expect(refusalLine("zh", issue)).toBe("现在没有 AI agent 能接这件事：Antigravity 没法在网页上把你自己的设置留在外面，在 设置 › 你的设备 里它的「也在网页上做事」关着。pi 和 DeepSeek Harness 可以做网页上的事，在 设置 › 伙伴 里把「用它做事」打开就行。");
+  expect(refusalLine("en", issue)).toBe("No AI agent can take this task right now (Antigravity: it can't keep your own setup out of web pages, and Work on web pages too is off for it in Settings › Your devices). pi and DeepSeek Harness can work on web pages: turn Use it for tasks back on for pi or DeepSeek Harness in Settings › Partner.");
+  expect(refusalTitled("zh", "读一下这篇发布说明", issue)).toBe("现在没有 AI agent 能接「读一下这篇发布说明」：Antigravity 没法在网页上把你自己的设置留在外面，在 设置 › 你的设备 里它的「也在网页上做事」关着。pi 和 DeepSeek Harness 可以做网页上的事，在 设置 › 伙伴 里把「用它做事」打开就行。");
   expect(refusalTitled("en", "Read the page", issue)).toStartWith("Read the page: No AI agent can take this task right now (");
   // Another language the table lacks: English.
   expect(refusalLine("fr", issue)).toBe(refusalLine("en", issue));
@@ -27,8 +27,8 @@ test("the switches alone, a named computer, nobody signed in, several computers"
   expect(refusalLine("zh", { empty: "installed", why: [], off: [] })).toBe("现在没有 AI agent 能接这件事：还没装 AI agent。");
   expect(refusalLine("en", { empty: "signed_in", why: [], off: [] })).toBe("No AI agent can take this task right now: no AI agent is signed in yet.");
   const multi = { why: [{ agent: "Codex", block: "signed_out" as const, devices: ["Workstation"] }, { agent: "Antigravity", block: "no_web" as const }], off: [], web: true as const };
-  expect(refusalLine("zh", multi)).toBe("现在没有 AI agent 能接这件事：Codex（Workstation）还没登录；Antigravity 在 Ducter 里不做网页上的事。");
-  expect(refusalLine("en", multi)).toBe("No AI agent can take this task right now (Codex on Workstation: it isn't signed in; Antigravity: it doesn't work on web pages in Ducter).");
+  expect(refusalLine("zh", multi)).toBe("现在没有 AI agent 能接这件事：Codex（Workstation）还没登录；Antigravity 没法在网页上把你自己的设置留在外面，在 设置 › 你的设备 里它的「也在网页上做事」关着。");
+  expect(refusalLine("en", multi)).toBe("No AI agent can take this task right now (Codex on Workstation: it isn't signed in; Antigravity: it can't keep your own setup out of web pages, and Work on web pages too is off for it in Settings › Your devices).");
   // Never a dot join.
   for (const l of ["zh", "en"] as const) expect(refusalLine(l, multi)).not.toContain(" · ");
 });

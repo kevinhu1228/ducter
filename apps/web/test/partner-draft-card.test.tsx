@@ -287,7 +287,7 @@ test("the card: the question, the figure in its six states, its facts, Add it an
   // The draft is drawn, never offered among the person's own figures.
   expect(A.draftFigures.has(OWL.slug)).toBe(true);
   expect(A.customFigures.has(OWL.slug)).toBe(false);
-  const btns = all.filter((e) => e.localName === "button");
+  const btns = all.filter((e) => e.localName === "button" && !cls(e).includes("pd-pose-btn"));
   expect(btns.map((b) => b.textContent)).toEqual(["加进来", "先不要"]);
   expect(cls(btns[0]!)).toContain("primary");
   // Add it: the person's Go, and the walk into its own conversation when it arrives.
@@ -315,7 +315,7 @@ test("a redraw: its own question and Wear it, no cap in a full home, and it says
   // The partner as it stands, and the new figure in its six states.
   expect(conv.textContent).toContain("管：研究资料和论文");
   expect(conv.all().filter((e) => cls(e).startsWith("avatar")).every((f) => f.attrs["data-figure"] === OWL.slug)).toBe(true);
-  expect(conv.all().filter((e) => e.localName === "button").map((b) => b.textContent)).toEqual(["换上", "先不要"]);
+  expect(conv.all().filter((e) => e.localName === "button" && !cls(e).includes("pd-pose-btn")).map((b) => b.textContent)).toEqual(["换上", "先不要"]);
   // Wearing it, and waiting on it: the words of a look being put on, never of a partner coming.
   expect((await draw(card({ resolved: { decisionId: "dp1", option: "go", by: "user" }, partnerDraft: redraw }))).textContent).toContain("小鸮换上了。");
   expect((await draw(card({ pending: "go", partnerDraft: redraw }))).textContent).toContain("正在给它换上…");
@@ -326,7 +326,7 @@ test("at the cap it says so and offers no Add; Not now is still there", async ()
   const conv = await draw(card({ question: "小鸮 is ready. Add it?" }));
   expect(conv.textContent).toContain("小鸮 is ready. Add it?");
   expect(conv.textContent).toContain("You already have 8 partners, the most a home can have.");
-  const btns = conv.all().filter((e) => e.localName === "button");
+  const btns = conv.all().filter((e) => e.localName === "button" && !cls(e).includes("pd-pose-btn"));
   expect(btns.map((b) => b.textContent)).toEqual(["Not now"]);
 });
 
@@ -336,5 +336,53 @@ test("answered: Add it says it came, Not now that the draft stays, a newer drawi
   expect((await draw(card({ resolved: { decisionId: "dp1", option: "hold", by: "user" } }))).textContent).toContain("草稿留在画它的任务里");
   const ended = await draw(card({ resolved: { decisionId: "dp1", option: "hold", by: "ended" } }));
   expect(ended.textContent).toContain("画了新的一版");
-  expect(ended.all().filter((e) => e.localName === "button").length).toBe(0);
+  expect(ended.all().filter((e) => e.localName === "button" && !cls(e).includes("pd-pose-btn")).length).toBe(0);
+});
+
+// D867: each pose on the card opens large, on a light and a dark ground, in the picture
+// viewer's layer; it never answers the card.
+test("a pose opens large on a light and a dark ground, and the card's Go is untouched", async () => {
+  const { A, sent } = await setUp();
+  const conv = await draw(card());
+  const poses = conv.all().filter((e) => e.localName === "button" && cls(e).includes("pd-pose-btn"));
+  expect(poses.length).toBe(6);
+  // Each is heard as what it does and which state it is.
+  expect(poses[2]!.attrs["aria-label"]).toContain("放大看");
+  expect(poses[2]!.attrs["aria-label"]).toContain(A.L.t("face.needs_you", "小鸮"));
+  expect(conv.all().filter((e) => e.attrs["data-pose-tile"]).map((e) => e.attrs["data-pose-tile"])).toEqual(["dp1:idle", "dp1:working", "dp1:needsyou", "dp1:waiting", "dp1:done", "dp1:napping"]);
+  // A tap: the viewer holds the card's poses, at the one tapped; nothing is sent.
+  const tap = Object.values((poses[2] as unknown as { l: Record<string, (e: unknown) => void> }).l)[0]!;
+  tap({ currentTarget: poses[2], preventDefault() {}, stopPropagation() {} });
+  expect(A.viewer?.poses?.card).toBe("dp1");
+  expect(A.viewer?.poses?.list).toEqual(["idle", "working", "needsyou", "waiting", "done", "napping"]);
+  expect(A.viewer?.index).toBe(2);
+  expect(A.viewer?.items).toEqual([]);
+  expect(sent).toEqual([]);
+  // The viewer: the pose twice, on the light ground and on the dark, the state said under it.
+  const { PoseViewer } = await import("../src/pose-viewer.tsx");
+  const { render, h } = await import("preact");
+  const was = { w: g.innerWidth, h: g.innerHeight };
+  g.innerWidth = 1180;
+  g.innerHeight = 820;
+  const layer = new El("div");
+  render(h(PoseViewer, {}), layer as never);
+  drawn.push(layer);
+  await new Promise((r) => setTimeout(r, 10));
+  const all = layer.all();
+  const dialog = all.find((e) => e.attrs.role === "dialog")!;
+  expect(dialog.attrs["aria-label"]).toBe(A.L.t("pdraft.poses", "小鸮", 3, 6));
+  const grounds = all.filter((e) => cls(e).startsWith("pv-ground") && e.parentNode && (e.parentNode.parentNode as El).attrs["aria-hidden"] === "false");
+  expect(grounds.map((e) => cls(e))).toEqual(["pv-ground light", "pv-ground dark"]);
+  expect(grounds.map((e) => e.attrs["aria-label"])).toEqual([A.L.t("pdraft.pose.light", A.L.t("face.needs_you", "小鸮")), A.L.t("pdraft.pose.dark", A.L.t("face.needs_you", "小鸮"))]);
+  // Still figures (no breath), each the draft's own, wearing the state's mark where it has no frame.
+  const faces = grounds.flatMap((g) => g.all().filter((e) => cls(e).startsWith("avatar")));
+  expect(faces.length).toBe(2);
+  expect(faces.every((f) => f.attrs["data-figure"] === OWL.slug && !cls(f).includes("breathe"))).toBe(true);
+  expect(layer.textContent).toContain(A.L.t("face.needs_you", "小鸮"));
+  // Nothing in it answers the card: no Add it, no Wear it, no Not now.
+  expect(layer.textContent).not.toMatch(/加进来|换上|先不要/);
+  expect(sent).toEqual([]);
+  render(null, layer as never);
+  A.viewer = undefined;
+  Object.assign(g, { innerWidth: was.w, innerHeight: was.h });
 });

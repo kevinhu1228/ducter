@@ -799,8 +799,9 @@ func (a *App) tasksGroup(c *ui.Context) {
 			if l := a.partnersTaskingAgent(h.Harness); l != "" && h.Slot == 0 {
 				lines = append(lines, l) // D770 (#361)
 			}
-			if h.NoWebTasks {
-				// D777 (#365): an agent that never takes web-page work says so beside its switch (D43).
+			if h.NoWebTasks && (a.S.Settings == nil || !a.S.Settings.TaskAccounts[h.Harness].WebAllowed()) {
+				// D777 (#365): an agent that never takes web-page work says so beside its switch (D43),
+				// until the person turns on its Work on web pages too (D868).
 				lines = append(lines, a.L.T("switch.cant.webpages"))
 			}
 			var control func()
@@ -817,7 +818,8 @@ func (a *App) tasksGroup(c *ui.Context) {
 							if a.S.Settings.TaskAccounts == nil {
 								a.S.Settings.TaskAccounts = map[string]protocol.TaskAccount{}
 							}
-							a.S.Settings.TaskAccounts[key] = protocol.TaskAccount{Enabled: v}
+							prev := a.S.Settings.TaskAccounts[key]
+							a.S.Settings.TaskAccounts[key] = protocol.TaskAccount{Enabled: v, Web: prev.Web}
 						}
 						a.SetSettings(protocol.SettingsPatch{TaskAccounts: map[string]protocol.TaskAccount{key: {Enabled: v}}})
 						switch {
@@ -882,7 +884,7 @@ func webAgents(devices []protocol.DeviceView, accounts map[string]protocol.TaskA
 			continue
 		}
 		for _, h := range d.Harnesses {
-			if !h.Installed || !h.LoggedIn || h.NoWebTasks || (h.Trouble != nil && h.Trouble.Kind == "root") {
+			if !h.Installed || !h.LoggedIn || (h.NoWebTasks && !accounts[h.Harness].WebAllowed()) || (h.Trouble != nil && h.Trouble.Kind == "root") {
 				continue
 			}
 			if ta, ok := accounts[h.Harness]; onlyOn && ok && !ta.Enabled {
@@ -905,7 +907,8 @@ func (a *App) saidTasksOff(harness string, accounts map[string]protocol.TaskAcco
 	if next == nil {
 		next = map[string]protocol.TaskAccount{}
 	}
-	next[harness] = protocol.TaskAccount{Enabled: false}
+	prev := next[harness]
+	next[harness] = protocol.TaskAccount{Enabled: false, Web: prev.Web}
 	if len(webAgents(a.S.Devices, accounts, true)) == 0 || len(webAgents(a.S.Devices, next, true)) > 0 {
 		return a.L.T("said.tasks.off", agent)
 	}
