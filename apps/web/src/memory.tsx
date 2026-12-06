@@ -34,6 +34,12 @@ import { title } from "./store.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 export const MEM_SITE = "https://mem.nowledge.co";
+/**
+ * mem-polish-1207: Nowledge Mem Cloud's own app, where a Cloud person's memories are (research/private/262
+ * F2: `/app/` is the app's entry path). Never MEM_SITE, Mem's product page: "Open in Nowledge Mem"
+ * opens the person's Mem, not an introduction to it. The Mac's memCloudApp.
+ */
+export const MEM_CLOUD_APP = "https://cloud.nowledge.co/app";
 
 const homeOf = (b: BridgeView | undefined) => b?.home || A.homeName || "";
 
@@ -59,7 +65,19 @@ function memOpen(b: BridgeView | undefined): { how: "app" | "site"; href?: strin
   if (b?.where === "server") return b.server?.page ? { how: "site", href: b.server.page, label: t("mem.all.open") } : undefined;
   const how = memOpenTarget(b);
   if (!how) return undefined;
-  return { how, label: t("mem.all.open") };
+  return how === "site" ? { how, href: MEM_CLOUD_APP, label: t("mem.all.open") } : { how, label: t("mem.all.open") };
+}
+
+/**
+ * mem-polish-1207: the one way into the person's own Nowledge Mem, wherever it lives (D669 (#4),
+ * D691): Cloud's app in a new tab, a server of their own at its page, the app on the home opened by
+ * the home. Nothing when the frame doesn't say where, so it never opens the wrong place.
+ */
+export function MemOpenBtn({ label, kind = "text" }: { label?: string; kind?: "text" | "secondary" }) {
+  const go = memOpen(A.bridge);
+  if (!go) return null;
+  const words = label ?? go.label;
+  return go.how === "site" ? <LinkBtn kind={kind} size="sm" href={go.href ?? MEM_CLOUD_APP} label={words} /> : <Btn kind={kind} size="sm" label={words} about="Nowledge Mem" onClick={() => A.openBridgeMem()} />;
 }
 
 
@@ -460,12 +478,8 @@ function MemCheckSec() {
         {open && c.asks.map((it) => (it.kind === "rule" ? <CheckRule key={it.id} it={it} /> : <CheckContra key={it.id} it={it} />))}
         {(open || n === 0) && c.more && (
           <GFoot note={t("mem.check.more")}>
-            {(() => {
-              // D669 (#4): the way to Mem's own queue goes where Mem lives, like the count's.
-              const go = memOpen(A.bridge);
-              if (!go) return null;
-              return go.how === "site" ? <LinkBtn kind="text" size="sm" href={MEM_SITE} label={go.label} /> : <Btn kind="text" size="sm" label={go.label} about="Nowledge Mem" onClick={() => A.openBridgeMem()} />;
-            })()}
+            {/* D669 (#4): the way to Mem's own queue goes where Mem lives, like the count's. */}
+            <MemOpenBtn />
           </GFoot>
         )}
       </Group>
@@ -651,7 +665,7 @@ function MemLink({ b }: { b: BridgeView | undefined }) {
           <GRow cls="act-under" title={mem?.glance?.total ? t("mem.all.count", thousands(mem.glance.total)) : t("mem.all.note")}>
             {/* D669 (#4): the way to Mem goes where the memories live: the site for Cloud, the app on its computer otherwise. */}
             {open?.how === "site" ? (
-              <LinkBtn kind="text" size="sm" href={open.href ?? MEM_SITE} label={open.label} />
+              <LinkBtn kind="text" size="sm" href={open.href ?? MEM_CLOUD_APP} label={open.label} />
             ) : open ? (
               <Btn kind="text" size="sm" label={open.label} about="Nowledge Mem" onClick={() => A.openBridgeMem()} />
             ) : null}

@@ -387,7 +387,7 @@ computer.
   wrote to the same Nowledge Mem this week and how many working notes. Those notes are about their
   work, not about you, so they aren't listed; your partner can still recall them.
 - **Nowledge Mem** says it is connected, **Where it's kept** (Nowledge Mem Cloud, the Nowledge Mem
-  app on one computer, or your own Mem server) and **Its name** there, with how many memories Nowledge Mem holds in all, and the row's **View** opens Nowledge Mem itself: for Nowledge Mem Cloud that is its website; for the app on a computer the button opens the app there, and for your own server it opens that server's page (with no page to open, there is no button). When a newer Nowledge Mem is
+  app on one computer, or your own Mem server) and **Its name** there, with how many memories Nowledge Mem holds in all, and the row's **View** opens Nowledge Mem itself: for Nowledge Mem Cloud that is its web app, where your memories are; for the app on a computer the button opens the app there, and for your own server it opens that server's page (with no page to open, there is no button). When a newer Nowledge Mem is
   out, a row says so with **Update** (your sign-in and your memories stay as they are), and the
   Settings entry for Memory says it too. **Details** shows the exact computer, version, identity,
   space and, on your own server, its address, for when you need help. When Nowledge Mem is in one of your AI agents twice, its row
@@ -487,7 +487,7 @@ grows with them; **Done fixing** sends your corrected words back to Nowledge Mem
 old memory, so every other AI tool reads the new one, and **Cancel** leaves it as it was; the card
 waits for Nowledge Mem, and a refusal says why with the one way through), **Forget** (it asks first;
 forgetting reaches Nowledge Mem, so your other tools won't recall it either) and **Open in
-Nowledge Mem**. Once Nowledge Mem answers, its card says **Fixed Nov 28** quietly, and tapping that
+Nowledge Mem** (your own Nowledge Mem, where it lives, as Memory's **View** opens it). Once Nowledge Mem answers, its card says **Fixed Nov 28** quietly, and tapping that
 shows what it said before, who wrote the original and when.
 
 When the answer came from one of your past conversations with another AI tool that Nowledge Mem

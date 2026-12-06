@@ -235,9 +235,7 @@ func (a *App) recallCard(c *ui.Context, key string, r *store.Recalled) {
 				rs.open = 0
 				a.forgetNoted(r.Seq, title)
 			}
-			if a.quietLink(c, key+":open", a.L.T("recall.open"), a.L.T("recall.open")) {
-				c.OpenURL(memSite)
-			}
+			a.recallOpenMem(c, key)
 		})
 		return
 	}
@@ -299,10 +297,20 @@ func (a *App) recallCard(c *ui.Context, key string, r *store.Recalled) {
 		if a.dangerText(c, key+":forget", a.L.T("partner.memory.forget"), title) {
 			rs.asking, rs.fixRecall = true, 0
 		}
-		if a.quietLink(c, key+":open", a.L.T("recall.open"), a.L.T("recall.open")) {
-			c.OpenURL(memSite)
-		}
+		a.recallOpenMem(c, key)
 	})
+}
+
+// recallOpenMem is the card's 在 Nowledge Mem 里打开 / Open in Nowledge Mem (mem-polish-1207): it
+// opens the person's own Mem where it lives (Cloud's app, a server's page, the app on the home;
+// memOpenLabel / openMemAt), never Mem's product page; nothing when the frame doesn't say where.
+func (a *App) recallOpenMem(c *ui.Context, key string) {
+	if _, ok := a.memOpenLabel(nil); !ok {
+		return
+	}
+	if a.quietLink(c, key+":open", a.L.T("recall.open"), a.L.T("recall.open")) {
+		a.openMemAt(nil)
+	}
 }
 
 // threadLine is one line of a past conversation on its card (D799): Who is "you" or the

@@ -14,9 +14,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { Coin } from "./coin.tsx";
-import { Btn, Chev, DangerButton, Facts, LinkBtn, TextBox } from "./controls.tsx";
+import { Btn, Chev, DangerButton, Facts, TextBox } from "./controls.tsx";
 import { ago, calDay } from "./format.ts";
-import { MEM_SITE, Notebook, PastPair } from "./memory.tsx";
+import { MemOpenBtn, Notebook, PastPair } from "./memory.tsx";
 import { recallLine, threadLines, weekNoted } from "./mem-view.ts";
 import { Check } from "./views.tsx";
 
@@ -234,7 +234,7 @@ export function RecallSheet({ seq }: { seq: number }) {
             // can be hidden (nothing is written to Mem), and Open still leads to where to read it.
             <div class="recall-acts">
               <Btn kind="text" size="sm" label={t("recall.thread.hide")} about={title} onClick={() => (A.forget(r.seq), closeSheet())} />
-              <LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("recall.open")} />
+              <MemOpenBtn kind="secondary" label={t("recall.open")} />
             </div>
           ) : busy ? (
             <div class="recall-ask" role="status" aria-busy="true">
@@ -264,7 +264,7 @@ export function RecallSheet({ seq }: { seq: number }) {
               <div class="recall-acts">
                 <Btn kind="text" size="sm" label={t("learned.fix")} about={title} onClick={() => (setFixing(true), setWords(title))} />
                 <DangerButton quiet label={t("partner.memory.forget")} about={title} onClick={() => setAsking(true)} />
-                <LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("recall.open")} />
+                <MemOpenBtn kind="secondary" label={t("recall.open")} />
               </div>
             </>
           )}

@@ -2990,3 +2990,21 @@ about their chats; a fresh user on a phone at 320; the person naming a sign-in a
 
 Shots: `.shots/settings-leftovers-1207/{before,after,compare}` (web 320, 390, 1400; Mac 1000, 1400; zh and
 en, light and dark).
+
+## Nowledge Mem, walked as three people (mem-polish-1207, D-PENDING-MEMPOLISH, 2026-12-07)
+
+Every place a person meets Nowledge Mem, on the web at 390 and 1400 and the Mac at 1150, zh and en, light and
+dark (`apps/web/shot-mem-polish.ts`, 15 states: Memory in each Mem state, Agent messaging's sign-in, and the
+conversation's 想起了 line, D822's offer and the card; the Mac's `TestMemJourneyShots`;
+`.shots/mem-polish-1207/{before,after}`). No new object, state or name.
+
+- **Open in Nowledge Mem opens the person's own Mem** (both). For Nowledge Mem Cloud, Memory's **查看** and the
+  card's **在 Nowledge Mem 里打开** opened Mem's product page; the card did so for any Mem. Both now open Mem
+  where it lives: Cloud's own app (`cloud.nowledge.co/app`), a server's page, the app on the home. **了解** and
+  **去注册** keep the product page.
+- **A lapsed sign-in says its how once** (both): the failed step's line is the first sign-in's own (where in
+  Mem, then back here); the loss is the page head's, and the second how-to under it is gone.
+- **D822's offer on one text edge** (web, phone): **打开** stands on the offer's words' edge when the pair wraps.
+
+Left, noted: the Mac card's red 忘掉 against the web's quiet one; **它是什么**'s "on your own computer" read
+by a Cloud user; a plugin update row's edge on a phone (D863).

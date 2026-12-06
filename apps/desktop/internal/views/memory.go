@@ -27,6 +27,12 @@ const bridgeLocalMin = "0.10.126"
 
 const memSite = "https://mem.nowledge.co"
 
+// memCloudApp is Nowledge Mem Cloud's own app, where a Cloud person's memories are
+// (research/private/262 F2: `/app/` is the app's entry path). mem-polish-1207: "Open in
+// Nowledge Mem" opens the person's own Mem, never memSite, Mem's product page. The web's
+// MEM_CLOUD_APP.
+const memCloudApp = "https://cloud.nowledge.co/app"
+
 // memNames is the first nmem that asks Mem who sent a message and what it
 // answers (D364, Mem #10278, research/134).
 const memNames = "0.10.120"
