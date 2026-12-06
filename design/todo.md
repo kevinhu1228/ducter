@@ -4843,6 +4843,11 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   the theme's paper (`ViewerScrim`), as the web's; the partner says **我们的对话 / our conversation** of its
   own conversation (Where it runs, the chat apps' privacy lines, Agent messaging's off line, iMessage's
   ask); Contacts' and Notes' count is the muted line on both.
+- [ ] **Mem walk leftovers (D878).** On a phone a plugin's update row under Mem's group stands on the card's
+  edge while Mem's rows keep the tile column (D863). Also owed: a live check that `cloud.nowledge.co/app` lands a
+  signed-in Cloud person on their memories (VERIFIED only that it answers, signed out). Done in D878 itself: the
+  Mac card's and week sheet's first 忘掉 is `quietDanger` (red only on its confirmation, as the web), and
+  **它是什么** says Mem is free on your own computer or in its cloud.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
 

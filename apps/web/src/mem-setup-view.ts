@@ -159,8 +159,10 @@ function signinStep(mem: MemView | undefined, b: BridgeView | undefined, home: s
   }
   if (b.state === "signing_in") return { id, look: "busy", title: w("mem.step.signin"), line: w("bridge.mem.signin.busy"), act: "none" };
   const sv = memStateView(mem, b, home, why);
-  // D375: a lapsed sign-in says where the new link comes from, under its line.
-  if (sv?.state === "signed_out") return { id, look: "failed", title: sv.title, line: sv.line, also: w("mem.health.resign.how"), act: "sign_in", label: sv.act };
+  // D375: a lapsed sign-in says where the new link comes from. mem-polish-1207: once, with the
+  // first sign-in's own line (where in Mem, then back here); what is lost meanwhile is the page's
+  // head and Overview's need, not said again here, and no second how-to under it.
+  if (sv?.state === "signed_out") return { id, look: "failed", title: sv.title, line: w("bridge.mem.signin"), act: "sign_in", label: sv.act };
   if (sv?.state === "unreachable") return { id, look: "failed", title: w(sv.title.key, home), line: sv.line, act: "check_again", label: sv.act };
   const where = b.where ? WHERE[b.where] : b.state === "local_mem" ? WHERE.local : undefined;
   return { id, look: "done", title: w("memsetup.signin.done"), ...(where ? { line: where === WHERE.local ? w(where, home) : w(where) } : {}), act: "none" };

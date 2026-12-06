@@ -29,7 +29,8 @@ describe("the app link goes where Mem lives (D669 #4)", () => {
     expect(m).toMatch(/A\.openBridgeMem\(\)/);
     // D691 (issue #277): its host from api_url, never "{home}"; no page, no row.
     expect(m).toContain("b.server?.page ? { how: \"site\", href: b.server.page, label: t(\"mem.all.open\") } : undefined");
-    expect(m).toContain('href={open.href ?? MEM_SITE}');
+    // mem-polish-1207: Cloud opens its own app, never Mem's product page.
+    expect(m).toContain('href={open.href ?? MEM_CLOUD_APP}');
     const zh = strings("zh");
     const en = strings("en");
     expect(zh.t("mem.all.open")).toBe("查看");

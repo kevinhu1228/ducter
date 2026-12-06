@@ -53,7 +53,9 @@ describe("the steps, from the facts", () => {
     expect(next(first)).toMatchObject({ act: "sign_in", account: true, line: { key: "bridge.mem.signin", args: [] } });
     expect(next(memSetup(undefined, b({ state: "sign_in", signIn: "used" }), O))).toMatchObject({ look: "failed", why: { key: "bridge.mem.signin.used" } });
     const lapsed = memSetup(mem({ health: { issue: "signed_out" } }), b(), O);
-    expect(next(lapsed)).toMatchObject({ id: "signin", look: "failed", act: "sign_in", also: { key: "mem.health.resign.how" } });
+    // mem-polish-1207: the how is said once, with the first sign-in's own line; no second how-to.
+    expect(next(lapsed)).toMatchObject({ id: "signin", look: "failed", act: "sign_in", line: { key: "bridge.mem.signin" } });
+    expect(next(lapsed)?.also).toBeUndefined();
     // Out of reach: the home's line and 再看一次.
     expect(next(memSetup(mem({ health: { issue: "unreachable" } }), b(), O))).toMatchObject({ id: "signin", look: "failed", act: "check_again", title: { key: "mem.health.unreachable", args: ["hel"] } });
   });

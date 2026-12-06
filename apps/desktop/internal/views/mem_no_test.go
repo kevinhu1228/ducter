@@ -52,7 +52,7 @@ func TestMemNoAppLink(t *testing.T) {
 			}
 			tt.Frame()
 			if tc.site {
-				want := memSite
+				want := memCloudApp // mem-polish-1207: the person's Mem, never the product page
 				if tc.server != nil {
 					want = tc.server.Page
 				}

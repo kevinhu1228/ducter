@@ -16184,7 +16184,9 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   color: var(--ink-muted);
 }
 .memtalk-offer-words { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
-.memtalk-offer-acts { display: inline-flex; align-items: center; gap: var(--s4); }
+/* mem-polish-1207: the first action's words stand on the offer's text edge when the pair wraps under
+   the words on a phone (its 10px side padding pulled back, as .mem-ask's), not 10px in. */
+.memtalk-offer-acts { display: inline-flex; align-items: center; gap: var(--s4); margin-inline-start: -10px; }
 .memtalk-offer.done { margin-bottom: 0; }
 .recall-sheet, .learned-sheet {
   position: fixed;

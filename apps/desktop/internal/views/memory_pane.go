@@ -654,14 +654,14 @@ func (a *App) memOpenLabel(b *protocol.BridgeView) (string, bool) {
 	return "", false
 }
 
-// openMemAt performs what memOpenLabel says: the site only for Cloud, the app
-// on the home for a local Mem or a server.
+// openMemAt performs what memOpenLabel says: Cloud's own app for Cloud (never
+// Mem's product page, mem-polish-1207), the app on the home for a local Mem or a server.
 func (a *App) openMemAt(b *protocol.BridgeView) {
 	if b == nil {
 		b = a.S.Bridge
 	}
 	if b != nil && b.Where == "cloud" {
-		a.openLink(memSite)
+		a.openLink(memCloudApp)
 		return
 	}
 	// D691: a server of the person's own opens its own page; no page, nothing to open.

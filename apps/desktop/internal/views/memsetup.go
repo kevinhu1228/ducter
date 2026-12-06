@@ -243,8 +243,10 @@ func memStepSignin(m *protocol.MemView, b *protocol.BridgeView, home, why string
 	if v := memStateOf(m, b, home, why); v != nil {
 		switch v.State {
 		case "signed_out":
-			// D375: a lapsed sign-in says where the new link comes from, under its line.
-			s.Look, s.Title, s.Line, s.Act, s.Label, s.Also = "failed", v.Title, &v.Line, "sign_in", v.Act, mwp("mem.health.resign.how")
+			// D375: a lapsed sign-in says where the new link comes from. mem-polish-1207: once, with
+			// the first sign-in's own line; what is lost meanwhile is the page's head and Overview's
+			// need, not said again here, and no second how-to under it.
+			s.Look, s.Title, s.Line, s.Act, s.Label = "failed", v.Title, mwp("bridge.mem.signin"), "sign_in", v.Act
 			return s
 		case "unreachable":
 			s.Look, s.Title, s.Line, s.Act, s.Label = "failed", mw(v.Title.Key, home), &v.Line, "check_again", v.Act
