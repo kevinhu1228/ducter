@@ -527,7 +527,17 @@ func (a *App) memSetupSteps(c *ui.Context, key string, v memSetupView) {
 			if s.Checking {
 				look, state = "busy", a.L.T("memsetup.checking")
 			}
-			a.setupStep(c, i+1, look, a.memWord(s.Title), line, state, func() {
+			var tail func()
+			if s.Look == "later" && s.Account {
+				// D870: 去注册 › ends the line that says an account is needed, as on the web
+				// (D865 did it for the sign-in step's own 还没有账号？); it stood on a line of its own.
+				tail = func() {
+					if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), spoken(a.L, a.L.T("mem.step.account.go"), "Nowledge Mem")) {
+						a.openLink(memSite)
+					}
+				}
+			}
+			a.setupStepTail(c, i+1, look, a.memWord(s.Title), line, tail, state, func() {
 				tried := a.memTriedStep == s.ID+":"+s.Look+":"+lineKey(s) && s.ID == "nmem" && s.Look != "busy"
 				if tried {
 					a.note(c, a.L.T("mem.retry.same")) // D404: the same missing tool says so
@@ -546,10 +556,6 @@ func (a *App) memSetupSteps(c *ui.Context, key string, v memSetupView) {
 						pick := s
 						pick.Act = "pick"
 						a.memSetupAct(c, pick)
-					}
-				} else if s.Look == "later" && s.Account {
-					if a.quietLink(c, "mem-account", a.L.T("mem.step.account.go"), spoken(a.L, a.L.T("mem.step.account.go"), "Nowledge Mem")) {
-						a.openLink(memSite)
 					}
 				}
 				if s.Detail != "" {

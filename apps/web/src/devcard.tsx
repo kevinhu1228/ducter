@@ -227,7 +227,8 @@ export function nightHelp(devices: DeviceView[], s: NonNullable<typeof A.setting
   const covered = devices.filter((d) => d.update?.how === "self").map((d) => d.name);
   if (!covered.length) return t("settings.versions.night.none");
   const others = devices.filter((d) => d.update && d.update.how !== "self").map((d) => d.name);
-  const tail = others.length ? t("settings.versions.night.others", said(others)) : "";
+  // D719's words, taken by the web (D870): one computer agrees in number.
+  const tail = others.length ? t(others.length === 1 ? "settings.versions.night.other1" : "settings.versions.night.others", said(others)) : "";
   return (s.quiet?.start ? t("settings.versions.night.quiet", s.quiet.start, s.quiet.end, said(covered)) : t("settings.versions.night.note", said(covered))) + tail;
 }
 

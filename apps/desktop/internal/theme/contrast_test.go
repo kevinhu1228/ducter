@@ -58,6 +58,8 @@ func textPairs(t *Tokens) []pair {
 		{"Reply.Ink / Reply.OnPartner", t.Reply.Ink, t.Reply.OnPartner, 4.5},
 		{"Reply.InkOnUser / Reply.OnUser", t.Reply.InkOnUser, t.Reply.OnUser, 4.5},
 		{"LightboxInk / Lightbox", t.LightboxInk, t.Lightbox.Alpha(1), 4.5},
+		{"Ink / ViewerScrim", t.Ink, t.ViewerScrim.Alpha(1), 4.5},
+		{"InkSoft / ViewerScrim", t.InkSoft, t.ViewerScrim.Alpha(1), 4.5},
 	}
 	for _, s := range []struct {
 		n string

@@ -90,6 +90,7 @@ func PebbleDark() *Tokens {
 	t.Floating = Elevation{Y: 10, Blur: 32, Color: hex("#000000").Alpha(0.5)}
 	t.Scrim = hex("#000000").Alpha(0.42)
 	t.Lightbox = hex("#0A0806").Alpha(0.96)
+	t.ViewerScrim = hex("#0A0806").Alpha(0.96)
 	t.Drop = Elevation{Y: 7, Blur: 12, Color: hex("#000000").Alpha(0.5)}
 	t.DropPressed = Elevation{Y: 1, Blur: 3, Color: hex("#000000").Alpha(0.4)}
 	t.Family = map[string]ui.Color{

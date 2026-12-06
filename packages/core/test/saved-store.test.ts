@@ -208,4 +208,16 @@ describe("Settings pass 9", () => {
     s.put({ kind: "card", id: c.id, name: "Wey Gu", expMonth: 9, expYear: 2099, label: "" });
     expect(s.view().items.find((x) => x.id === c.id)!.label).not.toBe("招商银行信用卡");
   });
+
+  test("adding a sign-in already kept for that site and user name changes it, never a second row", () => {
+    const s = open(tempDir().dir);
+    const a = s.put({ kind: "signin", site: "https://github.com/login", username: "wey-gu", password: "old", label: "GitHub (work)" }) as { id: string };
+    const b = s.put({ kind: "signin", site: "github.com", username: "Wey-Gu", password: "new" }) as { id: string };
+    expect(b.id).toBe(a.id);
+    expect(s.view().items.filter((x) => x.kind === "signin")).toHaveLength(1);
+    expect(s.view().items[0]!.label).toBe("GitHub (work)");
+    // Another user name on the same site is its own sign-in.
+    s.put({ kind: "signin", site: "github.com", username: "other", password: "p" });
+    expect(s.view().items.filter((x) => x.kind === "signin")).toHaveLength(2);
+  });
 });

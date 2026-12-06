@@ -56,6 +56,8 @@ If nothing is saved, the task stops at the checkout or sign-in page and you fini
 - After you save a password or card number, it is never shown again: not to the AI, not in your
   conversation, not in Settings, and not to you. Settings shows the site and user name, or the
   card's last four. To change one, type the new one; to look one up, use your own password manager.
+  Adding a sign-in again for a site and user name already saved changes that one, so you never end
+  up with two.
 - If you paste a card number or password into the conversation, it's hidden on screen and never
   passed to a task. It has still reached the AI, so it's best to add it in Passwords & cards instead.
 - One-time codes, bank checks (3-D Secure) and passkeys are yours: a task opens that page and you

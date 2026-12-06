@@ -98,7 +98,7 @@ func (a *App) libraryContacts(c *ui.Context, g *protocol.LibraryContacts) {
 		refreshed = a.L.T("library.contacts.refreshed", a.ago(g.RefreshedAt))
 	}
 	a.group(c, "lib-contacts", "", "", func() {
-		a.headRow(c, "lib-contacts", a.markTile(c, "lib-contacts", drawPersonMark(t.InkSoft)), name, line, sideInk, nil)
+		a.headRow(c, "lib-contacts", a.libTile(c, "contacts"), name, line, sideInk, nil)
 		if len(g.Sources) == 0 {
 			a.libraryFact(c, "lib-contacts", a.L.T("library.contacts.reads"), a.L.T("tile.asks.label"), a.L.T("library.contacts.asks"))
 			uiText(c, keepClauses(a.L.T("library.contacts.how"))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Padding(t.S4, t.S5, t.S4, t.S5)

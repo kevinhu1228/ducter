@@ -141,7 +141,7 @@ describe("Agent messaging: received on another computer", () => {
 describe("Your devices: who doesn't update itself is said plainly", () => {
   test("no 「」 around the computers' names", () => {
     expect(zh.t("settings.versions.night.others", "Macbook Pro M3、MacBook Air")).toBe("Macbook Pro M3、MacBook Air 不自动更新。");
-    expect(en.t("settings.versions.night.others", "Macbook Pro M3, MacBook Air")).toBe(" Macbook Pro M3, MacBook Air don't auto-update.");
+    expect(en.t("settings.versions.night.others", "Macbook Pro M3, MacBook Air")).toBe(" Macbook Pro M3, MacBook Air don't update themselves.");
   });
 });
 
