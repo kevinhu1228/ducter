@@ -59,7 +59,7 @@ type pendingMsg struct {
 	refs []protocol.Ref
 	// quotes (D737): the parts of earlier messages it quotes, with their notes.
 	quotes []quoteDraft
-	// spoken (D-PENDING-VOICEEVAL): said aloud in a hands-free talk.
+	// spoken (D876): said aloud in a hands-free talk.
 	spoken bool
 }
 
@@ -1057,7 +1057,7 @@ func (a *App) SendMessage(text string) bool {
 }
 
 // SendSpoken sends a turn said aloud in a hands-free talk (D442), marked spoken so the partner
-// answers to be heard (D-PENDING-VOICEEVAL). A secret said aloud is held as a typed one is.
+// answers to be heard (D876). A secret said aloud is held as a typed one is.
 func (a *App) SendSpoken(text string) bool {
 	text = strings.TrimSpace(text)
 	if text == "" {

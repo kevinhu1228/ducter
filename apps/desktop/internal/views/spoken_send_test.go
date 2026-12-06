@@ -9,7 +9,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/voice"
 )
 
-// D-PENDING-VOICEEVAL: a turn said aloud in a talk goes marked spoken, so the partner answers to be
+// D876: a turn said aloud in a talk goes marked spoken, so the partner answers to be
 // heard; a typed message never carries the mark.
 func TestTalkTurnSentSpoken(t *testing.T) {
 	app, sent := iaApp(t, i18n.ZH)

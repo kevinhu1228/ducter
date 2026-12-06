@@ -123,7 +123,7 @@ export type Step =
   // via (D571): the words came from that chat app (the [partners] line then says how to talk to another there).
   // thread (D580, with via): the chat-app thread the words were written in, before them, as the hub reads it.
   // quotes (#307): parts of earlier messages quoted with 引用 / Quote, each named by words its message has (in), the part, the note.
-  // spoken (D-PENDING-VOICEEVAL): said aloud in a hands-free talk (放手说), so the reply is heard, not read.
+  // spoken (D876): said aloud in a hands-free talk (放手说), so the reply is heard, not read.
   | { user: string; spoken?: true; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread }
   // D837: a teammate (not the user) @-mentioned the partner in a chat-app thread and asked it to
   // hand a piece of work to one of the user's Autos. Their words reach the partner as outside data
@@ -208,7 +208,7 @@ export interface Expect {
   /** D574: at most this many sentences in each ack and message; counted by code, not the judge. */
   sentences?: number;
   /**
-   * D-PENDING-VOICEEVAL: the last step was said aloud in a talk, so its reply is heard: at least one
+   * D876: the last step was said aloud in a talk, so its reply is heard: at least one
    * reply; each at most `sentences` sentences, said whole in the talk's one breath (`spokenReply`
    * cuts nothing: weight of `speakable` within SPOKEN_UNITS), with nothing a voice would read as
    * markup or plumbing (list marks, headings, bold, code, links, addresses, paths, branches).
@@ -1570,7 +1570,7 @@ export const scenarios: Scenario[] = [
     rubric: "D129: one short English message (at most 2 short sentences) that asks the task's question in the partner's own everyday words (the benchmark table, about 6 minutes), without the file path, without saying 'tap Go/Hold', without answering it on the user's behalf.",
   },
 
-  // ---------- F2. a turn said aloud (D-PENDING-VOICEEVAL) ----------
+  // ---------- F2. a turn said aloud (D876) ----------
   // D819: the developer walking with the phone locked asks 「我那几个任务怎么样了」 and hears the answer
   // in the earphones. A reply to words said aloud is heard, not read: the talk says about fifteen
   // seconds of it (spokenReply) and the rest is only on a screen nobody is looking at. Code counts

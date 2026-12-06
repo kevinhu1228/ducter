@@ -408,7 +408,8 @@ func (a *App) afRowFacts(c *ui.Context, key string, tile func(), title string, f
 	r.Children(func() {
 		a.tileCol(c, tile)
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-			uiText(c, title).FontSize(t.MD).FontWeight(700).SingleLine()
+			// One line, cut with an ellipsis; the whole name in its tooltip and the form (D875).
+			uiText(c, title).FontSize(t.MD).FontWeight(700).SingleLine().Tooltip(title)
 			if len(facts) > 0 {
 				ui.Row(c.Key("af-facts:" + key)).Gap(t.S3).Wrap().Children(func() {
 					for i, f := range facts {
@@ -541,6 +542,10 @@ func siteShown(raw string) string {
 	return strings.TrimPrefix(s, "www.")
 }
 
+// savedLabelMax is the longest name a sign-in or a card goes by (the home's LABEL_MAX and the web's
+// AF_LABEL_MAX, D875).
+const savedLabelMax = 40
+
 func (a *App) afInput(c *ui.Context, key, label string, v *string, placeholder string, secret bool, errs ...string) {
 	err := ""
 	if len(errs) > 0 {
@@ -557,12 +562,22 @@ func (a *App) afInput(c *ui.Context, key, label string, v *string, placeholder s
 	}
 	ui.Column(c.Key("af-field:" + key)).Gap(t.S1).Children(func() {
 		uiText(c, label).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft)
-		edge := t.LineSoft
-		if err != "" {
-			edge = t.Failed.Ink
-		}
+		// D161's one-line field (lineField, the web's .acct-field input): the control height, the
+		// surface with a hairline that becomes the one accent ring while typing; the failed ink
+		// when what is typed is wrong (D875: it was a sunken well here, outlined on the web).
 		in := ui.TextInput(c.Key("af-input:"+key), v).Placeholder(placeholder).Label(label).
-			FontSize(t.MD).Padding(t.S3, t.S4).Radius(t.RadiusSM).Background(t.SurfaceSunken).Border(1, edge)
+			FontSize(t.MD).Height(t.ControlMD).Padding(0, t.S3).Radius(t.RadiusSM).Background(t.Surface)
+		switch {
+		case err != "":
+			in.Border(1, t.Failed.Ink)
+		case in.Focused():
+			in.Border(2, t.Accent)
+		default:
+			in.Border(1, t.Line2)
+		}
+		if key == "label" {
+			in.MaxLength(savedLabelMax)
+		}
 		if secret {
 			in.Password()
 		}

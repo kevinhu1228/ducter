@@ -217,7 +217,7 @@ about fifteen seconds (a Han character weighs 1, another word 1.5, 60 in all), t
 whole; cut short, **其余的写在屏幕上了。/ The rest is on the screen.** A card's own message is said as
 the card. Only what comes after the talk began is said.
 
-**A partner that knows it is heard (D-PENDING-VOICEEVAL).** Every turn the talk sends is marked
+**A partner that knows it is heard (D876).** Every turn the talk sends is marked
 `spoken` (the `send` frame and the `user_msg`; the web talk and the Mac's), and on such a turn the
 partner reads one more context line, `[said aloud]` (`spokenTurn` in `packages/partner/src/partner.ts`):
 a voice reads the reply, maybe with the screen out of sight, and about fifteen seconds of it are

@@ -1,4 +1,4 @@
-// D-PENDING-VOICEEVAL: a turn said aloud in a hands-free talk is sent marked spoken; the home keeps
+// D876: a turn said aloud in a hands-free talk is sent marked spoken; the home keeps
 // the mark on the user message (any client may say it: it only shapes how the partner answers).
 import { afterEach, expect, test } from "bun:test";
 import type { Bodies, ServerFrame } from "@ducter/protocol";

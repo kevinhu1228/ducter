@@ -42,7 +42,9 @@ describe("the wait record is the outgoing op: it settles on the answer or the ta
     expect(wait.map((o) => o.opId)).toEqual(["bo-1"]);
     expect(followCandidates(events, at, () => true).map((o) => o.opId)).toEqual(["bo-1"]);
     const line = followLine([{ op: wait[0]!, task: "Fix the Linux CI" }], at, "zh");
-    expect(line).toBe("「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」，还没回。回了我马上告诉你。");
+    // D874: no receipt: the task waits, and nothing more is claimed.
+    expect(line).toBe("「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」。回了我马上告诉你。");
+    expect(followLine([{ op: wait[0]!, task: "Fix the Linux CI" }], at, "zh", false)).toBe("「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」，还没回。回了我马上告诉你。");
     expect(followLine([{ op: wait[0]!, task: "Fix the Linux CI" }], at, "en")).toBe(
       '"Fix the Linux CI" is still waiting for Codex to answer what it asked 2 hours ago: "live.test.ts 在 Linux 上为什么要跳过 open？". I\'ll tell you as soon as it does.',
     );
@@ -160,7 +162,7 @@ describe("a task's silence said once, by the same windows as the person's own me
     expect(w.said().some((x) => x.includes("还在等"))).toBe(false);
     await w.active();
     await w.partner.idle();
-    expect(w.said().filter((x) => x.includes("还在等"))).toEqual(["「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」，还没回。回了我马上告诉你。"]);
+    expect(w.said().filter((x) => x.includes("还在等"))).toEqual(["「Fix the Linux CI」还在等 Codex 回话：2 小时前问的「live.test.ts 在 Linux 上为什么要跳过 open？」。回了我马上告诉你。"]);
     expect(w.followed()).toHaveLength(1);
     await w.active();
     await w.partner.idle();

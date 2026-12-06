@@ -65,7 +65,7 @@ function world(bridgeOver: Partial<BridgeClient> = {}, settings?: unknown) {
   });
   fc.core.log.append({ stream: "channel", origin: "partner", kind: "bridge_msg", body: { ...ASKED } });
   const said = () => fc.events.filter((e) => e.kind === "ai_msg" && e.origin === "partner").map((e) => (e.body as Bodies["ai_msg"]).text);
-  const stillLines = () => said().filter((x) => x.includes("还没回你"));
+  const stillLines = () => said().filter((x) => x.includes("还没收到") || x.includes("还没回你"));
   const answers = () => fc.events.filter((e) => e.kind === "bridge_msg" && (e.body as Bodies["bridge_msg"]).direction === "in" && (e.body as Bodies["bridge_msg"]).inReplyTo === "bm-o1");
   const active = () => partner.onTrigger(fc.core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "在吗" } }));
   return { clock, fc, partner, calls, replies, said, stillLines, answers, active };

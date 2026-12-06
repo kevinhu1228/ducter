@@ -1,4 +1,4 @@
-// D-PENDING-VOICEEVAL: words said aloud in a talk reach the partner with one line saying the reply is
+// D876: words said aloud in a talk reach the partner with one line saying the reply is
 // heard, and which tasks' questions are open (so a spoken yes is never guessed); a typed turn has none.
 import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";

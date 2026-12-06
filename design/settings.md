@@ -388,7 +388,7 @@ settled, for every pane:
 
 The partner's word after a change (above) now also covers: a source stopped
 (**好，OOMOL 停了：它连着的账号我都不看了。想再用，重新连上就好。**), a chat app disconnected
-(**好，Telegram 断开了。你们的对话还在这里。**), linked (**连上了。以后在 Telegram 里找我也行。**), and a new name.
+(**好，Telegram 断开了。我们的对话还在这里。**), linked (**连上了。以后在 Telegram 里找我也行。**), and a new name.
 
 ## Pass 4 follow-up: the real Mac app (D406)
 
@@ -1248,8 +1248,8 @@ nothing but a direct message.
   Disconnect {app}** are the other apps' quiet actions, the disconnect asking in place.
 - **The states.** off (resting row), starting, unlinked (the code), linked, cant_connect · token |
   network | setup; the once-a-day stranger line; **在 {bot} 等你 / Waiting for you at {bot}** uses the
-  app's own name. The privacy line says what it is: **这是你在飞书里自己的应用：你们的话经过飞书，
-  Ducter 不替你给别人发消息。/ This is your own app in Feishu: your words go through Feishu. Ducter
+  app's own name. The privacy line says what it is: **这是你在飞书里自己的应用：我们的话经过飞书，
+  Ducter 不替你给别人发消息。/ This is your own app in Feishu: our messages go through Feishu. Ducter
   never messages anyone as you.**
 - **One setting, two consoles.** The same card covers feishu.cn and larksuite.com; the choice is the
   open platform, and the name, code, link and privacy line follow it. No second Feishu card, no
@@ -2479,7 +2479,7 @@ glossary's put-off verb.
   API Token，拿到它现在的密钥。**, then the field) and the head **{app} 不认这个密钥了，在下面贴一个新的。/ {app}
   no longer takes this key. Paste a new one below.** Every app that was connected and stopped working
   keeps **断开 {app}** (asks in place) before **连上** in its last line: never a card whose only way out
-  is a new key. Telegram's two new-key steps carry no trust line, so **Telegram 会存一份你们的聊天记录。**
+  is a new key. Telegram's two new-key steps carry no trust line, so **Telegram 会存一份我们的聊天记录。**
   stays in that last line.
 - **One more step is said once:** the head says **还差一步 / One more step**; the row under it says
   **连上你的账号 / Link your account**.
@@ -2966,3 +2966,27 @@ leads to its own page); Plugins; To-do sources, whose foot already kept **移除
 Left, noted (`todo.md` "Settings pass 1207 leftovers"): the Mac's picture viewer is a dark lightbox while the
 web's stands on the paper; **你们的对话** in the partner's voice in three places; Contacts' and Notes' count is
 bold ink on the Mac and the muted line on the web.
+
+
+## The leftovers closed: one paper, our conversation, one field (settings-leftovers-1207, D875, 2026-12-07)
+
+Who: anyone opening a photo on the Mac in the light theme; the consumer reading the partner's own lines
+about their chats; a fresh user on a phone at 320; the person naming a sign-in at length. What changed:
+
+- **The Mac's picture viewer stands on the theme's paper** (`ViewerScrim`, the web's `--viewer-scrim`), as
+  the pose viewer already did (D870): a photo is judged on a neutral ground, and the paper is the app's own.
+  Its count, close, arrows, **拷贝 / Copy**, **保存 / Save** and the line to its task are the theme's Ink. Dark
+  keeps the dark ground it had.
+- **我们的对话 / our conversation** wherever the partner speaks of its talk with the person (D501): Where it
+  runs' home card, the chat apps' privacy lines (**Telegram 会存一份我们的聊天记录。**, **我们的话经过飞书**),
+  the line after a chat app is disconnected, Agent messaging's off line, iMessage's disconnect ask.
+- **A count under a title is the muted line** on Contacts, Notes and Folders (Mac), as on the web (ui.md "A
+  count or a time"); Contacts' empty line, which asks, keeps the ink.
+- **聊天软件 is one word** at every width (`KEEP_WHOLE` on the web, `zhbreak.KeepWhole` on the Mac).
+- **A saved name stops at 40 characters**: the field stops typing there, the home cuts a longer one, and the
+  row shows it on one line with an ellipsis, the whole name in its tooltip and in the form.
+- **The sign-in and card form's fields are D161's one-line field** on the Mac (surface, hairline, the one
+  accent ring while typing, the control height), as on the web.
+
+Shots: `.shots/settings-leftovers-1207/{before,after,compare}` (web 320, 390, 1400; Mac 1000, 1400; zh and
+en, light and dark).

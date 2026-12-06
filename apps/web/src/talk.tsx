@@ -46,7 +46,7 @@ export type TalkUi = "idle" | "ask" | "on" | "off" | "denied" | "cant";
 
 export interface TalkHost {
   changed(): void;
-  /** A turn said aloud: sent marked spoken, so the partner answers to be heard (D-PENDING-VOICEEVAL). */
+  /** A turn said aloud: sent marked spoken, so the partner answers to be heard (D876). */
   send(text: string): boolean;
   decide(id: string, option: "go" | "hold"): void;
   /** The conversation's language (the recognizer's), and the interface's. */

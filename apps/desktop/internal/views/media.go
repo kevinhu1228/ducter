@@ -1193,7 +1193,9 @@ func (a *App) viewer(c *ui.Context) {
 		return
 	}
 	a.dialogBase(c, &v.open, func(back, panel ui.Element) {
-		back.Background(t.Lightbox)
+		// The picture stands on the theme's own paper, as the web's (--viewer-scrim) and the pose
+		// viewer (D875).
+		back.Background(t.ViewerScrim)
 		panel.Width(w).Height(h).Label(a.L.T("media.image"))
 		// D286: the dimmed page comes and goes with the picture.
 		bp := ui.Pose{}
@@ -1295,7 +1297,7 @@ func (a *App) viewer(c *ui.Context) {
 				if ref.From != nil {
 					title := a.S.Task(ref.From.TaskID).Title()
 					if title != "" {
-						l := uiText(c.Key("v-from"), a.L.T("media.from", title)).FontSize(t.SM).FontWeight(700).TextColor(t.LightboxInk).
+						l := uiText(c.Key("v-from"), a.L.T("media.from", title)).FontSize(t.SM).FontWeight(700).TextColor(a.viewerInk(v)).
 							Cursor(ui.CursorPointer).Role(ui.RoleLink).Focusable().Label(a.L.T("media.from", title))
 						if l.Clicked() {
 							v.open = false
@@ -1342,14 +1344,10 @@ func (a *App) viewerTop(c *ui.Context, v *viewerState) {
 	})
 }
 
-// viewerInk is the ink of the viewer's own marks: cream on the picture
-// viewer's dark Lightbox, the theme's Ink on the pose viewer's paper
-// (ViewerScrim, D870).
-func (a *App) viewerInk(v *viewerState) ui.Color {
-	if v.poses != nil {
-		return a.T.Ink
-	}
-	return a.T.LightboxInk
+// viewerInk is the ink of the viewer's own marks: the theme's Ink on its
+// paper (ViewerScrim), for pictures and poses alike (D870, D875).
+func (a *App) viewerInk(_ *viewerState) ui.Color {
+	return a.T.Ink
 }
 
 // closeDur is how long the picture takes to shrink back into its tile.
@@ -1505,10 +1503,10 @@ func drawRotate(fg ui.Color) func(p *ui.Painter, r ui.Rect) {
 
 func (a *App) viewerButton(c *ui.Context, label string) bool {
 	t := a.T
-	b := uiText(c.Key("vb:"+label), label).FontSize(t.SM).FontWeight(700).TextColor(t.LightboxInk).Padding(t.S2, t.S3).
+	b := uiText(c.Key("vb:"+label), label).FontSize(t.SM).FontWeight(700).TextColor(t.Ink).Padding(t.S2, t.S3).
 		Radius(t.RadiusSM).Role(ui.RoleButton).Cursor(ui.CursorPointer).Focusable().Label(label)
 	if b.Hovered() {
-		b.Background(t.LightboxInk.Alpha(0.12))
+		b.Background(t.Ink.Alpha(0.12))
 	}
 	return b.Clicked()
 }

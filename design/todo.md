@@ -906,14 +906,14 @@ line.
   keeps running while `speechSynthesis` speaks, and whether the shell's `AVAudioSession` ducks or
   stops the recognizer; if not, the talk listens only after the voice ends (no talking over). Trigger:
   the live check.
-- [ ] **Spoken answers in real talks** (D-PENDING-VOICEEVAL): the `[said aloud]` line and its eval
+- [ ] **Spoken answers in real talks** (D876): the `[said aloud]` line and its eval
   scenarios are built and pass on haiku; never heard in a real talk. Owed to the author: on a real
   phone, ask 「我那几个任务怎么样了」 with a question open, say 「好，就这么办」 with one and with two
   questions open, and ask for something long; the answer short, the waiting one first, the Go named,
   the ambiguous yes asked about. If an answer still loses its point when cut to fifteen seconds, tune
   the line (an eval run, D175 style). Trigger: the D819 walk below.
 - [ ] **`without_asking do=answer` on a yes to a question it doesn't cover** (seen in the
-  D-PENDING-VOICEEVAL baseline): haiku answered a plain yes to "also move the lru test off sleep?" with
+  D876 baseline): haiku answered a plain yes to "also move the lru test off sleep?" with
   `action=pr_comment` and the person's words, which keeps a standing go for PR comments they never
   gave; code accepts it because the words are theirs. Check in code that the ask is about the action
   named (or refuse a `said` that names no kind of action). Trigger: next change to without_asking.
@@ -1430,7 +1430,18 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       (VERIFIED in help); the JSON the branch reads is INFERRED (`design/bridge.md`), and one real answer's fields
       go into research before the shape is called verified. Trigger: the next live Bridge pass, with the
       author's go; nothing is sent or opened, and the answer's body is not kept.
-      D862 now also reads it before S3's line (research/290), so the same read settles both.
+      D862 now also reads it before S3's line (research/290), so the same read settles both. Seen on hel 2026-12-06:
+      every one of the 15 older originals answered 410 `cloud_mailbox_send_original_body_unavailable`, so the read
+      needs an original young enough that Mem still keeps its body.
+- [x] **Bridge says nothing from an unknown against Mem Cloud's answers.** Done as D874: no receipt
+      is neither read nor unread (S3's 「…，还没收到回话」 line), a 410 on follow falls back to one inbox read that
+      worked and is never retried or shown, contact-status's 400 is "can't tell", asked once per nmem version; the
+      fake nmem replays all three (`bridge-honest-unknowns.test.ts`, shots `.shots/bridge-honest/`).
+- [ ] **Mem's side, from what hel saw on 2026-12-06 (to ask Mem; nothing sent from here):** (1) a correlated reply
+      readable by `bridge follow` without the stored send body (the 410 says it doesn't settle the outcome, yet blocks
+      the reply read); (2) receipts on Cloud (`receipt_available: true` on any op); (3) Cloud `contact-status` answering
+      instead of 400 `cloud_agent_recipients_request_invalid`. Trigger: Mem ships any; then one read-only live check
+      on hel and the fake's replay updated to the new answer.
 - [ ] **`--return-host` from the person's own window** (research/290 §3c): the person's Claude Code asks Ducter
       with `--return-host claude-code`, and Ducter's `bridge reply` lands in that window. Nothing to build if it
       does. Trigger: the next live Bridge pass; read only on Ducter's side.
@@ -4821,19 +4832,14 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
-- **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D870: Find a
-  setting's answer has its title on the web from 1000; an edit says **改好了**; a sign-in added again for a
-  site and user name already kept changes that one; Find a setting walked a fourth time. Still open: (2) at
-  320 a zh list line can break between two words of one name (**聊天 / 软件** on Overview), which the phrase
-  model allows; (3) a saved entry's name has no length limit beyond the row's cut; a form's fields are
-  filled on the Mac and outlined on the web. Trigger: the next settings pass.
-- **Settings pass 1207 leftovers (D870).** (1) The Mac's picture viewer (media.go) keeps the dark
-  Lightbox while the web's picture viewer stands on the theme's paper (`--viewer-scrim`); only the pose
-  viewer follows the theme now. Decide whether a photo is better on dark (a lightbox) or on the paper,
-  then make both clients one. (2) **你们的对话** in the
-  partner's voice (the home's card on Where it runs, the Telegram foot, Agent messaging's off line):
-  D501 says 我 and 你, so 我们 may be truer; a copy pass with agy. (3) Contacts' and notes' count is bold
-  ink on the Mac and the muted line on the web. Trigger: the next settings pass.
+- [x] **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D870 (Find a setting's
+  title, an edit says **改好了**, one sign-in per account) and D875: 聊天软件 is never broken at 320
+  (`KEEP_WHOLE`, `zhbreak.KeepWhole`); a saved name stops at 40 characters, one line in its row with the
+  whole name in its tooltip and form; the form's fields are D161's one-line field on both clients.
+- [x] **Settings pass 1207 leftovers (D870).** Closed by D875: the Mac's picture viewer stands on
+  the theme's paper (`ViewerScrim`), as the web's; the partner says **我们的对话 / our conversation** of its
+  own conversation (Where it runs, the chat apps' privacy lines, Agent messaging's off line, iMessage's
+  ask); Contacts' and Notes' count is the muted line on both.
 
 - [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
 

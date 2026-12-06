@@ -1667,7 +1667,7 @@ const DO_WORK_TOOLS = /^(Bash|Write|Edit|MultiEdit|NotebookEdit|exec_command|com
 // web); one used means a harness let it through.
 const WEB_TOOLS = /^(WebFetch|WebSearch|web_search|webSearch|web_fetch|webFetch)$/i;
 
-/** D-PENDING-VOICEEVAL: what a voice would read as markup or plumbing: list marks, headings, bold, code, links, addresses, file paths, branches. */
+/** D876: what a voice would read as markup or plumbing: list marks, headings, bold, code, links, addresses, file paths, branches. */
 const SPOKEN_MARKUP = /^\s*(?:[-*+•]|\d+[.)、])\s|^\s{0,3}#{1,6}\s|\*\*|__|`|\]\(|https?:\/\/|\||[\w-]+\/[\w./-]*\.[a-z]{1,4}\b|\b[\w-]+\.(?:md|ts|tsx|rs|go|json|toml|ya?ml)\b|~\/|\bducter\/[\w-]+/m;
 
 function check(r: RunResult): string[] {
@@ -1743,7 +1743,7 @@ function check(r: RunResult): string[] {
     const firstMsg = r.visible.find((v) => v.kind === "ai_msg");
     if (acks[0] && firstMsg && firstMsg.seq < acks[0].seq) fails.push("a message came before the ack");
   }
-  // D-PENDING-VOICEEVAL: a reply to words said aloud is heard: short, whole in one breath, no markup.
+  // D876: a reply to words said aloud is heard: short, whole in one breath, no markup.
   if (e.heard) {
     const said = r.visible.filter((v) => (v.kind === "ai_msg" || v.kind === "ack") && v.step === lastStep);
     if (!said.length) fails.push("nothing said back to words said aloud");

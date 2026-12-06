@@ -4458,7 +4458,7 @@ class AppState {
     }
   }
 
-  /** spoken (D-PENDING-VOICEEVAL): said aloud in a hands-free talk, so the partner answers to be heard. */
+  /** spoken (D876): said aloud in a hands-free talk, so the partner answers to be heard. */
   sendMessage(text: string, force = false, spoken = false): boolean {
     text = text.trim();
     const pics = this.picks.get("") ?? [];
