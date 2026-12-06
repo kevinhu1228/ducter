@@ -50,7 +50,8 @@ const ROUNDS_ASKED = 12;
 /** D533: changes by the same hand this close together are one line among the rounds, with their net change. */
 const COALESCE_MS = 10 * 60_000;
 /** A round as read, with its key when it has a report the model reads once (`taskId:seq`, `run:runId`). */
-type Round = KeepRound & { key?: string };
+/** A round as core reads it: its line key, and (a review loop's) the review_report its own events held (D650 B10). */
+type Round = KeepRound & { key?: string; review?: LogEvent };
 
 /** The words core says of a Keep itself (D292: a table per language; the clients have their own). */
 const W = {
@@ -945,20 +946,14 @@ export function createKeeps(o: {
   /**
    * D650 (B10): a review standing belongs only to a review Keep, and only to its current round:
    * read from the round's own `review_report` (structured), so it expires at the next wake and a
-   * reviewed PR is never mistaken for the task's own.
+   * reviewed PR is never mistaken for the task's own. Which round a review_report belongs to is
+   * decided by Log order while the rounds are read (taskRounds), never by comparing timestamps: a
+   * wake, its review_report and its report can share a millisecond, and a bound on `ts` either hid
+   * the standing (#428) or kept an old one past the next wake.
    */
-  // The newest round's review_report is written before that round's report, so the bound is the
-  // round before it (exclusive), never the newest round's own time: a report a millisecond after its
-  // review_report hid the standing (CI flake on #428's test).
-  function reviewsOf(k: KeepBody, newestAt: string | undefined, prevAt: string | undefined): KeepSheet["reviews"] {
-    if (!newestAt || k.from.kind !== "loop" || !o.isReviewTask?.(k.from.taskId)) return undefined;
-    const ev = log
-      .read({ stream: `task:${k.from.taskId}`, kinds: ["task_event"], limit: READ_MAX })
-      .filter((e) => (!prevAt || e.ts > prevAt) && (() => {
-        const tool = (e.body as Bodies["task_event"]).tool;
-        return !!tool && /(^|__)review_report$/.test(tool.name);
-      })())
-      .at(-1);
+  function reviewsOf(k: KeepBody, newest: Round | undefined): KeepSheet["reviews"] {
+    if (!newest || k.from.kind !== "loop" || !o.isReviewTask?.(k.from.taskId)) return undefined;
+    const ev = newest.review;
     if (!ev) return undefined;
     const prs = ((ev.body as Bodies["task_event"]).tool!.input as { prs?: { changed?: unknown; notes?: unknown[] }[] } | undefined)?.prs;
     if (!Array.isArray(prs)) return undefined;
@@ -1173,6 +1168,8 @@ export function createKeeps(o: {
     let progressSeq = 0;
     // D550: a review_report in this round marked a PR changed (the structured outcome D544 folds by).
     let changed = false;
+    // D650 (B10): this round's own newest review_report, by Log order.
+    let review: LogEvent | undefined;
     let n = 0;
     const mine = (e: LogEvent) => {
       const b = e.body as { taskId?: string };
@@ -1181,12 +1178,16 @@ export function createKeeps(o: {
     // A task's questions and its wakes stand on the channel (decisions.ts, waiters.ts); its reports on its own stream.
     const shared = log.read({ stream: "channel", kinds: ["decision", "waiter"], limit: 8000 }).filter(mine);
     const own = log.read({ stream: `task:${taskId}`, kinds: ["waiter", "report", "decision"], limit: READ_MAX });
-    // D550: the task's review_reports that marked a PR changed (a review loop's; others have none).
-    const changes = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX }).filter((e) => {
+    // D550: the task's review_reports (a review loop's; others have none). One that marked a PR
+    // changed makes its round changed; the newest in a round is its review standing (D650 B10).
+    const reviews = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX }).filter((e) => {
       const tool = (e.body as Bodies["task_event"]).tool;
-      const prs = tool && /(^|__)review_report$/.test(tool.name) ? (tool.input as { prs?: { changed?: unknown }[] } | undefined)?.prs : undefined;
-      return Array.isArray(prs) && prs.some((x) => x?.changed === true);
+      return !!tool && /(^|__)review_report$/.test(tool.name);
     });
+    const marksChange = (e: LogEvent) => {
+      const prs = ((e.body as Bodies["task_event"]).tool?.input as { prs?: { changed?: unknown }[] } | undefined)?.prs;
+      return Array.isArray(prs) && prs.some((x) => x?.changed === true);
+    };
     // D633: an outside thing that ended is the round's own line ("#11389 已合并，这件结束").
     const settled = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX }).filter((e) => {
       const raw = (e.body as Bodies["task_event"]).raw as { settled?: { text?: string } } | undefined;
@@ -1196,10 +1197,10 @@ export function createKeeps(o: {
     const silent = () => {
       if (!wake) return;
       // A loop's rounds report progress (loops.ts tells them to): the last one is the round's words.
-      out.push({ at: wake.at, woke: wake.woke, ...(wake.what ? { wokeWhat: wake.what } : {}), ...(wake.met ? { wokeMet: true as const } : {}), ...(wake.pr ? { wokePr: wake.pr } : {}), ...(progress ? { report: progress.slice(0, REPORT_MAX), key: `${taskId}:${progressSeq}` } : {}), spoke: asked ? "asked" : "silent", state: "done", ...(changed ? { changed: true as const } : {}), taskId });
+      out.push({ at: wake.at, woke: wake.woke, ...(wake.what ? { wokeWhat: wake.what } : {}), ...(wake.met ? { wokeMet: true as const } : {}), ...(wake.pr ? { wokePr: wake.pr } : {}), ...(progress ? { report: progress.slice(0, REPORT_MAX), key: `${taskId}:${progressSeq}` } : {}), spoke: asked ? "asked" : "silent", state: "done", ...(changed ? { changed: true as const } : {}), ...(review ? { review } : {}), taskId });
       n++;
     };
-    for (const e of [...own, ...shared, ...changes, ...settled].sort((a, b) => a.seq - b.seq)) {
+    for (const e of [...own, ...shared, ...reviews, ...settled].sort((a, b) => a.seq - b.seq)) {
       if (seen.has(e.seq)) continue;
       seen.add(e.seq);
       if (e.kind === "waiter") {
@@ -1214,20 +1215,24 @@ export function createKeeps(o: {
         asked = false;
         progress = undefined;
         changed = false;
+        review = undefined;
       } else if (e.kind === "decision") asked = true;
       else if (e.kind === "task_event") {
         // D633: an outside thing that ended is the round's own line ("#11389 已合并，这件结束").
         const b = e.body as Bodies["task_event"];
         const settled = (b.raw as { settled?: { text?: string } } | undefined)?.settled;
-        if (!settled?.text) changed = true;
-        else {
+        if (!settled?.text) {
+          if (b.tool && /(^|__)review_report$/.test(b.tool.name)) review = e;
+          if (marksChange(e)) changed = true;
+        } else {
           const woke: KeepRound["woke"] = wake?.woke ?? (n === 0 && opts.first !== false ? "first" : opts.change ? "change" : "time");
           const what = wake?.what ?? (woke === "change" ? opts.change : undefined);
-          out.push({ at: wake?.at ?? e.ts, woke, ...(what ? { wokeWhat: what } : {}), ...(wake?.met ? { wokeMet: true as const } : {}), ...(wake?.pr ? { wokePr: wake.pr } : {}), report: settled.text.slice(0, REPORT_MAX), spoke: "silent", state: "done", ...(changed ? { changed: true as const } : {}), taskId });
+          out.push({ at: wake?.at ?? e.ts, woke, ...(what ? { wokeWhat: what } : {}), ...(wake?.met ? { wokeMet: true as const } : {}), ...(wake?.pr ? { wokePr: wake.pr } : {}), report: settled.text.slice(0, REPORT_MAX), spoke: "silent", state: "done", ...(changed ? { changed: true as const } : {}), ...(review ? { review } : {}), taskId });
           wake = undefined;
           asked = false;
           progress = undefined;
           changed = false;
+          review = undefined;
           n++;
         }
       } else {
@@ -1240,11 +1245,12 @@ export function createKeeps(o: {
         const what = wake?.what ?? (woke === "change" ? opts.change : undefined);
         const how = { ...(wake?.met ? { wokeMet: true as const } : {}), ...(wake?.pr ? { wokePr: wake.pr } : {}) };
         const report = r.summary?.trim();
-        out.push({ at: wake?.at ?? e.ts, woke, ...(what ? { wokeWhat: what } : {}), ...how, ...(report ? { report: report.slice(0, REPORT_MAX), key: `${taskId}:${e.seq}` } : {}), spoke: asked || r.state === "needs_input" ? "asked" : "silent", state: r.state === "failed" ? "failed" : "done", ...(changed ? { changed: true as const } : {}), taskId });
+        out.push({ at: wake?.at ?? e.ts, woke, ...(what ? { wokeWhat: what } : {}), ...how, ...(report ? { report: report.slice(0, REPORT_MAX), key: `${taskId}:${e.seq}` } : {}), spoke: asked || r.state === "needs_input" ? "asked" : "silent", state: r.state === "failed" ? "failed" : "done", ...(changed ? { changed: true as const } : {}), ...(review ? { review } : {}), taskId });
         wake = undefined;
         asked = false;
         progress = undefined;
         changed = false;
+        review = undefined;
         n++;
       }
     }
@@ -1365,7 +1371,7 @@ export function createKeeps(o: {
   /** Its rounds as a page shows them: each with its line to the person once the model has read it. */
   function roundsOf(k: KeepBody, raw = roundsRaw(k)): KeepRound[] {
     const said = lineOf.get(k.keepId);
-    return raw.slice(0, ROUNDS_MAX).map(({ key, ...r }) => {
+    return raw.slice(0, ROUNDS_MAX).map(({ key, review: _review, ...r }) => {
       const l = key ? said?.get(key) : undefined;
       return l?.line ? { ...r, did: l.line } : r;
     });
@@ -1547,8 +1553,7 @@ export function createKeeps(o: {
     const endSentence = k.end?.said === "until" ? (k.end.sentence ?? k.until) : undefined;
     const end = endSentence ? { sentence: endSentence, ...(k.end?.look ? { look: k.end.look } : {}) } : undefined;
     // D650 (B10): a review standing belongs only to a review Keep, and only to its current round.
-    const done = rounds.filter((r) => r.state !== "running" && r.woke !== "edit");
-    const reviews = reviewsOf(k, newest?.at, done[1]?.at);
+    const reviews = reviewsOf(k, raw.find((r) => r.state !== "running" && r.woke !== "edit"));
     // D650 (B11): a routine Ducter paused says why in words, never a reason code.
     const rt = f.kind === "routine" ? o.routines.get(f.routineId) : undefined;
     const pauseWords = k.life === "paused" && rt?.state === "paused" && rt.pausedBy === "system" && rt.pauseReason ? words(W, lang()).pauseWhy[rt.pauseReason] : undefined;
