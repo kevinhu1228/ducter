@@ -1,5 +1,10 @@
 # Auto (was 看守中 / Looking after): one object for work Ducter keeps on for the person
 
+> **D864 (2026-12-06, reader built):** an Auto in a team's repository may be a folder,
+> `auto/<name>/AUTO.md` with the team's `binding.md`; Ducter reads both forms side by side, and a
+> change to the folder's files, its policy or its people file waits for the keeper's Go like any widening
+> ([`auto-as-code.md`](auto-as-code.md) §4.1).
+
 > **D846 (2026-12-05):** the layer above this one (people, their agents, the team's rules and records in Mem, and who may say yes) is [`neo-corp.md`](neo-corp.md). It adds `owner`, `policy`, `records`, `backup` and `## Examples` to the file and amends D61 only behind `autos.standingYes`.
 
 

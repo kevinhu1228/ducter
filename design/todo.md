@@ -4756,7 +4756,8 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 ## An Auto as one folder, after D864 (`neo-corp-package-migration.md`, research 289)
 
-- [ ] Ducter's reader (`ducter auto plan | apply | pull | export`, `keep adopt`) reads `auto/<name>/AUTO.md` with its `binding.md` (owner, records, the `ducter:` map, `per-day`), derives `task` from `when` or `inbox`, and keeps reading `auto/<name>.md`. Trigger: before the flow re-lay.
+- [x] Ducter's reader (`ducter auto plan | apply | pull | export`, `keep adopt`) reads `auto/<name>/AUTO.md` with its `binding.md` (owner, records, the `ducter:` map, `per-day`), derives `task` from `when` or `inbox`, and keeps reading `auto/<name>.md`. Built 2026-12-06 (`auto-as-code.md` §4.1).
+- [ ] Ducter's channel binding reads `mail …` and `github issues in …` from `inbox-from` (only `slack` is read today). Trigger: a team binds a mail or GitHub feed in a binding.
 - [ ] Re-lay `nowledge-co/flow` as four folders, `people.md` at the root, the ledger tool copied into each, its tools reading only the folder's files. Trigger: the reader above, and the author's yes on D864.
 - [ ] Fix in flow's expense code what the cold readers found: the moves table vs the words (claimant correction from `checked`, close on receipt), `paid` without the bank's reference, the 2000-artifact listing cap, the policy read from the working copy, the Python 3.12-only f-string. Trigger: the re-lay.
 - [ ] Run the second fixed line's last wording ("as front matter", "never inside this folder") cold once more, and the four real flow folders with one colleague persona each. Trigger: before any folder is linked publicly.

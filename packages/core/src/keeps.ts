@@ -1859,8 +1859,11 @@ export function createKeeps(o: {
 
   /** Code's guards (D533): every value checked before anything changes. What a round may touch and the
    *  person's go (D61) are not in a change at all, so no edit, by hand or from words, can loosen them. */
-  function guard(k: KeepBody, c: KeepChange): string | undefined {
+  function guard(k: KeepBody, c: KeepChange, by?: string): string | undefined {
     const ed = new Set(editableOf(k));
+    // D864: a helper's `never` is its file's (every each-item Auto in a team's folder has one): the
+    // file may set it, though its page and talk don't.
+    if (by === "file" && k.from.kind === "helper") ed.add("limits");
     for (const key of Object.keys(c) as (keyof KeepChange)[]) {
       // A gesture, D540's one-off ask for a round, and D620's doorbell are checked where they
       // apply, not as rules.
@@ -1972,7 +1975,7 @@ export function createKeeps(o: {
       if (r && "asked" in r && r.asked) return { ok: true, keep: k, edits: [], asked: r.asked };
       return { ok: true, keep: k, edits: [] };
     }
-    const bad = guard(k, c0);
+    const bad = guard(k, c0, opt.by);
     if (bad) return { ok: false, error: bad };
     // Experiment (research/277): a change by talk is replayed against the keeper's examples first;
     // one it would break is said before anything applies, and keep_anyway applies it after their yes.
@@ -2142,6 +2145,13 @@ export function createKeeps(o: {
     const said = own && !k.said.includes(own) ? `${k.said.trim()}\n\n${own}` : k.said.trim();
     const s: KeepSpec = { ...(k.spec?.version === "keep/1" ? { version: "keep/1" as const } : {}), title: k.title, run: k.run, said: [...said].slice(0, KEEP_SAID_MAX).join("") };
     if (k.spec?.keeper) s.keeper = k.spec.keeper;
+    // D846, D864: the owner, documents, records and a folder's binding as the file had them when applied.
+    const neo = k.spec?.neo;
+    if (neo?.owner) s.owner = neo.owner;
+    if (neo?.policy) s.policy = [...neo.policy];
+    if (neo?.records) s.records = neo.records;
+    if (neo?.backup) s.backup = neo.backup;
+    if (neo?.package) s.package = { ...neo.package, values: neo.package.values.map((v) => ({ ...v })) };
     // D854: the file's check as applied (it lives on the binding: Ducter never makes one).
     if (k.spec?.check && f.kind !== "helper") s.check = { path: k.spec.check.path, ...(k.spec.check.timeout !== undefined ? { timeout: k.spec.check.timeout } : {}) };
     if (f.kind === "loop") {
@@ -2162,7 +2172,8 @@ export function createKeeps(o: {
     }
     if (n.until) s.until = n.until;
     if (k.speaks) s.speaks = k.speaks;
-    if (k.limits && f.kind !== "helper") s.limits = k.limits;
+    // A helper's limits are read back too (D864): a file that says `never` would otherwise differ forever.
+    if (k.limits) s.limits = k.limits;
     if (f.kind !== "helper") {
       if (n.agent) s.agent = n.agent;
       if (n.device) s.where = n.device;

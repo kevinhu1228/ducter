@@ -2234,7 +2234,23 @@ export function createWsHandler(deps: WsDeps) {
         if (!s) return send(ws, { t: "auto_plan_result", me: "", rows: [], error: "not available" });
         const me = await s.me().catch(() => "");
         try {
-          const rows = await s.planFiles(String(f.repo ?? "").slice(0, 200), String(f.head ?? "").slice(0, 80), (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: typeof x.text === "string" ? x.text.slice(0, 64 * 1024) : null, base: typeof x.base === "string" ? x.base.slice(0, 64 * 1024) : null })));
+          // D864: a folder's binding and its other files' blobs come with its AUTO.md.
+          const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 64 * 1024) : null);
+          const blobs = (v: unknown): Record<string, string> | undefined => {
+            if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+            const out: Record<string, string> = {};
+            for (const [k, b] of Object.entries(v as Record<string, unknown>).slice(0, 200)) if (typeof b === "string") out[k.slice(0, 400)] = b.slice(0, 80);
+            return out;
+          };
+          const rows = await s.planFiles(
+            String(f.repo ?? "").slice(0, 200),
+            String(f.head ?? "").slice(0, 80),
+            (f.files ?? []).map((x) => {
+              const files = blobs(x.files);
+              const filesBase = blobs(x.filesBase);
+              return { path: String(x.path ?? "").slice(0, 400), text: text(x.text), base: text(x.base), ...(x.binding !== undefined ? { binding: text(x.binding) } : {}), ...(x.bindingBase !== undefined ? { bindingBase: text(x.bindingBase) } : {}), ...(files ? { files } : {}), ...(filesBase ? { filesBase } : {}) };
+            }),
+          );
           send(ws, { t: "auto_plan_result", me, rows });
         } catch (err) {
           send(ws, { t: "auto_plan_result", me, rows: [], error: (err as Error).message.slice(0, 200) });
@@ -2258,7 +2274,7 @@ export function createWsHandler(deps: WsDeps) {
         const s = deps.keepSpecs?.();
         if (!s) return send(ws, { t: "auto_pull_result", files: [], error: "not available" });
         try {
-          const files = await s.pull(String(f.repo ?? "").slice(0, 200), (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: String(x.text ?? "").slice(0, 64 * 1024) })));
+          const files = await s.pull(String(f.repo ?? "").slice(0, 200), (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: String(x.text ?? "").slice(0, 64 * 1024), ...(x.binding !== undefined ? { binding: typeof x.binding === "string" ? x.binding.slice(0, 64 * 1024) : null } : {}) })));
           send(ws, { t: "auto_pull_result", files });
         } catch (err) {
           send(ws, { t: "auto_pull_result", files: [], error: (err as Error).message.slice(0, 200) });

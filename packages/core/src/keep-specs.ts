@@ -18,7 +18,8 @@
 import type { AutoFieldChange, AutoPending, AutoPlanRow, AutoPullFile, AutoStanding } from "@ducter/protocol";
 import type { AutoGit } from "./auto-git.ts";
 import type { Bodies, KeepAdoptPlan, KeepBody, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecDiff, KeepSpecField, LangTag, RoutineTrigger } from "@ducter/protocol";
-import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBranch, autoContext, autoStem, diffKeepSpec, fill, homeSlug, keeperOf, ownerOf, parseKeepSpec, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
+import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBindingItems, autoBindingPath, autoBindingPaths, autoBranch, autoContext, autoFilesChanged, autoPackageDir, autoPackageWords, autoStem, diffKeepSpec, fill, homeSlug, isAutoPackagePath, keeperOf, ownerOf, parseAutoFile, parseKeepSpec, patchAutoPackage, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
+import { createHash } from "node:crypto";
 import { describeTrigger } from "./schedule.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
@@ -28,6 +29,11 @@ import type { StandingStore } from "./standing.ts";
 /** What the home's `gh` reads of a file on a repository's default branch. */
 export type SpecBlob = { state: "ok"; sha: string } | { state: "gone"; commit?: string } | { state: "error"; why: string };
 export type SpecText = { state: "ok"; sha: string; text: string; commit?: string; author?: string } | { state: "gone"; commit?: string } | { state: "error"; why: string };
+/** D864: what one Auto reads as: a file, or a folder's AUTO.md with its binding and the surface's other files. */
+export type AutoText = (Extract<SpecText, { state: "ok" }> & { binding?: string | null; files?: Record<string, string> }) | Exclude<SpecText, { state: "ok" }>;
+/** At most this many files in one folder's surface; a folder this deep is read no further. */
+const PACKAGE_FILES_MAX = 200;
+const PACKAGE_DEPTH_MAX = 4;
 export interface SpecReader {
   /** The blob's sha only (the cheap look every 10 minutes). */
   blob(repo: string, path: string): Promise<SpecBlob>;
@@ -39,6 +45,18 @@ export interface SpecReader {
 export function specFromContents(j: { sha?: string; content?: string }, at: { commit?: string; author?: string } = {}): SpecText {
   if (!j.sha || typeof j.content !== "string") return { state: "error", why: "that path isn't a file" };
   return { state: "ok", sha: j.sha, text: Buffer.from(j.content, "base64").toString("utf8"), ...(at.commit ? { commit: at.commit } : {}), ...(at.author ? { author: at.author } : {}) };
+}
+
+/** D864: one Auto as a plan is given it: its text and the default branch's, and for a folder its
+ *  binding and its other files (path → blob) on both sides. */
+export interface PlanFile {
+  path: string;
+  text: string | null;
+  base: string | null;
+  binding?: string | null;
+  bindingBase?: string | null;
+  files?: Record<string, string>;
+  filesBase?: Record<string, string>;
 }
 
 export type Reconciled = "unbound" | "same" | "waiting" | "applied" | "asked" | "broken" | "stopped" | "paused" | "unread" | "moved" | "moving";
@@ -68,11 +86,11 @@ export interface KeepSpecs {
   /** D831: the exact `runs-on` value to put in a file (a bare login, or login/name for a second Ducter). */
   whoami(): Promise<{ runsOn?: string; reason?: "no_gh" | "signed_out" }>;
   /** D831: the rows of a plan; changes nothing. */
-  planFiles(repo: string, head: string, files: { path: string; text: string | null; base: string | null }[]): Promise<AutoPlanRow[]>;
+  planFiles(repo: string, head: string, files: PlanFile[]): Promise<AutoPlanRow[]>;
   /** D831: `ducter auto apply` and its frame. */
   apply(repo: string, opts: { paths?: string[]; go?: boolean; head?: string; prune?: boolean; terminal?: boolean }): Promise<{ ok: true; result: ApplyResult } | { ok: false; error: string }>;
   /** D831: `ducter auto pull`: bring what runs into the checkout's files. */
-  pull(repo: string, files: { path: string; text: string }[]): Promise<AutoPullFile[]>;
+  pull(repo: string, files: { path: string; text: string; binding?: string | null }[]): Promise<AutoPullFile[]>;
   /** D831: `ducter auto export --all`: every unbound Auto on this home. */
   exportAll(): Promise<{ ok: true; me: string; files: { stem: string; title: string; text: string }[] } | { ok: false; error: string }>;
   stop(): void;
@@ -294,6 +312,11 @@ function shortValue(s: KeepSpec, f: KeepSpecField): string | undefined {
       return ownerOf(s);
     case "policy":
       return s.policy?.length ? s.policy.join(", ") : undefined;
+    // D864: fieldChanges names a folder's values and files one by one.
+    case "binding":
+      return autoBindingItems(s).join("; ") || undefined;
+    case "files":
+      return undefined;
   }
 }
 
@@ -314,11 +337,23 @@ function lineCounts(from: string, to: string): { added: number; removed: number 
 
 /** D831: each field that differs, as the plan names it (move, short from/to, or the words' lines). */
 export function fieldChanges(from: KeepSpec, to: KeepSpec): AutoFieldChange[] {
-  return diffKeepSpec(from, to).fields.map(({ field, move }) => {
-    if (field === "said") return { field, move, lines: lineCounts(from.said, to.said) };
+  return diffKeepSpec(from, to).fields.flatMap(({ field, move }): AutoFieldChange[] => {
+    if (field === "said") return [{ field, move, lines: lineCounts(from.package || to.package ? autoPackageWords(from.said) : from.said, from.package || to.package ? autoPackageWords(to.said) : to.said) }];
+    // D864: each of the binding's values that changed, by its name; the folder's files by path.
+    if (field === "binding") {
+      const key = (x: string) => x.slice(0, x.indexOf(": ") + 1);
+      const a = autoBindingItems(from);
+      const b = autoBindingItems(to);
+      const keys = [...new Set([...a, ...b].map(key))];
+      return keys
+        .map((k) => ({ k, f: a.filter((x) => key(x) === k).join("; "), t: b.filter((x) => key(x) === k).join("; ") }))
+        .filter((x) => x.f !== x.t)
+        .map((x) => ({ field, move, ...(x.f ? { from: x.f } : {}), ...(x.t ? { to: x.t } : {}) }));
+    }
+    if (field === "files") return [{ field, move, to: autoFilesChanged(from, to).join(", ") }];
     const f = shortValue(from, field);
     const t = shortValue(to, field);
-    return { field, move, ...(f !== undefined ? { from: f } : {}), ...(t !== undefined ? { to: t } : {}) };
+    return [{ field, move, ...(f !== undefined ? { from: f } : {}), ...(t !== undefined ? { to: t } : {}) }];
   });
 }
 
@@ -376,6 +411,16 @@ function specWith(live: KeepSpec, from: KeepSpec, fields: KeepSpecField[]): Keep
       case "said":
         s.said = from.said;
         break;
+      // D864: a folder's values ride in its words; its files and values are what was read.
+      case "binding":
+        s.said = from.said;
+        if (from.package) s.package = { ...from.package, ...(s.package?.files ? { files: s.package.files } : {}) };
+        if (from.records) s.records = from.records;
+        else delete s.records;
+        break;
+      case "files":
+        if (from.package) s.package = { ...(s.package ?? from.package), ...(from.package.files ? { files: from.package.files } : {}) };
+        break;
       case "ducter":
         break;
     }
@@ -432,7 +477,7 @@ export function createKeepSpecs(o: {
   onChange?: () => void;
   everyMs?: number;
   /** D856: the channel bindings, given the repository's channels.md and people.md on apply. */
-  binding?: () => { load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number }; repo(): string | undefined } | undefined;
+  binding?: () => { load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string; from?: string[] }[] }): { rows: number }; repo(): string | undefined } | undefined;
   /** D831 brief f: open a file's `task: one` as a task in rounds on its `when` (core wires the runner and the loop). */
   startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
 }): KeepSpecs {
@@ -456,6 +501,74 @@ export function createKeepSpecs(o: {
     return { ...(login ? { login } : {}), home, ...(others.length ? { others } : {}) };
   }
   const meString = (me: Me) => `${me.login ?? ""}/${me.home}`;
+
+  // ---------- D864: an Auto that is a folder ----------
+
+  /** Every file in a folder, path → blob, through the contents API (undefined: it didn't list). */
+  async function walk(repo: string, dir: string, ref: string | undefined, depth = 0, out: Record<string, string> = {}): Promise<Record<string, string> | undefined> {
+    const list = await git.listDir(repo, dir, ref).catch(() => undefined);
+    // A folder that half-lists is not read at all: a partial surface would look like a change.
+    if (!list) return undefined;
+    for (const item of list) {
+      if (Object.keys(out).length >= PACKAGE_FILES_MAX) break;
+      if (item.type === "file" && item.sha) out[item.path] = item.sha;
+      else if (item.type === "dir" && depth < PACKAGE_DEPTH_MAX) {
+        if (!(await walk(repo, item.path, ref, depth + 1, out))) return undefined;
+      }
+      // A link or submodule in the folder is part of what agents read, and can't be pinned by content.
+      else if (item.type === "symlink" || item.type === "submodule") out[item.path] = `${item.type}:${item.sha ?? ""}`;
+    }
+    return out;
+  }
+
+  /**
+   * One Auto as it reads at a ref (the default branch when omitted). A file is read as before; a
+   * folder's AUTO.md with its binding, and the surface's other files (the folder's, the policy and
+   * the people file its binding names) by blob. Its `sha` is one id over all of them, so a change to
+   * any of them is a new version of the Auto (spec/1.md §2: the pin narrows to exactly this).
+   */
+  async function readAuto(repo: string, path: string, ref?: string): Promise<AutoText> {
+    if (!isAutoPackagePath(path)) return ref ? git.readFile(repo, path, ref) : o.read.read(repo, path);
+    const dir = autoPackageDir(path);
+    const main = ref ? await git.readFile(repo, path, ref) : await o.read.read(repo, path);
+    if (main.state !== "ok") return main;
+    const listing = await walk(repo, dir, ref);
+    if (!listing) return { state: "error", why: `${dir} couldn't be listed` };
+    const bpath = autoBindingPath(path);
+    let binding: string | null = null;
+    if (listing[bpath]) {
+      const b = await git.readFile(repo, bpath, ref);
+      if (b.state === "error") return b;
+      if (b.state === "ok") binding = b.text;
+    }
+    const files: Record<string, string> = {};
+    for (const [p, sha] of Object.entries(listing)) if (p !== path && p !== bpath) files[p] = sha;
+    if (binding !== null) {
+      const named = autoBindingPaths(binding);
+      for (const p of [named.policy, named.people]) {
+        if (!p || files[p] || p.startsWith(`${dir}/`)) continue;
+        const f = await git.readFile(repo, p, ref);
+        if (f.state === "error") return f;
+        files[p] = f.state === "ok" ? f.sha : "missing";
+      }
+    }
+    const lines = [`${path} ${main.sha}`, `${bpath} ${listing[bpath] ?? "none"}`, ...Object.entries(files).map(([p, sha]) => `${p} ${sha}`)].sort();
+    const sha = createHash("sha1").update(lines.join("\n")).digest("hex");
+    const last = await git.lastCommit(repo, dir, ref).catch(() => ({}) as { commit?: string; author?: string });
+    const commit = last.commit ?? main.commit;
+    const author = last.author ?? main.author;
+    return { state: "ok", sha, text: main.text, binding, files, ...(commit ? { commit } : {}), ...(author ? { author } : {}) };
+  }
+
+  /** The cheap look: a file's blob, or a folder's one id. */
+  async function blobAuto(repo: string, path: string): Promise<SpecBlob> {
+    if (!isAutoPackagePath(path)) return o.read.blob(repo, path);
+    const r = await readAuto(repo, path);
+    return r.state === "ok" ? { state: "ok", sha: r.sha } : r;
+  }
+
+  /** One Auto's text read as its spec, whichever form it has. */
+  const parseAt = (path: string, f: { text: string; binding?: string | null; files?: Record<string, string> }) => parseAutoFile(path, f.text, f.binding, f.files);
   /** D831 (brief e §3): a bare login is the default; a named one only for a second Ducter. */
   const runsOnOf = (me: Me) => (me.login ? (me.others?.length ? `${me.login}/${me.home}` : me.login) : "");
 
@@ -510,10 +623,10 @@ export function createKeepSpecs(o: {
     const path = specPath(path0);
     if (!repo) return { ok: false, error: "The repository is owner/repo (or its GitHub address)." };
     if (!path) return { ok: false, error: "The path is a Markdown file in the repository, like auto/pr-babysitter.md." };
-    const f = await o.read.read(repo, path);
+    const f = await readAuto(repo, path);
     if (f.state === "error") return { ok: false, error: `The file couldn't be read through GitHub: ${f.why}` };
     if (f.state === "gone") return { ok: false, error: `${repo} has no ${path} on its default branch.` };
-    const p = parseKeepSpec(f.text);
+    const p = parseAt(path, f);
     if (!p.ok) return { ok: false, error: p.line ? `Line ${p.line}: ${p.error}` : p.error };
     const me = await meNow();
     if (!isMine(p.spec, me)) return { ok: false, error: `That file is kept by ${p.spec.keeper ?? "another computer"}, not by ${meString(me)}.` };
@@ -553,12 +666,20 @@ export function createKeepSpecs(o: {
     const change = { ...d.change };
     // The keeper is enforced before this point; a file never changes it by applying.
     delete (change as { keeper?: string }).keeper;
+    // A helper's work goes to the agent each piece needs, wherever it is: a file's `agent` and
+    // `computer` are neither more nor less, and a helper can't take them (D864: every team Auto is one).
+    if (k.from.kind === "helper") {
+      delete (change as { agent?: string }).agent;
+      delete (change as { where?: string }).where;
+    }
     if (Object.keys(change).length) {
       const r = await keeps.change(k.keepId, change, { by: "file", ...(b.commit ? { commit: shortSha(b.commit) } : {}) });
       if (!r.ok) return { ok: false, error: r.error };
     }
     const cur = keeps.get(k.keepId)!;
     const old = cur.spec;
+    // D864: its old file went (the one file became a folder) and the folder is bound now: it runs again.
+    const movedOn = old?.pausedBy === "file" && old.path !== b.path;
     keeps.bind(k.keepId, {
       ...old,
       repo: b.repo,
@@ -571,6 +692,7 @@ export function createKeepSpecs(o: {
       ...(d.keeper ? { keeper: d.keeper } : {}),
       ...(d.needs ? { needs: d.needs } : {}),
       check,
+      neo: neoOf(spec),
       wait: undefined,
       broken: undefined,
       declined: undefined,
@@ -578,7 +700,14 @@ export function createKeepSpecs(o: {
       pausedBy: old?.pausedBy === "file" || old?.pausedBy === "repo" || old?.pausedBy === "home" ? undefined : old?.pausedBy,
       moving: undefined,
     });
+    if (movedOn) await keeps.act(k.keepId, { action: "resume" });
     return { ok: true };
+  }
+
+  /** D846, D864: what a file says that the Keep doesn't hold itself, kept on its binding as applied. */
+  function neoOf(spec: KeepSpec): KeepSpecBinding["neo"] {
+    const n = { ...(spec.owner ? { owner: spec.owner } : {}), ...(spec.policy ? { policy: [...spec.policy] } : {}), ...(spec.records ? { records: spec.records } : {}), ...(spec.backup ? { backup: spec.backup } : {}), ...(spec.package ? { package: spec.package } : {}) };
+    return Object.keys(n).length ? n : undefined;
   }
 
   /** D854: a file's check pinned to its script's blob now (what runs until the next Go). */
@@ -806,12 +935,12 @@ export function createKeepSpecs(o: {
     }
     const head = await git.defaultHead(b.repo).catch(() => undefined);
     if (!head) return;
-    const f = await git.readFile(b.repo, b.path, head.branch);
+    const f = await readAuto(b.repo, b.path, head.branch);
     if (f.state !== "ok") {
       if (f.state === "gone") return;
       return;
     }
-    const fileSpec = parseKeepSpec(f.text);
+    const fileSpec = parseAt(b.path, f);
     if (!fileSpec.ok) return;
     const now = keeps.specOf(id);
     if (!now.ok) return;
@@ -825,9 +954,20 @@ export function createKeepSpecs(o: {
       await writeStatus(id);
       return;
     }
-    const text = patchSpecText(f.text, live, p.fields);
-    const parsed = parseKeepSpec(text);
-    if (!parsed.ok) return;
+    // D864: a folder's change goes into the file each field lives in (AUTO.md, binding.md).
+    const writes: { path: string; text: string }[] = [];
+    if (isAutoPackagePath(b.path)) {
+      if (typeof f.binding !== "string") return;
+      const out = patchAutoPackage(b.path, f.text, f.binding, live, p.fields);
+      if (!parseAt(b.path, { text: out.auto, binding: out.binding, ...(f.files ? { files: f.files } : {}) }).ok) return;
+      if (out.auto !== f.text) writes.push({ path: b.path, text: out.auto });
+      if (out.binding !== f.binding) writes.push({ path: autoBindingPath(b.path), text: out.binding });
+      if (!writes.length) return;
+    } else {
+      const text = patchSpecText(f.text, live, p.fields);
+      if (!parseKeepSpec(text).ok) return;
+      writes.push({ path: b.path, text });
+    }
     const baseStem = autoStem(b.path);
     let n = branchN.get(id) ?? (p.branch.match(/-(\d+)$/)?.[1] ? Number(p.branch.match(/-(\d+)$/)![1]) : 1);
     const wordsForPr = prWords(w() as typeof W.zh, runsOnOf(await meNow()), live.title, liveChanges);
@@ -835,7 +975,7 @@ export function createKeepSpecs(o: {
     for (let tries = 0; tries < 10; tries++) {
       const stem = n <= 1 ? baseStem : `${baseStem}-${n}`;
       const prev = n <= 1 && p.pr ? { ...(p.pr ? { pr: p.pr } : {}), ...(p.head ? { head: p.head } : {}) } : undefined;
-      const r = await git.writePending(b.repo, b.path, stem, text, prev, wordsForPr);
+      const r = await git.writePending(b.repo, writes, stem, prev, wordsForPr);
       if ("foreign" in r) {
         n++;
         continue;
@@ -883,9 +1023,9 @@ export function createKeepSpecs(o: {
     const p = b.pending!;
     const now = keeps.specOf(k.keepId);
     if (!now.ok) return;
-    const f = await o.read.read(b.repo, b.path);
+    const f = await readAuto(b.repo, b.path);
     if (f.state !== "ok") return;
-    const parsed = parseKeepSpec(f.text);
+    const parsed = parseAt(b.path, f);
     if (!parsed.ok) return;
     const live = now.spec;
     const file = parsed.spec;
@@ -1042,6 +1182,7 @@ export function createKeepSpecs(o: {
       keeper: spec.keeper,
       version: spec.version ?? "auto/1",
       ...(spec.needs ? { needs: spec.needs } : {}),
+      neo: neoOf(spec),
     });
     await writeStatus(keepId);
   }
@@ -1076,7 +1217,7 @@ export function createKeepSpecs(o: {
         }
       }
       // 2. What the file says now.
-      const blob = await o.read.blob(b.repo, b.path);
+      const blob = await blobAuto(b.repo, b.path);
       if (stopped) return "same";
       if (blob.state === "error") {
         if (!(await signedIn())) return "unread"; // signed out: nothing changes (D829)
@@ -1129,7 +1270,7 @@ export function createKeepSpecs(o: {
           return seen;
         }
       }
-      const f = await o.read.read(b.repo, b.path);
+      const f = await readAuto(b.repo, b.path);
       const k = keeps.get(id)!;
       if (!k.spec || ended(k)) return "unbound";
       if (f.state === "error") return "unread";
@@ -1141,7 +1282,7 @@ export function createKeepSpecs(o: {
         await pauseFile(k, k.spec, f.commit);
         return "paused";
       }
-      const p = parseKeepSpec(f.text);
+      const p = parseAt(b.path, f);
       if (!p.ok) {
         askBroken(k, k.spec, f.sha, f.commit, p.error, p.line);
         await writeStatus(id);
@@ -1261,8 +1402,10 @@ export function createKeepSpecs(o: {
    * D856: the repository's channels.md (a table of Slack channel → Auto inbox; also read at
    * doors/channels.md and doors/slack.md, its earlier name) and its people (auto/tables/people.md, else people.md, else every file
    * in people/), with the Autos' titles and owners by inbox from the files read with them.
+   * D864: a folder's binding says what feeds its inbox itself (`inbox-from`, in place of a
+   * channels.md row) and names the people file (read before the older places).
    */
-  async function readBinding(repo: string, sha: string, files: { path: string; text: string | null }[]): Promise<number | undefined> {
+  async function readBinding(repo: string, sha: string, files: PlanFile[]): Promise<number | undefined> {
     const binding = o.binding?.();
     if (!binding) return undefined;
     const first = async (paths: string[]) => {
@@ -1274,7 +1417,16 @@ export function createKeepSpecs(o: {
       return null;
     };
     const channels = await first(["channels.md", "doors/channels.md", "doors/slack.md"]);
-    let people = await first(["auto/tables/people.md", "people.md"]);
+    const autos: { inbox: string; title: string; owner?: string; from?: string[] }[] = [];
+    const named: string[] = [];
+    for (const f of files) {
+      const p = f.text ? parseAt(f.path, { text: f.text, ...(f.binding !== undefined ? { binding: f.binding } : {}) }) : undefined;
+      if (!p?.ok || !p.spec.address) continue;
+      const owner = (p.spec.owner ?? p.spec.keeper)?.split("/")[0];
+      if (p.spec.package?.people && !named.includes(p.spec.package.people)) named.push(p.spec.package.people);
+      autos.push({ inbox: p.spec.address, title: p.spec.title, ...(owner ? { owner } : {}), ...(p.spec.package?.inboxFrom ? { from: p.spec.package.inboxFrom } : {}) });
+    }
+    let people = await first([...named, "auto/tables/people.md", "people.md"]);
     if (people === null) {
       const list = (await git.listDir(repo, "people/", sha).catch(() => undefined)) ?? [];
       const texts: string[] = [];
@@ -1285,37 +1437,43 @@ export function createKeepSpecs(o: {
       }
       people = texts.length ? texts.join("\n\n") : null;
     }
-    const autos: { inbox: string; title: string; owner?: string }[] = [];
-    for (const f of files) {
-      const p = f.text ? parseKeepSpec(f.text) : undefined;
-      if (!p?.ok || !p.spec.address) continue;
-      const owner = (p.spec.owner ?? p.spec.keeper)?.split("/")[0];
-      autos.push({ inbox: p.spec.address, title: p.spec.title, ...(owner ? { owner } : {}) });
-    }
     return binding.load({ repo, commit: sha, channels, people, autos }).rows;
   }
 
   // ---------- apply / plan / pull / export ----------
 
-  async function filesAt(repo: string, head: string, paths?: string[]): Promise<{ path: string; text: string | null; sha?: string; commit?: string }[]> {
+  /** One Auto as a plan reads it: its text, and for a folder its binding and other files. */
+  type AtHead = PlanFile & { sha?: string; commit?: string };
+  const atHead = (path: string, f: AutoText): AtHead =>
+    f.state === "ok"
+      ? { path, text: f.text, base: f.text, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), ...(f.binding !== undefined ? { binding: f.binding, bindingBase: f.binding } : {}), ...(f.files ? { files: f.files, filesBase: f.files } : {}) }
+      : { path, text: null, base: null };
+
+  async function filesAt(repo: string, head: string, paths?: string[]): Promise<AtHead[]> {
     if (paths?.length) {
-      const out: { path: string; text: string | null; sha?: string; commit?: string }[] = [];
+      const out: AtHead[] = [];
       for (const raw of paths) {
         const path = specPath(raw);
         if (!path) continue;
-        const f = await git.readFile(repo, path, head);
-        out.push({ path, text: f.state === "ok" ? f.text : null, ...(f.state === "ok" ? { sha: f.sha } : {}), ...(f.state === "ok" && f.commit ? { commit: f.commit } : {}) });
+        out.push(atHead(path, await readAuto(repo, path, head)));
       }
       return out;
     }
     for (const dir of AUTO_DIRS) {
       const list = await git.listDir(repo, dir, head);
       if (!list) continue;
-      const out: { path: string; text: string | null; sha?: string; commit?: string }[] = [];
+      const out: AtHead[] = [];
       for (const item of list) {
+        // D864: a folder with an AUTO.md is one Auto; any other folder (tables/, checks/) is not.
+        if (item.type === "dir") {
+          const path = `${item.path}/AUTO.md`;
+          if (!isAutoPackagePath(path)) continue;
+          const f = await readAuto(repo, path, head);
+          if (f.state !== "gone") out.push(atHead(path, f));
+          continue;
+        }
         if (item.type !== "file" || !/\.md$/i.test(item.path)) continue;
-        const f = await git.readFile(repo, item.path, head);
-        out.push({ path: item.path, text: f.state === "ok" ? f.text : null, ...(f.state === "ok" ? { sha: f.sha } : {}), ...(f.state === "ok" && f.commit ? { commit: f.commit } : {}) });
+        out.push(atHead(item.path, await readAuto(repo, item.path, head)));
       }
       return out;
     }
@@ -1336,9 +1494,9 @@ export function createKeepSpecs(o: {
     return { kind: "unreadable", commit: sha, error: "" };
   }
 
-  async function planOne(repo: string, head: string, file: { path: string; text: string | null; base: string | null }, me: Me): Promise<AutoPlanRow> {
+  async function planOne(repo: string, head: string, file: PlanFile, me: Me): Promise<AutoPlanRow> {
     if (file.text === null) return { path: file.path, whose: "none", act: "unreadable", fields: [], error: { message: "the file isn't on the default branch" } };
-    const p = parseKeepSpec(file.text);
+    const p = parseAt(file.path, { text: file.text, ...(file.binding !== undefined ? { binding: file.binding } : {}), ...(file.files ? { files: file.files } : {}) });
     if (!p.ok) return { path: file.path, whose: "none", act: "unreadable", fields: [], error: { ...(p.line ? { line: p.line } : {}), message: p.error } };
     const spec = p.spec;
     const kp = keeperOf(spec);
@@ -1347,9 +1505,11 @@ export function createKeepSpecs(o: {
       // A bare login when this home knows more than one Ducter of that person: nothing binds.
       return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "none", act: "unreadable", fields: [], ambiguous: { login: kp.login } };
     }
+    // D864: a folder whose binding has no ducter: map is not Ducter's to run (another runtime's, or none yet).
+    if (spec.package && !spec.package.ducter) return { path: file.path, title: spec.title, runtime: spec.others?.[0] ?? "none", whose: "other", act: "other", fields: [] };
     if (state !== "mine" || kp.runtime !== "ducter") {
       // Another runtime's file: shown read-only, never bound, asked about or written for.
-      const base = file.base ? parseKeepSpec(file.base) : undefined;
+      const base = file.base ? parseAt(file.path, { text: file.base, ...(file.bindingBase !== undefined ? { binding: file.bindingBase } : {}), ...(file.filesBase ? { files: file.filesBase } : {}) }) : undefined;
       const fields = base?.ok ? fieldChanges(base.spec, spec) : [];
       if (kp.runtime !== "ducter") return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: kp.runtime, whose: "other", act: "other", fields: [] };
       const last = await git.lastCommit(repo, file.path, head).catch(() => ({}) as { commit?: string });
@@ -1375,7 +1535,7 @@ export function createKeepSpecs(o: {
       const widen = fields.some((x) => x.move === "widens");
       const act: AutoPlanRow["act"] = !fields.length ? "none" : narrow ? "apply" : widen ? "ask" : "none";
       // Experiment (research/277): the keeper's examples replayed against the new file, before it applies.
-      const base = file.base ? parseKeepSpec(file.base) : undefined;
+      const base = file.base ? parseAt(file.path, { text: file.base, ...(file.bindingBase !== undefined ? { binding: file.bindingBase } : {}) }) : undefined;
       const rp = fields.length ? await keeps.replaySpec(keep.keepId, spec, base?.ok ? base.spec.examples : undefined).catch(() => undefined) : undefined;
       const breaks = rp?.breaks.length ? { breaks: rp.breaks.map((b) => ({ situation: b.situation, want: b.want, why: b.why })), replayed: rp.replayed } : {};
       return { path: file.path, title: spec.title, keeper: spec.keeper, runtime: "ducter", whose: "mine", act, fields, ...(standing ? { standing } : {}), keepId: keep.keepId, ...breaks };
@@ -1383,7 +1543,10 @@ export function createKeepSpecs(o: {
     // Not bound to this path: an exact match is a rename or a first bind; a differing one is a takeover.
     const same = !!keep.spec && sameSpec(now.spec, spec);
     const elsewhere = !!keep.spec && (keep.spec.repo !== repo || keep.spec.path !== file.path);
-    const takeover = elsewhere && !same;
+    // D864: its old file is gone from this repository (a one-file Auto became a folder): binding it
+    // to the new path is the keeper's own apply, and anything wider still waits for their Go.
+    const replaced = !!keep.spec && keep.spec.repo === repo && keep.spec.pausedBy === "file";
+    const takeover = elsewhere && !same && !replaced;
     const act: AutoPlanRow["act"] = takeover ? "takeover" : "bind";
     const newAct: AutoPlanRow["act"] = newActOf(spec);
     return { path: file.path, title: spec.title, ...(spec.keeper ? { keeper: spec.keeper } : {}), runtime: "ducter", whose: "mine", act: keep ? (takeover ? "takeover" : act) : newAct, fields, ...(standing ? { standing } : {}), ...(keep ? { keepId: keep.keepId } : {}) };
@@ -1396,7 +1559,7 @@ export function createKeepSpecs(o: {
     if (!covered) row.codeownersMissing = true;
   }
 
-  async function planFiles(repo: string, head: string, files: { path: string; text: string | null; base: string | null }[]): Promise<AutoPlanRow[]> {
+  async function planFiles(repo: string, head: string, files: PlanFile[]): Promise<AutoPlanRow[]> {
     const me = await meNow();
     const rows: AutoPlanRow[] = [];
     for (const f of files) {
@@ -1417,7 +1580,7 @@ export function createKeepSpecs(o: {
     if (opts.go && opts.head && opts.head !== head.sha) return { ok: false, error: `${head.branch} moved since it was shown: run it again` };
     const files = await filesAt(repo, head.sha, opts.paths);
     const rows: AutoPlanRow[] = [];
-    for (const f of files) rows.push(await planOne(repo, head.sha, { path: f.path, text: f.text, base: f.text }, me));
+    for (const f of files) rows.push(await planOne(repo, head.sha, f, me));
     // Files whose keeper left this computer, and paused ones the files no longer have.
     const listed = new Set(rows.map((r) => r.path));
     if (opts.prune) {
@@ -1429,8 +1592,8 @@ export function createKeepSpecs(o: {
     }
     const done = { bound: 0, applied: 0, asks: 0, ended: 0 };
     if (!opts.go) return { ok: true, result: { head: head.sha, me: meString(me), rows } };
-    const askFor = (row: AutoPlanRow, f: { sha?: string; commit?: string; text: string | null }) => {
-      const parsed = f.text ? parseKeepSpec(f.text) : undefined;
+    const askFor = (row: AutoPlanRow, f: { sha?: string; commit?: string; text: string | null; binding?: string | null; files?: Record<string, string> }) => {
+      const parsed = f.text ? parseAt(row.path, { text: f.text, ...(f.binding !== undefined ? { binding: f.binding } : {}), ...(f.files ? { files: f.files } : {}) }) : undefined;
       if (!parsed?.ok || !f.sha) return;
       const x = w();
       if (row.act === "new") {
@@ -1474,14 +1637,20 @@ export function createKeepSpecs(o: {
     return { ok: true, result: { head: (await git.defaultHead(repo).catch(() => head)).sha, me: meString(me), rows, done } };
   }
 
-  async function pull(repo0: string, input: { path: string; text: string }[]): Promise<AutoPullFile[]> {
+  async function pull(repo0: string, input: { path: string; text: string; binding?: string | null }[]): Promise<AutoPullFile[]> {
     const repo = specRepo(repo0);
     if (!repo) return input.map((f) => ({ path: f.path, state: "unreadable" as const, error: { message: "the repository is owner/repo" } }));
     const me = await meNow();
     const out: AutoPullFile[] = [];
+    // D864: a folder's change is brought into the file each field lives in.
+    const bring = (path: string, f: { text: string; binding?: string | null }, want: KeepSpec, fields: KeepSpecField[]): { text: string; binding?: string } => {
+      if (!isAutoPackagePath(path) || typeof f.binding !== "string") return { text: patchSpecText(f.text, want, fields) };
+      const r = patchAutoPackage(path, f.text, f.binding, want, fields);
+      return { text: r.auto, ...(r.binding !== f.binding ? { binding: r.binding } : {}) };
+    };
     for (const f of input) {
       const path = specPath(f.path);
-      const p = path ? parseKeepSpec(f.text) : undefined;
+      const p = path ? parseAt(path, f) : undefined;
       if (!path || !p?.ok) {
         out.push({ path: f.path, state: "unreadable", error: p && !p.ok ? { ...(p.line ? { line: p.line } : {}), message: p.error } : { message: "not a Markdown file" } });
         continue;
@@ -1495,9 +1664,9 @@ export function createKeepSpecs(o: {
           const now = keeps.specOf(keep.keepId);
           if (now.ok && b.repo === repo && b.path === path) {
             const changes = fieldChanges(p.spec, now.spec).filter((c) => b.pending!.fields.includes(c.field));
-            const text = patchSpecText(f.text, now.spec, b.pending.fields);
-            if (text === f.text) out.push({ path, state: "same" });
-            else out.push({ path, state: "brought", text, brought: changes, ...(b.pending.pr ? { pr: b.pending.pr } : {}) });
+            const r = bring(path, f, now.spec, b.pending.fields);
+            if (r.text === f.text && r.binding === undefined) out.push({ path, state: "same" });
+            else out.push({ path, state: "brought", text: r.text, ...(r.binding !== undefined ? { binding: r.binding } : {}), brought: changes, ...(b.pending.pr ? { pr: b.pending.pr } : {}) });
             continue;
           }
         }
@@ -1513,22 +1682,22 @@ export function createKeepSpecs(o: {
         out.push({ path, state: "same" });
         continue;
       }
-      const [theirs, base] = await Promise.all([git.readFile(repo, path, st.head), git.readFile(repo, path)]);
+      const [theirs, base] = await Promise.all([readAuto(repo, path, st.head), readAuto(repo, path)]);
       if (theirs.state !== "ok" || base.state !== "ok") {
         out.push({ path, state: "same" });
         continue;
       }
-      const theirsSpec = parseKeepSpec(theirs.text);
-      const baseSpec = parseKeepSpec(base.text);
+      const theirsSpec = parseAt(path, theirs);
+      const baseSpec = parseAt(path, base);
       if (!theirsSpec.ok || !baseSpec.ok) {
         out.push({ path, state: "same" });
         continue;
       }
       const changes = fieldChanges(baseSpec.spec, theirsSpec.spec);
       const fields = changes.map((c) => c.field);
-      const text = patchSpecText(f.text, theirsSpec.spec, fields);
-      if (!fields.length || text === f.text) out.push({ path, state: "same" });
-      else out.push({ path, state: "brought", text, brought: changes, pr });
+      const r = bring(path, f, theirsSpec.spec, fields);
+      if (!fields.length || (r.text === f.text && r.binding === undefined)) out.push({ path, state: "same" });
+      else out.push({ path, state: "brought", text: r.text, ...(r.binding !== undefined ? { binding: r.binding } : {}), brought: changes, pr });
     }
     return out;
   }

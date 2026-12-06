@@ -122,7 +122,10 @@ export function fakeGitHubWorld(o: { repo: string; login?: string | null; now?: 
       if (text === undefined) {
         const dir = path.replace(/\/+$/, "");
         const inDir = [...files.keys()].filter((p) => p.startsWith(`${dir}/`) && !p.slice(dir.length + 1).includes("/"));
-        if (inDir.length) return ok(JSON.stringify(inDir.map((p) => ({ path: p, name: p.split("/").pop(), type: "file" }))));
+        // D864: folders inside are listed too, with a tree id over what they hold.
+        const subs = [...new Set([...files.keys()].filter((p) => p.startsWith(`${dir}/`) && p.slice(dir.length + 1).includes("/")).map((p) => `${dir}/${p.slice(dir.length + 1).split("/")[0]}`))];
+        const tree = (d: string) => createHash("sha1").update([...files.entries()].filter(([p]) => p.startsWith(`${d}/`)).map(([p, t]) => `${p} ${blobSha(t)}`).sort().join("\n")).digest("hex");
+        if (inDir.length || subs.length) return ok(JSON.stringify([...inDir.map((p) => ({ path: p, name: p.split("/").pop(), type: "file", sha: blobSha(files.get(p)!) })), ...subs.map((p) => ({ path: p, name: p.split("/").pop(), type: "dir", sha: tree(p) }))]));
         return notFound;
       }
       if (jq === ".sha") return ok(`${blobSha(text)}\n`);
