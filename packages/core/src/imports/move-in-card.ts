@@ -62,6 +62,7 @@ const W = {
     askAgain: (titles: string[]) => `Say when again for ${titles.join(", ")}: Ducter can't keep ${titles.length === 1 ? "that rhythm" : "those rhythms"} the same way.`,
     already: (n: number) => `${n === 1 ? "1 scheduled task was" : `${n} scheduled tasks were`} already here.`,
     nothingNew: "Nothing new: it was all here already.",
+    sep: " ",
     noMem: (why: string) => `Nothing went in yet: ${why}. Turn it on in Settings › Memory, then bring them in on the card below.`,
     why: { off: "memory is off", missing: "Nowledge Mem isn't set up on this computer", signed_out: "you're signed out of Nowledge Mem", unreachable: "your memory isn't answering" },
   },
@@ -76,6 +77,7 @@ const W = {
     askAgain: (titles: string[]) => `${titles.map((t) => `「${t}」`).join("、")}的时间要你再说一次：这种节奏 Ducter 没法照原样定。`,
     already: (n: number) => `${n} 个定时任务之前已经带进来了。`,
     nothingNew: "没有新的：这些之前都带进来了。",
+    sep: "",
     noMem: (why: string) => `还什么都没放进去：${why}。在 设置 › 记忆 里打开，再在下面的卡片上带进来。`,
     why: { off: "记忆是关着的", missing: "这台电脑上还没装好 Nowledge Mem", signed_out: "Nowledge Mem 退出登录了", unreachable: "记忆现在连不上" },
   },
@@ -96,7 +98,7 @@ export function doneLine(r: MoveInResult, lang: Lang): string {
   if (r.drafts) parts.push(w.drafts(r.drafts));
   if (r.askAgain.length) parts.push(w.askAgain(r.askAgain.slice(0, 3).map((t) => t.title)));
   if (r.already) parts.push(w.already(r.already));
-  return parts.length ? parts.join(lang === "zh" ? "" : " ") : w.nothingNew;
+  return parts.length ? parts.join(w.sep) : w.nothingNew;
 }
 
 /** The plain words of a card, for surfaces that show only a question (On hand, a chat app, an older client). */
