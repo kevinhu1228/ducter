@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { docAsk, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
 import { UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
 import type { CoreApi, HarnessEvent, HarnessPort, HarnessSession, MoveBehind, Runner, SendFile, SendImage, SessionSpec } from "@ducter/protocol/src/internal.ts";
-import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, taskBrief, type CarryOver } from "./brief.ts";
+import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, taskBrief, type CarryOver } from "./brief.ts";
 import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@ducter/protocol/src/harness-facts.ts";
 import { createOarHarnessPort, INVENTORY_MS } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
@@ -210,6 +210,8 @@ interface TaskRt {
   archiveKeptAt?: string;
   running: boolean; // our view: a turn is in flight
   reportedThisTurn: boolean;
+  /** This session has no Ducter MCP, so its own reply is the report. */
+  noReportTool: boolean;
   /** D394: this turn armed a wait of the task's own that is still armed: it rests, owing no report. */
   restsThisTurn?: Set<string>;
   nudged: boolean;
@@ -221,6 +223,8 @@ interface TaskRt {
   /** D477: what the agent did, as facts for whoever judges a stop (tool calls ended, its last words). */
   toolCalls?: number;
   lastWords?: string;
+  /** Assistant text spoken during the current turn only (reset on sendTurn so follow-up tool-only turns never republish stale text). */
+  wordsThisTurn?: string;
   interruptRequested?: boolean; // the user stopped the current turn
   /**
    * D339: a turn being stopped (an interrupt sent while it worked, its end not yet in): words sent
@@ -886,6 +890,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       directTurn.end(core, t.id);
     }
     t.askedFrom = undefined;
+    t.wordsThisTurn = undefined;
+    // Every non-user resume/reopen seed uses the channel this session has, never a tool it lacks.
+    if (t.noReportTool && from !== "user") text = text.replaceAll("Report via report_to_main when done, blocked, or needing a decision.", "End your turn with the result in your plain-text reply.");
     t.running = true;
     setState(t, t.compactTurn ? currentAttention(t) : "working", "hot");
     await deliver(t, text, "turn", from, logged, media, undefined, conversation);
@@ -1097,6 +1104,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     const session = await t.ops.harness.start(refs.length && !t.ops.device && core.keyCopy ? core.keyCopy.withKeys(spec) : spec);
     t.session = session;
+    // The launch grant decides before start; the negotiated transport confirms it now.
+    const degraded = ("acp" in session ? (session as import("./acp.ts").AcpSession).acp.degraded : core.tasks.get(t.id)?.acp?.degraded) ?? [];
+    t.noReportTool = !agentHasMcp(t.base.harness, t.id) || degraded.includes("mcp");
     // issue #343: an ACP agent's permission request is a protocol event held for the person, never
     // answered by code. Its negotiated capabilities ride the session's own opening event.
     if ("onPermission" in session) (session as import("./acp.ts").AcpSession).onPermission((p) => askAcpPermission(t, p));
@@ -1480,7 +1490,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       } else {
         await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd });
         await startSession(t, false);
-        await sendTurn(t, kickoff(t.card.title), "runner");
+        await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
       }
     } catch (err) {
       if (isOffline(err)) return deviceLost(t, true, !fromAlreadyOnline);
@@ -1530,6 +1540,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   function handleEvent(t: TaskRt, ev: HarnessEvent) {
     const status = ev.tool && t.sidecar?.statusFor(ev.tool);
     if (status) logEvent(t, { role: "system", text: status.text, raw: { browser: { host: status.host, url: status.url, ...(status.own ? { own: true } : {}) } } });
+    if (ev.tool) t.wordsThisTurn = undefined;
     const early = (ev.raw as { kind?: string } | undefined)?.kind;
     if (early === "tool_call_started" || early === "tool_call_title" || early === "tool_call_head") return; // the ended event logs the call
     if (early === "background") return onBackground(t, ev);
@@ -1541,7 +1552,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     if (ev.tool && /(^|__)report_to_main$/.test(ev.tool.name) && ev.tool.ok !== false) t.reportedThisTurn = true;
     // D477: counted, never judged here: the partner reads them when the task stops without a report.
     if (ev.tool && ev.tool.output !== undefined) t.toolCalls = (t.toolCalls ?? 0) + 1;
-    if (typeof ev.text === "string" && ev.text.trim() && !ev.tool) t.lastWords = ev.text.trim().slice(-300);
+    if (ev.role === "assistant" && typeof ev.text === "string" && !ev.tool) {
+      if (ev.text.trim()) t.lastWords = ev.text.trim().slice(-300);
+      // Accumulate streaming chunks (ACP emits one event per agent_message_chunk); cleared on tool
+      // calls above so interim pre-tool chatter is never published as a final conclusion.
+      t.wordsThisTurn = ((t.wordsThisTurn ?? "") + ev.text).slice(-4000);
+    }
     // D288: the account's limits as the session said them, kept with the agent's last read.
     if (ev.limits) {
       // D297: what the session said last, for the reset of a limit that refuses the next turn.
@@ -1720,6 +1736,16 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     // D266: its background shells and subagents still run: the session is at work, not idle.
     const bg = busy ? 0 : bgLive(t);
+    // With no report tool, a completed turn's own conclusion is the done report. Settle it
+    // before the generic unreported-turn rule, which would otherwise call this clean end blocked.
+    if (!busy && !t.dropped && bg === 0 && !compactTurn && !asked && t.noReportTool && currentAttention(t) !== "needs_you" && (outcome ?? "completed") === "completed" && t.wordsThisTurn?.trim()) {
+      core.log.append({ persona: t.persona, stream: stream(t.id), origin: "task", kind: "report", body: { taskId: t.id, state: "done", summary: clip(t.wordsThisTurn.trim(), 600), questions: [], evidence: [] } });
+      t.reportedThisTurn = false;
+      t.attention = REPORT_ATTENTION.done;
+      t.nudged = false;
+      t.stallNoted = false;
+      setState(t, "done_claimed", t.session ? "warm" : "parked");
+    }
     // D645 (private research, 2026-11-27 §3.7, B4): every turn end, not once at start. A task told to wait for
     // the person is needs-you (with the question) until the answer reaches it; a turn that ended with
     // nothing running is stopped, never 在做. A live waiter or background job keeps it at work.
@@ -1803,6 +1829,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
 
   /** A turn ended with no report (the stall rule): one nudge; a second miss leaves it stopped. */
   async function missedReport(t: TaskRt) {
+    // There is no tool to nudge it toward, and its reply already settled the turn above.
+    if (t.noReportTool) {
+      t.nudged = false;
+      t.stallNoted = false;
+      return;
+    }
     // A task waiting on the person owes no report: the answer is its next turn.
     const card = core.tasks.get(t.id);
     if (card && turnEndAttention(card)?.waitsFor) return;
@@ -2010,6 +2042,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /** briefed=false: the brief is still being written and comes as the first turn (D120). */
+  /** An ACP agent receives Ducter's server only when its grant names it. Built-ins get it. */
+  function agentHasMcp(harness: string, taskId: string): boolean {
+    if (!opts.agents?.get(harness)) return true;
+    const launch = opts.agents.launch(harness);
+    return !("error" in launch) && launch.mcp.includes(core.mcp.configFor({ taskId }).name);
+  }
+
   function specFor(id: string, open: Bodies["task_open"], cwd: string, briefed = true, dataDir: string | undefined = core.dataDir): SessionSpec {
     const mcp = core.mcp.configFor({ taskId: id });
     const spec: SessionSpec = {
@@ -2024,6 +2063,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         cwd,
         project: open.project || undefined,
         mcpServerName: mcp.name,
+        noReportTool: !agentHasMcp(open.harness, id),
         // #309: absolute paths, so a refused `show` names the one folder that would work.
         ...(dataDir ? { folders: { scratch: join(dataDir, "scratch", id), evidence: join(dataDir, "evidence", id) } } : {}),
         ...(open.language ? { language: open.language } : {}),
@@ -2191,6 +2231,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       spec: withBrowser(spec, undefined, partnerNameOf(persona)),
       running: false,
       reportedThisTurn: false,
+      noReportTool: !agentHasMcp(spec.harness, id),
       nudged: false,
       stallNoted: false,
       dropped: card.attention === "dropped",
@@ -2265,7 +2306,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       if (raw?.folder?.direct) (asked = false), (t.direct = true);
     }
     // Still waiting for that answer: the answer sends the turn it held (from the brief again).
-    if (asked && t.attention === "needs_you") t.gated = { text: kickoff(open.title) };
+    if (asked && t.attention === "needs_you") t.gated = { text: kickoff(open.title, t.noReportTool) };
     tasks.set(open.taskId, t);
     recovered.push(t);
   }
@@ -2285,11 +2326,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         if (t.sessionId || t.handedFrom) {
           logEvent(t, { role: "system", from: "runner", text: "main process restarted; resuming the session" });
           const seed = await resumeOrSeed(t);
-          await sendTurn(t, seed || RESUME_AFTER_RESTART, "runner");
+          await sendTurn(t, seed || resumeAfterRestart(t.noReportTool), "runner");
         } else {
           await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd });
           await startSession(t, false);
-          await sendTurn(t, kickoff(t.card.title), "runner");
+          await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
         }
       } catch (err) {
         if (isOffline(err)) return deviceLost(t, true);
@@ -2601,7 +2642,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       await t.ops.provision(resolved);
       await t.sidecar?.ready();
       await startSession(t, false);
-      let first = kickoff(c.title);
+      let first = kickoff(c.title, t.noReportTool);
       let briefText = c.body.brief;
       let media = c.body.media;
       if (c.later) {
@@ -2631,7 +2672,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         briefed = true;
         t.base = { ...specFor(id, full, resolved.cwd, true), cwd: t.base.cwd };
         t.spec = withBrowser(t.base, t.sidecar, c.partnerName);
-        first = briefTurn(text, c.title);
+        first = briefTurn(text, c.title, t.noReportTool);
         briefText = text;
       }
       if (t.dropped) return;
@@ -3179,7 +3220,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       t.started = (async () => {
         await t.ops.provision({ place: t.card.place, cwd: t.spec.cwd });
         await startSession(t, false);
-        await sendTurn(t, kickoff(t.card.title), "runner");
+        await sendTurn(t, kickoff(t.card.title, t.noReportTool), "runner");
       })();
       try {
         await t.started;
