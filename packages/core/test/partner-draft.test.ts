@@ -290,3 +290,14 @@ test("a figure folder's slug: ascii words from its name, else a short hash, neve
   expect(figureSlugFor("draft-x", () => false)).toMatch(/^fig-/);
   expect(draftBrief({ asker: "Ducter", looks: "a clay owl", lang: "en" })).toContain("(en)");
 });
+
+test("#374: the brief has the drawing task look at its own frames for what the checks can't measure", () => {
+  for (const redraw of [undefined, "小家"]) {
+    const b = draftBrief({ asker: "Ducter", looks: "a pirate-captain penguin", lang: "en", ...(redraw ? { redraw } : {}) });
+    expect(b).toContain("on a light and on a dark ground");
+    expect(b).toContain("no letters, numbers or words anywhere");
+    // The look comes before the checks, and the steps run in order.
+    expect(b.indexOf("2. Look at every frame")).toBeLessThan(b.indexOf("4. Call `partner_draft_check`"));
+    expect(b).toContain("5. Then report done");
+  }
+});

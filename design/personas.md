@@ -537,7 +537,10 @@ clay owl".
    conversation, and a brief written by code (`draftBrief`): the kit (what `ducter partner kit`
    says, inline, so a computer without the CLI still has it), the folder it works in (`partner/` in
    its own working folder: `partner.json` and `figure/`), "never write Ducter's figures folder or
-   partners.json, never import", leave `figure` out of the file, and the check it loops on. At the
+   partners.json, never import", leave `figure` out of the file, a look at its own frames before the
+   check (large, on a light and a dark ground: no letters or numbers, no floor shadow or leftover
+   background, holes only where the figure has them; #374's run showed the pixel checks pass all of
+   these), and the check it loops on. At the
    cap (`PARTNERS_MAX`) or with a taken name it doesn't start, and the partner says why.
 2. The check is `partner_draft_check` {folder}, a task tool only these tasks are given: the home
    reads the folder where the task works (the runner's `fileOpen`, D356's rules, a worker's files
