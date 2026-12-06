@@ -4454,7 +4454,12 @@ export function SettingsSheet() {
             </>
           )}
           {SF.q.trim() ? (
-            <SetFindResults art={(p) => <SectionArt art={SECTIONS.find((x) => x.page === p)!.art} size={32} />} />
+            <>
+              {/* D870: from 1000 the field is in the rail, so what it finds stands under its own
+                  title, as on the Mac (a phone has the field right above it). */}
+              {wide && <h2 class="set-title">{t("setfind.field")}</h2>}
+              <SetFindResults art={(p) => <SectionArt art={SECTIONS.find((x) => x.page === p)!.art} size={32} />} />
+            </>
           ) : (
           <>
           {/* D469, D754: the partner's brief (what needs you first, the fact lines from 1000

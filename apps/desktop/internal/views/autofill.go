@@ -659,7 +659,13 @@ func (a *App) afForm(c *ui.Context, kind string, x *protocol.SavedView) {
 			ok = s.site != "" && s.user != "" && (x != nil || s.password != "")
 			need = missingFields(s.site == "", "af.signin.site", s.user == "", "af.signin.user", x == nil && s.password == "", "af.signin.password")
 			put = protocol.SavedInput{Kind: "signin", Site: s.site, Username: s.user, Password: s.password}
-			said = func() string { return autospace(a.L.T("said.af.signin", goesBy)) }
+			said = func() string {
+				// D870: an edit says it changed, never the word after an add.
+				if x != nil {
+					return autospace(a.L.T("said.af.changed", firstNonEmpty(strings.TrimSpace(s.label), goesBy)))
+				}
+				return autospace(a.L.T("said.af.signin", goesBy))
+			}
 		} else {
 			ph := "4242 4242 4242 4242"
 			if x != nil {
@@ -695,6 +701,9 @@ func (a *App) afForm(c *ui.Context, kind string, x *protocol.SavedView) {
 			uiText(c, a.L.T("af.card.nocvc")).FontSize(t.SM).TextColor(t.InkMuted)
 			a.afInput(c, "label", a.L.T("af.label"), &s.label, firstNonEmpty(goesBy, a.L.T("af.label.eg.card")), false)
 			said = func() string {
+				if x != nil {
+					return autospace(a.L.T("said.af.changed", firstNonEmpty(strings.TrimSpace(s.label), goesBy)))
+				}
 				return autospace(a.L.T("said.af.card", firstNonEmpty(strings.TrimSpace(s.label), goesBy)))
 			}
 			mm, yy, good := parseExp(s.exp)

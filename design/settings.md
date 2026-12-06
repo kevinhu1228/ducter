@@ -2639,22 +2639,22 @@ once; D697 and earlier are above). A later pass starts from the shortest lines.
 
 | Pane or sheet | Walked by |
 |---|---|
-| 概览 / Overview | D817, D851, D855, pass 10 |
-| 伙伴 / Partner | D817, D818, D845; another account D820; a partner's edit pass 9 |
-| 伙伴 › 更多 / More | D817, D818, pass 8, pass 9 |
-| 记忆 / Memory | D817, D818, D826, mem-pane, D851; the setup at 320 pass 9; every state mem-r1 |
-| Agent 通信 / Agent messaging | D817, mem-pane, D855, pass 8, mem-r1 |
-| 通知 / Notifications | D817, pass 4, D851, D855 |
-| 账号 / Accounts | D817, pass 4, D855, pass 8 |
-| 待办来源 / To-do sources | D817, D845, pass 8, pass 10 |
-| 导入 / Import | D817, D845, pass 8, pass 9 |
-| 聊天软件 / Chat apps | D817, pass 4, D851; Slack's bound channels (D856) pass 8 |
-| 密码和银行卡 / Passwords & cards | D817, D826, D845; Exit passwords D840; every form pass 9; a saved entry's name and the word after a save pass 10 |
-| 外观和声音 / This computer | D817, D851, D855, pass 8 |
-| 插件 / Plugins | D817, D851, pass 8, pass 10 |
-| 在哪儿运行 / Your devices | D817, D826, D851; a computer's Exit D840; a computer's card pass 9 |
-| 关于 / About (Mac) | D817, D818, D826, D851, D855 |
-| 找设置 / Find a setting | D851, pass 8, pass 10 |
+| 概览 / Overview | D817, D851, D855, pass 10, pass 1207 |
+| 伙伴 / Partner | D817, D818, D845; another account D820; a partner's edit pass 9, pass 1207 |
+| 伙伴 › 更多 / More | D817, D818, pass 8, pass 9, pass 1207 |
+| 记忆 / Memory | D817, D818, D826, mem-pane, D851; the setup at 320 pass 9; every state mem-r1, pass 1207 |
+| Agent 通信 / Agent messaging | D817, mem-pane, D855, pass 8, mem-r1, pass 1207 |
+| 通知 / Notifications | D817, pass 4, D851, D855, pass 1207 |
+| 账号 / Accounts | D817, pass 4, D855, pass 8, pass 1207 |
+| 待办来源 / To-do sources | D817, D845, pass 8, pass 10, pass 1207 |
+| 导入 / Import | D817, D845, pass 8, pass 9, pass 1207 |
+| 聊天软件 / Chat apps | D817, pass 4, D851; Slack's bound channels (D856) pass 8, pass 1207 |
+| 密码和银行卡 / Passwords & cards | D817, D826, D845; Exit passwords D840; every form pass 9; a saved entry's name and the word after a save pass 10, pass 1207 |
+| 外观和声音 / This computer | D817, D851, D855, pass 8, pass 1207 |
+| 插件 / Plugins | D817, D851, pass 8, pass 10, pass 1207 |
+| 在哪儿运行 / Your devices | D817, D826, D851; a computer's Exit D840; a computer's card pass 9, pass 1207 |
+| 关于 / About (Mac) | D817, D818, D826, D851, D855, pass 1207 |
+| 找设置 / Find a setting | D851, pass 8, pass 10, pass 1207 |
 
 Least walked after this pass: a computer's card in Your devices (its Exit block walked only by D840),
 Passwords & cards' add and edit forms, and a partner's edit in 伙伴们.
@@ -2895,3 +2895,74 @@ as things to do. *After:* the head names it once and every step says what F does
 
 Looked at and kept: the steps' order, marks and single button; the failure titles (**Nowledge Mem 没开着**,
 **Nowledge Mem 太旧了**), which say what is wrong with the thing itself, as the panes' needs say it.
+
+## A fresh-eyes pass, every pane (settings-pass-1207, D870, 2026-12-07)
+
+Every pane walked again as the three people (H, the heavy multi-agent developer; C, the consumer who
+wants the same powers; F, the fresh user who has never heard of a subagent): the web at 390 and 1400
+(`apps/web/shot-settings-pass1207.ts`, 15 panes and states from the demo cores plus the fixes' own
+states: Find a setting with no match, a sign-in's edit saved, the same sign-in added again) and the Mac at
+1000 and 1400 (`TestSettingsPass1207Shots` against `demo-settings-real.ts`, every tab; `TestPoseViewerShots`
+for the pose viewer), zh and en, light and dark; `.shots/settings-pass-1207/{before,after,compare}`. One new
+partner's word (**好，{name}改好了，下次就用新的。/ Got it: {name} is updated, and I'll use the new details
+next time.**) and one token (`ViewerScrim`); no new object or state.
+
+**What was felt, most first.**
+
+1. *F on Agent messaging* reads the Nowledge Mem card's **它是什么 / What it is** and gets **免费，你的 AI
+   也会记得同样的事。/ Free, and your AIs remember the same things.**: a price and a claim, never what the
+   thing is, while Memory's same row says it. Confusing at the first moment of meeting Mem.
+2. *C editing a sign-in or a card* changes a user name and hears **好，以后在 booking.com 登录时我替你填上。**,
+   the word after an add, as if a new one had been saved; and adding a sign-in for a site and user name
+   already kept made a second row of the same account (D859's leftover). Not 放心.
+3. *Anyone on a phone* in Accounts: Contacts' last line **刚刚读过** stood alone with **重新读一遍** dropped to a
+   line of its own under it, a hole beside a two-word note (the 12rem words column reserved for a note that
+   needs a quarter of it).
+4. *H on the Mac* sees Contacts wear a drawn person glyph in a white tile beside Notes' and Folders' clay,
+   while the web wears the lead's clay set_contacts (D847's set was wired on the Mac's Notes and Folders only).
+5. *Anyone opening a pose large on the Mac in the light theme* (D867) is dropped into a near-black lightbox
+   while the web opens the same pose on the light paper: the two clients disagree and the light figure's
+   ground reads as a different place.
+6. *F on Memory on the Mac* sees the waiting sign-in step's **去注册 ›** on a line of its own, so the gap
+   before step 3 is larger than the others; the web ends the line with it (D865 did this for the step's own
+   **还没有账号？** but not for the waiting line).
+7. *H on the web from 1000* types in Find a setting and the answer has no title (the Mac's says **找设置**),
+   D859's leftover (1).
+8. *Your devices in English*, one computer that doesn't update itself read **MacBook don't auto-update.**
+   (D719's words were the Mac's only).
+
+**What changed.**
+
+- **Agent messaging says what Nowledge Mem is** (both): **一个免费的记忆工具；消息经它来往，你的 agent 也记得
+  同样的事。/ A free memory app. Messages travel through it, and your agents remember the same things.**
+  It opens as Memory's row does and then says why this pane needs it.
+- **An edit says it changed** (both): after an edit of a sign-in or a card, under its group,
+  **好，{name}改好了，下次就用新的。** ({name} the entry's own name or what it goes by). An add keeps its words.
+- **One sign-in per site and user name** (the home, `saved/store.ts`): adding a sign-in for a site and user
+  name already kept (the user name in any case) changes that one, keeping its own name and its sites' OKs,
+  as a key's variable and a proxy's address already do. Another user name on the same site is its own.
+- **A short last line keeps its action beside it on a phone** (web, every `GFoot`): a note under about
+  160 wide (`shortNote`: ten Chinese characters or twenty Latin ones) takes its own width, not the 12rem
+  column, so **刚刚读过 … 重新读一遍** is one line; a sentence keeps D618's rule.
+- **Contacts wears its clay** (Mac): the head is `libTile("contacts")`, the lead's set_contacts, as Notes
+  and Folders and the web.
+- **The pose viewer follows the theme** (Mac; leftover (a) of D867): it stands on `ViewerScrim`, the
+  theme's paper (light: the paper at 0.97; dark: Pebble dark's lightbox ground; a look's own from its
+  paper), the web's `--viewer-scrim`; its count, close, arrows and the state line take the theme's Ink and
+  InkSoft (`viewerInk`). The two grounds (PoseLight, PoseDark) are unchanged. The picture viewer keeps the
+  dark Lightbox.
+- **去注册 ends the waiting sign-in's line** (Mac): `setupStepTail` lets a step's line end with a quiet
+  link, wrapping under it only when it doesn't fit.
+- **Find a setting's answer has its title from 1000** (web): **找设置 / Find a setting** over the count or
+  the nothing-found line, as the Mac's; a phone keeps the field right above it.
+- **One computer agrees in number** (web, en): **{name} doesn't update itself.**; several **don't update
+  themselves.** (D719's words; the details' **还存着…** was already shared).
+
+Looked at and kept: Overview's **都好好的，我在这儿。** with **记得：还没连上 Nowledge Mem** under it (not
+connecting Mem is a choice, not a need); the Partner pane's order; Notifications on both clients (the web's
+**这台电脑** row is the browser's own permission); Chat apps; Passwords & cards' two **怎么做到的** (each
+leads to its own page); Plugins; To-do sources, whose foot already kept **移除** beside **刚刚看过**.
+
+Left, noted (`todo.md` "Settings pass 1207 leftovers"): the Mac's picture viewer is a dark lightbox while the
+web's stands on the paper; **你们的对话** in the partner's voice in three places; Contacts' and Notes' count is
+bold ink on the Mac and the muted line on the web.

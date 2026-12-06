@@ -1327,18 +1327,29 @@ func (a *App) viewer(c *ui.Context) {
 // (a full-window sheet keeps their room), then Close (the pose viewer's too).
 func (a *App) viewerTop(c *ui.Context, v *viewerState) {
 	t := a.T
+	ink := a.viewerInk(v)
 	bl, br := chromeInset(c)
 	ui.Row(c).Height(ChromeH).Padding(0, br, 0, bl).AlignItems(ui.Center).Gap(t.S3).Children(func() {
 		if v.count() > 1 {
-			uiText(c, a.L.T("media.count", v.i+1, v.count())).FontSize(t.SM).TextColor(t.LightboxInk.Alpha(0.7))
+			uiText(c, a.L.T("media.count", v.i+1, v.count())).FontSize(t.SM).TextColor(ink.Alpha(0.7))
 		}
 		ui.Spacer(c)
 		cl := ui.Box(c.Key("v-close")).Size(t.ControlMD, t.ControlMD).Radius(t.ControlMD / 2).Role(ui.RoleButton).
-			Label(a.L.T("media.close")).Cursor(ui.CursorPointer).Focusable().Draw(drawCross(t.LightboxInk))
+			Label(a.L.T("media.close")).Cursor(ui.CursorPointer).Focusable().Draw(drawCross(ink))
 		if cl.Clicked() {
 			a.closeViewer(c, v)
 		}
 	})
+}
+
+// viewerInk is the ink of the viewer's own marks: cream on the picture
+// viewer's dark Lightbox, the theme's Ink on the pose viewer's paper
+// (ViewerScrim, D870).
+func (a *App) viewerInk(v *viewerState) ui.Color {
+	if v.poses != nil {
+		return a.T.Ink
+	}
+	return a.T.LightboxInk
 }
 
 // closeDur is how long the picture takes to shrink back into its tile.
@@ -1513,9 +1524,9 @@ func (a *App) viewerArrow(c *ui.Context, v *viewerState, d int) {
 		return
 	}
 	box.Radius(t.ControlLG / 2).Role(ui.RoleButton).Cursor(ui.CursorPointer).Focusable().Label(fmt.Sprintf("%d", v.i+1+d)).
-		Draw(drawPicChevron(t.LightboxInk, d))
+		Draw(drawPicChevron(a.viewerInk(v), d))
 	if box.Hovered() {
-		box.Background(t.LightboxInk.Alpha(0.12))
+		box.Background(a.viewerInk(v).Alpha(0.12))
 	}
 	if box.Clicked() {
 		v.step(d)

@@ -145,7 +145,7 @@ function SignInForm({ item, done }: { item?: SavedView; done: () => void }) {
   const save = () =>
     (P.setTried(true),
     ok &&
-      A.savedPut({ kind: "signin", ...(item ? { id: item.id } : {}), site, username: user, ...(pw ? { password: pw } : {}), ...(item || label.trim() ? { label: label.trim() } : {}) }, () => (say("af-signins", t("said.af.signin", goesBy)), done())));
+      A.savedPut({ kind: "signin", ...(item ? { id: item.id } : {}), site, username: user, ...(pw ? { password: pw } : {}), ...(item || label.trim() ? { label: label.trim() } : {}) }, () => (say("af-signins", item ? t("said.af.changed", label.trim() || goesBy) : t("said.af.signin", goesBy)), done())));
   return (
     <div class="acct-form af-form">
       <Field id="af-site" label={t("af.signin.site")} value={site} onInput={P.typed(setSite)} mode="url" placeholder="github.com" first={!item} err={errs.site} />
@@ -190,7 +190,7 @@ function CardForm({ item, done }: { item?: SavedView; done: () => void }) {
     (P.setTried(true),
     ok &&
       m &&
-      A.savedPut({ kind: "card", ...(item ? { id: item.id } : {}), name, ...(num ? { number: num } : {}), expMonth: m.month, expYear: m.year, ...(item || label.trim() ? { label: label.trim() } : {}) }, () => (say("af-cards", t("said.af.card", label.trim() || goesBy)), done())));
+      A.savedPut({ kind: "card", ...(item ? { id: item.id } : {}), name, ...(num ? { number: num } : {}), expMonth: m.month, expYear: m.year, ...(item || label.trim() ? { label: label.trim() } : {}) }, () => (say("af-cards", t(item ? "said.af.changed" : "said.af.card", label.trim() || goesBy)), done())));
   return (
     <div class="acct-form af-form">
       <Field id="af-num" label={t("af.card.number")} value={num} onInput={P.typed(setNum)} mode="numeric" auto="off" placeholder={item ? t("af.keep.with", `•••• ${item.last4}`) : "4242 4242 4242 4242"} first={!item} err={errs.num} />

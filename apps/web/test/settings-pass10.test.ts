@@ -25,7 +25,7 @@ test("a save or a removal gets the partner's word under its group, only after th
   expect(af).toContain('<Said k="af-signins" />');
   expect(af).toContain('<Said k="af-cards" />');
   // The word rides on the done callback, which runs only on the home's ok frame.
-  expect(af).toContain('() => (say("af-signins", t("said.af.signin", goesBy)), done())');
+  expect(af).toContain('() => (say("af-signins", item ? t("said.af.changed", label.trim() || goesBy) : t("said.af.signin", goesBy)), done())');
   for (const lang of ["zh", "en"] as const)
     for (const k of ["said.af.signin", "said.af.card", "said.af.removed"]) expect(TABLES[lang][k], `${lang} ${k}`).toContain("%s");
 });

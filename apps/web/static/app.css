@@ -30482,3 +30482,10 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .mi-under.mi-reading { justify-content: flex-end; }
 :lang(zh) .mi-line, :lang(zh) .mi-ex li, :lang(zh) .mi-note { line-break: strict; }
 @media (prefers-reduced-motion: reduce) { .mi-reading .breath { animation: none; opacity: 0.7; } }
+
+/* ---------- Settings pass 1207 (D870) ---------- */
+/* A last line whose note is shorter than the phone's 12rem words column (刚刚读过) keeps its action
+   beside it: the column's floor is for words that need it, and 重新读一遍 stood alone under a short note. */
+@media (max-width: 520px) {
+  .chat-foot > small.grow.short { flex: 1 1 auto; min-width: auto; }
+}
