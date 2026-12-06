@@ -35,10 +35,13 @@ export interface ChannelRec {
   /** Telegram: the next update to read (confirmed only after it was handled). */
   offset?: number;
   strangerAt?: string;
-  /** D301, WeChat: the base the scan answered, its newest context_token, getupdates' cursor. */
+  /** D301, WeChat: the base the scan answered, per-chat context tokens, getupdates' cursor. */
   base?: string;
   ctx?: string;
+  contexts?: Record<string, string>;
   buf?: string;
+  /** D861: the newest 500 WeChat service ids and their Log seqs, so replies survive a restart. */
+  messageRefs?: { chat: string; id: string; seq: number }[];
   /** D301: when the person last wrote there, and how many messages went out since (the window). */
   heardAt?: string;
   sentSince?: number;

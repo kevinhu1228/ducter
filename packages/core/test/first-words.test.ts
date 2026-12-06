@@ -95,7 +95,13 @@ test("the home says them once, in the Log, to an app's first hello; 别再看了
       await new Promise<void>((res, rej) => ((ws.onopen = () => res()), (ws.onerror = rej)));
       ws.send(JSON.stringify({ t: "hello", tz: "Asia/Shanghai", locale: "zh", client }));
       for (let i = 0; i < 200 && !frames.some((f) => f.t === "first_screen"); i++) await Bun.sleep(10);
-      then?.(ws);
+      if (then) {
+        // What the action changes comes as a later first_screen: wait for it, not a fixed 80 ms
+        // (a slow CI runner read the earlier screen and failed, 2026-12-06).
+        const before = frames.filter((f) => f.t === "first_screen").length;
+        then(ws);
+        for (let i = 0; i < 200 && frames.filter((f) => f.t === "first_screen").length <= before; i++) await Bun.sleep(10);
+      }
       await Bun.sleep(80);
       ws.close();
       return frames;

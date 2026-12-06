@@ -504,12 +504,15 @@ made from a file").
     cached per change of the pack's files.
   - **On the Mac (D800):** the same figure from the same files. The partners frame lists the
     home's checked folders; the Mac fetches each changed one's frames from the home's address
-    (`app/art/custom-fig/…`, as it fetches pictures), keeps them for the session and registers the
+    (`app/art/custom-fig/…`, as it fetches pictures), keeps them in the app's own folder (one per
+    home and figure, beside the listing they came with; #374) and registers the
     slug as a figure, so every place that draws a partner's face draws it at its usual size. A PNG
     is cut to its outline and stood at the pebble's height by the home's rule, measured from the same
     pixels; a WebP is drawn whole at its `optical`. A missing pose is its idle wearing the state's
-    mark (`standMark`) or, resting, faded; with no `idle_closed` it doesn't blink. Until the frames
-    come, or when they can't be had, the pebble stands in.
+    mark (`standMark`) or, resting, faded; with no `idle_closed` it doesn't blink. The next launch
+    draws the kept frames at once when the home lists the figure the same way, and the home's own
+    replace them when they come; a figure the home no longer lists is let go. With nothing kept,
+    until the frames come, or when they can't be had, the pebble stands in.
   - **How it looks (D800 (7), Mac and web):** in a partner's open row the folders the person
     added come first, each a chip like the six, named by its folder and drawn from its idle; the one
     it wears is chosen, and every usable folder stays there, so a figure picked away can be picked
@@ -534,7 +537,10 @@ clay owl".
    conversation, and a brief written by code (`draftBrief`): the kit (what `ducter partner kit`
    says, inline, so a computer without the CLI still has it), the folder it works in (`partner/` in
    its own working folder: `partner.json` and `figure/`), "never write Ducter's figures folder or
-   partners.json, never import", leave `figure` out of the file, and the check it loops on. At the
+   partners.json, never import", leave `figure` out of the file, a look at its own frames before the
+   check (large, on a light and a dark ground: no letters or numbers, no floor shadow or leftover
+   background, holes only where the figure has them; #374's run showed the pixel checks pass all of
+   these), and the check it loops on. At the
    cap (`PARTNERS_MAX`) or with a taken name it doesn't start, and the partner says why.
 2. The check is `partner_draft_check` {folder}, a task tool only these tasks are given: the home
    reads the folder where the task works (the runner's `fileOpen`, D356's rules, a worker's files
@@ -571,6 +577,17 @@ clay owl".
    talking in the task, and its next done asks again.
 7. Why a Go though nothing is sent or paid: it writes the person's own home and adds a voice to their
    conversations. The partner never adds a partner on its own, and a changed draft asks again.
+
+8. **A partner the person already has wears a new look (D860).** The same task redraws one: the
+   partner calls `partner do=design` with `to` (its name) and the person's words for the look. No
+   cap and no free name apply; the brief says it is a redraw of that partner, that `partner.json`
+   keeps exactly its name and leaves its words and profile out. The card stands the partner as it
+   stands (its name, **管：{about}**, **它怎么说话：{style}**) and asks **{name} 的新样子画好了，要换上
+   吗？ / {name}'s new look is ready. Wear it?** with **换上 / Wear it** and **先不要 / Not now**;
+   its Go installs the figure and calls `partners.set(id, {figure})` only. Nothing else of that
+   partner changes: not its name, its words, its memory, its conversations or its tasks, and no
+   partner walks into a conversation of its own. Answered, the card says **{name} 换上了。 / {name}
+   is wearing it.**; a redraw of a partner who is gone says so in the task instead of asking again.
 
 ## What's left
 
