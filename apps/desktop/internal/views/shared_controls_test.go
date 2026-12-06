@@ -69,6 +69,8 @@ var sharedControls = map[string]bool{
 	"backstoryLine": true, "backstoryStep": true, "chipButtonClose": true,
 	// D704, D706, D737: the numbered chips in a composer (a pin, a quote) and their number bead
 	"pointChips": true,
+	// D-PENDING-POSE: a figure card's pose as a button that opens it large
+	"poseTile": true,
 }
 
 // controlFiles are the cards and settings pages the rule covers.

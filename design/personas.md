@@ -562,7 +562,15 @@ clay owl".
    asleep), drawn by the same figure path as a folder's (web `Avatar`, Mac `FaceAs` and
    `standMark`): a pose it has no frame for stands as it will, its idle wearing that state's mark,
    or faded when asleep. Six in a row on a paper tray; three by two where the card is narrow (a
-   phone), never one alone on a row.
+   phone), never one alone on a row. **Each pose opens large (D-PENDING-POSE):** every face is a
+   button (**放大看 / See it large**, a zoom-in pointer, a sunken ground and a small lift on hover)
+   that opens the picture viewer holding that pose twice, on Pebble's light paper and on its dark
+   paper, side by side (one above the other on a phone held upright), each as large as the screen
+   allows, the figure never clipped to its square, so a leftover floor shadow, specks, a fringe or a
+   hole shows before the person answers (#374's run). The state is said under it; ←/→, the side
+   arrows or a swipe step through the six; Esc, a tap beside the grounds, Back or ⌘W close, the
+   figures shrinking back into the face. It has no Add it, Wear it or Not now and sends nothing: the
+   card's Go stays the person's own tap on the card.
 5. **Add it** is the person's own Go (never by the partner, never by a default; the answer wakes no
    partner turn). Core installs the figure (`CustomFigures.install`, the CLI's `figures add`, a slug
    from the figure's name, the same slug again for this draft) and imports the file with that figure

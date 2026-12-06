@@ -504,6 +504,41 @@ const RotateMark = () => (
   </svg>
 );
 
+/** The viewer's top bar: Close, then the count (D206; the pose viewer's too, D-PENDING-POSE). */
+export function ViewerTop({ dim, index, count, close }: { dim: number; index: number; count: number; close: () => void }) {
+  return (
+    <div class="v-top" style={{ opacity: dim }}>
+      <button type="button" class="btn text icon" aria-label={t("media.close")} onClick={close}>
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+          <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
+      {count > 1 && <span class="count">{t("media.count", index + 1, count)}</span>}
+    </div>
+  );
+}
+
+/** ←/→ on a wide screen: clay pebbles at the sides, gone at an end (D286; the pose viewer's too). */
+export function ViewerSteps({ dim, index, count, slide }: { dim: number; index: number; count: number; slide: (d: number) => void }) {
+  if (count < 2) return null;
+  return (
+    <>
+      <button type="button" class="v-step prev" style={{ opacity: dim }} aria-label={t("media.prev")} disabled={index === 0} onClick={() => slide(-1)}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+      <button type="button" class="v-step next" style={{ opacity: dim }} aria-label={t("media.next")} disabled={index === count - 1} onClick={() => slide(1)}>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </>
+  );
+}
+
+export { reduced as motionReduced, ms as motionMs, EASE as motionEase, SLIDE_GAP };
+
 export function Viewer() {
   const v = A.viewer;
   const stage = useRef<HTMLDivElement>(null);
@@ -955,14 +990,7 @@ export function Viewer() {
       onPointerMove={(e) => e.pointerType !== "touch" && showTools()}
     >
       <div class="scrim" style={{ opacity: dim }} onClick={close} />
-      <div class="v-top" style={{ opacity: dim }}>
-        <button type="button" class="btn text icon" aria-label={t("media.close")} onClick={close}>
-          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-            <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-        </button>
-        {v.items.length > 1 && <span class="count">{t("media.count", index + 1, v.items.length)}</span>}
-      </div>
+      <ViewerTop dim={dim} index={index} count={v.items.length} close={close} />
       <div
         class={`stage${zoomed ? " can-pan" : ""}${zoomed && dragging ? " panning" : ""}`}
         ref={stage}
@@ -1030,20 +1058,7 @@ export function Viewer() {
           />
         </div>
       )}
-      {v.items.length > 1 && (
-        <>
-          <button type="button" class="v-step prev" style={{ opacity: dim }} aria-label={t("media.prev")} disabled={index === 0} onClick={() => slide(-1)}>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path d="M14.5 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-          <button type="button" class="v-step next" style={{ opacity: dim }} aria-label={t("media.next")} disabled={index === v.items.length - 1} onClick={() => slide(1)}>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-        </>
-      )}
+      <ViewerSteps dim={dim} index={index} count={v.items.length} slide={slide} />
       <div class={`v-bar${chrome ? "" : " off"}`} style={{ opacity: dim }}>
         {from && (
           <button type="button" class="from" onClick={() => ((A.viewer = undefined), A.go({ name: "task", id: from }))}>

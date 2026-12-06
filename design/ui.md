@@ -160,7 +160,11 @@ of the radius scale), tiles `--pic-gap` (2) apart, laid out by `gridLayout` (one
 partner's. A file is a white card on the clay base, one line. The upload ring is white on
 `--ring-back`. The viewer lies on the theme's paper (`--viewer-scrim`: Pebble's paper at 97%, the
 dark ground at 96%), its controls text buttons in ink; it grows out of the tile and shrinks back,
-and only fades under reduced motion. Mac: `Lightbox`, `LightboxInk`, `MediaGap`.
+and only fades under reduced motion. Mac: `Lightbox`, `LightboxInk`, `MediaGap`. A figure card's
+pose opens in the same viewer on two grounds (D-PENDING-POSE): `--pose-light` (#fff6ea) and
+`--pose-dark` (#17120e), the same in both themes so a cutout is checked against both whatever
+the app's theme; each ground has the `--line` hairline and the base drop. Mac: `PoseLight`,
+`PoseDark`.
 D286: five to nine in rows (2+3, 3+3, a 2:1 banner over 3+3, 2+3+3, 3×3), inner corners
 `--r-tile` (4); a picture clears out of its blurred preview (blur, scale 1.04, opacity over
 `t-med`); a pressed tile sinks to .965 over `t-press`; a landed picture's ring closes, ticks and
@@ -644,6 +648,7 @@ A new control is added to the set (and to this table) before it is used.
 | One part of a path's breadcrumb that steps back there (the folder browser, D457) | the crumbs in `folderBrowser` (`newtaskfind.go`) | `CrumbStep` |
 | A row of a list walked with ↑↓, the keys' row tinted, hover moving it (the folder browser, D457) | `browseRow` (`newtaskfind.go`) | `OptionRow` |
 | A drawn glyph alone as a button, its name the tooltip and the label (a tray row's 停下 / Stop; D521); a tooltip that adds its key, a toggle's state (the file viewer's 铺满 / Fill the window, ⌘Return; D567) | `iconButton`, `iconButtonTip` (`components.go`), kind text | `IconBtn` (`tip`, `pressed`, `cls`) |
+| A figure card's pose that opens it large (D-PENDING-POSE): the whole cell is the button, heard as **放大看 / See it large** and the state, the action its tooltip; a zoom-in pointer, a sunken ground and the face lifted 2 on hover, settled on a press | `poseTile` (`components.go`) | `IconBtn` (`cls="pd-pose-btn"`) |
 | The other partners' faces, a stack of up to three 24-pt discs in their clays with what waits in them on a `CountPebble`, the way up to (or back to a hidden) list of partners (D541, D545) | `othersStack` (`shared.go`) | `PartnersBack` |
 | A partner's figure (D565): the six as a 3 × 2 grid of chips on a sunken track, each the figure in the partner's colour at one optical size with its name under it, the chosen one as the shared choices show theirs (a white surface on its 2-point base, ink 700); and the meeting, the six on a sunken stage breathing and blinking, the chosen raised and hopping, its name and manner beneath | `figurePick`, `meetStage` (`figures.go`) | `FigurePick`, `Meet` (`partners.tsx`) |
 | The looks in Look and sound (D802): one wrapping row of tiles, Pebble first, each the look's own window in miniature in its own tokens in the current paper (the paper and its soft line, the person's bubble, the partner's stone beside the reply's bubble, what it noted; Plugins' card drawing without its words, which can't be read at 136 × 86), its name under it; the look in use wears the accent ring (2 pt, 2 pt of air, its room always kept) with its name in ink 700, the others in the soft ink; hover lifts 2, press sinks for 70 ms, the keyboard's focus is the ring at half strength; one tab stop (the look in use, else the first), Left and Right move one tile, wrapping, Up and Down a row to the nearest tile (one tile while they are one row), Space or Enter wears it, on both clients (D812); a look that can't be worn is grey by colour (D374) with its why under its name; two to a row on a phone. Never a palette strip or a trailing check | `lookTiles`, `lookMini` (`components.go`, `plugins_market.go`) | `LookTiles` (`controls.tsx`), `.look-tiles`, `.lt-mini`; `miniVars` (`plugins.tsx`) shared with Plugins' `.plug-preview` |

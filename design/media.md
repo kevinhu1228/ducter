@@ -245,6 +245,17 @@ again.
   Esc, ⌘C copies, a pinch, ⌘ and the wheel or a mouse wheel zoom at the pointer, a two-finger
   scroll pans or steps, a double click zooms, drag out to Finder; it grows from the tile and
   shrinks back into it.
+- **A pose seen large (D-PENDING-POSE, #374):** the same viewer layer (one history entry, Esc,
+  Back, ⌘W, a tap on the scrim) opens from a pose on a partner's figure card (`personas.md`,
+  the new-partner card and the redraw card). Its strip holds the card's six poses instead of
+  pictures; each slide is the pose twice on two grounds of their own, Pebble's light paper
+  (`--pose-light`) and its dark (`--pose-dark`), side by side (stacked when the screen is taller
+  than wide, `poseLayout`), each up to 600 px, the figure at 84% of its ground and never clipped,
+  so floor shadows, specks, fringes and holes show. The figures fly out of the tapped face and
+  back into it, the grounds rising and fading behind them (a fade under reduced motion). ←/→,
+  the side buttons and a swipe step; a swipe down or a tap beside the grounds closes; the foot
+  says the state (**{name} 有事找你 / {name} needs you**…). No zoom, no tools, no answer: the
+  card's buttons stay on the card. Web `pose-viewer.tsx`, Mac `poseview.go`.
 - **A file card (D286)** is drawn as the thing it is. Its badge is a little page whose band is
   the family's colour and says the extension (PDF, TS, DOCX, ZIP, M4A, MP4), the family's mark on
   it (`fileFamily`, `fileBadge`: pdf, code, text, doc, sheet, slides, archive, audio, video,
