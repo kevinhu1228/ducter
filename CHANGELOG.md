@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.185 - 2026-12-06
+
+<!-- whats-new
+zh: 登录信息和卡可以起自己的名字，存好后伙伴说一声
+zh: 家里事情多时，命令行不再误报 Ducter 没在运行
+en: Name your own sign-ins and cards; your partner says what saving does
+en: On a busy home, the command line no longer says Ducter isn't running
+-->
+
+**Passwords and cards**
+- A sign-in or card can have a name of its own (Call it, the last field, optional), so two cards on one site are easy to tell apart.
+- After a save or a removal your partner says what will now happen: it fills on that site, the card can pay, a removed one won't be filled.
+- On the Mac, Save names every field still empty, not only the first; an example address is shown once.
+
+**Settings**
+- Find a setting's nothing-found line sits on the title's edge on the Mac, and a whole Obsidian vault says what it brings.
+
+**Command line**
+- On a home with a long history the greeting can take a few seconds: commands now wait for it, and a Ducter that is running but slow says so instead of telling you to start it.
+- `ducter auto plan` reads CODEOWNERS the way GitHub does, keeps long values to one short line, and shows an owner change with both sides.
+
 ## 0.1.184 - 2026-12-06
 
 <!-- whats-new
