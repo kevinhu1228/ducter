@@ -52,10 +52,22 @@ const withHome = (c: TalkCtx, o: object) => ({ ...o, home: homeJson(targetOf(c))
 /** Why nothing answered, in words that say what to do: this machine's Ducter isn't running, or
  *  the home is unreachable / no longer takes this command line's token (D147). */
 export async function notReached(t: T, target: Target): Promise<string> {
-  if (target.kind === "local") return t("status.notRunning", { port: target.port });
+  // A port that answers its health check is running: a greeting that didn't come is "no answer",
+  // never "isn't running, start it" (the person would start a second one).
+  if (target.kind === "local") return t((await answersHealth(target.port)) ? "status.noAnswer" : "status.notRunning", { port: target.port });
   const why = await whyUnreached(target);
   const vars = { name: target.name, address: target.address };
   return t(why === "revoked" ? "home.revoked" : why === "unreachable" ? "home.unreachable" : "home.noGreeting", vars);
+}
+
+/** Whether a Ducter answers /health on that port (a second and a half at most). */
+export async function answersHealth(port: number, fetcher: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const r = await fetcher(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1500) });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function conn(c: TalkCtx, cursor?: number): Promise<Conn | undefined> {
