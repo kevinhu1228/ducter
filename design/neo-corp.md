@@ -102,7 +102,7 @@ What changes:
 
 ## 3. The Auto file: what changes in version 1
 
-**Since D-PENDING-PKG an Auto is one folder,** `auto/<name>/`: `AUTO.md` (the part anyone can copy) and
+**Since D864 an Auto is one folder,** `auto/<name>/`: `AUTO.md` (the part anyone can copy) and
 what it owns (its policy, `records.md`, tools), plus a `binding.md` with this team's owner, records,
 people and runtime maps, never shared ([`spec/1.md`](flow-repo/neo-corp/auto/spec/1.md) §1, research 289).
 Ducter's own keys (`task`, `runs-on`, `ducter:`, `accounts`, `max-per-day`) move to the binding or are

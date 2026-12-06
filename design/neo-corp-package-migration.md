@@ -1,6 +1,6 @@
 # Migrating nowledge-co/flow to one folder per Auto
 
-> **Plan, not done (D-PENDING-PKG, 2026-12-06).** Nothing here has been pushed to `nowledge-co/flow`. Read
+> **Plan, not done (D864, 2026-12-06).** Nothing here has been pushed to `nowledge-co/flow`. Read
 > against a fresh clone at `f3ea360`. The shape is [`spec/1.md`](flow-repo/neo-corp/auto/spec/1.md) §1;
 > why, and what the cold readers found in a trial re-lay, is [research 289](../research/289-auto-coverage.md).
 

@@ -1,7 +1,7 @@
 # The Neo-Corp standard
 
 > **Draft for review, 2026-12-05, third pass after two panel reviews (D852, amends D846); an Auto is one
-> folder since D-PENDING-PKG (2026-12-06).** The
+> folder since D864 (2026-12-06).** The
 > case for it, with its limits, is [`neo-corp-thesis.md`](neo-corp-thesis.md). The one skill an agent
 > loads is [`neo-corp-auto`](flow-repo/neo-corp/auto/neo-corp-auto/SKILL.md); the page for implementers is
 > [`spec/1.md`](flow-repo/neo-corp/auto/spec/1.md); the gate is
@@ -34,7 +34,7 @@ view), then removed tools, then words (§4.2). Permission patterns on commands a
 ## 1. The package
 
 An Auto is **one folder**, `auto/<name>/`, holding everything it owns, so it can be shared, installed and
-updated as one (D-PENDING-PKG; research 289). The person never sees it; their agent writes it.
+updated as one (D864; research 289). The person never sees it; their agent writes it.
 
 ```text
 auto/<name>/
