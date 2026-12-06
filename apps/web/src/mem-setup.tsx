@@ -68,7 +68,7 @@ function SignIn({ s, b }: { s: Step; b: BridgeView | undefined }) {
 }
 
 /**
- * D-PENDING-SET2: the way to an account, in running words at the end of the line that says one is
+ * D865: the way to an account, in running words at the end of the line that says one is
  * needed (还没有账号？去注册 / No account yet? Sign up), never a row of its own: a 44 row there made
  * the gap before the next step larger than between the others. The link keeps a finger's 44 (D311).
  */

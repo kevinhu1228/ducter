@@ -238,7 +238,7 @@ describe("Settings' shared controls hold at every width", () => {
           expect(v.width, `${w}: full width`).toBeCloseTo(w, 0);
           expect(v.back, `${w}: the list's way back`).not.toBe("none");
           expect(v.pad, `${w}: content below the safe area`).toBeGreaterThanOrEqual(v.safe + 12);
-          // D-PENDING-SET2: the scroller itself starts under the status bar, so nothing scrolls beneath the clock.
+          // D865: the scroller itself starts under the status bar, so nothing scrolls beneath the clock.
           expect(v.bodyTop - v.top, `${w}: the scroller starts below the safe area`).toBeGreaterThanOrEqual(v.safe - 0.5);
         } else if (w < 1000) {
           // 700–999 keeps the wide form sheet (D644).

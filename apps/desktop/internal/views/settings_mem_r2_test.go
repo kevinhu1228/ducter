@@ -9,7 +9,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// settings-mem-r2 (D-PENDING-SET2): the Nowledge Mem card says Nowledge Mem once, at its head; the
+// settings-mem-r2 (D865): the Nowledge Mem card says Nowledge Mem once, at its head; the
 // steps a fresh person walks say what they do (登录 / Sign in, 我在 Nowledge Mem 里的名字 / My name in Nowledge Mem).
 // The web's: apps/web/test/settings-mem-r2.test.ts.
 func TestMemR2StepsNameMemOnce(t *testing.T) {

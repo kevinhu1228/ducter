@@ -141,7 +141,7 @@ const ToolTile = ({ from }: { from: string }) => {
 
 /**
  * Another agent's tile in 最近 and 不再听的: its tool's coin or mark by its name or the tool it runs in,
- * else the generic clay token every agent without a coin of its own wears (coin.tsx; D-PENDING-SET2:
+ * else the generic clay token every agent without a coin of its own wears (coin.tsx; D865:
  * clay beside clay, never a drawn line glyph among the coins).
  */
 const PeerTile = ({ agent, host }: { agent: string; host?: string }) =>
@@ -841,7 +841,7 @@ const CoinsTile = ({ faded }: { faded?: boolean }) => (
 );
 
 /** A colleague's agents: the same pair in the generic clay token, since the person doesn't know their
- *  tools (D-PENDING-SET2; it was a drawn glyph beside the clay coins). The Mac's teamTile. */
+ *  tools (D865; it was a drawn glyph beside the clay coins). The Mac's teamTile. */
 const TeamTile = () => (
   <Tile>
     <span class="mem-coins">

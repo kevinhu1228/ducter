@@ -27,7 +27,7 @@ func (a *App) coinsTile(c *ui.Context, faded bool) func() {
 
 // teamTile is the same pair in the generic clay token any agent without a
 // coin of its own wears (coinArt): a colleague's agents, whose tools the
-// person doesn't know (D-PENDING-SET2; it was a drawn glyph beside clay).
+// person doesn't know (D865; it was a drawn glyph beside clay).
 func (a *App) teamTile(c *ui.Context) func() {
 	return a.pairTile(c, "team-tile", false, coinArt("", false), coinArt("", false))
 }

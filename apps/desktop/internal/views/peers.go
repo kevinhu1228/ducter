@@ -147,7 +147,7 @@ func capPeer(s string) string {
 
 // peerTile is another agent's tile (最近, the first note): its tool's coin
 // or mark by its name or the tool it runs in, else the generic clay token
-// every agent without a coin of its own wears (coins.go; D-PENDING-SET2:
+// every agent without a coin of its own wears (coins.go; D865:
 // clay beside clay, never a drawn line glyph among the coins).
 func (a *App) peerTile(c *ui.Context, name, host string) func() {
 	if name != "" && name != "another agent" {

@@ -1,4 +1,4 @@
-// settings-mem-r2 (D-PENDING-SET2, after settings-mem-r1's shot path): the Nowledge Mem card's steps,
+// settings-mem-r2 (D865, after settings-mem-r1's shot path): the Nowledge Mem card's steps,
 // the waiting sign-in step's 去注册 rhythm, the 同事的 agent tile, Overview's Mem need, and the phone's
 // status bar over a scrolled Settings. Real demo cores (scripted nmem, never the real Mem, never port
 // 7777 or ~/.ducter), headless Chrome at 320, 390, 1000 and 1400, zh and en, light and dark.

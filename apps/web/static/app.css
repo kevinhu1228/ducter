@@ -3667,7 +3667,7 @@ textarea,
    the top, the list's ‹ 对话 and each pane's ‹ 设置 as the ways back; no rounded top, no grab, and
    no conversation behind it. A pointer drag down at the top still closes (sheetmotion.ts), and a
    wide screen keeps the 640 form sheet below.
-   D-PENDING-SET2: the safe area is the frame's, on its paper, not the scroller's: scrolled, the
+   D865: the safe area is the frame's, on its paper, not the scroller's: scrolled, the
    panes' cards stop under the status bar instead of passing beneath the clock (as Past tasks' and the
    hand-over sheets already do). */
 @media (max-width: 699px) {
@@ -28497,7 +28497,7 @@ button.fd-link,
 .setup-step .setup-picks { display: flex; flex-direction: column; gap: var(--s1); width: 100%; max-width: 32rem; }
 /* A quiet link in a step lines its words up with the step's text (its padding is for the hover, D554). */
 .setup-step .grow .btn.text { margin-inline-start: -10px; }
-/* D-PENDING-SET2: 去注册 / Sign up as running words at the end of the line that says an account is
+/* D865: 去注册 / Sign up as running words at the end of the line that says an account is
    needed: the step keeps the list's rhythm (a 44 row of its own made the gap before the next step
    larger than the others). The words are the step's ink and weight, underlined on hover; an
    invisible box keeps a finger's 44 (D311). */

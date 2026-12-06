@@ -1,4 +1,4 @@
-// settings-mem-r2 (D-PENDING-SET2): the Nowledge Mem card says Nowledge Mem once, at its head, and its steps
+// settings-mem-r2 (D865): the Nowledge Mem card says Nowledge Mem once, at its head, and its steps
 // say what the person does (登录 / Sign in, 我在 Nowledge Mem 里的名字 / My name in Nowledge Mem); the waiting sign-in step's
 // 去注册 / Sign up is running words at the end of its line, never a 44 row of its own; a colleague's agents
 // wear the generic clay token beside the person's own coins, never a drawn glyph; on a phone, Settings

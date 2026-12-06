@@ -2838,7 +2838,7 @@ needs, so trimming them is its own change. On the web the waiting sign-in step's
 row, so the gap before step 3 is larger than between the other steps. The **同事的 agent** row's tile is a drawn
 glyph beside clay coins.
 
-## The Nowledge Mem card, its name once; clay beside clay; the phone's status bar (settings-mem-r2, D-PENDING-SET2, 2026-12-06)
+## The Nowledge Mem card, its name once; clay beside clay; the phone's status bar (settings-mem-r2, D865, 2026-12-06)
 
 D863's three leftovers and one found on the phone, Mac and web together. Shot before and after at 320, 390,
 1000 and 1400 on the web and 1000 and 1400 on the Mac, zh and en, light and dark

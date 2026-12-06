@@ -246,7 +246,7 @@ On hel (nmem 0.10.116 by pip, signed in): Settings › 记忆 › **更新**; th
 The sign-in is a trip to Mem and back. Ducter shortens both legs; Mem's own one-tap sign-in (a device code
 or a browser that returns, todo B16) is Mem's to add.
 
-- **There.** The step's first action is **去拿连接链接 / Get a connect link** (under the card's Nowledge Mem head, D-PENDING-SET2).
+- **There.** The step's first action is **去拿连接链接 / Get a connect link** (under the card's Nowledge Mem head, D865).
   It opens Mem's page for where the person's Mem is, from the home's own word (`BridgeView.getLink`, core
   `memLinkPage` from `nmem status`, #277). Mem Cloud opens its Connectors page
   (`https://cloud.nowledge.co/app/settings/integrations`, the path Mem itself links to; research/private/262).
