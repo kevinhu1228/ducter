@@ -1564,7 +1564,7 @@ every pane"): H wants who can talk to whom at a glance, C wants to feel known an
 sentence per screen. The two panes now read as one story told twice: **Memory** opens with **{name} 记得你** /
 **这周新记了 5 条** / its switch / **哪条不想让我记，说一声「别记这个」就好。**; **Agent messaging** opened the same way (until D470: now the partner's sentence, then the switch, below)
 with **你的 agent 能找到{name}** / **这周来往了 3 次** / its switch / **它们交来的事、要你定的事，都会出现在你们的对话里。**
-(off: **你的 agent 现在找不到{name}** / **关着时，{name}也不会去问它们。** / **之前的来往都还在你们的对话里。**). Then who
+(off: **你的 agent 现在找不到{name}** / **关着时，{name}也不会去问它们。** / **之前的来往都还在我们的对话里。**). Then who
 can reach it, said plainly per tool, then what came and went. Memory's Nowledge Mem group says **你的其他 agent 也通过它
 找到{name}** with **看看谁能找到 ›**; a forget or a fix there gets the partner's word (**好，忘掉「…」。**). Nothing new is
 read or stored: the week's count is the same Recently list, counted.

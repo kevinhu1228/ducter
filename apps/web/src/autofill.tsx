@@ -44,7 +44,10 @@ export function shapeExp(s: string): string {
   return s;
 }
 
-function Field(p: { id: string; label: string; value: string; onInput: (v: string) => void; type?: string; mode?: "numeric" | "email" | "tel" | "url" | "text"; placeholder?: string; auto?: string; wrong?: boolean; first?: boolean; /** Settings pass 9: what is wrong, said under the field in the person's words. */ err?: string }) {
+/** The longest name a sign-in or a card goes by (the home's LABEL_MAX, D875). */
+export const AF_LABEL_MAX = 40;
+
+function Field(p: { id: string; label: string; value: string; onInput: (v: string) => void; max?: number; type?: string; mode?: "numeric" | "email" | "tel" | "url" | "text"; placeholder?: string; auto?: string; wrong?: boolean; first?: boolean; /** Settings pass 9: what is wrong, said under the field in the person's words. */ err?: string }) {
   return (
     <label class="acct-field" for={p.id}>
       <span class="small">{p.label}</span>
@@ -58,6 +61,7 @@ function Field(p: { id: string; label: string; value: string; onInput: (v: strin
         autoCorrect="off"
         spellcheck={false}
         placeholder={p.placeholder}
+        maxLength={p.max}
         autoFocus={p.first}
         value={p.value}
         aria-invalid={p.err ? true : undefined}
@@ -151,7 +155,7 @@ function SignInForm({ item, done }: { item?: SavedView; done: () => void }) {
       <Field id="af-site" label={t("af.signin.site")} value={site} onInput={P.typed(setSite)} mode="url" placeholder="github.com" first={!item} err={errs.site} />
       <Field id="af-user" label={t("af.signin.user")} value={user} onInput={P.typed(setUser)} mode="email" err={errs.user} />
       <Field id="af-pw" label={t("af.signin.password")} value={pw} onInput={P.typed(setPw)} type="password" auto="new-password" placeholder={item ? t("af.keep") : ""} err={errs.pw} />
-      <Field id="af-label" label={t("af.label")} value={label} onInput={P.typed(setLabel)} placeholder={goesBy || t("af.label.eg")} />
+      <Field id="af-label" label={t("af.label")} value={label} max={AF_LABEL_MAX} onInput={P.typed(setLabel)} placeholder={goesBy || t("af.label.eg")} />
       <AfError />
       <div class="row">
         <Btn kind="primary" label={t("af.save")} onClick={save} />
@@ -199,7 +203,7 @@ function CardForm({ item, done }: { item?: SavedView; done: () => void }) {
         <Field id="af-name" label={t("af.card.name")} value={name} onInput={P.typed(setName)} err={errs.name} />
       </div>
       <div class="small sub">{t("af.card.nocvc")}</div>
-      <Field id="af-label" label={t("af.label")} value={label} onInput={P.typed(setLabel)} placeholder={goesBy || t("af.label.eg.card")} />
+      <Field id="af-label" label={t("af.label")} value={label} max={AF_LABEL_MAX} onInput={P.typed(setLabel)} placeholder={goesBy || t("af.label.eg.card")} />
       <AfError />
       <div class="row">
         <Btn kind="primary" label={t("af.save")} onClick={save} />
@@ -379,7 +383,7 @@ export function AutofillSettings() {
                   {Array.from(x.label || x.site || "?")[0]!.toUpperCase()}
                 </span>
                 <span class="grow">
-                  <b>{x.label}</b>
+                  <b class="af-name" title={x.label} dir="auto">{x.label}</b>
                   <small>{x.username}</small>
                 </span>
                 {x.usedAt && <span class="g-state">{usedLine(x)}</span>}
@@ -421,7 +425,7 @@ export function AutofillSettings() {
                   {x.last4}
                 </span>
                 <span class="grow">
-                  <b>{x.label}</b>
+                  <b class="af-name" title={x.label} dir="auto">{x.label}</b>
                   <small>{t("af.card.line", x.name, x.exp)}</small>
                 </span>
                 {x.usedAt && <span class="g-state">{usedLine(x)}</span>}

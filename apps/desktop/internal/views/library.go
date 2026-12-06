@@ -93,12 +93,18 @@ func (a *App) libraryContacts(c *ui.Context, g *protocol.LibraryContacts) {
 	if len(g.Sources) > 0 {
 		line = a.L.N("library.contacts.count", g.Count, g.Count)
 	}
+	// A count is its own muted line (ui.md "A count or a time"); the empty line, which asks, is ink
+	// (the web's GHead tone).
+	tone := sideInk
+	if len(g.Sources) > 0 {
+		tone = sideMuted
+	}
 	refreshed := ""
 	if len(g.Sources) > 0 && g.RefreshedAt != "" {
 		refreshed = a.L.T("library.contacts.refreshed", a.ago(g.RefreshedAt))
 	}
 	a.group(c, "lib-contacts", "", "", func() {
-		a.headRow(c, "lib-contacts", a.libTile(c, "contacts"), name, line, sideInk, nil)
+		a.headRow(c, "lib-contacts", a.libTile(c, "contacts"), name, line, tone, nil)
 		if len(g.Sources) == 0 {
 			a.libraryFact(c, "lib-contacts", a.L.T("library.contacts.reads"), a.L.T("tile.asks.label"), a.L.T("library.contacts.asks"))
 			uiText(c, keepClauses(a.L.T("library.contacts.how"))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Padding(t.S4, t.S5, t.S4, t.S5)
@@ -132,7 +138,7 @@ func (a *App) libraryRoots(c *ui.Context, kind, name string, g *protocol.Library
 		line = a.L.N("library."+kind+".count", g.Count, g.Count)
 	}
 	a.group(c, "lib-"+kind, "", "", func() {
-		a.headRow(c, "lib-"+kind, a.libTile(c, kind), name, line, sideInk, nil)
+		a.headRow(c, "lib-"+kind, a.libTile(c, kind), name, line, sideMuted, nil)
 		asksLabel := a.L.T("tile.asks.label")
 		if kind == "notes" {
 			asksLabel = a.L.T("library.notes.never.label")

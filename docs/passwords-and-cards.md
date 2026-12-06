@@ -23,7 +23,8 @@ locked on your computer.
   security code (the 3 or 4 digits on the back) is never saved: you type it each time you pay.
 - **Call it** (optional, on a sign-in or a card): what the list calls it, like **United
   MileagePlus** or **Work card**. Leave it empty and it goes by its website, or by the card's
-  network and last four digits (Visa ••4242).
+  network and last four digits (Visa ••4242). A name is up to 40 characters; a long one shows on one line
+  in the list, cut short, and in full when you open it.
 - **Exit passwords:** a password for a proxy that one of your computers' browsers goes out
   through (see [Exit](devices.md#going-out-through-your-own-address)). The address carries the
   user name; the password is kept here and handed only to that computer when its browser starts.

@@ -41,7 +41,7 @@ func TestChatsPanel(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	for _, want := range []string{"Chat apps", "Waiting for you at @my_ducter_bot", "Linked to Wey", "Telegram keeps a copy of your chats.", "This workspace's admins may be able to see what's said here.", "Copy the app manifest", "View", "Switch account", "Disconnect Telegram"} {
+	for _, want := range []string{"Chat apps", "Waiting for you at @my_ducter_bot", "Linked to Wey", "Telegram keeps a copy of our chats.", "This workspace's admins may be able to see what's said here.", "Copy the app manifest", "View", "Switch account", "Disconnect Telegram"} {
 		if !hasText(tt, want) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}

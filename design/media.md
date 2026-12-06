@@ -282,7 +282,7 @@ again.
   `fileView` "audio", the partner's line says "audio"); the viewer plays one; the Mac offers
   **在 Mac 上打开**.
 - Tokens only (`--pics-w`, `--pics-h`, `--pic-gap`, `--r-pics`, `--r-tile`, `--fam-*`, `--fam-on`, `--viewer-scrim`, `--pic-dim`,
-  `--ring-back`; Mac `Lightbox`, `LightboxInk`, `MediaGap`, `Family`, `FamilyOn`). No pills, no dots (D69, D73).
+  `--ring-back`; Mac `ViewerScrim`, `Lightbox`, `LightboxInk`, `MediaGap`, `Family`, `FamilyOn`). No pills, no dots (D69, D73).
 
 ## Reading a file (D239, research/75)
 
@@ -293,8 +293,8 @@ is read where it was handed over.
 
 - **Never a link.** The client fetches the bytes itself through the same keyed path an `<img>`
   uses (`GET /media/<id>?k=`), and nothing navigates to it. `&dl=1` is a download for every kind.
-- **The sheet:** the theme's paper over the dimmed page (`--scrim`; the picture viewer's dark
-  lightbox is for pictures). Wide: up to 48 rem, the text at a reading measure inside. Phone: the
+- **The sheet:** the theme's paper over the dimmed page (`--scrim`; the picture viewer stands on
+  `--viewer-scrim`, the theme's paper, D875). Wide: up to 48 rem, the text at a reading measure inside. Phone: the
   whole screen; pulling the head down closes it. Head: the file's drawn mark on a sunken tile
   (lines for a document, a grid for a table), name, **{KIND} · {size} · {n} 行**, **看原文 /
   看排版** for Markdown, tables and pages, ×. Foot: **来自「{task}」**, **拷贝** (the text), **存一份 / Save a

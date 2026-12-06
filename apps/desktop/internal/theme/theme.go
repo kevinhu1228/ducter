@@ -171,13 +171,15 @@ type Tokens struct {
 	// Scrim dims the page under a dialog (the New task card), in warm
 	// dark; the phone's sheet scrim (--scrim) is lighter still.
 	Scrim ui.Color
-	// Lightbox dims the page under the picture viewer (D206): the paper
-	// gives way to warm dark so the picture is what you see; LightboxInk is
-	// the bar's words and marks on it, MediaGap the hairline between tiles.
+	// Lightbox is the warm dark of a tile's own veils (the "+n" over the last
+	// tile, the upload ring's back; the web's --pic-dim and --ring-back), and
+	// LightboxInk the words and marks on it; MediaGap is the hairline between
+	// tiles. The viewer itself stands on ViewerScrim (D875).
 	Lightbox, LightboxInk ui.Color
-	// ViewerScrim is the paper the pose viewer stands on (the web's
-	// --viewer-scrim, D870): the theme's own paper, light in light
-	// and dark in dark, so a pose seen large follows the theme as on the web.
+	// ViewerScrim is the paper the picture and pose viewers stand on (the
+	// web's --viewer-scrim, D870, D875): the theme's own paper,
+	// light in light and dark in dark, so a picture seen large follows the
+	// theme as on the web.
 	// Its words and marks are Ink and InkSoft.
 	ViewerScrim ui.Color
 	// PDFPage is a PDF page's paper (D242): printed matter, white in every theme.

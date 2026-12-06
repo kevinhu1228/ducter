@@ -136,8 +136,8 @@ message. Telegram shows typing every 4 s while a turn started there waits for it
   里打开 / Open in Slack** or **在飞书里打开 / Open in Feishu** and the code, **和 {name} 连着 /
   Linked to {name}** (Feishu: **和你的飞书连着 / Linked to your Feishu**) with **换个账号 / Use
   another account** (D468), **断开 {app} / Disconnect {app}**, the one line of who else can see it
-  (**Telegram 会存一份你们的聊天记录。** · **这个工作区的管理员可能看得到你在这儿说的话。** · **这是你在飞书里
-  自己的应用：你们的话经过飞书。**), and one line under the groups of what goes there. An app never
+  (**Telegram 会存一份我们的聊天记录。** · **这个工作区的管理员可能看得到你在这儿说的话。** · **这是你在飞书里
+  自己的应用：我们的话经过飞书。**), and one line under the groups of what goes there. An app never
   connected rests as its first row with **设置 / Set up** and that one line until pressed; then its steps
   open in place (D365, as D337's own number), with **以后再说 / Not now** beside **连上** to fold them
   back. A refused key or a connect on its way keeps them open. An app that was connected and stopped
@@ -583,7 +583,7 @@ the call limits, and the `dingtalk-stream-sdk-nodejs` constants.
   **Stream mode**; the exact permission `qyapi_robot_sendmsg`; a published version with the person
   in its visibility; the fields **Client ID** and **Client Secret**; **连上 / Connect** tests the key
   and the stream before it says connected; then **获得口令 / Get a code**, the bot's chat, and
-  **和 {name} 连着**. The privacy line says what it is: **这是你在钉钉里自己的应用：你们的话经过钉钉，
+  **和 {name} 连着**. The privacy line says what it is: **这是你在钉钉里自己的应用：我们的话经过钉钉，
   组织的管理员可能看得到。我不替你给别人发消息。/ This is your own app in DingTalk: your words go
   through DingTalk, and your organization's admins may be able to see them. I never message anyone
   as you.**
