@@ -2854,8 +2854,8 @@ as things to do. *After:* the head names it once and every step says what F does
 
 - **The name once, at the head** (both). Under the **Nowledge Mem** head: **它是什么 / What it is** with
   **一个免费的记忆工具… / A free memory app…**; the steps **装上它 / Install it** (done: **安装好了 /
-  Installed**), **登录 / Sign in**, **我在那里的名字 / My name there** (done: **我在那里叫「{name}」/
-  I'm “{name}” there**), the place **在「{label}」里 / In “{label}”**; the sign-in's **去拿连接链接 / Get a
+  Installed**), **登录 / Sign in**, **我在 Nowledge Mem 里的名字 / My name in Nowledge Mem** (done: **在 Nowledge Mem 里我叫「{name}」/
+  In Nowledge Mem I'm “{name}”**), the place **在「{label}」里 / In “{label}”**; the sign-in's **去拿连接链接 / Get a
   connect link**, **把复制的整段贴在这里 / Paste everything it copied**, **还没有账号？去注册 / No account
   yet? Sign up**; the foot **已经在用它的应用？/ Already use its app?**. Lines that told where to click in
   Mem say **它的 Connectors / its Connectors**. **Nowledge Mem Cloud** stays where it names the place the

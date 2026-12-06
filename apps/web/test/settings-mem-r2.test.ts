@@ -1,5 +1,5 @@
 // settings-mem-r2 (D-PENDING-SET2): the Nowledge Mem card says Nowledge Mem once, at its head, and its steps
-// say what the person does (登录 / Sign in, 我在那里的名字 / My name there); the waiting sign-in step's
+// say what the person does (登录 / Sign in, 我在 Nowledge Mem 里的名字 / My name in Nowledge Mem); the waiting sign-in step's
 // 去注册 / Sign up is running words at the end of its line, never a 44 row of its own; a colleague's agents
 // wear the generic clay token beside the person's own coins, never a drawn glyph; on a phone, Settings
 // keeps the status bar's area on the paper, so nothing scrolls under the clock. The Mac's words are
@@ -41,19 +41,22 @@ const WALK: [string, MemView | undefined, BridgeView][] = [
   ["all done", mem(), b({})],
 ];
 
+// The name step says where the name lives, so it stands alone (every line names its subject): the brand stays there.
+const NAME_STEP = /我在 Nowledge Mem 里的名字|在 Nowledge Mem 里我叫|Nowledge Mem 一回应|My name in Nowledge Mem|In Nowledge Mem I'm|as soon as Nowledge Mem answers/;
+
 describe("the Nowledge Mem card names it once, at its head (settings-mem-r2)", () => {
   for (const [name, m, bv] of WALK)
     test(`${name}: no step says Nowledge Mem again`, () => {
       const v = memSetup(m, bv, O);
       // Nowledge Mem Cloud is where it lives, a place's own name (as a computer's), not the brand again.
-      for (const lang of ["zh", "en"] as const) for (const s of said(v, lang)) expect(s.replace(/Nowledge[\s ]Mem[\s ]Cloud/g, ""), `${lang}: ${s}`).not.toContain("Nowledge Mem");
+      for (const lang of ["zh", "en"] as const) for (const s of said(v, lang).filter((x) => !NAME_STEP.test(x))) expect(s.replace(/Nowledge[\s ]Mem[\s ]Cloud/g, ""), `${lang}: ${s}`).not.toContain("Nowledge Mem");
     });
 
   test("the steps say what the person does, in both languages", () => {
     expect(strings("zh").t("mem.step.signin")).toBe("登录");
     expect(strings("en").t("mem.step.signin")).toBe("Sign in");
-    expect(strings("zh").t("memsetup.name")).toBe("我在那里的名字");
-    expect(strings("en").t("memsetup.name")).toBe("My name there");
+    expect(strings("zh").t("memsetup.name")).toBe("我在 Nowledge Mem 里的名字");
+    expect(strings("en").t("memsetup.name")).toBe("My name in Nowledge Mem");
     // What it is, said in the card's own row under its head; the foot points at its app without the name.
     expect(strings("zh").t("mem.app.what")).not.toContain("Nowledge Mem");
     expect(strings("en").t("mem.setup.local", "hel")).toBe("Already use its app? Open it on hel and I'll find it.");

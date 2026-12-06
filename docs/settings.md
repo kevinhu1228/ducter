@@ -449,7 +449,7 @@ computer.
   conversation on its own. The **Nowledge Mem** group then says what Nowledge Mem adds and shows its
   setup as a short list of steps under its name, each saying how it stands right now: **Installed**
   (on which computer, which version), **Signed in** (and where it keeps things), **Kept where only you
-  can see it**, and **I'm “…” there** with your partner's name. The next step not done has the one
+  can see it**, and **In Nowledge Mem I'm “…”** with your partner's name. The next step not done has the one
   thing to do on it: **Install** (one tap puts it on the computer Ducter runs on), a line to copy and
   run when a small tool is missing, or the sign-in. For the sign-in, **Get a connect link** opens
   the right place: the Connectors page on Nowledge Mem's site, your own Nowledge

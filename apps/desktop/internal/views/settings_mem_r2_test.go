@@ -10,7 +10,7 @@ import (
 )
 
 // settings-mem-r2 (D-PENDING-SET2): the Nowledge Mem card says Nowledge Mem once, at its head; the
-// steps a fresh person walks say what they do (登录 / Sign in, 我在那里的名字 / My name there).
+// steps a fresh person walks say what they do (登录 / Sign in, 我在 Nowledge Mem 里的名字 / My name in Nowledge Mem).
 // The web's: apps/web/test/settings-mem-r2.test.ts.
 func TestMemR2StepsNameMemOnce(t *testing.T) {
 	o := memSetupOpts{Home: "hel", Partner: "小满"}
@@ -39,6 +39,11 @@ func TestMemR2StepsNameMemOnce(t *testing.T) {
 		for _, c := range walk {
 			v := memSetupOf(c.m, c.b, o)
 			for _, s := range v.Steps {
+				// The name step is the one that says where the name lives, so it stands alone
+				// (every line names its subject): the brand stays there on purpose.
+				if s.ID == "name" {
+					continue
+				}
 				words := []string{w(&s.Title), w(s.Line), w(s.Also), w(s.Why)}
 				if s.Account {
 					words = append(words, L.T("mem.step.account.none"), L.T("mem.step.account.go"))
@@ -59,7 +64,7 @@ func TestMemR2StepsNameMemOnce(t *testing.T) {
 	if got := i18n.New(i18n.ZH).T("mem.step.signin"); got != "登录" {
 		t.Errorf("the sign-in step reads %q", got)
 	}
-	if got := i18n.New(i18n.EN).T("memsetup.name"); got != "My name there" {
+	if got := i18n.New(i18n.EN).T("memsetup.name"); got != "My name in Nowledge Mem" {
 		t.Errorf("the name step reads %q", got)
 	}
 }
