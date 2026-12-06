@@ -197,7 +197,8 @@ func (a *App) peersCard(c *ui.Context, st *protocol.Settings) {
 		// D664: the setup, done, as one calm line at the foot (its steps one tap away).
 		// D757 (research/258 item 3): under the Nowledge Mem card, when the last message arrived.
 		a.memSetup(c, "peers-setup", true, nil, nil, func() {
-			if b != nil && b.State == "connected" {
+			// settings-mem-r1: with nothing come yet, 来往 already says so (said once).
+			if b != nil && b.State == "connected" && b.LastArrival > 0 {
 				a.footRow(c, "peers-arrival", a.arrivalLine(b.LastArrival), nil)
 			}
 		})

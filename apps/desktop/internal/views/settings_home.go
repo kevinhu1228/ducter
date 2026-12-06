@@ -195,14 +195,16 @@ func (a *App) paneSay(tab, lede string) string {
 		case "on":
 			// D697: until the glance is here, the page says only that Mem is connected; then what is
 			// true of the list (kept, or nothing yet).
+			// settings-mem-r1: once the page lists what was noted, the head says what it keeps, not
+			// only that Mem is connected (the Nowledge Mem group already says that).
 			m := a.S.Mem
+			if m != nil && (len(m.Noted) > 0 || (m.Glance != nil && len(m.Glance.About) > 0)) {
+				return a.L.T("say.memory.on")
+			}
 			if m == nil || m.Glance == nil {
 				return a.L.T("say.memory.connected")
 			}
-			if len(m.Glance.About) == 0 && len(m.Noted) == 0 {
-				return a.L.T("say.memory.empty")
-			}
-			return a.L.T("say.memory.on")
+			return a.L.T("say.memory.empty")
 		case "off":
 			return a.L.T("say.memory.off")
 		case "closed":

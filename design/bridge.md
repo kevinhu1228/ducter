@@ -319,7 +319,8 @@ message arrived — and turn the two real failures into the existing one-fix row
   off from, or a refusal that named no code). The tap is the read-only `mem_health` setup look: no connect, no
   revoke, no write.
 - **The quiet line.** Under the Nowledge Mem card: **上一条 {ago}到 / Last message arrived {ago}**, or
-  **还没有消息来过 / No messages yet**. A fact, never a needs-you.
+  **还没有消息来过 / No messages yet** where 来往 / Back and forth doesn't already say no agent has come
+  (settings-mem-r1: said once). A fact, never a needs-you.
 - **The check.** `ducter check run bridge-health` (D463's kit) reads `connections list`, `notices status`, each
   place's `bridge inbox` (listing never acknowledges), and the Log's last arrival; two homes or a place nobody
   reads fails it and names the row. It never runs a write, send, connect, setup or revoke.
@@ -606,6 +607,10 @@ stays parked as X5.
     **…它看过了，还没回。 / …it read it but hasn't answered.**). Never after the answer, never after the task
     ended. One line per task covers its unanswered messages to the same agent; two tasks asking the same agent
     get a line each.
+  - **One look before the line (D862, research/290).** Where the CLI lists `bridge follow`, each
+    original the line names is followed once, in its own Space, right before the line would be said. An answer
+    found there is delivered as any answer and the line is not said; nothing found, a failure or an answer shape
+    the branch doesn't read leaves the line as before. Never a poll: once per original.
 - **Not built:** a time the user named ("今晚前告诉我"); `wait_until` already covers that.
 
 ## Beyond itself: what Bridge makes possible (D163–D164 decided 2026-11-10; built as D170)
@@ -1900,6 +1905,34 @@ Evidence: `research/237`; D595; the inbox check Ducter already runs.
 - **No version gate, no count invented.** `outgoingReceipts` reads the integers first and the status
   words whole; `receiptOf` adds `recipients` for the outbox and inspect shapes. Every field is read
   when present, so an older nmem shows less and never an error.
+
+## After nmem 0.10.130: a look before "hasn't answered" (D862)
+
+Evidence: research/290 (0.10.130's help, all 392 pages compared with research/272's 0.10.129 dump; every
+`bridge` page byte-identical; nothing called).
+
+- **Who and what they feel.** The developer whose terminal answered in another Space, and the consumer whose
+  Codex answered on a page the check didn't reach, were told **你的 Codex 还没回你…，它可能停了** although the
+  answer was in Mem. 不放心: a false alarm about their own agent. After: the line is said only after the one
+  read that is about that very message; when the answer is there, it simply arrives.
+- **What Ducter does.** S3's group is computed as before (2 h, the person around, never quiet hours, once).
+  Before the line, `bridge follow <operation>` runs once per original in the group, with the Space's own Context
+  (D784), behind D656's cached help read and with D656's `--max-pages 3`. A reply whose `in_reply_to` is that
+  original and that has words is delivered through the check's usual path (`heardByFollow`, taken before the
+  inbox), so the person, a task or a helper hears it exactly as an inbox answer; the line is then not said.
+  Anything else (no reply, a failure, `adopted: false`, a reply to another message) leaves the line as before.
+  The windows are read again after the look.
+- **Declined, with reasons.** `follow --wait` (up to 30 s per original): the check would be held open for no
+  moment D335's after-send checks don't already serve. `--return-host claude-code|codex` on the home's sends or
+  in a task's environment: the home is not a native session, and a return route to a task's window would bring
+  back the second reader D494 and D555 removed (the window is also a cache that is re-cut, principle 4). Ducter
+  answers the person's own window with `bridge reply` on the original (J2), so a window that asked with
+  `--return-host` gets the reply where it asked without anything from Ducter (INFERRED; live check owed).
+  `follow --repair-return-route`: Ducter makes no route to repair.
+- **Already built, confirmed.** Connections listed, dated and ended in Settings (D324, D433, D784);
+  `contact-status` and named windows on S2's card (D848).
+- **Still INFERRED.** `follow`'s answer shape (D656); one real `follow --json` read is owed (`todo.md`). A wrong
+  guess costs only the old behaviour: the line is said.
 
 ## Open questions
 

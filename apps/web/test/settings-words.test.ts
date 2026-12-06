@@ -78,7 +78,6 @@ const PARTNER_KEYS: Record<string, number[]> = {
   "settings.lede.peers": [],
   "mem.first.title": [],
   "mem.hero.on": [],
-  "mem.hero.off": [],
   "mem.about.ask": [],
   "mem.tools.note": [],
   "mem.peers.row": [],

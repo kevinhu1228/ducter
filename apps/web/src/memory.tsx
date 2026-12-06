@@ -174,7 +174,7 @@ function MemHead() {
   const pinned = !on && !!s.memoryPinned;
   return (
     <Group class="mem-g" label={t("settings.tab.memory")}>
-      <GHead tile={<NotebookTile />} name={on ? t("mem.hero.on") : t("mem.hero.off")} line={!on ? t("mem.off.line") : n ? t("mem.week.count", String(n)) : undefined} tone={on && n ? "done" : undefined}>
+      <GHead tile={<NotebookTile />} name={t("mem.hero.on")} line={!on ? t("mem.off.line") : n ? t("mem.week.count", String(n)) : undefined} tone={on && n ? "done" : undefined}>
         <Switch label={t("partner.memory.switch")} on={on} disabled={pinned} onChange={(memory) => A.setSettings({ memory })} />
       </GHead>
       <GFoot note={on ? t("mem.switch.note") : pinned ? t("mem.pinned") : t("partner.memory.off")}>{on && n > 0 && <Btn kind="text" size="sm" chev label={t("mem.head.check")} onClick={() => A.openLearned()} />}</GFoot>
@@ -1013,12 +1013,12 @@ export function peersReaching(): string[] {
  * D576: pi's row stands the same way from its plugin (0.8.20+ carries Bridge itself: it reads the reply when
  * asked; older: its update, in its own words). A tool whose plugin carries no Bridge keeps one quiet row.
  */
-function AgentRow({ r }: { r: ReachRow }) {
+function AgentRow({ r, unread }: { r: ReachRow; unread?: boolean }) {
   const st = standing(r);
   // D576: pi's update (talk) works the same way as the others' (old), in its own words.
   const fix = st === "old" || st === "talk";
   const updating = fix && !!r.busy;
-  const line = updating ? t(st === "talk" ? "peers.st.updating.talk" : "peers.st.updating") : t(`peers.st.${st}`);
+  const line = unread ? undefined : updating ? t(st === "talk" ? "peers.st.updating.talk" : "peers.st.updating") : t(`peers.st.${st}`);
   const last = r.last && st !== "install" && st !== "unknown" ? t("peers.last", ago(A.L, r.last)) : "";
   const hear = fix && r.update && r.device && !updating;
   return (
@@ -1065,12 +1065,14 @@ function PeersAgents({ name }: { name: string }) {
   const bridged = rows.filter((r) => r.can !== "relay" && r.can !== "none");
   const rest = rows.filter((r) => r.can === "relay" || r.can === "none");
   if (!rows.length) return null;
+  // settings-mem-r1: while no agent's plugin is read yet, the head says so once; the rows are names.
+  const unread = bridged.length > 0 && bridged.every((r) => standing(r) === "unknown");
   return (
     <section class="set mem-sec">
       <h3>{t("peers.agents.title")}</h3>
       <Group class="mem-g peers-agents" label={t("peers.agents.title")}>
         {bridged.map((r) => (
-          <AgentRow key={r.harness} r={r} />
+          <AgentRow key={r.harness} r={r} unread={unread} />
         ))}
         {rest.length > 0 && <NoBridgeRow rows={rest} name={name} />}
       </Group>
@@ -1153,7 +1155,9 @@ function exLine(x: PeerExchange): { text: string; tone?: "needs" | "bad" } {
 function exWhen(x: PeerExchange): { text: string; bad?: boolean } {
   const o = x.outcome;
   const st = o.kind === "replied" ? o.state : o.kind === "notsent" ? o.state : undefined;
-  if (st) return { text: t(`peers.out.${st}`), bad: st === "failed" || st === "unconfirmed" };
+  // settings-mem-r1: a question that didn't go says so once, in its line; the edge keeps its time.
+  const saidInLine = o.kind === "notsent" && (st === "failed" || st === "unconfirmed");
+  if (st && !saidInLine) return { text: t(`peers.out.${st}`), bad: st === "failed" || st === "unconfirmed" };
   return { text: ago(A.L, x.at) };
 }
 
@@ -1410,7 +1414,8 @@ export function PeersPage() {
           {threads.length > 0 && <PeersTry name={name} />}
           {/* D664: the setup, done, as one calm line at the foot (its steps one tap away). */}
           {/* D757 (research/258 item 3): under the Nowledge Mem card, when the last message arrived. */}
-          <MemSetup mailbox foot={b?.state === "connected" ? <GFoot note={arrivalLine(A.L, b.lastArrival)} /> : undefined} />
+          {/* settings-mem-r1: with nothing come yet, 来往 already says so (said once). */}
+          <MemSetup mailbox foot={b?.state === "connected" && b.lastArrival ? <GFoot note={arrivalLine(A.L, b.lastArrival)} /> : undefined} />
         </>
       ) : (
         <>
