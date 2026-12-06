@@ -322,7 +322,7 @@ describe("Settings › 记忆's switch", () => {
   test("off by default, with its line saying what goes and where", async () => {
     setup("zh", {});
     const { root, done } = await draw(h(MemTalkRow, {}));
-    expect(root.textContent).toContain("让你别的 AI 也能找到我们聊过的");
+    expect(root.textContent.replace(/[\u2060\u200b]/g, "").replace(/\u00a0/g, " ")).toContain("让你别的 AI 也能找到我们聊过的");
     expect(root.textContent.replace(/[\u2060\u200b]/g, "")).toContain("聊天记录本身不存");
     const sw = root.all().find((e) => e.attrs.role === "switch") as El & { checked?: boolean };
     expect(sw.attrs.checked).toBeUndefined();
