@@ -959,7 +959,7 @@ and `TestEveryWindowRemembersItsPlace` (apps/desktop), `TestDialogsCloseWithCmdW
   frame), and the app hands the page its bottom inset with its new size (`--native-safe-bottom`,
   preferred by `--safe-bottom`), so the header never moves and the composer never hops. Every
   bottom inset in the styles reads `--safe-bottom`, never `env(safe-area-inset-bottom)` directly.
-- **The status bar stays on the paper (D-PENDING-SCRIM).** Nothing a person reads passes under
+- **The status bar stays on the paper (D880).** Nothing a person reads passes under
   the clock: the page lays itself out under the bars and the band behind them is always a bar's or a
   frame's own paper (`--safe-top` inside one bar height, D270; a whole-screen sheet's frame, D865),
   never a scroller's padding and never a native scrim. A whole-screen sheet's list fades out over its

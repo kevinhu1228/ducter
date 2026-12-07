@@ -1,4 +1,4 @@
-// D-PENDING-SCRIM: on a phone nothing a person reads passes under the status bar's clock. The top
+// D880: on a phone nothing a person reads passes under the status bar's clock. The top
 // safe area is a frame's or a bar's, on its paper, never a scroller's padding; a whole-screen sheet's
 // list fades out over its own top padding under the status bar; and every top inset reads
 // `--safe-top` (the iPhone's env(), Android's own value), never env(safe-area-inset-top) directly.

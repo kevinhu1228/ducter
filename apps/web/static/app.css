@@ -3693,7 +3693,7 @@ textarea,
   .sheet-frame.settings-sheet > .sheet {
     padding-top: 12px;
   }
-  /* D-PENDING-SCRIM: a whole-screen sheet's list fades out over its own top padding, just under
+  /* D880: a whole-screen sheet's list fades out over its own top padding, just under
      the status bar, so what scrolls up softens into the paper instead of meeting a hard cut under
      the clock (D851's fade, at the top). At rest the faded strip is only padding. Every phone
      sheet that fills the screen keeps its safe area on the frame and joins this list. */
@@ -30401,7 +30401,7 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
     box-shadow: none;
   }
   .sheet-frame.conv-find-sheet > .grab { display: none; }
-  /* The safe area is the frame's, on its paper (D865, D-PENDING-SCRIM): results scrolled up stop
+  /* The safe area is the frame's, on its paper (D865, D880): results scrolled up stop
      under the status bar instead of passing beneath the clock. */
   .sheet-frame.conv-find-sheet .sheet { padding-top: 14px; }
 }

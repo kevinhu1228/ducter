@@ -27,7 +27,7 @@ line.
 ## The phone app's status bar (ios-0178)
 
 - [x] **Scrolled content runs under the status-bar clock with no backdrop** in the iPhone app
-  (D-PENDING-SCRIM): the band behind the clock is always a bar's or a frame's paper, a whole-screen
+  (D880): the band behind the clock is always a bar's or a frame's paper, a whole-screen
   sheet's list fades into it over its own top padding, every top inset reads `--safe-top`
   (`.shots/ios-status-scrim/`). Owed: a look on a real iPhone and on an Android phone.
 
