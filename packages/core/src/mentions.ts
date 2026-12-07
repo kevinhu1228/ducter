@@ -58,26 +58,31 @@ export interface MentionSources {
   homeName?: () => string | undefined;
   deviceName?: (device: string) => string | undefined;
   /** #386: a SKILL.md on the home, read to be carried (default: the home's own disk). */
-  readSkill?: (path: string) => { md: string; total: number; scripts: boolean } | undefined;
+  readSkill?: (path: string) => { md: string; total: number; scripts: boolean; files?: boolean } | undefined;
 }
 
 /** Files that run: never carried with a skill's text (#386). */
 const SCRIPT_EXT = new Set([".sh", ".bash", ".zsh", ".fish", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".php", ".ps1", ".psm1", ".bat", ".cmd", ".exe", ".lua", ".go", ".jar"]);
 
-/** Whether a skill's folder holds anything that runs: a scripts/ or bin/ folder, a script by its
- *  extension, or an executable file. A bounded walk (three levels, 400 entries). */
-export function holdsScripts(dir: string): boolean {
+/** What a skill's folder holds besides its SKILL.md (#386): anything that runs (a scripts/ or bin/
+ *  folder, a script by its extension, an executable file), and any other file (a reference, a
+ *  template). Neither is ever carried; the task is told each stayed behind. A bounded walk (three
+ *  levels, 400 entries); hidden names (.DS_Store, .git) are not counted. */
+export function folderHolds(dir: string): { scripts: boolean; files: boolean } {
   let seen = 0;
-  const walk = (d: string, depth: number): boolean => {
+  let scripts = false;
+  let files = false;
+  const walk = (d: string, depth: number): void => {
     let names: string[];
     try {
       names = readdirSync(d);
     } catch {
-      return false;
+      return;
     }
     for (const n of names) {
-      if (++seen > 400) return false;
-      if (n === "node_modules" || n === ".git") continue;
+      if ((scripts && files) || ++seen > 400) return;
+      if (n === "node_modules" || n.startsWith(".")) continue;
+      if (depth === 1 && n === "SKILL.md") continue;
       const p = join(d, n);
       let st;
       try {
@@ -86,21 +91,28 @@ export function holdsScripts(dir: string): boolean {
         continue;
       }
       if (st.isDirectory()) {
-        if (n === "scripts" || n === "bin") return true;
-        if (depth < 3 && walk(p, depth + 1)) return true;
-      } else if (SCRIPT_EXT.has(extname(n).toLowerCase()) || (st.mode & 0o111) !== 0) return true;
+        if (n === "scripts" || n === "bin") scripts = true;
+        else if (depth < 3) walk(p, depth + 1);
+      } else if (SCRIPT_EXT.has(extname(n).toLowerCase()) || (st.mode & 0o111) !== 0) scripts = true;
+      else files = true;
     }
-    return false;
   };
-  return walk(dir, 1);
+  walk(dir, 1);
+  return { scripts, files };
+}
+
+/** Whether a skill's folder holds anything that runs (folderHolds). */
+export function holdsScripts(dir: string): boolean {
+  return folderHolds(dir).scripts;
 }
 
 /** A SKILL.md on this computer, as a task elsewhere gets it: its head (SKILL_CARRY_MAX) and
- *  whether its folder holds scripts (never carried). */
-export function readSkillHere(path: string): { md: string; total: number; scripts: boolean } | undefined {
+ *  whether its folder holds scripts or other files (never carried). */
+export function readSkillHere(path: string): { md: string; total: number; scripts: boolean; files?: boolean } | undefined {
   try {
     const all = readFileSync(path, "utf8");
-    return { md: all.slice(0, SKILL_CARRY_MAX), total: all.length, scripts: holdsScripts(dirname(path)) };
+    const held = folderHolds(dirname(path));
+    return { md: all.slice(0, SKILL_CARRY_MAX), total: all.length, scripts: held.scripts, ...(held.files ? { files: true } : {}) };
   } catch {
     return undefined;
   }
@@ -623,7 +635,7 @@ export function createMentions(src: MentionSources): Mentions {
         // Read on the home, the task elsewhere: the home's text comes with the words, never its path.
         if (!from.d) {
           const s = (src.readSkill ?? readSkillHere)(path);
-          return s ? { md: s.md, from: nameOf(""), ...(s.total > s.md.length ? { total: s.total } : {}), ...(s.scripts ? { scripts: true } : {}) } : { away: nameOf("") };
+          return s ? { md: s.md, from: nameOf(""), ...(s.total > s.md.length ? { total: s.total } : {}), ...(s.scripts ? { scripts: true } : {}), ...(s.files ? { files: true } : {}) } : { away: nameOf("") };
         }
         return { away: nameOf(from.d) };
       });
