@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.193 - 2026-12-07
+
+<!-- whats-new
+zh: 伙伴懂你最近在忙的事，说「那个」它也知道
+zh: 手机上滚动时，状态栏的时间不再压住文字
+en: Your partner knows what you've been working on, so "that thing" is enough
+en: On a phone, what scrolls no longer runs under the clock
+-->
+
+**Your partner**
+- When you mention something in passing ("how's that CI thing?"), your partner understands it from what Nowledge Mem notes you've been working on across your AI tools, instead of asking which one. It never recites those notes or brings them up unasked.
+
+**Phone**
+- Settings and Find in the conversation fade softly under the status bar as they scroll, instead of a line cut in half under the clock.
+
+**Settings**
+- A row's title wraps like its line: a name keeps the word after it (no 「里」 alone on a line), and a version number stays whole.
+- On a phone, a plugin's update under Nowledge Mem lines up with the rows around it.
+
 ## 0.1.192 - 2026-12-07
 
 <!-- whats-new
