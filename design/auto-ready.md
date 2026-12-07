@@ -24,6 +24,13 @@ A round of the Auto whose only job is to walk its file: on each computer the Aut
 read-only, everything a real round would need (a command answers `--version`, an agent answers as the
 user it will run as, a repository is there, an SSH hop connects, a secret is set without printing it).
 
+- **The agent walks it as a round will meet it:** as the user the round runs as, in the shell it gets
+  (a scheduler's or `su <user>`'s may not read the login profile). Two misses from the first live setup
+  on hel set the bar: a gate installed in `~/.local/bin` that `su w` doesn't put on PATH
+  (`command not found`) is missing, with the one line that puts it on PATH; a folder a round appends a
+  file into that doesn't exist (`~/.config/neo-corp`, `No such file or directory`) is missing, with the
+  line that makes it (700, the file 600). Both are said by the agent from the file's words, never from a
+  per-account checklist in code.
 - **The model judges** what the file needs and whether each need is met. No list of checks in code.
 - **Code guards three things:** the harness runs read-only (Codex in its workspace-write sandbox with
   nothing to write; Claude Code and pi without their edit and write tools), a time cap (12 minutes),

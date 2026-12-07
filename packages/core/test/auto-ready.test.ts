@@ -101,6 +101,9 @@ test("a check opens read-only on the Auto's computer with its agent, and reads t
   const brief = String(w.opened[0]!.brief);
   expect(brief).toContain("<auto>");
   expect(brief).toContain("Never install, clone, write");
+  // The live misses on hel: a tool off a `su` shell's PATH, a folder a round appends into that isn't there.
+  expect(brief).toContain("not on that shell's PATH");
+  expect(brief).toContain("A missing folder is missing");
   expect(brief).toContain("You run on haswell. Ducter's other computers: home-mac.");
   // A second ask while it runs starts nothing.
   expect((await w.ready.check("keep_rel", "asked")).started).toBe(false);
