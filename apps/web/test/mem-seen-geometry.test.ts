@@ -38,11 +38,19 @@ const row = (title: string) =>
   `<div class="recalled-row"><button class="tlink recalled-title" type="button">${title}${chev}</button>` +
   `<button class="btn text sm recalled-wrong" type="button"><span class="lbl">修正这条记忆</span></button></div>`;
 
+// D895: a row fixed in place: the editor across the row, a refusal's line, and 你改过.
+const fixing =
+  `<div class="recalled-row fixing"><div class="recall-fix recalled-fix"><textarea class="textbox" rows="2">${LONG}</textarea>` +
+  `<div class="recall-acts fix"><button class="btn primary sm" type="button" disabled><span class="lbl">改好</span></button><button class="btn text sm" type="button"><span class="lbl">取消</span></button></div></div></div>`;
+const done =
+  `<div class="recalled-row"><button class="tlink recalled-title" type="button">${TITLE("测试统一用假时钟和假机器")}${chev}</button>` +
+  `<span class="recalled-done learned-ok">你改过</span>` +
+  `<p class="recalled-failed mem-failed">没改成：这会儿连不上 Nowledge Mem，等它连上再试一次。</p></div>`;
 const page = (w: number) =>
   `<div class="recalled-page" data-width="${w}" style="width:${w}px">` +
   `<section class="brief"><small>你交给它的事</small><div class="brief-text">Make the scheduler test stable.</div></section>` +
   `<div class="recalled"><button class="btn text sm recalled-toggle" type="button" aria-expanded="true"><span class="lbl">带进来 2 条记忆</span>${chev}</button>` +
-  `<div class="recalled-list">${row("测试统一用假时钟")}${row(LONG)}</div></div></div>`;
+  `<div class="recalled-list">${row("测试统一用假时钟")}${row(LONG)}${fixing}${done}</div></div></div>`;
 
 const html = `<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>${css}</style></head><body>` +
   [390, 1150].map(page).join("") +
@@ -51,7 +59,7 @@ const html = `<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>
   const bad = [];
   for (const p of document.querySelectorAll(".recalled-page")) {
     const box = p.getBoundingClientRect();
-    for (const el of p.querySelectorAll(".recalled, .recalled-toggle, .recalled-list, .recalled-row, .recalled-title, .recalled-wrong")) {
+    for (const el of p.querySelectorAll(".recalled, .recalled-toggle, .recalled-list, .recalled-row, .recalled-title, .recalled-wrong, .recalled-fix, .recalled-fix .textbox, .recalled-done, .recalled-failed")) {
       const r = el.getBoundingClientRect();
       if (r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1))
         bad.push({ w: p.dataset.width, why: el.className + " right " + r.right.toFixed(1) + " vs " + box.right.toFixed(1) });

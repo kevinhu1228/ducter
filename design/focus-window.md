@@ -20,7 +20,9 @@ gave the task: each memory's id, its one-line title, its Space and whether it is
 stated preferences or a search hit, never its text again. The opened task shows one muted line under
 the brief card, **带进来 {n} 条记忆 / Brought {n} memories**, unfolding into the titles; each opens
 Settings › 记忆 on that memory (Mem has no per-memory deep link), and **修正这条记忆 / Correct this memory**
-sends the partner a message naming the id, so a wrong memory can be found and fixed. Nothing shows
+fixes it in place: the row becomes the 想起了 card's editor (D708), the words go back to Nowledge Mem,
+which retires the old memory, and the row reads the new words with **你改过 / You fixed it** (D895).
+Nothing shows
 when nothing was brought in.
 
 The brief gets no skills list, because windows inherit the user's harness config

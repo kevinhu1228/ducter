@@ -304,17 +304,66 @@ describe("what memory brought into the task", () => {
     done();
   });
 
-  test("修正这条记忆 sends the partner a message naming the memory's id", async () => {
+  test("D895: 修正这条记忆 fixes the memory in place; nothing goes to the conversation", async () => {
+    // The shared field asks the browser whether it sizes itself; this small DOM says it does.
+    const g = globalThis as Record<string, unknown>;
+    const hadCSS = g.CSS;
+    g.CSS ??= { supports: () => true };
+    // The row hears Mem's answer through A.changed's listeners; another file may have left its own
+    // A.changed in place, so this test uses the app's real one and puts things back however it ends.
+    const ownChanged = A.changed;
+    A.changed = Object.getPrototypeOf(A).changed;
     const { root, sent, done } = await draw();
-    button(root, "带进来 2 条记忆")!.dispatchEvent({ type: "Click" });
-    await new Promise((r) => setTimeout(r, 0));
-    button(root, "修正这条记忆")!.dispatchEvent({ type: "Click" });
-    await new Promise((r) => setTimeout(r, 0));
-    const send = sent.find((f) => f.t === "send") as Extract<ClientFrame, { t: "send" }> | undefined;
-    expect(send).toBeDefined();
-    expect(send!.text).toContain("测试统一用假时钟");
-    expect(send!.text).toContain("mem_a1");
-    expect(A.route).toEqual({ name: "conv" });
-    done();
+    try {
+      const tick = () => new Promise((r) => setTimeout(r, 0));
+      button(root, "带进来 2 条记忆")!.dispatchEvent({ type: "Click" });
+      await tick();
+      button(root, "修正这条记忆")!.dispatchEvent({ type: "Click" });
+      await tick();
+      const box = root.all().find((e) => e.localName === "textarea") as (El & { value: string }) | undefined;
+      expect(box).toBeDefined();
+      expect(box!.value).toBe("测试统一用假时钟");
+      // 改好 is not live until the words changed.
+      expect(button(root, "改好")!.getAttribute("disabled")).not.toBeNull();
+      box!.value = "测试统一用假时钟和假机器";
+      box!.dispatchEvent({ type: "input" });
+      await tick();
+      button(root, "改好")!.dispatchEvent({ type: "Click" });
+      await tick();
+      expect(sent.find((f) => f.t === "send")).toBeUndefined();
+      expect(sent.find((f) => f.t === "mem_fix")).toEqual({ t: "mem_fix", id: "mem_a1", title: "测试统一用假时钟和假机器" });
+      expect(A.route).toEqual({ name: "task", id: "t" });
+      render(h(TaskView, { id: "t", full: false }), root as never);
+      await tick();
+      expect(text(root)).toContain("正在等 Nowledge Mem 回应");
+      // A refusal: the row as it was, with why.
+      A.receive({ t: "mem_done", id: "mem_a1", op: "fix", ok: false, why: "unreachable" } as ServerFrame);
+      render(h(TaskView, { id: "t", full: false }), root as never);
+      await tick();
+      expect(text(root)).toContain("没改成：");
+      expect(button(root, "修正这条记忆")).toBeDefined();
+      // Mem took it: the row reads the new words with 你改过, under the new memory's id.
+      button(root, "修正这条记忆")!.dispatchEvent({ type: "Click" });
+      await tick();
+      const again = root.all().find((e) => e.localName === "textarea") as El & { value: string };
+      again.value = "测试统一用假时钟和假机器";
+      again.dispatchEvent({ type: "input" });
+      await tick();
+      button(root, "改好")!.dispatchEvent({ type: "Click" });
+      await tick();
+      A.receive({ t: "mem_done", id: "mem_a1", op: "fix", ok: true, title: "测试统一用假时钟和假机器", newId: "mem_a9" } as ServerFrame);
+      render(h(TaskView, { id: "t", full: false }), root as never);
+      await tick();
+      expect(text(root)).toContain("测试统一用假时钟和假机器");
+      expect(text(root)).toContain("你改过");
+      expect(A.memFixedHere.get("mem_a1")).toEqual({ title: "测试统一用假时钟和假机器", id: "mem_a9" });
+    } finally {
+      A.memFixedHere.clear();
+      A.memBusy = undefined;
+      A.memFailed = undefined;
+      done();
+      A.changed = ownChanged;
+      g.CSS = hadCSS;
+    }
   });
 });

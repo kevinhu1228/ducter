@@ -22,7 +22,7 @@ function chrome(): string | undefined {
 
 const tile = `<span class="g-tile"><span class="mem-dot"></span></span>`;
 const row = (title: string) => `<button class="chat-row tiled mem-item open" type="button">${tile}<span class="grow"><b dir="auto">${title}</b><small>Codex 记的</small></span><span class="g-state">2 天前</span></button>`;
-const fail = (why: string) => `<div class="chat-foot mem-item-acts"><small class="grow mem-failed" role="alert">没改成功：${why}</small></div>`;
+const fail = (why: string) => `<div class="chat-foot mem-item-acts"><small class="grow mem-failed" role="alert">没改成：${why}</small></div>`;
 const acts = `<div class="chat-foot mem-item-acts"><small class="grow">不对？改一下，或者让我忘掉。</small><span class="g-acts"><button class="btn text sm" type="button"><span class="lbl">修改</span></button><button class="danger-text quiet" type="button">忘掉</button></span></div>`;
 const page = (w: number) => `<div class="shot" data-w="${w}" style="width:${w}px"><section class="set-card chat-app g-group">${row("聊天用中文，仓库里的文档和代码用英文")}${fail("Nowledge Mem 的登录失效了。在上面重新登录一次，再试。")}${acts}</section></div>`;
 

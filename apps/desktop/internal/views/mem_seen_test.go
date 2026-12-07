@@ -2,7 +2,7 @@ package views
 
 // D617 (D590's leftover): the opened task shows what memory brought into its first turn,
 // under 「你交给它的事」: one muted line that unfolds into the memories' titles, each opens
-// Settings › 记忆 on it, and 这条不对 asks the partner to correct it by naming the memory's id.
+// Settings › 记忆 on it, and 修正这条记忆 fixes it in place (D895, #529: D708's editor, D652's wait).
 // Nothing shows when nothing was brought in. The web draws the same (apps/web/test/mem-seen.test.tsx).
 
 import (
@@ -11,7 +11,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"strings"
+	"strconv"
 	"testing"
 	"time"
 
@@ -105,25 +105,61 @@ func TestMemSeenUnderTheBrief(t *testing.T) {
 				t.Errorf("%s: %q runs into the action at %.1f", lang, title, wrong.X)
 			}
 		}
-		// 这条不对 asks the partner, naming the memory's id.
+		// D895: 修正这条记忆 opens D708's editor on the row; nothing goes to the conversation.
 		*sent = nil
 		if err := tt.Click(L.T("task.recalled.wrong")); err != nil {
 			t.Fatalf("%s: clicking Correct this memory: %v", lang, err)
 		}
-		var got *protocol.Send
+		tt.Frame()
+		if app.memPage.taskFix == "" || app.memPage.taskFixText != "测试统一用假时钟" {
+			t.Fatalf("%s: the editor didn't open on the row: %+v", lang, app.memPage)
+		}
+		if !hasText(tt, L.T("recall.fix.save")) || !hasText(tt, L.T("learned.cancel")) {
+			t.Fatalf("%s: no 改好 / 取消 in the editor: %q", lang, tt.Texts())
+		}
+		app.memPage.taskFixText = "测试统一用假时钟和假机器"
+		tt.Frame()
+		if err := tt.Click(spoken(L, L.T("recall.fix.save"), "测试统一用假时钟")); err != nil {
+			t.Fatalf("%s: clicking Done fixing: %v", lang, err)
+		}
+		tt.Frame()
+		var fix *protocol.MemFix
 		for _, f := range *sent {
-			if s, ok := f.(protocol.Send); ok {
-				got = &s
+			if _, ok := f.(protocol.Send); ok {
+				t.Fatalf("%s: a message went to the conversation: %#v", lang, f)
+			}
+			if m, ok := f.(protocol.MemFix); ok {
+				fix = &m
 			}
 		}
-		if got == nil {
-			t.Fatalf("%s: no message to the partner; sent %#v", lang, *sent)
+		if fix == nil || fix.ID != "mem_a1" || fix.Title != "测试统一用假时钟和假机器" || fix.Seq != 0 {
+			t.Fatalf("%s: no mem_fix for the row: %#v", lang, *sent)
 		}
-		if !strings.Contains(got.Text, "mem_a1") || !strings.Contains(got.Text, "测试统一用假时钟") {
-			t.Errorf("%s: the message doesn't name the memory: %q", lang, got.Text)
+		if app.Route == RouteConversation {
+			t.Errorf("%s: the fix left the task", lang)
 		}
-		if app.Route != RouteConversation {
-			t.Errorf("%s: the tap didn't go to the conversation: route %v", lang, app.Route)
+		if !hasText(tt, L.T("mem.done.wait")) {
+			t.Fatalf("%s: the row doesn't wait for Mem: %q", lang, tt.Texts())
+		}
+		// A refusal: the row as it was, with why.
+		app.Receive(protocol.ServerFrame{T: "mem_done", MemDone: &protocol.MemDone{ID: "mem_a1", Op: "fix", OK: false, Why: "unreachable"}})
+		tt.Frame()
+		if !hasText(tt, memFailLine(app, "fix", "unreachable")) || !hasText(tt, L.T("task.recalled.wrong")) {
+			t.Fatalf("%s: a refusal doesn't say why: %q", lang, tt.Texts())
+		}
+		// Mem took it: the row reads the new words with 你改过, and names the new memory.
+		app.memFix("mem_a1", "测试统一用假时钟和假机器", "")
+		app.Receive(protocol.ServerFrame{T: "mem_done", MemDone: &protocol.MemDone{ID: "mem_a1", Op: "fix", OK: true, Title: "测试统一用假时钟和假机器", NewID: "mem_a9"}})
+		tt.Frame()
+		if !hasText(tt, "测试统一用假时钟和假机器") || !hasText(tt, L.T("learned.fixed")) {
+			t.Fatalf("%s: the fixed row doesn't read the new words: %q", lang, tt.Texts())
+		}
+		if got := app.memPage.fixedHere["mem_a1"]; got.ID != "mem_a9" {
+			t.Errorf("%s: the row doesn't name the new memory: %+v", lang, got)
+		}
+		r, ok := tt.Find("测试统一用假时钟和假机器")
+		if !ok || r.X+r.W > 1150 {
+			t.Errorf("%s: the fixed title runs past 1150: %#v", lang, r)
 		}
 	}
 }
@@ -141,9 +177,10 @@ func TestMemSeenNothingWhenNone(t *testing.T) {
 	}
 }
 
-// Shots: GOFMT, the Mac at 1150 and 2x, zh, light and dark, folded and unfolded.
+// Shots: the Mac at 1000, 1150 and 1400, 2x, zh and en, light and dark: folded, unfolded, and the
+// D895 row fixing in place (the editor, the wait, a refusal, fixed), each with a crop of the rows.
 //
-//	DUCTER_MEM_SEEN_SHOTS=$PWD/../../../../.shots/mem-seen/mac go test ./internal/views -run MemSeenShots
+//	DUCTER_MEM_SEEN_SHOTS=$PWD/../../.shots/contrib/529/after/mac go test ./internal/views -run MemSeenShots
 func TestMemSeenShots(t *testing.T) {
 	dir := os.Getenv("DUCTER_MEM_SEEN_SHOTS")
 	if dir == "" {
@@ -160,22 +197,52 @@ func TestMemSeenShots(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	L := i18n.New(i18n.ZH)
-	for _, dark := range []bool{false, true} {
-		theme := map[bool]string{false: "light", true: "dark"}[dark]
-		_, tt, _ := memSeenApp(t, i18n.ZH, true, dark)
-		tt.SetDark(dark)
-		tt.SetScale(2)
-		tt.Frame()
-		save(tt.Image(), "mac-recalled-zh-1150-"+theme)
-		if err := tt.Click(L.T("task.recalled.line", "2")); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
-		save(tt.Image(), "mac-recalled-zh-1150-"+theme+"-open")
-		if r, ok := tt.Find(L.T("task.recalled.line", "2")); ok {
-			z := float32(tt.Image().Bounds().Dx()) / 1150
-			save(cropShot(tt.Image(), image.Rect(int((r.X-16)*z), int((r.Y-16)*z), int((r.X+620)*z), int((r.Y+150)*z))), "mac-recalled-zh-1150-"+theme+"-crop")
+	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		L := i18n.New(lang)
+		line := L.T("task.recalled.line", "2")
+		for _, dark := range []bool{false, true} {
+			th := map[bool]string{false: "light", true: "dark"}[dark]
+			for _, w := range []int{1000, 1150, 1400} {
+				name := func(state string) string {
+					return "mac-" + string(lang) + "-" + th + "-" + strconv.Itoa(w) + "-" + state
+				}
+				app, tt, _ := memSeenApp(t, lang, true, dark)
+				tt.SetSize(w, 900)
+				tt.SetDark(dark)
+				tt.SetScale(2)
+				tt.Frame()
+				if err := tt.Click(line); err != nil {
+					t.Fatal(err)
+				}
+				tt.Frame()
+				shot := func(state string) {
+					tt.Frame()
+					tt.Frame()
+					img := tt.Image()
+					if w == 1150 {
+						save(img, name(state))
+					}
+					if r, ok := tt.Find(line); ok {
+						z := float32(img.Bounds().Dx()) / float32(w)
+						save(cropShot(img, image.Rect(int((r.X-24)*z), int((r.Y-90)*z), int((r.X+680)*z), int((r.Y+210)*z))), name(state)+"-crop")
+					}
+				}
+				shot("open")
+				if err := tt.Click(L.T("task.recalled.wrong")); err != nil {
+					t.Fatal(err)
+				}
+				shot("editing")
+				app.memPage.taskFixText = "测试统一用假时钟和假机器"
+				shot("edited")
+				app.memPage.taskFix = ""
+				app.memFix("mem_a1", "测试统一用假时钟和假机器", "")
+				shot("waiting")
+				app.Receive(protocol.ServerFrame{T: "mem_done", MemDone: &protocol.MemDone{ID: "mem_a1", Op: "fix", OK: false, Why: "unreachable"}})
+				shot("refused")
+				app.memFix("mem_a1", "测试统一用假时钟和假机器", "")
+				app.Receive(protocol.ServerFrame{T: "mem_done", MemDone: &protocol.MemDone{ID: "mem_a1", Op: "fix", OK: true, Title: "测试统一用假时钟和假机器", NewID: "mem_a9"}})
+				shot("fixed")
+			}
 		}
 	}
 }

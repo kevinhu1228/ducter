@@ -815,7 +815,7 @@ line.
 - [x] **What a task was told from memory** (`<what_i_know>` in its first turn, D393) shown on the opened task, quietly,
   with each note's source. Done (D617): the runner records `recalled` on the task's stream, and the opened
   task shows **带进来 n 条记忆 / Brought n memories** under the brief, unfolding to the titles, each opening
-  Settings › 记忆 on it, with **修正这条记忆 / Correct this memory** asking the partner to correct it.
+  Settings › 记忆 on it, with **修正这条记忆 / Correct this memory** fixing it in place (D895, was a message to the partner).
 - [x] **「你都记得我些什么？」's answer leads to the whole list**: one quiet line to Settings › Memory under it, set by a
   mark the partner adds. Done (D689): `[[memory]]` in `persona.ts` and the known block, `memory_listed` on the
   protocol, the quiet line on web and Mac, evals `mem-list-zh/en` (2/2 on haiku, `--only`), shots `.shots/memlist/`.
