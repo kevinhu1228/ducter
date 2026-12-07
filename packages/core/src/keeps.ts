@@ -1776,9 +1776,10 @@ export function createKeeps(o: {
       if (input.wake.address) {
         const hs = o.helpers?.();
         if (!hs) return { ok: false, error: "Addresses in Nowledge Bridge aren't available on this home." };
-        const r = hs.make({ name: title, about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), ...(persona ? { persona } : {}) });
-        if (!r.ok) return { ok: false, error: { empty: "It needs a name.", taken: "That name is taken by another one; pick another title.", full: "There are as many with an address as a home keeps (6)." }[r.error] };
-        const k: KeepBody = { keepId: newId(), ...(persona ? { persona } : {}), title: r.helper.name, said, from: { kind: "helper", helperId: r.helper.id }, run: "perItem", wakes: [{ kind: "arrives" }, { kind: "changes" }], ...(ref ? { pr: ref } : {}), ...(input.until ? { until: input.until } : {}), ...(input.speaks ? { speaks: input.speaks } : {}), ...(input.limits ? { limits: input.limits } : {}), life: "on", createdAt: iso(clock.now()), made: "keep_make" };
+        // D887: the address the person named is its name in Bridge; the title stays theirs.
+        const r = hs.make({ name: title, about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), ...(persona ? { persona } : {}), ...(input.inbox?.trim() ? { inbox: input.inbox } : {}), ...(input.channel?.trim() ? { channel: input.channel } : {}) });
+        if (!r.ok) return { ok: false, error: { empty: "It needs a name.", taken: input.inbox?.trim() ? "That address is taken by another one; ask them for another." : "That name is taken by another one; pick another title.", full: "There are as many with an address as a home keeps (6).", inbox: "inbox is a slug: lower-case letters, digits and dashes (expense-claims)." }[r.error] };
+        const k: KeepBody = { keepId: newId(), ...(persona ? { persona } : {}), title: input.inbox?.trim() ? title : r.helper.name, said, from: { kind: "helper", helperId: r.helper.id }, run: "perItem", wakes: [{ kind: "arrives" }, { kind: "changes" }], ...(ref ? { pr: ref } : {}), ...(input.until ? { until: input.until } : {}), ...(input.speaks ? { speaks: input.speaks } : {}), ...(input.limits ? { limits: input.limits } : {}), life: "on", createdAt: iso(clock.now()), made: "keep_make" };
         put(k);
         return { ok: true, keep: k, card: { id: k.keepId, title: k.title, when: words(W, lang()).arrives, ...(k.speaks ? { speaks: k.speaks } : {}), ...(k.until ? { until: k.until } : {}), ...(firstEver ? { firstEver } : {}) } };
       }
@@ -2050,7 +2051,8 @@ export function createKeeps(o: {
         : undefined;
     const patch: Partial<KeepBody> = {
       ...(c.title?.trim() ? { title: c.title.trim().slice(0, 80) } : {}),
-      ...(c.address?.trim() && hs ? { title: hs.get(hid)?.name ?? cur.title } : {}),
+      // A Keep whose title was its address follows the new name; one with a title of its own keeps it.
+      ...(c.address?.trim() && hs && before.title === before.address ? { title: hs.get(hid)?.name ?? cur.title } : {}),
       ...(c.said !== undefined ? { said: c.said.trim() } : {}),
       ...(c.until !== undefined
         ? ((u) => ({ until: u || undefined, end: { at: iso(clock.now()), said: u ? ("until" as const) : ("none" as const), ...(u ? { sentence: u } : {}) } }))(c.until.trim())

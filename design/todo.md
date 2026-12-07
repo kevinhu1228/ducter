@@ -9,6 +9,17 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## One Auto with an inbox and a time, after D887 (`standing-work.md`, `neo-corp-standard.md`)
+
+- [ ] **"Take claims as they come, and export last month's on the 1st" is two Autos today.** hel 0.1.194 made
+  「报销核对」 (an inbox) and 「报销月度导出」 (a monthly routine) from one sentence. That is the model as it
+  stands: the standard's `when` or `inbox` is one (D852), a Keep runs on one mechanism (`KeepFrom` is a
+  helper, a routine or a loop) with one `run` (perItem or fresh), and D711 gives each Keep one owner of its
+  cadence, while standing-work.md §10's open question 3 defaults to "one, two wakes". Making it one needs the
+  author's call: a Keep holding an inbox and a `when` (a second mechanism under one Keep, its rounds `fresh`
+  beside the items' `perItem`, one page, one file with both keys), or two Autos the page shows as a pair.
+  *Trigger:* the author's decision.
+
 ## Bringing your AI along (D869, `from-another-ai.md`)
 
 - **Another partner's conversation.** A ChatGPT export sent to a second partner (preview) reads
@@ -4676,6 +4687,7 @@ Phase 1 is built: the plugin kind `agent` (manifest `ducter-plugin/1`, consent b
 
 - [ ] **Live with a real local ACP agent** (Gemini CLI, for one) end to end on the author's home; the fake-agent suite is the first proof, a real wire is the second. D769 fixed three v1 wire bugs found by reading the v1 schema (research/259 §4); the live run is still owed, now from Your devices › the home › 再登录一个 (D772), and once on a worker (its `acp` op and the permission frame `perm` are proven with fakes only).
 - [ ] **D769 follow-ups (Add an ACP agent):** variables (and secrets) on a typed agent; reading v2's `availableCommands` on the `session/new`/`session/resume` answer; a registry agent re-checked when its docs move (research/259 is dated 2026-12-01). *Trigger:* the first person who asks, or a registry agent's flag renamed again.
+- [ ] **A state for an ACP agent with no report tool (D888):** its plain reply always settles as done, even when it asks the person something. *Trigger:* a real agent's question read as done.
 - [ ] **The agent kind in plugin repositories** (the official index and `ducter plugin add <git-url>` entries listing `app`-less agents), and `ducter plugin` CLI words for kind `agent`.
 - [ ] **A folder agent's variables on a worker** (D772 built the rest: a worker finds, adds, turns on and runs its own): the values are read from that computer's own key store (`<dataDir>/keys.env` there), and nothing asks the person for them on that card yet; the task says it can't start with the missing names. *Trigger:* the first agent with variables added on a worker.
 - [ ] **`ducter plugin add` for another computer** (it installs on the computer it runs on; the card's From a folder or git address reaches any). *Trigger:* someone scripting a worker's agents from the home.
