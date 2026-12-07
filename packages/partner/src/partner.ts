@@ -3776,7 +3776,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "keep_make",
-      "Ducter looks after something from now on, once: a time (\"每天早上 8 点看一次票价\", \"每周一 9 点给我周报\") or an address their other agents hand one kind of work to (a helper: issues, mail, PRs; a \"loop agent\" in Bridge), or both in one call (\"收报销，每月 1 日导出上个月的\": address + at + at_does). The user sees it under Auto. On at once: rounds only read and draft, anything outward still waits for their Go. title (short, their language; an address's name), said (their words, verbatim), brief (what each round does, self-contained), at or address, until (the goal that ends it, their words), speaks (when it speaks, their words). pr: owner/repo#n when it is about one PR or issue (one already on it is returned). Then one short line, 好，我来照看：… / Done, I'll look after it: …; its card shows the rest.",
+      "Ducter looks after something from now on, once: a time (\"每周一 9 点给我周报\", a fare each morning) or an address their other agents hand one kind of work to (a helper: issues, mail, PRs; a \"loop agent\" in Bridge), or both. The user sees it under Auto. On at once: rounds only read and draft, anything outward waits for their Go. title (short, their language), said (their words, verbatim), brief (what each round does, self-contained), at/address, until (the goal that ends it), speaks (when it speaks), in their words. pr: owner/repo#n if about one PR or issue (one already on it is returned). Then one short line, 好，我来照看：… / Done, I'll look after it: …; its card shows the rest.",
       {
         type: "object",
         properties: {
@@ -3789,9 +3789,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
             properties: { every: { type: "string", enum: ["day", "weekday", "week", "month", "hours", "once"] }, time: { type: "string", description: "09:00" }, days: { type: "array", items: { type: "number" }, description: "week: 0 = Sunday" }, dayOfMonth: { type: "number" }, hours: { type: "number" }, date: { type: "string", description: "once: 2026-12-01" } },
             required: ["every", "time"],
           },
-          address: { type: "boolean", description: "their other agents hand it work through Bridge: Ducter wakes it when work arrives; with at, it also wakes on that clock" },
-          at_does: { type: "string", description: "with address and at: what that timed round does, their words" },
-          inbox: { type: "string", description: "with address: the address name they gave (收件地址 expense-claims)" },
+          address: { type: "boolean", description: "their agents hand it work through Bridge; with at, also that clock" },
+          at_does: { type: "string", description: "with address and at: that round's work" },
+          inbox: { type: "string", description: "with address: the name they gave it (收件地址 expense-claims)" },
           channel: { type: "string", description: "with address: a chat channel they said will feed it" },
           look_now: { type: "boolean", description: "a first look now: what it watches has a value to read today (a fare, a page); not a report due later" },
           until: { type: "string" },

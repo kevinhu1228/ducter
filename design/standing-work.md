@@ -309,6 +309,14 @@ firings that skipped behind it fold into one row (**跳过了 n 次：上一轮�
 the last). The fold row is the shared work head, and that head ends at its chevron: no row draws a
 rule after it.
 
+**An inbox and its own times: one Auto, two wakes (D-PENDING-TWOWAKES).** "Take claims as they come, and
+export last month's on the 1st" is one Keep. Its address takes each item handed in (`perItem`, as above),
+and its `clock` (the routine under it, marked with the Keep, never a routine or a Keep of its own) wakes a
+fresh round at its times with its own words (`does`: 导出上个月的记录) in the Auto's context. Each wake
+has one owner of its cadence, so D711 holds for both. One card, one owner, one page: its rounds, items,
+asks and next time are the one Keep's; pause, resume, Look now and stop act on both wakes. A file says it
+as `inbox` and `when` together (`auto-as-code.md`).
+
 **Life.** `on → paused → on`, `on → done` (the model recorded the goal as met; code stops every wake, keeps
 the record), `on/paused → stopped` (the person). A round never ends a Keep (D427 holds: a round's done is the
 round's). Nothing else ends it either: a crash, a lost wait, a restart or an upgrade brings the next round back.
@@ -324,7 +332,7 @@ A Keep with no goal and no news for 30 days gets one offer, never an interruptio
 |---|---|---|
 | Routine (D114) | a Keep with `wakes: at/every`, `run: fresh`, no until | the scheduler, catch-up and retry rules (D245) |
 | Task in rounds, loop (D394, D427, D429, D481) | a Keep with `wakes: every`, `run: same`; `task_loop` is migrated into it | the one-timer rule, the watchdog's facts to the partner, the move to an awake computer |
-| Helper (D494, D507) | a Keep with `wakes: arrives (its address) + changes (its PRs)`, `run: perItem`; the helper's name is the Keep's title | `helpers.json`'s address and Mem identity, now `address` on the Keep |
+| Helper (D494, D507) | a Keep with `wakes: arrives (its address) + changes (its PRs)`, `run: perItem`; the helper's name is the Keep's title; D-PENDING-TWOWAKES: plus an `at` wake when it has its own times (`clock`, fresh rounds) | `helpers.json`'s address and Mem identity, now `address` on the Keep; its clock's routine |
 | A babysit said in words ("盯到 #10932 能合并") | a Keep with one item and its until | D483/D496 looks |
 | A task's own `until` and waits (D113, D483) | **unchanged**: inside one task, not standing work. A task with one PR open stays D508's row | — |
 | Board app (D407) | **no longer offered** (D624): the Keep page carries its PR facts; an app the person already has is left as it is | `app_data` writes from the same model, for an app the person asked for |
@@ -560,7 +568,8 @@ every view at 1400 and 390, zh and en, light and dark, plus the three marks side
 
 1. **Make at once, or a Go first?** Default: at once with Undo for Keeps that only read and draft (§7).
 2. **Does a Keep's ask stay in 待你处理 or move the sheet?** Default: the ask in 待你处理, the sheet stays (§6).
-3. **One Keep or two for the review loop and 100gle's to-dos?** Default: one, two wakes, as the person said it.
+3. **One Keep or two for work handed in and a time of its own?** Decided (D-PENDING-TWOWAKES): one Keep, two
+   wakes, as the person said it (§4).
 4. **The lantern or the track?** Default: the lantern, after the rendered-image round (§8).
 5. **The section's name**: 看守中 / Looking after (D525; was 在照看的). Alternative: keep 一直在跑的 / Ongoing (no relearning; read as
    "never ends, always busy").

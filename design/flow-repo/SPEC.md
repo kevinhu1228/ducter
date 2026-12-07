@@ -52,8 +52,10 @@ An unknown key, a value out of range, or a secret (§8) refuses the whole file, 
 keeps going; a lower `max-per-day` limits what it starts next.
 
 **Required:** `auto`, `title`, `owner` (an older file without it names its person in `runs-on`); `when` (or
-`ducter.watches`) for `one` and `each-wake`; `inbox` for `each-item`. `task` may be left out: with an
-`inbox` it is `each-item`, otherwise `each-wake`. `max-per-day` on `one` or `each-wake` refuses the file,
+`ducter.watches`) for `one` and `each-wake`; `inbox` for `each-item`, which may also have a `when` of its
+own (one Auto, two wakes: each item handed in is its own task, and each `when` a fresh task for the timed
+work its instructions name; no `check` there). `task` may be left out: with an `inbox` it is `each-item`,
+otherwise `each-wake`. `max-per-day` on `one` or `each-wake` refuses the file,
 naming its line.
 
 | Field | zh | Value | Meaning | A change |
@@ -65,7 +67,7 @@ naming its line.
 | `runs-on` | 在谁那儿跑 | §5.1 | Optional with `owner`: which of the owner's runtimes keeps it, written only when they keep Autos in more than one. Without `owner`, also whose it is | moves it (§5.3) |
 | `policy` · `records` · `backup` | 依据 · 记在哪 · 替补 | §11.1 | The documents that rule it, its ledger folder, who stands in | §11.1 |
 | `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it. Use `one` when it must remember across wakes ("tell me once per broken commit"); `each-wake` starts fresh every time | can't change: write a new file |
-| `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`) | the `when` rule below |
+| `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`); on `each-item`, its own times beside its inbox | the `when` rule below; added to an `each-item`, more |
 | `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | more |
 | `max-per-day` | 每天最多 | 1 to 30 | `each-item` only: at most this many items start a day; beyond that it asks its person. Work handed in has no natural bound; a timed Auto is already bounded by its `when`. A cap on what one run produces is words, in `never` or the instructions | higher does more, lower does less |
 | `until` | 做到什么时候 | text, ≤ 2000 | When it stops, in words | any change does more |
