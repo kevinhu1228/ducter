@@ -220,7 +220,7 @@ export interface KeepSpecBinding {
   /** A newer file the keeper said no to: not asked again until the file changes again. */
   declined?: string;
   /** A newer file that doesn't read: the last good one keeps running (one ask per blob). */
-  broken?: { sha: string; commit?: string; line?: number; error: string; decisionId?: string; /** The words are too long (D-PENDING-FLOWWRITE). */ long?: { n: number; max: number } };
+  broken?: { sha: string; commit?: string; line?: number; error: string; decisionId?: string; /** The words are too long (D891). */ long?: { n: number; max: number } };
   /** D846, D864: the file's owner, documents, records and (a package) what its binding gave, as
    *  applied, so a later look compares the file with what runs rather than with nothing. */
   neo?: { owner?: string; policy?: string[]; records?: string; backup?: string; package?: AutoPackageInfo };
@@ -260,7 +260,7 @@ const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const BLOCK_NAME = /^[a-z][a-z0-9-]{1,31}$/;
 const DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
-export type KeepSpecRead = { ok: true; spec: KeepSpec } | { ok: false; error: string; line?: number; /** D-PENDING-FLOWWRITE: the words are too long: how long, and the most. */ long?: { n: number; max: number } };
+export type KeepSpecRead = { ok: true; spec: KeepSpec } | { ok: false; error: string; line?: number; /** D891: the words are too long: how long, and the most. */ long?: { n: number; max: number } };
 
 class Bad extends Error {
   constructor(
@@ -268,7 +268,7 @@ class Bad extends Error {
     readonly line?: number,
     /** D864: the line is binding.md's, not AUTO.md's. */
     readonly file?: "binding.md",
-    /** D-PENDING-FLOWWRITE: the words are too long (said in the person's words by whoever shows it). */
+    /** D891: the words are too long (said in the person's words by whoever shows it). */
     readonly long?: { n: number; max: number },
   ) {
     super(message);
@@ -1875,6 +1875,19 @@ function neverLess(oldS?: string, newS?: string): boolean {
 }
 
 /**
+ * D891 (hel, 3be387d): an inbox written as its address (`mem-release`) names the same
+ * inbox as the helper's own name (`Mem release`): one Bridge identity (helperIdentity's slug), so
+ * no change and nothing that does more. A name with no Latin letters or digits compares as written.
+ */
+export function sameInbox(a: string | undefined, b: string | undefined): boolean {
+  const x = (a ?? "").trim();
+  const y = (b ?? "").trim();
+  if (x.toLowerCase() === y.toLowerCase()) return true;
+  const slug = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "");
+  return !!slug(x) && slug(x) === slug(y);
+}
+
+/**
  * D829: what a new file changes on a Keep whose spec is `now`, and whether each change widens what
  * it may do. Widening (the keeper's Go first, D61): a higher cap or a more frequent wake (it does
  * more), a new inbox or another agent or computer (it acts as or runs on something new), a new
@@ -1884,19 +1897,6 @@ function neverLess(oldS?: string, newS?: string): boolean {
  * (a move: nobody asked), a title, an account dropped, the keeper's name. Its kind and what it
  * watches' removal can't change by file.
  */
-/**
- * D-PENDING-FLOWWRITE (hel, 3be387d): an inbox written as its address (`mem-release`) names the same
- * inbox as the helper's own name (`Mem release`): one Bridge identity (helperIdentity's slug), so
- * no change and nothing that does more. A name with no Latin letters or digits compares as written.
- */
-export function sameInbox(a: string | undefined, b: string | undefined): boolean {
-  const x = (a ?? "").trim();
-  const y = (b ?? "").trim();
-  if (x.toLowerCase() === y.toLowerCase()) return true;
-  const slug = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return !!slug(x) && slug(x) === slug(y);
-}
-
 export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
   const fields: KeepSpecDiff["fields"] = [];
   const change: KeepChange = {};

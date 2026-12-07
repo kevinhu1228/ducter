@@ -14,6 +14,7 @@ import {
   isAutoPackagePath,
   shortSha,
   specRepo,
+  type AutoApplyDone,
   type AutoClientFrame,
   type AutoFieldChange,
   type AutoPlanFile,
@@ -672,18 +673,17 @@ export function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string,
 }
 
 /**
- * D-PENDING-FLOWWRITE: what the Go did, as it happened: newly bound, already following, changed by
+ * D891: what the Go did, as it happened: newly bound, already following, changed by
  * their files, waiting for a Go, each bind that didn't go (with why), and the channels bound.
  */
 export function applyDoneLines(t: T, d: AutoApplyDone): string[] {
-  const zh = t("auto.apply.doneHead").endsWith("：");
   const parts: string[] = [];
   if (d.bound > 0) parts.push(t("auto.apply.doneBound", { n: d.bound }));
   if ((d.already ?? 0) > 0) parts.push(t("auto.apply.doneAlready", { n: d.already! }));
   if (d.applied > 0) parts.push(t("auto.apply.doneApplied", { n: d.applied }));
   if (d.asks > 0) parts.push(t("auto.apply.doneAsks", { n: d.asks }));
-  if (d.channels?.length) parts.push(t("auto.apply.doneChannels", { channels: d.channels.join(zh ? "、" : ", ") }));
-  const lines = [parts.length ? `${t("auto.apply.doneHead")}${zh ? "" : " "}${parts.join(zh ? "" : " ")}` : t("auto.apply.doneNothing")];
+  if (d.channels?.length) parts.push(t("auto.apply.doneChannels", { channels: d.channels.join(t("auto.apply.doneList")) }));
+  const lines = [parts.length ? t("auto.apply.done", { parts: parts.join(t("auto.apply.doneJoin")) }) : t("auto.apply.doneNothing")];
   for (const f of d.failed ?? []) lines.push(t("auto.apply.doneFailed", { path: f.path, error: f.error }));
   if (d.ended > 0) lines.push(t("auto.apply.ended", { n: d.ended }));
   return lines;

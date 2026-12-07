@@ -583,7 +583,7 @@ export interface Bodies {
     // one line, its report and evidence behind Details, and its task, so End is never chosen blind.
     keep?: { id: string; title: string; ask: "stall" | "paused" | "file" | "fileBroken"; round?: KeepAskRound };
     // D831: an Auto file's ask (keep-specs.ts): what its Go means, carried out by code where the file
-    // is read (D-PENDING-FLOWWRITE: it wakes no partner turn).
+    // is read (D891: it wakes no partner turn).
     auto?: { kind: string; [k: string]: unknown };
     // D650 (B11): a routine paused by Ducter because the month's budget is used: Go raises the cap,
     // Hold leaves it paused. `monthTokens` is the cap the question asks about.

@@ -102,14 +102,14 @@ const W = {
     widenBy: "{author} 在 {commit} 改了「{title}」的文件，有的地方会让它做得更多：{fields}。照文件改吗？",
     widenGo: "照文件改",
     widenHold: "先不改",
-    broken: "「{title}」的文件在 {commit} 读不了：{why}。还在按 {applied} 的做，下次提交会自己再读。",
+    broken: "「{title}」的文件在 {commit} 读不了：{why}。它还按 {applied} 那一版在跑，等有提交把文件改好。",
     whyLong: "要做的事写了 {n} 个字，最多 {max} 个字",
     whyLine: "第 {line} 行，{error}",
     brokenGo: "知道了",
     brokenFixGo: "开个 PR 修好它",
     brokenHold: "先这样",
     fixTitle: "修好「{title}」的文件",
-    writeFailAsk: "往 {repo} 写不进去：{error}。「{title}」照常在跑，文件上的状态和 PR 等能写了再补上。",
+    writeFailAsk: "Ducter 往 {repo} 里写不进去：{error}。「{title}」照常在跑，文件上的状态和 PR 等能写了再补上。",
     writeFailGo: "再试一次",
     writeFailHold: "先这样",
     prTitle1: "{title}：{field} {from} → {to}",
@@ -162,14 +162,14 @@ const W = {
     widenBy: "{author} changed the file of “{title}” at {commit}, and some of it lets it do more: {fields}. Apply the file?",
     widenGo: "Apply the file",
     widenHold: "Not now",
-    broken: "The file of “{title}” at {commit} doesn't read: {why}. It keeps running on {applied}, and the next commit is read by itself.",
-    whyLong: "its instructions are {n} characters, and the most is {max}",
+    broken: "The file of “{title}” at {commit} doesn't read: {why}. It keeps running on {applied} until a commit fixes the file.",
+    whyLong: "its instructions are {n} characters long, and the most is {max}",
     whyLine: "line {line}, {error}",
     brokenGo: "Got it",
     brokenFixGo: "Open a pull request that fixes it",
     brokenHold: "Leave it",
     fixTitle: "Fix the file of “{title}”",
-    writeFailAsk: "Writing to {repo} doesn't go through: {error}. “{title}” runs as before; the status on its file and its pull request go out once writing works.",
+    writeFailAsk: "Ducter can't write to {repo}: {error}. “{title}” runs as before; the status on its file and its pull request go out once writing works again.",
     writeFailGo: "Try again",
     writeFailHold: "Leave it",
     prTitle1: "{title}: {field} {from} → {to}",
@@ -221,9 +221,9 @@ const W = {
 
 export const AUTO_PR_WINDOW_MS = 2 * 60_000;
 export const AUTO_UNREAD_PAUSE_MS = 24 * 3600_000;
-/** D-PENDING-FLOWWRITE: a pull request that didn't go out is tried again after this long. */
+/** D891: a pull request that didn't go out is tried again after this long. */
 export const AUTO_WRITE_RETRY_MS = 10 * 60_000;
-/** D-PENDING-FLOWWRITE: writes to one repository that fail this many times in a row are told once. */
+/** D891: writes to one repository that fail this many times in a row are told once. */
 export const AUTO_WRITE_TELL_AFTER = 3;
 const STATUS_QUIET_DAYS = 7;
 const WAKE_MIN_MS = 60_000;
@@ -234,12 +234,12 @@ const FIELD_OF: Record<string, KeepSpecField> = { title: "title", said: "said", 
 /** D831: one ask this module filed, remembered from the Log so a restart still knows what Go does. */
 type AutoAsk =
   | { kind: "writes"; repo: string }
-  /** D-PENDING-FLOWWRITE: writes to the repository kept failing; Go writes now. */
+  /** D891: writes to the repository kept failing; Go writes now. */
   | { kind: "writeFailed"; repo: string }
   | { kind: "gone"; keepId: string; commit?: string }
   /** A newer file that does more; its Go goes through the binding's `wait`. */
   | { kind: "widen"; keepId: string; commit?: string }
-  /** D-PENDING-FLOWWRITE: a file that doesn't read; `fix`: Go opens a task that drafts the fixing pull request. */
+  /** D891: a file that doesn't read; `fix`: Go opens a task that drafts the fixing pull request. */
   | { kind: "broken"; keepId: string; commit?: string; fix?: { repo: string; path: string; error: string } }
   | { kind: "repo"; keepId: string; repo: string }
   | { kind: "renamed"; keepId: string; old: string; home: string }
@@ -502,7 +502,7 @@ export function createKeepSpecs(o: {
   binding?: () => { load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string; from?: string[] }[] }): { rows: number; channels?: string[] }; repo(): string | undefined } | undefined;
   /** D831 brief f: open a file's `task: one` as a task in rounds on its `when` (core wires the runner and the loop). */
   startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
-  /** D-PENDING-FLOWWRITE: open one task with this title and brief (the owner's Go on a broken file's card). */
+  /** D891: open one task with this title and brief (the owner's Go on a broken file's card). */
   openTask?: (input: { title: string; brief: string; persona?: string }) => Promise<{ ok: true; taskId: string } | { ok: false; error: string }>;
 }): KeepSpecs {
   const { keeps, log, git } = o;
@@ -813,18 +813,19 @@ export function createKeepSpecs(o: {
   }
 
   /**
-   * D-PENDING-FLOWWRITE: a file that doesn't read says why in plain words (the parser's own reason,
+   * D891: a file that doesn't read says why in plain words (the parser's own reason,
    * never just a line number). Reading the same commit again can't help, and the next commit is read
-   * by itself; so when this home may write to the repository its Go opens a task that drafts the
-   * fixing pull request for the owner, and otherwise the card only says it (Got it).
+   * by itself; so its Go (the person's own tap) opens one task that drafts the fixing pull request
+   * for the owner to merge. Ducter's own writer never writes the default branch; the task opens a
+   * pull request like any other task, behind this Go. (Without a runner the card only says it.)
    */
   function askBroken(k: KeepBody, b: KeepSpecBinding, sha: string, commit: string | undefined, error: string, line?: number, long?: { n: number; max: number }) {
     closeAsks(k);
     const x = w();
     const why = long ? fill(x.whyLong, { n: String(long.n), max: String(long.max) }) : line ? fill(x.whyLine, { line: String(line), error }) : error;
     const vars = { title: k.title, commit: shortSha(commit) || shortSha(sha), applied: shortSha(b.commit) || shortSha(b.sha), why };
-    const fix = o.openTask && coversWrite(b.repo) ? { repo: b.repo, path: b.path, error: long ? fill(W.en.whyLong, { n: String(long.n), max: String(long.max) }) : line ? `line ${line}: ${error}` : error } : undefined;
-    const decisionId = ask(k, "fileBroken", fill(x.broken, vars), fix ? x.brokenFixGo : x.brokenGo, fix ? x.brokenHold : x.brokenGo, { kind: "broken", keepId: k.keepId, ...(commit ? { commit } : {}), ...(fix ? { fix } : {}) });
+    const fix = o.openTask ? { repo: b.repo, path: b.path, error: long ? fill(W.en.whyLong, { n: String(long.n), max: String(long.max) }) : line ? `line ${line}: ${error}` : error } : undefined;
+    const decisionId = ask(k, "fileBroken", fill(x.broken, vars), fix ? x.brokenFixGo : x.brokenGo, x.brokenHold, { kind: "broken", keepId: k.keepId, ...(commit ? { commit } : {}), ...(fix ? { fix } : {}) });
     keeps.bind(k.keepId, { ...b, wait: undefined, readAt: iso(clock.now()), broken: { sha, ...(commit ? { commit } : {}), ...(line ? { line } : {}), error, decisionId, ...(long ? { long } : {}) } });
   }
 
@@ -889,7 +890,7 @@ export function createKeepSpecs(o: {
 
   const coversWrite = (repo: string) => !!o.standing?.covers("auto_write", { taskId: "", repo });
 
-  // ---------- D-PENDING-FLOWWRITE: a write that didn't go ----------
+  // ---------- D891: a write that didn't go ----------
 
   /** Writes to one repository that failed in a row, since the last one that went. */
   const writeFails = new Map<string, { n: number; error: string; told: boolean }>();
@@ -979,7 +980,7 @@ export function createKeepSpecs(o: {
     const sha = b.commit ?? b.sha;
     if (!sha) return;
     if (b.status && b.status.sha === sha && b.status.state === st.state && b.status.description === st.description) return;
-    // D-PENDING-FLOWWRITE: a status that didn't reach GitHub is never recorded as written; the
+    // D891: a status that didn't reach GitHub is never recorded as written; the
     // next look (every 10 minutes, and each wake) writes it again.
     const r = await git.setStatus(b.repo, sha, autoContext(autoStem(b.path)), st.state, st.description, specUrl({ repo: b.repo, path: b.path, commit: sha })).catch((err: Error) => ({ ok: false as const, error: err.message }));
     if (!r?.ok) return writeFailed(b.repo, k, r?.error ?? "gh didn't answer");
@@ -1072,7 +1073,7 @@ export function createKeepSpecs(o: {
       }
       out = r;
       if ("error" in r) {
-        // D-PENDING-FLOWWRITE: what Ducter changed keeps waiting to go out, and is tried again.
+        // D891: what Ducter changed keeps waiting to go out, and is tried again.
         writeFailed(b.repo, k, r.error);
         retryPending(id);
       }
@@ -1718,15 +1719,14 @@ export function createKeepSpecs(o: {
         }
         continue;
       }
-      if (row.keepId) {
-        const r = await reconcile(row.keepId);
-        if (r === "applied") done.applied++;
-      }
+      const rec = row.keepId ? await reconcile(row.keepId) : undefined;
+      if (rec === "applied") done.applied++;
+      else if (rec === "asked") done.asks++;
       if (!opts.terminal) {
         if (row.act === "new" || row.act === "takeover") askFor(row, f ?? { text: null });
         continue;
       }
-      // D-PENDING-FLOWWRITE: each row's outcome is counted as it happened, never only the ones bound
+      // D891: each row's outcome is counted as it happened, never only the ones bound
       // now (hel: an Auto that already followed its file read "0 follow their files").
       const follows = () => {
         const k = row.keepId ? keeps.get(row.keepId) : undefined;
@@ -1740,7 +1740,7 @@ export function createKeepSpecs(o: {
         else done.failed.push({ path: row.path, error: r.error });
       } else if (row.act === "new" || row.act === "takeover") {
         askFor(row, f ?? { text: null });
-      } else if ((row.act === "none" || row.act === "apply" || row.act === "ask") && follows()) {
+      } else if ((row.act === "none" || row.act === "apply" || row.act === "ask") && rec !== "applied" && rec !== "asked" && follows()) {
         done.already++;
       }
     }

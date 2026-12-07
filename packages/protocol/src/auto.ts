@@ -46,7 +46,7 @@ export type AutoStanding =
   | { kind: "foreign"; pr: number }
   | { kind: "fileNewer"; waits: "look" | "go" | "notNow"; commit: string }
   | { kind: "bothChanged"; pr?: number; fields: KeepSpecField[] }
-  | { kind: "unreadable"; commit: string; line?: number; error: string; /** The words are too long (D-PENDING-FLOWWRITE). */ long?: { n: number; max: number } }
+  | { kind: "unreadable"; commit: string; line?: number; error: string; /** The words are too long (D891). */ long?: { n: number; max: number } }
   | { kind: "paused"; why: "fileDeleted" | "repoUnread" | "renamedHome" | "person"; commit?: string }
   | { kind: "moving"; to: string }
   | { kind: "quiet"; days: number }
@@ -131,7 +131,7 @@ export type AutoClientFrame =
   | { t: "auto_whoami" };
 
 /**
- * What `ducter auto apply`'s Go did, row by row (D-PENDING-FLOWWRITE: told as it happened). `bound`:
+ * What `ducter auto apply`'s Go did, row by row (D891: told as it happened). `bound`:
  * now follow their files; `already`: followed them before; `applied`: took a change their file made;
  * `failed`: a bind that didn't go, with why; `channels`: the chat channels channels.md bound.
  */

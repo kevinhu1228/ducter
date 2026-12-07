@@ -4,7 +4,7 @@
 // `gh` sign-in. Reads are cheap and ordinary (`gh api`, through the read-only check path); writes
 // happen only behind the standing go `auto_write` the caller checks before it calls anything here.
 //
-// D-PENDING-FLOWWRITE (hel, 0.1.194): the writes went through the same read-only check path as the
+// D891 (hel, 0.1.194): the writes went through the same read-only check path as the
 // reads, which refuses every non-GET `gh api` and every field, so no status or pull request ever
 // reached GitHub while ducter.db recorded them. Writes now go through their own runner
 // (`createAutoGhWrite`): exactly the calls below, for a repository an Auto is bound to and the
@@ -254,7 +254,7 @@ export function codeownersText(output: string): string {
   return Buffer.from(raw.replace(/\\n|\s+/g, ""), "base64").toString("utf8");
 }
 
-// ---------- the writes' own runner (D-PENDING-FLOWWRITE) ----------
+// ---------- the writes' own runner (D891) ----------
 
 const REPO_SEG = "([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)";
 /** Ducter's own branch for an Auto (autoBranch: `auto/<stem>`), never the default branch. */
@@ -309,7 +309,7 @@ export function autoWriteAllowed(args: string[], mayWrite: (repo: string) => boo
 }
 
 /**
- * D-PENDING-FLOWWRITE: the runner auto-git's writes go through. Each call is checked against
+ * D891: the runner auto-git's writes go through. Each call is checked against
  * `autoWriteAllowed` (the repository: an Auto is bound there and the person said Ducter may write,
  * the standing go auto_write), then runs `gh` on this computer with the checks' small environment
  * (gh reads its own sign-in). A refused call never runs and says why.

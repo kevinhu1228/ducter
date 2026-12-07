@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AutoPlanRow, ClientFrame, ServerFrame } from "@ducter/protocol";
-import { cmdAuto, planLines } from "../src/auto-cmd.ts";
+import { applyDoneLines, cmdAuto, planLines } from "../src/auto-cmd.ts";
 import { cmdKeep } from "../src/keep-cmd.ts";
 import type { Conn } from "../src/client.ts";
 import { translator } from "../src/i18n.ts";
@@ -491,4 +491,19 @@ test("plan reads a folder (D864): its binding and other files go with it, both s
   const zh: string[] = [];
   expect(await cmdAuto({ t: translator("zh"), target: { kind: "local", port: 1 }, json: false, rest: ["plan", "mem-release"], conn: fakeConn([result]).conn, git, cwd: root, tty: false, print: (l) => zh.push(l) })).toBe(0);
   expect(zh.join("\n")).toContain("文件夹里的文件：tools/ledger.py");
+});
+
+test("D891: apply's Done says what happened, row by row, in both languages", () => {
+  const done = { bound: 1, already: 2, applied: 0, asks: 1, ended: 0, failed: [{ path: "auto/mem-release/AUTO.md", error: "the file couldn't be read at this commit" }], channels: ["#mem-release", "#ducter"] };
+  expect(applyDoneLines(translator("en"), done)).toEqual([
+    "Done: 1 now follow their files. 2 already followed their files. 1 wait for your Go in Ducter. Channels bound: #mem-release, #ducter.",
+    "auto/mem-release/AUTO.md didn't bind: the file couldn't be read at this commit",
+  ]);
+  expect(applyDoneLines(translator("zh"), done)).toEqual([
+    "好了：1 个现在照文件跑了。2 个本来就照文件跑。1 个在 Ducter 里等你点头。绑上的频道：#mem-release、#ducter。",
+    "auto/mem-release/AUTO.md 没绑上：the file couldn't be read at this commit",
+  ]);
+  // hel: an Auto that already followed its file never reads "0 follow their files".
+  expect(applyDoneLines(translator("en"), { bound: 0, already: 1, applied: 0, asks: 0, ended: 0 })).toEqual(["Done: 1 already followed their files."]);
+  expect(applyDoneLines(translator("en"), { bound: 0, applied: 0, asks: 0, ended: 0 })).toEqual(["Done."]);
 });
