@@ -304,7 +304,7 @@ read is never shown; only the one memory that changed an answer is.
   and core's `fixRecall` writes the new
   memory of the same kind and supersedes the old id, whoever wrote it. The card waits (正在等 Nowledge Mem
   回应…); on success the corrected title and its quiet **你改过** are the confirmation (no standing said
-  line), and a refusal leaves the card as it was with **没改成功：{why}** in the failed ink and the one way
+  line), and a refusal leaves the card as it was with **没改成：{why}** in the failed ink and the one way
   through. The corrected words are kept
   against the line's seq (`MemView.recallFixed`, like the noted lines' `corrected`), so every client reads
   the corrected title with **你改过** after a reload, and **忘掉** afterwards names the memory that now holds
@@ -390,7 +390,7 @@ Nowledge Mem group (where it's kept, its name, **Nowledge Mem 里一共有 N 条
 (Cloud's own app, `cloud.nowledge.co/app`, never Mem's product page (D878); a local Mem or your own server opens the app on that computer, and a server's
 label names it — D669 #4),
 D459's **你的其他 agent 也通过它找到我** with **查看 ›** when Agent messaging is shown, an update, 详情).
-A forget or a fix is answered in the partner's word under the section (**好，忘掉「…」。 / 好，改成「…」。**, D459) only after Nowledge Mem did it (D652); a refusal says **没忘掉：… / 没改成功：…** in the failed ink with the reason and the way through, and the row comes back exactly as it was. Searching replaces the groups with **找到的** until cleared.
+A forget or a fix is answered in the partner's word under the section (**好，忘掉「…」。 / 好，改成「…」。**, D459) only after Nowledge Mem did it (D652); a refusal says **没忘掉：… / 没改成：…** in the failed ink with the reason and the way through, and the row comes back exactly as it was. Searching replaces the groups with **找到的** until cleared.
 
 **Which memories are "about you"** (`core/src/mem-glance.ts`, the source rules in `protocol/src/mem-source.ts`
 `aboutSource`): every `preference` whose source Mem names (Ducter, an AI tool, Mem's own distillers, the person's
@@ -434,7 +434,7 @@ truth said, never two copies:
   `m update`. The partner's own 这条不对 (`memory_add` with `replaces`) does the same; D329's restatement of
   its own earlier memory is left as written.
 - **A copy that couldn't be taken back** is never silent: the page says, on its own line (not after
-  **没改成功**), **Nowledge Mem 里多了一条写着新说法的记忆，我没能删掉。到 Nowledge Mem 里留下对的那条，删掉另一条。 / Nowledge Mem now has an extra memory with the new words, and I couldn't remove it. In Nowledge Mem, keep the right one and delete the other.** (`copy_left`), and the row already shows the words the
+  **没改成**), **Nowledge Mem 里多了一条写着新说法的记忆，我没能删掉。到 Nowledge Mem 里留下对的那条，删掉另一条。 / Nowledge Mem now has an extra memory with the new words, and I couldn't remove it. In Nowledge Mem, keep the right one and delete the other.** (`copy_left`), and the row already shows the words the
   memory holds. A failed supersede on any store reads its take-back's answer the same way.
 - **忘掉 / Forget** on a store without `m forget` deletes the memory (`m delete`), because the person asked for
   it gone and it is their own memory; a store with neither says **没忘掉：这个 Nowledge Mem 还做不到这一步。可以到 Nowledge Mem 里自己处理。** /

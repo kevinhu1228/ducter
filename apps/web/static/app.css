@@ -2858,6 +2858,8 @@ textarea,
   max-width: 100%;
   overflow-wrap: anywhere;
   text-align: left;
+  /* a title that wraps keeps the rows' own leading, not the reading text's */
+  line-height: 1.5;
 }
 .recalled-wrong {
   grid-column: 2;

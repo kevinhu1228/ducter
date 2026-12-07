@@ -340,7 +340,7 @@ describe("what memory brought into the task", () => {
       A.receive({ t: "mem_done", id: "mem_a1", op: "fix", ok: false, why: "unreachable" } as ServerFrame);
       render(h(TaskView, { id: "t", full: false }), root as never);
       await tick();
-      expect(text(root)).toContain("没改成功");
+      expect(text(root)).toContain("没改成：");
       expect(button(root, "修正这条记忆")).toBeDefined();
       // Mem took it: the row reads the new words with 你改过, under the new memory's id.
       button(root, "修正这条记忆")!.dispatchEvent({ type: "Click" });

@@ -45,7 +45,7 @@ const fixing =
 const done =
   `<div class="recalled-row"><button class="tlink recalled-title" type="button">${TITLE("测试统一用假时钟和假机器")}${chev}</button>` +
   `<span class="recalled-done learned-ok">你改过</span>` +
-  `<p class="recalled-failed mem-failed">没改成功：这会儿连不上 Nowledge Mem。看看它在的那台电脑，再看一次，然后重试。</p></div>`;
+  `<p class="recalled-failed mem-failed">没改成：这会儿连不上 Nowledge Mem，等它连上再试一次。</p></div>`;
 const page = (w: number) =>
   `<div class="recalled-page" data-width="${w}" style="width:${w}px">` +
   `<section class="brief"><small>你交给它的事</small><div class="brief-text">Make the scheduler test stable.</div></section>` +
