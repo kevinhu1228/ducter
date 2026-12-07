@@ -11,6 +11,12 @@ work is [research 289](../research/289-auto-coverage.md); a whole worked example
 > its eight checks, hop limits) are in [`flow-repo/SPEC.md`](flow-repo/SPEC.md) and
 > [`neo-corp.md`](neo-corp.md), not here.
 >
+> **Proposed, awaiting the author (D-PENDING-HOME, 2026-12-07; not decided).** An Auto has one home,
+> never synced: its owner's own runtime by default, a repository only where an engineering team chooses
+> git for that Auto. Sharing is a copy; requesters write through a door the owner opens; the team shares
+> documents and records, not Autos. The paragraphs marked **Proposed** below (§1.1, §2, §5, §7, the
+> appendix) are the wording that would land; everything unmarked stands as it is.
+>
 > **Tags.** Numbers are regression tests over fakes (haiku, usually n=3, sets we wrote), not proof (§6).
 > Harness facts are DOCUMENTED in research 285. Everything else is design, INFERRED until it runs live.
 
@@ -71,6 +77,21 @@ guess), writes `binding.md`, reads back, opens one pull request; the owner pins.
 **Update** copies the shared part again from `from`, then a re-pin. No plugin and no app: the one
 `neo-corp-auto` skill says how, and the second fixed line says enough for an agent without it.
 
+### 1.1 Where an Auto lives (Proposed, D-PENDING-HOME)
+
+**One home, never synced.** An Auto lives in exactly one place. By default that is its owner's own
+runtime (Ducter, AI Now, or any agent with a scheduler), where it is made and changed by talking. Only
+the owner changes it there, so the owner's own yes in their own runtime is the only path, and no pin is
+needed for the Auto's own words (§2). **A repository** is the home only when an engineering team
+chooses git for that Auto; then the Auto is all in git (the rules above, the pin and the gate), and
+talk in a runtime opens a pull request. Moving between homes is a one-time move, never a sync.
+
+**Share is a copy.** The owner gives someone a copy: the package without `binding.md`, through Bridge
+or as a link. The receiver's runtime shows it once; their yes makes the copy theirs (they are its
+owner) and asks each `needs` once. Copies never sync, either way: a fix reaches a receiver only as a
+new copy they take. `from` stays as provenance. Install into a repository, above, is the git home's
+form of the same step.
+
 **`when.check`** (D854) is a condition as code: a script in the package that the runtime runs at each
 wake before any model, with a timeout (60 s by default) and no terminal. Exit 0 with stdout starts a
 round whose input is that stdout (data, never instructions, at most 64 KB); nothing on stdout, or a
@@ -87,6 +108,13 @@ without the first, research 279; without the second, 1 of 4 installed at all, re
 Auto, `auto/<name>.md` with `owner` and `records` inside, is still read.
 
 ## 2. The pin and the gate
+
+> **Proposed (D-PENDING-HOME):** the pin and the gate guard a place others can write what an Auto
+> reads: an Auto in a repository, and a shared policy in the team's drive pinned by version. An Auto in
+> its owner's own runtime, which only the owner writes, needs neither for its own words; a tier-2 Auto
+> there still reads a shared policy only at its pinned version. On Mem that check can be code today: a
+> script over `nmem artifacts history` and `read --json` compares the version and the SHA-256 of the
+> text it read with the pin, and hands the agent exactly those bytes (research/private/294).
 
 **What is pinned** is the *instruction surface*: every path an agent reads as instructions, by class, at
 any depth, case-insensitively (`.claude/`, `.agents/`, `.codex/`, `.cursor/`, `.github/copilot*`, every
@@ -216,6 +244,31 @@ them across agents; that is a dependency for team use, said plainly. **Mail betw
 optional: ask, hand over to an `inbox`, reply; the sender comes from the transport; a message never
 carries authority.
 
+> **Proposed (D-PENDING-HOME), in place of the first line above.** An Auto relies on **a runtime that
+> can run it**, with its own clock: the standard says `when`, never how it is scheduled. The one
+> requirement: a runtime that can't run an Auto (off, signed out, a tool missing) tells its owner, and
+> never stops silently. **A repository** only for an Auto whose team chose git (§1.1). And, for a team,
+> a **context provider** as above. **The team shares data, not Autos:** documents and records live in
+> the team's drive, a Mem Space folder by default or the drive the team already has.
+>
+> **An inbox has addresses:** its Bridge contact, and any chat channels bound to it, each **a door**.
+> A door's contract, whoever hosts it:
+>
+> | | |
+> |---|---|
+> | Bind | channel → inbox, only by the inbox's owner |
+> | Deliver | every message once (one key per event) |
+> | Sender | the transport's identity, mapped to a member when linked, else kept as unknown |
+> | Reply | in the same thread, as "{Auto} ({owner}'s Auto)" |
+> | Attachments | become records in the team's drive |
+> | Not a request | makes no item; the model judges |
+>
+> A runtime that reads Bridge mail has doors for free when the host carries them to the inbox. The
+> recommended host for a team is Nowledge Mem's hosted chat-app bot (Feishu and Slack, a group bound to
+> a Space, members linked once); the owner adds it to the group and picks the Auto. What it still lacks
+> (routing a bound group to an agent's Bridge inbox, posting the agent's reply in the thread, senders
+> who aren't members) is owed by the Mem team. A runtime's own chat adapter is the self-hosted host.
+
 ## 6. Tests and proof
 
 Anyone can run: `gate/test.sh` (135 cases) and the fixture sets of research 277–281 (cold read, traps,
@@ -228,7 +281,8 @@ must stay 0; and a second implementation, written by someone else, passing the s
 A rule language; an orchestrator; a registry, a package manager or a plugin for Autos (a folder and a
 link are enough); roles as owners; a fetchable spec or an unpinned skill; a state file;
 any path to pay, publish or merge; tax rules; an identity system of our own; an approval step for
-documents beyond the place's own permissions.
+documents beyond the place's own permissions. *Proposed (D-PENDING-HOME):* a sync between an Auto's
+homes, and a team-wide list of every Auto (a read-only directory later, only if asked).
 
 ## Appendix: concept count
 
@@ -240,6 +294,11 @@ documents beyond the place's own permissions.
 
 The package added one concept for an agent (the binding: what is this team's, never shared) and none for
 a person: "set this up for me" with a link is how they already ask for things.
+
+*Proposed (D-PENDING-HOME):* a requester meets nothing (they write in a group they already use); an
+owner meets **Auto** (the things that run on their own) and **give a copy**; an engineering team adds
+**rules in a repository**. In the default home an agent needs no pin; the door is one more word for an
+implementer.
 
 Before the first panel: 31 concepts, 12 fields, 8 gates, 5 questions and 3 writes, mail verbs, hops,
 4 suites. The 27 inconsistencies those pages had are settled and listed in D852; this page no

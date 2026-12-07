@@ -1,5 +1,13 @@
 # Auto as code: the team's automations in one repository, changed from either side
 
+> **Proposed, awaiting the author (D-PENDING-HOME, 2026-12-07; not decided).** This note would become
+> **the engineering home**, chosen per Auto: a team that wants review keeps that Auto all in git, with
+> everything below unchanged. The default home of an Auto would be its owner's own runtime, made and
+> changed by talking, never synced with a repository; sharing would be a copy, and the team would share
+> documents and records in its drive, not Autos ([`neo-corp-standard.md`](neo-corp-standard.md) §1.1, §5).
+> Moving an Auto between homes is a one-time move. Read "a team" below as "a team that chose git for
+> this Auto", and flow as our engineering home, not every team's.
+
 > **D846 (2026-12-05):** the layer above this one (people, their agents, the team's rules and records in Mem, and who may say yes) is [`neo-corp.md`](neo-corp.md). It adds `owner`, `policy`, `records`, `backup` and `## Examples` to the file and amends D61 only behind `autos.standingYes`.
 
 
@@ -120,6 +128,9 @@
    nothing pretends it runs: its check stays empty until ai-now writes one.
 
 ## The method in one page
+
+*Proposed (D-PENDING-HOME):* this method is for an Auto whose team chose git; an Auto made by talking
+stays in its owner's runtime and never needs it.
 
 **One Auto, one file, one keeper.** Every Auto the team relies on is a file `auto/<name>.md` in flow:
 its rules at the top, the words every round hears below. The file names one **keeper**, a person and
@@ -841,6 +852,7 @@ says so.
 | Delete pauses (amends D829 (4)) | An Auto whose file was deleted lingers until ended | Stop at once: a teammate's PR would end someone's work for good |
 | A new Auto from a file waits for a tap | Starting one takes a tap after apply | A terminal `y`: any agent with a shell can type it (D829 amended) |
 | `runs-on` names a person's Ducter (`<login>`), not a computer | A person with two Ducters writes a name; moving work between their own computers needs no PR (`ducter: computer`) | A role (`on-call`): a rotation would silently change whose credentials act |
+| *Proposed (D-PENDING-HOME):* git is one Auto's chosen home, never every team's, and never a mirror of another home | No team-wide view of Autos kept elsewhere; a move between homes is a one-time step | A repository for every team's Autos (D831 (2)): a wall for a non-engineering team; or a Mem Space home with git as a mirror (research/private/294): two truths and a sync |
 | The name Auto (the author's call) | Research/268's raters preferred Helper; Auto says less about judgment and ends | Helper (268's pick): it collides with the address kind's existing word and reads as another AI to talk to |
 
 ## 13. Against the principles

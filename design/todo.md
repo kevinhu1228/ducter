@@ -4839,6 +4839,22 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] Run the second fixed line's last wording ("as front matter", "never inside this folder") cold once more, and the four real flow folders with one colleague persona each. Trigger: before any folder is linked publicly.
 - [ ] The per-step yes in Ducter: a role-holder's yes on an exact step, through a bound channel, recorded `done` with the yes's reference (Ducter's Go reaching someone other than the owner). Trigger: the release or access Auto's first gated week.
 
+## An Auto's one home, if D-PENDING-HOME is accepted (proposed, awaiting the author)
+
+Nothing here starts before the author accepts the proposal; each item's trigger is that, plus its own.
+
+- [ ] **Give a copy and Use it here:** 给 {name} 一份 on an Auto's page and by talking, the package (never `binding.md`) through Bridge or as a link; the receiver's one card, 在这儿用 making them the owner, each `needs` asked once in the partner's words; no pull request, no pin. Trigger: acceptance.
+- [ ] **The first bind in the app, not the terminal:** making an Auto by talking needs no `ducter auto apply` or `gh`; the terminal stays only for the git home. Trigger: acceptance.
+- [ ] **Doors from the owner:** 从群里交给它… on the Auto's page opens the host's step (Mem's bot first; Ducter's own Slack app by talking, 「#报销 里的帖子交给报销核对」, kept in the home instead of flow's `channels.md`); people from the binding or Mem's member links. Trigger: acceptance.
+- [ ] **Asks to the Mem team, owed by them, not decided by us:** the hosted Feishu and Slack bot routes a bound group's messages to an agent's Bridge inbox instead of answering itself; posts the agent's reply back in the thread; carries senders who aren't members (kept as unknown); a read grant beside today's flat Space grants; `history` telling a member's own session from an agent key; `artifact_history` on MCP (research/private/294). Trigger: acceptance; file them on nowledge-co/mem.
+- [ ] **Non-member channel messages to the Auto:** a door's sender who isn't a Space member reaches the Auto's inbox marked unknown, and the yes rule asks the owner before any act for them (today they still go to the partner, above). Trigger: the Mem ask above, or Ducter's own adapter first.
+- [ ] **Feishu as a door** on Ducter's own adapter (D622's bot) with D856's contract. Trigger: a team asks for Feishu before Mem's bot routes.
+- [ ] **A shared policy pinned by version on Mem:** the code check over `nmem artifacts history/read --json` (version and SHA-256 of the read text, the agent handed those bytes). Trigger: a tier-2 Auto in a default home.
+- [ ] **Moving homes:** 把规则放到仓库里 (export, pull request, bound after the merge) and 把规则拿回来, each a one-time move. Trigger: acceptance.
+- [ ] **The runtime that can't run tells the owner:** an Auto whose runtime is off, signed out or missing a tool says so to its owner once. Trigger: acceptance.
+- [ ] **A read-only directory of a team's Autos.** Trigger: only if a team asks.
+- [ ] **Propagate the rest:** `channels.md` §18, `standing-work.md`, `flow-repo/` (README, SPEC, `neo-corp/auto/spec/1.md`, the skill), `docs/`. Trigger: acceptance.
+
 ## Neo-Corp's standing desk, after D850 (`neo-corp.md` §4, §12)
 
 - [ ] A live Auto at the home: `standing.autos` is empty in production, so the desk steps aside; wire the person's own Autos (their file, owner, policy and the systems of record each acts on). Trigger: the owner's week on hel with `autos.standingYes` on.
