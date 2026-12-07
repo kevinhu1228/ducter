@@ -220,7 +220,7 @@ export interface KeepSpecBinding {
   /** A newer file the keeper said no to: not asked again until the file changes again. */
   declined?: string;
   /** A newer file that doesn't read: the last good one keeps running (one ask per blob). */
-  broken?: { sha: string; commit?: string; line?: number; error: string; decisionId?: string };
+  broken?: { sha: string; commit?: string; line?: number; error: string; decisionId?: string; /** The words are too long (D891). */ long?: { n: number; max: number } };
   /** D846, D864: the file's owner, documents, records and (a package) what its binding gave, as
    *  applied, so a later look compares the file with what runs rather than with nothing. */
   neo?: { owner?: string; policy?: string[]; records?: string; backup?: string; package?: AutoPackageInfo };
@@ -260,7 +260,7 @@ const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const BLOCK_NAME = /^[a-z][a-z0-9-]{1,31}$/;
 const DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
-export type KeepSpecRead = { ok: true; spec: KeepSpec } | { ok: false; error: string; line?: number };
+export type KeepSpecRead = { ok: true; spec: KeepSpec } | { ok: false; error: string; line?: number; /** D891: the words are too long: how long, and the most. */ long?: { n: number; max: number } };
 
 class Bad extends Error {
   constructor(
@@ -268,6 +268,8 @@ class Bad extends Error {
     readonly line?: number,
     /** D864: the line is binding.md's, not AUTO.md's. */
     readonly file?: "binding.md",
+    /** D891: the words are too long (said in the person's words by whoever shows it). */
+    readonly long?: { n: number; max: number },
   ) {
     super(message);
   }
@@ -491,7 +493,7 @@ export function parseKeepSpec(text: string): KeepSpecRead {
   try {
     return { ok: true, spec: readSpec(text) };
   } catch (e) {
-    if (e instanceof Bad) return { ok: false, error: e.message, ...(e.line ? { line: e.line } : {}) };
+    if (e instanceof Bad) return { ok: false, error: e.message, ...(e.line ? { line: e.line } : {}), ...(e.long ? { long: e.long } : {}) };
     throw e;
   }
 }
@@ -621,7 +623,7 @@ export function parseAutoPackage(path: string, autoText: string, bindingText: st
   } catch (e) {
     if (!(e instanceof Bad)) throw e;
     const inBinding = e.file === "binding.md" || (e.line ?? 0) >= BIND_LINE;
-    if (!inBinding) return { ok: false, error: e.message, ...(e.line ? { line: e.line } : {}) };
+    if (!inBinding) return { ok: false, error: e.message, ...(e.line ? { line: e.line } : {}), ...(e.long ? { long: e.long } : {}) };
     const line = e.line && e.line >= BIND_LINE ? e.line - BIND_LINE : e.line;
     return { ok: false, error: `binding.md${line ? ` line ${line}` : ""}: ${e.message}` };
   }
@@ -931,7 +933,7 @@ function specFrom(f: Map<string, Value>, said: string, examples: KeepSpecExample
   const title = str(f.get("title"), "title", "title", KEEP_TITLE_MAX);
   if (!title) throw new Bad("title is its short name", 1);
   if (!said) throw new Bad("the words under the rules are what every round hears first: they can't be empty");
-  if (chars(said) > KEEP_SAID_MAX) throw new Bad(o.saidMax ?? `the words are at most ${KEEP_SAID_MAX} characters`, end + 2);
+  if (chars(said) > KEEP_SAID_MAX) throw new Bad(`${o.saidMax ?? `the words are at most ${KEEP_SAID_MAX} characters`} (they are ${chars(said)})`, end + 2, undefined, { n: chars(said), max: KEEP_SAID_MAX });
   const spec: KeepSpec = { ...(version ? { version } : {}), title, run, said };
   if (others.length) spec.others = others;
   // The `spec:` line names the spec the file follows, like JSON's $schema: kept as text, never fetched.
@@ -1881,6 +1883,19 @@ function neverLess(oldS?: string, newS?: string): boolean {
 }
 
 /**
+ * D891 (hel, 3be387d): an inbox written as its address (`mem-release`) names the same
+ * inbox as the helper's own name (`Mem release`): one Bridge identity (helperIdentity's slug), so
+ * no change and nothing that does more. A name with no Latin letters or digits compares as written.
+ */
+export function sameInbox(a: string | undefined, b: string | undefined): boolean {
+  const x = (a ?? "").trim();
+  const y = (b ?? "").trim();
+  if (x.toLowerCase() === y.toLowerCase()) return true;
+  const slug = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "");
+  return !!slug(x) && slug(x) === slug(y);
+}
+
+/**
  * D829: what a new file changes on a Keep whose spec is `now`, and whether each change widens what
  * it may do. Widening (the keeper's Go first, D61): a higher cap or a more frequent wake (it does
  * more), a new inbox or another agent or computer (it acts as or runs on something new), a new
@@ -1919,7 +1934,7 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
       if (want.at) change.at = { kind: "time", ...want.at, tz: want.at.tz ?? now.at?.tz ?? "" } as KeepChange["at"];
     }
   }
-  if ((now.address ?? "") !== (want.address ?? "")) {
+  if (!sameInbox(now.address, want.address)) {
     if (!want.address) mark("address", "cant");
     else mark("address", "widens"), (change.address = want.address);
   }

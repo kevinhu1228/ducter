@@ -68,7 +68,7 @@ naming its line.
 | `policy` · `records` · `backup` | 依据 · 记在哪 · 替补 | §11.1 | The documents that rule it, its ledger folder, who stands in | §11.1 |
 | `task` | 怎么开任务 | `one` · `each-wake` · `each-item` | One long task that wakes again and again · a fresh task every wake · one task per thing handed to it. Use `one` when it must remember across wakes ("tell me once per broken commit"); `each-wake` starts fresh every time | can't change: write a new file |
 | `when` | 什么时候醒 | map, below | When it wakes (`one`, `each-wake`); on `each-item`, its own times beside its inbox | the `when` rule below; added to an `each-item`, more |
-| `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | more |
+| `inbox` | 收件名 | slug, ≤ 48 | The name other agents hand it work by (`each-item`). Lower-case letters, digits and dashes, never the same as `title` | more; the same name written as its slug (`Mem release` → `mem-release`) is the same inbox, neither |
 | `max-per-day` | 每天最多 | 1 to 30 | `each-item` only: at most this many items start a day; beyond that it asks its person. Work handed in has no natural bound; a timed Auto is already bounded by its `when`. A cap on what one run produces is words, in `never` or the instructions | higher does more, lower does less |
 | `until` | 做到什么时候 | text, ≤ 2000 | When it stops, in words | any change does more |
 | `tells-you` | 什么时候告诉你 | text, ≤ 2000 | When it tells its person, in words. Always to its person, in their runtime (in Ducter), wherever they are | any change does more |
@@ -279,7 +279,7 @@ latest commit of the default branch that touched the file.
 | changed | pending | changed in {runtime}; PR #{n} carries it |
 | waiting | pending | waiting for {person} to say yes |
 | not-now | pending | {person} said not now; still runs {commit} |
-| unreadable | failure | line {n} doesn't read; still runs {commit} |
+| unreadable | failure | doesn't read: {why}; still runs {commit} (the reason in words: `line 7, max-per-day is a whole number from 1 to 30, like 6`, or `its instructions are 2408 characters long, and the most is 2000`) |
 | paused | error | paused: {why} |
 | moving | pending | moving to {runs-on}; runs here until then |
 | ended | error | not run any more |

@@ -4709,6 +4709,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   Mem through the D393 relay and the routed skills carried in the words as today. An opt-in per
   computer, never the default. *Trigger:* a person asks for it, or skill drift between their
   computers is seen in a report (a task on a worker using an older copy of a skill the home has).
+  *Seen 2026-12-07* (#386, a Mac home and a Windows worker: 19 user skills and 12 plugin skills
+  differ, one worker copy predating the home's by two days): the trigger is met; waits on the
+  author's call.
 - [ ] **Routing one or two skills per task.** The partner picks the skills that fit a task it starts
   from a compact index of the home's own skills, optionally ranked by `nmem skills match` in the
   persona's Space through the D393 relay (Mem-held skills read through the relay's `/skills`,
@@ -4727,7 +4730,14 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **A portable-skill convention.** A short page for skill authors (no host paths or one-OS
   shell lines; dependencies and an install hint up front; prose apart from scripts) and a lint at
   authoring time. *Trigger:* the first carried skill seen failing on another OS for a host-bound
-  step, or Mem's `skills create/refine` growing a lint Ducter can point at.
+  step, or Mem's `skills create/refine` growing a lint Ducter can point at. *Seen 2026-12-07*
+  (#386: a carried skill's `/Users/...` path and a bare `python3` failed on a Windows worker); waits
+  on the author's call.
+- [ ] **A skill's path through a skill manager's own symlink, not its snapshot.** `mergeSkills`
+  follows a projected SKILL.md to its real file, which under `nmem` projections is an atomic-swap
+  snapshot folder that a later sync may remove (#386: 27 of 298 rows on one home). Keep the stable
+  link as the path and use the real file only to dedupe. *Trigger:* a skill reference that no
+  longer reads after a sync.
 
 ## A session slow to open, after D804 (task 8dnq589f)
 
@@ -4899,3 +4909,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **External ACP agents** (D763) under the same rule: fail-closed for web pages, the same switch on their row. *Trigger:* the first ACP agent someone picks for a task that reads web pages.
 - [ ] **A read-only lookup outside a browser place** for these agents (a quick read of one page). *Trigger:* a persona change that runs the D175 eval.
 - [ ] **The live check**: Antigravity with the switch on, a real page task on Ducter's own browser on a Mac. *Trigger:* agy on the author's Mac or hel.
+
+## Auto write-back (D891)
+
+- [ ] **The live check on hel** with nowledge-co/flow: statuses and Ducter's pull request land, CODEOWNERS is read, a broken file's card and its fix task, `ducter auto apply`'s Done. *Trigger:* the release that carries D891 on hel.
+- [ ] **The Auto page's standing on the web and the Mac** still says only the line for a file that doesn't read (`keep.file.st.unreadable`); show the reason (`AutoStanding.unreadable.error`, `long`) as the card and the status do. *Trigger:* the next Auto page pass, with shots.
+- [ ] **The parser's reasons in Chinese**: `{error}` in the zh card and status is the parser's English sentence. *Trigger:* a zh-speaking keeper's file that doesn't read.

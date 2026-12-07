@@ -159,7 +159,7 @@ export interface ChannelBindDeps {
 export interface ChannelBind {
   /** `ducter auto apply` read the repository: its channels.md (null: none) and its people file, and the
    *  Autos' titles by inbox; D864: a folder's binding names what feeds its inbox itself (`from`, its `inbox-from`). */
-  load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string; from?: string[] }[] }): { rows: number };
+  load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string; from?: string[] }[] }): { rows: number; channels: string[] };
   /** The repository the binding came from (the 10-minute look reads it again). */
   repo(): string | undefined;
   /** A bound channel's message or reaction (true: it was the binding's). */
@@ -498,7 +498,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       names.clear();
       save();
       d.onChange?.();
-      return { rows: rows.length };
+      return { rows: rows.length, channels: [...new Set(rows.map((r) => r.channel))] };
     },
     repo: () => st.repo,
     async incoming(e) {

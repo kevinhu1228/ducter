@@ -8,7 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { KEEP_SPEC_FIELD_WORDS, diffKeepSpec, homeSlug, keeperOf, ownerOf, parseKeepSpec, patchSpecText, renderKeepSpec, specPath, specRepo, type KeepSpec, type KeepSpecAt } from "../src/keep-spec.ts";
+import { KEEP_SPEC_FIELD_WORDS, diffKeepSpec, sameInbox, homeSlug, keeperOf, ownerOf, parseKeepSpec, patchSpecText, renderKeepSpec, specPath, specRepo, type KeepSpec, type KeepSpecAt } from "../src/keep-spec.ts";
 
 const flow = (name: string) => readFileSync(join(import.meta.dir, "..", "..", "..", "design", "flow-repo", "auto", name), "utf8");
 const FLOW = ["bug-triage.md", "main-ci-watch.md", "pr-babysitter.md", "support-drafts.md", "weekly-papers.md"] as const;
@@ -319,6 +319,24 @@ describe("the schedule: one orthogonal model (the fourth and fifth cold reads)",
     const wake = parseKeepSpec(file('auto: 1\ntitle: W\nowner: mia\nwhen:\n  every: day\n  time: "09:07"'));
     expect(wake.ok && wake.spec.run).toBe("fresh");
     expect(refused(file("ducter: auto/1\ntitle: B\nkeeper: wey-gu\naddress: b")).error).toContain("task is one of");
+  });
+
+  test("D891: an inbox written as its address is the same inbox, never something that does more", () => {
+    const base: KeepSpec = { title: "Mem release", run: "perItem", said: "s", keeper: "wey-gu", address: "Mem release" };
+    expect(sameInbox("Mem release", "mem-release")).toBe(true);
+    expect(sameInbox("Nowledge Mem PR Babysitter", "nowledge-mem-pr-babysitter")).toBe(true);
+    expect(sameInbox("报销核对", "报销核对")).toBe(true);
+    expect(sameInbox("报销核对", "发票核对")).toBe(false);
+    expect(sameInbox("mem-release", "mem-releases")).toBe(false);
+    expect(diffKeepSpec(base, { ...base, address: "mem-release" }).fields).toEqual([]);
+    expect(diffKeepSpec(base, { ...base, address: "ducter-release" }).fields).toEqual([{ field: "address", move: "widens" }]);
+  });
+
+  test("D891: instructions over the most say how long they are", () => {
+    const said = "Check each pull request's CI, and say what failed. ".repeat(48).trim();
+    const r = parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b", said));
+    expect(r).toMatchObject({ ok: false, long: { n: [...said].length, max: 2000 } });
+    expect((r as { error: string }).error).toContain(`(they are ${[...said].length})`);
   });
 
   test("wakes: every 2h on weekdays 09:00-19:00, and a moved window's class", () => {

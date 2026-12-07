@@ -100,3 +100,14 @@ test("carrySkills: only a skill's SKILL.md line changes, and the words and refer
   expect(carried.match(/<\/ducter-refs>/g)).toHaveLength(1);
   expect(carrySkills("no block here", () => ({ away: "x" }))).toBe("no block here");
 });
+
+// #386 (a Windows worker's trace): a carried skill's references and templates stay on the home too,
+// and the task is told so, as it is for scripts; a folder with neither says nothing more.
+test("carrySkills: a folder's other files are said to stay behind, like its scripts", () => {
+  const sent = withRefs("use poteto-help", [{ kind: "skill", id: "poteto-help", label: "poteto-help", path: "/home/a/poteto-help/SKILL.md" }]);
+  const both = carrySkills(sent, () => ({ md: "See references/recipes.md.", from: "Mac mini", scripts: true, files: true }));
+  expect(both).toContain("Its folder on Mac mini also holds scripts; they stay there and were not brought.");
+  expect(both).toContain("Its folder on Mac mini also holds other files (such as references or templates); they stay there and were not brought");
+  const bare = carrySkills(sent, () => ({ md: "Just do it.", from: "Mac mini" }));
+  expect(bare).not.toContain("also holds");
+});

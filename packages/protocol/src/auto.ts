@@ -46,7 +46,7 @@ export type AutoStanding =
   | { kind: "foreign"; pr: number }
   | { kind: "fileNewer"; waits: "look" | "go" | "notNow"; commit: string }
   | { kind: "bothChanged"; pr?: number; fields: KeepSpecField[] }
-  | { kind: "unreadable"; commit: string; line?: number; error: string }
+  | { kind: "unreadable"; commit: string; line?: number; error: string; /** The words are too long (D891). */ long?: { n: number; max: number } }
   | { kind: "paused"; why: "fileDeleted" | "repoUnread" | "renamedHome" | "person"; commit?: string }
   | { kind: "moving"; to: string }
   | { kind: "quiet"; days: number }
@@ -132,10 +132,25 @@ export type AutoClientFrame =
   /** The exact `runs-on` value this home writes in a file (a bare login, or login/name for a second Ducter). */
   | { t: "auto_whoami" };
 
+/**
+ * What `ducter auto apply`'s Go did, row by row (D891: told as it happened). `bound`:
+ * now follow their files; `already`: followed them before; `applied`: took a change their file made;
+ * `failed`: a bind that didn't go, with why; `channels`: the chat channels channels.md bound.
+ */
+export interface AutoApplyDone {
+  bound: number;
+  already?: number;
+  applied: number;
+  asks: number;
+  ended: number;
+  failed?: { path: string; error: string }[];
+  channels?: string[];
+}
+
 /** Home → client. `me` is this home as a keeper, "<login>/<home>" ("" for the login when gh is signed out). */
 export type AutoServerFrame =
   | { t: "auto_plan_result"; me: string; rows: AutoPlanRow[]; error?: string }
-  | { t: "auto_apply_result"; me: string; head: string; rows: AutoPlanRow[]; done?: { bound: number; applied: number; asks: number; ended: number }; error?: string }
+  | { t: "auto_apply_result"; me: string; head: string; rows: AutoPlanRow[]; done?: AutoApplyDone; error?: string }
   | { t: "auto_pull_result"; files: AutoPullFile[]; error?: string }
   | { t: "auto_export_all_result"; me: string; files: { stem: string; title: string; text: string }[]; error?: string }
   | { t: "auto_whoami_result"; runsOn?: string; reason?: "no_gh" | "signed_out" };
