@@ -99,6 +99,8 @@ func TestNoCourtVocabulary(t *testing.T) {
 	banned := []string{"准", "驳", "奏", "批", "陛下", "approve", "reject", "seal", "throne"}
 	for _, table := range []Table{zh, en} {
 		for k, v := range table {
+			// 批量 (in bulk) is Feishu's own console label, 批量导入/导出权限 (D885), not 朱批.
+			v = strings.ReplaceAll(v, "批量", "")
 			for _, b := range banned {
 				if strings.Contains(strings.ToLower(v), b) {
 					t.Errorf("%q = %q uses %q", k, v, b)

@@ -146,16 +146,23 @@ connection, so your computer needs no public address. Choose the console your te
    (China)** or **Lark (global)** first; the one link under it opens that console.
 2. Press that link and create a **Custom App** (企业自建应用). Under **App Features**
    (应用能力), add **Bot** (机器人).
-3. Under **Development › Permissions** (开发配置 › 权限管理), add these three permissions:
+3. Back in Settings, choose where you'll talk to it: **Direct messages**, or **Direct and groups**,
+   and press **Copy permissions**. In the console, under **Development › Permissions & Scopes**
+   (开发配置 › 权限管理), press **Batch import/export scopes** (批量导入/导出权限), paste, and
+   confirm (下一步，确认新增权限, then 申请开通). **View** in Settings shows what you copied:
+
    - `im:message.p2p_msg:readonly`
    - `im:message:send_as_bot`
    - `im:message:update`
 
-   To use it in group chats too, add these four as well (the first one needs your admin's review):
+   With groups, these four as well. The first one, reading group messages, needs your admin's review:
    - `im:message.group_msg`
    - `im:message:readonly`
    - `im:chat:readonly`
    - `contact:user.employee_id:readonly`
+
+   Want groups later? Choose **Direct and groups**, copy again and import again; the console skips
+   the permissions the app already has.
 4. Under **Events & Callbacks › Event Configuration** (事件与回调 › 事件配置), choose **Receive
    events through a long connection** (使用长连接接收事件), then add this event:
    - `im.message.receive_v1`
@@ -169,13 +176,14 @@ Your partner says **Linked. Talk to me here any time.** If Settings says **The a
 yet**, check that all three permissions, the event and the published version are there; the
 steps stay open.
 
-Feishu answers your **direct messages** with the app; anyone else who writes to it gets no reply.
+Feishu answers your **direct messages** with the app, and your **@** in a group it is in (below);
+anyone else who writes to it directly gets no reply.
 It has no buttons yet: reply **好** or **ok** to go ahead, **先等等** or **wait** to hold. Pictures
 and files you send it arrive too.
 
 ### In a Feishu group
 
-With the four group permissions, add the app to a group: in that group, **@ the app** and tap
+With the group permissions (step 3's **Direct and groups**), add the app to a group: in that group, **@ the app** and tap
 **Add** (添加). Then **@ it there** and it answers in a thread under your message; keep talking in
 that thread without the @. Everyone in the group can read the thread. It only answers you: if a
 teammate @-mentions it and asks it to hand something to one of your Autos, you get one card to

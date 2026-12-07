@@ -13675,6 +13675,10 @@ button.chip-file {
   color: var(--ink-soft);
   white-space: pre;
 }
+/* D885: Feishu's permissions are a dozen lines, read whole rather than scrolled. */
+.chats-manifest.whole {
+  max-height: none;
+}
 .chats-code {
   font-family: var(--mono);
   font-size: var(--t20);

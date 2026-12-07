@@ -510,8 +510,13 @@ and the long-connection frame codec as the Go and Rust SDKs write it (research/2
   after Slack, its own letter mark **F** until Feishu's mark is drawn (todo.md); the domain choice
   **飞书（中国）/ Feishu (China)** or **Lark（国际）/ Lark (global)** first, then the one link for it
   (**打开飞书开放平台 / Open Feishu's console**, or **打开 Lark 开放平台 / Open Lark's console**);
-  the exact permission names `im:message.p2p_msg:readonly`, `im:message:send_as_bot`,
-  `im:message:update`; the exact event `im.message.receive_v1` beside **使用长连接接收事件 / Receive
+  the permissions as one paste (D885, research/235 §5.1): **你会在哪儿找我 / Where
+  you'll talk to me** with **只私聊 / Direct messages** or **私聊和群里 / Direct and groups**, then
+  **拷贝权限 / Copy permissions** (the shared secondary button, **拷好了 / Copied** after) copies the
+  console's bulk-import JSON, `{"scopes":{"tenant":[…],"user":[]}}`, for **批量导入/导出权限 / Batch
+  import/export scopes** on 权限管理; `im:message.p2p_msg:readonly`, `im:message:send_as_bot`,
+  `im:message:update`, and §19's four only with groups; **看看内容 / View** (the shared quiet text
+  button with its chevron) shows the JSON whole, as Slack's manifest; the exact event `im.message.receive_v1` beside **使用长连接接收事件 / Receive
   events through a long connection**; the publish step; the fields **App ID** and **App Secret**;
   **连上 / Connect** tests them (token, bot info, endpoint) before it says connected. A missing bot
   capability, permission, event or published version is **cant_connect · setup**, in words
@@ -896,18 +901,24 @@ or group. Evidence: `research/235` §5.
   a person retyping them. *After:* 顺滑, a claim posted in 报销群 is answered in its own thread by
   **报销核对（wey-gu 的 Auto）**; 放心, the binding is the same reviewed file as Slack's, one plain
   line in Settings undoes it, and nobody in the group can make the partner act for the person.
-- **How it starts.** Nothing new to learn: the Feishu card's step 2 has one more quiet line, **要在群里也能用，
-  再加这四个（第一个要等管理员审核）/ To use me in groups too, add these four (the first needs
-  your admin's review)** with the four names as chips, then **发布以后，在群里 @ 这个应用，点「添加」/ Once it is
-  published, @ the app in a group and tap Add**. No new screen, no new field; the App ID and App Secret
-  are still the only things the person pastes, and Ducter never asks for their Feishu password.
+- **How it starts.** Nothing new to learn: in the Feishu card's step 2 the person chooses **私聊和群里 /
+  Direct and groups** (D885; §14), and two quiet lines appear under the choice, **读群消息的
+  权限要等管理员审核。/ Reading group messages needs your admin's review.** and **发布以后，在群里 @ 这个
+  应用，点「添加」/ Once it is published, @ the app in a group and tap Add**; **拷贝权限 / Copy
+  permissions** then copies all seven for the console's bulk import. Direct messages stay the default,
+  so a person who never wants groups never waits on the admin's review of a scope they don't use. No
+  new screen, no new field; the App ID and App Secret are still the only things the person pastes, and
+  Ducter never asks for their Feishu password. Once linked, the row says **私聊我，或在我所在的群里 @ 我都行；
+  在群里我回在那条下面的话题里，群里的人都看得到。/ Message me directly, or @ me in a group I'm in; there I
+  answer in a thread, and the group can read it.** (Slack's line, in a group's words).
 - **The permissions** (`FEISHU_GROUP_SCOPES`): `im:message.group_msg` (every message in the groups
   the app is in, so a claim needs no @; also what the history read-back needs; a sensitive scope the
   tenant admin reviews), `im:message:readonly` (a message's pictures and files, and the history),
   `im:chat:readonly` (a group's name, for a row that names it) and `contact:user.employee_id:readonly`
   (the tenant-wide user ID in the event, so people.md can use the ID the admin console shows). The
   event is the same `im.message.receive_v1`; nothing else is subscribed. An app made before this
-  keeps working in direct messages; groups reach it once the four are added and a version published.
+  keeps working in direct messages; groups reach it once the four are added and a version published
+  (choose groups, copy and import again: the console skips the three already there, research/235 §5.1).
 - **What arrives, by rule** (`feishu.ts`): a direct message is §14's, now with its pictures and files.
   In a group, a message is first offered to the binding (D856); one that @-mentions the app is the
   partner's (`mention`, §11's rules: the linked person's words, answered in a thread under them; a
