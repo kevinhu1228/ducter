@@ -53,7 +53,29 @@ export interface OutPart {
 export interface InFile {
   name?: string;
   bytes?: number;
+  /** Throws FileUnread when the service won't let the app read it (D-PENDING-INAPP). */
   fetch(): Promise<Uint8Array>;
+}
+
+/**
+ * D-PENDING-INAPP (research/297 A.1): a file the app can't read: `no_access` (Slack Connect's
+ * access_denied, deleted, not visible to the bot, or the app lacks files:read), `external` (a link to
+ * another host, which must never get the token). The one reading it is told it exists and why.
+ */
+export class FileUnread extends Error {
+  constructor(public why: "no_access" | "external") {
+    super(`the file can't be read (${why})`);
+  }
+}
+
+/** D-PENDING-INAPP: one channel the chat app can see, for the picker that connects it to an Auto. */
+export interface ChatPick {
+  id: string;
+  /** Without the #. */
+  name: string;
+  private?: boolean;
+  /** The bot is in it (only then do its posts reach Ducter). */
+  member: boolean;
 }
 
 export interface InMessage {
@@ -176,6 +198,8 @@ export interface Channel {
   chatName?(chat: string): Promise<string | undefined>;
   /** D856: what a bound channel said while nobody read it, as the binding reads it (Slack, Feishu). */
   missed?: MissedSource;
+  /** D-PENDING-INAPP, Slack: the channels it can see (public ones, and private ones the bot is in). */
+  chats?(): Promise<ChatPick[]>;
 }
 
 /** D856: reading back what a bound channel missed (paged; Slack's 429 waits Retry-After). */

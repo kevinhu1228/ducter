@@ -101,10 +101,35 @@ task actually has it.
 If your Slack app can't read the thread yet (see below), your partner says it can't see the
 earlier messages there and asks you for the link.
 
+### Let people in a channel hand work to an Auto
+
+Colleagues can post requests straight to one of your Autos in a Slack channel, without an @ and
+without Ducter of their own. Your Auto takes what is work, answers in their thread, and asks
+you only when it needs your yes.
+
+1. Open the Auto's page (**Tasks › Auto ›** the Auto). Under **How it runs**, open **Chat groups**
+   and choose **Take requests from a group…**.
+2. Find the channel and pick it. If it says **Ducter isn't in this channel yet**, type
+   `/invite @` and your Slack app's name in that channel first (**Open #channel in Slack** takes you
+   there), then pick it again.
+3. Press **Connect**. Your Slack app posts one line in the channel: **Posts in this channel go to
+   {Auto} ({you}'s Auto).**
+
+The row then reads **People in #channel can hand it work**, with how many they handed in under it.
+You can also just tell your partner: "connect #claims to Expense check".
+
+To stop, open **Chat groups** again and press **Remove** next to the channel; it asks once, then
+posts there go back to being the channel's own. A channel goes to one Auto at a time.
+
+If someone shares a file your Slack app isn't allowed to open (often a file from another
+company's workspace), the Auto is told there was a file it couldn't read and can ask for it in
+the thread.
+
 ### Your Slack app needs an update
 
 If you set Slack up before your partner could use its own face, answer in channels or hear your
-replies in its threads, Settings says **Your Slack app needs an update**. Press **Copy the app manifest**, open your app at
+replies in its threads, or before an Auto could take requests from a channel, Settings (or the
+Auto's **Chat groups**) says **Your Slack app needs an update**. Press **Copy the app manifest**, open your app at
 [api.slack.com/apps](https://api.slack.com/apps), go to **App Manifest**, replace everything there
 with what you copied, choose **Save Changes**, then **Reinstall** when Slack asks. Your partner
 keeps working in the meantime; until then a reply in its thread only reaches it with an @, and it

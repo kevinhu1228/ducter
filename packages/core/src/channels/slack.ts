@@ -7,7 +7,7 @@
 // Tokens ride only in the Authorization header; no error or log line here ever carries one.
 import { readFileSync } from "node:fs";
 import { parseMarkdown, slackEscape, splitParsed, toSlack } from "./format.ts";
-import { ChannelError, RetryAfter, type BotInfo, type Channel, type ChannelEvents, type BoundEvent, type MissedSource, type InFile, type InMessage, type OutPart, type ThreadSaid } from "./port.ts";
+import { ChannelError, FileUnread, RetryAfter, type BotInfo, type ChatPick, type Channel, type ChannelEvents, type BoundEvent, type MissedSource, type InFile, type InMessage, type OutPart, type ThreadSaid } from "./port.ts";
 
 export const SLACK_API = "https://slack.com/api";
 /** Slack keeps 40,000 characters of a message's text; a section block holds 3,000. */
@@ -28,13 +28,18 @@ export const SLACK_NEWER_SCOPES = [SLACK_CUSTOMIZE, "app_mentions:read", "channe
 /**
  * D856: what a channel bound to an Auto's inbox needs beyond D571's: the reactions people add
  * there (reaction_added), and a channel's name for a binding that names it (#claim). Asked for (the
- * "needs an update" line) only while this home has a binding.
+ * "needs an update" line) only while this home has a binding, or while the person picks a channel.
+ * D-PENDING-INAPP: and its posts (channels:history, groups:history) and their files (files:read),
+ * which an app made for the DM alone may lack. groups:read (private channels in the picker) is in
+ * the manifest but never asked for: without it the picker lists public channels only.
  */
-export const SLACK_BIND_SCOPES = ["reactions:read", "channels:read"];
+export const SLACK_BIND_SCOPES = ["reactions:read", "channels:read", "channels:history", "groups:history", "files:read"];
 /** D571: what a thread it answers in needs: the channel's messages (public and private), read only there. */
 export const SLACK_THREAD_SCOPES = ["channels:history", "groups:history"];
 /** D531: opens the app's messages in Slack (the desktop app when there is one, else the browser). */
 export const slackAppLink = (appId: string, teamId?: string) => `https://slack.com/app_redirect?app=${encodeURIComponent(appId)}${teamId ? `&team=${encodeURIComponent(teamId)}` : ""}`;
+/** D-PENDING-INAPP: opens one channel in Slack (where the person types /invite). */
+export const slackChannelLink = (channel: string, teamId?: string) => `https://slack.com/app_redirect?channel=${encodeURIComponent(channel)}${teamId ? `&team=${encodeURIComponent(teamId)}` : ""}`;
 
 export const isSlackBotToken = (t: string) => /^xoxb-[A-Za-z0-9-]{20,}$/.test(t.trim());
 export const isSlackAppToken = (t: string) => /^xapp-[A-Za-z0-9-]{20,}$/.test(t.trim());
@@ -62,7 +67,7 @@ export function slackManifest(name: string): string {
         app_home: { home_tab_enabled: false, messages_tab_enabled: true, messages_tab_read_only_enabled: false },
         bot_user: { display_name: n, always_online: true },
       },
-      oauth_config: { scopes: { bot: ["app_mentions:read", "channels:history", "channels:read", "chat:write", SLACK_CUSTOMIZE, "groups:history", "im:history", "im:read", "im:write", "reactions:read", "users:read", "files:read", "files:write"] } },
+      oauth_config: { scopes: { bot: ["app_mentions:read", "channels:history", "channels:read", "chat:write", SLACK_CUSTOMIZE, "groups:history", "groups:read", "im:history", "im:read", "im:write", "reactions:read", "users:read", "files:read", "files:write"] } },
       settings: {
         event_subscriptions: { bot_events: ["app_mention", "message.channels", "message.groups", "message.im", "reaction_added"] },
         interactivity: { is_enabled: true },
@@ -86,7 +91,8 @@ export interface SlackOpts {
   backoffMs?: number;
 }
 
-type SlackFile = { id: string; name?: string; size?: number; url_private_download?: string; url_private?: string };
+/** `file_access: "check_file_info"`: a Slack Connect stub (no url, files.info has the rest); `is_external`: a link to another host. */
+type SlackFile = { id: string; name?: string; size?: number; url_private_download?: string; url_private?: string; file_access?: string; is_external?: boolean };
 type SlackEvent = {
   type: string;
   channel?: string;
@@ -168,22 +174,42 @@ export function createSlack(o: SlackOpts): Channel {
     }
   };
 
-  const fileOf = (x: SlackFile): InFile => ({
+  const fileOf = (x: SlackFile): InFile => {
+    const inf: InFile = {
     name: x.name,
     bytes: x.size,
     async fetch() {
-      const url = x.url_private_download ?? x.url_private;
-      if (!url) throw new ChannelError("refused", "Slack gave no file");
+      // D-PENDING-INAPP (research/297 A.1): a Slack Connect file comes as a stub; files.info has its
+      // url, or says the host organization keeps it from this app (access_denied).
+      let file = x;
+      if (x.file_access === "check_file_info" || !(x.url_private_download ?? x.url_private)) {
+        try {
+          file = (await call<{ file?: SlackFile }>("files.info", { file: x.id })).file ?? x;
+          // A stub has no name: the full object's is the one the Auto is told.
+          inf.name ??= file.name;
+          inf.bytes ??= file.size;
+        } catch (err) {
+          if (err instanceof ChannelError && /access_denied|not_visible|file_not_found|file_deleted|missing_scope|not_allowed/.test(err.message)) throw new FileUnread("no_access");
+          throw err;
+        }
+      }
+      // Another host's link must never get the token.
+      if (file.is_external) throw new FileUnread("external");
+      const url = file.url_private_download ?? file.url_private;
+      if (!url) throw new FileUnread("no_access");
       let res: Response;
       try {
         res = await f(url, { headers: { authorization: `Bearer ${bot}` } });
       } catch {
         throw new ChannelError("network", "Slack's file can't be reached");
       }
+      if (res.status === 403 || res.status === 404) throw new FileUnread("no_access");
       if (!res.ok) throw new ChannelError("refused", `Slack's file answered ${res.status}`);
       return new Uint8Array(await res.arrayBuffer());
     },
-  });
+    };
+    return inf;
+  };
 
   /** Slack's own markup in the person's words, back to what they typed (<@U…>, <url|label>, entities). */
   const plain = (s: string) =>
@@ -427,6 +453,21 @@ export function createSlack(o: SlackOpts): Channel {
       return up.file_id;
     },
     missed,
+    // D-PENDING-INAPP: the channels the picker offers: every public one (channels:read) with whether
+    // the bot is in it, and the private ones it is in (groups:read, when the app has it). Paged.
+    async chats() {
+      const has = scopes === null ? undefined : new Set(scopes.split(",").map((x) => x.trim()));
+      const types = !has || has.has("groups:read") ? "public_channel,private_channel" : "public_channel";
+      const out: ChatPick[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < LIST_PAGES; page++) {
+        const r = await read<{ channels?: { id: string; name?: string; is_private?: boolean; is_member?: boolean; is_archived?: boolean }[]; response_metadata?: { next_cursor?: string } }>("conversations.list", { types, exclude_archived: "true", limit: "200", ...(cursor ? { cursor } : {}) });
+        for (const c of r.channels ?? []) if (c.id && c.name && !c.is_archived) out.push({ id: c.id, name: c.name, ...(c.is_private ? { private: true } : {}), member: !!c.is_member });
+        cursor = r.response_metadata?.next_cursor || undefined;
+        if (!cursor) break;
+      }
+      return out;
+    },
     // D856: a channel's name, for a binding that names it (#claim) rather than its id.
     async chatName(chat) {
       try {
@@ -490,6 +531,8 @@ export function createSlack(o: SlackOpts): Channel {
   };
 }
 
+/** D-PENDING-INAPP: at most this many pages (200 a page) of a workspace's channels. */
+const LIST_PAGES = 25;
 /** D856: at most this many pages (200 a page) read back for one channel or thread. */
 const MISSED_PAGES = 10;
 /** D580: at most this many pages of conversations.replies (200 a page) for one thread. */

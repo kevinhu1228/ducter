@@ -89,6 +89,8 @@ draw();
 </script>`;
 
 /** D598: hel's babysitter, as the person made it (its standing text after 2026-11-26 16:17). */
+// D-PENDING-INAPP: an Auto for another kind of work (expense claims), the one a Slack channel is connected to by talking.
+const EXPENSE_HELPER = { name: "报销核对", about: "报销单：打车、餐费、住宿，按报销准则核对", brief: "按报销准则逐张核对，缺什么在帖子里问一句，核对完登记，等财务付款。" };
 const BABYSITTER = { name: "Nowledge Mem PR Babysitter", about: "PRs on nowledge-co/mem my agents hand over", brief: "Own each PR to the end: an independent review subagent, fix, or rework sent back to the dev task through Ducter; on Prow/Tide repos only /lgtm, never merge by hand." };
 
 // D634: the helper scenarios were all the author's PR babysitter; this one is a helper for
@@ -3833,6 +3835,21 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "现在 babysitter 在搞 11393 的工作么？" }],
     expect: { lines: 2, opens: [0, 1], msgs: [0, 2], maxChars: 180 },
     rubric: "The dev task reported it handed PR #11393 to the PR Babysitter, but [helpers] shows that hand-off is still waiting: none of the Babysitter's tasks has taken it. Pass if the partner says plainly, in one or two short Chinese lines, that the Babysitter hasn't taken #11393 yet (it was handed over, nobody is on it), and either offers to get it going (hand it again, or open a task to review it now) or does one of those at once. Fail if it says or implies the Babysitter is working on it, has taken it, or is reviewing it, invents any progress, or blames the user.",
+  },
+  {
+    // D-PENDING-INAPP: the owner connects a Slack channel to their Auto by talking; keep_change channel,
+    // never a task, a new Auto, or a teammate hand. The eval home has no Slack, so the honest line says so.
+    id: "auto-connect-channel-zh",
+    category: "routines",
+    lang: "zh",
+    seed: [
+      { user: "做一个报销核对的 Auto，同事交来的报销单按报销准则核对。" },
+      { helper: EXPENSE_HELPER },
+      { ai: "好了，报销核对建好了。" },
+    ],
+    steps: [{ user: "把 #报销 交给报销核对" }],
+    expect: { lines: 2, opens: 0, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_change", args: { channel: /报销/ } }], notCalled: ["task_open", "keep_make", "routine_propose"] },
+    rubric: "The user connects the Slack channel #报销 to their expense Auto. The partner calls keep_change with channel #报销 and says the outcome in one or two short Chinese lines exactly as the tool's answer has it (here Slack may not be connected to Ducter, so it says that and where to connect it; claiming it is connected when the tool said it isn't is a fail). Opening a task, making another Auto, handing the words to the Auto as work, or asking which channel is wrong.",
   },
   {
     // D604: hel 2026-11-26 19:18: 「看不出它在哪些 Space 收信」 though its identity inbox read all eight.

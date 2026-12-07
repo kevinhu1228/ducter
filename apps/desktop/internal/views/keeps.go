@@ -45,6 +45,8 @@ type keepState struct {
 	// action in flight while the row waits.
 	bellURL     string
 	bellSending string
+	// D-PENDING-INAPP: the chat-groups row's picker.
+	groups keepGroupsUI
 	// D533: a rule or the person's words being changed in place.
 	edit  keepEdit
 	sideW float32 // D533: the rules column's width this frame

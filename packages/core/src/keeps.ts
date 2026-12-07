@@ -543,6 +543,8 @@ export function createKeeps(o: {
   takesFrom?: (keepId: string) => import("@ducter/protocol").TeamHandRule[];
   /** D-PENDING-READY: its Ready check as last said (its page's card). */
   ready?: (keepId: string) => import("@ducter/protocol").AutoReady | undefined;
+  /** D-PENDING-INAPP: the chat-app channels whose people can hand this Auto work, for its page. */
+  groups?: (keepId: string) => import("@ducter/protocol").KeepGroups | undefined;
   /** D620: the home's address the person already uses (its primary way), for a doorbell URL. */
   homeBase?: () => string | undefined;
   /** D650: the read a testable end runs (the home's own gh); absent in a test that never ends by a look. */
@@ -2608,6 +2610,8 @@ export function createKeeps(o: {
         ...(o.takesFrom ? { takesFrom: o.takesFrom(k.keepId) } : {}),
         // D-PENDING-READY: 准备好了吗 / Ready check, as its last check said it.
         ...((r) => (r ? { ready: r } : {}))(o.ready?.(k.keepId)),
+        // D-PENDING-INAPP: its connected channels and whether one can be connected now (an Auto that takes work).
+        ...((g) => (g ? { groups: g } : {}))(k.from.kind === "helper" && k.life !== "done" && k.life !== "stopped" ? o.groups?.(k.keepId) : undefined),
       };
     },
     act,
@@ -2724,6 +2728,8 @@ export function registerKeepTools(
     nameOf?: (keepPersona: string | undefined) => string;
     /** D837: the quiet rules that take what one teammate in one chat app hands this Auto (its page line, removable there). */
     takesFrom?: { list(keepId: string): import("@ducter/protocol").TeamHandRule[]; add(keepId: string, chat: string, who: string): { id: string } | { error: string }; remove(keepId: string, id: string): boolean };
+    /** D-PENDING-INAPP: 把 #报销 交给报销核对: a Slack channel connected to this Auto by name. */
+    connectChannel?: (keepId: string, channel: string) => Promise<import("./chat-groups.ts").ChatGroupConnect>;
     /** D846 §7 (research/277): the person's own latest messages (an example's words must be one of them). */
     userTexts?: () => string[];
     /** D846: Settings' `autos.examples` (off by default), read once here: keep_example and keep_anyway are listed only when it is on. */
@@ -2772,7 +2778,7 @@ export function registerKeepTools(
   mcp.register(
     "partner",
     "keep_change",
-    "One Auto's settings, named by its id in [keeps] or keep_list, or its task's id: stop, pause or change one thing Ducter looks after (a loop in rounds, a routine, a watch, a helper), on their word; never by task_send to its task, never rule_save. action stop is an END, never a pause: \"别跑了\", \"别看了\", \"不用跟了\" all stop it for good (its card reads ended, its rounds stop); pause (until ISO, else until resumed) is only when they say 先停一下 / pause, and resume, look_now, every (minutes: \"改成每小时\" → 60); or set speaks / title in their words, cap (a helper's pieces a day), computer and agent (a [devices] name, an agent, or \"auto\"; \"以后让 Codex 来做\" is agent), address (a helper's name in Bridge). Their words, how long they hold: this round only (\"这轮先审 #551\") is next_round (look_now starts it now); from now on (\"以后只发 /lgtm\") is also; an end Ducter can test (\"盯到 #10932 合并\" → a PR that merges) is until, which stops it for good: never a rule (\"绝不手动合并\") and never a one-round ask. A piece of work for a helper (an issue to triage, mail to answer, a PR to watch) is hand: one of its tasks takes it. A teammate's ask to hand it work in a chat-app thread (their @-mention: \"把 #12 交给 PR 保姆\" / \"can the babysitter take #12\") is hand with from (the chat app and their name, from the thread): with no rule for that teammate and this Auto nothing is handed and the user gets the card; either way you write no line to anyone; the user's \"以后 {name} 交来的都接\" / \"Whatever {name} hands it\" is takes_from, one rule per teammate + Auto shown on its page (removable there), and the next one is handed at once. A doorbell (\"给这个看守一个 webhook\") is doorbell true: a secret URL a CI or a script rings to wake a round now; false turns it off. Never say the URL in chat: it is on its page. An Auto whose rules live in a repository file changes at once too, when the user said it; Ducter opens the pull request. Then one line; after a teammate's hand, none.",
+    "One Auto's settings, named by its id in [keeps] or keep_list, or its task's id: stop, pause or change one thing Ducter looks after (a loop in rounds, a routine, a watch, a helper), on their word; never by task_send to its task, never rule_save. action stop is an END, never a pause: \"别跑了\", \"别看了\", \"不用跟了\" all stop it for good (its card reads ended, its rounds stop); pause (until ISO, else until resumed) is only when they say 先停一下 / pause, and resume, look_now, every (minutes: \"改成每小时\" → 60); or set speaks / title in their words, cap (a helper's pieces a day), computer and agent (a [devices] name, an agent, or \"auto\"; \"以后让 Codex 来做\" is agent), address (a helper's name in Bridge). Their words, how long they hold: this round only (\"这轮先审 #551\") is next_round (look_now starts it now); from now on (\"以后只发 /lgtm\") is also; an end Ducter can test (\"盯到 #10932 合并\" → a PR that merges) is until, which stops it for good: never a rule (\"绝不手动合并\") and never a one-round ask. A piece of work for a helper (an issue to triage, mail to answer, a PR to watch) is hand: one of its tasks takes it. A teammate's ask to hand it work in a chat-app thread (their @-mention: \"把 #12 交给 PR 保姆\" / \"can the babysitter take #12\") is hand with from (the chat app and their name, from the thread): with no rule for that teammate and this Auto nothing is handed and the user gets the card; either way you write no line to anyone; the user's \"以后 {name} 交来的都接\" / \"Whatever {name} hands it\" is takes_from, one rule per teammate + Auto shown on its page (removable there), and the next one is handed at once. A Slack #channel the user gives it (\"把 #报销 交给报销核对\") is channel, never hand: its posts go to it. A doorbell (\"给这个看守一个 webhook\") is doorbell true: a secret URL a CI or a script rings to wake a round now; false turns it off. Never say the URL in chat: it is on its page. An Auto whose rules live in a repository file changes at once too, when the user said it; Ducter opens the pull request. Then one line; after a teammate's hand, none.",
     {
       type: "object",
       properties: {
@@ -2793,11 +2799,12 @@ export function registerKeepTools(
         from: { type: "object", description: "D837: this hand came from a teammate in a chat-app thread (their @-mention), not from the user. With no rule for them and this Auto nothing is handed: the user gets a card (Take it / Not now, or 以后 {name} 交来的都接), never the teammate a line. Only a teammate's own ask in a chat app, never the user's words.", properties: { chat: { type: "string", description: "the chat app: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in the chat app, as the thread showed it" }, thread: { type: "string" }, messageId: { type: "string" } }, required: ["chat", "who"] },
         takes_from: { type: "object", description: "D837: the user said 以后 {name} 交来的都接 / Whatever {name} hands it, for this Auto: keep it (one rule per teammate + Auto) and say so in one line. Their words only, never offered.", properties: { chat: { type: "string", description: "the chat app the ask comes from: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in that chat app" } }, required: ["chat", "who"] },
         doorbell: { type: "boolean", description: "true: a secret URL that wakes a round now (the URL is on its page, never in chat); false: turn it off" },
+        channel: { type: "string", description: "the #channel" },
         ...(examplesOn() ? { keep_anyway: { type: "boolean", description: "the change was refused because it breaks an example they gave before, and they said to change it anyway" } } : {}),
       },
       required: ["id"],
     },
-    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; keep_anyway?: boolean }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
+    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; channel?: string; keep_anyway?: boolean }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
       const me = persona();
       const k = find(String(a.id ?? ""));
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
@@ -2813,6 +2820,26 @@ export function registerKeepTools(
         if (!r) return { ok: false, error: "taking from a teammate isn't available here." };
         if ("error" in r) return { ok: false, error: r.error };
         return { ok: true, rule: { id: r.id, auto: k.title }, tell: `Say in one line that from now on what ${tf.who.trim()} hands "${k.title}" is taken at once (以后 ${tf.who.trim()} 交来的都接 / take what ${tf.who.trim()} hands it from now on), and the next one is handed without asking. Say nothing to the teammate.` };
+      }
+      // D-PENDING-INAPP: 把 #报销 交给报销核对: the owner's own words connect a Slack channel to this
+      // Auto (the binding is their Go, D883); code checks the channel, the app and the one-Auto rule.
+      if (typeof a.channel === "string" && a.channel.trim()) {
+        if (ctx?.personSaid !== true) return { ok: false, connected: false, error: "Only the user's own words connect a channel to an Auto. Nothing changed." };
+        const r = await o.connectChannel?.(k.keepId, a.channel.trim());
+        if (!r) return { ok: false, error: "connecting a channel isn't available here." };
+        if (r.ok) return { ok: true, connected: r.channel, auto: r.auto, tell: `Say in one line that people in ${r.channel} can now hand "${r.auto}" work there (「${r.channel}」里的人可以直接交给它), and it answers in their thread.` };
+        const ch = r.channel ? `#${r.channel}` : a.channel.trim();
+        const why: Record<string, string> = {
+          invite: `Ducter's Slack app isn't in ${ch} yet: in Slack, type /invite @${r.app ?? "Ducter"} in ${ch}, then ask again.`,
+          off: "Slack isn't connected to Ducter yet (Settings, Chat apps).",
+          update: "Ducter's Slack app needs an update first (Settings, Chat apps has the new manifest).",
+          not_found: `Ducter's Slack app can't see a channel called ${ch}: ask which one they mean.`,
+          file: `${ch} already goes to "${r.auto}" by the team's file.`,
+          taken: `${ch} already goes to "${r.auto}".`,
+          not_auto: "That one doesn't take work from people (it isn't an Auto with an inbox).",
+          failed: "Slack didn't answer; try again in a moment.",
+        };
+        return { ok: false, connected: false, tell: `Nothing changed. Say in one line: ${why[r.error] ?? why.failed}` };
       }
       // D598: handed, not taken: the line says it is handed over and waits to be taken, never that it is on it.
       if (typeof a.hand === "string") {

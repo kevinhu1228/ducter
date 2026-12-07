@@ -347,6 +347,46 @@ export interface KeepPage extends KeepSheet {
   takesFrom?: import("./handoff.ts").TeamHandRule[];
   /** D-PENDING-READY: 准备好了吗 / Ready check, as its last check said it (absent: never checked). */
   ready?: import("./auto-ready.ts").AutoReady;
+  /** D-PENDING-INAPP: the chat-app channels whose people can hand this Auto work (a helper's page only). */
+  groups?: KeepGroups;
+}
+
+/**
+ * D-PENDING-INAPP: an Auto's connected channels, and whether one can be connected here now: `ready`
+ * (Ducter's Slack app is up with every scope a binding needs), `update` (it lacks one: D531's
+ * "Your Slack app needs an update"), `off` (Slack isn't connected to Ducter).
+ */
+export interface KeepGroups {
+  list: KeepGroup[];
+  slack: "ready" | "update" | "off";
+}
+export interface KeepGroup {
+  /** The row's id: 移除 / Remove sends it (an app row only). */
+  id: string;
+  /** The channel as people see it ("#报销"). */
+  name: string;
+  /** The chat app ("slack", "feishu"). */
+  app: "slack" | "feishu";
+  /** Connected here in Ducter, or written in a team's flow repository (removed there, or unbound in Settings). */
+  from: "app" | "file";
+  /** An app row a file's row for the same channel replaced: shown, quiet, never two at work. */
+  replaced?: true;
+  /** Pieces of work its people handed in (posts taken as work); absent: none yet. */
+  handed?: number;
+}
+
+/** D-PENDING-INAPP: one channel the picker offers. */
+export interface ChatGroupPick {
+  id: string;
+  /** Without the #. */
+  name: string;
+  private?: boolean;
+  /** Ducter's app is in it: only then can it connect (else 「/invite @{app}」 first). */
+  member: boolean;
+  /** Opens it in Slack. */
+  url: string;
+  /** The Auto it already goes to (its title). */
+  bound?: string;
 }
 
 /** D829: the one fact a bound Keep's page shows: the file and the commit it runs on. */

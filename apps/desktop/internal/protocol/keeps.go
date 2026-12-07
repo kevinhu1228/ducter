@@ -232,6 +232,9 @@ type KeepPage struct {
 	TakesFrom []TeamHandRule `json:"takesFrom,omitempty"`
 	// D-PENDING-READY: 准备好了吗 / Ready check, as its last check said it.
 	Ready *AutoReady `json:"ready,omitempty"`
+	// D-PENDING-INAPP: the chat-app channels whose people can hand this Auto work, and whether
+	// one can be connected here now.
+	Groups *KeepGroups `json:"groups,omitempty"`
 }
 
 // TeamHandRule (D837): an Auto takes what this teammate in this chat app hands it.
@@ -278,6 +281,69 @@ type KeepChange struct {
 	Bell string `json:"bell,omitempty"`
 	// D837: the page's 移除 / Remove on the quiet rule that takes what a teammate hands it.
 	HandRuleRemove string `json:"handRuleRemove,omitempty"`
+	// D-PENDING-INAPP: 连上 / Connect a Slack channel (its id), or 移除 / Remove one connected here.
+	GroupConnect *KeepGroupConnect `json:"groupConnect,omitempty"`
+	GroupRemove  string            `json:"groupRemove,omitempty"`
+}
+
+// KeepGroupConnect (D-PENDING-INAPP) is the channel the picker connects.
+type KeepGroupConnect struct {
+	Kind string `json:"kind"`
+	Chat string `json:"chat"`
+}
+
+// KeepGroups (D-PENDING-INAPP): an Auto's connected channels; Slack is "ready", "update" (its
+// app lacks a scope a binding needs) or "off" (not connected to Ducter).
+type KeepGroups struct {
+	List  []KeepGroup `json:"list"`
+	Slack string      `json:"slack"`
+}
+
+// KeepGroup is one channel: its name as people see it, its chat app, where its row came from
+// ("app" or "file"), replaced by a file's row, and what its people handed in.
+type KeepGroup struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	App      string `json:"app"`
+	From     string `json:"from"`
+	Replaced bool   `json:"replaced,omitempty"`
+	Handed   int    `json:"handed,omitempty"`
+}
+
+// ChatGroupsReq is chat_groups: the channels an Auto's page may connect.
+type ChatGroupsReq struct {
+	T    string `json:"t"`
+	Kind string `json:"kind"`
+}
+
+// ChatGroupPick is one channel the picker offers.
+type ChatGroupPick struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Private bool   `json:"private,omitempty"`
+	Member  bool   `json:"member"`
+	URL     string `json:"url"`
+	Bound   string `json:"bound,omitempty"`
+}
+
+// ChatGroupsFrame is chat_groups' answer.
+type ChatGroupsFrame struct {
+	T      string          `json:"t"`
+	Kind   string          `json:"kind"`
+	OK     bool            `json:"ok"`
+	List   []ChatGroupPick `json:"list,omitempty"`
+	App    string          `json:"app,omitempty"`
+	Update bool            `json:"update,omitempty"`
+	Reason string          `json:"reason,omitempty"`
+}
+
+func decodeChatGroups(data []byte, f ServerFrame) (ServerFrame, error) {
+	var g ChatGroupsFrame
+	if err := json.Unmarshal(data, &g); err != nil {
+		return f, err
+	}
+	f.ChatGroups = &g
+	return f, nil
 }
 
 // KeepChangeReq is keep_change: an edit on a Keep's page (Undo: it puts back

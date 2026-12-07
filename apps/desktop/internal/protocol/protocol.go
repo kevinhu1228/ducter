@@ -3878,6 +3878,8 @@ type ServerFrame struct {
 	Keep *KeepPage `json:"keep,omitempty"`
 	// KeepEdit (D533): keep_changed and keep_proposal, read on their own.
 	KeepEdit *KeepEditFrame `json:"-"`
+	// D-PENDING-INAPP: chat_groups, read on its own.
+	ChatGroups *ChatGroupsFrame `json:"-"`
 	// D662: task_bulk_result / task_bulk_undone, and view_saved's views, read on their own.
 	Bulk        *BulkResult `json:"-"`
 	Views       []BoardView `json:"-"`
@@ -4545,6 +4547,8 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		return decodeApps(data, ServerFrame{T: head.T})
 	case "keep_changed", "keep_proposal":
 		return decodeKeepEdit(data, ServerFrame{T: head.T})
+	case "chat_groups":
+		return decodeChatGroups(data, ServerFrame{T: head.T})
 	case "task_bulk_result", "task_bulk_undone":
 		return decodeBulk(data, ServerFrame{T: head.T})
 	case "view_saved":
