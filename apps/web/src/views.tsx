@@ -112,7 +112,7 @@ import { AddSection, brainHeld, heldAt, MoreTier, noBrain, TasksSection, ThinksS
 import { ComposerReply, HoverReply, Imprint, ReplyMenu, replyKey, replyOf, replyOfAsk, SelectText, SentImprint, useReplyGestures, replyLabel } from "./reply.tsx";
 import { QuoteChips, QuotePill, SentQuotes } from "./quotes.tsx";
 import { dividerSeq, NewDivider, OlderWait, useFollow, useOlder, WayBack } from "./conv-follow.tsx";
-import { gapOf, stillFollowing } from "./follow.ts";
+import { draftRedrawsApp, gapOf, stillFollowing } from "./follow.ts";
 import { captureTaskPlace, readTaskPlace, resolveTaskLanding, saveTaskPlace, TASK_JUMP_GAP, taskPlaceEpoch, type TaskPlace, type TaskScrollBridge } from "./task-place.ts";
 import { isImage, plainWords, type MediaRef } from "@ducter/protocol";
 import { FillButton, FullTop } from "./board.tsx";
@@ -2364,7 +2364,7 @@ function Held() {
   );
 }
 
-function Composer({ taskId }: { taskId?: string }) {
+export function Composer({ taskId }: { taskId?: string }) {
   // D685 (D677 (2)): in a column only the focused one is the composer ⌘L reaches.
   const focused = !taskId || (A.route.name === "task" && A.route.id === taskId);
   const where = taskId ?? "";
@@ -2372,10 +2372,16 @@ function Composer({ taskId }: { taskId?: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const over = useDropPaste(wrap, where);
   const value = taskId ? (A.taskDrafts.get(taskId) ?? "") : A.draft;
+  // #528: a keystroke redraws this composer, not the whole app (a long conversation made every
+  // key lag on a phone). The rest of the page reads only whether the conversation's draft is
+  // empty (the hello's typing), so the app redraws when that flips, and for clearing on a send.
+  const [, redraw] = useState(0);
   const set = (v: string) => {
+    const was = taskId ? (A.taskDrafts.get(taskId) ?? "") : A.draft;
     if (taskId) A.taskDrafts.set(taskId, v);
     else (A.draft = v), voice().typed();
-    A.changed();
+    if (draftRedrawsApp(was, v)) A.changed();
+    else redraw((n) => n + 1);
   };
   const submit = (queue = false) => {
     // What is typed now, not this render's copy (Enter can come before the next render).
