@@ -534,6 +534,8 @@ export function createKeeps(o: {
   handoffs?: () => HandoffsApi | undefined;
   /** D837: the Quiet rules that take what one teammate in one chat app hands this Auto, for its page. */
   takesFrom?: (keepId: string) => import("@ducter/protocol").TeamHandRule[];
+  /** D-PENDING-READY: its Ready check as last said (its page's card). */
+  ready?: (keepId: string) => import("@ducter/protocol").AutoReady | undefined;
   /** D620: the home's address the person already uses (its primary way), for a doorbell URL. */
   homeBase?: () => string | undefined;
   /** D650: the read a testable end runs (the home's own gh); absent in a test that never ends by a look. */
@@ -2494,6 +2496,8 @@ export function createKeeps(o: {
         ...(k.from.kind === "helper" && k.life !== "done" && k.life !== "stopped" ? { handoffs: (o.handoffs?.()?.ofHelper(k.from.helperId) ?? []).map(handoffLine) } : {}),
         // D837: the quiet rules that take what one teammate in one chat app hands it (its page line, removable there).
         ...(o.takesFrom ? { takesFrom: o.takesFrom(k.keepId) } : {}),
+        // D-PENDING-READY: 准备好了吗 / Ready check, as its last check said it.
+        ...((r) => (r ? { ready: r } : {}))(o.ready?.(k.keepId)),
       };
     },
     act,
@@ -2614,6 +2618,8 @@ export function registerKeepTools(
     userTexts?: () => string[];
     /** D846: Settings' `autos.examples` (off by default), read once here: keep_example and keep_anyway are listed only when it is on. */
     examples?: boolean;
+    /** D-PENDING-READY: 准备好了吗 / Is it ready, by the person's words. */
+    ready?: Pick<import("./auto-ready.ts").AutoReadies, "check">;
   } = {},
 ) {
   const owns = o.isOf ?? ((p, want) => p === want);
@@ -2661,7 +2667,7 @@ export function registerKeepTools(
       type: "object",
       properties: {
         id: { type: "string" },
-        action: { type: "string", enum: ["pause", "resume", "look_now", "every", "stop"] },
+        action: { type: "string", enum: ["pause", "resume", "look_now", "every", "stop", "ready_check"], description: "ready_check: \"准备好了吗\" / \"is it ready?\": try, changing nothing, what its rounds need on its computers" },
         minutes: { type: "number" },
         until_iso: { type: "string", description: "pause: until when" },
         until: { type: "string" },
@@ -2712,6 +2718,13 @@ export function registerKeepTools(
         return { ok: true, handed: true, taken: false, tell: `Say in one line that you handed it to "${k.title}" and it is waiting to be taken (交给了，等它接手), never that it is on it yet: [helpers] says when one of its tasks took it.` };
       }
       const action = String(a.action ?? "");
+      // D-PENDING-READY: 准备好了吗 / Is it ready: a Ready check starts (or runs already); its card says each need.
+      if (action === "ready_check") {
+        const r = await o.ready?.check(k.keepId, "asked");
+        if (!r) return { ok: false, error: "Ready check isn't available here." };
+        if (r.error) return { ok: false, error: r.error };
+        return { ok: true, checking: true, ...(r.ready?.needs.length ? { lastCheck: r.ready.needs.filter((n) => !n.ok).map((n) => `${n.need} on ${n.computer}`) } : {}), tell: "Say in one line that you are checking now, changing nothing, and its page will list anything missing with its fix. End your turn; you hear when it is done." };
+      }
       const act: KeepAction | undefined = action === "pause" ? { action: "pause", ...(a.until_iso ? { until: String(a.until_iso) } : {}) } : action === "resume" || action === "look_now" || action === "stop" ? { action } : undefined;
       if (action && action !== "every" && !act) return { ok: false, error: "action is one of pause, resume, look_now, every, stop" };
       // D620: the doorbell. The plain URL is never in this answer (it would enter the chat and

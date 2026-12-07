@@ -1,0 +1,219 @@
+// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check. A fake runner, a fake clock and a
+// real Log: what code guards (the read-only open, the time cap, the answer's shape, said once, the
+// held round, the fix's Go and the check after it). The model's judging is the fake runner's words.
+import { afterEach, expect, test } from "bun:test";
+import { join } from "node:path";
+import type { KeepBody, KeepSpec, TaskCard } from "@ducter/protocol";
+import { parseReadyAnswer, READY_CHECK_MS } from "@ducter/protocol";
+import type { LogStore } from "@ducter/protocol/src/internal.ts";
+import { bothGates, createAutoReadies } from "../src/auto-ready.ts";
+import { FakeClock } from "../src/clock.ts";
+import { openLog } from "../src/log.ts";
+import { tempDir } from "./helpers.ts";
+
+let cleanup: (() => void) | undefined;
+afterEach(() => (cleanup?.(), (cleanup = undefined)));
+
+const KEEP: KeepBody = {
+  keepId: "keep_rel",
+  title: "Mem release",
+  said: "Build and publish the release on haswell; the Windows build runs over ssh build-win.",
+  from: { kind: "routine", routineId: "r1" },
+  run: "fresh",
+  wakes: [{ kind: "at", words: "daily 09:00" }],
+  life: "on",
+  createdAt: "2026-12-01T00:00:00Z",
+  made: { by: "you", at: "2026-12-01T00:00:00Z" } as KeepBody["made"],
+  spec: { repo: "acme/flow", path: "auto/release.md", sha: "blob1", at: "2026-12-01T00:00:00Z" },
+};
+const SPEC: KeepSpec = { title: "Mem release", run: "fresh", said: KEEP.said, where: "w1", agent: "codex" };
+
+const ANSWER = [
+  "I tried each need.",
+  "```ready",
+  JSON.stringify({
+    needs: [
+      { computer: "haswell", need: "gh signed in", ok: true },
+      { computer: "haswell", need: "pnpm", ok: false, saw: "pnpm: command not found", fix: "me", line: "npm install -g pnpm", where: "haswell" },
+      { computer: "build-win", need: "SSH to build-win", ok: false, saw: "asks for a browser sign-in", fix: "you", line: "ssh build-win exit", where: "haswell" },
+    ],
+    elsewhere: [],
+  }),
+  "```",
+].join("\n");
+
+function world(o: { answer?: string } = {}) {
+  const t = tempDir();
+  cleanup = t.cleanup;
+  const clock = new FakeClock(Date.parse("2026-12-07T08:00:00Z"));
+  const log: LogStore = openLog({ path: join(t.dir, "log.sqlite"), persona: "p", clock });
+  const opened: Array<Record<string, unknown>> = [];
+  const interrupted: string[] = [];
+  const lines: string[] = [];
+  const active = new Set<string>();
+  let n = 0;
+  const keep = { ...KEEP };
+  const ready = createAutoReadies({
+    dataDir: t.dir,
+    log,
+    keeps: {
+      get: (id) => (id === keep.keepId ? keep : undefined),
+      all: () => [keep],
+      specOf: () => ({ ok: true, spec: SPEC }),
+      fileLine: (_id, f) => void lines.push(String((f as { note?: string }).note ?? "")),
+      ofTask: (id) => (id === "round_1" ? { id: keep.keepId, name: keep.title } : undefined),
+    },
+    runner: () => ({
+      openTask: async (input) => {
+        opened.push(input as unknown as Record<string, unknown>);
+        const taskId = `t${++n}`;
+        active.add(taskId);
+        return { taskId } as TaskCard;
+      },
+      interrupt: async (id) => void interrupted.push(id),
+    }),
+    computers: () => [
+      { id: "local", name: "home-mac" },
+      { id: "w1", name: "haswell" },
+    ],
+    taskActive: (id) => active.has(id),
+    persona: () => "p",
+    lang: () => "en",
+    judge: () => async () => ({ text: '{"environment": true}' }),
+    clock,
+  });
+  /** The check task says its words, then reports. */
+  const answers = async (taskId: string, text = o.answer ?? ANSWER) => {
+    log.append({ stream: `task:${taskId}`, origin: "task", kind: "task_event", body: { taskId, role: "assistant", text } } as never);
+    active.delete(taskId);
+    log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, state: "done", summary: "checked", questions: [], evidence: [] } } as never);
+    await new Promise((r) => setTimeout(r, 5));
+  };
+  return { ready, opened, interrupted, lines, log, clock, answers, keep };
+}
+
+test("a check opens read-only on the Auto's computer with its agent, and reads the answer's shape", async () => {
+  const w = world();
+  const r = await w.ready.check("keep_rel", "asked");
+  expect(r.started).toBe(true);
+  expect(w.ready.of("keep_rel")?.state).toBe("checking");
+  expect(w.opened[0]).toMatchObject({ readyCheck: true, unattended: true, harness: "codex", place: { kind: "none", device: "w1" }, title: "Is “Mem release” ready" });
+  const brief = String(w.opened[0]!.brief);
+  expect(brief).toContain("<auto>");
+  expect(brief).toContain("Never install, clone, write");
+  // The live misses on hel: a tool off a `su` shell's PATH, a folder a round appends into that isn't there.
+  expect(brief).toContain("not on that shell's PATH");
+  expect(brief).toContain("A missing folder is missing");
+  expect(brief).toContain("You run on haswell. Ducter's other computers: home-mac.");
+  // A second ask while it runs starts nothing.
+  expect((await w.ready.check("keep_rel", "asked")).started).toBe(false);
+  await w.answers("t1");
+  const now = w.ready.of("keep_rel")!;
+  expect(now.state).toBe("missing");
+  expect(now.needs.map((x) => [x.need, x.ok, x.fix?.by])).toEqual([
+    ["pnpm", false, "me"],
+    ["SSH to build-win", false, "you"],
+    ["gh signed in", true, undefined],
+  ]);
+  // The computer's card: both missing needs are reached from haswell (build-win isn't one of Ducter's).
+  expect(w.ready.notReadyOn("w1")).toEqual([{ keepId: "keep_rel", title: "Mem release", n: 2 }]);
+  expect(w.ready.notReadyOn("local")).toEqual([]);
+});
+
+test("an answer without the block is a check that couldn't finish, never a guess", async () => {
+  const w = world({ answer: "All good I think." });
+  await w.ready.check("keep_rel", "asked");
+  await w.answers("t1");
+  expect(w.ready.of("keep_rel")).toMatchObject({ state: "failed", error: "the check didn't say what it found" });
+});
+
+test("the time cap stops a check that runs too long", async () => {
+  const w = world();
+  await w.ready.check("keep_rel", "asked");
+  w.clock.advance(READY_CHECK_MS + 1);
+  await new Promise((r) => setTimeout(r, 5));
+  expect(w.interrupted).toEqual(["t1"]);
+  expect(w.ready.of("keep_rel")?.state).toBe("failed");
+});
+
+test("a round of an Auto that isn't ready is held, said once per check; ready lets it go", async () => {
+  const w = world();
+  expect(w.ready.gate("keep_rel")).toBeUndefined();
+  await w.ready.check("keep_rel", "file");
+  await w.answers("t1");
+  const g = w.ready.gate("keep_rel")!;
+  expect(await g()).toEqual({ go: false });
+  expect(await w.ready.gate("keep_rel")!()).toEqual({ go: false });
+  expect(w.lines).toEqual(["“Mem release” skipped this round: its last check found 2 things missing, each listed on its page. Once they're there, check again and it carries on."]);
+  // The D854 gate after it is asked only when this one lets the round go.
+  let asked = 0;
+  const after = async () => (asked++, { go: true as const, input: "x" });
+  expect(await bothGates(w.ready.gate("keep_rel"), after)!()).toEqual({ go: false });
+  expect(asked).toBe(0);
+  await w.ready.check("keep_rel", "asked");
+  await w.answers("t2", "```ready\n" + JSON.stringify({ needs: [{ computer: "haswell", need: "pnpm", ok: true }] }) + "\n```");
+  expect(w.ready.of("keep_rel")?.state).toBe("ready");
+  expect(w.ready.gate("keep_rel")).toBeUndefined();
+});
+
+test("the same missing need is told once: a second check that finds it again says nothing new", async () => {
+  const w = world();
+  const notes = () => w.log.read({ stream: "channel", kinds: ["job_status"], limit: 100 }).map((e) => String((e.body as { text?: string }).text)).filter((x) => x.startsWith("The Ready check of"));
+  await w.ready.check("keep_rel", "file");
+  await w.answers("t1");
+  await w.ready.check("keep_rel", "file");
+  await w.answers("t2");
+  const said = notes();
+  expect(said[0]).toContain("found 2 new things");
+  expect(said[1]).toContain("found nothing new to tell. Say nothing");
+});
+
+test("Go on I can do it opens a fix task on that computer, then checks again when it ends", async () => {
+  const w = world();
+  await w.ready.check("keep_rel", "file");
+  await w.answers("t1");
+  expect((await w.ready.fix("keep_rel", "build-win")).ok).toBe(false);
+  expect(await w.ready.fix("keep_rel", "haswell")).toEqual({ ok: true });
+  expect(w.opened[1]).toMatchObject({ place: { kind: "none", device: "w1" }, harness: "codex" });
+  expect(w.opened[1]!.readyCheck).toBeUndefined();
+  expect(String(w.opened[1]!.brief)).toContain("npm install -g pnpm");
+  expect(w.ready.of("keep_rel")?.fixing).toEqual(["haswell"]);
+  w.log.append({ stream: "task:t2", origin: "task", kind: "report", body: { taskId: "t2", state: "done", summary: "installed pnpm", questions: [], evidence: [] } } as never);
+  await new Promise((r) => setTimeout(r, 5));
+  expect(w.opened[2]).toMatchObject({ readyCheck: true });
+  expect(w.ready.of("keep_rel")?.state).toBe("checking");
+});
+
+test("a round that failed on its computer starts a check (the cheap model's reading), at most once in six hours", async () => {
+  const w = world();
+  w.log.append({ stream: "task:round_1", origin: "task", kind: "report", body: { taskId: "round_1", state: "failed", summary: "pnpm: command not found", questions: [], evidence: [] } } as never);
+  await new Promise((r) => setTimeout(r, 5));
+  expect(w.opened.length).toBe(1);
+  expect(w.ready.of("keep_rel")).toMatchObject({ state: "checking", why: "failed" });
+  await w.answers("t1");
+  w.log.append({ stream: "task:round_1", origin: "task", kind: "report", body: { taskId: "round_1", state: "failed", summary: "pnpm: command not found", questions: [], evidence: [] } } as never);
+  await new Promise((r) => setTimeout(r, 5));
+  expect(w.opened.length).toBe(1);
+});
+
+test("the sweep checks a bound Auto once per file blob", async () => {
+  const w = world();
+  await w.ready.sweep();
+  expect(w.ready.of("keep_rel")?.why).toBe("made");
+  await w.answers("t1");
+  await w.ready.sweep();
+  expect(w.opened.length).toBe(1);
+  w.keep.spec = { ...w.keep.spec!, sha: "blob2" };
+  await w.ready.sweep();
+  expect(w.opened.length).toBe(2);
+  expect(w.ready.of("keep_rel")?.why).toBe("file");
+});
+
+test("the answer's shape: cut, capped, a fix nobody named is the person's", () => {
+  const a = parseReadyAnswer("```ready\n" + JSON.stringify({ needs: [{ computer: "a", need: "x", ok: false }, { need: "no computer", ok: true }, { computer: "b", need: "y".repeat(500), ok: true }], elsewhere: ["mac", "mac"] }) + "\n```")!;
+  expect(a.needs.length).toBe(2);
+  expect(a.needs[0]!.fix).toEqual({ by: "you" });
+  expect(a.needs[1]!.need.length).toBe(160);
+  expect(a.elsewhere).toEqual(["mac"]);
+  expect(parseReadyAnswer("no block here")).toBeUndefined();
+});

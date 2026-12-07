@@ -3477,6 +3477,9 @@ type DeviceView struct {
 	// Tidied is the working copies Ducter tidied away on this computer so far
 	// and the room it freed (D514): the card's one quiet line.
 	Tidied *DeviceTidied `json:"tidied,omitempty"`
+	// NotReady is the Autos this computer serves whose last Ready check found
+	// something missing here (D-PENDING-READY): one quiet line each.
+	NotReady []DeviceNotReady `json:"notReady,omitempty"`
 	// Resources is what Ducter measured on this computer itself (D538): its
 	// memory, cores, disk and the kernel's out-of-memory stops.
 	Resources *DeviceResources `json:"resources,omitempty"`

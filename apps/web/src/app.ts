@@ -978,7 +978,7 @@ class AppState {
     this.changed();
   }
   /** One Keep gesture (pause, resume, look now, stop), with its own busy and id. */
-  keepAction(key: string, id: string, a: { action: "pause"; until?: string } | { action: "resume" } | { action: "look_now" } | { action: "stop" }) {
+  keepAction(key: string, id: string, a: import("@ducter/protocol").KeepAction) {
     const aid = this.actBegin(key);
     if (!aid) return;
     this.send({ t: "keep_action", id, clientId: aid, ...a });

@@ -1,5 +1,9 @@
 # Auto (was 看守中 / Looking after): one object for work Ducter keeps on for the person
 
+> **D-PENDING-READY (2026-12-07, built):** before a real round needs it, an Auto's **准备好了吗 / Ready
+> check** walks its file read-only on each computer it would use and puts one card on its page:
+> see [`auto-ready.md`](auto-ready.md).
+
 > **D864 (2026-12-06, reader built):** an Auto in a team's repository may be a folder,
 > `auto/<name>/AUTO.md` with the team's `binding.md`; Ducter reads both forms side by side, and a
 > change to the folder's files, its policy or its people file waits for the keeper's Go like any widening

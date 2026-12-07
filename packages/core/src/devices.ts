@@ -58,6 +58,8 @@ export interface DevicesOptions {
   recordsOn?: () => boolean;
   /** D514: the working copies tidied on a computer so far ("local" the home). */
   tidied?: (device: string) => { count: number; bytes: number } | undefined;
+  /** D-PENDING-READY: the Autos this computer serves whose last Ready check found something missing here. */
+  notReady?: (device: string) => { keepId: string; title: string; n: number }[];
   /** D538: the home's own look at itself (memory, cores, disk, the kernel's stops), as last taken. */
   resources?: () => import("@ducter/protocol").DeviceResources | undefined;
   /** D204: a computer's Ducter folder and why it is there (the home's own path; a worker's chosen path). */
@@ -448,6 +450,7 @@ export function createDevicesView(o: DevicesOptions): DevicesView {
       abilities: [webAbility(me.cua, me.native), (await o.computer?.ability().catch(() => undefined)) ?? later("computer"), { id: "remote", state: remoteOn ? "on" : "off" }, o.ownPhone?.ability() ?? later("phone"), o.call?.() ?? { id: "call", state: "off" }],
       ...(o.self ? { version: o.self.version, platform: o.self.platform } : {}),
       ...((t) => (t?.count ? { tidied: t } : {}))(o.tidied?.("local")),
+      ...((n) => (n?.length ? { notReady: n } : {}))(o.notReady?.("local")),
       ...((r) => (r ? { resources: r } : {}))(o.resources?.()),
       ...((f) => (f ? { folder: f } : {}))(o.folderOf?.("local")),
       ...((e) => (e ? { exit: e } : {}))(o.exitOf?.("local")),
@@ -517,6 +520,7 @@ export function createDevicesView(o: DevicesOptions): DevicesView {
           // D377: the person's own agents' records there: only while looking is on, only with records there or a yes.
           ...(hello?.records && o.recordsOn?.() && (hello.records.state === "on" || hello.records.agents?.length) ? { records: hello.records } : {}),
           ...((t) => (t?.count ? { tidied: t } : {}))(o.tidied?.(d.id)),
+          ...((n) => (n?.length ? { notReady: n } : {}))(o.notReady?.(d.id)),
           // D538: what it has and has free, from its own heartbeat, only while it is connected.
           ...(on && hello?.resources ? { resources: hello.resources } : {}),
           // D204: its Ducter folder: the home's chosen path when it has one, else what the worker

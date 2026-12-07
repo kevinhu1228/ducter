@@ -333,6 +333,8 @@ export interface KeepPage extends KeepSheet {
    *  ("以后 {name} 交来的都接" / "Whatever {name} hands it"), kept by the person's own
    *  tap or words, removable here. */
   takesFrom?: import("./handoff.ts").TeamHandRule[];
+  /** D-PENDING-READY: 准备好了吗 / Ready check, as its last check said it (absent: never checked). */
+  ready?: import("./auto-ready.ts").AutoReady;
 }
 
 /** D829: the one fact a bound Keep's page shows: the file and the commit it runs on. */
@@ -349,7 +351,7 @@ export interface KeepSpecFact {
 }
 
 /** What 暂停 / Pause, 恢复 / Resume, 立即运行 / Run now and 结束看守 / End (D592) do to a Keep. */
-export type KeepAction = { action: "pause"; until?: string } | { action: "resume" } | { action: "look_now" } | { action: "stop" };
+export type KeepAction = { action: "pause"; until?: string } | { action: "resume" } | { action: "look_now" } | { action: "stop" } | /** D-PENDING-READY: 再查一次 / Check again */ { action: "ready_check" } | /** D-PENDING-READY: the one Go on 我来 / I can do it: a task on that computer fixes its needs, then a check again */ { action: "ready_fix"; computer: string };
 
 /** D511: the receipt card under the partner's words when a Keep was made (the first-made moment). */
 export interface KeepCard {

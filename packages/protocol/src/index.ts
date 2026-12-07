@@ -49,6 +49,7 @@ export * from "./handoff.ts";
 export * from "./keeps.ts";
 export * from "./keep-spec.ts";
 export * from "./auto.ts";
+export * from "./auto-ready.ts";
 export * from "./computer-use.ts";
 import type { ComputerAsk, ComputerClientFrame, ComputerPerms, ComputerServerFrame } from "./computer-use.ts";
 export * from "./reply.ts";
@@ -761,6 +762,9 @@ export interface Bodies {
     // D780: its brief carries content that isn't the person's own words (untrusted.ts): set by
     // code at open, kept by every later task_open of it; its own pushes and PRs ask first.
     untrusted?: import("./untrusted.ts").TaskUntrusted;
+    // D-PENDING-READY: an Auto's 准备好了吗 / Ready check: it changes nothing outside its scratch
+    // folder (Codex's workspace sandbox; Claude Code and pi without their write tools), kept on resume.
+    readyCheck?: true;
   };
   task_state: { taskId: string; attention: Attention; residency: Residency; reason?: string; cant?: CantStart; /** D645 (private research, 2026-11-27 §3.7): what it waits for when it waits on the person, in one line. */ waitsFor?: string };
   // D662 (private research, 2026-11-27 §3.5): one bulk action on a selection, logged once as a batch, with what
@@ -3418,6 +3422,8 @@ export interface DeviceView {
   records?: DeviceRecordsView;
   /** D514: the working copies Ducter tidied away on this computer so far, and the room it freed (its card's quiet line). */
   tidied?: { count: number; bytes: number };
+  /** D-PENDING-READY: the Autos this computer serves whose last Ready check found something missing here (its card's quiet line). */
+  notReady?: { keepId: string; title: string; n: number }[];
   /**
    * D538: what Ducter measured on this computer itself (the home's own look; a worker's heartbeat),
    * never asked of the person. Absent from a worker before D538.

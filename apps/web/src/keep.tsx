@@ -13,6 +13,7 @@ import { A } from "./app.ts";
 import { Btn, Chev, DangerButton, EditRow, Facts, Field, MoreButton, NumberField, SectionHead, Seg, Tag, TextBox, TextLink, TimeCol, WorkHead } from "./controls.tsx";
 import { ComposerBox, echoed } from "./composer.tsx";
 import { CopyLine } from "./lend.tsx";
+import { ReadyCard } from "./keep-ready.tsx";
 import { clock, colTime, harnessName, receiptWords, spoken, splitFacts, when } from "./format.ts";
 import { prFacts, prPhaseWords } from "./onhand-pr.tsx";
 import { holderFacts, soon } from "./onhand.tsx";
@@ -1327,6 +1328,8 @@ export function KeepPageView({ room }: { room: string }) {
           </div>
         </header>
         <Said k={k} />
+        {/* D-PENDING-READY: 准备好了吗 / Ready check. */}
+        <ReadyCard k={k} />
         {decisions.length > 0 && (
           <>
             <SectionHead label={t("keep.waiting")} />

@@ -1,6 +1,8 @@
 // D511: Auto (design/standing-work.md §5): the section on On hand, a Keep's sheet, its
 // page, its gestures and the receipt card under the partner's words. The Mac takes these keys and
 // words as they are (apps/desktop/internal/i18n/keep.go).
+import { readyWords } from "./i18n-ready.ts";
+
 export const keepWords: { zh: Record<string, string>; en: Record<string, string> } = {
   zh: {
     "keep.section": "Auto",
@@ -462,3 +464,7 @@ export const keepWords: { zh: Record<string, string>; en: Record<string, string>
     "keep.edit.added": "%s added: %s",
   },
 };
+
+// D-PENDING-READY: 准备好了吗 / Ready check, read with the Auto words.
+Object.assign(keepWords.zh, readyWords.zh);
+Object.assign(keepWords.en, readyWords.en);
