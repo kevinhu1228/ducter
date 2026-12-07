@@ -35,6 +35,8 @@ const openSetup = `(async()=>{const b=[...document.querySelectorAll("button")].f
 const toCard = `(()=>{const c=${feishuCard};c&&c.scrollIntoView()})()`;
 const STATES: (State & { widths?: number[] })[] = [
   { name: "feishu-steps", script: "demo-feishu-group.ts", env: { DEMO_FEISHU: "off" }, pane: "chats", tap: openSetup, widths: [390, 1400] },
+  // D885: groups chosen in step 2 and the permissions shown behind View.
+  { name: "feishu-groups", script: "demo-feishu-group.ts", env: { DEMO_FEISHU: "off" }, pane: "chats", tap: `(async()=>{await ${openSetup};const c=${feishuCard};const b=[...c.querySelectorAll("button")];const g=b.find(x=>/^(私聊和群里|Direct and groups)$/.test(x.textContent.trim()));g&&g.click();await new Promise(r=>setTimeout(r,300));const v=[...c.querySelectorAll("button")].find(x=>/^(看看内容|View)$/.test(x.textContent.trim()));v&&v.click();await new Promise(r=>setTimeout(r,300));c.querySelector("pre.chats-manifest")?.scrollIntoView({block:"center"})})()`, widths: [390, 1400] },
   { name: "feishu-bound", script: "demo-feishu-group.ts", env: { DEMO_FEISHU: "bound" }, pane: "chats", tap: toCard, widths: [390, 1400] },
 ];
 const CROPS = "section.chat-app";
