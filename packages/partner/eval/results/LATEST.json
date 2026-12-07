@@ -1,10 +1,10 @@
 {
-  "file": "2026-12-07-haiku-sos.md",
+  "file": "2026-12-07-haiku-helpername.md",
   "date": "2026-12-07",
   "harness": "claude-code",
   "model": "haiku",
-  "pass": "324/394",
-  "against": "2026-12-07-haiku-working-memory-2.md",
+  "pass": "323/395",
+  "against": "2026-12-07-haiku-sos.md",
   "persona": "569e9d211937d3c9",
-  "tools": "36420d9756644acd"
+  "tools": "cc90e3204a72ac21"
 }

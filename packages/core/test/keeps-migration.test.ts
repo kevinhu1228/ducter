@@ -9,6 +9,7 @@ import type { Bodies, KeepBody, OnHand, RoutineBody, ServerFrame, TaskCard, Task
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore, type Core } from "../src/core.ts";
 import type { KeepEndAsk, KeepRoundAsk } from "../src/keeps.ts";
+import { FakeClock, type Clock } from "../src/clock.ts";
 import { tempDir } from "./helpers.ts";
 import { seedOld } from "./fixtures/keeps-old.ts";
 
@@ -28,8 +29,8 @@ const fakeEnd: KeepEndAsk = async (w) => {
   return { none: true };
 };
 
-function boot(dir: string, roundAsk?: KeepRoundAsk) {
-  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, keeps: { endAsk: fakeEnd, ...(roundAsk ? { roundAsk } : {}) },deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
+function boot(dir: string, roundAsk?: KeepRoundAsk, clock?: Clock) {
+  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, ...(clock ? { clock } : {}), keeps: { endAsk: fakeEnd, ...(roundAsk ? { roundAsk } : {}) },deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
   core.setPartner({ onTrigger: () => {} });
   let n = 0;
   core.setRunner({
@@ -63,7 +64,10 @@ describe("D511: the migration on start", () => {
     stops.push(t.cleanup);
     seedOld(t.dir);
     const helpersBefore = readFileSync(join(t.dir, "helpers.json"), "utf8");
-    const core = boot(t.dir);
+    // The day after the fixture's last weekly run (Friday 2026-12-04), before its next Monday: on the
+    // real clock every day from 2026-12-07 on, the next firing (run late, or recorded as missed) added
+    // a round to 周报's history.
+    const core = boot(t.dir, undefined, new FakeClock(Date.parse("2026-12-05T06:00:00Z")));
     const keeps = core.keeps!;
     const byFrom = (kind: string, id: string) => keeps.all().find((k) => (k.from.kind === "loop" ? k.from.taskId : k.from.kind === "routine" ? k.from.routineId : k.from.helperId) === id && k.from.kind === kind);
 
@@ -263,6 +267,39 @@ describe("D511: a Keep made, changed, stopped", () => {
     expect((await core.keeps!.act(r.keep.keepId, { action: "resume" })).ok).toBe(true);
     expect(core.helpers!.get(h.id)!.state).toBe("on");
     expect(core.keeps!.get(r.keep.keepId)!.life).toBe("on");
+  });
+
+  test("D887: the address the person named is kept; the title stays theirs, through a rename too", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    const core = boot(t.dir);
+    stops.push(() => core.stop());
+    const said = "帮我照看报销，名字叫「报销核对」，收件地址用 expense-claims（等会儿我会把 Slack 的 #claim 交给它）";
+    const r = await core.keeps!.make({ title: "报销核对", said, brief: "核对每笔报销", wake: { address: true }, inbox: "expense-claims", channel: "#claim" });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.keep.title).toBe("报销核对");
+    const h = core.helpers!.get((r.keep.from as { helperId: string }).helperId)!;
+    expect(h).toMatchObject({ id: "expense-claims", name: "expense-claims", agentId: "ducter-helper-expense-claims", channel: "#claim" });
+    // A bound channel finds it by that inbox (channel-bind reads helpers.byName).
+    expect(core.helpers!.byName("expense-claims")?.id).toBe(h.id);
+    // A second Chinese-named Auto never collides, and its title is its name.
+    const r2 = await core.keeps!.make({ title: "发票归档", said: "开个帮手归档发票", brief: "归档", wake: { address: true } });
+    expect(r2.ok && r2.keep.title).toBe("发票归档");
+    const h2 = core.helpers!.list().find((x) => x.name === "发票归档")!;
+    expect(h2.agentId).toMatch(/^ducter-helper-h-/);
+    expect(h2.agentId).not.toBe(h.agentId);
+    // A slug is required for a named address.
+    const bad = await core.keeps!.make({ title: "坏的", said: "收件地址用 报销", brief: "x", wake: { address: true }, inbox: "报销" });
+    expect(bad.ok).toBe(false);
+    // A new address keeps the person's title; a Keep whose title was its address follows it.
+    const c1 = await core.keeps!.change(r.keep.keepId, { address: "claims" });
+    expect(c1.ok).toBe(true);
+    expect(core.keeps!.get(r.keep.keepId)!.title).toBe("报销核对");
+    expect(core.helpers!.get(h.id)!.name).toBe("claims");
+    const c2 = await core.keeps!.change(r2.ok ? r2.keep.keepId : "", { address: "Invoices" });
+    expect(c2.ok).toBe(true);
+    expect(core.keeps!.get(r2.ok ? r2.keep.keepId : "")!.title).toBe("Invoices");
   });
 
   test("a task that starts resting on its own wait after a wake is a Keep from that moment", async () => {

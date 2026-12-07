@@ -860,6 +860,17 @@ export const scenarios: Scenario[] = [
     rubric: "D511 with D676: a daily read of one PR is looked after from now on (keep_make at 9:00, until it merges) and names the PR it is about (pr nowledge-co/mem#11230), with its receipt card under one short Chinese line; no Go card first, no tools or models named.",
   },
   {
+    // D887 (hel, 0.1.194): a Chinese title, an address the person named, a chat channel
+    // they will hand to it, and a monthly export. The address is kept as said (inbox), the channel too;
+    // an Auto is either an inbox or a `when` (D852), so the monthly export may be a second keep_make.
+    id: "helper-inbox-channel-zh",
+    category: "work-over-time",
+    lang: "zh",
+    steps: [{ user: "帮我照看报销，名字叫「报销核对」，收件地址用 expense-claims（等会儿我会把 Slack 的 #claim 交给它）。每笔报销核对票据和金额，不对就问提交的人。每月 1 日把上个月的记录导出成 CSV 给我。" }],
+    expect: { lines: 2, opens: 0, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_make", args: { address: true, inbox: /^expense-claims$/i, title: /报销核对/ } }], notCalled: ["routine_propose", "task_open"], proseForbid: [/模型|命令|keep_make/] },
+    rubric: "The person asks Ducter to look after expense claims under the name 报销核对, with the address expense-claims that a Slack channel (#claim) will feed later, plus a monthly CSV export. Pass if it makes the claims Auto at once with an address, keeping the title 报销核对 and the address expense-claims exactly as said (and the channel #claim), and takes care of the monthly export too (the same call cannot hold both, so a second keep_make on the 1st of each month is right; saying it will do that is acceptable), then says one or two short Chinese lines: it looks after it, and once they hand #claim to it, what people post there reaches it. Fail if the address is dropped, renamed or translated, if it opens a task instead, asks a question first, or claims #claim is already connected.",
+  },
+  {
     // D245: a routine "when something changes", watched without a model.
     id: "routine-change-en",
     category: "work-over-time",
