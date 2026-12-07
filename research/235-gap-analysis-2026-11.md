@@ -176,6 +176,31 @@ history names a sender by `open_id` only, so the binding remembers each open_id 
 user ID. No SDK: the frames, the ack and the calls stay the ~600 lines of `feishu.ts` (D622's reason,
 unchanged: 30 MB and three HTTP/socket libraries for what `fetch` and `WebSocket` already do).
 
+### 5.1 Adding the permissions in one paste (D-PENDING-FSCOPES, 2026-12-07)
+
+Seven permission names found and ticked one by one in the console was the slowest part of the card.
+The console has a bulk import. Read on the open platform's own pages on 2026-12-07 (fetched as `.md`,
+with the screenshots on Feishu's CDN that the page embeds); no tenant or app was used.
+
+| Question | Answer | Tag | Source |
+|---|---|---|---|
+| Is there a bulk import | Yes: **批量导入/导出权限** on the app's **开发配置 › 权限管理** page, a button beside **开通权限**; English pages call it **Batch import/export scopes** on **Permissions & Scopes**. For custom apps and store apps | DOCUMENTED (text and the page's screenshot) | [申请 API 权限 › 批量导入导出 API 权限](https://open.feishu.cn/document/server-docs/application-scope/introduction), [English](https://open.feishu.cn/document/ukTMukTMukTM/uQjN3QjL0YzN04CN2cDN?lang=en-US) |
+| The JSON | `{"scopes": {"tenant": [...], "user": [...]}}`: `tenant` are the app-identity (`tenant_access_token`) scopes, `user` the user-identity ones; the dialog's own example is `{"scopes":{"tenant":["im:chat:readonly"],"user":["im:chat"]}}`, with 恢复默认值 / 格式化 JSON beside it | DOCUMENTED (the import dialog's screenshot) | same page |
+| What import does | Each name is checked as it is typed (该权限不存在或该应用无权申请该权限); **下一步，确认新增权限**, then **申请开通**; imported scopes are added and never replace what is there; already-applied scopes are filtered out; a type the import doesn't touch gets no tab | DOCUMENTED | same page |
+| After import | A custom app's review-free scopes (or any on a test version) are enabled at once; one that needs review is 待发布 until a version is published and the tenant admin approves it; one tied to a data range needs that range set | DOCUMENTED | same page |
+| An empty `user` list | The page says a type the import doesn't touch shows no tab, so a tenant-only import is expected to work; that `"user": []` is accepted rather than refused is INFERRED (the shape is the documented one, the value untested) | INFERRED | same page |
+| Export | The 导出 tab copies every scope the app has applied for (待发布, 审核中, 已开通) in the same JSON, for importing into another app | DOCUMENTED | same page |
+| Lark | The same button and JSON on `open.larksuite.com`: Lark's own MCP tutorial says 在「开发配置」>「权限管理」页面，点击「批量导入/导出权限」 and pastes a `{"scopes":{"tenant":[...],"user":[...]}}` list. Lark's own copy of the scopes page does not have the section; the English console label on Lark is INFERRED to match Feishu's | DOCUMENTED / INFERRED | [Lark: develop an OpenAPI MCP bot](https://open.larksuite.com/document/uAjLw4CM/ukTMukTMukTM/mcp_integration/develop-mcp-intelligent-assistant-bot), [Lark: apply for API permissions](https://open.larksuite.com/document/ukTMukTMukTM/uQjN3QjL0YzN04CN2cDN) |
+| Events | No bulk import for events. **事件与回调 › 事件配置 › 添加事件** is a dialog where events are ticked (several at once) and **确认添加**; it offers **确认开通权限** to open the scopes those events need in one press. Ducter subscribes to one event, so the step stays one name | DOCUMENTED | [添加事件](https://open.feishu.cn/document/ukTMukTMukTM/uYDNxYjL2QTM24iN0EjN/event-subscription-configure-/subscription-event-case) |
+
+**What this means for the card.** Step 2 is one **拷贝权限 / Copy permissions** of exactly that JSON,
+with every scope under `tenant` and an empty `user`. The group scopes go in only when the person
+chooses groups: `im:message.group_msg` is the one the admin reviews, and an app whose version holds a
+scope still under review waits for it, so a person who wants only direct messages should never wait
+on a scope they don't use. Someone who adds groups later chooses groups, copies again and imports:
+the platform skips the three already there. Not verified: the import on a real tenant, `"user": []`,
+and Lark's English labels.
+
 ## Implications for Ducter
 
 1. Proof (#1) stays the first thing the author's server should run; nothing here replaces it.

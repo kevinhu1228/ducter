@@ -1,6 +1,7 @@
 package views
 
 import (
+	"encoding/json"
 	"strconv"
 	"time"
 
@@ -46,6 +47,26 @@ var feishuScopes = []string{"im:message.p2p_msg:readonly", "im:message:send_as_b
 // The same list as core's FEISHU_GROUP_SCOPES.
 var feishuGroupScopes = []string{"im:message.group_msg", "im:message:readonly", "im:chat:readonly", "contact:user.employee_id:readonly"}
 var feishuEvents = []string{"im.message.receive_v1"}
+
+// feishuScopesJSON is what the console's 批量导入/导出权限 / Batch import/export scopes
+// takes, in its documented shape (D-PENDING-FSCOPES, research/235 §5); the web card
+// builds the same text. The group scopes only when the person chose groups: the first
+// waits for the admin's review, and an app for direct messages never waits on it.
+func feishuScopesJSON(groups bool) string {
+	tenant := append([]string{}, feishuScopes...)
+	if groups {
+		tenant = append(tenant, feishuGroupScopes...)
+	}
+	var v struct {
+		Scopes struct {
+			Tenant []string `json:"tenant"`
+			User   []string `json:"user"`
+		} `json:"scopes"`
+	}
+	v.Scopes.Tenant, v.Scopes.User = tenant, []string{}
+	b, _ := json.MarshalIndent(v, "", "  ")
+	return string(b)
+}
 
 // D687 (research/252): the "two pastes" apps, DingTalk and WeCom, from one table: their
 // steps (a sentence each), the console link (DingTalk has one; WeCom is set up in the WeCom app),
@@ -97,8 +118,12 @@ type chatsState struct {
 	bad        map[string]string // the last connect's refusal: token | network
 	code       map[string]protocol.ServerFrame
 	copied     bool
-	reCopied   bool   // D531: the reinstall row's Copy
-	manifest   bool   // the manifest's View is open
+	reCopied   bool // D531: the reinstall row's Copy
+	manifest   bool // the manifest's View is open
+	// D-PENDING-FSCOPES: Feishu's step 2: groups chosen, its Copy pressed, its View open.
+	fsGroups   bool
+	fsCopied   bool
+	fsView     bool
 	forgetting string // D289: the app whose Disconnect asks in place
 	// was is each app's state as last drawn, so becoming linked is answered once (D404).
 	was map[string]string
@@ -607,6 +632,9 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 			if v.Kind == "slack" {
 				goes = a.L.T("chats.sl.linked.goes") // D531: @-mentions in a channel too
 			}
+			if v.Kind == "feishu" {
+				goes = a.L.T("chats.fs.linked.goes") // D884: an @ in a group too, answered in a thread
+			}
 			a.chatRow(c, "linked:"+v.Kind, whoLine, goes, nil)
 		}
 		// D856: each channel the team's channels.md binds to an Auto, one plain line.
@@ -724,20 +752,46 @@ func (a *App) chatConnect(c *ui.Context, kind, manifest, who string, again bool)
 				}
 				a.note(c, a.L.T(who))
 			})
+			// D-PENDING-FSCOPES: one paste into the console's bulk import, never seven names found by hand.
 			a.chatStep(c, 2, a.L.T("chats.fs.step2"), func() {
-				ui.Column(c).Gap(t.S1).Children(func() {
-					for _, x := range feishuScopes {
-						a.chatChip(c, x, t.MonoSM)
+				a.note(c, a.L.T("chats.fs.use"))
+				use := []string{a.L.T("chats.fs.use.dm"), a.L.T("chats.fs.use.groups")}
+				sel := 0
+				if s.fsGroups {
+					sel = 1
+				}
+				if i := a.choices(c, "chat-fs-use", a.L.T("chats.fs.use"), use, sel); i >= 0 && (i == 1) != s.fsGroups {
+					s.fsGroups, s.fsCopied = i == 1, false
+				}
+				// What choosing groups costs, said beside the choice.
+				if s.fsGroups {
+					a.note(c, a.L.T("chats.fs.group.admin"))
+					a.note(c, a.L.T("chats.fs.group.add"))
+				}
+				scopes := feishuScopesJSON(s.fsGroups)
+				ui.Row(c).Gap(t.S3).AlignItems(ui.Center).Children(func() {
+					label := a.L.T("chats.fs.copy")
+					if s.fsCopied {
+						label = a.L.T("chats.sl.copied")
+					}
+					if a.buttonFor(c, label, a.chatName("feishu"), btnSecondary, t.ControlSM, t.Surface) {
+						c.WriteClipboard(scopes)
+						s.fsCopied = true
+					}
+					view, chev := a.L.T("chats.sl.view"), 1
+					if s.fsView {
+						view, chev = a.L.T("chats.sl.hide"), 2
+					}
+					if a.quietButton(c, "chat-fs-scopes", view, a.L.T("chats.fs.copy"), false, chev) {
+						s.fsView = !s.fsView
 					}
 				})
-				// D884: the one extra line for groups, quiet under the three.
-				a.note(c, a.L.T("chats.fs.step2.group"))
-				ui.Column(c).Gap(t.S1).Children(func() {
-					for _, x := range feishuGroupScopes {
-						a.chatChip(c, x, t.MonoSM)
-					}
-				})
-				a.note(c, a.L.T("chats.fs.group.add"))
+				if s.fsView {
+					// A dozen lines, read whole rather than scrolled (the web's .chats-manifest.whole).
+					ui.Column(c).Radius(t.RadiusSM).Background(t.SurfaceSunken).Children(func() {
+						uiText(c, scopes).Font(t.Mono).FontSize(t.XS).LineHeight(1.5).TextColor(t.InkSoft).Padding(t.S3, t.S4).Selectable()
+					})
+				}
 			})
 			a.chatStep(c, 3, a.L.T("chats.fs.step3"), func() {
 				ui.Column(c).Gap(t.S1).Children(func() {

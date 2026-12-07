@@ -78,8 +78,17 @@ const LARK_APPS = "https://open.larksuite.com/app";
 /** D622: the exact names the app asks for; the same three in the Mac card. */
 const FEISHU_SCOPES = ["im:message.p2p_msg:readonly", "im:message:send_as_bot", "im:message:update"];
 const FEISHU_EVENTS = ["im.message.receive_v1"];
-/** D884: the extra line for groups (core's FEISHU_GROUP_SCOPES). */
+/** D884: the extra four for groups (core's FEISHU_GROUP_SCOPES). */
 const FEISHU_GROUP_SCOPES = ["im:message.group_msg", "im:message:readonly", "im:chat:readonly", "contact:user.employee_id:readonly"];
+/**
+ * D-PENDING-FSCOPES (research/235 §5): the JSON the console's 批量导入/导出权限 / Batch import/export
+ * scopes takes, in its documented shape. Groups only when the person chose them: the first group scope
+ * waits for the admin's review, and an app for direct messages should never wait on it. The Mac builds
+ * the same text (feishuScopesJSON in chats.go).
+ */
+export function feishuScopesJSON(groups: boolean): string {
+  return JSON.stringify({ scopes: { tenant: groups ? [...FEISHU_SCOPES, ...FEISHU_GROUP_SCOPES] : FEISHU_SCOPES, user: [] } }, null, 2);
+}
 /** D687 (research/252): where DingTalk's app is made; Settings shows the same link. */
 const DINGTALK_CONSOLE = "https://open-dev.dingtalk.com";
 /** D531: the partner's face, as Slack shows it per message; the same PNG to upload as the app's icon. */
@@ -306,7 +315,7 @@ function ChannelCard({ v, manifest }: { v: ChannelView; manifest: string }) {
           {v.reinstall && <Reinstall manifest={manifest} />}
           {v.state === "unlinked" && <Link v={v} />}
           {v.state === "linked" && (
-            <Row title={linkedWho(v)} line={v.kind === "slack" ? t("chats.sl.linked.goes") : t("chats.linked.goes", name)} />
+            <Row title={linkedWho(v)} line={v.kind === "slack" ? t("chats.sl.linked.goes") : v.kind === "feishu" ? t("chats.fs.linked.goes") : t("chats.linked.goes", name)} />
           )}
           {/* D856: a channel the team's channels.md binds to an Auto, one plain line each. */}
           {(v.bound ?? []).map((b) => {
@@ -403,6 +412,10 @@ function TwoPasteSetup(p: { kind: ChannelKind; appId: string; setAppId: (s: stri
 
 /** D622: the partner's own Feishu / Lark app, the same flow as Slack: steps, two pastes, Connect, code. */
 function FeishuSetup({ domain, setDomain, appId, setAppId, secret, setSecret, bad, who }: { domain: "feishu" | "lark"; setDomain: (d: "feishu" | "lark") => void; appId: string; setAppId: (s: string) => void; secret: string; setSecret: (s: string) => void; bad?: Result["reason"]; who: string }) {
+  const [groups, setGroups] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [view, setView] = useState(false);
+  const scopes = feishuScopesJSON(groups);
   return (
     <>
       <Step n={1} text={t(domain === "lark" ? "chats.fs.step1.lark" : "chats.fs.step1")}>
@@ -424,23 +437,27 @@ function FeishuSetup({ domain, setDomain, appId, setAppId, secret, setSecret, ba
         <small class="chat-have chat-trust">{who}</small>
       </Step>
       <Step n={2} text={t("chats.fs.step2")}>
-        <span class="chat-scopes">
-          {FEISHU_SCOPES.map((x) => (
-            <code class="chat-chip" key={x}>
-              {x}
-            </code>
-          ))}
+        {/* D-PENDING-FSCOPES: one paste into the console's bulk import, never seven names found by hand. */}
+        <span class="chat-aside">
+          <small class="chat-have">{t("chats.fs.use")}</small>
+          <Seg
+            label={t("chats.fs.use")}
+            value={groups ? "groups" : "dm"}
+            options={[
+              { v: "dm", label: t("chats.fs.use.dm") },
+              { v: "groups", label: t("chats.fs.use.groups") },
+            ]}
+            onPick={(v) => (setGroups(v === "groups"), setCopied(false))}
+          />
         </span>
-        {/* D884: the one extra line for groups, quiet under the three. */}
-        <small class="chat-have">{t("chats.fs.step2.group")}</small>
-        <span class="chat-scopes">
-          {FEISHU_GROUP_SCOPES.map((x) => (
-            <code class="chat-chip" key={x}>
-              {x}
-            </code>
-          ))}
+        {/* What choosing groups costs, said beside the choice. */}
+        {groups && <small class="chat-have">{t("chats.fs.group.admin")}</small>}
+        {groups && <small class="chat-have">{t("chats.fs.group.add")}</small>}
+        <span class="chat-aside">
+          <Btn kind="secondary" size="sm" label={t(copied ? "chats.sl.copied" : "chats.fs.copy")} onClick={() => void navigator.clipboard?.writeText(scopes).then(() => setCopied(true))} />
+          <Btn kind="text" size="sm" chev expanded={view} label={t(view ? "chats.sl.hide" : "chats.sl.view")} about={t("chats.fs.copy")} onClick={() => setView(!view)} />
         </span>
-        <small class="chat-have">{t("chats.fs.group.add")}</small>
+        {view && <pre class="chats-manifest whole">{scopes}</pre>}
       </Step>
       <Step n={3} text={t("chats.fs.step3")}>
         <span class="chat-scopes">
