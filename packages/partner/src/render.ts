@@ -112,7 +112,7 @@ export function renderPromises(ps: readonly { at: string; text: string; tasks: {
 
 export function renderTime(now: Date): string {
   const day = new Intl.DateTimeFormat("en-US", { weekday: "short", ...(ZONE ? { timeZone: ZONE } : {}) }).format(now);
-  // D-PENDING-SOS: the zone is the clock times are said in (a setting, a device's or the home's), not
+  // D886: the zone is the clock times are said in (a setting, a device's or the home's), not
   // where the person is: read as their location it made 911 into Singapore's 995 for someone it never asked.
   return `[time] ${hhmm(now.toISOString())} ${day}${ZONE ? ` (${ZONE}: the clock to say times in, a setting, not where the user is)` : ""}`;
 }

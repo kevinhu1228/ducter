@@ -149,7 +149,7 @@ The design:
   `[devices]`, `[projects]`, `[partners]`, `[live]`, `[keeps]`, `[helpers]` and
   `[your agents' mail]` go into a session only when their text changes (`status-blocks.ts`);
   `[time]` goes every turn (its zone named as the clock to say times in, a setting, not where the
-  person is: D-PENDING-SOS). A computer's free memory alone is no change; its room for heavy work
+  person is: D886). A computer's free memory alone is no change; its room for heavy work
   is. A block that goes away is said once (`[live] Nothing now…`); the held ones are named in one
   `[unchanged]` line. A fresh or resumed session starts empty, so it gets every block once, and a
   turn whose input never reached the harness commits nothing. Measured on hel before it shipped

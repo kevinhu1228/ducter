@@ -4827,7 +4827,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 ## The partner in an emergency
 
-- [x] **The number they said, first.** Done by D-PENDING-SOS: the `[time]` line names the zone as the clock to say times
+- [x] **The number they said, first.** Done by D886: the `[time]` line names the zone as the clock to say times
   in, not where the person is, and the persona's call rule says they call the number they said; `call-emergency-en`
   3/3 on haiku in the full run and in two runs alone.
 

@@ -45,7 +45,7 @@ be said, what stays private, the voice, the cost, when, and the line always says
 1. **Draft.** The partner passes the number (country code), who, one goal, what may be said, what
    stays private. Core refuses emergency and short numbers (the partner tells the person to call the
    number they said themselves, now: never another country's in its place, since the home's time zone
-   is a clock setting, not where they are; D-PENDING-SOS), numbers on the do-not-call list,
+   is a clock setting, not where they are; D886), numbers on the do-not-call list,
    a draft that would pass the daily cap, and the owner's voice when it
    isn't set up. It adds Ducter's own rules (the opening line, never claim to be the owner, no
    guessing an answer, 15 minutes, no marketing or payment details, "don't call again" respected),
