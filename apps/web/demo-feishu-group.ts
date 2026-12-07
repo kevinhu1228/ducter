@@ -1,4 +1,4 @@
-// A demo core for D-PENDING-FEISHU: Feishu / Lark in Settings › 聊天软件 / Chat apps, with the one
+// A demo core for D884: Feishu / Lark in Settings › 聊天软件 / Chat apps, with the one
 // extra permission line for groups (in the steps) and a Feishu group bound to an Auto's inbox (D856's
 // line, on Feishu's card). Real core and real web client; Feishu is a stub adapter (nothing leaves
 // the machine, no tenant, app or account).

@@ -12,7 +12,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D-PENDING-FEISHU: Feishu / Lark's card with the one extra permission line for
+// D884: Feishu / Lark's card with the one extra permission line for
 // groups (in the steps), and a Feishu group bound to an Auto's inbox (D856's
 // line on Feishu's own card, in a group's words: its messages, not posts).
 //

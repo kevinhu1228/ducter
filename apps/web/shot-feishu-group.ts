@@ -1,4 +1,4 @@
-// D-PENDING-FEISHU: Feishu / Lark's card in Settings › 聊天软件 / Chat apps: its steps with the one
+// D884: Feishu / Lark's card in Settings › 聊天软件 / Chat apps: its steps with the one
 // extra permission line for groups, and a Feishu group bound to an Auto's inbox (and the Slack card,
 // where only Slack's own bound channel is), from demo-feishu-group.ts (stub adapters: never the
 // network, a real tenant or account, never port 7777 or ~/.ducter), in headless Chrome, zh and en,

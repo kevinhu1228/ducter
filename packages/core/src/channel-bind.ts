@@ -17,7 +17,7 @@
 //  - Never twice: each event has one key, kept here (a resend after a restart is dropped), and a mail
 //    whose outcome is unknown is never sent again (D106). Slack's 429 is the hub's outbox's.
 //
-// D-PENDING-FEISHU: the same binding for a Feishu / Lark group, through the person's own Custom App
+// D884: the same binding for a Feishu / Lark group, through the person's own Custom App
 // (D622) over the long connection: a row whose id is a group's chat_id (oc_…), or one that names the
 // app in its own column; people by their Feishu ids; the Auto's reply into the message's thread
 // (reply_in_thread), its name first (Feishu shows only the app's own name). One binding, two apps:
@@ -203,7 +203,7 @@ export function parseChannelsMd(text: string): BindRow[] {
     const head = cells(lines[i]!).map((h) => clean(h).toLowerCase());
     const inboxAt = head.findIndex((h) => /inbox|收件/.test(h));
     const idAt = head.findIndex((h) => /\bid\b/.test(h));
-    // D-PENDING-FEISHU: a column naming the chat app (`App`, `Chat app`, `聊天软件`), for a row by name only.
+    // D884: a column naming the chat app (`App`, `Chat app`, `聊天软件`), for a row by name only.
     const appAt = head.findIndex((h, n) => n !== idAt && n !== inboxAt && /^(app|chat app|im|聊天软件|应用)$/.test(h));
     const nameAt = head.findIndex((h, n) => n !== idAt && n !== inboxAt && n !== appAt && /channel|频道|群|group/.test(h));
     if (inboxAt < 0 || nameAt < 0) continue;
@@ -231,7 +231,7 @@ export function parseChannelsMd(text: string): BindRow[] {
  * not this binding's and read as nothing.
  */
 export function parseInboxFrom(value: string, inbox: string): BindRow | undefined {
-  // D-PENDING-FEISHU: `feishu 报销群 (oc_…)`, `lark oc_…`, `飞书 报销群`.
+  // D884: `feishu 报销群 (oc_…)`, `lark oc_…`, `飞书 报销群`.
   const fs = /^(?:feishu|lark|飞书)\s+(.*?)\s*(?:\(?\s*(oc_[A-Za-z0-9]{6,})\s*\)?)?\s*$/i.exec(value.trim());
   if (fs) {
     const name = (fs[1] ?? "").trim();

@@ -199,13 +199,13 @@ type Policy = "buttons" | "open" | "never";
 /** D856: what the hub needs of the channel bindings. */
 export interface ChannelBinding {
   incoming(e: BoundEvent): Promise<boolean>;
-  /** `service` absent: Slack (D-PENDING-FEISHU: a Feishu group's line is on Feishu's card). */
+  /** `service` absent: Slack (D884: a Feishu group's line is on Feishu's card). */
   lines(): { id: string; channel: string; auto: string; service?: ChannelKind }[];
   unbind(id: string): boolean;
   /** What a bound channel said while nobody read it (start, and every reconnect), for one chat app. */
   catchUp?(src: MissedSource, kind?: ChannelKind): Promise<void>;
 }
-/** D856 / D-PENDING-FEISHU: the chat apps a channel can be bound in. */
+/** D856 / D884: the chat apps a channel can be bound in. */
 const BINDABLE = new Set<ChannelKind>(["slack", "feishu"]);
 
 /** research/79 §6: which cards a chat app may answer with a button. */

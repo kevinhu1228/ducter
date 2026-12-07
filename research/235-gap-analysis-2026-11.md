@@ -142,7 +142,7 @@ threads in this slice; they are in `todo.md` with the live check on a real tenan
 no tenant and never calls one). Built and checked against a fake open platform and long connection
 only (`packages/core/test/fake-feishu.ts` and `channels-feishu.test.ts`); zero live calls.
 
-## 5. Feishu groups, for the partner's @ and an Auto's inbox (D-PENDING-FEISHU, 2026-12-07)
+## 5. Feishu groups, for the partner's @ and an Auto's inbox (D884, 2026-12-07)
 
 The next Feishu slice: a group chat the app is in, so the person can @ the partner there and a team
 can bind a group (报销群) to an Auto's inbox as D856 binds a Slack channel. Facts read on the open
@@ -190,7 +190,7 @@ unchanged: 30 MB and three HTTP/socket libraries for what `fetch` and `WebSocket
 6. Gap #5's first app is built with fakes (D622): Feishu / Lark is one card over both open
    platforms, a direct-message window with the same pairing and stranger rules; the live tenant
    check and the group/files/buttons slices stay in `todo.md`. DingTalk and WeCom are still open.
-7. Groups (§5, D-PENDING-FEISHU): the partner's @ in a Feishu group and a group bound to an Auto's
+7. Groups (§5, D884): the partner's @ in a Feishu group and a group bound to an Auto's
    inbox are one adapter change on D856's binding, with four extra permissions; `im:message.group_msg`
    is a sensitive scope a tenant admin approves, so a team's first group is a request to the admin,
    said in the step. Buttons, files out and reactions stay in `todo.md`.

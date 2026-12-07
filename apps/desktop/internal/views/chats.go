@@ -41,7 +41,7 @@ const (
 // D622: the exact names the Feishu / Lark app asks for; the web card shows the same three.
 var feishuScopes = []string{"im:message.p2p_msg:readonly", "im:message:send_as_bot", "im:message:update"}
 
-// feishuGroupScopes is D-PENDING-FEISHU's extra line: a group (an @ of the partner there, a group
+// feishuGroupScopes is D884's extra line: a group (an @ of the partner there, a group
 // bound to an Auto's inbox), its pictures and files, its name, and people's tenant-wide user ID.
 // The same list as core's FEISHU_GROUP_SCOPES.
 var feishuGroupScopes = []string{"im:message.group_msg", "im:message:readonly", "im:chat:readonly", "contact:user.employee_id:readonly"}
@@ -730,7 +730,7 @@ func (a *App) chatConnect(c *ui.Context, kind, manifest, who string, again bool)
 						a.chatChip(c, x, t.MonoSM)
 					}
 				})
-				// D-PENDING-FEISHU: the one extra line for groups, quiet under the three.
+				// D884: the one extra line for groups, quiet under the three.
 				a.note(c, a.L.T("chats.fs.step2.group"))
 				ui.Column(c).Gap(t.S1).Children(func() {
 					for _, x := range feishuGroupScopes {

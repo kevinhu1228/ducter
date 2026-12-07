@@ -737,7 +737,7 @@ once (thanks and chit-chat make no item), and the home opens the Auto's task its
 cap; the poster hears 收到, one question if needed and the outcome in the thread, and the owner's partner
 wakes only for a yes the Auto asks or a failed task (`channels.md` §18.1).
 
-A Feishu / Lark group binds the same way (D-PENDING-FEISHU): its `chat_id` in the row (`| 报销群 | oc_… |
+A Feishu / Lark group binds the same way (D884): its `chat_id` in the row (`| 报销群 | oc_… |
 expenses |`), or `inbox-from: "feishu 报销群 (oc_…)"`, people by `feishu_user_id`; the keeper's own
 Feishu app carries it, and the Auto's reply goes into the message's thread with its name first, since
 Feishu shows only the app's. For a finance lead whose team lives in Feishu it starts with four more

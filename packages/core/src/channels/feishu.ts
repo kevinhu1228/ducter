@@ -26,7 +26,7 @@ export const FEISHU_MAX_TEXT = 20_000;
 export const FEISHU_SCOPES = ["im:message.p2p_msg:readonly", "im:message:send_as_bot", "im:message:update"] as const;
 export const FEISHU_EVENTS = ["im.message.receive_v1"] as const;
 /**
- * D-PENDING-FEISHU: what a group needs on top, for the partner @-mentioned there and a group bound
+ * D884: what a group needs on top, for the partner @-mentioned there and a group bound
  * to an Auto's inbox (research/235 §5): every message in the groups the bot is in (also what lets a
  * group's history be read back), reading a message's pictures and files and its history, a group's
  * name, and the person's tenant-wide user ID (people.md's `feishu_user_id`). The same one event
@@ -505,7 +505,7 @@ export function createFeishu(o: FeishuOpts): Channel {
       });
       return;
     }
-    // D-PENDING-FEISHU: a group (a topic group too). A group bound to an Auto's inbox takes its
+    // D884: a group (a topic group too). A group bound to an Auto's inbox takes its
     // people's messages first; an @ of the bot is the partner's (D531's shape); a reply in a thread
     // goes on to the hub, which takes it only in a thread a partner answers in (D571).
     const root = m.root_id && m.root_id !== m.message_id ? m.root_id : undefined;

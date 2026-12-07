@@ -1,4 +1,4 @@
-// D-PENDING-FEISHU: a Feishu / Lark group bound to an Auto's inbox (D856's binding, the second chat
+// D884: a Feishu / Lark group bound to an Auto's inbox (D856's binding, the second chat
 // app), through the person's own Custom App (D622) over the long connection, against the fake open
 // platform. The same file binds it (channels.md, people.md); what arrives is Bridge mail to the
 // Auto's inbox; its reply goes into the message's thread (reply_in_thread). No real tenant is used.

@@ -78,7 +78,7 @@ const LARK_APPS = "https://open.larksuite.com/app";
 /** D622: the exact names the app asks for; the same three in the Mac card. */
 const FEISHU_SCOPES = ["im:message.p2p_msg:readonly", "im:message:send_as_bot", "im:message:update"];
 const FEISHU_EVENTS = ["im.message.receive_v1"];
-/** D-PENDING-FEISHU: the extra line for groups (core's FEISHU_GROUP_SCOPES). */
+/** D884: the extra line for groups (core's FEISHU_GROUP_SCOPES). */
 const FEISHU_GROUP_SCOPES = ["im:message.group_msg", "im:message:readonly", "im:chat:readonly", "contact:user.employee_id:readonly"];
 /** D687 (research/252): where DingTalk's app is made; Settings shows the same link. */
 const DINGTALK_CONSOLE = "https://open-dev.dingtalk.com";
@@ -431,7 +431,7 @@ function FeishuSetup({ domain, setDomain, appId, setAppId, secret, setSecret, ba
             </code>
           ))}
         </span>
-        {/* D-PENDING-FEISHU: the one extra line for groups, quiet under the three. */}
+        {/* D884: the one extra line for groups, quiet under the three. */}
         <small class="chat-have">{t("chats.fs.step2.group")}</small>
         <span class="chat-scopes">
           {FEISHU_GROUP_SCOPES.map((x) => (

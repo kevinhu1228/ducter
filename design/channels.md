@@ -1,7 +1,7 @@
 # Chat apps: Telegram, Slack, Feishu / Lark, DingTalk, WeCom and WeChat as more windows on the one conversation
 
 > Design note for principles 6, 7 (one conversation, jobs and the living message) · Decisions:
-> D276, D301 (WeChat, §9), D516 (several partners, §10), D649 (asking switches, §10), D531 (Slack as it is today, faces, @ in a channel, §11), D622 (Feishu / Lark, §14), D687 (DingTalk and WeCom, §15–§16), D709 (the memory lines, §17), D856 (a channel bound to an Auto's inbox, §18), D-PENDING-FEISHU (a Feishu group, §19) · Evidence: `research/88` (the recommendation built here), `research/79` §1 and §6
+> D276, D301 (WeChat, §9), D516 (several partners, §10), D649 (asking switches, §10), D531 (Slack as it is today, faces, @ in a channel, §11), D622 (Feishu / Lark, §14), D687 (DingTalk and WeCom, §15–§16), D709 (the memory lines, §17), D856 (a channel bound to an Auto's inbox, §18), D884 (a Feishu group, §19) · Evidence: `research/88` (the recommendation built here), `research/79` §1 and §6
 > (Telegram, which cards may be buttons), `(private research, 2026-11-13)` §1 (an outbox, linking), `research/235` §4 (Feishu / Lark), `research/252` (DingTalk and WeCom).
 > Status: **built 2026-11-16 (core, the web client, the Mac app), checked against fake servers
 > only.** No real Telegram bot or Slack workspace was used; see "What is not verified". Feishu /
@@ -824,7 +824,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **Not verified:** a real workspace; the reader's prompt on a real cheapest model (no eval of it yet);
   a real task using `inbox_reply`.
 
-## 19. A Feishu group: the partner's @, and a group bound to an Auto's inbox (D-PENDING-FEISHU)
+## 19. A Feishu group: the partner's @, and a group bound to an Auto's inbox (D884)
 
 **Built 2026-12-07 in the home, the web client and the Mac; checked against the fake open platform
 and long connection only** (`packages/core/test/channel-bind-feishu.test.ts`). No real tenant, app

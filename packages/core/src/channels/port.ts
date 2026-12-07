@@ -117,7 +117,7 @@ export interface BotInfo {
  */
 export interface BoundEvent {
   kind: "message" | "reaction";
-  /** D-PENDING-FEISHU: the chat app it came from (the hub sets it; absent: Slack). */
+  /** D884: the chat app it came from (the hub sets it; absent: Slack). */
   service?: ChannelKind;
   chat: string;
   /** The message's own ts; for a reaction, Slack's event time. Feishu: the message's id (om_…). */
