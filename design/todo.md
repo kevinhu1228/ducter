@@ -4906,3 +4906,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **External ACP agents** (D763) under the same rule: fail-closed for web pages, the same switch on their row. *Trigger:* the first ACP agent someone picks for a task that reads web pages.
 - [ ] **A read-only lookup outside a browser place** for these agents (a quick read of one page). *Trigger:* a persona change that runs the D175 eval.
 - [ ] **The live check**: Antigravity with the switch on, a real page task on Ducter's own browser on a Mac. *Trigger:* agy on the author's Mac or hel.
+
+## Auto write-back (D891)
+
+- [ ] **The live check on hel** with nowledge-co/flow: statuses and Ducter's pull request land, CODEOWNERS is read, a broken file's card and its fix task, `ducter auto apply`'s Done. *Trigger:* the release that carries D891 on hel.
+- [ ] **The Auto page's standing on the web and the Mac** still says only the line for a file that doesn't read (`keep.file.st.unreadable`); show the reason (`AutoStanding.unreadable.error`, `long`) as the card and the status do. *Trigger:* the next Auto page pass, with shots.
+- [ ] **The parser's reasons in Chinese**: `{error}` in the zh card and status is the parser's English sentence. *Trigger:* a zh-speaking keeper's file that doesn't read.

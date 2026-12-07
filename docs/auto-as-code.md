@@ -113,6 +113,10 @@ edit, and run `ducter auto plan`: it says, field by field, what does less and wh
 You need `ducter auto apply` when you add one or move one to you. After that, a merged change that does
 less applies within ten minutes of the merge, with nobody asked.
 
+After your yes, `ducter auto apply` says what it did, for example
+`Done: 1 now follow their files. 2 already followed their files. 1 wait for your Go in Ducter.`
+A file that couldn't be bound gets its own line saying why.
+
 ## Seeing how each one runs
 
 On GitHub, each file's last commit carries a check named `auto/<name>`, described as
@@ -121,12 +125,25 @@ On GitHub, each file's last commit carries a check named `auto/<name>`, describe
 `ducter wey-gu: runs as this file says`
 
 The state says it runs as written, it was changed in Ducter (with the pull request that carries it), it
-waits for its person, a line doesn't read, or it is paused.
+waits for its person, the file doesn't read (and why), or it is paused.
+
+## When a file doesn't read
+
+The Auto keeps running on its last good version, and you get one card under **Needs you** saying why in
+plain words, for example *line 7, max-per-day is a whole number from 1 to 30, like 6*, or *its
+instructions are 2408 characters long, and the most is 2000*. Tap **Open a pull request that fixes it**
+and Ducter starts one task that drafts the fix as a pull request for you to review and merge; **Leave it**
+does nothing. Once a commit fixes the file, it is read within ten minutes.
 
 ## What never goes in the repository
 
 Keys and passwords; your conversations; what an Auto read, found or asked. Those stay on your computer.
-Ducter writes only those checks and its own pull requests, and never commits to your main branch.
+Ducter writes only those checks and its own pull requests, and never commits to your main branch. It
+writes only after you allow it for that repository, and only to a repository an Auto of yours follows.
+
+If GitHub refuses a write (a lost permission, an outage), Ducter tries again by itself. After three
+tries in a row it tells you once, under **Needs you**, with **Try again**; your Auto keeps running
+meanwhile.
 
 ## When a file is deleted, or someone leaves
 
