@@ -1825,7 +1825,14 @@ export function startCore(opts: CoreOptions = {}): Core {
     home: () => computers.homeName(),
     // D507: the partner's creation reply said the address was being made: when it is ready (or Mem
     // refused the name) the person hears it once, in the conversation, as the partner's own line.
-    say: (h, how) => log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: helperSaidWords(langNow(), h, how) } }),
+    // D887: named by its Auto's title; a channel the person said feeds it (or one already
+    // handed to it, Settings' line) is what the ready line speaks of.
+    say: (h, how) => {
+      const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");
+      const title = k?.title ?? h.name;
+      const bound = channelBindRef?.lines().find((l) => l.auto === title || l.auto === h.name)?.channel;
+      log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: helperSaidWords(langNow(), { name: h.name, title, ...(h.channel ? { channel: h.channel } : {}), ...(bound ? { bound } : {}) }, how) } });
+    },
   });
   helpersRef = helpers;
   helpers.onChange(() => settings.bridgeChanged());
