@@ -112,7 +112,9 @@ export function renderPromises(ps: readonly { at: string; text: string; tasks: {
 
 export function renderTime(now: Date): string {
   const day = new Intl.DateTimeFormat("en-US", { weekday: "short", ...(ZONE ? { timeZone: ZONE } : {}) }).format(now);
-  return `[time] ${hhmm(now.toISOString())} ${day}${ZONE ? ` (${ZONE}, the user's time)` : ""}`;
+  // D-PENDING-SOS: the zone is the clock times are said in (a setting, a device's or the home's), not
+  // where the person is: read as their location it made 911 into Singapore's 995 for someone it never asked.
+  return `[time] ${hhmm(now.toISOString())} ${day}${ZONE ? ` (${ZONE}: the clock to say times in, a setting, not where the user is)` : ""}`;
 }
 
 /** D206: pictures and files in words an agent can name them by: "picture 3f2a91c04b7e (1290×2796)". */
