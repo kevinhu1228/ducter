@@ -34,7 +34,8 @@ function boot(): Core {
         /* Windows: a lingering SQLite WAL lock must not fail the run. */
       }
     },
-  );  core.setPartner({ onTrigger: () => {} });
+  );
+  core.setPartner({ onTrigger: () => {} });
   return core;
 }
 
