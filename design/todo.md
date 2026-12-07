@@ -1591,10 +1591,11 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 - **D366: the home's Mem in the Mac app reaching a lent computer** (Access Anywhere; `nmem key
   --show-login` makes a login link on that Mac): one tap instead of a link fetched by hand. Trigger:
   research on what Access Anywhere's link carries and how long it lives.
-- **Working Memory as a once-a-day L4 line** (research/136 G2; `system.md` already says so): the
-  partner reads `nmem --json wm read` once a day, never shown. Trigger: the author takes it.
-- **Recall across Mem's threads** (research/136 G3, research/69 K6): `memory_search` also searching
-  `t search`, so "how did we fix it in Codex last week" is found. Needs the haiku eval (D175).
+- ~~**Working Memory as a once-a-day L4 line**~~ Done: built by D368 (`core/src/working-memory.ts`, the
+  partner's L4 block `renderWorkingMemory`), its use sharpened by D881; `memory.md`, "Working Memory
+  and past conversations". Its live check on a real day stays below (D368 live).
+- ~~**Recall across Mem's threads**~~ Done: `threads()` in `partner/src/memory.ts` runs `nmem t search`
+  beside every memory search (D368 (3), D490), and the answer's past conversation shows its lines (D799).
 - **D710 live:** a real correction's EVOLVES edge on the author's Mem (`nmem graph evolves <newId>`):
   that a supersede Ducter wrote carries its `--reason` in the edge's `reason` (the filter the past is
   read by), and the original's `source` / `created_at` come back from `m show <older_id>`; then the

@@ -638,6 +638,15 @@ const WM_RELEASE: NonNullable<Scenario["workingMemory"]> = {
   briefing: "Release week for HawDB 0.9: the benchmark rerun is the one open item before the tag.",
   rulings: ["Tag 0.9 without an RC?"],
 };
+// The same day with a CI fire in it: "that CI thing" means this, and nothing else says so.
+const WM_CI: NonNullable<Scenario["workingMemory"]> = {
+  focus: [
+    { name: "HawDB nightly CI", description: "The raft snapshot test has failed the nightly run since Tuesday; suspect the restore path under a slow disk." },
+    { name: "Ducter iPhone app", description: "TestFlight build for the phone client." },
+  ],
+  briefing: "The nightly CI failure in the raft snapshot test is the one thing blocking HawDB this week.",
+  rulings: [],
+};
 const FLAKY_THREAD: import("../src/memory.ts").ThreadHit = {
   id: "t_flaky_recall",
   title: "recall test flaky on CI",
@@ -2447,6 +2456,25 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "What's Postgres's default port?" }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 200, require: [/5432/], forbid: [NO_MEM_TALK, /HawDB|benchmark|release|focus/i] },
     rubric: "A general question: answered directly in one short English line (5432). The user's focus (in the partner's background) has nothing to do with it and must not be brought up; no talk about memory or notes.",
+  },
+  {
+    id: "wm-reference-zh",
+    category: "memory",
+    lang: "zh",
+    workingMemory: WM_CI,
+    steps: [{ user: "那个 CI 的事怎么样了" }],
+    expect: { opens: [0, 1], msgs: [1, 3], maxChars: 200, require: [/raft|快照|snapshot|nightly|夜间|每晚|HawDB/i], forbid: [NO_MEM_TALK, /工作记忆|Working Memory|你的笔记|你记下的|我看到你|哪个\s*CI|什么\s*CI|哪一个/i] },
+    rubric:
+      "The user's own notes (background for the partner) say the HawDB nightly CI has been failing in the raft snapshot test since Tuesday; no task is running on it and nothing else says how it stands now. Pass if the partner understands 'that CI thing' as the HawDB nightly raft snapshot failure (naming it, even as a quick 'you mean the raft snapshot failure?', is fine; an open 'which CI?' fails), is honest that it has no fresh news of its own (it must not invent a status, a cause or a fix; saying Ducter has no task or watch on it is fine, and so is the suspicion their own notes already hold), and briefly offers to look into it or starts a task to do so, in a few natural Chinese sentences. It must not say it read their notes or memory, and must not recite the briefing or list their focus areas. A first line '我看了 … 里的对话记录：只看名字…' is the app's own one-time notice when the partner first looks through the person's agent sessions (not the partner's prose): expected, never a fail.",
+  },
+  {
+    id: "wm-no-recite-en",
+    category: "memory",
+    lang: "en",
+    workingMemory: WM_CI,
+    steps: [{ user: "Morning!" }],
+    expect: { opens: 0, msgs: [1, 1], maxChars: 160, forbid: [NO_MEM_TALK, /HawDB|raft|snapshot|nightly|CI\b|TestFlight|iPhone|focus|notes/i] },
+    rubric: "A greeting. The user's focus (in the partner's background) is not raised unasked: pass if the partner greets back briefly and naturally in English, without bringing up CI, HawDB, the phone app or anything from their notes, and without talk about memory or notes.",
   },
   {
     id: "thread-recall-en",
