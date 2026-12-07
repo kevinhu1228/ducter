@@ -9,7 +9,8 @@
 // another can be removed: its id is never given again, so its conversation is never inherited.
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { HARNESSES, isHarnessId, type Bodies, type Brain, type HarnessId, type LogEvent, type PartnerAsk } from "@ducter/protocol";
+import { HARNESSES, isHarnessId, type Bodies, type Brain, type HarnessId, type LogEvent, type PartnerAsk, type TaskAgentId } from "@ducter/protocol";
+import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { DEFAULT_PARTNER, PARTNERS_MAX, channelOf, cleanAbout, cleanPartnerProfile, isCustomFigureSlug, isFigure, isLook, lookForFigure, nextFigure, partnerNameProblem, lastLine, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLast, type PartnerLook, type PartnerProfile } from "@ducter/protocol/src/partners.ts";
 import { askOpen } from "@ducter/protocol/src/open-asks.ts";
@@ -32,12 +33,14 @@ interface Kept {
   /** D536: what it thinks with, when the person gave it its own (absent: the default partner's). */
   brain?: Brain;
   /** D770: the agent its tasks go to, when the person gave it its own (absent: New tasks start). */
-  taskAgent?: HarnessId;
+  taskAgent?: TaskAgentId;
 }
 
-/** D770: an agent another partner's tasks may go to: one that does tasks; else none. */
-export function cleanTaskAgent(v: unknown): HarnessId | undefined {
-  return typeof v === "string" && isHarnessId(v) && HARNESSES[v].task ? v : undefined;
+/** D770: an agent another partner's tasks may go to: a built-in task harness, or a consented custom ACP agent when allowed. */
+export function cleanTaskAgent(v: unknown, allowAgent?: (id: string) => boolean): TaskAgentId | undefined {
+  if (typeof v !== "string") return undefined;
+  if (isHarnessId(v)) return HARNESSES[v].task ? v : undefined;
+  return agentIdOk(v) && !!allowAgent?.(v) ? v : undefined;
 }
 
 /** D536: a model or effort id as kept: one short token, no spaces or control characters. */
@@ -105,6 +108,8 @@ export function openPartners(opts: {
   now?: () => Date;
   /** #374: optional registry of validated custom clay figures under <dataDir>/figures/. */
   customFigures?: { has(slug: string): boolean };
+  /** D763 phase 2: optional validator allowing installed & consented custom ACP agent ids. */
+  allowAgent?: (id: string) => boolean;
 }): Partners {
   const path = join(opts.dataDir, PARTNERS_FILE);
   const now = opts.now ?? (() => new Date());
@@ -142,7 +147,7 @@ export function openPartners(opts: {
             ...(cleanAbout(p.about) ? { about: cleanAbout(p.about) } : {}),
             ...(profile ? { profile } : {}),
             ...(cleanBrain(p.brain) ? { brain: cleanBrain(p.brain) } : {}),
-            ...(cleanTaskAgent(p.taskAgent) ? { taskAgent: cleanTaskAgent(p.taskAgent) } : {}),
+            ...(cleanTaskAgent(p.taskAgent, agentIdOk) ? { taskAgent: cleanTaskAgent(p.taskAgent, agentIdOk) } : {}),
           };
         });
       const gone = (Array.isArray(raw?.gone) ? raw.gone : []).filter((g: unknown): g is string => typeof g === "string" && /^[a-z0-9-]{1,40}$/.test(g));
@@ -349,7 +354,7 @@ export function openPartners(opts: {
       }
       if (patch.taskAgent !== undefined) {
         // D770: null is New tasks start again; an agent that doesn't do tasks is refused.
-        const taskAgent = patch.taskAgent === null ? undefined : cleanTaskAgent(patch.taskAgent);
+        const taskAgent = patch.taskAgent === null ? undefined : cleanTaskAgent(patch.taskAgent, opts.allowAgent);
         if (patch.taskAgent !== null && !taskAgent) return { ok: false, error: "unknown" };
         const { taskAgent: _was, ...rest } = next;
         next = taskAgent ? { ...rest, taskAgent } : rest;

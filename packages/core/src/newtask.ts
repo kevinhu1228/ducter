@@ -384,7 +384,7 @@ export const WORKER_BRANCHES_MS = 3_000;
 export interface NewTaskInput {
   words: string;
   place?: Place;
-  harness?: string;
+  harness?: import("@ducter/protocol").TaskAgentId;
   model?: string;
   /** D202: one of the model's own effort levels (checked where the task runs; dropped with a line if it isn't). */
   effort?: string;
