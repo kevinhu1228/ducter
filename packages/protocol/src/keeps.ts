@@ -26,8 +26,9 @@ export type KeepLife = "on" | "paused" | "done" | "stopped";
 export type KeepWake =
   /** A rhythm (D427): from one round's wake to the next. */
   | { kind: "every"; everyMs: number }
-  /** Times on the clock (D114), in words (每天 08:00 · 跟着你的时区). */
-  | { kind: "at"; words: string }
+  /** Times on the clock (D114), in words (每天 08:00 · 跟着你的时区). D-PENDING-TWOWAKES: on an Auto with an
+   *  inbox, a second wake of its own, with what that round does in the person's words (`does`). */
+  | { kind: "at"; words: string; does?: string }
   /** An arrival: work handed to its address by the person's other agents (D494). */
   | { kind: "arrives" }
   /** A watched fact changed (a PR's CI or reviews, a page, a price), in words; none: the PRs it holds. */
@@ -116,6 +117,10 @@ export interface KeepBody {
   /** D676 (research/247 §5.5): the one pull request or issue it looks after (`owner/repo#n`),
    *  when it is about one: a second keep_make on it returns this Keep instead of a second. */
   pr?: string;
+  /** D-PENDING-TWOWAKES: an Auto with an inbox may also wake on its own clock. The routine under it
+   *  (kept as code, never a routine or a Keep of its own) starts a fresh round at those times, with
+   *  `does` in the Auto's context; the items handed to it keep their own perItem runs. */
+  clock?: KeepClock;
   /** D829 (research/266): the file in a repository its rules are declared in, once the person
    *  adopted it: which blob this home applied, and what waits (a widening's Go, a broken file). The
    *  file is the truth of what is wanted; the Log stays the truth of what happened. */
@@ -123,6 +128,13 @@ export interface KeepBody {
   /** Experiment (research/277): the keeper's corrections kept as examples (situation → what they
    *  want), replayed against a rule change before it applies. Checks, never read by a round. */
   examples?: KeepExample[];
+}
+
+/** D-PENDING-TWOWAKES: an inbox Auto's own clock: the routine its time rounds run on, and what each does. */
+export interface KeepClock {
+  routineId: string;
+  /** What a time round does, in the person's words; absent: what the Auto's words say for that time. */
+  does?: string;
 }
 
 /** Experiment (research/277): one correction kept as an example. `from` is what made it: the
@@ -357,6 +369,8 @@ export interface KeepCard {
   title: string;
   /** Its four lines, each its own row: when it wakes, when it speaks, until when, where. */
   when: string;
+  /** D-PENDING-TWOWAKES: an inbox Auto's own times, its second wake: when (每月 1 日 09:00) and what that round does. */
+  also?: { when: string; does?: string };
   speaks?: string;
   until?: string;
   where?: string;
@@ -444,7 +458,10 @@ export interface KeepMakeInput {
   /** What each round does, self-contained. */
   brief: string;
   /** What brings it back: times on the clock, a watched fact, or an address other agents hand work to. */
+  /** D-PENDING-TWOWAKES: an address may also have times on the clock (one Auto, two wakes); a watch stands alone. */
   wake: { at?: Extract<RoutineTrigger, { kind: "time" }>; watch?: Extract<RoutineTrigger, { kind: "condition" }>; address?: true };
+  /** D-PENDING-TWOWAKES: with an address and at, what its own time round does, in the person's words (导出上个月的记录). */
+  atDoes?: string;
   whenWords?: string;
   until?: string;
   speaks?: string;

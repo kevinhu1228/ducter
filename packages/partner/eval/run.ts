@@ -1918,6 +1918,10 @@ function check(r: RunResult): string[] {
     if (!hit) fails.push(`no ${c.tool}${c.args ? ` with ${Object.entries(c.args).map(([k, v]) => `${k}=${showPattern(v)}`).join(", ")}` : ""}`);
   }
   for (const n of e.notCalled ?? []) if (r.tools.some((t) => t.name === n || t.name.endsWith(`__${n}`))) fails.push(`called ${n}`);
+  for (const [n, most] of Object.entries(e.calledMax ?? {})) {
+    const times = r.tools.filter((t) => t.name === n || t.name.endsWith(`__${n}`)).length;
+    if (times > most) fails.push(`called ${n} x${times} (want at most ${most})`);
+  }
   // D426: the lines under the user's message at the end (named in asks, or one per task by its title).
   if (e.asks) {
     const n = r.linesNow ?? 0;

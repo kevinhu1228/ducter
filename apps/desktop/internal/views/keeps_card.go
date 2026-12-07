@@ -34,6 +34,13 @@ func (a *App) keepReceipt(c *ui.Context, key string, card *protocol.KeepCard) {
 			})
 		})
 		rows := [][2]string{{"keep.card.when", card.When}}
+		// D-PENDING-TWOWAKES: an inbox Auto's own times, and what it does then, each its own row.
+		if card.Also != nil {
+			rows = append(rows, [2]string{"keep.card.also", card.Also.When})
+			if card.Also.Does != "" {
+				rows = append(rows, [2]string{"keep.card.alsoDoes", card.Also.Does})
+			}
+		}
 		if card.Speaks != "" {
 			rows = append(rows, [2]string{"keep.card.speaks", card.Speaks})
 		}

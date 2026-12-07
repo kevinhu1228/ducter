@@ -117,6 +117,8 @@ export interface ProposeInput {
   monthTokens?: number;
   /** The routine's language (D292); else the language of its name and brief. */
   language?: LangTag;
+  /** D-PENDING-TWOWAKES (make only): the Auto whose own clock this is. */
+  keep?: string;
 }
 
 /** D185: a routine the user sets up themselves on the New task card: their words as the brief,
@@ -674,7 +676,8 @@ export function createRoutines(opts: {
       if (s.waiterId) waiters.cancel(s.waiterId), (s.waiterId = undefined);
       return;
     }
-    later(s, "review", Date.parse(r.reviewAt), () => review(s));
+    // D-PENDING-TWOWAKES: an Auto's own clock is never asked about alone: the Auto is what the person keeps.
+    if (!r.keep) later(s, "review", Date.parse(r.reviewAt), () => review(s));
     if (r.trigger.kind === "time") {
       // A personal trigger waits for the person's zone: never arm 09:00 personal at 09:00 on a
       // server home in UTC. setUserZone (a client's zone) or the guard arms it once it is known.
@@ -1131,6 +1134,7 @@ export function createRoutines(opts: {
         state: "active",
         createdAt: iso(now),
         reviewAt: iso(now + REVIEW_DAYS * DAY),
+        ...(input.keep ? { keep: input.keep } : {}),
       };
       const s: State = { r, fails: 0, unread: 0, monthTokens: 0, month: monthOf(now), lastScheduled: now };
       if (t.kind === "condition") {

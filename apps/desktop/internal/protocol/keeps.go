@@ -14,6 +14,8 @@ type KeepWake struct {
 	Kind    string `json:"kind"`
 	EveryMs int64  `json:"everyMs,omitempty"`
 	Words   string `json:"words,omitempty"`
+	// Does is what an inbox Auto's own timed round does (D-PENDING-TWOWAKES).
+	Does string `json:"does,omitempty"`
 }
 
 // KeepItem is one thing a Keep holds now: At is work, rest, you (waits for
@@ -329,15 +331,23 @@ func decodeKeepEdit(data []byte, f ServerFrame) (ServerFrame, error) {
 
 // KeepCard is the receipt under the partner's words when a Keep was made.
 type KeepCard struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	When      string `json:"when"`
-	Speaks    string `json:"speaks,omitempty"`
-	Until     string `json:"until,omitempty"`
-	Where     string `json:"where,omitempty"`
-	First     string `json:"first,omitempty"`
-	FirstEver bool   `json:"firstEver,omitempty"`
-	Undone    bool   `json:"undone,omitempty"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	When  string `json:"when"`
+	// Also is an inbox Auto's own times and what it does then (D-PENDING-TWOWAKES).
+	Also      *KeepCardAlso `json:"also,omitempty"`
+	Speaks    string        `json:"speaks,omitempty"`
+	Until     string        `json:"until,omitempty"`
+	Where     string        `json:"where,omitempty"`
+	First     string        `json:"first,omitempty"`
+	FirstEver bool          `json:"firstEver,omitempty"`
+	Undone    bool          `json:"undone,omitempty"`
+}
+
+// KeepCardAlso is an inbox Auto's second wake on its receipt card.
+type KeepCardAlso struct {
+	When string `json:"when"`
+	Does string `json:"does,omitempty"`
 }
 
 // TaskKeep names the Keep a task is a round or an item of.
