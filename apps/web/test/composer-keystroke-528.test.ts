@@ -262,8 +262,20 @@ describe("#528: a keystroke redraws the composer, not the app", () => {
 
   test("typing a sentence: one app redraw on the first letter, none after; the box keeps every letter", async () => {
     A.draft = "";
+    // Only redraws a keystroke itself asks for count: in a full run another file's timer may
+    // redraw the app while this one waits between keys.
     let redraws = 0;
-    A.changed = (() => void redraws++) as never;
+    let typing = false;
+    A.changed = (() => void (typing && redraws++)) as never;
+    const key = (v: string) => {
+      box().value = v;
+      typing = true;
+      try {
+        box().dispatchEvent({ type: "input" });
+      } finally {
+        typing = false;
+      }
+    };
     const root = new El("div");
     render(h(Composer, {}), root as never);
     await tick();
@@ -273,8 +285,7 @@ describe("#528: a keystroke redraws the composer, not the app", () => {
     expect(box()).toBeDefined();
     const words = "明早的站会挪到十点";
     for (let i = 1; i <= words.length; i++) {
-      box().value = words.slice(0, i);
-      box().dispatchEvent({ type: "input" });
+      key(words.slice(0, i));
       await tick();
     }
     expect(A.draft).toBe(words);
@@ -282,8 +293,7 @@ describe("#528: a keystroke redraws the composer, not the app", () => {
     // The composer drew itself: its box holds what was typed.
     expect(box().value).toBe(words);
     // Clearing it is a flip again: the app redraws (the hello comes back).
-    box().value = "";
-    box().dispatchEvent({ type: "input" });
+    key("");
     await tick();
     expect(redraws).toBe(2);
     render(null, root as never);
