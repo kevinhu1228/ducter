@@ -1331,6 +1331,7 @@ class AppState {
     if (f.t === "keep_result") return this.onKeepFrame?.(f);
     // D533: an edit's result and the rules read from edited words, for the Keep's page.
     if (f.t === "keep_changed" || f.t === "keep_proposal") return this.onKeepEdit?.(f);
+    if (f.t === "chat_groups") return this.onChatGroups?.(f);
     // D534: the composers' @ and / lists (mentions.ts).
     if (f.t === "mention_list" || f.t === "slash_list") return void this.mentionFrame?.(f);
     // D391: a task's steps and a redo's new task (past-preview.tsx); the palette's own past/made answers.
@@ -1700,6 +1701,8 @@ class AppState {
   openKeep?: (id: string) => void;
   onKeepFrame?: (f: Extract<ServerFrame, { t: "keep_result" }>) => void;
   onKeepEdit?: (f: Extract<ServerFrame, { t: "keep_changed" | "keep_proposal" }>) => void;
+  /** D-PENDING-INAPP: the channels the Auto page's picker offers. */
+  onChatGroups?: (f: Extract<ServerFrame, { t: "chat_groups" }>) => void;
   onPastWelcome?: () => void;
 
   command(c: string) {

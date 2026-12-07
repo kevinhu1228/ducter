@@ -24,6 +24,7 @@ import { finished } from "./store.ts";
 import { Menu, MenuItem, Select } from "./menu.tsx";
 import { PartnerMark } from "./partners.tsx";
 import { SEG_MAX, taskAgents, taskComputers } from "./partner-story.tsx";
+import { GroupsRow, onChatGroups, onGroupsChanged, resetGroups } from "./keep-groups.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -84,6 +85,7 @@ export function openKeep(id: string, field?: KeepField) {
   K.bellError = "";
   K.bellSending = "";
   K.take = { open: "", busy: false, error: "" };
+  resetGroups(id);
   A.send({ t: "keep", id });
   if (A.route.name !== "onhand") A.go(fullNow() ? { name: "onhand", full: true } : { name: "onhand" });
   else A.changed();
@@ -119,6 +121,8 @@ export function onKeepFrame(f: Extract<ServerFrame, { t: "keep_result" }>) {
 /** D533: an edit came back (closed with its line and Undo, or its error at the row), or the rules read from edited words. */
 export function onKeepEdit(f: Extract<ServerFrame, { t: "keep_changed" | "keep_proposal" }>) {
   if (f.id !== K.open) return;
+  // D-PENDING-INAPP: the groups row's connect or remove.
+  if (f.t === "keep_changed" && onGroupsChanged(f.ok, f.error)) return;
   if (f.t === "keep_proposal") {
     if (K.words.phase === "reading") (K.words.phase = "read"), (K.words.proposal = f.proposal);
   } else if (K.bellSending && f.id === K.open) {
@@ -1035,6 +1039,8 @@ function HowItRuns({ k }: { k: KeepPage }) {
             }
           />
         ))}
+        {/* D-PENDING-INAPP: the chat-app channels whose people can hand it work; opened, the picker. */}
+        {helper && k.groups && <GroupsRow k={k} g={k.groups} ended={ended} />}
         {!helper && bellRow}
         {!ended && (
           <div class="acts">
@@ -1404,3 +1410,4 @@ A.leftOnHand = () => {
 };
 A.onKeepFrame = onKeepFrame;
 A.onKeepEdit = onKeepEdit;
+A.onChatGroups = onChatGroups;

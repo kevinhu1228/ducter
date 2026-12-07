@@ -18760,6 +18760,17 @@ textarea.wmem-paste { display: block; box-sizing: border-box; height: auto; widt
 .later-times .nt-chip.on { background: var(--surface-sunken); box-shadow: none; color: var(--ink-soft); font-weight: 500; }
 .later-clock { width: 72px; min-height: 30px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--sm); font-variant-numeric: tabular-nums; text-align: center; }
 .later-note { font-size: var(--sm); color: var(--ink-muted); line-height: 1.45; }
+/* D-PENDING-INAPP: an Auto's chat-groups row opened: its own channels (each with 移除 that asks in
+   place), the find field, the channels to pick (SelectRow), and the /invite line for one the app isn't in. */
+.kg { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.kg-mine { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; }
+.kg-mine .kg-name { font-size: var(--sm); color: var(--ink); line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
+.kg-mine.kg-ask { flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--s2); }
+.kg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.kg-list { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
+.kg-list .select-row-words b { display: flex; align-items: center; gap: var(--s2); }
+.kg-invite { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
+@media (prefers-reduced-motion: reduce) { .kg-list .select-row:active { transform: none; } }
 /* Put off: when it asks again, Decide now beside it; back: said once above its buttons. */
 .later-away { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; min-width: 0; }
 .later-away .dl { color: var(--ink-muted); font-size: var(--sm); }

@@ -560,6 +560,8 @@ type Store struct {
 	// KeepChanged and KeepProposals (D533) are, by Keep, the last edit's
 	// result (keep_changed) and the rules read from edited words (keep_proposal).
 	KeepChanged map[string]*protocol.KeepEditFrame
+	// D-PENDING-INAPP: the last chat_groups answer (the Auto page's picker).
+	ChatGroups *protocol.ChatGroupsFrame
 	// Views (D662) are the person's saved views as the home last said them.
 	Views         []protocol.BoardView
 	KeepProposals map[string]*protocol.KeepEditFrame
@@ -1273,6 +1275,9 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 		} else {
 			delete(s.KeepPages, f.ID)
 		}
+		s.KeepsVersion++
+	case "chat_groups":
+		s.ChatGroups = f.ChatGroups
 		s.KeepsVersion++
 	case "keep_changed":
 		if s.KeepChanged == nil {

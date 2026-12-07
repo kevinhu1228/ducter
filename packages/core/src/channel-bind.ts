@@ -23,6 +23,12 @@
 // (reply_in_thread), its name first (Feishu shows only the app's own name). One binding, two apps:
 // nothing here knows more of an app than its ids and the words for where a message was.
 //
+// D-PENDING-INAPP: a row may come from the app too (`from: "app"`): the owner picked a channel on
+// their Auto's page, or told the partner. It is kept here beside the file's rows; a file's row for the
+// same channel replaces it (shown as replaced, never two), and a channel feeds one Auto. Connecting
+// posts one notice in the channel, once. A file Slack won't let it read (a Slack Connect file the host
+// keeps, research/297 A.1) is named to the Auto as unread, never dropped in silence.
+//
 // Code guards only what it must: which channel is bound (the file and the person's unbind), the
 // conversation's identity, and who sent it. What the Auto does with it is its own file's business.
 import { createHash } from "node:crypto";
@@ -34,7 +40,7 @@ import { HANDOFF_TERMINAL } from "@ducter/protocol/src/handoff.ts";
 import { BOUND_MSG } from "@ducter/protocol/src/helpers.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import type { ChannelDoor, DoorJudge } from "./channel-door.ts";
-import type { BoundEvent, MissedSource } from "./channels/port.ts";
+import { FileUnread, type BoundEvent, type MissedSource } from "./channels/port.ts";
 
 export const CHANNEL_BIND_FILE = "channel-binding.json";
 export { BOUND_MSG };
@@ -56,10 +62,18 @@ export interface BindRow {
   channel: string;
   channelId?: string;
   inbox: string;
-  /** The Auto's title and owner, from its file in the same repository (absent: the file wasn't read). */
+  /** The Auto's title and owner, from its file in the same repository (absent: the file wasn't read).
+   *  An app row: the owner as the chat app knows them (the person linked there). */
   title?: string;
   owner?: string;
+  /** D-PENDING-INAPP: the owner connected it in Ducter (absent: a repository's file). */
+  from?: "app";
+  /** When an app row was connected. */
+  at?: string;
 }
+
+/** D-PENDING-INAPP: why an attachment couldn't be read (the Auto is told it exists). */
+export type Unread = "no_access" | "external" | "too_large";
 
 /** One person of auto/tables/people.md, by their Slack id and / or their Feishu ids. */
 export interface BindPerson {
@@ -93,6 +107,8 @@ interface State {
   people: BindPerson[];
   /** Rows the person unbound in Settings (by id). */
   off: string[];
+  /** D-PENDING-INAPP: rows the owner connected in Ducter (kept across a repository's apply). */
+  app: BindRow[];
   convs: Record<string, Conv>;
   seen: string[];
   /** Bridge mail to another runtime: its message id → the conversation; unknown outcomes are never resent. */
@@ -135,6 +151,8 @@ export interface ChannelBindDeps {
   chatName?: (chat: string, kind?: ChannelKind) => Promise<string | undefined>;
   /** A file kept in Nowledge Mem: its reference, or undefined when it wasn't kept. */
   saveFile?: (bytes: Uint8Array, name: string) => Promise<string | undefined>;
+  /** D-PENDING-INAPP: one line of Ducter's own into a channel (the notice on connecting), never a thread. */
+  notice?: (chat: string, text: string, kind?: ChannelKind) => void;
   onChange?: () => void;
 }
 
@@ -146,9 +164,19 @@ export interface ChannelBind {
   repo(): string | undefined;
   /** A bound channel's message or reaction (true: it was the binding's). */
   incoming(e: BoundEvent): Promise<boolean>;
-  /** Settings' lines: one per bound channel the person hasn't unbound (`service` absent: Slack). */
-  lines(): { id: string; channel: string; auto: string; service?: "feishu" }[];
+  /** Settings' lines: one per bound channel the person hasn't unbound (`service` absent: Slack); `from`:
+   *  a repository's file or the app. */
+  lines(): { id: string; channel: string; auto: string; service?: "feishu"; from: "file" | "app"; /** The channel's id, once known. */ chat?: string }[];
+  /** A file's row: the person's unbind; an app row: removed. */
   unbind(id: string): boolean;
+  /**
+   * D-PENDING-INAPP: the owner connects a channel to an Auto's inbox in Ducter. Refused when a file's
+   * row binds it (`file`) or another Auto has it (`taken`); `auto` names where it goes. `fresh`: a new
+   * row (its notice was posted); connecting the same channel to the same Auto again is that row.
+   */
+  connect(a: { service?: BindService; chat: string; channel: string; inbox: string; owner?: string }): { ok: true; id: string; fresh: boolean } | { ok: false; error: "file" | "taken"; auto: string };
+  /** D-PENDING-INAPP: an Auto's channels for its page: the file's rows, then the app's (a replaced one marked). */
+  groups(inbox: string): { id: string; channel: string; channelId?: string; service?: "feishu"; from: "file" | "app"; replaced?: true }[];
   /** A message id this binding delivered (its reply goes into the thread). */
   owns(messageId: string): boolean;
   /** The Auto's reply on a conversation, posted into its thread; true when it went. */
@@ -167,8 +195,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", unknown: "（auto/tables/people.md 里没有这个人）", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", unknown: "(not in auto/tables/people.md)", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "这个频道的帖子会交给 {as}。", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", unknown: "（auto/tables/people.md 里没有这个人）", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "Posts in this channel go to {as}.", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", unknown: "(not in auto/tables/people.md)", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -297,7 +325,7 @@ export function parsePeopleMd(text: string): BindPerson[] {
 
 export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   const path = join(d.dataDir, CHANNEL_BIND_FILE);
-  const empty = (): State => ({ rows: [], people: [], off: [], convs: {}, seen: [], sent: {}, queue: [], last: {}, chats: {}, learnt: {} });
+  const empty = (): State => ({ rows: [], people: [], off: [], app: [], convs: {}, seen: [], sent: {}, queue: [], last: {}, chats: {}, learnt: {} });
   const read = (): State => {
     try {
       if (!existsSync(path)) return empty();
@@ -332,7 +360,15 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   };
   const iso = () => new Date(d.now()).toISOString();
   const note = (what: string) => console.info(`[channel-binding] ${what}`);
-  const live = () => st.rows.filter((r) => !st.off.includes(r.id));
+  /** The file's rows the person hasn't unbound. */
+  const fileLive = () => st.rows.filter((r) => !st.off.includes(r.id));
+  const bareName = (r: { service?: BindService; channel: string }) => (svcOf(r) === "slack" ? r.channel.replace(/^#/, "") : r.channel).toLowerCase();
+  /** A file's row that binds the same channel as this app row (by its id, else by its name): it wins (never two). */
+  const fileFor = (a: { service?: BindService; channelId?: string; channel: string }) =>
+    fileLive().find((r) => svcOf(r) === svcOf(a) && ((!!a.channelId && (r.channelId === a.channelId || st.chats[r.id] === a.channelId)) || (!r.channelId && bareName(r) === bareName(a))));
+  const live = () => [...fileLive(), ...st.app.filter((a) => !fileFor(a))];
+  /** Every row, the file's first (an Auto's reply finds its name and owner here). */
+  const allRows = () => [...st.rows, ...st.app];
 
   /** The row a channel is bound by: its id, else its name as the chat app says it. */
   const rowFor = async (chat: string, service: BindService = "slack"): Promise<BindRow | undefined> => {
@@ -500,12 +536,20 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       }
       working.add(messageId);
       try {
-        const attachments: { ref?: string; name: string }[] = [];
+        const attachments: { ref?: string; name: string; unread?: Unread }[] = [];
         for (const f of e.files ?? []) {
-          const name = f.name ?? W.file;
           let ref: string | undefined;
-          if (d.saveFile && (f.bytes === undefined || f.bytes <= FILE_MAX)) ref = await f.fetch().then((b) => d.saveFile!(b, name), () => undefined).catch(() => undefined);
-          attachments.push({ ...(ref ? { ref } : {}), name });
+          let unread: Unread | undefined;
+          if (f.bytes !== undefined && f.bytes > FILE_MAX) unread = "too_large";
+          else if (d.saveFile) {
+            // D-PENDING-INAPP: a file the chat app won't let it read is named as unread, never dropped in silence.
+            const bytes = await f.fetch().catch((err) => (err instanceof FileUnread ? err.why : undefined));
+            if (typeof bytes === "string") unread = bytes;
+            else if (bytes && bytes.length > FILE_MAX) unread = "too_large";
+            else if (bytes) ref = await d.saveFile(bytes, f.name ?? W.file).catch(() => undefined);
+          }
+          // A Slack Connect file's name is learnt by reading it (files.info); one it couldn't read may have none.
+          attachments.push({ ...(ref ? { ref } : {}), name: f.name ?? W.file, ...(unread ? { unread } : {}) });
         }
         // Feishu: the open_id is this app's; the user_id (tenant-wide) is the table's when it has one.
         const userId = p?.feishu?.find((x) => !/^o[nu]_/.test(x)) ?? e.from.alt?.find((x) => !/^o[nu]_/.test(x));
@@ -523,7 +567,11 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           ...(attachments.length ? { attachments } : {}),
         };
         const shown = `${who}${p ? "" : ` ${W.unknown}`}`;
-        const line = e.kind === "reaction" ? fill(W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) });
+        const unreadNames = attachments.filter((x) => x.unread && x.name !== W.file).map((x) => (W === WORDS.zh ? `「${x.name}」` : ` ${x.name}`));
+        const anyUnread = attachments.some((x) => x.unread);
+        const line =
+          (e.kind === "reaction" ? fill(W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
+          (anyUnread ? fill(W.unread, { names: unreadNames.join(W === WORDS.zh ? "" : ",") }) : "");
         await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, ...(p?.member ? { member: p.member } : {}), ...(p ? {} : { unknown: true as const }), raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}) } });
         seen.add(messageId);
         save();
@@ -533,8 +581,47 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       }
       return true;
     },
-    lines: () => live().map((r) => ({ id: r.id, channel: r.channel, auto: autoOf(r).title, ...(r.service ? { service: r.service } : {}) })),
+    lines: () => live().map((r) => ({ id: r.id, channel: r.channel, auto: autoOf(r).title, ...(r.service ? { service: r.service } : {}), from: r.from === "app" ? ("app" as const) : ("file" as const), ...((r.channelId ?? st.chats[r.id]) ? { chat: r.channelId ?? st.chats[r.id] } : {}) })),
+    groups: (inbox) => [
+      ...fileLive().filter((r) => r.inbox === inbox).map((r) => ({ id: r.id, channel: r.channel, ...((r.channelId ?? st.chats[r.id]) ? { channelId: r.channelId ?? st.chats[r.id] } : {}), ...(r.service ? { service: r.service } : {}), from: "file" as const })),
+      ...st.app.filter((r) => r.inbox === inbox).map((r) => ({ id: r.id, channel: r.channel, ...(r.channelId ? { channelId: r.channelId } : {}), ...(r.service ? { service: r.service } : {}), from: "app" as const, ...(fileFor(r) ? { replaced: true as const } : {}) })),
+    ],
+    connect(a) {
+      const service: BindService = a.service ?? "slack";
+      const channel = service === "slack" ? `#${a.channel.replace(/^#/, "")}` : a.channel;
+      const want = { ...(service === "feishu" ? { service } : {}), channelId: a.chat, channel };
+      const file = fileFor(want);
+      if (file) return { ok: false, error: "file", auto: autoOf(file).title };
+      const had = st.app.find((r) => svcOf(r) === service && r.channelId === a.chat);
+      if (had && had.inbox !== a.inbox) return { ok: false, error: "taken", auto: autoOf(had).title };
+      if (had) {
+        had.channel = channel;
+        if (a.owner) had.owner = a.owner;
+        save();
+        return { ok: true, id: had.id, fresh: false };
+      }
+      const row: BindRow = { id: hash(`app:${service}:${a.chat}|${a.inbox}`).slice(0, 12), ...(service === "feishu" ? { service } : {}), from: "app", channel, channelId: a.chat, inbox: a.inbox, ...(a.owner ? { owner: a.owner } : {}), at: iso() };
+      st.app.push(row);
+      // From now on: a catch-up never reads what was said there before it was connected.
+      st.last[a.chat] ??= nowTs();
+      names.clear();
+      save();
+      d.onChange?.();
+      // One notice in the channel, once per connect, in the home's language.
+      const au = autoOf(row);
+      const W = wordsOf(d.lang());
+      d.notice?.(a.chat, fill(W.notice, { as: au.owner ? fill(W.as, { auto: au.title, owner: au.owner }) : au.title }), service === "slack" ? undefined : service);
+      note(`connected in the app: ${labelOf(row)} to ${row.inbox}`);
+      return { ok: true, id: row.id, fresh: true };
+    },
     unbind(id) {
+      const at = st.app.findIndex((r) => r.id === id);
+      if (at >= 0) {
+        st.app.splice(at, 1);
+        save();
+        d.onChange?.();
+        return true;
+      }
       if (!st.rows.some((r) => r.id === id) || st.off.includes(id)) return false;
       st.off.push(id);
       save();
@@ -588,7 +675,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         if (!c.pending?.length) continue;
         const h = d.handoffs?.byMessage(c.root);
         if (!h?.taskId || HANDOFF_TERMINAL.has(h.state) || !d.atWork(h.taskId)) continue;
-        const row = st.rows.find((r) => r.inbox === c.inbox && svcOf(r) === svcOf(c)) ?? st.rows.find((r) => r.inbox === c.inbox);
+        const row = allRows().find((r) => r.inbox === c.inbox && svcOf(r) === svcOf(c)) ?? allRows().find((r) => r.inbox === c.inbox);
         const helper = d.local(c.inbox)?.helper;
         for (const m of c.pending.splice(0)) {
           const label = labelOf({ service: svcOf(c), channel: row?.channel ?? "" });
@@ -611,7 +698,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
 
   /** The Auto's words into its thread, under its own name. */
   const post = async (c: Conv, text: string): Promise<boolean> => {
-    const row = st.rows.find((r) => r.inbox === c.inbox) ?? { id: "", channel: "", inbox: c.inbox };
+    const row = live().find((r) => r.inbox === c.inbox && (r.channelId === c.chat || st.chats[r.id] === c.chat)) ?? allRows().find((r) => r.inbox === c.inbox) ?? { id: "", channel: "", inbox: c.inbox };
     const a = autoOf(row);
     const W = wordsOf(d.lang());
     const name = a.owner ? fill(W.as, { auto: a.title, owner: a.owner }) : a.title;

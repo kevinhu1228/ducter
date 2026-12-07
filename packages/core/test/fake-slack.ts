@@ -6,7 +6,7 @@ import type { ServerWebSocket } from "bun";
  * scopes: the bot token's scopes as Slack lists them in x-oauth-scopes (D531; absent: no header).
  * A post with a username or icon_url without chat:write.customize answers missing_scope.
  */
-export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D856: channel names by id (conversations.info). */ channels?: Record<string, string> } = {}) {
+export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D856: channel names by id (conversations.info). */ channels?: Record<string, string>; /** D-PENDING-INAPP: the workspace's channels as conversations.list answers (member: the bot is in it). */ list?: { id: string; name: string; private?: boolean; member?: boolean }[] } = {}) {
   const botToken = o.botToken ?? "xoxb-1111-2222-abcdefghijklmnopqrst";
   const appToken = o.appToken ?? "xapp-1-A111-2222-abcdefghijklmnopqrst";
   const calls: { method: string; body: Record<string, any>; ts?: string }[] = [];
@@ -18,6 +18,8 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
   let opened = 0;
   const nextTs = () => `${ts++}.000100`;
   const files = new Map<string, Uint8Array>();
+  /** D-PENDING-INAPP: files.info by file id: the full object (a Slack Connect stub's), or access_denied. */
+  const fileInfos = new Map<string, Record<string, unknown> | "denied">();
   let scopes = o.scopes;
   /** D580: every message in a channel (people's and the bot's), for conversations.replies. */
   const history: Record<string, any>[] = [];
@@ -112,6 +114,22 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
           const m = reactionsOn.get(`${body.channel}/${body.timestamp}`);
           return ok({ type: "message", message: { ts: body.timestamp, reactions: m ? [...m].map(([name, users]) => ({ name, users, count: users.length })) : [] } });
         }
+        case "conversations.list": {
+          // D-PENDING-INAPP: public channels (channels:read), and private ones the bot is in (groups:read), paged.
+          if (scopes && !scopes.includes("channels:read")) return Response.json({ ok: false, error: "missing_scope", needed: "channels:read", provided: scopes.join(",") }, { headers });
+          const types = String(body.types ?? "public_channel").split(",");
+          const all = (o.list ?? []).filter((c) => (c.private ? types.includes("private_channel") && c.member : types.includes("public_channel"))).map((c) => ({ id: c.id, name: c.name, is_channel: !c.private, is_private: !!c.private, is_member: !!c.member, is_archived: false }));
+          const from = Number(body.cursor || 0);
+          const size = Number(body.limit ?? 100);
+          const more = from + size < all.length;
+          return ok({ channels: all.slice(from, from + size), response_metadata: { next_cursor: more ? String(from + size) : "" } });
+        }
+        case "files.info": {
+          const f = fileInfos.get(String(body.file));
+          if (!f) return Response.json({ ok: false, error: "file_not_found" }, { headers });
+          if (f === "denied") return Response.json({ ok: false, error: "access_denied" }, { headers });
+          return ok({ file: f });
+        }
         case "conversations.info":
           return o.channels?.[body.channel] ? ok({ channel: { id: body.channel, name: o.channels[body.channel] } }) : Response.json({ ok: false, error: "channel_not_found" });
         case "users.info":
@@ -181,6 +199,23 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
     inChannel(user: string, text: string, extra: Record<string, unknown> = {}, channel = "C1") {
       const t = nextTs();
       const ev = { type: "message", channel, channel_type: "channel", user, text, ts: t, ...extra };
+      keep(ev);
+      envelope("events_api", { event: ev });
+      return t;
+    },
+    /**
+     * D-PENDING-INAPP (research/297 A.1): a message with one file in a channel. `stub`: Slack Connect's
+     * shape (file_access check_file_info, no url_private; files.info has the rest); `denied`: files.info
+     * answers access_denied too.
+     */
+    fileInChannel(user: string, text: string, file: { id: string; name: string; bytes: Uint8Array; stub?: boolean; denied?: boolean }, channel = "C1", extra: Record<string, unknown> = {}) {
+      const t = nextTs();
+      const path = `/files/${file.id}-${file.name}`;
+      files.set(path, file.bytes);
+      const full = { id: file.id, name: file.name, size: file.bytes.length, url_private: `http://127.0.0.1:${server.port}${path}`, url_private_download: `http://127.0.0.1:${server.port}${path}` };
+      fileInfos.set(file.id, file.denied ? "denied" : full);
+      const shown = file.stub ? { id: file.id, mode: "file_access", file_access: "check_file_info" } : full;
+      const ev = { type: "message", subtype: "file_share", channel, channel_type: "channel", user, text, ts: t, files: [shown], ...extra };
       keep(ev);
       envelope("events_api", { event: ev });
       return t;
