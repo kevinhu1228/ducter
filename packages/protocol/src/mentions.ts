@@ -248,8 +248,9 @@ export type SkillCarry =
   | { path: string }
   /** That computer can't read the path: the text comes with the words. `from` names the computer
    *  it was read on; `total` its full length when cut; `scripts` when its folder holds scripts,
-   *  which never come along (nothing runnable crosses without the person's Go). */
-  | { md: string; from: string; total?: number; scripts?: boolean }
+   *  which never come along (nothing runnable crosses without the person's Go); `files` when it
+   *  holds other files (references, templates), which stay behind too. */
+  | { md: string; from: string; total?: number; scripts?: boolean; files?: boolean }
   /** It is on another computer only and couldn't be read from here: said, never a path that can't be read. */
   | { away: string };
 
@@ -273,6 +274,7 @@ function carriedLines(c: SkillCarry): string {
   ];
   if (c.total && c.total > c.md.length) lines.push(`  That is its first ${c.md.length} of ${c.total} characters (Ducter brings at most ${SKILL_CARRY_MAX}); the rest stays on ${c.from}.`);
   if (c.scripts) lines.push(`  Its folder on ${c.from} also holds scripts; they stay there and were not brought.`);
+  if (c.files) lines.push(`  Its folder on ${c.from} also holds other files (such as references or templates); they stay there and were not brought: where its text names one, work from what the text itself says.`);
   return lines.join("\n");
 }
 

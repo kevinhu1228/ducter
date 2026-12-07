@@ -84,7 +84,8 @@ told to a running lead). When the task's computer lists the skill itself (its ow
 `/`), the line points at that copy, as before. When the skill was read on the home and the task
 runs elsewhere, the line becomes the skill's SKILL.md text, fenced and indented inside the block, at
 most 16,000 characters (`SKILL_CARRY_MAX`; a longer one carries its head and says how much came);
-if the skill's folder holds scripts, one line says they stay on the home and were not brought.
+if the skill's folder holds scripts, one line says they stay on the home and were not brought, and
+if it holds other files (references, templates), another line says those stayed too (D894).
 A skill read on another worker only is said to be there, never given as a path the task can't
 read. Nothing is written into that computer's skill folders (D17), and nothing here needs Nowledge
 Mem. Routing skills per task, bare workers and script-bearing skills wait in `todo.md`.
