@@ -1,9 +1,9 @@
 # Auto as code: the team's automations in one repository, changed from either side
 
-> **Proposed, awaiting the author (D-PENDING-HOME, 2026-12-07; not decided).** This note would become
+> **D882 (accepted 2026-12-07 as the direction; not built).** This note is
 > **the engineering home**, chosen per Auto: a team that wants review keeps that Auto all in git, with
-> everything below unchanged. The default home of an Auto would be its owner's own runtime, made and
-> changed by talking, never synced with a repository; sharing would be a copy, and the team would share
+> everything below unchanged. The default home of an Auto is its owner's own runtime, made and
+> changed by talking, never synced with a repository; sharing is a copy, and the team shares
 > documents and records in its drive, not Autos ([`neo-corp-standard.md`](neo-corp-standard.md) §1.1, §5).
 > Moving an Auto between homes is a one-time move. Read "a team" below as "a team that chose git for
 > this Auto", and flow as our engineering home, not every team's.
@@ -129,7 +129,7 @@
 
 ## The method in one page
 
-*Proposed (D-PENDING-HOME):* this method is for an Auto whose team chose git; an Auto made by talking
+*Since D882* this method is for an Auto whose team chose git; an Auto made by talking
 stays in its owner's runtime and never needs it.
 
 **One Auto, one file, one keeper.** Every Auto the team relies on is a file `auto/<name>.md` in flow:
@@ -743,6 +743,17 @@ goes back into the thread. To an Auto this Ducter runs it is the same inbox path
 another runtime it is real Bridge mail. It widens nothing: what arrives is work, bounded by the Auto's
 own file. Details: `channels.md` §18. Since D864 a folder's `binding.md` may say the same thing
 itself, `inbox-from: "slack #claim (C0…)"`, which the keeper's apply reads as one more row (§4.1).
+Since D883 the binding is the owner's go for work arriving there: each new post is read
+once (thanks and chit-chat make no item), and the home opens the Auto's task itself, under its daily
+cap; the poster hears 收到, one question if needed and the outcome in the thread, and the owner's partner
+wakes only for a yes the Auto asks or a failed task (`channels.md` §18.1).
+
+A Feishu / Lark group binds the same way (D884): its `chat_id` in the row (`| 报销群 | oc_… |
+expenses |`), or `inbox-from: "feishu 报销群 (oc_…)"`, people by `feishu_user_id`; the keeper's own
+Feishu app carries it, and the Auto's reply goes into the message's thread with its name first, since
+Feishu shows only the app's. For a finance lead whose team lives in Feishu it starts with four more
+permissions on the keeper's app and the app @-added to 报销群; nothing to learn for the colleagues
+who post there. Details: `channels.md` §19.
 
 ### 9.1 Between runtimes (described, not built)
 
@@ -852,7 +863,7 @@ says so.
 | Delete pauses (amends D829 (4)) | An Auto whose file was deleted lingers until ended | Stop at once: a teammate's PR would end someone's work for good |
 | A new Auto from a file waits for a tap | Starting one takes a tap after apply | A terminal `y`: any agent with a shell can type it (D829 amended) |
 | `runs-on` names a person's Ducter (`<login>`), not a computer | A person with two Ducters writes a name; moving work between their own computers needs no PR (`ducter: computer`) | A role (`on-call`): a rotation would silently change whose credentials act |
-| *Proposed (D-PENDING-HOME):* git is one Auto's chosen home, never every team's, and never a mirror of another home | No team-wide view of Autos kept elsewhere; a move between homes is a one-time step | A repository for every team's Autos (D831 (2)): a wall for a non-engineering team; or a Mem Space home with git as a mirror (research/private/294): two truths and a sync |
+| git is one Auto's chosen home (D882), never every team's, and never a mirror of another home | No team-wide view of Autos kept elsewhere; a move between homes is a one-time step | A repository for every team's Autos (D831 (2)): a wall for a non-engineering team; or a Mem Space home with git as a mirror (research/private/294): two truths and a sync |
 | The name Auto (the author's call) | Research/268's raters preferred Helper; Auto says less about judgment and ends | Helper (268's pick): it collides with the address kind's existing word and reads as another AI to talk to |
 
 ## 13. Against the principles

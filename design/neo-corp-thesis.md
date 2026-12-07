@@ -14,10 +14,9 @@ with the scheduler you already have, and leaves one record per item. It never pa
 it stops one step before, and you do that step where you always do. That is the whole thing a person
 meets. The rest of this page is why it is shaped this way and where it is weak.
 
-> **Proposed, awaiting the author (D-PENDING-HOME, 2026-12-07; not decided).** The paragraph above would
-> read: your agent keeps the Auto in your own runtime (Ducter, AI Now, or any agent with a scheduler),
+> **Since D882 (accepted 2026-12-07 as the direction; not built)** the paragraph above reads: your agent keeps the Auto in your own runtime (Ducter, AI Now, or any agent with a scheduler),
 > changed only by your own word there, so no repository and no pin. A colleague gets a copy, never a
-> sync; people who hand it work write in a chat group through a door you open; the team's documents and
+> sync; people who hand it work write in a chat group you connected; the team's documents and
 > records sit in its drive. A repository, with the pin and the gate, is what an engineering team chooses
 > for an Auto it wants reviewed.
 
@@ -59,7 +58,7 @@ On both, the floor holds first by credentials (a token that can't merge, a read-
 words. Expense checking is tier 2: gated only.
 
 **Lock-in, plainly.** A single owner needs no shared provider: rules and records are files in their
-repository, versions are git history, identity is whoever can read the pin. *(Proposed, D-PENDING-HOME:
+repository, versions are git history, identity is whoever can read the pin. *(D882:
 by default a single owner's Auto lives in their own runtime, with nothing shared to guard.)* A team needs three
 answers nothing else gives today: *who owns this and how do I reach them now*, *what does the team know
 about this, with source and date*, and *mail between people's agents*. Those come from Mem and Bridge.
@@ -110,7 +109,7 @@ until its owner re-pins.
 
 **"Lock-in to Mem."** §3. *Residual:* for team work, today, there is no second provider.
 
-**"No repository means no review."** *(Proposed, D-PENDING-HOME.)* In the default home nobody but the
+**"No repository means no review."** *(D882.)* In the default home nobody but the
 owner changes or reviews an Auto, which is also why nothing needs a gate. A team that wants review
 chooses git for that Auto and gets the pin, the gate and pull requests. *Residual:* no page lists a
 team's Autos; copies drift; an Auto dies with its owner's runtime unless they give a copy or move it.

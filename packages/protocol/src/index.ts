@@ -1121,7 +1121,10 @@ export interface Bodies {
     // autos.standingYes (acted inside its rules, or held as one card): it never wakes the partner.
     // D856, in: "bound" = an Auto on another runtime answered what a bound channel sent it:
     // posted into that thread, it never wakes the partner.
-    state?: "pending" | "held" | "sending" | "sent" | "failed" | "unknown" | "unconfirmed" | "followed" | "early" | "set_aside" | "muted" | "ping" | "task" | "standing" | "bound";
+    // D883, in: "auto" = a bound channel's post the home handed straight to the Auto's
+    // task (the binding is the owner's go); "not_work" = a post there the reader found asks the Auto
+    // for nothing (thanks, chit-chat): no item. Neither wakes the partner.
+    state?: "pending" | "held" | "sending" | "sent" | "failed" | "unknown" | "unconfirmed" | "followed" | "early" | "set_aside" | "muted" | "ping" | "task" | "standing" | "bound" | "auto" | "not_work";
     // D448, out: the task `taskId` wrote it (agent_message: a task on an agent with no Bridge of its
     // own) and Ducter carried it, under the partner's identity with the task named. Never a claim or
     // a result: never owed, never followed through with the person.
@@ -1179,7 +1182,7 @@ export interface Bodies {
     // follow-up for a reply or a reaction, where it came from (`via`: the chat app, channel and thread),
     // and who said it, found by their chat-app id in the flow repo's auto/tables/people.md (unknown: nobody
     // there). The words and attachments are in `text`. Its reply goes into the thread, never through Mem.
-    binding?: { conversation: string; kind: "act" | "follow-up"; via: { kind: "slack"; channel: string; thread: string }; who: string; whoId: string; member?: string; unknown?: true };
+    binding?: { conversation: string; kind: "act" | "follow-up"; via: { kind: "slack" | "feishu"; channel: string; thread: string }; who: string; whoId: string; member?: string; unknown?: true };
   };
   // D619: the latest read receipt Mem gave for one message Ducter sent on the person's behalf
   // (bridge_msg out), read on the inbox check Ducter already runs. One per op, appended only when the

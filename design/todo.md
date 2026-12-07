@@ -1829,13 +1829,19 @@ Built against a fake open platform and long connection only (`fake-feishu.ts`).
   self-built app, whether the version's publish is enough for events to arrive, the 3 s ack under a
   burst, `PUT /im/v1/messages/:id` for a text message and the 20-edit limit, and `applink` opening
   the app's chat on desktop and phone. Trigger: the live run above.
-- [ ] **Group @-mentions and threads** (the Slack shape, `channels.md` §11–§13), if a person's team
-  works in a Feishu group: the app hears `im.message.receive_v1` in a group, only the linked
-  person's @ is taken, its answer goes in a thread, a teammate's words are outside data. Trigger: a
-  person asks, or the author's own team moves there.
-- [ ] **Pictures and files both ways** (D206/D259): upload via `im/v1/images` / `im/v1/files`,
-  download through `im/v1/messages/:id/resources/:file_key`; set `caps.files` and the max sizes only
-  after the live run. Trigger: the live run passes.
+- [x] **Group @-mentions and threads** (the Slack shape, `channels.md` §11–§13): built with fakes as
+  D884 (`channels.md` §19), with pictures and files in.
+- [ ] **A Feishu group, live** (D884, §19): the four group permissions on a real app,
+  `im:message.group_msg` through a real admin's review, @ → 添加 on desktop and phone, a claim in
+  a bound group answered in its thread under the Auto's name, `user_id` in the event once the contact
+  scope is granted, a reply where the group doesn't allow threads (230071), a topic group (话题群),
+  the read-back after a night down. Trigger: the first team on Feishu binds a group.
+- [ ] **The partner reads a Feishu group thread it is @-mentioned in** (§13's `thread` for Feishu:
+  the thread container by the root's `thread_id`). Trigger: the live run above.
+- [ ] **Reactions in a bound Feishu group** (`im.message.reaction.created_v1`,
+  `im:message.reactions:read`) as Slack's follow-ups. Trigger: an Auto whose policy reads an OK.
+- [ ] **Pictures and files out** (D206/D259): upload via `im/v1/images` / `im/v1/files`; set
+  `caps.files` and `maxUpload` only after the live run. (In is built, §19.) Trigger: the live run passes.
 - [ ] **Buttons on an interactive card** (card 2.0, `card.action.trigger`), so a reversible card is
   a tap as in Slack, instead of a typed 好. Trigger: the files slice is in, or a person asks.
 - [ ] **A per-partner Feishu app** (D516's owed other half): its own app ID and secret for another
@@ -4806,7 +4812,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [x] Build (3), on Slack: a teammate's ask becomes one line to the person with Take it / Not now; the per-teammate rule on the Auto's page; the record's `from` names the chat app and the teammate; the teammate hears 交给 {auto} 了 once a task takes it. See D839.
 - [ ] The other outcomes to a chat-app teammate: a returned or declined record says why back in the thread where the ask came from (D609's "answers go back where they came from"), once, and only after the task's own words. Trigger: the first real returned hand-off to an Auto.
 - [ ] A per-day bound on teammate mentions themselves: a teammate can wake a partner turn with every @-mention (a busy channel is a cost, and a wrong one is a reply nobody wants). A small daily cap per chat app and per teammate, with the person told once, the way a sender's quota works in Bridge (D163). Trigger: a real workspace with more than a handful of mentions a day.
-- [ ] Feishu, DingTalk and WeCom group/thread delivery: their adapters are direct-chat-only today (D622/D687), so a teammate's @-mention cannot arrive there yet; the hub's `chat_other`, the guard and the card need nothing new when they do. Trigger: the first real team on one of them.
+- [ ] DingTalk and WeCom group/thread delivery: their adapters are direct-chat-only today (D687), so a teammate's @-mention cannot arrive there yet; the hub's `chat_other`, the guard and the card need nothing new when they do (Feishu's is built, D884). Trigger: the first real team on one of them.
 - [ ] The person's "以后 {name} 交来的都接" said in Ducter after a card in a chat app: the partner has to carry the chat app and the teammate from the conversation (the card's data is not in its context); the spoken path is `keep_change takes_from` with the two of them. Trigger: a live miss, or research/271's follow-up.
 - Draft the Bridge chat-app adapter proposal for the Mem team; send only on the author's go.
 
@@ -4816,7 +4822,8 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [x] Catch up events missed while the home was down: history after the last read `ts`, replies and `reactions.get` in threads under 14 days old, on start and every reconnect, each once (`channels.md` §18).
 - [ ] A removed reaction (taking an OK back) for an Auto whose policy reads `people/approvers.md`. Trigger: the release or access Auto bound live.
 - [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
-- [ ] Feishu / DingTalk / WeCom channels bound the same way (their adapters are direct-only). Trigger: a team asks.
+- [x] Feishu / Lark groups bound the same way: D884 (`channels.md` §19), fakes only; its live run is under Feishu / Lark above.
+- [ ] DingTalk / WeCom groups bound the same way (their adapters are direct-only). Trigger: a team asks.
 
 ## The partner in an emergency
 
@@ -4839,27 +4846,28 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] Run the second fixed line's last wording ("as front matter", "never inside this folder") cold once more, and the four real flow folders with one colleague persona each. Trigger: before any folder is linked publicly.
 - [ ] The per-step yes in Ducter: a role-holder's yes on an exact step, through a bound channel, recorded `done` with the yes's reference (Ducter's Go reaching someone other than the owner). Trigger: the release or access Auto's first gated week.
 
-## An Auto's one home, if D-PENDING-HOME is accepted (proposed, awaiting the author)
+## An Auto's one home, after D882 (accepted 2026-12-07 as the direction)
 
-Nothing here starts before the author accepts the proposal; each item's trigger is that, plus its own.
-
-- [ ] **Give a copy and Use it here:** 给 {name} 一份 on an Auto's page and by talking, the package (never `binding.md`) through Bridge or as a link; the receiver's one card, 在这儿用 making them the owner, each `needs` asked once in the partner's words; no pull request, no pin. Trigger: acceptance.
-- [ ] **The first bind in the app, not the terminal:** making an Auto by talking needs no `ducter auto apply` or `gh`; the terminal stays only for the git home. Trigger: acceptance.
-- [ ] **Doors from the owner:** 从群里交给它… on the Auto's page opens the host's step (Mem's bot first; Ducter's own Slack app by talking, 「#报销 里的帖子交给报销核对」, kept in the home instead of flow's `channels.md`); people from the binding or Mem's member links. Trigger: acceptance.
-- [ ] **Asks to the Mem team, owed by them, not decided by us:** the hosted Feishu and Slack bot routes a bound group's messages to an agent's Bridge inbox instead of answering itself; posts the agent's reply back in the thread; carries senders who aren't members (kept as unknown); a read grant beside today's flat Space grants; `history` telling a member's own session from an agent key; `artifact_history` on MCP (research/private/294). Trigger: acceptance; file them on nowledge-co/mem.
-- [ ] **Non-member channel messages to the Auto:** a door's sender who isn't a Space member reaches the Auto's inbox marked unknown, and the yes rule asks the owner before any act for them (today they still go to the partner, above). Trigger: the Mem ask above, or Ducter's own adapter first.
-- [ ] **Feishu as a door** on Ducter's own adapter (D622's bot) with D856's contract. Trigger: a team asks for Feishu before Mem's bot routes.
+- [ ] **Give a copy and Use it here:** 给 {name} 一份 on an Auto's page and by talking, the package (never `binding.md`) through Bridge or as a link; the receiver's one card, 在这儿用 making them the owner, each `needs` asked once in the partner's words; no pull request, no pin. Trigger: now.
+- [ ] **The first bind in the app, not the terminal:** making an Auto by talking needs no `ducter auto apply` or `gh`; the terminal stays only for the git home. Trigger: now.
+- [ ] **The owner connects a group:** 让群里的人直接交给它… on the Auto's page opens the host's step (Mem's bot first; Ducter's own Slack and Feishu apps, D856 and D884, by talking, kept in the home instead of flow's `channels.md`); the line 「{group}」里的人可以直接交给它 with 群里交来 {n} 个; the Settings line and its i18n keys (`chats.fs.bound`, Slack's bound line) moved to research/295's sentence. Trigger: the author's look at research/295's words.
+- [ ] **Anyone in a connected group reaches the Auto:** no membership check on the way in; Mem (or Ducter's adapter) marks a linked member or the chat app's id and name; the Auto's own rules say who it serves and what it refuses. Every post goes to the Auto, no @ needed; its cheap first read drops chit-chat (D883). Trigger: now, on Ducter's own adapters first.
+- [ ] **Asks to the Mem team, owed by them, not decided by us:** the hosted Feishu and Slack bot routes a connected group's messages to an agent's Bridge inbox instead of answering itself; posts the agent's reply back in the thread; carries senders who aren't members, marked by their chat-app id and name; a read grant beside today's flat Space grants; `history` telling a member's own session from an agent key; `artifact_history` on MCP (research/private/294). Trigger: now; file them on nowledge-co/mem.
+- [ ] **Direct messages, a separate design question.** The author's open idea: when the person is away, an Auto answers their direct messages for them (a person's DM covered by AI). It is not the same as a connected group: whose voice it is, who may see what, and when it hands back are all open. Trigger: after connected groups are live.
 - [ ] **A shared policy pinned by version on Mem:** the code check over `nmem artifacts history/read --json` (version and SHA-256 of the read text, the agent handed those bytes). Trigger: a tier-2 Auto in a default home.
-- [ ] **Moving homes:** 把规则放到仓库里 (export, pull request, bound after the merge) and 把规则拿回来, each a one-time move. Trigger: acceptance.
-- [ ] **The runtime that can't run tells the owner:** an Auto whose runtime is off, signed out or missing a tool says so to its owner once. Trigger: acceptance.
+- [ ] **Moving homes:** 把规则放到仓库里 (export, pull request, bound after the merge) and 把规则拿回来, each a one-time move. Trigger: now.
+- [ ] **The runtime that can't run tells the owner:** an Auto whose runtime is off, signed out or missing a tool says so to its owner once. Trigger: now.
 - [ ] **A read-only directory of a team's Autos.** Trigger: only if a team asks.
-- [ ] **Propagate the rest:** `channels.md` §18, `standing-work.md`, `flow-repo/` (README, SPEC, `neo-corp/auto/spec/1.md`, the skill), `docs/`. Trigger: acceptance.
+- [ ] **Propagate the rest:** `channels.md` §18–§19 (the noun 接入的群 / connected chat, the line), `standing-work.md`, `flow-repo/` (README, SPEC, `neo-corp/auto/spec/1.md`, the skill), `docs/` after research/295's human test. Trigger: now.
 
 ## Neo-Corp's standing desk, after D850 (`neo-corp.md` §4, §12)
 
 - [ ] A live Auto at the home: `standing.autos` is empty in production, so the desk steps aside; wire the person's own Autos (their file, owner, policy and the systems of record each acts on). Trigger: the owner's week on hel with `autos.standingYes` on.
 - [ ] Records in a Mem folder, not only the home's Log (`standing_act`). Trigger: Cloud folders on.
-- [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
+- [x] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Closed by D883 for a channel bound to the Auto's inbox: the post is read first, the home opens the Auto's task, the thread hears it, the owner's partner wakes only for a yes or a failed task (`channels.md` §18.1). An @-mention of the partner in an unbound thread stays D837's card.
+- [ ] The bound-channel reader (`DOOR_SYSTEM`, `channel-door.ts`) on a real cheapest model: a small eval of posts in a claims channel (claims, receipts alone, corrections, thanks, people talking, an emoji, a question about one's own claim), zh and en. Trigger: before a team's real channel is bound.
+- [ ] A real task on a bound item: `inbox_reply` for one question and the outcome, and the owner's yes before marking paid, on a real Slack workspace. Trigger: the expense Auto's first week on hel.
+- [ ] The Auto's page names a bound item's poster with what the chat app says when they aren't in the people file (today it shows their display name, like anyone's). Trigger: the first unknown poster in a real channel.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
 - [x] **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D870 (Find a setting's
