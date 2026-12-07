@@ -12,10 +12,10 @@ import { autoBranch, autoContext, parseKeepSpec } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { FakeClock } from "../src/clock.ts";
 import { startCore } from "../src/core.ts";
-import { codeownersCovers, createAutoGit } from "../src/auto-git.ts";
-import { AUTO_PR_WINDOW_MS, ghSpecReader } from "../src/keep-specs.ts";
+import { autoWriteAllowed, codeownersCovers, codeownersText, createAutoGhWrite, createAutoGit } from "../src/auto-git.ts";
+import { AUTO_PR_WINDOW_MS, AUTO_WRITE_RETRY_MS, ghSpecReader } from "../src/keep-specs.ts";
 import type { CoreMcpHub } from "../src/mcp.ts";
-import { fakeGitHubWorld } from "./fixtures/fake-github.ts";
+import { CODEOWNERS_FIXTURE, fakeGitHubWorld } from "./fixtures/fake-github.ts";
 import { tempDir } from "./helpers.ts";
 import { seedOld } from "./fixtures/keeps-old.ts";
 
@@ -46,12 +46,37 @@ function ghWithDescriptions(github: ReturnType<typeof fakeGitHubWorld>) {
   };
 }
 
-function boot(dir: string, github: ReturnType<typeof fakeGitHubWorld>, clock: FakeClock) {
+/** D891: GitHub refusing every write (a lost permission, an outage) while `down.error` is set. */
+type Down = { error?: string; /** The writes refused, each as its gh arguments. */ refused?: string[][] };
+function ghFailingWrites(gh: ReturnType<typeof ghWithDescriptions>, down: Down) {
+  return async (args: string[], outputMax?: number) => {
+    if (!down.error || args[1] !== "-X") return gh(args, outputMax);
+    (down.refused ??= []).push(args);
+    return { ok: true, exitCode: 1, output: down.error };
+  };
+}
+
+/**
+ * D891: `gh` on this computer, as core's own runners call it (`work.exec`): what the fake GitHub
+ * answers, with what each call ran recorded. Never the local gh or its sign-in.
+ */
+function fakeExec(gh: (args: string[]) => Promise<{ exitCode?: number; output: string }>, ran: string[][]) {
+  return async (argv: string[]) => {
+    ran.push(argv);
+    if (argv[0] !== "gh") return { exitCode: 127, stdout: `${argv[0]} not found` };
+    const r = await gh(argv.slice(1));
+    return { exitCode: r.exitCode ?? 0, stdout: r.output };
+  };
+}
+
+function boot(dir: string, github: ReturnType<typeof fakeGitHubWorld>, clock: FakeClock, o: { down?: Down; viaExec?: string[][] } = {}) {
   // This home is "hel"; a bare `runs-on` names its person's one Ducter (`wey-gu`).
   writeFileSync(join(dir, "device-name"), "hel");
-  const gh = ghWithDescriptions(github);
-  const specGit = createAutoGit({ gh, clock });
-  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, clock, keeps: { endAsk: async () => ({ none: true }), specRead: ghSpecReader(gh), specGit, specEveryMs: 3_600_000 }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
+  const gh = ghFailingWrites(ghWithDescriptions(github), o.down ?? {});
+  // viaExec: core's own auto-git, its reads through the read-only look and its writes through their
+  // own runner, both running `gh` through the work.exec seam (D891: how hel runs it).
+  const specGit = o.viaExec ? undefined : createAutoGit({ gh, clock });
+  const core = startCore({ dataDir: dir, port: 0, batchMs: 5, clock, ...(o.viaExec ? { work: { exec: fakeExec(gh, o.viaExec) } } : {}), keeps: { endAsk: async () => ({ none: true }), specRead: ghSpecReader(gh), ...(specGit ? { specGit } : {}), specEveryMs: 3_600_000 }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
   core.setPartner({ onTrigger: () => {} });
   let n = 0;
   core.setRunner({
@@ -100,20 +125,21 @@ const kinds = (github: ReturnType<typeof fakeGitHubWorld>, from = 0) =>
 const ourStatuses = (github: ReturnType<typeof fakeGitHubWorld>, sha: string) => (github.statuses.get(sha) ?? []).filter((s) => s.context === CONTEXT);
 
 /** A home booted over the old records, with no Auto bound to a file. */
-async function fresh() {
+async function fresh(o: { down?: Down; viaExec?: string[][]; codeowners?: boolean } = {}) {
   const t = tempDir();
   stops.push(t.cleanup);
   seedOld(t.dir);
   const clock = new FakeClock(START);
   const github = fakeGitHubWorld({ repo: REPO, now: () => clock.now() });
-  const core = boot(t.dir, github, clock);
+  if (o.codeowners) github.write(".github/CODEOWNERS", CODEOWNERS_FIXTURE);
+  const core = boot(t.dir, github, clock, o);
   stops.push(() => core.stop());
   return { core, github, clock, k: babysitter(core) };
 }
 
 /** Boot hel, export the babysitter with this home as its keeper, commit it on main, adopt it. */
-async function bound(o: { writes?: boolean; edit?: (text: string) => string } = {}) {
-  const { core, github, clock, k } = await fresh();
+async function bound(o: { writes?: boolean; edit?: (text: string) => string; down?: Down; viaExec?: string[][]; codeowners?: boolean } = {}) {
+  const { core, github, clock, k } = await fresh(o);
   const ex = await core.keepSpecs!.exportText(k.keepId);
   if (!ex.ok) throw new Error(ex.error);
   expect(ex.text).toContain("runs-on: wey-gu");
@@ -563,6 +589,16 @@ describe("auto apply (§5; the home never trusts the client's terminal flag)", (
     expect(asksOf(core, k.keepId)[0]).toMatchObject({ goLabel: "Apply the file", defaultOption: "hold" });
   });
 
+  test("the Go says what happened: one bound now; applied again, it already followed its file, not '0 follow' (D891)", async () => {
+    const { core, github, k, text } = await unbound();
+    github.write(PATH, text.replace("max-per-day: 10", "max-per-day: 6"));
+    const first = await core.keepSpecs!.apply(REPO, { go: true, head: github.head(), terminal: true });
+    expect(first).toMatchObject({ ok: true, result: { done: { bound: 1, already: 0, failed: [] } } });
+    const again = await core.keepSpecs!.apply(REPO, { go: true, head: github.head(), terminal: true });
+    expect(again).toMatchObject({ ok: true, result: { done: { bound: 0, already: 1, applied: 0, asks: 0, failed: [] } } });
+    expect(binding(core, k.keepId)).toMatchObject({ repo: REPO, path: PATH });
+  });
+
   test("go with terminal false binds nothing; a new Auto and a widening are asks whatever terminal says", async () => {
     const { core, github, k, text } = await unbound();
     github.write(PATH, text.replace("max-per-day: 10", "max-per-day: 6"));
@@ -615,5 +651,190 @@ describe("auto pull (§5)", () => {
     expect(other[0]!.text).toBe(theirs.replace("speaks: only when something changed\n", ""));
     const none = ["---", "ducter: auto/1", "title: Nothing open", "run: fresh", "keeper: someone/box", "at:", "  every: day", '  time: "08:00"', "  zone: world", "  tz: UTC", "---", "", "Nothing.", ""].join("\n");
     expect(await core.keepSpecs!.pull(REPO, [{ path: "auto/nothing.md", text: none }])).toEqual([{ path: "auto/nothing.md", state: "same" }]);
+  });
+});
+
+// ---------- D891 (hel, 0.1.194): the writes reach GitHub, and say when they can't ----------
+
+const SHA = "a".repeat(40);
+const api = (method: string, url: string, fields: Record<string, string> = {}) => ["api", "-X", method, url, ...Object.entries(fields).flatMap(([k, v]) => ["-f", `${k}=${v}`])];
+const mayWrite = (repo: string) => repo === REPO;
+
+describe("the writes' own runner allows exactly an Auto's writes (D891)", () => {
+  test("its commit status, its own auto/ branch, one commit per file there, its pull request and one comment", () => {
+    for (const args of [
+      api("POST", `repos/${REPO}/statuses/${SHA}`, { state: "success", context: CONTEXT, description: "ducter wey-gu: runs as this file says", target_url: "https://github.com/x" }),
+      api("POST", `repos/${REPO}/git/refs`, { ref: `refs/heads/${BRANCH}`, sha: SHA }),
+      api("PATCH", `repos/${REPO}/git/refs/heads/auto/pr-babysitter`, { sha: SHA, force: "true" }),
+      api("DELETE", `repos/${REPO}/git/refs/heads/auto/pr-babysitter-2`),
+      api("PUT", `repos/${REPO}/contents/auto/pr-babysitter.md`, { message: "m", content: "eA==", branch: BRANCH, sha: SHA }),
+      api("POST", `repos/${REPO}/pulls`, { title: "t", body: "b", head: BRANCH, base: "main" }),
+      api("PATCH", `repos/${REPO}/pulls/41`, { title: "t", body: "b" }),
+      api("PATCH", `repos/${REPO}/pulls/41`, { state: "closed" }),
+      api("POST", `repos/${REPO}/issues/41/comments`, { body: "Back to the file." }),
+    ])
+      expect([args.slice(2, 4).join(" "), autoWriteAllowed(args, mayWrite)]).toEqual([args.slice(2, 4).join(" "), { ok: true, repo: REPO }]);
+  });
+
+  test("anything else is refused: the default branch, another repository, a merge, a reopen, a file field, any other command", () => {
+    for (const args of [
+      // The default branch, or a branch that isn't Ducter's own.
+      api("PATCH", `repos/${REPO}/git/refs/heads/main`, { sha: SHA, force: "true" }),
+      api("DELETE", `repos/${REPO}/git/refs/heads/main`),
+      api("POST", `repos/${REPO}/git/refs`, { ref: "refs/heads/main", sha: SHA }),
+      api("POST", `repos/${REPO}/git/refs`, { ref: "refs/heads/auto/../main", sha: SHA }),
+      api("PUT", `repos/${REPO}/contents/auto/pr-babysitter.md`, { message: "m", content: "eA==", branch: "main", sha: SHA }),
+      api("PUT", `repos/${REPO}/contents/auto/pr-babysitter.md`, { message: "m", content: "eA==" }),
+      api("POST", `repos/${REPO}/pulls`, { title: "t", body: "b", head: "feature", base: "main" }),
+      // A merge, a reopen, a deleted repository, a label.
+      api("PUT", `repos/${REPO}/pulls/41/merge`),
+      api("PATCH", `repos/${REPO}/pulls/41`, { state: "open" }),
+      api("DELETE", `repos/${REPO}`),
+      api("POST", `repos/${REPO}/issues/41/labels`, { labels: "x" }),
+      // A repository no Auto is bound to, or this home may not write.
+      api("POST", `repos/acme/other/statuses/${SHA}`, { state: "success", context: CONTEXT }),
+      // A field read from a file (-F), a body from a file (--input), a read, another command.
+      ["api", "-X", "POST", `repos/${REPO}/issues/41/comments`, "-F", "body=@/etc/passwd"],
+      ["api", "-X", "POST", `repos/${REPO}/pulls`, "--input", "/tmp/pr.json"],
+      ["api", `repos/${REPO}/contents/auto/pr-babysitter.md`],
+      ["pr", "merge", "41", "--repo", REPO],
+      ["repo", "delete", REPO, "--yes"],
+    ]) {
+      const v = autoWriteAllowed(args, mayWrite);
+      expect([args.join(" "), v.ok]).toEqual([args.join(" "), false]);
+    }
+  });
+
+  test("a refused call never runs; an allowed one runs gh once and gives back what it printed", async () => {
+    const ran: string[][] = [];
+    const write = createAutoGhWrite({ mayWrite, exec: async (argv) => (ran.push(argv), { exitCode: 0, stdout: "42\n" }) });
+    const refused = await write(api("PATCH", `repos/${REPO}/git/refs/heads/main`, { sha: SHA, force: "true" }));
+    expect(refused).toMatchObject({ ok: false, exitCode: 1 });
+    expect(refused.output).toStartWith("refused: ");
+    expect(await write(api("POST", `repos/acme/other/statuses/${SHA}`, { state: "success" }))).toMatchObject({ ok: false });
+    expect(ran).toHaveLength(0);
+    const went = await write(api("POST", `repos/${REPO}/pulls`, { title: "t", body: "b", head: BRANCH, base: "main" }));
+    expect(went).toEqual({ ok: true, exitCode: 0, output: "42\n" });
+    expect(ran).toEqual([["gh", ...api("POST", `repos/${REPO}/pulls`, { title: "t", body: "b", head: BRANCH, base: "main" })]]);
+  });
+});
+
+describe("core's own writes reach GitHub (D891)", () => {
+  test("through the home's gh, not the read-only look: the status, the branch, the commit and the pull request", async () => {
+    const ran: string[][] = [];
+    const { core, github, clock, k, commit } = await bound({ writes: true, viaExec: ran });
+    expect(ourStatuses(github, commit)[0]).toMatchObject({ state: "success" });
+    expect(binding(core, k.keepId).status).toMatchObject({ sha: commit, state: "success" });
+    expect(await talk(core, { id: k.keepId, cap: 6 }, true)).toMatchObject({ ok: true });
+    await windowPasses(clock);
+    const pr = [...github.pulls.values()].at(-1)!;
+    expect(pr).toMatchObject({ branch: BRANCH, state: "open" });
+    expect(binding(core, k.keepId).pending).toMatchObject({ pr: pr.n, state: "open" });
+    // Every write ran as `gh api -X …`, and none of them touched the default branch.
+    const writes = ran.filter((a) => a[2] === "-X");
+    expect(writes.length).toBeGreaterThan(3);
+    expect(writes.every((a) => a[0] === "gh" && autoWriteAllowed(a.slice(1), mayWrite).ok)).toBe(true);
+    expect(github.fileAt(PATH)).not.toContain("max-per-day: 6");
+  });
+
+  test("without the standing go the runner writes nothing, even for a bound repository", async () => {
+    const ran: string[][] = [];
+    const { core, github, clock, k } = await bound({ viaExec: ran });
+    await talk(core, { id: k.keepId, cap: 6 }, true);
+    await windowPasses(clock);
+    await core.keepSpecs!.reconcile(k.keepId);
+    expect(github.writes()).toHaveLength(0);
+    expect(ran.filter((a) => a[2] === "-X")).toHaveLength(0);
+  });
+});
+
+describe("a write that didn't go (D891)", () => {
+  test("a status GitHub refused is never recorded as written; the next look writes it", async () => {
+    const down: Down = { error: '{"message":"Resource not accessible by integration","status":"403"}' };
+    const { core, github, k, commit } = await bound({ writes: true, down });
+    expect(ourStatuses(github, commit)).toHaveLength(0);
+    expect(binding(core, k.keepId).status).toBeUndefined();
+    down.error = undefined;
+    await core.keepSpecs!.reconcile(k.keepId);
+    expect(ourStatuses(github, commit)[0]).toMatchObject({ state: "success" });
+    expect(binding(core, k.keepId).status).toMatchObject({ sha: commit, state: "success" });
+  });
+
+  test("a pull request that didn't go is tried again every ten minutes; three failures in a row are told once; then it goes by itself", async () => {
+    const down: Down = {};
+    const { core, github, clock, k } = await bound({ writes: true, down });
+    const failedAsks = () => decisions(core).filter((d) => d.auto?.kind === "writeFailed");
+    down.error = "HTTP 502: Bad Gateway";
+    expect(await talk(core, { id: k.keepId, cap: 6 }, true)).toMatchObject({ ok: true });
+    await windowPasses(clock);
+    expect(github.pulls.size).toBe(0);
+    expect(failedAsks()).toHaveLength(0);
+    expect(binding(core, k.keepId).pending).toMatchObject({ state: "none", fields: ["a-day"] });
+    // Tried again by itself, on the clock.
+    const tries = () => (down.refused ?? []).filter((c) => c[2] === "POST" && c[3] === `repos/${REPO}/git/refs`).length;
+    const first = tries();
+    expect(first).toBe(1);
+    clock.advance(AUTO_WRITE_RETRY_MS + 1);
+    await tick();
+    expect(tries()).toBe(first + 1);
+    clock.advance(AUTO_WRITE_RETRY_MS + 1);
+    await tick();
+    expect(failedAsks()).toHaveLength(1);
+    const [ask] = failedAsks();
+    expect(ask!.question).toBe(`Ducter can't write to ${REPO}: HTTP 502: Bad Gateway. “${k.title}” runs as before; the status on its file and its pull request go out once writing works again.`);
+    expect(ask).toMatchObject({ goLabel: "Try again", holdLabel: "Leave it", defaultOption: "hold" });
+    // Told once, however many more fail.
+    for (let i = 0; i < 3; i++) {
+      clock.advance(AUTO_WRITE_RETRY_MS + 1);
+      await tick();
+    }
+    expect(failedAsks()).toHaveLength(1);
+    // Writing works again: the next try opens the pull request with no word from anyone.
+    down.error = undefined;
+    clock.advance(AUTO_WRITE_RETRY_MS + 1);
+    await tick(5);
+    expect(github.pulls.size).toBe(1);
+    expect(binding(core, k.keepId).pending).toMatchObject({ state: "open", pr: [...github.pulls.keys()][0] });
+    expect(ourStatuses(github, github.head())[0]).toMatchObject({ state: "pending" });
+    // Its Go writes now; nothing is written twice.
+    answer(core, ask!.decisionId, "go", "user");
+    await tick(5);
+    expect(github.pulls.size).toBe(1);
+  });
+
+  test("Try again writes at once", async () => {
+    const down: Down = {};
+    const { core, github, clock, k } = await bound({ writes: true, down });
+    down.error = "HTTP 502: Bad Gateway";
+    await talk(core, { id: k.keepId, cap: 6 }, true);
+    await windowPasses(clock);
+    for (let i = 0; i < 3; i++) {
+      clock.advance(AUTO_WRITE_RETRY_MS + 1);
+      await tick();
+    }
+    const [ask] = decisions(core).filter((d) => d.auto?.kind === "writeFailed");
+    expect(ask).toBeDefined();
+    down.error = undefined;
+    answer(core, ask!.decisionId, "go", "user");
+    await tick(5);
+    expect(github.pulls.size).toBe(1);
+  });
+});
+
+describe("a repository's CODEOWNERS, read as gh prints it (D891)", () => {
+  test("`--jq .content` prints the base64 itself, in lines: read as the file", () => {
+    const b64 = Buffer.from(CODEOWNERS_FIXTURE).toString("base64");
+    const wrapped = `${b64.match(/.{1,60}/g)!.join("\n")}\n`;
+    expect(codeownersText(wrapped)).toBe(CODEOWNERS_FIXTURE);
+    expect(codeownersText(JSON.stringify({ content: b64 }))).toBe(CODEOWNERS_FIXTURE);
+    expect(codeownersText(JSON.stringify(b64))).toBe(CODEOWNERS_FIXTURE);
+    expect(codeownersText("null\n")).toBe("");
+  });
+
+  test("a repository whose CODEOWNERS covers the file: the success check says nothing more, and the plan flags nothing", async () => {
+    const { core, github, commit } = await bound({ writes: true, codeowners: true });
+    expect(ourStatuses(github, commit)[0]).toMatchObject({ state: "success", description: "ducter wey-gu: runs as this file says" });
+    const [row] = await core.keepSpecs!.planFiles(REPO, github.head(), [{ path: PATH, text: github.fileAt(PATH)!, base: github.fileAt(PATH)! }]);
+    expect(row!.codeownersMissing).toBeFalsy();
   });
 });

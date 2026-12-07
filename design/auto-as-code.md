@@ -236,6 +236,22 @@ Allow** and **先不 / Not now** (the default). It is a standing go per reposito
 the same way. Without it, everything still runs; the change waits in the Log, the plan and `ducter auto
 pull` on the keeper's computer show it, and the team sees nothing on GitHub.
 
+**How the writes go, and when they don't (D891).** Reads go through the home's read-only `gh` path, as
+every look does. Writes never do: that path refuses every write, which on hel (0.1.194) meant no status
+or pull request ever reached GitHub while the home recorded them as written. Writes have their own
+runner, which allows exactly these calls and refuses anything else before it runs: a commit status;
+creating, moving or deleting Ducter's own `auto/<name>` branch (never the default branch); one commit
+per file on that branch; opening its pull request from that branch, updating its title and body, closing
+it, and one comment. Each needs a repository an Auto here is bound to **and** the standing go above;
+there is no merge, no reopen, no field read from a file. A write says whether it went. A status that
+didn't go is never recorded as written, so the next look (every ten minutes, and each wake) writes it
+again; a pull request that didn't go keeps its fields in `pending` and is tried again every ten minutes.
+Three failed writes in a row to one repository are said once, in 待你处理: **Ducter 往 {repo} 里写不进去：
+{error}。「{title}」照常在跑，文件上的状态和 PR 等能写了再补上。/ Ducter can't write to {repo}: {error}.
+“{title}” runs as before; the status on its file and its pull request go out once writing works again.**
+with **再试一次 / Try again** (writes now) and **先这样 / Leave it** (the default; retries go on, and it
+is said again only after a write goes and then fails three more times).
+
 ## 4. The file: `auto: 1`, open to any runtime
 
 The format belongs to the team, not to Ducter. Its full contract for another runtime is
@@ -463,12 +479,27 @@ on the keeper's computer without the keeper knowing, which is the D61 floor.
    - a field held in `pending` stays as the keeper set it. Ducter's pull request is rebuilt on the new
      default branch, so it now shows the keeper's value against the teammate's, and the plan says **both
      changed**;
-   - a field that does less applies, with one line naming the commit (D829);
+   - a field that does less applies, with one line naming the commit (D829); an `inbox` written as the
+     slug of the name it already has (`Mem release` → `mem-release`, one Bridge identity) is no change at
+     all (D891);
    - a field that lets it do more joins D829's one ask, **照文件改 / Apply the file** or **先不改 / Not now**
      (the default), and only the keeper's tap applies it.
 4. When a teammate's merged pull request already carries everything Ducter's pull request held (they
    pulled first), Ducter's pull request is empty: Ducter closes it with **已经由 #{n} 带进文件 / Carried
    into the file by #{n}**.
+5. **A merged file that doesn't read (D891).** The last good version keeps running, and its person is
+   asked once per broken blob, with the parser's reason in words, never only a line number:
+   **「{title}」的文件在 {commit} 读不了：{why}。它还按 {applied} 那一版在跑，等有提交把文件改好。/ The
+   file of “{title}” at {commit} doesn't read: {why}. It keeps running on {applied} until a commit fixes
+   the file.** `{why}` is **第 {line} 行，{error} / line {line}, {error}**, or for instructions over the
+   most **要做的事写了 {n} 个字，最多 {max} 个字 / its instructions are {n} characters long, and the most
+   is {max}**. Reading the same commit again can't help, and the next commit is read by itself, so the
+   Go is **开个 PR 修好它 / Open a pull request that fixes it**: the person's own tap opens one task whose
+   brief names the file, the reason and the rule (make it read again, keep what it does the same, move
+   long detail into its policy document, check it with `ducter auto plan`, never push to the default
+   branch; the owner merges). **先这样 / Leave it** is the default. Like every Auto file's ask, its answer
+   is carried out by code where the file is read and wakes no partner turn (on hel a woken partner sent the
+   old **再读一次 / Read it again** as a steer into an unrelated running task).
 
 ### 5.5 The words for a difference
 
@@ -485,7 +516,7 @@ runs and the file is one of these, and has a name:
 | The file is newer: waits for the keeper | **文件更新了，等 {keeper} 点头 / The file is newer; waiting for {keeper}'s Go** | pending |
 | The keeper said not now | **{keeper} 说先不，还按 {commit} 跑 / {keeper} said not now; it still runs {commit}** | pending |
 | Both changed one field | **两边都改了：{field} / Both changed: {field}** | pending |
-| The file doesn't read | **第 {line} 行读不了，还按 {commit} 跑 / Line {line} doesn't read; it still runs {commit}** | failure |
+| The file doesn't read | **读不了：{why}，还按 {commit} 跑 / Doesn't read: {why}; still runs {commit}** (§5.4, step 5) | failure |
 
 ## 6. The keeper, and the D61 floor
 
@@ -543,7 +574,7 @@ target URL opens the file at that commit.
 | Changed in Ducter | pending | changed in Ducter; PR #{n} carries it | 在 Ducter 里改了，PR #{n} 带着这个改动 |
 | Waits for its person | pending | waiting for {login} to say yes | 等 {login} 点头 |
 | Not now | pending | {login} said not now; still runs {commit} | {login} 说先不，还按 {commit} 跑 |
-| Doesn't read | failure | line {line} doesn't read; still runs {commit} | 第 {line} 行读不了，还按 {commit} 跑 |
+| Doesn't read | failure | doesn't read: {why}; still runs {commit} | 读不了：{why}，还按 {commit} 跑 |
 | Paused | error | paused: {why} | 暂停了：{why} |
 | Moving | pending | moving to {new}; runs here until then | 正在换到 {new}，换好之前还在这里跑 |
 | Ended | error | not run any more | 不再跑了 |
@@ -626,7 +657,7 @@ nowledge-co/flow, main at 7c41e0a, 4 files in auto/
 
 From now on their rules change in these files, or in Ducter, which opens the pull request.
 Apply? [y/N] y
-Done: 1 follows its file. 1 waits on a Needs you card in Ducter.
+Done: 1 now follow their files. 1 wait for your Go in Ducter.
 ```
 
 ```text
@@ -640,8 +671,15 @@ nowledge-co/flow，main 上的 7c41e0a，auto/ 里 4 个文件
 
 以后它们的规则在这些文件里改，或者在 Ducter 里改，Ducter 会开 PR。
 照这样做？[y/N] y
-好了：1 个照文件跑了，1 个在 Ducter 的待你处理里等你点头。
+好了：1 个现在照文件跑了。1 个在 Ducter 里等你点头。
 ```
+
+**Done** says what the Go did, part by part, and leaves out a part that is zero (D891; on hel an Auto
+that already followed its file read "0 follow their files"): **{n} 个现在照文件跑了 / {n} now follow
+their files** · **{n} 个本来就照文件跑 / {n} already followed their files** · **{n} 个按文件改了 / {n}
+took what their files changed** · **{n} 个在 Ducter 里等你点头 / {n} wait for your Go in Ducter** ·
+**绑上的频道：{channels} / Channels bound: {channels}**; nothing at all is **好了。/ Done.** Each bind that
+didn't go has its own line, **{path} 没绑上：{error} / {path} didn't bind: {error}**.
 
 Exit 3 when anything waits for a Go. Without a terminal: **不在你自己的终端里，什么都没绑。已经看了一遍文件，要你定的在 Ducter
 里等你。/ Not your own terminal, so nothing was bound. The files were read once; anything for you to

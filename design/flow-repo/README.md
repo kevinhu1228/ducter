@@ -137,7 +137,7 @@ Each file's last commit on `main` carries a check `auto/<name>`, described as `d
 | success: `ducter wey-gu: runs as this file says` | In step |
 | pending: `ducter wey-gu: changed in Ducter; PR #12 carries it` | Review PR #12 |
 | pending: `ducter wey-gu: waiting for wey-gu to say yes` | On wey-gu's Needs you card |
-| failure: `ducter wey-gu: line 7 doesn't read; still runs 3e9d2b1` | Fix the file |
+| failure: `ducter wey-gu: doesn't read: line 7, max-per-day is a whole number from 1 to 30, like 6; still runs 3e9d2b1` | Fix the file |
 
 ### More
 

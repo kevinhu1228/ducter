@@ -13,7 +13,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Bodies, KeepBody, RoutineTrigger, TaskCard } from "@ducter/protocol";
 import { parseKeepSpec, renderKeepSpec } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
-import { startCore } from "../src/core.ts";
+import { startCore, triggersPartner } from "../src/core.ts";
 import { ghSpecReader } from "../src/keep-specs.ts";
 import { createAutoGit } from "../src/auto-git.ts";
 import { nextFirings } from "../src/schedule.ts";
@@ -371,8 +371,10 @@ describe("reconcile: the file wins, one way", () => {
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBeUndefined();
     expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ commit: good, broken: { commit: bad, line: expect.any(Number), error: "max-per-day is a whole number from 1 to 30, like 6" } });
     const [ask] = asks(core, k.keepId);
-    expect(ask).toMatchObject({ keep: { ask: "fileBroken" }, goLabel: "Read it again" });
+    // D891: the card says why, and its Go drafts the fix (reading the same commit again can't help).
+    expect(ask).toMatchObject({ keep: { ask: "fileBroken" }, goLabel: "Open a pull request that fixes it", holdLabel: "Leave it", auto: { kind: "broken" } });
     expect(ask!.question).toContain(good.slice(0, 7));
+    expect(ask!.question).toContain("max-per-day is a whole number from 1 to 30, like 6");
     expect(core.keeps!.page(k.keepId)!.spec).toMatchObject({ commit: good.slice(0, 7), waits: "broken" });
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
     expect(asks(core, k.keepId)).toHaveLength(1);
@@ -381,6 +383,65 @@ describe("reconcile: the file wins, one way", () => {
     expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("applied");
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBe(8);
     expect(core.keeps!.get(k.keepId)!.spec!.broken).toBeUndefined();
+  });
+
+  test("a broken file's Go opens one task that drafts the fixing pull request, and wakes no partner (D891)", async () => {
+    const { core, k, github, text } = await bound();
+    const bad = github.write(edited(text, /max-per-day: 10/, "max-per-day: 99"));
+    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
+    const [ask] = asks(core, k.keepId);
+    // hel, 0.1.194: a partner woken by this Go steered an unrelated task. Code carries it out.
+    const resolved = { stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: ask!.decisionId, option: "go", by: "user" } } as never;
+    expect(triggersPartner(resolved, () => ask)).toBe(false);
+    const opened = () => core.log.read({ kinds: ["task_open"], limit: 100 }).map((e) => e.body as Bodies["task_open"]);
+    const before = opened().length;
+    answer(core, ask!.decisionId, "go", "user");
+    for (let i = 0; i < 5; i++) await tick();
+    const tasks = opened().slice(before);
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]!.title).toBe("Fix the file of “Nowledge Mem PR Babysitter”");
+    expect(tasks[0]!.brief).toContain(`The Auto file ${PATH} in ${REPO} doesn't read at ${bad.slice(0, 7)}: line `);
+    expect(tasks[0]!.brief).toContain("max-per-day is a whole number from 1 to 30, like 6");
+    expect(tasks[0]!.brief).toContain("Never push to the default branch");
+    // The Auto runs on, the last good file still applies, and the card is answered.
+    expect(core.keeps!.get(k.keepId)!.life).toBe("on");
+    expect(core.keeps!.get(k.keepId)!.spec!.broken).toMatchObject({ commit: bad });
+    expect(core.keeps!.get(k.keepId)!.spec!.broken!.decisionId).toBeUndefined();
+  });
+
+  test("a broken file's Leave it, or a Go nobody tapped, opens nothing (D891)", async () => {
+    const { core, k, github, text } = await bound();
+    github.write(edited(text, /max-per-day: 10/, "max-per-day: 99"));
+    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
+    const [ask] = asks(core, k.keepId);
+    const opened = () => core.log.read({ kinds: ["task_open"], limit: 100 }).length;
+    const before = opened();
+    answer(core, ask!.decisionId, "go", "default");
+    for (let i = 0; i < 5; i++) await tick();
+    answer(core, ask!.decisionId, "hold", "user");
+    for (let i = 0; i < 5; i++) await tick();
+    expect(opened()).toBe(before);
+    expect(core.keeps!.get(k.keepId)!.life).toBe("on");
+  });
+
+  test("instructions that are too long say how long and the most, in the person's language (D891)", async () => {
+    const { core, k, github, text } = await bound();
+    const long = `${text.trimEnd()}\n\n${"Check each pull request's CI, and say what failed. ".repeat(48)}\n`;
+    const read = parseKeepSpec(long);
+    expect(read).toMatchObject({ ok: false, long: { max: 2000 } });
+    const n = (read as { long: { n: number } }).long.n;
+    expect(n).toBeGreaterThan(2000);
+    core.settings.set({ language: "zh" });
+    github.write(long);
+    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
+    const [ask] = asks(core, k.keepId);
+    expect(ask!.question).toContain(`要做的事写了 ${n} 个字，最多 2000 个字`);
+    expect(ask!.goLabel).toBe("开个 PR 修好它");
+    expect(core.keeps!.get(k.keepId)!.spec!.broken).toMatchObject({ long: { n, max: 2000 } });
+    core.settings.set({ language: "en" });
+    github.write(`${long}\n`);
+    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("broken");
+    expect(asks(core, k.keepId).at(-1)!.question).toContain(`its instructions are ${n} characters long, and the most is 2000`);
   });
 
   test("a deleted file pauses the Keep, with one line naming the commit and one ask (D831)", async () => {
