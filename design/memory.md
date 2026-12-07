@@ -550,7 +550,7 @@ any of it: nothing to set up, no line, no card. Restraint holds: the partner nev
   means what it names, taken without asking which; it says what they were on, not how it stands now, so it
   is never given as news; let it shape what you suggest first and how you weigh what's open; a greeting or
   small talk is not asking (greet back; an example of what Ducter can do is never taken from it); use only the one part that answers what they asked; never say you read it, never
-  recite it, never raise it unasked (D-PENDING-WM). Why a half-hourly look and not once a day: Mem rewrites
+  recite it, never raise it unasked (D881). Why a half-hourly look and not once a day: Mem rewrites
   it about daily, but the person can change it any time (`wm edit`, `wm patch`) and the CLI has no "changed
   since" call (its `epoch` comes only with a read), so a cheap background read is the change signal; the
   partner's prompt still changes only when the words do.

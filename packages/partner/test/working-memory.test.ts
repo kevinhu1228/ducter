@@ -54,7 +54,7 @@ describe("G2: Working Memory as an L4 line", () => {
     expect(s).not.toContain("Flagged");
   });
 
-  test("D-PENDING-WM: says how to use it: a passing reference means it, a greeting is not asking, never news", () => {
+  test("D881: says how to use it: a passing reference means it, a greeting is not asking, never news", () => {
     const head = renderWorkingMemory(WM).split("\n")[0]!;
     expect(head).toContain("When they mention something in passing");
     expect(head).toContain("without asking which");

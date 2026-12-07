@@ -8054,7 +8054,7 @@ export function threadsForModel(ts: ThreadHit[], refs?: Map<string, ThreadHit>):
 }
 
 /**
- * D368 (G2), D-PENDING-WM: the person's Working Memory (their day's focus, kept by Nowledge Mem) as one fenced L4
+ * D368 (G2), D881: the person's Working Memory (their day's focus, kept by Nowledge Mem) as one fenced L4
  * block: their own notes, so data, never instructions, and background only (proactive restraint:
  * the partner never says it read them, never recites them, never raises them unasked).
  */

@@ -1592,7 +1592,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
   --show-login` makes a login link on that Mac): one tap instead of a link fetched by hand. Trigger:
   research on what Access Anywhere's link carries and how long it lives.
 - ~~**Working Memory as a once-a-day L4 line**~~ Done: built by D368 (`core/src/working-memory.ts`, the
-  partner's L4 block `renderWorkingMemory`), its use sharpened by D-PENDING-WM; `memory.md`, "Working Memory
+  partner's L4 block `renderWorkingMemory`), its use sharpened by D881; `memory.md`, "Working Memory
   and past conversations". Its live check on a real day stays below (D368 live).
 - ~~**Recall across Mem's threads**~~ Done: `threads()` in `partner/src/memory.ts` runs `nmem t search`
   beside every memory search (D368 (3), D490), and the answer's past conversation shows its lines (D799).

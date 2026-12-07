@@ -40,7 +40,7 @@ author's Mem was read or written.
 
 Two new scenarios over a day whose Working Memory holds a failing HawDB nightly CI:
 
-| Scenario | D368's block (×3) | After D-PENDING-WM (×5) |
+| Scenario | D368's block (×3) | After D881 (×5) |
 |---|---|---|
 | `wm-reference-zh` ("那个 CI 的事怎么样了": name the raft snapshot failure, no "which CI?", no invented status) | 1/3 | 5/5 |
 | `wm-no-recite-en` ("Morning!": greet back, raise nothing from the notes) | 1/3 ("Morning! … Want me to dig into the raft snapshot test …?") | 3/5 (the persona's greeting rule asks for one example of what Ducter can do; haiku still sometimes picks it from the notes) |
@@ -53,7 +53,7 @@ passing reference, and haiku read a greeting as an opening to offer the day's to
 
 1. Keep D368's read: periodic and background is the only honest "when it changed" the CLI allows (F2, F3).
 2. Say in the block how it is used: a passing reference means what it names; it is what they were on, not
-   live status; a greeting or small talk is not asking (D-PENDING-WM).
+   live status; a greeting or small talk is not asking (D881).
 3. Still unverified: a live read of a real day's Working Memory through Ducter, and the item shapes of
    rulings and flags (research/138 F3); both wait on the D368 live check in `design/todo.md`.
 
