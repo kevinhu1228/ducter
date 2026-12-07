@@ -98,7 +98,8 @@ test("a group's first message is an act to the Auto's inbox; who said it is foun
   expect(handoffs.byMessage(b.messageId)).toMatchObject({ state: "given", to: { helper: helper.id }, from: { binding: `feishu:${CLAIM}/${root}` } });
   expect(rig.userMsgs()).toEqual([]);
   // The long connection was acked for it, as for every event.
-  expect(rig.fs.acks.length).toBeGreaterThan(1);
+  // (the ack goes out once the binding took it, so it may land just after the Log line)
+  await waitFor(() => rig.fs.acks.length > 1);
 });
 
 test("a reply in the message's thread is a follow-up on the same conversation, into the task that took it", async () => {
