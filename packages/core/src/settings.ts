@@ -6,6 +6,7 @@ import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "
 import { join } from "node:path";
 import type { Bodies, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemItemPast, MemView, NewTasks, PeersSettings, QuietHours, Settings, SettingsPatch, TalkLanguage, TaskAccount } from "@ducter/protocol";
 import { DEFAULT_PROACTIVE_BUDGET, FIRST_MEETS, isFirstMeet, DEFAULT_AFTER_CHOICES, DEFAULT_PROACTIVE, HARNESSES, PROACTIVE_MODES, baseTag, inferLanguages, isHarnessId, normalizeTag, type Brain, type HarnessId, type LangTag, type ProactiveMode, type YourLanguages } from "@ducter/protocol";
+import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore, MemIdentity, SettingsApi } from "@ducter/protocol/src/internal.ts";
 import { resolveWindows, type WindowsInput } from "@ducter/protocol/src/harness-facts.ts";
 import type { PushStore } from "./push.ts";
@@ -125,10 +126,10 @@ function cleanTaskAccounts(raw: unknown): Partial<Record<HarnessId, TaskAccount>
 }
 
 /** D510: a New tasks start value as kept: a computer id (one line, ≤ 64) and a harness that runs tasks. */
-export function cleanNewTasks(v: unknown): NewTasks {
+export function cleanNewTasks(v: unknown, allowAgent?: (id: string) => boolean): NewTasks {
   const o = (v && typeof v === "object" ? v : {}) as { where?: unknown; agent?: unknown };
   const where = typeof o.where === "string" ? o.where.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 64) : "";
-  const agent = typeof o.agent === "string" && isHarnessId(o.agent) && HARNESSES[o.agent].task ? o.agent : undefined;
+  const agent = typeof o.agent === "string" && (isHarnessId(o.agent) ? HARNESSES[o.agent].task : agentIdOk(o.agent) && !!allowAgent?.(o.agent)) ? o.agent : undefined;
   return { ...(where ? { where } : {}), ...(agent ? { agent } : {}) };
 }
 
@@ -218,6 +219,8 @@ export function openSettings(opts: {
   memoryPinnedOff?: boolean;
   /** DUCTER_PARTNER_HARNESS picks the brain until the user sets one (default process.env). */
   env?: Record<string, string | undefined>;
+  /** D763 phase 2: optional validator allowing installed & consented custom ACP agent ids. */
+  allowAgent?: (id: string) => boolean;
 }): SettingsStore {
   const path = join(opts.dataDir, SETTINGS_FILE);
   let data: SettingsFile = {};
@@ -294,7 +297,7 @@ export function openSettings(opts: {
       ...(data.memTalk ? { memTalk: true } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
       ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
-      ...((nt) => (nt.where || nt.agent ? { newTasks: nt } : {}))(cleanNewTasks(data.newTasks)),
+      ...((nt) => (nt.where || nt.agent ? { newTasks: nt } : {}))(cleanNewTasks(data.newTasks, opts.allowAgent)),
       // D451: always sent (a client reads its absence as a home too old to keep it).
       met: FIRST_MEETS.filter((m) => data.met?.includes(m)),
       // D250: never chosen is the default (proactive with a morning note), said as such.
@@ -691,8 +694,8 @@ export function openSettings(opts: {
       if (patch.memTalkDecline === true && data.memTalkOffer !== "no" && !data.memTalk) (data.memTalkOffer = "no"), did.push("memTalkOffer");
       // D510: New tasks start: the whole object as sent ({} clears it); junk fields are dropped.
       if (patch.newTasks && typeof patch.newTasks === "object") {
-        const next = cleanNewTasks(patch.newTasks);
-        if (JSON.stringify(next) !== JSON.stringify(cleanNewTasks(data.newTasks ?? {}))) {
+        const next = cleanNewTasks(patch.newTasks, opts.allowAgent);
+        if (JSON.stringify(next) !== JSON.stringify(cleanNewTasks(data.newTasks ?? {}, opts.allowAgent))) {
           if (next.where || next.agent) data.newTasks = next;
           else delete data.newTasks;
           did.push("newTasks");

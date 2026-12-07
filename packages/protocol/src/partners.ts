@@ -257,7 +257,7 @@ export interface PartnerInfo {
    * only; absent: the same as New tasks start, Settings.newTasks). After an agent named for the
    * task and the person's rules for a kind of work; before New tasks start.
    */
-  taskAgent?: import("./harnesses.ts").HarnessId;
+  taskAgent?: import("./harnesses.ts").TaskAgentId;
 }
 
 /** D513: one line of a partner's conversation for the list (at most PARTNER_LAST_MAX characters). */

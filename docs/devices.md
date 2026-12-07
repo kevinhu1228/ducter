@@ -226,7 +226,7 @@ card and tap **再登录一个 / Add an AI** at the end of its agents.
 It joins that computer's agents as a grey coin, **关着 / Off**, and its card opens: what it will run,
 the folder it works in, the variables it gets, how it speaks, and what it won't do. Nothing runs until
 you tap **打开 / Turn on**. After that it's one of the agents you can pick for a task on that
-computer, and its own slash commands show when you type `/` in its task. Tap its coin later to
+computer, and its own slash commands show when you type `/` in its task. You can also just say so in the conversation: ask for a task on it, move a task to it, make it where new tasks start, or keep a rule like "backend work → goose". Tap its coin later to
 **关掉 / Turn off** or **删掉 / Remove** it. This works on any of your computers, the one Ducter runs on
 and the ones that help with tasks.
 
