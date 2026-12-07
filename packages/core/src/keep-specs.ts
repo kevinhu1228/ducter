@@ -15,7 +15,7 @@
 // runs at once and joins `pending`; within two minutes, as code, the home writes one commit on
 // `auto/<stem>` changing only those fields' lines, opens or updates one pull request, and
 // writes a commit status saying how the Auto stands. Nothing here writes the default branch.
-import type { AutoFieldChange, AutoPending, AutoPlanRow, AutoPullFile, AutoStanding } from "@ducter/protocol";
+import type { AutoApplyDone, AutoFieldChange, AutoPending, AutoPlanRow, AutoPullFile, AutoStanding } from "@ducter/protocol";
 import type { AutoGit } from "./auto-git.ts";
 import type { Bodies, KeepAdoptPlan, KeepBody, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecDiff, KeepSpecField, LangTag, RoutineTrigger } from "@ducter/protocol";
 import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBindingItems, autoBindingPath, autoBindingPaths, autoBranch, autoContext, autoFilesChanged, autoPackageDir, autoPackageWords, autoStem, diffKeepSpec, fill, homeSlug, isAutoPackagePath, keeperOf, ownerOf, parseAutoFile, parseKeepSpec, patchAutoPackage, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
@@ -65,7 +65,7 @@ export interface ApplyResult {
   head: string;
   me: string;
   rows: AutoPlanRow[];
-  done?: { bound: number; applied: number; asks: number; ended: number };
+  done?: import("@ducter/protocol").AutoApplyDone;
 }
 
 export interface KeepSpecs {
@@ -102,10 +102,16 @@ const W = {
     widenBy: "{author} 在 {commit} 改了「{title}」的文件，有的地方会让它做得更多：{fields}。照文件改吗？",
     widenGo: "照文件改",
     widenHold: "先不改",
-    broken: "「{title}」的文件在 {commit} 读不了（第 {line} 行有错），还在按 {applied} 的做。",
-    brokenNoLine: "「{title}」的文件在 {commit} 读不了，还在按 {applied} 的做。",
-    brokenGo: "再读一次",
+    broken: "「{title}」的文件在 {commit} 读不了：{why}。还在按 {applied} 的做，下次提交会自己再读。",
+    whyLong: "要做的事写了 {n} 个字，最多 {max} 个字",
+    whyLine: "第 {line} 行，{error}",
+    brokenGo: "知道了",
+    brokenFixGo: "开个 PR 修好它",
     brokenHold: "先这样",
+    fixTitle: "修好「{title}」的文件",
+    writeFailAsk: "往 {repo} 写不进去：{error}。「{title}」照常在跑，文件上的状态和 PR 等能写了再补上。",
+    writeFailGo: "再试一次",
+    writeFailHold: "先这样",
     prTitle1: "{title}：{field} {from} → {to}",
     prTitleN: "{title}：在 Ducter 里改了 {n} 处",
     prBody: "在 {keeper} 的 Ducter 里改的，已经在跑。合并就写进文件；关掉就回到文件。",
@@ -141,7 +147,7 @@ const W = {
       changed: "在 Ducter 里改了，PR #{n} 带着这个改动",
       waiting: "等 {login} 点头",
       notNow: "{login} 说先不，还按 {commit} 跑",
-      unreadable: "第 {line} 行读不了，还按 {commit} 跑",
+      unreadable: "读不了：{why}，还按 {commit} 跑",
       paused: "暂停了：{why}",
       moving: "正在换到 {new}，换好之前还在这里跑",
       ended: "不再跑了",
@@ -156,10 +162,16 @@ const W = {
     widenBy: "{author} changed the file of “{title}” at {commit}, and some of it lets it do more: {fields}. Apply the file?",
     widenGo: "Apply the file",
     widenHold: "Not now",
-    broken: "The file of “{title}” at {commit} doesn't read (line {line}: {error}); it keeps running on {applied}.",
-    brokenNoLine: "The file of “{title}” at {commit} doesn't read ({error}); it keeps running on {applied}.",
-    brokenGo: "Read it again",
+    broken: "The file of “{title}” at {commit} doesn't read: {why}. It keeps running on {applied}, and the next commit is read by itself.",
+    whyLong: "its instructions are {n} characters, and the most is {max}",
+    whyLine: "line {line}, {error}",
+    brokenGo: "Got it",
+    brokenFixGo: "Open a pull request that fixes it",
     brokenHold: "Leave it",
+    fixTitle: "Fix the file of “{title}”",
+    writeFailAsk: "Writing to {repo} doesn't go through: {error}. “{title}” runs as before; the status on its file and its pull request go out once writing works.",
+    writeFailGo: "Try again",
+    writeFailHold: "Leave it",
     prTitle1: "{title}: {field} {from} → {to}",
     prTitleN: "{title}: {n} changes made in Ducter",
     prBody: "Changed in ducter on {keeper}; it already runs this way. Merge to keep it in the file; close it to go back to the file.",
@@ -195,7 +207,7 @@ const W = {
       changed: "changed in Ducter; PR #{n} carries it",
       waiting: "waiting for {login} to say yes",
       notNow: "{login} said not now; still runs {commit}",
-      unreadable: "line {line} doesn't read; still runs {commit}",
+      unreadable: "doesn't read: {why}; still runs {commit}",
       paused: "paused: {why}",
       moving: "moving to {new}; runs here until then",
       ended: "not run any more",
@@ -209,6 +221,10 @@ const W = {
 
 export const AUTO_PR_WINDOW_MS = 2 * 60_000;
 export const AUTO_UNREAD_PAUSE_MS = 24 * 3600_000;
+/** D-PENDING-FLOWWRITE: a pull request that didn't go out is tried again after this long. */
+export const AUTO_WRITE_RETRY_MS = 10 * 60_000;
+/** D-PENDING-FLOWWRITE: writes to one repository that fail this many times in a row are told once. */
+export const AUTO_WRITE_TELL_AFTER = 3;
 const STATUS_QUIET_DAYS = 7;
 const WAKE_MIN_MS = 60_000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -218,7 +234,13 @@ const FIELD_OF: Record<string, KeepSpecField> = { title: "title", said: "said", 
 /** D831: one ask this module filed, remembered from the Log so a restart still knows what Go does. */
 type AutoAsk =
   | { kind: "writes"; repo: string }
+  /** D-PENDING-FLOWWRITE: writes to the repository kept failing; Go writes now. */
+  | { kind: "writeFailed"; repo: string }
   | { kind: "gone"; keepId: string; commit?: string }
+  /** A newer file that does more; its Go goes through the binding's `wait`. */
+  | { kind: "widen"; keepId: string; commit?: string }
+  /** D-PENDING-FLOWWRITE: a file that doesn't read; `fix`: Go opens a task that drafts the fixing pull request. */
+  | { kind: "broken"; keepId: string; commit?: string; fix?: { repo: string; path: string; error: string } }
   | { kind: "repo"; keepId: string; repo: string }
   | { kind: "renamed"; keepId: string; old: string; home: string }
   | { kind: "closed"; keepId: string; pr: number; sha: string; fields: KeepSpecField[]; spec: KeepSpec }
@@ -267,7 +289,7 @@ export function standingOf(b: KeepSpecBinding): AutoStanding {
   if (b.pending?.fields.length) return { kind: "changedHere", ...(b.pending.pr ? { pr: b.pending.pr } : {}), fields: b.pending.fields };
   if (b.wait) return { kind: "fileNewer", waits: "go", commit: b.wait.commit ?? b.wait.sha };
   if (b.declined) return { kind: "fileNewer", waits: "notNow", commit: b.commit ?? b.declined };
-  if (b.broken) return { kind: "unreadable", commit: b.broken.commit ?? b.broken.sha, ...(b.broken.line ? { line: b.broken.line } : {}), error: b.broken.error };
+  if (b.broken) return { kind: "unreadable", commit: b.broken.commit ?? b.broken.sha, ...(b.broken.line ? { line: b.broken.line } : {}), error: b.broken.error, ...(b.broken.long ? { long: b.broken.long } : {}) };
   return { kind: "asWritten" };
 }
 
@@ -477,9 +499,11 @@ export function createKeepSpecs(o: {
   onChange?: () => void;
   everyMs?: number;
   /** D856: the channel bindings, given the repository's channels.md and people.md on apply. */
-  binding?: () => { load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string; from?: string[] }[] }): { rows: number }; repo(): string | undefined } | undefined;
+  binding?: () => { load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string; from?: string[] }[] }): { rows: number; channels?: string[] }; repo(): string | undefined } | undefined;
   /** D831 brief f: open a file's `task: one` as a task in rounds on its `when` (core wires the runner and the loop). */
   startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
+  /** D-PENDING-FLOWWRITE: open one task with this title and brief (the owner's Go on a broken file's card). */
+  openTask?: (input: { title: string; brief: string; persona?: string }) => Promise<{ ok: true; taskId: string } | { ok: false; error: string }>;
 }): KeepSpecs {
   const { keeps, log, git } = o;
   const clock = o.clock ?? realClock;
@@ -788,12 +812,33 @@ export function createKeepSpecs(o: {
     return decisionId;
   }
 
-  function askBroken(k: KeepBody, b: KeepSpecBinding, sha: string, commit: string | undefined, error: string, line?: number) {
+  /**
+   * D-PENDING-FLOWWRITE: a file that doesn't read says why in plain words (the parser's own reason,
+   * never just a line number). Reading the same commit again can't help, and the next commit is read
+   * by itself; so when this home may write to the repository its Go opens a task that drafts the
+   * fixing pull request for the owner, and otherwise the card only says it (Got it).
+   */
+  function askBroken(k: KeepBody, b: KeepSpecBinding, sha: string, commit: string | undefined, error: string, line?: number, long?: { n: number; max: number }) {
     closeAsks(k);
     const x = w();
-    const vars = { title: k.title, commit: shortSha(commit) || shortSha(sha), applied: shortSha(b.commit) || shortSha(b.sha), error, line: String(line ?? "") };
-    const decisionId = ask(k, "fileBroken", fill(line ? x.broken : x.brokenNoLine, vars), x.brokenGo, x.brokenHold, { kind: "gone", keepId: k.keepId, ...(commit ? { commit } : {}) });
-    keeps.bind(k.keepId, { ...b, wait: undefined, readAt: iso(clock.now()), broken: { sha, ...(commit ? { commit } : {}), ...(line ? { line } : {}), error, decisionId } });
+    const why = long ? fill(x.whyLong, { n: String(long.n), max: String(long.max) }) : line ? fill(x.whyLine, { line: String(line), error }) : error;
+    const vars = { title: k.title, commit: shortSha(commit) || shortSha(sha), applied: shortSha(b.commit) || shortSha(b.sha), why };
+    const fix = o.openTask && coversWrite(b.repo) ? { repo: b.repo, path: b.path, error: long ? fill(W.en.whyLong, { n: String(long.n), max: String(long.max) }) : line ? `line ${line}: ${error}` : error } : undefined;
+    const decisionId = ask(k, "fileBroken", fill(x.broken, vars), fix ? x.brokenFixGo : x.brokenGo, fix ? x.brokenHold : x.brokenGo, { kind: "broken", keepId: k.keepId, ...(commit ? { commit } : {}), ...(fix ? { fix } : {}) });
+    keeps.bind(k.keepId, { ...b, wait: undefined, readAt: iso(clock.now()), broken: { sha, ...(commit ? { commit } : {}), ...(line ? { line } : {}), error, decisionId, ...(long ? { long } : {}) } });
+  }
+
+  /** The owner's Go on a broken file: one task drafts the pull request that makes it read, nothing else. */
+  async function draftFix(a: { repo: string; path: string; error: string; title: string; commit?: string; persona?: string }) {
+    if (!o.openTask) return;
+    const at = a.commit ? ` at ${shortSha(a.commit)}` : "";
+    const brief = [
+      `The Auto file ${a.path} in ${a.repo} doesn't read${at}: ${a.error}.`,
+      `Open one pull request against the default branch that makes it read again, and keep what the Auto does the same.`,
+      `If its instructions are too long, move the detail into the policy document the file names (or a new file under policy/ that its policy field then names) and keep a short summary in the file.`,
+      `Check that the file reads (ducter auto plan ${a.path}, in a checkout of the branch) before opening the pull request. Never push to the default branch; the owner merges it.`,
+    ].join("\n\n");
+    await o.openTask({ title: fill(w().fixTitle, { title: a.title }), brief, ...(a.persona ? { persona: a.persona } : {}) });
   }
 
   function askWidening(k: KeepBody, f: { sha: string; commit?: string; author?: string }, spec: KeepSpec, fields: KeepSpecDiff["fields"]) {
@@ -803,7 +848,7 @@ export function createKeepSpecs(o: {
     const x = w();
     const names = [...new Set(widens.map((y) => x.field[y.field]))].join(x.sep);
     const vars = { title: k.title, commit: shortSha(f.commit) || shortSha(f.sha), fields: names, author: f.author ?? "" };
-    const decisionId = ask(k, "file", fill(f.author ? x.widenBy : x.widen, vars), x.widenGo, x.widenHold, { kind: "gone", keepId: k.keepId, ...(f.commit ? { commit: f.commit } : {}) });
+    const decisionId = ask(k, "file", fill(f.author ? x.widenBy : x.widen, vars), x.widenGo, x.widenHold, { kind: "widen", keepId: k.keepId, ...(f.commit ? { commit: f.commit } : {}) });
     keeps.bind(k.keepId, {
       ...k.spec,
       broken: undefined,
@@ -844,6 +889,47 @@ export function createKeepSpecs(o: {
 
   const coversWrite = (repo: string) => !!o.standing?.covers("auto_write", { taskId: "", repo });
 
+  // ---------- D-PENDING-FLOWWRITE: a write that didn't go ----------
+
+  /** Writes to one repository that failed in a row, since the last one that went. */
+  const writeFails = new Map<string, { n: number; error: string; told: boolean }>();
+
+  function writeWent(repo: string) {
+    writeFails.delete(repo.toLowerCase());
+  }
+
+  /** Tried again by itself; after AUTO_WRITE_TELL_AFTER failures in a row the person hears it once. */
+  function writeFailed(repo: string, k: KeepBody, error: string) {
+    const key = repo.toLowerCase();
+    const f = writeFails.get(key) ?? { n: 0, error, told: false };
+    f.n++;
+    f.error = error;
+    writeFails.set(key, f);
+    if (f.told || f.n < AUTO_WRITE_TELL_AFTER) return;
+    f.told = true;
+    if (openAutoAsk((a) => a.kind === "writeFailed" && a.repo.toLowerCase() === key)) return;
+    const x = w();
+    ask(undefined, "file", fill(x.writeFailAsk, { repo, title: k.title, error: error.replace(/^refused: /, "") }), x.writeFailGo, x.writeFailHold, { kind: "writeFailed", repo });
+  }
+
+  /** A pull request that didn't go out is tried again in a while (its fields still wait in pending). */
+  function retryPending(id: string) {
+    clearPrTimer(id);
+    prTimers.set(
+      id,
+      clock.setTimeout(() => {
+        prTimers.delete(id);
+        void flushPending(id).catch(() => undefined);
+      }, AUTO_WRITE_RETRY_MS),
+    );
+  }
+
+  /** Everything this home owes one repository, written now (the person's Go). */
+  async function writeNow(repo: string) {
+    for (const x of keeps.all()) if (x.spec?.repo === repo && (x.spec.pending?.state === "none" || x.spec.pending?.state === "open") && !ended(x)) await flushPending(x.keepId);
+    for (const x of keeps.all()) if (x.spec?.repo === repo) await writeStatus(x.keepId);
+  }
+
   // ---------- statuses ----------
 
   function statusOf(s: AutoStanding, me: Me, b: KeepSpecBinding): { state: string; description: string } | undefined {
@@ -865,7 +951,7 @@ export function createKeepSpecs(o: {
         if (s.waits === "notNow") return status("pending", fill(x.notNow, { login: me.login ?? keeper, commit }));
         return undefined;
       case "unreadable":
-        return status("failure", fill(x.unreadable, { line: String(s.line ?? "?"), commit }));
+        return status("failure", fill(x.unreadable, { why: s.long ? fill(w().whyLong, { n: String(s.long.n), max: String(s.long.max) }) : s.line ? fill(w().whyLine, { line: String(s.line), error: s.error }) : s.error || "?", commit }));
       case "paused": {
         const why = s.why === "fileDeleted" ? x.whyFile : s.why === "repoUnread" ? x.whyRepo : s.why === "renamedHome" ? x.whyHome : x.whyPerson;
         return status("error", fill(x.paused, { why }));
@@ -893,7 +979,11 @@ export function createKeepSpecs(o: {
     const sha = b.commit ?? b.sha;
     if (!sha) return;
     if (b.status && b.status.sha === sha && b.status.state === st.state && b.status.description === st.description) return;
-    await git.setStatus(b.repo, sha, autoContext(autoStem(b.path)), st.state, st.description, specUrl({ repo: b.repo, path: b.path, commit: sha })).catch(() => undefined);
+    // D-PENDING-FLOWWRITE: a status that didn't reach GitHub is never recorded as written; the
+    // next look (every 10 minutes, and each wake) writes it again.
+    const r = await git.setStatus(b.repo, sha, autoContext(autoStem(b.path)), st.state, st.description, specUrl({ repo: b.repo, path: b.path, commit: sha })).catch((err: Error) => ({ ok: false as const, error: err.message }));
+    if (!r?.ok) return writeFailed(b.repo, k, r?.error ?? "gh didn't answer");
+    writeWent(b.repo);
     const cur = keeps.get(id);
     if (cur?.spec) keeps.bind(id, { ...cur.spec, status: { sha, state: st.state, description: st.description } });
   }
@@ -981,7 +1071,13 @@ export function createKeepSpecs(o: {
         continue;
       }
       out = r;
+      if ("error" in r) {
+        // D-PENDING-FLOWWRITE: what Ducter changed keeps waiting to go out, and is tried again.
+        writeFailed(b.repo, k, r.error);
+        retryPending(id);
+      }
       if ("pr" in r) {
+        writeWent(b.repo);
         branchN.set(id, n);
         const cur = keeps.get(id);
         if (cur?.spec) keeps.bind(id, { ...cur.spec, pending: { ...p, pr: r.pr, head: r.head, branch: autoBranch(stem), state: "open" }, prBase: fileSpec.spec });
@@ -1087,7 +1183,12 @@ export function createKeepSpecs(o: {
           o.onChange?.();
         } else if (b.broken?.decisionId === r.decisionId) {
           keeps.bind(k.keepId, { ...b, broken: { ...b.broken, decisionId: undefined } });
-          if (r.option === "go") await reconcile(k.keepId, true);
+          // The same commit reads the same: its next commit is read by itself. Go drafts the fix
+          // when the card offered it; an older card's 再读一次 / Read it again reads once more.
+          const a = autoAsks.get(r.decisionId);
+          if (r.option === "go" && r.by === "user" && a?.kind === "broken" && a.fix) {
+            await draftFix({ ...a.fix, title: k.title, ...(b.broken.commit ? { commit: b.broken.commit } : {}), ...(k.persona ? { persona: k.persona } : {}) }).catch(() => undefined);
+          } else if (r.option === "go" && a?.kind === "gone") await reconcile(k.keepId, true);
           o.onChange?.();
         }
       });
@@ -1100,8 +1201,10 @@ export function createKeepSpecs(o: {
       try {
         if (a.kind === "writes" && r.option === "go" && r.by === "user") {
           o.standing?.tap("auto_write", [a.repo], iso(clock.now()), w().writesGo);
-          for (const x of keeps.all()) if (x.spec?.repo === a.repo && x.spec.pending && x.spec.pending.state === "none" && !ended(x)) await flushPending(x.keepId);
-          for (const x of keeps.all()) if (x.spec?.repo === a.repo) await writeStatus(x.keepId);
+          await writeNow(a.repo);
+        } else if (a.kind === "writeFailed" && r.option === "go" && r.by === "user") {
+          writeFails.delete(a.repo.toLowerCase());
+          await writeNow(a.repo);
         } else if ((a.kind === "gone" || a.kind === "repo") && r.option === "go" && r.by === "user") {
           await keeps.act(a.keepId, { action: "stop" });
           await writeStatus(a.keepId, { kind: "ended" });
@@ -1284,7 +1387,7 @@ export function createKeepSpecs(o: {
       }
       const p = parseAt(b.path, f);
       if (!p.ok) {
-        askBroken(k, k.spec, f.sha, f.commit, p.error, p.line);
+        askBroken(k, k.spec, f.sha, f.commit, p.error, p.line, p.long);
         await writeStatus(id);
         return "broken";
       }
@@ -1405,7 +1508,7 @@ export function createKeepSpecs(o: {
    * D864: a folder's binding says what feeds its inbox itself (`inbox-from`, in place of a
    * channels.md row) and names the people file (read before the older places).
    */
-  async function readBinding(repo: string, sha: string, files: PlanFile[]): Promise<number | undefined> {
+  async function readBinding(repo: string, sha: string, files: PlanFile[]): Promise<{ rows: number; channels?: string[] } | undefined> {
     const binding = o.binding?.();
     if (!binding) return undefined;
     const first = async (paths: string[]) => {
@@ -1437,7 +1540,7 @@ export function createKeepSpecs(o: {
       }
       people = texts.length ? texts.join("\n\n") : null;
     }
-    return binding.load({ repo, commit: sha, channels, people, autos }).rows;
+    return binding.load({ repo, commit: sha, channels, people, autos });
   }
 
   // ---------- apply / plan / pull / export ----------
@@ -1590,7 +1693,7 @@ export function createKeepSpecs(o: {
         rows.push({ path: k.spec.path, title: k.title, whose: "mine", act: "prune", fields: [], ...(k.spec.keeper ? { keeper: k.spec.keeper } : {}), keepId: k.keepId });
       }
     }
-    const done = { bound: 0, applied: 0, asks: 0, ended: 0 };
+    const done: Required<Omit<AutoApplyDone, "channels">> & { channels?: string[] } = { bound: 0, already: 0, applied: 0, asks: 0, ended: 0, failed: [] };
     if (!opts.go) return { ok: true, result: { head: head.sha, me: meString(me), rows } };
     const askFor = (row: AutoPlanRow, f: { sha?: string; commit?: string; text: string | null; binding?: string | null; files?: Record<string, string> }) => {
       const parsed = f.text ? parseAt(row.path, { text: f.text, ...(f.binding !== undefined ? { binding: f.binding } : {}), ...(f.files ? { files: f.files } : {}) }) : undefined;
@@ -1623,17 +1726,30 @@ export function createKeepSpecs(o: {
         if (row.act === "new" || row.act === "takeover") askFor(row, f ?? { text: null });
         continue;
       }
-      if (row.act === "bind" && row.keepId && f?.sha) {
-        const r = await adopt(repo, row.path, row.keepId, f.sha);
-        if (r.ok) done.bound++;
+      // D-PENDING-FLOWWRITE: each row's outcome is counted as it happened, never only the ones bound
+      // now (hel: an Auto that already followed its file read "0 follow their files").
+      const follows = () => {
+        const k = row.keepId ? keeps.get(row.keepId) : undefined;
+        return !!k?.spec && !ended(k) && k.spec.repo.toLowerCase() === repo.toLowerCase() && k.spec.path === row.path;
+      };
+      if (row.act === "bind" && row.keepId) {
+        const already = follows();
+        const r = f?.sha ? await adopt(repo, row.path, row.keepId, f.sha) : { ok: false as const, error: "the file couldn't be read at this commit" };
+        if (r.ok && (already || r.plan.already)) done.already++;
+        else if (r.ok) done.bound++;
+        else done.failed.push({ path: row.path, error: r.error });
       } else if (row.act === "new" || row.act === "takeover") {
         askFor(row, f ?? { text: null });
+      } else if ((row.act === "none" || row.act === "apply" || row.act === "ask") && follows()) {
+        done.already++;
       }
     }
     if (opts.terminal) askWrites(repo);
     // D856: the keeper's own apply binds the channels its channels.md names.
-    if (opts.terminal) await readBinding(repo, head.sha, files).catch(() => undefined);
-    await git.defaultHead(repo).catch(() => head);
+    if (opts.terminal) {
+      const b = await readBinding(repo, head.sha, files).catch(() => undefined);
+      if (b?.channels?.length) done.channels = b.channels;
+    }
     return { ok: true, result: { head: (await git.defaultHead(repo).catch(() => head)).sha, me: meString(me), rows, done } };
   }
 

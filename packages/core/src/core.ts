@@ -117,7 +117,7 @@ import { createKeeps, keepEndAsk, keepRoundAsk, keepRulesAsk, nextRoundLine, reg
 import { keepExampleJudge, keepExamplePicker } from "./keep-examples.ts";
 import { createKeepSpecs, ghSpecReader } from "./keep-specs.ts";
 import { createAutoChecks, fileCheckMemory, gitCheckExec } from "./auto-check.ts";
-import { createAutoGit } from "./auto-git.ts";
+import { createAutoGhWrite, createAutoGit } from "./auto-git.ts";
 import { createBridgeLink, lastArrivalIn, nmemCall, type NmemCall } from "./bridge-link.ts";
 import { connectLinkFrom } from "./mem-cli.ts";
 import { createMemGlance } from "./mem-glance.ts";
@@ -2623,7 +2623,18 @@ export function startCore(opts: CoreOptions = {}): Core {
     const r = await work.look({ argv: ["gh", ...args], succeedWhen: { exitCode: 0 } }, "", outputMax);
     return { ok: r.ok, ...(r.exitCode !== undefined ? { exitCode: r.exitCode } : {}), output: r.output ?? r.error ?? "" };
   };
-  const specGit = opts.keeps?.specGit ?? createAutoGit({ gh: ghLook, clock });
+  // D-PENDING-FLOWWRITE: the writes (a commit status, Ducter's own branch and pull request) never go
+  // through the read-only look: their own runner allows exactly them, for a repository an Auto is
+  // bound to and the person allowed (the standing go auto_write).
+  const ghWrite = createAutoGhWrite({
+    ...(opts.work?.exec ? { exec: opts.work.exec } : {}),
+    mayWrite: (repo) => {
+      const r = repo.toLowerCase();
+      const bound = keeps.all().find((k) => k.spec?.repo.toLowerCase() === r)?.spec?.repo;
+      return !!bound && standing.covers("auto_write", { taskId: "", repo: bound });
+    },
+  });
+  const specGit = opts.keeps?.specGit ?? createAutoGit({ gh: ghLook, write: ghWrite, clock });
   const keepSpecs = (keepSpecsRef = createKeepSpecs({
     keeps,
     log,
@@ -2652,6 +2663,16 @@ export function startCore(opts: CoreOptions = {}): Core {
       keeps.sync();
       const k = keeps.all().find((x) => x.from.kind === "loop" && x.from.taskId === card.taskId);
       return k ? { ok: true, keepId: k.keepId } : { ok: false, error: "The Auto didn't start." };
+    },
+    // D-PENDING-FLOWWRITE: the owner's Go on a broken Auto file opens one task that drafts the fixing pull request.
+    openTask: async ({ title, brief, persona: who }) => {
+      if (!runner) return { ok: false, error: "The agent harness isn't connected yet: try again in a moment." };
+      try {
+        const card = await runner.openTask({ persona: who ?? persona.id, title, brief, place: { kind: "none" }, language: langNow() });
+        return { ok: true, taskId: card.taskId };
+      } catch (err) {
+        return { ok: false, error: (err as Error).message };
+      }
     },
   }));
   autoChecksRef = createAutoChecks({ keeps, exec: opts.keeps?.checkExec ?? gitCheckExec(dataDir), memory: fileCheckMemory(dataDir), keys: () => readKeys(dataDir), clock, lang: () => langNow() });
