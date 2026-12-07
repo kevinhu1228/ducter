@@ -494,7 +494,8 @@ When a change to the file is merged, Ducter reads it within ten minutes:
   the rounds naming the commit;
 - a change that lets it do more (new words, a higher limit, a new end) waits under **Needs you** until
   you tap **Apply the file**; nothing else applies it;
-- a file that doesn't read keeps it running on the last good version, and asks you once;
+- a file that doesn't read keeps it running on the last good version, and tells you once why, with
+  **Open a pull request that fixes it**;
 - a deleted file pauses it, with one ask to end it; putting the file back resumes it.
 
 While its rules live in the file, saying a new rule to your partner gets you a reply that the rule lives

@@ -1,11 +1,18 @@
 // D831 (design/auto-as-code.md §4.2, §7): what the keeper's home writes to a repository, as
 // code: one branch per Auto, one pull request carrying the fields changed in Ducter, one commit
 // status saying how it runs. Never a task and never a model; all of it through the home's own
-// `gh` sign-in. Reads are cheap and ordinary (`gh api`); writes happen only behind the standing go
-// `auto_write` the caller checks before it calls anything here.
+// `gh` sign-in. Reads are cheap and ordinary (`gh api`, through the read-only check path); writes
+// happen only behind the standing go `auto_write` the caller checks before it calls anything here.
+//
+// D891 (hel, 0.1.194): the writes went through the same read-only check path as the
+// reads, which refuses every non-GET `gh api` and every field, so no status or pull request ever
+// reached GitHub while ducter.db recorded them. Writes now go through their own runner
+// (`createAutoGhWrite`): exactly the calls below, for a repository an Auto is bound to and the
+// person allowed, and every write says whether it went.
 import type { Clock } from "./clock.ts";
 import { realClock } from "./clock.ts";
 import { autoBranch } from "@ducter/protocol";
+import { checkEnv, realExec, type Exec } from "@ducter/protocol/src/checks-run.ts";
 import { specFromContents, type SpecText } from "./keep-specs.ts";
 
 export type GhRun = { ok: boolean; exitCode?: number; output: string };
@@ -50,11 +57,12 @@ export interface AutoGit {
   writePending(repo: string, files: { path: string; text: string }[], stem: string, prev: { pr?: number; head?: string } | undefined, words: PrWords): Promise<{ pr: number; head: string } | { foreign: number } | { error: string }>;
   prState(repo: string, pr: number): Promise<{ state: "open" | "merged" | "closed"; head: string } | undefined>;
   closePr(repo: string, pr: number, comment: string): Promise<void>;
-  setStatus(repo: string, sha: string, context: string, state: string, description: string, url: string): Promise<void>;
+  /** One commit status; `ok: false` with GitHub's (or the guard's) reason when it didn't go. */
+  setStatus(repo: string, sha: string, context: string, state: string, description: string, url: string): Promise<{ ok: true } | { ok: false; error: string }>;
   statuses(repo: string, sha: string): Promise<{ context: string; state: string; creator: string; at?: string; description?: string }[]>;
 }
 
-function createCall(gh: GhApi) {
+function createCall(gh: GhApi, write: GhApi = gh) {
   return async (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, o: { jq?: string; fields?: Record<string, string>; outputMax?: number } = {}): Promise<GhRun> => {
     const args = ["api"];
     if (method !== "GET") args.push("-X", method);
@@ -62,7 +70,7 @@ function createCall(gh: GhApi) {
     if (o.jq) args.push("--jq", o.jq);
     for (const [k, v] of Object.entries(o.fields ?? {})) args.push("-f", `${k}=${v}`);
     try {
-      return await gh(args, o.outputMax);
+      return await (method === "GET" ? gh : write)(args, o.outputMax);
     } catch (err) {
       return { ok: false, exitCode: 1, output: (err as Error).message };
     }
@@ -77,9 +85,13 @@ const json = <T>(s: string): T | undefined => {
   }
 };
 
-export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
+/**
+ * `gh`: reads (GET only; the home's read-only check path). `write`: every other call (absent: `gh`,
+ * as a test's one fake answers both). Core passes `createAutoGhWrite`.
+ */
+export function createAutoGit(o: { gh: GhApi; write?: GhApi; clock?: Clock }): AutoGit {
   const clock = o.clock ?? realClock;
-  const call = createCall(o.gh);
+  const call = createCall(o.gh, o.write);
   let me: { at: number; login?: string } | undefined;
 
   async function whoami(): Promise<string | undefined> {
@@ -136,8 +148,9 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
     // A CODEOWNERS that couldn't be read (no access, offline) is not a missing line: the plan says
     // nothing rather than "add one" to a repo that has it (hel, 2026-12-06).
     if (r.exitCode !== 0 && !notFound(r.output)) return true;
-    const j = r.exitCode === 0 ? json<{ content?: string }>(r.output) : undefined;
-    const text = j?.content ? Buffer.from(j.content, "base64").toString("utf8") : "";
+    // `--jq .content` prints the string itself (base64, wrapped in lines), never an object: read as
+    // JSON it was always nothing, so every file read "no CODEOWNERS line" (hel, 0.1.194).
+    const text = r.exitCode === 0 ? codeownersText(r.output) : "";
     const ok = text
       .split("\n")
       .map((l) => l.trim())
@@ -216,9 +229,10 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
       if (j?.ref) await call("DELETE", `repos/${repo}/git/refs/heads/${j.ref.split("/").map(encodeURIComponent).join("/")}`);
     },
     async setStatus(repo, sha, context, state, description, url) {
-      await call("POST", `repos/${repo}/statuses/${sha}`, {
+      const r = await call("POST", `repos/${repo}/statuses/${sha}`, {
         fields: { state, context, description: [...description].slice(0, 140).join(""), target_url: url },
       });
+      return r.ok && r.exitCode === 0 ? { ok: true as const } : { ok: false as const, error: firstLine(r.output) };
     },
     async statuses(repo, sha) {
       const r = await call("GET", `repos/${repo}/commits/${sha}/statuses`, { jq: "[.[] | {context, state, creator: .creator.login, at: .created_at, description}]" });
@@ -228,6 +242,88 @@ export function createAutoGit(o: { gh: GhApi; clock?: Clock }): AutoGit {
         ? j.filter((x): x is { context: string; state: string; creator: string; at?: string; description?: string } => typeof x.context === "string" && typeof x.state === "string" && typeof x.creator === "string")
         : [];
     },
+  };
+}
+
+/** What `gh api …/contents/.github/CODEOWNERS --jq .content` printed, as the file's text. */
+export function codeownersText(output: string): string {
+  const out = output.trim();
+  if (!out || out === "null") return "";
+  // An older gh, or a fake, may still print the whole object (or a quoted string).
+  const raw = out.startsWith("{") ? (json<{ content?: string }>(out)?.content ?? "") : out.startsWith('"') ? (json<string>(out) ?? "") : out;
+  return Buffer.from(raw.replace(/\\n|\s+/g, ""), "base64").toString("utf8");
+}
+
+// ---------- the writes' own runner (D891) ----------
+
+const REPO_SEG = "([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)";
+/** Ducter's own branch for an Auto (autoBranch: `auto/<stem>`), never the default branch. */
+const autoRef = (b: string) => b.startsWith(autoBranch("")) && b.length > autoBranch("").length && !b.includes("..") && /^[A-Za-z0-9._/-]+$/.test(b);
+const onlyKeys = (f: Record<string, string>, keys: string[]) => Object.keys(f).every((k) => keys.includes(k));
+/** Every write auto-git makes, and nothing else: its method, its address, and what its fields may say. */
+const WRITES: { method: string; url: RegExp; fields: (f: Record<string, string>, m: RegExpExecArray) => boolean }[] = [
+  // The Auto's commit status.
+  { method: "POST", url: new RegExp(`^repos/${REPO_SEG}/statuses/[0-9a-f]{40}$`), fields: (f) => onlyKeys(f, ["state", "context", "description", "target_url"]) },
+  // Its own branch: made, moved to the default head, or deleted when its pull request closes.
+  { method: "POST", url: new RegExp(`^repos/${REPO_SEG}/git/refs$`), fields: (f) => onlyKeys(f, ["ref", "sha"]) && (f.ref ?? "").startsWith("refs/heads/") && autoRef((f.ref ?? "").slice("refs/heads/".length)) },
+  { method: "PATCH", url: new RegExp(`^repos/${REPO_SEG}/git/refs/heads/(.+)$`), fields: (f, m) => onlyKeys(f, ["sha", "force"]) && autoRef(m[2]!.split("/").map(decodeURIComponent).join("/")) },
+  { method: "DELETE", url: new RegExp(`^repos/${REPO_SEG}/git/refs/heads/(.+)$`), fields: (f, m) => onlyKeys(f, []) && autoRef(m[2]!.split("/").map(decodeURIComponent).join("/")) },
+  // One commit per file on that branch.
+  { method: "PUT", url: new RegExp(`^repos/${REPO_SEG}/contents/.+$`), fields: (f) => onlyKeys(f, ["message", "content", "branch", "sha"]) && autoRef(f.branch ?? "") },
+  // Its pull request: opened from that branch, its words updated, closed with one comment.
+  { method: "POST", url: new RegExp(`^repos/${REPO_SEG}/pulls$`), fields: (f) => onlyKeys(f, ["title", "body", "head", "base"]) && autoRef(f.head ?? "") },
+  { method: "PATCH", url: new RegExp(`^repos/${REPO_SEG}/pulls/\\d+$`), fields: (f) => onlyKeys(f, ["title", "body", "state"]) && (f.state === undefined || f.state === "closed") },
+  { method: "POST", url: new RegExp(`^repos/${REPO_SEG}/issues/\\d+/comments$`), fields: (f) => onlyKeys(f, ["body"]) },
+];
+
+/**
+ * Whether one `gh` call is a write auto-git makes, to a repository it may write: `gh api -X <method>
+ * <url> [--jq <q>] [-f k=v]…` and nothing else (no -F, which reads files; no --input; no other
+ * command). The reason when it isn't.
+ */
+export function autoWriteAllowed(args: string[], mayWrite: (repo: string) => boolean): { ok: true; repo: string } | { ok: false; error: string } {
+  if (args[0] !== "api" || args[1] !== "-X" || !args[2] || !args[3]) return { ok: false, error: "only gh api -X <method> <url> writes for an Auto" };
+  const method = args[2].toUpperCase();
+  const url = args[3];
+  const fields: Record<string, string> = {};
+  for (let i = 4; i < args.length; i++) {
+    const a = args[i]!;
+    if (a === "--jq" && i + 1 < args.length) i++;
+    else if (a === "-f" && i + 1 < args.length) {
+      const kv = args[++i]!;
+      const eq = kv.indexOf("=");
+      if (eq <= 0) return { ok: false, error: "a field is k=v" };
+      fields[kv.slice(0, eq)] = kv.slice(eq + 1);
+    } else return { ok: false, error: `${a} isn't part of an Auto's write` };
+  }
+  for (const w of WRITES) {
+    if (w.method !== method) continue;
+    const m = w.url.exec(url);
+    if (!m) continue;
+    const repo = m[1]!;
+    if (!w.fields(fields, m)) return { ok: false, error: `${method} ${url}: only Ducter's own auto/ branch, its commit status and its pull request` };
+    if (!mayWrite(repo)) return { ok: false, error: `${repo} isn't a repository this home may write to (no Auto bound there, or writes not allowed)` };
+    return { ok: true, repo };
+  }
+  return { ok: false, error: `${method} ${url} isn't a write an Auto makes` };
+}
+
+/**
+ * D891: the runner auto-git's writes go through. Each call is checked against
+ * `autoWriteAllowed` (the repository: an Auto is bound there and the person said Ducter may write,
+ * the standing go auto_write), then runs `gh` on this computer with the checks' small environment
+ * (gh reads its own sign-in). A refused call never runs and says why.
+ */
+export function createAutoGhWrite(o: { mayWrite: (repo: string) => boolean; exec?: Exec; timeoutMs?: number }): GhApi {
+  return async (args, outputMax) => {
+    const v = autoWriteAllowed(args, o.mayWrite);
+    if (!v.ok) return { ok: false, exitCode: 1, output: `refused: ${v.error}` };
+    try {
+      const r = await (o.exec ?? realExec)(["gh", ...args], { env: checkEnv(process.env), timeoutMs: o.timeoutMs ?? 30_000 });
+      return { ok: true, exitCode: r.exitCode, output: outputMax ? r.stdout.slice(0, outputMax) : r.stdout };
+    } catch (err) {
+      return { ok: false, exitCode: 1, output: (err as Error).message };
+    }
   };
 }
 

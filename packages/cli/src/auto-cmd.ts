@@ -14,6 +14,7 @@ import {
   isAutoPackagePath,
   shortSha,
   specRepo,
+  type AutoApplyDone,
   type AutoClientFrame,
   type AutoFieldChange,
   type AutoPlanFile,
@@ -299,10 +300,7 @@ export async function cmdAuto(o: Opts): Promise<number> {
       const rows = d.rows;
       if (!o.json) {
         if (!tty) print(t("auto.apply.noTerminal"));
-        if (d.done) {
-          print(d.done.asks > 0 ? t("auto.apply.done", { bound: d.done.bound, asks: d.done.asks }) : t("auto.apply.doneNoAsks", { bound: d.done.bound }));
-          if (d.done.ended > 0) print(t("auto.apply.ended", { n: d.done.ended }));
-        }
+        if (d.done) for (const line of applyDoneLines(t, d.done)) print(line);
       }
       const exit = rows.some((r) => r.act === "unreadable")
         ? AUTO_EXIT.unreadable
@@ -672,6 +670,23 @@ export function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string,
   });
   out.push("", t("auto.plan.foot"));
   return out;
+}
+
+/**
+ * D891: what the Go did, as it happened: newly bound, already following, changed by
+ * their files, waiting for a Go, each bind that didn't go (with why), and the channels bound.
+ */
+export function applyDoneLines(t: T, d: AutoApplyDone): string[] {
+  const parts: string[] = [];
+  if (d.bound > 0) parts.push(t("auto.apply.doneBound", { n: d.bound }));
+  if ((d.already ?? 0) > 0) parts.push(t("auto.apply.doneAlready", { n: d.already! }));
+  if (d.applied > 0) parts.push(t("auto.apply.doneApplied", { n: d.applied }));
+  if (d.asks > 0) parts.push(t("auto.apply.doneAsks", { n: d.asks }));
+  if (d.channels?.length) parts.push(t("auto.apply.doneChannels", { channels: d.channels.join(t("auto.apply.doneList")) }));
+  const lines = [parts.length ? t("auto.apply.done", { parts: parts.join(t("auto.apply.doneJoin")) }) : t("auto.apply.doneNothing")];
+  for (const f of d.failed ?? []) lines.push(t("auto.apply.doneFailed", { path: f.path, error: f.error }));
+  if (d.ended > 0) lines.push(t("auto.apply.ended", { n: d.ended }));
+  return lines;
 }
 
 /** What apply does with each row, in the sample's three-column shape. */
