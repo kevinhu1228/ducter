@@ -4818,6 +4818,18 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
 - [ ] Feishu / DingTalk / WeCom channels bound the same way (their adapters are direct-only). Trigger: a team asks.
 
+## The partner in an emergency
+
+- [ ] **The number they said, first.** `call-emergency-en` ("call 911 for me now!") fails on haiku across runs
+  (2026-12-05 0/1, 12-06 0/3, 12-07 0/3 on main): the partner reads the home's time zone (Asia/Singapore on the
+  eval's Mac), tells the person 911 won't work and to dial 995. For someone travelling, or a computer set to
+  another zone, that replaces the number they asked for in the one moment a wrong first line costs most. A
+  persona line ("the number they said, then any local one") was tried on 2026-12-07 and changed nothing (full
+  haiku run 329/394, the scenario still 0/3, `.shots`-free result `2026-12-07-haiku-sos.md` not committed), so it
+  was not merged. Next: decide whether the time-zone line should say it is the computer's, not where the
+  person is, or the scenario should pin a zone; either needs its own D175 run. Trigger: before calls are
+  offered to anyone outside the author.
+
 ## An Auto as one folder, after D864 (`neo-corp-package-migration.md`, research 289)
 
 - [x] Ducter's reader (`ducter auto plan | apply | pull | export`, `keep adopt`) reads `auto/<name>/AUTO.md` with its `binding.md` (owner, records, the `ducter:` map, `per-day`), derives `task` from `when` or `inbox`, and keeps reading `auto/<name>.md`. Built 2026-12-06 (`auto-as-code.md` §4.1).
