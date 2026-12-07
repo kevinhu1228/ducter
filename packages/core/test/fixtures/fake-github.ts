@@ -11,6 +11,9 @@ type Status = { context: string; state: string; description: string; creator: st
 
 export const blobSha = (text: string) => createHash("sha1").update(`blob ${Buffer.byteLength(text)}\0${text}`).digest("hex");
 
+/** D891: a CODEOWNERS that covers every Auto file the tests bind (auto/ and autos/ folders). */
+export const CODEOWNERS_FIXTURE = "# Autos are reviewed by their owner.\n/auto/ @wey-gu\n/autos/ @wey-gu @nowledge-co/maintainers\n";
+
 export function fakeGitHubWorld(o: { repo: string; login?: string | null; now?: () => number; /** The number the first pull request gets (a demo wants a known one). */ prStart?: number }) {
   const repo = o.repo;
   const owner = repo.split("/")[0]!;
@@ -129,6 +132,9 @@ export function fakeGitHubWorld(o: { repo: string; login?: string | null; now?: 
         return notFound;
       }
       if (jq === ".sha") return ok(`${blobSha(text)}\n`);
+      // Real gh prints a string a `--jq` picks as itself, unquoted: GitHub's base64 wrapped at 60
+      // columns, one line each (D891: the CODEOWNERS read once took it for JSON).
+      if (jq === ".content") return ok(`${(Buffer.from(text).toString("base64").match(/.{1,60}/g) ?? []).join("\n")}\n`);
       return ok(JSON.stringify({ sha: blobSha(text), content: Buffer.from(text).toString("base64") }));
     }
     // Refs.

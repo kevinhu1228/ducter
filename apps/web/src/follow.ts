@@ -109,6 +109,15 @@ export function readDraft(a?: string | Kv, b?: Kv): string {
   }
 }
 
+/**
+ * #528: whether a keystroke in a composer redraws the whole app. Only the draft's emptiness is read
+ * outside the composer (the hello's typing, Send's clear), so the app redraws when that flips; any
+ * other keystroke redraws the composer alone.
+ */
+export function draftRedrawsApp(was: string, now: string): boolean {
+  return !was.trim() !== !now.trim();
+}
+
 /** Keeps the draft (an empty one is forgotten). */
 export function keepDraft(v: string, a?: string | Kv, b?: Kv) {
   const [partner, s] = split(a, b);
