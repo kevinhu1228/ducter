@@ -1,10 +1,10 @@
 {
-  "file": "2026-12-07-haiku-working-memory-2.md",
+  "file": "2026-12-07-haiku.md",
   "date": "2026-12-07",
   "harness": "claude-code",
   "model": "haiku",
-  "pass": "329/394",
-  "against": "2026-12-07-haiku-spoken.md",
+  "pass": "331/395",
+  "against": "2026-12-07-haiku-working-memory-2.md",
   "persona": "235c6ccef1c46ec2",
-  "tools": "36420d9756644acd"
+  "tools": "0e330dc1d1d991a1"
 }
