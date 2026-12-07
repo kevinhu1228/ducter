@@ -2893,6 +2893,13 @@ textarea,
 .recalled-done {
   color: var(--done-ink);
 }
+/* The wait is a line of its own under the title: in the action column its words would squeeze the
+   titles to a word a line on a phone. */
+.recalled-wait {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding-right: 0;
+}
 .recalled-failed {
   grid-column: 1 / -1;
   margin: 0 0 var(--s1);
