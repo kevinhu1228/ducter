@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.1.195 - 2026-12-08
+
+<!-- whats-new
+zh: 在 Ducter 里就能把 Slack 频道接给 Auto
+zh: Auto 可以有人找时接活，也可以定时做事
+en: Connect a Slack channel to an Auto right inside Ducter
+en: One Auto can take work when asked and also run on a schedule
+-->
+
+**Autos**
+- Connect a Slack channel to an Auto from its page: pick the channel, and if Ducter isn't in it yet you're told how to invite it.
+- One Auto can take work handed to it and also run at a set time, such as a monthly summary, with both shown on the same Auto.
+- Ready check: an Auto can walk its own setup on each computer it uses and tell you, in one line each, what to fix before its first real run.
+- Autos kept in a team repository now write back for real: a status on each commit, a branch and one pull request of their own. A write that fails is retried, and you're told once if it keeps failing.
+- When an Auto's file can't be read, the card says why, and offers to open a pull request that fixes it.
+- `ducter auto apply` reports what was bound, what was already following, what changed and what failed, with the reason.
+
+**Tasks**
+- Correct a memory a task brought in right where it's shown, without sending a message.
+- The partner can name a custom agent you turned on (ACP) for a task.
+- A custom agent without Ducter's tools now reports in its own reply instead of being marked stopped.
+
+**Phone**
+- Typing stays quick in long conversations on Android.
+
+**Other computers**
+- A skill carried to another computer says its references and templates stayed on the home computer.
+
 ## 0.1.194 - 2026-12-07
 
 <!-- whats-new
