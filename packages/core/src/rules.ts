@@ -7,7 +7,7 @@
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { isWorkKind, type Place, type PlaceRule, type RuleView, type TaskNeeds, type WorkKind } from "@ducter/protocol";
+import { isHarnessId, isWorkKind, type Place, type PlaceRule, type RuleView, type TaskNeeds, type WorkKind } from "@ducter/protocol";
 import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 
 export const RULES_FILE = "rules.json";
@@ -31,7 +31,7 @@ export interface RulesStore {
   onChange(fn: () => void): () => void;
 }
 
-export function openRules(dataDir: string, now: () => Date = () => new Date()): RulesStore {
+export function openRules(dataDir: string, now: () => Date = () => new Date(), allowAgent?: (id: string) => boolean): RulesStore {
   const path = join(dataDir, RULES_FILE);
   let rules: RuleView[] = [];
   if (existsSync(path)) {
@@ -53,8 +53,8 @@ export function openRules(dataDir: string, now: () => Date = () => new Date()): 
   return {
     list: () => rules.map((r) => ({ ...r, match: [...r.match], ...(r.kinds ? { kinds: [...r.kinds] } : {}), ...(r.where ? { where: { ...r.where } } : {}) })),
     add(r) {
-      // D763 phase 2: a built-in harness, or an installed & consented ACP agent's id (the partner's tools checked consent before saving).
-      if (!agentIdOk(r.harness)) throw new Error(`unknown AI agent ${r.harness}`);
+      // D763 phase 2: a built-in harness, or an installed & consented ACP agent allowed by core.
+      if (!(isHarnessId(r.harness) || (agentIdOk(r.harness) && !!allowAgent?.(r.harness)))) throw new Error(`unknown AI agent ${r.harness}`);
       const text = r.text.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
       if (!text) throw new Error("a rule needs its words");
       const match = [...new Set(r.match.map((m) => String(m).trim().toLowerCase()).filter((m) => m.length > 0 && m.length <= 40))].slice(0, 16);

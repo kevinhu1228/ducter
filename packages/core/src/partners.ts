@@ -36,9 +36,11 @@ interface Kept {
   taskAgent?: TaskAgentId;
 }
 
-/** D770: an agent another partner's tasks may go to: one that does tasks; else none. */
-export function cleanTaskAgent(v: unknown): TaskAgentId | undefined {
-  return typeof v === "string" && (isHarnessId(v) ? HARNESSES[v].task : agentIdOk(v)) ? v : undefined;
+/** D770: an agent another partner's tasks may go to: a built-in task harness, or a consented custom ACP agent when allowed. */
+export function cleanTaskAgent(v: unknown, allowAgent?: (id: string) => boolean): TaskAgentId | undefined {
+  if (typeof v !== "string") return undefined;
+  if (isHarnessId(v)) return HARNESSES[v].task ? v : undefined;
+  return agentIdOk(v) && !!allowAgent?.(v) ? v : undefined;
 }
 
 /** D536: a model or effort id as kept: one short token, no spaces or control characters. */
@@ -106,6 +108,8 @@ export function openPartners(opts: {
   now?: () => Date;
   /** #374: optional registry of validated custom clay figures under <dataDir>/figures/. */
   customFigures?: { has(slug: string): boolean };
+  /** D763 phase 2: optional validator allowing installed & consented custom ACP agent ids. */
+  allowAgent?: (id: string) => boolean;
 }): Partners {
   const path = join(opts.dataDir, PARTNERS_FILE);
   const now = opts.now ?? (() => new Date());
@@ -143,7 +147,7 @@ export function openPartners(opts: {
             ...(cleanAbout(p.about) ? { about: cleanAbout(p.about) } : {}),
             ...(profile ? { profile } : {}),
             ...(cleanBrain(p.brain) ? { brain: cleanBrain(p.brain) } : {}),
-            ...(cleanTaskAgent(p.taskAgent) ? { taskAgent: cleanTaskAgent(p.taskAgent) } : {}),
+            ...(cleanTaskAgent(p.taskAgent, agentIdOk) ? { taskAgent: cleanTaskAgent(p.taskAgent, agentIdOk) } : {}),
           };
         });
       const gone = (Array.isArray(raw?.gone) ? raw.gone : []).filter((g: unknown): g is string => typeof g === "string" && /^[a-z0-9-]{1,40}$/.test(g));
@@ -350,7 +354,7 @@ export function openPartners(opts: {
       }
       if (patch.taskAgent !== undefined) {
         // D770: null is New tasks start again; an agent that doesn't do tasks is refused.
-        const taskAgent = patch.taskAgent === null ? undefined : cleanTaskAgent(patch.taskAgent);
+        const taskAgent = patch.taskAgent === null ? undefined : cleanTaskAgent(patch.taskAgent, opts.allowAgent);
         if (patch.taskAgent !== null && !taskAgent) return { ok: false, error: "unknown" };
         const { taskAgent: _was, ...rest } = next;
         next = taskAgent ? { ...rest, taskAgent } : rest;

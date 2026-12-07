@@ -20,7 +20,7 @@ import { homedir, hostname as osHostname, tmpdir } from "node:os";
 import { thisComputer } from "./this-computer.ts";
 import { basename, join, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
-import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
+import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
 import { jsonArg } from "@ducter/protocol/src/tool-schema.ts";
@@ -805,10 +805,19 @@ export function startCore(opts: CoreOptions = {}): Core {
   let runner: Runner | undefined;
   let partner: Partner | undefined;
   const push = openPushStore(dataDir);
-  const settings = openSettings({ dataDir, log, push, persona, memoryPinnedOff: process.env.DUCTER_MEMORY === "off" });
+  // D763 phase 2 (Option A): the partner's tools and stores may name an installed & consented ACP
+  // agent by id. The readers resolve lazily (agentPlugins/workers are assembled later). Only a remote
+  // online worker may stand in for a missing Home plugin: Home's launch result is authoritative for
+  // its consent, manifest hash and capability checks, even if its device row also lists the id.
+  const taskAgentCheck = {
+    agents: { launch: (id: string) => agentPlugins.launch(id) },
+    onDevices: (id: string) => (workersRef?.list() ?? []).some((w) => w.online && w.harnesses?.some((h) => h.id === id)),
+  };
+  const allowTaskAgent = (id: string) => !taskAgentError(id, taskAgentCheck);
+  const settings = openSettings({ dataDir, log, push, persona, memoryPinnedOff: process.env.DUCTER_MEMORY === "off", allowAgent: allowTaskAgent });
   // D309: the partners on this home (the default is persona; more only in the preview).
   const customFigures = openCustomFigures({ dataDir });
-  const partners = openPartners({ dataDir, log, persona, customFigures, ...(opts.partners !== undefined ? { on: opts.partners } : {}) });
+  const partners = openPartners({ dataDir, log, persona, customFigures, allowAgent: allowTaskAgent, ...(opts.partners !== undefined ? { on: opts.partners } : {}) });
   // D312: whose an event is, and where core's own writes to the conversation go: a write that
   // belongs to another partner's task, question, wait, call or routine (or is made while that
   // partner's tool call is handled) lands in that partner's conversation. One partner: as before.
@@ -918,15 +927,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     const p = whose.ofTask(taskId);
     return p === DEFAULT_PARTNER ? undefined : p;
   });
-  const rules = openRules(dataDir);
-  // D763 phase 2 (Option A): the partner's tools may name an installed & consented ACP agent by id.
-  // The readers resolve lazily (agentPlugins/workers are assembled later). Only a remote online
-  // worker may stand in for a missing Home plugin: Home's launch result is authoritative for its
-  // consent, manifest hash and capability checks, even if its device row also lists the id.
-  const taskAgentCheck = {
-    agents: { launch: (id: string) => agentPlugins.launch(id) },
-    onDevices: (id: string) => (workersRef?.list() ?? []).some((w) => w.online && w.harnesses?.some((h) => h.id === id)),
-  };
+  const rules = openRules(dataDir, undefined, allowTaskAgent);
 
   // D538: a computer rule names one of the home's computers (checked when the rule is saved).
   registerRuleTools(mcp, rules, { computers: () => whereComputers(), ...taskAgentCheck });
