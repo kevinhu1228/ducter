@@ -3693,6 +3693,15 @@ textarea,
   .sheet-frame.settings-sheet > .sheet {
     padding-top: 12px;
   }
+  /* D880: a whole-screen sheet's list fades out over its own top padding, just under
+     the status bar, so what scrolls up softens into the paper instead of meeting a hard cut under
+     the clock (D851's fade, at the top). At rest the faded strip is only padding. Every phone
+     sheet that fills the screen keeps its safe area on the frame and joins this list. */
+  .sheet-frame.settings-sheet > .sheet,
+  .sheet-frame.conv-find-sheet > .sheet {
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--s3));
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--s3));
+  }
   .sheet-frame.settings-sheet .list-back {
     display: flex;
   }
@@ -6743,7 +6752,7 @@ button.dev-name {
 .signin-why svg { flex: none; margin-top: 2px; color: var(--ink-muted); }
 .askq.signin > .signin-why { padding: 2px 4px 0; }
 .askq.signin > .tray, .askq.signin > .said { margin-top: 2px; }
-.live { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+.live { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--bg); padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
 .live-top, .live-bottom { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 .live-top { min-height: 56px; border-bottom: 1px solid var(--line-soft); }
 .live-where { flex: 1; min-width: 0; text-align: center; }
@@ -30387,11 +30396,14 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
     max-width: none;
     height: 100dvh;
     max-height: none;
+    padding-top: var(--safe-top);
     border-radius: 0;
     box-shadow: none;
   }
   .sheet-frame.conv-find-sheet > .grab { display: none; }
-  .sheet-frame.conv-find-sheet .sheet { padding-top: calc(var(--safe-top) + 14px); }
+  /* The safe area is the frame's, on its paper (D865, D880): results scrolled up stop
+     under the status bar instead of passing beneath the clock. */
+  .sheet-frame.conv-find-sheet .sheet { padding-top: 14px; }
 }
 
 /* ---------- Settings pass 4: Chat apps, Notifications, Accounts ---------- */
