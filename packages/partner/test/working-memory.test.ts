@@ -54,6 +54,15 @@ describe("G2: Working Memory as an L4 line", () => {
     expect(s).not.toContain("Flagged");
   });
 
+  test("D-PENDING-WM: says how to use it: a passing reference means it, a greeting is not asking, never news", () => {
+    const head = renderWorkingMemory(WM).split("\n")[0]!;
+    expect(head).toContain("When they mention something in passing");
+    expect(head).toContain("without asking which");
+    expect(head).toContain("A greeting or small talk is not asking");
+    expect(head).toContain("any example of what you can do is never taken from this");
+    expect(head).toContain("not how it stands now");
+  });
+
   test("given once per session, again when it changes, never with memory off", async () => {
     let wm: WorkingMemoryView | undefined = WM;
     const inputs: string[] = [];
