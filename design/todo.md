@@ -4846,6 +4846,20 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] Run the second fixed line's last wording ("as front matter", "never inside this folder") cold once more, and the four real flow folders with one colleague persona each. Trigger: before any folder is linked publicly.
 - [ ] The per-step yes in Ducter: a role-holder's yes on an exact step, through a bound channel, recorded `done` with the yes's reference (Ducter's Go reaching someone other than the owner). Trigger: the release or access Auto's first gated week.
 
+## An Auto's one home, after D882 (accepted 2026-12-07 as the direction)
+
+- [ ] **Give a copy and Use it here:** 给 {name} 一份 on an Auto's page and by talking, the package (never `binding.md`) through Bridge or as a link; the receiver's one card, 在这儿用 making them the owner, each `needs` asked once in the partner's words; no pull request, no pin. Trigger: now.
+- [ ] **The first bind in the app, not the terminal:** making an Auto by talking needs no `ducter auto apply` or `gh`; the terminal stays only for the git home. Trigger: now.
+- [ ] **The owner connects a group:** 让群里的人直接交给它… on the Auto's page opens the host's step (Mem's bot first; Ducter's own Slack and Feishu apps, D856 and D884, by talking, kept in the home instead of flow's `channels.md`); the line 「{group}」里的人可以直接交给它 with 群里交来 {n} 个; the Settings line and its i18n keys (`chats.fs.bound`, Slack's bound line) moved to research/295's sentence. Trigger: the author's look at research/295's words.
+- [ ] **Anyone in a connected group reaches the Auto:** no membership check on the way in; Mem (or Ducter's adapter) marks a linked member or the chat app's id and name; the Auto's own rules say who it serves and what it refuses. Every post goes to the Auto, no @ needed; its cheap first read drops chit-chat (D883). Trigger: now, on Ducter's own adapters first.
+- [ ] **Asks to the Mem team, owed by them, not decided by us:** the hosted Feishu and Slack bot routes a connected group's messages to an agent's Bridge inbox instead of answering itself; posts the agent's reply back in the thread; carries senders who aren't members, marked by their chat-app id and name; a read grant beside today's flat Space grants; `history` telling a member's own session from an agent key; `artifact_history` on MCP (research/private/294). Trigger: now; file them on nowledge-co/mem.
+- [ ] **Direct messages, a separate design question.** The author's open idea: when the person is away, an Auto answers their direct messages for them (a person's DM covered by AI). It is not the same as a connected group: whose voice it is, who may see what, and when it hands back are all open. Trigger: after connected groups are live.
+- [ ] **A shared policy pinned by version on Mem:** the code check over `nmem artifacts history/read --json` (version and SHA-256 of the read text, the agent handed those bytes). Trigger: a tier-2 Auto in a default home.
+- [ ] **Moving homes:** 把规则放到仓库里 (export, pull request, bound after the merge) and 把规则拿回来, each a one-time move. Trigger: now.
+- [ ] **The runtime that can't run tells the owner:** an Auto whose runtime is off, signed out or missing a tool says so to its owner once. Trigger: now.
+- [ ] **A read-only directory of a team's Autos.** Trigger: only if a team asks.
+- [ ] **Propagate the rest:** `channels.md` §18–§19 (the noun 接入的群 / connected chat, the line), `standing-work.md`, `flow-repo/` (README, SPEC, `neo-corp/auto/spec/1.md`, the skill), `docs/` after research/295's human test. Trigger: now.
+
 ## Neo-Corp's standing desk, after D850 (`neo-corp.md` §4, §12)
 
 - [ ] A live Auto at the home: `standing.autos` is empty in production, so the desk steps aside; wire the person's own Autos (their file, owner, policy and the systems of record each acts on). Trigger: the owner's week on hel with `autos.standingYes` on.

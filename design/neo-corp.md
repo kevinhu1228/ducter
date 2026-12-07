@@ -17,6 +17,12 @@
 > suites' bars (§10) are **Ducter's runtime guidance** under it. Records say **checked against policy
 > vN**, never "verified" or "approved"; Ducter's own words and code still say "verified" and owe the rename.
 
+> **D882 (accepted 2026-12-07 as the direction; not built).** An Auto has one
+> home, never synced: its owner's own runtime by default, a repository only where an engineering team
+> chooses git for that Auto. Sharing is a copy (给 {name} 一份 / Give {name} a copy); requesters write
+> in a group the owner connected (§5); the team shares documents and records in its drive (§2), not
+> Autos. Marked below where it changes this note.
+
 ## 0. The core, and the test every piece passes
 
 People in an organization keep using the AI they already use: their own Claude Code, Codex, chat app,
@@ -24,7 +30,8 @@ Ducter or none, each on their own computer or cloud, and the team's work starts 
 is a new platform to move into or a new app to learn.** Every piece passes one test: *a person who uses
 only their own agent and Mem gets this, with nothing new to learn.* The conventions are ones people
 already have: a document the owner writes in their own words, a file in git, a message in their chat
-app, a skill their agent loads. Ducter is a reference, never a requirement.
+app, a skill their agent loads. *Since D882:* a file in git only where an engineering
+team chose it; otherwise the Auto lives in its owner's runtime and nobody else sees a file at all. Ducter is a reference, never a requirement.
 
 **Who is in it.** Three people, in every scenario:
 - **The keeper:** the person whose standing work it is (the release owner, the finance approver, the
@@ -38,7 +45,7 @@ app, a skill their agent loads. Ducter is a reference, never a requirement.
 
 | Layer | What it is | Swappable for |
 |---|---|---|
-| **The standing order** | An Auto file: what keeps running, whose it is, which documents rule it (§3) | — (the open format) |
+| **The standing order** | An Auto file: what keeps running, whose it is, which documents rule it (§3). *D882:* kept in one home, its owner's runtime by default, a repository only by an engineering team's choice | — (the open format) |
 | **The mind** | Mem: the team's shared knowledge and records, and each person's own context (§2) | another context provider that answers the same five questions and three writes (standard §4) |
 | **The mail** | Bridge: ask, hand over, reply, between people's agents (§5) | another transport with the same three verbs and envelope (standard §5) |
 | **The body and clock** | A runtime the keeper picks: Ducter, ai-now, Claude Code with the skill | any runtime that passes §10 |
@@ -101,6 +108,10 @@ What changes:
   nowledge-co/mem#11641): the one-person company grows into the team form without starting over.
 
 ## 3. The Auto file: what changes in version 1
+
+> *Since D882:* the folder below is what travels when an owner gives a copy (never its
+> `binding.md`), and what a repository holds when a team chose git for that Auto. In its owner's own
+> runtime the person never sees it.
 
 **Since D864 an Auto is one folder,** `auto/<name>/`: `AUTO.md` (the part anyone can copy) and
 what it owns (its policy, `records.md`, tools), plus a `binding.md` with this team's owner, records,
@@ -199,6 +210,18 @@ person stops, SPEC §7). **Who to reach comes from Mem**: "who owns
 X" answers with the person, the address of their agent and whether they are reachable now; a task
 never guesses a name (4 asks were lost that way; research 278). No card ever asks a person to hand over
 a secret, a password or a token; it asks whether they can grant the thing themselves.
+
+*Since D882:* **an inbox has addresses**, its Bridge contact and any **connected chats** (接入的群, the
+standard's §5 contract; groups and channels only, for now). Requesters write in the group they already
+use and the reply comes in the thread. Anyone posting there reaches the Auto: Mem marks who (a linked
+member, or the chat app's id and name), and who it serves and what it refuses are in the Auto's own
+rules, kept by its owner; there is no membership check on the way in. For a team the recommended host is
+Nowledge Mem's hosted Feishu and Slack bot: the owner adds it to the group (on Feishu @Mem › Add; on
+Slack `/invite`) and picks the Auto, in Mem or from **让群里的人直接交给它… / Take requests from a
+group…** on the Auto's page in Ducter, which opens it there. Routing a connected group to an agent's
+Bridge inbox, the reply in the thread and non-member senders are owed by the Mem team.
+Ducter's own Slack and Feishu adapters stay as the self-hosted host. Bridge carries the hand-offs between
+agents and the copies people give.
 
 ## 6. The partner's part
 
@@ -337,3 +360,5 @@ Claude Code path is drafted and played over fakes already: the `neo-corp-auto` s
    owned by the organization's owner; a repository copy is read only if there is no Mem.
 3. *Do examples travel in the file or in Mem?* Default: in the file (any runtime reads it; a git diff
    shows a team's taste changing).
+4. *Where does an Auto live?* Settled by D882: its owner's own runtime, never synced; a repository
+   only where an engineering team chooses git for that Auto.
