@@ -1774,7 +1774,7 @@ export function createKeeps(o: {
       if (input.wake.address) {
         const hs = o.helpers?.();
         if (!hs) return { ok: false, error: "Addresses in Nowledge Bridge aren't available on this home." };
-        // D-PENDING-HELPERNAME: the address the person named is its name in Bridge; the title stays theirs.
+        // D887: the address the person named is its name in Bridge; the title stays theirs.
         const r = hs.make({ name: title, about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), ...(persona ? { persona } : {}), ...(input.inbox?.trim() ? { inbox: input.inbox } : {}), ...(input.channel?.trim() ? { channel: input.channel } : {}) });
         if (!r.ok) return { ok: false, error: { empty: "It needs a name.", taken: input.inbox?.trim() ? "That address is taken by another one; ask them for another." : "That name is taken by another one; pick another title.", full: "There are as many with an address as a home keeps (6).", inbox: "inbox is a slug: lower-case letters, digits and dashes (expense-claims)." }[r.error] };
         const k: KeepBody = { keepId: newId(), ...(persona ? { persona } : {}), title: input.inbox?.trim() ? title : r.helper.name, said, from: { kind: "helper", helperId: r.helper.id }, run: "perItem", wakes: [{ kind: "arrives" }, { kind: "changes" }], ...(ref ? { pr: ref } : {}), ...(input.until ? { until: input.until } : {}), ...(input.speaks ? { speaks: input.speaks } : {}), ...(input.limits ? { limits: input.limits } : {}), life: "on", createdAt: iso(clock.now()), made: "keep_make" };

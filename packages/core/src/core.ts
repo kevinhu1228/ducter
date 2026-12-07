@@ -1825,7 +1825,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     home: () => computers.homeName(),
     // D507: the partner's creation reply said the address was being made: when it is ready (or Mem
     // refused the name) the person hears it once, in the conversation, as the partner's own line.
-    // D-PENDING-HELPERNAME: named by its Auto's title; a channel the person said feeds it (or one already
+    // D887: named by its Auto's title; a channel the person said feeds it (or one already
     // handed to it, Settings' line) is what the ready line speaks of.
     say: (h, how) => {
       const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");

@@ -59,7 +59,7 @@ describe("D494: a helper's address", () => {
     expect(h.helpers.make({ name: "nowledge mem pr BABYSITTER", about: "", brief: "" })).toEqual({ ok: false, error: "taken" });
   });
 
-  test("D-PENDING-HELPERNAME: a Chinese name gets its own identity; an address the person gave is its name", async () => {
+  test("D887: a Chinese name gets its own identity; an address the person gave is its name", async () => {
     const h = home();
     const a = h.helpers.make({ name: "报销核对", about: "报销", brief: "" });
     const b = h.helpers.make({ name: "发票归档", about: "发票", brief: "" });
@@ -85,7 +85,7 @@ describe("D494: a helper's address", () => {
     expect(e.ok && e.helper.agentId).toBe("ducter-helper-helper-2");
   });
 
-  test("D-PENDING-HELPERNAME: a stopped helper's card in Mem says it is stopped; taking work again puts its card back", async () => {
+  test("D887: a stopped helper's card in Mem says it is stopped; taking work again puts its card back", async () => {
     const h = home();
     const made = h.helpers.make({ name: "报销核对", about: "报销", brief: "", inbox: "expense-claims" });
     expect(made.ok).toBe(true);
@@ -101,7 +101,7 @@ describe("D494: a helper's address", () => {
     expect(h.helpers.get("expense-claims")!.carded).toBeUndefined();
   });
 
-  test("D-PENDING-HELPERNAME: a helper stopped before this (its card still offering work) is carded at the next look", async () => {
+  test("D887: a helper stopped before this (its card still offering work) is carded at the next look", async () => {
     const h = home();
     h.helpers.make({ name: "PR babysitter", about: "PRs", brief: "" });
     await h.helpers.tick();
@@ -154,7 +154,7 @@ describe("D507: the partner's word when the address stands, and what a helper ke
     expect(helperSaidWords("zh", { name: "B" }, "refused")).toContain("设置 › Agent 通信");
   });
 
-  test("D-PENDING-HELPERNAME: the ready line names its title, the address it was given, and a channel said to feed it", () => {
+  test("D887: the ready line names its title, the address it was given, and a channel said to feed it", () => {
     expect(helperSaidWords("zh", { name: "expense-claims", title: "报销核对" }, "ready")).toBe("报销核对 好了：你的 agent 在 Nowledge Mem 里按 expense-claims 找到它，就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。");
     const ch = helperSaidWords("zh", { name: "expense-claims", title: "报销核对", channel: "#claim" }, "ready");
     expect(ch).toBe("报销核对 好了。等你把 #claim 交给它，大家在那里发的就会到它这里。交给它的每件活都会出现在任务里，挂在它名下。");

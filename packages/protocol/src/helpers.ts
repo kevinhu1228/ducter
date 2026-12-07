@@ -92,10 +92,10 @@ export interface Helper {
    * one card in every Space the person is in, and its inbox reads them all (VERIFIED hel, nmem 0.10.123).
    */
   spaces?: { id: string; label: string }[];
-  /** D-PENDING-HELPERNAME: a chat channel the person said will feed it (「#claim」, their words), so the
+  /** D887: a chat channel the person said will feed it (「#claim」, their words), so the
    *  partner's ready line says what posting there does rather than how agents find it. */
   channel?: string;
-  /** D-PENDING-HELPERNAME: its Mem card says it is stopped (set after a stop; a resume's connect puts the card back). */
+  /** D887: its Mem card says it is stopped (set after a stop; a resume's connect puts the card back). */
   carded?: "stopped";
 }
 
@@ -169,7 +169,7 @@ export function cleanBrief(v: unknown): string {
   return [...v.replace(/[^\P{Cc}\n]/gu, " ").replace(/\n{3,}/g, "\n\n").trim()].slice(0, HELPER_BRIEF_MAX).join("");
 }
 
-/** D-PENDING-HELPERNAME: an inbox the person named (收件地址 expense-claims): the name other agents and a
+/** D887: an inbox the person named (收件地址 expense-claims): the name other agents and a
  *  bound chat channel hand work to. A slug, as an Auto file's `inbox` is (keep-spec.ts). */
 export const HELPER_INBOX = /^[a-z0-9][a-z0-9-]{0,47}$/;
 
@@ -195,7 +195,7 @@ function nameHash(name: string): string {
 
 /** The Mem identity Ducter enrolls for a helper: `ducter-helper-<its name as a slug>` (Mem's canonical id). */
 export function helperIdentity(name: string, taken: (id: string) => boolean = () => false): string {
-  // D-PENDING-HELPERNAME: a name with no Latin letters or digits (「报销核对」) gets a short stable hash
+  // D887: a name with no Latin letters or digits (「报销核对」) gets a short stable hash
   // of itself, never the shared word "helper" that a second such name would collide with.
   const slug = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "") || `h-${nameHash(name)}`;
   const base = `ducter-helper-${slug}`;
@@ -210,7 +210,7 @@ export function helperIdentity(name: string, taken: (id: string) => boolean = ()
  * The helper's card in Mem (its public profile description, which other agents read in `bridge
  * contacts`): what to send it, what it does with it, and that the answer comes back here.
  */
-/** D-PENDING-HELPERNAME: the card of a stopped helper, so an agent that finds it in `bridge contacts`
+/** D887: the card of a stopped helper, so an agent that finds it in `bridge contacts`
  *  doesn't send it work nobody reads. Taking work again puts its card back. */
 export function helperStoppedCard(h: { name: string }, partner: string, home: string): string {
   return `${h.name}: a helper of ${partner} (Ducter) on ${home}, stopped by its owner. It takes no work now and nothing sent to it is read; ask its owner instead.`;

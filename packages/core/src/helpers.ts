@@ -57,7 +57,7 @@ export const HELPERS_FILE = "helpers.json";
 export const HELPER_RETRY_MS = 10 * 60_000;
 
 /** D507: the partner's one line when a helper's address became ready or Mem refused it (D292: a table per language).
- *  D-PENDING-HELPERNAME: the ready line names the Auto by its title; when the person gave its address a
+ *  D887: the ready line names the Auto by its title; when the person gave its address a
  *  name of its own it says that name; when they said a chat channel will feed it, it says what posting
  *  there does (or, once the channel is handed to it, that its posts go to it) instead of how agents find it. */
 const SAID = {
@@ -90,7 +90,7 @@ export function helperSaidWords(lang: LangTag, h: { name: string; title?: string
 export interface HelperLink {
   connectAs(agentId: string, name: string, card: string): Promise<{ ok: true; context: string; connectionId: string; spaceId: string } | { ok: false; why: "waiting" | "refused"; detail: string }>;
   revokeConnection(connectionId: string): Promise<boolean>;
-  /** D-PENDING-HELPERNAME: a new card for its identity (a stopped one's says it takes nothing now). */
+  /** D887: a new card for its identity (a stopped one's says it takes nothing now). */
   describe?(agentId: string, card: string): Promise<boolean>;
 }
 
@@ -160,7 +160,7 @@ export function createHelpers(o: {
   };
   const same = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
   const card = (h: Helper) => helperCard(h, o.partnerName(), o.home());
-  /** D-PENDING-HELPERNAME: its Mem card says it is stopped; true when Mem took it. Only an identity
+  /** D887: its Mem card says it is stopped; true when Mem took it. Only an identity
    *  Mem has (its address was made once: `said`). */
   const stoppedCard = async (h: Helper): Promise<boolean> => {
     const link = o.link();
@@ -201,7 +201,7 @@ export function createHelpers(o: {
       return read().find((h) => same(h.name, n));
     },
     make(a) {
-      // D-PENDING-HELPERNAME: the address the person said is its name in Bridge, never dropped.
+      // D887: the address the person said is its name in Bridge, never dropped.
       const inbox = a.inbox?.trim() ? helperInbox(a.inbox) : "";
       if (a.inbox?.trim() && !inbox) return { ok: false, error: "inbox" };
       const name = inbox || cleanHelperName(a.name);
@@ -262,7 +262,7 @@ export function createHelpers(o: {
       if (!h) return undefined;
       const link = o.link();
       const ended = h.link && link ? await link.revokeConnection(h.link.connectionId).catch(() => false) : true;
-      // D-PENDING-HELPERNAME: its card in Mem says it is stopped, so nobody hands it work nobody reads.
+      // D887: its card in Mem says it is stopped, so nobody hands it work nobody reads.
       const carded = await stoppedCard(h);
       return update(id, (x) => {
         const { link: kept, carded: _c, ...rest } = x;
@@ -289,7 +289,7 @@ export function createHelpers(o: {
         do {
           again = false;
           for (const h of read()) {
-            // D-PENDING-HELPERNAME: a stopped helper whose card still offers work (stopped before
+            // D887: a stopped helper whose card still offers work (stopped before
             // this, or Mem was away) says it is stopped, once Mem takes it.
             if (h.state === "stopped" && h.carded !== "stopped" && h.said && now() - (tried.get(`card:${h.id}`) ?? -Infinity) >= HELPER_RETRY_MS) {
               tried.set(`card:${h.id}`, now());

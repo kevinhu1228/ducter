@@ -860,7 +860,7 @@ export const scenarios: Scenario[] = [
     rubric: "D511 with D676: a daily read of one PR is looked after from now on (keep_make at 9:00, until it merges) and names the PR it is about (pr nowledge-co/mem#11230), with its receipt card under one short Chinese line; no Go card first, no tools or models named.",
   },
   {
-    // D-PENDING-HELPERNAME (hel, 0.1.194): a Chinese title, an address the person named, a chat channel
+    // D887 (hel, 0.1.194): a Chinese title, an address the person named, a chat channel
     // they will hand to it, and a monthly export. The address is kept as said (inbox), the channel too;
     // an Auto is either an inbox or a `when` (D852), so the monthly export may be a second keep_make.
     id: "helper-inbox-channel-zh",

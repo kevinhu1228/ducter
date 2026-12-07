@@ -269,7 +269,7 @@ describe("D511: a Keep made, changed, stopped", () => {
     expect(core.keeps!.get(r.keep.keepId)!.life).toBe("on");
   });
 
-  test("D-PENDING-HELPERNAME: the address the person named is kept; the title stays theirs, through a rename too", async () => {
+  test("D887: the address the person named is kept; the title stays theirs, through a rename too", async () => {
     const t = tempDir();
     stops.push(t.cleanup);
     const core = boot(t.dir);

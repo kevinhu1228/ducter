@@ -1,4 +1,4 @@
-// D-PENDING-HELPERNAME (hel, 0.1.194): 「帮我照看报销，名字叫「报销核对」，收件地址用 expense-claims（等会儿我会把
+// D887 (hel, 0.1.194): 「帮我照看报销，名字叫「报销核对」，收件地址用 expense-claims（等会儿我会把
 // Slack 的 #claim 交给它）」 made a helper whose identity was `ducter-helper-helper` and dropped the address
 // the person said. keep_make now carries that address (inbox) and the channel they said will feed it.
 import { afterEach, expect, test } from "bun:test";

@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## One Auto with an inbox and a time, after D-PENDING-HELPERNAME (`standing-work.md`, `neo-corp-standard.md`)
+## One Auto with an inbox and a time, after D887 (`standing-work.md`, `neo-corp-standard.md`)
 
 - [ ] **"Take claims as they come, and export last month's on the 1st" is two Autos today.** hel 0.1.194 made
   「报销核对」 (an inbox) and 「报销月度导出」 (a monthly routine) from one sentence. That is the model as it

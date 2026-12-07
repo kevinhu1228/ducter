@@ -456,11 +456,11 @@ export interface KeepMakeInput {
   persona?: string;
   /** D676: the one pull request or issue it is about (`owner/repo#n` or its link), when it is. */
   pr?: string;
-  /** D-PENDING-HELPERNAME: with an address, the name the person gave it (收件地址 expense-claims, a
+  /** D887: with an address, the name the person gave it (收件地址 expense-claims, a
    *  slug): its name in Bridge, which other agents and a bound chat channel hand work to; the title
    *  stays theirs. Absent: the title is its name. */
   inbox?: string;
-  /** D-PENDING-HELPERNAME: with an address, a chat channel the person said will feed it (#claim), in their words. */
+  /** D887: with an address, a chat channel the person said will feed it (#claim), in their words. */
   channel?: string;
 }
 

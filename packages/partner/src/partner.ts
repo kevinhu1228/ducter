@@ -3814,7 +3814,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(str(a.speaks) ? { speaks: str(a.speaks) } : {}),
           lookNow: a.look_now === true || a.look_now === "true",
           ...(str(a.pr) ? { pr: str(a.pr) } : {}),
-          // D-PENDING-HELPERNAME: the address name they said, and a channel they said will feed it.
+          // D887: the address name they said, and a channel they said will feed it.
           ...(address && str(a.inbox) ? { inbox: str(a.inbox) } : {}),
           ...(address && str(a.channel) ? { channel: str(a.channel) } : {}),
           // D631 (#243): the owner is the acting partner (keeps.make reads it), never this
@@ -3824,7 +3824,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         if (turn) turn.keepCard = r.card;
         // D676 (research/247 §5.5): the same PR already had its Keep: that one is the answer.
         if (r.already) return { ok: true, id: r.keep.keepId, already: true, note: `True now: "${r.keep.title}" already looks after it, and that same Keep is the one (no second was made; anything it lacked from these words was added). Its card stands under your words. Say one short line in their language that you already look after it, and nothing the card shows.` };
-        // D-PENDING-HELPERNAME: its address is the name they gave it; a channel they said feeds it is what they hear about.
+        // D887: its address is the name they gave it; a channel they said feeds it is what they hear about.
         const addr = r.keep.from.kind === "helper" ? str(a.inbox).toLowerCase() || r.keep.title : "";
         const chan = addr ? str(a.channel) : "";
         const where = !addr ? "" : chan ? ` Its address is "${addr}". Once they hand ${chan} to it, what people post there reaches it (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and what posting in ${chan} will do, not how agents find it.` : ` Their agents find it in Nowledge Mem as "${addr}" and hand it work there (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that their agents hand it work there.`;

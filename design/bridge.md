@@ -1705,7 +1705,7 @@ nobody can rename, a timer wake only) and reported blocked (research/211).
   (`bridge connections connect`, then a passive setup; never `--enable`). Mem's identity inbox (nmem 0.10.121+)
   reads it everywhere; on an older nmem it waits, said so. Not a partner (D486): no conversation, memory or
   stone of its own. Not a routine: work starts on mail, and which task a message joins is the model's call.
-  D-PENDING-HELPERNAME: when the person names its address (「收件地址用 expense-claims」, keep_make's `inbox`, a
+  D887: when the person names its address (「收件地址用 expense-claims」, keep_make's `inbox`, a
   slug) that is its name in Bridge, its identity and the name a bound chat channel delivers to, while its Auto
   keeps their title (「报销核对」); a name with no Latin letters or digits gets a short stable hash of itself
   (`ducter-helper-h-1x2y3z`), never the shared word "helper"; a new identity never takes one kept before, and an

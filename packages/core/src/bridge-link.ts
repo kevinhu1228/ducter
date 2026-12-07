@@ -632,7 +632,7 @@ export interface BridgeLink extends BridgeLinkApi {
   connectAs(agentId: string, name: string, card: string): Promise<{ ok: true; context: string; connectionId: string; spaceId: string } | { ok: false; why: "waiting" | "refused"; detail: string }>;
   /** D494: ends one of the home's own connections (a stopped helper's). True when Mem says it is ended. */
   revokeConnection(connectionId: string): Promise<boolean>;
-  /** D-PENDING-HELPERNAME: a new card for an identity Ducter enrolled (a stopped helper's says it takes
+  /** D887: a new card for an identity Ducter enrolled (a stopped helper's says it takes
    *  nothing now), so other agents see it in `bridge contacts`; never someone else's. True when Mem took it. */
   describe(agentId: string, card: string): Promise<boolean>;
   /**
