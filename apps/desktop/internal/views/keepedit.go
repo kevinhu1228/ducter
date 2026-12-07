@@ -331,6 +331,10 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				case "at":
 					onlyArrives = false
 					wakes = append(wakes, keepFactParts(x.Words)...)
+					// D-PENDING-TWOWAKES: an inbox Auto's own times say what that round does.
+					if x.Does != "" {
+						wakes = append(wakes, x.Does)
+					}
 				default:
 					if x.Words != "" {
 						onlyArrives = false

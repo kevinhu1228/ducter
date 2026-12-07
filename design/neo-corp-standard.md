@@ -54,7 +54,7 @@ auto/<name>/
 
 | `AUTO.md` key | Required | Means |
 |---|---|---|
-| `when` or `inbox` | one | When it wakes (`every`, `on`, `time`, `zone` as an IANA name, and an optional `check`), or the name items are handed to it by. What feeds an inbox (mail, a chat channel, an alert, a repository's events) is the binding's |
+| `when`, `inbox`, or both | at least one | When it wakes (`every`, `on`, `time`, `zone` as an IANA name, and an optional `check`), or the name items are handed to it by. Both: one Auto with two wakes, each item handed in its own round and its `when` a round of its own for the timed work its instructions name (no `check` then). What feeds an inbox (mail, a chat channel, an alert, a repository's events) is the binding's |
 | the instructions | yes | The owner's own words, under the front matter. A command line belongs in `tools/` or `records.md` |
 | `never` | no | What it never does, whoever asks. Only narrows |
 | `policy` | no | The one document that lets it act without asking (§3.1): its own `policy.md`; a team's own is named in the binding |

@@ -234,7 +234,30 @@ describe("self-explaining names read forever (D831 (15)–(19))", () => {
     expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: month\n  day: 31\n  time: \"09:00\"\n  zone: Mars/Base"))).toMatchObject({ error: expect.stringContaining("zone"), line: 10 });
   });
 
-  test("rhythms map by task: each-wake hours and minutes; one takes plain minutes; when on each-item is refused", () => {
+  test("D-PENDING-TWOWAKES: an each-item Auto may have its own when beside its inbox (one Auto, two wakes)", () => {
+    const text = file("auto: 1\ntitle: 报销核对\ntask: each-item\nruns-on: wey-gu\ninbox: expense-claims\nwhen:\n  every: month\n  day: 1\n  time: \"09:00\"");
+    const p = parseKeepSpec(text);
+    expect(p).toMatchObject({ ok: true, spec: { run: "perItem", address: "expense-claims", at: { every: "month", dayOfMonth: 1, time: "09:00" } } });
+    // Without `task`, an inbox still makes it each-item, with its when.
+    expect(parseKeepSpec(file("auto: 1\ntitle: 报销核对\nruns-on: wey-gu\ninbox: expense-claims\nwhen:\n  every: month\n  day: 1\n  time: \"09:00\""))).toMatchObject({ ok: true, spec: { run: "perItem", at: { every: "month" } } });
+    // It reads back as it was written: `when` and `inbox` both.
+    if (p.ok) {
+      const out = renderKeepSpec(p.spec);
+      expect(out).toContain("inbox: expense-claims");
+      expect(out).toContain("when:");
+      expect(parseKeepSpec(out)).toMatchObject({ ok: true, spec: { address: "expense-claims", at: { every: "month", dayOfMonth: 1 } } });
+    }
+    // A top-level rhythm and a check stay refused on an inbox.
+    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nevery: 2h"))).toMatchObject({ error: expect.stringContaining("when: block") });
+    // Adding its own times by file does more (the keeper's Go first); a change of them is a move.
+    const now: KeepSpec = { title: "B", run: "perItem", said: "x", address: "b" };
+    const want: KeepSpec = { ...now, at: { every: "month", dayOfMonth: 1, time: "09:00", zone: "personal" } };
+    expect(diffKeepSpec(now, want).fields).toEqual([{ field: "at", move: "widens" }]);
+    expect(diffKeepSpec(now, want).change.at).toMatchObject({ kind: "time", every: "month", dayOfMonth: 1 });
+    expect(diffKeepSpec(want, now).fields).toEqual([{ field: "at", move: "cant" }]);
+  });
+
+  test("rhythms map by task: each-wake hours and minutes; one takes plain minutes", () => {
     expect(parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: 3h"))).toMatchObject({ ok: true, spec: { at: { every: "hours", hours: 3, time: "00:00", zone: "personal" } } });
     const f = parseKeepSpec(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: 45m"));
     expect(f.ok).toBe(true);
@@ -245,8 +268,6 @@ describe("self-explaining names read forever (D831 (15)–(19))", () => {
     expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: day\n  time: \"09:00\"\n  between: \"09:00-17:00\""))).toMatchObject({ error: expect.stringContaining("between") });
     expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: 2h\n  between: \"19:00-09:00\""))).toMatchObject({ error: expect.stringContaining("starts before") });
     expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: day\n  time: \"09:00\"\n  day: 15"))).toMatchObject({ error: expect.stringContaining("day") });
-    // when on each-item is refused.
-    expect(refused(file("auto: 1\ntitle: B\ntask: each-item\nruns-on: wey-gu\ninbox: b\nwhen:\n  every: 2h"))).toMatchObject({ error: "an each-item Auto wakes when work is handed to it", line: 7 });
   });
 
   test("inbox is a slug and never the title; an old address keeps its rule", () => {

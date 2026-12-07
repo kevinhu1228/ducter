@@ -98,6 +98,10 @@ const W = {
     stallChange: "改结束条件",
     stallNote: "结束以后不再有下一轮；也可以先再看 6 轮，或者改一下做到什么时候。",
     pauseWhy: { budget: "这个月的用量到了上限（{n}），等你决定要不要放宽", failures: "连着几次没做成，等你决定", unread: "结果还没看，等你决定", review: "到期了，等你决定", asked: "停了，等你决定" },
+    // D-PENDING-TWOWAKES: a round of an inbox Auto on its own clock: its own words, in the Auto's context.
+    clockBrief: "这是「{title}」按自己的时间醒来的一轮（{when}）。这一轮要做：{does}",
+    clockDoesSaid: "按下面这段话里说好在这个时间做的事去做。",
+    clockContext: "「{title}」是做什么的（对方的原话）：「{said}」\n交到它收件地址的一件件工作各有自己的任务，这一轮不去碰；只做按时的这件事。",
   },
   en: {
     arrives: "Takes work as it comes",
@@ -135,6 +139,9 @@ const W = {
     stallChange: "Change the end",
     stallNote: "Ending stops every next round; you can also give it six more rounds, or change when it ends.",
     pauseWhy: { budget: "This month's usage is used up ({n}); waiting for you to decide", failures: "It didn't work several times; waiting for you", unread: "Its results haven't been read; waiting for you", review: "It is due for a review; waiting for you", asked: "It is paused; waiting for you" },
+    clockBrief: "This is a round of “{title}” on its own clock ({when}). This round: {does}",
+    clockDoesSaid: "Do what the words below say is done at this time.",
+    clockContext: "What “{title}” is for, in the person's words: “{said}”\nThe pieces of work handed to its inbox each have their own task; leave them alone this round and do only the timed work.",
   },
 };
 
@@ -559,12 +566,15 @@ export function createKeeps(o: {
   };
   const byId = new Map<string, KeepBody>();
   const byFrom = new Map<string, string>();
+  /** D-PENDING-TWOWAKES: an inbox Auto's own clock (its routine's id) to the Auto. */
+  const byClock = new Map<string, string>();
   let quiet = false; // make() in progress: its own Keep is written by make, never by a sync it sets off
   for (const e of log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["keep"] })) {
     const b = e.body as KeepBody;
     if (!b?.keepId || !b.from) continue;
     byId.set(b.keepId, b);
     byFrom.set(keyOf(b.from), b.keepId);
+    if (b.clock) byClock.set(b.clock.routineId, b.keepId);
   }
   // D519: each round's recorded line, per Keep. D650 (B9): a failed reading carries how many times
   // it failed and when, so it is tried again (at most 3, spaced), never once and lost.
@@ -590,6 +600,7 @@ export function createKeeps(o: {
     log.append({ stream: `keep:${k.keepId}`, origin: "system", kind: "keep", body: { ...k }, ...(k.persona ? { persona: k.persona } : {}) } as never);
     byId.set(k.keepId, k);
     byFrom.set(keyOf(k.from), k.keepId);
+    if (k.clock) byClock.set(k.clock.routineId, k.keepId);
   };
 
   // D631 (#243): the two halves of an old Keep could disagree: its routine said a second
@@ -610,6 +621,14 @@ export function createKeeps(o: {
   repairOwners();
 
   // ---------- what each mechanism says a Keep is ----------
+
+  /** D-PENDING-TWOWAKES: an inbox Auto's own clock, its routine (absent: it has none, or it is gone). */
+  const clockRoutine = (k: KeepBody | undefined): RoutineView | undefined => (k?.from.kind === "helper" && k.clock ? o.routines.get(k.clock.routineId) : undefined);
+  /** Its clock as a wake beside its inbox: the times in words, and what that round does. */
+  const clockWakes = (k: KeepBody | undefined): KeepWake[] => {
+    const r = clockRoutine(k);
+    return r && r.state !== "ended" && r.state !== "dismissed" ? [{ kind: "at", words: r.triggerWords, ...(k!.clock!.does ? { does: k!.clock!.does } : {}) }] : [];
+  };
 
   const briefOf = (taskId: string): string => {
     const e = log.read({ stream: `task:${taskId}`, kinds: ["task_open"], limit: 1 })[0];
@@ -653,7 +672,7 @@ export function createKeeps(o: {
     title: h.name,
     said: h.about || h.brief,
     run: "perItem",
-    wakes: [{ kind: "arrives" }, { kind: "changes" }],
+    wakes: [{ kind: "arrives" }, { kind: "changes" }, ...clockWakes(kept)],
     // A helper has on and stopped; a Keep the person paused holds its address stopped till it resumes.
     life: h.state === "on" ? "on" : kept?.life === "paused" ? "paused" : "stopped",
     createdAt: h.createdAt,
@@ -692,7 +711,11 @@ export function createKeeps(o: {
       if (runTasks.has(b.taskId)) continue;
       out.push({ from: { kind: "loop", taskId: b.taskId }, made: "task_loop", shape: () => fromLoop(b) });
     }
-    for (const r of o.routines.ever()) out.push({ from: { kind: "routine", routineId: r.routineId }, made: "routine", shape: () => fromRoutine(r) });
+    for (const r of o.routines.ever()) {
+      // D-PENDING-TWOWAKES: an inbox Auto's own clock is that Auto's wake, never a Keep of its own.
+      if (r.keep || byClock.has(r.routineId)) continue;
+      out.push({ from: { kind: "routine", routineId: r.routineId }, made: "routine", shape: () => fromRoutine(r) });
+    }
     for (const h of o.helpers?.()?.list() ?? []) out.push({ from: { kind: "helper", helperId: h.id }, made: "helpers.json", shape: (k) => fromHelper(h, k) });
     return out;
   };
@@ -750,6 +773,8 @@ export function createKeeps(o: {
           saveBells();
         }
         Object.assign(patch, { life, ...(ended ? { endedAt: kept.endedAt ?? iso(now), bell: undefined } : { endedAt: undefined }), ...(life !== "paused" ? { pausedUntil: undefined } : {}) });
+        // D-PENDING-TWOWAKES: an inbox Auto that ended (its address removed) takes its own clock with it.
+        if (ended && kept.clock && clockRoutine(kept)?.state === "active") o.routines.end(kept.clock.routineId);
       }
       // D650 (B13): the Keep follows the loop's current rhythm, never the first one it was copied with.
       if (JSON.stringify(shape.wakes) !== JSON.stringify(kept.wakes)) patch.wakes = shape.wakes;
@@ -1143,14 +1168,16 @@ export function createKeeps(o: {
       if (c && !GONE.has(c.attention))
         for (const p of [...(c.prs ?? [])].filter((x) => x.state === "open" && !x.letGo).sort((a, b) => b.at.localeCompare(a.at)))
           items.push({ taskId: c.taskId, title: p.standing?.title ?? p.pr, at: AT_WORK.has(c.attention) ? "work" : "rest", pr: p.pr, said: prSaid(p) });
-    } else {
-      for (const t of routineTasks(f.routineId, 12)) {
+    }
+    // A routine's runs at work or waiting, and (D-PENDING-TWOWAKES) an inbox Auto's own clock's.
+    const rid = f.kind === "routine" ? f.routineId : f.kind === "helper" ? k.clock?.routineId : undefined;
+    if (rid)
+      for (const t of routineTasks(rid, 12)) {
         const c = tasks.get(t);
         if (!c || !(AT_WORK.has(c.attention) || c.attention === "needs_you" || c.attention === "blocked")) continue;
         const it = itemOf(c);
         if (it) items.push(it);
       }
-    }
     const rank = { you: 0, ready: 1, work: 2, rest: 3 } as const;
     return items.sort((a, b) => rank[a.at] - rank[b.at]);
   }
@@ -1309,31 +1336,8 @@ export function createKeeps(o: {
     const f = k.from;
     let out: Round[] = [];
     if (f.kind === "loop") out = taskRounds(f.taskId);
-    else if (f.kind === "routine") {
-      const r = o.routines.get(f.routineId);
-      const cond = r?.trigger.kind === "condition";
-      const byRun = new Map<string, Round>();
-      for (const e of log.read({ stream: `routine:${f.routineId}`, kinds: ["routine_run"], limit: READ_MAX })) {
-        const b = e.body as Bodies["routine_run"];
-        const c = b.taskId ? tasks.get(b.taskId) : undefined;
-        const state: KeepRound["state"] = b.state === "started" ? (c && !AT_WORK.has(c.attention) ? (c.attention === "failed" ? "failed" : "done") : "running") : b.state;
-        const asked = !!c && (c.attention === "needs_you" || !!c.pendingDecision);
-        // A routine that reports every run tells the person its result: a fact of its rules, not a reading of its words.
-        const told = state === "done" && r?.reports === "every";
-        const report = b.state === "skipped" ? undefined : c?.lastReport?.summary?.trim();
-        // D650 (B11): a skip's reason is Ducter's own words, never the raw code the mechanism records.
-        const did = b.state === "skipped" ? ((words(W, lang()).skip as Record<string, string | undefined>)[String(b.reason ?? "")] ?? (lang().startsWith("zh") ? "这次没跑" : "It didn't run")) : undefined;
-        // D711: a run waiting for the person is said once as 等你 — what it asks, in its own
-        // words — never as a skipped row per firing. Only the round whose task still waits has it.
-        const waiting = asked
-          ? { ...(c?.pendingDecision?.decisionId ? { decisionId: c.pendingDecision.decisionId } : {}), question: (c?.pendingDecision?.question ?? c?.reason ?? "").trim().slice(0, 300) || undefined }
-          : undefined;
-        const prev = byRun.get(b.runId);
-        const key = b.state !== "skipped" && state !== "running" ? { key: `run:${b.runId}` } : {};
-        byRun.set(b.runId, { at: prev?.at ?? e.ts, woke: cond ? "change" : "time", ...(cond && r ? { wokeWhat: r.triggerWords, wokeMet: true as const } : {}), ...(did ? { did } : {}), ...(report ? { report: report.slice(0, REPORT_MAX) } : {}), ...key, ...(waiting ? { waiting } : {}), spoke: asked ? "asked" : told ? "told" : "silent", state, ...(b.taskId ? { taskId: b.taskId } : {}) });
-      }
-      out = [...byRun.values()];
-    } else {
+    else if (f.kind === "routine") out = routineRounds(f.routineId);
+    else {
       // A helper: each piece of work handed to it is a round (its arrival), and each of its tasks' reports one more (a change on what it holds).
       const claims = new Map<string, string>();
       const ins: LogEvent[] = [];
@@ -1358,6 +1362,8 @@ export function createKeeps(o: {
           out.push(...taskRounds(t, { first: false, ...(p ? { change: p.pr.replace(/^.*#/, "#") } : {}) }));
         }
       }
+      // D-PENDING-TWOWAKES: its own clock's rounds stand among its arrivals.
+      if (k.clock) out.push(...routineRounds(k.clock.routineId));
     }
     // D620: a ring becomes the round it woke, or stands as one of its own.
     out = attachRings(k, out);
@@ -1368,6 +1374,33 @@ export function createKeeps(o: {
       .sort((a, b) => a[0].at.localeCompare(b[0].at) || a[1] - b[1])
       .map((x) => x[0])
       .reverse();
+  }
+
+  /** A routine's runs as rounds: a Keep on a routine, and an inbox Auto's own clock (D-PENDING-TWOWAKES). */
+  function routineRounds(routineId: string): Round[] {
+    const r = o.routines.get(routineId);
+    const cond = r?.trigger.kind === "condition";
+    const byRun = new Map<string, Round>();
+    for (const e of log.read({ stream: `routine:${routineId}`, kinds: ["routine_run"], limit: READ_MAX })) {
+      const b = e.body as Bodies["routine_run"];
+      const c = b.taskId ? tasks.get(b.taskId) : undefined;
+      const state: KeepRound["state"] = b.state === "started" ? (c && !AT_WORK.has(c.attention) ? (c.attention === "failed" ? "failed" : "done") : "running") : b.state;
+      const asked = !!c && (c.attention === "needs_you" || !!c.pendingDecision);
+      // A routine that reports every run tells the person its result: a fact of its rules, not a reading of its words.
+      const told = state === "done" && r?.reports === "every";
+      const report = b.state === "skipped" ? undefined : c?.lastReport?.summary?.trim();
+      // D650 (B11): a skip's reason is Ducter's own words, never the raw code the mechanism records.
+      const did = b.state === "skipped" ? ((words(W, lang()).skip as Record<string, string | undefined>)[String(b.reason ?? "")] ?? (lang().startsWith("zh") ? "这次没跑" : "It didn't run")) : undefined;
+      // D711: a run waiting for the person is said once as 等你 — what it asks, in its own
+      // words — never as a skipped row per firing. Only the round whose task still waits has it.
+      const waiting = asked
+        ? { ...(c?.pendingDecision?.decisionId ? { decisionId: c.pendingDecision.decisionId } : {}), question: (c?.pendingDecision?.question ?? c?.reason ?? "").trim().slice(0, 300) || undefined }
+        : undefined;
+      const prev = byRun.get(b.runId);
+      const key = b.state !== "skipped" && state !== "running" ? { key: `run:${b.runId}` } : {};
+      byRun.set(b.runId, { at: prev?.at ?? e.ts, woke: cond ? "change" : "time", ...(cond && r ? { wokeWhat: r.triggerWords, wokeMet: true as const } : {}), ...(did ? { did } : {}), ...(report ? { report: report.slice(0, REPORT_MAX) } : {}), ...key, ...(waiting ? { waiting } : {}), spoke: asked ? "asked" : told ? "told" : "silent", state, ...(b.taskId ? { taskId: b.taskId } : {}) });
+    }
+    return [...byRun.values()];
   }
 
   /** Its rounds as a page shows them: each with its line to the person once the model has read it. */
@@ -1548,7 +1581,9 @@ export function createKeeps(o: {
     const h = f.kind === "helper" ? o.helpers?.()?.get(f.helperId) : undefined;
     // D511: every task this Keep owns: its loop's task, the items it holds, and the tasks its rounds ran
     // in (a routine's runs): those are its rounds, on its page and its line, never rows of their own.
-    const taskIds = [...new Set([...(f.kind === "loop" && k.life !== "done" && k.life !== "stopped" ? [f.taskId] : []), ...items.map((x) => x.taskId), ...(f.kind === "routine" ? routineTasks(f.routineId) : [])])];
+    const taskIds = [...new Set([...(f.kind === "loop" && k.life !== "done" && k.life !== "stopped" ? [f.taskId] : []), ...items.map((x) => x.taskId), ...(f.kind === "routine" ? routineTasks(f.routineId) : []), ...(k.clock ? routineTasks(k.clock.routineId) : [])])];
+    // D-PENDING-TWOWAKES: an inbox Auto's own clock says when it wakes next, and that its round is at work.
+    const ck = k.life === "on" ? clockRoutine(k) : undefined;
     const week = f.kind === "helper" ? o.helperWeek(f.helperId) : rounds.filter((r) => Date.parse(r.at) >= now - 7 * DAY && r.state !== "skipped").length;
     const everyMs = og?.everyMs ?? (k.wakes.find((w) => w.kind === "every") as { everyMs?: number } | undefined)?.everyMs;
     // D650: the head's end is a testable sentence, never a rule; with no look it says 没有说什么时候结束.
@@ -1579,8 +1614,8 @@ export function createKeeps(o: {
       asks: items.filter((x) => x.at === "you" || x.at === "ready").length + ownAsks + openAsksOfKeep(k).length,
       ...(everyMs ? { everyMs } : {}),
       ...(og?.kind === "routine" && og.cadence ? { cadence: og.cadence } : {}),
-      ...(og?.nextAt && og.state !== "running" ? { nextAt: og.nextAt } : {}),
-      ...(og?.state === "running" ? { running: true } : {}),
+      ...(og?.nextAt && og.state !== "running" ? { nextAt: og.nextAt } : ck?.nextAt && !ck.running ? { nextAt: ck.nextAt } : {}),
+      ...(og?.state === "running" || ck?.running ? { running: true } : {}),
       ...(og?.health ? { health: og.health } : {}),
       // D650 (B9): the newest round's own line, or its report's first sentence; never an older one's.
       ...(newestLine ? { line: { at: newest!.at, text: newestLine } } : {}),
@@ -1662,18 +1697,27 @@ export function createKeeps(o: {
     if (f.kind === "helper") {
       const hs = o.helpers?.();
       if (!hs) return { ok: false, message: "Helpers aren't available here." };
-      if (a.action === "look_now") return { ok: false, message: "It takes work as it comes; there is nothing to look at." };
+      // D-PENDING-TWOWAKES: its own clock goes with it: Look now runs its timed round now; a pause, a
+      // resume and a stop hold, re-arm and end both wakes.
+      const ck = k.clock?.routineId;
+      if (a.action === "look_now") {
+        if (ck && o.routines.get(ck)) return o.routines.runNow(ck) ? { ok: true } : { ok: false, message: "Its timed round didn't start." };
+        return { ok: false, message: "It takes work as it comes; there is nothing to look at." };
+      }
       if (a.action === "pause") {
         const until = a.until && Date.parse(a.until) > clock.now() ? iso(Date.parse(a.until)) : undefined;
         put({ ...k, life: "paused", ...(until ? { pausedUntil: until } : { pausedUntil: undefined }) });
         await hs.stop(f.helperId);
+        if (ck) o.routines.pause(ck, "user", "asked");
         r = { ok: true };
       } else if (a.action === "resume") {
         put({ ...k, life: "on", pausedUntil: undefined });
         r = hs.resume(f.helperId) ? { ok: true } : { ok: false, message: "It didn't start again." };
+        if (ck) o.routines.resume(ck);
       } else {
         put({ ...k, life: "stopped", endedAt: iso(clock.now()), pausedUntil: undefined });
         r = (await hs.stop(f.helperId)) ? { ok: true } : { ok: false, message: "It didn't stop." };
+        if (ck) o.routines.end(ck);
       }
     } else {
       const og = o.ongoing();
@@ -1735,10 +1779,38 @@ export function createKeeps(o: {
   }
 
   /** The card a Keep's receipt shows, for one that already stood. */
-  function cardOfKeep(k: KeepBody): KeepCard {
+  function cardOfKeep(k: KeepBody, firstEver?: boolean): KeepCard {
     const w = k.wakes[0];
     const when = !w ? "" : w.kind === "at" ? w.words : w.kind === "arrives" ? words(W, lang()).arrives : w.kind === "changes" ? (w.words ?? "") : (o.routines.get((k.from as { routineId?: string }).routineId ?? "")?.triggerWords ?? "");
-    return { id: k.keepId, title: k.title, when, ...(k.speaks ? { speaks: k.speaks } : {}), ...((k.until ?? k.end?.sentence) ? { until: k.until ?? k.end?.sentence } : {}) };
+    // D-PENDING-TWOWAKES: an inbox Auto with its own times shows both wakes, each its own row.
+    const at = k.from.kind === "helper" ? (k.wakes.find((x) => x.kind === "at") as Extract<KeepWake, { kind: "at" }> | undefined) : undefined;
+    return { id: k.keepId, title: k.title, when, ...(at ? { also: { when: at.words, ...(at.does ? { does: at.does } : {}) } } : {}), ...(k.speaks ? { speaks: k.speaks } : {}), ...((k.until ?? k.end?.sentence) ? { until: k.until ?? k.end?.sentence } : {}), ...(firstEver ? { firstEver } : {}) };
+  }
+
+  /**
+   * D-PENDING-TWOWAKES: an inbox Auto's own times on the clock. The routine under it is kept as code
+   * (marked with the Auto, so it is never a routine or a Keep of its own); each firing is a fresh
+   * round with its own words in the Auto's context, recorded among the Auto's rounds.
+   */
+  async function addClock(k: KeepBody, at: Extract<RoutineTrigger, { kind: "time" }>, does?: string, whenWords?: string): Promise<{ ok: true; keep: KeepBody } | { ok: false; error: string }> {
+    if (k.from.kind !== "helper") return { ok: false, error: "Only an Auto with an inbox takes its own times beside it." };
+    if (k.clock) return { ok: false, error: "It already has its own times: change them with at." };
+    const w = words(W, lang());
+    const doing = does?.trim().slice(0, KEEP_RULE_MAX);
+    const when = whenWords?.trim() || describeTrigger(at, lang());
+    const head = `${fill(w.clockBrief, { title: k.title, when, does: doing || w.clockDoesSaid })}\n\n${fill(w.clockContext, { title: k.title, said: k.said.slice(0, 1200) })}`;
+    let v: RoutineView;
+    try {
+      v = await o.routines.make({ name: k.title, trigger: at, ...(whenWords?.trim() ? { triggerWords: whenWords.trim() } : {}), brief: untilBrief(head, k.until, k.speaks), reports: "on_change", effect: "read_only", language: lang(), keep: k.keepId });
+    } catch (err) {
+      return { ok: false, error: (err as Error).message };
+    }
+    const cur = byId.get(k.keepId) ?? k;
+    const next: KeepBody = { ...cur, clock: { routineId: v.routineId, ...(doing ? { does: doing } : {}) }, wakes: [...cur.wakes.filter((x) => x.kind !== "at"), { kind: "at", words: v.triggerWords, ...(doing ? { does: doing } : {}) }] };
+    put(next);
+    // A paused Auto's clock waits with it.
+    if (next.life === "paused") o.routines.pause(v.routineId, "user", "asked");
+    return { ok: true, keep: next };
   }
 
   async function make(input: KeepMakeInput): Promise<{ ok: true; keep: KeepBody; card: KeepCard; already?: true } | { ok: false; error: string }> {
@@ -1748,8 +1820,15 @@ export function createKeeps(o: {
     if (!said) return { ok: false, error: "It needs the user's words (said)." };
     // D853: a rule's words are taken only at a length its file reads back.
     for (const f of ["until", "speaks", "limits"] as const) if (input[f] !== undefined && [...input[f]!].length > KEEP_RULE_MAX) return { ok: false, error: `${f}: keep it under ${KEEP_RULE_MAX} characters.` };
+    // D-PENDING-TWOWAKES: one wake, or an address with its own times on the clock (one Auto, two wakes).
     const kinds = [input.wake?.at, input.wake?.watch, input.wake?.address].filter(Boolean).length;
-    if (kinds !== 1) return { ok: false, error: "Give exactly one wake: at (times on the clock), watch (a fact to look at), or address (other agents hand it work)." };
+    const both = !!input.wake?.address && !!input.wake?.at && !input.wake?.watch;
+    if (kinds !== 1 && !both) return { ok: false, error: "Give one wake: at (times on the clock), watch (a fact to look at), or address (other agents hand it work); an address may also have at (its own times)." };
+    if (both) {
+      if (input.wake.at!.every === "once") return { ok: false, error: "An address's own times repeat; a one-time run is a task of its own." };
+      const bad = validateTimeTrigger(input.wake.at!);
+      if (bad) return { ok: false, error: bad };
+    }
     const firstEver = ![...byId.values()].some((k) => k.made === "keep_make");
     // D631 (#243): the acting partner (the one routines.make stamps) is the owner, never a
     // handler's captured default. A direct call with an explicit persona keeps it when nobody acts;
@@ -1781,7 +1860,13 @@ export function createKeeps(o: {
         if (!r.ok) return { ok: false, error: { empty: "It needs a name.", taken: input.inbox?.trim() ? "That address is taken by another one; ask them for another." : "That name is taken by another one; pick another title.", full: "There are as many with an address as a home keeps (6).", inbox: "inbox is a slug: lower-case letters, digits and dashes (expense-claims)." }[r.error] };
         const k: KeepBody = { keepId: newId(), ...(persona ? { persona } : {}), title: input.inbox?.trim() ? title : r.helper.name, said, from: { kind: "helper", helperId: r.helper.id }, run: "perItem", wakes: [{ kind: "arrives" }, { kind: "changes" }], ...(ref ? { pr: ref } : {}), ...(input.until ? { until: input.until } : {}), ...(input.speaks ? { speaks: input.speaks } : {}), ...(input.limits ? { limits: input.limits } : {}), life: "on", createdAt: iso(clock.now()), made: "keep_make" };
         put(k);
-        return { ok: true, keep: k, card: { id: k.keepId, title: k.title, when: words(W, lang()).arrives, ...(k.speaks ? { speaks: k.speaks } : {}), ...(k.until ? { until: k.until } : {}), ...(firstEver ? { firstEver } : {}) } };
+        // D-PENDING-TWOWAKES: its own times beside its inbox, under the same Keep.
+        if (both) {
+          const c = await addClock(k, input.wake.at!, input.atDoes, input.whenWords);
+          if (!c.ok) return { ok: false, error: `It was made with its address (“${k.title}”), but its own times didn't take: ${c.error} Add them with keep_change at.` };
+        }
+        const made = byId.get(k.keepId)!;
+        return { ok: true, keep: made, card: cardOfKeep(made, firstEver) };
       }
       const trigger = (input.wake.at ?? input.wake.watch)!;
       let v: RoutineView;
@@ -1809,7 +1894,8 @@ export function createKeeps(o: {
   type Now = { said: string; title: string; until?: string; speaks?: string; limits?: string; every?: number; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; cap?: number; device?: string; agent?: string; address?: string };
   function nowOf(k: KeepBody): Now {
     const f = k.from;
-    const r = f.kind === "routine" ? o.routines.get(f.routineId) : undefined;
+    // D-PENDING-TWOWAKES: an inbox Auto's own clock holds its times like a routine's.
+    const r = f.kind === "routine" ? o.routines.get(f.routineId) : clockRoutine(k);
     const h = f.kind === "helper" ? o.helpers?.()?.get(f.helperId) : undefined;
     const c = f.kind === "loop" ? tasks.get(f.taskId) : undefined;
     const ev = (k.wakes.find((w) => w.kind === "every") as { everyMs?: number } | undefined)?.everyMs;
@@ -1833,7 +1919,8 @@ export function createKeeps(o: {
   function editableOf(k: KeepBody): KeepField[] {
     if (k.life === "done" || k.life === "stopped") return [];
     const f = k.from;
-    const r = f.kind === "routine" ? o.routines.get(f.routineId) : undefined;
+    // D-PENDING-TWOWAKES: an inbox Auto's own times change like a routine's.
+    const r = f.kind === "routine" ? o.routines.get(f.routineId) : clockRoutine(k);
     const lb = f.kind === "loop" ? o.loops.get(f.taskId) : undefined;
     const out: KeepField[] = ["said", "title", "until", "speaks"];
     // D831 brief f: a file-driven `when` schedule is changed as times on the clock; a plain rhythm as before.
@@ -1881,7 +1968,9 @@ export function createKeeps(o: {
       // D831 brief f: a task in rounds' wake is one thing whether it is a rhythm or a full `when`;
       // the code checks each below, so either change is legal on a loop whatever its page shows.
       const loopWhen = k.from.kind === "loop" && (field === "every" || field === "at");
-      if (!ed.has(field) && !loopWhen) return k.life === "done" || k.life === "stopped" ? "It has ended; nothing on it changes now." : NOT_HERE[field];
+      // D-PENDING-TWOWAKES: an inbox Auto takes its own times by talking or from its file (a page edits them once they stand).
+      const clockNew = k.from.kind === "helper" && !k.clock && field === "at" && (by === "partner" || by === "file");
+      if (!ed.has(field) && !loopWhen && !clockNew) return k.life === "done" || k.life === "stopped" ? "It has ended; nothing on it changes now." : NOT_HERE[field];
     }
     if (c.title !== undefined && (!c.title.trim() || [...c.title.trim()].length > KEEP_TITLE_MAX)) return `A title is 1 to ${KEEP_TITLE_MAX} characters.`;
     if (c.address !== undefined && (!c.address.trim() || [...c.address.trim()].length > KEEP_TITLE_MAX)) return `A name is 1 to ${KEEP_TITLE_MAX} characters.`;
@@ -1892,11 +1981,13 @@ export function createKeeps(o: {
     if (c.everyMinutes !== undefined && (!Number.isInteger(c.everyMinutes) || c.everyMinutes < 5 || c.everyMinutes > 7 * 24 * 60)) return "A rhythm is between 5 minutes and a week.";
     if (c.cap !== undefined && (!Number.isInteger(c.cap) || c.cap < KEEP_CAP_MIN || c.cap > KEEP_CAP_MAX)) return `It takes ${KEEP_CAP_MIN} to ${KEEP_CAP_MAX} a day.`;
     if (c.at) {
-      const r = k.from.kind === "routine" ? o.routines.get(k.from.routineId) : undefined;
+      const r = k.from.kind === "routine" ? o.routines.get(k.from.routineId) : clockRoutine(k);
       const lb = k.from.kind === "loop" ? o.loops.get(k.from.taskId) : undefined;
       const base = r?.trigger.kind === "time" ? r.trigger : lb?.at;
       // D831 brief f: a loop may take a full `when` even off a plain rhythm (the change says it all).
-      if (!base && k.from.kind !== "loop") return "Only a Keep on the clock changes its times.";
+      // D-PENDING-TWOWAKES: so may an inbox Auto taking its own times (a whole trigger, checked below).
+      if (!base && k.from.kind !== "loop" && k.from.kind !== "helper") return "Only a Keep on the clock changes its times.";
+      if (!base && k.from.kind === "helper" && (c.at.kind !== "time" || !c.at.every || !c.at.time)) return "Its own times are a whole time: every, time and its zone.";
       if (c.at.every === "once") return "It repeats; a one-time run is a task of its own.";
       const bad = validateTimeTrigger({ ...(base ?? { tz: "UTC" }), ...c.at } as Extract<RoutineTrigger, { kind: "time" }>);
       if (bad) return bad;
@@ -1999,6 +2090,8 @@ export function createKeeps(o: {
     const before = nowOf(k);
     const edits = editsOf(before, c).map((e) => (added && e.field === "said" && c1.said === undefined ? { field: "said" as const, to: added } : e));
     const hid = f.kind === "helper" ? f.helperId : "";
+    // D-PENDING-TWOWAKES: an inbox Auto taking its own times is a change among its rounds too.
+    if (c.at && f.kind === "helper" && !before.at) edits.push({ field: "at", to: describeTrigger(c.at, lang()) });
     // The mechanism first (its own checks may still say no); the Keep records only what took.
     if (c.everyMinutes !== undefined && f.kind === "loop" && c.everyMinutes !== before.every) {
       const r = await o.ongoing()?.act("task", f.taskId, { action: "every", minutes: c.everyMinutes });
@@ -2007,6 +2100,16 @@ export function createKeeps(o: {
     if (c.at && f.kind === "routine") {
       const r = await o.ongoing()?.act("routine", f.routineId, { action: "retime", trigger: c.at });
       if (!r?.ok) return { ok: false, error: r?.message ?? "Its times didn't change." };
+    }
+    // D-PENDING-TWOWAKES: an inbox Auto's own times: changed on its clock, or its clock made now.
+    if (c.at && f.kind === "helper") {
+      const ck = clockRoutine(k);
+      if (ck?.trigger.kind === "time") {
+        if (!o.routines.retime(ck.routineId, { ...ck.trigger, ...c.at } as Extract<RoutineTrigger, { kind: "time" }>)) return { ok: false, error: "Its times didn't change." };
+      } else {
+        const made = await addClock(k, c.at);
+        if (!made.ok) return { ok: false, error: made.error };
+      }
     }
     // D831 brief f: the `when` change of a task in rounds (its page, talking, or its file): the
     // next wake follows the new schedule at once.
@@ -2031,7 +2134,7 @@ export function createKeeps(o: {
     if (c.cap !== undefined && hs) hs.set(hid, { daily: c.cap });
     if (c.until !== undefined && f.kind === "loop") o.loops.setUntil(f.taskId, c.until);
     const cur = byId.get(id)!;
-    const r0 = f.kind === "routine" ? o.routines.get(f.routineId) : undefined;
+    const r0 = f.kind === "routine" ? o.routines.get(f.routineId) : clockRoutine(cur);
     // D831 brief f: a task in rounds' wake follows its loop (a rhythm or a full `when`), so a change
     // of either rewrites the wake; a routine's is its trigger's words.
     const wakesNow: KeepWake[] | undefined =
@@ -2046,7 +2149,7 @@ export function createKeeps(o: {
                   : cur.wakes;
             })()
           : c.at
-            ? cur.wakes.map((w) => (w.kind === "at" ? { kind: "at" as const, words: r0?.triggerWords ?? w.words } : w))
+            ? cur.wakes.map((w) => (w.kind === "at" ? { ...w, words: r0?.triggerWords ?? w.words } : w))
             : cur.wakes
         : undefined;
     const patch: Partial<KeepBody> = {
@@ -2178,6 +2281,8 @@ export function createKeeps(o: {
     } else {
       s.address = n.address ?? k.title;
       s.aDay = n.cap ?? HELPER_DAILY;
+      // D-PENDING-TWOWAKES: an inbox Auto's own times are its file's `when` beside its `inbox`.
+      if (n.at && n.at.every !== "once") s.at = atOf(n.at);
     }
     if (n.until) s.until = n.until;
     if (k.speaks) s.speaks = k.speaks;
@@ -2353,7 +2458,8 @@ export function createKeeps(o: {
 
   /** D533: what a round is told once the Keep was changed: its words and every rule as it is now. */
   function rulesFor(of: { taskId: string } | { routineId: string }): string | undefined {
-    const id = byFrom.get("taskId" in of ? `loop:${of.taskId}` : `routine:${of.routineId}`);
+    // D-PENDING-TWOWAKES: an inbox Auto's own clock's rounds hear its rules as they are now too.
+    const id = "taskId" in of ? byFrom.get(`loop:${of.taskId}`) : (byFrom.get(`routine:${of.routineId}`) ?? byClock.get(of.routineId));
     const k = id ? byId.get(id) : undefined;
     if (!k || k.life !== "on") return undefined;
     const w = words(W, lang());
@@ -2408,7 +2514,11 @@ export function createKeeps(o: {
       const v = { id: k.keepId, name: k.title };
       if (f.kind === "loop") m.set(f.taskId, v);
       else if (f.kind === "routine") for (const t of routineTasks(f.routineId, 20)) m.set(t, v);
-      else for (const [t, h] of helperOf) if (h === f.helperId) m.set(t, v);
+      else {
+        for (const [t, h] of helperOf) if (h === f.helperId) m.set(t, v);
+        // D-PENDING-TWOWAKES: its own clock's rounds are its too.
+        if (k.clock) for (const t of routineTasks(k.clock.routineId, 20)) m.set(t, v);
+      }
     }
     return m;
   }

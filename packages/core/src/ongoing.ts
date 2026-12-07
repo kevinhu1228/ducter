@@ -134,6 +134,8 @@ export function createOngoing(o: {
     const items: OngoingItem[] = [];
     for (const r of o.routines.views()) {
       if (r.state === "ended" || r.state === "dismissed") continue;
+      // D-PENDING-TWOWAKES: an Auto's own clock is that Auto's wake, never an item of its own.
+      if (r.keep) continue;
       const running = r.running && o.tasks.get(r.running) && ACTIVE.has(o.tasks.get(r.running)!.attention);
       const state: OngoingItem["state"] = r.state === "proposed" ? "proposed" : r.state === "paused" ? "paused" : running ? "running" : "resting";
       const mark = markOf(persona, r.routineId);

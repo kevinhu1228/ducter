@@ -3776,7 +3776,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     tools.register(
       "partner",
       "keep_make",
-      "Ducter looks after something from now on, once: a time (\"每天早上 8 点看一次票价\", \"每周一 9 点给我周报\") or an address their other agents hand one kind of work to (a helper: issues, mail, PRs; a \"loop agent\" in Bridge). The user sees it under Auto. On at once: rounds only read and draft, anything outward still waits for their Go. title (short, their language; an address's name), said (their words, verbatim), brief (what each round does, self-contained), at or address, until (the goal that ends it, their words), speaks (when it speaks, their words). pr: owner/repo#n when it is about one PR or issue (one already on it is returned). Then one short line, 好，我来照看：… / Done, I'll look after it: …; its card shows the rest.",
+      "Ducter looks after something from now on, once: a time (\"每周一 9 点给我周报\", a fare each morning) or an address their other agents hand one kind of work to (a helper: issues, mail, PRs; a \"loop agent\" in Bridge), or both. The user sees it under Auto. On at once: rounds only read and draft, anything outward waits for their Go. title (short, their language), said (their words, verbatim), brief (what each round does, self-contained), at/address, until (the goal that ends it), speaks (when it speaks), in their words. pr: owner/repo#n if about one PR or issue (one already on it is returned). Then one short line, 好，我来照看：… / Done, I'll look after it: …; its card shows the rest.",
       {
         type: "object",
         properties: {
@@ -3789,8 +3789,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
             properties: { every: { type: "string", enum: ["day", "weekday", "week", "month", "hours", "once"] }, time: { type: "string", description: "09:00" }, days: { type: "array", items: { type: "number" }, description: "week: 0 = Sunday" }, dayOfMonth: { type: "number" }, hours: { type: "number" }, date: { type: "string", description: "once: 2026-12-01" } },
             required: ["every", "time"],
           },
-          address: { type: "boolean", description: "their other agents hand it work through Bridge; then no at: Ducter wakes it when work arrives" },
-          inbox: { type: "string", description: "with address: the address name they gave (收件地址 expense-claims)" },
+          address: { type: "boolean", description: "their agents hand it work through Bridge; with at, also that clock" },
+          at_does: { type: "string", description: "with address and at: that round's work" },
+          inbox: { type: "string", description: "with address: the name they gave it (收件地址 expense-claims)" },
           channel: { type: "string", description: "with address: a chat channel they said will feed it" },
           look_now: { type: "boolean", description: "a first look now: what it watches has a value to read today (a fare, a page); not a report due later" },
           until: { type: "string" },
@@ -3799,17 +3800,20 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         },
         required: ["title", "said", "brief"],
       },
-      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown }) => {
+      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown }) => {
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
         const at = a.at && typeof a.at === "object" ? a.at : undefined;
         const address = a.address === true || a.address === "true";
         if (!at && !address) return { ok: false, error: "Give at (when it wakes) or address: true (their agents hand it work)." };
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        const time = at ? ({ kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? ""), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.dayOfMonth !== undefined ? { dayOfMonth: Number(at.dayOfMonth) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}), ...(at.date ? { date: String(at.date) } : {}) } as const) : undefined;
         const r = await keeps.make({
           title: str(a.title),
           said: str(a.said),
           brief: str(a.brief),
-          wake: !address && at ? { at: { kind: "time", every: (at.every ?? "day") as "day", time: String(at.time ?? ""), zone: "personal", tz, ...(Array.isArray(at.days) ? { days: at.days.map(Number) } : {}), ...(at.dayOfMonth !== undefined ? { dayOfMonth: Number(at.dayOfMonth) } : {}), ...(at.hours !== undefined ? { hours: Number(at.hours) } : {}), ...(at.date ? { date: String(at.date) } : {}) } } : { address: true },
+          // D-PENDING-TWOWAKES: an address may also wake on its own clock (one Auto, two wakes).
+          wake: address ? { address: true, ...(time ? { at: time } : {}) } : { at: time! },
+          ...(address && time && str(a.at_does) ? { atDoes: str(a.at_does) } : {}),
           ...(str(a.until) ? { until: str(a.until) } : {}),
           ...(str(a.speaks) ? { speaks: str(a.speaks) } : {}),
           lookNow: a.look_now === true || a.look_now === "true",
@@ -3828,7 +3832,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const addr = r.keep.from.kind === "helper" ? str(a.inbox).toLowerCase() || r.keep.title : "";
         const chan = addr ? str(a.channel) : "";
         const where = !addr ? "" : chan ? ` Its address is "${addr}". Once they hand ${chan} to it, what people post there reaches it (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and what posting in ${chan} will do, not how agents find it.` : ` Their agents find it in Nowledge Mem as "${addr}" and hand it work there (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that their agents hand it work there.`;
-        return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, and nothing the card already shows.` };
+        // D-PENDING-TWOWAKES: one Auto, both wakes: the person hears it as one thing.
+        const two = r.card.also ? ` The same Auto also wakes on its own times (${r.card.also.when}) for that timed work; both are on its one card: no second one.` : "";
+        return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where}${two} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, and nothing the card already shows.` };
       },
     );
   }

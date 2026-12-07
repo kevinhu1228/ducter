@@ -47,3 +47,30 @@ test("keep_make keeps the address the person named and the channel they said fee
   expect(h2.agentId).not.toBe("ducter-helper-helper");
   expect(plain.note).toContain('find it in Nowledge Mem as "发票归档"');
 });
+
+// D-PENDING-TWOWAKES: the same sentence's monthly export is the same Auto's own time, in one call.
+test("keep_make with an address and at makes one Auto with both wakes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ducter-helper-two-wakes-"));
+  const core: Core = startCore({ dataDir: dir, port: 0, push: false, platform: "darwin" });
+  stops.push(() => rmSync(dir, { recursive: true, force: true }), () => core.stop());
+  const partner = createPartner(core as never, fakeRunner(() => {}).runner, { prewarm: false, spine: false, persistState: false, onError: () => {} });
+  stops.push(() => partner.close());
+  const before = core.keeps!.all().length;
+  const made = (await core.mcp.call({ role: "partner" }, "keep_make", {
+    title: "报销核对",
+    said: "帮我照看报销，收件地址用 expense-claims。每月 1 日把上个月的记录导出成 CSV 给我。",
+    brief: "核对每笔交来的报销。",
+    address: true,
+    inbox: "expense-claims",
+    at: { every: "month", dayOfMonth: 1, time: "09:00" },
+    at_does: "把上个月的记录导出成 CSV",
+  })) as { ok: boolean; id: string; note: string };
+  expect(made.ok).toBe(true);
+  expect(core.keeps!.all().length).toBe(before + 1);
+  const k = core.keeps!.get(made.id)!;
+  expect(k.from.kind).toBe("helper");
+  expect(k.clock?.does).toBe("把上个月的记录导出成 CSV");
+  expect(k.wakes.some((w) => w.kind === "at")).toBe(true);
+  // The partner hears it is one Auto with both wakes on its card.
+  expect(made.note).toContain("no second one");
+});

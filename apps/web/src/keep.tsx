@@ -765,7 +765,7 @@ function wakeLines(k: KeepPage): string[] {
       : w.kind === "every"
         ? [t("keep.every", rhythm(w.everyMs))]
         : w.kind === "at"
-          ? splitFacts(w.words) // D291: the clock and its zone are two facts
+          ? [...splitFacts(w.words), ...(w.does ? [w.does] : [])] // D291: the clock and its zone are two facts; D-PENDING-TWOWAKES: what that round does
           : [w.words ? t("keep.wake.changes", w.words) : t("keep.wake.changes.prs")],
   );
 }
@@ -1361,6 +1361,9 @@ export function KeepReceipt({ card }: { card: KeepCard }) {
   const undone = card.undone || K.undone.has(card.id);
   const rows = [
     { k: "keep.card.when", v: card.when },
+    // D-PENDING-TWOWAKES: an inbox Auto's own times, and what it does then, each its own row.
+    ...(card.also ? [{ k: "keep.card.also", v: card.also.when }] : []),
+    ...(card.also?.does ? [{ k: "keep.card.alsoDoes", v: card.also.does }] : []),
     ...(card.speaks ? [{ k: "keep.card.speaks", v: card.speaks }] : []),
     ...(card.until ? [{ k: "keep.card.until", v: card.until }] : []),
     ...(card.where ? [{ k: "keep.card.where", v: card.where }] : []),

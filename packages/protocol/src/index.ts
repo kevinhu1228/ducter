@@ -1934,6 +1934,9 @@ export interface RoutineBody {
   /** D245: set only on the one snapshot the partner says: "stuck" when account errors repeat
    *  (the second in a row), "works_again" when the first run after that works. */
   news?: "stuck" | "works_again";
+  /** D-PENDING-TWOWAKES: the Auto (its keepId) whose own clock this is, beside its inbox: shown only as
+   *  that Auto's wake, never as a routine or a Keep of its own. */
+  keep?: string;
 }
 
 export interface RoutineView extends RoutineBody {
