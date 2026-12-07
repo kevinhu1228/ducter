@@ -461,6 +461,9 @@ class AppState {
   memBusy?: { id: string; op: MemDoneOp; title: string };
   /** D652: Mem didn't take 改 / 忘掉: the row is as it was, with one line in the failed ink. */
   memFailed?: { id: string; op: MemDoneOp; why: MemDoneWhy };
+  /** D895: memories fixed in place on an opened task (its recalled row), by the id the row was given:
+   *  the corrected words and the new memory's id, for this page's life. */
+  memFixedHere = new Map<string, { title: string; id: string }>();
   /** D205: the persona's own Bridge connection, when the home's nmem can make one (or needs updating). */
   bridge?: BridgeView;
   /** D205: 断开 asks once more before it runs (a disconnected connection may need Mem to make again). */
@@ -1223,6 +1226,12 @@ class AppState {
           const title = f.title || was?.title || "";
           this.memFound = { ...this.memFound, items: this.memFound.items.map((x) => (x.id === f.id ? { ...x, ...(f.newId ? { id: f.newId } : {}), title } : x)) };
         }
+        // D895: a task's recalled row shows what it now says (Mem keeps it under the new id).
+        if (f.op === "fix" && !f.seq) {
+          const title = f.title || was?.title || "";
+          const given = [...this.memFixedHere].find(([, v]) => v.id === f.id)?.[0] ?? f.id;
+          if (title) this.memFixedHere.set(given, { title, id: f.newId ?? f.id });
+        }
         if (f.op === "forget" && this.memFound) this.memFound = { ...this.memFound, items: this.memFound.items.filter((x) => x.id !== f.id) };
         // D708: a fix from the 想起了 card's own change is its confirmation (the corrected
         // reading and its quiet 你改过), so no standing said line is added for it.
@@ -1589,15 +1598,6 @@ class AppState {
       this.memQuery = title;
       this.memFind(title);
     }
-    this.changed();
-  }
-
-  /** D617: 修正这条记忆 / Correct this memory: a message to the partner naming the memory's id (its own tools correct it). */
-  correctMemory(id: string, title: string) {
-    if (!id) return;
-    this.sendWords(this.L.t("task.recalled.wrong.words", title, id), id);
-    this.sheet = null;
-    this.route = { name: "conv" };
     this.changed();
   }
 

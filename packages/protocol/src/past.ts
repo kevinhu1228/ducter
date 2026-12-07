@@ -131,7 +131,7 @@ export interface PastForkInput {
   /** The step to redo (1 = from the start); absent = the last step. */
   step?: number;
   /** Another agent (and model) for it; absent = the same. */
-  harness?: string;
+  harness?: import("./harnesses.ts").TaskAgentId;
   model?: string;
   /** What to ask at that step instead of its own words; absent = its own words. */
   words?: string;

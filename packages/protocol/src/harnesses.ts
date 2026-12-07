@@ -5,6 +5,8 @@
 
 export const HARNESS_IDS = ["claude-code", "codex", "pi", "deepseek-harness", "antigravity", "cursor", "devin", "kimi", "opencode", "dim"] as const;
 export type HarnessId = (typeof HARNESS_IDS)[number];
+/** An agent that can take tasks: a built-in harness or a custom ACP agent plugin id. */
+export type TaskAgentId = HarnessId | (string & { readonly __acpAgent?: never });
 
 export function isHarnessId(s: unknown): s is HarnessId {
   return typeof s === "string" && (HARNESS_IDS as readonly string[]).includes(s);
@@ -16,6 +18,40 @@ export function isHarnessId(s: unknown): s is HarnessId {
  * lead's to run.
  */
 export const PARTNER_NAMED_HARNESS_IDS: readonly HarnessId[] = HARNESS_IDS;
+
+/**
+ * D763 phase 2 (Option A): the partner's five tools name a task agent by id — a built-in task
+ * harness, or an installed & consented custom ACP agent (the ids [devices] lists). Unconsented,
+ * broken or unknown ids are refused here, in one place; brain_switch stays built-ins only.
+ */
+export interface TaskAgentCheck {
+  /** The home's own ACP agent plugins (core's agentPlugins); absent in tests and stubs. */
+  agents?: { launch(id: string): object | { error: { code: string; message: string } } };
+  /** An ACP agent id on an online remote worker as [devices] lists it (never Home). */
+  onDevices?: (id: string) => boolean;
+}
+
+/** D763 phase 2: a stored agent id's shape — a built-in harness, or an ACP agent plugin's id (agent.ts ID_RE). */
+export const agentIdOk = (s: unknown): s is string => isHarnessId(s) || (typeof s === "string" && /^[a-z0-9][a-z0-9-]{1,63}$/.test(s));
+
+export function taskAgentError(id: TaskAgentId, o: TaskAgentCheck): string | undefined {
+  // Reject an invalid plugin id before launch reads its manifest or hashes its files. Never echo
+  // attacker-controlled bytes (newlines, paths, control characters) into a partner-visible error.
+  if (!agentIdOk(id)) return "Invalid AI agent id. Name a built-in agent or an installed ACP agent as [devices] lists it.";
+  if (isHarnessId(id)) return HARNESSES[id].task ? undefined : `${id} isn't an AI agent that does tasks.`;
+  const l = o.agents?.launch(id);
+  if (l && "error" in l) {
+    const code = l.error.code;
+    if (code === "not_found" && o.onDevices?.(id)) return undefined; // a worker's own agent: its port checks it on launch
+    return code === "not_found"
+      ? `${id} isn't an AI agent Ducter runs. Name a built-in agent or an installed ACP agent as [devices] lists it.`
+      : code === "no_consent"
+        ? `${id} is added but off: the user turns it on under Your devices before it can take tasks.`
+        : `${id} can't take tasks: ${l.error.message}`;
+  }
+  if (!o.agents) return `${id} isn't an AI agent Ducter runs. Name a built-in agent or an installed ACP agent as [devices] lists it.`;
+  return undefined;
+}
 
 /**
  * D448: the agents whose Nowledge Mem plugin carries Bridge (its `bridge` skill), so a session of

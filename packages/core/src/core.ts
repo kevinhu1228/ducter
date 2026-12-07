@@ -20,7 +20,7 @@ import { homedir, hostname as osHostname, tmpdir } from "node:os";
 import { thisComputer } from "./this-computer.ts";
 import { basename, join, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
-import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
+import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
 import { jsonArg } from "@ducter/protocol/src/tool-schema.ts";
@@ -809,10 +809,19 @@ export function startCore(opts: CoreOptions = {}): Core {
   let runner: Runner | undefined;
   let partner: Partner | undefined;
   const push = openPushStore(dataDir);
-  const settings = openSettings({ dataDir, log, push, persona, memoryPinnedOff: process.env.DUCTER_MEMORY === "off" });
+  // D763 phase 2 (Option A): the partner's tools and stores may name an installed & consented ACP
+  // agent by id. The readers resolve lazily (agentPlugins/workers are assembled later). Only a remote
+  // online worker may stand in for a missing Home plugin: Home's launch result is authoritative for
+  // its consent, manifest hash and capability checks, even if its device row also lists the id.
+  const taskAgentCheck = {
+    agents: { launch: (id: string) => agentPlugins.launch(id) },
+    onDevices: (id: string) => (workersRef?.list() ?? []).some((w) => w.online && w.harnesses?.some((h) => h.id === id)),
+  };
+  const allowTaskAgent = (id: string) => !taskAgentError(id, taskAgentCheck);
+  const settings = openSettings({ dataDir, log, push, persona, memoryPinnedOff: process.env.DUCTER_MEMORY === "off", allowAgent: allowTaskAgent });
   // D309: the partners on this home (the default is persona; more only in the preview).
   const customFigures = openCustomFigures({ dataDir });
-  const partners = openPartners({ dataDir, log, persona, customFigures, ...(opts.partners !== undefined ? { on: opts.partners } : {}) });
+  const partners = openPartners({ dataDir, log, persona, customFigures, allowAgent: allowTaskAgent, ...(opts.partners !== undefined ? { on: opts.partners } : {}) });
   // D312: whose an event is, and where core's own writes to the conversation go: a write that
   // belongs to another partner's task, question, wait, call or routine (or is made while that
   // partner's tool call is handled) lands in that partner's conversation. One partner: as before.
@@ -922,9 +931,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     const p = whose.ofTask(taskId);
     return p === DEFAULT_PARTNER ? undefined : p;
   });
-  const rules = openRules(dataDir);
+  const rules = openRules(dataDir, undefined, allowTaskAgent);
+
   // D538: a computer rule names one of the home's computers (checked when the rule is saved).
-  registerRuleTools(mcp, rules, { computers: () => whereComputers() });
+  registerRuleTools(mcp, rules, { computers: () => whereComputers(), ...taskAgentCheck });
   // D381: what the person pinned at the top of the conversation.
   const pins = openPins({ dataDir, log });
   // D405: the apps the partner made (the partner frees an app's ask when it answers it).
@@ -1790,7 +1800,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const closing = createClosing({ log, tasks, loadout, runner: () => runner });
   registerClosingTool(mcp, closing, langNow);
   // D352: the partner's 换成 … / "use … for this": a task's model, effort or agent, as the person said it.
-  registerSwitchTool(mcp, { loadout, tasks, models: modelCatalog, runner: () => runner });
+  registerSwitchTool(mcp, { loadout, tasks, models: modelCatalog, runner: () => runner, ...taskAgentCheck });
   // D390: 用 astra 跟我聊 / "switch yourself to Opus": what the partner itself thinks with.
   registerBrainSwitchTool(mcp, { settings, models: modelCatalog, home: () => devicesView?.harnessesNow(), partners });
   // D372: an errand on a fast tier that fails or stalls carries on on the smartest, once.
@@ -2144,6 +2154,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
   api.channelDoor = channelDoor; // D883: a bound item's outcome is the door's to say, never the partner's
+  api.taskAgentCheck = taskAgentCheck; // D763 phase 2: partner tools name installed & consented ACP agents
   // D654 (private research, 2026-11-27 §3.2): a place's project identity, the one derivation every surface reads.
   api.projectKeyFor = async (place) => {
     const id = await projectIdentities.read(place);
@@ -2301,7 +2312,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     noRoom: async () => (await noRoomNow()).map((x) => x.id),
   });
   // D510: 以后默认在 hel 上跑，用 Codex: the partner sets New tasks start from the person's words.
-  registerNewTasksTool(mcp, { settings, computers: whereComputers, partners });
+  registerNewTasksTool(mcp, { settings, computers: whereComputers, partners, ...taskAgentCheck });
   // D815: 说一声就改 / a setting changed by saying it: the partner's setting_change, through the same write.
   api.settingTalk = settingTalk;
   api.standingDesk = standingDesk;

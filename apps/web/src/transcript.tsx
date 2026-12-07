@@ -21,7 +21,7 @@ import { scaledRow } from "./text-scale.ts";
 import { limitAt, WaitHow, waitLine } from "./work.tsx";
 import { clock, day, shownDeviceName, span, spoken, stamp, when } from "./format.ts";
 import { Component, type JSX } from "preact";
-import { Btn, Chev, CodeChip, Facts, FileChip, Tag, TextLink, WorkHead, type TagTone } from "./controls.tsx";
+import { Btn, Chev, CodeChip, Facts, FileChip, Tag, TextBox, TextLink, WorkHead, type TagTone } from "./controls.tsx";
 import { composerTune } from "./composer-tune.tsx";
 import { chipText, fileKind, fileName, itemsOf, saidOut, toolAct, workOf, type Item, type Work } from "@ducter/protocol/src/stepview.ts";
 import { openFileLink } from "./fileview.tsx";
@@ -253,8 +253,11 @@ function PromptCard({ task, b, label }: { task: Task; b: Block & { text: string;
 /**
  * D617 (D590's leftover): what memory brought into this task's first turn, under the brief:
  * one muted line that unfolds into the memories' titles (each opens Settings › Memory on it) and
- * 修正这条记忆 / Correct this memory, which asks the partner to correct it by naming the memory's id. Nothing
- * shows when nothing was brought in. Shared controls only.
+ * 修正这条记忆 / Correct this memory. D895 (#529): that fixes the memory in place, as the 想起了
+ * card's 改 does (D708): the row's title becomes the shared multi-line field with 改好 / Done fixing
+ * and 取消 / Cancel; the words go back to Nowledge Mem, which retires the old memory (D652); the row
+ * waits for Mem, says why in the failed ink on a refusal, and shows the corrected words with 你改过 /
+ * You fixed it. Nothing is sent to the conversation. Nothing shows when nothing was brought in.
  */
 function RecalledLine({ task }: { task: Task }) {
   const [open, setOpen] = useState(false);
@@ -265,13 +268,88 @@ function RecalledLine({ task }: { task: Task }) {
       <Btn kind="text" size="sm" class="recalled-toggle" chev expanded={open} label={t("task.recalled.line", String(notes.length))} about={t("task.recalled.line.about")} onClick={() => setOpen(!open)} />
       {open && (
         <div class="recalled-list">
-          {notes.map((n, i) => (
-            <div class="recalled-row" key={n.id ?? `${i}:${n.title}`}>
-              {n.id ? <TextLink class="recalled-title" label={n.title} about={t("task.recalled.open")} onClick={() => A.openMemory(n.id!, n.title)} /> : <span class="recalled-title" dir="auto">{n.title}</span>}
-              {n.id && <Btn kind="text" size="sm" class="recalled-wrong" label={t("task.recalled.wrong")} about={n.title} onClick={() => A.correctMemory(n.id!, n.title)} />}
+          {notes.map((n, i) => (n.id ? <RecalledRow key={n.id} id={n.id} title={n.title} /> : (
+            <div class="recalled-row" key={`${i}:${n.title}`}>
+              <span class="recalled-title" dir="auto">{n.title}</span>
             </div>
-          ))}
+          )))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** D895: one memory the task was given, fixed where it is shown (D708's editor, D652's wait). */
+export function RecalledRow({ id: givenId, title: givenTitle }: { id: string; title: string }) {
+  const [fixing, setFixing] = useState(false);
+  const [words, setWords] = useState(givenTitle);
+  const box = useRef<HTMLDivElement>(null);
+  // A fix is a new memory under a new id: the row shows the corrected words and names the new one.
+  const fx = A.memFixedHere.get(givenId);
+  const id = fx?.id ?? givenId;
+  const title = fx?.title ?? givenTitle;
+  const busy = A.memBusy?.id === id && A.memBusy.op === "fix";
+  const failed = A.memFailed?.id === id && A.memFailed.op === "fix" ? A.memFailed : undefined;
+  // The turn above it redraws only when its own events change (TurnView), so while Mem is asked
+  // this row listens for the answer itself.
+  const [, redraw] = useState(0);
+  useLayoutEffect(() => {
+    if (!busy) return;
+    const off = A.onChange(() => redraw((n) => n + 1));
+    return () => void off();
+  }, [busy]);
+  useEffect(() => {
+    if (!fixing) return;
+    const el = box.current?.querySelector("textarea");
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [fixing]);
+  const changed = !!words.trim() && words.replace(/\s+/g, " ").trim() !== title;
+  const save = () => {
+    if (changed) A.memFix(id, words);
+    setFixing(false);
+  };
+  const cancel = () => (setWords(title), setFixing(false));
+  if (fixing)
+    return (
+      <div class="recalled-row fixing">
+        <div
+          class="recall-fix recalled-fix"
+          ref={box}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) e.preventDefault(), save();
+            if (e.key === "Escape") e.preventDefault(), e.stopPropagation(), cancel();
+          }}
+        >
+          <TextBox value={words} label={t("learned.fix")} onInput={setWords} />
+          <div class="recall-acts fix">
+            {/* D533: the group's primary first, on the left; the quiet way out after it. */}
+            <Btn kind="primary" size="sm" label={t("recall.fix.save")} disabled={!changed} onClick={save} />
+            <Btn kind="text" size="sm" label={t("learned.cancel")} onClick={cancel} />
+          </div>
+        </div>
+      </div>
+    );
+  return (
+    <div class="recalled-row">
+      <TextLink class="recalled-title" label={title} about={t("task.recalled.open")} onClick={() => A.openMemory(id, title)} />
+      {busy ? (
+        <p class="recalled-wait mem-wait" role="status" aria-busy="true">
+          <span class="spin sm" aria-hidden="true" /> {t("mem.done.wait")}
+        </p>
+      ) : fx ? (
+        <span class="recalled-done learned-ok">
+          <Check />
+          {t("learned.fixed")}
+        </span>
+      ) : (
+        <Btn kind="text" size="sm" class="recalled-wrong" label={t("task.recalled.wrong")} about={title} onClick={() => (setWords(title), setFixing(true))} />
+      )}
+      {failed && (
+        <p class="recalled-failed mem-failed" role="alert">
+          {failed.why === "copy_left" ? t("mem.done.why.copy_left") : t("mem.done.failed.fix", t(`mem.done.why.${failed.why}`))}
+        </p>
       )}
     </div>
   );

@@ -804,7 +804,7 @@ line.
 - [x] **What a task was told from memory** (`<what_i_know>` in its first turn, D393) shown on the opened task, quietly,
   with each note's source. Done (D617): the runner records `recalled` on the task's stream, and the opened
   task shows **带进来 n 条记忆 / Brought n memories** under the brief, unfolding to the titles, each opening
-  Settings › 记忆 on it, with **修正这条记忆 / Correct this memory** asking the partner to correct it.
+  Settings › 记忆 on it, with **修正这条记忆 / Correct this memory** fixing it in place (D895, was a message to the partner).
 - [x] **「你都记得我些什么？」's answer leads to the whole list**: one quiet line to Settings › Memory under it, set by a
   mark the partner adds. Done (D689): `[[memory]]` in `persona.ts` and the known block, `memory_listed` on the
   protocol, the quiet line on web and Mac, evals `mem-list-zh/en` (2/2 on haiku, `--only`), shots `.shots/memlist/`.
@@ -4680,7 +4680,7 @@ Phase 1 is built: the plugin kind `agent` (manifest `ducter-plugin/1`, consent b
 - [ ] **The agent kind in plugin repositories** (the official index and `ducter plugin add <git-url>` entries listing `app`-less agents), and `ducter plugin` CLI words for kind `agent`.
 - [ ] **A folder agent's variables on a worker** (D772 built the rest: a worker finds, adds, turns on and runs its own): the values are read from that computer's own key store (`<dataDir>/keys.env` there), and nothing asks the person for them on that card yet; the task says it can't start with the missing names. *Trigger:* the first agent with variables added on a worker.
 - [ ] **`ducter plugin add` for another computer** (it installs on the computer it runs on; the card's From a folder or git address reaches any). *Trigger:* someone scripting a worker's agents from the home.
-- [ ] **The partner naming a plugin agent by name** (task_open/switch tools stay the built-ins in phase 1; the person's pick is the New task card).
+- [ ] **An ACP agent the partner named, in Settings (D889):** New tasks start and a partner's own row show it by its id, not its plugin name, and their pickers offer only built-in agents. *Trigger:* the first person who sets one by talking and opens Settings.
 - [ ] **Mid-turn steering** for an agent whose capabilities advertise it, when a baseline exists; until then `canSteer` is false and the composer says so.
 - [ ] **A next v2 spec release**: re-pin `ACP_V2_SPEC` deliberately (a Preview breaking change), never assume it.
 - [ ] **The word after turning off the last agent for web pages, on Your devices** (D777, issue #365): an agent's detail has its **用它做事** (and, D868, its **也在网页上做事**), but its switches have no word slot, so turning pi off there is still silent about web pages (做事的 says it). *Trigger:* a word slot for an agent's detail, or a report of a person losing web pages from there.

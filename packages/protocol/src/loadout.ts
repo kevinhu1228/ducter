@@ -30,7 +30,7 @@ export interface RuleView {
   id: string;
   /** The rule in one line, in the words it was said in ("后端的事 → Codex"). */
   text: string;
-  harness: string; // a HarnessId
+  harness: import("./harnesses.ts").TaskAgentId | ""; // "" for placement and notice rules
   model?: string;
   /** Words that mark the kind of work, in any language; a task whose title or brief has one matches. */
   match: string[];
