@@ -1912,8 +1912,8 @@ export function startCore(opts: CoreOptions = {}): Core {
       const c = tasks.get(taskId);
       return !!c && !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention);
     },
-    post: (chat, text, thread, as) => channels.postAs("slack", chat, text, thread, as),
-    chatName: (chat) => channels.chatName("slack", chat),
+    post: (chat, text, thread, as, kind) => channels.postAs(kind ?? "slack", chat, text, thread, as),
+    chatName: (chat, kind) => channels.chatName(kind ?? "slack", chat),
     // Attachments are kept in Nowledge Mem (D566's path) and passed as its references.
     saveFile: async (bytes, name) => {
       const mf = bindingMemFiles;

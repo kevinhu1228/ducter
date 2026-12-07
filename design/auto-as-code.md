@@ -732,6 +732,12 @@ goes back into the thread. To an Auto this Ducter runs it is the same inbox path
 another runtime it is real Bridge mail. It widens nothing: what arrives is work, bounded by the Auto's
 own file. Details: `channels.md` §18. Since D864 a folder's `binding.md` may say the same thing
 itself, `inbox-from: "slack #claim (C0…)"`, which the keeper's apply reads as one more row (§4.1).
+A Feishu / Lark group binds the same way (D-PENDING-FEISHU): its `chat_id` in the row (`| 报销群 | oc_… |
+expenses |`), or `inbox-from: "feishu 报销群 (oc_…)"`, people by `feishu_user_id`; the keeper's own
+Feishu app carries it, and the Auto's reply goes into the message's thread with its name first, since
+Feishu shows only the app's. For a finance lead whose team lives in Feishu it starts with four more
+permissions on the keeper's app and the app @-added to 报销群; nothing to learn for the colleagues
+who post there. Details: `channels.md` §19.
 
 ### 9.1 Between runtimes (described, not built)
 
