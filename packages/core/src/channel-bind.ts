@@ -27,6 +27,7 @@ import type { HandoffBody } from "@ducter/protocol/src/handoff.ts";
 import { HANDOFF_TERMINAL } from "@ducter/protocol/src/handoff.ts";
 import { BOUND_MSG } from "@ducter/protocol/src/helpers.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
+import type { ChannelDoor, DoorJudge } from "./channel-door.ts";
 import type { BoundEvent, MissedSource } from "./channels/port.ts";
 
 export const CHANNEL_BIND_FILE = "channel-binding.json";
@@ -89,6 +90,9 @@ interface State {
   chats: Record<string, string>;
 }
 
+/** One message on its way to the Auto: the rendered mail, who sent it, and the poster's own words (for the reader). */
+type Msg = { messageId: string; text: string; kind: "act" | "follow-up"; who: string; whoId: string; member?: string; unknown?: true; raw?: { text: string; files: string[]; reaction?: string } };
+
 export type BindingMail = (inbox: string, text: string, messageId: string) => Promise<{ ok: true; messageId: string } | { ok: false; unknown?: boolean }>;
 
 export interface ChannelBindDeps {
@@ -98,7 +102,11 @@ export interface ChannelBindDeps {
   lang: () => LangTag;
   handoffs?: { givenAgent(a: { body: Bodies["bridge_msg"]; at: string; title?: string }): HandoffBody | undefined; byMessage(id: string): HandoffBody | undefined };
   /** The Auto this home runs at that inbox: its helper (its Bridge address here), title and owner. */
-  local: (inbox: string) => { helper: string; title: string; owner?: string } | undefined;
+  local: (inbox: string) => { helper: string; title: string; owner?: string; /** What it takes (its helper's words), for the reader. */ about?: string } | undefined;
+  /** D883: the cheapest model reads a new post: work for the Auto, or not (no item). Absent: every post is work. */
+  judge?: DoorJudge;
+  /** D883: the home takes an item for an Auto it runs (its task opens now), instead of waking the owner's partner. */
+  door?: Pick<ChannelDoor, "canTake" | "take">;
   /** Words into a task at work (the runner's send). */
   tellTask: (taskId: string, text: string) => Promise<boolean>;
   /** Whether a task is still at work (a finished one starts the conversation's next round instead). */
@@ -316,8 +324,17 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
 
   const logIn = (body: Bodies["bridge_msg"]) => d.log.append({ stream: "channel", origin: "peer", kind: "bridge_msg", body });
 
+  /** D883: a new item is read first; only "not" (thanks, chit-chat) keeps it from the Auto. */
+  const isWork = async (row: BindRow, m: Msg): Promise<boolean> => {
+    if (!d.judge || !m.raw) return true;
+    const a = autoOf(row);
+    const l = d.local(row.inbox);
+    const v = await d.judge({ auto: a.title, about: l?.about ?? "", channel: row.channel, who: m.who, known: !m.unknown, text: m.raw.text, files: m.raw.files, ...(m.raw.reaction ? { reaction: m.raw.reaction } : {}) }).catch(() => undefined);
+    return v !== "not";
+  };
+
   /** Into the Auto this home runs, as Bridge mail to its inbox would come. */
-  const deliverLocal = async (c: Conv, row: BindRow, helper: string, m: { messageId: string; text: string; kind: "act" | "follow-up"; who: string; whoId: string; member?: string; unknown?: true }) => {
+  const deliverLocal = async (c: Conv, row: BindRow, helper: string, m: Msg) => {
     const binding = { conversation: `slack:${c.chat}/${c.thread}`, kind: m.kind, via: { kind: "slack" as const, channel: row.channel, thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) };
     const base: Bodies["bridge_msg"] = { direction: "in", messageId: m.messageId, from: `Slack ${row.channel}`, agent: `Slack ${row.channel}`, helper, text: m.text, sentAt: iso(), binding };
     if (m.kind === "follow-up") {
@@ -335,8 +352,21 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           return;
         }
       }
-      // Its task finished: the conversation's next round, as new mail to the inbox (its record from here on).
+      // Its task finished (or nothing in it was work yet): the conversation's next round, as new mail to the inbox.
       c.root = m.messageId;
+    }
+    // Not work (thanks, people talking to each other): kept in the Log, no item, no reply, nobody woken.
+    if (!(await isWork(row, m))) {
+      logIn({ ...base, state: "not_work" });
+      return;
+    }
+    // The binding is the owner's go for work arriving here: the home opens the Auto's task itself
+    // (under its daily cap), and the owner's partner is never woken by it.
+    if (d.door?.canTake(helper)) {
+      const e = logIn({ ...base, state: "auto" });
+      const rec = d.handoffs?.givenAgent({ body: base, at: e.ts });
+      if (rec && !rec.taskId) await d.door.take({ record: rec, body: base }).catch((err) => note(`the Auto's task didn't open: ${(err as Error).message}`));
+      return;
     }
     const e = logIn(base);
     d.handoffs?.givenAgent({ body: e.body as Bodies["bridge_msg"], at: e.ts });
@@ -353,10 +383,14 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     return r.unknown ? "unknown" : "later";
   };
 
-  const deliver = async (c: Conv, row: BindRow, m: { messageId: string; text: string; kind: "act" | "follow-up"; who: string; whoId: string; member?: string; unknown?: true }) => {
+  const deliver = async (c: Conv, row: BindRow, m: Msg) => {
     c.ids.push(m.messageId);
     const helper = d.local(row.inbox)?.helper;
     if (helper) return deliverLocal(c, row, helper, m);
+    if (m.kind === "act" && !(await isWork(row, m))) {
+      logIn({ direction: "in", messageId: m.messageId, from: `Slack ${row.channel}`, agent: `Slack ${row.channel}`, text: m.text, sentAt: iso(), state: "not_work" });
+      return;
+    }
     const q = { key: m.messageId, inbox: row.inbox, text: m.text, conv: `${c.chat}/${c.thread}`, messageId: m.messageId };
     const r = await deliverRemote(q);
     if (r === "later") st.queue.push(q);
@@ -431,7 +465,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         };
         const shown = `${who}${p ? "" : ` ${W.unknown}`}`;
         const line = e.kind === "reaction" ? fill(W.reacted, { who: shown, channel: channelName, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, channel: channelName, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) });
-        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, ...(p?.member ? { member: p.member } : {}), ...(p ? {} : { unknown: true as const }) });
+        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, ...(p?.member ? { member: p.member } : {}), ...(p ? {} : { unknown: true as const }), raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}) } });
         seen.add(messageId);
         save();
         note(`delivered: a ${kind} from ${row.channel} to ${row.inbox}${p ? "" : " (someone unknown)"}`);
