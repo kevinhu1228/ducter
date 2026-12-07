@@ -651,6 +651,8 @@ func (a *App) keepMain(c *ui.Context, k *protocol.KeepPage, w float32) {
 		})
 	})
 	a.keepSaid(c, k, w)
+	// D-PENDING-READY: 准备好了吗 / Ready check.
+	a.keepReady(c, k, w)
 	// 在等你: its tasks' questions, answered in place (the same card as in 等你).
 	// Its tasks' questions: its items', and its own loop's (D519), each once.
 	var asking []*store.Task

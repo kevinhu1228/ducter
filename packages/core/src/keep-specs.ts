@@ -1495,7 +1495,7 @@ export function createKeepSpecs(o: {
   }
 
   async function planOne(repo: string, head: string, file: PlanFile, me: Me): Promise<AutoPlanRow> {
-    if (file.text === null) return { path: file.path, whose: "none", act: "unreadable", fields: [], error: { message: "the file isn't on the default branch" } };
+    if (file.text === null) return { path: file.path, whose: "none", act: "unreadable", fields: [], missing: true, error: { message: "the file isn't on the default branch" } };
     const p = parseAt(file.path, { text: file.text, ...(file.binding !== undefined ? { binding: file.binding } : {}), ...(file.files ? { files: file.files } : {}) });
     if (!p.ok) return { path: file.path, whose: "none", act: "unreadable", fields: [], error: { ...(p.line ? { line: p.line } : {}), message: p.error } };
     const spec = p.spec;

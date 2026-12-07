@@ -228,6 +228,8 @@ type KeepPage struct {
 	// D837: the quiet rules that take what one teammate in one chat app
 	// hands it, without asking again; removable here.
 	TakesFrom []TeamHandRule `json:"takesFrom,omitempty"`
+	// D-PENDING-READY: 准备好了吗 / Ready check, as its last check said it.
+	Ready *AutoReady `json:"ready,omitempty"`
 }
 
 // TeamHandRule (D837): an Auto takes what this teammate in this chat app hands it.

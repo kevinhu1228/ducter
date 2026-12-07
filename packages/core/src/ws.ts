@@ -248,7 +248,7 @@ export interface WsDeps {
   customFigures?: import("./partner-kit.ts").CustomFigures;
   /** D486: removes another partner (core's: its session ends too); absent: partners.remove alone. */
   removePartner?: (id: string) => { ok: true } | { ok: false; error: import("./partners.ts").PartnerError };
-  past?: import("./past.ts").Past & { marks: import("./past.ts").Marks; persona: () => string; ongoing?: import("./ongoing.ts").Ongoing; /** D511 */ keeps?: import("./keeps.ts").Keeps; outside?: import("./outside.ts").Outside; /** D809 */ handovers?: import("./handovers.ts").Handovers; made?: import("./made.ts").Made; redo?: import("./redo.ts").Redo };
+  past?: import("./past.ts").Past & { marks: import("./past.ts").Marks; persona: () => string; ongoing?: import("./ongoing.ts").Ongoing; /** D511 */ keeps?: import("./keeps.ts").Keeps; outside?: import("./outside.ts").Outside; /** D809 */ handovers?: import("./handovers.ts").Handovers; made?: import("./made.ts").Made; redo?: import("./redo.ts").Redo; /** D-PENDING-READY: an Auto's Ready check */ ready?: () => import("./auto-ready.ts").AutoReadies | undefined };
   /** D534: @ and / in the composers (mentions.ts); absent in tests that don't need them. */
   mentions?: import("./mentions.ts").Mentions;
   /** D300: 替你做过的 / Done for you (did.ts); absent in tests that don't need it. */
@@ -3174,7 +3174,20 @@ export function createWsHandler(deps: WsDeps) {
         const { t: _t, id, ...a } = f;
         const kid = String(id ?? "").slice(0, 64);
         const act = a.action === "pause" ? { action: "pause" as const, ...(typeof a.until === "string" ? { until: a.until } : {}) } : a.action === "resume" || a.action === "look_now" || a.action === "stop" ? { action: a.action } : undefined;
-        const r = act ? await k.act(kid, act).catch((err: Error) => ({ ok: false, message: err.message })) : { ok: false, message: "unknown action" };
+        // D-PENDING-READY: 再查一次 / Check again, and the one Go on 我来 / I can do it.
+        const ready = deps.past?.ready?.();
+        const r =
+          a.action === "ready_check"
+            ? ready
+              ? await ready.check(kid, "asked").then((x) => (x.error ? { ok: false, message: x.error } : { ok: true }))
+              : { ok: false, message: "Ready check is not available" }
+            : a.action === "ready_fix"
+              ? ready
+                ? await ready.fix(kid, String((a as { computer?: unknown }).computer ?? "").slice(0, 80))
+                : { ok: false, message: "Ready check is not available" }
+              : act
+                ? await k.act(kid, act).catch((err: Error) => ({ ok: false, message: err.message }))
+                : { ok: false, message: "unknown action" };
         send(ws, { t: "action_result", taskId: kid, action: String(a.action ?? ""), ok: r.ok, ...(f.clientId ? { clientId: f.clientId } : {}), ...(r.message ? { message: r.message } : {}) });
         const page = k.page(kid);
         send(ws, { t: "keep_result", id: kid, ...(page ? { keep: page } : {}) });

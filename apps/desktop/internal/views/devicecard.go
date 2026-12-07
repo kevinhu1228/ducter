@@ -126,6 +126,16 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 		if dv.Tidied != nil && dv.Tidied.Count > 0 {
 			a.statusLine(c, a.L.T("card.tidied", dv.Tidied.Count, tidySize(dv.Tidied.Bytes)), a.T.InkMuted, false)
 		}
+		// D-PENDING-READY: an Auto this computer serves isn't ready: one quiet line each, its name opens its page.
+		for _, x := range dv.NotReady {
+			x := x
+			ui.Row(c.Key("notready:"+x.KeepID)).Justify(ui.Center).Margin(0, 0, t.S3, 0).Children(func() {
+				line := a.L.T("ready.device", x.Title)
+				if a.quietLink(c, "notready:"+x.KeepID, line, line) {
+					a.openKeep(x.KeepID)
+				}
+			})
+		}
 		// D538: what this computer measured of itself, and the person's rules about it.
 		a.aboutComputer(c, dv)
 		// D539: the keys Ducter keeps on this computer for its tasks here (names only), folded.
