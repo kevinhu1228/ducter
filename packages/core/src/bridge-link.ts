@@ -632,6 +632,9 @@ export interface BridgeLink extends BridgeLinkApi {
   connectAs(agentId: string, name: string, card: string): Promise<{ ok: true; context: string; connectionId: string; spaceId: string } | { ok: false; why: "waiting" | "refused"; detail: string }>;
   /** D494: ends one of the home's own connections (a stopped helper's). True when Mem says it is ended. */
   revokeConnection(connectionId: string): Promise<boolean>;
+  /** D-PENDING-HELPERNAME: a new card for an identity Ducter enrolled (a stopped helper's says it takes
+   *  nothing now), so other agents see it in `bridge contacts`; never someone else's. True when Mem took it. */
+  describe(agentId: string, card: string): Promise<boolean>;
   /**
    * D705 (issue 284): the person picked which of the several "Only me" places the home uses for
    * the connect (shown only on pick_space). A local write for this home, never a Mem write: the
@@ -1588,6 +1591,15 @@ export function createBridgeLink(opts: {
       const v = await run(["bridge", "connections", "revoke", connectionId]);
       const j = v && v.code === 0 ? jsonIn(v.out)[0] : undefined;
       return (j?.connection?.connection_id === connectionId && j?.connection?.state === "revoked") || (!!v && errorCodeIn(v.out, v.err) === "cloud_bridge_setup_connection_revoked");
+    },
+    async describe(agentId, card) {
+      if (!ID.test(agentId)) return false;
+      const shown = await run(["agents", "show", agentId]);
+      const sj = shown && shown.code === 0 ? jsonIn(shown.out)[0] : undefined;
+      const a = sj?.agent ?? sj?.profile ?? sj;
+      if (!a || typeof a !== "object" || (a.source_app ?? a.sourceApp) !== "ducter") return false;
+      const set = await run(["agents", "set", agentId, "--description", card]);
+      return set?.code === 0;
     },
     async pickSpace(spaceId) {
       // D705 (issue 284): the person's pick among the places the row lists. A local write for this

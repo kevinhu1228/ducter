@@ -265,6 +265,39 @@ describe("D511: a Keep made, changed, stopped", () => {
     expect(core.keeps!.get(r.keep.keepId)!.life).toBe("on");
   });
 
+  test("D-PENDING-HELPERNAME: the address the person named is kept; the title stays theirs, through a rename too", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    const core = boot(t.dir);
+    stops.push(() => core.stop());
+    const said = "帮我照看报销，名字叫「报销核对」，收件地址用 expense-claims（等会儿我会把 Slack 的 #claim 交给它）";
+    const r = await core.keeps!.make({ title: "报销核对", said, brief: "核对每笔报销", wake: { address: true }, inbox: "expense-claims", channel: "#claim" });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.keep.title).toBe("报销核对");
+    const h = core.helpers!.get((r.keep.from as { helperId: string }).helperId)!;
+    expect(h).toMatchObject({ id: "expense-claims", name: "expense-claims", agentId: "ducter-helper-expense-claims", channel: "#claim" });
+    // A bound channel finds it by that inbox (channel-bind reads helpers.byName).
+    expect(core.helpers!.byName("expense-claims")?.id).toBe(h.id);
+    // A second Chinese-named Auto never collides, and its title is its name.
+    const r2 = await core.keeps!.make({ title: "发票归档", said: "开个帮手归档发票", brief: "归档", wake: { address: true } });
+    expect(r2.ok && r2.keep.title).toBe("发票归档");
+    const h2 = core.helpers!.list().find((x) => x.name === "发票归档")!;
+    expect(h2.agentId).toMatch(/^ducter-helper-h-/);
+    expect(h2.agentId).not.toBe(h.agentId);
+    // A slug is required for a named address.
+    const bad = await core.keeps!.make({ title: "坏的", said: "收件地址用 报销", brief: "x", wake: { address: true }, inbox: "报销" });
+    expect(bad.ok).toBe(false);
+    // A new address keeps the person's title; a Keep whose title was its address follows it.
+    const c1 = await core.keeps!.change(r.keep.keepId, { address: "claims" });
+    expect(c1.ok).toBe(true);
+    expect(core.keeps!.get(r.keep.keepId)!.title).toBe("报销核对");
+    expect(core.helpers!.get(h.id)!.name).toBe("claims");
+    const c2 = await core.keeps!.change(r2.ok ? r2.keep.keepId : "", { address: "Invoices" });
+    expect(c2.ok).toBe(true);
+    expect(core.keeps!.get(r2.ok ? r2.keep.keepId : "")!.title).toBe("Invoices");
+  });
+
   test("a task that starts resting on its own wait after a wake is a Keep from that moment", async () => {
     const t = tempDir();
     stops.push(t.cleanup);

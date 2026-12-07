@@ -9,6 +9,17 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## One Auto with an inbox and a time, after D-PENDING-HELPERNAME (`standing-work.md`, `neo-corp-standard.md`)
+
+- [ ] **"Take claims as they come, and export last month's on the 1st" is two Autos today.** hel 0.1.194 made
+  「报销核对」 (an inbox) and 「报销月度导出」 (a monthly routine) from one sentence. That is the model as it
+  stands: the standard's `when` or `inbox` is one (D852), a Keep runs on one mechanism (`KeepFrom` is a
+  helper, a routine or a loop) with one `run` (perItem or fresh), and D711 gives each Keep one owner of its
+  cadence, while standing-work.md §10's open question 3 defaults to "one, two wakes". Making it one needs the
+  author's call: a Keep holding an inbox and a `when` (a second mechanism under one Keep, its rounds `fresh`
+  beside the items' `perItem`, one page, one file with both keys), or two Autos the page shows as a pair.
+  *Trigger:* the author's decision.
+
 ## Bringing your AI along (D869, `from-another-ai.md`)
 
 - **Another partner's conversation.** A ChatGPT export sent to a second partner (preview) reads

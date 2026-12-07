@@ -3790,6 +3790,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
             required: ["every", "time"],
           },
           address: { type: "boolean", description: "their other agents hand it work through Bridge; then no at: Ducter wakes it when work arrives" },
+          inbox: { type: "string", description: "with address: the address name they gave (收件地址 expense-claims)" },
+          channel: { type: "string", description: "with address: a chat channel they said will feed it" },
           look_now: { type: "boolean", description: "a first look now: what it watches has a value to read today (a fare, a page); not a report due later" },
           until: { type: "string" },
           speaks: { type: "string" },
@@ -3797,7 +3799,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         },
         required: ["title", "said", "brief"],
       },
-      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown }) => {
+      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown }) => {
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
         const at = a.at && typeof a.at === "object" ? a.at : undefined;
         const address = a.address === true || a.address === "true";
@@ -3812,6 +3814,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(str(a.speaks) ? { speaks: str(a.speaks) } : {}),
           lookNow: a.look_now === true || a.look_now === "true",
           ...(str(a.pr) ? { pr: str(a.pr) } : {}),
+          // D-PENDING-HELPERNAME: the address name they said, and a channel they said will feed it.
+          ...(address && str(a.inbox) ? { inbox: str(a.inbox) } : {}),
+          ...(address && str(a.channel) ? { channel: str(a.channel) } : {}),
           // D631 (#243): the owner is the acting partner (keeps.make reads it), never this
           // handler's captured default: a second partner's Keep is that partner's.
         });
@@ -3819,7 +3824,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         if (turn) turn.keepCard = r.card;
         // D676 (research/247 §5.5): the same PR already had its Keep: that one is the answer.
         if (r.already) return { ok: true, id: r.keep.keepId, already: true, note: `True now: "${r.keep.title}" already looks after it, and that same Keep is the one (no second was made; anything it lacked from these words was added). Its card stands under your words. Say one short line in their language that you already look after it, and nothing the card shows.` };
-        const where = r.keep.from.kind === "helper" ? ` Their agents find it in Nowledge Mem as "${r.keep.title}" and hand it work there (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that their agents hand it work there.` : "";
+        // D-PENDING-HELPERNAME: its address is the name they gave it; a channel they said feeds it is what they hear about.
+        const addr = r.keep.from.kind === "helper" ? str(a.inbox).toLowerCase() || r.keep.title : "";
+        const chan = addr ? str(a.channel) : "";
+        const where = !addr ? "" : chan ? ` Its address is "${addr}". Once they hand ${chan} to it, what people post there reaches it (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and what posting in ${chan} will do, not how agents find it.` : ` Their agents find it in Nowledge Mem as "${addr}" and hand it work there (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that their agents hand it work there.`;
         return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, and nothing the card already shows.` };
       },
     );

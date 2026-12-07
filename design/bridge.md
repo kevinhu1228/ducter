@@ -1700,11 +1700,21 @@ nobody can rename, a timer wake only) and reported blocked (research/211).
   to"; F never sees it. *Before:* a task that can't listen, a name nobody chose, a pane that doesn't exist.
   *After:* one line; the helper is under his name in Nowledge Mem; each PR is watched and woken by Ducter.
 - **What it is.** A named address of the person's in Nowledge Bridge (`helpers.json` on the home): its own Mem
-  identity, `ducter-helper-<its name>`, enrolled with its name and a card (what to send it, that it answers when
+  identity, `ducter-helper-<its name as a slug>`, enrolled with its name and a card (what to send it, that it answers when
   the work is done, that it reads every Space), and the home's one connection for it in the person's own place
   (`bridge connections connect`, then a passive setup; never `--enable`). Mem's identity inbox (nmem 0.10.121+)
   reads it everywhere; on an older nmem it waits, said so. Not a partner (D486): no conversation, memory or
   stone of its own. Not a routine: work starts on mail, and which task a message joins is the model's call.
+  D-PENDING-HELPERNAME: when the person names its address (「收件地址用 expense-claims」, keep_make's `inbox`, a
+  slug) that is its name in Bridge, its identity and the name a bound chat channel delivers to, while its Auto
+  keeps their title (「报销核对」); a name with no Latin letters or digits gets a short stable hash of itself
+  (`ducter-helper-h-1x2y3z`), never the shared word "helper"; a new identity never takes one kept before, and an
+  existing helper's identity never changes. A chat channel the person said will feed it (`channel`) changes its
+  ready line: what posting there will do, not how agents find it. A stopped helper stays findable in `bridge
+  contacts` (a revoked connection doesn't retire the identity), so its card is rewritten on stop (`agents set
+  --description`, only on an identity Ducter enrolled) to say it is stopped, takes no work and nothing sent is
+  read; one stopped before this is carded at the next look; a resume's connect puts its card back. Never
+  `agents delete`: a stop can be taken back, and the identity is its continuity.
 - **How it is made.** In one sentence: the partner's `helper` tool (make, stop, resume, set), listed while
   Bridge is on, never a task that loops or polls. The tool's answer says what is true: Ducter receives the
   helper's mail and starts the work; nothing polls; no mailbox for the person to open. D507: when its address

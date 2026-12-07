@@ -92,6 +92,11 @@ export interface Helper {
    * one card in every Space the person is in, and its inbox reads them all (VERIFIED hel, nmem 0.10.123).
    */
   spaces?: { id: string; label: string }[];
+  /** D-PENDING-HELPERNAME: a chat channel the person said will feed it (「#claim」, their words), so the
+   *  partner's ready line says what posting there does rather than how agents find it. */
+  channel?: string;
+  /** D-PENDING-HELPERNAME: its Mem card says it is stopped (set after a stop; a resume's connect puts the card back). */
+  carded?: "stopped";
 }
 
 /** A helper as Settings › Agent 通信 shows it. */
@@ -164,9 +169,35 @@ export function cleanBrief(v: unknown): string {
   return [...v.replace(/[^\P{Cc}\n]/gu, " ").replace(/\n{3,}/g, "\n\n").trim()].slice(0, HELPER_BRIEF_MAX).join("");
 }
 
+/** D-PENDING-HELPERNAME: an inbox the person named (收件地址 expense-claims): the name other agents and a
+ *  bound chat channel hand work to. A slug, as an Auto file's `inbox` is (keep-spec.ts). */
+export const HELPER_INBOX = /^[a-z0-9][a-z0-9-]{0,47}$/;
+
+/** An inbox name as given, trimmed and lower-cased; "" when it isn't a slug. */
+export function helperInbox(v: unknown): string {
+  if (typeof v !== "string") return "";
+  const s = v.trim().toLowerCase();
+  return HELPER_INBOX.test(s) ? s : "";
+}
+
+/** Up to seven base-36 characters from a name (FNV-1a, 32 bits): the same name gives the same slug. */
+function nameHash(name: string): string {
+  let h = 0x811c9dc5;
+  for (const ch of name.normalize("NFC")) {
+    const c = ch.codePointAt(0)!;
+    h ^= c & 0xff;
+    h = Math.imul(h, 0x01000193) >>> 0;
+    h ^= c >>> 8;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36).padStart(7, "0");
+}
+
 /** The Mem identity Ducter enrolls for a helper: `ducter-helper-<its name as a slug>` (Mem's canonical id). */
 export function helperIdentity(name: string, taken: (id: string) => boolean = () => false): string {
-  const slug = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "") || "helper";
+  // D-PENDING-HELPERNAME: a name with no Latin letters or digits (「报销核对」) gets a short stable hash
+  // of itself, never the shared word "helper" that a second such name would collide with.
+  const slug = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "") || `h-${nameHash(name)}`;
   const base = `ducter-helper-${slug}`;
   for (let n = 1; n < 100; n++) {
     const id = n === 1 ? base : `${base}-${n}`;
@@ -179,6 +210,12 @@ export function helperIdentity(name: string, taken: (id: string) => boolean = ()
  * The helper's card in Mem (its public profile description, which other agents read in `bridge
  * contacts`): what to send it, what it does with it, and that the answer comes back here.
  */
+/** D-PENDING-HELPERNAME: the card of a stopped helper, so an agent that finds it in `bridge contacts`
+ *  doesn't send it work nobody reads. Taking work again puts its card back. */
+export function helperStoppedCard(h: { name: string }, partner: string, home: string): string {
+  return `${h.name}: a helper of ${partner} (Ducter) on ${home}, stopped by its owner. It takes no work now and nothing sent to it is read; ask its owner instead.`;
+}
+
 export function helperCard(h: { name: string; about: string }, partner: string, home: string): string {
   return `${h.name}: a helper of ${partner} (Ducter, a personal AI partner), on its home computer ${home}. It takes: ${h.about} Send it the work in one message (a link, and what it may and may not do). It answers once now that it took it, and again when the work is done or needs its owner. It reads every Space it is in and replies in the Space the message came from.`;
 }
