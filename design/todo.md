@@ -4843,7 +4843,10 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 - [ ] A live Auto at the home: `standing.autos` is empty in production, so the desk steps aside; wire the person's own Autos (their file, owner, policy and the systems of record each acts on). Trigger: the owner's week on hel with `autos.standingYes` on.
 - [ ] Records in a Mem folder, not only the home's Log (`standing_act`). Trigger: Cloud folders on.
-- [ ] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Trigger: a real ask from outside the Space.
+- [x] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Closed by D-PENDING-CHANAUTO for a channel bound to the Auto's inbox: the post is read first, the home opens the Auto's task, the thread hears it, the owner's partner wakes only for a yes or a failed task (`channels.md` §18.1). An @-mention of the partner in an unbound thread stays D837's card.
+- [ ] The bound-channel reader (`DOOR_SYSTEM`, `channel-door.ts`) on a real cheapest model: a small eval of posts in a claims channel (claims, receipts alone, corrections, thanks, people talking, an emoji, a question about one's own claim), zh and en. Trigger: before a team's real channel is bound.
+- [ ] A real task on a bound item: `inbox_reply` for one question and the outcome, and the owner's yes before marking paid, on a real Slack workspace. Trigger: the expense Auto's first week on hel.
+- [ ] The Auto's page names a bound item's poster with what the chat app says when they aren't in the people file (today it shows their display name, like anyone's). Trigger: the first unknown poster in a real channel.
 - [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
 
 - [x] **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D870 (Find a setting's

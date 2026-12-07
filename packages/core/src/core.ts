@@ -108,6 +108,7 @@ import { createHelpers, HELPER_RETRY_MS, helperItems, helperSaidWords, type Help
 import { createHandoffs } from "./handoffs.ts";
 import { createTeamHands, type TeamHands } from "./team-hands.ts";
 import { createChannelBind, type ChannelBind } from "./channel-bind.ts";
+import { createChannelDoor, DOOR_SYSTEM, doorReader, type ChannelDoor, type DoorJudge } from "./channel-door.ts";
 import { createHoldings, HOLDINGS_EVERY_MS, type Holdings } from "./holdings.ts";
 import { createCloseLoopRepair } from "./close-loop-repair.ts";
 import { isHelperWork } from "@ducter/protocol/src/helpers.ts";
@@ -448,6 +449,8 @@ export interface CoreOptions {
    * D850 (D846 phase 2): the standing desk's Autos, its model reader and drafter (fakes in tests).
    * Absent: no Auto acts for teammates (the Autos' documents and systems of record aren't wired on a live home yet).
    */
+  /** D-PENDING-CHANAUTO: the reader of a bound channel's posts (tests pass a fake; else the cheapest model once the runner is set). */
+  channelDoor?: { judge?: DoorJudge };
   standing?: { autos?: () => import("./standing-desk.ts").DeskAuto[]; read?: import("./standing-yes.ts").StandingYesDeps["read"]; draft?: import("./standing-desk.ts").Drafter; receiptFields?: import("./standing-yes.ts").StandingYesDeps["receiptFields"] };
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
@@ -982,6 +985,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   // (D711: one owner of the cadence; a routine's run task is never a loop of its own).
   let keepsRef: Keeps | undefined;
   let channelBindRef: ChannelBind | undefined;
+  let channelDoorRef: ChannelDoor | undefined;
+  let doorJudge: DoorJudge | undefined = opts.channelDoor?.judge;
   let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
   let autoChecksRef: import("./auto-check.ts").AutoChecks | undefined;
@@ -1262,7 +1267,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D609: only a question one of the helper's tasks asked makes a reply an answer; a reply under
     // any other old message (its claim, its outcome) is new work.
     if (b.direction === "out" && b.by === "task" && b.taskId && b.messageId && helperIndex.tasks.has(b.taskId)) helperIndex.questions.add(b.messageId);
-    if (isHelperWork(b, helperIndex.questions)) helperIndex.ins.push({ helper: b.helper, at: Date.parse(e.ts) });
+    // D-PENDING-CHANAUTO: a bound channel's item the home took itself ("auto") is work it took too.
+    if (isHelperWork(b, helperIndex.questions) || (b.direction === "in" && b.state === "auto")) helperIndex.ins.push({ helper: b.helper, at: Date.parse(e.ts) });
   };
   for (const e of log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 })) indexHelper(e);
   log.subscribe((e) => {
@@ -1616,7 +1622,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.moveIn?.readDelayMs !== undefined ? { readDelayMs: opts.moveIn.readDelayMs } : {}),
   });
   const unsubscribePartner = log.subscribe((e) => {
-    if (!triggersPartner(e, (id) => decisions.get(id)) || !moveIn.wakes(e) || (e.kind === "report" && !subjects.shouldWake(e)) || !asks.wakes(e) || !work.wakes(e) || (proactiveRef && !proactiveRef.wakes(e)) || (calendarRef && !calendarRef.wakes(e)) || (taskSourcesRef && !taskSourcesRef.wakes(e)) || (kindRetryRef && !kindRetryRef.wakes(e)) || !appFill.wakes(e)) return;
+    if (!triggersPartner(e, (id) => decisions.get(id)) || !moveIn.wakes(e) || (e.kind === "report" && !subjects.shouldWake(e)) || !asks.wakes(e) || !work.wakes(e) || (proactiveRef && !proactiveRef.wakes(e)) || (calendarRef && !calendarRef.wakes(e)) || (taskSourcesRef && !taskSourcesRef.wakes(e)) || (kindRetryRef && !kindRetryRef.wakes(e)) || !appFill.wakes(e) || channelDoorRef?.wakes(e) === false) return;
     wake(e);
   });
   // D832 (research/271 §4.1): a send in the person's own words cut off by a restart inside its
@@ -1890,6 +1896,33 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D856: a Slack channel a team's flow repository binds to an Auto's inbox, carried by this
   // home's own Slack app (Slack splits an app's events across its readers: a second one would take
   // them). What arrives is Bridge mail to the Auto's inbox, as any agent's; its reply goes into the thread.
+  // D-PENDING-CHANAUTO: the binding is the owner's go for work arriving there, so the home takes a
+  // bound channel's item itself: the Auto's task opens, the thread hears 收到 and the outcome, and the
+  // owner's partner wakes only for a yes the Auto asks of them or a task that failed.
+  const ownerOfHelper = (helperId: string) => keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === helperId && x.life !== "stopped")?.spec?.keeper?.split("/")[0] || undefined;
+  const channelDoor = (channelDoorRef = createChannelDoor({
+    log,
+    now: () => clock.now(),
+    lang: () => langNow(),
+    helper: (id) => helpers.get(id),
+    runner: () => runner,
+    handoffs: () => handoffs,
+    post: (messageId, text) => channelBindRef?.reply(messageId, text) ?? Promise.resolve(false),
+    owner: ownerOfHelper,
+  }));
+  mcp.registerWhen(
+    "task",
+    "inbox_reply",
+    "Write into the chat thread the work you are on came from (a post in a channel bound to the Auto's inbox): one question when something you need is missing (their answer comes back to you as a new message), or the outcome when you are done. Short, in the poster's language; the user is not in that thread.",
+    { type: "object", properties: { text: { type: "string", description: "Your words to the person who posted it" } }, required: ["text"] },
+    async (args, ctx) => {
+      if (!ctx.taskId || !channelDoor.taskOf(ctx.taskId)) return { ok: false, note: "This task isn't working on a post from a bound channel: there is no thread to write into." };
+      const text = typeof (args as { text?: unknown })?.text === "string" ? (args as { text: string }).text : "";
+      const ok = await channelDoor.reply(ctx.taskId, text);
+      return ok ? { ok: true, note: "Posted into their thread. Their answer, if any, arrives here as a new message." } : { ok: false, note: "It didn't go into the thread (the chat app refused or is away). Carry on; your done summary is posted when you report." };
+    },
+    (ctx) => !!channelDoor.taskOf(ctx.taskId),
+  );
   const channelBind = (channelBindRef = createChannelBind({
     dataDir,
     log,
@@ -1901,8 +1934,10 @@ export function startCore(opts: CoreOptions = {}): Core {
       if (!h) return undefined;
       const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");
       const owner = k?.spec?.keeper?.split("/")[0] || undefined;
-      return { helper: h.id, title: k?.title ?? h.name, ...(owner ? { owner } : {}) };
+      return { helper: h.id, title: k?.title ?? h.name, ...(owner ? { owner } : {}), about: [h.about, h.brief].filter((x) => x?.trim()).join("\n\n") };
     },
+    judge: (q) => (doorJudge ? doorJudge(q) : Promise.resolve(undefined)),
+    door: channelDoor,
     tellTask: async (taskId, text) => {
       if (!runner) return false;
       await runner.send(taskId, text, undefined, "partner");
@@ -2079,6 +2114,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
+  api.channelDoor = channelDoor; // D-PENDING-CHANAUTO: a bound item's outcome is the door's to say, never the partner's
   // D654 (private research, 2026-11-27 §3.2): a place's project identity, the one derivation every surface reads.
   api.projectKeyFor = async (place) => {
     const id = await projectIdentities.read(place);
@@ -4270,6 +4306,9 @@ export function startCore(opts: CoreOptions = {}): Core {
       }
       if (!opts.standing?.draft && process.env.NODE_ENV !== "test")
         standingDraft = standingDrafter(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "standing-draft", timeoutMs: 60_000, system: DRAFT_SYSTEM }));
+      // D-PENDING-CHANAUTO: a bound channel's post read once (work for the Auto, or not), on the cheapest model.
+      if (!opts.channelDoor?.judge && process.env.NODE_ENV !== "test")
+        doorJudge = doorReader(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "channel-door", timeoutMs: 30_000, system: DOOR_SYSTEM }));
       // D522: a new task's branch words, once per task, on the cheapest model (tool-less, its own folder).
       // Not in tests (a fake agent would take it for a task's session): they pass a fake or get the fallback.
       if (!opts.branchAsk && process.env.NODE_ENV !== "test") {
@@ -4355,6 +4394,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       partnerDrafts.stop();
       settingTalk.stop();
       standingDesk.stop();
+      channelDoorRef?.stop();
       keys.stop();
       keyCopy.stop();
       deviceSignIn.stop();

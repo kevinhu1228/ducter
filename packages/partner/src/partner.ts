@@ -6252,6 +6252,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       if (e.kind !== "report") continue;
       const r = e.body as Bodies["report"];
       if (r.state !== "done" && r.state !== "failed" && r.state !== "blocked") continue;
+      // D-PENDING-CHANAUTO: a bound channel's item says its own outcome into the thread (channel-door.ts).
+      if (core.channelDoor?.taskOf(r.taskId)) continue;
       const owed = bridgeOwed(r.taskId);
       if (!owed) continue;
       // D494: a helper's work is answered when it is done (or can't be); a wait on CI or a review is not an outcome.

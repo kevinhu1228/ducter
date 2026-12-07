@@ -783,3 +783,42 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **Not verified:** a real workspace (Socket Mode's `reaction_added`, `conversations.info` for a
   name, `username` without `icon_url`), Mem's artifact refs from a real file, a remote Auto's answer
   shape, and a removed reaction (not delivered; `todo.md`).
+
+### 18.1 Straight to the Auto (D-PENDING-CHANAUTO)
+
+**Built 2026-12-07 in the home; checked against the fake Slack and the fake clock only**
+(`packages/core/test/channel-door.test.ts`). Nothing a person sees in Ducter changed.
+
+- **The moment.** The finance lead owns the expense Auto and bound #报销 to its inbox. Mia, from
+  another team, has no Ducter and isn't in the lead's Mem Space; she posts a photo of a taxi receipt and
+  「上周出差的打车费」. *Felt before:* her post reached the lead's partner as a stranger's mail, and the
+  partner can only ask the lead: one card per claim, and Mia heard nothing. *After:* Mia reads
+  **收到，在处理了。** in her thread under 「报销核对（{owner} 的 Auto）」, then one question if something is
+  missing, then the outcome; the lead hears nothing unless the Auto needs their yes (before marking a
+  claim paid) or broke.
+- **Why the home may take it.** The binding is a reviewed file the team merged and the keeper applied:
+  that is the owner's go for work arriving in that channel, as making a helper is the go for the
+  person's own agents. It widens nothing: the work runs inside the Auto's file, its daily cap
+  (`daily`, default 10) and the floor.
+- **Read first.** A post that would make a new item (a thread's first post; a post in a thread whose
+  task ended, or whose earlier posts weren't work) is read once by the cheapest model against the
+  Auto's title and what it takes. Not work (thanks, greetings, people talking to each other, an emoji
+  alone): no item, no reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work;
+  the Auto's task can still decline it. A reply into a task at work goes in unread.
+- **Taken.** One hand-off record (D609), claimed at once by a task the home opens on the helper's
+  partner: unattended, marked as carrying a chat's words, the post fenced as data, with the helper's
+  brief and how to answer. Past the daily cap, or before the runner is up, it waits for the owner as
+  before (§18's delivery and D837's card).
+- **In the thread.** 收到 / Got it by code in the poster's language; the task's `inbox_reply` writes one
+  question or the outcome (an answer in the thread goes back into the task); its done summary is posted
+  when it said nothing there since the last word in; a failed task says **这件没能办完，交回给 {owner}
+  了。/ This one couldn't be finished; it's back with {owner}.**; a declined item says its why (D609).
+- **The owner's partner** wakes for the task's question for the owner and for a failed task, nothing
+  else. The item and its task show on the Auto's page and in Tasks like any of its work.
+- **Someone not in the people file** is still the Auto's work: the task is told only what the chat app
+  says (its user id), and the Auto's policy decides. Code never admits or refuses a poster by name.
+- **The owner's own post** there is a claim like anyone's, never a rule change or a Go (rules change in
+  their own conversation or the file). An @-mention of the partner stays the partner's.
+- **Any chat app.** The door reads the binding's message (`binding.via`), never Slack's shape.
+- **Not verified:** a real workspace; the reader's prompt on a real cheapest model (no eval of it yet);
+  a real task using `inbox_reply`.
