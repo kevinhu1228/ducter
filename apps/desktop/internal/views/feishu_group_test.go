@@ -38,7 +38,7 @@ func feishuGroupApp(t *testing.T, lang i18n.Lang, dark bool, w, h int, state str
 		app.chats.open["feishu"] = true
 	}
 	if state == "groups" {
-		// D-PENDING-FSCOPES: groups chosen and the permissions shown.
+		// D885: groups chosen and the permissions shown.
 		app.chats.fsGroups, app.chats.fsView = true, true
 	}
 	for i := 0; i < 4; i++ {
@@ -50,7 +50,7 @@ func feishuGroupApp(t *testing.T, lang i18n.Lang, dark bool, w, h int, state str
 func TestFeishuGroupStepsAndBoundLine(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		L := i18n.New(lang)
-		// D-PENDING-FSCOPES: step 2 is one Copy of the bulk-import JSON; no scope chips.
+		// D885: step 2 is one Copy of the bulk-import JSON; no scope chips.
 		app, tt, _ := feishuGroupApp(t, lang, false, 1400, 1800, "steps")
 		for _, s := range []string{L.T("chats.fs.step2"), L.T("chats.fs.use"), L.T("chats.fs.use.dm"), L.T("chats.fs.use.groups"), L.T("chats.fs.copy")} {
 			if !hasText(tt, s) {
@@ -112,7 +112,7 @@ func TestFeishuGroupStepsAndBoundLine(t *testing.T) {
 	}
 }
 
-// D-PENDING-FSCOPES: the exact text the console's bulk import takes (research/235 §5), the
+// D885: the exact text the console's bulk import takes (research/235 §5), the
 // same as the web card's feishuScopesJSON.
 func TestFeishuScopesJSON(t *testing.T) {
 	dm := "{\n  \"scopes\": {\n    \"tenant\": [\n      \"im:message.p2p_msg:readonly\",\n      \"im:message:send_as_bot\",\n      \"im:message:update\"\n    ],\n    \"user\": []\n  }\n}"

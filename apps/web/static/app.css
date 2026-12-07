@@ -13675,7 +13675,7 @@ button.chip-file {
   color: var(--ink-soft);
   white-space: pre;
 }
-/* D-PENDING-FSCOPES: Feishu's permissions are a dozen lines, read whole rather than scrolled. */
+/* D885: Feishu's permissions are a dozen lines, read whole rather than scrolled. */
 .chats-manifest.whole {
   max-height: none;
 }

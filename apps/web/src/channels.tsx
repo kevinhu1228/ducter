@@ -81,7 +81,7 @@ const FEISHU_EVENTS = ["im.message.receive_v1"];
 /** D884: the extra four for groups (core's FEISHU_GROUP_SCOPES). */
 const FEISHU_GROUP_SCOPES = ["im:message.group_msg", "im:message:readonly", "im:chat:readonly", "contact:user.employee_id:readonly"];
 /**
- * D-PENDING-FSCOPES (research/235 §5): the JSON the console's 批量导入/导出权限 / Batch import/export
+ * D885 (research/235 §5): the JSON the console's 批量导入/导出权限 / Batch import/export
  * scopes takes, in its documented shape. Groups only when the person chose them: the first group scope
  * waits for the admin's review, and an app for direct messages should never wait on it. The Mac builds
  * the same text (feishuScopesJSON in chats.go).
@@ -437,7 +437,7 @@ function FeishuSetup({ domain, setDomain, appId, setAppId, secret, setSecret, ba
         <small class="chat-have chat-trust">{who}</small>
       </Step>
       <Step n={2} text={t("chats.fs.step2")}>
-        {/* D-PENDING-FSCOPES: one paste into the console's bulk import, never seven names found by hand. */}
+        {/* D885: one paste into the console's bulk import, never seven names found by hand. */}
         <span class="chat-aside">
           <small class="chat-have">{t("chats.fs.use")}</small>
           <Seg

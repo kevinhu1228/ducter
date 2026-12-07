@@ -176,7 +176,7 @@ history names a sender by `open_id` only, so the binding remembers each open_id 
 user ID. No SDK: the frames, the ack and the calls stay the ~600 lines of `feishu.ts` (D622's reason,
 unchanged: 30 MB and three HTTP/socket libraries for what `fetch` and `WebSocket` already do).
 
-### 5.1 Adding the permissions in one paste (D-PENDING-FSCOPES, 2026-12-07)
+### 5.1 Adding the permissions in one paste (D885, 2026-12-07)
 
 Seven permission names found and ticked one by one in the console was the slowest part of the card.
 The console has a bulk import. Read on the open platform's own pages on 2026-12-07 (fetched as `.md`,

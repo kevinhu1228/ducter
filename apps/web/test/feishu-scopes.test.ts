@@ -1,4 +1,4 @@
-// D-PENDING-FSCOPES: Feishu / Lark's step 2 is one Copy of the JSON the console's
+// D885: Feishu / Lark's step 2 is one Copy of the JSON the console's
 // 批量导入/导出权限 / Batch import/export scopes takes (research/235 §5), groups only when chosen,
 // with the names behind 看看内容 / View; no scope chips. The linked line says groups too.
 import { expect, test } from "bun:test";

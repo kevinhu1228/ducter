@@ -49,7 +49,7 @@ var feishuGroupScopes = []string{"im:message.group_msg", "im:message:readonly", 
 var feishuEvents = []string{"im.message.receive_v1"}
 
 // feishuScopesJSON is what the console's 批量导入/导出权限 / Batch import/export scopes
-// takes, in its documented shape (D-PENDING-FSCOPES, research/235 §5); the web card
+// takes, in its documented shape (D885, research/235 §5); the web card
 // builds the same text. The group scopes only when the person chose groups: the first
 // waits for the admin's review, and an app for direct messages never waits on it.
 func feishuScopesJSON(groups bool) string {
@@ -120,7 +120,7 @@ type chatsState struct {
 	copied     bool
 	reCopied   bool // D531: the reinstall row's Copy
 	manifest   bool // the manifest's View is open
-	// D-PENDING-FSCOPES: Feishu's step 2: groups chosen, its Copy pressed, its View open.
+	// D885: Feishu's step 2: groups chosen, its Copy pressed, its View open.
 	fsGroups   bool
 	fsCopied   bool
 	fsView     bool
@@ -752,7 +752,7 @@ func (a *App) chatConnect(c *ui.Context, kind, manifest, who string, again bool)
 				}
 				a.note(c, a.L.T(who))
 			})
-			// D-PENDING-FSCOPES: one paste into the console's bulk import, never seven names found by hand.
+			// D885: one paste into the console's bulk import, never seven names found by hand.
 			a.chatStep(c, 2, a.L.T("chats.fs.step2"), func() {
 				a.note(c, a.L.T("chats.fs.use"))
 				use := []string{a.L.T("chats.fs.use.dm"), a.L.T("chats.fs.use.groups")}

@@ -510,7 +510,7 @@ and the long-connection frame codec as the Go and Rust SDKs write it (research/2
   after Slack, its own letter mark **F** until Feishu's mark is drawn (todo.md); the domain choice
   **飞书（中国）/ Feishu (China)** or **Lark（国际）/ Lark (global)** first, then the one link for it
   (**打开飞书开放平台 / Open Feishu's console**, or **打开 Lark 开放平台 / Open Lark's console**);
-  the permissions as one paste (D-PENDING-FSCOPES, research/235 §5.1): **你会在哪儿找我 / Where
+  the permissions as one paste (D885, research/235 §5.1): **你会在哪儿找我 / Where
   you'll talk to me** with **只私聊 / Direct messages** or **私聊和群里 / Direct and groups**, then
   **拷贝权限 / Copy permissions** (the shared secondary button, **拷好了 / Copied** after) copies the
   console's bulk-import JSON, `{"scopes":{"tenant":[…],"user":[]}}`, for **批量导入/导出权限 / Batch
@@ -844,7 +844,7 @@ or group. Evidence: `research/235` §5.
   **报销核对（wey-gu 的 Auto）**; 放心, the binding is the same reviewed file as Slack's, one plain
   line in Settings undoes it, and nobody in the group can make the partner act for the person.
 - **How it starts.** Nothing new to learn: in the Feishu card's step 2 the person chooses **私聊和群里 /
-  Direct and groups** (D-PENDING-FSCOPES; §14), and two quiet lines appear under the choice, **读群消息的
+  Direct and groups** (D885; §14), and two quiet lines appear under the choice, **读群消息的
   权限要等管理员审核。/ Reading group messages needs your admin's review.** and **发布以后，在群里 @ 这个
   应用，点「添加」/ Once it is published, @ the app in a group and tap Add**; **拷贝权限 / Copy
   permissions** then copies all seven for the console's bulk import. Direct messages stay the default,
