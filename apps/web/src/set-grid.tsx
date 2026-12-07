@@ -7,7 +7,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Btn, DangerButton } from "./controls.tsx";
-import { keepClauses, keepNames } from "./format.ts";
+import { keepClauses } from "./format.ts";
 
 /** A version in a line (0.7.37), with keepClauses' word joiners around its dots or not. */
 const VERSION = /\d+(?:\u2060?\.\u2060?\d+)+/g;
@@ -78,7 +78,8 @@ export function GRow(p: { tile?: ComponentChildren; title?: string; line?: strin
     <div class={`chat-row${p.tile ? " tiled" : ""}${p.cls ? ` ${p.cls}` : ""}`}>
       {p.tile}
       <span class="grow">
-        {p.title && <b>{keepNames(p.title)}</b>}
+        {/* D879: a title is kept as its line is (Kept: keepClauses, a version whole): 「Nowledge Mem 里」 never left 「里」 alone at 390. */}
+        {p.title && <b><Kept s={p.title} /></b>}
         {p.line && <small class={[p.tone ? `tone-${p.tone}` : "", p.lineCls ?? ""].filter(Boolean).join(" ") || undefined} title={p.lineTitle}><Kept s={p.line} /></small>}
       </span>
       {p.children}
