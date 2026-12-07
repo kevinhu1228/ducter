@@ -195,8 +195,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { notice: "这个频道的帖子会交给 {as}。", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", unknown: "（auto/tables/people.md 里没有这个人）", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { notice: "Posts in this channel go to {as}.", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", unknown: "(not in auto/tables/people.md)", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "这个频道的帖子会交给 {as}。", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", unknown: "（auto/tables/people.md 里没有这个人）", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "Posts in this channel go to {as}.", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", unknown: "(not in auto/tables/people.md)", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -567,11 +567,11 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           ...(attachments.length ? { attachments } : {}),
         };
         const shown = `${who}${p ? "" : ` ${W.unknown}`}`;
-        const unreadNames = attachments.filter((x) => x.unread && x.name !== W.file).map((x) => (W === WORDS.zh ? `「${x.name}」` : ` ${x.name}`));
+        const unreadNames = attachments.filter((x) => x.unread && x.name !== W.file).map((x) => fill(W.unreadName, { name: x.name }));
         const anyUnread = attachments.some((x) => x.unread);
         const line =
           (e.kind === "reaction" ? fill(W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
-          (anyUnread ? fill(W.unread, { names: unreadNames.join(W === WORDS.zh ? "" : ",") }) : "");
+          (anyUnread ? fill(W.unread, { names: unreadNames.join(W.unreadSep) }) : "");
         await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, ...(p?.member ? { member: p.member } : {}), ...(p ? {} : { unknown: true as const }), raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}) } });
         seen.add(messageId);
         save();
