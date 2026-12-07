@@ -75,6 +75,9 @@ func (a *App) keepEditSync(id string) {
 						e.status, e.statusFull = f, false
 					}
 				}
+			} else if e.saving == "groups" {
+				// D893: the picker's refusal in the person's words.
+				e.err, e.errAt = a.groupErr(f.Error), e.saving
 			} else {
 				e.err, e.errAt = a.L.T("keep.edit.failed", f.Error), e.saving
 			}
@@ -331,6 +334,10 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				case "at":
 					onlyArrives = false
 					wakes = append(wakes, keepFactParts(x.Words)...)
+					// D892: an inbox Auto's own times say what that round does.
+					if x.Does != "" {
+						wakes = append(wakes, x.Does)
+					}
 				default:
 					if x.Words != "" {
 						onlyArrives = false
@@ -344,6 +351,7 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				key, label string
 				values     []string
 				muted      string
+				soft       map[int]bool
 				can        bool
 				openIt     func()
 				editor     func()
@@ -662,6 +670,17 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				rules = append(rules, r)
 			}
 
+			// D893: 群 / Chat groups: the channels whose people can hand it work; opened,
+			// the picker of Slack channels (「让群里的人直接交给它…」).
+			if k.Run == "perItem" && k.Groups != nil {
+				vals, soft := a.groupValues(k.Groups)
+				r := rule{key: "groups", label: a.L.T("keep.rule.groups"), values: vals, soft: soft, can: true}
+				r.openIt = func() { a.groupsOpen(k) }
+				r.editor = func() { a.groupsEditor(c, k) }
+				r.foot = func() { a.groupsFoot(c, k) }
+				rules = append(rules, r)
+			}
+
 			for i, r := range rules {
 				r := r
 				err := ""
@@ -669,7 +688,7 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 					err = e.err
 				}
 				a.editRow(c, editRowOpts{
-					key: r.key, label: r.label, values: r.values, muted: r.muted,
+					key: r.key, label: r.label, values: r.values, muted: r.muted, soft: r.soft,
 					can: r.can && k.Life != "done" && k.Life != "stopped", open: e.open == r.key, saving: e.saving == r.key,
 					foot: r.foot,
 					err:  err, about: r.label, last: i == len(rules)-1, editor: r.editor,

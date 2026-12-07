@@ -351,3 +351,44 @@ test("a restart keeps the next wake: the loop wakes at the schedule, never a cat
   await roundAt(b, taskId, cst(5, 13));
   expect(b.woke.length).toBe(before + 2);
 });
+
+// D892: a file with both `inbox` and `when` applies as one Auto with two wakes.
+test("an each-item file with its own when applies as one Auto: its inbox, and its clock under it", async () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const clock = new FakeClock(MON_08);
+  const github = fakeGitHubWorld({ repo: REPO, now: () => clock.now() });
+  const b = boot(t.dir, github, clock);
+  stops.push(() => b.core.stop());
+  b.core.standing.tap("auto_write", [REPO], new Date(MON_08).toISOString(), "Allow", { quiet: true });
+  const path = "auto/expense-check.md";
+  await applyNew(
+    b,
+    path,
+    `---
+auto: 1
+title: 报销核对
+runs-on: wey-gu
+inbox: expense-claims
+when:
+  every: month
+  day: 1
+  time: "09:00"
+---
+
+每笔交来的报销，核对票据和金额，不对就问提交的人。每月 1 日把上个月的记录导出成 CSV 给我。
+`,
+  );
+  const autos = b.core.keeps!.all().filter((k) => k.title === "报销核对");
+  expect(b.core.keeps!.all().map((k) => `${k.title}:${k.from.kind}`)).toEqual(["报销核对:helper"]);
+  expect(autos).toHaveLength(1);
+  const keep = autos[0]!;
+  expect(keep.from.kind).toBe("helper");
+  expect(keep.clock?.routineId).toBeTruthy();
+  expect(keep.wakes.map((w) => w.kind)).toEqual(["arrives", "changes", "at"]);
+  expect(b.core.work.routines.get(keep.clock!.routineId)!.trigger).toMatchObject({ every: "month", dayOfMonth: 1, time: "09:00" });
+  // Its file reads back with both.
+  const spec = b.core.keeps!.specOf(keep.keepId);
+  expect(spec.ok).toBe(true);
+  if (spec.ok) expect(spec.spec).toMatchObject({ address: "expense-claims", at: { every: "month", dayOfMonth: 1, time: "09:00" } });
+});

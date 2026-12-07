@@ -168,8 +168,8 @@ test("an attachment arrives as a Mem reference", async () => {
   await rig.linked("slack");
   rig.sl.inChannel("UKAI00001", "票据在这", { subtype: "file_share", files: [{ id: "F9", name: "didi.jpg", size: 3, url_private_download: `${rig.sl.api.replace(/\/api$/, "")}/files/none` }] }, CLAIM);
   const b = await waitFor(() => boundMsgs()[0]);
-  // The fake has no such file: it is named, not kept, and nothing is invented for it.
-  expect(envOf(b).attachments).toEqual([{ name: "didi.jpg" }]);
+  // The fake has no such file (404): it is named as unread, not kept, and nothing is invented for it.
+  expect(envOf(b).attachments).toEqual([{ name: "didi.jpg", unread: "no_access" }]);
 });
 
 test("an @-mention of the partner in a bound channel still goes to the partner", async () => {

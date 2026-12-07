@@ -3477,6 +3477,9 @@ type DeviceView struct {
 	// Tidied is the working copies Ducter tidied away on this computer so far
 	// and the room it freed (D514): the card's one quiet line.
 	Tidied *DeviceTidied `json:"tidied,omitempty"`
+	// NotReady is the Autos this computer serves whose last Ready check found
+	// something missing here (D890): one quiet line each.
+	NotReady []DeviceNotReady `json:"notReady,omitempty"`
 	// Resources is what Ducter measured on this computer itself (D538): its
 	// memory, cores, disk and the kernel's out-of-memory stops.
 	Resources *DeviceResources `json:"resources,omitempty"`
@@ -3875,6 +3878,8 @@ type ServerFrame struct {
 	Keep *KeepPage `json:"keep,omitempty"`
 	// KeepEdit (D533): keep_changed and keep_proposal, read on their own.
 	KeepEdit *KeepEditFrame `json:"-"`
+	// D893: chat_groups, read on its own.
+	ChatGroups *ChatGroupsFrame `json:"-"`
 	// D662: task_bulk_result / task_bulk_undone, and view_saved's views, read on their own.
 	Bulk        *BulkResult `json:"-"`
 	Views       []BoardView `json:"-"`
@@ -4542,6 +4547,8 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		return decodeApps(data, ServerFrame{T: head.T})
 	case "keep_changed", "keep_proposal":
 		return decodeKeepEdit(data, ServerFrame{T: head.T})
+	case "chat_groups":
+		return decodeChatGroups(data, ServerFrame{T: head.T})
 	case "task_bulk_result", "task_bulk_undone":
 		return decodeBulk(data, ServerFrame{T: head.T})
 	case "view_saved":

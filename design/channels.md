@@ -785,7 +785,10 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   **Slack 里的 App 要更新一下**.
 - **The scopes** the current manifest adds: `reactions:read` (with the event `reaction_added`, and
   `reactions.get` for the read-back) and `channels:read`; the read-back uses D571's
-  `channels:history` / `groups:history`. An existing app: replace its manifest and reinstall (§11).
+  `channels:history` / `groups:history`. D893: a binding needs those and `files:read`
+  (an app missing one shows the update line while a channel is bound, or on the Auto page's picker);
+  `groups:read` is in the manifest for the picker's private channels, never asked for. An existing
+  app: replace its manifest and reinstall (§11).
 - **Not verified:** a real workspace (Socket Mode's `reaction_added`, `conversations.info` for a
   name, `username` without `icon_url`), Mem's artifact refs from a real file, a remote Auto's answer
   shape, and a removed reaction (not delivered; `todo.md`).
@@ -828,6 +831,61 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **Any chat app.** The door reads the binding's message (`binding.via`), never Slack's shape.
 - **Not verified:** a real workspace; the reader's prompt on a real cheapest model (no eval of it yet);
   a real task using `inbox_reply`.
+
+### 18.2 Connected from inside Ducter (D893)
+
+**Built 2026-12-07 in the home, the web client and the Mac; checked against the fake Slack only**
+(`packages/core/test/channel-connect-app.test.ts`, `packages/core/test/chat-groups.test.ts`). No real
+workspace yet. This is D882's default home for §18's binding: the owner's own runtime, never synced.
+
+- **The moment.** The finance lead made 报销核对 by talking; colleagues post claims in #报销. *Who:* an
+  Auto's owner, engineer or not, with Ducter's Slack app already connected (§11). *Felt before:* the
+  binding lived only in a flow repository's `channels.md` plus `ducter auto apply` in a terminal: a
+  wall for anyone without one. *After:* 好用: the Auto's own page, one row, pick the channel, 连上;
+  放心: one notice in the channel says where posts go, and removing it is one tap that asks in place.
+- **The row** on the Auto's page (`standing-work.md`), under 怎么照看: **群 / Chat groups**. At rest,
+  one line per connected channel, **「#报销」里的人可以直接交给它 / People in #报销 can hand it work**,
+  with **群里交来 {n} 个 / {n} handed in** as its own quieter line (research/295); nothing yet:
+  **还没接到群里 / Not in a group yet**. A file's row shows here too; an app row a file's row
+  replaced reads **「#报销」改由团队的 channels.md 接管 / #报销 is now set by your team's channels.md**,
+  muted.
+- **Opened: 让群里的人直接交给它… / Take requests from a group….** One line on what it does, a
+  find field (**找 Slack 频道 / Find a Slack channel**), then the channels as choice rows: every public
+  channel (`conversations.list`) and the private ones Ducter's app is in, a private one tagged
+  **私有 / Private**; a channel already going to an Auto is not offered (one channel, one Auto). One
+  the app isn't in carries **Ducter 还不在这个频道里 / Ducter isn't in this channel yet**; picked, it
+  says **先在 Slack 里输入 /invite @{app}，把它拉进 #{channel} / In Slack, type /invite @{app} in
+  #{channel} first** with **在 Slack 里打开 #{channel} / Open #{channel} in Slack**, and 连上 stays off.
+  **连上 / Connect** (primary) and **取消 / Cancel**. Waiting: **正在看 Slack 里有哪些频道… / Looking at
+  your Slack channels…**.
+- **Not ready.** Slack not connected: **先把 Slack 接到 Ducter，这里就能选频道。** with **打开聊天软件 /
+  Open Chat apps**. An app missing a scope: §11's **Slack 里的 App 要更新一下 / Your Slack app needs an
+  update** with what it needs and where the new manifest is, and the same button.
+- **The row it makes** is the app's (`from: "app"`) in `channel-binding.json`, beside the file's rows
+  and kept across an apply. A file's row for the same channel wins (by its id, else its name); one
+  channel feeds one Auto (refused with where it goes). The person linked in Slack is the owner the
+  Auto's name carries (**{Auto}（{owner} 的 Auto）**). From then on it is §18 and §18.1 exactly: the
+  posts go straight to the Auto, read first, answered in their thread.
+- **The Go.** The owner's tap on their own Auto's page, or their own words to the partner (the turn
+  opened with them, D831): nobody else reaches it. Code connects only a channel the app can see and is
+  in, with every scope a binding needs, read fresh at that moment.
+- **The notice.** Once per connect, top level in the channel, in the home's language:
+  **这个频道的帖子会交给 报销核对（{owner} 的 Auto）。/ Posts in this channel go to Expense check
+  ({owner}'s Auto).** Connecting the same channel to the same Auto again says nothing.
+- **Removing.** On the opened row, each channel connected here has **移除 / Remove**; tapped, it asks in
+  place (**移除后，「#报销」里的帖子不再交给它。** with 移除 and **留着 / Keep it**), then ends at once. A
+  file's row is unbound in Settings (§18) or removed in its file.
+- **By talking.** 「把 #报销 交给报销核对」 / "connect #claims to Expense check" is the partner's
+  `keep_change` with `channel`: the same checks, the outcome in one line, the /invite line when the
+  app isn't there.
+- **Attachments** (research/private/297 A.1). A Slack Connect file arrives as a stub (`file_access:
+  check_file_info`, no `url_private`): it is read through `files.info` (its name comes from there). A
+  file still unreadable (access denied, deleted, not visible to the bot, an external link that must
+  never get the token, over 20 MB) reaches the Auto as `{name, unread: no_access | external |
+  too_large}` with one clause in its line, so it can ask in the thread; never dropped in silence. Copy
+  on arrival (20 MB) stays; copy on keep is owed (`todo.md`).
+- **Not verified:** a real workspace (`conversations.list` paging and `is_member`, `files.info` on a
+  real Slack Connect file, the notice in a real channel), the Mac picker driven by hand.
 
 ## 19. A Feishu group: the partner's @, and a group bound to an Auto's inbox (D884)
 

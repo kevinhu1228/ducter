@@ -13,6 +13,7 @@ import { A } from "./app.ts";
 import { Btn, Chev, DangerButton, EditRow, Facts, Field, MoreButton, NumberField, SectionHead, Seg, Tag, TextBox, TextLink, TimeCol, WorkHead } from "./controls.tsx";
 import { ComposerBox, echoed } from "./composer.tsx";
 import { CopyLine } from "./lend.tsx";
+import { ReadyCard } from "./keep-ready.tsx";
 import { clock, colTime, harnessName, receiptWords, spoken, splitFacts, when } from "./format.ts";
 import { prFacts, prPhaseWords } from "./onhand-pr.tsx";
 import { holderFacts, soon } from "./onhand.tsx";
@@ -24,6 +25,7 @@ import { finished } from "./store.ts";
 import { Menu, MenuItem, Select } from "./menu.tsx";
 import { PartnerMark } from "./partners.tsx";
 import { SEG_MAX, taskAgents, taskComputers } from "./partner-story.tsx";
+import { GroupsRow, onChatGroups, onGroupsChanged, resetGroups } from "./keep-groups.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -84,6 +86,7 @@ export function openKeep(id: string, field?: KeepField) {
   K.bellError = "";
   K.bellSending = "";
   K.take = { open: "", busy: false, error: "" };
+  resetGroups(id);
   A.send({ t: "keep", id });
   if (A.route.name !== "onhand") A.go(fullNow() ? { name: "onhand", full: true } : { name: "onhand" });
   else A.changed();
@@ -119,6 +122,8 @@ export function onKeepFrame(f: Extract<ServerFrame, { t: "keep_result" }>) {
 /** D533: an edit came back (closed with its line and Undo, or its error at the row), or the rules read from edited words. */
 export function onKeepEdit(f: Extract<ServerFrame, { t: "keep_changed" | "keep_proposal" }>) {
   if (f.id !== K.open) return;
+  // D893: the groups row's connect or remove.
+  if (f.t === "keep_changed" && onGroupsChanged(f.ok, f.error)) return;
   if (f.t === "keep_proposal") {
     if (K.words.phase === "reading") (K.words.phase = "read"), (K.words.proposal = f.proposal);
   } else if (K.bellSending && f.id === K.open) {
@@ -764,7 +769,7 @@ function wakeLines(k: KeepPage): string[] {
       : w.kind === "every"
         ? [t("keep.every", rhythm(w.everyMs))]
         : w.kind === "at"
-          ? splitFacts(w.words) // D291: the clock and its zone are two facts
+          ? [...splitFacts(w.words), ...(w.does ? [w.does] : [])] // D291: the clock and its zone are two facts; D892: what that round does
           : [w.words ? t("keep.wake.changes", w.words) : t("keep.wake.changes.prs")],
   );
 }
@@ -1035,6 +1040,8 @@ function HowItRuns({ k }: { k: KeepPage }) {
             }
           />
         ))}
+        {/* D893: the chat-app channels whose people can hand it work; opened, the picker. */}
+        {helper && k.groups && <GroupsRow k={k} g={k.groups} ended={ended} />}
         {!helper && bellRow}
         {!ended && (
           <div class="acts">
@@ -1327,6 +1334,8 @@ export function KeepPageView({ room }: { room: string }) {
           </div>
         </header>
         <Said k={k} />
+        {/* D890: 准备好了吗 / Ready check. */}
+        <ReadyCard k={k} />
         {decisions.length > 0 && (
           <>
             <SectionHead label={t("keep.waiting")} />
@@ -1358,6 +1367,9 @@ export function KeepReceipt({ card }: { card: KeepCard }) {
   const undone = card.undone || K.undone.has(card.id);
   const rows = [
     { k: "keep.card.when", v: card.when },
+    // D892: an inbox Auto's own times, and what it does then, each its own row.
+    ...(card.also ? [{ k: "keep.card.also", v: card.also.when }] : []),
+    ...(card.also?.does ? [{ k: "keep.card.alsoDoes", v: card.also.does }] : []),
     ...(card.speaks ? [{ k: "keep.card.speaks", v: card.speaks }] : []),
     ...(card.until ? [{ k: "keep.card.until", v: card.until }] : []),
     ...(card.where ? [{ k: "keep.card.where", v: card.where }] : []),
@@ -1404,3 +1416,4 @@ A.leftOnHand = () => {
 };
 A.onKeepFrame = onKeepFrame;
 A.onKeepEdit = onKeepEdit;
+A.onChatGroups = onChatGroups;

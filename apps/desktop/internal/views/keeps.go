@@ -45,6 +45,8 @@ type keepState struct {
 	// action in flight while the row waits.
 	bellURL     string
 	bellSending string
+	// D893: the chat-groups row's picker.
+	groups keepGroupsUI
 	// D533: a rule or the person's words being changed in place.
 	edit  keepEdit
 	sideW float32 // D533: the rules column's width this frame
@@ -651,6 +653,8 @@ func (a *App) keepMain(c *ui.Context, k *protocol.KeepPage, w float32) {
 		})
 	})
 	a.keepSaid(c, k, w)
+	// D890: 准备好了吗 / Ready check.
+	a.keepReady(c, k, w)
 	// 在等你: its tasks' questions, answered in place (the same card as in 等你).
 	// Its tasks' questions: its items', and its own loop's (D519), each once.
 	var asking []*store.Task

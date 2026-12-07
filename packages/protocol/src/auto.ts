@@ -83,6 +83,8 @@ export interface AutoPlanRow {
   fields: AutoFieldChange[];
   standing?: AutoStanding;
   error?: { line?: number; message: string };
+  /** No file by that path on the default branch (said as such, never as a file that doesn't read). */
+  missing?: true;
   keepId?: string;
   /** Experiment (research/277): the keeper's examples the new file would break, as the dry replay read them. */
   breaks?: { situation: string; want: string; why: string }[];

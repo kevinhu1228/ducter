@@ -101,6 +101,8 @@ func TestNoCourtVocabulary(t *testing.T) {
 		for k, v := range table {
 			// 批量 (in bulk) is Feishu's own console label, 批量导入/导出权限 (D885), not 朱批.
 			v = strings.ReplaceAll(v, "批量", "")
+			// 准备 (getting ready) is 准备好了吗 / Ready check (D890), not 准奏.
+			v = strings.ReplaceAll(v, "准备", "")
 			for _, b := range banned {
 				if strings.Contains(strings.ToLower(v), b) {
 					t.Errorf("%q = %q uses %q", k, v, b)

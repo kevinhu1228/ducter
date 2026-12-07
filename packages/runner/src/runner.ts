@@ -32,6 +32,9 @@ import { directTurn, withDirectNote } from "./direct.ts";
 import { slashKeepsFirst } from "./slash-first.ts";
 import { questionFor, turnEndAttention } from "@ducter/protocol/src/turn-end.ts";
 
+/** D890: the tools a Ready check may not use (its shell stays, to try each need without changing anything). */
+export const READY_CHECK_DENY: Record<"claude-code" | "pi", readonly string[]> = { "claude-code": ["Edit", "MultiEdit", "Write", "NotebookEdit"], pi: ["edit", "write"] };
+
 /** task_state reason for a task whose worker dropped; clients render it as "<device> 连不上 / Can't reach <device>". */
 export const unreachableReason = (device: string) => `device:unreachable:${device}`;
 /** #309: a worker's scratch cwd names its data folder (`<dataDir>/scratch/<taskId>`). */
@@ -2147,6 +2150,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     // D142: a folder task writes only inside its folder where the harness can hold it there (Codex's sandbox).
     if (open.place.kind === "folder") spec.confineWrites = true;
+    // D890: a Ready check tries what a round needs and changes nothing: writes only in its
+    // scratch folder where the harness holds it (Codex's workspace sandbox, network on, so `ssh host
+    // exit` and `gh auth status` still answer), and Claude Code and pi without their file-writing tools.
+    if (open.readyCheck) {
+      spec.confineWrites = true;
+      const deny = open.harness === "claude-code" || open.harness === "pi" ? READY_CHECK_DENY[open.harness] : [];
+      if (deny.length) spec.disallowedTools = [...new Set([...(spec.disallowedTools ?? []), ...deny])];
+    }
     // D780: a task that started from untrusted content: its own git push and gh pr create /
     // merge / ready meet the gate (push-gate.ts, set up where the harness starts, a worker too).
     const marked = untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted);
@@ -2443,6 +2454,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const projectName = input.projectName ?? projectId?.name;
     const projectGroup = input.projectGroup ?? (projectKey ? undefined : workKind === "errand" ? "computer" : undefined);
     const body: Bodies["task_open"] = { taskId: id, title, project, place: resolved.place, harness: h, model, ...(effort ? { effort } : {}), ...(account && h === pick?.harness ? { account } : {}), ...(projectKey ? { projectKey, ...(projectName ? { projectName } : {}) } : {}), ...(projectGroup ? { projectGroup } : {}), brief: typeof briefIn === "string" ? briefIn : "", ...(!later && input.media?.length ? { media: input.media } : {}), ...(input.language ? { language: input.language } : {}), ...(you ? { origin: "you" as const } : {}), ...(input.from ? { from: input.from } : {}), ...(input.from && input.fromStep ? { fromStep: input.fromStep, ...(input.fromCommit ? { fromCommit: input.fromCommit } : {}) } : {}), ...(input.needs && Object.keys(input.needs).length ? { needs: input.needs } : {}), ...(workKind ? { workKind } : {}), ...(input.bound ? { bound: input.bound } : {}), ...(input.replaces ? { replaces: input.replaces } : {}), ...(input.adopt ? { outside: { agent: input.adopt.agent, sessionId: input.adopt.sessionId, startedAt: input.adopt.startedAt, ...(input.adopt.note !== undefined || input.adopt.fresh ? { handed: true as const } : {}), ...(input.adopt.ongoing ? { ongoing: true as const } : {}) } } : {}), ...((u) => (u ? { untrusted: u } : {}))(untrustedOf(input.untrusted)) };
+    // D890: an Auto's Ready check opens read-only to its computer (specFor), and stays so on every resume.
+    if (input.readyCheck) body.readyCheck = true;
     const opened = core.log.append({ persona, stream: stream(id), origin: "system", kind: "task_open", body });
     core.log.append({ persona, stream: stream(id), origin: "system", kind: "body_selected", body: { taskId: id, harness: h, ...(agentNameOf(h) ? { name: agentNameOf(h) } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), why: pick?.why ?? { kind: input.harness ? (you ? "you" : "partner") : "default" } } });
     const card: TaskCard = {

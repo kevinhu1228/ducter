@@ -21,6 +21,7 @@ import { AddRow, BackRow, Btn, Chip, LinkBtn, CoinButton, DangerButton, Facts, F
 import { Coin } from "./coin.tsx";
 import { noBrain, webOptIn } from "./partner-story.tsx";
 import { AboutComputer } from "./about-computer.tsx";
+import { openKeep } from "./keep.tsx";
 import { ago, behind, harnessName, keepNames, memWords, phaseLine as phaseWords, spoken } from "./format.ts";
 import { agentBehind, agentRunning, androidApp, chipsFor, type ChipLook, type Client, lendWord, listWord, statusLine, versionFacts, viaText } from "./sheet.ts";
 import { attention, placeOf } from "./store.ts";
@@ -299,6 +300,12 @@ function DeviceSheet({ dv, folded, go }: { dv: DeviceView; folded: Client[]; go:
       <DucterLine dv={dv} />
       {/* D514: what Ducter tidied away here, one quiet line; nothing before the first. */}
       {dv.tidied && dv.tidied.count > 0 && <div class="dc-status dc-tidied">{A.L.t("card.tidied", dv.tidied.count, tidySize(dv.tidied.bytes))}</div>}
+      {/* D890: an Auto this computer serves isn't ready: one quiet line each, its name opens its page. */}
+      {(dv.notReady ?? []).map((x) => (
+        <div key={x.keepId} class="dc-status dc-notready">
+          <TextLink label={A.L.t("ready.device", x.title)} onClick={() => openKeep(x.keepId)} />
+        </div>
+      ))}
       {/* D538: what this computer measured of itself, and the person's rules about it. */}
       {dv.kind !== "phone" && <AboutComputer dv={dv} />}
       {/* D539: the keys Ducter keeps on this computer for its tasks here (names only), folded. */}

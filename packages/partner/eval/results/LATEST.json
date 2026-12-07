@@ -1,10 +1,10 @@
 {
-  "file": "2026-12-07-haiku-acp-agents.md",
-  "date": "2026-12-07",
+  "file": "2026-12-08-haiku-auto-wave-2.md",
+  "date": "2026-12-08",
   "harness": "claude-code",
   "model": "haiku",
-  "pass": "329/395",
-  "against": "2026-12-07-haiku-helpername.md",
-  "persona": "569e9d211937d3c9",
-  "tools": "261d9d43d6c54540"
+  "pass": "324/396",
+  "against": "2026-12-07-haiku-auto-wave.md",
+  "persona": "28581e2af9396595",
+  "tools": "0a6ece857f0a2e7a"
 }

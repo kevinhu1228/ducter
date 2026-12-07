@@ -119,6 +119,16 @@ const selectPath = (arg: string, dirRel: string, root?: string) => {
 
 const isNothing = (act: AutoPlanRow["act"]) => act === "none" || act === "other";
 
+/** Punctuation an input method leaves after a path (a full-width comma, a stop), never part of an Auto's file name. */
+const STRAY_END = /[\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF01\uFF1F\uFF09\u201D\u2019\u300B\u3011,;:]+$/u;
+
+/** An argument that ends in stray punctuation: the punctuation and the path without it. */
+export function strayEnd(arg: string): { mark: string; path: string } | undefined {
+  const m = arg.match(STRAY_END);
+  if (!m || m[0] === arg) return undefined;
+  return { mark: m[0], path: arg.slice(0, -m[0].length) };
+}
+
 export async function cmdAuto(o: Opts): Promise<number> {
   const print = o.print ?? ((l: string) => console.log(l));
   const cwd = o.cwd ?? process.cwd();
@@ -248,6 +258,12 @@ export async function cmdAuto(o: Opts): Promise<number> {
     }
 
     if (verb === "apply") {
+      // A path with an input method's punctuation after it (`auto/x.md，`) names no file: say so, and how it reads without it.
+      const stray = args.map((a) => ({ a, s: strayEnd(a) })).filter((x) => x.s);
+      if (stray.length) {
+        if (!o.json) for (const { a, s } of stray) print(t("auto.apply.stray", { arg: a, mark: s!.mark, path: s!.path }));
+        return done({ stray: stray.map((x) => x.a) }, AUTO_EXIT.couldNot);
+      }
       const paths = args.map((a) => selectPath(a, folder.rel, root));
       const request: Extract<AutoClientFrame, { t: "auto_apply" }> = {
         t: "auto_apply",
@@ -274,6 +290,11 @@ export async function cmdAuto(o: Opts): Promise<number> {
       if (p.rows.every((r) => isNothing(r.act))) {
         if (!o.json) print(t("auto.apply.nothing"));
         return done({ rows: p.rows }, AUTO_EXIT.done);
+      }
+      // Nothing here would apply (each file is missing or doesn't read): no Apply to ask.
+      if (p.rows.every((r) => isNothing(r.act) || r.act === "unreadable")) {
+        if (!o.json) print(t(p.rows.every((r) => r.missing) ? "auto.apply.noneThere" : "auto.apply.noneReads", { branch }));
+        return done({ rows: p.rows }, p.rows.every((r) => r.missing) ? AUTO_EXIT.couldNot : AUTO_EXIT.unreadable);
       }
       if (!o.json) print(t("auto.apply.foot"));
 
@@ -736,7 +757,7 @@ function applyLines(t: T, rows: AutoPlanRow[]): string[] {
         act = runtimeOther ? t("auto.act.runtime") : t("auto.act.other");
         break;
       case "unreadable":
-        act = unreadableText(t, row.error);
+        act = row.missing ? t("auto.act.missing") : unreadableText(t, row.error);
         break;
     }
     if (!act) return "  " + pad(names[i]!, nameW);

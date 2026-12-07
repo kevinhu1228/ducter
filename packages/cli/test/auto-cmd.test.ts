@@ -196,6 +196,38 @@ test("apply without a TTY sends go with terminal false and never true", async ()
   expect(out).toContain("Not your own terminal, so nothing was bound. The files were read once; anything for you to decide waits in Ducter.");
 });
 
+test("apply with a full-width comma after the path says so, and asks nothing", async () => {
+  const root = checkout({ "mem-release.md": "---\nducter: auto/1\n---\n" });
+  const { git } = flowGit(root, {});
+  const { conn, sent } = fakeConn([]);
+  const asked: string[] = [];
+  for (const [lang, want] of [
+    ["en", "There's no file called auto/mem-release.md，: the “，” at its end looks like stray punctuation from your keyboard. Did you mean: ducter auto apply auto/mem-release.md"],
+    ["zh", "没有叫 auto/mem-release.md， 的文件：末尾的「，」像是输入法多打的标点。是不是要：ducter auto apply auto/mem-release.md"],
+  ] as const) {
+    const out: string[] = [];
+    expect(await cmdAuto({ t: translator(lang), target: { kind: "local", port: 1 }, json: false, rest: ["apply", "auto/mem-release.md，"], conn, git, cwd: root, tty: true, ask: async (q) => (asked.push(q), true), print: (l) => out.push(l) })).toBe(1);
+    expect(out).toEqual([want]);
+  }
+  expect(asked).toEqual([]);
+  expect(sent).toEqual([]);
+});
+
+test("apply of a file that isn't there says so plainly and never asks Apply", async () => {
+  const root = checkout({});
+  const { git } = flowGit(root, {});
+  const rows: AutoPlanRow[] = [{ path: "auto/nope.md", whose: "none", act: "unreadable", fields: [], missing: true, error: { message: "the file isn't on the default branch" } }];
+  const { conn, sent } = fakeConn([{ t: "auto_apply_result", me: "wey-gu/hel", head: FULL, rows }]);
+  const out: string[] = [];
+  const asked: string[] = [];
+  expect(await cmdAuto({ t: translator("en"), target: { kind: "local", port: 1 }, json: false, rest: ["apply", "auto/nope.md"], conn, git, cwd: root, tty: true, ask: async (q) => (asked.push(q), true), print: (l) => out.push(l) })).toBe(1);
+  expect(out).toContain("  nope.md   no such file on the default branch");
+  expect(out).toContain("Nothing to apply: there's no such file on main.");
+  expect(out.join("\n")).not.toContain("Done:");
+  expect(asked).toEqual([]);
+  expect((sent as Array<{ go?: boolean }>).some((f) => f.go)).toBe(false);
+});
+
 test("apply at a TTY asks once, and prune goes through", async () => {
   const root = checkout({ "new-one.md": "---\nducter: auto/1\n---\n" });
   const { git } = flowGit(root, {});

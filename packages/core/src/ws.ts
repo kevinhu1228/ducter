@@ -219,6 +219,8 @@ export interface WsDeps {
   /** D837: a teammate's ask to hand work to an Auto, and the quiet rule that takes it (the card's
    *  Always take tap, and the Auto page's 移除 / Remove). */
   teamHands?: import("./team-hands.ts").TeamHands;
+  /** D893: the Auto page's 「让群里的人直接交给它…」: the channels it may connect, 连上 and 移除. */
+  chatGroups?: import("./chat-groups.ts").ChatGroups;
   /** D165/D166: what Ducter notices in the accounts; absent in tests that don't need it. */
   proactive?: () => import("./proactive/engine.ts").Proactive | undefined;
   /** D388: `ducter proactive replay`: a dry engine over the last days of the real accounts. */
@@ -248,7 +250,7 @@ export interface WsDeps {
   customFigures?: import("./partner-kit.ts").CustomFigures;
   /** D486: removes another partner (core's: its session ends too); absent: partners.remove alone. */
   removePartner?: (id: string) => { ok: true } | { ok: false; error: import("./partners.ts").PartnerError };
-  past?: import("./past.ts").Past & { marks: import("./past.ts").Marks; persona: () => string; ongoing?: import("./ongoing.ts").Ongoing; /** D511 */ keeps?: import("./keeps.ts").Keeps; outside?: import("./outside.ts").Outside; /** D809 */ handovers?: import("./handovers.ts").Handovers; made?: import("./made.ts").Made; redo?: import("./redo.ts").Redo };
+  past?: import("./past.ts").Past & { marks: import("./past.ts").Marks; persona: () => string; ongoing?: import("./ongoing.ts").Ongoing; /** D511 */ keeps?: import("./keeps.ts").Keeps; outside?: import("./outside.ts").Outside; /** D809 */ handovers?: import("./handovers.ts").Handovers; made?: import("./made.ts").Made; redo?: import("./redo.ts").Redo; /** D890: an Auto's Ready check */ ready?: () => import("./auto-ready.ts").AutoReadies | undefined };
   /** D534: @ and / in the composers (mentions.ts); absent in tests that don't need them. */
   mentions?: import("./mentions.ts").Mentions;
   /** D300: 替你做过的 / Done for you (did.ts); absent in tests that don't need it. */
@@ -3092,6 +3094,13 @@ export function createWsHandler(deps: WsDeps) {
         send(ws, { t: "keep_result", id, ...(keep ? { keep } : {}) });
         return;
       }
+      case "chat_groups": {
+        // D893: the picker on an Auto's page: the Slack channels Ducter's app can see.
+        const g = deps.chatGroups;
+        const r = g ? await g.list() : ({ ok: false, reason: "not_connected" } as const);
+        send(ws, r.ok ? { t: "chat_groups", kind: "slack", ok: true, list: r.list, app: r.app, ...(r.update ? { update: true } : {}) } : { t: "chat_groups", kind: "slack", ok: false, reason: r.reason });
+        return;
+      }
       case "keep_change": {
         // D533: an edit on a Keep's page: the same path as the partner's keep_change, checked in core.
         const k = deps.past?.keeps;
@@ -3105,6 +3114,26 @@ export function createWsHandler(deps: WsDeps) {
         if (handRuleRemove) {
           deps.teamHands?.removeRule(kid, handRuleRemove);
           send(ws, { t: "keep_changed", id: kid, ok: true, edits: [] });
+          const fresh = k.page(kid);
+          send(ws, { t: "keep_result", id: kid, ...(fresh ? { keep: fresh } : {}) });
+          return;
+        }
+        // D893: 连上 / Connect a Slack channel to this Auto, or 移除 / Remove one connected here.
+        // The page is the home's own person's: their tap is the owner's Go (D883).
+        const gc = c0.groupConnect && typeof c0.groupConnect === "object" ? (c0.groupConnect as { chat?: unknown }) : undefined;
+        const groupRemove = typeof c0.groupRemove === "string" ? c0.groupRemove.slice(0, 64) : undefined;
+        if (gc || groupRemove) {
+          const g = deps.chatGroups;
+          let ok = false;
+          let error: string | undefined;
+          if (!g) error = "off";
+          else if (gc) {
+            const r = await g.connect(kid, { chat: String(gc.chat ?? "").slice(0, 32) });
+            ok = r.ok;
+            // A code the page words itself, with the Auto it already goes to (file / taken) or the channel.
+            if (!r.ok) error = [r.error, r.auto ?? r.channel ?? ""].filter(Boolean).join(":");
+          } else ok = g.remove(kid, groupRemove!);
+          send(ws, { t: "keep_changed", id: kid, ok, ...(ok ? { edits: [] } : { error: error ?? "failed" }) });
           const fresh = k.page(kid);
           send(ws, { t: "keep_result", id: kid, ...(fresh ? { keep: fresh } : {}) });
           return;
@@ -3174,7 +3203,20 @@ export function createWsHandler(deps: WsDeps) {
         const { t: _t, id, ...a } = f;
         const kid = String(id ?? "").slice(0, 64);
         const act = a.action === "pause" ? { action: "pause" as const, ...(typeof a.until === "string" ? { until: a.until } : {}) } : a.action === "resume" || a.action === "look_now" || a.action === "stop" ? { action: a.action } : undefined;
-        const r = act ? await k.act(kid, act).catch((err: Error) => ({ ok: false, message: err.message })) : { ok: false, message: "unknown action" };
+        // D890: 再查一次 / Check again, and the one Go on 我来 / I can do it.
+        const ready = deps.past?.ready?.();
+        const r =
+          a.action === "ready_check"
+            ? ready
+              ? await ready.check(kid, "asked").then((x) => (x.error ? { ok: false, message: x.error } : { ok: true }))
+              : { ok: false, message: "Ready check is not available" }
+            : a.action === "ready_fix"
+              ? ready
+                ? await ready.fix(kid, String((a as { computer?: unknown }).computer ?? "").slice(0, 80))
+                : { ok: false, message: "Ready check is not available" }
+              : act
+                ? await k.act(kid, act).catch((err: Error) => ({ ok: false, message: err.message }))
+                : { ok: false, message: "unknown action" };
         send(ws, { t: "action_result", taskId: kid, action: String(a.action ?? ""), ok: r.ok, ...(f.clientId ? { clientId: f.clientId } : {}), ...(r.message ? { message: r.message } : {}) });
         const page = k.page(kid);
         send(ws, { t: "keep_result", id: kid, ...(page ? { keep: page } : {}) });

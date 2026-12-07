@@ -39,11 +39,11 @@ import { defaultLine, inQuiet, quietEndsAt, type Quiet } from "../push.ts";
 import { logUserMessage, type ReplyDecisions } from "../reply.ts";
 import { cutPoints, plainMarkdown } from "./format.ts";
 import { createOutbox, type Outbox } from "./outbox.ts";
-import { ChannelError, type BotInfo, type Channel, type BoundEvent, type MissedSource, type InMessage, type InTap, type OutButton, type Trouble } from "./port.ts";
+import { ChannelError, type BotInfo, type Channel, type ChatPick, type BoundEvent, type MissedSource, type InMessage, type InTap, type OutButton, type Trouble } from "./port.ts";
 import { createDingtalk } from "./dingtalk.ts";
 import { createWecom } from "./wecom.ts";
 import { createFeishu, feishuAppLink, type FeishuDomain } from "./feishu.ts";
-import { createSlack, faceUrl, isSlackAppToken, isSlackBotToken, slackAppLink, slackManifest } from "./slack.ts";
+import { createSlack, faceUrl, isSlackAppToken, isSlackBotToken, slackAppLink, slackChannelLink, slackManifest } from "./slack.ts";
 import { openChannelStore, THREADS_KEPT, type ChannelRec, type ChannelStore, type ChannelThread } from "./store.ts";
 import { createTelegram, isTelegramToken } from "./telegram.ts";
 import { createWechat, wechatLogin, WECHAT_API, type WechatLogin } from "./wechat.ts";
@@ -181,6 +181,14 @@ export interface Channels {
   chatName(kind: ChannelKind, chat: string): Promise<string | undefined>;
   /** D856: Settings' 解除 / Unbind on one bound channel's line. */
   unbind(kind: ChannelKind, id: string): boolean;
+  /**
+   * D893: the channels the picker on an Auto's page offers (Slack), with each one's link,
+   * the app's name (for 「/invite @{app}」), the linked person's name there (the owner the notice
+   * names), and `update` when the app lacks a scope a binding needs (D531's reinstall path).
+   */
+  chats(kind: ChannelKind): Promise<{ ok: true; list: (ChatPick & { url: string })[]; app: string; me?: string; update?: true } | { ok: false; reason: "not_connected" | "failed" }>;
+  /** D893: whether a channel can be connected in this chat app now (off: not connected; update: a scope is missing). */
+  bindable(kind: ChannelKind): "ready" | "update" | "off";
   onChange(fn: () => void): () => void;
   /** The partner's turn ended (core's activity went quiet): no more typing. */
   turnEnded(): void;
@@ -1654,6 +1662,28 @@ export function createChannels(deps: ChannelDeps): Channels {
       const ok = binding.unbind(id);
       if (ok) changed();
       return ok;
+    },
+    async chats(kind) {
+      const l = live.get(kind);
+      if (!l?.up || !l.ch.chats) return { ok: false, reason: "not_connected" };
+      let list: ChatPick[];
+      try {
+        list = await l.ch.chats();
+      } catch (err) {
+        // An app without channels:read can't list them: the same "needs an update" as a binding's.
+        if (err instanceof ChannelError && /missing_scope/.test(err.message)) return { ok: true, list: [], app: l.bot?.name ?? "", update: true };
+        console.warn(`[channels] ${kind}: the channels couldn't be listed: ${(err as Error).message}`);
+        return { ok: false, reason: "failed" };
+      }
+      const me = store.get(kind)?.linked?.name;
+      const team = l.bot?.teamId;
+      list.sort((a, b) => a.name.localeCompare(b.name));
+      return { ok: true, list: list.map((c) => ({ ...c, url: slackChannelLink(c.id, team) })), app: l.bot?.name ?? "", ...(me ? { me } : {}), ...(l.bot?.bindScopes === false ? { update: true as const } : {}) };
+    },
+    bindable(kind) {
+      const l = live.get(kind);
+      if (!l?.up || !l.ch.chats) return "off";
+      return l.bot?.bindScopes === false ? "update" : "ready";
     },
     idle: () => (flushDeferredReplies(), outbox.idle()),
   };

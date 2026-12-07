@@ -1918,6 +1918,14 @@ function check(r: RunResult): string[] {
     if (!hit) fails.push(`no ${c.tool}${c.args ? ` with ${Object.entries(c.args).map(([k, v]) => `${k}=${showPattern(v)}`).join(", ")}` : ""}`);
   }
   for (const n of e.notCalled ?? []) if (r.tools.some((t) => t.name === n || t.name.endsWith(`__${n}`))) fails.push(`called ${n}`);
+  for (const [n, most] of Object.entries(e.calledMax ?? {})) {
+    const all = r.tools.filter((t) => t.name === n || t.name.endsWith(`__${n}`));
+    // An early head (a streamed title) whose end event came under another call id is the same call:
+    // a call whose every argument a fuller one repeats is not counted again.
+    const sub = (a: unknown, b: unknown) => !!a && !!b && typeof a === "object" && typeof b === "object" && Object.keys(b).length > Object.keys(a).length && Object.entries(a).every(([k, v]) => JSON.stringify((b as Record<string, unknown>)[k]) === JSON.stringify(v));
+    const calls = all.filter((t, i) => !all.some((u, j) => j !== i && sub(t.input, u.input)));
+    if (calls.length > most) fails.push(`called ${n} x${calls.length} (want at most ${most}): ${calls.map((t) => JSON.stringify(t.input).slice(0, 160)).join(" | ")}`);
+  }
   // D426: the lines under the user's message at the end (named in asks, or one per task by its title).
   if (e.asks) {
     const n = r.linesNow ?? 0;

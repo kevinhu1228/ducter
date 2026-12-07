@@ -1030,7 +1030,13 @@ function specFrom(f: Map<string, Value>, said: string, examples: KeepSpecExample
     if (!spec.at && !spec.watches) throw new Bad("an each-wake Auto wakes on when or watches, one of them: when", 1);
   }
   if (run === "perItem") {
-    if (at || everyV) throw new Bad("an each-item Auto wakes when work is handed to it", at ? (f.get("when")?.line ?? f.get("at")?.line ?? headerLine) : everyV!.line);
+    // D892: an Auto with an inbox may also have its own `when` (one Auto, two wakes):
+    // work handed in wakes it piece by piece, and its clock wakes it for the timed work its words say.
+    if (everyV) throw new Bad("an each-item Auto's own times are a when: block (every, on, time), beside its inbox", everyV.line);
+    if (at) {
+      if (check) throw new Bad("an inbox Auto's when has no check: work handed to it is how it hears of something new", f.get("when")?.line ?? headerLine);
+      spec.at = at;
+    }
     const inbox = inboxName ? str(inboxName.v, "inbox", inboxName.key, HELPER_NAME_MAX) : undefined;
     if (!inbox) throw new Bad("inbox is its name in Bridge, the one other agents hand it work by", 1);
     if (inboxName!.key === "inbox" && (!INBOX.test(inbox) || inbox === title)) throw new Bad(inbox === title ? "inbox is its name in Bridge, not its title" : "inbox is a slug: lower-case letters, digits and dashes, at most 48", inboxName!.v.line);
@@ -1841,6 +1847,8 @@ function whenMove(oldS: KeepSpec, newS: KeepSpec): KeepSpecMove | undefined {
   const a = schedOf(oldS);
   const b = schedOf(newS);
   if (!a && !b) return undefined;
+  // D892: an inbox Auto taking its own times does more (the keeper's Go first).
+  if (!a && b && oldS.run === "perItem" && newS.run === "perItem") return "widens";
   if (!a || !b) return "cant";
   if (a.kind === "month" || b.kind === "month") {
     if (a.kind === "month" && b.kind === "month") return sameAt(a.at, (b as Month).at) ? undefined : "moves";

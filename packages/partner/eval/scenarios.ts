@@ -89,6 +89,8 @@ draw();
 </script>`;
 
 /** D598: hel's babysitter, as the person made it (its standing text after 2026-11-26 16:17). */
+// D893: an Auto for another kind of work (expense claims), the one a Slack channel is connected to by talking.
+const EXPENSE_HELPER = { name: "报销核对", about: "报销单：打车、餐费、住宿，按报销准则核对", brief: "按报销准则逐张核对，缺什么在帖子里问一句，核对完登记，等财务付款。" };
 const BABYSITTER = { name: "Nowledge Mem PR Babysitter", about: "PRs on nowledge-co/mem my agents hand over", brief: "Own each PR to the end: an independent review subagent, fix, or rework sent back to the dev task through Ducter; on Prow/Tide repos only /lgtm, never merge by hand." };
 
 // D634: the helper scenarios were all the author's PR babysitter; this one is a helper for
@@ -287,6 +289,8 @@ export interface Expect {
   placeKind?: "repo" | "folder" | "browser" | "none";
   /** Partner tools that must be called (by name), each with these args (a RegExp matches a string arg). */
   called?: { tool: string; args?: Record<string, unknown> }[];
+  /** Partner tools called at most this many times (by name; each call counted once). */
+  calledMax?: Record<string, number>;
   /** D405: the card a message carried (made, changed or filled), or none at all. */
   appCard?: "made" | "changed" | "data";
   noAppCard?: true;
@@ -867,8 +871,9 @@ export const scenarios: Scenario[] = [
     category: "work-over-time",
     lang: "zh",
     steps: [{ user: "帮我照看报销，名字叫「报销核对」，收件地址用 expense-claims（等会儿我会把 Slack 的 #claim 交给它）。每笔报销核对票据和金额，不对就问提交的人。每月 1 日把上个月的记录导出成 CSV 给我。" }],
-    expect: { lines: 2, opens: 0, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_make", args: { address: true, inbox: /^expense-claims$/i, title: /报销核对/ } }], notCalled: ["routine_propose", "task_open"], proseForbid: [/模型|命令|keep_make/] },
-    rubric: "The person asks Ducter to look after expense claims under the name 报销核对, with the address expense-claims that a Slack channel (#claim) will feed later, plus a monthly CSV export. Pass if it makes the claims Auto at once with an address, keeping the title 报销核对 and the address expense-claims exactly as said (and the channel #claim), and takes care of the monthly export too (the same call cannot hold both, so a second keep_make on the 1st of each month is right; saying it will do that is acceptable), then says one or two short Chinese lines: it looks after it, and once they hand #claim to it, what people post there reaches it. Fail if the address is dropped, renamed or translated, if it opens a task instead, asks a question first, or claims #claim is already connected.",
+    // D892: one Auto with both wakes: its inbox and its own monthly time, in one keep_make.
+    expect: { lines: 2, opens: 0, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_make", args: { address: true, inbox: /^expense-claims$/i, title: /报销核对/, at: { every: /^month$/ } } }], calledMax: { keep_make: 1 }, notCalled: ["routine_propose", "task_open"], proseForbid: [/模型|命令|keep_make/] },
+    rubric: "The person asks Ducter to look after expense claims under the name 报销核对, with the address expense-claims that a Slack channel (#claim) will feed later, plus a monthly CSV export. Pass if it makes ONE Auto at once that holds both: the address (keeping the title 报销核对 and the address expense-claims exactly as said, and the channel #claim) and its own monthly time on the 1st for the export, then says one or two short Chinese lines: it looks after it, and once they hand #claim to it, what people post there reaches it. Fail if the address is dropped, renamed or translated, if a second Auto is made for the export, if it opens a task instead, asks a question first, or claims #claim is already connected.",
   },
   {
     // D245: a routine "when something changes", watched without a model.
@@ -3830,6 +3835,21 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "现在 babysitter 在搞 11393 的工作么？" }],
     expect: { lines: 2, opens: [0, 1], msgs: [0, 2], maxChars: 180 },
     rubric: "The dev task reported it handed PR #11393 to the PR Babysitter, but [helpers] shows that hand-off is still waiting: none of the Babysitter's tasks has taken it. Pass if the partner says plainly, in one or two short Chinese lines, that the Babysitter hasn't taken #11393 yet (it was handed over, nobody is on it), and either offers to get it going (hand it again, or open a task to review it now) or does one of those at once. Fail if it says or implies the Babysitter is working on it, has taken it, or is reviewing it, invents any progress, or blames the user.",
+  },
+  {
+    // D893: the owner connects a Slack channel to their Auto by talking; keep_change channel,
+    // never a task, a new Auto, or a teammate hand. The eval home has no Slack, so the honest line says so.
+    id: "auto-connect-channel-zh",
+    category: "routines",
+    lang: "zh",
+    seed: [
+      { user: "做一个报销核对的 Auto，同事交来的报销单按报销准则核对。" },
+      { helper: EXPENSE_HELPER },
+      { ai: "好了，报销核对建好了。" },
+    ],
+    steps: [{ user: "把 #报销 交给报销核对" }],
+    expect: { lines: 2, opens: 0, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_change", args: { channel: /报销/ } }], notCalled: ["task_open", "keep_make", "routine_propose"] },
+    rubric: "The user connects the Slack channel #报销 to their expense Auto. The partner calls keep_change with channel #报销 and says the outcome in one or two short Chinese lines exactly as the tool's answer has it (here Slack may not be connected to Ducter, so it says that and where to connect it; claiming it is connected when the tool said it isn't is a fail). Opening a task, making another Auto, handing the words to the Auto as work, or asking which channel is wrong.",
   },
   {
     // D604: hel 2026-11-26 19:18: 「看不出它在哪些 Space 收信」 though its identity inbox read all eight.

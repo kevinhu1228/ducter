@@ -1255,9 +1255,12 @@ export function createKeepSpecs(o: {
     } else {
       const at = spec.at ? triggerOfWhen(spec.at) : undefined;
       // A task in rounds starts from a task; a file starts a routine or a helper, and not a watch.
-      const wake = spec.address && spec.run === "perItem" ? { address: true as const } : spec.run === "fresh" && at ? { at } : undefined;
+      // D892: an inbox with its own `when` is one Auto with two wakes.
+      const wake = spec.address && spec.run === "perItem" ? { address: true as const, ...(at ? { at } : {}) } : spec.run === "fresh" && at ? { at } : undefined;
       if (!wake) return; // a watch can't be made from a file
-      const r = await keeps.make({ title: spec.title, said: spec.said, brief: spec.said, wake, ...(spec.until ? { until: spec.until } : {}), ...(spec.speaks ? { speaks: spec.speaks } : {}), ...(spec.limits ? { limits: spec.limits } : {}) });
+      // A new `inbox` is its name in Bridge from the start, so the Auto keeps the file's title (D887).
+      const inbox = spec.run === "perItem" && spec.address && spec.address !== spec.title && /^[a-z0-9][a-z0-9-]{0,47}$/.test(spec.address) ? spec.address : undefined;
+      const r = await keeps.make({ title: spec.title, said: spec.said, brief: spec.said, wake, ...(inbox ? { inbox } : {}), ...(spec.until ? { until: spec.until } : {}), ...(spec.speaks ? { speaks: spec.speaks } : {}), ...(spec.limits ? { limits: spec.limits } : {}) });
       if (!r.ok) return;
       keepId = r.keep.keepId;
     }
@@ -1599,7 +1602,7 @@ export function createKeepSpecs(o: {
   }
 
   async function planOne(repo: string, head: string, file: PlanFile, me: Me): Promise<AutoPlanRow> {
-    if (file.text === null) return { path: file.path, whose: "none", act: "unreadable", fields: [], error: { message: "the file isn't on the default branch" } };
+    if (file.text === null) return { path: file.path, whose: "none", act: "unreadable", fields: [], missing: true, error: { message: "the file isn't on the default branch" } };
     const p = parseAt(file.path, { text: file.text, ...(file.binding !== undefined ? { binding: file.binding } : {}), ...(file.files ? { files: file.files } : {}) });
     if (!p.ok) return { path: file.path, whose: "none", act: "unreadable", fields: [], error: { ...(p.line ? { line: p.line } : {}), message: p.error } };
     const spec = p.spec;
