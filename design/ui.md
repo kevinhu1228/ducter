@@ -1371,7 +1371,8 @@ it slides up once and goes with either button. Simulator shot: `.shots/d200/`.
       **带进来 {n} 条记忆 / Brought {n} memories** that unfolds (the shared chevron) into the
       memories' titles, each a link to Settings › 记忆 on that memory, with **修正这条记忆 / Correct this
       memory** in the row's quiet action column at the right (D617; nothing when nothing was
-      brought in); your words as your bubble (the user's Go too); what the partner or Ducter's PR watch told
+      brought in), which turns the row into D708's editor across both columns, then the wait, a
+      refusal's line, or **你改过 / You fixed it** in that column (D895); your words as your bubble (the user's Go too); what the partner or Ducter's PR watch told
       it as one margin-note line (D680, after D677: the owner's figure at 16, words made from
       facts such as **{name} 告诉它 #11230 合进去了 / {name} told it #11230 merged**, the time, a
       chevron opening the text the task read); a report as one result card (the state, each PR

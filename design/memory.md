@@ -777,8 +777,9 @@ blocked feature. Copy never implies payment.
   never the note's text again. The opened task shows one muted line under 「你交给它的事」,
   **带进来 {n} 条记忆 / Brought {n} memories**, which unfolds into the titles; a title opens
   Settings › 记忆 on that memory (Mem has no per-memory deep link, research/136 G6), and
-  **修正这条记忆 / Correct this memory** sends the partner a message naming the memory's id, so its own
-  memory tools correct it. Nothing shows when nothing was brought in; no new partner tool.
+  **修正这条记忆 / Correct this memory** fixes it in place with the 想起了 card's editor and D652's
+  wait (D895): the words go to Mem as Settings › 记忆's 改 sends them, nothing goes to the
+  conversation. Nothing shows when nothing was brought in; no new partner tool.
 - **Writing:** the plugin keeps the thread; memories come only from the partner. A task
   proposes `remember` (≤ 3) in its report; the partner keeps what is durable with
   `memory_add` and the task's provenance. The brief says not to save or distill memories

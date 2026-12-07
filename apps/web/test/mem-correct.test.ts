@@ -72,27 +72,6 @@ describe("a correction that sticks", () => {
     }
   });
 
-  test("修正这条记忆 carries the memory's id on the message (the person's tap, not the model's word)", async () => {
-    const { A } = await import("../src/app.ts");
-    const { Store } = await import("../src/store.ts");
-    A.L = strings("zh");
-    A.S = new Store();
-    const sent: any[] = [];
-    const send = A.send;
-    (A as any).send = (f: unknown) => sent.push(f);
-    // The real outbox is put back after: A is one object for every test file in a full run.
-    const outbox = (A as any).outbox;
-    (A as any).outbox = { put: () => {}, items: [] };
-    try {
-      A.correctMemory("codex-1", "Deploy on Fridays is fine");
-      expect(sent.at(-1)).toMatchObject({ t: "send", corrects: "codex-1" });
-      expect(sent.at(-1).text).toContain("codex-1");
-    } finally {
-      (A as any).send = send;
-      (A as any).outbox = outbox;
-    }
-  });
-
   test("zh and en carry every failed line", () => {
     for (const lang of ["zh", "en"] as const) {
       for (const k of ["mem.done.wait", "mem.done.failed.fix", "mem.done.failed.forget"]) expect(memoryWords[lang][k]).toBeTruthy();

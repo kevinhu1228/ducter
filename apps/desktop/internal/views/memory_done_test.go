@@ -5,7 +5,6 @@ package views
 // and the row as it was, and a success is the partner's said line.
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -85,19 +84,5 @@ func TestMemDoneAt1150(t *testing.T) {
 		if !hasText(tt, L.T("said.mem.fix", "Chat in Chinese")) {
 			t.Fatalf("%s: no said line after Mem took it: %q", lang, tt.Texts())
 		}
-	}
-}
-
-// D652: 这条不对 carries the memory's id on the message itself (the person's tap is the claim,
-// not something the model has to repeat).
-func TestCorrectMemoryCarriesTheId(t *testing.T) {
-	app, sent := iaApp(t, i18n.ZH)
-	app.correctMemory("m_p1", "喜欢先看结论，细节放后面")
-	s := (*sent)[len(*sent)-1].(protocol.Send)
-	if s.Corrects != "m_p1" {
-		t.Fatalf("这条不对 sent %+v", s)
-	}
-	if !strings.Contains(s.Text, "m_p1") {
-		t.Fatalf("the words don't name it: %q", s.Text)
 	}
 }

@@ -2865,6 +2865,37 @@ textarea,
   flex: none;
   color: var(--ink-muted);
 }
+/* D895: a memory fixed in place: the editor takes the row's whole width (D708's field and its one
+   row of actions); the wait and 你改过 sit in the action column; a refusal is a full-width line. */
+.recalled-fix {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s1) 0 var(--s2);
+}
+.recalled-wait,
+.recalled-done {
+  grid-column: 2;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  margin: 0;
+  min-height: 28px;
+  font-size: var(--sm);
+  color: var(--ink-muted);
+}
+.recalled-done {
+  color: var(--done-ink);
+}
+.recalled-failed {
+  grid-column: 1 / -1;
+  margin: 0 0 var(--s1);
+  font-size: var(--sm);
+  line-height: 1.5;
+  color: var(--failed-ink);
+}
 @media (max-width: 599px) {
   .recalled-list {
     column-gap: 8px;

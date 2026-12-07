@@ -149,7 +149,16 @@ type memPageState struct {
 	failed    string // the memory Mem didn't take
 	failedOp  string
 	failedWhy string
+	// D895 (#529): a task's recalled row fixed in place: the row being edited (its memory's id as
+	// the task was given it), the words, and the memories fixed this session (given id → the
+	// corrected words and Mem's new id), so the row shows what it now says.
+	taskFix     string
+	taskFixText string
+	fixedHere   map[string]memFixedHere
 }
+
+// memFixedHere is one memory fixed while this app is open (D895): its words and Mem's new id.
+type memFixedHere struct{ Title, ID string }
 
 // memFind sends the search's words to Mem now ("" clears it).
 func (a *App) memFind(q string) {
@@ -239,6 +248,29 @@ func (a *App) memDone(f *protocol.MemDone) {
 	ps.busy, ps.busyOp, ps.busyTitle = "", "", ""
 	if f.OK {
 		ps.failed = ""
+		// D895: a task's recalled row shows what the memory now says (Mem keeps it under the new id).
+		if f.Op == "fix" {
+			words := f.Title
+			if words == "" {
+				words = title
+			}
+			given := f.ID
+			for g, v := range ps.fixedHere {
+				if v.ID == f.ID {
+					given = g
+				}
+			}
+			newID := f.NewID
+			if newID == "" {
+				newID = f.ID
+			}
+			if words != "" {
+				if ps.fixedHere == nil {
+					ps.fixedHere = map[string]memFixedHere{}
+				}
+				ps.fixedHere[given] = memFixedHere{Title: words, ID: newID}
+			}
+		}
 		// A fix is a new memory: a search result shows the corrected one, under its new id; a
 		// forgotten one leaves the search too, now that Mem did it.
 		if got := a.S.MemFound; got != nil {
