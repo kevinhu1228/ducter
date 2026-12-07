@@ -352,7 +352,7 @@ test("a restart keeps the next wake: the loop wakes at the schedule, never a cat
   expect(b.woke.length).toBe(before + 2);
 });
 
-// D-PENDING-TWOWAKES: a file with both `inbox` and `when` applies as one Auto with two wakes.
+// D892: a file with both `inbox` and `when` applies as one Auto with two wakes.
 test("an each-item file with its own when applies as one Auto: its inbox, and its clock under it", async () => {
   const t = tempDir();
   stops.push(t.cleanup);

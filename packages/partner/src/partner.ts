@@ -3811,7 +3811,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           title: str(a.title),
           said: str(a.said),
           brief: str(a.brief),
-          // D-PENDING-TWOWAKES: an address may also wake on its own clock (one Auto, two wakes).
+          // D892: an address may also wake on its own clock (one Auto, two wakes).
           wake: address ? { address: true, ...(time ? { at: time } : {}) } : { at: time! },
           ...(address && time && str(a.at_does) ? { atDoes: str(a.at_does) } : {}),
           ...(str(a.until) ? { until: str(a.until) } : {}),
@@ -3832,7 +3832,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const addr = r.keep.from.kind === "helper" ? str(a.inbox).toLowerCase() || r.keep.title : "";
         const chan = addr ? str(a.channel) : "";
         const where = !addr ? "" : chan ? ` Its address is "${addr}". Once they hand ${chan} to it, what people post there reaches it (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and what posting in ${chan} will do, not how agents find it.` : ` Their agents find it in Nowledge Mem as "${addr}" and hand it work there (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that their agents hand it work there.`;
-        // D-PENDING-TWOWAKES: one Auto, both wakes: the person hears it as one thing.
+        // D892: one Auto, both wakes: the person hears it as one thing.
         const two = r.card.also ? ` The same Auto also wakes on its own times (${r.card.also.when}) for that timed work; both are on its one card: no second one.` : "";
         return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where}${two} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, and nothing the card already shows.` };
       },

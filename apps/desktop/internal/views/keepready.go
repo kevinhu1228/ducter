@@ -1,6 +1,6 @@
 package views
 
-// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check on an Auto's
+// D890 (design/auto-ready.md): 准备好了吗 / Ready check on an Auto's
 // page, under its words (the web's keep-ready.tsx). All ready, checking, or a
 // check that didn't finish: one quiet line with 再查一次 / Check again.
 // Something missing: one card, a group per computer; 只有你能 / Only you needs
@@ -10,12 +10,12 @@ package views
 import (
 	"fmt"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 	"github.com/wey-gu/ducter/apps/desktop/internal/store"
-	"github.com/egoist/mygo/ui"
 )
 
-func keepReadyKey(id string) string             { return "keep:" + id + ":ready" }
+func keepReadyKey(id string) string              { return "keep:" + id + ":ready" }
 func keepReadyFixKey(id, computer string) string { return "keep:" + id + ":fix:" + computer }
 
 // keepReadySend sends the page's ready_check, or ready_fix for one computer.

@@ -1,4 +1,4 @@
-// D-PENDING-INAPP (design/channels.md §18.2): an Auto's owner connects a Slack channel to their Auto
+// D893 (design/channels.md §18.2): an Auto's owner connects a Slack channel to their Auto
 // from inside Ducter (no flow repository, no `ducter auto apply`). The binding row comes from the app
 // (`from: "app"`), is kept in channel-binding.json beside a repository's rows, and is replaced by a
 // repository row for the same channel (never two). Against the fake Slack only.

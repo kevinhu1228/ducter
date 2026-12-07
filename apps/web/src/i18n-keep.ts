@@ -216,7 +216,7 @@ export const keepWords: { zh: Record<string, string>; en: Record<string, string>
     "keep.takesFrom.remove": "移除",
     "keep.takesFrom.keep": "留着",
     "keep.takesFrom.removeOne": "移除「%s」",
-    // D-PENDING-INAPP (research/295): an Auto's chat groups; never 门 / door, never 收到 / 条消息 / 处理了.
+    // D893 (research/295): an Auto's chat groups; never 门 / door, never 收到 / 条消息 / 处理了.
     "keep.rule.groups": "群",
     "keep.group.state": "「%s」里的人可以直接交给它",
     "keep.group.handed": "群里交来 %d 个",
@@ -476,7 +476,7 @@ export const keepWords: { zh: Record<string, string>; en: Record<string, string>
     "keep.takesFrom.remove": "Remove",
     "keep.takesFrom.keep": "Keep it",
     "keep.takesFrom.removeOne": "Remove “%s”",
-    // D-PENDING-INAPP (research/295): an Auto's chat groups.
+    // D893 (research/295): an Auto's chat groups.
     "keep.rule.groups": "Chat groups",
     "keep.group.state": "People in %s can hand it work",
     "keep.group.handed": "%d handed in",
@@ -529,6 +529,6 @@ export const keepWords: { zh: Record<string, string>; en: Record<string, string>
   },
 };
 
-// D-PENDING-READY: 准备好了吗 / Ready check, read with the Auto words.
+// D890: 准备好了吗 / Ready check, read with the Auto words.
 Object.assign(keepWords.zh, readyWords.zh);
 Object.assign(keepWords.en, readyWords.en);

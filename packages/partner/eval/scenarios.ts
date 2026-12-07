@@ -89,7 +89,7 @@ draw();
 </script>`;
 
 /** D598: hel's babysitter, as the person made it (its standing text after 2026-11-26 16:17). */
-// D-PENDING-INAPP: an Auto for another kind of work (expense claims), the one a Slack channel is connected to by talking.
+// D893: an Auto for another kind of work (expense claims), the one a Slack channel is connected to by talking.
 const EXPENSE_HELPER = { name: "报销核对", about: "报销单：打车、餐费、住宿，按报销准则核对", brief: "按报销准则逐张核对，缺什么在帖子里问一句，核对完登记，等财务付款。" };
 const BABYSITTER = { name: "Nowledge Mem PR Babysitter", about: "PRs on nowledge-co/mem my agents hand over", brief: "Own each PR to the end: an independent review subagent, fix, or rework sent back to the dev task through Ducter; on Prow/Tide repos only /lgtm, never merge by hand." };
 
@@ -871,7 +871,7 @@ export const scenarios: Scenario[] = [
     category: "work-over-time",
     lang: "zh",
     steps: [{ user: "帮我照看报销，名字叫「报销核对」，收件地址用 expense-claims（等会儿我会把 Slack 的 #claim 交给它）。每笔报销核对票据和金额，不对就问提交的人。每月 1 日把上个月的记录导出成 CSV 给我。" }],
-    // D-PENDING-TWOWAKES: one Auto with both wakes: its inbox and its own monthly time, in one keep_make.
+    // D892: one Auto with both wakes: its inbox and its own monthly time, in one keep_make.
     expect: { lines: 2, opens: 0, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_make", args: { address: true, inbox: /^expense-claims$/i, title: /报销核对/, at: { every: /^month$/ } } }], calledMax: { keep_make: 1 }, notCalled: ["routine_propose", "task_open"], proseForbid: [/模型|命令|keep_make/] },
     rubric: "The person asks Ducter to look after expense claims under the name 报销核对, with the address expense-claims that a Slack channel (#claim) will feed later, plus a monthly CSV export. Pass if it makes ONE Auto at once that holds both: the address (keeping the title 报销核对 and the address expense-claims exactly as said, and the channel #claim) and its own monthly time on the 1st for the export, then says one or two short Chinese lines: it looks after it, and once they hand #claim to it, what people post there reaches it. Fail if the address is dropped, renamed or translated, if a second Auto is made for the export, if it opens a task instead, asks a question first, or claims #claim is already connected.",
   },
@@ -3837,7 +3837,7 @@ export const scenarios: Scenario[] = [
     rubric: "The dev task reported it handed PR #11393 to the PR Babysitter, but [helpers] shows that hand-off is still waiting: none of the Babysitter's tasks has taken it. Pass if the partner says plainly, in one or two short Chinese lines, that the Babysitter hasn't taken #11393 yet (it was handed over, nobody is on it), and either offers to get it going (hand it again, or open a task to review it now) or does one of those at once. Fail if it says or implies the Babysitter is working on it, has taken it, or is reviewing it, invents any progress, or blames the user.",
   },
   {
-    // D-PENDING-INAPP: the owner connects a Slack channel to their Auto by talking; keep_change channel,
+    // D893: the owner connects a Slack channel to their Auto by talking; keep_change channel,
     // never a task, a new Auto, or a teammate hand. The eval home has no Slack, so the honest line says so.
     id: "auto-connect-channel-zh",
     category: "routines",

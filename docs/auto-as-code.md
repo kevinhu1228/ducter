@@ -61,6 +61,10 @@ you through Bridge.
   `time`, `between: "09:00-18:00"` for a rhythm, and for a month `day: 15`, `last` or `last-fri`.
   Waking at any new time does more; fewer wakes do less; moving the clock (`09:00` → `08:30`) is
   neither and applies within ten minutes of the merge, with nobody asked.
+- **An inbox and a `when` together** make one Auto that takes each item handed in and also wakes on its
+  own times (`task` stays `each-item`): "take claims as they come, and export last month's on the 1st".
+  Its timed round does what the instructions say for that time. Adding a `when` to an inbox Auto does
+  more; to drop it, end the Auto and make it again.
 - **The card** stays until its person answers. *Not now* is remembered for that commit and never asked
   again for it; the next change to the file asks afresh. Meanwhile it keeps running the last file its
   person said yes to.

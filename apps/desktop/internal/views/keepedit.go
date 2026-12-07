@@ -76,7 +76,7 @@ func (a *App) keepEditSync(id string) {
 					}
 				}
 			} else if e.saving == "groups" {
-				// D-PENDING-INAPP: the picker's refusal in the person's words.
+				// D893: the picker's refusal in the person's words.
 				e.err, e.errAt = a.groupErr(f.Error), e.saving
 			} else {
 				e.err, e.errAt = a.L.T("keep.edit.failed", f.Error), e.saving
@@ -334,7 +334,7 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				case "at":
 					onlyArrives = false
 					wakes = append(wakes, keepFactParts(x.Words)...)
-					// D-PENDING-TWOWAKES: an inbox Auto's own times say what that round does.
+					// D892: an inbox Auto's own times say what that round does.
 					if x.Does != "" {
 						wakes = append(wakes, x.Does)
 					}
@@ -670,7 +670,7 @@ func (a *App) keepRules(c *ui.Context, k *protocol.KeepPage) {
 				rules = append(rules, r)
 			}
 
-			// D-PENDING-INAPP: 群 / Chat groups: the channels whose people can hand it work; opened,
+			// D893: 群 / Chat groups: the channels whose people can hand it work; opened,
 			// the picker of Slack channels (「让群里的人直接交给它…」).
 			if k.Run == "perItem" && k.Groups != nil {
 				vals, soft := a.groupValues(k.Groups)

@@ -126,7 +126,7 @@ func (a *App) deviceDetail(c *ui.Context, dv *protocol.DeviceView) {
 		if dv.Tidied != nil && dv.Tidied.Count > 0 {
 			a.statusLine(c, a.L.T("card.tidied", dv.Tidied.Count, tidySize(dv.Tidied.Bytes)), a.T.InkMuted, false)
 		}
-		// D-PENDING-READY: an Auto this computer serves isn't ready: one quiet line each, its name opens its page.
+		// D890: an Auto this computer serves isn't ready: one quiet line each, its name opens its page.
 		for _, x := range dv.NotReady {
 			x := x
 			ui.Row(c.Key("notready:"+x.KeepID)).Justify(ui.Center).Margin(0, 0, t.S3, 0).Children(func() {

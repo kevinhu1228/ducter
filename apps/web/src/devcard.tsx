@@ -300,7 +300,7 @@ function DeviceSheet({ dv, folded, go }: { dv: DeviceView; folded: Client[]; go:
       <DucterLine dv={dv} />
       {/* D514: what Ducter tidied away here, one quiet line; nothing before the first. */}
       {dv.tidied && dv.tidied.count > 0 && <div class="dc-status dc-tidied">{A.L.t("card.tidied", dv.tidied.count, tidySize(dv.tidied.bytes))}</div>}
-      {/* D-PENDING-READY: an Auto this computer serves isn't ready: one quiet line each, its name opens its page. */}
+      {/* D890: an Auto this computer serves isn't ready: one quiet line each, its name opens its page. */}
       {(dv.notReady ?? []).map((x) => (
         <div key={x.keepId} class="dc-status dc-notready">
           <TextLink label={A.L.t("ready.device", x.title)} onClick={() => openKeep(x.keepId)} />

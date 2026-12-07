@@ -3478,7 +3478,7 @@ type DeviceView struct {
 	// and the room it freed (D514): the card's one quiet line.
 	Tidied *DeviceTidied `json:"tidied,omitempty"`
 	// NotReady is the Autos this computer serves whose last Ready check found
-	// something missing here (D-PENDING-READY): one quiet line each.
+	// something missing here (D890): one quiet line each.
 	NotReady []DeviceNotReady `json:"notReady,omitempty"`
 	// Resources is what Ducter measured on this computer itself (D538): its
 	// memory, cores, disk and the kernel's out-of-memory stops.
@@ -3878,7 +3878,7 @@ type ServerFrame struct {
 	Keep *KeepPage `json:"keep,omitempty"`
 	// KeepEdit (D533): keep_changed and keep_proposal, read on their own.
 	KeepEdit *KeepEditFrame `json:"-"`
-	// D-PENDING-INAPP: chat_groups, read on its own.
+	// D893: chat_groups, read on its own.
 	ChatGroups *ChatGroupsFrame `json:"-"`
 	// D662: task_bulk_result / task_bulk_undone, and view_saved's views, read on their own.
 	Bulk        *BulkResult `json:"-"`

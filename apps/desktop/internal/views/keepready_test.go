@@ -16,7 +16,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check on an Auto's
+// D890 (design/auto-ready.md): 准备好了吗 / Ready check on an Auto's
 // page: the card's words in both languages, each need's line to copy, the
 // one Go per computer for what Ducter can do, and the quiet line when all
 // is there. With DUCTER_SHOTS_DIR set it also writes the shots (1000, 1150

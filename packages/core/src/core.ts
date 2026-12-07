@@ -454,7 +454,7 @@ export interface CoreOptions {
   /** D883: the reader of a bound channel's posts (tests pass a fake; else the cheapest model once the runner is set). */
   channelDoor?: { judge?: DoorJudge };
   standing?: { autos?: () => import("./standing-desk.ts").DeskAuto[]; read?: import("./standing-yes.ts").StandingYesDeps["read"]; draft?: import("./standing-desk.ts").Drafter; receiptFields?: import("./standing-yes.ts").StandingYesDeps["receiptFields"] };
-  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D-PENDING-READY: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean };
+  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
   /** D661 demo/test seam: false leaves the old board (no derived truth, no gists), for a before shot. */
@@ -500,7 +500,7 @@ export interface Core extends CoreApi {
   work: Work;
   /** D829 (research/266): Keeps declared in a file (export, adopt, the one-way read). */
   keepSpecs?: import("./keep-specs.ts").KeepSpecs;
-  /** D-PENDING-READY: 准备好了吗 / Ready check (tests and demos start one themselves). */
+  /** D890: 准备好了吗 / Ready check (tests and demos start one themselves). */
   autoReady?: import("./auto-ready.ts").AutoReadies;
   /** D633: open hand-offs' PRs and issues read from GitHub (start, hourly; tests call sweep). */
   holdings: Holdings;
@@ -994,7 +994,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
   let autoChecksRef: import("./auto-check.ts").AutoChecks | undefined;
-  // D-PENDING-READY: 准备好了吗 / Ready check, and the cheap model that reads a failed round.
+  // D890: 准备好了吗 / Ready check, and the cheap model that reads a failed round.
   let autoReadyRef: import("./auto-ready.ts").AutoReadies | undefined;
   let readyJudgeRef: import("./auto-ready.ts").ReadyJudge | undefined;
   // D234, D235: an ability as a worker last said it (its hello, then its abilities frames).
@@ -1044,7 +1044,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     standing: (taskId, l) => ((text, k) => (text && k ? { title: k.name, text } : undefined))(keepsRef?.standingFor(taskId, l), keepsRef?.ofTask(taskId)),
     // D854: an Auto's `when.check`, run by code before its wake.
-    // D-PENDING-READY: and before it, its Ready check: a round of an Auto that isn't ready is held (said once).
+    // D890: and before it, its Ready check: a round of an Auto that isn't ready is held (said once).
     checkGate: (taskId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.id) : undefined))(keepsRef?.ofTask(taskId)), autoChecksRef?.forTask(taskId)),
     routineGate: (routineId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.keepId) : undefined))(keepsRef?.all().find((x) => x.from.kind === "routine" && x.from.routineId === routineId)), autoChecksRef?.forRoutine(routineId)),
     // D429: the late line names the computer, and offers another awake one (the home first: it is the one keeping time).
@@ -1972,12 +1972,12 @@ export function startCore(opts: CoreOptions = {}): Core {
       const r = await mf.save(m.id, "partner");
       return r.ok ? r.saved.uri : undefined;
     },
-    // D-PENDING-INAPP: the one notice in a channel connected from the app.
+    // D893: the one notice in a channel connected from the app.
     notice: (chat, text, kind) => channels.post(kind ?? "slack", chat, text),
     onChange: () => channels.setBinding(channelBind),
   }));
   channels.setBinding(channelBind);
-  // D-PENDING-INAPP: an Auto's owner connects a Slack channel to it from its page, or by telling the partner.
+  // D893: an Auto's owner connects a Slack channel to it from its page, or by telling the partner.
   const chatGroups: ChatGroups = createChatGroups({
     log,
     channels,
@@ -2630,7 +2630,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D837: the quiet rules that take what one teammate in one chat app hands an Auto, for its page.
     takesFrom: (keepId) => teamHandsRef?.rulesOf(keepId) ?? [],
     ready: (keepId) => autoReadyRef?.of(keepId),
-    // D-PENDING-INAPP: the chat-app channels whose people can hand an Auto work, for its page.
+    // D893: the chat-app channels whose people can hand an Auto work, for its page.
     groups: (keepId) => chatGroups.of(keepId),
   }));
   let keepSync = false;
@@ -2680,7 +2680,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
   }));
   autoChecksRef = createAutoChecks({ keeps, exec: opts.keeps?.checkExec ?? gitCheckExec(dataDir), memory: fileCheckMemory(dataDir), keys: () => readKeys(dataDir), clock, lang: () => langNow() });
-  // D-PENDING-READY: 准备好了吗 / Ready check: an Auto's needs tried, read-only, on its computers.
+  // D890: 准备好了吗 / Ready check: an Auto's needs tried, read-only, on its computers.
   autoReadyRef = createAutoReadies({
     dataDir,
     log,
@@ -2839,7 +2839,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     nameOf: keepOwnerName,
     // D846 §7: examples and the replay before a change, behind Settings' autos.examples (off by default).
     examples: settings.get().autos?.examples === true,
-    // D-PENDING-READY: 准备好了吗 / Is it ready, by their words.
+    // D890: 准备好了吗 / Is it ready, by their words.
     ready: { check: (id, why) => autoReadyRef?.check(id, why) ?? Promise.resolve({ started: false, error: "Ready check isn't available yet." }) },
     // The person's own latest messages, the words an example's want is checked against.
     userTexts: () =>
@@ -2849,7 +2849,7 @@ export function startCore(opts: CoreOptions = {}): Core {
         .slice(-5)
         .map((e) => String((e.body as { text?: unknown }).text ?? "")),
     // D837: 以后 {name} 交来的都接 / Whatever {name} hands it (one rule per teammate + Auto).
-    // D-PENDING-INAPP: 把 #报销 交给报销核对 (the person's own words only).
+    // D893: 把 #报销 交给报销核对 (the person's own words only).
     connectChannel: (keepId, channel) => chatGroups.connect(keepId, { name: channel }),
     takesFrom: {
       list: (keepId) => teamHandsRef?.rulesOf(keepId) ?? [],
@@ -4343,7 +4343,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       // Not in tests (a fake agent would take it for a task's session): they pass a fake.
       if (!opts.keeps?.roundAsk && process.env.NODE_ENV !== "test")
         keepsRef?.setRoundAsk(keepRoundAsk(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-round", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })));
-        // D-PENDING-READY: whether a failed round failed on its computer (then a Ready check).
+        // D890: whether a failed round failed on its computer (then a Ready check).
         readyJudgeRef = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-ready", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." });
       // D533: the person's edited words read once into the rules they change, shown as a diff before one Go.
       if (!opts.keeps?.rulesAsk)

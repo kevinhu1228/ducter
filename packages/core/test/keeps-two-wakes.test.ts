@@ -1,4 +1,4 @@
-// D-PENDING-TWOWAKES (the author's call, 2026-12-07): one Auto may have both an inbox and a `when`.
+// D892 (the author's call, 2026-12-07): one Auto may have both an inbox and a `when`.
 // "收报销，每月 1 日把上个月的导出成 CSV" is one Keep: work handed to its address wakes it piece by
 // piece (perItem, as before), and its own clock wakes a fresh round with its own words in the Auto's
 // context. One card, one owner, one page: the routine under its clock is never a routine or a Keep
@@ -45,7 +45,7 @@ async function made(core: ReturnType<typeof boot>) {
   return r;
 }
 
-describe("D-PENDING-TWOWAKES: one Auto, an inbox and its own times", () => {
+describe("D892: one Auto, an inbox and its own times", () => {
   test("one Keep with both wakes; its clock is never a routine or a Keep of its own", async () => {
     const t = tempDir();
     stops.push(t.cleanup);

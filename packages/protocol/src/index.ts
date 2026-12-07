@@ -762,7 +762,7 @@ export interface Bodies {
     // D780: its brief carries content that isn't the person's own words (untrusted.ts): set by
     // code at open, kept by every later task_open of it; its own pushes and PRs ask first.
     untrusted?: import("./untrusted.ts").TaskUntrusted;
-    // D-PENDING-READY: an Auto's 准备好了吗 / Ready check: it changes nothing outside its scratch
+    // D890: an Auto's 准备好了吗 / Ready check: it changes nothing outside its scratch
     // folder (Codex's workspace sandbox; Claude Code and pi without their write tools), kept on resume.
     readyCheck?: true;
   };
@@ -1934,7 +1934,7 @@ export interface RoutineBody {
   /** D245: set only on the one snapshot the partner says: "stuck" when account errors repeat
    *  (the second in a row), "works_again" when the first run after that works. */
   news?: "stuck" | "works_again";
-  /** D-PENDING-TWOWAKES: the Auto (its keepId) whose own clock this is, beside its inbox: shown only as
+  /** D892: the Auto (its keepId) whose own clock this is, beside its inbox: shown only as
    *  that Auto's wake, never as a routine or a Keep of its own. */
   keep?: string;
 }
@@ -3425,7 +3425,7 @@ export interface DeviceView {
   records?: DeviceRecordsView;
   /** D514: the working copies Ducter tidied away on this computer so far, and the room it freed (its card's quiet line). */
   tidied?: { count: number; bytes: number };
-  /** D-PENDING-READY: the Autos this computer serves whose last Ready check found something missing here (its card's quiet line). */
+  /** D890: the Autos this computer serves whose last Ready check found something missing here (its card's quiet line). */
   notReady?: { keepId: string; title: string; n: number }[];
   /**
    * D538: what Ducter measured on this computer itself (the home's own look; a worker's heartbeat),

@@ -14,7 +14,7 @@ type KeepWake struct {
 	Kind    string `json:"kind"`
 	EveryMs int64  `json:"everyMs,omitempty"`
 	Words   string `json:"words,omitempty"`
-	// Does is what an inbox Auto's own timed round does (D-PENDING-TWOWAKES).
+	// Does is what an inbox Auto's own timed round does (D892).
 	Does string `json:"does,omitempty"`
 }
 
@@ -230,9 +230,9 @@ type KeepPage struct {
 	// D837: the quiet rules that take what one teammate in one chat app
 	// hands it, without asking again; removable here.
 	TakesFrom []TeamHandRule `json:"takesFrom,omitempty"`
-	// D-PENDING-READY: 准备好了吗 / Ready check, as its last check said it.
+	// D890: 准备好了吗 / Ready check, as its last check said it.
 	Ready *AutoReady `json:"ready,omitempty"`
-	// D-PENDING-INAPP: the chat-app channels whose people can hand this Auto work, and whether
+	// D893: the chat-app channels whose people can hand this Auto work, and whether
 	// one can be connected here now.
 	Groups *KeepGroups `json:"groups,omitempty"`
 }
@@ -281,18 +281,18 @@ type KeepChange struct {
 	Bell string `json:"bell,omitempty"`
 	// D837: the page's 移除 / Remove on the quiet rule that takes what a teammate hands it.
 	HandRuleRemove string `json:"handRuleRemove,omitempty"`
-	// D-PENDING-INAPP: 连上 / Connect a Slack channel (its id), or 移除 / Remove one connected here.
+	// D893: 连上 / Connect a Slack channel (its id), or 移除 / Remove one connected here.
 	GroupConnect *KeepGroupConnect `json:"groupConnect,omitempty"`
 	GroupRemove  string            `json:"groupRemove,omitempty"`
 }
 
-// KeepGroupConnect (D-PENDING-INAPP) is the channel the picker connects.
+// KeepGroupConnect (D893) is the channel the picker connects.
 type KeepGroupConnect struct {
 	Kind string `json:"kind"`
 	Chat string `json:"chat"`
 }
 
-// KeepGroups (D-PENDING-INAPP): an Auto's connected channels; Slack is "ready", "update" (its
+// KeepGroups (D893): an Auto's connected channels; Slack is "ready", "update" (its
 // app lacks a scope a binding needs) or "off" (not connected to Ducter).
 type KeepGroups struct {
 	List  []KeepGroup `json:"list"`
@@ -402,7 +402,7 @@ type KeepCard struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	When  string `json:"when"`
-	// Also is an inbox Auto's own times and what it does then (D-PENDING-TWOWAKES).
+	// Also is an inbox Auto's own times and what it does then (D892).
 	Also      *KeepCardAlso `json:"also,omitempty"`
 	Speaks    string        `json:"speaks,omitempty"`
 	Until     string        `json:"until,omitempty"`

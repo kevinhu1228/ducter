@@ -785,7 +785,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   **Slack 里的 App 要更新一下**.
 - **The scopes** the current manifest adds: `reactions:read` (with the event `reaction_added`, and
   `reactions.get` for the read-back) and `channels:read`; the read-back uses D571's
-  `channels:history` / `groups:history`. D-PENDING-INAPP: a binding needs those and `files:read`
+  `channels:history` / `groups:history`. D893: a binding needs those and `files:read`
   (an app missing one shows the update line while a channel is bound, or on the Auto page's picker);
   `groups:read` is in the manifest for the picker's private channels, never asked for. An existing
   app: replace its manifest and reinstall (§11).
@@ -832,7 +832,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **Not verified:** a real workspace; the reader's prompt on a real cheapest model (no eval of it yet);
   a real task using `inbox_reply`.
 
-### 18.2 Connected from inside Ducter (D-PENDING-INAPP)
+### 18.2 Connected from inside Ducter (D893)
 
 **Built 2026-12-07 in the home, the web client and the Mac; checked against the fake Slack only**
 (`packages/core/test/channel-connect-app.test.ts`, `packages/core/test/chat-groups.test.ts`). No real

@@ -1,4 +1,4 @@
-// D-PENDING-INAPP (design/channels.md §18.2): an Auto's 群 / Chat groups row, connected from inside
+// D893 (design/channels.md §18.2): an Auto's 群 / Chat groups row, connected from inside
 // Ducter. Real core and real web client; Slack is a stub adapter (nothing leaves the machine).
 //   DUCTER_PORT=7631 DUCTER_DATA_DIR=$(mktemp -d) DEMO_LANG=zh DEMO_STATE=none bun apps/web/demo-connect-channel.ts
 // then open the printed /app#keep=<id>/full. DEMO_STATE: none (Slack connected, nothing connected

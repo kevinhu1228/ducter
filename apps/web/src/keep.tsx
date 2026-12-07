@@ -122,7 +122,7 @@ export function onKeepFrame(f: Extract<ServerFrame, { t: "keep_result" }>) {
 /** D533: an edit came back (closed with its line and Undo, or its error at the row), or the rules read from edited words. */
 export function onKeepEdit(f: Extract<ServerFrame, { t: "keep_changed" | "keep_proposal" }>) {
   if (f.id !== K.open) return;
-  // D-PENDING-INAPP: the groups row's connect or remove.
+  // D893: the groups row's connect or remove.
   if (f.t === "keep_changed" && onGroupsChanged(f.ok, f.error)) return;
   if (f.t === "keep_proposal") {
     if (K.words.phase === "reading") (K.words.phase = "read"), (K.words.proposal = f.proposal);
@@ -769,7 +769,7 @@ function wakeLines(k: KeepPage): string[] {
       : w.kind === "every"
         ? [t("keep.every", rhythm(w.everyMs))]
         : w.kind === "at"
-          ? [...splitFacts(w.words), ...(w.does ? [w.does] : [])] // D291: the clock and its zone are two facts; D-PENDING-TWOWAKES: what that round does
+          ? [...splitFacts(w.words), ...(w.does ? [w.does] : [])] // D291: the clock and its zone are two facts; D892: what that round does
           : [w.words ? t("keep.wake.changes", w.words) : t("keep.wake.changes.prs")],
   );
 }
@@ -1040,7 +1040,7 @@ function HowItRuns({ k }: { k: KeepPage }) {
             }
           />
         ))}
-        {/* D-PENDING-INAPP: the chat-app channels whose people can hand it work; opened, the picker. */}
+        {/* D893: the chat-app channels whose people can hand it work; opened, the picker. */}
         {helper && k.groups && <GroupsRow k={k} g={k.groups} ended={ended} />}
         {!helper && bellRow}
         {!ended && (
@@ -1334,7 +1334,7 @@ export function KeepPageView({ room }: { room: string }) {
           </div>
         </header>
         <Said k={k} />
-        {/* D-PENDING-READY: 准备好了吗 / Ready check. */}
+        {/* D890: 准备好了吗 / Ready check. */}
         <ReadyCard k={k} />
         {decisions.length > 0 && (
           <>
@@ -1367,7 +1367,7 @@ export function KeepReceipt({ card }: { card: KeepCard }) {
   const undone = card.undone || K.undone.has(card.id);
   const rows = [
     { k: "keep.card.when", v: card.when },
-    // D-PENDING-TWOWAKES: an inbox Auto's own times, and what it does then, each its own row.
+    // D892: an inbox Auto's own times, and what it does then, each its own row.
     ...(card.also ? [{ k: "keep.card.also", v: card.also.when }] : []),
     ...(card.also?.does ? [{ k: "keep.card.alsoDoes", v: card.also.does }] : []),
     ...(card.speaks ? [{ k: "keep.card.speaks", v: card.speaks }] : []),

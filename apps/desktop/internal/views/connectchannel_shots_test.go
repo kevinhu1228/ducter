@@ -15,7 +15,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 )
 
-// D-PENDING-INAPP (design/channels.md §18.2): an Auto's 群 / Chat groups row on the Mac, closed and
+// D893 (design/channels.md §18.2): an Auto's 群 / Chat groups row on the Mac, closed and
 // opened, at 1000 and 1400. A live run only, against apps/web/demo-connect-channel.ts:
 //
 //	DUCTER_PORT=7651 DUCTER_DATA_DIR=$(mktemp -d) DEMO_LANG=zh DEMO_STATE=none bun apps/web/demo-connect-channel.ts

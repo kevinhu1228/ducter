@@ -1,6 +1,6 @@
 # 准备好了吗 / Ready check: an Auto walks its file before a real round needs it
 
-Decision: D-PENDING-READY. Builds on D511 (`standing-work.md`), D854 (an Auto's check gates), D882
+Decision: D890. Builds on D511 (`standing-work.md`), D854 (an Auto's check gates), D882
 (an Auto's one home). Code: `packages/core/src/auto-ready.ts`, `packages/protocol/src/auto-ready.ts`,
 the card in `apps/web/src/keep-ready.tsx` and `apps/desktop/internal/views/keepready.go`.
 

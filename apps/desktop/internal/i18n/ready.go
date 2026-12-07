@@ -1,6 +1,6 @@
 package i18n
 
-// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check, on an Auto's
+// D890 (design/auto-ready.md): 准备好了吗 / Ready check, on an Auto's
 // page and a computer's card. The same keys and words as the web client's
 // (apps/web/src/i18n-ready.ts).
 

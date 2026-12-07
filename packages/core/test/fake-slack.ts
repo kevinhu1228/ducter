@@ -6,7 +6,7 @@ import type { ServerWebSocket } from "bun";
  * scopes: the bot token's scopes as Slack lists them in x-oauth-scopes (D531; absent: no header).
  * A post with a username or icon_url without chat:write.customize answers missing_scope.
  */
-export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D856: channel names by id (conversations.info). */ channels?: Record<string, string>; /** D-PENDING-INAPP: the workspace's channels as conversations.list answers (member: the bot is in it). */ list?: { id: string; name: string; private?: boolean; member?: boolean }[] } = {}) {
+export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D856: channel names by id (conversations.info). */ channels?: Record<string, string>; /** D893: the workspace's channels as conversations.list answers (member: the bot is in it). */ list?: { id: string; name: string; private?: boolean; member?: boolean }[] } = {}) {
   const botToken = o.botToken ?? "xoxb-1111-2222-abcdefghijklmnopqrst";
   const appToken = o.appToken ?? "xapp-1-A111-2222-abcdefghijklmnopqrst";
   const calls: { method: string; body: Record<string, any>; ts?: string }[] = [];
@@ -18,7 +18,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
   let opened = 0;
   const nextTs = () => `${ts++}.000100`;
   const files = new Map<string, Uint8Array>();
-  /** D-PENDING-INAPP: files.info by file id: the full object (a Slack Connect stub's), or access_denied. */
+  /** D893: files.info by file id: the full object (a Slack Connect stub's), or access_denied. */
   const fileInfos = new Map<string, Record<string, unknown> | "denied">();
   let scopes = o.scopes;
   /** D580: every message in a channel (people's and the bot's), for conversations.replies. */
@@ -115,7 +115,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
           return ok({ type: "message", message: { ts: body.timestamp, reactions: m ? [...m].map(([name, users]) => ({ name, users, count: users.length })) : [] } });
         }
         case "conversations.list": {
-          // D-PENDING-INAPP: public channels (channels:read), and private ones the bot is in (groups:read), paged.
+          // D893: public channels (channels:read), and private ones the bot is in (groups:read), paged.
           if (scopes && !scopes.includes("channels:read")) return Response.json({ ok: false, error: "missing_scope", needed: "channels:read", provided: scopes.join(",") }, { headers });
           const types = String(body.types ?? "public_channel").split(",");
           const all = (o.list ?? []).filter((c) => (c.private ? types.includes("private_channel") && c.member : types.includes("public_channel"))).map((c) => ({ id: c.id, name: c.name, is_channel: !c.private, is_private: !!c.private, is_member: !!c.member, is_archived: false }));
@@ -204,7 +204,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
       return t;
     },
     /**
-     * D-PENDING-INAPP (research/297 A.1): a message with one file in a channel. `stub`: Slack Connect's
+     * D893 (research/297 A.1): a message with one file in a channel. `stub`: Slack Connect's
      * shape (file_access check_file_info, no url_private; files.info has the rest); `denied`: files.info
      * answers access_denied too.
      */

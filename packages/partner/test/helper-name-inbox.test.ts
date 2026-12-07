@@ -48,7 +48,7 @@ test("keep_make keeps the address the person named and the channel they said fee
   expect(plain.note).toContain('find it in Nowledge Mem as "发票归档"');
 });
 
-// D-PENDING-TWOWAKES: the same sentence's monthly export is the same Auto's own time, in one call.
+// D892: the same sentence's monthly export is the same Auto's own time, in one call.
 test("keep_make with an address and at makes one Auto with both wakes", async () => {
   const dir = mkdtempSync(join(tmpdir(), "ducter-helper-two-wakes-"));
   const core: Core = startCore({ dataDir: dir, port: 0, push: false, platform: "darwin" });

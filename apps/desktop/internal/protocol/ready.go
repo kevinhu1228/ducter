@@ -1,6 +1,6 @@
 package protocol
 
-// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check, as an
+// D890 (design/auto-ready.md): 准备好了吗 / Ready check, as an
 // Auto's page and a computer's card carry it (packages/protocol/src/auto-ready.ts).
 
 // ReadyFix is who makes a missing need ready ("me": Ducter's task there;

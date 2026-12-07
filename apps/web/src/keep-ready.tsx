@@ -1,4 +1,4 @@
-// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check on an Auto's page. All ready: one
+// D890 (design/auto-ready.md): 准备好了吗 / Ready check on an Auto's page. All ready: one
 // quiet line with when it was checked. Checking: the line breathes. Missing: one card, each computer
 // its group, each need its row with what the try saw; 我来 / I can do it needs behind one Go per
 // computer (a task there fixes them, then a check again); 只有你能 / Only you needs as the exact line

@@ -9,17 +9,6 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## One Auto with an inbox and a time, after D887 (`standing-work.md`, `neo-corp-standard.md`)
-
-- [ ] **"Take claims as they come, and export last month's on the 1st" is two Autos today.** hel 0.1.194 made
-  「报销核对」 (an inbox) and 「报销月度导出」 (a monthly routine) from one sentence. That is the model as it
-  stands: the standard's `when` or `inbox` is one (D852), a Keep runs on one mechanism (`KeepFrom` is a
-  helper, a routine or a loop) with one `run` (perItem or fresh), and D711 gives each Keep one owner of its
-  cadence, while standing-work.md §10's open question 3 defaults to "one, two wakes". Making it one needs the
-  author's call: a Keep holding an inbox and a `when` (a second mechanism under one Keep, its rounds `fresh`
-  beside the items' `perItem`, one page, one file with both keys), or two Autos the page shows as a pair.
-  *Trigger:* the author's decision.
-
 ## Bringing your AI along (D869, `from-another-ai.md`)
 
 - **Another partner's conversation.** A ChatGPT export sent to a second partner (preview) reads
@@ -4836,7 +4825,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
 - [x] Feishu / Lark groups bound the same way: D884 (`channels.md` §19), fakes only; its live run is under Feishu / Lark above.
 - [ ] DingTalk / WeCom groups bound the same way (their adapters are direct-only). Trigger: a team asks.
-- [ ] Connected from inside Ducter (D-PENDING-INAPP, `channels.md` §18.2), live: the picker's `conversations.list` on a real workspace (paging, `is_member`, a private channel), the notice in #claim, one Slack Connect file through `files.info`. Trigger: the author connects #claim to the expense Auto on hel.
+- [ ] Connected from inside Ducter (D893, `channels.md` §18.2), live: the picker's `conversations.list` on a real workspace (paging, `is_member`, a private channel), the notice in #claim, one Slack Connect file through `files.info`. Trigger: the author connects #claim to the expense Auto on hel.
 - [ ] Copy on keep (research/private/297 Part A): an attachment the Auto keeps as a record is copied then, beyond copy on arrival's 20 MB, so a Slack file deleted later is still there. Trigger: the first Auto that keeps receipts as records.
 - [ ] A Feishu group picked on the Auto's page the same way (today by its file only, D884). Trigger: the first Feishu owner.
 - [ ] The Mac picker driven by hand once (built and shot headless only). Trigger: the next Mac release check.
@@ -4860,7 +4849,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 - [ ] **Give a copy and Use it here:** 给 {name} 一份 on an Auto's page and by talking, the package (never `binding.md`) through Bridge or as a link; the receiver's one card, 在这儿用 making them the owner, each `needs` asked once in the partner's words; no pull request, no pin. Trigger: now.
 - [ ] **The first bind in the app, not the terminal:** making an Auto by talking needs no `ducter auto apply` or `gh`; the terminal stays only for the git home. Trigger: now.
-- [ ] **The owner connects a group:** (Ducter's own Slack app built in D-PENDING-INAPP, `channels.md` §18.2: the row, the picker, by talking, kept in the home; Mem's bot and Feishu remain) 让群里的人直接交给它… on the Auto's page opens the host's step (Mem's bot first; Ducter's own Slack and Feishu apps, D856 and D884, by talking, kept in the home instead of flow's `channels.md`); the line 「{group}」里的人可以直接交给它 with 群里交来 {n} 个; the Settings line and its i18n keys (`chats.fs.bound`, Slack's bound line) moved to research/295's sentence. Trigger: the author's look at research/295's words.
+- [ ] **The owner connects a group:** (Ducter's own Slack app built in D893, `channels.md` §18.2: the row, the picker, by talking, kept in the home; Mem's bot and Feishu remain) 让群里的人直接交给它… on the Auto's page opens the host's step (Mem's bot first; Ducter's own Slack and Feishu apps, D856 and D884, by talking, kept in the home instead of flow's `channels.md`); the line 「{group}」里的人可以直接交给它 with 群里交来 {n} 个; the Settings line and its i18n keys (`chats.fs.bound`, Slack's bound line) moved to research/295's sentence. Trigger: the author's look at research/295's words.
 - [ ] **Anyone in a connected group reaches the Auto:** no membership check on the way in; Mem (or Ducter's adapter) marks a linked member or the chat app's id and name; the Auto's own rules say who it serves and what it refuses. Every post goes to the Auto, no @ needed; its cheap first read drops chit-chat (D883). Trigger: now, on Ducter's own adapters first.
 - [ ] **Asks to the Mem team, owed by them, not decided by us:** the hosted Feishu and Slack bot routes a connected group's messages to an agent's Bridge inbox instead of answering itself; posts the agent's reply back in the thread; carries senders who aren't members, marked by their chat-app id and name; a read grant beside today's flat Space grants; `history` telling a member's own session from an agent key; `artifact_history` on MCP (research/private/294). Trigger: now; file them on nowledge-co/mem.
 - [ ] **Direct messages, a separate design question.** The author's open idea: when the person is away, an Auto answers their direct messages for them (a person's DM covered by AI). It is not the same as a connected group: whose voice it is, who may see what, and when it hands back are all open. Trigger: after connected groups are live.

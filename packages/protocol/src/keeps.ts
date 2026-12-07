@@ -26,7 +26,7 @@ export type KeepLife = "on" | "paused" | "done" | "stopped";
 export type KeepWake =
   /** A rhythm (D427): from one round's wake to the next. */
   | { kind: "every"; everyMs: number }
-  /** Times on the clock (D114), in words (每天 08:00 · 跟着你的时区). D-PENDING-TWOWAKES: on an Auto with an
+  /** Times on the clock (D114), in words (每天 08:00 · 跟着你的时区). D892: on an Auto with an
    *  inbox, a second wake of its own, with what that round does in the person's words (`does`). */
   | { kind: "at"; words: string; does?: string }
   /** An arrival: work handed to its address by the person's other agents (D494). */
@@ -117,7 +117,7 @@ export interface KeepBody {
   /** D676 (research/247 §5.5): the one pull request or issue it looks after (`owner/repo#n`),
    *  when it is about one: a second keep_make on it returns this Keep instead of a second. */
   pr?: string;
-  /** D-PENDING-TWOWAKES: an Auto with an inbox may also wake on its own clock. The routine under it
+  /** D892: an Auto with an inbox may also wake on its own clock. The routine under it
    *  (kept as code, never a routine or a Keep of its own) starts a fresh round at those times, with
    *  `does` in the Auto's context; the items handed to it keep their own perItem runs. */
   clock?: KeepClock;
@@ -130,7 +130,7 @@ export interface KeepBody {
   examples?: KeepExample[];
 }
 
-/** D-PENDING-TWOWAKES: an inbox Auto's own clock: the routine its time rounds run on, and what each does. */
+/** D892: an inbox Auto's own clock: the routine its time rounds run on, and what each does. */
 export interface KeepClock {
   routineId: string;
   /** What a time round does, in the person's words; absent: what the Auto's words say for that time. */
@@ -345,14 +345,14 @@ export interface KeepPage extends KeepSheet {
    *  ("以后 {name} 交来的都接" / "Whatever {name} hands it"), kept by the person's own
    *  tap or words, removable here. */
   takesFrom?: import("./handoff.ts").TeamHandRule[];
-  /** D-PENDING-READY: 准备好了吗 / Ready check, as its last check said it (absent: never checked). */
+  /** D890: 准备好了吗 / Ready check, as its last check said it (absent: never checked). */
   ready?: import("./auto-ready.ts").AutoReady;
-  /** D-PENDING-INAPP: the chat-app channels whose people can hand this Auto work (a helper's page only). */
+  /** D893: the chat-app channels whose people can hand this Auto work (a helper's page only). */
   groups?: KeepGroups;
 }
 
 /**
- * D-PENDING-INAPP: an Auto's connected channels, and whether one can be connected here now: `ready`
+ * D893: an Auto's connected channels, and whether one can be connected here now: `ready`
  * (Ducter's Slack app is up with every scope a binding needs), `update` (it lacks one: D531's
  * "Your Slack app needs an update"), `off` (Slack isn't connected to Ducter).
  */
@@ -375,7 +375,7 @@ export interface KeepGroup {
   handed?: number;
 }
 
-/** D-PENDING-INAPP: one channel the picker offers. */
+/** D893: one channel the picker offers. */
 export interface ChatGroupPick {
   id: string;
   /** Without the #. */
@@ -403,7 +403,7 @@ export interface KeepSpecFact {
 }
 
 /** What 暂停 / Pause, 恢复 / Resume, 立即运行 / Run now and 结束看守 / End (D592) do to a Keep. */
-export type KeepAction = { action: "pause"; until?: string } | { action: "resume" } | { action: "look_now" } | { action: "stop" } | /** D-PENDING-READY: 再查一次 / Check again */ { action: "ready_check" } | /** D-PENDING-READY: the one Go on 我来 / I can do it: a task on that computer fixes its needs, then a check again */ { action: "ready_fix"; computer: string };
+export type KeepAction = { action: "pause"; until?: string } | { action: "resume" } | { action: "look_now" } | { action: "stop" } | /** D890: 再查一次 / Check again */ { action: "ready_check" } | /** D890: the one Go on 我来 / I can do it: a task on that computer fixes its needs, then a check again */ { action: "ready_fix"; computer: string };
 
 /** D511: the receipt card under the partner's words when a Keep was made (the first-made moment). */
 export interface KeepCard {
@@ -411,7 +411,7 @@ export interface KeepCard {
   title: string;
   /** Its four lines, each its own row: when it wakes, when it speaks, until when, where. */
   when: string;
-  /** D-PENDING-TWOWAKES: an inbox Auto's own times, its second wake: when (每月 1 日 09:00) and what that round does. */
+  /** D892: an inbox Auto's own times, its second wake: when (每月 1 日 09:00) and what that round does. */
   also?: { when: string; does?: string };
   speaks?: string;
   until?: string;
@@ -500,9 +500,9 @@ export interface KeepMakeInput {
   /** What each round does, self-contained. */
   brief: string;
   /** What brings it back: times on the clock, a watched fact, or an address other agents hand work to. */
-  /** D-PENDING-TWOWAKES: an address may also have times on the clock (one Auto, two wakes); a watch stands alone. */
+  /** D892: an address may also have times on the clock (one Auto, two wakes); a watch stands alone. */
   wake: { at?: Extract<RoutineTrigger, { kind: "time" }>; watch?: Extract<RoutineTrigger, { kind: "condition" }>; address?: true };
-  /** D-PENDING-TWOWAKES: with an address and at, what its own time round does, in the person's words (导出上个月的记录). */
+  /** D892: with an address and at, what its own time round does, in the person's words (导出上个月的记录). */
   atDoes?: string;
   whenWords?: string;
   until?: string;

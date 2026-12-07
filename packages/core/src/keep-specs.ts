@@ -1151,7 +1151,7 @@ export function createKeepSpecs(o: {
     } else {
       const at = spec.at ? triggerOfWhen(spec.at) : undefined;
       // A task in rounds starts from a task; a file starts a routine or a helper, and not a watch.
-      // D-PENDING-TWOWAKES: an inbox with its own `when` is one Auto with two wakes.
+      // D892: an inbox with its own `when` is one Auto with two wakes.
       const wake = spec.address && spec.run === "perItem" ? { address: true as const, ...(at ? { at } : {}) } : spec.run === "fresh" && at ? { at } : undefined;
       if (!wake) return; // a watch can't be made from a file
       // A new `inbox` is its name in Bridge from the start, so the Auto keeps the file's title (D887).

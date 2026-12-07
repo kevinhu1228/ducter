@@ -1,4 +1,4 @@
-// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check. A round of an Auto whose only job is to walk
+// D890 (design/auto-ready.md): 准备好了吗 / Ready check. A round of an Auto whose only job is to walk
 // its file and try, without changing anything, what a real round would need on each computer it
 // would use, then say each need as ready, or missing with its one fix: 我来 / I can do it (a tool
 // to install, a repository to clone) or 只有你能 / Only you (a sign-in, an SSO, a permission) with

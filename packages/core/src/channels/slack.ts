@@ -29,7 +29,7 @@ export const SLACK_NEWER_SCOPES = [SLACK_CUSTOMIZE, "app_mentions:read", "channe
  * D856: what a channel bound to an Auto's inbox needs beyond D571's: the reactions people add
  * there (reaction_added), and a channel's name for a binding that names it (#claim). Asked for (the
  * "needs an update" line) only while this home has a binding, or while the person picks a channel.
- * D-PENDING-INAPP: and its posts (channels:history, groups:history) and their files (files:read),
+ * D893: and its posts (channels:history, groups:history) and their files (files:read),
  * which an app made for the DM alone may lack. groups:read (private channels in the picker) is in
  * the manifest but never asked for: without it the picker lists public channels only.
  */
@@ -38,7 +38,7 @@ export const SLACK_BIND_SCOPES = ["reactions:read", "channels:read", "channels:h
 export const SLACK_THREAD_SCOPES = ["channels:history", "groups:history"];
 /** D531: opens the app's messages in Slack (the desktop app when there is one, else the browser). */
 export const slackAppLink = (appId: string, teamId?: string) => `https://slack.com/app_redirect?app=${encodeURIComponent(appId)}${teamId ? `&team=${encodeURIComponent(teamId)}` : ""}`;
-/** D-PENDING-INAPP: opens one channel in Slack (where the person types /invite). */
+/** D893: opens one channel in Slack (where the person types /invite). */
 export const slackChannelLink = (channel: string, teamId?: string) => `https://slack.com/app_redirect?channel=${encodeURIComponent(channel)}${teamId ? `&team=${encodeURIComponent(teamId)}` : ""}`;
 
 export const isSlackBotToken = (t: string) => /^xoxb-[A-Za-z0-9-]{20,}$/.test(t.trim());
@@ -179,7 +179,7 @@ export function createSlack(o: SlackOpts): Channel {
     name: x.name,
     bytes: x.size,
     async fetch() {
-      // D-PENDING-INAPP (research/297 A.1): a Slack Connect file comes as a stub; files.info has its
+      // D893 (research/297 A.1): a Slack Connect file comes as a stub; files.info has its
       // url, or says the host organization keeps it from this app (access_denied).
       let file = x;
       if (x.file_access === "check_file_info" || !(x.url_private_download ?? x.url_private)) {
@@ -453,7 +453,7 @@ export function createSlack(o: SlackOpts): Channel {
       return up.file_id;
     },
     missed,
-    // D-PENDING-INAPP: the channels the picker offers: every public one (channels:read) with whether
+    // D893: the channels the picker offers: every public one (channels:read) with whether
     // the bot is in it, and the private ones it is in (groups:read, when the app has it). Paged.
     async chats() {
       const has = scopes === null ? undefined : new Set(scopes.split(",").map((x) => x.trim()));
@@ -531,7 +531,7 @@ export function createSlack(o: SlackOpts): Channel {
   };
 }
 
-/** D-PENDING-INAPP: at most this many pages (200 a page) of a workspace's channels. */
+/** D893: at most this many pages (200 a page) of a workspace's channels. */
 const LIST_PAGES = 25;
 /** D856: at most this many pages (200 a page) read back for one channel or thread. */
 const MISSED_PAGES = 10;

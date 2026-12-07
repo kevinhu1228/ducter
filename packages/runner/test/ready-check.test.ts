@@ -1,4 +1,4 @@
-// D-PENDING-READY (design/auto-ready.md): an Auto's Ready check opens so it changes nothing outside
+// D890 (design/auto-ready.md): an Auto's Ready check opens so it changes nothing outside
 // its scratch folder: Codex's workspace sandbox (confineWrites, network on) and, for Claude Code,
 // no file-writing tools (its shell stays, to try each need). A plain task keeps every tool.
 import { afterEach, beforeEach, expect, test } from "bun:test";

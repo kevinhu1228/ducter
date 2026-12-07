@@ -464,7 +464,7 @@ used up (20M). Raise it?"), never a code.
 Tap a card to open its page: what you said, what waits for you (answered right there), what it holds
 (each pull request with its own title and checks), every round (newest first, each in one plain line
 of what happened; **Details** shows what the task reported; the quiet ones fold into one line),
-and **How it runs**. To go back to the whole list, tap **Tasks** at the top (or press Esc); when
+and **How it runs**. An Auto that takes work handed in and also has times of its own shows both on its card: **Also on time** with its times, and **Then it** with what it does then. To go back to the whole list, tap **Tasks** at the top (or press Esc); when
 you leave Tasks and come back, it opens on the whole list again. Type what to change in the box under the rounds ("make it every hour", "tell me
 under ¥1,800"), or use **Pause** (an hour, until tomorrow morning, a week, or until you resume),
 **Run now**, and, last, **End**, which asks once and ends it for good. To change one rule yourself, tap it under **How it runs**. A round never ends it by itself: it ends when the end you gave it can be read and holds, or when you end it. "Stop looking" ends it; **Pause** is only for a while.

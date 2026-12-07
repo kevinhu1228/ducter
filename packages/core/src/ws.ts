@@ -219,7 +219,7 @@ export interface WsDeps {
   /** D837: a teammate's ask to hand work to an Auto, and the quiet rule that takes it (the card's
    *  Always take tap, and the Auto page's 移除 / Remove). */
   teamHands?: import("./team-hands.ts").TeamHands;
-  /** D-PENDING-INAPP: the Auto page's 「让群里的人直接交给它…」: the channels it may connect, 连上 and 移除. */
+  /** D893: the Auto page's 「让群里的人直接交给它…」: the channels it may connect, 连上 and 移除. */
   chatGroups?: import("./chat-groups.ts").ChatGroups;
   /** D165/D166: what Ducter notices in the accounts; absent in tests that don't need it. */
   proactive?: () => import("./proactive/engine.ts").Proactive | undefined;
@@ -250,7 +250,7 @@ export interface WsDeps {
   customFigures?: import("./partner-kit.ts").CustomFigures;
   /** D486: removes another partner (core's: its session ends too); absent: partners.remove alone. */
   removePartner?: (id: string) => { ok: true } | { ok: false; error: import("./partners.ts").PartnerError };
-  past?: import("./past.ts").Past & { marks: import("./past.ts").Marks; persona: () => string; ongoing?: import("./ongoing.ts").Ongoing; /** D511 */ keeps?: import("./keeps.ts").Keeps; outside?: import("./outside.ts").Outside; /** D809 */ handovers?: import("./handovers.ts").Handovers; made?: import("./made.ts").Made; redo?: import("./redo.ts").Redo; /** D-PENDING-READY: an Auto's Ready check */ ready?: () => import("./auto-ready.ts").AutoReadies | undefined };
+  past?: import("./past.ts").Past & { marks: import("./past.ts").Marks; persona: () => string; ongoing?: import("./ongoing.ts").Ongoing; /** D511 */ keeps?: import("./keeps.ts").Keeps; outside?: import("./outside.ts").Outside; /** D809 */ handovers?: import("./handovers.ts").Handovers; made?: import("./made.ts").Made; redo?: import("./redo.ts").Redo; /** D890: an Auto's Ready check */ ready?: () => import("./auto-ready.ts").AutoReadies | undefined };
   /** D534: @ and / in the composers (mentions.ts); absent in tests that don't need them. */
   mentions?: import("./mentions.ts").Mentions;
   /** D300: 替你做过的 / Done for you (did.ts); absent in tests that don't need it. */
@@ -3095,7 +3095,7 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "chat_groups": {
-        // D-PENDING-INAPP: the picker on an Auto's page: the Slack channels Ducter's app can see.
+        // D893: the picker on an Auto's page: the Slack channels Ducter's app can see.
         const g = deps.chatGroups;
         const r = g ? await g.list() : ({ ok: false, reason: "not_connected" } as const);
         send(ws, r.ok ? { t: "chat_groups", kind: "slack", ok: true, list: r.list, app: r.app, ...(r.update ? { update: true } : {}) } : { t: "chat_groups", kind: "slack", ok: false, reason: r.reason });
@@ -3118,7 +3118,7 @@ export function createWsHandler(deps: WsDeps) {
           send(ws, { t: "keep_result", id: kid, ...(fresh ? { keep: fresh } : {}) });
           return;
         }
-        // D-PENDING-INAPP: 连上 / Connect a Slack channel to this Auto, or 移除 / Remove one connected here.
+        // D893: 连上 / Connect a Slack channel to this Auto, or 移除 / Remove one connected here.
         // The page is the home's own person's: their tap is the owner's Go (D883).
         const gc = c0.groupConnect && typeof c0.groupConnect === "object" ? (c0.groupConnect as { chat?: unknown }) : undefined;
         const groupRemove = typeof c0.groupRemove === "string" ? c0.groupRemove.slice(0, 64) : undefined;
@@ -3203,7 +3203,7 @@ export function createWsHandler(deps: WsDeps) {
         const { t: _t, id, ...a } = f;
         const kid = String(id ?? "").slice(0, 64);
         const act = a.action === "pause" ? { action: "pause" as const, ...(typeof a.until === "string" ? { until: a.until } : {}) } : a.action === "resume" || a.action === "look_now" || a.action === "stop" ? { action: a.action } : undefined;
-        // D-PENDING-READY: 再查一次 / Check again, and the one Go on 我来 / I can do it.
+        // D890: 再查一次 / Check again, and the one Go on 我来 / I can do it.
         const ready = deps.past?.ready?.();
         const r =
           a.action === "ready_check"

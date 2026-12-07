@@ -1,4 +1,4 @@
-// D-PENDING-INAPP: the Auto page's 「让群里的人直接交给它…」 and the partner's 把 #报销 交给报销核对, over
+// D893: the Auto page's 「让群里的人直接交给它…」 and the partner's 把 #报销 交给报销核对, over
 // the one binding (channel-bind.ts) and Ducter's own Slack app, against the fake Slack.
 import { afterEach, expect, test } from "bun:test";
 import type { Bodies, Helper } from "@ducter/protocol";

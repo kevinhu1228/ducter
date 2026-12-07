@@ -332,8 +332,8 @@ export type PastClientFrame =
   | { t: "keep"; id: string }
   | ({ t: "keep_action"; id: string; /** D715 (tapnow): the tap's own id, echoed in action_result. */ clientId?: string } & import("./keeps.ts").KeepAction)
   // D533: an edit on a Keep's page (the one path the partner's keep_change takes too), and edited words to read into rules.
-  | { t: "keep_change"; id: string; change: import("./keeps.ts").KeepChange & { /** D837: the page's 移除 / Remove on the quiet rule that takes what a teammate hands it (not a rule its file holds). */ handRuleRemove?: string; /** D-PENDING-INAPP: 连上 / Connect a chat-app channel (its id) to this Auto. */ groupConnect?: { kind: "slack"; chat: string }; /** D-PENDING-INAPP: 移除 / Remove one channel connected in the app (its id on the page). */ groupRemove?: string }; undo?: boolean }
-  // D-PENDING-INAPP: the channels an Auto's page may connect (answered with chat_groups).
+  | { t: "keep_change"; id: string; change: import("./keeps.ts").KeepChange & { /** D837: the page's 移除 / Remove on the quiet rule that takes what a teammate hands it (not a rule its file holds). */ handRuleRemove?: string; /** D893: 连上 / Connect a chat-app channel (its id) to this Auto. */ groupConnect?: { kind: "slack"; chat: string }; /** D893: 移除 / Remove one channel connected in the app (its id on the page). */ groupRemove?: string }; undo?: boolean }
+  // D893: the channels an Auto's page may connect (answered with chat_groups).
   | { t: "chat_groups"; kind: "slack" }
   | { t: "keep_words"; id: string; said: string }
   // D616: 手上的事's two actions on a hand-off nobody took: ask the helper to take it now (a fresh
@@ -363,6 +363,6 @@ export type PastServerFrame =
   // D533: an edit's result (each field from and to, and the change that undoes it), and the rules read from edited words.
   | { t: "keep_changed"; id: string; ok: boolean; error?: string; edits?: import("./keeps.ts").KeepEdit[]; undo?: import("./keeps.ts").KeepChange; undone?: boolean; bell?: import("./keeps.ts").KeepBellUrl }
   | { t: "keep_proposal"; id: string; proposal: import("./keeps.ts").KeepProposal }
-  // D-PENDING-INAPP: the picker's channels (each with its link and whether the bot is in it), the app's
+  // D893: the picker's channels (each with its link and whether the bot is in it), the app's
   // name for 「/invite @{app}」; update: the app lacks a scope a binding needs; reason: why there is no list.
   | { t: "chat_groups"; kind: "slack"; ok: boolean; list?: import("./keeps.ts").ChatGroupPick[]; app?: string; update?: boolean; reason?: "not_connected" | "failed" };

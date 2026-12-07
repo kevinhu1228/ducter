@@ -1054,7 +1054,7 @@ export function EditRow(p: {
   foot?: ComponentChildren;
   /** D829: a row that opens a page elsewhere (a Keep's file on GitHub): the same row, a link, its chevron. */
   href?: string;
-  /** D-PENDING-INAPP: the values (by index) that are a quiet fact about the one before (a channel's count), muted. */
+  /** D893: the values (by index) that are a quiet fact about the one before (a channel's count), muted. */
   soft?: number[];
 }) {
   if (p.href && !p.editable)

@@ -1,4 +1,4 @@
-// D-PENDING-INAPP (design/channels.md §18.2): the Auto page's chat-groups row from the real web client
+// D893 (design/channels.md §18.2): the Auto page's chat-groups row from the real web client
 // against demo-connect-channel.ts, in headless Chrome at 390 and 1400, zh and en, light and dark:
 // the whole page, and the row in each state (not connected, the picker, a channel the app isn't in,
 // connected, needs an update, Slack off), 2x. Into .shots/connect-channel/web. One demo per state

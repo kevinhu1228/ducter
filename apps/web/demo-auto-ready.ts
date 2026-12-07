@@ -1,4 +1,4 @@
-// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check on an Auto's page. hel's
+// D890 (design/auto-ready.md): 准备好了吗 / Ready check on an Auto's page. hel's
 // babysitter exported, committed and adopted as in demo-keep-spec.ts, then its Ready check run
 // against a stub runner whose "agent" says one of three answers:
 //   DEMO_READY_STATE=missing  four needs missing on two computers (two Ducter can do, two only you);

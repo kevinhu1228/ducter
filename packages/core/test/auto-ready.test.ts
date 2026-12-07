@@ -1,4 +1,4 @@
-// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check. A fake runner, a fake clock and a
+// D890 (design/auto-ready.md): 准备好了吗 / Ready check. A fake runner, a fake clock and a
 // real Log: what code guards (the read-only open, the time cap, the answer's shape, said once, the
 // held round, the fix's Go and the check after it). The model's judging is the fake runner's words.
 import { afterEach, expect, test } from "bun:test";

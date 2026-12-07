@@ -1701,7 +1701,7 @@ class AppState {
   openKeep?: (id: string) => void;
   onKeepFrame?: (f: Extract<ServerFrame, { t: "keep_result" }>) => void;
   onKeepEdit?: (f: Extract<ServerFrame, { t: "keep_changed" | "keep_proposal" }>) => void;
-  /** D-PENDING-INAPP: the channels the Auto page's picker offers. */
+  /** D893: the channels the Auto page's picker offers. */
   onChatGroups?: (f: Extract<ServerFrame, { t: "chat_groups" }>) => void;
   onPastWelcome?: () => void;
 

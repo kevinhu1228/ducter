@@ -23,7 +23,7 @@
 // (reply_in_thread), its name first (Feishu shows only the app's own name). One binding, two apps:
 // nothing here knows more of an app than its ids and the words for where a message was.
 //
-// D-PENDING-INAPP: a row may come from the app too (`from: "app"`): the owner picked a channel on
+// D893: a row may come from the app too (`from: "app"`): the owner picked a channel on
 // their Auto's page, or told the partner. It is kept here beside the file's rows; a file's row for the
 // same channel replaces it (shown as replaced, never two), and a channel feeds one Auto. Connecting
 // posts one notice in the channel, once. A file Slack won't let it read (a Slack Connect file the host
@@ -66,13 +66,13 @@ export interface BindRow {
    *  An app row: the owner as the chat app knows them (the person linked there). */
   title?: string;
   owner?: string;
-  /** D-PENDING-INAPP: the owner connected it in Ducter (absent: a repository's file). */
+  /** D893: the owner connected it in Ducter (absent: a repository's file). */
   from?: "app";
   /** When an app row was connected. */
   at?: string;
 }
 
-/** D-PENDING-INAPP: why an attachment couldn't be read (the Auto is told it exists). */
+/** D893: why an attachment couldn't be read (the Auto is told it exists). */
 export type Unread = "no_access" | "external" | "too_large";
 
 /** One person of auto/tables/people.md, by their Slack id and / or their Feishu ids. */
@@ -107,7 +107,7 @@ interface State {
   people: BindPerson[];
   /** Rows the person unbound in Settings (by id). */
   off: string[];
-  /** D-PENDING-INAPP: rows the owner connected in Ducter (kept across a repository's apply). */
+  /** D893: rows the owner connected in Ducter (kept across a repository's apply). */
   app: BindRow[];
   convs: Record<string, Conv>;
   seen: string[];
@@ -151,7 +151,7 @@ export interface ChannelBindDeps {
   chatName?: (chat: string, kind?: ChannelKind) => Promise<string | undefined>;
   /** A file kept in Nowledge Mem: its reference, or undefined when it wasn't kept. */
   saveFile?: (bytes: Uint8Array, name: string) => Promise<string | undefined>;
-  /** D-PENDING-INAPP: one line of Ducter's own into a channel (the notice on connecting), never a thread. */
+  /** D893: one line of Ducter's own into a channel (the notice on connecting), never a thread. */
   notice?: (chat: string, text: string, kind?: ChannelKind) => void;
   onChange?: () => void;
 }
@@ -170,12 +170,12 @@ export interface ChannelBind {
   /** A file's row: the person's unbind; an app row: removed. */
   unbind(id: string): boolean;
   /**
-   * D-PENDING-INAPP: the owner connects a channel to an Auto's inbox in Ducter. Refused when a file's
+   * D893: the owner connects a channel to an Auto's inbox in Ducter. Refused when a file's
    * row binds it (`file`) or another Auto has it (`taken`); `auto` names where it goes. `fresh`: a new
    * row (its notice was posted); connecting the same channel to the same Auto again is that row.
    */
   connect(a: { service?: BindService; chat: string; channel: string; inbox: string; owner?: string }): { ok: true; id: string; fresh: boolean } | { ok: false; error: "file" | "taken"; auto: string };
-  /** D-PENDING-INAPP: an Auto's channels for its page: the file's rows, then the app's (a replaced one marked). */
+  /** D893: an Auto's channels for its page: the file's rows, then the app's (a replaced one marked). */
   groups(inbox: string): { id: string; channel: string; channelId?: string; service?: "feishu"; from: "file" | "app"; replaced?: true }[];
   /** A message id this binding delivered (its reply goes into the thread). */
   owns(messageId: string): boolean;
@@ -542,7 +542,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           let unread: Unread | undefined;
           if (f.bytes !== undefined && f.bytes > FILE_MAX) unread = "too_large";
           else if (d.saveFile) {
-            // D-PENDING-INAPP: a file the chat app won't let it read is named as unread, never dropped in silence.
+            // D893: a file the chat app won't let it read is named as unread, never dropped in silence.
             const bytes = await f.fetch().catch((err) => (err instanceof FileUnread ? err.why : undefined));
             if (typeof bytes === "string") unread = bytes;
             else if (bytes && bytes.length > FILE_MAX) unread = "too_large";

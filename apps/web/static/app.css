@@ -18764,7 +18764,7 @@ textarea.wmem-paste { display: block; box-sizing: border-box; height: auto; widt
 .later-times .nt-chip.on { background: var(--surface-sunken); box-shadow: none; color: var(--ink-soft); font-weight: 500; }
 .later-clock { width: 72px; min-height: 30px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--sm); font-variant-numeric: tabular-nums; text-align: center; }
 .later-note { font-size: var(--sm); color: var(--ink-muted); line-height: 1.45; }
-/* D-PENDING-INAPP: an Auto's chat-groups row opened: its own channels (each with 移除 that asks in
+/* D893: an Auto's chat-groups row opened: its own channels (each with 移除 that asks in
    place), the find field, the channels to pick (SelectRow), and the /invite line for one the app isn't in. */
 .kg { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
 .kg-mine { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; }
@@ -30534,7 +30534,7 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 }
 /* D869 phase 2: on a phone each example is one line (the whole text is what goes in), so the card stays about a screen tall. */
 @media (max-width: 520px) { .askq.movein .mi-ex li { display: block; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: none; } }
-/* D-PENDING-READY: 准备好了吗 / Ready check on an Auto's page. All ready, checking or not finished: one
+/* D890: 准备好了吗 / Ready check on an Auto's page. All ready, checking or not finished: one
    quiet line under its words. Missing: one card, a group per computer, each need its row; a fix line
    to copy for what only the person can do, one Go per computer for what Ducter can. */
 .kp-ready-quiet { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); row-gap: var(--s1); margin: var(--s2) 0 0; padding: 0 4px; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
@@ -30559,6 +30559,6 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .kp-ready-go .w { display: inline-flex; align-items: center; gap: var(--s2); flex: 1 1 200px; min-width: 0; }
 .kp-ready-go .kp-why { flex: 1 1 100%; }
 @media (prefers-reduced-motion: reduce) { .kp-ready-quiet .breath, .kp-ready-go .breath { animation: none; opacity: 0.7; } }
-/* D-PENDING-READY: a computer's card says, quietly, when an Auto it serves isn't ready. */
+/* D890: a computer's card says, quietly, when an Auto it serves isn't ready. */
 .dc-notready { margin: 0; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
 .kp-ready-need + .kp-ready-who { margin-top: var(--s3); }

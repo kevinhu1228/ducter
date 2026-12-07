@@ -1,4 +1,4 @@
-// D-PENDING-READY (design/auto-ready.md): 准备好了吗 / Ready check, on an Auto's page and a computer's
+// D890 (design/auto-ready.md): 准备好了吗 / Ready check, on an Auto's page and a computer's
 // card. The Mac takes these keys and words as they are (apps/desktop/internal/i18n/ready.go).
 export const readyWords: { zh: Record<string, string>; en: Record<string, string> } = {
   zh: {

@@ -1,4 +1,4 @@
-// D-PENDING-INAPP (design/channels.md §18.2): an Auto's owner connects a Slack channel to their Auto
+// D893 (design/channels.md §18.2): an Auto's owner connects a Slack channel to their Auto
 // from inside Ducter: from the row 「让群里的人直接交给它…」 / "Take requests from a group…" on its page,
 // or by telling the partner (把 #报销 交给报销核对). No flow repository and no `ducter auto apply`: the
 // row is the app's (`from: "app"`) in channel-binding.json, and the posts go straight to the Auto

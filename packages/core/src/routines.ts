@@ -117,7 +117,7 @@ export interface ProposeInput {
   monthTokens?: number;
   /** The routine's language (D292); else the language of its name and brief. */
   language?: LangTag;
-  /** D-PENDING-TWOWAKES (make only): the Auto whose own clock this is. */
+  /** D892 (make only): the Auto whose own clock this is. */
   keep?: string;
 }
 
@@ -676,7 +676,7 @@ export function createRoutines(opts: {
       if (s.waiterId) waiters.cancel(s.waiterId), (s.waiterId = undefined);
       return;
     }
-    // D-PENDING-TWOWAKES: an Auto's own clock is never asked about alone: the Auto is what the person keeps.
+    // D892: an Auto's own clock is never asked about alone: the Auto is what the person keeps.
     if (!r.keep) later(s, "review", Date.parse(r.reviewAt), () => review(s));
     if (r.trigger.kind === "time") {
       // A personal trigger waits for the person's zone: never arm 09:00 personal at 09:00 on a

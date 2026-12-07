@@ -1,4 +1,4 @@
-// D-PENDING-INAPP (design/channels.md §18.2): an Auto's 群 / Chat groups row on its page. At rest, one
+// D893 (design/channels.md §18.2): an Auto's 群 / Chat groups row on its page. At rest, one
 // line per connected channel (「#报销」里的人可以直接交给它 / People in #报销 can hand it work) with what it
 // handed in as its own quieter line (research/295). Opened, 「让群里的人直接交给它…」: the Slack channels
 // Ducter's app can see, searchable; one the app isn't in says 「/invite」 first with its link; pick, then

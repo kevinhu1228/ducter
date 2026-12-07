@@ -58,7 +58,7 @@ export interface DevicesOptions {
   recordsOn?: () => boolean;
   /** D514: the working copies tidied on a computer so far ("local" the home). */
   tidied?: (device: string) => { count: number; bytes: number } | undefined;
-  /** D-PENDING-READY: the Autos this computer serves whose last Ready check found something missing here. */
+  /** D890: the Autos this computer serves whose last Ready check found something missing here. */
   notReady?: (device: string) => { keepId: string; title: string; n: number }[];
   /** D538: the home's own look at itself (memory, cores, disk, the kernel's stops), as last taken. */
   resources?: () => import("@ducter/protocol").DeviceResources | undefined;

@@ -8,7 +8,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D-PENDING-INAPP (design/channels.md §18.2): an Auto's 群 / Chat groups row, as the web's
+// D893 (design/channels.md §18.2): an Auto's 群 / Chat groups row, as the web's
 // keep-groups.tsx. At rest, one line per connected channel (「#报销」里的人可以直接交给它) with what
 // it handed in as its own quieter line (research/295). Opened: the Slack channels Ducter's app can
 // see, searchable (findBox, selectRow); one the app isn't in says 「/invite」 first with its link;
@@ -220,9 +220,11 @@ func (a *App) groupsEditor(c *ui.Context, k *protocol.KeepPage) {
 			note("kg-more", a.L.T("keep.groups.more", len(offered)-len(shown)))
 		}
 		if p := a.groupsPicked(); p != nil && !p.Member {
-			ui.Column(c.Key("kg-invite")).Gap(t.S1).Children(func() {
+			// The hint, 8pt, then the link left-aligned under it (the shared quiet chevron link, as the
+			// web's TextLink); 8pt more below so the Connect row sits 16pt clear (the editor's gap is 8).
+			ui.Column(c.Key("kg-invite")).Gap(t.S2).AlignItems(ui.Start).MarginBottom(t.S2).Children(func() {
 				note("kg-invite-t", a.L.T("keep.groups.invite", f.App, p.Name))
-				if a.buttonFor(c, a.L.T("keep.groups.openin", p.Name), p.Name, btnText, t.ControlSM, t.Surface) {
+				if a.quietLink(c, "kg-openin:"+p.ID, a.L.T("keep.groups.openin", p.Name), a.L.T("keep.groups.openin", p.Name)) {
 					a.openLink(p.URL)
 				}
 			})

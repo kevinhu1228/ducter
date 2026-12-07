@@ -182,12 +182,12 @@ export interface Channels {
   /** D856: Settings' 解除 / Unbind on one bound channel's line. */
   unbind(kind: ChannelKind, id: string): boolean;
   /**
-   * D-PENDING-INAPP: the channels the picker on an Auto's page offers (Slack), with each one's link,
+   * D893: the channels the picker on an Auto's page offers (Slack), with each one's link,
    * the app's name (for 「/invite @{app}」), the linked person's name there (the owner the notice
    * names), and `update` when the app lacks a scope a binding needs (D531's reinstall path).
    */
   chats(kind: ChannelKind): Promise<{ ok: true; list: (ChatPick & { url: string })[]; app: string; me?: string; update?: true } | { ok: false; reason: "not_connected" | "failed" }>;
-  /** D-PENDING-INAPP: whether a channel can be connected in this chat app now (off: not connected; update: a scope is missing). */
+  /** D893: whether a channel can be connected in this chat app now (off: not connected; update: a scope is missing). */
   bindable(kind: ChannelKind): "ready" | "update" | "off";
   onChange(fn: () => void): () => void;
   /** The partner's turn ended (core's activity went quiet): no more typing. */

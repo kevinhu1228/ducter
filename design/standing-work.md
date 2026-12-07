@@ -1,6 +1,6 @@
 # Auto (was 看守中 / Looking after): one object for work Ducter keeps on for the person
 
-> **D-PENDING-READY (2026-12-07, built):** before a real round needs it, an Auto's **准备好了吗 / Ready
+> **D890 (2026-12-07, built):** before a real round needs it, an Auto's **准备好了吗 / Ready
 > check** walks its file read-only on each computer it would use and puts one card on its page:
 > see [`auto-ready.md`](auto-ready.md).
 
@@ -313,7 +313,7 @@ firings that skipped behind it fold into one row (**跳过了 n 次：上一轮�
 the last). The fold row is the shared work head, and that head ends at its chevron: no row draws a
 rule after it.
 
-**An inbox and its own times: one Auto, two wakes (D-PENDING-TWOWAKES).** "Take claims as they come, and
+**An inbox and its own times: one Auto, two wakes (D892).** "Take claims as they come, and
 export last month's on the 1st" is one Keep. Its address takes each item handed in (`perItem`, as above),
 and its `clock` (the routine under it, marked with the Keep, never a routine or a Keep of its own) wakes a
 fresh round at its times with its own words (`does`: 导出上个月的记录) in the Auto's context. Each wake
@@ -336,7 +336,7 @@ A Keep with no goal and no news for 30 days gets one offer, never an interruptio
 |---|---|---|
 | Routine (D114) | a Keep with `wakes: at/every`, `run: fresh`, no until | the scheduler, catch-up and retry rules (D245) |
 | Task in rounds, loop (D394, D427, D429, D481) | a Keep with `wakes: every`, `run: same`; `task_loop` is migrated into it | the one-timer rule, the watchdog's facts to the partner, the move to an awake computer |
-| Helper (D494, D507) | a Keep with `wakes: arrives (its address) + changes (its PRs)`, `run: perItem`; the helper's name is the Keep's title; D-PENDING-TWOWAKES: plus an `at` wake when it has its own times (`clock`, fresh rounds) | `helpers.json`'s address and Mem identity, now `address` on the Keep; its clock's routine |
+| Helper (D494, D507) | a Keep with `wakes: arrives (its address) + changes (its PRs)`, `run: perItem`; the helper's name is the Keep's title; D892: plus an `at` wake when it has its own times (`clock`, fresh rounds) | `helpers.json`'s address and Mem identity, now `address` on the Keep; its clock's routine |
 | A babysit said in words ("盯到 #10932 能合并") | a Keep with one item and its until | D483/D496 looks |
 | A task's own `until` and waits (D113, D483) | **unchanged**: inside one task, not standing work. A task with one PR open stays D508's row | — |
 | Board app (D407) | **no longer offered** (D624): the Keep page carries its PR facts; an app the person already has is left as it is | `app_data` writes from the same model, for an app the person asked for |
@@ -450,7 +450,7 @@ the side column after the rounds.
 8. **怎么做 / How it runs** (the side column; each rule changed in place with **改**, D533): when it wakes, until, when it speaks, limits, where and who, and
    for a Keep with an address **别的 agent 怎么找到它** (its Mem name, D604 **在这些 Space 收信：{the Spaces}**, and **已连上**; the Bridge details one more tap
    in, never the page's subject), and for a Keep that runs a round **门铃 / Doorbell** (D620): off at first; on, the URL shown once with Copy and
-   a curl example, one quiet foot with **换一个地址 / Make a new URL** and **关掉门铃 / Turn it off** (quiet danger), and **好了 / Done** as the one primary that folds it; and for a helper **群 / Chat groups** (D-PENDING-INAPP, `channels.md` §18.2): 「#报销」里的人可以直接交给它 with 群里交来 {n} 个 as its own quieter line, opened **让群里的人直接交给它… / Take requests from a group…**: find a Slack channel, pick, **连上 / Connect**; one connected here is removed with **移除** that asks in place. At its foot **暂停 ▾** (暂停 1 小时, 暂停到明天早上, 暂停一周, 一直暂停，直到我恢复), **立即运行**, and last and apart **结束看守** (D592; in the
+   a curl example, one quiet foot with **换一个地址 / Make a new URL** and **关掉门铃 / Turn it off** (quiet danger), and **好了 / Done** as the one primary that folds it; and for a helper **群 / Chat groups** (D893, `channels.md` §18.2): 「#报销」里的人可以直接交给它 with 群里交来 {n} 个 as its own quieter line, opened **让群里的人直接交给它… / Take requests from a group…**: find a Slack channel, pick, **连上 / Connect**; one connected here is removed with **移除** that asks in place. At its foot **暂停 ▾** (暂停 1 小时, 暂停到明天早上, 暂停一周, 一直暂停，直到我恢复), **立即运行**, and last and apart **结束看守** (D592; in the
    failed ink, asks once).
 
 ### Phone and Mac
@@ -572,7 +572,7 @@ every view at 1400 and 390, zh and en, light and dark, plus the three marks side
 
 1. **Make at once, or a Go first?** Default: at once with Undo for Keeps that only read and draft (§7).
 2. **Does a Keep's ask stay in 待你处理 or move the sheet?** Default: the ask in 待你处理, the sheet stays (§6).
-3. **One Keep or two for work handed in and a time of its own?** Decided (D-PENDING-TWOWAKES): one Keep, two
+3. **One Keep or two for work handed in and a time of its own?** Decided (D892): one Keep, two
    wakes, as the person said it (§4).
 4. **The lantern or the track?** Default: the lantern, after the rendered-image round (§8).
 5. **The section's name**: 看守中 / Looking after (D525; was 在照看的). Alternative: keep 一直在跑的 / Ongoing (no relearning; read as

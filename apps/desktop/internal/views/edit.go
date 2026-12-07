@@ -41,7 +41,7 @@ type editRowOpts struct {
 	// Keep's file on GitHub, D829): the same row, hover and chevron.
 	href string
 	// soft: the values (by index) that are a quiet fact about the one before (a channel's count,
-	// D-PENDING-INAPP), in the muted ink.
+	// D893), in the muted ink.
 	soft map[int]bool
 }
 

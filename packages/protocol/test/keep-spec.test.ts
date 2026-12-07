@@ -234,7 +234,7 @@ describe("self-explaining names read forever (D831 (15)–(19))", () => {
     expect(refused(file("auto: 1\ntitle: B\ntask: each-wake\nruns-on: wey-gu\nwhen:\n  every: month\n  day: 31\n  time: \"09:00\"\n  zone: Mars/Base"))).toMatchObject({ error: expect.stringContaining("zone"), line: 10 });
   });
 
-  test("D-PENDING-TWOWAKES: an each-item Auto may have its own when beside its inbox (one Auto, two wakes)", () => {
+  test("D892: an each-item Auto may have its own when beside its inbox (one Auto, two wakes)", () => {
     const text = file("auto: 1\ntitle: 报销核对\ntask: each-item\nruns-on: wey-gu\ninbox: expense-claims\nwhen:\n  every: month\n  day: 1\n  time: \"09:00\"");
     const p = parseKeepSpec(text);
     expect(p).toMatchObject({ ok: true, spec: { run: "perItem", address: "expense-claims", at: { every: "month", dayOfMonth: 1, time: "09:00" } } });

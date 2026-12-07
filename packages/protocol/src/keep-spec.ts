@@ -1028,7 +1028,7 @@ function specFrom(f: Map<string, Value>, said: string, examples: KeepSpecExample
     if (!spec.at && !spec.watches) throw new Bad("an each-wake Auto wakes on when or watches, one of them: when", 1);
   }
   if (run === "perItem") {
-    // D-PENDING-TWOWAKES: an Auto with an inbox may also have its own `when` (one Auto, two wakes):
+    // D892: an Auto with an inbox may also have its own `when` (one Auto, two wakes):
     // work handed in wakes it piece by piece, and its clock wakes it for the timed work its words say.
     if (everyV) throw new Bad("an each-item Auto's own times are a when: block (every, on, time), beside its inbox", everyV.line);
     if (at) {
@@ -1845,7 +1845,7 @@ function whenMove(oldS: KeepSpec, newS: KeepSpec): KeepSpecMove | undefined {
   const a = schedOf(oldS);
   const b = schedOf(newS);
   if (!a && !b) return undefined;
-  // D-PENDING-TWOWAKES: an inbox Auto taking its own times does more (the keeper's Go first).
+  // D892: an inbox Auto taking its own times does more (the keeper's Go first).
   if (!a && b && oldS.run === "perItem" && newS.run === "perItem") return "widens";
   if (!a || !b) return "cant";
   if (a.kind === "month" || b.kind === "month") {
