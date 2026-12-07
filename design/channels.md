@@ -784,7 +784,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   name, `username` without `icon_url`), Mem's artifact refs from a real file, a remote Auto's answer
   shape, and a removed reaction (not delivered; `todo.md`).
 
-### 18.1 Straight to the Auto (D-PENDING-CHANAUTO)
+### 18.1 Straight to the Auto (D883)
 
 **Built 2026-12-07 in the home; checked against the fake Slack and the fake clock only**
 (`packages/core/test/channel-door.test.ts`). Nothing a person sees in Ducter changed.

@@ -1,4 +1,4 @@
-// D-PENDING-CHANAUTO: a post in a channel bound to an Auto's inbox goes straight to the Auto. Against
+// D883: a post in a channel bound to an Auto's inbox goes straight to the Auto. Against
 // the fake Slack and the fake clock (channels-rig): the expense scenario of design/channels.md §18.1. A
 // colleague who has no Ducter and isn't in the owner's Mem Space posts a receipt in #claim; the Auto's
 // task opens by itself, the thread hears it, and the owner's partner is never woken unless the Auto

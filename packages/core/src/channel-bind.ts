@@ -103,9 +103,9 @@ export interface ChannelBindDeps {
   handoffs?: { givenAgent(a: { body: Bodies["bridge_msg"]; at: string; title?: string }): HandoffBody | undefined; byMessage(id: string): HandoffBody | undefined };
   /** The Auto this home runs at that inbox: its helper (its Bridge address here), title and owner. */
   local: (inbox: string) => { helper: string; title: string; owner?: string; /** What it takes (its helper's words), for the reader. */ about?: string } | undefined;
-  /** D-PENDING-CHANAUTO: the cheapest model reads a new post: work for the Auto, or not (no item). Absent: every post is work. */
+  /** D883: the cheapest model reads a new post: work for the Auto, or not (no item). Absent: every post is work. */
   judge?: DoorJudge;
-  /** D-PENDING-CHANAUTO: the home takes an item for an Auto it runs (its task opens now), instead of waking the owner's partner. */
+  /** D883: the home takes an item for an Auto it runs (its task opens now), instead of waking the owner's partner. */
   door?: Pick<ChannelDoor, "canTake" | "take">;
   /** Words into a task at work (the runner's send). */
   tellTask: (taskId: string, text: string) => Promise<boolean>;
@@ -324,7 +324,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
 
   const logIn = (body: Bodies["bridge_msg"]) => d.log.append({ stream: "channel", origin: "peer", kind: "bridge_msg", body });
 
-  /** D-PENDING-CHANAUTO: a new item is read first; only "not" (thanks, chit-chat) keeps it from the Auto. */
+  /** D883: a new item is read first; only "not" (thanks, chit-chat) keeps it from the Auto. */
   const isWork = async (row: BindRow, m: Msg): Promise<boolean> => {
     if (!d.judge || !m.raw) return true;
     const a = autoOf(row);

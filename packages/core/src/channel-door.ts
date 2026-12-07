@@ -1,4 +1,4 @@
-// D-PENDING-CHANAUTO (design/channels.md §18.1): a bound channel's post goes straight to the Auto.
+// D883 (design/channels.md §18.1): a bound channel's post goes straight to the Auto.
 // D856 made a post in a channel bound to an Auto's inbox the same mail as Bridge mail to that inbox,
 // but whoever posted it is no one the owner's partner may act for: the item woke the owner's partner
 // in a teammate turn, which can only ask the owner. Here the binding itself is the owner's go for work

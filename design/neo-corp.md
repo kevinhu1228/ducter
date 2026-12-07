@@ -315,7 +315,7 @@ third home exist only in the harness and fixtures; `autos.examples` is read when
 - The stop word is setting talk's `standingyes` (停 / stop); the Settings › Partner row, web and Mac.
 - "Checked against policy vN", never "verified"; the engine's words in tables, the guard's allowance gone.
 
-**A post in a channel bound to an Auto's inbox (D-PENDING-CHANAUTO, built 2026-12-07; fake Slack only):**
+**A post in a channel bound to an Auto's inbox (D883, built 2026-12-07; fake Slack only):**
 someone outside the Space posts there and the Auto takes it straight away (the binding is the owner's
 go), answering in the thread; a post that asks the Auto for nothing makes no item; the owner hears only a
 yes the Auto asks or a broken task (`channels.md` §18.1). The standing desk is not involved: it reads

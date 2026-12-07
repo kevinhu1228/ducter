@@ -275,7 +275,7 @@ export interface CoreApi {
     relay(inReplyTo: string, text: string): Promise<boolean>;
     setMail(fn: ((inbox: string, text: string, messageId: string) => Promise<{ ok: true; messageId: string } | { ok: false; unknown?: boolean }>) | undefined): void;
   };
-  /** D-PENDING-CHANAUTO: the tasks working on a bound channel's item (core/src/channel-door.ts); their outcome goes into the thread by code. */
+  /** D883: the tasks working on a bound channel's item (core/src/channel-door.ts); their outcome goes into the thread by code. */
   channelDoor?: { taskOf(taskId: string | undefined): { messageId: string; helper: string } | undefined };
   /** D413: what the person said may go without asking. D495: recorded by the partner's without_asking tool. */
   standing?: {

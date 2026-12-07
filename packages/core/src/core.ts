@@ -449,7 +449,7 @@ export interface CoreOptions {
    * D850 (D846 phase 2): the standing desk's Autos, its model reader and drafter (fakes in tests).
    * Absent: no Auto acts for teammates (the Autos' documents and systems of record aren't wired on a live home yet).
    */
-  /** D-PENDING-CHANAUTO: the reader of a bound channel's posts (tests pass a fake; else the cheapest model once the runner is set). */
+  /** D883: the reader of a bound channel's posts (tests pass a fake; else the cheapest model once the runner is set). */
   channelDoor?: { judge?: DoorJudge };
   standing?: { autos?: () => import("./standing-desk.ts").DeskAuto[]; read?: import("./standing-yes.ts").StandingYesDeps["read"]; draft?: import("./standing-desk.ts").Drafter; receiptFields?: import("./standing-yes.ts").StandingYesDeps["receiptFields"] };
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec };
@@ -1267,7 +1267,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D609: only a question one of the helper's tasks asked makes a reply an answer; a reply under
     // any other old message (its claim, its outcome) is new work.
     if (b.direction === "out" && b.by === "task" && b.taskId && b.messageId && helperIndex.tasks.has(b.taskId)) helperIndex.questions.add(b.messageId);
-    // D-PENDING-CHANAUTO: a bound channel's item the home took itself ("auto") is work it took too.
+    // D883: a bound channel's item the home took itself ("auto") is work it took too.
     if (isHelperWork(b, helperIndex.questions) || (b.direction === "in" && b.state === "auto")) helperIndex.ins.push({ helper: b.helper, at: Date.parse(e.ts) });
   };
   for (const e of log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 })) indexHelper(e);
@@ -1896,7 +1896,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D856: a Slack channel a team's flow repository binds to an Auto's inbox, carried by this
   // home's own Slack app (Slack splits an app's events across its readers: a second one would take
   // them). What arrives is Bridge mail to the Auto's inbox, as any agent's; its reply goes into the thread.
-  // D-PENDING-CHANAUTO: the binding is the owner's go for work arriving there, so the home takes a
+  // D883: the binding is the owner's go for work arriving there, so the home takes a
   // bound channel's item itself: the Auto's task opens, the thread hears 收到 and the outcome, and the
   // owner's partner wakes only for a yes the Auto asks of them or a task that failed.
   const ownerOfHelper = (helperId: string) => keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === helperId && x.life !== "stopped")?.spec?.keeper?.split("/")[0] || undefined;
@@ -2114,7 +2114,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
-  api.channelDoor = channelDoor; // D-PENDING-CHANAUTO: a bound item's outcome is the door's to say, never the partner's
+  api.channelDoor = channelDoor; // D883: a bound item's outcome is the door's to say, never the partner's
   // D654 (private research, 2026-11-27 §3.2): a place's project identity, the one derivation every surface reads.
   api.projectKeyFor = async (place) => {
     const id = await projectIdentities.read(place);
@@ -4306,7 +4306,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       }
       if (!opts.standing?.draft && process.env.NODE_ENV !== "test")
         standingDraft = standingDrafter(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "standing-draft", timeoutMs: 60_000, system: DRAFT_SYSTEM }));
-      // D-PENDING-CHANAUTO: a bound channel's post read once (work for the Auto, or not), on the cheapest model.
+      // D883: a bound channel's post read once (work for the Auto, or not), on the cheapest model.
       if (!opts.channelDoor?.judge && process.env.NODE_ENV !== "test")
         doorJudge = doorReader(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "channel-door", timeoutMs: 30_000, system: DOOR_SYSTEM }));
       // D522: a new task's branch words, once per task, on the cheapest model (tool-less, its own folder).
