@@ -1630,7 +1630,7 @@ D470 rebuilt it in D469's: the partner reports, Pebble's art carries state, the 
 > D560: retired. No Space is chosen and no task opens a mailbox: a reply goes back in the message's own
 > Space (D334, D400), and Claude Code and Codex ready each session's mailbox themselves (below, "Replies
 > to your agents, from Mem's facts"). Kept for the record; the facts about Mem's explicit Space stand.
-> D-PENDING-BRIDGEFU: the look itself is gone too (`mailbox_look`, the worker's `mem_bridge_look`);
+> D913: the look itself is gone too (`mailbox_look`, the worker's `mem_bridge_look`);
 > `mailboxChoice` stays for the partner's own Space (D646).
 
 > D489: the question and its two buttons are replaced by the offer under the agent's row (**让它收到回话**,
@@ -1896,7 +1896,7 @@ pi                           0.8.20's bridge skill                           D57
 
 Evidence: nmem 0.10.129's help (VERIFIED); research/private/259 §5.7 for the Local shape (DOCUMENTED);
 Mem Cloud answered 400 from 2026-11-26 (D595's live read) and answers since its 2026-12-08 deploy
-(VERIFIED on hel, D-PENDING-BRIDGEFU).
+(VERIFIED on hel, D913).
 
 - **What it is for.** S2 used to send and leave the person to learn two hours later (S3) that the
   recipient was closed. `bridge contact-status <CONTACT>` observes one known identity contact's mailbox
@@ -2003,7 +2003,7 @@ contact-status 400                 unknown, asked again on every card       unkn
   a receipt per operation (the per-message ones are there, below). Each, once shipped, is read where it appears
   with no version gate.
 
-## After Mem's 2026-12-08 Cloud deploy (D-PENDING-BRIDGEFU)
+## After Mem's 2026-12-08 Cloud deploy (D913)
 
 Evidence (VERIFIED read-only on hel, Ducter 0.1.196, nmem 0.10.129, Mem Cloud, 2026-12-08; nmem 0.10.131's
 help on the author's Mac): `outbox`, `inbox`, `contacts`, two `contact-status` reads; nothing sent or opened.

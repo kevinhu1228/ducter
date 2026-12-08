@@ -1836,14 +1836,14 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       const r = await run(["contact-status", contact], { ctx: ctxFor(space), limitMs: 5_000 });
       if (!("missing" in r) && r.code !== 0) {
         // D874: Mem Cloud answered 400 (`cloud_agent_recipients_request_invalid`) from 2026-11-26
-        // until its 2026-12-08 deploy (D595, D848; it answers since, D-PENDING-BRIDGEFU). A 400 is Mem's
+        // until its 2026-12-08 deploy (D595, D848; it answers since, D913). A 400 is Mem's
         // request failing, not this contact: "can't tell", asked once per nmem version, so no later
         // card waits on the same refusal.
         const e = mailboxError(`${r.err}\n${r.out}`);
         if (e.http === 400 || /_request_invalid$/.test(e.code ?? "")) statusRefused.add(versionNow);
       }
       if ("missing" in r || r.code !== 0) return { receives: undefined };
-      // D-PENDING-BRIDGEFU (VERIFIED on hel 2026-12-08, nmem 0.10.129, Mem Cloud): one line
+      // D913 (VERIFIED on hel 2026-12-08, nmem 0.10.129, Mem Cloud): one line
       // `{event: "contact_snapshot", backend, coverage, space_id, contact, mailbox_state}` with
       // `mailbox_state` "available" or "not_registered" (an identity with no mailbox: it can't receive).
       const state = str(firstJsonLine(r.out)?.mailbox_state)?.toLowerCase();

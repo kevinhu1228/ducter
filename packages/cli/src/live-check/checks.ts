@@ -456,7 +456,7 @@ export function receiptShapes(j: any): Observed {
     receiptFields: fieldsOf(withField.map((o) => ("receipt_available" in o ? o : o.read_receipt && typeof o.read_receipt === "object" ? o.read_receipt : o.receipt && typeof o.receipt === "object" ? o.receipt : o))),
     read: list.filter((o) => receiptOf(o)).length,
     states: [...new Set(list.map((o) => receiptOf(o)?.state).filter(Boolean))].join(","),
-    // D-PENDING-BRIDGEFU (VERIFIED on hel 2026-12-08, nmem 0.10.129, Mem Cloud): beside `operations`
+    // D913 (VERIFIED on hel 2026-12-08, nmem 0.10.129, Mem Cloud): beside `operations`
     // (no receipt per op) the same answer lists `outgoing[{message, status, read_recipients,
     // recipients}]`, a receipt per sent message: the one D619's 已读 reads (outgoingReceipts).
     messages: Array.isArray(j?.outgoing) ? j.outgoing.length : 0,

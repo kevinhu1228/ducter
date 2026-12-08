@@ -1,5 +1,5 @@
 // D480: a Nowledge Mem Space chosen in place (design/bridge.md "The mailbox's Space, chosen in place").
-// D560 retired the agent-mailbox look that served it (and D-PENDING-BRIDGEFU the old apps' message);
+// D560 retired the agent-mailbox look that served it (and D913 the old apps' message);
 // the choice is kept for the partner's own Space (D646). Nowledge Mem's Bridge needs an explicit
 // Space and never picks one silently (its passive `nmem --json bridge setup` lists `candidates[{id,label,kind,readers,write_default}]`
 // and says "suggested entries are hints, not a choice"). So Ducter shows the person's real Spaces,

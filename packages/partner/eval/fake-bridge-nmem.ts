@@ -725,7 +725,7 @@ switch (verb) {
       console.error(JSON.stringify({ error_code: "cloud_agent_recipients_request_invalid", http_status: 400, retryable: false }));
       process.exit(1);
     }
-    // D-PENDING-BRIDGEFU: Mem Cloud's line as hel read it on 2026-12-08 (nmem 0.10.129): no reader_state.
+    // D913: Mem Cloud's line as hel read it on 2026-12-08 (nmem 0.10.129): no reader_state.
     if (CONTACT_STATUS === "not_registered") {
       console.log(JSON.stringify({ backend: "cloud", coverage: "selected_space_only", event: "contact_snapshot", space_id: SPACE_SEL ?? spaceOf(me), contact: argv[2] ?? "", mailbox_state: "not_registered" }));
       break;
