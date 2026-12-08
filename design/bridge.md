@@ -1488,10 +1488,25 @@ Evidence: `research/191` (nmem still 0.10.121; a deeper read of its help and str
   typed `references` / `knowledge_references`) are resolved once when it arrives, read only (`resources get`, at most
   two, 10 s each), and logged as `bridge_msg.refs` (Mem's title, the kind, its first 600 characters, secrets
   redacted; D461: the title is `frontmatter.title` and the body's leading YAML block is cut, VERIFIED read-only; where
-  a received message's typed references sit on `bridge open` is still INFERRED: `open` records a read); a `shared_document` card is named only (reading it would mean `collab join`, which writes a replica).
+  a received message's typed references sit on `bridge open` is still INFERRED: `open` records a read).
   The partner sees them under the message as data; the line reads the address as the title, else **附了「…」**.
+- **A shared plan, read only (D903).** A `shared_document` card that carries Mem's whole
+  DocumentRef (`{scope: {backend, authority, space_incarnation}, team_id, document_id, generation}`, VERIFIED in
+  `bridge_im`'s schema) is read on the home with `nmem --agent-context <ctx> collab read --online --document-json
+  <ref> ducter-look-<document_id>-g<generation>`: "without creating a writer" (VERIFIED in nmem 0.10.131's help).
+  `<ctx>` is the Context of the plan's own Space when the home reads it, else the home's. Never `join`, `edit`,
+  `sync`, `create` or `remove`; nothing keeps syncing. Whether `read` leaves a cached view under the alias is
+  INFERRED; if it does, there is one per document generation, on the home. At most one read per document
+  generation in ten minutes; later messages read it again. The partner gets its title, body, items and notes
+  (1500 characters, secrets redacted) and "changed since an earlier message handed it to you" when the generation
+  or Mem's version (`admitted_version`, else `view_token`) moved since the last look in the Log
+  (`bridge_msg.refs[].doc`, `changed`), with one sentence: say in one line what it is or what changed, never edit
+  it. The view's fields are INFERRED from the binary and read tolerantly; a live read is owed. A card with a title
+  alone is named only; Mem refusing the read (a Local Bridge refuses Cloud descriptors) leaves it named, and the
+  partner hears Mem didn't open it. The card's line is D444's **附了一份共享计划「{title}」**, the title now from the read.
+  Sending one is phase 2.
 - **Not yet** (research/191 §asks): **已读** (delivery states exist only on the `mailbox` path), native sessions by
-  name, reading a shared plan, `feed`.
+  name, sending a shared plan, `feed`.
 - **A refused read is not a quiet inbox (D461).** An identity inbox that exits 0 with no message and every Space
   `unavailable` (a revoked connection's `cloud_agent_context_authority_denied`, VERIFIED read-only, research/200) is
   a failed check, never "nothing new".
