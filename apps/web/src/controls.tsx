@@ -801,7 +801,25 @@ export function CalLeaf(p: { month: string; day: string; weekday: string; color?
  *  Settings sweep 2: the line is the closed row's state, so it goes while the row is open (what
  *  opens under it says it); keep holds a line that names the row (Slack / Slack bot) or says what
  *  nothing under it repeats (做事的's allowance), the Mac's `openRowKept`. */
-export function OpenRow(p: { tile: ComponentChildren; title: string; line?: string; keep?: boolean; warn?: boolean; state?: { text: string; tone?: "done" | "bad" }; open: boolean; onClick: () => void; sw?: { label: string; on: boolean; onChange: (v: boolean) => void } }) {
+/** An email address with a break opportunity after its @, so a narrow row wraps it as
+ *  weyl.gu@ / gmail.com rather than at the domain's dot (weyl.gu@gmail. / com); a domain's own
+ *  hyphen stays a break (keeping a domain whole as one block made w@ / nowledge- / labs.ai three
+ *  lines). Anything else as it is. */
+function atBreak(s: string): ComponentChildren {
+  const i = s.indexOf("@");
+  if (i <= 0 || i === s.length - 1 || /\s/.test(s)) return s;
+  return (
+    <>
+      {s.slice(0, i + 1)}
+      <wbr />
+      {s.slice(i + 1)}
+    </>
+  );
+}
+
+/** `end` (Settings P2, ui.md row-as-action): the chevron at the row's trailing edge, as 伙伴们's
+ *  RowAct rows draw it, for a pane whose rows stand under those (伙伴 / Partner). */
+export function OpenRow(p: { tile: ComponentChildren; title: string; line?: string; keep?: boolean; warn?: boolean; end?: boolean; state?: { text: string; tone?: "done" | "bad" }; open: boolean; onClick: () => void; sw?: { label: string; on: boolean; onChange: (v: boolean) => void } }) {
   const line = p.open && !p.keep ? undefined : p.line;
   return (
     <div class="g-open-row">
@@ -811,8 +829,9 @@ export function OpenRow(p: { tile: ComponentChildren; title: string; line?: stri
           <b>
             {/* D857: the title is its own piece that may wrap inside a long address, so its
                 chevron never runs into the switch at 320 (weyl.gu@gmail.com ›). */}
-            <span class="g-open-t">{p.title}</span>
-            <Chev open={p.open} />
+            {/* Settings P2: an address breaks after its @ (weyl.gu@ / gmail.com), never mid-domain. */}
+            <span class="g-open-t">{atBreak(p.title)}</span>
+            {!p.end && <Chev open={p.open} />}
           </b>
           {/* The settings sweep: a line of several facts (做事的's allowance per agent) is one fact
               per line, never one run-on line; the Mac's openRow. */}
@@ -823,6 +842,11 @@ export function OpenRow(p: { tile: ComponentChildren; title: string; line?: stri
               </small>
             ))}
         </span>
+        {p.end && (
+          <span class="g-open-end">
+            <Chev open={p.open} />
+          </span>
+        )}
       </button>
       {p.state && <span class={`g-state${p.state.tone ? ` tone-${p.state.tone}` : ""}`}>{p.state.text}</span>}
       {p.sw && <Switch label={p.sw.label} on={p.sw.on} onChange={p.sw.onChange} />}

@@ -61,11 +61,11 @@ describe("更多 / More", () => {
   // The title keys of 更多's open rows, in the order each client draws them.
   const webOrder = () => {
     const tier = src("partner-story.tsx").split("export function MoreTier")[1]!;
-    return [...tier.matchAll(/<OpenRow tile=\{undefined\} title=\{t\("([^"]+)"\)\}/g)].map((m) => m[1]);
+    return [...tier.matchAll(/<OpenRow tile=\{undefined\} end title=\{t\("([^"]+)"\)\}/g)].map((m) => m[1]);
   };
   const macOrder = () => {
     const more = mac("views/partner.go").split("func (a *App) moreGroup")[1]!.split("\nfunc ")[0]!;
-    return [...more.matchAll(/a\.openRowOn\(c, "more-[a-z]+", nil, true, a\.L\.T\("([^"]+)"\)/g)].map((m) => m[1]);
+    return [...more.matchAll(/a\.openRowEnd\(c, "more-[a-z]+", nil, true, a\.L\.T\("([^"]+)"\)/g)].map((m) => m[1]);
   };
   test("both clients draw its rows in one order", () => {
     const want = ["loadout.rules.title", "newtasks.title", "handoff.title", "records.title", "partner.trust.title"];
@@ -97,7 +97,8 @@ describe("An open row", () => {
     expect(src("accounts.tsx")).toMatch(/line=\{app \|\| \(w\.account \? "" : undefined\)\}\s+keep/);
     expect(mac("views/accounts.go")).toContain('a.openRowKept(c, "svc:"');
     expect(src("partner-story.tsx")).toMatch(/title=\{note\} line=\{quotaLine\} keep/);
-    expect(mac("views/loadout.go")).toContain('a.openRowKept(c, "tasks"');
+    // Settings P2: 做事的 keeps its line with its chevron at the trailing edge (openRowEnd, keep true).
+    expect(mac("views/loadout.go")).toMatch(/a\.openRowEnd\(c, "tasks", [^\n]*, lo\.tasksOpen, true\)/);
   });
 });
 

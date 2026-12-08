@@ -34,7 +34,7 @@ var zhSetHome = Table{
 	"home.role.phone":   "随时找我",
 	"home.role.window":  "看 %s 的窗口",
 
-	"home.role.lent":       "能借给任务",
+	"home.role.lent":       "任务能借用它",
 	"home.now.on":          "现在连着",
 	"home.now.seen":        "%s来过",
 	"home.here":            "对话和记忆在这儿",
@@ -128,7 +128,7 @@ var enSetHome = Table{
 	"home.role.phone":   "Reaches me anywhere",
 	"home.role.window":  "A window on %s",
 
-	"home.role.lent":       "Can be lent",
+	"home.role.lent":       "Tasks can borrow it",
 	"home.now.on":          "Connected now",
 	"home.now.seen":        "Last here %s",
 	"home.here":            "Our conversation and your memory are here",

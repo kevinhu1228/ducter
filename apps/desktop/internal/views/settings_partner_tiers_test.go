@@ -176,7 +176,7 @@ func TestPartnerRowSourceShapes(t *testing.T) {
 	}
 	more := string(m[strings.Index(string(m), "func (a *App) moreGroup"):])
 	for _, key := range []string{"more-rules", "more-newtasks", "more-records", "more-handoff", "more-trust"} {
-		if !strings.Contains(more, "openRowOn(c, \""+key+"\", nil, true") {
+		if !strings.Contains(more, "openRowEnd(c, \""+key+"\", nil, true") {
 			t.Errorf("%s is not a bare openRow (an empty art gutter)", key)
 		}
 	}

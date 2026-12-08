@@ -136,7 +136,7 @@ export const autofill: Record<"zh" | "en", Record<string, string>> = {
     "af.key.value": "密钥",
     "af.key.kept": "已存",
     // D840 (issue #433): 出口的密码 / Exit passwords: the proxy password of a computer's 出口.
-    "af.proxies": "出口的密码",
+    "af.proxies": "代理的密码",
     "af.proxies.note": "走代理的 Ducter 浏览器用它登录代理。密码只存在这里，不进设置，也不进记录。",
     "af.proxy.add": "添加代理密码",
     "af.proxy.why": "代理问用户名和密码时，我替浏览器填上。",
@@ -322,7 +322,7 @@ export const autofill: Record<"zh" | "en", Record<string, string>> = {
     "af.key.value": "Key",
     "af.key.kept": "kept",
     // D840 (issue #433): Exit passwords: the proxy password of a computer's Exit.
-    "af.proxies": "Exit passwords",
+    "af.proxies": "Proxy passwords",
     "af.proxies.note": "Ducter's browser signs in to a proxy with these. A password is kept only here, never in a setting or the history.",
     "af.proxy.add": "Add a proxy password",
     "af.proxy.why": "When a proxy asks for a user name and password, I fill them in for the browser.",

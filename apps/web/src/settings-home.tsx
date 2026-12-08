@@ -129,9 +129,10 @@ function notifySay(): string {
 
 function todosSay(): string {
   // Batch E: the head says what is asked, never the open count the card already says once.
-  const items = (TS.frame?.sources ?? [])
-    .filter((s) => s.state === "ok" && s.checkedAt && (s.review ?? 0) > 0)
-    .map((s) => t("say.todos.asked.item", s.kind === "github" ? "GitHub" : s.kind === "obsidian" ? "Obsidian" : "Jira"));
+  const asked = (TS.frame?.sources ?? []).filter((s) => s.state === "ok" && s.checkedAt && (s.review ?? 0) > 0);
+  const items = asked.map((s) => t("say.todos.asked.item", s.kind === "github" ? "GitHub" : s.kind === "obsidian" ? "Obsidian" : "Jira"));
+  // Settings P2: exactly one waiting asks whether to take it, never "which one first".
+  if (asked.length === 1 && asked[0]!.review === 1) return t("say.todos.asked.one", items[0]!);
   return items.length ? t("say.todos.asked.n", items.join(t("say.todos.sep"))) : t("say.todos");
 }
 

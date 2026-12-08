@@ -58,7 +58,6 @@ export const partnersWords: { zh: Record<string, string>; en: Record<string, str
     "partners.thinks.same": "想事情跟 %s 一样",
     "partners.thinks.same.pick": "跟 %s 一样",
     "partners.thinks.effort": "思考：%s",
-    "partners.thinks.default": "默认",
     // Batch B: 默认 is a quiet line under the default partner's row, never a floating tag.
     "partners.thinks.default.line": "新伙伴默认的样子",
     "partners.thinks.none": "还没有 AI agent",
@@ -167,10 +166,9 @@ export const partnersWords: { zh: Record<string, string>; en: Record<string, str
     // D536: what each partner thinks with: its own, else the same as the default partner's.
     "partners.thinks.title": "Thinks with",
     "partners.thinks.with": "Thinks with %s",
-    "partners.thinks.same": "Thinks with the same as %s",
+    "partners.thinks.same": "Same as %s",
     "partners.thinks.same.pick": "Same as %s",
     "partners.thinks.effort": "Effort: %s",
-    "partners.thinks.default": "Default",
     // Batch B: the default is a quiet line under the default partner's row, never a floating tag.
     "partners.thinks.default.line": "What new partners get by default",
     "partners.thinks.none": "No AI agent yet",

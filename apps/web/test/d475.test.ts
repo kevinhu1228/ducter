@@ -46,8 +46,11 @@ describe("every head says the state (D475)", () => {
         { id: "s3", kind: "obsidian", state: "ok", open: 9 }, // never read: never counted
       ],
     } as any;
-    expect(h.paneSay("todos")).toBe("GitHub 有 PR 等你 review；想先看哪条，说一声就行。");
+    // Settings P2: exactly one waiting asks whether to take it.
+    expect(h.paneSay("todos")).toBe("GitHub 有 PR 等你 review；要我接手吗？");
     expect(h.paneSay("todos")).not.toContain("558");
+    (todos.TS.frame as any).sources[0].review = 2;
+    expect(h.paneSay("todos")).toBe("GitHub 有 PR 等你 review；想先看哪条，说一声就行。");
   });
 
   test("Passwords & cards: what it keeps, counted by kind, one and many", async () => {

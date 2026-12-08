@@ -72,7 +72,7 @@ func (a *App) thinksLine(c *ui.Context, p protocol.PartnerInfo, extra ...string)
 		return
 	}
 	if b == nil {
-		// One quiet line, as the default's: 默认 folds into the same facts.
+		// One quiet line: 跟 Ducter 一样 / Same as Ducter.
 		a.facts(c, t.SM, t.InkMuted, append([]string{a.L.T("partners.thinks.same", a.defaultName())}, extra...)...)
 		return
 	}
