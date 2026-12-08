@@ -2,8 +2,13 @@
 // Nowledge Mem"; research/231 for the interface). Three ways in, one path:
 //   - a tap on 存到 Nowledge Mem / Save to Nowledge Mem (a file card, the viewer): mem_file_save;
 //   - the partner asked in words (made_find keep);
-//   - 做好的文件也存进 Nowledge Mem (Settings › Memory, off by default): a finished task's
-//     reports and documents (memAutoKeeps), never a log, code or a picture, never a file of secrets.
+//   - 做好的文件也存进 Nowledge Mem (Settings › Memory): a finished task's reports and documents
+//     (memAutoKeeps), never a log, code or a picture, never a file of secrets. D-PENDING-MEMARTS
+//     (research/300): on by default, but the default writes only to the person's own Space (the
+//     persona's, their personal one, or the place they chose); where Mem would only offer a Space
+//     others read, the default keeps nothing and asks nothing (a tap still asks, D575). Turned on
+//     by the person, it behaves as D566 said. A save Mem couldn't be reached for is tried again by
+//     itself (RETRY_MS), kept across restarts, and at once when another save gets through.
 // Through the person's own `nmem` (its own sign-in), as their own data: no Go (D61 covers outward
 // actions on others; this is the person's own store, said in D566).
 //   - into one folder named 「Ducter」 at the root of a Space Mem itself names (D572, D575,
@@ -50,6 +55,9 @@ export const MEM_FOLDER = "Ducter";
 /** An upload to Mem Cloud: a 17 MB PDF took about 20 s on 2026-11-24 (research/231 §2, INFERRED pace). */
 export const MEM_FILE_MS = 120_000;
 const SAVED_MAX = 500;
+/** D-PENDING-MEMARTS: a file the Settings default couldn't send because Mem wasn't reachable, tried again after each of these; then left (its trouble line stays). */
+export const RETRY_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 6 * 3_600_000] as const;
+const RETRY_MAX = 50;
 const TEXT_CHECK_BYTES = 1024 * 1024;
 
 export type MemFileResult = { ok: true; saved: MemFileSaved } | { ok: false; why: MemFileWhy; message?: string; shared?: MemFileShared };
@@ -65,6 +73,8 @@ export interface MemFilesDeps {
   /** Memory on (the switch), the Settings default, and whether Mem answers on the home (D375's view). */
   memory: () => boolean;
   autoOn: () => boolean;
+  /** D-PENDING-MEMARTS: the person set autoOn themselves; else it is the default (own Space only). Absent: chosen. */
+  autoChosen?: () => boolean;
   memState: () => "connected" | "missing" | "off" | undefined;
   /** The persona's binding (D141): its Space when it has one. */
   identity: () => { agentId: string; space?: string } | undefined;
@@ -74,6 +84,8 @@ export interface MemFilesDeps {
   run?: Run;
   bin?: () => string;
   now?: () => number;
+  /** A timer for the retries (tests run them by hand); returns its cancel. */
+  later?: (fn: () => void, ms: number) => () => void;
 }
 
 interface Doc {
@@ -96,6 +108,8 @@ interface State {
   choice?: { target: string; pick: MemFilePick; at: string };
   /** D803: D575's question was met under a file (so Settings shows where files go). */
   asked?: true;
+  /** D-PENDING-MEMARTS: files the Settings default couldn't send (Mem unreachable), by media id: tries so far. */
+  retry?: Record<string, number>;
 }
 
 export interface MemFiles {
@@ -246,6 +260,8 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
     renameSync(tmp, file);
   };
   const inFlight = new Map<string, Promise<MemFileResult>>();
+  /** D-PENDING-MEMARTS: the Settings default is on only because nobody turned it off (own Space only). */
+  const byDefault = () => d.autoOn() && !(d.autoChosen?.() ?? true);
   let chain: Promise<unknown> = Promise.resolve();
   let webRead = false;
 
@@ -401,6 +417,9 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
       st.docs[key] = { doc, rev, ...(sp ? { space: sp } : {}) };
       st.saved[id] = saved;
       if (by === "auto" && st.trouble) delete st.trouble;
+      if (st.retry?.[id] !== undefined) delete st.retry[id];
+      // Mem answers again: what waited for it goes now.
+      if (st.retry && Object.keys(st.retry).length) queueMicrotask(() => retryNow());
       keep();
       d.changed();
       return { ok: true, saved };
@@ -428,7 +447,8 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
     const failed = (op: "add" | "update" | "folder", r: Awaited<ReturnType<Run>>): MemFileResult => {
       const res: MemFileResult = { ok: false, ...whyOf(r) };
       if (res.why === "no_space") facts = undefined; // read Mem's Spaces again next time
-      note(op, r, res);
+      // D-PENDING-MEMARTS: no nmem here at all, met by the default: nothing to log on every report.
+      if (!(res.why === "missing" && by === "auto" && byDefault())) note(op, r, res);
       return res;
     };
     // D572, D575: the Space Mem names, before anything is written.
@@ -438,6 +458,8 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
       // D575: the only target Mem gives is read by others: nothing written; the person chooses once.
       at = { key: w.shared, args: [] };
       const res: MemFileResult = { ok: false, why: "shared_space", shared: w.ask };
+      // D-PENDING-MEMARTS: the default never asks; it keeps only in the person's own Space.
+      if (by === "auto" && byDefault()) return res;
       note("space", undefined, res);
       if (!st.asked) {
         st.asked = true;
@@ -517,20 +539,89 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
   };
 
   // The Settings default: a finished task's reports and documents, by themselves.
-  const off = d.log.subscribe((e: LogEvent) => {
+  const autoReady = () => d.autoOn() && d.memory() && d.memState() === "connected";
+  const autoSave = (id: string, name: string) =>
+    save(id, "auto").then((r) => {
+      if (r.ok || r.why === "secret" || r.why === "off" || r.why === "gone") {
+        if (!r.ok && st.retry?.[id] !== undefined) (delete st.retry[id], keep());
+        return;
+      }
+      // D-PENDING-MEMARTS: the default met a Space others read, or a Mem not there or signed out (said
+      // by Mem's own status in Settings): nothing kept, nothing more said.
+      if ((r.why === "shared_space" || r.why === "missing" || r.why === "signed_out") && byDefault()) return;
+      if (r.why === "unreachable") {
+        // Offline, or Mem down for a moment: tried again by itself.
+        const n = (st.retry?.[id] ?? 0) + 1;
+        st.retry ??= {};
+        if (n <= RETRY_MS.length && (id in st.retry || Object.keys(st.retry).length < RETRY_MAX)) {
+          st.retry[id] = n;
+          arm(RETRY_MS[n - 1]!);
+        } else delete st.retry[id];
+      } else if (st.retry?.[id] !== undefined) delete st.retry[id];
+      st.trouble = { name, why: r.why, ...(r.message ? { message: r.message } : {}), at: new Date(now()).toISOString() };
+      keep();
+      d.changed();
+    });
+  const later =
+    d.later ??
+    ((fn: () => void, ms: number) => {
+      const t = setTimeout(fn, ms);
+      (t as { unref?: () => void }).unref?.();
+      return () => clearTimeout(t);
+    });
+  let timer: (() => void) | undefined;
+  let timerAt = Infinity;
+  let stopped = false;
+  /** One timer for every waiting file, at the soonest of their next tries. */
+  const arm = (ms: number) => {
+    if (stopped) return;
+    const at = now() + ms;
+    if (timer && timerAt <= at) return;
+    timer?.();
+    timerAt = at;
+    timer = later(() => {
+      timer = undefined;
+      timerAt = Infinity;
+      retryNow();
+    }, ms);
+  };
+  /** Every file that waited for Mem, tried once more (the default still on). */
+  function retryNow() {
+    if (stopped || !st.retry) return;
+    const ids = Object.keys(st.retry);
+    if (!ids.length) return;
+    if (!autoReady()) {
+      // Turned off meanwhile: nothing waits any more. Mem not there: later.
+      if (!d.autoOn() || !d.memory()) delete st.retry;
+      else arm(RETRY_MS[0]);
+      keep();
+      return;
+    }
+    for (const id of ids) {
+      if (inFlight.has(id)) continue;
+      if (st.saved[id]) {
+        delete st.retry[id];
+        continue;
+      }
+      void autoSave(id, d.media.get(id)?.name ?? "");
+    }
+  }
+  if (st.retry && Object.keys(st.retry).length) arm(RETRY_MS[0]);
+  const unsubscribe = d.log.subscribe((e: LogEvent) => {
     if (e.kind !== "report") return;
     const b = e.body as Bodies["report"];
-    if (b.state !== "done" || !b.media?.length || !d.autoOn() || !d.memory() || d.memState() !== "connected") return;
+    if (b.state !== "done" || !b.media?.length || !autoReady()) return;
     for (const m of b.media) {
       if (!memAutoKeeps(m) || !memKeeps(m) || st.saved[m.id]) continue;
-      void save(m.id, "auto").then((r) => {
-        if (r.ok || r.why === "secret" || r.why === "off") return;
-        st.trouble = { name: m.name ?? "", why: r.why, ...(r.message ? { message: r.message } : {}), at: new Date(now()).toISOString() };
-        keep();
-        d.changed();
-      });
+      void autoSave(m.id, m.name ?? "");
     }
   });
+  const off = () => {
+    stopped = true;
+    timer?.();
+    timer = undefined;
+    unsubscribe();
+  };
 
   // D803 (D575 (c)): where future files go, for Settings › Memory. Read from the same facts a save
   // reads (read-only `context` and passive `bridge setup`), once a run; a label the save path didn't need
@@ -543,7 +634,8 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
     const p = facts?.place;
     return typeof p === "object" && !("shared" in p) && !facts?.spaces?.some((x) => x.id === p.personal) && !labels;
   };
-  const inPlay = () => d.autoOn() || Object.keys(st.saved).length > 0 || !!st.choice || !!st.asked;
+  // D-PENDING-MEMARTS: on only by default, where files go shows once one is kept (calm until then).
+  const inPlay = () => (d.autoOn() && !byDefault()) || Object.keys(st.saved).length > 0 || !!st.choice || !!st.asked;
   const readPlace = (): Promise<void> =>
     (placing ??= (async () => {
       const f = await readFacts();

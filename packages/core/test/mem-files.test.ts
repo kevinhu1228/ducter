@@ -14,7 +14,7 @@ const FAKE = join(import.meta.dir, "../../partner/eval/fake-artifacts-nmem.ts");
 /** The fake's personal Space (its "Only me"), as Mem's passive setup lists it. */
 const PERSONAL = "personal-00000000-0000-0000-0000-00000000fake";
 
-function seed(o: { space?: string; auto?: boolean; env?: Record<string, string> } = {}) {
+function seed(o: { space?: string; auto?: boolean; byDefault?: boolean; env?: Record<string, string>; later?: (fn: () => void, ms: number) => () => void } = {}) {
   const t = tempDir();
   const log = openLog({ path: join(t.dir, "ducter.db"), persona: "ann", clock: { now: () => Date.now(), setTimeout: () => 0, clearTimeout: () => {} } as never });
   const media = createMediaStore(t.dir);
@@ -29,7 +29,9 @@ function seed(o: { space?: string; auto?: boolean; env?: Record<string, string> 
     log,
     media,
     memory: () => memory,
-    autoOn: () => !!o.auto,
+    autoOn: () => !!o.auto || !!o.byDefault,
+    autoChosen: () => !o.byDefault,
+    ...(o.later ? { later: o.later } : {}),
     memState: () => "connected",
     identity: () => ({ agentId: "ducter", ...(o.space ? { space: o.space } : {}) }),
     taskTitle: (id) => (id === "kyoto" ? "排 12 月京都三日行程" : undefined),
@@ -180,6 +182,103 @@ test("the Settings default keeps a finished task's documents only, once", async 
   for (let i = 0; i < 60 && !s.mf.view()[doc.id]; i++) await Bun.sleep(50);
   expect(s.mf.view()[doc.id]).toBeTruthy();
   expect(s.mem().docs.map((d) => d.name)).toEqual(["trip.md"]);
+});
+
+// D-PENDING-MEMARTS (research/300): on by default, into the person's own Space only; offline, tried again.
+const doneReport = (s: ReturnType<typeof seed>, media: MediaRef[]) => s.log.append({ stream: "task:kyoto", origin: "task", kind: "report", body: { taskId: "kyoto", state: "done", summary: "", questions: [], evidence: [], media } as Bodies["report"] });
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 80 && !ok(); i++) await Bun.sleep(50);
+};
+
+test("on by default: a done report's document goes to the person's own Space, and where files go shows only once one is kept", async () => {
+  const s = seed({ byDefault: true });
+  expect(s.mf.place()).toBeUndefined(); // calm until something is kept
+  const doc = s.put("visa-checklist.md", "# Visa checklist");
+  doneReport(s, [doc]);
+  await until(() => !!s.mf.view()[doc.id]);
+  expect(s.mem().docs.map((d) => [d.name, d.space_id])).toEqual([["visa-checklist.md", PERSONAL]]);
+  expect(s.mf.trouble()).toBeUndefined();
+  expect(s.mf.place()).toBeTruthy();
+  // The same name from the same task again, changed: the next version of the one artifact.
+  const v2 = s.put("visa-checklist.md", "# Visa checklist\n\n- passport photo");
+  doneReport(s, [v2]);
+  await until(() => !!s.mf.view()[v2.id]);
+  expect(s.mem().docs).toHaveLength(1);
+  expect(s.mf.view()[v2.id]!.rev).toBe(2);
+});
+
+test("on by default, where Mem only offers a Space others read: nothing kept, nothing asked, nothing said", async () => {
+  for (const spaces of ["hel", "commons"]) {
+    const s = seed({ byDefault: true, env: { NMEM_FAKE_SPACES: spaces } });
+    const doc = s.put("gtm-plan.md", "# GTM plan");
+    doneReport(s, [doc]);
+    await until(() => s.calls().some((c) => c.includes("context")));
+    await Bun.sleep(300);
+    expect(s.calls().some((c) => c.includes("add") || c.includes("mk"))).toBe(false);
+    expect(s.mf.trouble()).toBeUndefined();
+    expect(s.mf.place()).toBeUndefined(); // no question waits in Settings
+    // A tap still asks, as D575 says.
+    expect(await s.mf.save(doc.id)).toMatchObject({ ok: false, why: "shared_space" });
+  }
+  // Turned on by the person, it asks once (D566, D575): the trouble line says so.
+  const t = seed({ auto: true, env: { NMEM_FAKE_SPACES: "hel" } });
+  doneReport(t, [t.put("gtm-plan.md", "# GTM plan")]);
+  await until(() => !!t.mf.trouble());
+  expect(t.mf.trouble()?.why).toBe("shared_space");
+});
+
+test("Mem unreachable: the default tries again by itself, kept across a restart, and at once when another save gets through", async () => {
+  const timers: { fn: () => void; ms: number; live: boolean }[] = [];
+  const later = (fn: () => void, ms: number) => {
+    const t = { fn, ms, live: true };
+    timers.push(t);
+    return () => (t.live = false);
+  };
+  /** A timer comes due (once). */
+  const fire = () => {
+    const t = timers.find((x) => x.live)!;
+    t.live = false;
+    t.fn();
+  };
+  const s = seed({ byDefault: true, env: { NMEM_FAKE_DOWN: "1" }, later });
+  const doc = s.put("load-test.md", "# Load test\n\np99 220 ms");
+  doneReport(s, [doc]);
+  await until(() => !!s.mf.trouble());
+  expect(s.mf.trouble()?.why).toBe("unreachable");
+  expect(JSON.parse(readFileSync(join(s.t.dir, "mem-files.json"), "utf8")).retry).toEqual({ [doc.id]: 1 });
+  expect(timers.filter((t) => t.live).map((t) => t.ms)).toEqual([60_000]);
+  // Still down at the first retry: the next wait is longer, and only one timer runs.
+  fire();
+  await until(() => JSON.parse(readFileSync(join(s.t.dir, "mem-files.json"), "utf8")).retry?.[doc.id] === 2);
+  expect(timers.filter((t) => t.live).map((t) => t.ms)).toEqual([5 * 60_000]);
+  // Back: the next try keeps it, and nothing waits any more.
+  delete s.env.NMEM_FAKE_DOWN;
+  fire();
+  await until(() => !!s.mf.view()[doc.id]);
+  expect(s.mem().docs.map((d) => d.name)).toEqual(["load-test.md"]);
+  expect(s.mf.trouble()).toBeUndefined();
+  expect(JSON.parse(readFileSync(join(s.t.dir, "mem-files.json"), "utf8")).retry).toEqual({});
+  s.mf.stop();
+
+  // A waiting file survives a restart, and goes as soon as any save gets through (a tap here).
+  const r = seed({ byDefault: true, env: { NMEM_FAKE_DOWN: "1" }, later });
+  const a = r.put("q4-plan.md", "# Q4");
+  doneReport(r, [a]);
+  await until(() => !!r.mf.trouble());
+  r.mf.stop();
+  const again = createMemFiles({ dataDir: r.t.dir, log: r.log, media: r.media, memory: () => true, autoOn: () => true, autoChosen: () => false, later, memState: () => "connected", identity: () => ({ agentId: "ducter" }), taskTitle: () => undefined, changed: () => {}, run: async (argv) => {
+    const p = Bun.spawn(["bun", FAKE, "--json", ...argv], { stdout: "pipe", stderr: "pipe", env: { ...process.env, ...r.env } });
+    const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+    return { code, out, err };
+  } });
+  expect(timers.filter((t) => t.live).map((t) => t.ms)).toEqual([60_000]); // armed on start
+  delete r.env.NMEM_FAKE_DOWN;
+  const b = r.put("tap.md", "# Tapped");
+  expect((await again.save(b.id)).ok).toBe(true);
+  await until(() => !!again.view()[a.id]);
+  expect(r.mem().docs.map((d) => d.name).sort()).toEqual(["q4-plan.md", "tap.md"]);
+  again.stop();
+  expect(timers.some((t) => t.live)).toBe(false);
 });
 
 test("Mem's answers, read: add and update shapes, the stale refusal, the reasons", () => {
