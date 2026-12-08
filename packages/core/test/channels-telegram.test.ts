@@ -162,6 +162,26 @@ test("answered in the app, the card in Telegram is edited too; a typed 好 answe
   expect(rig.userMsgs().some((m) => m.text === "好")).toBe(false);
 });
 
+test("D-PENDING-ROUTEEXP: with two cards open, a bare 好 answers neither and goes to the partner, who asks which", async () => {
+  rig = channelRig();
+  const { tg, decisions } = rig;
+  await rig.linked("telegram");
+  tg.says(PERSON, "开始吧");
+  await waitFor(() => rig!.userMsgs().length);
+  const one = (rig.ask({ question: "先跑测试？", goLabel: "跑" }).body as { decisionId: string }).decisionId;
+  const two = (rig.ask({ question: "换个名字？", goLabel: "换" }).body as { decisionId: string }).decisionId;
+  await waitFor(() => tg.sent("sendMessage").some((m) => m.text.startsWith("先跑测试")) && tg.sent("sendMessage").some((m) => m.text.startsWith("换个名字")));
+  tg.says(PERSON, "好");
+  await waitFor(() => rig!.userMsgs().some((m) => m.text === "好"));
+  expect(decisions.isPending(one)).toBe(true);
+  expect(decisions.isPending(two)).toBe(true);
+  // One card left: the bare 好 is its Go again.
+  decisions.decide(one, "hold");
+  tg.says(PERSON, "ok");
+  await waitFor(() => !decisions.isPending(two));
+  expect(rig.userMsgs().some((m) => m.text === "ok")).toBe(false);
+});
+
 test("people, devices and merges get one sentence and Open in Ducter; money and keys never go there", async () => {
   rig = channelRig({ openUrl: "https://home.example.com/" });
   const { tg } = rig;

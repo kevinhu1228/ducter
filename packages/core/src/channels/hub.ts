@@ -63,7 +63,7 @@ export const TYPING_EVERY_MS = 4_000;
 export const TYPING_MAX_MS = 120_000;
 /** D580: how long the person's words wait for their thread to be read (Slack wants each event answered within 3 s). */
 export const THREAD_WAIT_MS = 2_500;
-/** A typed 好 / ok answers the newest card with buttons only while it is this fresh. */
+/** A typed 好 / ok answers the one open card with buttons only while it is this fresh. */
 export const GO_WORD_MS = 24 * 3600_000;
 const DAY_MS = 24 * 3600_000;
 
@@ -1286,12 +1286,13 @@ export function createChannels(deps: ChannelDeps): Channels {
     remember(clientId);
     const text = m.text.trim();
     if (kind === "telegram" && /^\/start\b/.test(text)) return; // Telegram's own start, not words
-    // A typed 好 / 先等等 answers the newest card with buttons, as its button would.
+    // A typed 好 / 先等等 answers the one open card with buttons, as its button would. With two or
+    // more open it answers none: the words go to the partner, who asks which (D-PENDING-ROUTEEXP).
     if (!m.forwarded && !m.files?.length && !m.replyTo && !m.externalQuote) {
       const goWord = GO_WORDS.test(text) ? "go" : HOLD_WORDS.test(text) ? "hold" : undefined;
       if (goWord) {
-        const newest = [...cards].filter(([id, c]) => c.kind === kind && c.policy === "buttons" && clock.now() - c.at < GO_WORD_MS && decisions.isPending(id)).sort((a, b) => b[1].at - a[1].at)[0];
-        if (newest) return decideFromChat(kind, newest[0], goWord);
+        const open = [...cards].filter(([id, c]) => c.kind === kind && c.policy === "buttons" && clock.now() - c.at < GO_WORD_MS && decisions.isPending(id));
+        if (open.length === 1) return decideFromChat(kind, open[0]![0], goWord);
       }
     }
     const download = async (files: typeof m.files) => {
