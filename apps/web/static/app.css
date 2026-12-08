@@ -17816,11 +17816,11 @@ svg .wave.w2.on {
 .lend-copy.line code { color: var(--cmd-ink); font-size: var(--sm); font-weight: 700; overflow-wrap: break-word; } /* a shell line breaks at its spaces, never inside a URL */
 .lend-copy.ghost { min-height: 64px; background: var(--surface-sunken); }
 .lend-copy.check code { font-size: var(--xs); }
-/* Settings P1: under ~360 a line to run keeps its one line (it scrolls in its own box, never wraps
-   mid-command), and Copy goes under it at the right edge. */
+/* Settings P1: under ~360 a line to run stays one row: the command takes the flexible width and
+   scrolls in its own box (never wraps mid-command), Copy at the row's right edge, centred. */
 @media (max-width: 359px) {
-  .lend-copy.line { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--s1); }
-  .lend-copy.line .lend-cmd { flex: 1 1 100%; align-items: baseline; }
+  .lend-copy.line { flex-wrap: nowrap; align-items: center; }
+  .lend-copy.line .lend-cmd { flex: 1 1 auto; min-width: 0; align-items: baseline; }
   .lend-copy.line code { white-space: pre; overflow-x: auto; overflow-wrap: normal; scrollbar-width: none; }
   .lend-copy.line code wbr { display: none; }
   /* The end fades where the line runs on, so a cut command reads as one that scrolls. */
