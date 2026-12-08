@@ -175,7 +175,11 @@ func (a *App) libraryRoots(c *ui.Context, kind, name string, g *protocol.Library
 			a.library.adding, a.library.kind, a.library.focus = true, kind, true
 			a.library.path = ""
 		}
-		a.footRow(c, "lib-"+kind+"-end", a.L.T("library."+kind+".foot"), nil)
+		// Settings P3: Notes' last line says what its dates and amounts become; Folders has none, its
+		// 先问你 发附件 already says the one thing (「发附件是卡片」 named a card a person never meets).
+		if kind == "notes" {
+			a.footRow(c, "lib-"+kind+"-end", a.L.T("library."+kind+".foot"), nil)
+		}
 	})
 }
 

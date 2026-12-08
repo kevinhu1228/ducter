@@ -401,9 +401,10 @@ wants the kids' partner on a faster, cheaper model. The fresh user with one part
 **One default, an optional own.** Settings › 伙伴's card titled **默认用什么想事情 / What partners
 think with by default** (with one partner it stays **想事情用 / What I think with**) is Settings.brain:
 the default partner's and every partner's that has none of its own. Under each partner's name in
-伙伴们 a line says what it thinks with: its agent's coin, **想事情用 {agent} / Thinks with {agent}**,
-its model and **思考：{level} / Effort: {level}**, each its own fact; the default's row adds **默认 /
-The default**; one that follows says **想事情跟 {default} 一样 / Thinks with the same as {default}**.
+伙伴们 a line says what it thinks with: its agent's coin, **想事情用 {agent} 的 {model} / Thinks with
+{model} in {agent}** as one phrase (**想事情用 {agent}** with no model of its own; Settings P3) and **思考：{level}
+/ Effort: {level}** as its own fact; one that follows says **想事情跟 {default} 一样 / Same as {default}**
+(Settings P2: no bare 默认 on the default's row).
 **改一下 / Change** on another partner shows **想事情用 / Thinks with** (**跟 {default} 一样 / Same as
 {default}**, or each agent the home can think with), **用哪个模型 / Which model** and **思考深度 /
 Effort** (**默认 / Default** first), applied at once as a colour is. Kept in partners.json
