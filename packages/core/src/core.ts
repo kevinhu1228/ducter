@@ -447,7 +447,7 @@ export interface CoreOptions {
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
   /** D883: the reader of a bound channel's posts (tests pass a fake; else the cheapest model once the runner is set). */
   channelDoor?: { judge?: DoorJudge };
-  /** D-PENDING-AUTOREADER: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
+  /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
   skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number };
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
@@ -976,7 +976,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   let doorJudge: DoorJudge | undefined = opts.channelDoor?.judge;
   let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
-  /** D-PENDING-AUTOREADER: Autos written as skills (skill-autos.ts). */
+  /** D910: Autos written as skills (skill-autos.ts). */
   let skillAutosRef: import("./skill-autos.ts").SkillAutos | undefined;
   let autoChecksRef: import("./auto-check.ts").AutoChecks | undefined;
   // D890: 准备好了吗 / Ready check, and the cheap model that reads a failed round.
@@ -2711,7 +2711,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
   }));
 
-  // D-PENDING-AUTOREADER: an Auto is a skill that wakes itself. Where skills live (each agent's own
+  // D910: an Auto is a skill that wakes itself. Where skills live (each agent's own
   // skills, as the home lists them, and this home's autos/ folder), a SKILL.md with metadata
   // auto "1" is found; its auto/wakes is compiled by a prompt and shown to the owner as one line
   // behind a Go. Looked at every ten minutes; under test only with a fake list.

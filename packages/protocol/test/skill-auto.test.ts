@@ -1,4 +1,4 @@
-// D-PENDING-AUTOREADER: a SKILL.md read as an Auto, and what a wake compiles into, guarded by code.
+// D910: a SKILL.md read as an Auto, and what a wake compiles into, guarded by code.
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

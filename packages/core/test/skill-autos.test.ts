@@ -1,4 +1,4 @@
-// D-PENDING-AUTOREADER: an Auto written as a skill, read end to end on a home with fakes only
+// D910: an Auto written as a skill, read end to end on a home with fakes only
 // (a fake runner, a fake compile model, files in a temp folder; no network, no real Mem, no gh).
 //   found where skills live -> auto/wakes compiled by the prompt -> one plain line and a Go ->
 //   an Auto runs (a clock, an address with its channel, a watch) -> cached by version ->

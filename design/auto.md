@@ -44,7 +44,7 @@ runs it.
 **A shared door.** Several Autos at one channel are routed as today (D856, D883). Choosing by a
 decision model waits for the routing research (`todo.md`).
 
-**Built (D-PENDING-AUTOREADER).** `packages/protocol/src/skill-auto.ts` reads the form and checks a
+**Built (D910).** `packages/protocol/src/skill-auto.ts` reads the form and checks a
 compiled wake (the floor, `AUTO_DAILY_CAP` = 48 rounds a day on a clock or a watch, a watch alone or an
 address with a clock). `packages/core/src/skill-autos.ts` looks every ten minutes in the skills each
 agent on the home lists and in the home's own `autos/<name>/SKILL.md`, compiles `auto/wakes` on the

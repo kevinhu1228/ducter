@@ -4885,7 +4885,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 ## An Auto is a skill that wakes itself, after D909 (`neo-corp-standard.md`, `auto.md` §0)
 
-- [x] **The `SKILL.md` reader and the wake compiler:** built by D-PENDING-AUTOREADER (`auto.md` §0).
+- [x] **The `SKILL.md` reader and the wake compiler:** built by D910 (`auto.md` §0).
 - [ ] **A skill Auto that doesn't read says so:** today its reason is kept in `skill-autos.json` only; one card to the owner,
   once per version. Trigger: the first person whose skill Auto doesn't start.
 - [ ] **The compile prompt on a real cheapest model:** a small eval of `auto/wakes` sentences (the five in `examples/autos/`, a
