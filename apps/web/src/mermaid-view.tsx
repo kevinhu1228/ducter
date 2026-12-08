@@ -6,6 +6,7 @@ import { A } from "./app.ts";
 import { copyAndSay } from "./conv-copy.ts";
 import { Btn, IconBtn } from "./controls.tsx";
 import { hasMermaidBlocks, MermaidLoadError, onMermaidThemeChange, readMermaidTheme, renderMermaid, type MermaidTheme } from "./mermaid.ts";
+import { syncBack } from "./wide.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -76,8 +77,12 @@ function MermaidLightbox({ svg, onClose }: { svg: string; onClose: () => void })
         resetView();
       }
     };
+    syncBack();
     addEventListener("keydown", onKey, true);
-    return () => removeEventListener("keydown", onKey, true);
+    return () => {
+      removeEventListener("keydown", onKey, true);
+      queueMicrotask(syncBack);
+    };
   }, [onClose]);
 
   const onStageDown = (e: PointerEvent) => {

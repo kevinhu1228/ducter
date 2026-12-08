@@ -1693,6 +1693,10 @@ class AppState {
   leftOnHand?: () => void;
   /** D535: set by keep.tsx: Esc inside On hand closes its Keep's page first (true when it did). */
   upInPlace?: () => boolean;
+  /** Set by workbench.tsx while a phone/fold Workbench sheet is mounted: Back closes it first. */
+  closeBenchSheet?: () => boolean;
+  /** Task id whose browser watch is currently embedded in Workbench (not a standalone LiveView overlay). */
+  liveInBenchId = "";
   /** D613: main.tsx remounts the page from the last state when a resume finds an empty shell. */
   onRepaint?: () => void;
   /** D511: set by keep.tsx (a Keep's page and its frames). */
