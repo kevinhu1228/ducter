@@ -389,7 +389,7 @@ func (a *App) contextRing(c *ui.Context, task *store.Task) {
 	}
 	b.Children(func() {
 		ui.Box(c).Size(14, 14).Draw(drawContextRing(t.LineSoft, a.meterColors(m), t.Faint, f, at)).AccessHidden(true)
-		if !narrow || pct == "" {
+		if !a.cmpDrops(cmpDropRingWord) || pct == "" {
 			uiText(c, word).FontSize(t.XS).TextColor(ink).SingleLine().AccessHidden(true)
 		}
 		// Narrow and warm with 压缩 / Compact beside it, the warm ring and the offer say
