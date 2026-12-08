@@ -43,7 +43,7 @@ import { ChannelError, type BotInfo, type Channel, type ChatPick, type BoundEven
 import { createDingtalk } from "./dingtalk.ts";
 import { createWecom } from "./wecom.ts";
 import { createFeishu, feishuAppLink, type FeishuDomain } from "./feishu.ts";
-import { createSlack, faceUrl, isSlackAppToken, isSlackBotToken, slackAppLink, slackChannelLink, slackManifest } from "./slack.ts";
+import { createSlack, faceUrl, isSlackAppToken, isSlackBotToken, slackAppLink, slackChannelLink, slackEventsFor, slackManifest } from "./slack.ts";
 import { openChannelStore, THREADS_KEPT, type ChannelRec, type ChannelStore, type ChannelThread } from "./store.ts";
 import { createTelegram, isTelegramToken } from "./telegram.ts";
 import { createWechat, wechatLogin, WECHAT_API, type WechatLogin } from "./wechat.ts";
@@ -96,6 +96,9 @@ const HUB_WORDS = {
     often: "这类你已经点过两次了，以后直接做？",
     alwaysSaid: "你点了「{label}」，以后这类直接做",
     takeFrom: "以后 {name} 交来的都接",
+    scopes: "Slack 里的 App 少了这几项权限：{scopes}。连着 Auto 的频道里，有些帖子或表情回应会到不了它。在 api.slack.com/apps 打开这个 App，到 OAuth & Permissions 加上这几项，到 Event Subscriptions 加上 {events}，再按提示 Reinstall。设置 › 聊天软件 › Slack 里也写着这几步。",
+    scopesNoEvents: "Slack 里的 App 少了这几项权限：{scopes}。连着 Auto 的频道里，有些帖子或文件会到不了它。在 api.slack.com/apps 打开这个 App，到 OAuth & Permissions 加上这几项，再按提示 Reinstall。设置 › 聊天软件 › Slack 里也写着这几步。",
+    scopeSep: "、",
   },
   en: {
     linked: "Linked. Talk to me here any time.",
@@ -121,6 +124,9 @@ const HUB_WORDS = {
     often: "You've said go to this twice. Do it without asking from now on?",
     alwaysSaid: "You tapped “{label}”: this kind goes without asking from now on",
     takeFrom: "Always take from {name}",
+    scopes: "Your Slack app is missing these permissions: {scopes}. Some posts or reactions in channels connected to an Auto won't reach it. Open the app at api.slack.com/apps, add them under OAuth & Permissions, add {events} under Event Subscriptions, then Reinstall when Slack asks. The same steps are in Settings › Chat apps › Slack.",
+    scopesNoEvents: "Your Slack app is missing these permissions: {scopes}. Some posts or files in channels connected to an Auto won't reach it. Open the app at api.slack.com/apps, add them under OAuth & Permissions, then Reinstall when Slack asks. The same steps are in Settings › Chat apps › Slack.",
+    scopeSep: ", ",
   },
 };
 
@@ -275,7 +281,10 @@ export function createChannels(deps: ChannelDeps): Channels {
   const store = openChannelStore(deps.dataDir, { now: () => clock.now() });
   const live = new Map<ChannelKind, Live>();
   const listeners = new Set<() => void>();
-  const changed = () => listeners.forEach((fn) => fn());
+  const changed = () => {
+    scopesCheck();
+    listeners.forEach((fn) => fn());
+  };
   const outbox: Outbox = createOutbox({ sleep: deps.sleep, now: () => clock.now(), gapMs: deps.gapMs });
   const claims = new Set<string>();
   const seenIds = new Set<string>(); // clientIds already logged
@@ -665,8 +674,37 @@ export function createChannels(deps: ChannelDeps): Channels {
       // D531: a Slack app made before chat:write.customize: Settings asks for a reinstall.
       // D856: and one without reactions:read or channels:read, while a channel is bound.
       const reinstall = l.ch.caps.as && (l.bot?.customize === false || l.bot?.reinstall === true || (bound.length > 0 && l.bot?.bindScopes === false));
-      return { ...base, state: rec.linked ? "linked" : "unlinked", ...(until ? { openUntil: new Date(until).toISOString() } : {}), ...(reinstall ? { reinstall: true } : {}), ...(bound.length ? { bound } : {}) };
+      // D-PENDING-SLACKSCOPES: the update line names what to add, when Slack said what is missing.
+      const missing = reinstall ? (l.bot?.missing ?? []) : [];
+      const scopes = missing.length ? { missing, events: slackEventsFor(missing) } : undefined;
+      return { ...base, state: rec.linked ? "linked" : "unlinked", ...(until ? { openUntil: new Date(until).toISOString() } : {}), ...(reinstall ? { reinstall: true } : {}), ...(scopes ? { scopes } : {}), ...(bound.length ? { bound } : {}) };
     });
+
+  /**
+   * D-PENDING-SLACKSCOPES: while a channel is bound in Slack and the app lacks a scope the binding
+   * needs (from Slack's scope list at start and on every answer, or a refusal's `needed`), the
+   * partner says so once, naming the scopes, the events and the steps. Said again only when the
+   * missing set changes; forgotten once nothing is missing, so a later loss is said again.
+   */
+  function scopesCheck() {
+    const l = live.get("slack");
+    const rec = store.get("slack");
+    if (!l?.up || !l.bot || !rec) return;
+    const missing = l.bot.missing ?? [];
+    if (l.bot.bindScopes !== false || !missing.length) {
+      if (rec.scopesSaid) store.patch("slack", { scopesSaid: undefined });
+      return;
+    }
+    if (!(binding?.lines() ?? []).some((b) => (b.service ?? "slack") === "slack")) return;
+    const key = [...missing].sort().join(",");
+    if (rec.scopesSaid === key) return;
+    store.patch("slack", { scopesSaid: key });
+    const events = slackEventsFor(missing);
+    const list = (xs: string[]) => xs.join(w().scopeSep);
+    const text = events.length ? fill(w().scopes, { scopes: list(missing), events: list(events) }) : fill(w().scopesNoEvents, { scopes: list(missing) });
+    console.info(`[channels] slack: the app lacks ${missing.join(", ")}; the partner said so once`);
+    log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text } });
+  }
 
   const setTrouble = (kind: ChannelKind, t: Trouble | undefined) => {
     const l = live.get(kind);

@@ -365,6 +365,19 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   **Slack 里的 App 要更新一下 / Your Slack app needs an update** with the steps and 拷贝 App 配置.
   Without the header, a `missing_scope` on the first post with a face does the same (never a refused
   token); posts go plainly meanwhile. A reinstall is seen on the next answer.
+- **Naming what is missing (D-PENDING-SLACKSCOPES).** The adapter keeps the token's missing scopes by
+  name (`BotInfo.missing`): the manifest's scopes absent from `x-oauth-scopes` (read at `auth.test` on
+  every start and on every answer), then any scope a call was refused for (`missing_scope` carries
+  `needed` and `provided`; `provided` stands in for the header when Slack sends none). The view's
+  `scopes {missing, events}` makes the update line name them, the events each brings
+  (`reactions:read` → `reaction_added`, `reaction_removed`; `channels:history` → `message.channels`;
+  `groups:history` → `message.groups`; `app_mentions:read` → `app_mention`; `im:history` →
+  `message.im`), and the steps: add the scopes under OAuth & Permissions, the events under Event
+  Subscriptions, Reinstall (or replace the manifest). While a Slack channel is bound and a binding's
+  scope is missing, the partner also says it once in the conversation (`ai_msg`, the same names and
+  steps); `channels.json` keeps the set it named (`scopesSaid`), so a restart or the next refusal says
+  nothing until the set changes, and a full set forgets it. Slack never says which events an app is
+  subscribed to: a missing event with its scope present can't be seen.
 - **The log.** Every Slack event and the hub's decision about it at info level, never the words or
   who: `[slack] received: a mention`, `[slack] ignored: a message (channel) of subtype …`,
   `[channels] slack: ignored: not the linked person`, `taken: a mention from the linked person`.
@@ -791,10 +804,19 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   `channels:history` / `groups:history`. D893: a binding needs those and `files:read`
   (an app missing one shows the update line while a channel is bound, or on the Auto page's picker);
   `groups:read` is in the manifest for the picker's private channels, never asked for. An existing
-  app: replace its manifest and reinstall (§11).
-- **Not verified:** a real workspace (Socket Mode's `reaction_added`, `conversations.info` for a
-  name, `username` without `icon_url`), Mem's artifact refs from a real file, a remote Auto's answer
-  shape, and a removed reaction (not delivered; `todo.md`).
+  app: replace its manifest and reinstall (§11), or add what §11's line names by hand.
+  D-PENDING-SLACKSCOPES: the manifest also asks for `reactions:write` (nothing uses it yet: an
+  Auto's ack by reaction can come later without a second reinstall; never asked for on its own)
+  and the event `reaction_removed`.
+- **A reaction taken back** (`reaction_removed`, D-PENDING-SLACKSCOPES) is a follow-up like an added
+  one, marked `removed: true` in the fields, its line **{who} 在{where} 撤回了 :{reaction}: / {who}
+  took back :{reaction}: in {where}**: a withdrawn ok must reach the task that read the ok. Its key is
+  the message, person, name and event time; once delivered, the same reaction added again is new.
+  With no task on the conversation it is not work (no door read, no round). Taken back while Ducter
+  was down, it is not read back (`reactions.get` shows standing reactions only).
+- **Not verified:** a real workspace (Socket Mode's `reaction_added` and `reaction_removed`,
+  `conversations.info` for a name, `username` without `icon_url`), Mem's artifact refs from a real
+  file, a remote Auto's answer shape.
 
 ### 18.1 Straight to the Auto (D883)
 

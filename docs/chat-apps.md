@@ -140,6 +140,25 @@ with what you copied, choose **Save Changes**, then **Reinstall** when Slack ask
 keeps working in the meantime; until then a reply in its thread only reaches it with an @, and it
 can't read the thread you @ it in.
 
+When a channel is connected to an Auto and your app is missing a permission it needs, Settings
+names exactly which ones, and your partner tells you once in your conversation. You can add them
+by hand instead of replacing the manifest:
+
+1. Open your app at [api.slack.com/apps](https://api.slack.com/apps).
+2. Under **OAuth & Permissions**, in **Bot Token Scopes**, add each permission it names.
+3. Under **Event Subscriptions**, in **Subscribe to bot events**, add each event it names.
+4. **Reinstall** the app when Slack asks.
+
+What an app made from today's manifest has:
+
+| Kind | Names |
+|---|---|
+| Bot Token Scopes | `app_mentions:read`, `channels:history`, `channels:read`, `chat:write`, `chat:write.customize`, `groups:history`, `groups:read`, `im:history`, `im:read`, `im:write`, `reactions:read`, `reactions:write`, `users:read`, `files:read`, `files:write` |
+| Bot events | `app_mention`, `message.channels`, `message.groups`, `message.im`, `reaction_added`, `reaction_removed` |
+
+Slack doesn't tell Ducter which events an app listens to, so check **Event Subscriptions** too
+when a reaction in a connected channel never reaches its Auto.
+
 ## Connect Feishu / Lark
 
 Feishu (飞书) in China and Lark elsewhere are the same product. Ducter uses an app you create in

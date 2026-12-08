@@ -3,6 +3,7 @@ package views
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -601,7 +602,7 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 			return
 		}
 		if v.Reinstall {
-			a.chatReinstall(c, manifest)
+			a.chatReinstall(c, manifest, v.Scopes)
 		}
 		switch {
 		case v.State == "unlinked":
@@ -1036,9 +1037,21 @@ func (a *App) slackFaceURL() string {
 
 // chatReinstall is D531's one plain line for a Slack app made before the
 // current manifest: what to do, and the new manifest one press away.
-func (a *App) chatReinstall(c *ui.Context, manifest string) {
+//
+// D-PENDING-SLACKSCOPES: with what Slack said is missing, the line names the
+// scopes, the events and the steps.
+func (a *App) chatReinstall(c *ui.Context, manifest string, scopes *protocol.ChannelScopes) {
 	t := a.T
-	a.chatRow(c, "reinstall:slack", a.L.T("chats.sl.re.title"), a.L.T("chats.sl.re.how"), func() {
+	how := a.L.T("chats.sl.re.how")
+	if scopes != nil && len(scopes.Missing) > 0 {
+		sep := a.L.T("chats.sl.re.sep")
+		if len(scopes.Events) > 0 {
+			how = a.L.T("chats.sl.re.scopes", strings.Join(scopes.Missing, sep), strings.Join(scopes.Events, sep))
+		} else {
+			how = a.L.T("chats.sl.re.scopes.noev", strings.Join(scopes.Missing, sep))
+		}
+	}
+	a.chatRow(c, "reinstall:slack", a.L.T("chats.sl.re.title"), how, func() {
 		label := a.L.T("chats.sl.copy")
 		if a.chats.reCopied {
 			label = a.L.T("chats.sl.copied")

@@ -5,6 +5,7 @@
 // DEMO_SLACK: off (the steps, after 设置 / Set up), unlinked (获得口令 / Get a code, then the code with
 // 在 Slack 里打开 / Open in Slack), linked, reinstall (an app made before the current manifest),
 // bound (D856: two channels a team's channels.md binds to Autos).
+// scopes (D-PENDING-SLACKSCOPES: bound, and the app lacks reactions:read and reactions:write).
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Channel } from "../../packages/core/src/channels/port.ts";
@@ -23,7 +24,7 @@ if (state !== "off") {
 const stub = (kind: "telegram" | "slack" | "wechat"): Channel => ({
   kind,
   caps: { buttons: true, edit: true, typing: false, files: true, maxText: 4000, as: kind === "slack" } as Channel["caps"],
-  start: async () => ({ ...bot, ...(state === "reinstall" ? { customize: false, reinstall: true } : {}) }),
+  start: async () => ({ ...bot, ...(state === "reinstall" ? { customize: false, reinstall: true } : state === "scopes" ? { bindScopes: false, missing: ["reactions:read", "reactions:write"] } : {}) }),
   stop() {},
   send: async () => "m1",
   edit: async () => {},
@@ -40,7 +41,7 @@ const core = startCore({
 core.setRunner(stubRunner(core));
 core.setPartner({ onTrigger() {} });
 core.settings.set({ language: zh ? "zh" : "en" } as never);
-if (state === "bound") {
+if (state === "bound" || state === "scopes") {
   core.channelBind.load({
     repo: "nowledge-co/flow",
     commit: "demo",

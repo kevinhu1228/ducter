@@ -56,6 +56,12 @@ export interface ChannelView {
    * name and face there; Settings offers the new manifest and says to reinstall.
    */
   reinstall?: boolean;
+  /**
+   * D-PENDING-SLACKSCOPES, Slack, with `reinstall`: the scopes the app lacks by name (Slack's own
+   * list, or a call it refused), and the events to subscribe along with them. The update line
+   * names both and the steps: OAuth & Permissions, Event Subscriptions, Reinstall.
+   */
+  scopes?: { missing: string[]; events: string[] };
   /** D622, Feishu: the open platform the app was made on (feishu.cn or larksuite.com). */
   domain?: "feishu" | "lark";
   /**

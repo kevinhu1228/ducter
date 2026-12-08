@@ -5,8 +5,9 @@ import type { ServerWebSocket } from "bun";
 /**
  * scopes: the bot token's scopes as Slack lists them in x-oauth-scopes (D531; absent: no header).
  * A post with a username or icon_url without chat:write.customize answers missing_scope.
+ * hideScopes: the scopes are still enforced, but never listed in x-oauth-scopes (only a refusal's `provided` says them).
  */
-export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D856: channel names by id (conversations.info). */ channels?: Record<string, string>; /** D893: the workspace's channels as conversations.list answers (member: the bot is in it). */ list?: { id: string; name: string; private?: boolean; member?: boolean }[] } = {}) {
+export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: string[]; /** D580: display names by user id (users.info); others are "Wey". */ names?: Record<string, string>; /** D856: channel names by id (conversations.info). */ channels?: Record<string, string>; /** D893: the workspace's channels as conversations.list answers (member: the bot is in it). */ list?: { id: string; name: string; private?: boolean; member?: boolean }[]; hideScopes?: boolean } = {}) {
   const botToken = o.botToken ?? "xoxb-1111-2222-abcdefghijklmnopqrst";
   const appToken = o.appToken ?? "xapp-1-A111-2222-abcdefghijklmnopqrst";
   const calls: { method: string; body: Record<string, any>; ts?: string }[] = [];
@@ -67,7 +68,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
       const wantApp = method === "apps.connections.open";
       if (auth !== `Bearer ${wantApp ? appToken : botToken}`) return Response.json({ ok: false, error: "invalid_auth" });
       calls.push({ method, body });
-      const headers = scopes ? { "x-oauth-scopes": scopes.join(",") } : undefined;
+      const headers = scopes && !o.hideScopes ? { "x-oauth-scopes": scopes.join(",") } : undefined;
       const ok = (x: Record<string, unknown> = {}) => Response.json({ ok: true, ...x }, { headers });
       switch (method) {
         case "auth.test":
@@ -111,6 +112,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
           return ok({ messages: all.slice(from, from + size), has_more: more, ...(more ? { response_metadata: { next_cursor: String(from + size) } } : {}) });
         }
         case "reactions.get": {
+          if (scopes && !scopes.includes("reactions:read")) return Response.json({ ok: false, error: "missing_scope", needed: "reactions:read", provided: scopes.join(",") }, { headers });
           const m = reactionsOn.get(`${body.channel}/${body.timestamp}`);
           return ok({ type: "message", message: { ts: body.timestamp, reactions: m ? [...m].map(([name, users]) => ({ name, users, count: users.length })) : [] } });
         }
@@ -231,6 +233,15 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
       const t = nextTs();
       react(channel, on, user, reaction);
       envelope("events_api", { event: { type: "reaction_added", user, reaction, item: { type: "message", channel, ts: on }, event_ts: t } });
+      return t;
+    },
+    /** D-PENDING-SLACKSCOPES: user takes a reaction away (reaction_removed). */
+    unreacts(user: string, channel: string, on: string, reaction: string) {
+      const t = nextTs();
+      const m = reactionsOn.get(`${channel}/${on}`);
+      const left = (m?.get(reaction) ?? []).filter((u) => u !== user);
+      if (m) left.length ? m.set(reaction, left) : m.delete(reaction);
+      envelope("events_api", { event: { type: "reaction_removed", user, reaction, item: { type: "message", channel, ts: on }, event_ts: t } });
       return t;
     },
     /** A reaction added while nobody read the socket (no event; reactions.get still shows it). */
