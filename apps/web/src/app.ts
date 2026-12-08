@@ -1289,8 +1289,6 @@ class AppState {
     // D228: on with no tunnel made yet starts the guided setup; a setup that couldn't start says why.
     if (f.t === "ability_result" && f.ability === "remote" && f.on && !f.ok && f.reason === "no_address") return void this.beginAnywhere();
     if (f.t === "anywhere_setup_result" && !f.step) return void ((this.anywhereAnswer = f.ok || f.reason === "running" ? undefined : (f.reason ?? "failed")), this.changed());
-    // D560: no Space is chosen for an agent's mailbox any more; an older home's look answer is ignored.
-    if (f.t === "mailbox_look") return;
     // D552: a no ends the busy at once; a yes keeps it a moment, until the devices frame carries the task.
     if (f.t === "mem_plugin_result") return void (f.ok || this.memSent.delete(`${f.device}:${f.harness}`), (this.memAnswer = f.ok ? undefined : { device: f.device, harness: f.harness, reason: f.reason ?? "failed" }), this.changed());
     // "Nothing newer" answers a stale view, never a failure: the devices frame that follows has the version there now.

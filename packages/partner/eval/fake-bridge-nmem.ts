@@ -99,7 +99,7 @@
 //   NMEM_FAKE_NAMED=<name>:<host>:<ctx>[,…]  D848: exact-name `contacts --query` adds a named session
 //      (`contact: "ss-<ctx>"`, `display_name`, `host`, `space_id`) beside `contacts`; `send --to
 //      ss-<ctx>` delivers to that identity's mailbox like `ct-<ctx>`.
-//   NMEM_FAKE_CONTACT_STATUS=available|unavailable|400|absent  D848: `bridge contact-status`; absent
+//   NMEM_FAKE_CONTACT_STATUS=available|unavailable|not_registered|400|absent  D848: `bridge contact-status`; absent
 //      (the default) is clap's unrecognized subcommand, so every older test is unchanged. 400 is Mem
 //      Cloud's answer since 2026-11-26: exit 1, `cloud_agent_recipients_request_invalid`, HTTP 400.
 // D874, Mem Cloud as read on hel (nmem 0.10.129/0.10.130, 2026-12-06):
@@ -724,6 +724,11 @@ switch (verb) {
     if (CONTACT_STATUS === "400") {
       console.error(JSON.stringify({ error_code: "cloud_agent_recipients_request_invalid", http_status: 400, retryable: false }));
       process.exit(1);
+    }
+    // D-PENDING-BRIDGEFU: Mem Cloud's line as hel read it on 2026-12-08 (nmem 0.10.129): no reader_state.
+    if (CONTACT_STATUS === "not_registered") {
+      console.log(JSON.stringify({ backend: "cloud", coverage: "selected_space_only", event: "contact_snapshot", space_id: SPACE_SEL ?? spaceOf(me), contact: argv[2] ?? "", mailbox_state: "not_registered" }));
+      break;
     }
     // The Local answer is one JSON line (the client reads the first JSON line, never a pretty page).
     console.log(

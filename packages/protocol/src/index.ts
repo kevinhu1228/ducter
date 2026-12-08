@@ -27,7 +27,6 @@ export * from "./phone.ts";
 export * from "./media.ts";
 export * from "./page-view.ts";
 export * from "./mailbox.ts";
-import type { MailboxLook } from "./mailbox.ts";
 export * from "./phone-use.ts";
 export * from "./calendar.ts";
 export * from "./later.ts";
@@ -2157,10 +2156,6 @@ export type ClientFrame =
   // D480: with what "mailbox", space is the Space the person chose in place (Mem's exact id and its
   // label): the task's brief names it, so it never asks which. Absent: the task finds it, as D470.
   | { t: "mem_plugin_install"; device: string; harness: string; what?: "mailbox"; space?: { id: string; label: string } }
-  // D480: 打开它的信箱 / Open its mailbox, in place: look at that computer's Mem for this agent
-  // (Mem's status and passive `bridge setup` there; nothing is written).
-  // Answered with mailbox_look.
-  | { t: "mailbox_look"; device: string; harness: string }
   // D375: Settings › 记忆's 再看一次 / Check again: read Mem's own doctor on the home now (the settings frame follows).
   // D664: setup: also look at Nowledge Mem's setup again (read-only), answered with a settings frame.
   | { t: "mem_health"; setup?: boolean }
@@ -2719,8 +2714,6 @@ export type ServerFrame =
   | { t: "records_allow_result"; device: string; on: boolean; ok: boolean; reason?: "away" | "unknown" | "failed" }
   | { t: "update_all_result"; ok: boolean; reason?: "nothing" | "running" | "failed"; detail?: string; id?: string }
   | { t: "mem_plugin_result"; device: string; harness: string; ok: boolean; taskId?: string; reason?: MemPluginReason }
-  // D480: the in-place choice for one agent's mailbox (mailbox.ts).
-  | { t: "mailbox_look"; device: string; harness: string; look: MailboxLook }
   // D332: ownAgents: the AI agents the person runs themselves on the home (their own records changed in
   // the last 14 days, by file times alone; absent while looking at records is off): 和你的其他 agent 通信 / AI in
   // your terminal shows in Settings for them.

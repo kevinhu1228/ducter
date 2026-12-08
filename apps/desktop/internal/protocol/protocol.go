@@ -2137,31 +2137,6 @@ type MailboxSpaceRef struct {
 	Label string `json:"label"`
 }
 
-// MailboxLookReq is mailbox_look (D480): look at that computer's Mem for this agent's mailbox (read only).
-type MailboxLookReq struct {
-	T       string `json:"t"` // "mailbox_look"
-	Device  string `json:"device"`
-	Harness string `json:"harness"`
-}
-
-// MailboxLook is what the in-place choice shows for one agent's mailbox (D480, packages/protocol/src/mailbox.ts):
-// choose (Spaces, Recommend), no_mem, away, old, failed.
-type MailboxLook struct {
-	State     string         `json:"state"`
-	Spaces    []MailboxSpace `json:"spaces,omitempty"`
-	Recommend string         `json:"recommend,omitempty"`
-	Detail    string         `json:"detail,omitempty"`
-}
-
-// MailboxSpace is one Nowledge Mem Space a mailbox can open in (D480).
-type MailboxSpace struct {
-	ID      string `json:"id"`
-	Label   string `json:"label"`
-	Kind    string `json:"kind"`
-	Readers int    `json:"readers,omitempty"`
-	Partner bool   `json:"partner,omitempty"`
-}
-
 // ---------- Connections (D96: the user's OpenConnector or other MCP servers) ----------
 
 // ConnectionsReq asks for the user's connections and keeps this socket told
@@ -4214,8 +4189,6 @@ type ServerFrame struct {
 	// D769: Plugins › Add an ACP agent: what the home found, and an add's answer.
 	AgentsFound *AcpAgentsFoundFrame `json:"-"`
 	AgentAdded  *AcpAgentAddedFrame  `json:"-"`
-	// D480: mailbox_look's answer (with Device and Harness).
-	Look *MailboxLook `json:"look,omitempty"`
 	// Library (D847): Settings › Accounts' three source tiles, decoded on its
 	// own (its "folders" is an object, not the folder_browse list).
 	Library *LibraryFrame `json:"-"`
@@ -4587,7 +4560,7 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 	// dropped here unseen (the live view's live / live_frame were, from D151 to
 	// D172: 试一下 sat at 正在打开 example.com…… forever).
 	case "welcome", "events", "channel_history", "on_hand", "task_history", "sent", "action_result", "error",
-		"devices", "ability_result", "pair_code", "lend", "rename_result", "disconnect_result", "update_result", "agent_update_result", "agent_setup_result", "mem_setup_result", "records_allow_result", "update_all_result", "mem_plugin_result", "mailbox_look", "anywhere_setup_result", "settings", "connections", "connection_result", "rules", "candidates", "account_usage", "activity",
+		"devices", "ability_result", "pair_code", "lend", "rename_result", "disconnect_result", "update_result", "agent_update_result", "agent_setup_result", "mem_setup_result", "records_allow_result", "update_all_result", "mem_plugin_result", "anywhere_setup_result", "settings", "connections", "connection_result", "rules", "candidates", "account_usage", "activity",
 		"task_new_options", "task_new_result", "open_task", "open_result", "project_add_result", "project_clone_result", "folder_browse_result",
 		"project_new_result", "git_login_state",
 		"folder_change_result",
