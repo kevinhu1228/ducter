@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { Bodies, Helper, LogEvent } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { detect, words, type LangTag } from "@ducter/protocol/src/lang.ts";
-import { helperQuestions, handoffItem, handoffKey, handoffStateWord, HANDOFF_TERMINAL, HANDOFF_WORDS, type HandoffBody, type HandoffFrom, type HandoffItem, type HandoffSettle, type HandoffTo } from "@ducter/protocol/src/handoff.ts";
+import { helperQuestions, handoffItem, handoffItems, handoffKey, handoffStateWord, HANDOFF_TERMINAL, HANDOFF_WORDS, type HandoffBody, type HandoffFrom, type HandoffItem, type HandoffSettle, type HandoffTo } from "@ducter/protocol/src/handoff.ts";
 import { HELPER_TAKE_MS, isHelperWork, localHandoff, LOCAL_MSG } from "@ducter/protocol/src/helpers.ts";
 
 export interface Handoffs {
@@ -73,6 +73,8 @@ export function createHandoffs(o: {
   const byId = new Map<string, HandoffBody>();
   const latestByKey = new Map<string, string>();
   const byMessage = new Map<string, string>();
+  // D924: one message can hand several items (three PR links): each is its own record.
+  const allByMessage = new Map<string, Set<string>>();
   let tellAgent = o.tellAgent;
   let backfilling = false;
   // D628: the true state of a PR, from Ducter's own owned look. A hand-off about it settles
@@ -83,8 +85,12 @@ export function createHandoffs(o: {
   const remember = (h: HandoffBody) => {
     byId.set(h.handoffId, h);
     latestByKey.set(h.key, h.handoffId);
-    for (const m of h.messages ?? []) byMessage.set(m, h.handoffId);
-    if (h.from.messageId) byMessage.set(h.from.messageId, h.handoffId);
+    for (const m of [...(h.messages ?? []), ...(h.from.messageId ? [h.from.messageId] : [])]) {
+      if (!byMessage.has(m)) byMessage.set(m, h.handoffId);
+      const all = allByMessage.get(m) ?? new Set<string>();
+      all.add(h.handoffId);
+      allByMessage.set(m, all);
+    }
   };
 
   // D645 (private research, 2026-11-27 §3.7, B7): one record per `repo#n`. Older homes (hel, 11-26) made two
@@ -267,7 +273,7 @@ export function createHandoffs(o: {
         if (b.direction !== "in" || !b.helper || seen.has(b.messageId) || !isHelperWork(b, questions)) continue;
         const helper = o.helper(b.helper);
         if (!helper) continue;
-        const item = b.binding ? boundItem(b) : handoffItem({ text: b.text, refs: b.refs });
+        const items = b.binding ? [boundItem(b)] : handoffItems({ text: b.text, refs: b.refs });
         const from: HandoffFrom = b.fromTask
           ? { task: b.fromTask, ...(b.from ? { name: b.from } : {}), ...(o.taskTitle?.(b.fromTask) ? { taskTitle: o.taskTitle(b.fromTask) } : {}) }
           : b.local
@@ -275,7 +281,7 @@ export function createHandoffs(o: {
             : b.binding
               ? { agent: b.agent ?? b.from ?? "Slack", name: b.binding.who, binding: b.binding.conversation }
               : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
-        join({ from, to: { helper: helper.id, name: helper.name }, item, said: b.text ?? "", messageId: b.messageId, at: e.ts, ...(e.persona ? { persona: e.persona } : {}), backfilled: true });
+        for (const item of items) join({ from, to: { helper: helper.id, name: helper.name }, item, said: b.text ?? "", messageId: b.messageId, at: e.ts, ...(e.persona ? { persona: e.persona } : {}), backfilled: true });
         seen.add(b.messageId);
       }
     } finally {
@@ -292,7 +298,7 @@ export function createHandoffs(o: {
     ofHelper: (helperId) => [...byId.values()].filter((h) => h.to.helper === helperId).sort((a, b) => a.at.localeCompare(b.at)),
     giveLocal(a) {
       const helper = a.helper;
-      const item = handoffItem({ ...(a.item ?? {}), text: a.text });
+      const items = a.item ? [handoffItem({ ...a.item, text: a.text })] : handoffItems({ text: a.text });
       const messageId = `${LOCAL_MSG}${randomUUID()}`;
       const at = a.at ?? iso(o.now());
       const title = a.fromTaskTitle ?? (a.fromTask ? o.taskTitle?.(a.fromTask) : undefined);
@@ -303,7 +309,8 @@ export function createHandoffs(o: {
         : a.fromChat
           ? { name: a.fromChat.name, chat: a.fromChat.chat, who: a.fromChat.who, ...(a.fromChat.thread ? { thread: a.fromChat.thread } : {}), ...(a.fromChat.messageId ? { messageId: a.fromChat.messageId } : {}) }
           : { name: a.fromName };
-      const r = join({ from, to: { helper: helper.id, name: helper.name }, item, said: a.text, ...(a.ask ? { ask: a.ask } : {}), messageId, at, ...(a.persona ? { persona: a.persona } : {}) });
+      const all = items.map((item) => join({ from, to: { helper: helper.id, name: helper.name }, item, said: a.text, ...(a.ask ? { ask: a.ask } : {}), messageId, at, ...(a.persona ? { persona: a.persona } : {}) }));
+      const r = { handoff: all[0]!.handoff, created: all.some((x) => x.created) };
       if (!r.created) return { handoff: r.handoff, created: false };
       const message = log.append({
         stream: "channel",
@@ -323,23 +330,27 @@ export function createHandoffs(o: {
       const questions = helperQuestions(log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }));
       if (!isHelperWork(b, questions)) return undefined;
       // D856: a bound channel's thread is one item, named by its first words, whatever they link.
-      const item = b.binding ? boundItem(b, a.title) : handoffItem({ text: b.text, refs: b.refs });
+      const items = b.binding ? [boundItem(b, a.title)] : handoffItems({ text: b.text, refs: b.refs });
       const from: HandoffFrom = b.fromTask
         ? { task: b.fromTask, ...(b.from ? { name: b.from } : {}), ...(o.taskTitle?.(b.fromTask) ? { taskTitle: o.taskTitle(b.fromTask) } : {}) }
         : b.binding
           ? { agent: b.agent ?? b.from ?? "Slack", name: b.binding.who, binding: b.binding.conversation }
           : { agent: b.agent ?? b.from ?? "agent", ...(b.from ? { name: b.from } : {}), ...(b.space ? { space: b.space } : {}), ...(b.spaceLabel ? { spaceLabel: b.spaceLabel } : {}) };
-      return join({ from, to: { helper: helper.id, name: helper.name }, item, said: b.text ?? "", messageId: b.messageId, at: a.at, ...(a.persona ? { persona: a.persona } : {}) }).handoff;
+      return items.map((item) => join({ from, to: { helper: helper.id, name: helper.name }, item, said: b.text ?? "", messageId: b.messageId, at: a.at, ...(a.persona ? { persona: a.persona } : {}) }).handoff)[0];
     },
     claim(messageId, taskId, at) {
-      const id = byMessage.get(messageId);
-      const h = id ? byId.get(id) : undefined;
-      if (!h || h.state === "taken" || HANDOFF_TERMINAL.has(h.state)) return h;
-      // D837: taken is a fact: the teammate is told 交给 {auto} 了 only once one of the Auto's
-      // tasks claimed the record (the rule's whole point), never on the record being made.
-      const next = put({ ...h, state: "taken", taskId, at: at ?? iso(o.now()) });
-      if (h.from.chat) o.onTaken?.(next);
-      return next;
+      // D924: every record the message is the arrival of (one per PR it linked).
+      const ids = [...(allByMessage.get(messageId) ?? [])];
+      const first = byMessage.get(messageId);
+      for (const id of new Set([...(first ? [first] : []), ...ids])) {
+        const h = byId.get(id);
+        if (!h || h.state === "taken" || HANDOFF_TERMINAL.has(h.state)) continue;
+        // D837: taken is a fact: the teammate is told 交给 {auto} 了 only once one of the Auto's
+        // tasks claimed the record (the rule's whole point), never on the record being made.
+        const next = put({ ...h, state: "taken", taskId, at: at ?? iso(o.now()) });
+        if (h.from.chat) o.onTaken?.(next);
+      }
+      return first ? byId.get(first) : undefined;
     },
     finish,
     wake(handoffId, at) {
@@ -361,9 +372,14 @@ export function createHandoffs(o: {
       return next;
     },
     withdraw: (handoffId, opt) => finish(handoffId, "withdrawn", { why: "you stopped following it", ...(opt ?? {}) }),
-    finishForTask: (taskId, state, opt) => {
+    finishForTask: async (taskId, state, opt) => {
+      // D924: a task that took several items from one message (one record per PR)
+      // finishes them together; the sender hears it once, on the newest.
       const h = api.ofTask(taskId);
-      return h ? finish(h.handoffId, state, opt) : Promise.resolve(undefined);
+      if (!h) return undefined;
+      const first = await finish(h.handoffId, state, opt);
+      for (const x of [...byId.values()].filter((x) => x.taskId === taskId && x.handoffId !== h.handoffId && !HANDOFF_TERMINAL.has(x.state))) await finish(x.handoffId, state, { ...opt, say: false });
+      return first;
     },
     unclaim(handoffId, at) {
       const h = byId.get(handoffId);
