@@ -61,10 +61,13 @@ A task's window is for its work. What Ducter itself puts in front of every task 
 partner's brief, not the harness's own prompt, not the person's own setup) is measured from the
 real code and held under a ceiling, as the partner's tool list is (`tool-budget.test.ts`):
 
-- **System prompt:** `taskBrief` appended to the harness's own (`--append-system-prompt` or its
+- **Instructions:** `taskBrief` appended to the harness's own (`--append-system-prompt` or its
   equivalent), after `withBrowser` and `adaptSpec`; Codex adds its Computer Use rules
   (`codexComputerBrief`) to every task outside a browser place. pi's project files and Codex's or
-  Claude Code's skill listings are the person's own and not counted.
+  Claude Code's skill listings are the person's own and not counted. Every agent a task can run on
+  is measured (D917), with its runtime's own refusals as the runner passes them: an
+  agent with no prompt channel takes the same brief at the head of its first message ("They ride
+  in"), which is sent once, not on each resume.
 - **Task tools:** the `tools/list` a task gets from Ducter's MCP endpoint (names, descriptions,
   schemas): `report_to_main`, `wait_for`, `checkpoint`, `log_search`, `log_read`, `ask_for_key`,
   `sign_in_with_code`, `memory_search`. Under Claude Code, Ducter also *removes* nine built-ins
@@ -73,17 +76,28 @@ real code and held under a ceiling, as the partner's tool list is (`tool-budget.
   `KNOWN_MAX`) where the Mem plugin is absent, or at most three of the person's other tools'
   memories by title (`othersTurn`) where it is on. The plugin's own Context Bundle is Mem's, not
   counted here.
+- **Mem context (D417):** where Mem's plugin can't load in a session (Antigravity, Cursor:
+  harness-facts `memSteps`), Ducter reads the Context Bundle itself and puts it at the head of the
+  first message, clipped at `CONTEXT_MAX` (32,000 chars). Counted at that cap: the real bundle is
+  the person's own size, usually smaller.
 - Ducter carries **no skills** by default: only one the person picked with `/` from another
   computer (#386, capped at `SKILL_CARRY_MAX`).
 
 Today (2026-12-08; a repo task on the home, Chinese, a time zone, the larger of the two memory
 modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
 
-| Harness | System prompt | Task tools (tools/list) | First turn | Total |
-|---|---|---|---|---|
-| claude-code | 10.3K (2.6K) | 13.2K (3.3K) | 1.8K (0.4K) | 25.3K (6.4K) |
-| codex | 11.0K (2.8K) | 13.2K (3.3K) | 1.8K (0.4K) | 26.0K (6.5K) |
-| pi | 10.3K (2.6K) | 13.2K (3.3K) | 1.8K (0.4K) | 25.3K (6.4K) |
+| Harness | Instructions | They ride in | Task tools (tools/list) | First turn | Mem context (D417, at its cap) | Total |
+|---|---|---|---|---|---|---|
+| claude-code | 10.3K (2.6K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| codex | 11.0K (2.8K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 26.0K (6.5K) |
+| pi | 10.3K (2.6K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| deepseek-harness | 10.3K (2.6K) | first message | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| antigravity | 10.6K (2.7K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 32.2K (8.0K) | 57.7K (14.5K) |
+| cursor | 10.6K (2.7K) | first message | 13.2K (3.3K) | 1.8K (0.4K) | 32.2K (8.0K) | 57.7K (14.5K) |
+| devin | 10.3K (2.6K) | first message | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| kimi | 10.3K (2.6K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| opencode | 10.3K (2.6K) | system prompt | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
+| dim | 10.3K (2.6K) | first message | 13.2K (3.3K) | 1.8K (0.4K) | 0 | 25.3K (6.4K) |
 
 | Section only some tasks get | Adds |
 |---|---|
@@ -103,11 +117,13 @@ modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
 About 6.4K tokens of a 200K task window (`taskWindows`), 3% of it, before the brief. The largest
 parts: the brief's "How you report" section (6.3K chars), `report_to_main` (4.7K) and `wait_for`
 (4.6K). The frame is above focus-window's 2K-token target for the brief alone; the target is for
-the partner's words, the frame is Ducter's.
+the partner's words, the frame is Ducter's. On Antigravity and Cursor, Ducter's Mem steps can add
+up to 8K tokens more, more than the rest together: a full bundle takes a task there to about 14.5K
+tokens, 7% of the window (a smaller cap waits on the real bundles' sizes, `todo.md`).
 
 **The rule.** `packages/partner/test/task-startup-budget.test.ts` renders all of it per harness
-(`startup-context.ts`) and fails when any line (each harness's system prompt, tools, first turn and
-total, and each optional section) passes its ceiling, today's size + ~10%, naming what grew and
+(`startup-context.ts`) and fails when any line (each harness's instructions, tools, first turn, Mem
+context and total, and each optional section) passes its ceiling, today's size + ~10%, naming what grew and
 each tool's size. Growing is fine with a reason written next to the ceiling; this table moves in
 the same change (`bun scripts/task-context.ts` prints it).
 
