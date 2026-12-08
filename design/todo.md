@@ -803,8 +803,6 @@ line.
   only its messages arriving without `sender.host` hint at it. Trigger: Mem names the refusal in a field Ducter can
   read (`connections list`, or `plugins inspect`'s runtime), or a person reports the row never turning; then say
   it plainly on the row, with no tap. Asked in `research/private/bridge-ask-2026-11-25.md`.
-- **D560: retire `mailbox_look` and `mem_bridge_look`** (served only to apps from before D560). Trigger: the
-  release after next, when no app older than D560 is in use on the author's devices.
 - **A sender's daily use shown** (of SENDER_DAILY, TRUSTED_DAILY) in its thread's head. Trigger: a sender is set
   aside for the first time, or the author asks. Needs the count in a frame (the partner counts it today).
 - **A thread's older exchanges** (more than three per agent). Trigger: an agent has more than three this week in
@@ -1427,14 +1425,13 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       memory-off path is checked, then a `memPlugin` fact for it (or an inspect-only read for the row).
 - [ ] **D848: the two live checks.** (1) One identity `bridge send` reaches a named session's `ss-` handle
       (a session the person named in their own terminal with `bridge session prepare --name`), and its answer
-      comes back linked; the card's named wording and the fake are built, the live reach is not. (2) One live
-      Cloud `bridge contact-status` read (D595's 400): the one-shot card read is built, but Cloud has answered
-      400 since 2026-11-26. Trigger: the next live Bridge pass, with the author's Go. Optional: the eval
-      scenario `ask-named-session-zh`.
+      comes back linked; the card's named wording and the fake are built, the live reach is not. (2) is done
+      (D913): Cloud's `contact-status` answers since 2026-12-08, read live on hel. Trigger for
+      (1): the next live Bridge pass, with the author's Go. Optional: the eval scenario `ask-named-session-zh`.
 - [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292;
-      the one-shot read on the S2 card is built as D848). Trigger: Mem's card command stops answering HTTP 400
-      (`cloud_agent_recipients_request_invalid`) after its Cloud deploy; then a read-only live check of one
-      contact first.
+      the one-shot read on the S2 card is built as D848). Unblocked: Cloud answers since 2026-12-08
+      (D913). Owed first: one read-only `--watch` of one contact on hel for a minute (its first
+      line and whether a change line ever comes without a write). Trigger: the next Agent messaging pane change.
 - [ ] Mem's side after D595 (research/237): a default Space for `artifacts folders mk`, an error code on `--json`
       failures (the stderr match, D563, stays until then), a mailbox-changed line for one's own contacts, a wait past
       5 s, a pi and Codex version on `plugins check`. Trigger: Mem ships any; then drop the fallback it replaces.
@@ -1466,9 +1463,10 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       fake nmem replays all three (`bridge-honest-unknowns.test.ts`, shots `.shots/bridge-honest/`).
 - [ ] **Mem's side, from what hel saw on 2026-12-06 (to ask Mem; nothing sent from here):** (1) a correlated reply
       readable by `bridge follow` without the stored send body (the 410 says it doesn't settle the outcome, yet blocks
-      the reply read); (2) receipts on Cloud (`receipt_available: true` on any op); (3) Cloud `contact-status` answering
-      instead of 400 `cloud_agent_recipients_request_invalid`. Trigger: Mem ships any; then one read-only live check
-      on hel and the fake's replay updated to the new answer.
+      the reply read); (2) a receipt per *operation* (`receipt_available: true` on an op, or the op's message id), so
+      a send whose answer was lost can be matched to its read: the per-message receipts in `outgoing[]` are there
+      (D913). (3) is done: Cloud `contact-status` answers since 2026-12-08. Trigger: Mem ships (1) or
+      (2); then one read-only live check on hel and the fake's replay updated to the new answer.
 - [ ] **`--return-host` from the person's own window** (research/290 §3c): the person's Claude Code asks Ducter
       with `--return-host claude-code`, and Ducter's `bridge reply` lands in that window. Nothing to build if it
       does. Trigger: the next live Bridge pass; read only on Ducter's side.
@@ -1519,7 +1517,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 ## Mem in the person's day (D444, `memory.md` "Mem in the person's day", research/191)
 
-- Tried live: `2026-12-06-mem-shapes.json` (search and inbox Spaces pass; receipts: all 15 accepted ops say `receipt_available: false`, `read_state: "unknown"` on nmem 0.10.129, so Mem has confirmed no read yet; the check now says not-yet there instead of blaming the parse)
+- Tried live: `2026-12-06-mem-shapes.json` (search and inbox Spaces pass; receipts: all 15 accepted ops say `receipt_available: false`, `read_state: "unknown"` on nmem 0.10.129). D913: the same answer's `outgoing[]` holds a receipt per message (hel 2026-12-08: 13 read, 2 delivered), so the step now passes on those; rerun `ducter check run mem-shapes` on hel once it runs a build with it.
 - [ ] A read-only live check against the real Mem of what D444 reads by INFERRED shapes: `bridge contacts` (grouped)
       cards' `mailbox_available` / `unavailable` and member, `resources get --json`'s title and body fields, and where a
       received message's `KnowledgeReference`s sit on `bridge open`. Trigger: the next live Bridge pass (the 2026-11-25
