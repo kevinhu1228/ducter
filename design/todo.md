@@ -9,6 +9,28 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Held work, after D924 (`handoff.md` §One ref ending settles only that ref)
+
+- [ ] **Watch hel's next multi-PR hand-off end to end.** Trigger: the next Bridge mail that links
+  several PRs to the PR babysitting Auto. Check: one record per PR, each taken by the one task, the
+  first merge says only 「#n 已合并。」, the task is woken by the others' CI, and it ends only when
+  the last one merges.
+- [ ] **A PR left in `owns` after its work moved elsewhere keeps the task held.** Trigger: a task seen
+  waiting on a PR it no longer works on. The way out today is the task's own let-go (D602); consider
+  a nudge in its wake if it happens.
+
+## 待你处理 after D915 (`on-hand.md` §4)
+
+- [ ] **A "seen" fact in core.** A look at a stop or a PR to merge quiets it only per device today,
+  and only without the truth; give core's truth a per-task `seenAt` so a look quiets it on every
+  device, count and list together. Trigger: the author or a person says a stop they looked at
+  "keeps nagging".
+- [ ] **A call or a wait with no task as a needs-you card.** Both clients count them under the
+  truth but draw them only where they already were (the call's card, the waits); add their own
+  question card if one is ever counted without its row. Trigger: a count-vs-cards test fails on one.
+- [ ] **Resume from the card, live.** The paused Auto's 恢复 is the Auto page's own act; not yet
+  pressed against a live home. Check on hel with a babysit paused by a gh sign-in.
+
 ## An HTML file's page, after D920 (`media.md` "An HTML file's page")
 
 - **A warm web view for pages on the Mac.** A fresh MyGo web view takes 0.2 s to 3 s to ask for its
@@ -80,6 +102,18 @@ line.
   `rules.json` (rule_save) first, then a "cc Sam on Acme mail" traces. Trigger: `pale-rule-cc-zh`
   getting a card in the pack's first run.
 - [ ] `group` has nothing to trace yet: the chats the person is in come with gap-4's sources.
+
+## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
+
+- Done by D927: the relay answers `nmem team whoami` (`GET /members/me`) to tasks, so
+  flow's ledger reads with trust from a worker. Still owed: the live check (the first mem-release round
+  on a worker reads a ledger row with trust, through the relay, against the real Mem).
+- An inbox Auto's items now start on its file's `computer` with its `agent` (D927).
+  Not built: a computer that is asleep falls back at once instead of waiting a while for it to wake;
+  a wake path (A3) for an Auto's computer. Trigger: an item that ran elsewhere while its computer slept
+  and the owner says it should have waited.
+- haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
+  tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
 
 ## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
 
@@ -4500,6 +4534,16 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **A judge eval for Mem's asks** (a dozen real pairs with known answers, haiku and the brain's model).
   Trigger: a wrong suggestion reported, or a second Mem account to sample.
 
+- [ ] **D918 phase 2 (research/300 §7).** (a) A changed file that came from Mem lands
+  on that document: an optional `mem` (a Mem document id) on a shown file in the task's report, its
+  brief line, and `mem-files.ts` keying the save by it (`update <mem> --base <latest>`). (b)
+  `made_find` looks in Mem's library when the Log has nothing (`artifacts search`, latest versions
+  only, at most 3, said as found in Nowledge Mem): a partner-tool change, so the D175 eval and a
+  scenario ("the letter my other AI wrote yesterday"). (c) File Mem's asks M1–M9 (provenance on add,
+  `add --id`, a view/share link, raw bytes of one file, MCP history/folders/binary update, an upload
+  URL, latest-only `list`, a change notice, a library skill in Mem's own plugins); M1 and M2 first.
+  (d) A live check: a done report kept by the default on the author's Mem, and a carried task's
+  `nmem artifacts search` through the relay. Trigger: the author's review of phase 1.
 - [ ] **D566 leftovers.** (a) Verify on the author's Mac that `nowledgemem://source/<id>` opens that artifact in the Nowledge Mem app (research/231 §1, INFERRED) and that `add`/`update`/`folders mk` answer in the shapes the fake guesses; trigger: the author's first real save. (b) A message with several files shows the Mem line under each: consider one line for the message once someone finds it noisy. (c) Mem on the web has no link to one artifact: link to it when Mem has one. (d) Made for you's cards and its Mac window could carry In Nowledge Mem too. (e) A task cannot mark a file sensitive: add the flag if a task ever needs to keep a shown file out of Mem beyond the secret detector. (f) Tighten `artifactOf` to the shape `add` and `update` really answer, read from the first real `mem_file` events in the Log (`raw`); trigger: the author's first real save. Until then a save counts only once `artifacts list` shows it. (D572: the folder half is done, `folder_id`/`parent_folder_id` from nmem's own type; `add`/`update` still wait.)
 - [ ] **D572 leftovers.** (a) The first real save on hel after D572: read its `mem_file` events (`op: folder`, `add`; `space` the personal Space) and confirm `folders mk --space-id` and `add` answer as the fake guesses; trigger: the author's next tap. (b) A Space choice in Settings › Memory for keeping files, only if a Mem is ever seen that marks no personal Space and no write default (`no_space` in the Log); until then the line offers 再试一次 and Mem's words, never a 去设置 that would loop. (c) A person whose write default is a team Space gets files in their personal Space: say where it went (the Space's name beside 已存进 Nowledge Mem) if anyone looks for one there. (d) In English at the card's narrowest width a long reason wraps the line's buttons under it; shorter words if it reads crowded.
 - [ ] **D575 leftovers.** (a) The author's next tap on hel: the first save asks (`op: space`, `target` {all, key_write_space}); after 只给我看, read the `mem_file` events and confirm `folders mk --space-id <personal>` and `add` landed in the personal Space; trigger: the author's next tap. (b) Other `write_target.reason` values and the shape of an explicit-choice answer were never seen: when a Log's `target` shows a new one, confirm it with Mem's Bridge owner and tighten `writeTargetFrom`. (c) Done by D803: Settings › 记忆 › 文件存到哪 shows where files go and changes it with D575's own question, for future saves only; left: the author's review of `.shots/mem-space-choice/` and the iOS Simulator walk of the phone row. (d) The partner can't answer the question itself (`made_find keep` takes no Space; a tool change needs the eval, D175): it shows the file so the person chooses there; add a `space` to `keep` if people ask in words. (e) Mac shots are in `.shots/mem-write-target/` (1150, zh and en, light and dark); the web's (320/390/1000) and the lead's review of both are owed.

@@ -183,6 +183,9 @@ export function keepClauses(s: string): string {
   // 「Server 上」): the space between them never breaks, so a line ends at its clause's punctuation, not
   // on a bare name with its particle on the next line (「GitHub、Obsidian / 里的待办」 at 390).
   out = out.replace(/(?<=[A-Za-z0-9.)\]’'"%+])[ ](?=\p{Script=Han})/gu, "\u00a0");
+  // Settings 3: a clause that opens with a short word before a name or a number (「？在 Hetzner
+  // Server 上」, 「。还有 1 套外观」) keeps that word with it: a line never ends on a lone 在 or 还有.
+  out = out.replace(/(?<=(?:^|[，。；：？！、」）])(?:\p{Script=Han}[​⁠]?){1,3})[ ](?=[A-Za-z0-9])/gu, " ");
   // D855: a short quoted phrase (「今天有什么安排」, at most ten characters) is said whole: its
   // word breaks are kept shut, so a line breaks before the quote, never inside it (Accounts at 390).
   // D857: a space inside it is a no-break one too, as the Mac's keepQuotes.
