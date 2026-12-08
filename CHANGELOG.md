@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.196 - 2026-12-08
+
+<!-- whats-new
+zh: 问起你在 Mem 里存过的文章和页面，伙伴也能找到
+zh: 设置页更清楚：开关说的就是现在的状态
+en: Ask about an article or page you saved in Mem and your partner finds it
+en: Settings say what is true now, with clearer steps and words
+-->
+
+**Memory**
+- Ask about something you saved in Nowledge Mem, such as an article, a page or a file, and your partner finds it alongside your memories.
+
+**Settings**
+- With automatic updates off, the line says so instead of describing a night plan.
+- Notifications: when this browser can't ring yet, the first row says so with a button to turn it on. The monthly allowance is now "How much I read a month".
+- The English partner line names the model and the agent in the right order; partners that follow Ducter say "Same as Ducter".
+- On narrow phones, rows keep their buttons beside them, a line to run stays on one line, and a one-time code never wraps.
+- Memory and Agent messaging count the same setup the same way, and name the small tool they install first.
+- Clearer words: Connect for chat apps, Proxy passwords, Tasks can borrow it, and how to connect a device that never connected.
+
 ## 0.1.195 - 2026-12-08
 
 <!-- whats-new
