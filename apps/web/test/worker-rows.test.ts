@@ -62,12 +62,17 @@ describe("the one line to run on a computer that can't be updated from here", ()
       device({ id: "s1", name: "Source box", home: false, platform: "linux-x64", update: { current: "0.1.108", how: "source" } }),
     ];
     const A = await state("zh", list, true, { start: "23:00", end: "08:00" });
-    expect(nightHelp(list, A.settings!)).toBe("免打扰时段（23:00 到 08:00）里，一台一台地更新：hel、Win Worker。MacBook、Source box 不自动更新。");
+    expect(nightHelp(list, A.settings!)).toBe("免打扰的 23:00 到 08:00 之间，一台一台地更新：hel、Win Worker。MacBook、Source box 不自动更新。");
     A.L = strings("en");
     expect(nightHelp(list, A.settings!)).toBe("In your quiet hours (23:00 to 08:00), one computer at a time: hel, Win Worker. MacBook, Source box don't update themselves.");
-    // With no quiet hours, the default window; nothing self: what the switch covers is said, not faked.
-    const A2 = await state("zh", [device({ name: "MacBook", update: { current: "0.1.108", how: "app" } })]);
-    expect(nightHelp([device({ name: "MacBook", update: { current: "0.1.108", how: "app" } })], A2.settings!)).toBe("现在没有电脑会自己更新；每一台怎么更新，看它那一行。");
+    // Settings P1: the switch off describes no night plan, only that each row says how.
+    expect(nightHelp(list, { ...A.settings!, autoUpdate: false })).toBe("Off: each computer updates as its row says.");
+    A.L = strings("zh");
+    expect(nightHelp(list, { ...A.settings!, autoUpdate: false })).toBe("关着：每台电脑看它那一行怎么更新。");
+    // On with nothing self: what the switch covers is said, not faked.
+    const one = [device({ name: "MacBook", update: { current: "0.1.108", how: "app" } })];
+    const A2 = await state("zh", one, true);
+    expect(nightHelp(one, A2.settings!)).toBe("现在没有电脑会自己更新；每一台怎么更新，看它那一行。");
   });
 });
 
@@ -115,7 +120,7 @@ describe("per-computer agents in New tasks", () => {
       expect(macLoadout).toContain(`"${k}":`);
     }
     // The updates rows' words: the why lines and the switch's coverage, in the Mac's table too.
-    for (const k of ["devup.how.app", "devup.how.manual", "devup.how.source", "settings.versions.night.note", "settings.versions.night.quiet", "settings.versions.night.others", "settings.versions.night.none"]) {
+    for (const k of ["devup.how.app", "devup.how.manual", "devup.how.source", "settings.versions.night.note", "settings.versions.night.quiet", "settings.versions.night.others", "settings.versions.night.none", "settings.versions.night.off"]) {
       for (const L of [zh, en]) expect(L.t(k, "X", "Y", "Z")).not.toBe(k);
       expect(macDevup).toContain(`"${k}":`);
     }

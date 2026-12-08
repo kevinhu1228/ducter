@@ -506,6 +506,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
   const [draft, setDraft] = useState("");
   const [aboutDraft, setAboutDraft] = useState("");
   const shown = (A.shownPartner()?.id ?? DEFAULT_PARTNER) === p.id;
+  const talking = shown && (A.partners?.length ?? 0) > 1;
   const save = () => {
     const n = draft.trim();
     const a = aboutDraft.trim();
@@ -564,10 +565,21 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
           <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
           <span class="grow partner-words">
             <b>{p.name}</b>
+            {/* Settings P1: under ~360 正在聊 / Talking now stands under the name (app.css); at the
+                trailing edge it squeezed the words to one a line at 320. */}
+            {talking && (
+              <span class="partner-talking-under">
+                <Tag text={t("partners.talking")} tone="on" />
+              </span>
+            )}
             <ThinksLine p={p} defaultLine={p.id === DEFAULT_PARTNER && (A.partners?.length ?? 0) > 1} />
           </span>
           <span class="partner-tail">
-            {shown && (A.partners?.length ?? 0) > 1 && <Tag text={t("partners.talking")} tone="on" />}
+            {talking && (
+              <span class="partner-talking-tail">
+                <Tag text={t("partners.talking")} tone="on" />
+              </span>
+            )}
             <Chev />
           </span>
         </RowAct>

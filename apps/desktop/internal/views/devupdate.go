@@ -893,8 +893,12 @@ func (a *App) notesIf(ok bool, u *protocol.DeviceUpdate) []string {
 // nightNote: when the computers update by themselves, in the person's own quiet hours when they
 // set some (D399: never "3 to 5 am if none are set" to someone who set 23:00 to 08:00). D690
 // (#280): the night's plan covers only the computers that update themselves (how "self"); the
-// switch says which ones it covers, so it never reads as "everything".
+// switch says which ones it covers, so it never reads as "everything". Off, there is no night
+// plan to describe: it says only that each computer's row says how it updates.
 func (a *App) nightNote(shown []*protocol.DeviceView) string {
+	if st := a.S.Settings; st == nil || !st.AutoUpdate {
+		return a.L.T("settings.versions.night.off")
+	}
 	var covered, others []string
 	for _, dv := range shown {
 		if dv.Update != nil && dv.Update.How == "self" {

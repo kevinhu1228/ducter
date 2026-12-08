@@ -43,7 +43,7 @@ var zhLoadout = Table{
 	"loadout.left.kept":        "额度还剩 %d%%，留了 10%% 回你的消息",
 	"loadout.left.back":        "额度还剩 %d%%，%s 恢复",
 	"loadout.brain.with":       "%s 的 %s",
-	// Batch B: the thinks card's state line, model only.
+	// Batch B: the thinks card's state line: (agent, model); en names the model first.
 	"loadout.brain.line":         "用 %s 的 %s 想事情",
 	"loadout.quota":              "%s：%s",
 	"phrase.sep":                 "，",
@@ -270,8 +270,8 @@ var enLoadout = Table{
 	"loadout.left.kept":        "%d%% of the limit left; 10%% is set aside to answer you",
 	"loadout.left.back":        "%d%% of the limit left, back %s",
 	"loadout.brain.with":       "%s with %s",
-	// Batch B: the thinks card's state line, model only.
-	"loadout.brain.line":         "Thinks with %s in %s",
+	// Batch B: the thinks card's state line: (agent, model); en names the model first.
+	"loadout.brain.line":         "Thinks with %[2]s in %[1]s",
 	"loadout.quota":              "%s: %s",
 	"phrase.sep":                 ", ",
 	"loadout.model.line.smart":   "%s thinks the deepest.",

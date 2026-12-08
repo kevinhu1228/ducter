@@ -177,6 +177,11 @@ func TestAutoUpdateOthersPlain(t *testing.T) {
 		if lg == i18n.EN && !strings.Contains(got, "MacBook Air doesn't") {
 			t.Fatalf("en: one computer, plural verb: %q", got)
 		}
+		// Settings P1: the switch off describes no night plan.
+		app.Receive(protocol.ServerFrame{T: "settings", Settings: &protocol.Settings{AutoUpdate: false}})
+		if off := app.nightNote(shown); off != app.L.T("settings.versions.night.off") {
+			t.Fatalf("%s: switch off still describes the night: %q", lg, off)
+		}
 	}
 }
 

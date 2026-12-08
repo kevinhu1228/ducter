@@ -13741,8 +13741,11 @@ button.chip-file {
     flex: 1 1 11rem;
     /* D618: the words keep about 160 of real text before a control may stay beside them
        (a 12rem column is where English lines stop coming out under ~160); below that it drops
-       under them, at the right edge (D589's chat-head rule, now one rule for every row). */
-    min-width: 12rem;
+       under them, at the right edge (D589's chat-head rule, now one rule for every row).
+       Settings P1: the 11rem basis alone decides (no 12rem floor over it), so at 320 a short
+       设置, 安装 or Remove stays on its row instead of opening a line of its own; the words then
+       take what the button leaves. */
+    min-width: 0;
   }
   /* D589: a group's head row by the same rule: 连接 Tuwa beside 用 Tuwa 打 squeezed its words to a
      five-line strip on a phone. A head's switch never drops (D296). */
@@ -15929,11 +15932,13 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   flex-direction: row;
   align-items: center;
   gap: 0;
-  padding: var(--s0, 0) var(--s4);
+  /* Settings P1: room above and below, so a wrapped line never touches the row's rules; a
+     resting row is still 68 (the content's 52 plus this). */
+  padding: var(--s1) var(--s4);
 }
 .partners-set .partner-row:not(.partner-editing):not(.partner-removing) > .g-row-act {
   flex: 1;
-  min-height: 68px;
+  min-height: calc(68px - 2 * var(--s1));
   padding: 0;
   margin: 0;
 }
@@ -15948,6 +15953,14 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
 /* The trailing state word is the row's, one size smaller than a card's; and the second line's
    facts sit closer, so 默认 / Default stays on that one quiet line at 390. */
 .partners-set .partner-tail .tag { padding: 2px var(--s2); font-size: var(--xs); }
+/* Settings P1: under ~360 正在聊 / Talking now stands under the name, not at the trailing edge,
+   where it squeezed the words beside it to one a line at 320. */
+.partners-set .partner-talking-under { display: none; }
+.partners-set .partner-talking-under .tag { padding: 2px var(--s2); font-size: var(--xs); align-self: flex-start; }
+@media (max-width: 359px) {
+  .partners-set .partner-talking-under { display: flex; }
+  .partners-set .partner-talking-tail { display: none; }
+}
 .partners-set .partner-thinks .facts { column-gap: var(--s1); }
 .partners-set .partner-top {
   display: flex;
@@ -17803,6 +17816,16 @@ svg .wave.w2.on {
 .lend-copy.line code { color: var(--cmd-ink); font-size: var(--sm); font-weight: 700; overflow-wrap: break-word; } /* a shell line breaks at its spaces, never inside a URL */
 .lend-copy.ghost { min-height: 64px; background: var(--surface-sunken); }
 .lend-copy.check code { font-size: var(--xs); }
+/* Settings P1: under ~360 a line to run keeps its one line (it scrolls in its own box, never wraps
+   mid-command), and Copy goes under it at the right edge. */
+@media (max-width: 359px) {
+  .lend-copy.line { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--s1); }
+  .lend-copy.line .lend-cmd { flex: 1 1 100%; align-items: baseline; }
+  .lend-copy.line code { white-space: pre; overflow-x: auto; overflow-wrap: normal; scrollbar-width: none; }
+  .lend-copy.line code wbr { display: none; }
+  /* The end fades where the line runs on, so a cut command reads as one that scrolls. */
+  .lend-copy.line code { padding-inline-end: var(--s4); -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--s5)), transparent); mask-image: linear-gradient(to right, black calc(100% - var(--s5)), transparent); }
+}
 .lend-facts { display: flex; flex-direction: column; gap: 2px; }
 .lend-same { font-size: var(--sm); line-height: 1.5; color: var(--ink); }
 .lend-say { margin: 0; text-align: center; font-size: var(--md) !important; font-weight: 700; color: var(--ink) !important; }
@@ -29172,6 +29195,12 @@ button.fd-link,
 .plug-row-acts {
   flex: none;
   align-items: center;
+}
+/* Settings P1: at 320 a row with its tile has about 200 beside the tile; its words' basis is 7rem so a
+   short 安装 / Install or Set up stays beside them (Hacker News in Plugins, Slack in Chat apps
+   dropped to their own line). */
+@media (max-width: 359px) {
+  .chat-row.tiled .grow { flex-basis: 7rem; }
 }
 .plug-installed {
   font-size: var(--sm);

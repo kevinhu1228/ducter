@@ -75,8 +75,8 @@ export function ProactiveChips(p: { inNote?: boolean; children?: preact.Componen
   );
 }
 
-/** D729 (research/255 A) rev. (Batch D): 够用多久, the value as the person reads it
- *  (省着 / 平常 / 宽松 / 不限) — never a bare token count with no unit. */
+/** D729 (research/255 A) rev. (Batch D; Settings P1 words): 每月看多少, the value as the person reads it
+ *  (少一些 / 平常 / 多一些 / 不限) — never a bare token count with no unit. */
 const budgetLabel = (v: number) => (v === 0 ? t("proactive.budget.none") : v <= 2_000_000 ? t("proactive.budget.sparing") : v <= 4_000_000 ? t("proactive.budget.usual") : t("proactive.budget.generous"));
 const budgetOptions = (v: number) => {
   const all = [...new Set([...PROACTIVE_BUDGET_CHOICES, v])].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));

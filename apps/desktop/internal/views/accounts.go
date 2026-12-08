@@ -92,7 +92,7 @@ func proactiveBudgetValues(cur int64) []int64 {
 }
 
 // proactiveBudgetWords is the value as the person reads it (D729 rev., Batch
-// D): 省着 / 平常 / 宽松 / 不限 — a share of a month, never a bare token count.
+// D; Settings P1 words): 少一些 / 平常 / 多一些 / 不限 — a share of a month, never a bare token count.
 func (a *App) proactiveBudgetWords(v int64) string {
 	switch {
 	case v == 0:
