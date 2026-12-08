@@ -160,6 +160,12 @@ export function fakeNmem(state: DemoMem, zh: boolean) {
       const old = replacedOld.get(id);
       return ok(live ?? (old ? { id, title: old.title, source: old.source, created_at: old.created_at } : { id, title: "", source: "", created_at: "" }));
     }
+    // D905: Ducter's lines in Working Memory (nmem 0.10.131's `patch`, its flags only);
+    // DEMO_MEMTODAY=old: an nmem without it. Nothing is kept: the demo never reads them back.
+    if (args[0] === "working-memory" && args[1] === "patch") {
+      if (process.env.DEMO_MEMTODAY === "old") return { code: 2, out: "", err: "error: unrecognized subcommand 'patch'" };
+      return args.includes("--help") ? { code: 0, out: "Usage: nmem working-memory patch [OPTIONS] --heading <HEADING>\n      --heading <HEADING>\n      --content <CONTENT>\n", err: "" } : ok({});
+    }
     return { code: 1, out: "", err: "not in the demo" };
   };
 }

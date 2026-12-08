@@ -9,6 +9,18 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
+
+- **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
+  and `let_go` (0.32K) go to every task's tool list, though only a routine asked for places, a
+  helper's task, a brief that lists its asks or a task owning PRs uses them: list each only where
+  the task needs it, about 1.8K chars off most tasks. *Trigger:* a task-side eval or live smoke exists.
+- **Codex's Computer Use rules only where they are used.** `codexComputerBrief` (0.70K) goes to every
+  Codex task outside a browser place; send it only with `needs.app` or `needs.browse`. *Trigger:*
+  a decision on Codex's own Computer Use in plain tasks (allowed unruled, or refused there).
+- **`wait_for`'s examples.** The largest task tool (4.6K); shrink its examples as D479 did for
+  `keep_going`. *Trigger:* the next change to `wait_for`.
+
 ## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
 
 - **A source line for a saved item.** No `[[sN]]` mark yet, so no 想起了 line naming the article under
@@ -1190,6 +1202,12 @@ Dim is wired through OAR's community runtime, and OAR 0.138.0 exports it; this b
   "reached Mem through the home" line) and `sqlite3` over `~/.gemini/antigravity-cli/conversations/*.db`
   holds no `dmr.`. If (a) fails, save from Ducter's Log instead (`nmem t import` of the turns) and
   record why. Trigger: the first Antigravity live check above.
+  D904 adds: (e) the step was `t capture` and `t capture-status` reached
+  `acknowledged` (if `failed`, the `t save` after it landed; then say whether Mem's queue reads agy
+  at all); (f) with Mem stopped at the turn's end, the thread arrives once Mem is back, with no
+  second turn; (g) Mem's queue folder on hel holds no `dmr.` and no home key; (h) a capture still
+  queued when the task is archived: does it stay in hel's queue forever (then ask Mem for a way to
+  drop it, or hold the relay key a short grace after archive).
 - [ ] **Memory off vs the person's own agy Mem plugin (D417).** Ducter can't switch it off for one
   session (agy has no per-session plugin switch; OAR refuses `userConfiguration: exclude`), and
   Mem's `plugins inspect` has no `google-antigravity` host, so the device card can't say it's
@@ -1462,9 +1480,13 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       offered to that task by the partner without a turn of its own. Trigger: it happens in the author's use.
 - [ ] **在 Nowledge Mem 里打开** opens that conversation (a `nowledgemem://` thread link). Trigger: Mem names one.
 - [x] `resources get` for a link in an agent's message, and a shared plan's card named. Done as D444 (read only, once,
-      by title). Still open: `feed` for the Memory page's this week (every tool's), reading a shared plan (needs a
-      read-only `collab` look, research/191 §asks 4), native sessions for asking one open terminal session (needs a
+      by title). Reading a shared plan done as D903 (`collab read`, no writer). Still open: `feed` for the Memory page's this week (every tool's), sending a shared plan on a
+      send (phase 2: `collab create` + `--shared-document`), native sessions for asking one open terminal session (needs a
       session's own name on its card, §asks 3). Trigger: each one's scenario comes up in the author's use, or Mem answers.
+- [ ] Shared-plan reading (D903): a live `collab read --online --document-json` of a real shared
+      document (Mem's view fields and whether the alias keeps a cached view are INFERRED), then the docs sentence for
+      shared-plan reading in `docs/settings.md`, after the live read passes. Trigger: the first real shared document
+      arrives over Bridge.
 
 ## Helpers on Bridge (D494, `bridge.md` "Helpers", research/211)
 
@@ -4779,6 +4801,13 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - **A live check against a real Mem.** With a scratch identity and Space, never the author's: `t import` with the flags as built, then `t search` from Claude Code finds it; read the real answer's shape (the thread id field is a guess: `thread_id`, `id`, else ours) and whether `--idempotency-key` makes a second import a no-op. Trigger: before the switch is offered to anyone.
 - **Mem's own thread distillation.** Mem may distill the imported thread into memories, which the partner would then recall as its own words from another tool; `compactThreads` skips source `ducter`, memories with `source_app = ducter` may need the same. Trigger: the live check.
 - **也把之前的放进去 / Add the earlier ones too.** No backfill now; an action under the switch that sends the digests closed before it was on. Trigger: the first person who asks.
+
+## Ducter's lines in Working Memory (D905)
+
+- **A live write against a scratch Space.** Never the author's Working Memory: `working-memory patch --heading '## Ducter' --content …` on a scratch Space, then `read` shows the section beside Mem's own and leaves them as they were; and whether the next day's regeneration keeps it (`history` answered 404 on Cloud, so only a read the next morning tells). If it does keep it, the re-write on a lost section stays as a guard. Trigger: before the switch is offered to anyone but the author.
+- **Whether Mem's own briefing picks up the section's lines** (and then says Ducter's tasks back as the person's focus to the partner's L4). Trigger: the live check.
+- **The row says when the lines were last written** (MemView `today.at` is sent, not drawn). Trigger: someone asks whether it is working.
+- **On by default for people who connected Mem** (as D822's principle call). Trigger: the author's review.
 
 ## Settings pass 3's leftovers (D826)
 

@@ -505,7 +505,7 @@ each of those is one quiet line in words, and nothing to learn.
   **你都记得我些什么？**, that fills the composer. Nothing in Mem is read for them (D327's rule for every
   source); sent, the start is an ask, and the partner recalls then.
 - **Search before writing** (`memory.ts` `sameAs`): beside each write, a search by its title; the partner's own
-  earlier memory (`source` `ducter`, words whole) with an alike title (character-pair Dice ≥ 0.6, or one title
+  earlier memory (`source` `ducter`, same Space) with an alike title (character-pair Dice ≥ 0.6, or one title
   holding the other at ≥ 4 characters) is linked to the new one with `nmem m supersede <old> <new>`. Never
   another tool's or the person's own. `memory_noted.replaced {id, title}`; the line says **换掉了之前那条「…」**.
 - **撤销 / Undo** (D444: now labelled **别记这个 / Don't keep this**, and said in words too) (`memory_undo`, `settings.undo`): on a Noted line while the person hasn't said anything
@@ -770,7 +770,8 @@ blocked feature. Copy never implies payment.
   `hooks.json`, community repo 2026-11-10): SessionStart injects the Context Bundle (Working
   Memory as fallback) and restores it after compaction; UserPromptSubmit nudges one targeted
   search for prior-decision work; Stop / SessionEnd capture the session as a thread with
-  `nmem t save --from <agent> --session-id <native id>`.
+  `nmem t capture --from <agent> --session-id <native id>`, Mem's durable queue (its Claude Code,
+  Codex and Cursor plugins, community repo 2026-12-04; older ones ran `nmem t save`).
 - **Provenance:** the plugin's writes carry the persona's identity and the agent's own
   `source_app` (DOCUMENTED); it takes no other provenance from the environment (VERIFIED: the
   NMEM_* names its scripts read). The link to the Log is the native session id, which the Log
@@ -953,8 +954,12 @@ Three parts, nothing else:
   load only from folders in the repository or `~/.gemini`, and whose Mem plugin would write the key
   into its MCP config). On the computer the agent runs on, with Mem's own nmem and the session's env:
   `nmem context --source-app google-antigravity` before a new session's first turn, put in front of
-  its first message as Mem's plugin puts it; `nmem t save --from antigravity` after each turn ends
-  (Mem's own transcript reader). Search stays the floor's. Neither runs where the person's own
+  its first message as Mem's plugin puts it; after each turn ends, `nmem t capture --from antigravity`
+  (D904): Mem's own durable capture queue, which answers at once and saves through
+  Mem's transcript reader when Mem can take it, so a slow or down Mem loses nothing and nothing waits;
+  an nmem without capture, a capture that errs, or Mem saying the queued one failed gets
+  `nmem t save` (Mem's own reader, as before). Capture turned off in Mem for that connection is kept:
+  nothing saved. Search stays the floor's. Neither runs where the person's own
   Mem plugin for agy is there, with memory off, or with no nmem there. Nothing is installed or
   written in `~/.gemini`; the key is in the env only.
 
@@ -1170,6 +1175,47 @@ Mem's own thread search. **Off by default, pending the author's principle call (
   turns the switch on and says **打开了。在 设置 › 记忆 里随时能关。/ Turned on. Turn it off any time in
   Settings › Memory.** on that device; 不用了 (`memTalkDecline`) or any change of the switch in Settings
   settles it for good. Memory off: no offer is placed.
+
+## Ducter's lines in Working Memory (D905, built 2026-12-08; off by default)
+
+Ducter reads the person's Working Memory (D368) but never wrote it, so the morning a developer opens
+Claude Code, its Mem plugin reads Working Memory and knows nothing of the four tasks Ducter ran
+overnight or the one decision waiting on them. With the person's switch on, Ducter keeps one section
+of that Working Memory current. `packages/core/src/wm-section.ts`.
+
+- **Who and what they feel.** The developer: their terminal agent starts the day knowing what Ducter
+  carries and doesn't ask, redo, or contradict it (顺滑, 放心: one memory holds). The consumer who
+  uses another AI app with Mem: it can say "Ducter is still waiting on you for the flight". The fresh
+  user without Mem never sees the row. How it starts: the row in Settings › 记忆, beside D822's.
+- **The section.** One heading, `## Ducter` (Mem's own headings are `## Focus Areas`, `## Briefing`).
+  English, agent-facing: a time line naming who writes it (`Written by Ducter (the person's AI
+  partner, {name}) at {local time} ({zone}): the tasks it is carrying, by title only. Ask the person,
+  or Ducter, for more.`), then at most three lines: `- Needs the person (n): "…"`, `- In progress
+  (n): "…"` (working and waiting), `- Finished in the last day (n): "…"`, four titles a line then
+  `and n more`; nothing on: one line saying so. This partner's tasks only (a second partner may keep
+  another Space, D309). Task titles only: no ids, no paths (an absolute path in a title is cut), no
+  Markdown, no newlines; a task-less ask is named by its routine's title or as "a question in the
+  conversation with Ducter", never by its words.
+- **How.** `nmem working-memory patch --heading '## Ducter' --content <body>` with the persona's
+  `--space` (nmem 0.10.131's help, VERIFIED: "Update a single WM section without affecting the rest").
+  Never `edit`, never another heading. Gated by one help read of `working-memory patch --help`
+  (`--heading` and `--content` offered); without it the switch is held off and says so.
+- **When.** When the switch is turned on (at once); ten minutes after the needs-you set changes (a
+  burst is one write; a change only to In progress waits for the next write); the first look at or
+  after 07:00 in the person's zone (an hourly look); when Mem answers again after a restart, only if
+  the lines moved. Never when the lines are the same as the last write (the time line aside). At most
+  six automatic writes a day; any write from 07:00 on counts as that day's morning write.
+- **Mem's daily regeneration.** Whether Mem's own daily rewrite of Working Memory keeps a patched
+  section is not known: `working-memory history` answered 404 on the author's Cloud (nmem 0.10.131,
+  2026-12-08, as research/138 found on 0.10.119), and the real Working Memory was never patched to
+  test it. So Ducter does not rely on it: every Working Memory read (D368's, at most every 30 minutes)
+  passes its Markdown along, and when the heading is gone from a date's Working Memory after Ducter
+  wrote it, the section is written again, once for that date.
+- **Off.** One closing write, `Ducter stopped updating this section at {time}; what was here is out
+  of date.`, so no tool reads stale work as current; then nothing more. Memory off or Mem missing:
+  nothing is read or written.
+- **The switch.** Settings › 记忆, in the Nowledge Mem group after D822's (`settings.md`): **让你别的
+  AI 知道我手上在忙什么 / Let your other AI tools know what I'm working on**.
 
 ## Memories brought from another AI (D869)
 

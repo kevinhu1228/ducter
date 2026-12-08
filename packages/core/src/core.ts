@@ -129,6 +129,7 @@ import { scrub as scrubMem } from "./worker-mem.ts";
 import { realMemUpdateSys, runMemPluginUpdate } from "./mem-plugin-update.ts";
 import { createMemRelay, homeClaudeMemPlugin, readMemCredential } from "./mem-relay.ts";
 import { createWorkingMemory } from "./working-memory.ts";
+import { createWmSection, wmFacts, type WmSection } from "./wm-section.ts";
 import { identityIdFor, readMemIdentity } from "./mem-identity.ts";
 import { keepSaidAtOnce, keepSaidOnGo, openSaid, type SaidStore } from "./said.ts";
 import { openStanding, prFirstLine, type StandingStore } from "./standing.ts";
@@ -2065,7 +2066,31 @@ export function startCore(opts: CoreOptions = {}): Core {
     now: () => clock.now(),
     today: () => dayKey(clock.now(), zone()),
     ...(opts.workingMemory?.ttlMs !== undefined ? { ttlMs: opts.workingMemory.ttlMs } : {}),
+    // Called only after a read (never while this block runs), so wmSection below is there by then.
+    read: (content, date) => wmSection.sawWorkingMemory(content, date),
   });
+  // D905: Ducter's own few lines in that Working Memory (its `## Ducter` section), so the
+  // person's other AI tools start the day knowing what Ducter carries; the person's switch, gated like the read.
+  const wmSection: WmSection = createWmSection({
+    dataDir,
+    run: wmRun ?? nmemCall({ env: opts.bridgeLink?.env }),
+    memOn: () => settings.get().memory && process.env.DUCTER_MEMORY !== "off" && !settings.memMissing() && (process.env.NODE_ENV !== "test" || !!wmRun),
+    switchOn: () => settings.get().memToday === true,
+    facts: () => wmFacts(tasks.onHand(), { name: persona.name, mine: (p) => isOf(p, persona.id) }, clock.now()),
+    space: () => persona.mem?.space,
+    now: () => clock.now(),
+    zone: () => zone(),
+    setTimeout: (fn, ms) => clock.setTimeout(fn, ms),
+    clearTimeout: (h) => clock.clearTimeout(h),
+    changed: () => settings.memChanged(),
+  });
+  settings.setToday(() => {
+    const cant = wmSection.cant();
+    const at = wmSection.at();
+    return cant || at ? { ...(cant ? { cant } : {}), ...(at ? { at } : {}) } : undefined;
+  });
+  settings.onChange(() => wmSection.settingsMoved());
+  log.subscribe(() => wmSection.poke());
   // D206: pictures and files, content-addressed on the home (media.ts).
   const media = createMediaStore(dataDir);
   mediaRef.store = media;
@@ -4156,6 +4181,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   };
   // D368: read once at the start, so the partner's first turn already has the day's focus (never awaited).
   void workingMemory.refresh().catch(() => undefined);
+  wmSection.settingsMoved();
   registerProactiveTools(mcp, rules, proactive, (links, whys) => void Object.assign(noticedSources, { links, whys }));
 
   const server = Bun.serve<WsData | WorkerSocketData>({
@@ -4461,6 +4487,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     async stop() {
       handovers.stop(); // D809: the look at handed-over conversations here
+      wmSection.stop(); // D905: its morning look and debounce
       moveIn.stop(); // D869 phase 2: the card's Go listener
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
       keepSpecsRef?.stop();

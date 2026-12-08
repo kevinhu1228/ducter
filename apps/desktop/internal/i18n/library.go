@@ -38,7 +38,6 @@ var zhLibrary = Table{
 	"library.folders.asks":      "发附件",
 	"library.folders.add":       "允许一个文件夹…",
 	"library.folders.add.help":  "比如 ~/Documents 或 ~/合同。",
-	"library.folders.foot":      "发附件是卡片：你点头才发",
 	// Shared
 	"library.roots.none": "还没加。加上后我就能找到里面的。",
 	"library.add.path":   "文件夹路径",
@@ -83,7 +82,6 @@ var enLibrary = Table{
 	"library.folders.asks":      "Attaching a file",
 	"library.folders.add":       "Allow a folder…",
 	"library.folders.add.help":  "Like ~/Documents or ~/contracts.",
-	"library.folders.foot":      "An attachment is a card: it goes only on your Go",
 	// Shared
 	"library.roots.none": "None yet. Add one and I can find what's inside.",
 	"library.add.path":   "Folder path",

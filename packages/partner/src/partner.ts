@@ -70,7 +70,7 @@ import { jsonArg, jsonText } from "../../protocol/src/tool-schema.ts";
 /** D385: the partner's line before a plan-first hand-over, when the model said none. */
 const PLAN_FIRST_LINE = { zh: "好，我先看一遍，出个方案给你，你点头再做。", en: "OK. I'll read them first and show you a plan; nothing starts until you say so." };
 import { pingOf } from "../../protocol/src/peer-self.ts";
-import { bridgeFor, bridgeKeyFor, createNmemBridge, MEM_TTL_MS, type BridgeClient, type BridgeContact, type BridgeMessage, type BridgeOp, type BridgeResult, type OpRead } from "./bridge.ts";
+import { bridgeFor, bridgeKeyFor, createNmemBridge, MEM_TTL_MS, PLAN_LOOK_MS, type BridgeClient, type DocumentRef, type PlanView, type BridgeContact, type BridgeMessage, type BridgeOp, type BridgeResult, type OpRead } from "./bridge.ts";
 import { BOUND_MSG, HELPER_DAILY, HELPER_TAKE_MS, LOCAL_MSG, isHelperWork, type Helper } from "../../protocol/src/helpers.ts";
 import { helperQuestions } from "../../protocol/src/handoff.ts";
 import { paneName } from "../../protocol/src/settings-panes.ts";
@@ -7127,13 +7127,53 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     return undefined;
   }
   /**
+   * D903: shared plans read in the last PLAN_LOOK_MS, by document and generation: one
+   * read of a generation however many messages hand it over in that time.
+   */
+  const planLooks = new Map<string, { at: number; view?: PlanView }>();
+  async function lookAtPlan(doc: DocumentRef): Promise<PlanView | undefined> {
+    const b = bridge;
+    if (!b?.sharedPlan) return undefined;
+    const key = `${doc.document_id}#${doc.generation}`;
+    const hit = planLooks.get(key);
+    if (hit && now() - hit.at < PLAN_LOOK_MS) return hit.view;
+    const view = await b.sharedPlan(doc).catch(() => undefined);
+    planLooks.set(key, { at: now(), ...(view ? { view } : {}) });
+    while (planLooks.size > 32) planLooks.delete(planLooks.keys().next().value!);
+    return view;
+  }
+  /** D903: what an earlier message's look at this plan saw (the latest in the Log), if one did. */
+  function planSeen(id: string): { generation: number; version?: string } | undefined {
+    const evs = core.log.read({ stream: "channel", kinds: ["bridge_msg"], beforeSeq: core.log.head() + 1, limit: 500 });
+    for (let i = evs.length - 1; i >= 0; i--) {
+      const d = (evs[i]!.body as Bodies["bridge_msg"]).refs?.find((r) => r.doc?.id === id && r.read !== false)?.doc;
+      if (d) return d;
+    }
+    return undefined;
+  }
+  /**
    * D444: each `nowledgemem://` reference a message hands over, resolved read only (at most two, in
-   * parallel); a shared plan's card is only named (Ducter never joins one). Secrets redacted.
+   * parallel). D903: a shared plan whose card carries Mem's reference is read too, read
+   * only (never joined), and marked changed when it differs from the last look. Secrets redacted.
    */
   async function readRefs(refs: NonNullable<import("./bridge.ts").BridgeMessage["refs"]>): Promise<NonNullable<Bodies["bridge_msg"]["refs"]>> {
     const b = bridge;
     return Promise.all(
       refs.map(async (r, i) => {
+        if (r.kind === "plan" && r.doc) {
+          const doc = r.doc;
+          const seen = planSeen(doc.document_id);
+          const view = await lookAtPlan(doc);
+          const changed = !!seen && !!view && (seen.generation !== doc.generation || (!!seen.version && !!view.version && seen.version !== view.version));
+          return {
+            title: view?.title ?? r.title ?? "",
+            kind: r.kind,
+            ...(view?.text ? { text: redactSecrets(view.text) } : {}),
+            ...(!view ? { read: false as const } : {}),
+            doc: { id: doc.document_id, generation: doc.generation, ...(view?.version ? { version: view.version } : {}) },
+            ...(changed ? { changed: true as const } : {}),
+          };
+        }
         const got = r.uri && i < 2 && b?.resource ? await b.resource(r.uri).catch(() => undefined) : undefined;
         const title = got?.title ?? r.title ?? "";
         return {

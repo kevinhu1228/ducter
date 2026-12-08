@@ -86,8 +86,8 @@ describe("Notifications' preview follows 发现了就说 (D475)", () => {
     expect(d).toContain("t(`notify.pv.find.${find}`)");
     expect(d).toContain('if (find === "off") under += t("notify.pv.join") + t("notify.pv.find.off")');
   });
-  test("发现了就说 in Settings is a row with its title, as on the Mac", () => {
-    expect(src("accounts.tsx")).toMatch(/class="chat-row pro-row"[\s\S]{0,80}<b>\{t\("proactive\.title"\)\}<\/b>/);
+  test("发现了就说 in Settings is a row with its title and one pill at every width, as on the Mac (D906)", () => {
+    expect(src("accounts.tsx")).toMatch(/class="chat-row pro-row pill-only"[\s\S]{0,80}<b>\{t\("proactive\.title"\)\}<\/b>/);
   });
 });
 

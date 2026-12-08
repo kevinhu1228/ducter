@@ -60,7 +60,7 @@ func TestLibraryTiles(t *testing.T) {
 			tt.Advance(120 * time.Millisecond)
 			tt.Frame()
 		}
-		for _, want := range []string{L.T("library.sec"), L.T("library.contacts"), L.T("library.notes"), L.T("library.folders"), L.T("library.notes.add.help"), L.T("library.folders.foot")} {
+		for _, want := range []string{L.T("library.sec"), L.T("library.contacts"), L.T("library.notes"), L.T("library.folders"), L.T("library.notes.add.help"), L.T("library.notes.foot")} {
 			if !hasText(tt, want) {
 				t.Errorf("%s: missing %q; texts: %q", lang, want, tt.Texts())
 			}

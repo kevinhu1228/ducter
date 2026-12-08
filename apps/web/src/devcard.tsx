@@ -222,7 +222,8 @@ function upToDate(u: DeviceUpdate): string {
  * D690 (#280): the night's plan covers only the computers that update themselves (how "self");
  * the switch says which ones, so it never reads as "everything". An app, a source checkout or an
  * old one is named apart, and its row says how it updates. Off, there is no night plan to describe:
- * it says only that each row says how.
+ * it says what off means (Settings P3: a new version waits for 更新; "each row says how" pointed at rows that
+ * said nothing when every computer was current).
  */
 export function nightHelp(devices: DeviceView[], s: NonNullable<typeof A.settings>): string {
   if (!s.autoUpdate) return t("settings.versions.night.off");
