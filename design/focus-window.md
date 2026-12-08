@@ -81,9 +81,9 @@ modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
 
 | Harness | System prompt | Task tools (tools/list) | First turn | Total |
 |---|---|---|---|---|
-| claude-code | 10.6K (2.7K) | 13.2K (3.3K) | 1.8K (0.4K) | 25.6K (6.4K) |
-| codex | 11.3K (2.8K) | 13.2K (3.3K) | 1.8K (0.4K) | 26.3K (6.6K) |
-| pi | 10.6K (2.7K) | 13.2K (3.3K) | 1.8K (0.4K) | 25.6K (6.4K) |
+| claude-code | 10.3K (2.6K) | 13.2K (3.3K) | 1.8K (0.4K) | 25.3K (6.4K) |
+| codex | 11.0K (2.8K) | 13.2K (3.3K) | 1.8K (0.4K) | 26.0K (6.5K) |
+| pi | 10.3K (2.6K) | 13.2K (3.3K) | 1.8K (0.4K) | 25.3K (6.4K) |
 
 | Section only some tasks get | Adds |
 |---|---|
@@ -100,8 +100,8 @@ modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
 | a picture, not the user's turn (phone or apps) | 0.7K (0.2K) |
 | frugal (free key) | 0.5K (0.1K) |
 
-About 6.5K tokens of a 200K task window (`taskWindows`), 3% of it, before the brief. The largest
-parts: the brief's "How you report" section (6.6K chars), `report_to_main` (4.7K) and `wait_for`
+About 6.4K tokens of a 200K task window (`taskWindows`), 3% of it, before the brief. The largest
+parts: the brief's "How you report" section (6.3K chars), `report_to_main` (4.7K) and `wait_for`
 (4.6K). The frame is above focus-window's 2K-token target for the brief alone; the target is for
 the partner's words, the frame is Ducter's.
 
@@ -111,18 +111,14 @@ total, and each optional section) passes its ceiling, today's size + ~10%, namin
 each tool's size. Growing is fine with a reason written next to the ceiling; this table moves in
 the same change (`bun scripts/task-context.ts` prints it).
 
-**Where it could shrink (proposals, not done: each changes what a task reads).**
-- The brief's `show` bullet (568 chars) repeats `report_to_main.show`'s description (539) almost
-  word for word: keep one, and the brief's two extra facts (where an image tool saves, the user's
-  pictures need no showing back).
-- `report_to_main` carries fields few tasks use in every task's list: `picks` + `picks_asked`
-  (0.64K, only a routine asked for places to visit), `handoff` (0.54K, only a helper's task),
-  `asks` (0.32K, only a brief that lists its asks), `let_go` (0.32K). About 1.8K chars in all; a
-  per-task schema (listed only when the brief needs them) would save it for most tasks.
-- `codexComputerBrief` (0.70K) goes to every Codex task outside a browser place, though few use
-  Computer Use; it could ride only with `needs.app` or `needs.browse`, if Codex's own Computer Use
-  in a plain task is then refused rather than left unruled.
-- `wait_for` (4.6K) is the largest tool; its examples could shrink as `keep_going`'s did (D479).
+**Trimmed.** The brief's `show` bullet repeated `report_to_main.show`'s description almost word for
+word (568 chars beside 539): it now points at the field and keeps only what the field doesn't say
+(where an image tool saves a picture, the user's own pictures need no showing back), -0.32K.
+
+**Where it could shrink next** (each changes what a task reads; in `todo.md` with its trigger):
+`report_to_main`'s fields few tasks use, listed per task (`picks` + `picks_asked` 0.64K, `handoff`
+0.54K, `asks` 0.32K, `let_go` 0.32K); Codex's Computer Use rules (0.70K) only with `needs.app` or
+`needs.browse`; `wait_for`'s examples (4.6K, the largest tool) shrunk as D479 did for `keep_going`.
 
 ## Pull tools
 

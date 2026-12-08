@@ -10,12 +10,13 @@ import { HARNESSES, measure, type Harness } from "./startup-context.ts";
 
 /** Characters (estimated tokens ≈ chars / 4, a CJK character one). */
 const CEILING: Record<Harness, { systemPrompt: number; tools: number; firstTurn: number; total: number }> = {
-  // D-PENDING-TASKCTXBUDGET: 10.62K system prompt, 13.22K tools, 1.78K first turn, 25.62K in all (2026-12-08)
-  "claude-code": { systemPrompt: 11_700, tools: 14_500, firstTurn: 1_950, total: 28_200 },
-  // the same, plus Codex's Computer Use rules (codexComputerBrief, 0.70K): 11.32K system prompt, 26.32K in all
-  codex: { systemPrompt: 12_500, tools: 14_500, firstTurn: 1_950, total: 28_900 },
+  // D-PENDING-TASKCTXBUDGET: 10.30K system prompt, 13.22K tools, 1.78K first turn, 25.30K in all (2026-12-08,
+  // after the brief's `show` bullet left what report_to_main.show already says to the tool, -0.32K; 10.62K before)
+  "claude-code": { systemPrompt: 11_350, tools: 14_500, firstTurn: 1_950, total: 27_850 },
+  // the same, plus Codex's Computer Use rules (codexComputerBrief, 0.70K): 11.00K system prompt, 25.99K in all
+  codex: { systemPrompt: 12_100, tools: 14_500, firstTurn: 1_950, total: 28_600 },
   // the same as Claude Code (pi's project files are the person's own, not counted)
-  pi: { systemPrompt: 11_700, tools: 14_500, firstTurn: 1_950, total: 28_200 },
+  pi: { systemPrompt: 11_350, tools: 14_500, firstTurn: 1_950, total: 27_850 },
 };
 
 /** Sections only some tasks get (harness-independent); each its own ceiling. */
