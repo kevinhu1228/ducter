@@ -20,6 +20,7 @@ import { autoTextHeight } from "./composer-height.ts";
 import { KeyCaps, KeyHint } from "./controls.tsx";
 import { harnessName } from "./format.ts";
 import { Menu, MenuItem } from "./menu.tsx";
+import { syncBack } from "./wide.ts";
 import { askMentions, closeMentions, M, mentionSections, pickRef, rowKey, runSlash, slashOf, slashSections, type PopRow, type PopSection } from "./mentions.ts";
 import { scaledRow } from "./text-scale.ts";
 import { longestThatFits, WORDS_LINES } from "./words-fit.ts";
@@ -669,6 +670,24 @@ export function ComposerBox(p: {
     }
     return false;
   };
+
+  useEffect(() => {
+    if (!open || !pop) return;
+    syncBack();
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setShut(`${pop.kind}${pop.start}`);
+      setPop(undefined);
+      closeMentions();
+    };
+    addEventListener("keydown", onEsc);
+    return () => {
+      removeEventListener("keydown", onEsc);
+      queueMicrotask(syncBack);
+    };
+  }, [open, pop?.kind, pop?.start]);
 
   return (
     <div ref={boxRef} class={`composer${p.before ? "" : " bare"}${p.tiered ? " tiered" : ""}${p.value.trim() ? " has-words" : ""}${p.sending ? " is-sending" : ""}${open ? " has-pop" : ""}${p.class ? ` ${p.class}` : ""}`} onKeyDownCapture={p.onKeyDownCapture} onKeyDown={p.onKeyDown}>
