@@ -10,6 +10,7 @@ import { startCore, type Core } from "../src/core.ts";
 import { doneLine } from "../src/imports/move-in-card.ts";
 import { tempDir } from "./helpers.ts";
 import { emptyChatGptConversations, fakeChatGptConversations, fakeChatGptZip, storedZip } from "./fake-chatgpt-export.ts";
+import { fakeClaudeConversations, fakeClaudeMemories, fakeClaudeProjects, fakeClaudeZip } from "./fake-claude-export.ts";
 
 type Add = Parameters<import("../src/imports/move-in.ts").MoveInMemoryAdd["add"]>[0];
 
@@ -155,4 +156,63 @@ test("the done line in both languages", () => {
   const r = { memories: { saved: 2, waiting: 1, failed: 0 }, instructions: "saved" as const, drafts: 1, askAgain: [], already: 0 };
   expect(doneLine(r, "en")).toBe("In your memory now: 3 things it noted about you, and how you like things done. 1 waits for your memory to answer and goes in then. 1 scheduled task is a draft waiting for its own Go.");
   expect(doneLine(r, "zh")).toBe("已放进你的记忆：它记下的 3 件关于你的事，还有你喜欢的做法。其中 1 件等记忆连上再放进去。1 个定时任务是草稿，各自等你点「好」。");
+});
+
+// D-PENDING-CLAUDEAIIN: Claude.ai's export on the same path, named on its card.
+describe("a Claude.ai export sent in the conversation", () => {
+  test("its zip: read into one card naming Claude.ai; Go writes its memory and projects to Mem as facts", async () => {
+    const msg = send(fakeClaudeZip(), "data-2026-12-08-01-02-03.zip", "I used Claude until now");
+    expect(woke.some((e) => e.seq === msg.seq)).toBe(false);
+    await core.moveInIdle!();
+    const bodies = moveIns(msg.seq);
+    expect(bodies.map((b) => [b.state, b.from])).toEqual([
+      ["reading", "claude"],
+      ["ready", "claude"],
+    ]);
+    const id = bodies.at(-1)!.decisionId!;
+    const d = card(id);
+    expect(d.moveIn!.from).toBe("claude");
+    expect(d.moveIn!.head).toBe("From Claude.ai");
+    expect(d.moveIn!.sections.map((s) => s.kind)).toEqual(["memories", "projects", "conversations"]);
+    expect(JSON.stringify(core.log.read({ limit: 1000 }))).not.toContain("lin@example.invalid");
+    expect(woke.some((e) => e.seq === msg.seq)).toBe(true);
+
+    const before = mem.saved.size;
+    core.decisions.decide(id, "go");
+    await Bun.sleep(5);
+    await core.moveInIdle!();
+    const done = core.log.read({ kinds: ["move_in"], limit: 500 }).map((e) => e.body as Bodies["move_in"]).filter((b) => b.decisionId === id).at(-1)!;
+    expect(done).toMatchObject({ state: "done", from: "claude" });
+    expect(done.kept).toMatchObject({ memories: 4, instructions: false, drafts: 0, projects: 2 });
+    expect(done.line).toBe("In your memory now: 4 parts of what it remembered about you, and 2 projects' notes.");
+    const added = [...mem.saved.values()].slice(before);
+    expect(added).toHaveLength(6);
+    expect(added.every((m) => m.unitType === "fact" && m.labels?.[0] === "from-claude")).toBe(true);
+  });
+
+  test("its memories.json and projects.json sent together are read together", async () => {
+    const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
+    const a: MediaRef = core.media.put(enc(fakeClaudeMemories()), { sent: true, name: "memories.json" });
+    const b: MediaRef = core.media.put(enc(fakeClaudeProjects()), { sent: true, name: "projects.json" });
+    const msg = core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "", media: [a, b] } });
+    await core.moveInIdle!();
+    const id = moveIns(msg.seq).at(-1)!.decisionId!;
+    const d = card(id);
+    expect(d.moveIn!.more).toEqual([b.id]);
+    expect(d.moveIn!.sections.find((s) => s.kind === "projects")!.examples[1]).toStartWith("Shop redesign: ");
+  });
+
+  test("in Chinese, nothing to bring: the Claude.ai line, no card", async () => {
+    core.settings.set({ language: "zh" } as never);
+    const msg = send(new TextEncoder().encode(JSON.stringify(fakeClaudeConversations())), "conversations.json");
+    await core.moveInIdle!();
+    expect(moveIns(msg.seq).at(-1)).toMatchObject({ state: "empty", from: "claude", line: "这份导出里没有可以带进来的记忆或项目说明。" });
+    core.settings.set({ language: "en" } as never);
+  });
+});
+
+test("the done line for Claude.ai in both languages", () => {
+  const r = { memories: { saved: 1, waiting: 0, failed: 0 }, instructions: "none" as const, drafts: 0, askAgain: [], already: 0, projects: { saved: 1, waiting: 1, failed: 0 } };
+  expect(doneLine(r, "en", "claude")).toBe("In your memory now: what it remembered about you, and 2 projects' notes. 1 waits for your memory to answer and goes in then.");
+  expect(doneLine(r, "zh", "claude")).toBe("已放进你的记忆：它记得的关于你的事，还有关于 2 个项目的说明和记忆。其中 1 件等记忆连上再放进去。");
 });

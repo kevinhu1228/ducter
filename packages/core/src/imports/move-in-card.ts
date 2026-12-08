@@ -9,18 +9,20 @@
 // Log, so it sees the card and never answers the file blind: it says the one line about what the
 // export can't hold and offers the sentence to ask ChatGPT for (design note, "What the export
 // doesn't hold"). The answer itself wakes nobody: how it went is the card's own line.
+//
+// D-PENDING-CLAUDEAIIN: a Claude.ai export takes the same path (move-in-claude.ts tells the two
+// apart by their files); the card, the reading line and the partner's line name Claude.ai.
 import type { Bodies, LogEvent, MediaRef, MoveInAsk, MoveInBody } from "@ducter/protocol";
 import { MOVE_IN_NAME_RE } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { readFileSync } from "node:fs";
 import { unzip } from "../doc-check.ts";
 import { describeTrigger } from "../schedule.ts";
-import { applyMoveIn, moveInProposal, readChatGptExport, type MoveInMemoryAdd, type MoveInRead, type MoveInResult } from "./move-in.ts";
+import { applyMoveIn, CONVERSATIONS_RE, moveInProposal, type MoveInMemoryAdd, type MoveInRead, type MoveInResult } from "./move-in.ts";
+import { exportFrom, readClaudeNamed, readMoveInExport, type MoveInFrom } from "./move-in-claude.ts";
 
 type Lang = "zh" | "en";
 type Ok = Extract<MoveInRead, { ok: true }>;
-
-const CONVERSATIONS_RE = /(^|\/)conversations(-\d+)?\.json$/;
 
 export interface MoveInCardDeps {
   log: LogStore;
@@ -54,6 +56,11 @@ const W = {
   en: {
     tooLarge: "That file is too big to read here. Unzip the export and send its conversations.json on its own.",
     unreadable: "That export couldn't be read: the file looks cut off. Download it again from ChatGPT and send it once more.",
+    // D-PENDING-CLAUDEAIIN: Claude.ai's memory and projects are small files beside a large conversations.json.
+    tooLargeClaude: "That file is too big to read here. Unzip the export and send its memories.json and projects.json together.",
+    unreadableClaude: "That export couldn't be read: the file looks cut off. Download it again from Claude.ai and send it once more.",
+    thingsClaude: (n: number) => (n === 1 ? "what it remembered about you" : `${n} parts of what it remembered about you`),
+    projects: (n: number) => (n === 1 ? "1 project's note" : `${n} projects' notes`),
     kept: (things: string[]) => `In your memory now: ${things.join(", and ")}.`,
     things: (n: number) => (n === 1 ? "1 thing it noted about you" : `${n} things it noted about you`),
     how: "how you like things done",
@@ -69,6 +76,10 @@ const W = {
   zh: {
     tooLarge: "这个文件太大，在这儿读不了。把导出解压，单独发里面的 conversations.json。",
     unreadable: "这份导出读不出来：文件像是没下载完。从 ChatGPT 重新下载一次，再发给我。",
+    tooLargeClaude: "这个文件太大，在这儿读不了。把导出解压，把里面的 memories.json 和 projects.json 一起发给我。",
+    unreadableClaude: "这份导出读不出来：文件像是没下载完。从 Claude.ai 重新下载一次，再发给我。",
+    thingsClaude: (n: number) => (n === 1 ? "它记得的关于你的事" : `它记得的关于你的 ${n} 段`),
+    projects: (n: number) => `关于 ${n} 个项目的说明和记忆`,
     kept: (things: string[]) => `已放进你的记忆：${things.join("，还有")}。`,
     things: (n: number) => `它记下的 ${n} 件关于你的事`,
     how: "你喜欢的做法",
@@ -84,16 +95,18 @@ const W = {
 } as const;
 
 /** The done line under an answered card, in the person's language. */
-export function doneLine(r: MoveInResult, lang: Lang): string {
+export function doneLine(r: MoveInResult, lang: Lang, from: MoveInFrom = "chatgpt"): string {
   const w = W[lang];
   if (r.noMem) return w.noMem(w.why[r.noMemWhy ?? "unreachable"]);
   const parts: string[] = [];
   const things: string[] = [];
   const kept = r.memories.saved + r.memories.waiting;
-  if (kept) things.push(w.things(kept));
+  if (kept) things.push(from === "claude" ? w.thingsClaude(kept) : w.things(kept));
   if (r.instructions === "saved" || r.instructions === "waiting") things.push(w.how);
+  const projects = (r.projects?.saved ?? 0) + (r.projects?.waiting ?? 0);
+  if (projects) things.push(w.projects(projects));
   if (things.length) parts.push(w.kept(things));
-  const waiting = r.memories.waiting + (r.instructions === "waiting" ? 1 : 0);
+  const waiting = r.memories.waiting + (r.instructions === "waiting" ? 1 : 0) + (r.projects?.waiting ?? 0);
   if (waiting) parts.push(w.waiting(waiting));
   if (r.drafts) parts.push(w.drafts(r.drafts));
   if (r.askAgain.length) parts.push(w.askAgain(r.askAgain.slice(0, 3).map((t) => t.title)));
@@ -106,23 +119,51 @@ export function questionOf(a: MoveInAsk): string {
   return [a.head, ...a.sections.map((s) => s.line), a.note].join("\n");
 }
 
-/** The sent file worth reading as an export, if any: a zip that holds conversations, or a conversations file. */
-export function exportOf(media: MediaRef[] | undefined, pathOf: (id: string) => string | undefined): MediaRef | undefined {
+/**
+ * The sent file worth reading as an export, if any, and whose: a zip that holds conversations (or
+ * Claude.ai's memory and projects), or one of its files. Claude.ai's files sent together in one
+ * message are read together (`more`), so a person whose zip is too big sends memories.json and
+ * projects.json at once.
+ */
+export function exportOf(media: MediaRef[] | undefined, pathOf: (id: string) => string | undefined): { m: MediaRef; from: MoveInFrom; more?: MediaRef[] } | undefined {
+  const jsons: { m: MediaRef; path: string }[] = [];
   for (const m of media ?? []) {
     if (m.type.startsWith("image/") || !m.name || !MOVE_IN_NAME_RE.test(m.name)) continue;
     const path = pathOf(m.id);
     if (!path) continue;
-    if (/\.json$/i.test(m.name)) return m;
+    if (/\.json$/i.test(m.name)) {
+      jsons.push({ m, path });
+      continue;
+    }
     try {
       // Only the zip's directory is read here (names, nothing inflated): a zip that isn't an export says nothing.
       const names: string[] = [];
       unzip(new Uint8Array(readFileSync(path)), (n) => (names.push(n), false));
-      if (names.some((n) => CONVERSATIONS_RE.test(n))) return m;
+      const from = exportFrom(names);
+      if (from) return { m, from };
     } catch {
       /* not a zip we can read: not an export */
     }
   }
-  return undefined;
+  if (!jsons.length) return undefined;
+  const peek = (path: string) => {
+    try {
+      return readFileSync(path).subarray(0, 64 * 1024).toString("utf8");
+    } catch {
+      return "";
+    }
+  };
+  const conv = jsons.find((j) => CONVERSATIONS_RE.test(j.m.name!));
+  const from = exportFrom(
+    jsons.map((j) => j.m.name!),
+    () => (conv ? peek(conv.path) : ""),
+  );
+  if (!from) return undefined;
+  if (from === "chatgpt") return conv ? { m: conv.m, from } : undefined;
+  // Claude.ai's: its memory or projects file first, the rest read with it.
+  const first = jsons.find((j) => !CONVERSATIONS_RE.test(j.m.name!)) ?? jsons[0]!;
+  const more = jsons.filter((j) => j !== first).map((j) => j.m);
+  return { m: first.m, from, ...(more.length ? { more } : {}) };
 }
 
 export function createMoveInCard(o: MoveInCardDeps): MoveInCard {
@@ -134,34 +175,49 @@ export function createMoveInCard(o: MoveInCardDeps): MoveInCard {
   };
   const lang = (): Lang => (o.lang().startsWith("zh") ? "zh" : "en");
   const say = (body: MoveInBody) => o.log.append({ stream: "channel", origin: "system", kind: "move_in", body });
-  const read = (m: MoveInAsk["media"], name?: string): MoveInRead => {
-    const path = o.media()?.path(m);
-    return path ? readChatGptExport(path, { tz: o.zone(), ...(name ? { name } : {}) }) : { ok: false, why: "not_found" };
+  const read = (m: MoveInAsk["media"], name?: string, more?: string[]): MoveInRead => {
+    const store = o.media();
+    const path = store?.path(m);
+    if (!store || !path) return { ok: false, why: "not_found" };
+    // Claude.ai's files sent one by one: read together, each by its own name.
+    if (more?.length) {
+      const files = [m, ...more].flatMap((id) => {
+        const p = store.path(id);
+        const n = id === m ? name : store.get(id)?.name;
+        return p && n ? [{ name: n, text: () => readFileSync(p, "utf8") }] : [];
+      });
+      return readClaudeNamed(files);
+    }
+    return readMoveInExport(path, { tz: o.zone(), ...(name ? { name } : {}) });
   };
 
   /** The card: one decision with the proposal, and the line that says the card is there. */
-  const card = (r: Ok, msgSeq: number, media: { id: string; name?: string }) => {
+  const card = (r: Ok, msgSeq: number, media: { id: string; name?: string; more?: string[] }) => {
     const l = lang();
     const p = moveInProposal(r, l, (t) => describeTrigger(t, l));
-    if (p.empty) return say({ msgSeq, media: media.id, ...(media.name ? { name: media.name } : {}), state: "empty", line: p.empty });
-    const ask: MoveInAsk = { from: "chatgpt", media: media.id, head: p.head, sections: p.sections, note: p.note };
+    const named = { msgSeq, media: media.id, ...(media.name ? { name: media.name } : {}), from: r.from };
+    if (p.empty) return say({ ...named, state: "empty", line: p.empty });
+    const ask: MoveInAsk = { from: r.from, media: media.id, ...(media.more?.length ? { more: media.more } : {}), head: p.head, sections: p.sections, note: p.note };
     const decisionId = "d_" + crypto.randomUUID().replaceAll("-", "").slice(0, 10);
     o.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId, question: questionOf(ask), goLabel: p.go, holdLabel: p.hold, defaultOption: "hold", reversible: false, moveIn: ask } });
-    say({ msgSeq, media: media.id, ...(media.name ? { name: media.name } : {}), state: "ready", decisionId });
+    say({ ...named, state: "ready", decisionId });
   };
+  const unreadable = (from: MoveInFrom | undefined) => (from === "claude" ? W[lang()].unreadableClaude : W[lang()].unreadable);
 
-  const reading = async (e: LogEvent, m: MediaRef) => {
-    const base = { msgSeq: e.seq, media: m.id, ...(m.name ? { name: m.name } : {}) };
+  const reading = async (e: LogEvent, x: { m: MediaRef; from: MoveInFrom; more?: MediaRef[] }) => {
+    const { m, from } = x;
+    const more = x.more?.map((r) => r.id);
+    const base = { msgSeq: e.seq, media: m.id, ...(m.name ? { name: m.name } : {}), from };
     try {
       say({ ...base, state: "reading" });
       // The reading line reaches the screens before the read (a large export takes a moment).
       await Bun.sleep(o.readDelayMs ?? 60);
-      const r = read(m.id, m.name);
-      if (r.ok) card(r, e.seq, m);
-      else say({ ...base, state: "failed", ...(r.why === "too_large" ? { line: W[lang()].tooLarge } : r.why === "unreadable" ? { line: W[lang()].unreadable } : {}) });
+      const r = read(m.id, m.name, more);
+      if (r.ok) card(r, e.seq, { id: m.id, ...(m.name ? { name: m.name } : {}), ...(more ? { more } : {}) });
+      else say({ ...base, state: "failed", ...(r.why === "too_large" ? { line: from === "claude" ? W[lang()].tooLargeClaude : W[lang()].tooLarge } : r.why === "unreadable" ? { line: unreadable(from) } : {}) });
     } catch (err) {
       console.warn("[move-in] couldn't read a sent export:", (err as Error).message);
-      say({ ...base, state: "failed", line: W[lang()].unreadable });
+      say({ ...base, state: "failed", line: unreadable(from) });
     } finally {
       o.release(e);
     }
@@ -172,11 +228,11 @@ export function createMoveInCard(o: MoveInCardDeps): MoveInCard {
   const bring = async (decisionId: string, ask: MoveInAsk) => {
     const at = o.log.read({ kinds: ["move_in"], limit: 2000 }).find((x) => (x.body as MoveInBody).decisionId === decisionId);
     const was = at?.body as MoveInBody | undefined;
-    const base = { msgSeq: was?.msgSeq ?? 0, media: ask.media, ...(was?.name ? { name: was.name } : {}), decisionId };
+    const base = { msgSeq: was?.msgSeq ?? 0, media: ask.media, ...(was?.name ? { name: was.name } : {}), from: ask.from, decisionId };
     say({ ...base, state: "bringing" });
     const l = lang();
-    const r = read(ask.media, was?.name);
-    if (!r.ok) return void say({ ...base, state: "done", line: W[l].unreadable });
+    const r = read(ask.media, was?.name, ask.more);
+    if (!r.ok) return void say({ ...base, state: "done", line: unreadable(ask.from) });
     const rs = o.routines();
     const res = mem
       ? await applyMoveIn(r, {
@@ -188,12 +244,19 @@ export function createMoveInCard(o: MoveInCardDeps): MoveInCard {
     say({
       ...base,
       state: "done",
-      line: doneLine(res, l),
+      line: doneLine(res, l, r.from),
       ...(res.noMem ? { noMem: true as const } : {}),
-      kept: { memories: res.memories.saved + res.memories.waiting, waiting: res.memories.waiting + (res.instructions === "waiting" ? 1 : 0), instructions: res.instructions === "saved" || res.instructions === "waiting", drafts: res.drafts, askAgain: res.askAgain.map((t) => t.title) },
+      kept: {
+        memories: res.memories.saved + res.memories.waiting,
+        waiting: res.memories.waiting + (res.instructions === "waiting" ? 1 : 0) + (res.projects?.waiting ?? 0),
+        instructions: res.instructions === "saved" || res.instructions === "waiting",
+        drafts: res.drafts,
+        askAgain: res.askAgain.map((t) => t.title),
+        ...(res.projects ? { projects: res.projects.saved + res.projects.waiting } : {}),
+      },
     });
     // Memory off, missing or signed out: the same card again, still answerable once it is on.
-    if (res.noMem) card(r, base.msgSeq, { id: ask.media, ...(was?.name ? { name: was.name } : {}) });
+    if (res.noMem) card(r, base.msgSeq, { id: ask.media, ...(was?.name ? { name: was.name } : {}), ...(ask.more?.length ? { more: ask.more } : {}) });
   };
 
   const off = o.log.subscribe((e: LogEvent) => {
@@ -205,7 +268,7 @@ export function createMoveInCard(o: MoveInCardDeps): MoveInCard {
     track(
       bring(r.decisionId, d.moveIn).catch((err) => {
         console.warn("[move-in] the Go failed:", (err as Error).message);
-        say({ msgSeq: 0, media: d.moveIn!.media, decisionId: r.decisionId, state: "done", line: W[lang()].unreadable });
+        say({ msgSeq: 0, media: d.moveIn!.media, from: d.moveIn!.from, decisionId: r.decisionId, state: "done", line: unreadable(d.moveIn!.from) });
       }),
     );
   });

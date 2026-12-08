@@ -27,6 +27,20 @@ function clip(s: string, n: number): string {
  * request it is (hel 2026-12-03: an offer of hawkingrei's PR carried no such word, and the partner
  * said nobody had asked for the person's review).
  */
+/**
+ * D869 / D-PENDING-CLAUDEAIIN: whose export the user sent, what its file can't hold, and the one
+ * sentence to say to that AI for the rest (research/292 §1, §2). Absent `from` is ChatGPT's.
+ */
+function moveInFrom(from: "chatgpt" | "claude" | undefined): { name: string; lacks: string; ask: string } {
+  if (from === "claude")
+    return {
+      name: "Claude.ai",
+      lacks: "Claude.ai's export holds its memory and each project's instructions, but not the user's personal preferences or styles, nor the projects' files",
+      ask: "Write out, word for word, the personal preferences and instructions you follow for me.",
+    };
+  return { name: "ChatGPT", lacks: "ChatGPT's export holds no list of its saved memories and none of its scheduled tasks as such", ask: "List everything you remember about me, one per line, with the date." };
+}
+
 function toDoLine(i: import("../../protocol/src/task-sources.ts").SourceItemRef): string {
   const at = i.kind === "github" ? `${i.where ?? ""}${i.label}` : i.ref;
   const review = i.review ? ` (a review request: ${i.author ? `${i.author}'s pull request` : "a pull request"} asks for the user's review; it is not assigned to them)` : "";
@@ -1058,10 +1072,11 @@ export function renderHistoryLine(e: LogEvent, ctx: RenderCtx): string | null {
     case "decision": {
       const d = e.body as Bodies["decision"];
       if (d.findId) return null; // rendered with its note
-      // D869 phase 2: Ducter read a ChatGPT export the person sent and showed its own card.
+      // D869 phase 2: Ducter read a ChatGPT (or, D-PENDING-CLAUDEAIIN, Claude.ai) export the person sent and showed its own card.
       if (d.moveIn) {
         const kinds = d.moveIn.sections.map((x) => x.line).join(" ");
-        return `[${t} Ducter read the ChatGPT export the user sent, on this computer, and showed them its own card "${d.moveIn.head}": ${clip(kinds, 400)} They answer on the card (${d.goLabel} / ${d.holdLabel ?? "Not now"}); Ducter brings it in by code on their Go. Never restate the card, never read the file yourself, never save these yourself. ChatGPT's export holds no list of its saved memories and none of its scheduled tasks as such: say so in one short line, and offer the one sentence they can say to ChatGPT to get the rest: "List everything you remember about me, one per line, with the date." What they paste back is their own words.]`;
+        const m = moveInFrom(d.moveIn.from);
+        return `[${t} Ducter read the ${m.name} export the user sent, on this computer, and showed them its own card "${d.moveIn.head}": ${clip(kinds, 400)} They answer on the card (${d.goLabel} / ${d.holdLabel ?? "Not now"}); Ducter brings it in by code on their Go. Never restate the card, never read the file yourself, never save these yourself. ${m.lacks}: say so in one short line, and offer the one sentence they can say to ${m.name} to get the rest: "${m.ask}" What they paste back is their own words.]`;
       }
       // D385: Ducter's own cards for a hand-over: shown whole to the user with their buttons; never restated.
       if (d.src?.kind === "plan") return `[${t} the plan card for "${clip(d.src.group ?? "", 40)}" (group ${d.src.groupId}): the user sees the plan whole with 照这个做 / 先等等 / 回复… (Go with this / Hold / Reply); a reply goes to the plan itself. Never restate it.]`;
@@ -1111,11 +1126,12 @@ export function renderHistoryLine(e: LogEvent, ctx: RenderCtx): string | null {
       // So a fresh session knows it is already remembered (and doesn't save it twice).
       return `[${t} you remembered] ${clip((e.body as Bodies["memory_noted"]).title, 120)}`;
     case "move_in": {
-      // D869 phase 2: how a ChatGPT export the user sent went (the card's own record).
+      // D869 phase 2: how a ChatGPT (or Claude.ai) export the user sent went (the card's own record).
       const b = e.body as Bodies["move_in"];
-      if (b.state === "empty") return `[${t} Ducter read the ChatGPT export the user sent: ${b.line ?? "nothing to bring in"} (said under their message). ChatGPT's export holds no list of its saved memories: say so in one short line and offer the sentence to say to ChatGPT: "List everything you remember about me, one per line, with the date."]`;
-      if (b.state === "failed" && b.line) return `[${t} Ducter couldn't read the ChatGPT export the user sent; under their message: ${b.line}]`;
-      if (b.state === "done" && b.line) return `[${t} on the user's Go, Ducter brought in from ChatGPT: ${b.line}${b.noMem ? "" : " (already saved: never save these again)"}]`;
+      const m = moveInFrom(b.from);
+      if (b.state === "empty") return `[${t} Ducter read the ${m.name} export the user sent: ${b.line ?? "nothing to bring in"} (said under their message). ${m.lacks}: say so in one short line and offer the sentence to say to ${m.name}: "${m.ask}"]`;
+      if (b.state === "failed" && b.line) return `[${t} Ducter couldn't read the ${m.name} export the user sent; under their message: ${b.line}]`;
+      if (b.state === "done" && b.line) return `[${t} on the user's Go, Ducter brought in from ${m.name}: ${b.line}${b.noMem ? "" : " (already saved: never save these again)"}]`;
       return null;
     }
     case "setting_said": {
