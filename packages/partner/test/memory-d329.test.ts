@@ -35,6 +35,12 @@ describe("search before writing", () => {
     expect(sameAs("Prefers dark mode", hits)).toBeUndefined();
     expect(sameAs("Weekly report goes out Thursday", hits.slice(1))?.id).toBe("c");
     expect(sameAs("Weekly report goes out Thursday", hits.slice(1, 2))).toBeUndefined();
+    expect(
+      sameAs("Production deploy", [
+        { id: "sub", title: "Do not run production deploy on staging", source: "ducter" },
+        { id: "exact", title: "Production deploy!", source: "ducter" },
+      ])?.id,
+    ).toBe("exact");
   });
 
   test("add: the partner's own earlier memory of the same thing is superseded, not duplicated", async () => {
@@ -126,9 +132,9 @@ esac`);
     expect(searches.filter((call) => call.includes("--space-id lane-1"))).toHaveLength(1);
   });
 
-  test("known added space requires a valid matching hit space", async () => {
-    for (const added of [{ id: "new", spaceId: "work" }, { id: "new", memory: { space_id: "work" } }]) {
-      for (const [space, match] of [[{}, false], [{ space_id: "invalid space" }, false], [{ space_id: "other" }, false], [{ spaceId: "work" }, true], [{ space_id: "work" }, true]] as const) {
+  test("known added space requires a valid matching hit space, and missing/invalid added space fails closed", async () => {
+    for (const added of [{ id: "new", spaceId: "work" }, { id: "new", memory: { space_id: "work" } }, { id: "new", memory: { spaceId: "work" } }]) {
+      for (const [space, match] of [[{}, false], [{ space_id: "invalid space" }, false], [{ space_id: ".." }, false], [{ space_id: "-work" }, false], [{ space_id: "other" }, false], [{ spaceId: "work" }, true], [{ space_id: "work" }, true]] as const) {
         const s = stub(`case "$3" in
   search) echo '${JSON.stringify({ memories: [{ id: "old", title: "Weekly report", source: "ducter", ...space }] })}' ;;
   add) cat >/dev/null; echo '${JSON.stringify(added)}' ;;
@@ -139,28 +145,40 @@ esac`);
         expect(s.calls().some((call) => call.includes(" m supersede "))).toBe(match);
       }
     }
+    for (const added of [{ id: "new" }, { id: "new", space_id: "" }, { id: "new", space_id: "invalid space" }, { id: "new", space_id: ".." }, { id: "new", memory: { space_id: "-bad" } }]) {
+      const s = stub(`case "$3" in
+  search) echo '{"memories":[{"id":"old","title":"Weekly report","source":"ducter","space_id":"space-shared"}]}' ;;
+  add) cat >/dev/null; echo '${JSON.stringify(added)}' ;;
+  *) echo '{}' ;;
+esac`);
+      const r = await createNmemClient({ bin: s.bin }).add({ title: "Weekly report", content: "words", provenance: { persona: "p" } });
+      expect(r).toEqual({ ok: true, id: "new" });
+      expect(s.calls().some((call) => call.includes(" m supersede "))).toBe(false);
+    }
   });
 
-  test("numeric new id cannot supersede itself", async () => {
+  test("numeric ids match symmetrically and cannot supersede themselves", async () => {
     const s = stub(`case "$3" in
-  search) echo '{"memories":[{"id":"42","title":"Weekly report","source":"ducter"},{"id":"old","title":"Weekly report","source":"ducter"}]}' ;;
+  search) echo '{"memories":[{"id":42,"title":"Weekly report","source":"ducter"},{"id":41,"title":"Weekly report","source":"ducter"}]}' ;;
   add) cat >/dev/null; echo '{"id":42}' ;;
   *) echo '{}' ;;
 esac`);
     const r = await createNmemClient({ bin: s.bin }).add({ title: "Weekly report", content: "words", provenance: { persona: "p" } });
-    expect(r).toMatchObject({ ok: true, id: "42", replaced: { id: "old" } });
-    expect(s.calls().some((call) => call.includes(" m supersede ") && call.includes("old 42"))).toBe(true);
+    expect(r).toMatchObject({ ok: true, id: "42", replaced: { id: "41" } });
+    expect(s.calls().some((call) => call.includes(" m supersede ") && call.includes("41 42"))).toBe(true);
   });
 
-  test("malformed title is ignored", async () => {
-    const s = stub(`case "$3" in
-  search) echo '{"memories":[{"id":"old","title":{"foo":1},"source":"ducter"}]}' ;;
+  test("malformed titles and unstringifiable hit fields are ignored without failing the save", async () => {
+    for (const hit of [{ id: "old", title: { foo: 1 }, source: "ducter" }, { id: "old", title: { toString: null }, content: { toString: null }, source: "ducter" }]) {
+      const s = stub(`case "$3" in
+  search) echo '${JSON.stringify({ memories: [hit] })}' ;;
   add) cat >/dev/null; echo '{"id":"new"}' ;;
   *) echo '{}' ;;
 esac`);
-    const r = await createNmemClient({ bin: s.bin }).add({ title: "[object Object]", content: "words", provenance: { persona: "p" } });
-    expect(r).toEqual({ ok: true, id: "new" });
-    expect(s.calls().some((call) => call.includes(" m supersede "))).toBe(false);
+      const r = await createNmemClient({ bin: s.bin }).add({ title: "[object Object]", content: "words", provenance: { persona: "p" } });
+      expect(r).toEqual({ ok: true, id: "new" });
+      expect(s.calls().some((call) => call.includes(" m supersede "))).toBe(false);
+    }
   });
 
   test("a search that fails is no reason not to save", async () => {

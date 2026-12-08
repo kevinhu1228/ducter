@@ -246,9 +246,13 @@ export function sameAs<T extends Pick<MemoryHit, "id" | "title" | "source">>(tit
   const t = norm(title);
   let best: { h: T; s: number } | undefined;
   for (const h of hits) {
-    if (!h.id || h.source !== "ducter") continue;
+    if (!h.id || h.source !== "ducter" || typeof h.title !== "string") continue;
     const o = norm(h.title);
-    const s = o && t && (o.includes(t) || t.includes(o)) && Math.min([...o].length, [...t].length) >= 4 ? 1 : likeness(title, h.title);
+    const s = o && t && o === t
+      ? 2
+      : o && t && (o.includes(t) || t.includes(o)) && Math.min([...o].length, [...t].length) >= 4
+        ? 1
+        : likeness(title, h.title);
     if (s >= SAME_THING && (!best || s > best.s)) best = { h, s };
   }
   return best?.h;
@@ -280,7 +284,13 @@ export function memSaid(text: string): string {
   return clip(hideMemSecrets(text).text.replace(/(bearer\s+)[A-Za-z0-9._~+\/=-]{8,}/gi, "$1…"), 300);
 }
 
-const SPACE_ID = /^[A-Za-z0-9_.:-]{1,120}$/;
+const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
+const idOf = (v: unknown): string | undefined => {
+  const s = typeof v === "string" ? v : typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? String(v) : "";
+  return SAFE_ID.test(s) ? s : undefined;
+};
+const SPACE_ID = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,119}$/;
+const hasSpace = (m: any): boolean => m?.space_id != null || m?.spaceId != null;
 const spaceOf = (m: any): string | undefined => {
   const s = m?.space_id ?? m?.spaceId;
   return typeof s === "string" && SPACE_ID.test(s) ? s : undefined;
@@ -289,7 +299,8 @@ const spaceOf = (m: any): string | undefined => {
 /** Compacts one search hit from `nmem --json m search`. */
 export function compactHit(m: any, maxChars = 280): MemoryHit {
   const hit: MemoryHit = { title: clip(String(m?.title ?? ""), 80), content: clip(String(m?.content ?? ""), maxChars) };
-  if (typeof m?.id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(m.id)) hit.id = m.id;
+  const id = idOf(m?.id);
+  if (id) hit.id = id;
   const d = typeof m?.created_at === "string" ? m.created_at.slice(0, 10) : undefined;
   if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) hit.date = d;
   if (typeof m?.unit_type === "string" && m.unit_type) hit.kind = m.unit_type;
@@ -307,8 +318,6 @@ export interface NmemOptions {
   /** The persona's Mem AI Identity (D141), read on every call: named explicitly, never taken from the env. */
   identity?: () => { agentId: string; space?: string; lane?: string } | undefined;
 }
-
-const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
 /** MemoryClient over the nmem CLI (the user's own binary and its own connection config). */
 export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
@@ -455,6 +464,7 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
       }
     }
     if (!lists.length) return unreadable ? { ok: false, reason: "unavailable", message: "Nowledge Mem gave an unreadable answer." } : failure(rs[0]!);
+    // One list: Mem's order. Two: merged by id, by Mem's own score.
     const seen = new Set<string>();
     const merged = lists.length === 1 ? lists[0]! : lists.flat().filter((m) => {
       const id = typeof m?.id === "string" ? m.id : undefined;
@@ -528,11 +538,16 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
       if ("missing" in r || r.code !== 0) return failure(r);
       let id: string | undefined;
       let addedSpace: string | undefined;
+      let addedSpaceInvalid = false;
       try {
         const j = JSON.parse(r.out);
-        const rawId = j?.id ?? j?.memory?.id;
-        if ((typeof rawId === "string" || typeof rawId === "number") && String(rawId)) id = String(rawId);
-        addedSpace = spaceOf(j) ?? spaceOf(j?.memory);
+        id = idOf(j?.id ?? j?.memory?.id);
+        const topHasSpace = hasSpace(j);
+        const topSpace = spaceOf(j);
+        const memHasSpace = hasSpace(j?.memory);
+        const memSpace = spaceOf(j?.memory);
+        addedSpace = topSpace ?? memSpace;
+        addedSpaceInvalid = (topHasSpace && !topSpace) || (!topHasSpace && memHasSpace && !memSpace);
       } catch {
         /* written; no id to show */
       }
@@ -552,8 +567,19 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
       }
       const old = explicit
         ? { id: explicit, title: oldTitle ?? explicit }
-        : seen?.ok
-          ? sameAs(m.title, seen.raw.map((item) => ({ ...compactHit(item), title: typeof item?.title === "string" ? clean(item.title) : "" })).filter((h) => h.id !== id && (!addedSpace || h.space === addedSpace)))
+        : seen?.ok && !addedSpaceInvalid
+          ? sameAs(
+              m.title,
+              seen.raw.flatMap((item) => {
+                const hid = idOf(item?.id);
+                if (!hid || hid === id) return [];
+                const hSpace = spaceOf(item);
+                if (addedSpace ? hSpace !== addedSpace : hasSpace(item)) return [];
+                const hSource = typeof item?.source === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(item.source) ? item.source : undefined;
+                const hTitle = typeof item?.title === "string" ? clean(item.title) : "";
+                return [{ id: hid, title: hTitle, source: hSource }];
+              }),
+            )
           : undefined;
       let replaced: Replaced | undefined;
       if (old?.id && id && old.id !== id) {
