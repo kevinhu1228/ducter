@@ -97,6 +97,14 @@ describe("D848: contact-status on the S2 card", () => {
     await partner.close();
   }, 30_000);
 
+  test("Mem Cloud's not_registered (hel, 2026-12-08) adds the line", async () => {
+    const w = world("not_registered");
+    const { got, partner } = await cards(w, [{ lang: "问问收尾协调 CI 那个红是不是 flaky", turns: [{ query: "收尾协调", contact: "ct-coord", text: "CI 那个红是不是 flaky？" }] }]);
+    expect(got[0]?.question).toContain(ZH_LINE);
+    expect(w.statusCalls(true)).toHaveLength(1);
+    await partner.close();
+  }, 30_000);
+
   test("available adds nothing", async () => {
     const w = world("available");
     const { got, partner } = await cards(w, [{ lang: "问问收尾协调 CI 那个红是不是 flaky", turns: [{ query: "收尾协调", contact: "ct-coord", text: "CI 那个红是不是 flaky？" }] }]);

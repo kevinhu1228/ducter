@@ -90,4 +90,30 @@ class NativeFeelTest {
         assertEquals(false to false, NativeFeel.pageCheck(null))
         assertEquals(false to false, NativeFeel.pageCheck("null"))
     }
+
+    @Test fun backInterceptsOnlyWhenThePageCanStepBack() {
+        // Native overlays (connect / loading / unreachable) and non-ready phases yield directly to
+        // Android's system / predictive back-to-home gesture.
+        assertFalse(NativeFeel.interceptBack(hasOverlay = true, phase = "ready", pageCanBack = true))
+        assertFalse(NativeFeel.interceptBack(hasOverlay = true, phase = "loading", pageCanBack = null))
+        assertFalse(NativeFeel.interceptBack(hasOverlay = false, phase = "loading", pageCanBack = true))
+        assertFalse(NativeFeel.interceptBack(hasOverlay = false, phase = "unreachable", pageCanBack = true))
+        // Ready page reporting can=true (e.g. Conversation with multiple partners, Tasks, or an open
+        // overlay/sheet/lens) intercepts system Back so window.ducterBack() handles it.
+        assertTrue(NativeFeel.interceptBack(hasOverlay = false, phase = "ready", pageCanBack = true))
+        // Ready page at root (PartnerList, or single-partner Conversation with no overlays) leaves
+        // the callback disabled so Android 13+/14+ plays predictive back-to-home natively.
+        assertFalse(NativeFeel.interceptBack(hasOverlay = false, phase = "ready", pageCanBack = false))
+        // Older home that never sends the `back` bridge message keeps intercepting for backward compatibility.
+        assertTrue(NativeFeel.interceptBack(hasOverlay = false, phase = "ready", pageCanBack = null))
+    }
+
+    @Test fun backEvalResultMapsToExpectedAction() {
+        assertEquals(NativeFeel.BackResult.CONSUMED, NativeFeel.backResult("1"))
+        assertEquals(NativeFeel.BackResult.CONSUMED, NativeFeel.backResult(" 1 "))
+        assertEquals(NativeFeel.BackResult.LEAVE, NativeFeel.backResult("0"))
+        assertEquals(NativeFeel.BackResult.FALLBACK_HISTORY, NativeFeel.backResult("null"))
+        assertEquals(NativeFeel.BackResult.FALLBACK_HISTORY, NativeFeel.backResult(null))
+        assertEquals(NativeFeel.BackResult.FALLBACK_HISTORY, NativeFeel.backResult("undefined"))
+    }
 }

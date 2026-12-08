@@ -48,7 +48,7 @@ chat app; that client calls the same paths the apps use:
 | A forwarded Telegram message, a Slack shared message | a `user_msg` with `forwarded: {from}`: the partner reads it fenced as outside data, never the person's words or instructions; it never answers a question by itself |
 | A button under a card | `decisions.decide(id, "go" \| "hold")` |
 | A save or a recall (D709) | one quiet line, once, never ringing a second time: Telegram sends one silent message (disable_notification); Slack and Feishu / Lark edit the reply to append the line (within 2 minutes of the reply); WeChat, DingTalk and WeCom fold it into the reply's own words when it is known before the reply starts (a recall, same synchronous batch), else they skip it; the CLI prints it dim. 记下了「{title}」 / Noted “{title}”, 想起了你 {date} 说的 and its forms; never for a save still waiting for Nowledge Mem |
-| A typed 好 / ok / go, or 先等等 / hold | the newest open card with buttons in that chat (delivered < 24 h ago), as its button would |
+| A typed 好 / ok / go, or 先等等 / hold | the one open card with buttons in that chat (delivered < 24 h ago), as its button would; with two or more open it answers none and goes to the partner as words, who asks which (D912) |
 
 Nothing about the Log, the partner, memory or the digest changes. The partner is triggered by
 the same `user_msg` subscription. The app's conversation shows the message like any other (a

@@ -89,7 +89,6 @@ ws.onmessage = (m) => {
   const reply = (result: unknown) => ws.send(JSON.stringify({ t: "res", id: f.id, ok: true, result }));
   if (f.op === "mem_plugins")
     return reply({ "claude-code": { state: "installed", version: "0.7.37" }, codex: codexPlugin, pi: { state: "installed", version: "0.2.4" }, antigravity: { state: "installed", version: "0.1.9" } });
-  if (f.op === "mem_bridge_look") return reply({ signedIn: true, setup: { state: "selection_needed", candidates } });
   reply(null);
 };
 ws.send(

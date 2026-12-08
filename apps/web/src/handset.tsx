@@ -15,6 +15,7 @@ import { nativeCall, nativeInfo } from "./native.ts";
 import type { Client } from "./sheet.ts";
 import { finished, title, type DecisionState, type Task } from "./store.ts";
 import { SheetFrame } from "./sheet-frame.tsx";
+import { syncBack } from "./wide.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 const ACTIVE = ["working", "queued", "needs_you", "blocked"];
@@ -384,9 +385,13 @@ export function HandsetGuideSheet() {
   const g = H.guide;
   useEffect(() => {
     if (!g) return;
+    syncBack();
     const k = (e: KeyboardEvent) => e.key === "Escape" && close();
     addEventListener("keydown", k);
-    return () => removeEventListener("keydown", k);
+    return () => {
+      removeEventListener("keydown", k);
+      queueMicrotask(syncBack);
+    };
   }, [!!g]);
   if (!g) return null;
   const close = () => ((H.guide = undefined), (H.demo = false), A.changed());

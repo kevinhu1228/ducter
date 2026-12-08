@@ -75,5 +75,15 @@ export const tellPaper = (paper: "system" | "light" | "dark") => {
   void nativeCall({ t: "paper", paper });
 };
 
+/**
+ * Predictive Back on Android (enableOnBackInvokedCallback): tells the Android shell whether Back
+ * currently has a layer or parent level to step back to (true) or is at the root level where
+ * Android's native predictive back-to-home gesture should take over (false).
+ */
+export const tellBack = (can: boolean) => {
+  if (nativeInfo()?.platform !== "android") return;
+  void nativeCall({ t: "back", can });
+};
+
 /** Why this phone gets no notifications, when it can't: a browser, the Android app (not yet), the iPhone app. */
 export const unsupportedKey = () => (!inApp() ? "notify.unsupported" : nativeInfo()?.platform === "android" ? "notify.android.later" : "notify.app.unavailable");
