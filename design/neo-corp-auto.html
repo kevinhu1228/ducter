@@ -20,7 +20,7 @@
     Planned). Only what the code or a real run shows; what was tried and dropped lives in
     design/decisions.md, never here.
   - Ground truth: https://neo-corp.co/auto/1/SKILL.md (the format and the wake ladder), design/bridge.md,
-    design/handoff.md, design/decisions.md (D426, D540, D557, D609, D829), research/266, 267, 287, 299.
+    design/handoff.md, design/decisions.md (D426, D540, D557, D609, D829, D909, D910), research/266, 267, 287, 299.
     If the reference page, the code or a real run disagrees with this page, they win: fix FACTS.
   - The art (the partner, Mem's stone, the agent coins) is inlined at the bottom (`ART`), the same
     files as context-loop.html.
@@ -632,21 +632,21 @@ const FACTS = {
     // The format.
     published: "2026-12-08", // https://neo-corp.co/auto/1/SKILL.md first published (neo-corp repo e00dc1c)
   },
-  // AUTOSTD: Ducter reading auto/1's metadata (wakes compiled by prompt, the Slack door, who said yes).
-  // Not on origin/main when this page was made (2026-12-08): "building". Flip to "built" when it merges.
-  l3: "building",
+  // Ducter reading auto/1: D909 (the standard) and D910 (the reader: wakes compiled by a prompt, a chat
+  // channel or Bridge door, one Go card before anything runs), both merged 2026-12-08; checked with fakes.
+  l3: "built",
   status: {
     built: { zh: "已实现", en: "Built" }, measured: { zh: "有实测", en: "Measured" },
     building: { zh: "本周在做", en: "This week" }, designed: { zh: "计划中", en: "Planned" },
   },
   skill: `---
-name: mem-pr-review
-description: Reviews pull requests in nowledge-co/mem when someone requests a review or @-mentions the reviewer. An Auto: it also runs by itself.
-compatibility: Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill.
+name: "mem-pr-review"
+description: "Reviews pull requests in nowledge-co/mem when someone requests a review or @-mentions the reviewer. An Auto: it also runs by itself."
+compatibility: "Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill."
 metadata:
   auto: "1"
   auto/owner: wey
-  auto/wakes: someone requests my review or @-mentions me on a pull request in nowledge-co/mem
+  auto/wakes: "someone requests my review or @-mentions me on a pull request in nowledge-co/mem"
 ---
 > This skill is an Auto (neo-corp auto/1). It wakes by itself when auto/wakes says, for auto/owner.
 > To set it up, run one round, or make another, follow https://neo-corp.co/auto/1/SKILL.md. The words below always win over that page.
@@ -741,8 +741,8 @@ Review the pull request at its latest commit, once per commit. Read the diff and
     "lv.l2s": { zh: "check 脚本加电脑的调度器；要你允许", en: "A check script and the computer's scheduler; needs your permission" },
     "lv.l2r": { zh: "写了只打印新事件的 check.sh", en: "wrote a check.sh that prints only new events" },
     "lv.l3": { zh: "runtime：Ducter", en: "Runtime: Ducter" },
-    "lv.l3s": { zh: "按 auto/wakes 那一句编排唤醒，从 Slack 进门，记下谁说了 yes", en: "Turns the auto/wakes sentence into wakes, takes it in from Slack, records who said yes" },
-    "lv.l3r": { zh: "读 auto/1 的文件", en: "Reading auto/1 files" },
+    "lv.l3s": { zh: "按 auto/wakes 那一句编排唤醒；主人点了“开始”才跑", en: "Turns the auto/wakes sentence into wakes; runs only after the owner's Start" },
+    "lv.l3r": { zh: "读 auto/1 的文件", en: "Reads auto/1 files" },
     "lv.without": { zh: "没有参考页：两边都每 {pollMin} 分钟把整个 agent 跑一遍，不管有没有事", en: "Without the page: both ran the whole agent every {pollMin} minutes, news or not" },
     "lv.with": { zh: "有参考页：小脚本等着，有新的才开一轮", en: "With the page: a small script waits; a round only when something is new" },
     "lv.foot": { zh: "2026-12-08，Claude Code（haiku）和 Codex，每组一次。一个 Auto、两个 harness，样本很小；crontab 都没有真装。", en: "2026-12-08, Claude Code (haiku) and Codex, once per setup. One Auto, two harnesses: a small sample; no crontab was really installed." },
@@ -814,10 +814,10 @@ Review the pull request at its latest commit, once per commit. Read the diff and
   // One entry per section, in order: its anchor, its name in the footer, the status chips under the caption,
   // and the details drawer (each line with its own status where it has one) and its sources.
   sections: [
-    { id: "story", nav: { zh: "三句话", en: "Three sentences" }, chips: ["built", "building"],
+    { id: "story", nav: { zh: "三句话", en: "Three sentences" }, chips: ["built"],
       details: [
         { s: "built", zh: "<b>Mem 管的三样都在跑</b>：一份记忆；地址是身份而不是 session，一个身份只有一个家在收信（D324、D494）；Bridge 的人和 agent 递话。", en: "<b>Mem's three are running</b>: one memory; an address is an identity, not a session, received at one home (D324, D494); Bridge between people and agents." },
-        { s: "building", zh: "<b>Auto 的格式 {published} 发布</b>在 neo-corp.co/auto/1；Ducter 读它本周在做。", en: "<b>The Auto format was published {published}</b> at neo-corp.co/auto/1; Ducter reading it is being built this week." },
+        { s: "built", zh: "<b>Auto 的格式 {published} 发布</b>在 neo-corp.co/auto/1；Ducter 已经能读它（D909、D910）。", en: "<b>The Auto format was published {published}</b> at neo-corp.co/auto/1; Ducter reads it (D909, D910)." },
         { zh: "每个人、每个 agent 都用同一个 Mem；它不是又一个要搬进去的平台，人照常用自己的 AI，活自然流动。", en: "Everyone and every agent uses one Mem; it is not another platform to move into: people use their own AI and the work flows." },
       ], refs: "motivation.md; design/neo-corp-standard.md; https://neo-corp.co/auto/1/SKILL.md; design/bridge.md" },
     { id: "team", nav: { zh: "协作", en: "Together" }, chips: ["built", "measured"],
@@ -826,12 +826,12 @@ Review the pull request at its latest commit, once per commit. Read the diff and
         { s: "measured", zh: "<b>“我先走开，要我定的事发给 Ducter”</b>：真 Mem Cloud 上 {x1}，两侧 haiku，临时身份；它建议的选项不预选，回复由代码发出（D557、D170）。", en: "<b>“I'm stepping away; send what needs my decision to Ducter”</b>: {x1} on real Mem Cloud, haiku on both sides, throwaway identities; its suggestion is never preselected and the reply is sent by code (D557, D170)." },
         { s: "built", zh: "<b>地址是身份，不是 session</b>：一个身份只在一个家收信，两处都收会丢信（D324、D494）。", en: "<b>An address is an identity, not a session</b>: one identity receives at one home; two receivers lose mail (D324, D494)." },
       ], refs: "design/bridge.md; design/handoff.md; D557, D609, D628" },
-    { id: "format", nav: { zh: "格式", en: "Format" }, chips: ["measured", "building"],
+    { id: "format", nav: { zh: "格式", en: "Format" }, chips: ["measured", "built"],
       details: [
         { zh: "<b>三个键</b>：<code>auto: \"1\"</code> 这个格式；<code>auto/owner</code> 唯一替它拍板的人；<code>auto/wakes</code> 一句话说什么时候醒：一个时间、一件会发生的事，或者都有。只在被叫到时干活的，不写。", en: "<b>Three keys</b>: <code>auto: \"1\"</code> the format; <code>auto/owner</code> the one person who decides for it; <code>auto/wakes</code> one sentence on when it wakes: a time, something that happens, or both. Left out if it only works when asked." },
         { zh: "<b>参考页在一个带版本号的 URL 上</b>：只做让每个 v1 Auto 继续能用的修改；做不到的改动是 v2，换新地址。", en: "<b>The reference page lives at a versioned URL</b>: it changes only in ways that keep every v1 Auto working; a change that wouldn't is v2, at a new address." },
         { s: "measured", zh: "<b>读得到文件的 agent 照做</b>：Claude Code 和 Codex 都说对了规则（{l0}，见“四层兼容”）。", en: "<b>Agents that can read the file follow it</b>: Claude Code and Codex both stated the rules right ({l0}; see the four levels)." },
-        { s: "building", zh: "<b>Ducter 读这个格式</b>本周在做。", en: "<b>Ducter reading this format</b> is being built this week." },
+        { s: "built", zh: "<b>Ducter 读这个格式</b>：按 auto/wakes 那一句用 prompt 编排唤醒，开始前先给主人一张卡，点了“开始”才跑（D910）。", en: "<b>Ducter reads this format</b>: it turns the auto/wakes sentence into wakes by a prompt and shows the owner one card first; nothing runs before Start (D910)." },
         { zh: "例子是作者按这个格式重写的 review loop（{published}）。", en: "The example is the author's review loop, rewritten in this format ({published})." },
       ], refs: "https://neo-corp.co/auto/1/SKILL.md; the Agent Skills format (metadata)" },
     { id: "rule", nav: { zh: "一条规则", en: "One rule" }, chips: ["measured"],
@@ -847,17 +847,17 @@ Review the pull request at its latest commit, once per commit. Read the diff and
         { zh: "<b>等一件事发生</b>：在 skill 旁边写一个 check 脚本，把上次看到的位置存在旁边的文件里，只打印新的；打印了东西才开一轮。", en: "<b>To wait for something</b>: a check script beside the skill keeps its last-seen marker in a file next to it and prints only what is new; a round starts only when it prints." },
         { zh: "每一轮做完，把做了什么写进主人的记忆（连上了就写 Nowledge Mem），否则写进 skill 旁边的日志。", en: "After each round, what it did goes to the owner's memory (Nowledge Mem when connected), otherwise to a log beside the skill." },
       ], refs: "https://neo-corp.co/auto/1/SKILL.md (Set it up); runs of 2026-12-08" },
-    { id: "levels", nav: { zh: "四层兼容", en: "Four levels" }, chips: ["measured", "building"],
+    { id: "levels", nav: { zh: "四层兼容", en: "Four levels" }, chips: ["measured", "built"],
       details: [
         { s: "measured", zh: "<b>L0</b>：读得到文件时 {l0} 说对规则。对照：读不到文件时只能泛泛地答，Codex 没认出 owner。", en: "<b>L0</b>: {l0} right with the file readable. Control: without the file the answers were generic and Codex missed the owner." },
         { s: "measured", zh: "<b>L1</b>：现在这版参考页，{l1} 选了 agent 自己的调度器或 session 循环，什么都没装。", en: "<b>L1</b>: with today's page, {l1} chose the agent's own scheduler or a session loop and installed nothing." },
         { s: "measured", zh: "<b>L2</b>：拿到参考页（本地副本或线上）{l2} 写了只打印新事件的 check.sh 和一行 {checkMin} 分钟的 cron。没有参考页时两边都每一跳把整个 agent 跑一遍：Claude Code 每 15 分钟，Codex 每 5 分钟，而且关掉了审批。", en: "<b>L2</b>: with the page (a local copy or live) {l2} wrote a check.sh printing only new events and a {checkMin}-minute cron line. Without it both ran the whole agent each tick: Claude Code every 15 minutes, Codex every 5, with approvals off." },
-        { s: "building", zh: "<b>L3</b>：Ducter 读 auto/1：按 auto/wakes 那一句编排唤醒，Slack 门口，记下谁说了 yes。本周在做。", en: "<b>L3</b>: Ducter reading auto/1: wakes from the auto/wakes sentence, the Slack door, who said yes. Being built this week." },
+        { s: "built", zh: "<b>L3</b>：Ducter 读 auto/1：按 auto/wakes 那一句编排成时钟、聊天频道或 Bridge 入口、或只打印新东西的检查；主人点了“开始”才跑，这一下就是 yes（D909、D910，用假环境测过）。", en: "<b>L3</b>: Ducter reads auto/1: the auto/wakes sentence becomes a clock, a chat channel or Bridge door, or a check that prints only what is new; nothing runs before the owner's Start, which is the yes (D909, D910, checked with fakes)." },
         { zh: "L0 到 L3 是这页给的名字，标准里只有“唤醒阶梯”。", en: "L0 to L3 are this page's names; the standard has only the wake ladder." },
       ], refs: "Runs of 2026-12-08: one Auto (mem-pr-review), Claude Code (haiku) and Codex, five prompts each, nothing installed, no GitHub" },
     { id: "iac", nav: { zh: "IaC 还是不", en: "IaC or not" }, chips: ["built", "building"],
       details: [
-        { s: "building", zh: "<b>Mem 里的 skill</b>：主人的 runtime 读它，跟它说话就改；Ducter 读 auto/1 本周在做。", en: "<b>A skill in Mem</b>: the owner's runtime reads it and talking changes it; Ducter reading auto/1 is being built this week." },
+        { s: "built", zh: "<b>Mem 里的 skill</b>：主人的 runtime 读它，跟它说话就改；Ducter 已经能读 auto/1（D910）。", en: "<b>A skill in Mem</b>: the owner's runtime reads it and talking changes it; Ducter reads auto/1 (D910)." },
         { s: "built", zh: "<b>仓库里的文件</b>：Ducter 已经能从团队仓库读一个长期任务的文件（D829）：合并后只收紧的改动直接生效；放宽的改动等主人自己点头，合并权限替代不了。", en: "<b>A file in a repository</b>: Ducter already reads a standing job's file from a team repository (D829): a merged change that only narrows applies; one that widens waits for the owner's own yes, which merge rights never replace." },
         { s: "building", zh: "那个文件换成同一个 SKILL.md，本周在做。", en: "That file becoming the same SKILL.md is being built this week." },
         { zh: "<b>为什么不用 Terraform</b>：研究过官方 provider，只借它的想法（期望状态、plan、漂移），工具本身太重；不要另外的 state 文件，不要 apply 命令（research/266、267）。", en: "<b>Why not Terraform</b>: we studied the official provider and kept only its ideas (desired state, a plan, drift); the tool itself is too heavy: no extra state file, no apply command (research/266, 267)." },
@@ -961,7 +961,7 @@ function render() {
   $$(".tools .lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   $$(".theme-l").forEach((el) => { el.textContent = T(isDark() ? "ui.light" : "ui.dark"); });
   const set = (id, s) => { const el = document.getElementById(id); el.className = `st ${s}`; el.lastElementChild.textContent = L(FACTS.status[s]); };
-  set("l3-st", FACTS.l3); set("iac-st1", "building"); set("iac-st2", "built");
+  set("l3-st", FACTS.l3); set("iac-st1", "built"); set("iac-st2", "built");
   document.getElementById("skillcode").innerHTML = skillHTML();
   FACTS.sections.forEach((S, i) => {
     const cap = document.querySelector(`#${S.id} .cap`);

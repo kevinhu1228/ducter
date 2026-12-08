@@ -2,6 +2,9 @@
 
 Decided by D909 (2026-12-08), which replaces the layered standard of D846, D850,
 D852 and D864. Ducter's runtime for it is [auto.md](auto.md).
+Design page of this note (the story, the format, the one rule, the wake ladder, the four levels, real
+Autos), one 16:9 slide per section: [`neo-corp-auto.html`](neo-corp-auto.html); every number and
+status sits in its `FACTS` block.
 
 ## The story, in three sentences
 
