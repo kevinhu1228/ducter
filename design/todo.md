@@ -1313,9 +1313,9 @@ Dim is wired through OAR's community runtime, and OAR 0.138.0 exports it; this b
   the exact selector? If not, the task must stop and report both selectors and where each is
   registered, and the row must say **上次没理成** with **看看** and **再试一次**. Trigger: the author
   taps 理成一份, or Mem publishes a newer Claude Code plugin.
-- [ ] **Updates for Codex, pi and DeepSeek Harness's Mem plugin (D466).** `nmem plugins check`
-  lists only Claude Code of Ducter's agents (D576: pi below 0.8.20 reads update to 0.8.20 from Ducter's own table). Trigger: Mem adds them (matched by inspect's host id
-  or Ducter's own, no change needed; add a fixture).
+- [ ] **Updates for DeepSeek Harness's Mem plugin (D466).** Since nmem 0.10.131 `plugins check` lists Codex
+  (`codex-cli`) and pi too, read with no change (fixture `mem-check/mac-2026-12-09.json`, 2026-12-09); it still
+  doesn't list DeepSeek Harness. Trigger: Mem adds it.
 - [x] **A host's own plugin update command instead of a task (D466).** Built as D597 from the
   plugins' own READMEs (research/238).
 - [ ] **D597 seen live.** The direct update has run only against fake CLIs. Trigger: the next
@@ -1502,9 +1502,8 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 - [ ] A fact that a person's pi heard back (D576). pi prepares no session and Mem lists no connection for it, and a
       message from it carries no `sender.host`, so its row is said from the plugin's version alone. Trigger: Mem
       labels pi's sends or connections (a `host` or `client_label` "pi"); then `heard` reads it as Claude Code's does.
-- [ ] Codex's Update on the Agent messaging row (D560, D576). Mem's `plugins check` doesn't list Codex, so an older
-      Codex plugin shows no button; pi's gap was closed with its known Bridge version as the floor. Trigger: Mem lists
-      Codex, or the author wants MEM_AUTO_SESSION's 0.1.50 laid the same way.
+- [x] Codex's Update on the Agent messaging row (D560, D576): Mem's `plugins check` lists Codex since nmem
+      0.10.131 (2026-12-09), so an older Codex plugin shows Update from the check itself.
 - [ ] The partner's own Bridge Space, chosen in place (D646, research/243 Brief B). D560 removed D480's
       picker, no list of Spaces reaches the clients for the partner's own identity, and `bridge_connect` takes no
       Space: `no_space` says to make a personal Space in Mem and **再看一次** for now. Trigger: core carries a
