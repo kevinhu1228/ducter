@@ -413,6 +413,10 @@ function specWith(live: KeepSpec, from: KeepSpec, fields: KeepSpecField[]): Keep
       case "said":
         s.said = from.said;
         break;
+      case "policy":
+        if (from.policy?.length) s.policy = [...from.policy];
+        else delete s.policy;
+        break;
       case "ducter":
         break;
     }
@@ -635,6 +639,21 @@ export function createKeepSpecs(o: {
     });
     if (movedOn) await keeps.act(k.keepId, { action: "resume" });
     return { ok: true };
+  }
+
+  /**
+   * D919: the fields a new file changes against the file this home applied last,
+   * read at its commit and parsed the same way. Undefined when that version can't be read as the
+   * blob the binding names (no commit known, a read that fails, a commit that moved past the blob):
+   * then the running Auto is the baseline, as before.
+   */
+  async function fileChangedSince(b: KeepSpecBinding, next: KeepSpec): Promise<Set<KeepSpecField> | undefined> {
+    if (!b.commit) return undefined;
+    const f = await git.readFile(b.repo, b.path, b.commit).catch(() => undefined);
+    if (f?.state !== "ok" || f.sha !== b.sha) return undefined;
+    const before = parseAt(b.path, f);
+    if (!before.ok) return undefined;
+    return new Set(diffKeepSpec(before.spec, next).fields.map((x) => x.field));
   }
 
   /** D846, D864: what a file says that the Keep doesn't hold itself, kept on its binding as applied. */
@@ -1353,7 +1372,14 @@ export function createKeepSpecs(o: {
       }
       const b2 = keeps.get(id)!.spec!;
       const heldFields = b2.pending && (b2.pending.state === "open" || b2.pending.state === "none") ? b2.pending.fields : [];
-      const wantSpec = specWith(p.spec, now.spec, heldFields);
+      const held2 = specWith(p.spec, now.spec, heldFields);
+      // D919: a widening is asked only for a field the file itself changed since
+      // the version this home applied (that version parsed, field by field). A field the running
+      // Auto has narrower than the file for any other reason (an older start that never took it, a
+      // Not now) keeps what runs, so a commit that only touches a comment or whitespace never asks.
+      const changed = await fileChangedSince(b2, p.spec);
+      const stale = changed ? diffKeepSpec(now.spec, held2).fields.filter((x) => x.move === "widens" && !changed.has(x.field)).map((x) => x.field) : [];
+      const wantSpec = stale.length ? specWith(held2, now.spec, stale) : held2;
       const d = diffKeepSpec(now.spec, wantSpec);
       const cant = d.fields.find((x) => x.move === "cant");
       if (cant) {
