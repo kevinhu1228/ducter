@@ -121,6 +121,11 @@ test("the brief speaks of memory only when the task gets it (a browser task neve
   expect(plugin).toContain("Nowledge Mem is on in this session as Ducter's own memory");
   expect(plugin).not.toContain("memory_search` on the");
   expect(plugin).toContain("You never save memories yourself");
+  // D918 (research/300): the library is read, never written, by a task; only where it has Mem's own nmem.
+  expect(plugin).toContain("`nmem artifacts search <words>`");
+  expect(plugin).toContain("Never save files there yourself");
+  expect(taskBrief({ ...base, memory: "ducter" })).not.toContain("nmem artifacts");
+  expect(taskBrief(base)).not.toContain("nmem artifacts");
 });
 
 test("plugin installed there: it stays on, as the persona, with no Ducter notes (D304: only other tools' titles, none here); mailbox notices stay out", async () => {

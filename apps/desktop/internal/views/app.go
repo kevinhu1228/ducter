@@ -107,9 +107,11 @@ type App struct {
 	OpenAppWindow func(id, name string)
 	// PageView (#395) makes the web view an HTML file is read in, as the
 	// page it is (pagewindow.go: someone else's page on its own scheme,
-	// sandboxed, its links opened in the browser), and the func that lets
-	// it go; nil, or no web view made, shows its source.
-	PageView func(html []byte) (ui.NativeWebView, func())
+	// sandboxed, its links opened in the browser), the func that hands it
+	// the file's bytes when they come (D920: the web view
+	// starts while they are fetched; nil: none came), and the func that
+	// lets it go; nil, or no web view made, shows its source.
+	PageView func() (ui.NativeWebView, func(html []byte), func())
 	// Dock (D562) is this Mac's apps kept in the Dock (main.go); docked the
 	// ids kept there, read again after a change.
 	Dock   AppDock

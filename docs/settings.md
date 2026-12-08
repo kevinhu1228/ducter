@@ -423,11 +423,12 @@ computer.
   messaging yet**, and **Check again** looks once it does. Until
   then, if you ask about something you told it before, it says it can't look back right now rather than
   acting as if it forgot.
-- **Also keep files I make in Nowledge Mem**, off until you turn it on: when a task is done, the
+- **Also keep files I make in Nowledge Mem**, on unless you turn it off: when a task is done, the
   reports and documents it made (PDFs, documents, sheets, slides, Markdown and text) go to a folder
   named **Ducter** in your Nowledge Mem (in your own space there, the one only you read; if Nowledge
   Mem would put them where others read too, nothing goes until you choose once, under a file), so
-  your other AI tools find them too. Logs, code and
+  your other AI tools find them too. If Nowledge Mem can't be reached just then, Ducter tries again
+  by itself later. Logs, code and
   screenshots don't, nor any file with what looks like a key or password in it. A newer version of
   the same file becomes its next version there, never a second copy. If one couldn't go (its
   sign-in had stopped working, say), the line under the switch says which and why.
