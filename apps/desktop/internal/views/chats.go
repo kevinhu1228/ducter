@@ -641,10 +641,15 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 		// D856: each channel the team's channels.md binds to an Auto, one plain line.
 		for _, b := range v.Bound {
 			b := b
-			line := a.L.T("chats.sl.bound", b.Channel, b.Auto)
+			// D930: only what is addressed to Ducter reaches the Auto, unless its wake reads every post.
+			key := "chats.sl.bound"
 			if v.Kind == "feishu" {
-				line = a.L.T("chats.fs.bound", b.Channel, b.Auto) // a group, by its name: its messages, not posts
+				key = "chats.fs.bound" // a group, by its name: its messages, not posts
 			}
+			if b.Every {
+				key += ".every"
+			}
+			line := a.L.T(key, b.Channel, b.Auto)
 			a.chatRow(c, "bound:"+b.ID, line, "", func() {
 				// D857: 解除 is a quiet destructive action as the foot's 断开 Slack is (D289:
 				// the failed ink only under the pointer), and its words end on the card's one right

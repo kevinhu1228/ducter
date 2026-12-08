@@ -798,7 +798,9 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   down has no event to read back), paged, waiting Slack's `Retry-After`, and delivers what it missed
   through the same keys, so each is delivered once. A reaction's key is its message, person and name.
 - **Settings.** Settings › 聊天软件 › Slack shows each bound channel in one plain line,
-  **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}**, with **解除 / Unbind** (that
+  **{#channel} 里发给 Ducter 的消息交给「{Auto}」/ In {#channel}, messages to Ducter go to {Auto}** (D930:
+  an @-mention, a reply in a thread it was called into; a row whose Auto reads every post keeps
+  **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}**), with **解除 / Unbind** (that
   channel goes back to being the channel's own; the file can bind it again only as a new row). No new
   screen. While a channel is bound, an app without `reactions:read` or `channels:read` shows §11's
   **Slack 里的 App 要更新一下**.

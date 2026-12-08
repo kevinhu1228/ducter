@@ -206,7 +206,7 @@ test("an unbound group's own talk reaches nobody; Settings shows the bound group
   expect(boundMsgs()).toEqual([]);
   expect(rig.userMsgs()).toEqual([]);
   const view = () => rig!.hub.view().find((v) => v.kind === "feishu")!;
-  expect(view().bound).toEqual([{ id: expect.any(String), channel: "报销群", auto: "报销核对" }]);
+  expect(view().bound).toEqual([{ id: expect.any(String), channel: "报销群", auto: "报销核对", every: true }]);
   // The Slack row is Slack's, not shown on Feishu's card.
   expect(bind.lines().map((l) => l.channel)).toEqual(["报销群", "#release"]);
   expect(rig.hub.unbind("feishu", view().bound![0]!.id)).toBe(true);

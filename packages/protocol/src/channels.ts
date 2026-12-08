@@ -69,7 +69,7 @@ export interface ChannelView {
    * channels.md, read by `ducter auto apply`), one plain line each: 「#claim 里的帖子交给 报销核对」.
    * `auto` is the Auto's title (its inbox when the file isn't read). channel_unbind ends one here.
    */
-  bound?: { id: string; channel: string; auto: string }[];
+  bound?: { id: string; channel: string; auto: string; /** D930: reads every new post there. */ every?: true }[];
 }
 
 export type ChannelClientFrame =
