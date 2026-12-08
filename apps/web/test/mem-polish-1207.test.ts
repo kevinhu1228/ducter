@@ -27,7 +27,7 @@ describe("Open in Nowledge Mem opens the person's own Mem", () => {
   });
 
   test("What it is still introduces Mem on its own site", () => {
-    expect(src("memory.tsx")).toContain('<LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("mem.app.open")} />');
+    expect(src("memory.tsx")).toContain('<LinkBtn kind="text" size="sm" class="flush" href={MEM_SITE} label={t("mem.app.open")} />');
   });
 });
 

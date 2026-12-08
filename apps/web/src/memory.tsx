@@ -21,7 +21,7 @@ import { Btn, DangerButton, Facts, LinkBtn, MenuRow, Switch } from "./controls.t
 import { ago, calDay, harnessName, keepClauses, receiptWords, spoken } from "./format.ts";
 import { aboutGroups, arrivalLine, bySource, exchangeThreads, groupNoted, MEM_MIN, memHealthLook, memOpenTarget, memPhase, memStateView, memTrouble, memUpdate, memUpdateRow, ownsAgents, peersNamesUpdate, peersPhase, peersShown, peersSwitchOn, awayFor, reachRows, reachSplit, recentHandoffs, SENDER_DAILY, standing, trustOf, TRUSTED_DAILY, unreadRows, type Exchange as PeerExchange, type MemStateView, type ReachRow, type MemPhase, type MemUpdate, type Thread, type UnreadRow } from "./mem-view.ts";
 import { CopyLine } from "./lend.tsx";
-import { GBlock, GConfirm, GFoot, GHead, GRow, Group, Said, say, Tile } from "./set-grid.tsx";
+import { GBlock, GConfirm, GFoot, GHead, GRow, Group, Kept, Said, say, Tile } from "./set-grid.tsx";
 import { MemPluginRows } from "./mem-plugin.tsx";
 import { needsOf } from "./settings-home.tsx";
 import { landOn } from "./set-land.ts";
@@ -813,6 +813,23 @@ function MemFilesPlaceRow() {
   );
 }
 
+/** What Nowledge Mem is, before its steps (D552). Settings 3: the way to its site is a quiet link under
+ *  the words, on their edge, as the sign-in step's 去注册 is: a button beside them left the words a
+ *  column of four or five lines on a phone (D855's leftover). */
+export function MemWhat({ line }: { line: string }) {
+  return (
+    <div class="chat-row mem-what">
+      <span class="grow">
+        <b>{t("mem.app.learn")}</b>
+        <small>
+          <Kept s={line} />
+        </small>
+        <LinkBtn kind="text" size="sm" class="flush" href={MEM_SITE} label={t("mem.app.open")} />
+      </span>
+    </div>
+  );
+}
+
 /** Memory before Mem is there (D664: the one setup group): what Nowledge Mem is, then its steps. */
 function MemFirst({ b }: { b: BridgeView | undefined }) {
   const home = homeOf(b);
@@ -821,9 +838,7 @@ function MemFirst({ b }: { b: BridgeView | undefined }) {
       intro={
         /* D552: what Nowledge Mem is, before any step (a fresh user meets the steps cold). D855: its
            button is a short 查看 now, so the shared 12rem rule keeps it beside the line (D583 dropped a long one). */
-        <GRow title={t("mem.app.learn")} line={t("mem.app.what")}>
-          <LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("mem.app.open")} />
-        </GRow>
+        <MemWhat line={t("mem.app.what")} />
       }
       after={() => <MemPluginRows />}
       foot={<GFoot note={t("mem.setup.local", home || t("mem.setup.local.here"))} />}
@@ -1455,9 +1470,7 @@ export function PeersPage() {
         <MemSetup
           mailbox
           intro={
-            <GRow title={t("mem.app.learn")} line={t("peers.mem.what")}>
-              <LinkBtn kind="secondary" size="sm" href={MEM_SITE} label={t("mem.app.open")} />
-            </GRow>
+            <MemWhat line={t("peers.mem.what")} />
           }
           foot={phase === "getting" ? <GFoot note={t("peers.mem.then")} /> : undefined}
         />
