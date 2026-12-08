@@ -48,6 +48,7 @@ export * from "./helpers.ts";
 export * from "./handoff.ts";
 export * from "./keeps.ts";
 export * from "./keep-spec.ts";
+export * from "./skill-auto.ts";
 export * from "./auto.ts";
 export * from "./auto-ready.ts";
 export * from "./computer-use.ts";

@@ -5,7 +5,7 @@ compatibility: Wakes by itself under a runtime that supports neo-corp auto/1; ot
 metadata:
   auto: "1"
   auto/owner: wey-gu
-  auto/wakes: someone posts a claim, or replies or reacts in a claim's thread, in #claim
+  auto/wakes: "someone posts a claim, or replies or reacts in a claim's thread, in #claim"
 ---
 > This skill is an Auto (neo-corp auto/1). It wakes by itself when auto/wakes says, for auto/owner.
 > To set it up, run one round, or make another, follow https://neo-corp.co/auto/1/SKILL.md. The words below always win over that page.

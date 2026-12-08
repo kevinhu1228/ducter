@@ -44,9 +44,20 @@ runs it.
 **A shared door.** Several Autos at one channel are routed as today (D856, D883). Choosing by a
 decision model waits for the routing research (`todo.md`).
 
-**Built.** The removal of the older layers is built (D-PENDING-AUTOSTD). The `SKILL.md` reader and
-the wake compiler land in the change that follows it; until then a new-format Auto runs as a skill
-when asked.
+**Built (D-PENDING-AUTOREADER).** `packages/protocol/src/skill-auto.ts` reads the form and checks a
+compiled wake (the floor, `AUTO_DAILY_CAP` = 48 rounds a day on a clock or a watch, a watch alone or an
+address with a clock). `packages/core/src/skill-autos.ts` looks every ten minutes in the skills each
+agent on the home lists and in the home's own `autos/<name>/SKILL.md`, compiles `auto/wakes` on the
+cheapest model (`wakePrompt`, two tries, cached in `skill-autos.json` by the file's hash), asks the
+owner with one card (**开始 / Start**, default **先不 / Not now**), and on Go makes the Auto through the
+same path the partner's `keep_make` uses: a routine on a clock or a watch, an inbox (named by the
+skill's name, its channel when the sentence names one). A round's brief is the one rule, then the
+skill's words. A changed version whose wake is the same changes the running Auto's words quietly; a
+changed wake asks again, and Not now keeps the old one and never asks again for that version. The
+daily cap is a skipped round (`daily_cap`) in `routines.ts`. A watch runs only reading commands
+(`routines.ts`'s own list). Checked with fakes: `protocol/test/skill-auto.test.ts`,
+`core/test/skill-autos.test.ts`. Not built: a page of its own (it shows as any Auto on Tasks), and a
+card for a file that doesn't read (it is kept in `skill-autos.json` with its reason).
 
 **Older files.** An `auto: 1` single file keeps running unchanged; `owner` is read, `policy`,
 `records` and `backup` are read and not acted on. The examples of the four Autos the author runs

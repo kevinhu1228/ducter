@@ -5,7 +5,7 @@ compatibility: Wakes by itself under a runtime that supports neo-corp auto/1; ot
 metadata:
   auto: "1"
   auto/owner: wey-gu
-  auto/wakes: someone hands it a pull request in nowledge-co/mem, through Bridge; then whenever that pull request changes
+  auto/wakes: "someone hands it a pull request in nowledge-co/mem, through Bridge; then whenever that pull request changes"
 ---
 > This skill is an Auto (neo-corp auto/1). It wakes by itself when auto/wakes says, for auto/owner.
 > To set it up, run one round, or make another, follow https://neo-corp.co/auto/1/SKILL.md. The words below always win over that page.
