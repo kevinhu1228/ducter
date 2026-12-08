@@ -813,7 +813,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   Auto's title and what it takes. Not work (thanks, greetings, people talking to each other, an emoji
   alone): no item, no reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work;
   the Auto's task can still decline it. A reply into a task at work goes in unread.
-- **Said to someone else (D-PENDING-DOOROTHERS).** A post, at the top or inside a thread the Auto is
+- **Said to someone else (D914).** A post, at the top or inside a thread the Auto is
   on, that @-mentions a person, a user group, @here, @channel or @everyone (Feishu: any @, @所有人) and
   not Ducter's bot is addressed to them: dropped before the read, with no mail, no reply, no reaction,
   nothing told to the task; one journal line `ignored: addressed to someone else`. Who is addressed is

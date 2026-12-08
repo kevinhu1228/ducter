@@ -156,7 +156,7 @@ export interface BoundEvent {
   /** A reaction: its name and the message it is on. */
   reaction?: string;
   on?: string;
-  /** D-PENDING-DOOROTHERS: it @-mentions people (a person, a group, @here, @channel) and not this app's
+  /** D914: it @-mentions people (a person, a group, @here, @channel) and not this app's
    *  bot: words to them, never the Auto's. A post that mentions the bot never comes here at all. */
   addressed?: "others";
 }

@@ -300,7 +300,7 @@ lets it settle a card by words). Telegram, Slack, Feishu, DingTalk, WeCom and We
 iMessage's own bridge on the Mac keeps only the newest card and is left for later. Recorded as
 D912. Case 9 (a teammate's @ in a bound channel) waits for the Auto prune: `todo.md`.
 
-**2026-12-08, case 9's live form, closed (D-PENDING-DOOROTHERS).** The miss that happened was the
+**2026-12-08, case 9's live form, closed (D914).** The miss that happened was the
 opposite of the one predicted: in #release, bound to the release Auto, a teammate's 「@同事 在处理吗?」 (a
 question to a colleague, no mention of the bot) was read as work and answered 收到 under the Auto's
 name. The rule, by structure: a post in a bound channel that @-mentions people and not the bot is

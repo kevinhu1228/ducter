@@ -474,7 +474,7 @@ export function createFeishu(o: FeishuOpts): Channel {
     const files = filesOf(m.id, m.type, m.content);
     if (!text.trim() && !files.length) return undefined;
     const thread = m.root && m.root !== m.id ? m.root : undefined;
-    // D-PENDING-DOOROTHERS: an @ of someone (or @所有人) and not of the bot: said to them, never the Auto's.
+    // D914: an @ of someone (or @所有人) and not of the bot: said to them, never the Auto's.
     const others = (m.mentions?.length ?? 0) > 0 || /@_all\b/.test(m.content ?? "");
     return { kind: "message", chat: m.chat, ts: m.id, ...(m.at ? { at: m.at } : {}), ...(thread ? { thread } : {}), from: { id: m.from, ...(m.alt.length ? { alt: m.alt } : {}) }, ...(text.trim() ? { text } : {}), ...(files.length ? { files } : {}), ...(others ? { addressed: "others" as const } : {}) };
   };

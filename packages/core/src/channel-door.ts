@@ -139,7 +139,7 @@ const WORDS = {
 const wordsFor = (l: string) => (l.toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const GIST_MAX = 60;
 
-/** D-PENDING-DOOROTHERS: the Auto's first word in a shared thread: who is speaking and what it took, in
+/** D914: the Auto's first word in a shared thread: who is speaking and what it took, in
  *  one line. The gist is the poster's own first line (no model call): their words, never a paraphrase. */
 export function ackText(a: DoorAck, lang: string): string | undefined {
   const line = a.text
@@ -273,7 +273,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const card = await r.openTask({ persona: h.persona, title: title.length > 60 ? `${title.slice(0, 59)}…` : title, brief: doorBrief(h, body, owner), language: lang as LangTag, unattended: true, untrusted: { from: ["chat"] } });
       d.handoffs()?.claim(body.messageId, card.taskId);
       tasks.set(card.taskId, { messageId: body.messageId, helper: h.id, at: d.now() });
-      // D-PENDING-DOOROTHERS: the first word comes only here, after the door read took it as work, and
+      // D914: the first word comes only here, after the door read took it as work, and
       // names who speaks and what it took. The claim is logged with it (how a task is known to answer
       // this thread); with nothing to say it is logged as not posted.
       const got = ack ? ackText(ack, lang) : undefined;

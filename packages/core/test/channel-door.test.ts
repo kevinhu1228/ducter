@@ -221,7 +221,7 @@ test("an item the Auto declines is said back into the thread (D609) and wakes no
   expect(door.wakes(report("t_exp1", "blocked", "Declined: not an expense claim."))).toBe(false);
 });
 
-// D-PENDING-DOOROTHERS (research/299 case 9): a post that @-mentions people and not the bot is
+// D914 (research/299 case 9): a post that @-mentions people and not the bot is
 // addressed to those people. Live in #release: 「<@U0BQ59FQUDA> 在处理吗?」 asked a teammate whether
 // they were on the rc; the door took it for the release Auto and answered 收到 under the Auto's name.
 const chatOthers = () => rig!.log.read({ stream: "channel", kinds: ["chat_other"], limit: 100 });

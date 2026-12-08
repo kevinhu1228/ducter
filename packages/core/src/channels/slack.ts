@@ -239,7 +239,7 @@ export function createSlack(o: SlackOpts): Channel {
     if (ev.subtype && ev.subtype !== "file_share" && ev.subtype !== "thread_broadcast") return undefined;
     if ((ev.text ?? "").includes(`<@${me.id}`)) return undefined;
     const files = (ev.files ?? []).map(fileOf);
-    // D-PENDING-DOOROTHERS: an @ of a person or a group (<@U…>, <!subteam^…>, <!here>, <!channel>,
+    // D914: an @ of a person or a group (<@U…>, <!subteam^…>, <!here>, <!channel>,
     // <!everyone>) and none of the bot: said to them. Structure, not meaning: the binding drops it.
     const others = /<@[UW][A-Z0-9]+|<!(subteam\^|here|channel|everyone)/.test(ev.text ?? "");
     return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(ev.text ?? ""), ...(files.length ? { files } : {}), ...(others ? { addressed: "others" as const } : {}) };
