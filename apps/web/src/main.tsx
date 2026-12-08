@@ -18,7 +18,7 @@ import { LiveView } from "./live.tsx";
 import { Board, Rail } from "./board.tsx";
 import { openKey, ROOMY, ROOMY_BENCH, useRoomy } from "./wide.ts";
 import { PartnerList, clayFilter, partnerKey } from "./partners.tsx";
-import { backOne, escUp, layerUp, phoneNow, syncBack, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
+import { backOne, escUp, layerUp, phoneNow, syncBack, syncBackSoon, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
 import { convFindKey } from "./conv-find.tsx";
 import { benchKey, benchOpen, benchShown, Workbench } from "./workbench.tsx";
 import { TaskColumns, useColumnWidth } from "./task-cols.tsx";
@@ -443,8 +443,8 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   // D573: the Android app's Back asks the page first: the layer on top closes, else the place goes
   // up; false at the top, where Back leaves the app. Keep the Android shell synced for Predictive Back.
   (globalThis as { ducterBack?: () => boolean }).ducterBack = backOne;
-  A.onChange(syncBack);
-  onFoldChange(syncBack);
+  A.onChange(syncBackSoon);
+  onFoldChange(syncBackSoon);
   syncBack();
   // D578: the iPhone app relays a tap on the status bar: the view being read goes to its top.
   (globalThis as { ducterTop?: () => boolean }).ducterTop = () => scrollToTop();

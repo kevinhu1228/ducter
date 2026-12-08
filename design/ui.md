@@ -951,7 +951,11 @@ and `TestEveryWindowRemembersItsPlace` (apps/desktop), `TestDialogsCloseWithCmdW
 - The tab title says what waits: 「(3) Ducter」.
 
 **Phone**
-- Android Back closes the top layer first, then goes up a level, then leaves (`ducterBack`).
+- Android Back closes the top layer first, then goes up a level, then leaves (`ducterBack`). With
+  more than one partner, the conversation's level up is the list of partners (D513), for Back and
+  the edge swipe alike. At the top (the list, or one partner's conversation with nothing open) the
+  page tells the app (`{ t: "back", can: false }`) and Android's own predictive Back to the home
+  screen plays (D-PENDING-ANDROIDBACK).
 - iOS: the keyboard never covers the composer; long-press opens the message's menu; the share
   sheet shares. Edge-to-edge insets on Android (`--safe-*`).
 - iOS: the keyboard moves the page once (D877). While the page is fitted above the

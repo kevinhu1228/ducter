@@ -162,9 +162,21 @@ export function syncBack() {
   tellBack(next);
 }
 
+let afterRender: ReturnType<typeof setTimeout> | undefined;
+
+/** syncBack now and once more after the page has drawn the change: a layer found in the DOM (a menu,
+ *  a popover, a lightbox) is only there after the render, and a stale `false` would let Android's
+ *  Back leave the app over it. The second pass is coalesced, so a burst of changes costs one. */
+export function syncBackSoon() {
+  syncBack();
+  if (afterRender !== undefined) return;
+  afterRender = setTimeout(() => ((afterRender = undefined), syncBack()), 0);
+}
+
 /** Resets deduplicated Android back-state tracking (for tests and fresh page sessions). */
 export function resetBackSync() {
   lastBackSent = undefined;
+  if (afterRender !== undefined) clearTimeout(afterRender), (afterRender = undefined);
 }
 
 /** D573: Back, the one step a phone's Back gesture (and a browser's Back inside the page) takes:

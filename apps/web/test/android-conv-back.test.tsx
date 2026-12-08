@@ -81,6 +81,7 @@ let canGoUpToPartners: (typeof import("../src/wide.ts"))["canGoUpToPartners"];
 let layerUp: (typeof import("../src/wide.ts"))["layerUp"];
 let resetBackSync: (typeof import("../src/wide.ts"))["resetBackSync"];
 let syncBack: (typeof import("../src/wide.ts"))["syncBack"];
+let syncBackSoon: (typeof import("../src/wide.ts"))["syncBackSoon"];
 
 beforeAll(async () => {
   g.matchMedia = (q: string) => ({ matches: media(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
@@ -132,7 +133,7 @@ beforeAll(async () => {
   // Load modules before faking document, matching d573-conventions.test.ts.
   ({ A } = await import("../src/app.ts"));
   ({ Store } = await import("../src/store.ts"));
-  ({ backOne, canBack, canGoUpToPartners, layerUp, resetBackSync, syncBack } = await import("../src/wide.ts"));
+  ({ backOne, canBack, canGoUpToPartners, layerUp, resetBackSync, syncBack, syncBackSoon } = await import("../src/wide.ts"));
   g.document = {
     body: bodyEl,
     head: new MockEl("head"),
@@ -389,6 +390,25 @@ describe("Android conversation back navigation", () => {
     g.ducterNative = { platform: "ios", version: "0.1.195" };
     syncBack();
     expect(sent).toEqual([]);
+  });
+
+  test("syncBackSoon checks again after the render, so a layer drawn by it is never missed", async () => {
+    setup({ width: 390, partners: 1 });
+    const sent: unknown[] = [];
+    g.ducterNative = { platform: "android", version: "0.1.195" };
+    g.ducterBridge = { postMessage: (m: unknown) => (sent.push(m), Promise.resolve(null)) };
+    // A change whose layer is not in the DOM yet: the first pass says the root (can=false).
+    syncBackSoon();
+    syncBackSoon(); // a burst costs one later pass
+    expect(sent).toEqual([{ t: "back", can: false }]);
+    // The render draws the menu; the later pass sees it.
+    domLayers = [new MockEl("[role=menu]")];
+    await new Promise((r) => setTimeout(r, 5));
+    expect(sent).toEqual([
+      { t: "back", can: false },
+      { t: "back", can: true },
+    ]);
+    domLayers = [];
   });
 
   test("main.tsx phone edgeSwipe allows Conversation -> PartnerList without requiring railMode === hidden", () => {
