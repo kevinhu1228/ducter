@@ -93,4 +93,23 @@ object NativeFeel {
         val m = Regex("""^\[(true|false),(true|false)]$""").find(s) ?: return false to false
         return (m.groupValues[1] == "true") to (m.groupValues[2] == "true")
     }
+
+    /**
+     * Predictive Back (Android 13+/14+, enableOnBackInvokedCallback="true"):
+     * Only intercept system Back while the WebView page is ready with no native overlay and either
+     * reports it can step back (pageCanBack == true) or comes from an older home that never sends
+     * the `back` bridge message (pageCanBack == null). When false (root level or native overlay),
+     * leaving the callback disabled lets Android play its native predictive back-to-home gesture.
+     */
+    fun interceptBack(hasOverlay: Boolean, phase: String, pageCanBack: Boolean?): Boolean =
+        !hasOverlay && phase == "ready" && (pageCanBack ?: true)
+
+    enum class BackResult { CONSUMED, LEAVE, FALLBACK_HISTORY }
+
+    /** Interprets evaluateJavascript's answer from window.ducterBack. */
+    fun backResult(evalResult: String?): BackResult = when (evalResult?.trim()) {
+        "1" -> BackResult.CONSUMED
+        "0" -> BackResult.LEAVE
+        else -> BackResult.FALLBACK_HISTORY
+    }
 }
