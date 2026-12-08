@@ -82,6 +82,10 @@ let layerUp: (typeof import("../src/wide.ts"))["layerUp"];
 let resetBackSync: (typeof import("../src/wide.ts"))["resetBackSync"];
 let syncBack: (typeof import("../src/wide.ts"))["syncBack"];
 let syncBackSoon: (typeof import("../src/wide.ts"))["syncBackSoon"];
+/** A is one object for the whole `bun test` process: what setup() changes goes back after the file
+ *  (keep.tsx sets A.upInPlace once, at import; door.test.ts reads it). */
+const A_KEYS = ["S", "send", "route", "partnersOpen", "railMode", "sheet", "live", "viewer", "fileView", "fileLink", "agentView", "lens", "quoteNote", "quotes", "upInPlace", "closeBenchSheet", "liveInBenchId", "partners"] as const;
+let aHad: [string, unknown, boolean][] = [];
 
 beforeAll(async () => {
   g.matchMedia = (q: string) => ({ matches: media(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
@@ -133,6 +137,8 @@ beforeAll(async () => {
   // Load modules before faking document, matching d573-conventions.test.ts.
   ({ A } = await import("../src/app.ts"));
   ({ Store } = await import("../src/store.ts"));
+  const a = A as unknown as Record<string, unknown>;
+  aHad = A_KEYS.map((k) => [k, a[k], Object.prototype.hasOwnProperty.call(a, k)]);
   ({ backOne, canBack, canGoUpToPartners, layerUp, resetBackSync, syncBack, syncBackSoon } = await import("../src/wide.ts"));
   g.document = {
     body: bodyEl,
@@ -197,6 +203,8 @@ beforeEach(() => {
 afterAll(() => {
   delete g.ducterFold;
   setup({ partners: 1 });
+  const a = A as unknown as Record<string, unknown>;
+  for (const [k, v, own] of aHad) own ? (a[k] = v) : delete a[k];
   mem.clear();
   for (const [k, v] of Object.entries(had)) v === undefined ? delete g[k] : (g[k] = v);
 });
