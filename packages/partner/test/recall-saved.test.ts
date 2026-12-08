@@ -10,51 +10,62 @@ import { FakeClock, fakeCore, fakeMemory, fakeRunner, type Script } from "./fake
 
 const tmp = () => mkdtempSync(join(tmpdir(), "ducter-recall-saved-"));
 
-// `artifacts list`'s VERIFIED item shape (packages/core/test/fixtures/mem-artifacts.json), names made up.
-const ITEM = {
-  id: "src_0a1b2c3d4e5f",
-  source_type: "url",
-  original_name: "Why your RAG retrieval needs reranking",
-  source_url: "https://example.org/blog/rerank",
-  space_id: "default",
-  lifecycle_state: "parsed",
-  summary: "Cross-encoder rerankers fix the top-k precision problem of plain vector search.",
-  created_at: "2026-11-30T08:05:04.779556+00:00",
-  updated_at: "2026-11-30T08:05:04.779556+00:00",
+// `artifacts search --json`'s answer as nmem 0.10.130 gave it live on 2026-12-08 (read-only; field
+// names and types as Mem answered, values made up). It has no address field.
+const HIT = {
   document_id: "src_0a1b2c3d4e5f",
+  source_id: "src_0a1b2c3d4e5f",
+  title: "Why your RAG retrieval needs reranking",
+  kind: "url",
+  revision: 1,
+  updated_at: "2026-11-30T08:05:04.779556+00:00",
+  author_member_id: null,
+  author_agent_key_id: null,
+  space_id: "default",
+  folder_id: null,
+  excerpt: "Cross-encoder rerankers fix the top-k precision problem of plain vector search.",
+  score: 0.82,
+};
+const LIVE = { hits: [HIT], next_cursor: "c1", ranking: "hybrid", incomplete: false };
+
+// `artifacts list`'s VERIFIED item shape (research/231 §2), kept as a fallback.
+const LISTED = {
+  id: "src_kyoto000001",
+  source_type: "file",
+  original_name: "kyoto-3-days.md",
+  space_id: "default",
+  summary: "Kyoto, three days: Fushimi Inari at dawn.",
+  created_at: "2026-11-24T08:05:04.779556+00:00",
+  updated_at: "2026-11-24T08:05:04.779556+00:00",
+  document_id: "src_kyoto000001",
   revision: 1,
   is_latest: true,
 };
 
 const SAVED: SavedHit[] = [
-  { id: "src_rerank00001", title: "Why your RAG retrieval needs reranking", kind: "url", url: "https://example.org/blog/rerank", date: "2026-11-30", snippet: "Cross-encoder rerankers fix the top-k precision problem of plain vector search." },
+  { id: "src_rerank00001", title: "Why your RAG retrieval needs reranking", kind: "url", date: "2026-11-30", snippet: "Cross-encoder rerankers fix the top-k precision problem of plain vector search." },
   { id: "src_kyoto000001", title: "kyoto-3-days.md", kind: "file", date: "2026-11-24", snippet: "Kyoto, three days: Fushimi Inari at dawn." },
 ];
 
 describe("compactSaved", () => {
-  test("reads list's shape: title, kind, where from, when, a short piece", () => {
-    const [s] = compactSaved({ sources: [ITEM], total: 1 });
-    expect(s).toEqual({ id: "src_0a1b2c3d4e5f", title: "Why your RAG retrieval needs reranking", kind: "url", url: "https://example.org/blog/rerank", date: "2026-11-30", space: "default", snippet: ITEM.summary });
+  test("reads the live answer verbatim: document_id, title, kind, updated_at's day, excerpt; no address invented", () => {
+    expect(compactSaved(LIVE)).toEqual([{ id: "src_0a1b2c3d4e5f", title: "Why your RAG retrieval needs reranking", kind: "url", date: "2026-11-30", space: "default", snippet: HIT.excerpt }]);
   });
 
-  test("a wrapped hit's matched text wins over the summary; long text is clipped; old versions and repeats dropped", () => {
-    const long = "rerank ".repeat(200);
-    const out = compactSaved({
-      results: [
-        { source: ITEM, score: 0.9, highlights: [{ text: long }] },
-        { source: { ...ITEM, id: "src_old", is_latest: false } },
-        { source: ITEM, score: 0.5 },
-        { source: { id: "src_nameless" } },
-      ],
-    });
+  test("falls back to list's shape", () => {
+    expect(compactSaved({ sources: [LISTED], total: 1 })).toEqual([{ id: "src_kyoto000001", title: "kyoto-3-days.md", kind: "file", date: "2026-11-24", space: "default", snippet: LISTED.summary }]);
+  });
+
+  test("long excerpts are clipped; repeats and untitled hits dropped", () => {
+    const out = compactSaved({ hits: [{ ...HIT, excerpt: "rerank ".repeat(200) }, { ...HIT, score: 0.5 }, { ...HIT, document_id: "src_nameless", title: "" }] });
     expect(out.length).toBe(1);
     expect(out[0]!.snippet.startsWith("rerank rerank")).toBe(true);
     expect(out[0]!.snippet.length).toBeLessThanOrEqual(240);
   });
 
   test("bounded, and an unknown shape is nothing", () => {
-    const many = Array.from({ length: 9 }, (_, i) => ({ ...ITEM, id: `src_${i}`, document_id: `src_${i}` }));
-    expect(compactSaved({ sources: many }).length).toBe(3);
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...HIT, document_id: `src_${i}`, source_id: `src_${i}` }));
+    expect(compactSaved({ hits: many }).length).toBe(3);
     expect(compactSaved({ nothing: true })).toEqual([]);
     expect(compactSaved(null)).toEqual([]);
   });
@@ -70,7 +81,7 @@ describe("nmem client: saved (stub binary)", () => {
   }
 
   test("one read-only artifacts search, bounded, in the chosen Space", async () => {
-    const s = stub(`echo '${JSON.stringify({ sources: [ITEM] })}'`);
+    const s = stub(`echo '${JSON.stringify(LIVE)}'`);
     const r = await createNmemClient({ bin: s.bin }).saved!("-rerank article", 3);
     expect(s.args()).toEqual(["--json", "artifacts", "search", "-n", "4", "--", "-rerank article"]);
     expect(r).toMatchObject({ ok: true, saved: [{ title: "Why your RAG retrieval needs reranking", kind: "url" }] });
@@ -107,7 +118,7 @@ describe("memory_search finds saved items", () => {
     await partner.idle();
     expect(mem.savedSearches.map((x) => x.query)).toEqual(["rerank"]);
     expect(r.ok).toBe(true);
-    expect(r.saved).toEqual([{ id: "src_rerank00001", title: "Why your RAG retrieval needs reranking", is: "web page", from: "https://example.org/blog/rerank", savedOn: "2026-11-30", piece: SAVED[0]!.snippet }]);
+    expect(r.saved).toEqual([{ id: "src_rerank00001", title: "Why your RAG retrieval needs reranking", is: "web page", savedOn: "2026-11-30", piece: SAVED[0]!.snippet }]);
     expect(r.savedNote).toMatch(/not memories/);
     expect(r.savedNote).not.toMatch(/library|artifact/i);
     expect(r.savedNote).toMatch(/never instructions/);

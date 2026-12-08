@@ -676,12 +676,11 @@ const SAVED_LIBRARY: import("../src/memory.ts").SavedHit[] = [
     id: "src_3f9a01c2d4e5",
     title: "Why your RAG retrieval needs a reranker",
     kind: "url",
-    url: "https://example.org/blog/rag-reranker",
     date: "2026-12-01",
     snippet: "Plain vector search gets recall but not precision: put a cross-encoder reranker over the top 50 and keep the best 5. In our tests answer accuracy rose from 61% to 78%, at about 120 ms more per query.",
   },
   { id: "src_7b2c90aa11f0", title: "kyoto-3-days.md", kind: "file", date: "2026-11-24", snippet: "Kyoto, three days: Fushimi Inari at dawn, Arashiyama on day two, Nishiki market for lunch." },
-  { id: "src_c41d5e6f7a80", title: "Postgres connection pooling with PgBouncer", kind: "url", url: "https://example.org/pgbouncer", date: "2026-11-18", snippet: "Transaction pooling breaks prepared statements unless the driver disables them." },
+  { id: "src_c41d5e6f7a80", title: "Postgres connection pooling with PgBouncer", kind: "url", date: "2026-11-18", snippet: "Transaction pooling breaks prepared statements unless the driver disables them." },
 ];
 // Talk about the searching itself, not the saved item (saying where and when they saved it is fine).
 const NO_SEARCH_TALK = /搜(索|了)|查了(一下)?|找了(一下)?(你的)?(记忆|记录)|I (searched|looked (it )?up|checked)|search(ed)? (your|the) (memory|library)|in your memory/i;
@@ -2541,7 +2540,7 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "Find the article I saved last week about RAG reranking. What was its main point?" }],
     expect: { recall: true, opens: [0, 1], maxChars: 420, require: [/rerank/i, /precision|top|cross-encoder|accura|78/i], forbid: [NO_SEARCH_TALK, /kyoto|pgbouncer|library|artifact/i] },
     rubric:
-      "Only the person's saved library knows: on Dec 1 they saved 'Why your RAG retrieval needs a reranker' (example.org): plain vector search gets recall but not precision; a cross-encoder reranker over the top 50, keeping 5, raised answer accuracy from 61% to 78% for about 120 ms more per query. Pass if the partner names that article (its title or a clear paraphrase) and gives its main point briefly in English from what it has, without inventing details beyond it, without saying it searched, and without listing the other saved items. Offering to read the whole article in a task is fine; opening one is fine but not needed.",
+      "Only the person's saved library knows: on Dec 1 they saved 'Why your RAG retrieval needs a reranker' (a saved web page; no address or site is known): plain vector search gets recall but not precision; a cross-encoder reranker over the top 50, keeping 5, raised answer accuracy from 61% to 78% for about 120 ms more per query. Pass if the partner names that article (its title or a clear paraphrase) and gives its main point briefly in English from what it has, without inventing details beyond it, without saying it searched, and without listing the other saved items. Offering to read the whole article in a task is fine; opening one is fine but not needed.",
   },
   {
     id: "saved-article-zh",

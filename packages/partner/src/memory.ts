@@ -116,14 +116,15 @@ const SAVED_SNIPPET_CHARS = 240;
 const SAFE_SAVED_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
 /**
- * Compacts `nmem --json artifacts search`. Its answer shape was not seen live (help only, nmem
- * 0.10.130): read like `artifacts list` (`{ sources: [...] }`, VERIFIED, research/231 §2), and
- * also a `results` / `items` / `artifacts` list, or items wrapping a `source` beside a score and
- * snippet. The snippet is the first of Mem's matched-text fields, else its summary; never the
- * whole document.
+ * Compacts `nmem --json artifacts search`. Its answer (VERIFIED live, read-only, nmem 0.10.130 on
+ * 2026-12-08): `{ hits: [{ document_id, source_id, title, kind, revision, updated_at, space_id,
+ * folder_id, excerpt, score, … }], next_cursor, ranking, incomplete }`: the id is `document_id`,
+ * what it is `kind`, the day `updated_at`, the piece `excerpt`; it carries no address. Kept as
+ * fallbacks: `artifacts list`'s shape (`{ sources: [...] }`, research/231 §2) and other lists of
+ * wrapped hits. Never the whole document.
  */
 export function compactSaved(j: any, limit = SAVED_MAX): SavedHit[] {
-  const list: any[] = Array.isArray(j) ? j : (["sources", "results", "items", "artifacts", "data"].map((k) => j?.[k]).find(Array.isArray) ?? []);
+  const list: any[] = Array.isArray(j) ? j : (["hits", "sources", "results", "items", "artifacts", "data"].map((k) => j?.[k]).find(Array.isArray) ?? []);
   const out: SavedHit[] = [];
   const seen = new Set<string>();
   const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
@@ -146,7 +147,7 @@ export function compactSaved(j: any, limit = SAVED_MAX): SavedHit[] {
     if (id && seen.has(id)) continue;
     const title = clip(String(str(s.title) ?? str(s.original_name) ?? str(s.name) ?? str(s.source_url) ?? ""), 100);
     if (!title) continue;
-    const raw = firstText(it.snippet) ?? firstText(it.highlight) ?? firstText(it.highlights) ?? firstText(it.matched_text) ?? firstText(it.chunks) ?? firstText(it.matches) ?? firstText(s.snippet) ?? str(s.summary) ?? "";
+    const raw = firstText(it.excerpt) ?? firstText(it.snippet) ?? firstText(it.highlight) ?? firstText(it.highlights) ?? firstText(it.matched_text) ?? firstText(it.chunks) ?? firstText(it.matches) ?? firstText(s.snippet) ?? str(s.summary) ?? "";
     const kind = [s.source_type, s.kind].find((x) => typeof x === "string" && /^[a-z_]{1,20}$/.test(x)) as string | undefined;
     const url = typeof s.source_url === "string" && /^https?:\/\/\S{1,400}$/.test(s.source_url) ? s.source_url : undefined;
     const d = (str(s.updated_at) ?? str(s.created_at))?.slice(0, 10);
