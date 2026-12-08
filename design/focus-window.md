@@ -55,6 +55,75 @@ hears **Go** with the words and that the step needs no question from now on; the
 turn wakes on it. The person's words are only theirs: their messages, card replies, words typed to a
 task, never a report's or another agent's. Merging stays the person's (their Merge, or a card).
 
+### What Ducter adds to a task's start (D-PENDING-TASKCTXBUDGET)
+
+A task's window is for its work. What Ducter itself puts in front of every task (not the
+partner's brief, not the harness's own prompt, not the person's own setup) is measured from the
+real code and held under a ceiling, as the partner's tool list is (`tool-budget.test.ts`):
+
+- **System prompt:** `taskBrief` appended to the harness's own (`--append-system-prompt` or its
+  equivalent), after `withBrowser` and `adaptSpec`; Codex adds its Computer Use rules
+  (`codexComputerBrief`) to every task outside a browser place. pi's project files and Codex's or
+  Claude Code's skill listings are the person's own and not counted.
+- **Task tools:** the `tools/list` a task gets from Ducter's MCP endpoint (names, descriptions,
+  schemas): `report_to_main`, `wait_for`, `checkpoint`, `log_search`, `log_read`, `ask_for_key`,
+  `sign_in_with_code`, `memory_search`. Under Claude Code, Ducter also *removes* nine built-ins
+  (`DISALLOWED`).
+- **First turn:** `kickoff`, with Ducter's own memory block at its cap (`<what_i_know>`, 4 notes,
+  `KNOWN_MAX`) where the Mem plugin is absent, or at most three of the person's other tools'
+  memories by title (`othersTurn`) where it is on. The plugin's own Context Bundle is Mem's, not
+  counted here.
+- Ducter carries **no skills** by default: only one the person picked with `/` from another
+  computer (#386, capped at `SKILL_CARRY_MAX`).
+
+Today (2026-12-08; a repo task on the home, Chinese, a time zone, the larger of the two memory
+modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
+
+| Harness | System prompt | Task tools (tools/list) | First turn | Total |
+|---|---|---|---|---|
+| claude-code | 10.6K (2.7K) | 13.2K (3.3K) | 1.8K (0.4K) | 25.6K (6.4K) |
+| codex | 11.3K (2.8K) | 13.2K (3.3K) | 1.8K (0.4K) | 26.3K (6.6K) |
+| pi | 10.6K (2.7K) | 13.2K (3.3K) | 1.8K (0.4K) | 25.6K (6.4K) |
+
+| Section only some tasks get | Adds |
+|---|---|
+| memory section (Ducter's own memory) | 0.9K (0.2K) |
+| memory section (Mem plugin) | 0.8K (0.2K) |
+| Mem context bundle note (memSteps) | 0.3K (0.1K) |
+| goes (one kept go, pr_open) | 1.0K (0.3K) |
+| untrusted (one source) | 0.7K (0.2K) |
+| agents (Bridge relayed): brief section | 1.7K (0.4K) |
+| agents (Bridge relayed): agent_message tool | 0.9K (0.2K) |
+| doc (a document to send) | 1.9K (0.5K) |
+| phone | 5.5K (1.4K) |
+| apps (Use the computer) | 2.0K (0.5K) |
+| a picture, not the user's turn (phone or apps) | 0.7K (0.2K) |
+| frugal (free key) | 0.5K (0.1K) |
+
+About 6.5K tokens of a 200K task window (`taskWindows`), 3% of it, before the brief. The largest
+parts: the brief's "How you report" section (6.6K chars), `report_to_main` (4.7K) and `wait_for`
+(4.6K). The frame is above focus-window's 2K-token target for the brief alone; the target is for
+the partner's words, the frame is Ducter's.
+
+**The rule.** `packages/partner/test/task-startup-budget.test.ts` renders all of it per harness
+(`startup-context.ts`) and fails when any line (each harness's system prompt, tools, first turn and
+total, and each optional section) passes its ceiling, today's size + ~10%, naming what grew and
+each tool's size. Growing is fine with a reason written next to the ceiling; this table moves in
+the same change (`bun scripts/task-context.ts` prints it).
+
+**Where it could shrink (proposals, not done: each changes what a task reads).**
+- The brief's `show` bullet (568 chars) repeats `report_to_main.show`'s description (539) almost
+  word for word: keep one, and the brief's two extra facts (where an image tool saves, the user's
+  pictures need no showing back).
+- `report_to_main` carries fields few tasks use in every task's list: `picks` + `picks_asked`
+  (0.64K, only a routine asked for places to visit), `handoff` (0.54K, only a helper's task),
+  `asks` (0.32K, only a brief that lists its asks), `let_go` (0.32K). About 1.8K chars in all; a
+  per-task schema (listed only when the brief needs them) would save it for most tasks.
+- `codexComputerBrief` (0.70K) goes to every Codex task outside a browser place, though few use
+  Computer Use; it could ride only with `needs.app` or `needs.browse`, if Codex's own Computer Use
+  in a plain task is then refused rather than left unruled.
+- `wait_for` (4.6K) is the largest tool; its examples could shrink as `keep_going`'s did (D479).
+
 ## Pull tools
 
 Windows get the same `log.search` / `log.read` tools as the main AI. Scope: the persona's
