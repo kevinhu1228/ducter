@@ -167,7 +167,7 @@ export interface MemRelayOptions {
   kitDir?: (harness: string) => string | undefined;
   /** D932: the records folder of the Auto this task was opened for (undefined: none). */
   recordsFolder?: (taskId: string) => string | undefined;
-  /** D-PENDING-READYTRUE: a task that may only list its records folder (an Auto's Ready check: it
+  /** D935: a task that may only list its records folder (an Auto's Ready check: it
    *  tries what a round will meet, and writes nothing). */
   recordsListOnly?: (taskId: string) => boolean;
   fetch?: typeof fetch;

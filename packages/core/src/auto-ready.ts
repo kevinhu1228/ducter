@@ -93,7 +93,7 @@ export interface AutoReadies {
   notReadyOn(deviceId: string): { keepId: string; title: string; n: number }[];
   /** Bound Autos never checked, or whose file changed since: one starts now. */
   sweep(): Promise<void>;
-  /** D-PENDING-READYTRUE: the Auto a running Ready check's task checks (undefined: not a check). */
+  /** D935: the Auto a running Ready check's task checks (undefined: not a check). */
   checkOf(taskId: string): string | undefined;
   stop(): void;
 }
@@ -101,7 +101,7 @@ export interface AutoReadies {
 export type ReadyJudge = (prompt: string) => Promise<{ text: string }>;
 
 /**
- * D-PENDING-READYTRUE: what this runtime gives every round, said to the check as facts from the
+ * D935: what this runtime gives every round, said to the check as facts from the
  * real state (the Auto's kind, its records folder, the home's name), so it never reports as missing
  * what Ducter carries. On hel (2026-12-08) mem-release's check listed 13 missing needs, ten of them
  * false: an inbox identity and Bridge credentials (Ducter carries both), an owner's pin (Ducter's

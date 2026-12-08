@@ -227,7 +227,7 @@ test("an Auto's task lists, reads, adds to and updates its own records folder th
   ]);
 });
 
-// D-PENDING-READYTRUE: hel 2026-12-08, mem-release's Ready check got 403 on `folders ls` though its
+// D935: hel 2026-12-08, mem-release's Ready check got 403 on `folders ls` though its
 // rounds may list the folder (D932): the check's task wasn't the Auto's. It lists it now, and writes nothing.
 test("an Auto's Ready check lists its records folder as a round would, and adds or updates nothing", async () => {
   const { seen, call } = recordsRelay((t) => (t === "check1" ? RECORDS : undefined), (t) => t === "check1");

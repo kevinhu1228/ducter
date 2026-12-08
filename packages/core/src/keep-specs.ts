@@ -507,10 +507,10 @@ export function createKeepSpecs(o: {
   /** One Auto's text read as its spec (a retired folder's AUTO.md says plainly why it doesn't read). */
   const parseAt = (path: string, f: { text: string }) => parseAutoFile(path, f.text);
 
-  /** D-PENDING-READYTRUE: a failed placement read is tried again only after a restart. */
+  /** D935: a failed placement read is tried again only after a restart. */
   const placeRead = new Set<string>();
   /**
-   * D-PENDING-READYTRUE: an inbox Auto applied before D927 kept no `where` or `agent`, and an
+   * D935: an inbox Auto applied before D927 kept no `where` or `agent`, and an
    * unchanged file is never read again, so its items ran wherever Ducter picked until someone
    * re-applied it. At its next look, read the applied file once, at the blob it was applied at, and
    * keep both on the binding as applying would (and `placed`, so it is never read for this again);

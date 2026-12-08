@@ -109,7 +109,7 @@ export interface ChannelDoorDeps {
   post: (messageId: string, text: string) => Promise<boolean>;
   /** The Auto's owner (its file's), for the brief and the line when it couldn't be done. */
   owner?: (helperId: string) => string | undefined;
-  /** D-PENDING-READYTRUE (D927 at the door): where the Auto's file says its items run (its binding's
+  /** D935 (D927 at the door): where the Auto's file says its items run (its binding's
    *  computer and agent, read at each item) and the line when that couldn't hold. Absent or
    *  undefined: Ducter places it as any task. */
   where?: (helperId: string) => Promise<{ device?: string; harness?: string; said?: string } | undefined>;
@@ -285,7 +285,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const owner = d.owner?.(h.id);
       const title = record.item.title?.trim() || body.binding.via.channel;
       const lang = langOf(body.messageId);
-      // D-PENDING-READYTRUE: a bound channel's item runs where the Auto's file says (D927), as the
+      // D935: a bound channel's item runs where the Auto's file says (D927), as the
       // partner's task_open does for Bridge mail. Before, the door opened every item where Ducter
       // picked (hel 2026-12-08: mem-release's item ran on the home with Claude Code).
       const at = await (d.where?.(h.id) ?? Promise.resolve(undefined)).catch(() => undefined);

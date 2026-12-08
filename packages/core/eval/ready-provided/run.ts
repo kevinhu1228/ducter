@@ -1,4 +1,4 @@
-// D-PENDING-READYTRUE: does a model, given the Ready check's real brief and what hel's check saw,
+// D935: does a model, given the Ready check's real brief and what hel's check saw,
 // still report as missing what Ducter provides? hel 2026-12-08's 13 needs (cases.ts).
 //   bun packages/core/eval/ready-provided/run.ts --model haiku [--runs 2] [--without-provides]
 // The brief is exactly what createAutoReadies sends (a fake runner catches it); `--without-provides`

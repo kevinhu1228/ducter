@@ -117,7 +117,7 @@ test("a colleague outside the Space posts a receipt: the Auto's task opens at on
   expect(rig.userMsgs()).toEqual([]);
 });
 
-// D-PENDING-READYTRUE: hel 2026-12-08, mem-release (`computer: Macbook Pro M3`, `agent: codex`): its
+// D935: hel 2026-12-08, mem-release (`computer: Macbook Pro M3`, `agent: codex`): its
 // binding carried both from 15:11, yet Siwei's 「再发一个 rc 吧」 in #release at 15:51 opened on the home
 // with Claude Code. The door opened the item itself and never asked where the file says (only the
 // partner's task_open did, D927). Now the door places it the same way, read from the binding at each item.

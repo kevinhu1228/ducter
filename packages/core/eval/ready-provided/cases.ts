@@ -1,4 +1,4 @@
-// D-PENDING-READYTRUE: mem-release's Ready check on hel, 2026-12-08 16:18 UTC (hel's
+// D935: mem-release's Ready check on hel, 2026-12-08 16:18 UTC (hel's
 // auto-ready.json, read only). It listed 13 missing needs; the author read ten of them as false:
 // things Ducter itself provides, lines of the file meant for a runtime without Ducter, and writes the
 // read-only check refused. `truth` is the author's reading:

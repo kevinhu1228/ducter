@@ -54,7 +54,7 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
   tasks is *Only you*, naming it. `runs-on` is a login, never a user account on a computer.
 - **Every computer's answer counts (D926).** A check may say its block after its
   report and its turn's end (workers did on hel); a run with no block waits two minutes for it.
-- **What Ducter gives every round (D-PENDING-READYTRUE).** Before how to check, the brief says, as
+- **What Ducter gives every round (D935).** Before how to check, the brief says, as
   facts from the real state (`readyProvides`), what this runtime provides, so none of it is ever a
   need: an inbox Auto's work reaches its rounds through Ducter on the home (no inbox, Agent Context or
   Bridge credentials of its own); hand-offs go through Ducter's task tools; Ducter is the gate (the
@@ -113,7 +113,7 @@ each once in that task.
 - No cost cap beyond the time cap.
 - Claude Code's Bash is not sandboxed: its write tools are taken away, and the brief says never to
   install, clone or write; the judge is trusted for the rest. Writability is never judged either way
-  (D-PENDING-READYTRUE).
+  (D935).
 - The provided facts are words: a model can still overrule them. The eval is one fixture (hel's
   13 needs), two runs on haiku; Codex, the agent mem-release checks with, is not in it.
 - The fan-out reaches only the person's Ducter computers.

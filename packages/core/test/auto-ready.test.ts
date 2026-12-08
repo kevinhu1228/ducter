@@ -270,7 +270,7 @@ test("an inbox Auto is checked first on the computer its file names, by name; th
   expect(brief).toContain("never a user account on a computer");
 });
 
-// D-PENDING-READYTRUE: hel 2026-12-08, mem-release's check listed 13 missing needs, most of them
+// D935: hel 2026-12-08, mem-release's check listed 13 missing needs, most of them
 // things Ducter provides. The brief now says what this runtime gives every round, from the real state;
 // the fixture is that check's needs with the author's reading (packages/core/eval/ready-provided runs
 // them through a model). Here: every false need has its fact in the brief, and nothing in the brief

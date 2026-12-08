@@ -132,7 +132,7 @@ line.
   and the owner says it should have waited.
 - haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
   tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
-- After D-PENDING-READYTRUE (what Ducter gives every round; a bound channel's item placed
+- After D935 (what Ducter gives every round; a bound channel's item placed
   like Bridge mail; a pre-D927 binding placed at its next look; the check lists its records folder):
   (a) the live check on hel once released: mem-release's next Ready check lists only the real needs
   (Windows SSH, agy's sign-in; the ledger's 403 gone), and the next #release request opens on the

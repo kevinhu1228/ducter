@@ -1940,7 +1940,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     handoffs: () => handoffs,
     post: (messageId, text) => channelBindRef?.reply(messageId, text) ?? Promise.resolve(false),
     owner: ownerOfHelper,
-    // D-PENDING-READYTRUE: the same placement task_open gives Bridge mail (api.autoWhere, D927, set below).
+    // D935: the same placement task_open gives Bridge mail (api.autoWhere, D927, set below).
     where: (helperId) => api.autoWhere?.(helperId) ?? Promise.resolve(undefined),
   }));
   mcp.registerWhen(
@@ -3778,7 +3778,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     kitDir: mr?.kitDir ?? (agentTesting ? () => undefined : (h) => (h === "claude-code" ? homeClaudeMemPlugin() : undefined)),
     // D932: a task opened for an Auto reaches its own records folder, as its file names it.
-    // D-PENDING-READYTRUE: an Auto's Ready check lists it too (read only), so the check meets
+    // D935: an Auto's Ready check lists it too (read only), so the check meets
     // what a round will meet instead of a 403 a round never gets.
     recordsFolder: (id) => {
       const of = keepsRef?.ofTask(id)?.id ?? autoReadyRef?.checkOf(id);
