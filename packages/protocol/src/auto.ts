@@ -123,7 +123,41 @@ export type AutoClientFrame =
   /** Every Auto on this home that isn't bound, as its file with `runs-on` filled. */
   | { t: "auto_export_all" }
   /** The exact `runs-on` value this home writes in a file (a bare login, or login/name for a second Ducter). */
-  | { t: "auto_whoami" };
+  | { t: "auto_whoami" }
+  /** D928: Autos as `SKILL.md` files (D909), named or all. Writes nothing in the checkout: the CLI does. */
+  | { t: "auto_skill_export"; names?: string[]; all?: boolean }
+  /** D928: `SKILL.md` files brought into this home. `plan`: say what would change, change nothing.
+   *  Never applies what lets an Auto do more: that waits for its owner's Go in Ducter. */
+  | { t: "auto_import"; files: { path: string; text: string }[]; plan?: boolean };
+
+/** D928: one Auto `ducter auto export` wrote, as its `SKILL.md`. */
+export interface AutoSkillFile {
+  /** The skill's `name`: its folder's name. */
+  name: string;
+  title: string;
+  text: string;
+}
+
+/**
+ * D928: what `ducter auto import` did (or, with --plan, would do) with one file.
+ * new: asks its owner to start it (D910's one line); same: nothing changed; quiet: applied (it does no
+ * more than before: narrower, or only reworded); asks: it would do more, so its owner is asked
+ * (`widens`); held: it does no more than the last version imported but more than what runs (an
+ * earlier Not now), so what runs stays and nothing is asked (D919); waits: this version is already
+ * asked about; plain: a skill that isn't an Auto, left alone; elsewhere: an Auto of that name runs
+ * from another folder; unreadable: the file doesn't read.
+ */
+export interface AutoImportRow {
+  path: string;
+  name?: string;
+  act: "new" | "same" | "quiet" | "asks" | "held" | "waits" | "plain" | "elsewhere" | "unreadable";
+  owner?: string;
+  /** What lets it do more, in the person's words (asks). */
+  widens?: string[];
+  /** The running Auto at the same inbox that a Start takes over (new). */
+  takesOver?: string;
+  error?: string;
+}
 
 /**
  * What `ducter auto apply`'s Go did, row by row (D891: told as it happened). `bound`:
@@ -146,4 +180,6 @@ export type AutoServerFrame =
   | { t: "auto_apply_result"; me: string; head: string; rows: AutoPlanRow[]; done?: AutoApplyDone; error?: string }
   | { t: "auto_pull_result"; files: AutoPullFile[]; error?: string }
   | { t: "auto_export_all_result"; me: string; files: { stem: string; title: string; text: string }[]; error?: string }
-  | { t: "auto_whoami_result"; runsOn?: string; reason?: "no_gh" | "signed_out" };
+  | { t: "auto_whoami_result"; runsOn?: string; reason?: "no_gh" | "signed_out" }
+  | { t: "auto_skill_export_result"; files: AutoSkillFile[]; missing?: string[]; error?: string }
+  | { t: "auto_import_result"; rows: AutoImportRow[]; error?: string };
