@@ -73,14 +73,23 @@ export function GHead(p: { tile: ComponentChildren; name: string; line?: string;
 /** A row: the tile column (a tile, or empty so the words keep the text edge), title, one line (in the failed
  *  ink with tone "bad", D731; the Mac's `tileRowTone`), control. */
 /** cls "one-line" (D372): a short quiet action stays beside the words on a phone (a rule's 删除). */
-export function GRow(p: { tile?: ComponentChildren; title?: string; line?: string; /** The whole of a shortened line (a folder's full path), on hover. */ lineTitle?: string; /** A line that must stay one line (a shortened path). */ lineCls?: string; tone?: "bad"; cls?: string; children?: ComponentChildren }) {
+export function GRow(p: { tile?: ComponentChildren; title?: string; line?: string; /** The whole of a shortened line (a folder's full path), on hover. */ lineTitle?: string; /** A line that must stay one line (a shortened path). */ lineCls?: string; /** Settings P3: a one-line line's kept end (a path's last folder); the line before it folds with … only when the row is too narrow. */ lineTail?: string; tone?: "bad"; cls?: string; children?: ComponentChildren }) {
+  const lineCls = [p.tone ? `tone-${p.tone}` : "", p.lineCls ?? "", p.lineTail ? "split" : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div class={`chat-row${p.tile ? " tiled" : ""}${p.cls ? ` ${p.cls}` : ""}`}>
       {p.tile}
       <span class="grow">
         {/* D879: a title is kept as its line is (Kept: keepClauses, a version whole): 「Nowledge Mem 里」 never left 「里」 alone at 390. */}
         {p.title && <b><Kept s={p.title} /></b>}
-        {p.line && <small class={[p.tone ? `tone-${p.tone}` : "", p.lineCls ?? ""].filter(Boolean).join(" ") || undefined} title={p.lineTitle}><Kept s={p.line} /></small>}
+        {p.line &&
+          (p.lineTail ? (
+            <small class={lineCls} title={p.lineTitle}>
+              <span class="split-head">{p.line}</span>
+              <span class="split-tail">{p.lineTail}</span>
+            </small>
+          ) : (
+            <small class={lineCls} title={p.lineTitle}><Kept s={p.line} /></small>
+          ))}
       </span>
       {p.children}
     </div>
