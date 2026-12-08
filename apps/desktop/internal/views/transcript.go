@@ -381,6 +381,20 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 		return Block{Say: "mend_" + str(obj("mend")["how"]), Name: str(obj("mend")["name"])}, true
 	case truthy(r["stall"]):
 		return Block{Say: "stalled"}, true
+	// D-PENDING-MERGEDBASE: more words after the work was merged: from the
+	// latest base, or the working copy kept as it was.
+	case obj("freshBase") != nil:
+		fb := obj("freshBase")
+		switch str(fb["kept"]) {
+		case "":
+			return Block{Say: "fresh_base", Name: str(fb["base"])}, true
+		case "uncommitted":
+			return Block{Say: "fresh_base_kept", Name: str(fb["base"])}, true
+		case "unpushed":
+			return Block{Say: "fresh_base_kept_unpushed", Name: str(fb["base"])}, true
+		default:
+			return Block{Say: "fresh_base_kept_other", Name: str(fb["base"])}, true
+		}
 	// D804: picking up the last session took too long, so a new one carries on.
 	case r["fresh"] == "slow_open":
 		return Block{Say: "fresh_slow"}, true

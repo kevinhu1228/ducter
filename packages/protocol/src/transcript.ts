@@ -155,7 +155,7 @@ export function relayNewsOf(b: Bodies["owned_news"]): RelayNews | undefined {
 export type ToldSay = "adopted" | "lent" | "returned" | "stopped" | "declined" | "reopened" | "taken_back" | "given_back" | "loan_lost" | "looked" | "other";
 
 /** What a note says (D207). Every other system line (session started, memory recalled, a retry, an archive) says nothing. */
-export type NoteSay = "earlier" | "limit" | "compacted" | "compact_failed" | "interrupted" | "retry" | "stalled" | "offline" | "reconnecting" | "back" | "waiting_device" | "fresh" | "fresh_slow" | "fresh_large" | "moved" | "switched" | "retuned" | "account" | "account_other" | "effort_dropped" | "model_refused" | "guard" | "to_own_browser" | "error" | "error_delivery" | "error_start" | "error_resume" | "mend_reopen" | "mend_clone_here" | "mend_start_at" | "mend_clear_lock" | "mend_rethink" | "mend_stall";
+export type NoteSay = "earlier" | "limit" | "compacted" | "compact_failed" | "interrupted" | "retry" | "stalled" | "offline" | "reconnecting" | "back" | "waiting_device" | "fresh" | "fresh_slow" | "fresh_large" | "moved" | "switched" | "retuned" | "account" | "account_other" | "effort_dropped" | "model_refused" | "guard" | "to_own_browser" | "error" | "error_delivery" | "error_start" | "error_resume" | "mend_reopen" | "mend_clone_here" | "mend_start_at" | "mend_clear_lock" | "mend_rethink" | "mend_stall" | "fresh_base" | "fresh_base_kept" | "fresh_base_kept_unpushed" | "fresh_base_kept_other";
 
 const KICKOFF = /^(<brief>|Start the task ")/;
 
@@ -188,6 +188,16 @@ export function noteOf(text: string, raw: unknown): { say: NoteSay; name?: strin
   const md = o("mend");
   if (md && ["reopen", "clone_here", "start_at", "clear_lock", "rethink", "stall"].includes(String(md.how))) return { say: `mend_${String(md.how)}` as NoteSay, ...(str(md.name) ? { name: str(md.name) } : {}) };
   if (r.stall) return { say: "stalled" };
+  // D-PENDING-MERGEDBASE: more words after the work was merged: from the latest base, or the copy kept as it was.
+  const fb = o("freshBase");
+  if (fb) {
+    const base = str(fb.base);
+    const named = base ? { name: base } : {};
+    if (fb.kept === "uncommitted") return { say: "fresh_base_kept", ...named };
+    if (fb.kept === "unpushed") return { say: "fresh_base_kept_unpushed", ...named };
+    if (fb.kept) return { say: "fresh_base_kept_other", ...named };
+    return { say: "fresh_base", ...named };
+  }
   // D528: only a resume the agent refused is said. A round's fresh session (D394's designed path:
   // a long rest or a compaction, seeded from the checkpoints) is silent: it was said every round.
   // D804: picking up the last session took too long, so a new one carries on: said as that.

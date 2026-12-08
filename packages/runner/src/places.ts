@@ -9,7 +9,7 @@
 import { mkdirSync, existsSync, readdirSync, realpathSync, rmdirSync, statSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import type { MoveWhy, Place } from "@ducter/protocol";
+import type { FreshBase, MoveWhy, Place } from "@ducter/protocol";
 import { gitEnv } from "@ducter/protocol/src/tool-env.ts";
 import { ducterDataRefusal, ducterFolder, isDucterData, markDucterFolder } from "@ducter/protocol/src/ducter-folder.ts";
 import { cloneRepo, cloneTarget } from "@ducter/protocol/src/clone.ts";
@@ -85,6 +85,16 @@ export interface ResolvedPlace {
   clearLock?: boolean;
   /** D514: added back after its copy was tidied: a branch deleted here since but still on origin comes from there. */
   again?: boolean;
+  /**
+   * D-PENDING-MERGEDBASE: more words to a finished task: when its work is already in its base (merged:
+   * Ducter's record says its PR or branch merged), it carries on from the base as it is now (fresh-base.ts).
+   */
+  fresh?: { merged?: boolean };
+}
+
+/** What provisioning did beyond making the place there (an older worker answers nothing). */
+export interface Provisioned {
+  fresh?: FreshBase;
 }
 
 /**
@@ -365,7 +375,7 @@ export function cwdOf(p: Place, taskId: string, dataDir: string): string {
 }
 
 /** Create the directory / worktree. Throws with git's message on failure. */
-export async function provisionPlace(r: ResolvedPlace): Promise<void> {
+export async function provisionPlace(r: ResolvedPlace): Promise<Provisioned | void> {
   const p = r.place;
   if (p.kind === "none" || p.kind === "browser") {
     mkdirSync(r.cwd, { recursive: true });
@@ -376,6 +386,12 @@ export async function provisionPlace(r: ResolvedPlace): Promise<void> {
     return;
   }
   if (p.kind === "repo") {
+    // D-PENDING-MERGEDBASE: a finished task's work already in its base: carried on from the base as it is now.
+    if (r.fresh && p.branch && !r.fetch && existsSync(p.repoPath)) {
+      const { freshBase } = await import("./fresh-base.ts");
+      const fresh = await freshBase(r, r.fresh);
+      if (fresh) return { fresh };
+    }
     if (existsSync(r.cwd) && !r.fetch) return; // explicit or already-created worktree
     // D395: no computer had it: cloned here first, into the Ducter folder, with this computer's own git.
     if (r.clone && !existsSync(p.repoPath)) {

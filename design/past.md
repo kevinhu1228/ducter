@@ -77,7 +77,7 @@ Hover (or the keys on it) lifts the card 2 pt with a deeper drop, and shows its 
 | Action | What it does |
 |---|---|
 | Open (click the card) | The task as it is, read-only until you write to it (the opened task, D152) |
-| **接着做 / Continue** | The same task goes back to work and opens: its own session resumed when the agent still has it; otherwise a new session in the same task from its brief and saved progress (the runner's resume-or-seed); a worktree removed after a merge comes back from its branch; a task on a computer that is away says so and starts when it is back. Still on hand: **打开 / Open** instead |
+| **接着做 / Continue** | The same task goes back to work and opens: its own session resumed when the agent still has it; otherwise a new session in the same task from its brief and saved progress (the runner's resume-or-seed); a worktree removed after a merge comes back from its branch, except that work already in its base (its PR merged) carries on from the base as it is now, on a new branch, its working copy never reset (D-PENDING-MERGEDBASE, `tidy.md`); a task on a computer that is away says so and starts when it is back. Still on hand: **打开 / Open** instead |
 | **换一个 agent 接着做 / Continue with another agent** | The ⋯ menu: the same, with another agent; the saved progress goes over (D89's switch) |
 | **带着它开新任务 / New task from this** | New task opens at the same place with a chip **带着「{name}」的发现 / With what "{name}" found**; the new task's brief is the person's words, then that task's reports, branch and files. The chip can be removed |
 | **标记 / Mark** | The marks popover |

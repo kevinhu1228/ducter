@@ -91,12 +91,42 @@ the windows.
   Changes nothing. `ducter worktrees keep <task>` / `release <task>` set the mark.
 - Never a notification, never a line from the partner: silence is success.
 
-## Continue on a tidied task
+## Continue on a tidied task, or after a merge
 
 接着做 (D285, D391) adds the worktree back from the branch without asking (the runner's
 `provision` with `again`): the local branch when it is there; when it was deleted since but is on
 origin, from `origin/<branch>`, never a fresh branch off the base. Undo on a dropped task whose copy
 went keeps it archived, so its next words add the copy back the same way.
+
+**Unless its work is already in its base (D-PENDING-MERGEDBASE).** Words to a finished task (done,
+done · checking, failed, or archived) first ask where its work stands, on the computer that holds
+the repository (`runner/src/fresh-base.ts`, through `provision` with `fresh`):
+
+1. **The base** is the task's own base branch (else origin's `HEAD`), fetched from origin right then
+   (60 s at most; a fetch that fails uses what this computer last fetched and tells the task to
+   fetch before it pushes). The newer of `origin/<base>` and the local `<base>` is the start point:
+   the local one only when it holds what origin doesn't (Ducter's own merge, not pushed yet).
+2. **Finished work:** Ducter's record says merged (its PR merged as GitHub said, D633, a merged PR
+   on the card, or Ducter's own merge), or git sees the branch's tip inside the base (a merge
+   commit Ducter never heard of). Anything else carries on as above, unchanged.
+3. **The copy there and clean:** it moves onto the base in place, so the agent's own session
+   resumes in the same folder: a new branch `<branch>-2` (`-3`, …, never a name here or on origin)
+   once the old one was shared (merged or pushed); a branch nobody else saw is fast-forwarded under
+   its own name. The old branch stays exactly where it was.
+4. **The copy tidied (or gone):** a new one at its old path, on that new branch, from the base.
+5. **Kept as it is**, never reset, forced or stashed: uncommitted or untracked files (and files
+   marked so status hides them), commits made after the merge that are on no remote and not in
+   the base, a git operation halfway, or HEAD on another branch (or detached). The task is told
+   what to keep and to bring the work up to the base itself, without discarding anything.
+
+The card's place takes the new branch (a `task_open` with the new place), and the task's Steps get
+one line (`raw.freshBase`): **之前的改动已经合并了，这次从最新的 {base} 接着做 / Its earlier work
+was merged, so this carries on from the latest {base}**, or when kept **之前的改动已经合并了，没提交的改动原样留着，没有重置 /
+Its earlier work was merged; its uncommitted changes stay as they are, nothing reset** (unpushed
+commits and the rest have their own words, `product-model.md`). The agent hears the same before
+the person's words: where it works now, that the earlier PR is done and a new one comes from the
+new branch, and that its history and saved progress still hold what it did. An older worker
+ignores `fresh` and answers nothing: the task carries on as before.
 
 ## Not here (todo)
 
