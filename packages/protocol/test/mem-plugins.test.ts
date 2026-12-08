@@ -60,6 +60,8 @@ test("D466: the check's newest version per Ducter agent, by its host id; agents 
   // A Ducter id is taken too, and a bad or missing version is skipped.
   expect(memPluginCatalog({ plugins: [{ id: "codex", available_version: "0.1.60" }, { id: "pi", available_version: null }, { id: "claude-code", available_version: "latest" }] })).toEqual({ codex: "0.1.60" });
   expect(memPluginCatalog(null)).toEqual({});
+  // nmem 0.10.131 (2026-12-09): the check lists Codex (as codex-cli) and pi too, so their updates show.
+  expect(memPluginCatalog(chk("mac-2026-12-09.json"))).toEqual({ "claude-code": "0.7.48", codex: "0.1.64", pi: "0.8.24" });
 });
 
 test("D466: installed below the newest is an update from to; at or past it, a review, absent, or no version: as inspect said", () => {

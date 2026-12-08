@@ -1,0 +1,85 @@
+{
+  "plugins": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "installed": true,
+      "installed_version": "0.7.48",
+      "available_version": "0.7.48",
+      "update_available": false
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "installed": false,
+      "installed_version": null,
+      "available_version": "0.1.12",
+      "update_available": false
+    },
+    {
+      "id": "google-antigravity",
+      "name": "Google Antigravity",
+      "installed": false,
+      "installed_version": null,
+      "available_version": "0.1.10",
+      "update_available": false
+    },
+    {
+      "id": "codex-cli",
+      "name": "Codex",
+      "installed": true,
+      "installed_version": "0.1.64",
+      "available_version": "0.1.64",
+      "update_available": false
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "installed": true,
+      "installed_version": null,
+      "available_version": "0.2.8",
+      "update_available": null
+    },
+    {
+      "id": "droid",
+      "name": "Droid",
+      "installed": false,
+      "installed_version": null,
+      "available_version": "0.1.6",
+      "update_available": false
+    },
+    {
+      "id": "openclaw",
+      "name": "OpenClaw",
+      "installed": false,
+      "installed_version": null,
+      "available_version": "0.8.47",
+      "update_available": false
+    },
+    {
+      "id": "alma",
+      "name": "Alma",
+      "installed": true,
+      "installed_version": "0.7.9",
+      "available_version": "0.7.17",
+      "update_available": true
+    },
+    {
+      "id": "bub",
+      "name": "Bub",
+      "installed": false,
+      "installed_version": null,
+      "available_version": "0.7.9",
+      "update_available": false
+    },
+    {
+      "id": "pi",
+      "name": "Pi",
+      "installed": true,
+      "installed_version": "0.8.24",
+      "available_version": "0.8.24",
+      "update_available": false
+    }
+  ],
+  "updates_available": 1
+}
