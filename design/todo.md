@@ -9,6 +9,16 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Held work, after D924 (`handoff.md` §One ref ending settles only that ref)
+
+- [ ] **Watch hel's next multi-PR hand-off end to end.** Trigger: the next Bridge mail that links
+  several PRs to the PR babysitting Auto. Check: one record per PR, each taken by the one task, the
+  first merge says only 「#n 已合并。」, the task is woken by the others' CI, and it ends only when
+  the last one merges.
+- [ ] **A PR left in `owns` after its work moved elsewhere keeps the task held.** Trigger: a task seen
+  waiting on a PR it no longer works on. The way out today is the task's own let-go (D602); consider
+  a nudge in its wake if it happens.
+
 ## 待你处理 after D915 (`on-hand.md` §4)
 
 - [ ] **A "seen" fact in core.** A look at a stop or a PR to merge quiets it only per device today,
@@ -92,6 +102,16 @@ line.
   `rules.json` (rule_save) first, then a "cc Sam on Acme mail" traces. Trigger: `pale-rule-cc-zh`
   getting a card in the pack's first run.
 - [ ] `group` has nothing to trace yet: the chats the person is in come with gap-4's sources.
+
+## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
+
+- The relay refuses `team` paths to tasks (D393), and flow's ledger (`tools/ledger/ledger.py`) calls
+  `nmem team whoami` for its trusted reads, so a ledger row read with trust fails from a task on a
+  worker ("not for tasks"). Decide whether the relay answers `GET` team whoami (who the home's key acts
+  as: no secret, no write) or the ledger takes the member id another way. Trigger: the first mem-release
+  round on haswell, or the next Ready check that says it.
+- haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
+  tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
 
 ## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
 
