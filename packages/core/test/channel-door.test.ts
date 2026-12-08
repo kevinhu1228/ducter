@@ -28,7 +28,7 @@ afterEach(() => {
 
 type Opened = { persona: string; title: string; brief: string; unattended?: true; untrusted?: { from: string[] } };
 
-function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<DoorVerdict | undefined>; daily?: number; noRunner?: boolean; every?: boolean } = {}) {
+function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<DoorVerdict | undefined>; daily?: number; noRunner?: boolean; every?: boolean; ready?: { go: boolean; said: string[] } } = {}) {
   rig = channelRig({ slackChannels: { [CLAIM]: "claim" }, slackNames: { USTRANGE1: "Mia Chen" } });
   const helper: Helper = { id: "h_exp", name: "expenses", about: "报销单：打车、餐费、住宿", brief: "Check each claim against the expense policy.", persona: "default", agentId: "a1", state: "on", createdAt: "2026-12-05T00:00:00Z", mem: "ready", ...(o.daily ? { daily: o.daily } : {}) };
   const told: { taskId: string; text: string }[] = [];
@@ -62,6 +62,8 @@ function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<
     chatName: (chat) => rig!.hub.chatName("slack", chat),
     judge: async (q) => (asked.push(q.reaction ? `:${q.reaction}:` : q.text), o.judge ? o.judge(q.text) : "work"),
     door: door!,
+    // D890: the Auto's Ready check as its gate says it (the held line said once, by the gate).
+    ...(o.ready ? { ready: async (h: string) => (o.ready!.go ? true : (o.ready!.said.includes(h) || o.ready!.said.push(h), false)) } : {}),
   });
   bind.load({ repo: "acme/flow", commit: "abc123", channels: CHANNELS_MD, autos: [] });
   rig.hub.setBinding(bind);
@@ -159,10 +161,11 @@ test("thanks and chit-chat in the channel make no item: no task, no reply, nobod
 });
 
 test("a thanks after the Auto finished opens nothing; the model judges, no phrase list (the reader's words are what it got)", async () => {
-  const { rig, opened, asked } = setup({ every: true, judge: (t) => (t.includes("辛苦") ? "not" : "work") });
+  const { rig, opened, asked, ended, told } = setup({ every: true, judge: (t) => (t.includes("辛苦") ? "not" : "work") });
   await rig.linked("slack");
   const root = rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
   await waitFor(() => opened.length === 1);
+  ended.add("t_exp1");
   report("t_exp1", "done", "已登记：打车 86 元。");
   await waitFor(() => posts().length === 2);
   rig.sl.inChannel("UKAI00001", "辛苦了", { thread_ts: root }, CLAIM);
@@ -170,6 +173,15 @@ test("a thanks after the Auto finished opens nothing; the model judges, no phras
   await new Promise((r) => setTimeout(r, 50));
   expect(opened).toHaveLength(1);
   expect(bound().at(-1)!.body.state).toBe("not_work");
+  // D934: what is work after it finished reopens the same task, its outcome posted again.
+  rig.sl.inChannel("UKAI00001", "还有一张 45 元的停车票", { thread_ts: root }, CLAIM);
+  await waitFor(() => told.length === 1);
+  expect(told[0]!.taskId).toBe("t_exp1");
+  expect(opened).toHaveLength(1);
+  ended.delete("t_exp1");
+  report("t_exp1", "done", "已补登：停车 45 元。");
+  await waitFor(() => posts().length === 3);
+  expect(posts().at(-1)!.text).toBe("已补登：停车 45 元。");
 });
 
 test("the reader down or unsure: it is work (the Auto can still decline it)", async () => {
@@ -333,11 +345,47 @@ test("in a thread the Auto was called into, a reply without @ reaches it; a repl
   expect(opened).toHaveLength(1);
   expect(posts()).toHaveLength(2);
   expect(asked).toEqual([]);
-  // ... and the next word to the Auto in that thread carries it along.
+  // ... and the next word to the Auto in that thread reopens the same task, carrying it along
+  // (D934: one thread is one item; never a second task for it).
   rig.sl.inChannel("USTRANGE1", "<@UBOT> 还有一张 45 元的停车票", { thread_ts: root }, CLAIM);
-  await waitFor(() => opened.length === 2);
-  expect(opened[1]!.brief).toContain("45 元的停车票");
-  expect(opened[1]!.brief).toContain("收到发票了，谢谢");
+  await waitFor(() => told.length === 3);
+  expect(opened).toHaveLength(1);
+  expect(told[2]!.taskId).toBe("t_exp1");
+  expect(told[2]!.text).toContain("45 元的停车票");
+  expect(told[2]!.text).toContain("收到发票了，谢谢");
+});
+
+test("D934: a follow-up for an item whose task ended reopens that task, and while its Auto isn't ready it is held with one line, then runs once", async () => {
+  const ready = { go: false, said: [] as string[] };
+  const { rig, bind, opened, told, ended, asked, handoffs } = setup({ ready, judge: () => "not" });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "<@UBOT> 再发一个 rc 吧", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  // Its task ended from outside while the item stayed open (hel: a merged PR it only cited).
+  ended.add("t_exp1");
+  expect(handoffs.ofTask("t_exp1")?.state).toBe("taken");
+  rig.sl.reacts("USTRANGE1", CLAIM, root, "ok");
+  await waitFor(() => bound().filter((e) => e.body.state === "held").length === 1);
+  rig.sl.reacts("USTRANGE1", CLAIM, root, "eyes");
+  await waitFor(() => bound().filter((e) => e.body.state === "held").length === 2);
+  // Held: nothing told, no new task, never judged away; one line for both (the gate's own, said once).
+  expect(told).toEqual([]);
+  expect(opened).toHaveLength(1);
+  expect(asked).toEqual([]);
+  expect(ready.said).toEqual(["h_exp"]);
+  expect(bound().filter((e) => e.body.state === "held").map((e) => e.body.taskId)).toEqual(["t_exp1", "t_exp1"]);
+  // Not ready still: a flush holds them again, saying nothing more.
+  await bind.flush();
+  expect(told).toEqual([]);
+  // Ready: the held follow-ups run in the same task, once each, in order.
+  ready.go = true;
+  await bind.flush();
+  expect(told.map((x) => x.taskId)).toEqual(["t_exp1", "t_exp1"]);
+  expect(told[0]!.text).toContain('"reaction": "ok"');
+  expect(told[1]!.text).toContain('"reaction": "eyes"');
+  await bind.flush();
+  expect(told).toHaveLength(2);
+  expect(opened).toHaveLength(1);
 });
 
 test("an @ of the bot inside some other thread calls the Auto into it: that thread becomes its conversation", async () => {

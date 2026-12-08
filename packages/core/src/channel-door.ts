@@ -121,6 +121,8 @@ export interface ChannelDoor {
   taskOf(taskId: string | undefined): { messageId: string; helper: string } | undefined;
   /** The task's `inbox_reply`: its words into the poster's thread. */
   reply(taskId: string, text: string): Promise<boolean>;
+  /** D934: a follow-up reopened the item's task: its next outcome goes into the thread again. */
+  reopened(taskId: string): void;
   /** Whether an event wakes the owner's partner (false only for a bound item's own traffic). */
   wakes(e: LogEvent): boolean;
   stop(): void;
@@ -191,6 +193,8 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   /** taskId → the bound message it answers (from the claims in the Log: ours, or the partner's on the owner's Go). */
   const tasks = new Map<string, { messageId: string; helper: string; at: number }>();
   const settled = new Set<string>();
+  /** Tasks a follow-up reopened after their item finished: their next outcome is posted again. */
+  const again = new Set<string>();
   const learn = (e: LogEvent) => {
     if (e.kind !== "bridge_msg") return;
     const b = e.body as Bodies["bridge_msg"];
@@ -230,8 +234,9 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     const t = tasks.get(taskId);
     if (!t || settled.has(taskId)) return;
     const rec = recordOf(taskId);
-    if (rec && HANDOFF_TERMINAL.has(rec.state)) return;
+    if (rec && HANDOFF_TERMINAL.has(rec.state) && !again.has(taskId)) return;
     settled.add(taskId);
+    again.delete(taskId);
     const claimSeq = d.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }).find((e) => (e.body as Bodies["bridge_msg"]).taskId === taskId && (e.body as Bodies["bridge_msg"]).direction === "out")?.seq ?? 0;
     if (state === "done") {
       const text = summary.trim();
@@ -297,6 +302,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const ok = await d.post(t.messageId, words).catch(() => false);
       logOut({ taskId, helper: t.helper, inReplyTo: t.messageId, text: words, by: "task" }, ok);
       return ok;
+    },
+    reopened(taskId) {
+      if (!tasks.has(taskId)) return;
+      settled.delete(taskId);
+      again.add(taskId);
     },
     wakes(e) {
       if (e.kind !== "report") return true;
