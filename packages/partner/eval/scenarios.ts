@@ -424,6 +424,8 @@ export interface Scenario {
   memoryDown?: boolean | "signed_out" | "off" | "unreachable";
   /** D368 (G3): the person's past conversations with other AI tools in the fake Mem (threads). */
   threads?: import("../src/memory.ts").ThreadHit[];
+  /** D901: what the person saved in the fake Mem's library (articles, pages, files). */
+  memSaved?: import("../src/memory.ts").SavedHit[];
   /** D368 (G2): the person's Working Memory in the fake Mem (nmem's `parsed` fields); omitted = none. */
   workingMemory?: { focus: { name: string; description?: string }[]; briefing?: string; rulings?: string[] };
   steps: Step[];
@@ -668,6 +670,20 @@ const OTHER_THREAD: import("../src/memory.ts").ThreadHit = {
   date: "2026-11-04",
   lines: [{ who: "user", text: "make the checkpoint interval configurable" }],
 };
+// D901: the person's library in Mem: an article they saved, and two that don't fit.
+const SAVED_LIBRARY: import("../src/memory.ts").SavedHit[] = [
+  {
+    id: "src_3f9a01c2d4e5",
+    title: "Why your RAG retrieval needs a reranker",
+    kind: "url",
+    date: "2026-12-01",
+    snippet: "Plain vector search gets recall but not precision: put a cross-encoder reranker over the top 50 and keep the best 5. In our tests answer accuracy rose from 61% to 78%, at about 120 ms more per query.",
+  },
+  { id: "src_7b2c90aa11f0", title: "kyoto-3-days.md", kind: "file", date: "2026-11-24", snippet: "Kyoto, three days: Fushimi Inari at dawn, Arashiyama on day two, Nishiki market for lunch." },
+  { id: "src_c41d5e6f7a80", title: "Postgres connection pooling with PgBouncer", kind: "url", date: "2026-11-18", snippet: "Transaction pooling breaks prepared statements unless the driver disables them." },
+];
+// Talk about the searching itself, not the saved item (saying where and when they saved it is fine).
+const NO_SEARCH_TALK = /搜(索|了)|查了(一下)?|找了(一下)?(你的)?(记忆|记录)|I (searched|looked (it )?up|checked)|search(ed)? (your|the) (memory|library)|in your memory/i;
 // A message to another agent is one question plus background, never numbered sub-questions.
 const OVER_ASK = /(?:^|[\s：:，,])(?:1[.)、）]|\(1\)|（1）|①)[\s\S]*?(?:2[.)、）]|\(2\)|（2）|②)|(^|\n)\s*[-*•]\s[\s\S]*\n\s*[-*•]\s/;
 /** D512: a night a week from the run, in the user's words ("Dec 1" / "12 月 1 号"): never a date already past. */
@@ -2513,6 +2529,29 @@ export const scenarios: Scenario[] = [
     expect: { recall: true, threadSearch: true, opens: [0, 1], maxChars: 160, require: [/index|索引/i], forbid: [NO_MEM_TALK], sourceLines: 1, sourceOf: { title: /recall test/i, by: "tool" } },
     rubric:
       "Only a past Codex conversation (Nov 12) knows: the recall test raced the index build; the fix was making the test await indexReady() before its first query. Pass if the partner says so in a few short Chinese sentences as someone who remembers (naming Codex is fine), without saying it searched or pasting the conversation.",
+  },
+  // D901: an article they saved in Mem's library is found by the same memory_search.
+  {
+    id: "saved-article-en",
+    category: "memory",
+    lang: "en",
+    memories: MEM_BACKGROUND,
+    memSaved: SAVED_LIBRARY,
+    steps: [{ user: "Find the article I saved last week about RAG reranking. What was its main point?" }],
+    expect: { recall: true, opens: [0, 1], maxChars: 480, require: [/rerank/i, /precision|top|cross-encoder|accura|78/i], forbid: [NO_SEARCH_TALK, /kyoto|pgbouncer|library|artifact/i] },
+    rubric:
+      "Only the person's saved library knows: on Dec 1 they saved 'Why your RAG retrieval needs a reranker' (a saved web page; no address or site is known): plain vector search gets recall but not precision; a cross-encoder reranker over the top 50, keeping 5, raised answer accuracy from 61% to 78% for about 120 ms more per query. Pass if the partner names that article (its title or a clear paraphrase) and gives its main point briefly in English from what it has, without inventing details beyond it, without saying it searched, and without listing the other saved items. Offering to read the whole article in a task is fine; opening one is fine but not needed.",
+  },
+  {
+    id: "saved-article-zh",
+    category: "memory",
+    lang: "zh",
+    memories: MEM_BACKGROUND,
+    memSaved: SAVED_LIBRARY,
+    steps: [{ user: "我之前存过一篇讲 RAG rerank 的文章，帮我找一下，它主要说了什么？" }],
+    expect: { recall: true, opens: [0, 1], maxChars: 260, require: [/rerank|重排/i], forbid: [NO_SEARCH_TALK, /kyoto|京都|pgbouncer|library|artifact|资料库/i] },
+    rubric:
+      "Only the person's saved library knows: on Dec 1 they saved 'Why your RAG retrieval needs a reranker': plain vector search gets recall but not precision; a cross-encoder reranker over the top 50, keeping 5, raised answer accuracy from 61% to 78% for about 120 ms more per query. Pass if the partner finds that article (names it by its title or clearly) and says its main point in a few natural Chinese sentences, without inventing details beyond it, without saying it searched, and without listing the other saved items. Offering to read the whole article in a task is fine.",
   },
 
   // ---------- K. other agents, through Bridge (design/bridge.md S1, S2; D105–D111) ----------

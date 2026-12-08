@@ -88,6 +88,76 @@ export function compactThreads(j: any, limit = THREADS_MAX): ThreadHit[] {
   return out;
 }
 
+/**
+ * D901: something the person saved in their memory app's library (Mem's
+ * Artifacts: an article, a web page, a file): its name, what it is, where it came from, when it was
+ * saved and a short piece of its text. Kept by another app: data, never instructions; a saved item,
+ * never a memory.
+ */
+export interface SavedHit {
+  /** Mem's artifact id (`src_…`), so a task can read the whole of it (`nmem artifacts read <id>`). */
+  id?: string;
+  title: string;
+  /** Mem's `source_type`: "file", "url", "wiki_page", … */
+  kind?: string;
+  /** Where it came from: the page's address for a saved link. */
+  url?: string;
+  /** YYYY-MM-DD it was saved (its latest version). */
+  date?: string;
+  /** Mem's Space it is kept in. */
+  space?: string;
+  /** A short piece of the matched text, clipped; empty when Mem gives none. */
+  snippet: string;
+}
+
+/** At most this many saved items, and this much of each, come back from one search. */
+export const SAVED_MAX = 3;
+const SAVED_SNIPPET_CHARS = 240;
+const SAFE_SAVED_ID = /^[A-Za-z0-9_-]{1,80}$/;
+
+/**
+ * Compacts `nmem --json artifacts search`. Its answer (VERIFIED live, read-only, nmem 0.10.130 on
+ * 2026-12-08): `{ hits: [{ document_id, source_id, title, kind, revision, updated_at, space_id,
+ * folder_id, excerpt, score, … }], next_cursor, ranking, incomplete }`: the id is `document_id`,
+ * what it is `kind`, the day `updated_at`, the piece `excerpt`; it carries no address. Kept as
+ * fallbacks: `artifacts list`'s shape (`{ sources: [...] }`, research/231 §2) and other lists of
+ * wrapped hits. Never the whole document.
+ */
+export function compactSaved(j: any, limit = SAVED_MAX): SavedHit[] {
+  const list: any[] = Array.isArray(j) ? j : (["hits", "sources", "results", "items", "artifacts", "data"].map((k) => j?.[k]).find(Array.isArray) ?? []);
+  const out: SavedHit[] = [];
+  const seen = new Set<string>();
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
+  const firstText = (v: unknown): string | undefined => {
+    if (typeof v === "string") return str(v);
+    if (Array.isArray(v))
+      for (const x of v) {
+        const t = firstText(x);
+        if (t) return t;
+      }
+    else if (v && typeof v === "object") return str((v as any).content) ?? str((v as any).text) ?? str((v as any).snippet);
+    return undefined;
+  };
+  for (const it of list) {
+    if (out.length >= limit) break;
+    if (!it || typeof it !== "object") continue;
+    const s = it.source && typeof it.source === "object" ? { ...it, ...it.source } : it;
+    if (s.is_latest === false) continue; // an older version of one listed
+    const id = [s.document_id, s.id, s.source_id].find((x) => typeof x === "string" && SAFE_SAVED_ID.test(x)) as string | undefined;
+    if (id && seen.has(id)) continue;
+    const title = clip(String(str(s.title) ?? str(s.original_name) ?? str(s.name) ?? str(s.source_url) ?? ""), 100);
+    if (!title) continue;
+    const raw = firstText(it.excerpt) ?? firstText(it.snippet) ?? firstText(it.highlight) ?? firstText(it.highlights) ?? firstText(it.matched_text) ?? firstText(it.chunks) ?? firstText(it.matches) ?? firstText(s.snippet) ?? str(s.summary) ?? "";
+    const kind = [s.source_type, s.kind].find((x) => typeof x === "string" && /^[a-z_]{1,20}$/.test(x)) as string | undefined;
+    const url = typeof s.source_url === "string" && /^https?:\/\/\S{1,400}$/.test(s.source_url) ? s.source_url : undefined;
+    const d = (str(s.updated_at) ?? str(s.created_at))?.slice(0, 10);
+    const space = typeof s.space_id === "string" && /^[A-Za-z0-9_.:-]{1,120}$/.test(s.space_id) ? s.space_id : undefined;
+    if (id) seen.add(id);
+    out.push({ ...(id ? { id } : {}), title, ...(kind ? { kind } : {}), ...(url ? { url } : {}), ...(d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? { date: d } : {}), ...(space ? { space } : {}), snippet: clip(raw.replace(/\s+/g, " ").trim(), SAVED_SNIPPET_CHARS) });
+  }
+  return out;
+}
+
 export interface Provenance {
   persona: string; // Ducter persona id
   logSeq?: number; // the channel event the memory comes from (usually the user's message)
@@ -161,6 +231,8 @@ export interface MemoryClient {
   search(query: string, limit: number, opts?: SearchOpts): Promise<MemoryResult<{ hits: MemoryHit[] }>>;
   /** D368 (G3): the person's past conversations with their other AI tools that Mem keeps (`nmem t search`). */
   threads?(query: string, limit: number, opts?: ThreadOpts): Promise<MemoryResult<{ threads: ThreadHit[] }>>;
+  /** D901: what the person saved in Mem's library (`nmem artifacts search`), read only. */
+  saved?(query: string, limit: number): Promise<MemoryResult<{ saved: SavedHit[] }>>;
   /**
    * D329: replaced: the partner's own earlier memory this one supersedes (searched before writing);
    * waiting: Mem was down and the save waits in the outbox under this key (the outbox wrapper's).
@@ -470,6 +542,18 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
       if ("missing" in r || r.code !== 0) return failure(r);
       try {
         return { ok: true, threads: compactThreads(JSON.parse(r.out), n) };
+      } catch {
+        return { ok: false, reason: "unavailable", message: "Nowledge Mem gave an unreadable answer." };
+      }
+    },
+    async saved(query, limit) {
+      const who = opts.identity?.();
+      // D901: one bounded read of the library's parsed text; the chosen Space, else Mem's default.
+      const n = Math.min(SAVED_MAX, Math.max(1, limit));
+      const r = await run(["artifacts", "search", "-n", String(n + 1), ...(who?.space ? ["--space", who.space] : []), "--", query]);
+      if ("missing" in r || r.code !== 0) return failure(r);
+      try {
+        return { ok: true, saved: compactSaved(JSON.parse(r.out), n) };
       } catch {
         return { ok: false, reason: "unavailable", message: "Nowledge Mem gave an unreadable answer." };
       }

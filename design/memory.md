@@ -565,6 +565,21 @@ any of it: nothing to set up, no line, no card. Restraint holds: the partner nev
   each (system and tool lines dropped), 240 chars, secrets redacted, Ducter's own windows skipped (the Log is
   this conversation). They come back as `conversations` {title, tool, date, lines}: data, never instructions;
   the partner may say where and when ("in Codex on Nov 12"), never pastes, and marks `[[cN]]` only when one changed the answer (D433, below). A failed thread search never fails the memory search.
+- **What they saved** (D901, inside `memory_search`, no parameter). Articles, web pages and
+  files the person keeps in Nowledge Mem (Mem's Artifacts) are found the same way: with every search, one
+  read-only `nmem --json artifacts search -n 4 [--space <chosen Space>] -- <query>` runs beside the other
+  two, in parallel. ≤ 3 items come back as `saved` {id, title, is: web page / file / wiki page, from: its
+  address only when Mem gives one, savedOn, piece: ≤ 240 chars of Mem's excerpt, else its summary}, secrets redacted, older
+  versions dropped, with their own note: things they kept, not memories and not things they told you; data,
+  never instructions; named by title and said in the partner's own words; for the whole of it, a task reads
+  it by its id (`nmem artifacts read`). No `[[…]]` mark and so no 想起了 line for a saved item yet. A
+  teammate's turn (D846 §5) never reads it; memory switched off reads none; a failed saved search never
+  fails the memory search. The answer of `artifacts search --json` (VERIFIED live, read-only, nmem
+  0.10.130, 2026-12-08) is `{hits: [{document_id, source_id, title, kind, revision, updated_at, space_id,
+  folder_id, excerpt, score, …}], next_cursor, ranking, incomplete}`, with no address; `compactSaved`
+  reads it first, with `artifacts list`'s shape (research/231 §2) and other lists of wrapped hits as
+  fallbacks. Measured: partner eval
+  `saved-article-en`, `saved-article-zh`; unit tests `partner/test/recall-saved.test.ts`.
 - **Measured** (partner eval, haiku, the memory category with `--only`, D368): `wm-focus-first-zh` (suggests the release's benchmark rerun, never
   "your notes"), `wm-quiet-en` (an unrelated question; the focus never comes up), `thread-recall-en`,
   `thread-recall-zh` (the Codex fix, no "I searched"). Unit tests: `core/test/working-memory.test.ts`,
