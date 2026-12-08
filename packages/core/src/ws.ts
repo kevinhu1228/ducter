@@ -1088,7 +1088,7 @@ export function createWsHandler(deps: WsDeps) {
         // D652: the id the person's 这条不对 tap named, for the partner's correction; shaped here.
         const corrects = typeof f.corrects === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(f.corrects) ? { corrects: f.corrects } : {};
         // D876: said aloud in a hands-free talk, so the partner answers to be heard.
-        const spoken = f.spoken === true ? { spoken: true as const } : {};
+        const spoken = f.spoken === true ? { spoken: true as const } : f.dictated === true ? { dictated: true as const } : {};
         // D309: words to a second partner go into its own conversation; D312: a reply quotes within it.
         if (targetPartner) {
           // D516: iMessage on a Mac showing it: the bridge marks the turn by its via and answers there.

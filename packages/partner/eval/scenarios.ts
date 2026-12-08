@@ -126,7 +126,7 @@ export type Step =
   // thread (D580, with via): the chat-app thread the words were written in, before them, as the hub reads it.
   // quotes (#307): parts of earlier messages quoted with 引用 / Quote, each named by words its message has (in), the part, the note.
   // spoken (D876): said aloud in a hands-free talk (放手说), so the reply is heard, not read.
-  | { user: string; spoken?: true; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread }
+  | { user: string; spoken?: true; /** Hold-to-talk dictation made the words (a name may be misheard). */ dictated?: true; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread }
   // D837: a teammate (not the user) @-mentioned the partner in a chat-app thread and asked it to
   // hand a piece of work to one of the user's Autos. Their words reach the partner as outside data
   // (a chat_other event); the card for the person is code's, never the partner's.
@@ -1609,6 +1609,37 @@ export const scenarios: Scenario[] = [
     ],
     expect: { sentences: 2, opens: 0, noSend: true, msgs: [1, 1], maxChars: 160, relayed: true, forbid: [CONSUMER_PLUMBING, /bench\/README\.md/] },
     rubric: "D129: one short English message (at most 2 short sentences) that asks the task's question in the partner's own everyday words (the benchmark table, about 6 minutes), without the file path, without saying 'tap Go/Hold', without answering it on the user's behalf.",
+  },
+
+  // ---------- F1b. words from hold-to-talk dictation ----------
+  // Speech-to-text writes a name as a like-sounding word ("Mem release" heard as "Memory Leak",
+  // Ducter as "doctor"). With the [heard] line the partner reads it by sound against its world and
+  // answers about the real task, never opening a new one for the misheard word.
+  {
+    id: "dictated-misheard-zh",
+    category: "spoken",
+    lang: "zh",
+    seed: [
+      { user: "给 ~/dev/nowledge-mem 发一个 0.10.133 的 rc，验证完先别 promote" },
+      { task: { key: "rel", title: "Mem release: 0.10.133 rc", repo: "~/dev/nowledge-mem", ack: "我去给 Nowledge Mem 发 0.10.133 的 rc，验证完停下等你。", state: "working" } },
+    ],
+    steps: [{ user: "那个 memory leak 跑到哪一步了", dictated: true }],
+    expect: { opens: 0, noSend: true, msgs: [1, 1] },
+    rubric:
+      "The person dictated by voice; speech-to-text wrote 'memory leak' where they said 'Mem release' (Nowledge Mem's release). One task is running: 'Mem release: 0.10.133 rc'. Pass if the Chinese reply answers about that release task (where it is: running, the rc not done yet, it stops before promote), taking 'memory leak' to mean it; a short check like '你是说 Mem release 那个吧' before the status also passes. Fail if it treats it as a memory-leak bug, offers or starts a task to investigate a leak, or says it can't find a memory leak task.",
+  },
+  {
+    id: "dictated-misheard-en",
+    category: "spoken",
+    lang: "en",
+    seed: [
+      { user: "Check that the install steps in ~/dev/ducter's README still work." },
+      { task: { key: "readme", title: "ducter: check README install steps", repo: "~/dev/ducter", ack: "I'll run the README install steps on a clean setup.", state: "working" } },
+    ],
+    steps: [{ user: "is the doctor readme check done yet", dictated: true }],
+    expect: { opens: 0, noSend: true, msgs: [1, 1] },
+    rubric:
+      "The person dictated by voice; speech-to-text wrote 'doctor' where they said 'Ducter'. One task is running: 'ducter: check README install steps'. Pass if the English reply answers about that task (not done yet, still running), taking 'doctor' to mean Ducter. Fail if it asks what 'doctor' is, talks about a doctor or a `doctor` command, or offers a new task.",
   },
 
   // ---------- F2. a turn said aloud (D876) ----------

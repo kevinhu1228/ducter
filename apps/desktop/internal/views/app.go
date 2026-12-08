@@ -1077,6 +1077,8 @@ func (a *App) SendSpoken(text string) bool {
 func (a *App) sendMessage(text string) { a.sendTurn(text, false) }
 
 func (a *App) sendTurn(text string, spoken bool) {
+	// Hold-to-talk put (some of) these words in: the partner reads them as heard.
+	dictated := !spoken && a.vox.filled != "" && strings.Contains(text, a.vox.filled)
 	a.nextClient++
 	id := fmt.Sprintf("c%d-%d", a.Now().UnixMilli(), a.nextClient)
 	// D206: the pictures in the tray go with it; until they're all up it waits, shown.
@@ -1097,7 +1099,7 @@ func (a *App) sendTurn(text string, spoken bool) {
 	a.thinkingSince = a.Now()
 	a.markRead()
 	if ready {
-		a.send(protocol.Send{T: "send", Text: text, ClientID: id, Media: idsOf(atts), Reply: reply.want(), Refs: refs, Quotes: quoteWants(quotes), Spoken: spoken})
+		a.send(protocol.Send{T: "send", Text: text, ClientID: id, Media: idsOf(atts), Reply: reply.want(), Refs: refs, Quotes: quoteWants(quotes), Spoken: spoken, Dictated: dictated})
 	}
 	a.list.ScrollToEnd()
 }

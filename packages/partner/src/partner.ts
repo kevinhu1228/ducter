@@ -517,6 +517,12 @@ export function spokenTurn(open: readonly { title: string; question: string }[])
   const now = open.length ? ` Tasks' questions open now (${open.length}): ${open.map((q) => `"${clipLine(q.title, 60)}" asks "${clipLine(q.question, 120)}"`).join("; ")}.` : " No task's question is open now.";
   return `[said aloud] The user said this in a hands-free talk: a voice reads your reply to them, likely with the screen out of sight, and only about its first 15 seconds are said. Write it to be heard: at most 2 short sentences, about 45 Chinese characters or 30 English words in all, what needs them first; plain speech, no list, markup, links, file names, paths or ids. If the full answer is longer, say only the gist that short, then offer to put the rest on the screen. A yes said aloud doesn't show which question it answers: with one open, tell its task with task_send and say back in one sentence what it is doing, naming it; with two or more open, even if you asked one last, act on none and ask which, naming each in a few words.${now}]`;
 }
+/**
+ * Words that came from speech-to-text (hold-to-talk, or a hands-free talk): a name, product or term
+ * may arrive as a like-sounding word ("Mem release" heard as "Memory Leak", Nowledge as 诺利吉).
+ */
+export const HEARD_TURN =
+  "[heard] The user's words above came from speech-to-text: a name, product, person or term may be written as a like-sounding word (an English name in Chinese speech most of all). A word that matches nothing you know but sounds like something that does (a task, project, person in their world) means that thing: answer about it as if they had typed it right. Never say you found nothing by the misheard word or ask whether it is something new. Ask only when two real things both fit, naming both.";
 /** Task plumbing never goes to Mem: ids, branches, worktrees, commits (a hex run with a digit). */
 const PLUMBING_RE = /\/worktrees\/|\.ducter\/|\bjob_[a-z0-9]{6,}|\bducter\/[a-z0-9][a-z0-9-]*|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/i;
 
@@ -2356,6 +2362,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // language either: on hel the partner answered it "Okay, I won't start it." to a Chinese user.
       else deltas.push(`[language] The user speaks ${name}: anything the user sees is in ${name}, whatever language the other text above is in.`);
     }
+    // Words that came by voice (dictated, or said in a talk) may hold a misheard name.
+    if (lastUser && ((lastUser.body as Bodies["user_msg"]).dictated || (lastUser.body as Bodies["user_msg"]).spoken)) deltas.push(HEARD_TURN);
     // D876: words said aloud in a talk are answered to be heard.
     if (lastUser && (lastUser.body as Bodies["user_msg"]).spoken) {
       const evs = core.log.read({ stream: "channel", kinds: ["decision", "decision_resolved"], limit: 500 });

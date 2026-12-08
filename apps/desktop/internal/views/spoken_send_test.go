@@ -26,3 +26,23 @@ func TestTalkTurnSentSpoken(t *testing.T) {
 		t.Fatalf("sends %#v", got)
 	}
 }
+
+// Words hold-to-talk put in the composer go marked dictated (a name may be misheard);
+// typed words after them don't, and a talk's turn stays spoken, never both.
+func TestDictatedWordsSentMarked(t *testing.T) {
+	app, sent := iaApp(t, i18n.ZH)
+	app.Status = client.Connected
+	app.vox.filled = "把 Memory Leak 发个 rc"
+	app.SendMessage("把 Memory Leak 发个 rc")
+	app.voiceSent("把 Memory Leak 发个 rc")
+	app.SendMessage("typed")
+	var got []protocol.Send
+	for _, f := range *sent {
+		if s, ok := f.(protocol.Send); ok && s.T == "send" {
+			got = append(got, s)
+		}
+	}
+	if len(got) != 2 || !got[0].Dictated || got[0].Spoken || got[1].Dictated {
+		t.Fatalf("sends %#v", got)
+	}
+}
