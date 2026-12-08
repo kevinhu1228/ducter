@@ -46,7 +46,7 @@ test("the metadata map is read as strings, quoted or not; a wrong version or a m
 test("a compiled wake: a clock, an address with its channel, a watch held to the floor", () => {
   expect(compiledWakeOf({ clock: { every: "weekday", time: "09:00", tz: "Asia/Shanghai" }, line: "Every weekday at 9:00" })).toEqual({ wake: { clock: { kind: "time", every: "weekday", time: "09:00", zone: "personal", tz: "Asia/Shanghai" }, line: "Every weekday at 9:00" } });
   expect(compiledWakeOf({ address: { channel: "#release" }, line: "When someone asks in #release" })).toEqual({ wake: { address: { channel: "#release" }, line: "When someone asks in #release" } });
-  // D-PENDING-ADDRESSED: reading every new post is only ever a plain `true`; anything else is the default.
+  // D930: reading every new post is only ever a plain `true`; anything else is the default.
   expect(compiledWakeOf({ address: { channel: "#claim", every: true }, line: "Every post in #claim" })).toEqual({ wake: { address: { channel: "#claim", every: true }, line: "Every post in #claim" } });
   expect(compiledWakeOf({ address: { channel: "#claim", every: "yes" }, line: "x" })).toEqual({ wake: { address: { channel: "#claim" }, line: "x" } });
   const w = compiledWakeOf({ watch: { condition: "review requested", argv: ["gh", "search", "prs"], key: ["number", "headRefOid"], everyMinutes: 1 }, line: "When your review is requested" });

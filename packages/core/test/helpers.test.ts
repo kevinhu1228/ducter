@@ -157,7 +157,7 @@ describe("D507: the partner's word when the address stands, and what a helper ke
   test("D887: the ready line names its title, the address it was given, and a channel said to feed it", () => {
     expect(helperSaidWords("zh", { name: "expense-claims", title: "报销核对" }, "ready")).toBe("报销核对 好了：你的 agent 在 Nowledge Mem 里按 expense-claims 找到它，就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。");
     const ch = helperSaidWords("zh", { name: "expense-claims", title: "报销核对", channel: "#claim" }, "ready");
-    // D-PENDING-ADDRESSED: what reaches it in a channel is what people address to it.
+    // D930: what reaches it in a channel is what people address to it.
     expect(ch).toBe("报销核对 好了。等你把 #claim 交给它，大家在那里 @ 它就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。");
     expect(ch).not.toContain("Nowledge Mem");
     expect(helperSaidWords("en", { name: "expense-claims", title: "Expense check", channel: "#claim" }, "ready")).toBe("Expense check is ready. Once you hand #claim to it, people there @-mention it to hand it work. Each piece of work shows up in Tasks, under its name.");

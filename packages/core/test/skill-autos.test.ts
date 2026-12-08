@@ -164,7 +164,7 @@ test("the prompt carries the sentence, the zone and the reply language; the brie
   expect(skillAutoBrief(a, "/x/standup/SKILL.md").startsWith("This is a round of an Auto")).toBe(true);
 });
 
-// D-PENDING-ADDRESSED: by default an Auto wakes only on what is addressed to it; a wake that says to
+// D930: by default an Auto wakes only on what is addressed to it; a wake that says to
 // read every new post keeps that door, and the owner reads so in the one line before it starts.
 test("a wake that reads every new post in a channel says so in the start line, and its address reads every post", async () => {
   const t = tempDir();

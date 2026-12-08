@@ -153,7 +153,7 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
   function ask(s: SkillAutoState, kind: "ask" | "change") {
     const x = words(d.lang());
     const decisionId = `dec_auto_${createHash("sha256").update(`${s.path}:${s.version}:${d.now()}`).digest("hex").slice(0, 12)}`;
-    // D-PENDING-ADDRESSED: watching more than what is addressed to it is said before it starts, by code
+    // D930: watching more than what is addressed to it is said before it starts, by code
     // (the model's line may or may not say it).
     const a = s.wake!.address;
     const every = a?.every ? (a.channel ? fill(x.every, { channel: a.channel }) : x.everyHere) : "";

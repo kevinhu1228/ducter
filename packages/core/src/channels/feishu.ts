@@ -467,7 +467,7 @@ export function createFeishu(o: FeishuOpts): Channel {
   };
   const mentionsMe = (ms: FeishuMention[] | undefined) => !!me && (ms ?? []).some((x) => mentionId(x) === me!.id);
 
-  /** A group message as a channel binding reads it: people's own words. D-PENDING-ADDRESSED: an @
+  /** A group message as a channel binding reads it: people's own words. D930: an @
    *  of the bot comes too, marked `addressed: "me"`; the binding says whether it is the Auto's or,
    *  for an Auto that watches every post, still the partner's. */
   const boundOf = (m: { id: string; chat: string; root?: string; at?: string; from: string; alt: string[]; type?: string; content?: string; mentions?: FeishuMention[] }): BoundEvent | undefined => {

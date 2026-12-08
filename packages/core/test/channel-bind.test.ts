@@ -10,7 +10,7 @@ import { channelRig, waitFor } from "./channels-rig.ts";
 
 const CLAIM = "C0CLAIM01";
 const RELEASE = "C0RELEASE";
-// D-PENDING-ADDRESSED: these rows say to read every post (`Reads`), so D856's delivery is
+// D930: these rows say to read every post (`Reads`), so D856's delivery is
 // checked as it was; what is addressed to an Auto by default is channel-door.test.ts's.
 const CHANNELS_MD = `# Channels
 

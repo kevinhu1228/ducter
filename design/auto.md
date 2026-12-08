@@ -38,7 +38,7 @@ Code guards only the invariants:
   anything outward it doesn't cover waits for the person the body names (the owner by default),
   asked where it woke.
 
-**Who it listens to (D-PENDING-ADDRESSED; the standard's section of that name).** A message is
+**Who it listens to (D930; the standard's section of that name).** A message is
 addressed to an Auto when it mentions the Auto, is sent to it directly, is a reply in a thread it was
 called into, or is a request made to it (a review request). By default an Auto wakes only on those.
 To watch more (every new post in a channel, every new issue), `auto/wakes` says so; the compiled

@@ -156,7 +156,7 @@ export interface BoundEvent {
   /** A reaction: its name and the message it is on. */
   reaction?: string;
   on?: string;
-  /** Who it is said to, as the chat app marks it (structure, never meaning). D-PENDING-ADDRESSED:
+  /** Who it is said to, as the chat app marks it (structure, never meaning). D930:
    *  "me": it @-mentions this app's bot (whatever else it mentions); "others": it @-mentions people (a
    *  person, a group, @here, @channel) and not the bot (D914). Absent: no @ at all. */
   addressed?: "me" | "others";

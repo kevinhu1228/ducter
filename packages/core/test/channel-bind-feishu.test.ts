@@ -11,7 +11,7 @@ import { channelRig, waitFor } from "./channels-rig.ts";
 
 const CLAIM = "oc_claim0001";
 const RELEASE = "oc_release01";
-// D-PENDING-ADDRESSED: these rows read every post (`Reads`), so D884's delivery is checked as it
+// D930: these rows read every post (`Reads`), so D884's delivery is checked as it
 // was; ADDRESSED_MD is the default, where only what is addressed to the Auto reaches it.
 const CHANNELS_MD = `# Channels
 

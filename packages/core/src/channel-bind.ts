@@ -4,7 +4,7 @@
 // splits Socket Mode events across every connection on one app token, so a second program on the
 // same app would take Ducter's events away: the binding lives here, inside the one reader.
 //
-//  - D-PENDING-ADDRESSED: an Auto wakes only on what is addressed to it. A post at the top is
+//  - D930: an Auto wakes only on what is addressed to it. A post at the top is
 //    its `act` only when it @-mentions Ducter's bot (or names the Auto as @{title}); an @ of the bot
 //    inside any thread calls it into that thread. A thread it was called into is one conversation:
 //    every reply and reaction in it is a follow-up, and a reply that @-mentions only someone else is
@@ -74,7 +74,7 @@ export interface BindRow {
   from?: "app";
   /** When an app row was connected. */
   at?: string;
-  /** D-PENDING-ADDRESSED: its row says to read every new post there (absent: only what is addressed to the Auto). */
+  /** D930: its row says to read every new post there (absent: only what is addressed to the Auto). */
   every?: true;
 }
 
@@ -94,7 +94,7 @@ interface Conv {
   ts: string[];
   /** Follow-ups that came before any task of the Auto took the conversation. */
   pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true }[];
-  /** D-PENDING-ADDRESSED: replies said to someone else after its task ended, carried into its next round. */
+  /** D930: replies said to someone else after its task ended, carried into its next round. */
   context?: string[];
 }
 
@@ -148,7 +148,7 @@ export interface ChannelBindDeps {
   /** The Auto this home runs at that inbox: its helper (its Bridge address here), title and owner. */
   local: (
     inbox: string,
-  ) => { helper: string; title: string; owner?: string; /** What it takes (its helper's words), for the reader. */ about?: string; /** D-PENDING-ADDRESSED: its wake says to read every new post. */ every?: boolean } | undefined;
+  ) => { helper: string; title: string; owner?: string; /** What it takes (its helper's words), for the reader. */ about?: string; /** D930: its wake says to read every new post. */ every?: boolean } | undefined;
   /** D883: the cheapest model reads a new post: work for the Auto, or not (no item). Absent: every post is work. */
   judge?: DoorJudge;
   /** D883: the home takes an item for an Auto it runs (its task opens now), instead of waking the owner's partner. */
@@ -245,7 +245,7 @@ export function parseChannelsMd(text: string): BindRow[] {
     // D884: a column naming the chat app (`App`, `Chat app`, `聊天软件`), for a row by name only.
     const appAt = head.findIndex((h, n) => n !== idAt && n !== inboxAt && /^(app|chat app|im|聊天软件|应用)$/.test(h));
     const nameAt = head.findIndex((h, n) => n !== idAt && n !== inboxAt && n !== appAt && /channel|频道|群|group/.test(h));
-    // D-PENDING-ADDRESSED: a `Reads` column (`读`) whose cell says every post (`every post`,
+    // D930: a `Reads` column (`读`) whose cell says every post (`every post`,
     // `all`, `每条`, `全部`) keeps D883's read-every-post door; anything else is what is addressed to it.
     const readsAt = head.findIndex((h, n) => n !== idAt && n !== inboxAt && n !== appAt && n !== nameAt && /^(reads|读|读哪些)$/.test(h));
     if (inboxAt < 0 || nameAt < 0) continue;
@@ -342,7 +342,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     const l = d.local(row.inbox);
     return { title: l?.title ?? row.title ?? row.inbox, owner: l?.owner ?? row.owner, helper: l?.helper };
   };
-  /** D-PENDING-ADDRESSED: the Auto reads every new post there (its wake, or its row), not only what is addressed to it. */
+  /** D930: the Auto reads every new post there (its wake, or its row), not only what is addressed to it. */
   const everyOf = (row: BindRow) => !!row.every || !!d.local(row.inbox)?.every;
   /** The Auto named as @{its title} or @{its inbox} in the words (a name, typed: no chat app knows it as a user). */
   const namedIn = (text: string | undefined, row: BindRow) => {
@@ -387,7 +387,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           return;
         }
       }
-      // D-PENDING-ADDRESSED: said to someone else, with no task on it: never a round of its own.
+      // D930: said to someone else, with no task on it: never a round of its own.
       // It is kept for the conversation's next round, and nobody is woken.
       if (m.context) {
         c.context = [...(c.context ?? []), m.text.split("\n")[0]!].slice(-CONTEXT_MAX);
@@ -478,7 +478,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         note(`ignored: ${why} in ${row.channel}`);
         return true;
       };
-      // D-PENDING-ADDRESSED: who a post is said to is structure (the chat app's mention, or the
+      // D930: who a post is said to is structure (the chat app's mention, or the
       // Auto's own name written as @{title}), so code decides it; what it asks is the Auto's to judge.
       const every = everyOf(row);
       const toAuto = e.addressed === "me" || (e.kind === "message" && namedIn(e.text, row));
@@ -596,7 +596,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       // One notice in the channel, once per connect, in the home's language.
       const au = autoOf(row);
       const W = wordsOf(d.lang());
-      // D-PENDING-ADDRESSED: what reaches it is what is addressed to it, unless its wake reads every post.
+      // D930: what reaches it is what is addressed to it, unless its wake reads every post.
       d.notice?.(a.chat, fill(everyOf(row) ? W.noticeEvery : W.notice, { auto: au.title, as: au.owner ? fill(W.as, { auto: au.title, owner: au.owner }) : au.title }), service === "slack" ? undefined : service);
       note(`connected in the app: ${labelOf(row)} to ${row.inbox}`);
       return { ok: true, id: row.id, fresh: true };

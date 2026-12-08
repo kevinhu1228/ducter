@@ -83,7 +83,7 @@ const SAID = {
 
 /** D507: the line the partner says once when a helper's address is ready, or Mem refused its name.
  *  `title`: its Auto's title (absent: its name); `channel`: a chat channel the person said will feed
- *  it; `bound`: a channel that already hands its posts to it. D-PENDING-ADDRESSED: what reaches it
+ *  it; `bound`: a channel that already hands its posts to it. D930: what reaches it
  *  there is what people address to it, unless `every` (its wake reads every new post). */
 export function helperSaidWords(lang: LangTag, h: { name: string; title?: string; channel?: string; bound?: string; every?: boolean }, how: "ready" | "refused"): string {
   const w = words(SAID, lang);

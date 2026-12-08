@@ -742,7 +742,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   `#name` is found by its name (`conversations.info`, `channels:read`). `ducter auto apply` (the
   keeper's own, from a terminal) reads it, with every Auto file's title and owner by its `inbox`; the 10-minute look
   reads them again, so a row removed from the file unbinds within it.
-- **What arrives.** By default only what is addressed to the Auto (D-PENDING-ADDRESSED, §18.1):
+- **What arrives.** By default only what is addressed to the Auto (D930, §18.1):
   - a post at the top that @-mentions Ducter's bot, or names the Auto typed as **@{title}** /
     **@{inbox}**, is an `act` to the Auto's inbox; an @ of the bot inside any other thread calls the
     Auto into that thread; a reply or a reaction (`reaction_added`) in a thread it was called into is a
@@ -813,7 +813,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   that is the owner's go for work arriving in that channel, as making a helper is the go for the
   person's own agents. It widens nothing: the work runs inside the Auto's file, its daily cap
   (`daily`, default 10) and the floor.
-- **Addressed to it (D-PENDING-ADDRESSED; the standard's "Who it listens to").** By default an Auto
+- **Addressed to it (D930; the standard's "Who it listens to").** By default an Auto
   wakes only on what is addressed to it: a post at the top that @-mentions Ducter's bot or names it as
   **@{title}**, an @ of the bot inside any thread (that thread becomes its conversation), and every
   reply in a thread it was called into. An addressed post is never read first: it was asked. A post
@@ -857,7 +857,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **Anyone who posts** is the Auto's work: the task is told only what the chat app says (its user id
   and name), and the Auto's own words decide. Code never admits or refuses a poster by name.
 - **The owner's own post** there is a claim like anyone's, never a rule change or a Go (rules change in
-  their own conversation or the file). An @ of the bot there is the Auto's (D-PENDING-ADDRESSED),
+  their own conversation or the file). An @ of the bot there is the Auto's (D930),
   except at the top for an Auto that reads every post, where it stays the partner's.
 - **Any chat app.** The door reads the binding's message (`binding.via`), never Slack's shape.
 - **Not verified:** a real workspace; the reader's prompt on a real cheapest model (no eval of it yet);
@@ -902,7 +902,7 @@ workspace yet. This is D882's default home for §18's binding: the owner's own r
   in, with every scope a binding needs, read fresh at that moment.
 - **The notice.** Once per connect, top level in the channel, in the home's language:
   **在这个频道里 @ 我或 @报销核对，就会交给 报销核对（{owner} 的 Auto）。/ @-mention me or @Expense check
-  in this channel and it goes to Expense check ({owner}'s Auto).** (D-PENDING-ADDRESSED; an Auto that
+  in this channel and it goes to Expense check ({owner}'s Auto).** (D930; an Auto that
   reads every post: **这个频道的帖子会交给 报销核对（{owner} 的 Auto）。/ Posts in this channel go to
   Expense check ({owner}'s Auto).**) Connecting the same channel to the same Auto again says nothing.
 - **Removing.** On the opened row, each channel connected here has **移除 / Remove**; tapped, it asks in
@@ -954,7 +954,7 @@ or group. Evidence: `research/235` §5.
   (choose groups, copy and import again: the console skips the three already there, research/235 §5.1).
 - **What arrives, by rule** (`feishu.ts`): a direct message is §14's, now with its pictures and files.
   In a group, a message is first offered to the binding (D856), an @ of the app included: in a bound
-  group that is the Auto's (D-PENDING-ADDRESSED, §18.1) unless its Auto reads every post. Elsewhere
+  group that is the Auto's (D930, §18.1) unless its Auto reads every post. Elsewhere
   one that @-mentions the app is the partner's (`mention`, §11's rules: the linked person's words, answered in a thread under them; a
   teammate's for the partner to judge, D837); a reply in a thread goes to the hub, which takes it
   only in a thread a partner answers in (D571); a group's own talk reaches nobody and writes no

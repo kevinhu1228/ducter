@@ -521,7 +521,7 @@ export interface KeepMakeInput {
   inbox?: string;
   /** D887: with an address, a chat channel the person said will feed it (#claim), in their words. */
   channel?: string;
-  /** D-PENDING-ADDRESSED: with an address, its wake says to read every new post in that channel
+  /** D930: with an address, its wake says to read every new post in that channel
    *  (absent: only what is addressed to it). */
   everyPost?: boolean;
 }

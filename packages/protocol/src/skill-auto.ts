@@ -113,7 +113,7 @@ export interface CompiledWake {
   /** Other people and agents hand it work: its inbox (a Bridge door), and the chat channel feeding it when the sentence names one. */
   address?: {
     channel?: string;
-    /** D-PENDING-ADDRESSED: the sentence says to read every new post there; absent: only what is
+    /** D930: the sentence says to read every new post there; absent: only what is
      *  addressed to it (an @ of it, a thread it was called into, a request made to it). */
     every?: true;
   };

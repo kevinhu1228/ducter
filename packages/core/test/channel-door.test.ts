@@ -54,7 +54,7 @@ function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<
     now: () => 1_700_000_000_000,
     lang: () => "zh",
     handoffs,
-    // D-PENDING-ADDRESSED: `every` is an Auto whose wake says to read every new post there.
+    // D930: `every` is an Auto whose wake says to read every new post there.
     local: (inbox) => (inbox === "expenses" ? { helper: helper.id, title: "报销核对", owner: "wey-gu", about: helper.about, ...(o.every ? { every: true } : {}) } : undefined),
     tellTask: async (taskId, text) => (told.push({ taskId, text }), true),
     atWork: (taskId) => !ended.has(taskId),
@@ -261,7 +261,7 @@ test("an Auto whose wake says to watch every post keeps the old door: an un-addr
   expect(asked).toEqual(["报销：打车 86 元"]);
 });
 
-// D-PENDING-ADDRESSED: by default an Auto wakes only on posts addressed to it. A post at the
+// D930: by default an Auto wakes only on posts addressed to it. A post at the
 // top is its own only when it @-mentions Ducter's bot (or the Auto by name); a thread it was called
 // into is its conversation, every reply in it passed on, the ones said to someone else as context.
 test("by default a post nobody addressed to the Auto is ignored in silence: no read, no mail, no word, nobody woken", async () => {

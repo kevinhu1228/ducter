@@ -225,7 +225,7 @@ export function createSlack(o: SlackOpts): Channel {
   const note = (what: string) => console.info(`[slack] ${what}`);
   /**
    * D856: a channel's message or reaction as a channel binding reads it: people's own words
-   * only (no bot, no edit, no deletion, nothing of its own). D-PENDING-ADDRESSED: a message that
+   * only (no bot, no edit, no deletion, nothing of its own). D930: a message that
    * @-mentions the bot comes too, marked `addressed: "me"` (the binding says whether it is the Auto's
    * or, for an Auto that watches every post, still the partner's); Slack's app_mention for the same
    * post is the same message (one ts, one key).
