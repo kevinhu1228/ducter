@@ -323,8 +323,9 @@ too, not only on its device card.
 aren't in it, that those rows say how they update (**「MacBook」不自动更新，那一行说了怎么更新。**);
 with nothing self, it says no computer updates itself. The night's default window is D399's quiet
 hours, or 3–5 am (**免打扰的 {start} 到 {end} 之间，一台一台地更新：{names}。**, no bracket a line can break
-after). Off, the switch's line describes no night: **关着：每台电脑看它那一行怎么更新。/ Off: each computer
-updates as its row says.** (D900).
+after). Off, the switch's line describes no night and says what off means: **关着：有新版本时，等你点「更新」再更新。/
+Off: a new version waits until you press Update.** (Settings P3; D900's 「看它那一行」 pointed at rows that said
+only their version).
 
 ## An update is said once: one hero line, one 更新, one installer block (Batch C)
 
@@ -626,8 +627,9 @@ web 1400 and 390, zh, light and dark). `design/where.md` §23 has the mechanics.
 **Who:** H with several partners who wants one of them (小玛, the growth one) on another agent or model;
 C with a partner per family member; F with one partner, who sees the page exactly as before. **Where:**
 two places on Settings › 伙伴, one meaning each. **伙伴们 / Your partners**: each partner's one quiet
-second line carries its agent's coin and **想事情用 {agent} / Thinks with {agent}**, its model and
-**思考：{level} / Effort: {level}** as separate facts (Settings P2: the default's carries no bare 默认, which read as
+second line carries its agent's coin and **想事情用 {agent} 的 {model} / Thinks with {model} in {agent}** as one
+phrase (Settings P3; **想事情用 {agent} / Thinks with {agent}** with no model of its own) and **思考：{level} /
+Effort: {level}** as its own fact (Settings P2: the default's carries no bare 默认, which read as
 the model's name); a partner with none of its own says **想事情跟 {default} 一样 / Same as
 {default}** in the muted ink, no coin, so the ones set apart stand out. **Opening its row** on another
 partner adds three small pop-ups under its colours, indented as they are: **想事情用 / Thinks with**
@@ -3040,3 +3042,32 @@ light and dark (`apps/web/shot-settings-pass1207.ts` with `SHOT_TOPIC=settings-p
 
 Already right, left as they were: the web hides ⌘⇧D on a touch device; **Passwords & cards** keeps **&
 cards** together at 320.
+
+## Settings P3: a model said with its agent, no word that points at nothing, one text edge on a phone (D-PENDING-SETTINGSP3, 2026-12-08)
+
+Every pane walked again as H, C and F: the web at 320 (zh light), 390 and 1000 (zh light, en dark;
+`apps/web/shot-settings-pass1207.ts` with `SHOT_TOPIC=settings-p3`), the Mac at 1000 and 1400 (zh light, en
+dark; `TestSettingsPass1207Shots`); `.shots/settings-p3/{before,after,view}`. No new object, state or
+glossary word.
+
+- **A model is said with its agent** (both). Another partner's line is **想事情用 {agent} 的 {model} / Thinks
+  with {model} in {agent}**, the default's own order (it read 「想事情用 Claude Code Opus」, the model as part
+  of the agent's name); the effort stays its own fact.
+- **Folders has no last line** (both). **先问你 发附件** says it; 「发附件是卡片」 named a card the person never
+  meets. Notes keeps **日期、到期、金额会进到我注意的事里**.
+- **自动更新 off says what off means** (both): **关着：有新版本时，等你点「更新」再更新。/ Off: a new version
+  waits until you press Update.**
+- **发现了就说 is one pill at every width** (web), as on the Mac; **每月看多少** keeps its four short choices.
+- **A notes or folders path folds its middle by the row's width** (web, `GRow lineTail`): the head ends in …
+  only when it must, the last folder stays whole (it was folded by a count, then cut again at 390).
+- **The call card keeps one text edge on a phone** (web): **每天最多** and **你的声音** stand on the tile
+  column with **我在 Tuwa 上替你关了** and the last line; the $5–$50 choice runs from there to the right edge.
+- **移除 stays beside a short folder at 320** (web): those rows stand on the tile column, so they take a
+  tiled row's 7rem basis.
+
+Left, noted: Memory's 它是什么 beside 查看 runs five lines in English at 390 (D855); 做事的 breaks inside a time
+at 390; a look's card spacing on the web; WeChat's last line beside 断开微信 at 390; the repository URL's
+break at 390; To-do sources' 「要我接手吗？」 has no answer on the pane; 加一个文件夹 and 允许一个文件夹 for
+one act. Proposed for an information-architecture pass: Agent messaging as its own row under Memory once
+Nowledge Mem is connected; one name per device pane across the two clients (the web's 这台电脑 / 你的设备,
+the Mac's 外观和声音 / 在哪儿运行 / 关于).

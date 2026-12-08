@@ -66,9 +66,9 @@ describe("the one line to run on a computer that can't be updated from here", ()
     A.L = strings("en");
     expect(nightHelp(list, A.settings!)).toBe("In your quiet hours (23:00 to 08:00), one computer at a time: hel, Win Worker. MacBook, Source box don't update themselves.");
     // Settings P1: the switch off describes no night plan, only that each row says how.
-    expect(nightHelp(list, { ...A.settings!, autoUpdate: false })).toBe("Off: each computer updates as its row says.");
+    expect(nightHelp(list, { ...A.settings!, autoUpdate: false })).toBe("Off: a new version waits until you press Update.");
     A.L = strings("zh");
-    expect(nightHelp(list, { ...A.settings!, autoUpdate: false })).toBe("关着：每台电脑看它那一行怎么更新。");
+    expect(nightHelp(list, { ...A.settings!, autoUpdate: false })).toBe("关着：有新版本时，等你点「更新」再更新。");
     // On with nothing self: what the switch covers is said, not faked.
     const one = [device({ name: "MacBook", update: { current: "0.1.108", how: "app" } })];
     const A2 = await state("zh", one, true);

@@ -69,7 +69,9 @@ function ThinksLine({ p }: { p: PartnerInfo }) {
   return (
     <small class="partner-thinks">
       <Coin harness={b.harness} size={18} />
-      <Facts items={[t("partners.thinks.with", harnessName(b.harness)), m, b.effort ? t("partners.thinks.effort", t(`effort.${b.effort}`)) : null]} />
+      {/* Settings P3: the agent and its model are one phrase (想事情用 Claude Code 的 Opus), never two
+          facts that read as one name (「Claude Code Opus」); the effort stays its own fact. */}
+      <Facts items={[m ? t("partners.thinks.model", harnessName(b.harness), m) : t("partners.thinks.with", harnessName(b.harness)), b.effort ?t("partners.thinks.effort", t(`effort.${b.effort}`)) : null]} />
     </small>
   );
 }

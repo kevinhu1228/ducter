@@ -55,8 +55,10 @@ var zhPartners = Table{
 	"partners.rail.show":         "显示伙伴栏",
 	"partners.back.asks":         "所有伙伴，别处有 %d 个待你处理",
 	// D536: what each partner thinks with: its own, else the default partner's.
-	"partners.thinks.title":     "想事情用",
-	"partners.thinks.with":      "想事情用 %s",
+	"partners.thinks.title": "想事情用",
+	"partners.thinks.with":  "想事情用 %s",
+	// Settings P3: an agent and its model are one phrase, as the default's (用 Codex 的 GPT-6.2-Sol).
+	"partners.thinks.model":     "想事情用 %s 的 %s",
 	"partners.thinks.same":      "想事情跟 %s 一样",
 	"partners.thinks.same.pick": "跟 %s 一样",
 	"partners.thinks.effort":    "思考：%s",
@@ -168,6 +170,7 @@ var enPartners = Table{
 	// D536: what each partner thinks with: its own, else the default partner's.
 	"partners.thinks.title":     "Thinks with",
 	"partners.thinks.with":      "Thinks with %s",
+	"partners.thinks.model":     "Thinks with %[2]s in %[1]s",
 	"partners.thinks.same":      "Same as %s",
 	"partners.thinks.same.pick": "Same as %s",
 	"partners.thinks.effort":    "Effort: %s",
