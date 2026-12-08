@@ -96,7 +96,7 @@ func maclayoutApp(t *testing.T, lang i18n.Lang) *App {
 	return app
 }
 
-// D-PENDING-MACLAYOUT: the opened task's composer row stands on one centre line with the
+// D929: the opened task's composer row stands on one centre line with the
 // model's name whole, the hints giving way first; the step under way keeps its verb whole;
 // a quiet wait with nothing to look at keeps its time at the sheet's right edge; an Auto's
 // card leaves a rule given as its end to its page and still says a short testable end.

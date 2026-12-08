@@ -874,7 +874,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 	if a.columnsOn {
 		padX = t.S4
 	}
-	// D-PENDING-MACLAYOUT: the row under the words is measured first, so it stands on one
+	// D929: the row under the words is measured first, so it stands on one
 	// line and gives way in one order (cmpFit): the hints, the ring's word, the agent, the
 	// effort's word; the model's name last.
 	hints := strings.TrimSpace(draft) == "" && !a.composerNarrow() && !warmOf(task, meterOfTask(task))

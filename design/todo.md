@@ -5033,9 +5033,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **The live check on hel and a worker Mac**: a real squash merge on GitHub, the follow-up days later, the new branch's PR. *Trigger:* the release that carries it.
 - [ ] **Web shots** of the line in an opened task (the same note row the Mac shots show). *Trigger:* the lead's review.
 
-## The Mac composer row on the web (D-PENDING-MACLAYOUT)
+## The Mac composer row on the web (D929)
 
-- [ ] **The web composer row and Auto card follow the Mac (D-PENDING-MACLAYOUT).** `apps/web/src/composer.tsx` measures its tiered row and gives way in the same order (hints, the meter's word, the agent, the effort's word, then the model cuts) on one centre line; the web's Auto card leaves a long end to its page. *Trigger:* the next web composer change, or a report of the web row crowding.
+- [ ] **The web composer row and Auto card follow the Mac (D929).** `apps/web/src/composer.tsx` measures its tiered row and gives way in the same order (hints, the meter's word, the agent, the effort's word, then the model cuts) on one centre line; the web's Auto card leaves a long end to its page. *Trigger:* the next web composer change, or a report of the web row crowding.
 
 ## The review Auto that keeps going (D931)
 

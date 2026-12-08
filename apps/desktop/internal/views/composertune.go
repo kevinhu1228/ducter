@@ -33,7 +33,7 @@ type composerTuneState struct {
 	saidFor   string
 	saidAt    time.Time
 	shownWith string
-	// fit (D-PENDING-MACLAYOUT) is what the composer being drawn gives up in its row (cmpFit).
+	// fit (D929) is what the composer being drawn gives up in its row (cmpFit).
 	fit int
 }
 
@@ -482,7 +482,7 @@ func (a *App) composerHints(c *ui.Context) {
 	})
 }
 
-// The opened task's composer row (D-PENDING-MACLAYOUT) is measured before it is drawn, so
+// The opened task's composer row (D929) is measured before it is drawn, so
 // nothing in it wraps or cuts while there is room, and what gives way goes in one order:
 // the hints first (they only teach), then the ring's word (the ring and its figure stay),
 // then the agent's name, then the effort's word (its level mark stays); only then does

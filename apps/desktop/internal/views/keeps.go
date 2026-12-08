@@ -365,7 +365,7 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 					}
 					uiText(c.Key("line"), keepWords(autospace(line))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).SingleLine().MinWidth(0).Tooltip(line) // D915: one line; the whole is on its page
 				}
-				// D-PENDING-MACLAYOUT: one quiet line of facts, never a paragraph: what it holds and
+				// D929: one quiet line of facts, never a paragraph: what it holds and
 				// asks, its rhythm, its end when that is a short testable sentence (D650), its rounds
 				// and age. Words longer than an end (a standing rule given as one) stay on its page.
 				ui.Row(c.Key("facts")).Gap(t.S3).AlignItems(ui.Center).MinWidth(0).Clip().Children(func() {
@@ -508,7 +508,7 @@ const keepRailCols = 38
 
 // keepEndCols is the most an end may run on an Auto's card (Han count two): a testable
 // end (「#11230 合并时结束」, "Ends when #11230 merges") is short; longer words are a
-// rule given as an end, said whole on its page (D-PENDING-MACLAYOUT).
+// rule given as an end, said whole on its page (D929).
 const keepEndCols = 48
 
 // keepRail lists the other Keeps beside an opened one (the rail beside an

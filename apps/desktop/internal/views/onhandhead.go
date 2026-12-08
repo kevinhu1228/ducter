@@ -275,7 +275,7 @@ func (a *App) taskCards(c *ui.Context, tasks []*store.Task) {
 		if w := a.S.WaiterFor(x.ID); w != nil && w.Limit != nil && w.Limit.HandTo != nil {
 			hand = true // D297: another agent can take it now
 		}
-		// D-PENDING-MACLAYOUT: a quiet wait keeps the column only when it has 看一眼 / Look (a
+		// D929: a quiet wait keeps the column only when it has 看一眼 / Look (a
 		// check or an event to look at); else the column stood empty and its time floated
 		// mid-row, the title wrapping at half the sheet.
 		look := false

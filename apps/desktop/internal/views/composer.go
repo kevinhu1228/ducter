@@ -194,7 +194,7 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 			if o.tight {
 				gap = 6
 			}
-			// D-PENDING-MACLAYOUT: the words have their own line, so the row's controls share one
+			// D929: the words have their own line, so the row's controls share one
 			// centre line (buttons 44, the chip and the ring 36, the hints' caps), never one bottom.
 			ui.Row(c).Gap(gap).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				if o.lead != nil {

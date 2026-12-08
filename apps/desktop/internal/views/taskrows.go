@@ -289,7 +289,7 @@ func (a *App) stepRow(c *ui.Context, task *store.Task, r *StepRow, live bool) {
 			if bad && r.Step != nil && r.Step.Kind == "background" {
 				ink = t.Failed.Ink // D521: a background failure says it in its words, in the error ink
 			}
-			// D-PENDING-MACLAYOUT: a short verb (运行, Ran, 在运行) stays whole and the chip beside it
+			// D929: a short verb (运行, Ran, 在运行) stays whole and the chip beside it
 			// cuts; only a verb that is a sentence of its own gives way with it.
 			vShrink := float32(0)
 			if len([]rune(p.verb)) > 16 {
