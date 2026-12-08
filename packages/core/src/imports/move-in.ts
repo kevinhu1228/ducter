@@ -457,7 +457,11 @@ const day = (s: string | undefined, lang: "zh" | "en") => {
 };
 const short = (s: string, n = 90) => {
   const one = s.replace(/\s+/g, " ").trim();
-  return [...one].length > n ? `${[...one].slice(0, n - 1).join("").trimEnd()}…` : one;
+  if ([...one].length <= n) return one;
+  const cut = [...one].slice(0, n - 1).join("");
+  // At a word end when the words are spaced (never mid-word); CJK text cuts anywhere.
+  const space = cut.lastIndexOf(" ");
+  return `${(space > cut.length * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:，；：]+$/, "")}…`;
 };
 /** Claude's memory is Markdown: a heading or a bold line on its own reads as a label on the card, list marks and bold dropped. */
 const unmark = (s: string) =>
