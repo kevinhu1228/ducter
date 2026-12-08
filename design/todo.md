@@ -1462,10 +1462,13 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       offered to that task by the partner without a turn of its own. Trigger: it happens in the author's use.
 - [ ] **在 Nowledge Mem 里打开** opens that conversation (a `nowledgemem://` thread link). Trigger: Mem names one.
 - [x] `resources get` for a link in an agent's message, and a shared plan's card named. Done as D444 (read only, once,
-      by title). Reading a shared plan done as D-PENDING-SHAREDPLAN (`collab read`, no writer; a live read of Mem's view
-      shape is owed). Still open: `feed` for the Memory page's this week (every tool's), sending a shared plan on a
+      by title). Reading a shared plan done as D-PENDING-SHAREDPLAN (`collab read`, no writer). Still open: `feed` for the Memory page's this week (every tool's), sending a shared plan on a
       send (phase 2: `collab create` + `--shared-document`), native sessions for asking one open terminal session (needs a
       session's own name on its card, §asks 3). Trigger: each one's scenario comes up in the author's use, or Mem answers.
+- [ ] Shared-plan reading (D-PENDING-SHAREDPLAN): a live `collab read --online --document-json` of a real shared
+      document (Mem's view fields and whether the alias keeps a cached view are INFERRED), then the docs sentence for
+      shared-plan reading in `docs/settings.md`, after the live read passes. Trigger: the first real shared document
+      arrives over Bridge.
 
 ## Helpers on Bridge (D494, `bridge.md` "Helpers", research/211)
 
