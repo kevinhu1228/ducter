@@ -1,11 +1,11 @@
 ---
-name: mem-pr-review
-description: Reviews pull requests in nowledge-co/mem when someone requests a review or @-mentions the reviewer. An Auto: it also runs by itself.
-compatibility: Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill.
+name: "mem-pr-review"
+description: "Reviews pull requests in nowledge-co/mem when someone requests a review or @-mentions the reviewer. An Auto: it also runs by itself."
+compatibility: "Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill."
 metadata:
   auto: "1"
   auto/owner: wey
-  auto/wakes: someone requests my review or @-mentions me on a pull request in nowledge-co/mem
+  auto/wakes: "someone requests my review or @-mentions me on a pull request in nowledge-co/mem"
 ---
 > This skill is an Auto (neo-corp auto/1). It wakes by itself when auto/wakes says, for auto/owner.
 > To set it up, run one round, or make another, follow https://neo-corp.co/auto/1/SKILL.md. The words below always win over that page.

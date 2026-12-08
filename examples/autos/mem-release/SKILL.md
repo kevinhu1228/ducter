@@ -1,11 +1,11 @@
 ---
-name: mem-release
-description: Mem release. Takes a Nowledge Mem release asked for in #release from plan to GA, step by step, waiting for a release approver's ok before each step that reaches users. An Auto: it also runs by itself.
-compatibility: Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill. Needs the nowledge-co/flow checkout, GitHub, Nowledge Mem and agy.
+name: "mem-release"
+description: "Mem release. Takes a Nowledge Mem release asked for in #release from plan to GA, step by step, waiting for a release approver's ok before each step that reaches users. An Auto: it also runs by itself."
+compatibility: "Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill. Needs the nowledge-co/flow checkout, GitHub, Nowledge Mem and agy."
 metadata:
   auto: "1"
   auto/owner: wey-gu
-  auto/wakes: someone asks for a release, or replies or reacts in a release's thread, in #release
+  auto/wakes: "someone asks for a release, or replies or reacts in a release's thread, in #release"
 ---
 > This skill is an Auto (neo-corp auto/1). It wakes by itself when auto/wakes says, for auto/owner.
 > To set it up, run one round, or make another, follow https://neo-corp.co/auto/1/SKILL.md. The words below always win over that page.
