@@ -353,6 +353,15 @@ is read where it was handed over.
   - *What doesn't load:* scripts, styles, fonts and pictures from the web or from files beside it.
     When the page asks for any (`pageReachesOut`), one line above the foot says **这个页面有些部分在
     网上或别的文件里，这里不加载。** The partner reads an HTML file as text, as before.
+  - *Shown at once (D920).* The page's white paper is up as the sheet opens. On the
+    web and phone the frame is the first thing the sheet draws and fetches the page itself; the
+    viewer's own read of the text (看原文, Find, the line above) waits until the frame has loaded
+    (`textWaits`; at most 4 s), so the file never comes down twice in a row before anything shows.
+    The served page's ETag names the link script and the policy too (`PAGE_TAG`), so an opened-again
+    page is a 304 and a copy from before an update is never current. On the Mac the page's web view
+    is made the moment the sheet opens and its scheme waits for the bytes (`pageDoc.give`, at most
+    a minute): a fresh web view's start (a second or more) runs beside the fetch; the last four
+    pages read (24 MB at most) stay on the Mac, so one opened again needs no fetch.
 - **Find (D242).** ⌘F / Ctrl+F, or the head's drawn magnifier (**查找 / Find**), in a text, a
   report or a table: a field pressed into the head (**在这个文件里找 / Find in this file**), **{i} /
   {n}** (**{i} of {n}**) or **没找到 / No matches**, **上一个 / Previous** and **下一个 / Next**
