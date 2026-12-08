@@ -1523,8 +1523,9 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       (1): the next live Bridge pass, with the author's Go. Optional: the eval scenario `ask-named-session-zh`.
 - [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292;
       the one-shot read on the S2 card is built as D848). Unblocked: Cloud answers since 2026-12-08
-      (D913). Owed first: one read-only `--watch` of one contact on hel for a minute (its first
-      line and whether a change line ever comes without a write). Trigger: the next Agent messaging pane change.
+      (D913). The owed read is done (research/301): the first line comes at once (the one-shot's
+      shape), nothing without a change, and it never exits; a change line's shape is still unseen. Trigger: the
+      next Agent messaging pane change.
 - [ ] Mem's side after D595 (research/237): a default Space for `artifacts folders mk`, an error code on `--json`
       failures (the stderr match, D563, stays until then), a mailbox-changed line for one's own contacts, a wait past
       5 s, a pi and Codex version on `plugins check`. Trigger: Mem ships any; then drop the fallback it replaces.
