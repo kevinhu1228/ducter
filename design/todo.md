@@ -9,6 +9,19 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## What they saved in Nowledge Mem, after D-PENDING-RECALLSAVED (`memory.md` "Working Memory and past conversations")
+
+- **The search's real shape.** `nmem --json artifacts search` was read from help only (0.10.130). One
+  read-only search against a real Mem settles which list key and which matched-text field it answers
+  with; then `compactSaved` reads that one and a fixture copies it (VERIFIED). Trigger: before the next
+  release that leans on it, or the first report of a saved article not found.
+- **A source line for a saved item.** No `[[sN]]` mark yet, so no 想起了 line naming the article under
+  the answer, and nothing opens it in Mem. Trigger: once the shape is VERIFIED; the line reuses
+  D433's and opens `nowledgemem://source/<id>` (research/231 §1).
+- **Reading a part, not the whole.** `artifacts search-chunks <id> <query>` could give the matched
+  part of a long PDF instead of a task reading it all. Trigger: a person asks about one part of a long
+  saved document.
+
 ## Bringing your AI along (D869, `from-another-ai.md`)
 
 - **Another partner's conversation.** A ChatGPT export sent to a second partner (preview) reads

@@ -1,6 +1,6 @@
 // Test fakes: an in-memory core and a scripted HarnessPort / Runner.
 import type { EventKind, LogEvent, Place, TaskCard } from "../../protocol/src/index.ts";
-import { aboutHits, type MemoryAdd, type MemoryClient, type MemThread, type ThreadHit } from "../src/memory.ts";
+import { aboutHits, type MemoryAdd, type MemoryClient, type MemThread, type SavedHit, type ThreadHit } from "../src/memory.ts";
 import { createHandoffs } from "../../core/src/handoffs.ts";
 import type {
   AppendInput,
@@ -230,9 +230,10 @@ function downResult(down: true | "signed_out" | "off" | "unreachable") {
 }
 
 /** In-memory stand-in for Nowledge Mem: tests never reach the user's real Mem. */
-export function fakeMemory(seed: { id?: string; title: string; content: string; date?: string; kind?: string; source?: string }[] = [], opts: { down?: boolean | "signed_out" | "off" | "unreachable"; threads?: ThreadHit[] } = {}) {
+export function fakeMemory(seed: { id?: string; title: string; content: string; date?: string; kind?: string; source?: string }[] = [], opts: { down?: boolean | "signed_out" | "off" | "unreachable"; threads?: ThreadHit[]; saved?: SavedHit[] } = {}) {
   const searches: { query: string; limit: number }[] = [];
   const threadSearches: { query: string; limit: number }[] = [];
+  const savedSearches: { query: string; limit: number }[] = [];
   const added: MemoryAdd[] = [];
   const abouts: number[] = [];
   const archived: string[] = [];
@@ -255,6 +256,14 @@ export function fakeMemory(seed: { id?: string; title: string; content: string; 
       const words = query.toLowerCase().split(/[\s,，。]+/).filter(Boolean);
       const ts = (opts.threads ?? []).filter((t) => words.some((w) => `${t.title} ${t.lines.map((l) => l.text).join(" ")}`.toLowerCase().includes(w)));
       return { ok: true, threads: ts.slice(0, limit) };
+    },
+    // D-PENDING-RECALLSAVED: what they saved in Mem's library, matched by any query word in its title or piece.
+    async saved(query, limit) {
+      savedSearches.push({ query, limit });
+      if (opts.down) return downResult(opts.down);
+      const words = query.toLowerCase().split(/[\s,，。]+/).filter(Boolean);
+      const ss = (opts.saved ?? []).filter((s) => words.some((w) => `${s.title} ${s.snippet}`.toLowerCase().includes(w)));
+      return { ok: true, saved: ss.slice(0, limit) };
     },
     // D444: what Mem knows about the person, by D321's rule (preferences from anyone; decisions and facts only theirs).
     async about() {
@@ -285,5 +294,5 @@ export function fakeMemory(seed: { id?: string; title: string; content: string; 
       return { ok: true, id: `mem-${added.length}`, ...(old ? { replaced: { id: old.id, title: old.title } } : {}) };
     },
   };
-  return { memory, searches, added, threadSearches, abouts, archived, savedThreads };
+  return { memory, searches, added, threadSearches, savedSearches, abouts, archived, savedThreads };
 }
