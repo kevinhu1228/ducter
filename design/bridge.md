@@ -1630,6 +1630,8 @@ D470 rebuilt it in D469's: the partner reports, Pebble's art carries state, the 
 > D560: retired. No Space is chosen and no task opens a mailbox: a reply goes back in the message's own
 > Space (D334, D400), and Claude Code and Codex ready each session's mailbox themselves (below, "Replies
 > to your agents, from Mem's facts"). Kept for the record; the facts about Mem's explicit Space stand.
+> D913: the look itself is gone too (`mailbox_look`, the worker's `mem_bridge_look`);
+> `mailboxChoice` stays for the partner's own Space (D646).
 
 > D489: the question and its two buttons are replaced by the offer under the agent's row (**让它收到回话**,
 > the Space in its one line, **换一个空间**); the facts below (Mem's explicit Space, the suggestion, no
@@ -1875,7 +1877,7 @@ Library default Space        none for folders mk                             D57
 Antigravity in inspect       host google-antigravity (per workspace)         not read yet (todo)
 session vs home              connection_kind: agent_role on every row        D560's client_label stands
 contact-status               verb ships; its card's command answers 400      one-shot read on the S2 card (D848);
-                                                                             --watch still not adopted
+                             (answers since 2026-12-08)                      --watch still not adopted
 first inbox page             5.2 s here (was 45-52 s); --wait still 5 s      no change needed
 error codes on --json        none (exit 1, stderr only)                      D563/D590's stderr match stays
 pi                           0.8.20's bridge skill                           D576 unchanged
@@ -1887,13 +1889,14 @@ pi                           0.8.20's bridge skill                           D57
   every message Ducter sent on their behalf, on both clients, with shots. D595 itself changed no view.
 - **Mem's side still** (a Bridge-ready note in research/237 §2's terms): a default Space for
   `artifacts folders mk`; an error code on `--json` failures (a lapsed key reads only from stderr);
-  `contact-status` answering live; a mailbox-changed line for one's own contacts on `inbox --watch`; a wait
+  a mailbox-changed line for one's own contacts on `inbox --watch`; a wait
   past 5 s; a plugin version for pi and Codex on `plugins check`.
 
 ## Contact-status before the Go (D848)
 
 Evidence: nmem 0.10.129's help (VERIFIED); research/private/259 §5.7 for the Local shape (DOCUMENTED);
-Mem Cloud answered 400 on 2026-11-26 (D595's live read).
+Mem Cloud answered 400 from 2026-11-26 (D595's live read) and answers since its 2026-12-08 deploy
+(VERIFIED on hel, D913).
 
 - **What it is for.** S2 used to send and leave the person to learn two hours later (S3) that the
   recipient was closed. `bridge contact-status <CONTACT>` observes one known identity contact's mailbox
@@ -1901,14 +1904,16 @@ Mem Cloud answered 400 on 2026-11-26 (D595's live read).
   quiet line before the Go: **它现在收不到，开着的时候才会看到 / It can't receive right now; it'll see
   this when it's back.**
 - **What Ducter reads, and only what Mem said.** One call, no `--watch`, a 5 s limit, the Space's own
-  Context. The first JSON line's `mailbox_state`: `available` → can receive; `unavailable` / `disabled` /
-  `unregistered` / `revoked` → can't; anything else, a non-zero exit, a 400 or no JSON → unknown. Unknown
+  Context. The first JSON line's `mailbox_state`: `available` → can receive; `unavailable` /
+  `not_registered` (Cloud's word for an identity with no mailbox) / `disabled` / `unregistered` / `revoked` → can't; anything else, a non-zero exit, a 400 or no JSON → unknown. Unknown
   and `true` add nothing (D619: missing is unknown, never "offline"). Never retried.
 - **When it is offered.** Only when `bridge contact-status --help` exits 0, read once per nmem version
   like `canFollowNow`; two cards on one version read the help once. A named session (above) is not an
   identity contact, so it is skipped entirely.
 - **What does not change.** The Go / Hold choice, its default, the send, and every other card. The line
-  is text on the card; no client view gained a new part. A live Cloud read is still owed by the lead.
+  is text on the card; no client view gained a new part. Cloud's line, read live on hel on 2026-12-08:
+  `{backend: "cloud", coverage: "selected_space_only", event: "contact_snapshot", space_id, contact,
+  mailbox_state}`, no `reader_state`.
 
 ## Read states beside a sent message (D619)
 
@@ -1995,7 +2000,25 @@ contact-status 400                 unknown, asked again on every card       unkn
 - **Fakes replay the answers.** `fake-bridge-nmem.ts`: `NMEM_FAKE_FOLLOW_GONE=1` (the 410),
   `NMEM_FAKE_RECEIPTS=unknown` (no receipt anywhere, no counts), `NMEM_FAKE_CONTACT_STATUS=400` (Mem's code).
 - **Mem's side still (asked, never sent from here):** a correlated reply readable without the send body;
-  receipts on Cloud; contact-status answering. Each, once shipped, is read where it appears with no version gate.
+  a receipt per operation (the per-message ones are there, below). Each, once shipped, is read where it appears
+  with no version gate.
+
+## After Mem's 2026-12-08 Cloud deploy (D913)
+
+Evidence (VERIFIED read-only on hel, Ducter 0.1.196, nmem 0.10.129, Mem Cloud, 2026-12-08; nmem 0.10.131's
+help on the author's Mac): `outbox`, `inbox`, `contacts`, two `contact-status` reads; nothing sent or opened.
+
+- **contact-status answers.** The 400 is gone; `available` and `not_registered` seen. S2's quiet line now
+  shows for `not_registered` too. The 400 path stays "can't tell" for a server that still answers it.
+- **Receipts are per message.** The outbox lists `operations[]` (`phase`, `receipt_available: false`,
+  `read_state: "unknown"`) and, beside them, `outgoing[{message, status, read_recipients, recipients}]`; the
+  inbox's `spaces[].outgoing` carries the same. D619's 已送达 / 已读 read the message rows, so they were live
+  on Cloud all along; D874's "no receipt" holds only for an operation. The mem-shapes check passes on them.
+- **New in nmem 0.10.131, not adopted:** `contacts --all-spaces` (with `--spaces-cursor`, `--window-cursor`),
+  `session find` and `session prepare --discover-from`, `connections reconnect` and `revoke --device-only`,
+  `--return-host` on every verb, `inbox --watch --progress`, `follow --repair-return-route`,
+  `contact-status --watch`. What each would unblock is in `todo.md`.
+- **Retired:** D560's `mailbox_look` and the worker's `mem_bridge_look` (no app older than D560 is in use).
 
 ## Open questions
 

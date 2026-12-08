@@ -74,6 +74,9 @@ class MainActivity : ComponentActivity() {
 
     private var loaded: String? = null
     private var phase = "loading" // loading · ready · unreachable
+    /** Whether the ready page currently has a layer or parent level to step back to (null = older home). */
+    private var pageCanBack: Boolean? = null
+    private lateinit var backCallback: OnBackPressedCallback
     private var bridgeFor: String? = null
     private var docStart: ScriptHandler? = null
     private var fold: Fold? = null
@@ -139,17 +142,21 @@ class MainActivity : ComponentActivity() {
         watchUpdates()
         // D238: the phone's switch, a loan's end, 停下 on the pill: a `ducterhandset` event on the page.
         Handset.listener = { ev -> js("dispatchEvent(new CustomEvent('ducterhandset',{detail:$ev}))") }
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+        backCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (overlay != null) return leave()
                 // D573: the page takes Back first: the sheet, viewer or menu on top closes, else the
-                // place goes up a level; at the top ("0") Back leaves, as in any app. A page without
-                // ducterBack (an older home) answers "null": its routes are history entries.
+                // place goes up a level (including Conversation -> Partners on multi-partner phones);
+                // at the top ("0") Back leaves, as in any app. A page without ducterBack (an older
+                // home) answers "null": its routes are history entries.
                 web.evaluateJavascript("window.ducterBack?(window.ducterBack()?1:0):null") { took ->
-                    when (took) {
-                        "1" -> {}
-                        "0" -> leave()
-                        else -> if (web.canGoBack()) web.goBack() else leave()
+                    when (NativeFeel.backResult(took)) {
+                        NativeFeel.BackResult.CONSUMED -> {}
+                        NativeFeel.BackResult.LEAVE -> {
+                            pageCanBack = false
+                            leave()
+                        }
+                        NativeFeel.BackResult.FALLBACK_HISTORY -> if (web.canGoBack()) web.goBack() else leave()
                     }
                 }
             }
@@ -157,9 +164,10 @@ class MainActivity : ComponentActivity() {
             private fun leave() {
                 isEnabled = false
                 onBackPressedDispatcher.onBackPressed()
-                isEnabled = true
+                syncBack()
             }
-        })
+        }
+        onBackPressedDispatcher.addCallback(this, backCallback)
         ShortcutManagerCompat.setDynamicShortcuts(this, listOf(
             ShortcutInfoCompat.Builder(this, "check-update")
                 .setShortLabel(getString(R.string.update_check))
@@ -212,6 +220,7 @@ class MainActivity : ComponentActivity() {
         ShareSender.drainSoon(this)
         web.removeCallbacks(lookEvery)
         web.postDelayed(lookEvery, 30_000)
+        syncBack()
     }
 
     // MARK: the page
@@ -334,6 +343,8 @@ class MainActivity : ComponentActivity() {
             root.addView(web, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             bridgeFor = null
             loaded = null
+            pageCanBack = null
+            syncBack()
             at?.let { load(it) }
             return true
         }
@@ -408,6 +419,7 @@ class MainActivity : ComponentActivity() {
         if (url == loaded) return
         loaded = url
         phase = "loading"
+        pageCanBack = null
         reached = false
         web.alpha = 0f
         setOverlay(loadingView(this))
@@ -510,6 +522,7 @@ class MainActivity : ComponentActivity() {
         token = null
         showHomeLine(null)
         loaded = null
+        pageCanBack = null
         web.stopLoading()
         web.loadUrl("about:blank")
         web.clearHistory()
@@ -530,6 +543,13 @@ class MainActivity : ComponentActivity() {
         if (v != null) {
             root.addView(v, 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             relayout()
+        }
+        syncBack()
+    }
+
+    private fun syncBack() {
+        if (::backCallback.isInitialized) {
+            backCallback.isEnabled = NativeFeel.interceptBack(overlay != null, phase, pageCanBack)
         }
     }
 
@@ -632,6 +652,11 @@ window.ducterNative=Object.freeze($info);})();"""
             "paper" -> {
                 store.lookPaper = NativeFeel.paperMode(m.optString("paper"))
                 applyPaper()
+                answer(null)
+            }
+            "back" -> {
+                pageCanBack = m.optBoolean("can", true)
+                syncBack()
                 answer(null)
             }
             "update.check" -> { checkNow(); answer(null) }

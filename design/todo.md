@@ -803,8 +803,6 @@ line.
   only its messages arriving without `sender.host` hint at it. Trigger: Mem names the refusal in a field Ducter can
   read (`connections list`, or `plugins inspect`'s runtime), or a person reports the row never turning; then say
   it plainly on the row, with no tap. Asked in `research/private/bridge-ask-2026-11-25.md`.
-- **D560: retire `mailbox_look` and `mem_bridge_look`** (served only to apps from before D560). Trigger: the
-  release after next, when no app older than D560 is in use on the author's devices.
 - **A sender's daily use shown** (of SENDER_DAILY, TRUSTED_DAILY) in its thread's head. Trigger: a sender is set
   aside for the first time, or the author asks. Needs the count in a frame (the partner counts it today).
 - **A thread's older exchanges** (more than three per agent). Trigger: an agent has more than three this week in
@@ -1427,14 +1425,13 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       memory-off path is checked, then a `memPlugin` fact for it (or an inspect-only read for the row).
 - [ ] **D848: the two live checks.** (1) One identity `bridge send` reaches a named session's `ss-` handle
       (a session the person named in their own terminal with `bridge session prepare --name`), and its answer
-      comes back linked; the card's named wording and the fake are built, the live reach is not. (2) One live
-      Cloud `bridge contact-status` read (D595's 400): the one-shot card read is built, but Cloud has answered
-      400 since 2026-11-26. Trigger: the next live Bridge pass, with the author's Go. Optional: the eval
-      scenario `ask-named-session-zh`.
+      comes back linked; the card's named wording and the fake are built, the live reach is not. (2) is done
+      (D913): Cloud's `contact-status` answers since 2026-12-08, read live on hel. Trigger for
+      (1): the next live Bridge pass, with the author's Go. Optional: the eval scenario `ask-named-session-zh`.
 - [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292;
-      the one-shot read on the S2 card is built as D848). Trigger: Mem's card command stops answering HTTP 400
-      (`cloud_agent_recipients_request_invalid`) after its Cloud deploy; then a read-only live check of one
-      contact first.
+      the one-shot read on the S2 card is built as D848). Unblocked: Cloud answers since 2026-12-08
+      (D913). Owed first: one read-only `--watch` of one contact on hel for a minute (its first
+      line and whether a change line ever comes without a write). Trigger: the next Agent messaging pane change.
 - [ ] Mem's side after D595 (research/237): a default Space for `artifacts folders mk`, an error code on `--json`
       failures (the stderr match, D563, stays until then), a mailbox-changed line for one's own contacts, a wait past
       5 s, a pi and Codex version on `plugins check`. Trigger: Mem ships any; then drop the fallback it replaces.
@@ -1466,9 +1463,10 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       fake nmem replays all three (`bridge-honest-unknowns.test.ts`, shots `.shots/bridge-honest/`).
 - [ ] **Mem's side, from what hel saw on 2026-12-06 (to ask Mem; nothing sent from here):** (1) a correlated reply
       readable by `bridge follow` without the stored send body (the 410 says it doesn't settle the outcome, yet blocks
-      the reply read); (2) receipts on Cloud (`receipt_available: true` on any op); (3) Cloud `contact-status` answering
-      instead of 400 `cloud_agent_recipients_request_invalid`. Trigger: Mem ships any; then one read-only live check
-      on hel and the fake's replay updated to the new answer.
+      the reply read); (2) a receipt per *operation* (`receipt_available: true` on an op, or the op's message id), so
+      a send whose answer was lost can be matched to its read: the per-message receipts in `outgoing[]` are there
+      (D913). (3) is done: Cloud `contact-status` answers since 2026-12-08. Trigger: Mem ships (1) or
+      (2); then one read-only live check on hel and the fake's replay updated to the new answer.
 - [ ] **`--return-host` from the person's own window** (research/290 §3c): the person's Claude Code asks Ducter
       with `--return-host claude-code`, and Ducter's `bridge reply` lands in that window. Nothing to build if it
       does. Trigger: the next live Bridge pass; read only on Ducter's side.
@@ -1519,7 +1517,7 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 
 ## Mem in the person's day (D444, `memory.md` "Mem in the person's day", research/191)
 
-- Tried live: `2026-12-06-mem-shapes.json` (search and inbox Spaces pass; receipts: all 15 accepted ops say `receipt_available: false`, `read_state: "unknown"` on nmem 0.10.129, so Mem has confirmed no read yet; the check now says not-yet there instead of blaming the parse)
+- Tried live: `2026-12-06-mem-shapes.json` (search and inbox Spaces pass; receipts: all 15 accepted ops say `receipt_available: false`, `read_state: "unknown"` on nmem 0.10.129). D913: the same answer's `outgoing[]` holds a receipt per message (hel 2026-12-08: 13 read, 2 delivered), so the step now passes on those; rerun `ducter check run mem-shapes` on hel once it runs a build with it.
 - [ ] A read-only live check against the real Mem of what D444 reads by INFERRED shapes: `bridge contacts` (grouped)
       cards' `mailbox_available` / `unavailable` and member, `resources get --json`'s title and body fields, and where a
       received message's `KnowledgeReference`s sit on `bridge open`. Trigger: the next live Bridge pass (the 2026-11-25
@@ -4860,7 +4858,8 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [x] Build (3), on Slack: a teammate's ask becomes one line to the person with Take it / Not now; the per-teammate rule on the Auto's page; the record's `from` names the chat app and the teammate; the teammate hears 交给 {auto} 了 once a task takes it. See D839.
 - [ ] The other outcomes to a chat-app teammate: a returned or declined record says why back in the thread where the ask came from (D609's "answers go back where they came from"), once, and only after the task's own words. Trigger: the first real returned hand-off to an Auto.
 - [ ] A per-day bound on teammate mentions themselves: a teammate can wake a partner turn with every @-mention (a busy channel is a cost, and a wrong one is a reply nobody wants). A small daily cap per chat app and per teammate, with the person told once, the way a sender's quota works in Bridge (D163). Trigger: a real workspace with more than a handful of mentions a day.
-- [ ] **A teammate's @ in a connected chat goes to the Auto, not the partner** (research/299 case 9): today the Slack adapter hands any post containing the bot's mention to the hub (`boundOf`), so "@Ducter here's my receipt" in #报销, or under the poster's own claim, becomes a `chat_other` partner turn and a card for the owner instead of the Auto's item. The rule: inside a conversation the binding carries, a teammate's @ is a follow-up on that conversation (the mention stripped); a teammate's top-level @ in a connected channel is offered to the binding first through the same door read, and "not work" falls back to today's path; the linked person's @ stays the partner's (D856 (3)). Failing test first in `channel-bind.test.ts`. Trigger: the Auto prune has merged (it is reshaping `slack.ts` and the channel-binding code now).
+- [x] **A teammate's @ of someone else in a connected chat is theirs, never the Auto's** (research/299 case 9, its live form; D914, 2026-12-08): a post that @-mentions a person, a group, @here or @channel and not the bot is dropped before the door read (no mail, no reply, no reaction), at the top and inside the Auto's own thread; and the Auto's first word in a thread says who is speaking and what it took. Found live in #release (「@同事 在处理吗?」 answered 收到 under the release Auto's name).
+- [ ] **A teammate's @ of the bot in a connected chat goes to the Auto, not the partner** (research/299 case 9, the half still open): today the Slack adapter hands any post containing the bot's mention to the hub (`boundOf`), so "@Ducter here's my receipt" in #报销, or under the poster's own claim, becomes a `chat_other` partner turn and a card for the owner instead of the Auto's item. The rule: inside a conversation the binding carries, a teammate's @ is a follow-up on that conversation (the mention stripped); a teammate's top-level @ in a connected channel is offered to the binding first through the same door read, and "not work" falls back to today's path; the linked person's @ stays the partner's (D856 (3)). Failing test first in `channel-bind.test.ts`. Trigger: the Auto prune has merged (it is reshaping `slack.ts` and the channel-binding code now).
 - [ ] **A reaction on the Auto's own reply is a follow-up** (research/299 E1: a ✅ or 👍 alone as a round's first post was read "not work" 36 of 36 times, by `DOOR_SYSTEM`'s own rule, with no context to tell an OK from a cheer). Which message a reaction is on is structure: one on the Auto's reply goes to that item (its task, or the item's next round) unread; any other reaction alone stays dropped. Trigger: the Auto prune has merged.
 - [ ] **The mention read in front of a teammate's @** (research/299 §4, E2: 0/201 work missed, 97% of the partner turns that end in silence skipped, ~$0.00015 a read): one `decide` call on the person's own cheapest model, `MENTION_SYSTEM` from `packages/partner/eval/exp-routing.ts` as the starting prompt, picks an Auto / none / partner; none ends there, anything else (and any error, timeout or a day over budget) wakes the partner as today. One Log event per read. Trigger: the Auto prune has merged and case 9 above is in; then replay real teammate mentions from the Log before turning it on.
 - [ ] **A direct API path for the cheap reads** (research/299 E1/E2: a fresh `claude -p` took p50 ~6 s against ~1.5 s of model time). Trigger: a door that must answer inside a chat app's own deadline (Slack's 3 s), or the mention read built.

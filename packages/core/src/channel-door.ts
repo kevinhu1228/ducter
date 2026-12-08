@@ -111,8 +111,9 @@ export interface ChannelDoorDeps {
 export interface ChannelDoor {
   /** Whether the home takes a new item for this helper now (on, a runner, under its daily cap). */
   canTake(helperId: string): boolean;
-  /** Open the Auto's task for the item, claim the record, say 收到 into the thread: the task's id. */
-  take(a: { record: HandoffBody; body: Bodies["bridge_msg"] }): Promise<string | undefined>;
+  /** Open the Auto's task for the item and claim the record: the task's id. `ack` (only when the door
+   *  read said work): the Auto's first word into the thread, saying who it is and what it took. */
+  take(a: { record: HandoffBody; body: Bodies["bridge_msg"]; ack?: DoorAck }): Promise<string | undefined>;
   /** A task working on a bound channel's item: the message it answers, and its helper. */
   taskOf(taskId: string | undefined): { messageId: string; helper: string } | undefined;
   /** The task's `inbox_reply`: its words into the poster's thread. */
@@ -122,11 +123,40 @@ export interface ChannelDoor {
   stop(): void;
 }
 
+/** What the Auto's first word in a thread names: the Auto as the thread sees it, and what was posted. */
+export interface DoorAck {
+  auto: string;
+  owner?: string;
+  text: string;
+  files: string[];
+  reaction?: string;
+}
+
 const WORDS = {
-  zh: { got: "收到，在处理了。", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。" },
-  en: { got: "Got it, working on it.", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished." },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished." },
 };
 const wordsFor = (l: string) => (l.toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
+const GIST_MAX = 60;
+
+/** D914: the Auto's first word in a shared thread: who is speaking and what it took, in
+ *  one line. The gist is the poster's own first line (no model call): their words, never a paraphrase. */
+export function ackText(a: DoorAck, lang: string): string | undefined {
+  const line = a.text
+    .replace(/<#C\w+\|([^>]+)>/g, "#$1")
+    .replace(/<[^>]*>/g, "")
+    .split("\n")
+    .map((l) => l.trim())
+    .find(Boolean);
+  const said = line ?? a.files[0] ?? (a.reaction ? `:${a.reaction}:` : "");
+  if (!said) return undefined;
+  const chars = [...said];
+  const gist = chars.length > GIST_MAX ? `${chars.slice(0, GIST_MAX - 1).join("")}…` : said;
+  const W = wordsFor(lang);
+  // Chinese runs straight into a Chinese name, with a space before a Latin one (我是 wey-gu 的 mem-release).
+  const auto = W === WORDS.zh && /^[\x21-\x7e]/.test(a.auto) ? ` ${a.auto}` : a.auto;
+  return (a.owner ? W.got : W.gotNoOwner).replace("{owner}", a.owner ?? "").replace("{auto}", auto).replace("{gist}", gist);
+}
 /** A bound message's own words (its readable line and fields), without the fence the brief puts it in. */
 const fence = (s: string) => s.replace(/<\/?\s*channel-message/gi, "‹channel-message");
 
@@ -233,7 +263,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const h = d.helper(helperId);
       return !!h && h.state === "on" && !!d.runner() && claimsToday(helperId) < (h.daily ?? HELPER_DAILY);
     },
-    async take({ record, body }) {
+    async take({ record, body, ack }) {
       const h = body.helper ? d.helper(body.helper) : undefined;
       const r = d.runner();
       if (!h || !r || !body.binding) return undefined;
@@ -243,8 +273,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const card = await r.openTask({ persona: h.persona, title: title.length > 60 ? `${title.slice(0, 59)}…` : title, brief: doorBrief(h, body, owner), language: lang as LangTag, unattended: true, untrusted: { from: ["chat"] } });
       d.handoffs()?.claim(body.messageId, card.taskId);
       tasks.set(card.taskId, { messageId: body.messageId, helper: h.id, at: d.now() });
-      const got = wordsFor(lang).got;
-      logOut({ taskId: card.taskId, helper: h.id, inReplyTo: body.messageId, text: got }, await d.post(body.messageId, got).catch(() => false));
+      // D914: the first word comes only here, after the door read took it as work, and
+      // names who speaks and what it took. The claim is logged with it (how a task is known to answer
+      // this thread); with nothing to say it is logged as not posted.
+      const got = ack ? ackText(ack, lang) : undefined;
+      logOut({ taskId: card.taskId, helper: h.id, inReplyTo: body.messageId, text: got ?? "" }, got ? await d.post(body.messageId, got).catch(() => false) : false);
       return card.taskId;
     },
     taskOf(taskId) {

@@ -154,6 +154,17 @@ export function LiveView({ embedded }: { embedded?: boolean } = {}) {
     addEventListener("keydown", k, true);
     return () => removeEventListener("keydown", k, true);
   }, [!!lv?.pointing]);
+  // Standalone live view closes on Escape / Android Back once address editing and Point are off.
+  useEffect(() => {
+    if (!lv || embedded) return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || editing || lv.pointing) return;
+      e.preventDefault();
+      A.closeLive(false);
+    };
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [!!lv, !!embedded, editing, !!lv?.pointing]);
   // IME text (Chinese, Japanese…) goes in once, as committed. Listened for directly: Preact's
   // onCompositionStart becomes a "CompositionStart" event (no oncompositionstart on inputs), which
   // never fires, so pinyin letters went in before the words (found by the D190 headless check).
@@ -268,7 +279,7 @@ export function LiveView({ embedded }: { embedded?: boolean } = {}) {
                 autoCapitalize="off"
                 spellcheck={false}
                 onBlur={() => setEditing(false)}
-                onKeyDown={(e) => (e.key === "Escape" ? setEditing(false) : e.key === "Enter" && !e.isComposing && (e.preventDefault(), go(e.currentTarget.value)))}
+                onKeyDown={(e) => (e.key === "Escape" ? (e.preventDefault(), e.stopPropagation(), setEditing(false)) : e.key === "Enter" && !e.isComposing && (e.preventDefault(), go(e.currentTarget.value)))}
               />
             </form>
           ) : mine ? (

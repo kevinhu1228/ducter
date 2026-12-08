@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.1.197 - 2026-12-08
+
+<!-- whats-new
+zh: Auto 现在就是会自己醒的 skill，开始前先问你一句
+zh: 给别的 agent 发消息时，对方收不到会直接告诉你
+en: An Auto is now a skill that wakes itself, started after one yes from you
+en: Messages to other agents say plainly when the other side can't receive
+-->
+
+**Autos**
+- An Auto is an ordinary Agent Skill: a SKILL.md with three keys under metadata (auto, auto/owner, auto/wakes). Ducter finds one in your agents' skills or its own autos folder, turns the wake sentence into a clock, a chat channel or a check, and starts it only after you say yes to one plain line.
+- The layers that sat above an Auto are gone; existing Auto files keep running unchanged. Five ready examples are in the repository's examples/autos, usable in any agent without Ducter.
+- In a chat app, a bare "ok" while two cards wait answers neither; your partner asks which one.
+
+**Memory and agents**
+- A plan another agent shares with you can be read, never changed.
+- Task conversations reach Mem through its capture queue, so a moment when Mem is down loses nothing.
+- Ducter can keep a few lines of its own in your Mem Working Memory, if you turn it on.
+- Agent messaging says plainly when the other side can't receive, and read receipts show on Mem Cloud.
+
+**Tasks**
+- What Ducter adds when a task starts is measured and capped per agent.
+- More words after a merge carry on from the latest base.
+
+**Settings and phone**
+- A model is named with its agent, and no word points at something that isn't there.
+- On Android, Back from a conversation returns to your partners, in step with predictive Back.
+
 ## 0.1.196 - 2026-12-08
 
 <!-- whats-new

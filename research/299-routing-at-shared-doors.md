@@ -300,6 +300,14 @@ lets it settle a card by words). Telegram, Slack, Feishu, DingTalk, WeCom and We
 iMessage's own bridge on the Mac keeps only the newest card and is left for later. Recorded as
 D912. Case 9 (a teammate's @ in a bound channel) waits for the Auto prune: `todo.md`.
 
+**2026-12-08, case 9's live form, closed (D914).** The miss that happened was the
+opposite of the one predicted: in #release, bound to the release Auto, a teammate's 「@同事 在处理吗?」 (a
+question to a colleague, no mention of the bot) was read as work and answered 收到 under the Auto's
+name. The rule, by structure: a post in a bound channel that @-mentions people and not the bot is
+addressed to them, dropped before the read, at the top and inside the Auto's own thread. The Auto's
+first word now names who speaks and what it took. A teammate's @ **of the bot** there still goes to
+the partner (the half of case 9 above): `todo.md`.
+
 ### What the numbers say about the two decision steps
 
 - **The door read (case 8) holds** on haiku as built: no post with words or a file was dropped in

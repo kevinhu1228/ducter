@@ -38,9 +38,9 @@
 // no Mem credential, and another agent's doctor line is never this one's blocker.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { MEM_BRIDGE_SKILL, MEM_CONNECT_TOOLS, fill, harnessName, langName, mailboxChoice, words, type Bodies, type LangTag, type DeviceHarness, type LogEvent, type MailboxLook, type MemPluginReason, type MemPluginView } from "@ducter/protocol";
+import { MEM_BRIDGE_SKILL, MEM_CONNECT_TOOLS, fill, harnessName, langName, words, type Bodies, type LangTag, type DeviceHarness, type LogEvent, type MemPluginReason, type MemPluginView } from "@ducter/protocol";
 import type { LogStore, Runner, TaskRegistry } from "@ducter/protocol/src/internal.ts";
-import { MEM_HOSTS, MEM_PLUGIN_UPDATE, withAvailable, type MemBridgeLook, type MemUpdateRun, type MemUpdateStep } from "@ducter/protocol/src/mem-plugins.ts";
+import { MEM_HOSTS, MEM_PLUGIN_UPDATE, withAvailable, type MemUpdateRun, type MemUpdateStep } from "@ducter/protocol/src/mem-plugins.ts";
 import { updateTook } from "./mem-plugin-update.ts";
 
 type Plugins = Record<string, MemPluginView>;
@@ -72,12 +72,6 @@ export interface MemPluginsDeps {
    */
   checkUpdates?: () => Promise<Record<string, string> | undefined>;
   /**
-   * D480: that computer's own Mem, read only (`nmem --json status` and the passive `bridge setup`):
-   * on the home here, on a worker its `mem_bridge_look` op. "old": a worker from before D480;
-   * undefined: away, or no nmem there.
-   */
-  bridgeLook?: (deviceId: string, home: boolean) => Promise<MemBridgeLook | "old" | undefined>;
-  /**
    * D597: the agent's own plugin update commands, run on that computer (mem-plugin-update.ts): on
    * the home here, on a worker its `mem_plugin_update` op. "old": a worker from before D597;
    * undefined: away, or no commands for this agent. Absent: every update is a task (D466).
@@ -106,11 +100,6 @@ export interface MemPlugins {
   lines(harness: string): { device: string; line: MemPluginView }[];
   /** 装上 / Install: Mem's own command there (D375), else the setup task on that device with that agent. */
   install(device: string, harness: string, what?: "mailbox", space?: { id: string; label: string }): Promise<{ ok: true; taskId?: string } | { ok: false; reason: MemPluginReason }>;
-  /**
-   * D480: the in-place choice for opening this agent's mailbox: the Spaces Mem lists on that
-   * computer with Ducter's recommendation. Read only: nothing is chosen or written.
-   */
-  mailboxLook(device: string, harness: string, partner: { space?: string }): Promise<MailboxLook>;
   onChange(fn: () => void): () => void;
   stop(): void;
 }
@@ -528,22 +517,6 @@ export function createMemPlugins(d: MemPluginsDeps): MemPlugins {
     }
   }
 
-  /** D480: what the in-place choice shows (read only; see MemPlugins.mailboxLook). */
-  async function mailboxLook(device: string, harness: string, partner: { space?: string }): Promise<MailboxLook> {
-    if (!d.on() || !MEM_HOSTS[harness]) return { state: "failed" };
-    const dev = (await d.devices().catch(() => [])).find((x) => x.id === device || x.name === device);
-    if (!dev) return { state: "failed" };
-    if (!dev.awake) return { state: "away" };
-    if (!d.bridgeLook) return { state: "old" };
-    const got = await d.bridgeLook(dev.id, dev.home).catch(() => undefined);
-    if (got === "old") return { state: "old" };
-    if (!got) return { state: "away" };
-    if (!got.signedIn) return { state: "no_mem" };
-    const { spaces, recommend } = mailboxChoice(got.setup, partner.space);
-    if (!spaces.length) return { state: "failed" };
-    return { state: "choose", spaces, ...(recommend ? { recommend } : {}) };
-  }
-
   // A setup task that finished (or stopped to ask): read the check again on its computer.
   const off = d.log.subscribe((e: LogEvent) => {
     if (e.kind === "decision_resolved") {
@@ -649,7 +622,6 @@ export function createMemPlugins(d: MemPluginsDeps): MemPlugins {
       return out;
     },
     install,
-    mailboxLook,
     onChange(fn) {
       fns.add(fn);
       return () => fns.delete(fn);
