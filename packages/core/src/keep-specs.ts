@@ -604,7 +604,7 @@ export function createKeepSpecs(o: {
     // The keeper is enforced before this point; a file never changes it by applying.
     delete (change as { keeper?: string }).keeper;
     // A helper's `agent` and `computer` aren't rules of the Keep (neither more nor less): they are
-    // kept on its binding below, and its items run there (D-PENDING-WHEREWHOAMI, amending D864).
+    // kept on its binding below, and its items run there (D927, amending D864).
     if (k.from.kind === "helper") {
       delete (change as { agent?: string }).agent;
       delete (change as { where?: string }).where;
@@ -628,7 +628,7 @@ export function createKeepSpecs(o: {
       version: spec.version ?? "auto/1",
       ...(d.keeper ? { keeper: d.keeper } : {}),
       ...(d.needs ? { needs: d.needs } : {}),
-      // D926, D-PENDING-WHEREWHOAMI: an inbox Auto keeps its file's computer and
+      // D926, D927: an inbox Auto keeps its file's computer and
       // agent as written: its items run there with it, and its Ready check starts there.
       where: k.from.kind === "helper" && spec.where && spec.where !== "auto" ? spec.where : undefined,
       agent: k.from.kind === "helper" && spec.agent && spec.agent !== "auto" ? spec.agent : undefined,

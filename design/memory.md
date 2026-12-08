@@ -939,7 +939,7 @@ Three parts, nothing else:
   dropped, memory off, or no Mem on the home closes it at once. Only Mem's data paths pass (an
   allowlist by first path part, from the paths nmem itself calls), and one read of Mem's team:
   `GET /members/me`, which is `nmem team whoami` (what member the home's key acts as: a name, a role,
-  a workspace, the key's kind; no secret, no write; D-PENDING-WHEREWHOAMI). Every other team or members
+  a workspace, the key's kind; no secret, no write; D927). Every other team or members
   path, and any write to that one, is refused ("not for tasks"); never DELETE; a burst of 60 and
   10 a second per task. The home drops the caller's auth, cookies and device headers and puts on
   its own credential (Mem's credential home or env, read per request, never written). Nothing is

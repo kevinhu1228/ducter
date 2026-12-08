@@ -1,4 +1,4 @@
-// D-PENDING-WHEREWHOAMI: an inbox Auto's items start where its file says (its binding's computer and
+// D927: an inbox Auto's items start where its file says (its binding's computer and
 // agent, core/src/auto-where.ts), whatever the partner wrote; what can't hold falls back and is said
 // once on the item. Fakes only: an in-process Bridge, fake machines in core's autoWhere.
 import { describe, expect, test } from "bun:test";

@@ -135,7 +135,7 @@ test("Mem's library: a task finds and reads it through the relay, and never writ
   expect(seen).toHaveLength(2);
 });
 
-// D-PENDING-WHEREWHOAMI (amends D393): `nmem team whoami` (GET /members/me) is the one team read a task makes.
+// D927 (amends D393): `nmem team whoami` (GET /members/me) is the one team read a task makes.
 test("a task may ask who the home's key acts as (nmem team whoami), and nothing else of Mem's team; never a write", async () => {
   const seen: { url: string; method: string; auth: string | null }[] = [];
   const r = createMemRelay({

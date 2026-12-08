@@ -418,7 +418,7 @@ owner into one file, `auto/<name>.md`, then run `ducter auto apply`. A bound one
 version running and its card says why (D891), so it never stops silently. The new folder form is a
 skill folder with a `SKILL.md` (§0).
 
-#### 4.2 Where an inbox Auto's items run (D-PENDING-WHEREWHOAMI, superseding that part of D864)
+#### 4.2 Where an inbox Auto's items run (D927, superseding that part of D864)
 
 An inbox Auto's `ducter:` block decides where each item runs: `computer` (as Ducter shows its name,
 spaces included, `computer: Macbook Pro M3`, or its id; `local` the home) and `agent`. Applying the file

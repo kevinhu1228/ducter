@@ -2654,7 +2654,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   log.subscribe((e) => void ((e.kind === "task_loop" || e.kind === "routine") && syncKeeps()));
   helpers.onChange(syncKeeps);
   api.keeps = keeps;
-  // D-PENDING-WHEREWHOAMI: an inbox Auto's file decides where its items run (its binding's
+  // D927: an inbox Auto's file decides where its items run (its binding's
   // computer and agent as applied); what can't hold falls back and is said once (auto-where.ts).
   api.autoWhere = async (helperId) => {
     const k = keeps.all().find((x) => x.from.kind === "helper" && x.from.helperId === helperId && x.life !== "done" && x.life !== "stopped");

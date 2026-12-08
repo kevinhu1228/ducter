@@ -176,10 +176,10 @@ export interface KeepSpecBinding {
   /** The file's version as applied: "keep/1", "auto/1" or auto/1 (absent). */
   version?: "keep/1" | "auto/1";
   needs?: string[];
-  /** D926, D-PENDING-WHEREWHOAMI: an inbox Auto's `computer` as its file wrote it:
+  /** D926, D927: an inbox Auto's `computer` as its file wrote it:
    *  its items run there (core/src/auto-where.ts) and its Ready check tries there first (design/auto-ready.md §2). */
   where?: string;
-  /** D-PENDING-WHEREWHOAMI: an inbox Auto's `agent` as its file wrote it: its items run with it. */
+  /** D927: an inbox Auto's `agent` as its file wrote it: its items run with it. */
   agent?: string;
   /** D831: the fields changed in Ducter and not merged yet (design/auto.md §5.1). */
   pending?: import("./auto.ts").AutoPending;
@@ -759,7 +759,7 @@ function specFrom(f: Map<string, Value>, said: string, examples: KeepSpecExample
   const where = whereValue ? str(whereValue, "computer", whereKey, 64) : undefined;
   if (where) {
     if (where === "auto" && run === "same") throw new Bad("a task in rounds runs on one computer: name it", whereValue!.line);
-    // D-PENDING-WHEREWHOAMI: a computer's name as Ducter shows it, spaces included ("Macbook Pro M3").
+    // D927: a computer's name as Ducter shows it, spaces included ("Macbook Pro M3").
     if (/[\r\n\t]/.test(where) || where !== where.trim()) throw new Bad("computer is a computer's name or id (local for the keeper home) or auto", whereValue!.line);
     spec.where = where;
   }

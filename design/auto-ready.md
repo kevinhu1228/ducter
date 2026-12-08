@@ -42,7 +42,7 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
 - **Other computers.** When the file names a computer the check can't reach from where it runs, and
   that computer is one of the person's Ducter computers, a check runs there too. A computer outside
   Ducter is checked from where it is reached (an SSH hop is tried from haswell).
-- **Where it starts (D926, D-PENDING-WHEREWHOAMI).** On the Auto's `computer`, with
+- **Where it starts (D926, D927).** On the Auto's `computer`, with
   its `agent`; an inbox Auto starts on the `computer` and with the `agent` its applied file names, kept
   on its binding as written, where its items run too (`auto.md` §4.2). A computer is named as Ducter
   shows it, spaces included (`computer: Macbook Pro M3`), or by its id. Else the home.

@@ -218,7 +218,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const ex = await core.keepSpecs!.exportText(k.keepId);
     if (!ex.ok) throw new Error(ex.error);
     expect(ex.text).not.toContain("computer:");
-    // D-PENDING-WHEREWHOAMI: a computer's name as Ducter shows it, spaces included, and an agent.
+    // D927: a computer's name as Ducter shows it, spaces included, and an agent.
     const text = ex.text.replace(/\n---\n/, "\nducter:\n  agent: codex\n  computer: Macbook Pro M3\n---\n");
     expect(text).toContain("computer: Macbook Pro M3");
     github.write(text);

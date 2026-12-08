@@ -105,10 +105,10 @@ line.
 
 ## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
 
-- Done by D-PENDING-WHEREWHOAMI: the relay answers `nmem team whoami` (`GET /members/me`) to tasks, so
+- Done by D927: the relay answers `nmem team whoami` (`GET /members/me`) to tasks, so
   flow's ledger reads with trust from a worker. Still owed: the live check (the first mem-release round
   on a worker reads a ledger row with trust, through the relay, against the real Mem).
-- An inbox Auto's items now start on its file's `computer` with its `agent` (D-PENDING-WHEREWHOAMI).
+- An inbox Auto's items now start on its file's `computer` with its `agent` (D927).
   Not built: a computer that is asleep falls back at once instead of waiting a while for it to wake;
   a wake path (A3) for an Auto's computer. Trigger: an item that ran elsewhere while its computer slept
   and the owner says it should have waited.

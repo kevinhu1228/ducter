@@ -78,7 +78,7 @@ export function dataPath(rest: string, method = "GET"): boolean {
   return DATA.has(first);
 }
 /**
- * D-PENDING-WHEREWHOAMI (amends D393): the one read of Mem's team a task may make: `nmem team whoami`,
+ * D927 (amends D393): the one read of Mem's team a task may make: `nmem team whoami`,
  * which is `GET /members/me` (read from nmem 0.10.131's binary: "Works against both the desktop
  * backend and Nowledge Cloud (`GET /members/me`)"). It answers what member the home's key acts as:
  * a name, a role, a workspace, the key's kind; no secret and no write. Exactly this method and path

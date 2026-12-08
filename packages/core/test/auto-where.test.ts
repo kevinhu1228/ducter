@@ -1,4 +1,4 @@
-// D-PENDING-WHEREWHOAMI: an inbox Auto's file decides where its items run (core/src/auto-where.ts).
+// D927: an inbox Auto's file decides where its items run (core/src/auto-where.ts).
 // Fake machines: the home, haswell (a server worker) and the author's "Macbook Pro M3" (a hel worker
 // named with spaces, device d1f365f665), each with the agents the devices frame reports.
 import { describe, expect, test } from "bun:test";

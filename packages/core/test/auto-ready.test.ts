@@ -257,7 +257,7 @@ test("a worker's block that comes after its report still counts: haswell's missi
 });
 
 test("an inbox Auto is checked first on the computer its file names, by name; the brief follows its scripts one step in", async () => {
-  // A helper's rules carry no computer or agent; its applied file's do, and its items and its check run there with it (D-PENDING-WHEREWHOAMI).
+  // A helper's rules carry no computer or agent; its applied file's do, and its items and its check run there with it (D927).
   const w = world({ keep: { from: { kind: "helper", helperId: "mem-release" }, run: "perItem", wakes: [{ kind: "arrives" }], spec: { ...KEEP.spec!, where: "haswell", agent: "codex" } }, spec: { title: "Mem release", run: "perItem", said: "Add it to the table: `python3 tools/ledger/ledger.py append`.", address: "mem-release" } });
   await w.ready.check("keep_rel", "asked");
   expect(w.opened[0]).toMatchObject({ place: { kind: "none", device: "w1" }, harness: "codex" });

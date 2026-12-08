@@ -424,7 +424,7 @@ export interface CoreApi {
   bridgeLink?: BridgeLinkApi;
   /** D494: 帮手 / Helpers, the person's named addresses in Bridge that this home owns (core/src/helpers.ts). */
   helpers?: HelpersApi;
-  /** D-PENDING-WHEREWHOAMI: where an inbox Auto's items run, from its file's computer and agent
+  /** D927: where an inbox Auto's items run, from its file's computer and agent
    *  (core/src/auto-where.ts); undefined: its file names neither. `said`: what couldn't hold, said once on the item. */
   autoWhere?: (helperId: string) => Promise<{ device?: string; deviceName?: string; harness?: string; said?: string } | undefined>;
   /** D609: a hand-off as one record with an owner (core/src/handoffs.ts); absent in tests and stubs. */

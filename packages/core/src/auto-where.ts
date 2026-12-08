@@ -1,4 +1,4 @@
-// D-PENDING-WHEREWHOAMI (amends D864): an inbox Auto's file decides where its items run. Its
+// D927 (amends D864): an inbox Auto's file decides where its items run. Its
 // `computer:` and `agent:` (kept on its binding as applied, keep-specs.ts) pin each item's task: on
 // that computer, with that agent. What can't hold falls back the way where.md (D157) ranks, and the
 // item says so once, in one line, never silently:
