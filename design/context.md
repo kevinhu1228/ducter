@@ -127,6 +127,12 @@ The design:
     `.claude/settings.local.json` (the clean setup keeps the project and local sources).
   - Codex (0.167): `-c model_context_window=200000 -c model_auto_compact_token_limit=200000`.
   - pi and DeepSeek Harness: no per-session knob yet (todo).
+- **A task's start, measured (D907, D917).** A task gets the same small window; what
+  Ducter itself puts in front of it (its instructions, its task tools, the first turn's memory
+  block, and the Mem context it reads for an agent whose Mem plugin can't load) is rendered per
+  agent from the real code and held under a ceiling by `task-startup-budget.test.ts`, as the
+  partner's tool list is by `tool-budget.test.ts`. The numbers, per agent, are in
+  `focus-window.md` "What Ducter adds to a task's start"; `bun scripts/task-context.ts` prints them.
 - **If the harness compacts anyway** (a model with a smaller window, a harness that isn't
   bounded), the compaction is logged and the next turn re-cuts, so the harness's summary never
   stands in for the spine. Re-cuts and harness compactions are logged as `partner_session`
