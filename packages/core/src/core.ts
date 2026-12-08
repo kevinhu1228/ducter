@@ -138,6 +138,7 @@ import { openPins, type PinsStore } from "./pins.ts";
 import { openApps, type AppsStore } from "./apps.ts";
 import { appIconResponse } from "./app-icon.ts";
 import { APP_DATA_SCHEMA, createAppFill } from "./app-fill.ts";
+import { autoWhere } from "./auto-where.ts";
 import { createLoadout, isRuleHint, registerRuleTools, registerSwitchTool, registerBrainSwitchTool, registerNewTasksTool, type Loadout } from "./loadout.ts";
 import { createKindRetry, type KindRetry } from "./kind-retry.ts";
 import { createMender } from "./mend.ts";
@@ -2652,6 +2653,14 @@ export function startCore(opts: CoreOptions = {}): Core {
   log.subscribe((e) => void ((e.kind === "task_loop" || e.kind === "routine") && syncKeeps()));
   helpers.onChange(syncKeeps);
   api.keeps = keeps;
+  // D-PENDING-WHEREWHOAMI: an inbox Auto's file decides where its items run (its binding's
+  // computer and agent as applied); what can't hold falls back and is said once (auto-where.ts).
+  api.autoWhere = async (helperId) => {
+    const k = keeps.all().find((x) => x.from.kind === "helper" && x.from.helperId === helperId && x.life !== "done" && x.life !== "stopped");
+    const b = k?.spec;
+    if (!k || !b || (!b.where && !b.agent)) return undefined;
+    return autoWhere({ ...(b.where ? { computer: b.where } : {}), ...(b.agent ? { agent: b.agent } : {}) }, await loadout.computers(), { title: k.title, lang: langNow(), settings: settings.get() });
+  };
   // D829 (research/266): a Keep bound to a file in a repository reads it at each wake and every
   // 10 minutes, through the home's own gh (read-only; nothing is written to the repository).
   const ghLook = async (args: string[], outputMax?: number) => {

@@ -3299,6 +3299,20 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const h0 = m0?.helper ? core.helpers?.get(m0.helper) : undefined;
         if (m0 && h0 && !raw.brief.includes(h0.brief || "\u0000")) raw = { ...raw, brief: `${helperWho(m0, h0.name) ?? said(userLang() ?? NO_WORDS_YET, "helperBrief", { agent: m0.agent ?? m0.from ?? "agent", helper: h0.name })}${fromLine(m0)}\n${h0.brief ? `${h0.brief}\n\n` : ""}${handBackNote(h0.name)}\n${raw.brief}` };
       }
+      // D-PENDING-WHEREWHOAMI: an inbox Auto's file decides where its items run (its `computer` and
+      // `agent`, as applied); what can't hold falls back by D157's ranking and is said once on the item.
+      const autoOf = helperFor?.id ?? (typeof raw?.forMessage === "string" ? bridgeIn(raw.forMessage.trim())?.helper : undefined);
+      const autoAt = autoOf && core.autoWhere ? await core.autoWhere(autoOf).catch(() => undefined) : undefined;
+      if (autoAt && raw) {
+        const p0 = raw.place as { kind?: unknown } | undefined;
+        const w0 = raw.where && typeof raw.where === "object" ? (raw.where as Record<string, unknown>) : {};
+        raw = {
+          ...raw,
+          ...(autoAt.harness ? { harness: autoAt.harness } : {}),
+          ...(autoAt.deviceName ? { where: { ...w0, on: autoAt.deviceName } } : {}),
+          ...(autoAt.device && (!p0 || !p0.kind || p0.kind === "none") ? { place: { kind: "none", device: autoAt.device } } : {}),
+        };
+      }
       const goFor =turn?.triggers.map((e) => (e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).option === "go" ? askedFor.get((e.body as Bodies["decision_resolved"]).decisionId) : undefined)).find(Boolean);
       const forMessage = bridge && typeof raw?.forMessage === "string" && raw.forMessage.trim() ? raw.forMessage.trim() : bridge ? goFor : undefined;
       const forOriginal = forMessage ? bridgeIn(forMessage) : undefined;
@@ -3527,6 +3541,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           }
         }
         const card = await runner.openTask(input);
+        // D-PENDING-WHEREWHOAMI: what of the Auto's file couldn't hold, said once on the item.
+        if (autoAt?.said) core.log.append({ stream: `task:${card.taskId}`, origin: "system", kind: "task_event", body: { taskId: card.taskId, role: "system", from: "ducter", text: autoAt.said } });
         t?.failedOpens?.delete(jobId);
         if (t) {
           t.lastOpenFailed = false;
@@ -3545,7 +3561,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         await claimFor(card);
         // D479: what happened, as facts the partner says nothing beyond: where it opened (and what is
         // cloned there first), and the task it replaces set aside.
-        const facts = { opened: openedLine(card.place, cloning), ...replacedFact() };
+        const facts = { opened: openedLine(card.place, cloning), ...replacedFact(), ...(autoAt?.said ? { autoWhere: autoAt.said } : {}) };
         if (cloneLine) {
           tellUser(cloneLine);
           return { ok: true, taskId: card.taskId, title: card.title, place: card.place, attention: card.attention, ...facts, ...(placedOn ? { where: placedOn } : {}), note: CLONE_NOTE };

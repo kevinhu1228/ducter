@@ -61,11 +61,13 @@ line.
 
 ## A Ready check's Mem calls from a worker, after D-PENDING-AUTOSURFACE (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
 
-- The relay refuses `team` paths to tasks (D393), and flow's ledger (`tools/ledger/ledger.py`) calls
-  `nmem team whoami` for its trusted reads, so a ledger row read with trust fails from a task on a
-  worker ("not for tasks"). Decide whether the relay answers `GET` team whoami (who the home's key acts
-  as: no secret, no write) or the ledger takes the member id another way. Trigger: the first mem-release
-  round on haswell, or the next Ready check that says it.
+- Done by D-PENDING-WHEREWHOAMI: the relay answers `nmem team whoami` (`GET /members/me`) to tasks, so
+  flow's ledger reads with trust from a worker. Still owed: the live check (the first mem-release round
+  on a worker reads a ledger row with trust, through the relay, against the real Mem).
+- An inbox Auto's items now start on its file's `computer` with its `agent` (D-PENDING-WHEREWHOAMI).
+  Not built: a computer that is asleep falls back at once instead of waiting a while for it to wake;
+  a wake path (A3) for an Auto's computer. Trigger: an item that ran elsewhere while its computer slept
+  and the owner says it should have waited.
 - haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
   tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
 

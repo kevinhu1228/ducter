@@ -42,9 +42,10 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
 - **Other computers.** When the file names a computer the check can't reach from where it runs, and
   that computer is one of the person's Ducter computers, a check runs there too. A computer outside
   Ducter is checked from where it is reached (an SSH hop is tried from haswell).
-- **Where it starts (D-PENDING-AUTOSURFACE).** On the Auto's `computer`; an inbox Auto, whose pieces
-  Ducter doesn't place by it (D864), starts on the `computer` its applied file names, kept on its
-  binding as written. Else the home.
+- **Where it starts (D-PENDING-AUTOSURFACE, D-PENDING-WHEREWHOAMI).** On the Auto's `computer`, with
+  its `agent`; an inbox Auto starts on the `computer` and with the `agent` its applied file names, kept
+  on its binding as written, where its items run too (`auto.md` §4.2). A computer is named as Ducter
+  shows it, spaces included (`computer: Macbook Pro M3`), or by its id. Else the home.
 - **One step in (D-PENDING-AUTOSURFACE).** A script its words run is read (read only) and what it runs
   in turn is a need there: `python3 tools/ledger/ledger.py`, which calls `nmem`, needs nmem on that
   computer. The check knows a round is a Ducter task: Ducter's own tools folder is on its PATH (a login

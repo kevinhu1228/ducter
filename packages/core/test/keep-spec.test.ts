@@ -218,14 +218,15 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const ex = await core.keepSpecs!.exportText(k.keepId);
     if (!ex.ok) throw new Error(ex.error);
     expect(ex.text).not.toContain("computer:");
-    const text = ex.text.replace(/\n---\n/, "\nducter:\n  computer: haswell\n---\n");
-    expect(text).toContain("computer: haswell");
+    // D-PENDING-WHEREWHOAMI: a computer's name as Ducter shows it, spaces included, and an agent.
+    const text = ex.text.replace(/\n---\n/, "\nducter:\n  agent: codex\n  computer: Macbook Pro M3\n---\n");
+    expect(text).toContain("computer: Macbook Pro M3");
     github.write(text);
     const plan = await core.keepSpecs!.plan(REPO, PATH);
     if (!plan.ok) throw new Error(plan.error);
     expect((await core.keepSpecs!.adopt(REPO, PATH, undefined, plan.plan.sha)).ok).toBe(true);
-    // D864: the helper's pieces aren't placed by it; its binding keeps it for the Ready check (D-PENDING-AUTOSURFACE).
-    expect(core.keeps!.get(k.keepId)!.spec?.where).toBe("haswell");
+    // Its binding keeps both as written: its items run there with that agent, and its Ready check starts there.
+    expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ where: "Macbook Pro M3", agent: "codex" });
   });
 
   test("a Go with a widening plan binds, applies only the narrowing fields, and files the same one ask", async () => {
