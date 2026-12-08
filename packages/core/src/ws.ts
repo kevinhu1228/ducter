@@ -227,6 +227,8 @@ export interface WsDeps {
   week?: (weeks?: number) => import("@ducter/protocol").WeekReport;
   /** D829 (research/266): a Keep declared in a file: export, and adopt behind the person's Go. */
   keepSpecs?: () => import("./keep-specs.ts").KeepSpecs | undefined;
+  /** D-PENDING-AUTOSYNC: Autos as skills, imported and exported by `ducter auto import|export`. */
+  skillAutos?: () => import("./skill-autos.ts").SkillAutos | undefined;
   /** D473: `ducter repairs`: failures and self-repairs counted from the Log. */
   repairs?: (weeks?: number) => import("@ducter/protocol").RepairReport;
   /** D588: `ducter usage`: what the tasks used over the last days, counted from the Log. */
@@ -2269,6 +2271,31 @@ export function createWsHandler(deps: WsDeps) {
         if (!s) return send(ws, { t: "auto_whoami_result", reason: "signed_out" });
         const r = await s.whoami().catch(() => ({ reason: "signed_out" as const }));
         send(ws, { t: "auto_whoami_result", ...r });
+        return;
+      }
+      case "auto_skill_export": {
+        // D-PENDING-AUTOSYNC: Autos as their SKILL.md; the CLI writes them where it was told.
+        const s = deps.skillAutos?.();
+        if (!s) return send(ws, { t: "auto_skill_export_result", files: [], error: "not available" });
+        try {
+          const names = f.all ? undefined : (f.names ?? []).map((x) => String(x ?? "").slice(0, 200)).filter(Boolean);
+          const r = await s.exportFiles(names);
+          send(ws, { t: "auto_skill_export_result", files: r.files, ...(r.missing.length ? { missing: r.missing } : {}) });
+        } catch (err) {
+          send(ws, { t: "auto_skill_export_result", files: [], error: (err as Error).message.slice(0, 200) });
+        }
+        return;
+      }
+      case "auto_import": {
+        // D-PENDING-AUTOSYNC: SKILL.md files taken in; what does more only ever becomes its owner's ask.
+        const s = deps.skillAutos?.();
+        if (!s) return send(ws, { t: "auto_import_result", rows: [], error: "not available" });
+        try {
+          const files = (f.files ?? []).slice(0, 200).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: String(x.text ?? "").slice(0, 64 * 1024) }));
+          send(ws, { t: "auto_import_result", rows: await s.importFiles(files, f.plan === true) });
+        } catch (err) {
+          send(ws, { t: "auto_import_result", rows: [], error: (err as Error).message.slice(0, 200) });
+        }
         return;
       }
       case "worktrees_plan": {

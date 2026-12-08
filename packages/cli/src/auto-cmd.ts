@@ -14,13 +14,14 @@ import {
   type AutoApplyDone,
   type AutoClientFrame,
   type AutoFieldChange,
+  type AutoImportRow,
   type AutoPlanFile,
   type AutoPlanRow,
   type AutoPullFile,
   type ServerFrame,
 } from "@ducter/protocol";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { connect, type Conn } from "./client.ts";
 import type { T } from "./i18n.ts";
 import type { Target } from "./home.ts";
@@ -52,6 +53,18 @@ interface Opts {
   prune?: boolean;
   /** `--repo owner/name`: the repository, when there is no checkout. */
   repo?: string;
+  /** `export --to <dir>`: the folder each `<name>/SKILL.md` is written into. */
+  to?: string;
+  /** `import --plan`: say what would change, change nothing. */
+  plan?: boolean;
+  /** `import --force`: import from a path with changes that aren't committed. */
+  force?: boolean;
+  /** `ducter keep export --all`: D829/D831's `auto/<name>.md` files, as before. */
+  legacy?: boolean;
+  /** Test seam: what is at a path (default: node:fs). */
+  stat?: (path: string) => "file" | "dir" | undefined;
+  /** Test seam: the names in a folder (default: node:fs). */
+  list?: (path: string) => string[];
 }
 
 /** `git <args>` in `cwd`; a failed spawn is a failed call, and the out is what git printed. */
@@ -154,11 +167,10 @@ export async function cmdAuto(o: Opts): Promise<number> {
     if (!o.json) print(t("auto.try.soon"));
     return done({}, AUTO_EXIT.usage);
   }
-  // `export <name>` is `keep export` (D829); `export --all` is the new verb below.
-  if (verb === "export" && !o.all && args.length) {
-    const { cmdKeep } = await import("./keep-cmd.ts");
-    return cmdKeep({ ...o, rest: ["export", ...args] });
-  }
+  // D-PENDING-AUTOSYNC: `export` writes SKILL.md files and `import` takes them in. D829's file
+  // (`keep export <name>`, to stdout) and D831's `auto/<name>.md` (`keep export --all`) stay as `keep`.
+  if (verb === "export" && !o.legacy) return skillExport(o, args, { print, done, read, write, run, cwd });
+  if (verb === "import") return skillImport(o, args, { print, done, read, write, run, cwd });
   if (!(verb === "plan" || verb === "apply" || verb === "pull" || verb === "whoami" || (verb === "export" && o.all))) {
     if (!o.json) print(t("auto.usage"));
     return done({}, AUTO_EXIT.usage);
@@ -440,6 +452,193 @@ export async function cmdAuto(o: Opts): Promise<number> {
     return done({ files: p.files }, AUTO_EXIT.done);
   } finally {
     if (!o.conn) c.close();
+  }
+}
+
+/** What cmdAuto hands the two skill verbs: its printer, exit, files and git. */
+interface Kit {
+  print: (line: string) => void;
+  done: (payload: Record<string, unknown>, exit: number) => number;
+  read: (path: string) => string | null;
+  write: (path: string, text: string) => void;
+  run: (args: string[], at?: string) => Promise<{ code: number; out: string }>;
+  cwd: string;
+}
+
+const defaultStat = (p: string): "file" | "dir" | undefined => {
+  try {
+    const s = statSync(p);
+    return s.isDirectory() ? "dir" : s.isFile() ? "file" : undefined;
+  } catch {
+    return undefined;
+  }
+};
+const defaultList = (p: string): string[] => {
+  try {
+    return readdirSync(p).sort();
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * D-PENDING-AUTOSYNC: `ducter auto export <name>… | --all [--to <dir>]`. Each Auto as
+ * `<dir>/<name>/SKILL.md` (D909). The home renders them; this writes them, one line each. The folder
+ * is `--to`, else the checkout's `auto/`, else `./auto`. A file already the same is left as it is.
+ */
+async function skillExport(o: Opts, names: string[], k: Kit): Promise<number> {
+  const t = o.t;
+  if (!o.all && !names.length) {
+    if (!o.json) k.print(t("auto.usage"));
+    return k.done({}, AUTO_EXIT.usage);
+  }
+  const top = await k.run(["rev-parse", "--show-toplevel"]);
+  const root = top.code === 0 && top.out ? top.out : undefined;
+  const given = o.to ?? o.dir;
+  const dir = given ? (isAbsolute(given) ? given : resolve(k.cwd, given)) : join(root ?? k.cwd, AUTO_DIRS[0]);
+  const c = o.conn ?? (await connect(o.target));
+  if (!c) {
+    if (!o.json) k.print(await notReached(t, o.target));
+    return k.done({}, AUTO_EXIT.couldNot);
+  }
+  try {
+    c.send({ t: "auto_skill_export", ...(o.all ? { all: true } : { names }) } satisfies AutoClientFrame);
+    const p = await c.next((x: ServerFrame): x is Extract<ServerFrame, { t: "auto_skill_export_result" }> => x.t === "auto_skill_export_result", 60_000);
+    if (!p || p.error) {
+      if (!o.json) k.print(t("auto.failed", { reason: p?.error ?? "no answer" }));
+      return k.done({ files: [] }, AUTO_EXIT.couldNot);
+    }
+    const shown = p.files.map((f) => {
+      const path = join(dir, f.name, "SKILL.md");
+      const same = k.read(path) === f.text;
+      if (!same) k.write(path, f.text);
+      return { name: f.name, path, wrote: !same };
+    });
+    if (!o.json) {
+      if (!p.files.length && !p.missing?.length) k.print(t("auto.skill.none"));
+      if (p.files.length) {
+        k.print(t("auto.skill.head", { dir }));
+        const w = maxWidth(shown.map((f) => `${f.name}/SKILL.md`)) + 3;
+        for (const f of shown) k.print("  " + pad(`${f.name}/SKILL.md`, w) + t(f.wrote ? "auto.skill.wrote" : "auto.skill.same"));
+      }
+      for (const m of p.missing ?? []) k.print(t("auto.skill.missing", { name: m }));
+      if (shown.some((f) => f.wrote)) k.print(t("auto.skill.after"));
+    }
+    return k.done({ files: shown.map((f) => ({ name: f.name, path: f.path, wrote: f.wrote })), ...(p.missing?.length ? { missing: p.missing } : {}) }, p.missing?.length ? AUTO_EXIT.couldNot : AUTO_EXIT.done);
+  } finally {
+    if (!o.conn) c.close();
+  }
+}
+
+/** An older `auto: 1` single file (D829/D831): read by `ducter auto apply`, never by import. */
+const OLDER = /^---\r?\n(?:[^\n]*\n)*?(?:auto:\s*1\s*$|ducter:\s*(?:auto|keep)\/1\s*$)/m;
+
+/**
+ * D-PENDING-AUTOSYNC: `ducter auto import <path>… [--plan] [--force]`. A path is a `SKILL.md`, a
+ * skill's folder, or a folder of skill folders (a repository's `auto/`). A path with changes git hasn't
+ * committed is refused unless --force: what runs is what was merged, never a working tree. The home
+ * takes each file in (a new one asks its owner to start it; a changed one applies what does no more and
+ * asks for what does more); --plan changes nothing. One line per Auto.
+ */
+async function skillImport(o: Opts, paths: string[], k: Kit): Promise<number> {
+  const t = o.t;
+  if (!paths.length) {
+    if (!o.json) k.print(t("auto.usage"));
+    return k.done({}, AUTO_EXIT.usage);
+  }
+  const stat = o.stat ?? defaultStat;
+  const list = o.list ?? defaultList;
+  const files: { path: string; text: string }[] = [];
+  const older: string[] = [];
+  for (const raw of paths) {
+    const at = isAbsolute(raw) ? raw : resolve(k.cwd, raw);
+    const kind = stat(at);
+    if (!kind) {
+      if (!o.json) k.print(t("auto.import.notThere", { path: raw }));
+      return k.done({ rows: [] }, AUTO_EXIT.couldNot);
+    }
+    // Committed, or --force: git's own word, for the path as given (outside a checkout, nothing to check).
+    if (!o.force) {
+      const st = await k.run(["status", "--porcelain", "--untracked-files=all", "--", kind === "dir" ? "." : at.split("/").pop()!], kind === "dir" ? at : dirname(at));
+      if (st.code === 0 && st.out.trim()) {
+        if (!o.json) k.print(t("auto.import.dirty", { path: raw }));
+        return k.done({ rows: [], dirty: raw }, AUTO_EXIT.couldNot);
+      }
+    }
+    const found: string[] = [];
+    if (kind === "file") found.push(at);
+    else if (stat(join(at, "SKILL.md")) === "file") found.push(join(at, "SKILL.md"));
+    else
+      for (const n of list(at)) {
+        if (stat(join(at, n, "SKILL.md")) === "file") found.push(join(at, n, "SKILL.md"));
+        else if (n.endsWith(".md") && n !== "README.md" && OLDER.test(k.read(join(at, n)) ?? "")) older.push(join(at, n));
+      }
+    if (!found.length && !older.length) {
+      if (!o.json) k.print(t("auto.import.nothing", { path: raw }));
+      return k.done({ rows: [] }, AUTO_EXIT.couldNot);
+    }
+    for (const p of found) {
+      const text = k.read(p);
+      if (text !== null) files.push({ path: p, text });
+    }
+  }
+  let rows: AutoImportRow[] = [];
+  if (files.length) {
+    const c = o.conn ?? (await connect(o.target));
+    if (!c) {
+      if (!o.json) k.print(await notReached(t, o.target));
+      return k.done({ rows: [] }, AUTO_EXIT.couldNot);
+    }
+    try {
+      c.send({ t: "auto_import", files, ...(o.plan ? { plan: true } : {}) } satisfies AutoClientFrame);
+      const p = await c.next((x: ServerFrame): x is Extract<ServerFrame, { t: "auto_import_result" }> => x.t === "auto_import_result", 120_000);
+      if (!p || p.error) {
+        if (!o.json) k.print(t("auto.failed", { reason: p?.error ?? "no answer" }));
+        return k.done({ rows: [] }, AUTO_EXIT.couldNot);
+      }
+      rows = p.rows;
+    } finally {
+      if (!o.conn) c.close();
+    }
+  }
+  if (!o.json) {
+    const nameOf = (r: AutoImportRow) => r.name ?? (r.path.endsWith("/SKILL.md") ? r.path.split("/").at(-2)! : r.path.split("/").pop()!);
+    const cells = [...rows.map(nameOf), ...older.map((p) => p.split("/").pop()!)];
+    const w = maxWidth(cells) + 3;
+    for (const r of rows) k.print("  " + pad(nameOf(r), w) + importText(t, r, !!o.plan));
+    for (const p of older) k.print("  " + pad(p.split("/").pop()!, w) + t("auto.import.older"));
+    if (o.plan) k.print(t("auto.import.plan"));
+  }
+  const exit = rows.some((r) => r.act === "unreadable")
+    ? AUTO_EXIT.unreadable
+    : rows.some((r) => r.act === "new" || r.act === "asks" || r.act === "waits")
+      ? AUTO_EXIT.waits
+      : AUTO_EXIT.done;
+  return k.done({ rows, ...(older.length ? { older } : {}) }, exit);
+}
+
+/** One Auto's line after its name: what import did, or would do. */
+export function importText(t: T, r: AutoImportRow, plan: boolean): string {
+  const go = r.owner ? t("auto.import.goOf", { owner: r.owner }) : t("auto.import.goMine");
+  switch (r.act) {
+    case "new":
+      return [t(plan ? "auto.import.newPlan" : "auto.import.new", { go }), r.takesOver ? t("auto.import.takes", { title: r.takesOver }) : ""].filter(Boolean).join(" ");
+    case "same":
+      return t("auto.import.same");
+    case "quiet":
+      return t(plan ? "auto.import.quietPlan" : "auto.import.quiet");
+    case "asks":
+      return t(plan ? "auto.import.asksPlan" : "auto.import.asks", { what: (r.widens ?? []).join(t.lang === "zh" ? "；" : "; "), go });
+    case "held":
+      return t("auto.import.held");
+    case "waits":
+      return t("auto.import.waits", { go });
+    case "plain":
+      return t("auto.import.plain");
+    case "elsewhere":
+      return t("auto.import.elsewhere", { where: r.error ?? "" });
+    case "unreadable":
+      return t("auto.import.unreadable", { error: r.error ?? "" });
   }
 }
 

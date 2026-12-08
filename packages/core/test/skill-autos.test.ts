@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { AUTO_DAILY_CAP, AUTO_WATCH_FLOOR_MS, type Bodies, type KeepBody, type TaskCard } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
-import { skillAutoBrief, wakePrompt } from "../src/skill-autos.ts";
+import { WIDEN_PROMPT_HEAD, skillAutoBrief, wakePrompt } from "../src/skill-autos.ts";
 import { tempDir } from "./helpers.ts";
 
 let stops: (() => Promise<void> | void)[] = [];
@@ -27,6 +27,15 @@ function fakeModel() {
   const prompts: string[] = [];
   const compile = async (prompt: string) => {
     prompts.push(prompt);
+    // The widening judge (D-PENDING-AUTOSYNC): a changed wake does more; a new outward step (posting) does more.
+    if (prompt.startsWith(WIDEN_PROMPT_HEAD)) {
+      const [, before = "", after = ""] = prompt.split(/<<<\n/).map((x) => x.split("\n>>>")[0]!);
+      const wakesOf = (s: string) => /auto\/wakes: (.*)/.exec(s)?.[1] ?? "";
+      const widens: { part: string; what: string }[] = [];
+      if (wakesOf(before) !== wakesOf(after)) widens.push({ part: "wakes", what: "runs at a new time" });
+      if (/\bpost/i.test(after) && !/\bpost/i.test(before)) widens.push({ part: "outward", what: "posts in the channel" });
+      return JSON.stringify({ widens });
+    }
     const wakes = /When it runs \(auto\/wakes\): (.*)/.exec(prompt)?.[1] ?? "";
     if (wakes.includes("#release")) return 'Here: {"address": {"channel": "#release"}, "line": "When someone asks for a release in #release"}';
     if (wakes.includes("review")) return JSON.stringify({ watch: { condition: "my review is requested", argv: ["gh", "pr", "list", "--repo", "nowledge-co/mem", "--search", "review-requested:@me", "--json", "number,headRefOid"], key: ["number", "headRefOid"], everyMinutes: 1 }, line: "When your review is requested, looked at every 5 minutes" });

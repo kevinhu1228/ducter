@@ -83,6 +83,17 @@ line.
 
 ## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
 
+- [ ] **`auto-sync` live on hel (D-PENDING-AUTOSYNC):** merge flow's `auto/auto-sync/SKILL.md` and the
+  folder renames, `ducter auto import ~/flow/auto/auto-sync`, Start it; then move the four Autos one at
+  a time (delete `auto/<name>.md` in the move's pull request; the Start takes the old one over) and
+  check each inbox and channel binding still reaches it. Trigger: the release carrying import/export.
+- [ ] **The widening judge on a real model (D-PENDING-AUTOSYNC):** an eval of `widenPrompt` on the
+  cheapest model: rewordings, a raised cap, a removed "never", a new channel to post in, a typo fix;
+  today it is checked with a fake model only. Trigger: before a second team keeps Autos this way.
+- [ ] **Retire D829's sync code (D-PENDING-AUTOSYNC):** once every Auto on hel runs from its skill,
+  remove the bindings, Ducter's own pull requests and statuses, `pull` and `adopt`. Trigger: no
+  `auto: 1` file bound on any home for 30 days.
+
 - [x] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
   verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
   status, pause on delete, keeper moves) with the D175 eval; (c) the rename to Auto on every client and in
