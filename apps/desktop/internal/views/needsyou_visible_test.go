@@ -30,7 +30,7 @@ func needsWords(lang i18n.Lang) needsText {
 			ask: "Tidy the edge cases of the Mem import", q: "Merge PR #512 into main?",
 			vault: "Build the full Wrapped 2026 from the real Vault", remind: "Remind me Friday to file the quarter's expenses",
 			waitName: "Friday 9:00",
-			why: "PR Babysitter couldn't read the checks on wey-gu/ducter three rounds in a row: the gh sign-in on haswell expired. I paused it so it doesn't spin. Sign in to gh on haswell again and resume it, or move it to hel.",
+			why:      "PR Babysitter couldn't read the checks on wey-gu/ducter three rounds in a row: the gh sign-in on haswell expired. I paused it so it doesn't spin. Sign in to gh on haswell again and resume it, or move it to hel.",
 		}
 	}
 	return needsText{
