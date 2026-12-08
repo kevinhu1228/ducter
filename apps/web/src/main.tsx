@@ -18,7 +18,7 @@ import { LiveView } from "./live.tsx";
 import { Board, Rail } from "./board.tsx";
 import { openKey, ROOMY, ROOMY_BENCH, useRoomy } from "./wide.ts";
 import { PartnerList, clayFilter, partnerKey } from "./partners.tsx";
-import { backOne, escUp, layerUp, phoneNow, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
+import { backOne, escUp, layerUp, phoneNow, syncBack, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
 import { convFindKey } from "./conv-find.tsx";
 import { benchKey, benchOpen, benchShown, Workbench } from "./workbench.tsx";
 import { TaskColumns, useColumnWidth } from "./task-cols.tsx";
@@ -30,7 +30,7 @@ import { edgeSwipe, navBusy, popMove } from "./nav.ts";
 import { layerHistory } from "./layer-history.ts";
 import { installFocusTrap } from "./focus-trap.ts";
 import { scrollToTop } from "./scroll-top.ts";
-import { wideNow } from "./fold.ts";
+import { currentSplit, onFoldChange, wideNow } from "./fold.ts";
 import { applyDensity, applyPaper, densityKey } from "./settings-more.tsx";
 import { applyThemeTokens, savedPaper, savedTheme } from "./theme.ts";
 import { keepAboveKeyboard } from "./keyboard.ts";
@@ -111,7 +111,7 @@ function App() {
   // D685: with several columns it opens as a sheet over the focused one.
   const benchTask = r.name === "task" ? A.S.tasks.get(r.id) : undefined;
   const benched = benchOpen(benchTask) && (fill || !wide || multi);
-  liveInBench.taskId = benchShown.taskId = benched && benchTask ? benchTask.id : "";
+  A.liveInBenchId = liveInBench.taskId = benchShown.taskId = benched && benchTask ? benchTask.id : "";
   // D216: a task at the whole screen keeps On hand beside it as a rail when there is room (more
   // room when its workbench is open beside it too).
   const roomy = useRoomy(ROOMY);
@@ -441,8 +441,11 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   // The app's menus and hardware-keyboard shortcuts (⌘N, ⌘1…⌘4, ⌘, and ⌘K, as on the Mac; D176).
   (globalThis as { ducterCommand?: (c: string) => void }).ducterCommand = (c) => A.command(c);
   // D573: the Android app's Back asks the page first: the layer on top closes, else the place goes
-  // up; false at the top, where Back leaves the app.
+  // up; false at the top, where Back leaves the app. Keep the Android shell synced for Predictive Back.
   (globalThis as { ducterBack?: () => boolean }).ducterBack = backOne;
+  A.onChange(syncBack);
+  onFoldChange(syncBack);
+  syncBack();
   // D578: the iPhone app relays a tap on the status bar: the view being read goes to its top.
   (globalThis as { ducterTop?: () => boolean }).ducterTop = () => scrollToTop();
   // D573: the tab says what waits for the person.
@@ -498,12 +501,11 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
       // The whole screen is a level of its own at every width: on an iPad held across, a task or a
       // Keep opened from Tasks has no browser edge gesture, so the page's own swipe takes it back.
       () =>
-        !A.sheet &&
-        !A.viewer &&
-        !A.fileView &&
-        ((A.route.name !== "conv" && (!wideNow() || !!A.route.full)) || (A.route.name === "conv" && A.manyPartners() && A.railMode === "hidden" && (!wideNow() || !A.partnersOpen))),
+        !layerUp() &&
+        ((A.route.name !== "conv" && (!wideNow() || !!A.route.full)) ||
+          (A.route.name === "conv" && A.manyPartners() && !A.partnersOpen && (phoneNow() || !!currentSplit() || A.railMode === "hidden"))),
       () => {
-        if (A.route.name === "conv") return A.railMode === "hidden" && !phoneNow() ? A.setRail("") : A.showPartners();
+        if (A.route.name === "conv") return A.railMode === "hidden" && !phoneNow() && !currentSplit() ? A.setRail("") : A.showPartners();
         if (backOne()) return;
         history.replaceState(null, "", location.pathname);
         A.applyRoute({ name: "conv" });

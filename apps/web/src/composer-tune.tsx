@@ -14,6 +14,7 @@ import { harnessName, inPlaceTune, modelName, spoken } from "./format.ts";
 import { usePlaced } from "./pop-place.ts";
 import { attention, effortOf, harnessOf, modelOf, placeOf, type Task } from "./store.ts";
 import { Menu } from "./menu.tsx";
+import { syncBack } from "./wide.ts";
 
 const t = (k: string, ...a: unknown[]) => A.L.t(k, ...a);
 
@@ -201,7 +202,13 @@ function TuneCard(p: { task: Task; models: ModelChoice[]; model: ModelChoice; ef
     (p.byKey || view === "models" ? first : box.current)?.focus({ preventScroll: true });
     return () => removeEventListener("pointerdown", away, true);
   }, [view]);
-  useEffect(() => () => clearTimeout(settle.current), []);
+  useEffect(() => {
+    syncBack();
+    return () => {
+      clearTimeout(settle.current);
+      queueMicrotask(syncBack);
+    };
+  }, []);
   const keys = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault(), e.stopPropagation();

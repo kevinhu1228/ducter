@@ -382,6 +382,15 @@ export function Workbench({ task, sheet, over }: { task: Task; sheet?: boolean; 
     const to = tabs[i];
     if (to && to !== tab && Math.abs(el.scrollLeft - i * el.clientWidth) < 2) showTab(task, to);
   };
+  // Phone/fold Workbench sheet closes on Back before leaving the task.
+  useEffect(() => {
+    if (!sheet) return;
+    const close = () => (toggleBench(task.id, false), true);
+    A.closeBenchSheet = close;
+    return () => {
+      if (A.closeBenchSheet === close) A.closeBenchSheet = undefined;
+    };
+  }, [sheet, task.id]);
   if (!tab) return <Launcher task={task} sheet={sheet} />;
   const strip = (
     <div class="bench-tabs" role="tablist" aria-label={t("wb.tabs")}>
