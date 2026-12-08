@@ -1,4 +1,4 @@
-// D-PENDING-OWNSHOLD: what a task holds stays held until each thing ends. hel, 2026-12-08: a PR
+// D924: what a task holds stays held until each thing ends. hel, 2026-12-08: a PR
 // babysitting task was handed three nowledge-co/mem PRs (#12952, #12977, #12986) in one Bridge
 // message. The hand-off was recorded as one item, kind "issue", for a /pull/ URL; the task's review of
 // two of them let both go (D650 B10, meant for review-only tasks), so its later checkpoints listing

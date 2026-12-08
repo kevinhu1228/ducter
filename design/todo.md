@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## Held work, after D-PENDING-OWNSHOLD (`handoff.md` §One ref ending settles only that ref)
+## Held work, after D924 (`handoff.md` §One ref ending settles only that ref)
 
 - [ ] **Watch hel's next multi-PR hand-off end to end.** Trigger: the next Bridge mail that links
   several PRs to the PR babysitting Auto. Check: one record per PR, each taken by the one task, the

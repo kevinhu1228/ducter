@@ -133,7 +133,7 @@
   别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A system pause (the month's
   budget) is an ask in words with its number, never a reason code. A review standing belongs only to
   a review Keep and only to its current round; a PR a task only reviewed is never its `owned` PR.
-  D-PENDING-OWNSHOLD: a review never lets go of a PR the task holds (its latest checkpoint `owns`,
+  D924: a review never lets go of a PR the task holds (its latest checkpoint `owns`,
   or a hand-off it took), and a later checkpoint that lists a PR in `owns` takes a review's let-go
   back; only the task's own let-go or the person's stays.
 - **D711, one owner of the cadence.** The mechanism a Keep runs on owns every wake: a

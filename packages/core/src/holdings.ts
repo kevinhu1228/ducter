@@ -64,7 +64,7 @@ const NOTE = {
 } as const;
 
 /** The one line a holder records, in the person's language. `merged`/`closed` end the task;
- *  D-PENDING-OWNSHOLD: `mergedOnly`/`closedOnly` name only that one thing, while the task's other
+ *  D924: `mergedOnly`/`closedOnly` name only that one thing, while the task's other
  *  work goes on (hel, 2026-12-08: "#12952 已合并，这件结束。" ended a task still holding two PRs). */
 const LINE = {
   zh: { merged: "#{n} 已合并，这件结束。", closed: "#{n} 已关闭，这件结束。", mergedOnly: "#{n} 已合并。", closedOnly: "#{n} 已关闭。" },
@@ -136,7 +136,7 @@ export function createHoldings(o: {
 
   // What Ducter already knows from the Log: a PR's state from its own looks, so a restart or a
   // hand-off given after the merge settles without another read.
-  // D-PENDING-OWNSHOLD: each task's latest checkpoint `owns` (what it says it holds now), and the
+  // D924: each task's latest checkpoint `owns` (what it says it holds now), and the
   // refs each task was already told ended (the one line is said once per ref).
   const latestOwns = new Map<string, string[]>();
   const told = new Set<string>();
@@ -149,7 +149,7 @@ export function createHoldings(o: {
     if (has()) return true;
     for (const e of o.log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: 5000 })) {
       const s = ((e.body as Bodies["task_event"]).raw as { settled?: { ref?: string; ended?: boolean; text?: string } } | undefined)?.settled;
-      // A line from before D-PENDING-OWNSHOLD always said the task ended.
+      // A line from before D924 always said the task ended.
       if (s?.ref) told.add(`${taskId}|${s.ref}|${s.ended !== false && (s.ended || /这件结束|this is done/.test(s.text ?? "")) ? "end" : "only"}`);
     }
     return has();
@@ -265,7 +265,7 @@ export function createHoldings(o: {
         const real = armed.filter((w) => !about.includes(w) && (kindOf(w) !== "timer" || !gave));
         const inEvidence = (c.lastReport?.evidence ?? []).some((e) => refsInEvidence(String(e.ref ?? "")).some((x) => x.ref === r.ref));
         const itsWork = (c.prs ?? []).some((p) => p.pr === r.ref) || gave || about.length > 0 || inEvidence;
-        // D-PENDING-OWNSHOLD: one ref ending settles only that ref. The task's work is over only
+        // D924: one ref ending settles only that ref. The task's work is over only
         // when nothing else is open: no other PR it carries, none in its latest `owns` that is not
         // known merged or closed, no hand-off it took about something else, no rounds loop or
         // timer about anything else, and no real wait that is not this ref. A task in a turn is

@@ -73,7 +73,7 @@ export function createHandoffs(o: {
   const byId = new Map<string, HandoffBody>();
   const latestByKey = new Map<string, string>();
   const byMessage = new Map<string, string>();
-  // D-PENDING-OWNSHOLD: one message can hand several items (three PR links): each is its own record.
+  // D924: one message can hand several items (three PR links): each is its own record.
   const allByMessage = new Map<string, Set<string>>();
   let tellAgent = o.tellAgent;
   let backfilling = false;
@@ -339,7 +339,7 @@ export function createHandoffs(o: {
       return items.map((item) => join({ from, to: { helper: helper.id, name: helper.name }, item, said: b.text ?? "", messageId: b.messageId, at: a.at, ...(a.persona ? { persona: a.persona } : {}) }).handoff)[0];
     },
     claim(messageId, taskId, at) {
-      // D-PENDING-OWNSHOLD: every record the message is the arrival of (one per PR it linked).
+      // D924: every record the message is the arrival of (one per PR it linked).
       const ids = [...(allByMessage.get(messageId) ?? [])];
       const first = byMessage.get(messageId);
       for (const id of new Set([...(first ? [first] : []), ...ids])) {
@@ -373,7 +373,7 @@ export function createHandoffs(o: {
     },
     withdraw: (handoffId, opt) => finish(handoffId, "withdrawn", { why: "you stopped following it", ...(opt ?? {}) }),
     finishForTask: async (taskId, state, opt) => {
-      // D-PENDING-OWNSHOLD: a task that took several items from one message (one record per PR)
+      // D924: a task that took several items from one message (one record per PR)
       // finishes them together; the sender hears it once, on the newest.
       const h = api.ofTask(taskId);
       if (!h) return undefined;

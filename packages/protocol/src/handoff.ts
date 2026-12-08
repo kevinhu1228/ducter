@@ -200,7 +200,7 @@ export function handoffItem(a: { text?: string; refs?: readonly { uri?: string; 
   if (a.kind === "task" && a.ref) return { kind: "task", ref: a.ref, ...(a.title ? { title: a.title } : {}) };
   const sources = [a.ref ?? "", ...(a.refs ?? []).flatMap((r) => [r.uri ?? "", r.title]), a.text ?? ""];
   for (const source of sources) {
-    // D-PENDING-OWNSHOLD: a URL is read whole, its kind from its own path (/pull/ is a PR), never
+    // D924: a URL is read whole, its kind from its own path (/pull/ is a PR), never
     // from other words or another link in the same text (hel, 2026-12-08: a /pull/ URL was recorded
     // as an issue because the text also linked an issue).
     const u = URL_FULL.exec(source);
@@ -224,7 +224,7 @@ export function handoffItem(a: { text?: string; refs?: readonly { uri?: string; 
 }
 
 /**
- * D-PENDING-OWNSHOLD: every item a hand-off is about. Words that link several pull requests
+ * D924: every item a hand-off is about. Words that link several pull requests
  * (hel, 2026-12-08: "take these three PRs… 1. …/pull/12952 2. …/pull/12977 3. …/pull/12986") are one
  * item per PR (D645: one record per repo#n), each kind "pr", titled by the words in parentheses
  * after its link when there are some. An issue linked beside them is context, not a handed item.

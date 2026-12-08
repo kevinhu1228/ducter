@@ -4531,7 +4531,7 @@ export interface OwnedFact {
 export interface PrLetGo {
   why: "duplicate" | "unneeded" | "ended";
   at: string;
-  /** D-PENDING-OWNSHOLD: Ducter let it go because the task reviewed it (D650 B10), not the task or
+  /** D924: Ducter let it go because the task reviewed it (D650 B10), not the task or
    *  the person: a later checkpoint that lists it in `owns` takes it back. */
   by?: "review";
 }
