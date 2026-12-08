@@ -3043,7 +3043,7 @@ light and dark (`apps/web/shot-settings-pass1207.ts` with `SHOT_TOPIC=settings-p
 Already right, left as they were: the web hides ⌘⇧D on a touch device; **Passwords & cards** keeps **&
 cards** together at 320.
 
-## Settings P3: a model said with its agent, no word that points at nothing, one text edge on a phone (D-PENDING-SETTINGSP3, 2026-12-08)
+## Settings P3: a model said with its agent, no word that points at nothing, one text edge on a phone (D906, 2026-12-08)
 
 Every pane walked again as H, C and F: the web at 320 (zh light), 390 and 1000 (zh light, en dark;
 `apps/web/shot-settings-pass1207.ts` with `SHOT_TOPIC=settings-p3`), the Mac at 1000 and 1400 (zh light, en
