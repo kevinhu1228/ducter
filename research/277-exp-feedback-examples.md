@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-05. **Status:** an experiment for the Neo-Corp exploration, **no decision**. It tests
 E5 of research 273 ("feedback becoming examples"), named E1 in this experiment's brief. Branch
-`exp/auto-examples`. It builds on the Auto file (SPEC (removed by D-PENDING-AUTOSTD)),
+`exp/auto-examples`. It builds on the Auto file (SPEC (removed by D909)),
 [`design/auto.md`](../design/auto.md) and the partner eval's D574 majority practice.
 
 **The core it is weighed against:** people just use AI naturally and the team's work moves, with

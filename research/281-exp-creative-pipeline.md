@@ -3,7 +3,7 @@
 **Date:** 2026-12-05. **Status:** an experiment for the author's Neo-Corp exploration
 ([motivation](../motivation.md), "Beyond one person"; nowledge-co/mem#12514, Scenario 7). Not a
 decision. It builds on 273 (the runtime shape, on branch `worktree-agent-a1d25ec05255738ab`, not on
-main; its experiments E3 and E5), the Auto file SPEC (removed by D-PENDING-AUTOSTD),
+main; its experiments E3 and E5), the Auto file SPEC (removed by D909),
 [handoff.md](../design/handoff.md) (D609) and D837 (an Auto's one `inbox`).
 
 **Tags.** VERIFIED: measured in this experiment, or read in a cited public document. INFERRED:

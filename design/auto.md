@@ -1,6 +1,6 @@
 # Auto: Ducter's runtime for skills that wake themselves
 
-> **D-PENDING-AUTOSTD (2026-12-08).** The standard is [`neo-corp-standard.md`](neo-corp-standard.md):
+> **D909 (2026-12-08).** The standard is [`neo-corp-standard.md`](neo-corp-standard.md):
 > an Auto is an ordinary Agent Skill with `metadata` `auto: "1"`, `auto/owner` and `auto/wakes`. §0
 > below is how Ducter runs one. The rest of this note (§1–§14) is the older `auto: 1` single file
 > in a repository, with its two-way sync: kept because Autos already running on a home read from it,
@@ -44,7 +44,7 @@ runs it.
 **A shared door.** Several Autos at one channel are routed as today (D856, D883). Choosing by a
 decision model waits for the routing research (`todo.md`).
 
-**Built.** The removal of the older layers is built (D-PENDING-AUTOSTD). The `SKILL.md` reader and
+**Built.** The removal of the older layers is built (D909). The `SKILL.md` reader and
 the wake compiler land in the change that follows it; until then a new-format Auto runs as a skill
 when asked.
 
@@ -61,13 +61,13 @@ when asked.
 > merges, behind the keeper's Go when it lets the Auto do more. `ducter auto plan | apply | pull |
 > export` is the whole verb set. Builds on D829 (a Keep's rules in a file, `keep/1`, read one way) and
 > research/266, 267 and 268; amends D829's refusal of talk on a bound Keep, its stop on a deleted file
-> and its schema name. The repository's own README is drafted in `flow-repo/README.md` (removed by D-PENDING-AUTOSTD).
+> and its schema name. The repository's own README is drafted in `flow-repo/README.md` (removed by D909).
 > Builders' briefs: `.shots/ops/dsh/auto-{a,b,c,d,e}.md` (gitignored).
 > **Amended the same day (the author, zh):** 「flow 会用来放我们团队的 agentic automation 的文件哈，到时候我们会用来实践团队的
 > agentic auto 工作方式，未来会不只基于 ducter，也不只维护一个人的 ducter instance，可能我们 nowledge mem 里 ai-now 也会自带类似的
 > 能力，这里用来协作维护」. So flow is the team's **runtime-neutral** home for agentic automation. Ducter is the
 > first runtime that runs them, and Nowledge Mem's ai-now may become another. The file format is open
-> (`auto: 1`, written up for other runtimes in `SPEC.md` (removed by D-PENDING-AUTOSTD; the standard is now neo-corp-standard.md)). The keeper names
+> (`auto: 1`, written up for other runtimes in `SPEC.md` (removed by D909; the standard is now neo-corp-standard.md)). The keeper names
 > a runtime instance, and statuses and branches carry no runtime's name. Ducter-only options sit in a
 > `ducter:` block. The code delta on top of briefs a–c is `.shots/ops/dsh/auto-e.md`.
 >
@@ -179,7 +179,7 @@ stays in its owner's runtime and never needs it.
 its rules at the top, the words every round hears below. The file names one **keeper**, a person and
 their runtime instance (`runs-on: wey-gu`, a Ducter computer; later `ai-now:<space>/<agent>`). Only
 that instance runs it, and only that person's tap lets it do more. Every teammate runs their own; nobody
-shares one. The format is open (its SPEC.md was removed by D-PENDING-AUTOSTD); Ducter is the first runtime that keeps it.
+shares one. The format is open (its SPEC.md was removed by D909); Ducter is the first runtime that keeps it.
 
 **The file is the truth for the rules; the keeper's Ducter is the truth for what happened.** Rules,
 words, limits and who runs it live in the file. Rounds, items, asks and replies stay in the keeper's own
@@ -298,7 +298,7 @@ is said again only after a write goes and then fails three more times).
 ## 4. The file: `auto: 1`, open to any runtime
 
 The format belongs to the team, not to Ducter. Its full contract for another runtime is
-`SPEC.md` (removed by D-PENDING-AUTOSTD; the standard is now neo-corp-standard.md); this section is how Ducter reads it.
+`SPEC.md` (removed by D909; the standard is now neo-corp-standard.md); this section is how Ducter reads it.
 
 1. **The first field names the format: `auto: 1`.** Ducter also reads D829's `ducter: keep/1` and this
    note's earlier `ducter: auto/1` forever, and writes `auto: 1` on export. When it patches an older file
@@ -399,7 +399,7 @@ Ducter tracks the path it is bound to. A rename merges as a deleted file plus a 
 pauses the Auto (§6.3), and `ducter auto apply` binds the new path to the paused Auto when the file is
 the same Auto, with no further question.
 
-#### 4.1 An Auto as a folder (D864, retired by D-PENDING-AUTOSTD)
+#### 4.1 An Auto as a folder (D864, retired by D909)
 
 The folder form (`auto/<name>/AUTO.md` with a `binding.md`) is no longer read. A file at that path
 reads as a file that doesn't read, with one line: put its front matter, its words and binding.md's
@@ -782,7 +782,7 @@ auto apply` reads it, and their Ducter's own Slack app carries the channel: a th
 is an `act` to the inbox, its replies and reactions follow-ups on the same conversation, the Auto's reply
 goes back into the thread. To an Auto this Ducter runs it is the same inbox path as Bridge mail; to one on
 another runtime it is real Bridge mail. It widens nothing: what arrives is work, bounded by the Auto's
-own file. Details: `channels.md` §18. The sender is the chat app's own id and name (D-PENDING-AUTOSTD
+own file. Details: `channels.md` §18. The sender is the chat app's own id and name (D909
 retired the people table).
 Since D883 the binding is the owner's go for work arriving there: each new post is read
 once (thanks and chit-chat make no item), and the home opens the Auto's task itself, under its daily

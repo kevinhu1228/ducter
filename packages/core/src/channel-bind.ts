@@ -7,7 +7,7 @@
 //  - A message in a bound channel is not the partner's. A thread's first message is an `act` to the
 //    Auto's inbox; a reply or a reaction in that thread is a follow-up on the same conversation (one
 //    thread is one conversation). An @-mention of the partner there is still the partner's.
-//  - Who said it is what the chat app says: its user id and display name (D-PENDING-AUTOSTD: no people
+//  - Who said it is what the chat app says: its user id and display name (D909: no people
 //    table; the Auto's own words say whom it serves), never guessed from words.
 //  - Attachments are kept in Nowledge Mem and passed as its references.
 //  - To an Auto this home runs, it arrives exactly as Bridge mail to its inbox does (a bridge_msg in,

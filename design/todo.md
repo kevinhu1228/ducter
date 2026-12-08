@@ -65,10 +65,10 @@ line.
   verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
   status, pause on delete, keeper moves) with the D175 eval; (c) the rename to Auto on every client and in
   `docs/`; (e) the open format `auto: 1` with its `ducter:` block, the `[<runtime>:]` keeper and neutral `auto/<name>` names; (d) the page's lines for each difference and the pause, with shots (built; `.shots/auto-d/`). Merge order a → b → c → e, then d.
-- [ ] **Flow set up live:** (the README template `design/flow-repo/` was removed by D-PENDING-AUTOSTD) the author's PR babysitter and marketing scout exported, merged and applied on
+- [ ] **Flow set up live:** (the README template `design/flow-repo/` was removed by D909) the author's PR babysitter and marketing scout exported, merged and applied on
   hel; one change by talking seen through to a merged pull request, one closed, one teammate edit after
   `ducter auto pull`. Trigger: phase 1 merged.
-- [ ] **A second runtime on the same files:** Nowledge Mem's ai-now implementing the standard (`neo-corp-standard.md`; the older SPEC.md was removed by D-PENDING-AUTOSTD)
+- [ ] **A second runtime on the same files:** Nowledge Mem's ai-now implementing the standard (`neo-corp-standard.md`; the older SPEC.md was removed by D909)
   (its `ai-now:` block, its keeper `ai-now:<space>/<agent>`, the same statuses and `auto/<name>` pull
   requests), and a live hand-off between an ai-now Auto and a Ducter one by address, under the hand-off limit
   carried in Bridge metadata (`auto.md` §9.1). Trigger: the Mem team takes it up; the standard's page goes
@@ -4883,11 +4883,11 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   in, not where the person is, and the persona's call rule says they call the number they said; `call-emergency-en`
   3/3 on haiku in the full run and in two runs alone.
 
-## An Auto is a skill that wakes itself, after D-PENDING-AUTOSTD (`neo-corp-standard.md`, `auto.md` §0)
+## An Auto is a skill that wakes itself, after D909 (`neo-corp-standard.md`, `auto.md` §0)
 
 - [ ] **The `SKILL.md` reader and the wake compiler:** a skill with `metadata.auto: "1"` found where skills live, `auto/wakes`
   turned by a prompt into clock, address or watch, cached by version, one plain line to the owner first, the 5-minute floor
-  and the daily cap. Trigger: now (the change after D-PENDING-AUTOSTD).
+  and the daily cap. Trigger: now (the change after D909).
 - [ ] **Choosing which Auto at a shared door by a decision model (C).** Today's routing stays. Trigger: after the routing
   research.
 - [ ] **`https://neo-corp.co/auto/1/SKILL.md`:** the page the three lines point at (the method: set one up, run one round,

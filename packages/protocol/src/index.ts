@@ -3881,7 +3881,7 @@ export interface Settings {
   /**
    * D846: what Autos may do beyond D61, off by default and absent until turned on. `examples`: a
    * keeper's correction kept as an example, replayed before any change to the Auto applies.
-   * (`standingYes` was retired by D-PENDING-AUTOSTD; an older settings file's value is ignored.)
+   * (`standingYes` was retired by D909; an older settings file's value is ignored.)
    */
   autos?: AutosSettings;
   /** D297: when an agent's usage limit runs out, hand the task to another signed-in agent at once instead of waiting for the reset. Off by default; chosen on the task's own limit card. */
