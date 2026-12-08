@@ -3011,7 +3011,7 @@ conversation's 想起了 line, D822's offer and the card; the Mac's `TestMemJour
 Left, noted: the Mac card's red 忘掉 against the web's quiet one; **它是什么**'s "on your own computer" read
 by a Cloud user; a plugin update row's edge on a phone (D863).
 
-## Settings P2: one chevron edge, one count, lines that say what to do (D-PENDING-SETTINGSP2, 2026-12-08)
+## Settings P2: one chevron edge, one count, lines that say what to do (D902, 2026-12-08)
 
 The second batch of the 2026-12-08 read-only audit, on the web at 320, 390 and 1000 and the Mac, zh and en,
 light and dark (`apps/web/shot-settings-pass1207.ts` with `SHOT_TOPIC=settings-p2`;
