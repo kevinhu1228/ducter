@@ -93,7 +93,7 @@ line.
   getting a card in the pack's first run.
 - [ ] `group` has nothing to trace yet: the chats the person is in come with gap-4's sources.
 
-## A Ready check's Mem calls from a worker, after D-PENDING-AUTOSURFACE (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
+## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
 
 - The relay refuses `team` paths to tasks (D393), and flow's ledger (`tools/ledger/ledger.py`) calls
   `nmem team whoami` for its trusted reads, so a ledger row read with trust fails from a task on a

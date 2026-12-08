@@ -224,7 +224,7 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     const plan = await core.keepSpecs!.plan(REPO, PATH);
     if (!plan.ok) throw new Error(plan.error);
     expect((await core.keepSpecs!.adopt(REPO, PATH, undefined, plan.plan.sha)).ok).toBe(true);
-    // D864: the helper's pieces aren't placed by it; its binding keeps it for the Ready check (D-PENDING-AUTOSURFACE).
+    // D864: the helper's pieces aren't placed by it; its binding keeps it for the Ready check (D926).
     expect(core.keeps!.get(k.keepId)!.spec?.where).toBe("haswell");
   });
 

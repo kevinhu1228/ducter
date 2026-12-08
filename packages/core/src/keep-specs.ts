@@ -628,7 +628,7 @@ export function createKeepSpecs(o: {
       version: spec.version ?? "auto/1",
       ...(d.keeper ? { keeper: d.keeper } : {}),
       ...(d.needs ? { needs: d.needs } : {}),
-      // D-PENDING-AUTOSURFACE: an inbox Auto keeps its file's computer as written, for its Ready check.
+      // D926: an inbox Auto keeps its file's computer as written, for its Ready check.
       where: k.from.kind === "helper" && spec.where && spec.where !== "auto" ? spec.where : undefined,
       check,
       neo: neoOf(spec),
