@@ -5074,7 +5074,8 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 ## The Mac composer row on the web (D929)
 
-- [ ] **The web composer row and Auto card follow the Mac (D929).** `apps/web/src/composer.tsx` measures its tiered row and gives way in the same order (hints, the meter's word, the agent, the effort's word, then the model cuts) on one centre line; the web's Auto card leaves a long end to its page. *Trigger:* the next web composer change, or a report of the web row crowding.
+- [x] **The web composer row and Auto card follow the Mac (D929).** Built in D936 (`composer-fit.ts`; the Auto card's one line of facts).
+- [ ] **The Mac's narrow column measures too.** The web keeps what fits in a narrow pane (D936); the Mac still gives up all four under 640 (`composerNarrow`). *Trigger:* the next Mac composer change, or a report of a half-empty narrow row.
 
 ## The review Auto that keeps going (D931)
 

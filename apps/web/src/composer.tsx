@@ -17,6 +17,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { mentionAt, placeToken, refPieces, refSpans, slashAt, tokenOf, type MentionItem, type Ref, type RefKind, type SlashEntry } from "@ducter/protocol";
 import { A } from "./app.ts";
 import { autoTextHeight } from "./composer-height.ts";
+import { canMeasure, dropsAt, measureFit } from "./composer-fit.ts";
 import { KeyCaps, KeyHint } from "./controls.tsx";
 import { harnessName } from "./format.ts";
 import { Menu, MenuItem } from "./menu.tsx";
@@ -611,6 +612,42 @@ export function ComposerBox(p: {
     const below = roomAbove < 220 && roomBelow > roomAbove;
     setPlace({ left: Math.max(0, Math.min(x, br.width - w)), maxH: Math.max(120, Math.min(sheetLike() ? 420 : 340, below ? roomBelow : roomAbove)), below });
   }, [open, pop?.start, pop?.kind]);
+
+  // D929: a tiered row (an opened task) is measured with everything shown and gives way in one
+  // order (composer-fit.ts): on a size change, and when what the row holds changes (the hints come
+  // and go with the words, a chip's model, Stop), never on a keystroke inside the words.
+  const tiered = !!p.tiered;
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!tiered || !box || !canMeasure(box)) return;
+    let frame = 0;
+    const fit = () => {
+      frame = 0;
+      const drop = dropsAt(measureFit(box));
+      if (box.dataset.drop !== drop) box.dataset.drop = drop;
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(fit);
+    };
+    fit();
+    const ro = new ResizeObserver(soon);
+    ro.observe(box);
+    const inWords = (n: Node) => !!(n.nodeType === 1 ? (n as Element) : n.parentElement)?.closest(".words, .mention-pop, .composer-top");
+    const mo = new MutationObserver((ms) => {
+      if (ms.some((m) => !inWords(m.target))) soon();
+    });
+    mo.observe(box, { childList: true, subtree: true, characterData: true });
+    // 「⌘L 输入」 steps out while the box has the keyboard: the row holds less.
+    box.addEventListener("focusin", soon);
+    box.addEventListener("focusout", soon);
+    return () => {
+      box.removeEventListener("focusin", soon);
+      box.removeEventListener("focusout", soon);
+      ro.disconnect();
+      mo.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [tiered]);
 
   const pick = (r: PopRow) => {
     const ta = taRef.current;
