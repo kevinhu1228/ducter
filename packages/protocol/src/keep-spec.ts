@@ -181,6 +181,9 @@ export interface KeepSpecBinding {
   where?: string;
   /** D927: an inbox Auto's `agent` as its file wrote it: its items run with it. */
   agent?: string;
+  /** D-PENDING-READYTRUE: `where` and `agent` were read from the applied file (set by applying, or by
+   *  the one read a binding made before D927 gets at its next look); absent: read them once. */
+  placed?: true;
   /** D831: the fields changed in Ducter and not merged yet (design/auto.md §5.1). */
   pending?: import("./auto.ts").AutoPending;
   /** D831: why it is paused by the file, the repository or this computer's rename (not by the person). */

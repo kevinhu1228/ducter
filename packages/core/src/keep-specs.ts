@@ -506,6 +506,28 @@ export function createKeepSpecs(o: {
   const blobAuto = (repo: string, path: string): Promise<SpecBlob> => o.read.blob(repo, path);
   /** One Auto's text read as its spec (a retired folder's AUTO.md says plainly why it doesn't read). */
   const parseAt = (path: string, f: { text: string }) => parseAutoFile(path, f.text);
+
+  /** D-PENDING-READYTRUE: a failed placement read is tried again only after a restart. */
+  const placeRead = new Set<string>();
+  /**
+   * D-PENDING-READYTRUE: an inbox Auto applied before D927 kept no `where` or `agent`, and an
+   * unchanged file is never read again, so its items ran wherever Ducter picked until someone
+   * re-applied it. At its next look, read the applied file once, at the blob it was applied at, and
+   * keep both on the binding as applying would (and `placed`, so it is never read for this again);
+   * nothing else of the binding changes.
+   */
+  async function placeFromFile(id: string, b: KeepSpecBinding): Promise<void> {
+    placeRead.add(id);
+    const f = await readAuto(b.repo, b.path).catch(() => undefined);
+    if (!f || f.state !== "ok" || f.sha !== b.sha) return;
+    const p = parseAt(b.path, f);
+    if (!p.ok) return;
+    const where = p.spec.where && p.spec.where !== "auto" ? p.spec.where : undefined;
+    const agent = p.spec.agent && p.spec.agent !== "auto" ? p.spec.agent : undefined;
+    const cur = keeps.get(id);
+    if (!cur?.spec) return;
+    keeps.bind(id, { ...cur.spec, ...(where ? { where } : {}), ...(agent ? { agent } : {}), placed: true });
+  }
   /** D831 (brief e §3): a bare login is the default; a named one only for a second Ducter. */
   const runsOnOf = (me: Me) => (me.login ? (me.others?.length ? `${me.login}/${me.home}` : me.login) : "");
 
@@ -632,6 +654,7 @@ export function createKeepSpecs(o: {
       // agent as written: its items run there with it, and its Ready check starts there.
       where: k.from.kind === "helper" && spec.where && spec.where !== "auto" ? spec.where : undefined,
       agent: k.from.kind === "helper" && spec.agent && spec.agent !== "auto" ? spec.agent : undefined,
+      placed: k.from.kind === "helper" ? true : undefined,
       check,
       neo: neoOf(spec),
       wait: undefined,
@@ -1294,6 +1317,7 @@ export function createKeepSpecs(o: {
       if (!b.moving && b.pausedBy !== "home" && (!me.login || bindingMine(b, me))) {
         const seen = blob.sha === b.sha ? (b.wait?.sha === blob.sha ? "waiting" : "same") : blob.sha === b.wait?.sha ? "waiting" : blob.sha === b.declined ? "same" : blob.sha === b.broken?.sha && !again ? "broken" : undefined;
         if (seen === "same" && b.check && !b.wait && (await checkMoved(id, b))) return "asked";
+        if (seen === "same" && !b.placed && !placeRead.has(id) && keeps.get(id)?.from.kind === "helper") await placeFromFile(id, b);
         if (seen) {
           await writeStatus(id);
           return seen;

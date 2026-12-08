@@ -54,6 +54,23 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
   tasks is *Only you*, naming it. `runs-on` is a login, never a user account on a computer.
 - **Every computer's answer counts (D926).** A check may say its block after its
   report and its turn's end (workers did on hel); a run with no block waits two minutes for it.
+- **What Ducter gives every round (D-PENDING-READYTRUE).** Before how to check, the brief says, as
+  facts from the real state (`readyProvides`), what this runtime provides, so none of it is ever a
+  need: an inbox Auto's work reaches its rounds through Ducter on the home (no inbox, Agent Context or
+  Bridge credentials of its own); hand-offs go through Ducter's task tools; Ducter is the gate (the
+  owner's Apply or Start is the pin; no pins file or gate command), and lines of the file addressed to
+  a runtime without Ducter aren't checked; each round starts in a fresh folder of its own, so an
+  existing checkout isn't what it uses and a tool its words fetch for themselves (corepack's pnpm)
+  needs only what fetches it; Mem through Ducter answers reads, `nmem team whoami` and the Auto's own
+  records folder when its file names one (the check may list it, D932); and the check runs read-only,
+  so whether something can be written is never a need (a refused write, a read-only checkout, a tool
+  failing on its own index), while a folder that isn't there still is. The model judges each need
+  against these. On hel (2026-12-08) mem-release's check listed 13 missing needs and ten were these;
+  `core/eval/ready-provided` replays them (haiku: 9/9 false needs reported without the facts, 0/9 with
+  them, the 3 real ones kept).
+- *The two misses above* (a gate in `~/.local/bin`, `~/.config/neo-corp`) came from a file written
+  for a runtime without Ducter; under Ducter the gate and its pins are not needs (D909 removed both).
+  The lesson stands for any tool or folder a round really uses.
 
 ## 3. When it runs
 
@@ -90,7 +107,10 @@ rounds go on. A check that fails (the time cap, the agent stopped) holds nothing
 
 - No cost cap beyond the time cap.
 - Claude Code's Bash is not sandboxed: its write tools are taken away, and the brief says never to
-  install, clone or write; the judge is trusted for the rest.
+  install, clone or write; the judge is trusted for the rest. Writability is never judged either way
+  (D-PENDING-READYTRUE).
+- The provided facts are words: a model can still overrule them. The eval is one fixture (hel's
+  13 needs), two runs on haiku; Codex, the agent mem-release checks with, is not in it.
 - The fan-out reaches only the person's Ducter computers.
 - First slice: home, web and phone client, Mac app, the partner's `keep_change` action. The CLI shows a
   missing file in `ducter auto apply` (below) but has no `ready` command yet.

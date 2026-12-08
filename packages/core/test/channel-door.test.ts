@@ -5,6 +5,8 @@
 // asks the owner for a yes.
 import { afterEach, expect, test } from "bun:test";
 import type { Bodies, Helper, LogEvent } from "@ducter/protocol";
+import { autoWhere } from "../src/auto-where.ts";
+import type { Computer } from "../src/candidates.ts";
 import { createChannelBind, type ChannelBind } from "../src/channel-bind.ts";
 import { ackText, createChannelDoor, doorPrompt, doorReader, type ChannelDoor, type DoorVerdict } from "../src/channel-door.ts";
 import { triggersPartner } from "../src/core.ts";
@@ -26,9 +28,9 @@ afterEach(() => {
   rig = undefined;
 });
 
-type Opened = { persona: string; title: string; brief: string; unattended?: true; untrusted?: { from: string[] } };
+type Opened = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; unattended?: true; untrusted?: { from: string[] } };
 
-function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<DoorVerdict | undefined>; daily?: number; noRunner?: boolean; every?: boolean } = {}) {
+function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<DoorVerdict | undefined>; daily?: number; noRunner?: boolean; every?: boolean; where?: Parameters<typeof createChannelDoor>[0]["where"] } = {}) {
   rig = channelRig({ slackChannels: { [CLAIM]: "claim" }, slackNames: { USTRANGE1: "Mia Chen" } });
   const helper: Helper = { id: "h_exp", name: "expenses", about: "报销单：打车、餐费、住宿", brief: "Check each claim against the expense policy.", persona: "default", agentId: "a1", state: "on", createdAt: "2026-12-05T00:00:00Z", mem: "ready", ...(o.daily ? { daily: o.daily } : {}) };
   const told: { taskId: string; text: string }[] = [];
@@ -47,6 +49,7 @@ function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<
     handoffs: () => handoffs,
     post: (id, text) => bind!.reply(id, text),
     owner: () => "wey-gu",
+    ...(o.where ? { where: o.where } : {}),
   });
   bind = createChannelBind({
     dataDir: rig.dir,
@@ -110,6 +113,41 @@ test("a colleague outside the Space posts a receipt: the Auto's task opens at on
   await waitFor(() => handoffs.ofHelper("h_exp")[0]?.state === "done");
   // Nothing of it reached the owner's conversation.
   expect(rig.userMsgs()).toEqual([]);
+});
+
+// D-PENDING-READYTRUE: hel 2026-12-08, mem-release (`computer: Macbook Pro M3`, `agent: codex`): its
+// binding carried both from 15:11, yet Siwei's 「再发一个 rc 吧」 in #release at 15:51 opened on the home
+// with Claude Code. The door opened the item itself and never asked where the file says (only the
+// partner's task_open did, D927). Now the door places it the same way, read from the binding at each item.
+test("a bound item opens where the Auto's file says (computer and agent); what couldn't hold is the brief's first line", async () => {
+  const comps: Computer[] = [
+    { id: "local", name: "hel", home: true, state: "awake", alwaysOn: true, mac: false, harnesses: [{ harness: "claude-code", installed: true, loggedIn: true, canBePartner: true }] },
+    { id: "d1f365f665", name: "Macbook Pro M3", home: false, state: "awake", alwaysOn: true, mac: true, harnesses: [{ harness: "codex", installed: true, loggedIn: true, canBePartner: false }] },
+  ];
+  const settings = { brain: { harness: "claude-code" } } as Parameters<typeof autoWhere>[2]["settings"];
+  let c = comps;
+  const file = { computer: "Macbook Pro M3", agent: "codex" };
+  const { rig, opened } = setup({ every: true, where: async () => autoWhere(file, c, { title: "mem-release", lang: "en", settings }) });
+  await rig.linked("slack");
+  rig.sl.inChannel("UKAI00001", "再发一个 rc 吧", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  expect(opened[0]).toMatchObject({ place: { kind: "none", device: "d1f365f665" }, harness: "codex" });
+  expect(opened[0]!.brief.startsWith("This is one piece of work")).toBe(true);
+  // The Mac asleep: Ducter picks; the line is said once, on the item.
+  c = [comps[0]!, { ...comps[1]!, state: "asleep" }];
+  rig.sl.inChannel("UKAI00001", "再发一个 rc2", {}, CLAIM);
+  await waitFor(() => opened.length === 2);
+  expect(opened[1]!.place).toBeUndefined();
+  expect(opened[1]!.brief.split("\n")[0]).toContain("which is asleep now, so this one runs where Ducter picks.");
+});
+
+test("no where (an Auto whose file names neither): the item opens as before", async () => {
+  const { rig, opened } = setup({ every: true, where: async () => undefined });
+  await rig.linked("slack");
+  rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  expect(opened[0]!.place).toBeUndefined();
+  expect(opened[0]!.harness).toBeUndefined();
 });
 
 test("the Auto asking its owner for a yes (before marking paid) wakes the owner's partner; a task that broke does too and the thread hears it", async () => {

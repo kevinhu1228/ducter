@@ -167,6 +167,9 @@ export interface MemRelayOptions {
   kitDir?: (harness: string) => string | undefined;
   /** D932: the records folder of the Auto this task was opened for (undefined: none). */
   recordsFolder?: (taskId: string) => string | undefined;
+  /** D-PENDING-READYTRUE: a task that may only list its records folder (an Auto's Ready check: it
+   *  tries what a round will meet, and writes nothing). */
+  recordsListOnly?: (taskId: string) => boolean;
   fetch?: typeof fetch;
   now?: () => number;
   /** A task used the relay (once per task per start; never what it asked). */
@@ -283,7 +286,7 @@ export function createMemRelay(o: MemRelayOptions): MemRelay {
       const rest = url.pathname.slice(4) || "/";
       // D932: an Auto's task reaches its own records folder, and only it.
       const rec = req.method === "DELETE" ? undefined : recordsCall(req.method, rest);
-      const own = rec ? o.recordsFolder?.(taskId)?.toLowerCase() : undefined;
+      const own = rec && (rec.kind === "folders" || !o.recordsListOnly?.(taskId)) ? o.recordsFolder?.(taskId)?.toLowerCase() : undefined;
       if (rec ? !own : req.method === "DELETE" || !(dataPath(rest, req.method) || whoamiCall(req.method, rest))) return deny(403, "not for tasks");
       if (!take(taskId)) return deny(429, "slow down");
       const cred = o.credential();

@@ -229,6 +229,33 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ where: "Macbook Pro M3", agent: "codex" });
   });
 
+  test("an inbox Auto applied before D927 picks up its unchanged file's computer and agent at the next look, with no re-apply", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedOld(t.dir);
+    const github = fakeGitHub();
+    const core = boot(t.dir, github);
+    stops.push(() => core.stop());
+    const k = babysitter(core);
+    const ex = await core.keepSpecs!.exportText(k.keepId);
+    if (!ex.ok) throw new Error(ex.error);
+    github.write(ex.text.replace(/\n---\n/, "\nducter:\n  agent: codex\n  computer: Macbook Pro M3\n---\n"));
+    const plan = await core.keepSpecs!.plan(REPO, PATH);
+    if (!plan.ok) throw new Error(plan.error);
+    expect((await core.keepSpecs!.adopt(REPO, PATH, undefined, plan.plan.sha)).ok).toBe(true);
+    // As a home before D927 bound it: the same file, the same blob, no computer or agent kept.
+    const { where: _w, agent: _a, placed: _p, ...old } = core.keeps!.get(k.keepId)!.spec!;
+    core.keeps!.bind(k.keepId, old);
+    expect(core.keeps!.get(k.keepId)!.spec!.where).toBeUndefined();
+    // The next look (the file unchanged) keeps both, as applying would, and nothing else moves.
+    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("same");
+    expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ ...old, where: "Macbook Pro M3", agent: "codex", placed: true });
+    // Read for this once: the look after is the cheap one again (the blob's sha only).
+    const calls = github.calls.length;
+    expect(await core.keepSpecs!.reconcile(k.keepId)).toBe("same");
+    expect(github.calls.slice(calls).every((c) => c[3] === ".sha")).toBe(true);
+  });
+
   test("a Go with a widening plan binds, applies only the narrowing fields, and files the same one ask", async () => {
     const t = tempDir();
     stops.push(t.cleanup);

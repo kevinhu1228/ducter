@@ -168,7 +168,7 @@ test("a task may ask who the home's key acts as (nmem team whoami), and nothing 
 // --base` is POST /sources/<id>/revisions (multipart, `base_revision`).
 const RECORDS = "e4565ef2-36f9-4548-9be3-407ee1b02699";
 const OTHER = "0b7c41d2-58a0-4c55-9f3e-2a6d1e0c9b11";
-function recordsRelay(folderOf: (taskId: string) => string | undefined) {
+function recordsRelay(folderOf: (taskId: string) => string | undefined, listOnly?: (taskId: string) => boolean) {
   const seen: { method: string; url: string; body?: string; auth: string | null }[] = [];
   const docs: Record<string, string> = { "doc-own": RECORDS, "doc-other": OTHER };
   const r = createMemRelay({
@@ -177,6 +177,7 @@ function recordsRelay(folderOf: (taskId: string) => string | undefined) {
     on: () => true,
     taskLive: () => true,
     recordsFolder: folderOf,
+    ...(listOnly ? { recordsListOnly: listOnly } : {}),
     fetch: (async (u: string, init?: RequestInit) => {
       const url = new URL(String(u));
       const method = init?.method ?? "GET";
@@ -224,6 +225,19 @@ test("an Auto's task lists, reads, adds to and updates its own records folder th
     ["GET", "/sources/doc-own?space_id=sp1"],
     ["POST", "/sources/doc-own/revisions?space_id=sp1"],
   ]);
+});
+
+// D-PENDING-READYTRUE: hel 2026-12-08, mem-release's Ready check got 403 on `folders ls` though its
+// rounds may list the folder (D932): the check's task wasn't the Auto's. It lists it now, and writes nothing.
+test("an Auto's Ready check lists its records folder as a round would, and adds or updates nothing", async () => {
+  const { seen, call } = recordsRelay((t) => (t === "check1" ? RECORDS : undefined), (t) => t === "check1");
+  const ls = await call("check1", "GET", "/library/folders?limit=1000&space_id=sp1");
+  expect(ls.status).toBe(200);
+  expect((ls.json as { folders: { folder_id: string }[] }).folders.map((f) => f.folder_id)).toEqual([RECORDS]);
+  seen.length = 0;
+  expect((await call("check1", "POST", "/sources/ingest/file", fileForm({ space_id: "sp1", folder_id: RECORDS }))).status).toBe(403);
+  expect((await call("check1", "POST", "/sources/doc-own/revisions", fileForm({ base_revision: "2" }))).status).toBe(403);
+  expect(seen).toEqual([]);
 });
 
 test("another folder, the library at large, a folder made or a delete: refused for an Auto's task too", async () => {
