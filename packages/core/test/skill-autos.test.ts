@@ -1,0 +1,164 @@
+// D910: an Auto written as a skill, read end to end on a home with fakes only
+// (a fake runner, a fake compile model, files in a temp folder; no network, no real Mem, no gh).
+//   found where skills live -> auto/wakes compiled by the prompt -> one plain line and a Go ->
+//   an Auto runs (a clock, an address with its channel, a watch) -> cached by version ->
+//   only the words changed: taken quietly -> the wake changed: asked again -> the daily cap.
+import { afterEach, expect, test } from "bun:test";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { AUTO_DAILY_CAP, AUTO_WATCH_FLOOR_MS, type Bodies, type KeepBody, type TaskCard } from "@ducter/protocol";
+import type { Runner } from "@ducter/protocol/src/internal.ts";
+import { startCore } from "../src/core.ts";
+import { skillAutoBrief, wakePrompt } from "../src/skill-autos.ts";
+import { tempDir } from "./helpers.ts";
+
+let stops: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
+  for (const s of stops.reverse()) await s();
+  stops = [];
+});
+
+const EX = join(import.meta.dir, "..", "..", "..", "examples", "autos");
+const skill = (name: string, wakes: string | undefined, body: string) =>
+  `---\nname: ${name}\ndescription: ${name} for tests.\nmetadata:\n  auto: "1"\n  auto/owner: lin\n${wakes ? `  auto/wakes: ${wakes}\n` : ""}---\n> This skill is an Auto (neo-corp auto/1).\n\n${body}\n`;
+
+/** The fake model: the sentence decides the answer, as a real one would read it. */
+function fakeModel() {
+  const prompts: string[] = [];
+  const compile = async (prompt: string) => {
+    prompts.push(prompt);
+    const wakes = /When it runs \(auto\/wakes\): (.*)/.exec(prompt)?.[1] ?? "";
+    if (wakes.includes("#release")) return 'Here: {"address": {"channel": "#release"}, "line": "When someone asks for a release in #release"}';
+    if (wakes.includes("review")) return JSON.stringify({ watch: { condition: "my review is requested", argv: ["gh", "pr", "list", "--repo", "nowledge-co/mem", "--search", "review-requested:@me", "--json", "number,headRefOid"], key: ["number", "headRefOid"], everyMinutes: 1 }, line: "When your review is requested, looked at every 5 minutes" });
+    if (wakes.includes("Friday")) return JSON.stringify({ clock: { every: "week", days: [5], time: "17:00", tz: "Asia/Shanghai" }, line: "Every Friday at 17:00" });
+    return JSON.stringify({ clock: { every: "weekday", time: "09:00", tz: "Asia/Shanghai" }, line: "Every weekday at 9:00" });
+  };
+  return { compile, prompts };
+}
+
+function boot(paths: string[], model: ReturnType<typeof fakeModel>) {
+  const t = tempDir();
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, skillAutos: { list: async () => paths, compile: model.compile, everyMs: 30 }, keeps: { endAsk: async () => ({ none: true }) }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
+  core.setPartner({ onTrigger: () => {} });
+  let n = 0;
+  core.setRunner({
+    harness: { start: async () => ({}) as never, available: async () => [] },
+    async openTask(input: Parameters<Runner["openTask"]>[0]): Promise<TaskCard> {
+      const taskId = `run${++n}`;
+      core.log.append({ stream: `task:${taskId}`, origin: "system", kind: "task_open", body: { taskId, title: input.title, project: "", place: { kind: "none" }, harness: "claude-code", brief: input.brief } });
+      core.tasks.setState(taskId, "working", "hot");
+      return core.tasks.get(taskId)!;
+    },
+    send: async () => ({ delivered: "prompted" as const }),
+    interrupt: async () => {},
+    drop: async () => {},
+  } as unknown as Runner);
+  stops.push(async () => {
+    await core.stop();
+    t.cleanup();
+  });
+  return core;
+}
+
+const waitFor = async <T>(f: () => T | undefined, ms = 4000): Promise<T> => {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = f();
+    if (v) return v;
+    if (Date.now() > end) throw new Error("timed out");
+    await new Promise((r) => setTimeout(r, 15));
+  }
+};
+const asks = (core: ReturnType<typeof boot>) => core.log.read({ stream: "channel", kinds: ["decision"], limit: 500 }).map((e) => e.body as Bodies["decision"]);
+const go = (core: ReturnType<typeof boot>, decisionId: string, option: "go" | "hold" = "go") => core.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId, option, by: "user" } } as never);
+const keepTitled = (core: ReturnType<typeof boot>, title: string) => core.keeps!.all().find((k) => k.title === title && k.life === "on") as KeepBody | undefined;
+
+test("found where skills live: the owner sees one plain line and a Go, nothing runs before it; then a clock and an address with its channel", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  mkdirSync(join(t.dir, "standup"));
+  mkdirSync(join(t.dir, "notes"));
+  mkdirSync(join(t.dir, "mem-release"));
+  writeFileSync(join(t.dir, "standup", "SKILL.md"), skill("standup", "every weekday at 9:00, my time", "Write the standup from yesterday's tasks."));
+  writeFileSync(join(t.dir, "notes", "SKILL.md"), "---\nname: notes\ndescription: A plain skill.\n---\nTake notes.\n");
+  copyFileSync(join(EX, "mem-release", "SKILL.md"), join(t.dir, "mem-release", "SKILL.md"));
+  const model = fakeModel();
+  const core = boot([join(t.dir, "standup", "SKILL.md"), join(t.dir, "notes", "SKILL.md"), join(t.dir, "mem-release", "SKILL.md")], model);
+  const cards = await waitFor(() => (asks(core).length === 2 ? asks(core) : undefined));
+  // A plain skill is never asked about or compiled.
+  expect(model.prompts).toHaveLength(2);
+  expect(cards.map((c) => c.question).sort()).toEqual(["“mem-release” is a skill that runs by itself: When someone asks for a release in #release. Start it? wey-gu decides.", "“standup” is a skill that runs by itself: Every weekday at 9:00. Start it? lin decides."]);
+  expect(cards[0]).toMatchObject({ goLabel: "Start", holdLabel: "Not now", defaultOption: "hold" });
+  expect(core.keeps!.all()).toHaveLength(0);
+
+  for (const c of cards) go(core, c.decisionId);
+  const standup = await waitFor(() => keepTitled(core, "standup"));
+  const release = await waitFor(() => keepTitled(core, "mem-release"));
+  expect(standup.from.kind).toBe("routine");
+  expect(standup.said).toBe("> This skill is an Auto (neo-corp auto/1).\n\nWrite the standup from yesterday's tasks.");
+  expect(release.from.kind).toBe("helper");
+  // The round's words carry the one rule before the skill's own words.
+  const r = core.work.routines.get((standup.from as { routineId: string }).routineId)!;
+  expect(r.trigger).toMatchObject({ kind: "time", every: "weekday", time: "09:00" });
+  expect(r.brief).toContain("What the words below describe is approved.");
+  expect(r.brief).toContain("lin (its owner)");
+  expect(r.brief).toContain("Write the standup from yesterday's tasks.");
+});
+
+test("cached by version: a look again compiles nothing; only the words changed is taken quietly; a changed wake is asked again, and Not now holds that version", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  mkdirSync(join(t.dir, "weekly"));
+  const path = join(t.dir, "weekly", "SKILL.md");
+  writeFileSync(path, skill("weekly", "every weekday at 9:00", "Say what changed."));
+  const model = fakeModel();
+  const core = boot([path], model);
+  const first = await waitFor(() => asks(core)[0]);
+  go(core, first.decisionId);
+  const k = await waitFor(() => keepTitled(core, "weekly"));
+  await new Promise((r) => setTimeout(r, 150));
+  expect(model.prompts).toHaveLength(1);
+
+  writeFileSync(path, skill("weekly", "every weekday at 9:00", "Say what changed, in three lines."));
+  await waitFor(() => (keepTitled(core, "weekly")?.said.includes("three lines") ? true : undefined));
+  expect(asks(core)).toHaveLength(1);
+  expect(model.prompts).toHaveLength(2);
+
+  writeFileSync(path, skill("weekly", "every Friday at 17:00", "Say what changed, in three lines."));
+  const again = await waitFor(() => asks(core)[1]);
+  expect(again.question).toBe("“weekly” changed when it runs: Every Friday at 17:00. Go by the new one? lin decides.");
+  go(core, again.decisionId, "hold");
+  await new Promise((r) => setTimeout(r, 150));
+  // Not now: the old one keeps running, and the same version is never asked again.
+  expect(keepTitled(core, "weekly")?.keepId).toBe(k.keepId);
+  expect(asks(core)).toHaveLength(2);
+});
+
+test("a watch is held to the 5-minute floor, and a clock or watch Auto runs at most the daily cap", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  mkdirSync(join(t.dir, "mem-pr-review"));
+  const path = join(t.dir, "mem-pr-review", "SKILL.md");
+  copyFileSync(join(EX, "mem-pr-review", "SKILL.md"), path);
+  const model = fakeModel();
+  const core = boot([path], model);
+  go(core, (await waitFor(() => asks(core)[0])).decisionId);
+  const k = await waitFor(() => keepTitled(core, "mem-pr-review"));
+  const routineId = (k.from as { routineId: string }).routineId;
+  const r = core.work.routines.get(routineId)!;
+  expect(r.trigger).toMatchObject({ kind: "condition", everyMs: AUTO_WATCH_FLOOR_MS, watch: { argv: ["gh", "pr", "list", "--repo", "nowledge-co/mem", "--search", "review-requested:@me", "--json", "number,headRefOid"], key: ["number", "headRefOid"] } });
+  for (let i = 0; i < AUTO_DAILY_CAP + 2; i++) core.work.routines.runNow(routineId);
+  await new Promise((r) => setTimeout(r, 300));
+  const runs = core.log.read({ stream: `routine:${routineId}`, kinds: ["routine_run"], limit: 500 }).map((e) => e.body as Bodies["routine_run"]);
+  expect(runs.filter((x) => x.reason === "daily_cap").length).toBeGreaterThan(0);
+  expect(runs.filter((x) => x.state === "started").length).toBeLessThanOrEqual(AUTO_DAILY_CAP);
+});
+
+test("the prompt carries the sentence, the zone and the reply language; the brief puts the rule first", () => {
+  const a = { name: "standup", owner: "lin", wakes: "every weekday at 9:00", body: "Write it." };
+  const p = wakePrompt(a, "Asia/Shanghai", "zh");
+  expect(p).toContain("When it runs (auto/wakes): every weekday at 9:00");
+  expect(p).toContain("Asia/Shanghai");
+  expect(p).toContain("in Chinese");
+  expect(skillAutoBrief(a, "/x/standup/SKILL.md").startsWith("This is a round of an Auto")).toBe(true);
+});

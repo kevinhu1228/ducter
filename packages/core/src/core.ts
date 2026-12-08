@@ -11,7 +11,7 @@ import { createFreeBudget } from "./free-budget.ts";
 import { createFreshLook, diffFromWorkbench } from "./fresh-look.ts";
 import { createDocCheck } from "./doc-check.ts";
 import { createMediaStore } from "./media.ts";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname as osHostname, tmpdir } from "node:os";
 import { thisComputer } from "./this-computer.ts";
 import { basename, join, resolve, sep } from "node:path";
@@ -60,6 +60,7 @@ import { registerCoreTools } from "./tools.ts";
 import type { Waiters } from "./waiters.ts";
 import { createWork, type Work } from "./work.ts";
 import { createHarnessAsk, createHarnessJudge, type LookUsed } from "./judge.ts";
+import { createSkillAutos } from "./skill-autos.ts";
 import { createWebLook } from "./web-look.ts";
 import { createProactive, type Proactive } from "./proactive/engine.ts";
 import { dayAfterFacts } from "./day-after.ts";
@@ -446,6 +447,8 @@ export interface CoreOptions {
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
   /** D883: the reader of a bound channel's posts (tests pass a fake; else the cheapest model once the runner is set). */
   channelDoor?: { judge?: DoorJudge };
+  /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
+  skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number };
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
@@ -973,6 +976,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   let doorJudge: DoorJudge | undefined = opts.channelDoor?.judge;
   let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
+  /** D910: Autos written as skills (skill-autos.ts). */
+  let skillAutosRef: import("./skill-autos.ts").SkillAutos | undefined;
   let autoChecksRef: import("./auto-check.ts").AutoChecks | undefined;
   // D890: 准备好了吗 / Ready check, and the cheap model that reads a failed round.
   let autoReadyRef: import("./auto-ready.ts").AutoReadies | undefined;
@@ -1026,6 +1031,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D854: an Auto's `when.check`, run by code before its wake.
     // D890: and before it, its Ready check: a round of an Auto that isn't ready is held (said once).
     checkGate: (taskId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.id) : undefined))(keepsRef?.ofTask(taskId)), autoChecksRef?.forTask(taskId)),
+    routineCap: (routineId) => skillAutosRef?.capFor(routineId),
     routineGate: (routineId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.keepId) : undefined))(keepsRef?.all().find((x) => x.from.kind === "routine" && x.from.routineId === routineId)), autoChecksRef?.forRoutine(routineId)),
     // D429: the late line names the computer, and offers another awake one (the home first: it is the one keeping time).
     loopsWhere: {
@@ -2704,6 +2710,67 @@ export function startCore(opts: CoreOptions = {}): Core {
       }
     },
   }));
+
+  // D910: an Auto is a skill that wakes itself. Where skills live (each agent's own
+  // skills, as the home lists them, and this home's autos/ folder), a SKILL.md with metadata
+  // auto "1" is found; its auto/wakes is compiled by a prompt and shown to the owner as one line
+  // behind a Go. Looked at every ten minutes; under test only with a fake list.
+  const skillAutoDirs = async (): Promise<string[]> => {
+    const out = new Set<string>();
+    const own = join(dataDir, "autos");
+    try {
+      for (const n of readdirSync(own)) if (existsSync(join(own, n, "SKILL.md"))) out.add(join(own, n, "SKILL.md"));
+    } catch {
+      /* no autos/ folder yet */
+    }
+    const home = (await devicesView?.frame().catch(() => undefined))?.devices.find((x) => x.home);
+    const installed = (home?.harnesses ?? []).filter((h) => h.installed).map((h) => h.harness);
+    for (const h of installed.length ? installed : SKILL_READER_HARNESSES) {
+      const entries = await runner?.inventory?.(h, "skills", homedir()).catch(() => undefined);
+      for (const e of entries ?? []) if (e.path?.endsWith("SKILL.md")) out.add(e.path);
+    }
+    return [...out];
+  };
+  const skillAutosFile = join(dataDir, "skill-autos.json");
+  const skillAutos = (skillAutosRef = createSkillAutos({
+    log,
+    now: () => clock.now(),
+    lang: () => langNow(),
+    tz: () => settings.get().quiet?.tz ?? opts.work?.defaultZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    list: opts.skillAutos?.list ?? (process.env.NODE_ENV === "test" ? async () => [] : skillAutoDirs),
+    read: (p) => {
+      try {
+        return readFileSync(p, "utf8");
+      } catch {
+        return undefined;
+      }
+    },
+    ...(opts.skillAutos?.compile
+      ? { compile: opts.skillAutos.compile }
+      : process.env.NODE_ENV === "test"
+        ? {}
+        : { compile: async (prompt: string) => (await createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "auto-wakes", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })(prompt)).text }),
+    make: (input) => keeps.make(input),
+    change: (id, c) => keeps.change(id, c, { by: "file" }),
+    end: (id) => keeps.act(id, { action: "stop" }),
+    alive: (id) => ((k) => !!k && k.life !== "done" && k.life !== "stopped")(keeps.get(id)),
+    routineOf: (id) => ((k) => (k?.from.kind === "routine" ? k.from.routineId : undefined))(keeps.get(id)),
+    store: {
+      load: () => {
+        try {
+          return JSON.parse(readFileSync(skillAutosFile, "utf8"));
+        } catch {
+          return undefined;
+        }
+      },
+      save: (d) => writeFileSync(skillAutosFile, JSON.stringify(d)),
+    },
+    onChange: () => onHandChanged(),
+  }));
+  const skillAutosEvery = opts.skillAutos?.everyMs ?? (process.env.NODE_ENV === "test" ? 0 : 10 * 60_000);
+  const skillAutosTimer = skillAutosEvery > 0 ? setInterval(() => void skillAutos.scan().catch(() => undefined), skillAutosEvery) : undefined;
+  (skillAutosTimer as { unref?: () => void } | undefined)?.unref?.();
+  if (skillAutosEvery > 0) setTimeout(() => void skillAutos.scan().catch(() => undefined), Math.min(skillAutosEvery, 15_000)).unref?.();
   autoChecksRef = createAutoChecks({ keeps, exec: opts.keeps?.checkExec ?? gitCheckExec(dataDir), memory: fileCheckMemory(dataDir), keys: () => readKeys(dataDir), clock, lang: () => langNow() });
   // D890: 准备好了吗 / Ready check: an Auto's needs tried, read-only, on its computers.
   autoReadyRef = createAutoReadies({
@@ -4451,6 +4518,8 @@ export function startCore(opts: CoreOptions = {}): Core {
       moveIn.stop(); // D869 phase 2: the card's Go listener
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
       keepSpecsRef?.stop();
+      skillAutosRef?.stop();
+      if (skillAutosTimer) clearInterval(skillAutosTimer);
       pluginDev.close(); // D741: its folder watch ends with the home
       clearInterval(homeLookTimer);
       clearInterval(agentLook);

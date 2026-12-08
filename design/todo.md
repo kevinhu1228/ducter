@@ -4885,9 +4885,13 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 ## An Auto is a skill that wakes itself, after D909 (`neo-corp-standard.md`, `auto.md` §0)
 
-- [ ] **The `SKILL.md` reader and the wake compiler:** a skill with `metadata.auto: "1"` found where skills live, `auto/wakes`
-  turned by a prompt into clock, address or watch, cached by version, one plain line to the owner first, the 5-minute floor
-  and the daily cap. Trigger: now (the change after D909).
+- [x] **The `SKILL.md` reader and the wake compiler:** built by D910 (`auto.md` §0).
+- [ ] **A skill Auto that doesn't read says so:** today its reason is kept in `skill-autos.json` only; one card to the owner,
+  once per version. Trigger: the first person whose skill Auto doesn't start.
+- [ ] **The compile prompt on a real cheapest model:** a small eval of `auto/wakes` sentences (the five in `examples/autos/`, a
+  few clocks in Chinese) against `compiledWakeOf`. Trigger: before the reader is said in `docs/`.
+- [ ] **flow's release Auto on the new form, without `tools/ledger`:** its body names the approvers itself. Trigger: after
+  tonight's release on the `auto: 1` file.
 - [ ] **Choosing which Auto at a shared door by a decision model (C).** Today's routing stays. Trigger: after the routing
   research.
 - [ ] **`https://neo-corp.co/auto/1/SKILL.md`:** the page the three lines point at (the method: set one up, run one round,
