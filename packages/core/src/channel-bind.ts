@@ -361,7 +361,11 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     if (d.door?.canTake(helper)) {
       const e = logIn({ ...base, state: "auto" });
       const rec = d.handoffs?.givenAgent({ body: base, at: e.ts });
-      if (rec && !rec.taskId) await d.door.take({ record: rec, body: base }).catch((err) => note(`the Auto's task didn't open: ${(err as Error).message}`));
+      // D-PENDING-DOOROTHERS: the Auto's first word in the thread, said only now that the door read took
+      // it as work (its own "work", or "unsure, so work"): who is speaking and what it took.
+      const a = autoOf(row);
+      const ack = { auto: a.title, ...(a.owner ? { owner: a.owner } : {}), text: m.raw?.text ?? "", files: m.raw?.files ?? [], ...(m.raw?.reaction ? { reaction: m.raw.reaction } : {}) };
+      if (rec && !rec.taskId) await d.door.take({ record: rec, body: base, ack }).catch((err) => note(`the Auto's task didn't open: ${(err as Error).message}`));
       return;
     }
     const e = logIn(base);
@@ -416,6 +420,15 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       if (e.kind === "message") heard(e.chat, e.at ?? e.ts);
       const messageId = `${BOUND_MSG}${hash(key).slice(0, 24)}`;
       if (seen.has(messageId) || working.has(messageId)) return true;
+      // D-PENDING-DOOROTHERS: a post that @-mentions people and not the bot is said to them, at the top
+      // or inside a thread the Auto is on: no read, no mail, no reply, no reaction. Who is addressed is
+      // structure (the chat app's mention), so code decides it; a mention of the bot never reaches here.
+      if (e.addressed === "others") {
+        seen.add(messageId);
+        save();
+        note(`ignored: addressed to someone else in ${row.channel}`);
+        return true;
+      }
       const who = e.from.name || e.from.id;
       const W = wordsOf(d.lang());
       const where = service === "slack" ? fill(W.channel, { name: row.channel.slice(1) }) : fill(W.group, { name: row.channel });

@@ -800,7 +800,8 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   another team, has no Ducter and isn't in the lead's Mem Space; she posts a photo of a taxi receipt and
   「上周出差的打车费」. *Felt before:* her post reached the lead's partner as a stranger's mail, and the
   partner can only ask the lead: one card per claim, and Mia heard nothing. *After:* Mia reads
-  **收到，在处理了。** in her thread under 「报销核对（{owner} 的 Auto）」, then one question if something is
+  **我是 {owner} 的报销核对，这件我接了：「上周出差的打车费」** in her thread under 「报销核对（{owner} 的
+  Auto）」, then one question if something is
   missing, then the outcome; the lead hears nothing unless the Auto needs their yes (before marking a
   claim paid) or broke.
 - **Why the home may take it.** The binding is a reviewed file the team merged and the keeper applied:
@@ -812,11 +813,20 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   Auto's title and what it takes. Not work (thanks, greetings, people talking to each other, an emoji
   alone): no item, no reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work;
   the Auto's task can still decline it. A reply into a task at work goes in unread.
+- **Said to someone else (D-PENDING-DOOROTHERS).** A post, at the top or inside a thread the Auto is
+  on, that @-mentions a person, a user group, @here, @channel or @everyone (Feishu: any @, @所有人) and
+  not Ducter's bot is addressed to them: dropped before the read, with no mail, no reply, no reaction,
+  nothing told to the task; one journal line `ignored: addressed to someone else`. Who is addressed is
+  the chat app's mention, so code decides it. (The live case: 「@同事 在处理吗?」 in #release, which the
+  door had taken for the release Auto and answered 收到.)
 - **Taken.** One hand-off record (D609), claimed at once by a task the home opens on the helper's
   partner: unattended, marked as carrying a chat's words, the post fenced as data, with the helper's
   brief and how to answer. Past the daily cap, or before the runner is up, it waits for the owner as
   before (§18's delivery and D837's card).
-- **In the thread.** 收到 / Got it by code in the poster's language; the task's `inbox_reply` writes one
+- **In the thread.** The Auto's first word, by code in the poster's language and only after the read
+  took the post as work: who is speaking and what it took, **我是 {owner} 的{Auto}，这件我接了：「{gist}」
+  / {Auto} ({owner}'s Auto) here. I've taken this: “{gist}”**, the gist being the poster's own first
+  line (≤ 60 characters; a file's name when there are no words). Then the task's `inbox_reply` writes one
   question or the outcome (an answer in the thread goes back into the task); its done summary is posted
   when it said nothing there since the last word in; a failed task says **这件没能办完，交回给 {owner}
   了。/ This one couldn't be finished; it's back with {owner}.**; a declined item says its why (D609).
@@ -932,7 +942,7 @@ or group. Evidence: `research/235` §5.
   envelope carries `feishu {chat_id, message_id, root_id}` and `from {feishu_open_id,
   feishu_user_id}` where Slack's carries `slack {…}` and `slack_user_id`.
 - **Straight to the Auto (D883, §18.1)** holds unchanged: the door reads `binding.via`, so a Feishu
-  post is read once, taken by the home under the Auto's daily cap, and 收到, the question and the
+  post is read once, taken by the home under the Auto's daily cap, and the first word, the question and the
   outcome go into its thread through the same reply path.
 - **The reply.** The Auto's words go into the message's thread with its name first, **报销核对（wey-gu
   的 Auto）：…**, because Feishu shows only the app's own name and face on a message (§10's `{name}：`
