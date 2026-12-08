@@ -324,7 +324,7 @@ aren't in it, that those rows say how they update (**「MacBook」不自动更�
 with nothing self, it says no computer updates itself. The night's default window is D399's quiet
 hours, or 3–5 am (**免打扰的 {start} 到 {end} 之间，一台一台地更新：{names}。**, no bracket a line can break
 after). Off, the switch's line describes no night: **关着：每台电脑看它那一行怎么更新。/ Off: each computer
-updates as its row says.** (D-PENDING-SETTINGSP1).
+updates as its row says.** (D900).
 
 ## An update is said once: one hero line, one 更新, one installer block (Batch C)
 
@@ -519,7 +519,7 @@ Mac at 1400 and 760 and the web at 1400 and 390, zh and en, light and dark). The
   over `brew install pipx` or `sudo apt install pipx`, the bridge view's `cmd`), with **复制 → 已复制**
   (Mac `lendCopy`, web `CopyLine`).
 - **A setting lives on one pane.** **发现了就说** is Notifications' (with **每月看多少** and 今天看了什么);
-  Accounts starts with **它能看的**. **每月看多少 / How much I read a month** (Batch D: a share of a month, never a bare token count — **少一些 / 平常 / 多一些 / 不限**, Light / Normal / Generous / No limit, 平常 by default — D729, research/255 A; the title says how much, as its choices do, D-PENDING-SETTINGSP1): the same choice row as 发现了就说,
+  Accounts starts with **它能看的**. **每月看多少 / How much I read a month** (Batch D: a share of a month, never a bare token count — **少一些 / 平常 / 多一些 / 不限**, Light / Normal / Generous / No limit, 平常 by default — D729, research/255 A; the title says how much, as its choices do, D900): the same choice row as 发现了就说,
   drawn only while noticing is on; a cap's one way up is the card in the conversation, and the row
   follows it at once.
 - **A waiting pane keeps its shape**: its first group with a soft sunken square in the tile column and the
