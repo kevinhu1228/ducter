@@ -1,4 +1,4 @@
-// D-PENDING-MERGEDBASE: more words to a task after its work was merged say one plain line: carrying on
+// D908: more words to a task after its work was merged say one plain line: carrying on
 // from the latest base, or its working copy kept as it was. The Mac's fresh_base_test.go checks the same words.
 import { expect, test } from "bun:test";
 import { noteOf } from "@ducter/protocol/src/transcript.ts";

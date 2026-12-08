@@ -7,7 +7,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 )
 
-// D-PENDING-MERGEDBASE: more words to a task after its work was merged: one
+// D908: more words to a task after its work was merged: one
 // plain line, carrying on from the latest base or the working copy kept as it
 // was. The web's fresh-base.test.ts checks the same words.
 func TestFreshBaseLine(t *testing.T) {

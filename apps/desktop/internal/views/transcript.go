@@ -381,7 +381,7 @@ func noteOf(text string, raw json.RawMessage) (Block, bool) {
 		return Block{Say: "mend_" + str(obj("mend")["how"]), Name: str(obj("mend")["name"])}, true
 	case truthy(r["stall"]):
 		return Block{Say: "stalled"}, true
-	// D-PENDING-MERGEDBASE: more words after the work was merged: from the
+	// D908: more words after the work was merged: from the
 	// latest base, or the working copy kept as it was.
 	case obj("freshBase") != nil:
 		fb := obj("freshBase")

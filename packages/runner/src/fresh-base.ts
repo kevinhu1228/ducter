@@ -1,4 +1,4 @@
-// D-PENDING-MERGEDBASE: a finished task the person sends more words to, whose work is already in
+// D908: a finished task the person sends more words to, whose work is already in
 // its base (its PR merged, Ducter's own merge, or the branch simply contained in the base), carries
 // on from the base as it is now: fetched fresh, on a new branch when the old one's PR is done, in
 // the same working copy (reset onto it only when it is clean) or a new one where the tidied copy

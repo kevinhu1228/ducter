@@ -1,4 +1,4 @@
-// D-PENDING-MERGEDBASE: more words to a finished task whose work is already in its base carry on
+// D908: more words to a finished task whose work is already in its base carry on
 // from the base as it is now, never from the old code: real git in a scratch folder (a bare origin,
 // a second clone standing in for GitHub's merge), a fake agent that records its turns, and a fake
 // PR look (an owned_news line, as Ducter's own watch writes it; no gh anywhere).

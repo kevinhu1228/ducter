@@ -16,7 +16,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D-PENDING-MERGEDBASE: the opened task after "also add X" days after its PR
+// D908: the opened task after "also add X" days after its PR
 // merged: before (nothing said, the old branch), after (one line: carrying on
 // from the latest main), and kept (uncommitted changes, nothing reset). zh and
 // en, light and dark, at 1150 and 1400.

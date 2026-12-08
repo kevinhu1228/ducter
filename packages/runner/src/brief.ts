@@ -650,7 +650,7 @@ export function seedThen(seed: string, text: string): string {
 }
 
 /**
- * D-PENDING-MERGEDBASE: what the task hears before the person's words when it carries on after its
+ * D908: what the task hears before the person's words when it carries on after its
  * work was already in its base: where it works now, or why its copy was kept as it was.
  */
 export function freshBaseNote(f: FreshBase): string | undefined {

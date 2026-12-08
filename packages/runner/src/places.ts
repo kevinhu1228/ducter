@@ -86,7 +86,7 @@ export interface ResolvedPlace {
   /** D514: added back after its copy was tidied: a branch deleted here since but still on origin comes from there. */
   again?: boolean;
   /**
-   * D-PENDING-MERGEDBASE: more words to a finished task: when its work is already in its base (merged:
+   * D908: more words to a finished task: when its work is already in its base (merged:
    * Ducter's record says its PR or branch merged), it carries on from the base as it is now (fresh-base.ts).
    */
   fresh?: { merged?: boolean };
@@ -386,7 +386,7 @@ export async function provisionPlace(r: ResolvedPlace): Promise<Provisioned | vo
     return;
   }
   if (p.kind === "repo") {
-    // D-PENDING-MERGEDBASE: a finished task's work already in its base: carried on from the base as it is now.
+    // D908: a finished task's work already in its base: carried on from the base as it is now.
     if (r.fresh && p.branch && !r.fetch && existsSync(p.repoPath)) {
       const { freshBase } = await import("./fresh-base.ts");
       const fresh = await freshBase(r, r.fresh);

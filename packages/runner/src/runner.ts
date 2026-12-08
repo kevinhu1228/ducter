@@ -1864,7 +1864,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
   }
 
-  /** D-PENDING-MERGEDBASE: Ducter's own record says this task's work was merged: its PR (GitHub's word, D633) or Ducter's merge. */
+  /** D908: Ducter's own record says this task's work was merged: its PR (GitHub's word, D633) or Ducter's merge. */
   function mergedOf(card: TaskCard): boolean {
     if (card.integrated?.act === "merge" || card.prs?.some((p) => p.state === "merged")) return true;
     // D633's settle from GitHub's own state, for a PR the task named but never owned.
@@ -1872,7 +1872,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   }
 
   /**
-   * D-PENDING-MERGEDBASE: the copy now works from the base as it is (its place says the branch it is
+   * D908: the copy now works from the base as it is (its place says the branch it is
    * on), or was kept as it was. One line on the task, and the task hears it before the words.
    */
   function freshBased(t: TaskRt, card: TaskCard, f: FreshBase) {
@@ -3129,7 +3129,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         let seed: string;
         try {
           // Archived after a merge: its worktree was removed; add it back from the kept branch.
-          // D-PENDING-MERGEDBASE: a finished repo task whose work is already in its base carries on
+          // D908: a finished repo task whose work is already in its base carries on
           // from the base as it is now (a new branch once its PR merged), never from the old code.
           const card = core.tasks.get(taskId) ?? t.card;
           const fresh = finished && card.place.kind === "repo" && !!card.place.branch && !compacting;

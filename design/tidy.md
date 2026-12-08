@@ -98,7 +98,7 @@ the windows.
 origin, from `origin/<branch>`, never a fresh branch off the base. Undo on a dropped task whose copy
 went keeps it archived, so its next words add the copy back the same way.
 
-**Unless its work is already in its base (D-PENDING-MERGEDBASE).** Words to a finished task (done,
+**Unless its work is already in its base (D908).** Words to a finished task (done,
 done · checking, failed, or archived) first ask where its work stands, on the computer that holds
 the repository (`runner/src/fresh-base.ts`, through `provision` with `fresh`):
 
