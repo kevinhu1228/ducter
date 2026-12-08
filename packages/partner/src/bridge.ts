@@ -95,12 +95,12 @@ export interface MessageRef {
   uri?: string;
   title?: string;
   kind: "memory" | "artifact" | "thread" | "plan" | "other";
-  /** D-PENDING-SHAREDPLAN: a shared plan's card as Mem's DocumentRef, kept whole: what `collab read --document-json` takes. */
+  /** D903: a shared plan's card as Mem's DocumentRef, kept whole: what `collab read --document-json` takes. */
   doc?: DocumentRef;
 }
 
 /**
- * D-PENDING-SHAREDPLAN: a shared document's reference as a Bridge card carries it (Mem's `bridge_im`
+ * D903: a shared document's reference as a Bridge card carries it (Mem's `bridge_im`
  * schema, VERIFIED on nmem 0.10.131: `{scope: {backend, authority, space_incarnation}, team_id,
  * document_id, generation}`). Passed back to Mem unchanged; Ducter reads only the ids.
  */
@@ -285,7 +285,7 @@ export interface BridgeClient {
    */
   resource?(uri: string): Promise<{ title?: string; text?: string } | undefined>;
   /**
-   * D-PENDING-SHAREDPLAN: a shared plan a message handed over, read once, read only
+   * D903: a shared plan a message handed over, read once, read only
    * (`collab read --online --document-json`: "without creating a writer"; never `join`, `edit` or
    * `sync`). Its title, its words and items (clipped) and Mem's version of it. undefined when Mem
    * didn't answer.
@@ -827,7 +827,7 @@ export function refKind(uri: string): MessageRef["kind"] {
 }
 
 /**
- * D-PENDING-SHAREDPLAN: a card's DocumentRef, when it is a whole one (the card itself, or under
+ * D903: a card's DocumentRef, when it is a whole one (the card itself, or under
  * `document` / `document_ref`). Anything less is not passed to Mem.
  */
 export function docRefOf(d: any): DocumentRef | undefined {
@@ -842,7 +842,7 @@ export function docRefOf(d: any): DocumentRef | undefined {
   return undefined;
 }
 
-/** D-PENDING-SHAREDPLAN: what the partner is given of a shared plan: its title, words and items, Mem's version. */
+/** D903: what the partner is given of a shared plan: its title, words and items, Mem's version. */
 export interface PlanView {
   title?: string;
   text?: string;
@@ -852,11 +852,11 @@ export interface PlanView {
 /** The most of a shared plan's words that reach the partner (its body, then its items, then notes). */
 export const PLAN_CHARS = 1500;
 
-/** D-PENDING-SHAREDPLAN: a plan read this recently (same document and generation) is not read again. */
+/** D903: a plan read this recently (same document and generation) is not read again. */
 export const PLAN_LOOK_MS = 10 * 60_000;
 
 /**
- * D-PENDING-SHAREDPLAN: a shared plan as `collab read --json` gives it, read tolerantly. The fields
+ * D903: a shared plan as `collab read --json` gives it, read tolerantly. The fields
  * are INFERRED from the nmem 0.10.131 binary's DocumentView (kind, title, admitted_version, body
  * {text, styles}, items [{id, attributes}], annotations [{text, …}], view_token), under a result or
  * view wrapper or not; a live read is owed.
@@ -893,7 +893,7 @@ export function planViewOf(out: string): PlanView | undefined {
 }
 
 /**
- * D-PENDING-SHAREDPLAN: the alias a read-only look goes under (`collab read` takes one: VERIFIED in its
+ * D903: the alias a read-only look goes under (`collab read` takes one: VERIFIED in its
  * help). One per document generation, so a look never lands on another document's alias.
  */
 export function lookAlias(doc: DocumentRef): string {
@@ -903,7 +903,7 @@ export function lookAlias(doc: DocumentRef): string {
 /**
  * D444: what a message hands over from Mem: `nowledgemem://` references in its words, Mem's typed
  * references (`references` / `knowledge_references`, each `{uri, purpose, origin}`), and a shared
- * plan's card (`shared_document`: its DocumentRef kept so it can be read, D-PENDING-SHAREDPLAN; a card
+ * plan's card (`shared_document`: its DocumentRef kept so it can be read, D903; a card
  * with a title alone is named only). At most three, each once.
  */
 export function refsIn(b: any, body: string): MessageRef[] {
@@ -2009,7 +2009,7 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       return resourceOf(r.out);
     },
     async sharedPlan(doc) {
-      // D-PENDING-SHAREDPLAN: read only, on the home, with the Context of the plan's own Space when the
+      // D903: read only, on the home, with the Context of the plan's own Space when the
       // home reads it (Mem refuses a descriptor of another selected Space). `--online` fetches the
       // current view; never `join`, `edit` or `sync`: no writer, nothing that keeps syncing.
       const space = (doc.scope as { authority?: { space_id?: unknown } }).authority?.space_id;

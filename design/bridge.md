@@ -1490,7 +1490,7 @@ Evidence: `research/191` (nmem still 0.10.121; a deeper read of its help and str
   redacted; D461: the title is `frontmatter.title` and the body's leading YAML block is cut, VERIFIED read-only; where
   a received message's typed references sit on `bridge open` is still INFERRED: `open` records a read).
   The partner sees them under the message as data; the line reads the address as the title, else **附了「…」**.
-- **A shared plan, read only (D-PENDING-SHAREDPLAN).** A `shared_document` card that carries Mem's whole
+- **A shared plan, read only (D903).** A `shared_document` card that carries Mem's whole
   DocumentRef (`{scope: {backend, authority, space_incarnation}, team_id, document_id, generation}`, VERIFIED in
   `bridge_im`'s schema) is read on the home with `nmem --agent-context <ctx> collab read --online --document-json
   <ref> ducter-look-<document_id>-g<generation>`: "without creating a writer" (VERIFIED in nmem 0.10.131's help).

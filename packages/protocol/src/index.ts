@@ -1183,7 +1183,7 @@ export interface Bodies {
     // kind: memory, artifact (a file or document), thread, plan or other; read: false when Mem didn't
     // answer (the line still names what came).
     // text: its first words as Mem gave them (clipped, secrets redacted), for the partner only.
-    // D-PENDING-SHAREDPLAN: a shared plan whose card carries Mem's reference is read too, read only
+    // D903: a shared plan whose card carries Mem's reference is read too, read only
     // (`collab read`, never a writer): doc names it (Mem's document id and generation, and the version
     // that read saw); changed: it differs from the last time a message handed this plan over.
     refs?: { uri?: string; title: string; kind: "memory" | "artifact" | "thread" | "plan" | "other"; text?: string; read?: false; doc?: { id: string; generation: number; version?: string }; changed?: true }[];

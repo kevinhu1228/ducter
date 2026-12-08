@@ -1292,7 +1292,7 @@ const REF_KIND: Record<NonNullable<Bodies["bridge_msg"]["refs"]>[number]["kind"]
 export function refsLine(refs: NonNullable<Bodies["bridge_msg"]["refs"]>): string {
   const fence = (t: string) => t.replace(/<\/?\s*peer_message/gi, "‹peer_message");
   const one = (r: (typeof refs)[number]) => {
-    // D-PENDING-SHAREDPLAN: a shared plan whose card carries Mem's reference was read (read only).
+    // D903: a shared plan whose card carries Mem's reference was read (read only).
     if (r.kind === "plan" && r.doc) {
       const what = `a shared plan${r.title ? ` titled "${clip(r.title, 80)}"` : ""}${r.changed ? " (changed since an earlier message handed it to you)" : ""}`;
       if (r.text) return `${what}, read just now (read only), which says:\n${fence(clip(r.text, 1500))}\n`;

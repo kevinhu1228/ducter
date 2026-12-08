@@ -7127,7 +7127,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     return undefined;
   }
   /**
-   * D-PENDING-SHAREDPLAN: shared plans read in the last PLAN_LOOK_MS, by document and generation: one
+   * D903: shared plans read in the last PLAN_LOOK_MS, by document and generation: one
    * read of a generation however many messages hand it over in that time.
    */
   const planLooks = new Map<string, { at: number; view?: PlanView }>();
@@ -7142,7 +7142,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     while (planLooks.size > 32) planLooks.delete(planLooks.keys().next().value!);
     return view;
   }
-  /** D-PENDING-SHAREDPLAN: what an earlier message's look at this plan saw (the latest in the Log), if one did. */
+  /** D903: what an earlier message's look at this plan saw (the latest in the Log), if one did. */
   function planSeen(id: string): { generation: number; version?: string } | undefined {
     const evs = core.log.read({ stream: "channel", kinds: ["bridge_msg"], beforeSeq: core.log.head() + 1, limit: 500 });
     for (let i = evs.length - 1; i >= 0; i--) {
@@ -7153,7 +7153,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   }
   /**
    * D444: each `nowledgemem://` reference a message hands over, resolved read only (at most two, in
-   * parallel). D-PENDING-SHAREDPLAN: a shared plan whose card carries Mem's reference is read too, read
+   * parallel). D903: a shared plan whose card carries Mem's reference is read too, read
    * only (never joined), and marked changed when it differs from the last look. Secrets redacted.
    */
   async function readRefs(refs: NonNullable<import("./bridge.ts").BridgeMessage["refs"]>): Promise<NonNullable<Bodies["bridge_msg"]["refs"]>> {

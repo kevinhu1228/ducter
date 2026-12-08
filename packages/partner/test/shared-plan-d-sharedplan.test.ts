@@ -1,4 +1,4 @@
-// D-PENDING-SHAREDPLAN: a shared plan another agent hands over on a Bridge card is read on the home,
+// D903: a shared plan another agent hands over on a Bridge card is read on the home,
 // read only (`nmem collab read --online --document-json`, "without creating a writer": VERIFIED in
 // nmem 0.10.131's help), at most once per document generation in ten minutes, and never joined, edited
 // or synced. The partner gets its title and words (clipped) and whether it changed since an earlier
