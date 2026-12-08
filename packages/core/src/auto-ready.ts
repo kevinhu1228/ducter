@@ -153,8 +153,8 @@ export function createAutoReadies(o: {
     const n = name.trim().toLowerCase();
     return o.computers().find((c) => c.name.toLowerCase() === n || c.id.toLowerCase() === n)?.id;
   };
-  /** The computer its file names, as written: its rules' `computer`, else (an inbox Auto, whose
-   *  pieces Ducter doesn't place by it, D864) the one its applied file named (D926). */
+  /** The computer its file names, as written: its rules' `computer`, else (an inbox Auto) the one its
+   *  applied file named, where its items run too (D926, D927). */
   const named = (keepId: string) => {
     const s = o.keeps.specOf(keepId);
     const w = (s.ok ? s.spec.where : undefined) ?? o.keeps.get(keepId)?.spec?.where;
@@ -167,7 +167,8 @@ export function createAutoReadies(o: {
   };
   const agentOf = (keepId: string) => {
     const s = o.keeps.specOf(keepId);
-    const a = s.ok ? s.spec.agent : undefined;
+    // An inbox Auto's agent is its applied file's, as its items run with it (D927).
+    const a = (s.ok ? s.spec.agent : undefined) ?? o.keeps.get(keepId)?.spec?.agent;
     return a && a !== "auto" ? a : undefined;
   };
 

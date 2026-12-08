@@ -157,10 +157,14 @@ describe("D507: the partner's word when the address stands, and what a helper ke
   test("D887: the ready line names its title, the address it was given, and a channel said to feed it", () => {
     expect(helperSaidWords("zh", { name: "expense-claims", title: "报销核对" }, "ready")).toBe("报销核对 好了：你的 agent 在 Nowledge Mem 里按 expense-claims 找到它，就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。");
     const ch = helperSaidWords("zh", { name: "expense-claims", title: "报销核对", channel: "#claim" }, "ready");
-    expect(ch).toBe("报销核对 好了。等你把 #claim 交给它，大家在那里发的就会到它这里。交给它的每件活都会出现在任务里，挂在它名下。");
+    // D930: what reaches it in a channel is what people address to it.
+    expect(ch).toBe("报销核对 好了。等你把 #claim 交给它，大家在那里 @ 它就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。");
     expect(ch).not.toContain("Nowledge Mem");
-    expect(helperSaidWords("en", { name: "expense-claims", title: "Expense check", channel: "#claim" }, "ready")).toBe("Expense check is ready. Once you hand #claim to it, what people post there reaches it. Each piece of work shows up in Tasks, under its name.");
-    expect(helperSaidWords("zh", { name: "expense-claims", title: "报销核对", channel: "#claim", bound: "#claim" }, "ready")).toBe("报销核对 好了：#claim 里的帖子会交给它。交给它的每件活都会出现在任务里，挂在它名下。");
+    expect(helperSaidWords("en", { name: "expense-claims", title: "Expense check", channel: "#claim" }, "ready")).toBe("Expense check is ready. Once you hand #claim to it, people there @-mention it to hand it work. Each piece of work shows up in Tasks, under its name.");
+    expect(helperSaidWords("zh", { name: "expense-claims", title: "报销核对", channel: "#claim", bound: "#claim" }, "ready")).toBe("报销核对 好了：在 #claim 里 @ 它，就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。");
+    // Its wake reads every new post there: the line says so.
+    expect(helperSaidWords("zh", { name: "expense-claims", title: "报销核对", channel: "#claim", bound: "#claim", every: true }, "ready")).toBe("报销核对 好了：#claim 里的帖子会交给它。交给它的每件活都会出现在任务里，挂在它名下。");
+    expect(helperSaidWords("en", { name: "expense-claims", title: "Expense check", channel: "#claim", every: true }, "ready")).toBe("Expense check is ready. Once you hand #claim to it, what people post there reaches it. Each piece of work shows up in Tasks, under its name.");
     // The refusal is about the name Mem was asked for, the address.
     expect(helperSaidWords("zh", { name: "expense-claims", title: "报销核对", channel: "#claim" }, "refused")).toContain("「expense-claims」");
   });

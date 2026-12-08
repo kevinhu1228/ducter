@@ -105,11 +105,13 @@ line.
 
 ## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
 
-- The relay refuses `team` paths to tasks (D393), and flow's ledger (`tools/ledger/ledger.py`) calls
-  `nmem team whoami` for its trusted reads, so a ledger row read with trust fails from a task on a
-  worker ("not for tasks"). Decide whether the relay answers `GET` team whoami (who the home's key acts
-  as: no secret, no write) or the ledger takes the member id another way. Trigger: the first mem-release
-  round on haswell, or the next Ready check that says it.
+- Done by D927: the relay answers `nmem team whoami` (`GET /members/me`) to tasks, so
+  flow's ledger reads with trust from a worker. Still owed: the live check (the first mem-release round
+  on a worker reads a ledger row with trust, through the relay, against the real Mem).
+- An inbox Auto's items now start on its file's `computer` with its `agent` (D927).
+  Not built: a computer that is asleep falls back at once instead of waiting a while for it to wake;
+  a wake path (A3) for an Auto's computer. Trigger: an item that ran elsewhere while its computer slept
+  and the owner says it should have waited.
 - haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
   tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
 
@@ -4934,7 +4936,10 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] The other outcomes to a chat-app teammate: a returned or declined record says why back in the thread where the ask came from (D609's "answers go back where they came from"), once, and only after the task's own words. Trigger: the first real returned hand-off to an Auto.
 - [ ] A per-day bound on teammate mentions themselves: a teammate can wake a partner turn with every @-mention (a busy channel is a cost, and a wrong one is a reply nobody wants). A small daily cap per chat app and per teammate, with the person told once, the way a sender's quota works in Bridge (D163). Trigger: a real workspace with more than a handful of mentions a day.
 - [x] **A teammate's @ of someone else in a connected chat is theirs, never the Auto's** (research/299 case 9, its live form; D914, 2026-12-08): a post that @-mentions a person, a group, @here or @channel and not the bot is dropped before the door read (no mail, no reply, no reaction), at the top and inside the Auto's own thread; and the Auto's first word in a thread says who is speaking and what it took. Found live in #release (「@同事 在处理吗?」 answered 收到 under the release Auto's name).
-- [ ] **A teammate's @ of the bot in a connected chat goes to the Auto, not the partner** (research/299 case 9, the half still open): today the Slack adapter hands any post containing the bot's mention to the hub (`boundOf`), so "@Ducter here's my receipt" in #报销, or under the poster's own claim, becomes a `chat_other` partner turn and a card for the owner instead of the Auto's item. The rule: inside a conversation the binding carries, a teammate's @ is a follow-up on that conversation (the mention stripped); a teammate's top-level @ in a connected channel is offered to the binding first through the same door read, and "not work" falls back to today's path; the linked person's @ stays the partner's (D856 (3)). Failing test first in `channel-bind.test.ts`. Trigger: the Auto prune has merged (it is reshaping `slack.ts` and the channel-binding code now).
+- [x] **A teammate's @ of the bot in a connected chat goes to the Auto, not the partner** (research/299 case 9, the half that was open): done by D930 (2026-12-08): by default an Auto takes only what is addressed to it; an @ of the bot at the top, or in any thread, is the Auto's (the mention stripped), and inside its thread every reply reaches it, one said only to someone else as context. An Auto whose wake reads every post keeps the partner's @ at the top.
+- [ ] **Settings' bound-channel line still reads as every post** (D930): **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}** on the web and the Mac, and docs' **Posts in this channel go to** for an Auto that reads every post. Say **@ 它的帖子 / posts that @-mention it** unless its wake reads every post; one UI pass with shots. Trigger: the next Settings or chat-apps pass.
+- [ ] **A missed @ in a thread the binding never carried is not read back** (D930): the reconnect read-back reads the channel's top level and its own threads, so an @ of the bot inside some other thread while the home was down is lost. Trigger: a real report of one, or the read-back's next change.
+- [ ] **The wake prompt's `every` on a real model** (D930): only fakes say when a sentence means every post. Trigger: the D910 prompt eval (above).
 - [ ] **A reaction on the Auto's own reply is a follow-up** (research/299 E1: a ✅ or 👍 alone as a round's first post was read "not work" 36 of 36 times, by `DOOR_SYSTEM`'s own rule, with no context to tell an OK from a cheer). Which message a reaction is on is structure: one on the Auto's reply goes to that item (its task, or the item's next round) unread; any other reaction alone stays dropped. Trigger: the Auto prune has merged.
 - [ ] **The mention read in front of a teammate's @** (research/299 §4, E2: 0/201 work missed, 97% of the partner turns that end in silence skipped, ~$0.00015 a read): one `decide` call on the person's own cheapest model, `MENTION_SYSTEM` from `packages/partner/eval/exp-routing.ts` as the starting prompt, picks an Auto / none / partner; none ends there, anything else (and any error, timeout or a day over budget) wakes the partner as today. One Log event per read. Trigger: the Auto prune has merged and case 9 above is in; then replay real teammate mentions from the Log before turning it on.
 - [ ] **A direct API path for the cheap reads** (research/299 E1/E2: a fresh `claude -p` took p50 ~6 s against ~1.5 s of model time). Trigger: a door that must answer inside a chat app's own deadline (Slack's 3 s), or the mention read built.
@@ -5038,3 +5043,13 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **A warm session**: words in the same 15 minutes the task finished in (its session still open) aren't checked against the base; a PR merged that fast keeps the old branch. *Trigger:* a merge and a follow-up seen inside one park window on hel.
 - [ ] **The live check on hel and a worker Mac**: a real squash merge on GitHub, the follow-up days later, the new branch's PR. *Trigger:* the release that carries it.
 - [ ] **Web shots** of the line in an opened task (the same note row the Mac shots show). *Trigger:* the lead's review.
+
+## The Mac composer row on the web (D929)
+
+- [ ] **The web composer row and Auto card follow the Mac (D929).** `apps/web/src/composer.tsx` measures its tiered row and gives way in the same order (hints, the meter's word, the agent, the effort's word, then the model cuts) on one centre line; the web's Auto card leaves a long end to its page. *Trigger:* the next web composer change, or a report of the web row crowding.
+
+## The review Auto that keeps going (D931)
+
+- [ ] **The live check on hel**: after the release, `kp_16a8a15d65` resumes on the author's first read, its next round opens with `needs.reviews`, posts under `st_800f641b6a` (in Done for you), and the sixteen round goes are gone from Settings › Partner. *Trigger:* the release that carries it.
+- [ ] **The Auto page's held line** (暂停中，N 个在等 / Paused, N waiting) for requests held for a Keep Ducter paused; today only the partner says it. *Trigger:* the lead's review of the page, or a person asking where a request went.
+- [ ] **The unread list survives a restart** (it lives in memory; a restart starts it afresh and any read lifts an unread pause). *Trigger:* an Auto paused for unread right after a restart.

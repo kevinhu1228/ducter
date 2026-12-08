@@ -53,11 +53,11 @@ test("the page's row: nothing connected, the picker, a channel the app isn't in,
   expect(c).toEqual({ ok: true, channel: "#报销", auto: "Expense check", fresh: true });
   // The owner is the person linked in Slack (the fake's "Wey"), named in the one notice.
   await waitFor(() => rig.sl.sent("chat.postMessage").some((b) => b.channel === CLAIM));
-  expect(rig.sl.sent("chat.postMessage").find((b) => b.channel === CLAIM)).toMatchObject({ text: "Posts in this channel go to Expense check (Wey's Auto)." });
+  expect(rig.sl.sent("chat.postMessage").find((b) => b.channel === CLAIM)).toMatchObject({ text: "@-mention me or @Expense check in this channel and it goes to Expense check (Wey's Auto)." });
   const after = await groups.list();
   expect(after.ok && after.list.find((x) => x.id === CLAIM)?.bound).toBe("Expense check");
   // What it handed in shows on the row, as its own count.
-  rig.sl.inChannel("UMIA00001", "Taxi 86", {}, CLAIM);
+  rig.sl.inChannel("UMIA00001", "<@UBOT> Taxi 86", {}, CLAIM);
   await waitFor(() => rig.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 50 }).some((e) => (e.body as Bodies["bridge_msg"]).binding));
   const row = groups.of("kp_exp")!;
   expect(row.list).toEqual([{ id: expect.any(String), name: "#报销", app: "slack", from: "app", handed: 1 }]);

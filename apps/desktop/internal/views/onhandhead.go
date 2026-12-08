@@ -275,7 +275,14 @@ func (a *App) taskCards(c *ui.Context, tasks []*store.Task) {
 		if w := a.S.WaiterFor(x.ID); w != nil && w.Limit != nil && w.Limit.HandTo != nil {
 			hand = true // D297: another agent can take it now
 		}
-		if stopped || hand || x.Attention() == protocol.Failed || (x.Attention() == protocol.Blocked && a.quietWait(x)) || prStandsAt(x) == "needs" {
+		// D929: a quiet wait keeps the column only when it has 看一眼 / Look (a
+		// check or an event to look at); else the column stood empty and its time floated
+		// mid-row, the title wrapping at half the sheet.
+		look := false
+		if w := a.S.WaiterFor(x.ID); w != nil && (w.Check != nil || w.Event != nil) {
+			look = true
+		}
+		if stopped || hand || x.Attention() == protocol.Failed || (x.Attention() == protocol.Blocked && a.quietWait(x) && look) || prStandsAt(x) == "needs" {
 			acts = true // a row here always shows what to do: the sheet keeps a column for it
 		}
 	}

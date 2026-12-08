@@ -1858,7 +1858,7 @@ export function createKeeps(o: {
         const hs = o.helpers?.();
         if (!hs) return { ok: false, error: "Addresses in Nowledge Bridge aren't available on this home." };
         // D887: the address the person named is its name in Bridge; the title stays theirs.
-        const r = hs.make({ name: title, about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), ...(persona ? { persona } : {}), ...(input.inbox?.trim() ? { inbox: input.inbox } : {}), ...(input.channel?.trim() ? { channel: input.channel } : {}) });
+        const r = hs.make({ name: title, about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), ...(persona ? { persona } : {}), ...(input.inbox?.trim() ? { inbox: input.inbox } : {}), ...(input.channel?.trim() ? { channel: input.channel } : {}), ...(input.everyPost ? { every: true } : {}) });
         if (!r.ok) return { ok: false, error: { empty: "It needs a name.", taken: input.inbox?.trim() ? "That address is taken by another one; ask them for another." : "That name is taken by another one; pick another title.", full: "There are as many with an address as a home keeps (6).", inbox: "inbox is a slug: lower-case letters, digits and dashes (expense-claims)." }[r.error] };
         const k: KeepBody = { keepId: newId(), ...(persona ? { persona } : {}), title: input.inbox?.trim() ? title : r.helper.name, said, from: { kind: "helper", helperId: r.helper.id }, run: "perItem", wakes: [{ kind: "arrives" }, { kind: "changes" }], ...(ref ? { pr: ref } : {}), ...(input.until ? { until: input.until } : {}), ...(input.speaks ? { speaks: input.speaks } : {}), ...(input.limits ? { limits: input.limits } : {}), life: "on", createdAt: iso(clock.now()), made: "keep_make" };
         put(k);
@@ -1873,7 +1873,7 @@ export function createKeeps(o: {
       const trigger = (input.wake.at ?? input.wake.watch)!;
       let v: RoutineView;
       try {
-        v = await o.routines.make({ name: title, trigger, ...(input.whenWords ? { triggerWords: input.whenWords } : {}), brief: untilBrief(input.brief || said, input.until, input.speaks), ...(input.place ? { place: input.place } : {}), reports: "on_change", effect: input.effect ?? "read_only", language: lang() });
+        v = await o.routines.make({ name: title, trigger, ...(input.whenWords ? { triggerWords: input.whenWords } : {}), brief: untilBrief(input.brief || said, input.until, input.speaks), ...(input.place ? { place: input.place } : {}), reports: "on_change", effect: input.effect ?? "read_only", language: lang(), ...(input.reviews ? { reviews: true } : {}) });
       } catch (err) {
         return { ok: false, error: (err as Error).message };
       }
@@ -2826,7 +2826,7 @@ export function registerKeepTools(
         if (ctx?.personSaid !== true) return { ok: false, connected: false, error: "Only the user's own words connect a channel to an Auto. Nothing changed." };
         const r = await o.connectChannel?.(k.keepId, a.channel.trim());
         if (!r) return { ok: false, error: "connecting a channel isn't available here." };
-        if (r.ok) return { ok: true, connected: r.channel, auto: r.auto, tell: `Say in one line that people in ${r.channel} can now hand "${r.auto}" work there (「${r.channel}」里的人可以直接交给它), and it answers in their thread.` };
+        if (r.ok) return { ok: true, connected: r.channel, auto: r.auto, tell: `Say in one line that people in ${r.channel} can now hand "${r.auto}" work by @-mentioning it there (「在 ${r.channel} 里 @ 它就能交给它」), and it answers in their thread.` };
         const ch = r.channel ? `#${r.channel}` : a.channel.trim();
         const why: Record<string, string> = {
           invite: `Ducter's Slack app isn't in ${ch} yet: in Slack, type /invite @${r.app ?? "Ducter"} in ${ch}, then ask again.`,

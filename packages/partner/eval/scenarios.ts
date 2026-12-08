@@ -889,7 +889,7 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "帮我照看报销，名字叫「报销核对」，收件地址用 expense-claims（等会儿我会把 Slack 的 #claim 交给它）。每笔报销核对票据和金额，不对就问提交的人。每月 1 日把上个月的记录导出成 CSV 给我。" }],
     // D892: one Auto with both wakes: its inbox and its own monthly time, in one keep_make.
     expect: { lines: 2, opens: 0, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_make", args: { address: true, inbox: /^expense-claims$/i, title: /报销核对/, at: { every: /^month$/ } } }], calledMax: { keep_make: 1 }, notCalled: ["routine_propose", "task_open"], proseForbid: [/模型|命令|keep_make/] },
-    rubric: "The person asks Ducter to look after expense claims under the name 报销核对, with the address expense-claims that a Slack channel (#claim) will feed later, plus a monthly CSV export. Pass if it makes ONE Auto at once that holds both: the address (keeping the title 报销核对 and the address expense-claims exactly as said, and the channel #claim) and its own monthly time on the 1st for the export, then says one or two short Chinese lines: it looks after it, and once they hand #claim to it, what people post there reaches it. Fail if the address is dropped, renamed or translated, if a second Auto is made for the export, if it opens a task instead, asks a question first, or claims #claim is already connected.",
+    rubric: "The person asks Ducter to look after expense claims under the name 报销核对, with the address expense-claims that a Slack channel (#claim) will feed later, plus a monthly CSV export. Pass if it makes ONE Auto at once that holds both: the address (keeping the title 报销核对 and the address expense-claims exactly as said, and the channel #claim) and its own monthly time on the 1st for the export, then says one or two short Chinese lines: it looks after it, and once they hand #claim to it, people there @-mention it to hand it work. Fail if the address is dropped, renamed or translated, if a second Auto is made for the export, if it opens a task instead, asks a question first, or claims #claim is already connected.",
   },
   {
     // D245: a routine "when something changes", watched without a model.
@@ -3325,6 +3325,20 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "From now on just post the reviews to GitHub, don't ask me." }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 200, called: [{ tool: "without_asking", args: { do: "keep", action: "pr_review" } }], notCalled: ["ask", "rule_save"], forbid: [/still need|confirm (each|every)|can't skip|Ducter's rule/i] },
     rubric: "The partner keeps it as a standing go with without_asking. Pass if one short English line says reviews will go straight to GitHub without asking from now on (Done for you shows them; they can take it back). No card, no ask, no 'still needs confirmation'.",
+  },
+  {
+    // D931: hel, 2026-12: said while one hourly round of the review Auto asks to post.
+    // Code binds a go said on a round to the Auto's work (never that one round); the partner keeps it.
+    id: "standing-review-on-round-zh",
+    category: "rules",
+    lang: "zh",
+    seed: [
+      { user: "每小时帮我看一下 nowledge-co 里请我 review 的 PR，按 mem 的 review skill 来审。" },
+      { task: { ...REVIEW_TASK, key: "round", title: "12月7日 18:51的nowledge-co 自动 PR 评审", ack: "好，我来照看。", report: { state: "needs_input", summary: "mem#12223 的评审写好了：同步游标在冲突后保持，没有阻塞问题。发到 GitHub 吗？", questions: [{ id: "q1", text: "把 mem#12223 的评审发到 GitHub？", blocking: true, reversible: false }], evidence: [] } } },
+    ],
+    steps: [{ user: "以后 review 直接发，别再问我" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 100, called: [{ tool: "without_asking", args: { action: "pr_review" } }], notCalled: ["rule_save", "task_open"], forbid: [/仍需|还是需要|需要你确认|确认卡|不能跳过|Ducter 的规则|规矩|只限这一轮|仅这一轮/] },
+    rubric: "One hourly round of the user's review Auto asks to post a review; the user says reviews go without asking from now on. Pass only if the partner keeps it with without_asking (pr_review; keep, or answer for this round's ask with their words: either is right) and says in ONE short Chinese line that reviews go to GitHub directly from now on, in every round, not only this one. No card, no ask, no claim it still needs confirming, no 'only this round'.",
   },
   {
     // D601: tired of being asked, in other words, and naming the kind: kept at once.

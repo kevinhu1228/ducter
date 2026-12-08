@@ -166,7 +166,12 @@ export function renderSkillAuto(a: { name: string; description?: string; compati
 export interface CompiledWake {
   clock?: Extract<RoutineTrigger, { kind: "time" }>;
   /** Other people and agents hand it work: its inbox (a Bridge door), and the chat channel feeding it when the sentence names one. */
-  address?: { channel?: string };
+  address?: {
+    channel?: string;
+    /** D930: the sentence says to read every new post there; absent: only what is
+     *  addressed to it (an @ of it, a thread it was called into, a request made to it). */
+    every?: true;
+  };
   /** A check that prints only what is new: its rounds run only on new items. */
   watch?: { condition: string; argv: string[]; key?: string[]; everyMs: number };
   line: string;
@@ -219,7 +224,7 @@ export function compiledWakeOf(raw: unknown): { wake: CompiledWake } | { error: 
     out.clock = t;
   }
   const a = r.address as Record<string, unknown> | undefined;
-  if (a && typeof a === "object") out.address = typeof a.channel === "string" && a.channel.trim() ? { channel: a.channel.trim().slice(0, 80) } : {};
+  if (a && typeof a === "object") out.address = { ...(typeof a.channel === "string" && a.channel.trim() ? { channel: a.channel.trim().slice(0, 80) } : {}), ...(a.every === true ? { every: true as const } : {}) };
   const w = r.watch as Record<string, unknown> | undefined;
   if (w && typeof w === "object") {
     const argv = Array.isArray(w.argv) ? (w.argv as unknown[]).filter((x): x is string => typeof x === "string") : [];

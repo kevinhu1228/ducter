@@ -424,10 +424,15 @@ export interface CoreApi {
   bridgeLink?: BridgeLinkApi;
   /** D494: 帮手 / Helpers, the person's named addresses in Bridge that this home owns (core/src/helpers.ts). */
   helpers?: HelpersApi;
+  /** D927: where an inbox Auto's items run, from its file's computer and agent
+   *  (core/src/auto-where.ts); undefined: its file names neither. `said`: what couldn't hold, said once on the item. */
+  autoWhere?: (helperId: string) => Promise<{ device?: string; deviceName?: string; harness?: string; said?: string } | undefined>;
   /** D609: a hand-off as one record with an owner (core/src/handoffs.ts); absent in tests and stubs. */
   handoffs?: import("./handoff.ts").HandoffsApi;
   /** D511: 照看 / Looking after, every Keep on the home (core/src/keeps.ts); absent in tests and stubs. */
   keeps?: import("./keeps.ts").KeepsApi;
+  /** D806, D931: the review Keep that covers a review request on ref (owner/repo#n), paused by Ducter or on. */
+  reviewCover?(ref: string): { keepId: string; title: string; paused?: true } | undefined;
   /**
    * D514: what holds a task's working copy beyond its own state (a wait of its own, a Keep on or
    * paused, an open PR it owns, the person's star or keep); undefined: nothing does. Absent in
