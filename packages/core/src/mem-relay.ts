@@ -77,6 +77,16 @@ export function dataPath(rest: string, method = "GET"): boolean {
   if (first === "sources" && method !== "GET" && method !== "HEAD" && !(method === "POST" && LIBRARY_READS.test(p))) return false;
   return DATA.has(first);
 }
+/**
+ * D927 (amends D393): the one read of Mem's team a task may make: `nmem team whoami`,
+ * which is `GET /members/me` (read from nmem 0.10.131's binary: "Works against both the desktop
+ * backend and Nowledge Cloud (`GET /members/me`)"). It answers what member the home's key acts as:
+ * a name, a role, a workspace, the key's kind; no secret and no write. Exactly this method and path
+ * (a query is allowed, nothing under it); every other team or members path stays refused.
+ */
+export function whoamiCall(method: string, rest: string): boolean {
+  return (method === "GET" || method === "HEAD") && /^(\/api)?\/members\/me\/?$/.test(rest);
+}
 /** A task's calls: a burst of this many, then this many a second (the plugin makes ~5 at a start). */
 export const RATE = { burst: 60, perSec: 10 } as const;
 
@@ -208,7 +218,7 @@ export function createMemRelay(o: MemRelayOptions): MemRelay {
       const taskId = key ? verify(key) : undefined;
       if (!taskId) return deny(401, "unauthorized");
       const rest = url.pathname.slice(4) || "/";
-      if (req.method === "DELETE" || !dataPath(rest, req.method)) return deny(403, "not for tasks");
+      if (req.method === "DELETE" || !(dataPath(rest, req.method) || whoamiCall(req.method, rest))) return deny(403, "not for tasks");
       if (!take(taskId)) return deny(429, "slow down");
       const cred = o.credential();
       if (!cred) return deny(503, "Mem isn't connected on the home");

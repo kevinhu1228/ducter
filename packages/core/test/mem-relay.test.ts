@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startCore } from "../src/core.ts";
-import { createMemRelay, dataPath, homeClaudeMemPlugin, MEM_LOCAL_DEFAULT, RATE, readMemCredential, storeZip, TASK_KEY_MS } from "../src/mem-relay.ts";
+import { createMemRelay, dataPath, homeClaudeMemPlugin, MEM_LOCAL_DEFAULT, RATE, readMemCredential, storeZip, TASK_KEY_MS, whoamiCall } from "../src/mem-relay.ts";
 
 let dir: string;
 let stops: (() => Promise<void> | void)[] = [];
@@ -132,6 +132,31 @@ test("Mem's library: a task finds and reads it through the relay, and never writ
   expect(await call("POST", "/sources/search")).toBe(200);
   expect(await call("POST", "/sources/ingest/file")).toBe(403);
   expect(await call("DELETE", "/sources/src_0a1b")).toBe(403);
+  expect(seen).toHaveLength(2);
+});
+
+// D927 (amends D393): `nmem team whoami` (GET /members/me) is the one team read a task makes.
+test("a task may ask who the home's key acts as (nmem team whoami), and nothing else of Mem's team; never a write", async () => {
+  const seen: { url: string; method: string; auth: string | null }[] = [];
+  const r = createMemRelay({
+    secret: "s",
+    credential: () => ({ url: "https://mem.example.test/remote-api", key: "home-key-for-tests" }),
+    on: () => true,
+    taskLive: () => true,
+    fetch: (async (u: string, init?: RequestInit) => (seen.push({ url: String(u), method: init?.method ?? "GET", auth: new Headers(init?.headers).get("authorization") }), Response.json({ name: "wey", role: "member" }))) as typeof fetch,
+  });
+  const key = r.keyFor("tsk1");
+  const call = (path: string, method = "GET") => r.handle(new Request(`http://127.0.0.1:7777/mem${path}`, { method, headers: { authorization: `Bearer ${key}` }, ...(method === "GET" || method === "HEAD" ? {} : { body: "{}" }) })).then((x) => x!.status);
+  expect(whoamiCall("GET", "/members/me")).toBe(true);
+  expect(await call("/members/me")).toBe(200);
+  expect(await call("/api/members/me")).toBe(200);
+  expect(seen.map((s) => [s.method, s.url, s.auth])).toEqual([
+    ["GET", "https://mem.example.test/remote-api/members/me", "Bearer home-key-for-tests"],
+    ["GET", "https://mem.example.test/remote-api/api/members/me", "Bearer home-key-for-tests"],
+  ]);
+  // Any other team path is still refused, and so is every write to whoami itself.
+  for (const p of ["/members", "/members/someone", "/members/me/keys", "/team", "/team/whoami", "/team/members", "/api/members", "/agent-team/cloud/setup", "/members/me/../keys"]) expect(await call(p)).toBe(403);
+  for (const m of ["POST", "PUT", "PATCH", "DELETE"]) expect(await call("/members/me", m)).toBe(403);
   expect(seen).toHaveLength(2);
 });
 

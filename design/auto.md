@@ -418,6 +418,23 @@ owner into one file, `auto/<name>.md`, then run `ducter auto apply`. A bound one
 version running and its card says why (D891), so it never stops silently. The new folder form is a
 skill folder with a `SKILL.md` (§0).
 
+#### 4.2 Where an inbox Auto's items run (D927, superseding that part of D864)
+
+An inbox Auto's `ducter:` block decides where each item runs: `computer` (as Ducter shows its name,
+spaces included, `computer: Macbook Pro M3`, or its id; `local` the home) and `agent`. Applying the file
+keeps both on its binding as written (they are not rules of the Keep, so they neither widen nor narrow
+it); each item's task opens there with that agent, whatever the partner would have picked; its Ready
+check runs on the same computer with the same agent (`auto-ready.md` §2). What can't hold falls back by
+`where.md`'s ranking (D157) and the item says so once, in one line on the task, never silently:
+
+- the computer isn't one of Ducter's, or is asleep or can't be reached: Ducter picks the computer; the
+  agent stays when another awake computer has it ready, else Ducter picks it too (said in the same line);
+- the agent isn't installed, signed in or on for tasks there: the computer stays, Ducter picks the agent
+  there.
+
+Neither named (or both `auto`): Ducter places each item as any task. An Auto that runs one task in
+rounds was always placed by its `computer` and `agent`; this brings inbox Autos in line with it.
+
 ## 5. Two-way change
 
 ### 5.1 One invariant
