@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { docAsk, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
+import { docAsk, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
 import { UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
 import type { CoreApi, HarnessEvent, HarnessPort, HarnessSession, MoveBehind, Runner, SendFile, SendImage, SessionSpec } from "@ducter/protocol/src/internal.ts";
-import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, taskBrief, type CarryOver } from "./brief.ts";
+import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
 import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@ducter/protocol/src/harness-facts.ts";
 import { createOarHarnessPort, INVENTORY_MS } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
@@ -1864,6 +1864,34 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
   }
 
+  /** D908: Ducter's own record says this task's work was merged: its PR (GitHub's word, D633) or Ducter's merge. */
+  function mergedOf(card: TaskCard): boolean {
+    if (card.integrated?.act === "merge" || card.prs?.some((p) => p.state === "merged")) return true;
+    // D633's settle from GitHub's own state, for a PR the task named but never owned.
+    return core.log.read({ stream: stream(card.taskId), kinds: ["task_event"], limit: 5000 }).some((e) => ((e.body as Bodies["task_event"]).raw as { settled?: { state?: string } } | undefined)?.settled?.state === "merged");
+  }
+
+  /**
+   * D908: the copy now works from the base as it is (its place says the branch it is
+   * on), or was kept as it was. One line on the task, and the task hears it before the words.
+   */
+  function freshBased(t: TaskRt, card: TaskCard, f: FreshBase) {
+    if (f.started && card.place.kind === "repo") {
+      const s = f.started;
+      const base = s.base.replace(/^origin\//, "");
+      const place: Place = { ...card.place, branch: s.branch, baseBranch: base };
+      const open = core.log.read({ stream: stream(t.id), kinds: ["task_open"], limit: 1000 }).at(-1)?.body as Bodies["task_open"] | undefined;
+      if (open) core.log.append({ persona: t.persona, stream: stream(t.id), origin: "system", kind: "task_open", body: { ...open, place } });
+      t.card = { ...t.card, place };
+      logEvent(t, { role: "system", from: "runner", text: `${s.merged ? "its earlier work was merged" : `its earlier work is already in ${s.base}`}; carrying on from ${s.base} as it is now (${s.at})${s.branch !== s.was ? ` on a new branch ${s.branch}` : ""}`, raw: { freshBase: { ...s, base } } });
+    } else if (f.kept) {
+      const k = f.kept;
+      logEvent(t, { role: "system", from: "runner", text: `its earlier work is already in ${k.base}, but its working copy was kept as it is (${k.why.replace("_", " ")}); nothing was reset`, raw: { freshBase: { kept: k.why, branch: k.branch, base: k.base.replace(/^origin\//, ""), merged: k.merged } } });
+    }
+    const note = freshBaseNote(f);
+    if (note) t.prefix.push(note);
+  }
+
   /**
    * A merged task is done and archived (product-model "Archive and disk", EC-steering-places
    * step 7): its session closes, its clean worktree goes, its branch stays. A task still working
@@ -3096,11 +3124,19 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         const before = compacting ? { text: "" } : withHeld(t, "");
         const logged = answer ? logAnswer() : logInput(t, text, from, "turn", clientId, media, conversation).seq;
         const archived = t.residency === "archived";
+        const finished = archived || FINISHED.includes(currentAttention(t));
         setState(t, currentAttention(t), "provisioning");
         let seed: string;
         try {
           // Archived after a merge: its worktree was removed; add it back from the kept branch.
-          if (archived) await t.ops.provision({ place: core.tasks.get(taskId)?.place ?? t.card.place, cwd: t.spec.cwd, again: true });
+          // D908: a finished repo task whose work is already in its base carries on
+          // from the base as it is now (a new branch once its PR merged), never from the old code.
+          const card = core.tasks.get(taskId) ?? t.card;
+          const fresh = finished && card.place.kind === "repo" && !!card.place.branch && !compacting;
+          if (archived || fresh) {
+            const got = await t.ops.provision({ place: card.place, cwd: t.spec.cwd, ...((d) => (d ? { dataDir: d } : {}))(t.dataDir ?? (t.ops.device ? undefined : core.dataDir)), ...(archived ? { again: true } : {}), ...(fresh ? { fresh: { merged: mergedOf(card) } } : {}) });
+            if (got && got.fresh) freshBased(t, card, got.fresh);
+          }
           seed = await resumeOrSeed(t);
         } catch (err) {
           if (answer) owe(t, text, logged);

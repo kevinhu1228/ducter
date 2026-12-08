@@ -9,6 +9,18 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
+
+- **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
+  and `let_go` (0.32K) go to every task's tool list, though only a routine asked for places, a
+  helper's task, a brief that lists its asks or a task owning PRs uses them: list each only where
+  the task needs it, about 1.8K chars off most tasks. *Trigger:* a task-side eval or live smoke exists.
+- **Codex's Computer Use rules only where they are used.** `codexComputerBrief` (0.70K) goes to every
+  Codex task outside a browser place; send it only with `needs.app` or `needs.browse`. *Trigger:*
+  a decision on Codex's own Computer Use in plain tasks (allowed unruled, or refused there).
+- **`wait_for`'s examples.** The largest task tool (4.6K); shrink its examples as D479 did for
+  `keep_going`. *Trigger:* the next change to `wait_for`.
+
 ## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
 
 - **A source line for a saved item.** No `[[sN]]` mark yet, so no 想起了 line naming the article under
@@ -4936,3 +4948,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **The live check on hel** with nowledge-co/flow: statuses and Ducter's pull request land, CODEOWNERS is read, a broken file's card and its fix task, `ducter auto apply`'s Done. *Trigger:* the release that carries D891 on hel.
 - [ ] **The Auto page's standing on the web and the Mac** still says only the line for a file that doesn't read (`keep.file.st.unreadable`); show the reason (`AutoStanding.unreadable.error`, `long`) as the card and the status do. *Trigger:* the next Auto page pass, with shots.
 - [ ] **The parser's reasons in Chinese**: `{error}` in the zh card and status is the parser's English sentence. *Trigger:* a zh-speaking keeper's file that doesn't read.
+
+## More words after a merge (D908)
+
+- [ ] **A warm session**: words in the same 15 minutes the task finished in (its session still open) aren't checked against the base; a PR merged that fast keeps the old branch. *Trigger:* a merge and a follow-up seen inside one park window on hel.
+- [ ] **The live check on hel and a worker Mac**: a real squash merge on GitHub, the follow-up days later, the new branch's PR. *Trigger:* the release that carries it.
+- [ ] **Web shots** of the line in an opened task (the same note row the Mac shots show). *Trigger:* the lead's review.

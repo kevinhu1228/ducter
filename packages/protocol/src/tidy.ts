@@ -56,6 +56,19 @@ export interface CopyFacts {
   bytes?: number;
 }
 
+/**
+ * D908: what a finished task's working copy became when more words came after its
+ * work was already in its base (runner fresh-base.ts). started: it carries on from the base as it
+ * is now (`base` the ref, `at` its short commit), on `branch` (a new name when `was` was shared:
+ * its PR merged or pushed). kept: its copy stays exactly as it was, and why. `merged`: Ducter's own
+ * record said so (else git saw the branch inside the base). `unfetched`: origin couldn't be
+ * reached, so the base is as this computer last fetched it.
+ */
+export interface FreshBase {
+  started?: { branch: string; was: string; base: string; at: string; merged: boolean; unfetched?: true };
+  kept?: { why: "uncommitted" | "unpushed" | "busy" | "other_branch"; branch: string; base: string; merged: boolean; unfetched?: true };
+}
+
 export interface TaskTidyFacts {
   attention: Attention;
   residency: Residency;
