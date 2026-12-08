@@ -6,7 +6,7 @@
 import { afterEach, expect, test } from "bun:test";
 import type { Bodies, Helper, LogEvent } from "@ducter/protocol";
 import { createChannelBind, type ChannelBind } from "../src/channel-bind.ts";
-import { createChannelDoor, doorPrompt, doorReader, type ChannelDoor, type DoorVerdict } from "../src/channel-door.ts";
+import { ackText, createChannelDoor, doorPrompt, doorReader, type ChannelDoor, type DoorVerdict } from "../src/channel-door.ts";
 import { triggersPartner } from "../src/core.ts";
 import { createHandoffs, type Handoffs } from "../src/handoffs.ts";
 import { channelRig, waitFor } from "./channels-rig.ts";
@@ -93,7 +93,7 @@ test("a colleague outside the Space posts a receipt: the Auto's task opens at on
   expect(t.brief).toContain("USTRANGE1");
   // 收到 in the thread, under the Auto's name.
   await waitFor(() => posts().length === 1);
-  expect(posts()[0]).toMatchObject({ thread_ts: root, username: "报销核对（wey-gu 的 Auto）", text: "收到，在处理了。" });
+  expect(posts()[0]).toMatchObject({ thread_ts: root, username: "报销核对（wey-gu 的 Auto）", text: "我是 wey-gu 的报销核对，这件我接了：「上周出差的打车费」" });
   // One question when something is missing: into the thread; the answer goes into the task.
   expect(await door.reply("t_exp1", "麻烦补一下出差审批单号")).toBe(true);
   expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: "麻烦补一下出差审批单号" });
@@ -135,7 +135,7 @@ test("a task that answered in the thread itself: its done isn't posted a second 
   expect(await door.reply("t_exp1", "核对好了：午饭 120 元，已记为同意，付款还是财务来。")).toBe(true);
   report("t_exp1", "done", "Recorded as agreed: lunch 120.");
   await new Promise((r) => setTimeout(r, 80));
-  expect(posts().map((p) => p.text)).toEqual(["收到，在处理了。", "核对好了：午饭 120 元，已记为同意，付款还是财务来。"]);
+  expect(posts().map((p) => p.text)).toEqual(["我是 wey-gu 的报销核对，这件我接了：「报销：午饭 120 元」","核对好了：午饭 120 元，已记为同意，付款还是财务来。"]);
 });
 
 test("thanks and chit-chat in the channel make no item: no task, no reply, nobody woken; a later post in that thread is read again", async () => {
@@ -219,4 +219,81 @@ test("an item the Auto declines is said back into the thread (D609) and wakes no
   await waitFor(() => opened.length === 1);
   await handoffs.finishForTask("t_exp1", "declined", { why: "报销核对只登记已经花了的钱", say: false });
   expect(door.wakes(report("t_exp1", "blocked", "Declined: not an expense claim."))).toBe(false);
+});
+
+// D914 (research/299 case 9): a post that @-mentions people and not the bot is
+// addressed to those people. Live in #release: 「<@U0BQ59FQUDA> 在处理吗?」 asked a teammate whether
+// they were on the rc; the door took it for the release Auto and answered 收到 under the Auto's name.
+const chatOthers = () => rig!.log.read({ stream: "channel", kinds: ["chat_other"], limit: 100 });
+
+test("a root post that @-mentions another teammate, not the bot, is theirs: no read, no mail, no reply, no reaction", async () => {
+  const { rig, opened, asked, handoffs } = setup();
+  await rig.linked("slack");
+  rig.sl.inChannel("UKAI00001", "<@U0BQ59FQUDA> 在处理吗?", {}, CLAIM);
+  rig.sl.inChannel("UKAI00001", "<!subteam^S0REL|@release> rc 好了吗", {}, CLAIM);
+  rig.sl.inChannel("UKAI00001", "<!here> 今天发版", {}, CLAIM);
+  await new Promise((r) => setTimeout(r, 120));
+  expect(asked).toEqual([]);
+  expect(bound()).toEqual([]);
+  expect(opened).toEqual([]);
+  expect(handoffs.ofHelper("h_exp")).toEqual([]);
+  expect(posts()).toEqual([]);
+  expect(rig.sl.sent("reactions.add")).toEqual([]);
+  // A post with no @ right after is the Auto's as before.
+  rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+});
+
+test("the same post with the bot mentioned is the bot's (the partner), never the Auto's", async () => {
+  const { rig, opened } = setup();
+  await rig.linked("slack");
+  rig.sl.inChannel("UKAI00001", "<@UBOT> <@U0BQ59FQUDA> 在处理吗?", {}, CLAIM);
+  rig.sl.mentions("UKAI00001", CLAIM, "<@U0BQ59FQUDA> 在处理吗?");
+  await waitFor(() => chatOthers().length === 1);
+  await new Promise((r) => setTimeout(r, 80));
+  expect(bound()).toEqual([]);
+  expect(opened).toEqual([]);
+  expect(posts()).toEqual([]);
+});
+
+test("inside the Auto's own thread, a reply that @-mentions a teammate is theirs: not told to the task, nothing posted", async () => {
+  const { rig, opened, told } = setup();
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "报销：打车 86 元", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  await waitFor(() => posts().length === 1);
+  rig.sl.inChannel("USTRANGE1", "<@UKAI00001> 你那张发票也一起交吧", { thread_ts: root }, CLAIM);
+  await new Promise((r) => setTimeout(r, 120));
+  expect(told).toEqual([]);
+  expect(bound()).toHaveLength(1);
+  expect(posts()).toHaveLength(1);
+  // A reply with no @ still goes into the task.
+  rig.sl.inChannel("USTRANGE1", "TRIP-2291", { thread_ts: root }, CLAIM);
+  await waitFor(() => told.length === 1);
+});
+
+test("the Auto's first word comes after the read and says who is speaking and what it took", async () => {
+  let release: (v: DoorVerdict) => void = () => {};
+  const { rig, opened } = setup({ judge: () => new Promise<DoorVerdict>((r) => (release = r)) });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "上周出差的打车费，麻烦核一下\n明细见附件", {}, CLAIM);
+  // While the read is out, nothing is said and nothing opens.
+  await new Promise((r) => setTimeout(r, 80));
+  expect(posts()).toEqual([]);
+  expect(opened).toEqual([]);
+  release("work");
+  await waitFor(() => posts().length === 1);
+  expect(posts()[0]).toMatchObject({ thread_ts: root, text: "我是 wey-gu 的报销核对，这件我接了：「上周出差的打车费，麻烦核一下」" });
+  expect(opened).toHaveLength(1);
+});
+
+test("the first word in English; the gist is the poster's own first line, cut at 60", async () => {
+  const s = setup();
+  await s.rig.linked("slack");
+  s.rig.sl.inChannel("USTRANGE1", "Taxi to the airport last Friday, 42 dollars", {}, CLAIM);
+  await waitFor(() => posts().length === 1);
+  expect(posts()[0]!.text).toBe("报销核对 (wey-gu's Auto) here. I've taken this: “Taxi to the airport last Friday, 42 dollars”");
+  expect(ackText({ auto: "mem-release", owner: "wey-gu", text: "rc2 可以发了吗，测试都过了", files: [] }, "zh")).toBe("我是 wey-gu 的 mem-release，这件我接了：「rc2 可以发了吗，测试都过了」");
+  expect(ackText({ auto: "发版", text: "发".repeat(70), files: [] }, "zh")).toBe(`我是发版，这件我接了：「${"发".repeat(59)}…」`);
+  expect(ackText({ auto: "mem-release", text: "", files: ["notes.pdf"] }, "en")).toBe("mem-release here. I've taken this: “notes.pdf”");
 });

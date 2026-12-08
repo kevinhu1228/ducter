@@ -108,6 +108,7 @@ function memorySection(b: BriefInput): string {
 
 - Nowledge Mem is on in this session as ${b.partnerName}'s own memory: what it gives you at the start, and what you find with its search, is what the user and ${b.partnerName} know. Search it when the work turns on something the user decided or prefers that you can't see. Follow what fits; the brief wins.
 - It keeps this session's thread by itself; leave that to it.
+- What the user's agents made before (reports, documents, sheets, decks) is in their Nowledge Mem library: \`nmem artifacts search <words>\`, then \`nmem artifacts read <id>\`. Look there before making one again. Never save files there yourself: show what you made in your report; ${b.partnerName} keeps what belongs there.
 - ${write}
 `;
   return `

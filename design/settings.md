@@ -1079,16 +1079,17 @@ Left as before: D589's rail timing and the web's 800-tall sheet on a computer. T
 ## 记忆 › Nowledge Mem: files (D566)
 
 One row in the Nowledge Mem group, after how much Mem holds: **做好的文件也存进 Nowledge Mem / Also
-keep files I make in Nowledge Mem**, a switch, off by default; its line says what goes (a done
+keep files I make in Nowledge Mem**, a switch, on by default (D918; on only by default
+it keeps only in the person's own Space and never asks); its line says what goes (a done
 task's reports and documents, to the 「Ducter」 folder) and what never does (logs, code,
 screenshots, a file with a key). The partner's word after a change (D296): **好，以后做好的报告和文档我都存一份到
 Nowledge Mem。/ Got it: from now on I'll keep a copy of the reports and documents I make in Nowledge
 Mem.** When the last one it should have kept didn't go, the line says so in the failed ink,
 **上次「{name}」没存进去：{why}**, until the next one goes. Who: the developer who wants every report
-where their agents look; the consumer who never opens it (off is right for them); the fresh user
-without Mem never sees the group.
+where their agents look; the consumer who never opens it (their own Space only, so on is right for
+them too, D918); the fresh user without Mem never sees the group.
 
-Under it, once a file is in play (one kept, the switch on, D575's question met), **文件存到哪 /
+Under it, once a file is in play (one kept, the switch turned on by the person, D575's question met), **文件存到哪 /
 Where files are kept** (D803): where future files go by Mem's own name and who reads it; where
 Mem's target is shared and the person has their own Space, **换个地方 / Switch place** opens D575's own
 question under the row (the current answer pressed in), before the first answer the row is that

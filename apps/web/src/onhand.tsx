@@ -259,6 +259,24 @@ export function boardParts(lanes: Task[][], now = Date.now()) {
   const done = lanes[LANE.done]!;
   // D473, D471: what Ducter is mending right now is at work, never the person's yet.
   const mending = [...done, ...waiting].filter((x) => !!mendingOf(x));
+  if (A.S.onHand?.truth) {
+    // D915: under core's truth its needs-you list (the count) says what stands in 等你,
+    // and only it: a look on this device never moves a stop out of a count that still counts it,
+    // and a failure (core's own list, not counted) stands with what finished on its day.
+    const needs = (x: Task) => !mending.includes(x) && needsUnderTruth(x) === true;
+    const stopped = waiting.filter(needs);
+    const ready = done.filter(needs);
+    const onDay = (x: Task) => {
+      const at = lastChange(x);
+      return !Number.isFinite(at) || new Date(at).toDateString() === new Date(now).toDateString();
+    };
+    const rest = done.filter((x) => !mending.includes(x) && !ready.includes(x));
+    const prWait = rest.filter((x) => !!prRowOf(x)?.stands);
+    const failed = rest.filter((x) => attention(x) === "failed");
+    const today = [...rest.filter((x) => doneToday(x, now) && !prWait.includes(x)), ...failed.filter(onDay)];
+    const earlier = [...rest.filter((x) => attention(x) !== "failed" && !doneToday(x, now) && !prWait.includes(x)), ...failed.filter((x) => !onDay(x))];
+    return { stopped, ready, failed: [] as Task[], mending, waiting: [...waiting.filter((x) => !stopped.includes(x) && !mending.includes(x)), ...prWait], today, earlier };
+  }
   // D517: a stop, a failure or a PR to merge the person has opened since it last changed leaves 等你:
   // the stop waits with the rest, the failure stands with what finished on its day, the PR waits.
   const stopped = waiting.filter((x) => stoppedWait(x, now) && !mending.includes(x) && !looked(x));
@@ -284,9 +302,22 @@ export function looked(task: Task): boolean {
   return attention(task) !== "needs_you" && lookedAt(task.id, task.card?.updatedAt);
 }
 
+/** D915: under core's truth (undefined without one), whether a task stands in its
+ *  needs-you list: the list itself, unless the stream has moved past the task's card, when its live
+ *  word is newer than the snapshot (the Mac's needsUnderTruth says the same). */
+export function needsUnderTruth(x: Task | undefined): boolean | undefined {
+  const truth = A.S.onHand?.truth;
+  if (!truth || !x) return undefined;
+  // The stream moved past the card: its live word is newer than the snapshot's list.
+  if (x.card?.truth && !truthNow(x)) return attention(x) === "needs_you";
+  return truth.needsYou.some((i) => i.taskId === x.id);
+}
+
 /** D517: a task that stands in 等你: it asks, or (until looked at) it stopped, didn't work out, or its
  *  PR can merge. Ducter mending it is at work, not the person's yet. */
 export function waitsForYou(x: Task, now = Date.now()): boolean {
+  const under = needsUnderTruth(x); // D915: under core's truth, its list says it
+  if (under !== undefined) return under;
   const a = attention(x);
   if (a === "needs_you") return true;
   if (mendingOf(x) || looked(x)) return false;
@@ -313,7 +344,13 @@ export function needsYouItems(lens = "", now = Date.now()): NeedItem[] {
     const items = truthInLens(truth.needsYou, lens);
     const out: NeedItem[] = [];
     const inLine = new Set<string>();
-    const taskIds = new Set(items.flatMap((i) => (i.taskId ? [i.taskId] : [])));
+    // D915: a task counts by its own newest word (needsUnderTruth), in the list's
+    // order, then any task on this lens's board the stream has just made ask; one the stream moved
+    // on from leaves the count with its row.
+    const onBoard = lensLanes(lens).flat();
+    const taskIds = new Set<string>();
+    for (const it of items) if (it.taskId && needsUnderTruth(A.S.tasks.get(it.taskId)) && onBoard.some((x) => x.id === it.taskId)) taskIds.add(it.taskId);
+    for (const x of onBoard) if (needsUnderTruth(x)) taskIds.add(x.id);
     // A stopped line counts once: a group with a part in needs-you is its own card, and its parts
     // stand aside (D385, D517).
     for (const g of boardGroups(A.S.onHand?.groups?.filter((x) => !A.S.awayNow.has(x.id)), groupLaneOf(lensLanes(lens)), (id) => memberAttention(id))) {
@@ -322,18 +359,44 @@ export function needsYouItems(lens = "", now = Date.now()): NeedItem[] {
       const first = [...g.ids].map((id) => A.S.tasks.get(id)).find(Boolean);
       out.push({ partner: first ? A.taskPartner(first) : DEFAULT_PARTNER, key: `g:${g.g.id}`, groupId: g.g.id });
     }
+    for (const id of taskIds) {
+      if (inLine.has(id)) continue;
+      const task = A.S.tasks.get(id);
+      if (task) out.push({ partner: A.taskPartner(task), key: `t:${id}`, taskId: id });
+    }
+    if (!looseIn(lens)) return out;
+    const answered = (id?: string) => !!id && A.S.decisions.get(id)?.resolved !== undefined;
+    // An open question of the partner's own that this device holds is drawn as its own card: an
+    // Auto's or a routine's item is that question when one asks for it, and a question asked
+    // after the snapshot (the stream ahead of it) counts too, so the count and the cards agree.
+    const live = A.S.partnerDecisions().filter((d) => d.src?.kind !== "plan");
+    const routineOf = (it: TruthItem) => it.routineId ?? (it.keepId ? A.S.onHand?.keeps?.find((k) => k.id === it.keepId)?.routineId : undefined);
+    const askOf = (it: TruthItem) => {
+      const r = routineOf(it);
+      return live.find((d) => d.decisionId === (it.decisionId ?? it.askId) || (!!it.keepId && d.keep?.id === it.keepId) || (!!r && d.routineId === r));
+    };
+    const drawn = new Set<string>();
     for (const it of items) {
-      if (it.taskId && inLine.has(it.taskId)) continue;
-      const task = it.taskId ? A.S.tasks.get(it.taskId) : undefined;
-      const partner = task ? A.taskPartner(task) : it.persona || DEFAULT_PARTNER;
-      if (it.taskId) out.push({ partner, key: `t:${it.taskId}`, taskId: it.taskId });
-      else if (it.keepId) out.push({ partner, key: `k:${it.keepId}`, keepId: it.keepId });
-      else if (it.routineId) out.push({ partner, key: `r:${it.routineId}`, routineId: it.routineId });
-      else if (it.askId) out.push({ partner, key: `a:${it.askId}`, askId: it.askId });
-      else if (it.decisionId) out.push({ partner, key: `d:${it.decisionId}`, decisionId: it.decisionId });
+      if (it.taskId) continue; // counted above, by its own word
+      if (answered(it.decisionId ?? it.askId)) continue; // answered here, the snapshot behind
+      const partner = it.persona || DEFAULT_PARTNER;
+      const line = { ...(it.waitsFor || it.line ? { line: it.waitsFor || it.line } : {}), ...(it.needs ? { need: it.needs } : {}) };
+      const d = it.callId || it.waiterId ? undefined : askOf(it);
+      if (d) {
+        if (!drawn.has(d.decisionId)) out.push({ partner, key: `d:${d.decisionId}`, decisionId: d.decisionId, ...(it.keepId ? { keepOf: it.keepId } : {}), ...line });
+        drawn.add(d.decisionId);
+        continue;
+      }
+      if (it.askId && it.keepId) out.push({ partner, key: `a:${it.askId}`, askId: it.askId, decisionId: it.decisionId, keepOf: it.keepId, ...line });
+      else if (it.keepId) out.push({ partner, key: `k:${it.keepId}`, keepId: it.keepId, ...line });
+      else if (it.routineId) out.push({ partner, key: `r:${it.routineId}`, routineId: it.routineId, ...line });
+      else if (it.askId) out.push({ partner, key: `a:${it.askId}`, askId: it.askId, ...line });
+      else if (it.decisionId) out.push({ partner, key: `d:${it.decisionId}`, decisionId: it.decisionId, ...line });
       else if (it.callId) out.push({ partner, key: `c:${it.callId}`, callId: it.callId });
       else if (it.waiterId) out.push({ partner, key: `w:${it.waiterId}`, waiterId: it.waiterId });
     }
+    const shown = A.S.persona || A.partnerShown || DEFAULT_PARTNER;
+    for (const d of live) if (!drawn.has(d.decisionId) && !items.some((i) => (i.decisionId ?? i.askId) === d.decisionId)) out.push({ partner: shown, key: `d:${d.decisionId}`, decisionId: d.decisionId });
     return out;
   }
   const l = lensLanes(lens);
@@ -358,10 +421,82 @@ export function needsYouItems(lens = "", now = Date.now()): NeedItem[] {
   return out;
 }
 
+/** D915: the count's items of no task, by the card that draws each: the partner's own
+ *  open questions (their decision cards), another partner's (its ask row), and the rest (an Auto's
+ *  item, a question this device holds no card for). Without core's truth, the old lists. */
+export function needsLoose(): { partnerDs: ReturnType<typeof A.S.partnerDecisions>; otherAs: ReturnType<typeof A.otherAsks>; looseNeeds: NeedItem[] } {
+  if (!A.S.onHand?.truth) return { partnerDs: A.S.partnerDecisions().filter((d) => d.src?.kind !== "plan"), otherAs: A.otherAsks(), looseNeeds: [] };
+  const open = new Map(A.S.partnerDecisions().map((d) => [d.decisionId, d]));
+  const shown = A.S.persona || A.partnerShown || DEFAULT_PARTNER;
+  const partnerDs: ReturnType<typeof A.S.partnerDecisions> = [];
+  const otherAs: ReturnType<typeof A.otherAsks> = [];
+  const looseNeeds: NeedItem[] = [];
+  for (const it of needsYouItems("")) {
+    if (it.taskId || it.groupId) continue;
+    const id = it.decisionId ?? it.askId;
+    const d = id ? open.get(id) : undefined;
+    if (d) {
+      if (d.src?.kind !== "plan") partnerDs.push(d); // D385: a plan card shows inside its group's card
+      continue;
+    }
+    if (id && A.manyPartners() && it.partner !== shown && A.partners?.some((p) => p.id === it.partner)) {
+      otherAs.push({ persona: it.partner, decisionId: id, question: it.line ?? "", at: "" });
+      continue;
+    }
+    if (it.callId || it.waiterId) continue; // a call stands with the calls, a wait with the waits
+    looseNeeds.push(it);
+  }
+  return { partnerDs, otherAs, looseNeeds };
+}
+
+/** D915: an item of 等你 with no card of its own, in the question card's shape: whose it
+ *  is (an Auto's mark and name, a link to its page; else the partner), what is asked in one line, why
+ *  in at most two, and its buttons. A routine Ducter paused offers 恢复 / Resume first. */
+export function NeedItemCard({ it }: { it: NeedItem }) {
+  const k = (A.S.onHand?.keeps ?? []).find((x) => x.id === (it.keepId ?? it.keepOf) || (!!it.routineId && x.routineId === it.routineId));
+  const paused = !!k && k.life === "paused" && it.need === "routine";
+  const ask = paused ? t("needs.keep.paused") : it.line || t("needs.ask.generic");
+  const why = paused ? it.line || k!.pausedWhy || "" : "";
+  const resuming = !!k && A.acting(`keep:${k.id}:resume`);
+  const p = A.partners?.find((x) => x.id === it.partner);
+  return (
+    <div class="decision need-item" data-keep={it.keepId ?? undefined} data-ask={it.askId ?? undefined} id={it.decisionId && !it.askId ? `d-${it.decisionId}` : undefined}>
+      {k ? (
+        <button class="asker" onClick={() => openKeep(k.id)} aria-label={t("keep.open", k.title)}>
+          <span>{k.title}</span>
+          <Chev cls="go" />
+        </button>
+      ) : (
+        <span class="asker ni-partner">
+          <Avatar size={28} state="needsyou" who={p?.name ?? A.speakerFor().name} wear={A.shownWear()} />
+          <span>{p?.name ?? A.speakerFor().name}</span>
+        </span>
+      )}
+      <p class="q">{ask}</p>
+      {why && <p class="ni-why">{why}</p>}
+      <div class="dk-acts">
+        {paused ? (
+          <>
+            <Btn kind="primary" busy={resuming} label={resuming ? t("keep.act.resuming") : t("keep.resume")} onClick={() => A.keepAction(`keep:${k!.id}:resume`, k!.id, { action: "resume" })} />
+            <Btn kind="text" label={t("needs.keep.look")} onClick={() => openKeep(k!.id)} />
+          </>
+        ) : k ? (
+          <Btn kind="secondary" label={t("needs.keep.open")} onClick={() => openKeep(k.id)} />
+        ) : (
+          <Btn kind="secondary" label={t("needs.ask.go")} onClick={() => {
+            if (p && p.id !== (A.S.persona || A.partnerShown)) A.switchPartner(p.id);
+            A.go({ name: "conv" });
+          }} />
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** D535: one item of the person's one count, and where it lives: a stopped line, a task, the
  *  partner's own question (its card in the conversation), another partner's (On hand's 等你), a
  *  Keep's item or a paused routine. */
-export type NeedItem = { partner: string; key: string; taskId?: string; groupId?: string; keepId?: string; routineId?: string; decisionId?: string; askId?: string; callId?: string; waiterId?: string };
+export type NeedItem = { partner: string; key: string; taskId?: string; groupId?: string; keepId?: string; routineId?: string; decisionId?: string; askId?: string; callId?: string; waiterId?: string; line?: string; need?: string; keepOf?: string };
 
 /** D473, D471: a failure or a stop Ducter is mending right now: its newest event is a repair under
  *  way (not the partner's rethink, which may still ask the person). Said on its row in the words
@@ -999,7 +1134,8 @@ export function stateCounts(lens: string, now = Date.now()): number[] {
     // D661 (private research, 2026-11-27 §3.3): the snapshot's own lists, never a second derivation. For "" the
     // four are exactly its counts, so the web can never disagree with the Dock or the Mac.
     return [
-      truthInLens(truth.needsYou, lens).length,
+      // D915: needs you is the count's items here, the ones 等你 draws.
+      needsYouItems(lens, now).length,
       truthInLens(truth.working, lens).length,
       truthInLens(truth.waiting, lens).length,
       truthInLens(truth.done, lens).filter((x) => x.doneToday !== false).length,
@@ -2290,9 +2426,10 @@ export function OnHandList({ room }: { room: Room }) {
   const earlier = rail ? [] : parts.earlier;
   const earlierOpen = earlierShown || f === 4 || !!q;
   const loose = !q && looseIn(lens);
-  const partnerDs = loose ? A.S.partnerDecisions().filter((d) => d.src?.kind !== "plan") : [];
   // D312: another partner's own questions are listed here too (answered in its conversation).
-  const otherAs = loose ? A.otherAsks() : [];
+  // D915: under core's truth these are the count's own items, and what has no card of
+  // its own (an Auto's item, a question this device holds no card for) stands as a question card.
+  const { partnerDs, otherAs, looseNeeds } = loose && !filtered ? needsLoose() : { partnerDs: [], otherAs: [], looseNeeds: [] as NeedItem[] };
   const looseWs = loose ? A.S.armedWaiters().filter((w) => !w.taskId) : [];
   const missed = loose ? A.S.missedToday() : [];
   const calls = loose ? (A.S.onHand?.calls ?? []) : [];
@@ -2332,8 +2469,8 @@ export function OnHandList({ room }: { room: Room }) {
       {q && !shown && <p class="none">{t("onhand.find.none")}</p>}
       {/* D285: a Find that matches nothing here leads to every earlier task. */}
       {q && !rail && <PastLink words={t("past.find.in", q)} q={q} />}
-      {needs.length + partnerDs.length + otherAs.length + groupsIn(0).length + stoppedTs.length + readyTs.length + failedTs.length + hsYou.length > 0 && show(1) && (
-        <Section name={t("lane.needs_you")} n={(bgs.length ? nIn(LANE.needs) : needs.length) + partnerDs.length + otherAs.length + stoppedTs.length + readyTs.length + failedTs.length} end={openN >= 2 && !rail ? <Btn kind="text" size="sm" label={t("decision.goall", openN)} onClick={() => A.goOnAllDefaults()} /> : undefined}>
+      {needs.length + partnerDs.length + otherAs.length + looseNeeds.length + groupsIn(0).length + stoppedTs.length + readyTs.length + failedTs.length + hsYou.length > 0 && show(1) && (
+        <Section name={t("lane.needs_you")} n={A.S.onHand?.truth && !q && !filtered ? needsYouItems(lens).length : (bgs.length ? nIn(LANE.needs) : needs.length) + partnerDs.length + otherAs.length + stoppedTs.length + readyTs.length + failedTs.length} end={openN >= 2 && !rail ? <Btn kind="text" size="sm" label={t("decision.goall", openN)} onClick={() => A.goOnAllDefaults()} /> : undefined}>
           {/* What needs you is answered in place: its card, not a row (beside a task, a row). */}
           {rail ? (
             <Rows tasks={needs} room={room} />
@@ -2350,6 +2487,9 @@ export function OnHandList({ room }: { room: Room }) {
               ))}
               {otherAs.map((x) => (
                 <OtherAsk key={x.decisionId} a={x} />
+              ))}
+              {looseNeeds.map((it) => (
+                <NeedItemCard key={it.key} it={it} />
               ))}
               {needs.map((task) => {
                 const d = A.S.pendingDecision(task.id);
@@ -3160,6 +3300,24 @@ export function doorItems(partner = ""): NeedItem[] {
   const all = needsYouItems("").filter((i) => !partner || i.partner === partner);
   const rank = (i: NeedItem) => (i.groupId ? 0 : i.decisionId ? 1 : i.askId ? 2 : 3);
   return all.map((i, n) => ({ i, n })).sort((a, b) => rank(a.i) - rank(b.i) || a.n - b.n).map((x) => x.i);
+}
+
+/** D915: a count's door in words: with one item, which thing waits (its name), so the
+ *  person knows before the tap; with more, how many. The Mac's doorLineWords says the same. */
+export function doorLineWords(items: NeedItem[]): string {
+  if (items.length !== 1) return t("door.line", items.length);
+  const it = items[0]!;
+  const task = it.taskId ? A.S.tasks.get(it.taskId) : undefined;
+  const k = it.keepId || it.keepOf ? (A.S.onHand?.keeps ?? []).find((x) => x.id === (it.keepId ?? it.keepOf)) : undefined;
+  const g = it.groupId ? A.S.onHand?.groups?.find((x) => x.id === it.groupId) : undefined;
+  const name = (task ? title(task) : k?.title ?? g?.name ?? "").trim();
+  if (!name) return t("door.line", 1);
+  const chars = [...name];
+  if (chars.length <= 18) return t("door.line.one", name);
+  let cut = chars.slice(0, 17).join("");
+  const sp = cut.lastIndexOf(" ");
+  if (sp > 10 && !/[⺀-鿿]/.test(cut[sp - 1] ?? "")) cut = cut.slice(0, sp);
+  return t("door.line.one", `${cut.replace(/[ ,，:：;；\-—]+$/, "")}…`);
 }
 
 /** D535: the item after the one last opened; the first when that one is gone or was the last. */
