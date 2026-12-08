@@ -505,7 +505,7 @@ each of those is one quiet line in words, and nothing to learn.
   **你都记得我些什么？**, that fills the composer. Nothing in Mem is read for them (D327's rule for every
   source); sent, the start is an ask, and the partner recalls then.
 - **Search before writing** (`memory.ts` `sameAs`): beside each write, a search by its title; the partner's own
-  earlier memory (`source` `ducter`, words whole) with an alike title (character-pair Dice ≥ 0.6, or one title
+  earlier memory (`source` `ducter`, same Space) with an alike title (character-pair Dice ≥ 0.6, or one title
   holding the other at ≥ 4 characters) is linked to the new one with `nmem m supersede <old> <new>`. Never
   another tool's or the person's own. `memory_noted.replaced {id, title}`; the line says **换掉了之前那条「…」**.
 - **撤销 / Undo** (D444: now labelled **别记这个 / Don't keep this**, and said in words too) (`memory_undo`, `settings.undo`): on a Noted line while the person hasn't said anything

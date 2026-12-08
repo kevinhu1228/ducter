@@ -16,13 +16,13 @@ const tmp = () => mkdtempSync(join(tmpdir(), "ducter-d329-test-"));
 function stub(script: string) {
   const dir = tmp();
   const bin = join(dir, "nmem");
-  writeFileSync(bin, `#!/bin/sh\nprintf '%s\\n' "$*" >> "${dir}/all"\n${script}\n`);
+  writeFileSync(bin, `#!/bin/sh\ndir="${dir}"\nprintf '%s\\n' "$*" >> "${dir}/all"\n${script}\n`);
   chmodSync(bin, 0o755);
-  return { bin, calls: () => readFileSync(join(dir, "all"), "utf8").trim().split("\n") };
+  return { bin, input: () => readFileSync(join(dir, "input"), "utf8"), calls: () => readFileSync(join(dir, "all"), "utf8").trim().split("\n") };
 }
 
 describe("search before writing", () => {
-  test("likeness and sameAs: a restatement or the same topic is the same thing; another tool's or a clipped one never", () => {
+  test("likeness and sameAs: a restatement or the same topic is the same thing; another tool's never", () => {
     expect(likeness("周报周五下午发", "周报周五下午发")).toBe(1);
     expect(likeness("Weekly report day", "weekly report day!")).toBe(1);
     expect(likeness("周报周五下午发", "喜欢深色模式")).toBeLessThan(0.2);
@@ -31,9 +31,10 @@ describe("search before writing", () => {
       { id: "b", title: "Weekly report goes out Friday", content: "x", source: "codex" },
       { id: "c", title: "Weekly report", content: "clipped…", source: "ducter" },
     ];
-    expect(sameAs("Weekly report goes out Thursday", hits)?.id).toBe("a");
+    expect(sameAs("Weekly report goes out Thursday", hits.slice(0, 2))?.id).toBe("a");
     expect(sameAs("Prefers dark mode", hits)).toBeUndefined();
-    expect(sameAs("Weekly report goes out Thursday", hits.slice(1))).toBeUndefined();
+    expect(sameAs("Weekly report goes out Thursday", hits.slice(1))?.id).toBe("c");
+    expect(sameAs("Weekly report goes out Thursday", hits.slice(1, 2))).toBeUndefined();
   });
 
   test("add: the partner's own earlier memory of the same thing is superseded, not duplicated", async () => {
@@ -49,6 +50,117 @@ esac`);
     const n = stub(`case "$*" in *" m search "*) echo '{"memories":[{"id":"o","title":"喜欢深色模式","content":"x","source":"ducter"}]}' ;; *) cat >/dev/null; echo '{"id":"n2"}' ;; esac`);
     expect(await createNmemClient({ bin: n.bin }).add({ title: "周报周五发", content: "c", provenance: { persona: "p" } })).toEqual({ ok: true, id: "n2" });
     expect(n.calls().some((c) => c.includes("supersede"))).toBe(false);
+  });
+
+  test("clipped content can be superseded and Undo restores full words", async () => {
+    const words = "full words ".repeat(40).trim();
+    const s = stub(`verb="$3"
+if [ "$verb" = add ]; then cat > "$dir/input"; fi
+case "$verb" in
+  search) echo '${JSON.stringify({ memories: [{ id: "old", title: "Weekly report", content: words, source: "ducter" }] })}' ;;
+  show) echo '${JSON.stringify({ id: "old", title: "Weekly report", content: words })}' ;;
+  add) echo '{"id":"new"}' ;;
+  *) echo '{}' ;;
+esac`);
+    const c = createNmemClient({ bin: s.bin });
+    const found = await c.search("Weekly report", 5);
+    expect(found.ok && found.hits[0]?.content.endsWith("…")).toBe(true);
+    expect(await c.add({ title: "Weekly report", content: "updated", provenance: { persona: "p" } })).toMatchObject({ replaced: { id: "old" } });
+    expect(await c.archive!("new")).toBe(true);
+    expect(await c.restore!("old", { persona: "p" })).toBe(true);
+    expect(s.input()).toBe(words);
+    expect(s.calls().some((call) => call.includes(" m show "))).toBe(true);
+  });
+
+  test("long titles compare in full without a show", async () => {
+    const prefix = "a".repeat(79);
+    const title = prefix + "b".repeat(200);
+    for (const [oldTitle, match] of [[prefix + "c".repeat(200), false], [title, true]] as const) {
+      const s = stub(`case "$3" in
+  search) echo '${JSON.stringify({ memories: [{ id: "old", title: oldTitle, source: "ducter" }] })}' ;;
+  add) cat >/dev/null; echo '{"id":"new"}' ;;
+  *) echo '{}' ;;
+esac`);
+      const r = await createNmemClient({ bin: s.bin }).add({ title, content: "words", provenance: { persona: "p" } });
+      expect(r.ok && !!r.replaced).toBe(match);
+      if (r.ok && r.replaced) expect(r.replaced.title).toBe(prefix + "…");
+      expect(s.calls().some((call) => call.includes(" m show "))).toBe(false);
+    }
+  });
+
+  test("implicit matches stay in the written space and never supersede the new id", async () => {
+    const cases = [
+      { added: "space-work", hit: "space-shared", identity: { agentId: "agent", space: "Work" }, match: false },
+      { added: "space-work", hit: "space-work", identity: { agentId: "agent", space: "Work" }, match: true },
+      { added: "personal-1", hit: "personal-1", identity: { agentId: "agent" }, match: true },
+      { added: "personal-1", hit: "lane-1", identity: { agentId: "agent", lane: "lane-1" }, match: false },
+      { added: "space-work", hit: "space-work", identity: { agentId: "agent" }, match: false, self: true },
+    ];
+    for (const c of cases) {
+      const s = stub(`case "$3" in
+  search) echo '${JSON.stringify({ memories: [{ id: c.self ? "new" : "old", title: "Weekly report", source: "ducter", space_id: c.hit }] })}' ;;
+  add) cat >/dev/null; echo '${JSON.stringify(c.added === "space-work" ? { id: "new", space_id: c.added } : { id: "new", memory: { space_id: c.added } })}' ;;
+  *) echo '{}' ;;
+esac`);
+      const r = await createNmemClient({ bin: s.bin, identity: () => c.identity }).add({ title: "Weekly report", content: "words", provenance: { persona: "p" } });
+      expect(r.ok && !!r.replaced).toBe(c.match);
+      expect(s.calls().some((call) => call.includes(" m supersede "))).toBe(c.match);
+    }
+  });
+
+  test("deduplication searches only the write scope while recall includes the lane", async () => {
+    const hits = Array.from({ length: 5 }, (_, i) => ({ id: `old${i}`, title: i === 4 ? "Weekly report" : "Unrelated", source: "ducter", score: 0.1 }));
+    const s = stub(`case "$3" in
+  search) case "$*" in *"--space-id"*) echo '${JSON.stringify({ memories: [{ id: "lane", title: "Weekly report", source: "ducter", score: 1 }] })}' ;; *) echo '${JSON.stringify({ memories: hits })}' ;; esac ;;
+  add) cat >/dev/null; echo '{"id":"new"}' ;;
+  *) echo '{}' ;;
+esac`);
+    const c = createNmemClient({ bin: s.bin, identity: () => ({ agentId: "agent", lane: "lane-1" }) });
+    expect(await c.add({ title: "Weekly report", content: "words", provenance: { persona: "p" } })).toMatchObject({ replaced: { id: "old4" } });
+    expect(s.calls().filter((call) => call.includes(" m search ")).every((call) => !call.includes("--space-id"))).toBe(true);
+    expect(s.calls().some((call) => call.includes(" m supersede ") && call.includes("old4 new"))).toBe(true);
+    const recall = await c.search("Weekly report", 5);
+    expect(recall.ok && recall.hits.some((hit) => hit.id === "lane")).toBe(true);
+    const searches = s.calls().filter((call) => call.includes(" m search "));
+    expect(searches).toHaveLength(3);
+    expect(searches.filter((call) => call.includes("--space-id lane-1"))).toHaveLength(1);
+  });
+
+  test("known added space requires a valid matching hit space", async () => {
+    for (const added of [{ id: "new", spaceId: "work" }, { id: "new", memory: { space_id: "work" } }]) {
+      for (const [space, match] of [[{}, false], [{ space_id: "invalid space" }, false], [{ space_id: "other" }, false], [{ spaceId: "work" }, true], [{ space_id: "work" }, true]] as const) {
+        const s = stub(`case "$3" in
+  search) echo '${JSON.stringify({ memories: [{ id: "old", title: "Weekly report", source: "ducter", ...space }] })}' ;;
+  add) cat >/dev/null; echo '${JSON.stringify(added)}' ;;
+  *) echo '{}' ;;
+esac`);
+        const r = await createNmemClient({ bin: s.bin }).add({ title: "Weekly report", content: "words", provenance: { persona: "p" } });
+        expect(r.ok && !!r.replaced).toBe(match);
+        expect(s.calls().some((call) => call.includes(" m supersede "))).toBe(match);
+      }
+    }
+  });
+
+  test("numeric new id cannot supersede itself", async () => {
+    const s = stub(`case "$3" in
+  search) echo '{"memories":[{"id":"42","title":"Weekly report","source":"ducter"},{"id":"old","title":"Weekly report","source":"ducter"}]}' ;;
+  add) cat >/dev/null; echo '{"id":42}' ;;
+  *) echo '{}' ;;
+esac`);
+    const r = await createNmemClient({ bin: s.bin }).add({ title: "Weekly report", content: "words", provenance: { persona: "p" } });
+    expect(r).toMatchObject({ ok: true, id: "42", replaced: { id: "old" } });
+    expect(s.calls().some((call) => call.includes(" m supersede ") && call.includes("old 42"))).toBe(true);
+  });
+
+  test("malformed title is ignored", async () => {
+    const s = stub(`case "$3" in
+  search) echo '{"memories":[{"id":"old","title":{"foo":1},"source":"ducter"}]}' ;;
+  add) cat >/dev/null; echo '{"id":"new"}' ;;
+  *) echo '{}' ;;
+esac`);
+    const r = await createNmemClient({ bin: s.bin }).add({ title: "[object Object]", content: "words", provenance: { persona: "p" } });
+    expect(r).toEqual({ ok: true, id: "new" });
+    expect(s.calls().some((call) => call.includes(" m supersede "))).toBe(false);
   });
 
   test("a search that fails is no reason not to save", async () => {
