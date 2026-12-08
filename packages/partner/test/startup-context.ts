@@ -1,13 +1,19 @@
 // D907: what Ducter itself adds to a task's starting context, per harness, rendered
 // from the real code (taskBrief → withBrowser → adaptSpec, the task's tools/list over Ducter's MCP
-// endpoint, the first turn's memory block at its cap). Used by startup-budget.test.ts (the ceiling)
+// endpoint, the first turn's memory block at its cap). D-PENDING-TASKCTX: every agent a task can
+// run on (HARNESS_IDS), with each runtime's own refusals as the runner passes them, so a brief that
+// rides on the first message (no system-prompt channel) is counted where it lands, and the Mem
+// context bundle Ducter itself reads for an agent whose Mem plugin can't load (D417) at its cap. Used by startup-budget.test.ts (the ceiling)
 // and scripts/task-context.ts (the table in design/focus-window.md). It lives beside tool-budget.test.ts
 // because the task's tool list needs the partner wired (memory_search is the partner's).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessId, SessionSpec, TaskMemoryNote } from "@ducter/protocol/src/internal.ts";
+import { HARNESS_IDS, type HarnessId } from "@ducter/protocol";
+import { HARNESS_FACTS } from "@ducter/protocol/src/harness-facts.ts";
+import type { SessionSpec, TaskMemoryNote } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../../core/src/core.ts";
+import { CONTEXT_MAX, readContext } from "../../runner/src/mem-steps.ts";
 import { adaptSpec } from "../../runner/src/oar.ts";
 import { withBrowser } from "../../runner/src/runner.ts";
 import { registerTaskTools } from "../../runner/src/tools.ts";
@@ -32,8 +38,29 @@ import {
   type BriefInput,
 } from "../../runner/src/brief.ts";
 
-export const HARNESSES = ["claude-code", "codex", "pi"] as const satisfies readonly HarnessId[];
-export type Harness = (typeof HARNESSES)[number];
+export const HARNESSES = HARNESS_IDS;
+export type Harness = HarnessId;
+
+/**
+ * What each runtime refuses by presence (OAR's refusedSessionOptions), as the runner hands it to
+ * adaptSpec at start: a refused prompt channel moves Ducter's instructions to the first message.
+ * Cursor's runtime is built from a plan; its refusals don't depend on it.
+ */
+async function refusedFor(h: Harness): Promise<Readonly<Record<string, string>>> {
+  const r = (x: unknown) => ((x as { refusedSessionOptions?: Record<string, string> } | undefined)?.refusedSessionOptions ?? {});
+  switch (h) {
+    case "claude-code": return r((await import("@botiverse/oar/runtimes/claude")).claudeRuntime);
+    case "codex": return r((await import("@botiverse/oar/runtimes/codex")).codexRuntime);
+    case "pi": return r((await import("@botiverse/oar/runtimes/pi")).piRuntime);
+    case "deepseek-harness": return r((await import("@botiverse/oar/runtimes/dsh")).dshRuntime);
+    case "antigravity": return r((await import("@botiverse/oar/runtimes/antigravity")).antigravityRuntime);
+    case "devin": return r((await import("@botiverse/oar/runtimes/devin")).devinRuntime);
+    case "kimi": return r((await import("@botiverse/oar/runtimes/kimi")).kimiRuntime);
+    case "opencode": return r((await import("@botiverse/oar/runtimes/opencode")).opencodeRuntime);
+    case "cursor": return r((await import("@botiverse/oar/runtimes/cursor")).createCursorRuntime({} as never));
+    case "dim": return r((await import("@botiverse/oar/community")).createDimRuntime());
+  }
+}
 
 /** The partner's brief and the task's title are not Ducter's words: they render as these and are taken out of every count. */
 const BRIEF = "{BRIEF}";
@@ -56,11 +83,33 @@ const base: BriefInput = {
 
 const strip = (s: string) => s.split(BRIEF).join("").split(TITLE).join("");
 
-/** What the harness is handed as appended system prompt, after Ducter's own per-harness steps (codex's computer rules; pi's project files are the person's, not counted). */
-function systemPrompt(h: Harness, memory: BriefInput["memory"], dir: string): string {
-  const spec: SessionSpec = { harness: h, cwd: base.cwd, appendSystemPrompt: taskBrief({ ...base, ...(memory ? { memory } : {}) }), mcp: [], permissionMode: "bypass" };
-  const o = adaptSpec(withBrowser(spec, undefined, base.partnerName), { dataDir: dir, env: { CODEX_HOME: dir, HOME: dir } }).options;
-  return strip([o.systemPrompt, o.appendSystemPrompt].filter(Boolean).join("\n\n"));
+/** Where Ducter's instructions land on this agent: its system prompt, or the head of the first message. */
+export type Rides = "system prompt" | "first message" | "both";
+
+/**
+ * Ducter's instructions as this agent receives them, after Ducter's own per-harness steps (codex's
+ * computer rules; pi's project files are the person's, not counted): the system prompt it appends
+ * or replaces, and the preamble a runtime with no prompt channel gets on its first message.
+ */
+function instructions(h: Harness, memory: BriefInput["memory"], dir: string, refused: Readonly<Record<string, string>>): { text: string; rides: Rides } {
+  const memSteps = !!HARNESS_FACTS[h].memSteps;
+  const spec: SessionSpec = { harness: h, cwd: base.cwd, appendSystemPrompt: taskBrief({ ...base, ...(memory ? { memory } : {}), ...(memSteps ? { memSteps } : {}) }), mcp: [], permissionMode: "bypass" };
+  const a = adaptSpec(withBrowser(spec, undefined, base.partnerName), { dataDir: dir, env: { CODEX_HOME: dir, HOME: dir }, refused });
+  const sys = [a.options.systemPrompt, a.options.appendSystemPrompt].filter(Boolean).join("\n\n");
+  const rides: Rides = sys && a.preamble ? "both" : a.preamble ? "first message" : "system prompt";
+  return { text: strip([sys, a.preamble].filter(Boolean).join("\n\n")), rides };
+}
+
+/**
+ * D417: the Mem context bundle Ducter reads itself and puts at the head of the first message, for an
+ * agent whose Mem plugin can't load in its session (harness-facts memSteps), at its cap (CONTEXT_MAX).
+ * Read through a stand-in for nmem: no real Mem is asked. Empty for every other agent: their own Mem
+ * plugin brings its bundle, which is Mem's, not counted.
+ */
+async function memContext(h: Harness): Promise<string> {
+  if (!HARNESS_FACTS[h].memSteps) return "";
+  const out = JSON.stringify({ rendered_markdown: "m".repeat(CONTEXT_MAX + 100) });
+  return (await readContext(async () => ({ code: 0, out }), "nmem", HARNESS_FACTS[h].memSteps!.value.contextApp, {})) ?? "";
 }
 
 /** Memories at Ducter's own cap (KNOWN_MAX / OTHERS_MAX), each field at its longest. */
@@ -98,7 +147,7 @@ const item = (s: string): Item => ({ chars: s.length, tokens: estTokens(s) });
 
 export interface Measured {
   /** Per harness: what every task there starts with. */
-  harness: Record<Harness, { systemPrompt: Item; tools: Item; firstTurn: Item; total: Item }>;
+  harness: Record<Harness, { instructions: Item & { rides: Rides }; tools: Item; firstTurn: Item; memContext: Item; total: Item }>;
   /** Sections only some tasks get, harness-independent, each its own line. */
   optional: Record<string, Item>;
   /** Each task tool's JSON size, for the "what grew" message. */
@@ -117,13 +166,15 @@ export async function measure(): Promise<Measured> {
     const firstPlugin = strip(othersTurn([0, 1, 2].map(fullNote).slice(0, OTHERS_MAX.notes)) + kickoff(TITLE));
     const harness = {} as Measured["harness"];
     for (const h of HARNESSES) {
-      const sp = [systemPrompt(h, "ducter", dir), systemPrompt(h, "plugin", dir)].reduce((a, b) => (a.length >= b.length ? a : b));
+      const refused = await refusedFor(h);
+      const ins = [instructions(h, "ducter", dir, refused), instructions(h, "plugin", dir, refused)].reduce((a, b) => (a.text.length >= b.text.length ? a : b));
       const first = firstDucter.length >= firstPlugin.length ? firstDucter : firstPlugin;
-      const parts = [item(sp), item(tools.json), item(first)];
+      const parts = [item(ins.text), item(tools.json), item(first), item(await memContext(h))];
       harness[h] = {
-        systemPrompt: parts[0]!,
+        instructions: { ...parts[0]!, rides: ins.rides },
         tools: parts[1]!,
         firstTurn: parts[2]!,
+        memContext: parts[3]!,
         total: { chars: parts.reduce((n, p) => n + p.chars, 0), tokens: parts.reduce((n, p) => n + p.tokens, 0) },
       };
     }
@@ -159,14 +210,15 @@ function diff(withMore: string, without: string): string {
 /** The table design/focus-window.md carries, from a measurement. */
 export function table(m: Measured): string {
   const k = (n: number) => `${(n / 1000).toFixed(1)}K`;
+  const kt = (i: Item) => (i.chars ? `${k(i.chars)} (${k(i.tokens)})` : "0");
   const rows = HARNESSES.map((h) => {
     const r = m.harness[h];
-    return `| ${h} | ${k(r.systemPrompt.chars)} (${k(r.systemPrompt.tokens)}) | ${k(r.tools.chars)} (${k(r.tools.tokens)}) | ${k(r.firstTurn.chars)} (${k(r.firstTurn.tokens)}) | ${k(r.total.chars)} (${k(r.total.tokens)}) |`;
+    return `| ${h} | ${kt(r.instructions)} | ${r.instructions.rides} | ${kt(r.tools)} | ${kt(r.firstTurn)} | ${kt(r.memContext)} | ${kt(r.total)} |`;
   });
   const opt = Object.entries(m.optional).map(([n, i]) => `| ${n} | ${k(i.chars)} (${k(i.tokens)}) |`);
   return [
-    "| Harness | System prompt | Task tools (tools/list) | First turn | Total |",
-    "|---|---|---|---|---|",
+    "| Harness | Instructions | They ride in | Task tools (tools/list) | First turn | Mem context (D417, at its cap) | Total |",
+    "|---|---|---|---|---|---|---|",
     ...rows,
     "",
     "| Section only some tasks get | Adds |",

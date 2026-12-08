@@ -20,6 +20,17 @@ line.
   a decision on Codex's own Computer Use in plain tasks (allowed unruled, or refused there).
 - **`wait_for`'s examples.** The largest task tool (4.6K); shrink its examples as D479 did for
   `keep_going`. *Trigger:* the next change to `wait_for`.
+- **D417's Mem context cap, sized for a window.** On Antigravity and Cursor Ducter reads Mem's
+  Context Bundle itself, clipped at `CONTEXT_MAX` (32,000 chars, ≈8K tokens), a cap set for agy's
+  185,000-byte input limit, not for the task's window: at the cap it is more than the rest of
+  Ducter's start together (D-PENDING-TASKCTX). Log each bundle's real length on hel for a week, then
+  lower the cap toward its 95th percentile. *Trigger:* a week of real bundles, or a task on either
+  agent that compacts early.
+- **The real first turn, per agent.** The gauge renders Ducter's side from the code; what a task's
+  harness reports as its first turn's input (`turn_used` `contextTokens`) also holds the agent's
+  own prompt and the person's setup. Group a week of first turns on hel by agent, beside the gauge,
+  and record each agent's own share in harness-facts. *Trigger:* the next small-window change for
+  tasks (`taskWindows`).
 
 ## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
 
