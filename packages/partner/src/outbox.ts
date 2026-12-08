@@ -152,6 +152,7 @@ export function withOutbox(inner: MemoryClient, o: { file: string; now?: () => n
     // D822: a part the sweep sends is retried by the sweep itself (never queued here).
     ...(inner.saveThread ? { saveThread: (t: MemThread) => inner.saveThread!(t) } : {}),
     ...(inner.threads ? { threads: (q: string, n: number, to?: ThreadOpts) => inner.threads!(q, n, to) } : {}),
+    ...(inner.saved ? { saved: (q: string, n: number) => inner.saved!(q, n) } : {}),
     ...(inner.forget ? { forget: (id: string) => inner.forget!(id) } : {}),
     ...(inner.correct ? { correct: (id: string, t: string) => inner.correct!(id, t) } : {}),
     ...(inner.replace ? { replace: (id: string, t: string, p: MemoryAdd["provenance"], k?: "preference" | "decision" | "fact" | "other") => inner.replace!(id, t, p, k) } : {}),

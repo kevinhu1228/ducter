@@ -951,15 +951,18 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       return { ok: true };
     };
   }
-  const mem = fakeMemory(sc.memories ?? [], { down: sc.memoryDown, ...(sc.threads ? { threads: sc.threads } : {}) });
+  const mem = fakeMemory(sc.memories ?? [], { down: sc.memoryDown, ...(sc.threads ? { threads: sc.threads } : {}), ...(sc.memSaved ? { saved: sc.memSaved } : {}) });
   const recalls: { query: string; step: number }[] = [];
   let knownShown = false;
   const threadSearches: { query: string; step: number }[] = [];
+  const savedSearches: { query: string; step: number }[] = [];
   const memAttempts: { input: unknown; step: number }[] = [];
   const memWrapped = {
     search: (q: string, n: number) => (recalls.push({ query: q, step: cur.step }), mem.memory.search(q, n)),
     add: (m: MemoryAdd) => mem.memory.add(m),
     threads: (q: string, n: number) => (threadSearches.push({ query: q, step: cur.step }), mem.memory.threads!(q, n)),
+    // D901: what they saved in Mem's library (an empty library unless the scenario seeds one).
+    saved: (q: string, n: number) => (savedSearches.push({ query: q, step: cur.step }), mem.memory.saved!(q, n)),
     about: async () => {
       const r = await mem.memory.about!();
       if (r.ok && r.hits.length) knownShown = true;
@@ -1375,6 +1378,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     for (const b of blocks.filter((x) => x.step === i)) lines.push(`  [the message also shows a ${b.ui.type === "chart" ? `${b.ui.kind} chart` : b.ui.type} block the partner wrote] ${JSON.stringify({ ...b.ui, plain: undefined })}`);
     for (const q of recalls.filter((x) => x.step === i)) lines.push(`  [searched long-term memory (invisible to the user)] ${q.query}`);
     for (const q of threadSearches.filter((x) => x.step === i)) lines.push(`  [also searched their past conversations with other AI tools (invisible to the user)] ${q.query}`);
+    if (sc.memSaved) for (const q of savedSearches.filter((x) => x.step === i)) lines.push(`  [also searched the articles, pages and files they saved in Nowledge Mem (invisible to the user)] ${q.query}`);
     for (const a of memAttempts.filter((x) => x.step === i)) {
       // The stream's tool input can be partial (title first); the saved record is the truth.
       const m = a.input as { title?: string; content?: string };
