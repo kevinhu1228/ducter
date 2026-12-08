@@ -11,6 +11,7 @@ import { bothGates, createAutoReadies } from "../src/auto-ready.ts";
 import { FakeClock } from "../src/clock.ts";
 import { openLog } from "../src/log.ts";
 import { tempDir } from "./helpers.ts";
+import { CASES as READY_CASES, MEM_RELEASE_FILE, RECORDS } from "../eval/ready-provided/cases.ts";
 
 let cleanup: (() => void) | undefined;
 afterEach(() => (cleanup?.(), (cleanup = undefined)));
@@ -267,4 +268,42 @@ test("an inbox Auto is checked first on the computer its file names, by name; th
   expect(brief).toContain("Follow what its words run one step in");
   expect(brief).toContain("needs nmem there, not only python3");
   expect(brief).toContain("never a user account on a computer");
+});
+
+// D935: hel 2026-12-08, mem-release's check listed 13 missing needs, most of them
+// things Ducter provides. The brief now says what this runtime gives every round, from the real state;
+// the fixture is that check's needs with the author's reading (packages/core/eval/ready-provided runs
+// them through a model). Here: every false need has its fact in the brief, and nothing in the brief
+// waves away a real one.
+test("the check is told what Ducter gives every round: each false need of hel's 13 has its fact, no real one is waved away", async () => {
+  const w = world({
+    keep: { from: { kind: "helper", helperId: "mem-release" }, run: "perItem", wakes: [{ kind: "arrives" }], said: MEM_RELEASE_FILE, spec: { ...KEEP.spec!, where: "haswell", agent: "codex", neo: { owner: "wey-gu", records: `mem:${RECORDS}` } } },
+    spec: { title: "Mem release", run: "perItem", said: MEM_RELEASE_FILE, address: "mem-release" },
+  });
+  await w.ready.check("keep_rel", "asked");
+  const brief = String(w.opened[0]!.brief);
+  const provided = brief.slice(brief.indexOf("What Ducter gives every round"), brief.indexOf("How to check:"));
+  expect(provided.length).toBeGreaterThan(200);
+  for (const c of READY_CASES.filter((x) => x.truth === "false")) expect([c.need, provided.includes(c.ground!)]).toEqual([c.need, true]);
+  // The facts are this Auto's: its inbox, its own records folder (listable by this check), the home by name.
+  expect(provided).toContain('its inbox "mem-release"');
+  expect(provided).toContain(`records folder ${RECORDS}`);
+  expect(provided).toContain("through Ducter on home-mac");
+  // A real need stays the agent's to find: nothing provided speaks of SSH, an agent's sign-in, or a 403 being fine.
+  for (const word of ["ssh", "SSH", "agy", "sign-in", "signed in"]) expect([word, provided.includes(word)]).toEqual([word, false]);
+  expect(provided).toContain('Any other call answers 403 "not for tasks"');
+  // Writability is never a need; a folder that isn't there still is.
+  expect(brief).toContain("whether something can be written can't be tried here and is never a need");
+  expect(brief).toContain("A missing folder is missing");
+});
+
+test("an Auto that takes no work at an inbox, with no records folder, is told neither", async () => {
+  const w = world();
+  await w.ready.check("keep_rel", "asked");
+  const brief = String(w.opened[0]!.brief);
+  expect(brief).toContain("What Ducter gives every round");
+  expect(brief).not.toContain("Work reaches each round through Ducter");
+  expect(brief).toContain("this Auto's file names no records folder");
+  expect(w.ready.checkOf("t1")).toBe("keep_rel");
+  expect(w.ready.checkOf("round_1")).toBeUndefined();
 });

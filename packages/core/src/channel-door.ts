@@ -95,7 +95,7 @@ export function doorReader(ask: Ask): DoorJudge {
 
 // ---------- the door: the home takes the item, and says back into the thread ----------
 
-type OpenInput = { persona: string; title: string; brief: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] } };
+type OpenInput = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] } };
 
 export interface ChannelDoorDeps {
   log: LogStore;
@@ -109,6 +109,10 @@ export interface ChannelDoorDeps {
   post: (messageId: string, text: string) => Promise<boolean>;
   /** The Auto's owner (its file's), for the brief and the line when it couldn't be done. */
   owner?: (helperId: string) => string | undefined;
+  /** D935 (D927 at the door): where the Auto's file says its items run (its binding's
+   *  computer and agent, read at each item) and the line when that couldn't hold. Absent or
+   *  undefined: Ducter places it as any task. */
+  where?: (helperId: string) => Promise<{ device?: string; harness?: string; said?: string } | undefined>;
 }
 
 export interface ChannelDoor {
@@ -281,7 +285,22 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const owner = d.owner?.(h.id);
       const title = record.item.title?.trim() || body.binding.via.channel;
       const lang = langOf(body.messageId);
-      const card = await r.openTask({ persona: h.persona, title: title.length > 60 ? `${title.slice(0, 59)}…` : title, brief: doorBrief(h, body, owner), language: lang as LangTag, unattended: true, untrusted: { from: ["chat"] } });
+      // D935: a bound channel's item runs where the Auto's file says (D927), as the
+      // partner's task_open does for Bridge mail. Before, the door opened every item where Ducter
+      // picked (hel 2026-12-08: mem-release's item ran on the home with Claude Code).
+      const at = await (d.where?.(h.id) ?? Promise.resolve(undefined)).catch(() => undefined);
+      const brief = doorBrief(h, body, owner);
+      const card = await r.openTask({
+        persona: h.persona,
+        title: title.length > 60 ? `${title.slice(0, 59)}…` : title,
+        // What couldn't hold is said once, on the item itself: the first line of its brief.
+        brief: at?.said ? `${at.said}\n\n${brief}` : brief,
+        ...(at?.device ? { place: { kind: "none" as const, device: at.device } } : {}),
+        ...(at?.harness ? { harness: at.harness } : {}),
+        language: lang as LangTag,
+        unattended: true,
+        untrusted: { from: ["chat"] },
+      });
       d.handoffs()?.claim(body.messageId, card.taskId);
       tasks.set(card.taskId, { messageId: body.messageId, helper: h.id, at: d.now() });
       // D914: the first word comes only here, after the door read took it as work, and

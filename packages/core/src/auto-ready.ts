@@ -24,6 +24,7 @@ import type { Clock } from "./clock.ts";
 import { realClock } from "./clock.ts";
 import type { Keeps } from "./keeps.ts";
 import { BODY_NOTE_PREFIX } from "./loadout.ts";
+import { recordsFolderOf } from "./mem-relay.ts";
 
 /** A Ducter computer as the check is told it: its id (a task's place) and its name. */
 export interface ReadyComputer {
@@ -92,10 +93,38 @@ export interface AutoReadies {
   notReadyOn(deviceId: string): { keepId: string; title: string; n: number }[];
   /** Bound Autos never checked, or whose file changed since: one starts now. */
   sweep(): Promise<void>;
+  /** D935: the Auto a running Ready check's task checks (undefined: not a check). */
+  checkOf(taskId: string): string | undefined;
   stop(): void;
 }
 
 export type ReadyJudge = (prompt: string) => Promise<{ text: string }>;
+
+/**
+ * D935: what this runtime gives every round, said to the check as facts from the
+ * real state (the Auto's kind, its records folder, the home's name), so it never reports as missing
+ * what Ducter carries. On hel (2026-12-08) mem-release's check listed 13 missing needs, ten of them
+ * false: an inbox identity and Bridge credentials (Ducter carries both), an owner's pin (Ducter's
+ * Start is the gate), writable checkouts and pinned pnpm (a round works in a fresh folder of its
+ * own), and writes the read-only check itself refused. Code says what is provided; the model still
+ * judges each need against it.
+ */
+export function readyProvides(o: { home: string; inbox?: string; records?: string }): string[] {
+  return [
+    "What Ducter gives every round (facts about this runtime; never report any of it as missing):",
+    ...(o.inbox
+      ? [
+          `- Work reaches each round through Ducter on ${o.home}: whatever is handed to this Auto (its inbox "${o.inbox}", a chat channel bound to it, another agent's mail) opens the round with the item in its brief. A round needs no inbox, Agent Context, Bridge connection or Bridge credentials of its own, and never reads mail itself.`,
+        ]
+      : []),
+    "- Hand-offs: a round hands work to another agent (a PR to a babysitter), answers whoever handed it work, and hands work back through Ducter's own task tools (agent_message, open_pr's hand_to, inbox_reply, report_to_main's handoff), never with a Bridge identity or contacts lookup of its own.",
+    "- The gate: Ducter starts a round only from the owner's applied file and what wakes it; the owner's Apply or Start is the pin, and anything outward the file doesn't cover waits for the owner's yes, which Ducter asks. No pin, pins file, policy gate or gate command is needed.",
+    "- Lines in the file addressed to a runtime without Ducter (start each item through a gate command, keep a pin, run it from a scheduler) are not for this runtime: don't check them.",
+    "- Each round starts in a fresh, empty folder of its own on its computer, which it can write; it clones or fetches there what its words name. A checkout already on a computer is not what a round uses unless its words name that path, and a tool its words get for themselves (corepack's pnpm, `npx <tool>@<version>`, a version the fresh clone pins) needs only what gets it.",
+    `- Mem through Ducter: a round's nmem reads the person's Mem and answers \`nmem team whoami\`${o.records ? `; it may also list, add to and update this Auto's own records folder ${o.records} (this check may list it)` : "; this Auto's file names no records folder, so a round writes nothing to Mem's library"}. Any other call answers 403 "not for tasks".`,
+    "- This check runs read-only: writes outside its own scratch folder are refused, and some tools fail only because they can't write their own cache, index or lock. So whether something can be written can't be tried here and is never a need: a refused write, a checkout that looks read-only, or a tool failing only on writing its own files is this check's sandbox, not something a round lacks. Try that the tool runs and the folder is there instead.",
+  ];
+}
 
 export function createAutoReadies(o: {
   dataDir: string;
@@ -192,6 +221,12 @@ export function createAutoReadies(o: {
       `You run on ${here}.${others.length ? ` Ducter's other computers: ${others.join(", ")}.` : ""}`,
       ...(only?.length ? ["", `Another check already tried the rest. Try only what its words need on ${here}:`, ...only.map((n) => `- ${n.need}`)] : []),
       "",
+      ...readyProvides({
+        home: nameOf("local"),
+        ...(k.from.kind === "helper" ? { inbox: (s.ok ? s.spec.address : undefined) ?? k.title } : {}),
+        ...((r) => (r ? { records: r } : {}))(recordsFolderOf({ ...(k.spec?.neo?.records !== undefined ? { records: k.spec.neo.records } : {}), said: k.said })),
+      }),
+      "",
       "How to check:",
       "- From its words, list what a round needs: the tools it runs (and the version its words ask for), each sign-in as the user the round runs as (not root), the repositories and folders it reads or writes, the other machines it reaches, the accounts it names, and the computer itself (disk, memory) when its words imply a big build.",
       "- Follow what its words run one step in: a script or program in a repository it names (`python3 tools/ledger/ledger.py`, a make target, a gate) needs what that script runs in turn. Read the script (read only) and list each command it calls (a subprocess, an env var naming one) as its own need on the computer the round runs on: `python3 tools/ledger/ledger.py` that calls `nmem` needs nmem there, not only python3.",
@@ -199,7 +234,7 @@ export function createAutoReadies(o: {
       "- `runs-on` (or keeper) names the person whose Ducter keeps the Auto, a login, never a user account on a computer: the round runs as the user Ducter runs as there.",
       "- Try each one with a status, version, whoami, --help, ls, a dry read (git ls-remote) or `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> exit`.",
       "- Try each thing the way a round will meet it: as the user the round runs as, in the shell it gets (a scheduler's, `su <user>`'s or `sudo -u`'s, which may not read that user's login profile). A tool that is installed but not on that shell's PATH (say in ~/.local/bin) is missing: say where it is, and the one line that puts it on that PATH or names it by its full path.",
-      "- A file a round writes or appends to: its folder must exist and that user must be able to write there. A missing folder is missing, with the line that makes it (a private folder 700, a private file in it 600).",
+      "- A file a round writes or appends to outside its own folder: that folder must exist. A missing folder is missing, with the line that makes it (a private folder 700, a private file in it 600). Whether it can be written is not something this check can try (above).",
       "- Never install, clone, write, build, push, sign in, open a browser or change a setting. Never print, read out or ask for a secret, a token or a key's value.",
       `- A need on another of Ducter's computers that you can't try from here: put that computer's name in "elsewhere"; never guess.`,
       '- Each missing need gets its one fix: "me" when Ducter can do it unattended on that computer (install a tool, clone a repository, make a folder), "you" when only the person can (a sign-in, a browser sign-in, a permission or hardware grant, a bigger computer). Give the exact one line to run in "line" and the computer it runs on in "where".',
@@ -506,6 +541,7 @@ export function createAutoReadies(o: {
     gate,
     notReadyOn,
     sweep,
+    checkOf: (taskId) => ((r) => (r?.kind === "check" ? r.keepId : undefined))(runs.get(taskId)),
     stop() {
       unsubscribe();
       if (sweepTimer !== undefined) clock.clearTimeout(sweepTimer);

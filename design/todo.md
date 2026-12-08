@@ -132,6 +132,14 @@ line.
   and the owner says it should have waited.
 - haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
   tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
+- After D935 (what Ducter gives every round; a bound channel's item placed
+  like Bridge mail; a pre-D927 binding placed at its next look; the check lists its records folder):
+  (a) the live check on hel once released: mem-release's next Ready check lists only the real needs
+  (Windows SSH, agy's sign-in; the ledger's 403 gone), and the next #release request opens on the
+  Macbook Pro M3 with Codex; (b) the eval `core/eval/ready-provided` on Codex (the agent mem-release
+  checks with) and with a second, unlike Auto's needs (an expense Auto) so the provided facts aren't
+  shaped by one file; (c) whether `~/.local/bin` is on a Ducter task's PATH on a worker (the
+  "agy off a non-interactive shell's PATH" need is left to the model). Trigger: the release carrying it.
 
 ## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
 

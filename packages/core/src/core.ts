@@ -1940,6 +1940,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     handoffs: () => handoffs,
     post: (messageId, text) => channelBindRef?.reply(messageId, text) ?? Promise.resolve(false),
     owner: ownerOfHelper,
+    // D935: the same placement task_open gives Bridge mail (api.autoWhere, D927, set below).
+    where: (helperId) => api.autoWhere?.(helperId) ?? Promise.resolve(undefined),
   }));
   mcp.registerWhen(
     "task",
@@ -3776,11 +3778,14 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     kitDir: mr?.kitDir ?? (agentTesting ? () => undefined : (h) => (h === "claude-code" ? homeClaudeMemPlugin() : undefined)),
     // D932: a task opened for an Auto reaches its own records folder, as its file names it.
+    // D935: an Auto's Ready check lists it too (read only), so the check meets
+    // what a round will meet instead of a 403 a round never gets.
     recordsFolder: (id) => {
-      const of = keepsRef?.ofTask(id);
-      const k = of ? keepsRef?.all().find((x) => x.keepId === of.id) : undefined;
+      const of = keepsRef?.ofTask(id)?.id ?? autoReadyRef?.checkOf(id);
+      const k = of ? keepsRef?.all().find((x) => x.keepId === of) : undefined;
       return k ? recordsFolderOf({ ...(k.spec?.neo?.records !== undefined ? { records: k.spec.neo.records } : {}), said: k.said }) : undefined;
     },
+    recordsListOnly: (id) => !keepsRef?.ofTask(id) && !!autoReadyRef?.checkOf(id),
     ...(mr?.fetch ? { fetch: mr.fetch } : {}),
     used: (id) => {
       const c = tasks.get(id);
