@@ -2514,6 +2514,9 @@ type Settings struct {
 	// MemTalkOffer (D822): the 想起了 line (its seq) memTalk's one offer
 	// waits under; 0 when none waits.
 	MemTalkOffer int64 `json:"memTalkOffer,omitempty"`
+	// MemToday (D905): 让你别的 AI 知道我手上在忙什么, a few
+	// lines in the person's Working Memory, task names only (off by default).
+	MemToday bool `json:"memToday,omitempty"`
 	// Met are the first-time lines already met on any device (D451); nil
 	// from a home too old to keep them (then none is ever shown).
 	Met []string `json:"met"`
@@ -2579,6 +2582,7 @@ type SettingsPatch struct {
 	MemFiles        *bool  `json:"memFiles,omitempty"`       // D566
 	MemTalk         *bool  `json:"memTalk,omitempty"`        // D822
 	MemTalkDecline  bool   `json:"memTalkDecline,omitempty"` // D822: 不用了 on the one offer
+	MemToday        *bool  `json:"memToday,omitempty"`       // D905
 	// Met adds first-time lines met here (D451); never removes.
 	Met []string `json:"met,omitempty"`
 	// ChromeSites (D505 rev.) keeps only these sites (移除 / Remove); never adds.
@@ -2678,6 +2682,16 @@ type MemView struct {
 	FileTrouble *MemFileTrouble         `json:"fileTrouble,omitempty"`
 	// FilesPlace (D803) is where files kept in Mem go from now on.
 	FilesPlace *MemFilesPlace `json:"filesPlace,omitempty"`
+	// Today (D905) is Ducter's lines in Working Memory: Cant
+	// "old_nmem" when the installed nmem can't write them (the switch stays
+	// off); At when they were last written, while the switch is on.
+	Today *MemToday `json:"today,omitempty"`
+}
+
+// MemToday is Ducter's lines in the person's Working Memory (D905).
+type MemToday struct {
+	Cant string `json:"cant,omitempty"`
+	At   string `json:"at,omitempty"`
 }
 
 // MemCheck is what Nowledge Mem would like the person to settle (D465): Asks

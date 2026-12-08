@@ -311,16 +311,20 @@ export const SAME_THING = 0.6;
 
 /**
  * D329: the partner's own earlier memory a new save restates or updates, from a search by its title:
- * saved through Ducter (source "ducter"), its words whole (never clipped: an undo writes them back),
- * and its title alike enough, or one title holding the other. Undefined: it is new.
+ * saved through Ducter (source "ducter"), with a title alike enough or one title holding the other.
+ * Undefined: it is new.
  */
-export function sameAs(title: string, hits: MemoryHit[]): MemoryHit | undefined {
+export function sameAs<T extends Pick<MemoryHit, "id" | "title" | "source">>(title: string, hits: readonly T[]): T | undefined {
   const t = norm(title);
-  let best: { h: MemoryHit; s: number } | undefined;
+  let best: { h: T; s: number } | undefined;
   for (const h of hits) {
-    if (!h.id || h.source !== "ducter" || h.content.endsWith("…")) continue;
+    if (!h.id || h.source !== "ducter" || typeof h.title !== "string") continue;
     const o = norm(h.title);
-    const s = o && t && (o.includes(t) || t.includes(o)) && Math.min([...o].length, [...t].length) >= 4 ? 1 : likeness(title, h.title);
+    const s = o && t && o === t
+      ? 2
+      : o && t && (o.includes(t) || t.includes(o)) && Math.min([...o].length, [...t].length) >= 4
+        ? 1
+        : likeness(title, h.title);
     if (s >= SAME_THING && (!best || s > best.s)) best = { h, s };
   }
   return best?.h;
@@ -331,8 +335,9 @@ export function provenanceRef(p: Provenance): string {
   return ["ducter", `persona=${p.persona}`, p.logSeq !== undefined ? `log=${p.logSeq}` : "", p.taskId ? `task=${p.taskId}` : ""].filter(Boolean).join(";");
 }
 
+const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const clip = (s: string, n: number) => {
-  const t = s.replace(/\s+/g, " ").trim();
+  const t = clean(s);
   return t.length <= n ? t : t.slice(0, n - 1) + "…";
 };
 
@@ -351,16 +356,30 @@ export function memSaid(text: string): string {
   return clip(hideMemSecrets(text).text.replace(/(bearer\s+)[A-Za-z0-9._~+\/=-]{8,}/gi, "$1…"), 300);
 }
 
+const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
+const idOf = (v: unknown): string | undefined => {
+  const s = typeof v === "string" ? v : typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? String(v) : "";
+  return SAFE_ID.test(s) ? s : undefined;
+};
+const SPACE_ID = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,119}$/;
+const hasSpace = (m: any): boolean => m?.space_id != null || m?.spaceId != null;
+const spaceOf = (m: any): string | undefined => {
+  const s = m?.space_id ?? m?.spaceId;
+  return typeof s === "string" && SPACE_ID.test(s) ? s : undefined;
+};
+
 /** Compacts one search hit from `nmem --json m search`. */
 export function compactHit(m: any, maxChars = 280): MemoryHit {
   const hit: MemoryHit = { title: clip(String(m?.title ?? ""), 80), content: clip(String(m?.content ?? ""), maxChars) };
-  if (typeof m?.id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(m.id)) hit.id = m.id;
+  const id = idOf(m?.id);
+  if (id) hit.id = id;
   const d = typeof m?.created_at === "string" ? m.created_at.slice(0, 10) : undefined;
   if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) hit.date = d;
   if (typeof m?.unit_type === "string" && m.unit_type) hit.kind = m.unit_type;
   if (typeof m?.source === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(m.source)) hit.source = m.source;
   // D617: the Space is Mem's exact id, never a label (Ducter holds no label map here).
-  if (typeof m?.space_id === "string" && /^[A-Za-z0-9_.:-]{1,120}$/.test(m.space_id)) hit.space = m.space_id;
+  const space = spaceOf(m);
+  if (space) hit.space = space;
   return hit;
 }
 
@@ -371,8 +390,6 @@ export interface NmemOptions {
   /** The persona's Mem AI Identity (D141), read on every call: named explicitly, never taken from the env. */
   identity?: () => { agentId: string; space?: string; lane?: string } | undefined;
 }
-
-const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
 /** MemoryClient over the nmem CLI (the user's own binary and its own connection config). */
 export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
@@ -501,35 +518,39 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
   // D652: whether this nmem advertises a memory-feedback verb; read once, the first time the
   // person corrects something. Undefined: not asked yet.
   let feedbackVerb: boolean | undefined;
+  const searchRaw = async (query: string, limit: number, so?: SearchOpts, includeLane = true): Promise<MemoryResult<{ raw: any[] }>> => {
+    const who = opts.identity?.();
+    // The user's Space alone; else where saves land and, when it has one, the identity's lane (D229).
+    const scopes: string[][] = who?.space ? [["--space", who.space]] : includeLane && who?.lane ? [[], ["--space-id", who.lane]] : [[]];
+    const kind = so?.unitType ? ["--unit-type", so.unitType] : [];
+    const rs = await Promise.all(scopes.map((sc) => run(["m", "search", "-n", String(limit), ...kind, ...sc, "--", query])));
+    const lists: any[][] = [];
+    let unreadable = false;
+    for (const r of rs) {
+      if ("missing" in r || r.code !== 0) continue;
+      try {
+        const j = JSON.parse(r.out);
+        lists.push(Array.isArray(j?.memories) ? j.memories : Array.isArray(j) ? j : []);
+      } catch {
+        unreadable = true;
+      }
+    }
+    if (!lists.length) return unreadable ? { ok: false, reason: "unavailable", message: "Nowledge Mem gave an unreadable answer." } : failure(rs[0]!);
+    // One list: Mem's order. Two: merged by id, by Mem's own score.
+    const seen = new Set<string>();
+    const merged = lists.length === 1 ? lists[0]! : lists.flat().filter((m) => {
+      const id = typeof m?.id === "string" ? m.id : undefined;
+      if (!id) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    }).sort((a, b) => (Number(b?.score) || 0) - (Number(a?.score) || 0));
+    return { ok: true, raw: merged.slice(0, limit) };
+  };
   const client: MemoryClient = {
     async search(query, limit, so) {
-      const who = opts.identity?.();
-      // The user's Space alone; else where saves land and, when it has one, the identity's lane (D229).
-      const scopes: string[][] = who?.space ? [["--space", who.space]] : who?.lane ? [[], ["--space-id", who.lane]] : [[]];
-      const kind = so?.unitType ? ["--unit-type", so.unitType] : [];
-      const rs = await Promise.all(scopes.map((sc) => run(["m", "search", "-n", String(limit), ...kind, ...sc, "--", query])));
-      const lists: any[][] = [];
-      let unreadable = false;
-      for (const r of rs) {
-        if ("missing" in r || r.code !== 0) continue;
-        try {
-          const j = JSON.parse(r.out);
-          lists.push(Array.isArray(j?.memories) ? j.memories : Array.isArray(j) ? j : []);
-        } catch {
-          unreadable = true;
-        }
-      }
-      if (!lists.length) return unreadable ? { ok: false, reason: "unavailable", message: "Nowledge Mem gave an unreadable answer." } : failure(rs[0]!);
-      // One list: Mem's order. Two: merged by id, by Mem's own score.
-      const seen = new Set<string>();
-      const merged = lists.length === 1 ? lists[0]! : lists.flat().filter((m) => {
-        const id = typeof m?.id === "string" ? m.id : undefined;
-        if (!id) return true;
-        if (seen.has(id)) return false;
-        seen.add(id);
-        return true;
-      }).sort((a, b) => (Number(b?.score) || 0) - (Number(a?.score) || 0));
-      return { ok: true, hits: merged.slice(0, limit).map((m: unknown) => compactHit(m)) };
+      const r = await searchRaw(query, limit, so);
+      return r.ok ? { ok: true, hits: r.raw.map((m) => compactHit(m)) } : r;
     },
     async threads(query, limit, to) {
       const who = opts.identity?.();
@@ -588,7 +609,7 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
       // superseded however it was written; only its shape is checked here, the caller guards that
       // the person named it.
       const explicit = typeof m.replaces === "string" && SAFE_ID.test(m.replaces) ? m.replaces : undefined;
-      const before = m.plain || explicit ? undefined : client.search(m.title, 5);
+      const before = m.plain || explicit ? undefined : searchRaw(m.title, 5, undefined, false);
       // Content goes through stdin: a positional argument starting with "-" would parse as a flag.
       const args = ["m", "add", "--stdin", `--title=${m.title}`, "-i", imp.toFixed(2), "--source", "ducter", "--source-app", "ducter", "--source-msg", provenanceRef(m.provenance)];
       if (m.id && SAFE_ID.test(m.id)) args.push(`--id=${m.id}`);
@@ -600,9 +621,17 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
       const [r, seen] = await Promise.all([run(args, m.content), before]);
       if ("missing" in r || r.code !== 0) return failure(r);
       let id: string | undefined;
+      let addedSpace: string | undefined;
+      let addedSpaceInvalid = false;
       try {
         const j = JSON.parse(r.out);
-        id = j?.id ?? j?.memory?.id ?? undefined;
+        id = idOf(j?.id ?? j?.memory?.id);
+        const topHasSpace = hasSpace(j);
+        const topSpace = spaceOf(j);
+        const memHasSpace = hasSpace(j?.memory);
+        const memSpace = spaceOf(j?.memory);
+        addedSpace = topSpace ?? memSpace;
+        addedSpaceInvalid = (topHasSpace && !topSpace) || (!topHasSpace && memHasSpace && !memSpace);
       } catch {
         /* written; no id to show */
       }
@@ -622,31 +651,42 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
       }
       const old = explicit
         ? { id: explicit, title: oldTitle ?? explicit }
-        : seen?.ok
-          ? sameAs(m.title, seen.hits.filter((h) => h.id !== id))
+        : seen?.ok && !addedSpaceInvalid
+          ? sameAs(
+              m.title,
+              seen.raw.flatMap((item) => {
+                const hid = idOf(item?.id);
+                if (!hid || hid === id) return [];
+                const hSpace = spaceOf(item);
+                if (addedSpace ? hSpace !== addedSpace : hasSpace(item)) return [];
+                const hSource = typeof item?.source === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(item.source) ? item.source : undefined;
+                const hTitle = typeof item?.title === "string" ? clean(item.title) : "";
+                return [{ id: hid, title: hTitle, source: hSource }];
+              }),
+            )
           : undefined;
       let replaced: Replaced | undefined;
-      if (old?.id && id && old.id !== String(id)) {
+      if (old?.id && id && old.id !== id) {
         const sp = who?.space ? ["--space", who.space] : [];
         // D764 (#354): a store known to have no supersede: the person's correction edits that
         // memory in place; the partner's own restatement (D329) is left as written.
-        if (explicit && lacks("supersede")) return inPlace(old.id, m.title, m.content, String(id), sp);
-        const s = lacks("supersede") ? undefined : await run(["m", "supersede", "--reason", explicit ? "Corrected by the person in Ducter" : "Said again in Ducter", ...sp, "--", old.id, String(id)]);
-        if (s && took(s)) replaced = { id: old.id, title: old.title };
+        if (explicit && lacks("supersede")) return inPlace(old.id, m.title, m.content, id, sp);
+        const s = lacks("supersede") ? undefined : await run(["m", "supersede", "--reason", explicit ? "Corrected by the person in Ducter" : "Said again in Ducter", ...sp, "--", old.id, id]);
+        if (s && took(s)) replaced = { id: old.id, title: explicit ? old.title : clip(old.title, 80) };
         else if (s) {
           const missingRoute = !("missing" in s) && noRoute(`${s.err}\n${s.out}`);
           if (missingRoute) lack("supersede");
           logFail("supersede", s);
-          if (explicit && missingRoute) return inPlace(old.id, m.title, m.content, String(id), sp);
+          if (explicit && missingRoute) return inPlace(old.id, m.title, m.content, id, sp);
           if (explicit) {
             // A right one beside the wrong one is the fault this path exists to end: take the new one
             // back out of recall and tell the caller it didn't happen; a take-back Mem refused is said.
-            const gone = await takeBack(String(id), sp);
-            return { ok: false, reason: "rejected", message: gone ? "Nowledge Mem didn't take the supersede." : LEFT, ...(gone ? {} : { left: String(id) }) };
+            const gone = await takeBack(id, sp);
+            return { ok: false, reason: "rejected", message: gone ? "Nowledge Mem didn't take the supersede." : LEFT, ...(gone ? {} : { left: id }) };
           }
         }
       }
-      return { ok: true, ...(id ? { id: String(id) } : {}), ...(replaced ? { replaced } : {}) };
+      return { ok: true, ...(id ? { id } : {}), ...(replaced ? { replaced } : {}) };
     },
     async about() {
       const who = opts.identity?.();
