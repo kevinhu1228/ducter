@@ -15,7 +15,8 @@
 // means. News waits while the task is in a turn or has an open question for the person, and goes
 // with its next look. What was delivered is
 // logged (`owned_news` on the task's stream), so a restart neither repeats nor loses it.
-import type { Bodies, CheckSpec, LogEvent, OwnedFact, OwnedSeen, OwnedStanding } from "@ducter/protocol";
+import type { Bodies, CheckSpec, LogEvent, OwnedFact, OwnedSeen, OwnedStanding, PrLetGo } from "@ducter/protocol";
+import { HANDOFF_TERMINAL, type HandoffBody } from "@ducter/protocol/src/handoff.ts";
 export type { OwnedSeen, OwnedStanding };
 import type { LogStore, Runner } from "@ducter/protocol/src/internal.ts";
 import type { CheckResult } from "@ducter/protocol/src/checks-run.ts";
@@ -142,31 +143,69 @@ export function createOwned(o: { log: LogStore; tasks: CoreRegistry; runner: () 
   const pending = new Map<string, Map<string, string[]>>(); // taskId -> pr -> other tasks' lines not yet told (each one fact "other")
   // D650 (B10): PRs this task reviewed; they are never its own (a review is not an ownership).
   const reviewedBy = new Map<string, Set<string>>();
+  // D-PENDING-OWNSHOLD: every PR a task ever reviewed (a let-go written before `by: "review"`
+  // existed is read as the review's when it is "unneeded" and the task reviewed that PR).
+  const everReviewed = new Set<string>();
   const noteReviewed = (taskId: string, refs: string[]) => {
     const s = reviewedBy.get(taskId) ?? new Set<string>();
     for (const r of refs) {
       const pr = prIdentity(r);
-      if (pr) s.add(pr);
+      if (!pr) continue;
+      s.add(pr);
+      everReviewed.add(`${taskId}|${pr}`);
     }
     if (s.size) reviewedBy.set(taskId, s);
   };
   const isReviewed = (taskId: string, pr: string) => reviewedBy.get(taskId)?.has(pr) ?? false;
+  // D-PENDING-OWNSHOLD: what a task holds now: its latest checkpoint's `owns`, and every hand-off
+  // item it took that is still open. A review never lets go of these (hel, 2026-12-08: a PR
+  // babysitting task reviewed two of the three PRs it was handed, and Ducter stopped watching them).
+  const latestOwns = new Map<string, Set<string>>();
+  const handed = new Map<string, { taskId?: string; pr?: string; open: boolean }>();
+  const holds = (taskId: string, pr: string) => !!latestOwns.get(taskId)?.has(pr) || [...handed.values()].some((h) => h.open && h.taskId === taskId && h.pr === pr);
+  const noteOwns = (taskId: string, refs: string[] | undefined) => {
+    if (Array.isArray(refs)) latestOwns.set(taskId, new Set(refs.map((r) => prIdentity(r)).filter((x): x is string => !!x)));
+  };
+  const noteHandoff = (b: HandoffBody) => {
+    if (!b?.handoffId) return;
+    const pr = b.item && (b.item.kind === "pr" || b.item.kind === "issue") ? prIdentity(b.item.ref) : undefined;
+    handed.set(b.handoffId, { ...(b.taskId ? { taskId: b.taskId } : {}), ...(pr ? { pr } : {}), open: !HANDOFF_TERMINAL.has(b.state) });
+  };
+  /** A let-go Ducter made for a review (never the task's or the person's own). */
+  const byReview = (taskId: string, pr: string, g: PrLetGo | undefined) => !!g && (g.by === "review" || (!g.by && g.why === "unneeded" && everReviewed.has(`${taskId}|${pr}`)));
+  const without = (seen: OwnedSeen): OwnedSeen => {
+    const { letGo: _, ...rest } = seen;
+    return rest;
+  };
+  /** A PR the task let go only because it reviewed it, taken back (written to the Log by the caller). */
+  const takenBack: { taskId: string; pr: string; seen: OwnedSeen }[] = [];
   let stopped = false;
   let running: Promise<void> | undefined;
   const wordsOf = (taskId: string) => words(W, langOfText(tasks.get(taskId)?.title));
 
   let fresh = false;
-  const declare = (taskId: string, refs: string[] | undefined, at: string, from?: OwnedSeen["from"]) => {
+  /** `claim`: the task's own checkpoint `owns`, a structured claim; a report or Ducter's draft PR is not one. */
+  const declare = (taskId: string, refs: string[] | undefined, at: string, from?: OwnedSeen["from"], claim = false) => {
     for (const r of refs ?? []) {
       const pr = prIdentity(r);
-      if (!pr || isReviewed(taskId, pr)) continue;
+      if (!pr) continue;
+      // D650 (B10): a PR it reviewed is never its own when only a report names it. Its own
+      // checkpoint's `owns` is a claim and takes it back (D-PENDING-OWNSHOLD).
+      if (isReviewed(taskId, pr)) {
+        if (!claim) continue;
+        reviewedBy.get(taskId)!.delete(pr);
+      }
       const m = owns.get(taskId) ?? new Map<string, OwnedSeen>();
-      // D650 (B10): a PR it reviewed is never its own, even when its report or a checkpoint names it.
-      if (!m.has(pr) || !m.get(pr)!.letGo) {
-        if (!m.has(pr)) {
-          m.set(pr, { since: at, ...(from ? { from } : {}) });
-          fresh = true;
-        }
+      const cur = m.get(pr);
+      if (!cur) {
+        m.set(pr, { since: at, ...(from ? { from } : {}) });
+        fresh = true;
+      } else if (claim && cur.letGo && byReview(taskId, pr, cur.letGo) && (!cur.state || cur.state === "open")) {
+        // D602: an explicit let-go (the task's own, or the person ending it) stays; only the review's is taken back.
+        const back = without(cur);
+        m.set(pr, back);
+        takenBack.push({ taskId, pr, seen: back });
+        fresh = true;
       }
       owns.set(taskId, m);
     }
@@ -194,22 +233,43 @@ export function createOwned(o: { log: LogStore; tasks: CoreRegistry; runner: () 
   const ownCommit = (taskId: string, sha: string) => [...(gitRefs.get(taskId) ?? [])].some((r) => sha.toLowerCase().startsWith(r) || r.startsWith(sha.toLowerCase()));
 
   // D650 (B10): what each task reviewed, from its own review_report calls (the structured input,
-  // never its words). Read once on start; `reviewed()` keeps it current.
+  // never its words), read in the Log's order beside what the task held then. `reviewed()` keeps it
+  // current.
+  const reviews: { seq: number; taskId: string; refs: string[] }[] = [];
   for (const e of log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"] })) {
     const b = e.body as Bodies["task_event"];
     const prs = b.tool && /(^|__)review_report$/.test(b.tool.name) ? (b.tool.input as { prs?: { ref?: unknown }[] } | undefined)?.prs : undefined;
-    if (Array.isArray(prs)) noteReviewed(b.taskId, prs.map((x) => String(x?.ref ?? "")));
+    if (Array.isArray(prs)) reviews.push({ seq: e.seq, taskId: b.taskId, refs: prs.map((x) => String(x?.ref ?? "")) });
   }
-  for (const e of log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["checkpoint", "owned_news", "report", "job_status"] })) {
+  for (const r of reviews) for (const ref of r.refs) if (prIdentity(ref)) everReviewed.add(`${r.taskId}|${prIdentity(ref)}`);
+  const notHeld = (taskId: string, refs: string[]) => refs.filter((x) => !holds(taskId, prIdentity(x) ?? ""));
+  const lastSaid = new Map<string, OwnedSeen>(); // task|pr -> the seen last written to the Log
+  let ri = 0;
+  for (const e of log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["checkpoint", "owned_news", "report", "job_status", "handoff"] })) {
+    for (; ri < reviews.length && reviews[ri]!.seq < e.seq; ri++) noteReviewed(reviews[ri]!.taskId, notHeld(reviews[ri]!.taskId, reviews[ri]!.refs));
     if (e.kind === "report" || e.kind === "job_status") adopt(e);
+    else if (e.kind === "handoff") noteHandoff(e.body as HandoffBody);
     else if (e.kind === "checkpoint") {
       const b = e.body as Bodies["checkpoint"];
-      declare(b.taskId, b.owns, e.ts);
+      noteOwns(b.taskId, b.owns);
+      declare(b.taskId, b.owns, e.ts, undefined, true);
       noteRef(b.taskId, b.gitRef);
     } else {
       const b = e.body as Bodies["owned_news"];
+      lastSaid.set(`${b.taskId}|${b.pr}`, b.seen);
       const m = owns.get(b.taskId);
-      if (m?.has(b.pr)) m.set(b.pr, b.seen);
+      if (!m?.has(b.pr)) continue;
+      // D-PENDING-OWNSHOLD: a review's let-go of a PR the task held then (hel's three PRs) never
+      // happens under this rule: the PR stays watched.
+      m.set(b.pr, b.seen.letGo && byReview(b.taskId, b.pr, b.seen.letGo) && holds(b.taskId, b.pr) ? without(b.seen) : b.seen);
+    }
+  }
+  for (; ri < reviews.length; ri++) noteReviewed(reviews[ri]!.taskId, notHeld(reviews[ri]!.taskId, reviews[ri]!.refs));
+  // What the read took back is written once, so the card, the hand-offs and the holdings read it too.
+  takenBack.length = 0;
+  for (const [taskId, m] of owns) {
+    for (const [pr, seen] of m) {
+      if (lastSaid.get(`${taskId}|${pr}`)?.letGo && !seen.letGo) log.append({ stream: `task:${taskId}`, origin: "system", kind: "owned_news", body: { taskId, pr, news: [], seen } });
     }
   }
 
@@ -446,11 +506,18 @@ export function createOwned(o: { log: LogStore; tasks: CoreRegistry; runner: () 
       if (b.seen.letGo && m?.has(b.pr)) m.set(b.pr, b.seen);
       return;
     }
+    if (e.kind === "handoff") {
+      noteHandoff(e.body as HandoffBody);
+      return;
+    }
     if (e.kind === "checkpoint") {
       const b = e.body as Bodies["checkpoint"];
       fresh = false;
-      declare(b.taskId, b.owns, e.ts);
+      noteOwns(b.taskId, b.owns);
+      declare(b.taskId, b.owns, e.ts, undefined, true);
       noteRef(b.taskId, b.gitRef);
+      // D-PENDING-OWNSHOLD: a PR let go only for a review, claimed again: watched again, said once.
+      for (const x of takenBack.splice(0)) log.append({ stream: `task:${x.taskId}`, origin: "system", kind: "owned_news", body: { taskId: x.taskId, pr: x.pr, news: [], seen: x.seen } });
       // D496: a PR just declared is looked at soon, so where it stands (a request for changes
       // from before) reaches the task with its next wake, not five minutes on.
       if (fresh && !stopped) clock.setTimeout(() => void sweep(), FIRST_LOOK_MS);
@@ -492,15 +559,17 @@ export function createOwned(o: { log: LogStore; tasks: CoreRegistry; runner: () 
   };
   timer = clock.setTimeout(tick, o.everyMs ?? OWNED_EVERY_MS);
 
-  /** D650 (B10): a reviewed PR is never the reviewer's own (hel: #419 was counted as the 403 task's PR). */
+  /** D650 (B10): a reviewed PR is never the reviewer's own (hel: #419 was counted as the 403 task's PR).
+   *  D-PENDING-OWNSHOLD: unless the task holds it (its latest `owns`, or a hand-off it took): a
+   *  review of its own PR is part of looking after it, never a let-go. */
   function reviewed(taskId: string, refs: string[]) {
     for (const r of refs) {
       const pr = prIdentity(r);
-      if (!pr) continue;
+      if (!pr || holds(taskId, pr)) continue;
       noteReviewed(taskId, [r]);
       const m = owns.get(taskId) ?? new Map<string, OwnedSeen>();
       if (m.get(pr)?.letGo) continue; // already let go; no second record
-      const seen = { ...(m.get(pr) ?? { since: new Date(clock.now()).toISOString() }), letGo: { why: "unneeded" as const, at: new Date(clock.now()).toISOString() } };
+      const seen = { ...(m.get(pr) ?? { since: new Date(clock.now()).toISOString() }), letGo: { why: "unneeded" as const, at: new Date(clock.now()).toISOString(), by: "review" as const } };
       m.set(pr, seen);
       owns.set(taskId, m);
       pending.get(taskId)?.delete(pr);

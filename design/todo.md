@@ -9,6 +9,16 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## Held work, after D-PENDING-OWNSHOLD (`handoff.md` §One ref ending settles only that ref)
+
+- [ ] **Watch hel's next multi-PR hand-off end to end.** Trigger: the next Bridge mail that links
+  several PRs to the PR babysitting Auto. Check: one record per PR, each taken by the one task, the
+  first merge says only 「#n 已合并。」, the task is woken by the others' CI, and it ends only when
+  the last one merges.
+- [ ] **A PR left in `owns` after its work moved elsewhere keeps the task held.** Trigger: a task seen
+  waiting on a PR it no longer works on. The way out today is the task's own let-go (D602); consider
+  a nudge in its wake if it happens.
+
 ## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
 
 - **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
