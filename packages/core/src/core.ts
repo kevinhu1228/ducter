@@ -2517,6 +2517,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     media,
     memory: () => settings.get().memory && process.env.DUCTER_MEMORY !== "off",
     autoOn: () => settings.get().memFiles === true,
+    autoChosen: () => settings.memFilesChosen(),
     memState: () => (settings.memMissing() ? "missing" : "connected"),
     identity: () => persona.mem,
     taskTitle: (id) => tasks.get(id)?.title,

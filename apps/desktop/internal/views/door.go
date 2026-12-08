@@ -252,7 +252,7 @@ func (a *App) doorLine(c *ui.Context, rows []row) {
 	}
 	ui.Row(c.Key("door-line")).Justify(ui.Center).Padding(a.T.S1, 24, a.T.S2, 24).Children(func() {
 		ui.Row(c).Grow(1).MaxWidth(convWidth).Children(func() {
-			if a.needsDoor(c, "conv", a.L.T("door.line", len(items)), a.L.T("door.line.about")) {
+			if a.needsDoor(c, "conv", a.doorLineWords(items), a.L.T("door.line.about")) {
 				a.openDoor(p)
 			}
 		})

@@ -6,7 +6,14 @@ package i18n
 
 var zhOnhand = Table{
 	// D535: every needs-you count is a door.
-	"door.line":               "有 %d 个待你处理",
+	"door.line": "有 %d 个待你处理",
+	// D915: one item names itself; an item with no card of its own says what is asked.
+	"door.line.one":           "「%s」在等你",
+	"needs.keep.paused":       "我先暂停了它，要接着跑吗？",
+	"needs.keep.look":         "先看看",
+	"needs.keep.open":         "打开看看",
+	"needs.ask.generic":       "在等你回答。",
+	"needs.ask.go":            "去回答",
 	"door.line.about":         "一个一个带你去看",
 	"door.pebble":             "%s 有 %d 个待你处理，一个一个带你去看",
 	"onhand.find.placeholder": "搜索…",
@@ -305,7 +312,14 @@ var zhOnhand = Table{
 
 var enOnhand = Table{
 	// D535: every needs-you count is a door.
-	"door.line":                     "%d waiting on you",
+	"door.line": "%d waiting on you",
+	// D915: one item names itself; an item with no card of its own says what is asked.
+	"door.line.one":                 "“%s” is waiting on you",
+	"needs.keep.paused":             "I paused it. Resume it?",
+	"needs.keep.look":               "Look first",
+	"needs.keep.open":               "Open it",
+	"needs.ask.generic":             "Waiting for your answer.",
+	"needs.ask.go":                  "Answer",
 	"door.line.about":               "one at a time",
 	"door.pebble":                   "%s: %d waiting on you, one at a time",
 	"onhand.find.placeholder":       "Find a task…",

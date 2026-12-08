@@ -200,8 +200,9 @@ Your choice is kept, so it asks once; **Settings › Memory › Where files are 
 go and lets you change it for files you keep from then on (files already kept stay where they are). **In Nowledge Mem** says it is there. Saving it
 again after the task changed it makes a new version of the same file, never a copy. You can also
 just ask: "save this report to Mem". It is your own data going to your own memory, so it doesn't
-ask first. Nothing goes by itself unless you turn on **Also keep files I make in Nowledge Mem**, and
-even then only a finished task's reports and documents. A file with what looks like a key or
+ask first. By itself, only a finished task's reports and documents go, and only into the space in
+Nowledge Mem that only you read; turn off **Also keep files I make in Nowledge Mem** and nothing goes
+by itself. A file with what looks like a key or
 password in it never goes, not even on a tap. If Nowledge Mem can't take it, one line under the file
 (or above the buttons in the file's own view) says why in plain words, with the one thing that fixes
 it; **Its words** shows what Nowledge Mem itself said. The file stays in Ducter.
