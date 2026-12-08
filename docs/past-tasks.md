@@ -91,6 +91,12 @@ Your marks are kept on your home computer, so every device shows the same.
   finished, or a week after you cancelled it), the task says 工作副本已整理，接着做会重新拉一份 /
   Its working copy was tidied away; Continue makes a fresh one, and Continue puts it back from the
   branch without asking. If it was on a computer that is away right now, Ducter says so.
+- **After its work was merged:** more words to a task whose pull request merged (or whose branch is
+  already in main) carry on from the latest main, not the old code: Ducter fetches it, starts a new
+  branch for the new work (the old one stays as it was), and says so in one line, 之前的改动已经合并了，这次从最新的
+  main 接着做 / Its earlier work was merged, so this carries on from the latest main. The task still
+  knows everything it did before. If its working copy has changes that aren't committed, nothing is
+  reset: the copy stays exactly as it is, and the line says that instead.
 - **换一个 agent 接着做 / Continue with another agent** (in ⋯): the same, with another AI agent; what
   the task had done goes over to it.
 - **带着它开新任务 / New task from this** (in ⋯): New task opens at the same place with a chip that
