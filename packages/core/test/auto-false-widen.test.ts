@@ -1,4 +1,4 @@
-// D-PENDING-FALSEWIDEN: a new file asks the keeper only for what it widens against the file this
+// D919: a new file asks the keeper only for what it widens against the file this
 // home applied last, field by field. The live case (2026-12-08, nowledge-co/flow 63775db): a commit
 // that only deleted one YAML comment line in auto/access-requests.md was asked about as widening
 // max-per-day and policy, because the running Auto (started by an older Ducter) never held either,

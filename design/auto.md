@@ -499,7 +499,7 @@ on the keeper's computer without the keeper knowing, which is the D61 floor.
    - a field that lets it do more joins D829's one ask, **照文件改 / Apply the file** or **先不改 / Not now**
      (the default), and only the keeper's tap applies it. It is asked only when the file itself changed
      that field since the version this home applied, compared field by field after parsing both
-     (D-PENDING-FALSEWIDEN). A field that runs narrower than the file for any other reason (an earlier
+     (D919). A field that runs narrower than the file for any other reason (an earlier
      **Not now**, a start by an older Ducter that never took it) keeps what runs and is not asked again,
      so a commit that only touches a comment or whitespace asks nothing. The ask's Go applies the fields
      it names. When the applied version can't be read at its commit as the blob the binding names, what

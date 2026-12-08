@@ -642,7 +642,7 @@ export function createKeepSpecs(o: {
   }
 
   /**
-   * D-PENDING-FALSEWIDEN: the fields a new file changes against the file this home applied last,
+   * D919: the fields a new file changes against the file this home applied last,
    * read at its commit and parsed the same way. Undefined when that version can't be read as the
    * blob the binding names (no commit known, a read that fails, a commit that moved past the blob):
    * then the running Auto is the baseline, as before.
@@ -1373,7 +1373,7 @@ export function createKeepSpecs(o: {
       const b2 = keeps.get(id)!.spec!;
       const heldFields = b2.pending && (b2.pending.state === "open" || b2.pending.state === "none") ? b2.pending.fields : [];
       const held2 = specWith(p.spec, now.spec, heldFields);
-      // D-PENDING-FALSEWIDEN: a widening is asked only for a field the file itself changed since
+      // D919: a widening is asked only for a field the file itself changed since
       // the version this home applied (that version parsed, field by field). A field the running
       // Auto has narrower than the file for any other reason (an older start that never took it, a
       // Not now) keeps what runs, so a commit that only touches a comment or whitespace never asks.
