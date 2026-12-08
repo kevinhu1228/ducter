@@ -95,6 +95,9 @@ export interface Helper {
   /** D887: a chat channel the person said will feed it (「#claim」, their words), so the
    *  partner's ready line says what posting there does rather than how agents find it. */
   channel?: string;
+  /** D930: its wake said to read every new post in its channel (absent: only
+   *  what is addressed to it there). */
+  every?: true;
   /** D887: its Mem card says it is stopped (set after a stop; a resume's connect puts the card back). */
   carded?: "stopped";
 }

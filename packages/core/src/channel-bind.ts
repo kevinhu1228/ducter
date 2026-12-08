@@ -4,9 +4,13 @@
 // splits Socket Mode events across every connection on one app token, so a second program on the
 // same app would take Ducter's events away: the binding lives here, inside the one reader.
 //
-//  - A message in a bound channel is not the partner's. A thread's first message is an `act` to the
-//    Auto's inbox; a reply or a reaction in that thread is a follow-up on the same conversation (one
-//    thread is one conversation). An @-mention of the partner there is still the partner's.
+//  - D930: an Auto wakes only on what is addressed to it. A post at the top is
+//    its `act` only when it @-mentions Ducter's bot (or names the Auto as @{title}); an @ of the bot
+//    inside any thread calls it into that thread. A thread it was called into is one conversation:
+//    every reply and reaction in it is a follow-up, and a reply that @-mentions only someone else is
+//    passed on as context, marked so, never a new round. Everything else there is ignored in silence.
+//    An Auto whose wake (or its channels.md row) says to read every new post keeps D883's door: each
+//    post at the top is read, and an @ of the bot at the top is still the partner's.
 //  - Who said it is what the chat app says: its user id and display name (D909: no people
 //    table; the Auto's own words say whom it serves), never guessed from words.
 //  - Attachments are kept in Nowledge Mem and passed as its references.
@@ -70,6 +74,8 @@ export interface BindRow {
   from?: "app";
   /** When an app row was connected. */
   at?: string;
+  /** D930: its row says to read every new post there (absent: only what is addressed to the Auto). */
+  every?: true;
 }
 
 /** D893: why an attachment couldn't be read (the Auto is told it exists). */
@@ -88,6 +94,8 @@ interface Conv {
   ts: string[];
   /** Follow-ups that came before any task of the Auto took the conversation. */
   pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true }[];
+  /** D930: replies said to someone else after its task ended, carried into its next round. */
+  context?: string[];
 }
 
 interface State {
@@ -112,7 +120,22 @@ interface State {
 }
 
 /** One message on its way to the Auto: the rendered mail, who sent it, and the poster's own words (for the reader). */
-type Msg = { messageId: string; text: string; kind: "act" | "follow-up"; who: string; whoId: string; member?: string; unknown?: true; raw?: { text: string; files: string[]; reaction?: string } };
+type Msg = {
+  messageId: string;
+  text: string;
+  kind: "act" | "follow-up";
+  who: string;
+  whoId: string;
+  member?: string;
+  unknown?: true;
+  raw?: { text: string; files: string[]; reaction?: string };
+  /** Addressed to the Auto (an @ of the bot, or its name): it is never read first. */
+  addressed?: true;
+  /** A reply in its thread said to someone else: context only, never a new round. */
+  context?: true;
+};
+/** Context kept for a conversation's next round, at most. */
+const CONTEXT_MAX = 20;
 
 export type BindingMail = (inbox: string, text: string, messageId: string) => Promise<{ ok: true; messageId: string } | { ok: false; unknown?: boolean }>;
 
@@ -123,7 +146,9 @@ export interface ChannelBindDeps {
   lang: () => LangTag;
   handoffs?: { givenAgent(a: { body: Bodies["bridge_msg"]; at: string; title?: string }): HandoffBody | undefined; byMessage(id: string): HandoffBody | undefined };
   /** The Auto this home runs at that inbox: its helper (its Bridge address here), title and owner. */
-  local: (inbox: string) => { helper: string; title: string; owner?: string; /** What it takes (its helper's words), for the reader. */ about?: string } | undefined;
+  local: (
+    inbox: string,
+  ) => { helper: string; title: string; owner?: string; /** What it takes (its helper's words), for the reader. */ about?: string; /** D930: its wake says to read every new post. */ every?: boolean } | undefined;
   /** D883: the cheapest model reads a new post: work for the Auto, or not (no item). Absent: every post is work. */
   judge?: DoorJudge;
   /** D883: the home takes an item for an Auto it runs (its task opens now), instead of waking the owner's partner. */
@@ -181,8 +206,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { notice: "这个频道的帖子会交给 {as}。", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { notice: "Posts in this channel go to {as}.", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -220,6 +245,9 @@ export function parseChannelsMd(text: string): BindRow[] {
     // D884: a column naming the chat app (`App`, `Chat app`, `聊天软件`), for a row by name only.
     const appAt = head.findIndex((h, n) => n !== idAt && n !== inboxAt && /^(app|chat app|im|聊天软件|应用)$/.test(h));
     const nameAt = head.findIndex((h, n) => n !== idAt && n !== inboxAt && n !== appAt && /channel|频道|群|group/.test(h));
+    // D930: a `Reads` column (`读`) whose cell says every post (`every post`,
+    // `all`, `每条`, `全部`) keeps D883's read-every-post door; anything else is what is addressed to it.
+    const readsAt = head.findIndex((h, n) => n !== idAt && n !== inboxAt && n !== appAt && n !== nameAt && /^(reads|读|读哪些)$/.test(h));
     if (inboxAt < 0 || nameAt < 0) continue;
     const out: BindRow[] = [];
     for (let j = i + 2; j < lines.length && lines[j]!.trim().startsWith("|"); j++) {
@@ -232,7 +260,8 @@ export function parseChannelsMd(text: string): BindRow[] {
       const valid = service === "feishu" ? FEISHU_ID : SLACK_ID;
       if (!/^[a-z0-9-]{1,48}$/.test(inbox) || (!name && !valid.test(cid))) continue;
       const channel = service === "feishu" ? name || cid : `#${name || cid}`;
-      out.push({ id: hash(`${service === "feishu" ? "feishu:" : ""}${channel}|${inbox}`).slice(0, 12), ...(service === "feishu" ? { service } : {}), channel, ...(valid.test(cid) ? { channelId: cid } : {}), inbox });
+      const every = readsAt >= 0 && /^(every( new)? posts?|all( posts)?|每条|每一条|全部|所有)/i.test((c[readsAt] ?? "").trim());
+      out.push({ id: hash(`${service === "feishu" ? "feishu:" : ""}${channel}|${inbox}`).slice(0, 12), ...(service === "feishu" ? { service } : {}), channel, ...(valid.test(cid) ? { channelId: cid } : {}), inbox, ...(every ? { every: true as const } : {}) });
     }
     return out;
   }
@@ -313,6 +342,15 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     const l = d.local(row.inbox);
     return { title: l?.title ?? row.title ?? row.inbox, owner: l?.owner ?? row.owner, helper: l?.helper };
   };
+  /** D930: the Auto reads every new post there (its wake, or its row), not only what is addressed to it. */
+  const everyOf = (row: BindRow) => !!row.every || !!d.local(row.inbox)?.every;
+  /** The Auto named as @{its title} or @{its inbox} in the words (a name, typed: no chat app knows it as a user). */
+  const namedIn = (text: string | undefined, row: BindRow) => {
+    if (!text) return false;
+    const t = text.toLowerCase();
+    const a = autoOf(row);
+    return [a.title, row.inbox].some((n) => !!n && n.trim().length > 1 && t.includes(`@${n.trim().toLowerCase()}`));
+  };
   const convOfMsg = (messageId: string) => Object.values(st.convs).find((c) => c.ids.includes(messageId));
 
   /** The words a Bridge message carries for it: one readable line, then the binding's fields (expenses/slack.md's shape). */
@@ -322,7 +360,8 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
 
   /** D883: a new item is read first; only "not" (thanks, chit-chat) keeps it from the Auto. */
   const isWork = async (row: BindRow, m: Msg): Promise<boolean> => {
-    if (!d.judge || !m.raw) return true;
+    // Addressed to the Auto: it was asked, so it answers (its own task can still decline).
+    if (!d.judge || !m.raw || m.addressed) return true;
     const a = autoOf(row);
     const l = d.local(row.inbox);
     const v = await d.judge({ auto: a.title, about: l?.about ?? "", channel: row.channel, who: m.who, text: m.raw.text, files: m.raw.files, ...(m.raw.reaction ? { reaction: m.raw.reaction } : {}) }).catch(() => undefined);
@@ -348,8 +387,21 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           return;
         }
       }
+      // D930: said to someone else, with no task on it: never a round of its own.
+      // It is kept for the conversation's next round, and nobody is woken.
+      if (m.context) {
+        c.context = [...(c.context ?? []), m.text.split("\n")[0]!].slice(-CONTEXT_MAX);
+        logIn({ ...base, state: "not_work" });
+        return;
+      }
       // Its task finished (or nothing in it was work yet): the conversation's next round, as new mail to the inbox.
       c.root = m.messageId;
+    }
+    // What was said to others in this thread since its last round rides along with the new one.
+    if (c.context?.length) {
+      const W = wordsOf(d.lang());
+      base.text = `${base.text}\n\n${W.contextHead}\n${c.context.map((x) => `- ${x}`).join("\n")}`;
+      c.context = undefined;
     }
     // Not work (thanks, people talking to each other): kept in the Log, no item, no reply, nobody woken.
     if (!(await isWork(row, m))) {
@@ -420,36 +472,50 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       if (e.kind === "message") heard(e.chat, e.at ?? e.ts);
       const messageId = `${BOUND_MSG}${hash(key).slice(0, 24)}`;
       if (seen.has(messageId) || working.has(messageId)) return true;
-      // D914: a post that @-mentions people and not the bot is said to them, at the top
-      // or inside a thread the Auto is on: no read, no mail, no reply, no reaction. Who is addressed is
-      // structure (the chat app's mention), so code decides it; a mention of the bot never reaches here.
-      if (e.addressed === "others") {
+      const skip = (why: string) => {
         seen.add(messageId);
         save();
-        note(`ignored: addressed to someone else in ${row.channel}`);
+        note(`ignored: ${why} in ${row.channel}`);
         return true;
-      }
+      };
+      // D930: who a post is said to is structure (the chat app's mention, or the
+      // Auto's own name written as @{title}), so code decides it; what it asks is the Auto's to judge.
+      const every = everyOf(row);
+      const toAuto = e.addressed === "me" || (e.kind === "message" && namedIn(e.text, row));
+      const top = e.kind === "message" && (!e.thread || e.thread === e.ts);
       const who = e.from.name || e.from.id;
       const W = wordsOf(d.lang());
       const where = service === "slack" ? fill(W.channel, { name: row.channel.slice(1) }) : fill(W.group, { name: row.channel });
 
       let c: Conv | undefined;
       let kind: "act" | "follow-up";
-      if (e.kind === "message" && (!e.thread || e.thread === e.ts)) {
+      let context = false;
+      const open = (thread: string) =>
+        (st.convs[`${e.chat}/${thread}`] ??= { inbox: row.inbox, ...(service === "feishu" ? { service } : {}), chat: e.chat, thread, root: messageId, at: iso(), ids: [], ts: thread === e.ts ? [e.ts] : [thread, e.ts] });
+      if (top) {
+        // An Auto that reads every post keeps D883's door, where an @ of the bot at the top is the partner's.
+        if (every && e.addressed === "me") return false;
+        // D914: said to people, not to the bot: theirs, for every Auto.
+        if (e.addressed === "others" && !toAuto) return skip("addressed to someone else");
+        if (!every && !toAuto) return skip("not addressed to the Auto");
         kind = "act";
-        c = st.convs[`${e.chat}/${e.ts}`] ??= { inbox: row.inbox, ...(service === "feishu" ? { service } : {}), chat: e.chat, thread: e.ts, root: messageId, at: iso(), ids: [], ts: [e.ts] };
+        c = open(e.ts);
       } else {
-        kind = "follow-up";
         const on = e.kind === "message" ? e.thread! : e.on!;
         c = st.convs[`${e.chat}/${on}`] ?? Object.values(st.convs).find((x) => x.chat === e.chat && x.ts.includes(on));
         if (!c) {
-          // A reply or a reaction under something the binding never delivered (before it, or the channel's own talk).
-          seen.add(messageId);
-          save();
-          note(`ignored: a ${e.kind} in ${row.channel} outside a conversation it carries`);
-          return true;
+          // A reply or a reaction under something the binding never delivered (before it, or the channel's
+          // own talk). An @ of the Auto there calls it into that thread: the thread becomes its conversation.
+          if (e.kind !== "message" || !toAuto) return skip(`a ${e.kind} outside a conversation it carries`);
+          if (every && e.addressed === "me") return false;
+          kind = "act";
+          c = open(e.thread!);
+        } else {
+          kind = "follow-up";
+          // In a thread it was called into, every reply reaches it; one said only to someone else is context.
+          context = e.addressed === "others" && !toAuto;
+          if (e.kind === "message") c.ts.push(e.ts);
         }
-        if (e.kind === "message") c.ts.push(e.ts);
       }
       working.add(messageId);
       try {
@@ -479,6 +545,8 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           ...(service === "slack"
             ? { slack: { channel: e.chat, ts: e.ts, thread_ts: c.thread, ...(e.kind === "reaction" ? { on: e.on } : {}) } }
             : { feishu: { chat_id: e.chat, message_id: e.ts, root_id: c.thread } }),
+          // Who it was said to, as the chat app marked it: the Auto, or someone else (context only).
+          ...(toAuto ? { addressed: "auto" } : context ? { addressed: "others" } : {}),
           ...(e.text ? { text: e.text } : {}),
           ...(e.reaction ? { reaction: e.reaction } : {}),
           ...(attachments.length ? { attachments } : {}),
@@ -488,8 +556,9 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         const anyUnread = attachments.some((x) => x.unread);
         const line =
           (e.kind === "reaction" ? fill(W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
-          (anyUnread ? fill(W.unread, { names: unreadNames.join(W.unreadSep) }) : "");
-        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}) } });
+          (anyUnread ? fill(W.unread, { names: unreadNames.join(W.unreadSep) }) : "") +
+          (context ? W.context : "");
+        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}) });
         seen.add(messageId);
         save();
         note(`delivered: a ${kind} from ${labelOf(row)} to ${row.inbox}`);
@@ -527,7 +596,8 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       // One notice in the channel, once per connect, in the home's language.
       const au = autoOf(row);
       const W = wordsOf(d.lang());
-      d.notice?.(a.chat, fill(W.notice, { as: au.owner ? fill(W.as, { auto: au.title, owner: au.owner }) : au.title }), service === "slack" ? undefined : service);
+      // D930: what reaches it is what is addressed to it, unless its wake reads every post.
+      d.notice?.(a.chat, fill(everyOf(row) ? W.noticeEvery : W.notice, { auto: au.title, as: au.owner ? fill(W.as, { auto: au.title, owner: au.owner }) : au.title }), service === "slack" ? undefined : service);
       note(`connected in the app: ${labelOf(row)} to ${row.inbox}`);
       return { ok: true, id: row.id, fresh: true };
     },

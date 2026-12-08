@@ -1826,7 +1826,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");
       const title = k?.title ?? h.name;
       const bound = channelBindRef?.lines().find((l) => l.auto === title || l.auto === h.name)?.channel;
-      log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: helperSaidWords(langNow(), { name: h.name, title, ...(h.channel ? { channel: h.channel } : {}), ...(bound ? { bound } : {}) }, how) } });
+      log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: helperSaidWords(langNow(), { name: h.name, title, ...(h.channel ? { channel: h.channel } : {}), ...(bound ? { bound } : {}), ...(h.every ? { every: true } : {}) }, how) } });
     },
   });
   helpersRef = helpers;
@@ -1936,7 +1936,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       if (!h) return undefined;
       const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");
       const owner = k?.spec?.keeper?.split("/")[0] || undefined;
-      return { helper: h.id, title: k?.title ?? h.name, ...(owner ? { owner } : {}), about: [h.about, h.brief].filter((x) => x?.trim()).join("\n\n") };
+      return { helper: h.id, title: k?.title ?? h.name, ...(owner ? { owner } : {}), about: [h.about, h.brief].filter((x) => x?.trim()).join("\n\n"), ...(h.every ? { every: true } : {}) };
     },
     judge: (q) => (doorJudge ? doorJudge(q) : Promise.resolve(undefined)),
     door: channelDoor,

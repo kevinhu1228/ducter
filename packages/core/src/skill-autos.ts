@@ -72,8 +72,26 @@ export interface SkillAutos {
 }
 
 const W = {
-  zh: { ask: "「{name}」是一个会自己跑的技能：{line}。要开始吗？", change: "「{name}」改了什么时候跑：{line}。按新的来吗？", go: "开始", changeGo: "按新的来", hold: "先不", owner: "归 {owner}。" },
-  en: { ask: "“{name}” is a skill that runs by itself: {line}. Start it?", change: "“{name}” changed when it runs: {line}. Go by the new one?", go: "Start", changeGo: "Go by the new one", hold: "Not now", owner: "{owner} decides." },
+  zh: {
+    ask: "「{name}」是一个会自己跑的技能：{line}。要开始吗？",
+    change: "「{name}」改了什么时候跑：{line}。按新的来吗？",
+    go: "开始",
+    changeGo: "按新的来",
+    hold: "先不",
+    owner: "归 {owner}。",
+    every: "它会读 {channel} 里的每条新帖，不只是 @ 它的。",
+    everyHere: "它会读那里的每条新帖，不只是 @ 它的。",
+  },
+  en: {
+    ask: "“{name}” is a skill that runs by itself: {line}. Start it?",
+    change: "“{name}” changed when it runs: {line}. Go by the new one?",
+    go: "Start",
+    changeGo: "Go by the new one",
+    hold: "Not now",
+    owner: "{owner} decides.",
+    every: "It reads every new post in {channel}, not only the ones addressed to it.",
+    everyHere: "It reads every new post there, not only the ones addressed to it.",
+  },
 };
 const words = (l: LangTag) => (l.startsWith("zh") ? W.zh : W.en);
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "");
@@ -89,7 +107,7 @@ export function wakePrompt(a: SkillAuto, tz: string, lang: LangTag): string {
     "",
     "Answer with one JSON object and nothing else, with any of:",
     '- "clock": times, {"every": "day"|"weekday"|"week"|"month"|"hours"|"minutes", "time": "HH:MM", "days": [0-6, Sunday is 0] for a week, "dayOfMonth", "hours", "minutes", "window": {"from": "HH:MM", "to": "HH:MM"}, "tz": the zone};',
-    '- "address": when people or agents hand it work or post somewhere it reads (a chat channel, a group, its inbox): {"channel": the channel as written, e.g. "#claim", or omit};',
+    '- "address": when people or agents hand it work or post somewhere it reads (a chat channel, a group, its inbox): {"channel": the channel as written, e.g. "#claim", or omit; "every": true only when the sentence says to read every new post there (not only the ones that mention it, reply in its thread or ask it), else omit}. By default an Auto wakes only on what is addressed to it;',
     '- "watch": when something happens that a command can see: {"condition": what is watched, in words; "argv": one read-only command, as an array, that prints the current items as JSON (e.g. ["gh","pr","list","--repo","owner/repo","--search","review-requested:@me","--json","number,headRefOid,url"]; only reading commands); "key": the fields that make an item new (e.g. ["number","headRefOid"]); "everyMinutes": how often to look, 5 or more}.',
     'A watch stands alone; an address may also have a clock. Always add "line": one plain sentence for the owner, in ' + (lang.startsWith("zh") ? "Chinese" : "English") + ', saying when it will run and how often it looks, with no jargon.',
   ].join("\n");
@@ -135,7 +153,11 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
   function ask(s: SkillAutoState, kind: "ask" | "change") {
     const x = words(d.lang());
     const decisionId = `dec_auto_${createHash("sha256").update(`${s.path}:${s.version}:${d.now()}`).digest("hex").slice(0, 12)}`;
-    const question = [fill(kind === "ask" ? x.ask : x.change, { name: s.name, line: s.wake!.line.replace(/[。.]$/, "") }), s.owner ? fill(x.owner, { owner: s.owner }) : ""].filter(Boolean).join(" ");
+    // D930: watching more than what is addressed to it is said before it starts, by code
+    // (the model's line may or may not say it).
+    const a = s.wake!.address;
+    const every = a?.every ? (a.channel ? fill(x.every, { channel: a.channel }) : x.everyHere) : "";
+    const question = [fill(kind === "ask" ? x.ask : x.change, { name: s.name, line: s.wake!.line.replace(/[。.]$/, "") }), every, s.owner ? fill(x.owner, { owner: s.owner }) : ""].filter(Boolean).join(" ");
     d.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId, question, goLabel: kind === "ask" ? x.go : x.changeGo, holdLabel: x.hold, defaultOption: "hold", reversible: true } } as never);
     s.asked = decisionId;
   }
@@ -152,7 +174,7 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
         ? { address: true, ...(w.clock ? { at: w.clock } : {}) }
         : { at: w.clock! };
     const inbox = w.address ? slug(a.name) : undefined;
-    const made = await d.make({ title: a.name, said: a.body.trim(), brief: skillAutoBrief(a, s.path), wake, whenWords: w.line, ...(inbox ? { inbox } : {}), ...(w.address?.channel ? { channel: w.address.channel } : {}) });
+    const made = await d.make({ title: a.name, said: a.body.trim(), brief: skillAutoBrief(a, s.path), wake, whenWords: w.line, ...(inbox ? { inbox } : {}), ...(w.address?.channel ? { channel: w.address.channel } : {}), ...(w.address?.every ? { everyPost: true } : {}) });
     if (!made.ok) {
       s.error = made.error;
       return;
