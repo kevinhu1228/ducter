@@ -78,7 +78,14 @@ dark, as the owners' own light and dark marks (GitHub, OOMOL, Tuwa's t, Cursor, 
 | Cursor, Cline, Windsurf | LobeHub icons 1.75.0 | ink |
 | Gemini | LobeHub icons 1.75.0 (`gemini-color`) | its own gradients |
 | Zed, Raycast | Simple Icons | `#084CCF`, `#FF6363` |
-| Nowledge Mem | its macOS app icon (`/Applications/Nowledge Mem.app`), cropped to the icon, 128 px for the Mac, 120 px WebP for the web | as shipped |
+| Nowledge Mem (D-PENDING-MEMICON) | its app icon from the official media kit, <https://mem.nowledge.co/brand/nowledge-mem-media-kit.zip> (`app-icon/nowledge-mem-app-icon-1024.png`, the same file as <https://mem.nowledge.co/brand/nowledge-mem-app-icon-1024.png>), downloaded 2026-12-08 from <https://mem.nowledge.co/brand>; cropped to the tile (the kit's transparent macOS margin removed), 128 px PNG for the Mac, 120 px WebP for the web and `design/context-loop.html`, 64/128 AVIF and WebP for the site | as supplied |
+
+Nowledge Mem's brand page (read 2026-12-08) asks for its files used as they are: no redrawing,
+recolouring, outlining, rotating or stretching of the mark or the icon, and no rebuilt gradient tile;
+the black one-colour mark on light, the white on dark; the lockup at least 16 px tall. Ducter shows Mem
+as its app, so it uses only the app icon, unaltered apart from the crop; the one-colour mark
+(`nowledge-mem-mark-{black,white}.svg`) and the lockup are not used. The page offers no animated
+version. To refresh it, download the media kit again and re-run the crop at the three sizes above.
 
 飞书 / Lark, DingTalk and WeCom are the traced marks: each product's own favicon (the product's
 mark, not a redraw) became a few paths in the set's 24, in the mark's own colours; no official
