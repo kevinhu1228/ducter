@@ -48,6 +48,13 @@ interface Rec {
 const READY_AGAIN_MS = 6 * 3_600_000;
 /** The sweep's rhythm (bound Autos whose file changed or that were never checked). */
 const SWEEP_MS = 10 * 60_000;
+/**
+ * D-PENDING-AUTOSURFACE: a check's last words may come after its report and its turn's end (a worker's
+ * Codex and Claude Code both sent the ```ready block seconds after report_to_main on hel, 2026-12-07,
+ * and haswell's and the M3's findings were lost). A run that ended without the block waits this long
+ * for it before it counts as a check that didn't say what it found.
+ */
+export const READY_LATE_MS = 2 * 60_000;
 
 const W = {
   zh: {
@@ -132,7 +139,7 @@ export function createAutoReadies(o: {
   const wordsNow = () => words(W, o.lang());
 
   /** The checks and fixes under way: task → its Auto, and (a check) the computer it runs on. */
-  type Run = { keepId: string; device: string; kind: "check" | "fix"; timer: unknown; computer?: string };
+  type Run = { keepId: string; device: string; kind: "check" | "fix"; timer: unknown; computer?: string; /** Ended without its block: waiting READY_LATE_MS for its last words. */ late?: unknown };
   const runs = new Map<string, Run>();
   /** One check's runs (several computers) and what they said so far, by Auto. */
   const rounds = new Map<string, { why: ReadyWhy; tasks: Set<string>; done: Set<string>; needs: ReadyNeed[]; tried: Set<string>; failed?: string; answered: boolean }>();
@@ -146,11 +153,17 @@ export function createAutoReadies(o: {
     const n = name.trim().toLowerCase();
     return o.computers().find((c) => c.name.toLowerCase() === n || c.id.toLowerCase() === n)?.id;
   };
-  /** Where an Auto's rounds run: its `computer`, else the home. */
-  const homeOf = (keepId: string) => {
+  /** The computer its file names, as written: its rules' `computer`, else (an inbox Auto, whose
+   *  pieces Ducter doesn't place by it, D864) the one its applied file named (D-PENDING-AUTOSURFACE). */
+  const named = (keepId: string) => {
     const s = o.keeps.specOf(keepId);
-    const w = s.ok ? s.spec.where : undefined;
-    return w && w !== "auto" ? w : "local";
+    const w = (s.ok ? s.spec.where : undefined) ?? o.keeps.get(keepId)?.spec?.where;
+    return w && w !== "auto" ? w : undefined;
+  };
+  /** Where an Auto's rounds run: its `computer` (a device id, or a name a file wrote), else the home. */
+  const homeOf = (keepId: string) => {
+    const w = named(keepId);
+    return w ? (deviceOfName(w) ?? w) : "local";
   };
   const agentOf = (keepId: string) => {
     const s = o.keeps.specOf(keepId);
@@ -161,7 +174,8 @@ export function createAutoReadies(o: {
   function brief(keepId: string, device: string, only?: ReadyNeed[]): string {
     const k = o.keeps.get(keepId)!;
     const s = o.keeps.specOf(keepId);
-    const text = s.ok ? renderKeepSpec(s.spec) : k.said;
+    const w = named(keepId);
+    const text = s.ok ? renderKeepSpec(w && !s.spec.where ? { ...s.spec, where: w } : s.spec) : k.said;
     const here = nameOf(device);
     const others = o.computers().filter((c) => c.id !== device).map((c) => c.name);
     const lang = langName(o.lang());
@@ -179,6 +193,9 @@ export function createAutoReadies(o: {
       "",
       "How to check:",
       "- From its words, list what a round needs: the tools it runs (and the version its words ask for), each sign-in as the user the round runs as (not root), the repositories and folders it reads or writes, the other machines it reaches, the accounts it names, and the computer itself (disk, memory) when its words imply a big build.",
+      "- Follow what its words run one step in: a script or program in a repository it names (`python3 tools/ledger/ledger.py`, a make target, a gate) needs what that script runs in turn. Read the script (read only) and list each command it calls (a subprocess, an env var naming one) as its own need on the computer the round runs on: `python3 tools/ledger/ledger.py` that calls `nmem` needs nmem there, not only python3.",
+      "- A round is a Ducter task: on that computer its PATH has Ducter's own tools folder too (where Ducter keeps the tools it installed), and on a computer other than Ducter's home nmem reaches the person's Mem through the home (NMEM_API_URL is set for the task), with no sign-in of its own there. So a missing nmem on such a computer is \"me\" (Ducter puts Mem's command line in its tools folder), never a sign-in; a Mem call the home doesn't pass to tasks (it answers 403 \"not for tasks\") is \"you\", saying which call.",
+      "- `runs-on` (or keeper) names the person whose Ducter keeps the Auto, a login, never a user account on a computer: the round runs as the user Ducter runs as there.",
       "- Try each one with a status, version, whoami, --help, ls, a dry read (git ls-remote) or `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> exit`.",
       "- Try each thing the way a round will meet it: as the user the round runs as, in the shell it gets (a scheduler's, `su <user>`'s or `sudo -u`'s, which may not read that user's login profile). A tool that is installed but not on that shell's PATH (say in ~/.local/bin) is missing: say where it is, and the one line that puts it on that PATH or names it by its full path.",
       "- A file a round writes or appends to: its folder must exist and that user must be able to write there. A missing folder is missing, with the line that makes it (a private folder 700, a private file in it 600).",
@@ -273,6 +290,7 @@ export function createAutoReadies(o: {
     if (!run) return;
     runs.delete(taskId);
     clock.clearTimeout(run.timer);
+    if (run.late !== undefined) clock.clearTimeout(run.late);
     if (run.kind === "fix") {
       const r = recs[run.keepId];
       if (r?.ready.fixing) {
@@ -432,8 +450,10 @@ export function createAutoReadies(o: {
     const b = e.body as { taskId?: string; state?: string; summary?: string; attention?: string };
     if (!b?.taskId) return;
     if (runs.has(b.taskId)) {
-      if (e.kind === "report" && b.state !== "progress") queueMicrotask(() => void ended(b.taskId!));
-      else if (e.kind === "task_state" && !o.taskActive(b.taskId)) queueMicrotask(() => void ended(b.taskId!));
+      if (e.kind === "report" && b.state !== "progress") queueMicrotask(() => settle(b.taskId!));
+      else if (e.kind === "task_state" && !o.taskActive(b.taskId)) queueMicrotask(() => settle(b.taskId!));
+      // Its last words after its end: the block it was waited for.
+      else if (e.kind === "task_event" && runs.get(b.taskId)!.late !== undefined && (e.body as { role?: string }).role === "assistant" && parseReadyAnswer(String((e.body as { text?: unknown }).text ?? ""))) queueMicrotask(() => void ended(b.taskId!));
       return;
     }
     // A real round that failed: the cheap model reads whether it was its computer (a tool, a sign-in, a machine).
@@ -442,6 +462,14 @@ export function createAutoReadies(o: {
       if (of) void afterFailure(of.id, b.summary ?? "");
     }
   });
+
+  /** A run reported or its turn ended: read now when its block is there, else wait a little for its last words. */
+  function settle(taskId: string) {
+    const run = runs.get(taskId);
+    if (!run) return;
+    if (run.kind === "fix" || answerOf(taskId)) return void ended(taskId);
+    if (run.late === undefined) run.late = clock.setTimeout(() => void ended(taskId), READY_LATE_MS);
+  }
 
   async function afterFailure(keepId: string, summary: string) {
     const rec = recs[keepId];

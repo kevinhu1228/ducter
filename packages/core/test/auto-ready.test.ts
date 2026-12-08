@@ -5,6 +5,7 @@ import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { KeepBody, KeepSpec, TaskCard } from "@ducter/protocol";
 import { parseReadyAnswer, READY_CHECK_MS } from "@ducter/protocol";
+import { READY_LATE_MS } from "../src/auto-ready.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { bothGates, createAutoReadies } from "../src/auto-ready.ts";
 import { FakeClock } from "../src/clock.ts";
@@ -42,7 +43,7 @@ const ANSWER = [
   "```",
 ].join("\n");
 
-function world(o: { answer?: string } = {}) {
+function world(o: { answer?: string; keep?: Partial<KeepBody>; spec?: KeepSpec } = {}) {
   const t = tempDir();
   cleanup = t.cleanup;
   const clock = new FakeClock(Date.parse("2026-12-07T08:00:00Z"));
@@ -52,14 +53,15 @@ function world(o: { answer?: string } = {}) {
   const lines: string[] = [];
   const active = new Set<string>();
   let n = 0;
-  const keep = { ...KEEP };
+  const keep = { ...KEEP, ...o.keep };
+  const spec = o.spec ?? SPEC;
   const ready = createAutoReadies({
     dataDir: t.dir,
     log,
     keeps: {
       get: (id) => (id === keep.keepId ? keep : undefined),
       all: () => [keep],
-      specOf: () => ({ ok: true, spec: SPEC }),
+      specOf: () => ({ ok: true, spec }),
       fileLine: (_id, f) => void lines.push(String((f as { note?: string }).note ?? "")),
       ofTask: (id) => (id === "round_1" ? { id: keep.keepId, name: keep.title } : undefined),
     },
@@ -89,7 +91,16 @@ function world(o: { answer?: string } = {}) {
     log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, state: "done", summary: "checked", questions: [], evidence: [] } } as never);
     await new Promise((r) => setTimeout(r, 5));
   };
-  return { ready, opened, interrupted, lines, log, clock, answers, keep };
+  /** A worker's order (hel, 2026-12-07): the report and the turn's end first, its last words after. */
+  const answersLate = async (taskId: string, text = o.answer ?? ANSWER) => {
+    log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, state: "done", summary: "checked", questions: [], evidence: [] } } as never);
+    active.delete(taskId);
+    log.append({ stream: `task:${taskId}`, origin: "task", kind: "task_state", body: { taskId, state: "done" } } as never);
+    await new Promise((r) => setTimeout(r, 5));
+    log.append({ stream: `task:${taskId}`, origin: "task", kind: "task_event", body: { taskId, role: "assistant", text } } as never);
+    await new Promise((r) => setTimeout(r, 5));
+  };
+  return { ready, opened, interrupted, lines, log, clock, answers, answersLate, keep };
 }
 
 test("a check opens read-only on the Auto's computer with its agent, and reads the answer's shape", async () => {
@@ -124,6 +135,10 @@ test("an answer without the block is a check that couldn't finish, never a guess
   const w = world({ answer: "All good I think." });
   await w.ready.check("keep_rel", "asked");
   await w.answers("t1");
+  // Its last words may still come: it waits a little for them, then says it couldn't finish.
+  expect(w.ready.of("keep_rel")?.state).toBe("checking");
+  w.clock.advance(READY_LATE_MS + 1);
+  await new Promise((r) => setTimeout(r, 5));
   expect(w.ready.of("keep_rel")).toMatchObject({ state: "failed", error: "the check didn't say what it found" });
 });
 
@@ -216,4 +231,40 @@ test("the answer's shape: cut, capped, a fix nobody named is the person's", () =
   expect(a.needs[1]!.need.length).toBe(160);
   expect(a.elsewhere).toEqual(["mac"]);
   expect(parseReadyAnswer("no block here")).toBeUndefined();
+});
+
+// D-PENDING-AUTOSURFACE: hel, 2026-12-07. mem-release's check fanned out to haswell and the M3; both
+// sent their ```ready block seconds after their report, and only the home's findings were kept.
+const HOME_FIRST = ["```ready", JSON.stringify({ needs: [{ computer: "home-mac", need: "signed in to the code host", ok: true }], elsewhere: ["haswell"] }), "```"].join("\n");
+const ON_HASWELL = [
+  "```ready",
+  JSON.stringify({ needs: [{ computer: "haswell", need: "nmem, which tools/ledger/ledger.py calls", ok: false, saw: "nmem: command not found", fix: "me", line: "install Mem's command line in Ducter's tools folder", where: "haswell" }], elsewhere: [] }),
+  "```",
+].join("\n");
+
+test("a worker's block that comes after its report still counts: haswell's missing nmem reaches the card", async () => {
+  const w = world({ spec: { ...SPEC, where: undefined } });
+  await w.ready.check("keep_rel", "asked");
+  expect(w.opened[0]).toMatchObject({ place: { kind: "none", device: "local" } });
+  await w.answersLate("t1", HOME_FIRST);
+  // The home's words named haswell: the same check runs there.
+  expect(w.opened[1]).toMatchObject({ place: { kind: "none", device: "w1" } });
+  await w.answersLate("t2", ON_HASWELL);
+  const now = w.ready.of("keep_rel")!;
+  expect(now.state).toBe("missing");
+  expect(now.needs.filter((n) => !n.ok)).toEqual([{ computer: "haswell", need: "nmem, which tools/ledger/ledger.py calls", ok: false, saw: "nmem: command not found", fix: { by: "me", line: "install Mem's command line in Ducter's tools folder", where: "haswell" } }]);
+  expect(w.ready.notReadyOn("w1")).toEqual([{ keepId: "keep_rel", title: "Mem release", n: 1 }]);
+});
+
+test("an inbox Auto is checked first on the computer its file names, by name; the brief follows its scripts one step in", async () => {
+  // A helper's rules carry no computer (D864: its pieces aren't placed by it); its applied file's does.
+  const w = world({ keep: { from: { kind: "helper", helperId: "mem-release" }, run: "perItem", wakes: [{ kind: "arrives" }], spec: { ...KEEP.spec!, where: "haswell" } }, spec: { title: "Mem release", run: "perItem", said: "Add it to the table: `python3 tools/ledger/ledger.py append`.", address: "mem-release" } });
+  await w.ready.check("keep_rel", "asked");
+  expect(w.opened[0]).toMatchObject({ place: { kind: "none", device: "w1" } });
+  const brief = String(w.opened[0]!.brief);
+  expect(brief).toContain("You run on haswell.");
+  expect(brief).toContain("computer: haswell");
+  expect(brief).toContain("Follow what its words run one step in");
+  expect(brief).toContain("needs nmem there, not only python3");
+  expect(brief).toContain("never a user account on a computer");
 });

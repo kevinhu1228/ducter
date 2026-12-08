@@ -59,6 +59,16 @@ line.
   getting a card in the pack's first run.
 - [ ] `group` has nothing to trace yet: the chats the person is in come with gap-4's sources.
 
+## A Ready check's Mem calls from a worker, after D-PENDING-AUTOSURFACE (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
+
+- The relay refuses `team` paths to tasks (D393), and flow's ledger (`tools/ledger/ledger.py`) calls
+  `nmem team whoami` for its trusted reads, so a ledger row read with trust fails from a task on a
+  worker ("not for tasks"). Decide whether the relay answers `GET` team whoami (who the home's key acts
+  as: no secret, no write) or the ledger takes the member id another way. Trigger: the first mem-release
+  round on haswell, or the next Ready check that says it.
+- haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
+  tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
+
 ## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
 
 - [x] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
