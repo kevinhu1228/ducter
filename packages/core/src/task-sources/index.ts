@@ -204,7 +204,7 @@ export interface TaskSourcesDeps {
    * owner on GitHub, read from what its rounds reviewed): a new review request there is its work,
    * never a to-do offer. Absent: none covers it.
    */
-  reviewCover?: (ref: string) => { keepId: string; title: string } | undefined;
+  reviewCover?: (ref: string) => { keepId: string; title: string; paused?: true } | undefined;
 }
 
 export interface ProposeResult {
@@ -600,7 +600,7 @@ export function createTaskSources(d: TaskSourcesDeps): TaskSources {
       // D806: a request a live review Keep already covers (its rounds review that owner's PRs)
       // is that Keep's: never offered as a to-do. It is still recorded, so the partner can say whose it is.
       const covered = freshReviews.map((i) => ({ i, by: d.reviewCover?.(i.ref) })).filter((x) => x.by);
-      for (const { i, by } of covered) d.log.append({ stream: "channel", origin: "system", kind: "source_seen", body: { source: s.id, change: "new", item: refOf(i), coveredBy: { keepId: by!.keepId, title: by!.title } } });
+      for (const { i, by } of covered) d.log.append({ stream: "channel", origin: "system", kind: "source_seen", body: { source: s.id, change: "new", item: refOf(i), coveredBy: { keepId: by!.keepId, title: by!.title, ...(by!.paused ? { paused: true as const } : {}) } } });
       const offered = freshReviews.filter((i) => !covered.some((x) => x.i === i));
       if (offered.length && s.whenNew === "tell") hold("urgent", offered);
       // The first look only learns what is there: nothing is "new" the moment a source is added.

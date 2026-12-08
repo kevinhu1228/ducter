@@ -5036,3 +5036,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 ## The Mac composer row on the web (D-PENDING-MACLAYOUT)
 
 - [ ] **The web composer row and Auto card follow the Mac (D-PENDING-MACLAYOUT).** `apps/web/src/composer.tsx` measures its tiered row and gives way in the same order (hints, the meter's word, the agent, the effort's word, then the model cuts) on one centre line; the web's Auto card leaves a long end to its page. *Trigger:* the next web composer change, or a report of the web row crowding.
+
+## The review Auto that keeps going (D931)
+
+- [ ] **The live check on hel**: after the release, `kp_16a8a15d65` resumes on the author's first read, its next round opens with `needs.reviews`, posts under `st_800f641b6a` (in Done for you), and the sixteen round goes are gone from Settings › Partner. *Trigger:* the release that carries it.
+- [ ] **The Auto page's held line** (暂停中，N 个在等 / Paused, N waiting) for requests held for a Keep Ducter paused; today only the partner says it. *Trigger:* the lead's review of the page, or a person asking where a request went.
+- [ ] **The unread list survives a restart** (it lives in memory; a restart starts it afresh and any read lifts an unread pause). *Trigger:* an Auto paused for unread right after a restart.

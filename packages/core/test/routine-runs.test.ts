@@ -99,8 +99,9 @@ test("#407: reading partner A's conversation never counts as reading partner B's
   };
   // Day 1 is read in B's own conversation: the count starts from nothing.
   await day(1, "channel:b");
-  // Days 2–4: the person reads only partner A's conversation; B's reports stay unread.
-  for (const i of [2, 3, 4]) await day(i, "channel");
+  // Days 2–5: the person reads only partner A's conversation; B's reports stay unread (D931:
+  // the pause waits until three of them have sat unseen for 72 hours, so day 5 still runs).
+  for (const i of [2, 3, 4, 5]) await day(i, "channel");
   s.clock.advance(24 * 60 * MIN);
   await flush();
   expect(s.runs().at(-1)).toMatchObject({ state: "skipped", reason: "unread" });
