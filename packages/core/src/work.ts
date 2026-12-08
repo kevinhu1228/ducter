@@ -91,6 +91,8 @@ export interface WorkOptions {
   routineGate?: (routineId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
   /** D910: a skill Auto's daily cap (routines.ts). */
   routineCap?: (routineId: string) => number | undefined;
+  /** D931: the kept goes a routine's rounds may act under, as one line for its run's brief. */
+  routineGoes?: (r: import("@ducter/protocol").RoutineBody, lang: import("@ducter/protocol").LangTag) => string | undefined;
   /** D711: a task that is one round of a Keep's own clock (a routine's run) is never a loop of its own. */
   roundOf?: (taskId: string) => boolean;
 }
@@ -397,7 +399,7 @@ export function createWork(o: WorkOptions): Work {
   let keepRules: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined;
   let appNote: ((taskId: string) => string | undefined) | undefined;
   let settledNote: ((taskId: string, lang: import("@ducter/protocol").LangTag) => string | undefined) | undefined;
-  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}) });
+  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}), ...(o.routineGoes ? { goes: o.routineGoes } : {}) });
   const owned = createOwned({ log, tasks, runner: o.runner, check, clock: o.clock, ...(o.ownedEveryMs ? { everyMs: o.ownedEveryMs } : {}) });
   // D528: a time as the person reads it, in their zone ("15:13"; another day: "2026-11-25 15:13", with the zone named).
   const localTime = (ms: number, from?: number): string => {
@@ -834,7 +836,7 @@ export function createWork(o: WorkOptions): Work {
   mcp.register(
     "partner",
     "routine_propose",
-    "Only for recurring or watched work whose runs would post, send or change something without asking (anything that only reads or drafts is keep_make): \"whenever hawdb's nightly breaks, fix it and push\". Nothing runs until the user presses Go on the proposal card this makes (it shows the trigger in words, the next 5 firings or what the condition sees now, budget, how it reports, what it may touch). Each firing runs as a fresh task with the brief. Ask first only if what, when or where is unclear. After calling, say one short line; don't restate the card.",
+    "Only for recurring or watched work whose runs would post, send or change something without asking (anything that only reads or drafts is keep_make): \"whenever hawdb's nightly breaks, fix it and push\". Nothing runs until the user presses Go on the proposal card this makes (the trigger, next firings or what it sees now, budget, how it reports, what it may touch). Each firing runs as a fresh task with the brief. Ask first only if what, when or where is unclear. After calling, say one short line; don't restate the card.",
     {
       type: "object",
       properties: {
@@ -850,11 +852,12 @@ export function createWork(o: WorkOptions): Work {
         },
         reports: { type: "string", enum: ["every", "on_change", "needs_you"], description: "every for digests and reports the user asked for; on_change for watchers" },
         effect: { type: "string", enum: ["read_only", "drafts", "local_writes"], description: "What runs may touch; default read_only" },
-        monthTokens: { type: "number", description: "Monthly token cap; default 2,000,000" },
+        monthTokens: { type: "number", description: "Monthly token cap" },
+        reviews: { type: "boolean", description: "Runs review others' pull requests" },
       },
       required: ["name", "trigger", "brief"],
     },
-    async (a: { name: string; trigger: RoutineTrigger; triggerWords?: string; brief: string; place?: Place; reports?: "every" | "on_change" | "needs_you"; effect?: "read_only" | "drafts" | "local_writes"; monthTokens?: number }) => {
+    async (a: { name: string; trigger: RoutineTrigger; triggerWords?: string; brief: string; place?: Place; reports?: "every" | "on_change" | "needs_you"; effect?: "read_only" | "drafts" | "local_writes"; monthTokens?: number; reviews?: unknown }) => {
       try {
         a = { ...a, trigger: triggerArgs(a.trigger) };
       } catch (err) {
@@ -863,7 +866,8 @@ export function createWork(o: WorkOptions): Work {
       const unwatchable = a.trigger?.kind === "condition" && a.trigger.event ? eventRefusal(a.trigger.event) : undefined;
       if (unwatchable) return { ok: false, error: unwatchable };
       try {
-        const v = await routines.propose(a);
+        const { reviews, ...rest } = a;
+        const v = await routines.propose({ ...rest, ...(reviews === true || reviews === "true" ? { reviews: true } : {}) });
         return {
           ok: true,
           routineId: v.routineId,

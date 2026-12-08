@@ -562,9 +562,17 @@ Two primitives plus one property cover every case.
     what it sees differs; the run hears what is new, updated or gone, as untrusted data. A look
     it can't trust (all of it gone at once) asks before it runs.
   - **Lifespan:** each routine has a review date, 30 days by default. It auto-pauses after 3
-    consecutive failures or 3 unread reports (read in its own partner's conversation, D811),
-    then asks "还要吗？ / Keep this?". A retried
+    consecutive failures, or when nobody reads it: 3 reports that told or asked the person
+    something, unseen for 72 h (a quiet round counts for nothing; seen is a read in its own
+    partner's conversation, D811, a word written there from a chat app too, or opening its Auto or
+    one of its rounds; D931). That pause lifts by itself, said in one line, once
+    those reports are read. At its review date it asks "还要吗？ / Keep this?". A retried
     failure and an account error before the spacing reaches 24 h don't count (D245).
+  - **Review rounds (D931):** a routine whose rounds review other people's pull
+    requests (the partner's judgment when it is made, or the person's go to post reviews said on
+    one of its rounds) opens each run as a review task; its scope names the person's kept go as
+    the one exception to "nothing goes out". A go said on one of its rounds holds for the
+    routine's work, never that one round.
   - **Visibility:** the condition is always shown in plain words; the compiled code is
     visible once the task is opened.
   - **Safety:** each routine has a fixed effect scope, and anything beyond it becomes an
