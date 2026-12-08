@@ -102,7 +102,7 @@ modes; chars, estimated tokens in brackets: chars / 4, a CJK character one):
 | Section only some tasks get | Adds |
 |---|---|
 | memory section (Ducter's own memory) | 0.9K (0.2K) |
-| memory section (Mem plugin) | 0.8K (0.2K) |
+| memory section (Mem plugin) | 1.1K (0.3K) |
 | Mem context bundle note (memSteps) | 0.3K (0.1K) |
 | goes (one kept go, pr_open) | 1.0K (0.3K) |
 | untrusted (one source) | 0.7K (0.2K) |
