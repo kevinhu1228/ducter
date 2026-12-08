@@ -30691,3 +30691,20 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 /* D890: a computer's card says, quietly, when an Auto it serves isn't ready. */
 .dc-notready { margin: 0; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
 .kp-ready-need + .kp-ready-who { margin-top: var(--s3); }
+
+/* ---------- Settings 3 (D925): the web's every pane, one more hand ---------- */
+/* To-do sources' head: the way to the PRs it names starts on the words' edge, never centred under them. */
+.pane-says .ps-words > .btn.flush { align-self: flex-start; }
+/* What Nowledge Mem is: the words take the row, the way to its site is a quiet link on their edge. */
+.chat-row.mem-what .grow { display: flex; flex-direction: column; align-items: flex-start; }
+.chat-row.mem-what .grow > .btn.flush { margin-top: var(--s1); min-height: 32px; }
+/* A phone: a last line whose note runs past one line takes the line, and its actions stand under it at
+   the right edge, as Telegram's two do; beside them it broke mid-clause (WeChat's 「也不替你 / 给别人」). */
+@media (max-width: 520px) {
+  .chat-foot:has(> :not(small)) > small.grow:not(.short) { flex-basis: 100%; }
+}
+/* Plugins: a look's card reads as one block (name, its character, then its foot), not three rows apart;
+   the repositories stand as far from Sites as every shelf from the one before. */
+.plug-name-row { min-height: 28px; }
+.plug-foot { min-height: 48px; padding-top: var(--s1); }
+.set.market > .import-repos { margin-top: var(--s5); }
