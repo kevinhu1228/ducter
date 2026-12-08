@@ -6,7 +6,7 @@ import { BRIDGE_CONNECTION_FILE, isPlaceReader, labelHome, lastArrivalIn, notice
 import { findNmem } from "@ducter/core/src/mem-cli.ts";
 import { popplerCmd } from "@ducter/core/src/pkg-line.ts";
 import { foundOf } from "@ducter/core/src/mem-glance.ts";
-import { contactsOf, ducterIdentity, inboxRefused, receiptOf, receiversOf, refsIn, resourceOf, stuckSpaceIn } from "@ducter/partner/src/bridge.ts";
+import { contactsOf, ducterIdentity, inboxRefused, outgoingReceipts, receiptOf, receiversOf, refsIn, resourceOf, stuckSpaceIn } from "@ducter/partner/src/bridge.ts";
 import { OFFERS_A_DAY, readFreeLimit, type FreeProvider, WIDER_KINDS } from "@ducter/protocol";
 import { partnerOfStream } from "@ducter/protocol/src/partners.ts";
 import { effectiveSettings, inQuiet, PUSH_COALESCE_MS, PUSH_HOLD_MS, type PushSettings, type Quiet, quietEndsAt } from "@ducter/core/src/push.ts";
@@ -456,6 +456,12 @@ export function receiptShapes(j: any): Observed {
     receiptFields: fieldsOf(withField.map((o) => ("receipt_available" in o ? o : o.read_receipt && typeof o.read_receipt === "object" ? o.read_receipt : o.receipt && typeof o.receipt === "object" ? o.receipt : o))),
     read: list.filter((o) => receiptOf(o)).length,
     states: [...new Set(list.map((o) => receiptOf(o)?.state).filter(Boolean))].join(","),
+    // D913 (VERIFIED on hel 2026-12-08, nmem 0.10.129, Mem Cloud): beside `operations`
+    // (no receipt per op) the same answer lists `outgoing[{message, status, read_recipients,
+    // recipients}]`, a receipt per sent message: the one D619's 已读 reads (outgoingReceipts).
+    messages: Array.isArray(j?.outgoing) ? j.outgoing.length : 0,
+    messageReceipts: Object.keys(outgoingReceipts(j) ?? {}).length,
+    messageStates: [...new Set(Object.values(outgoingReceipts(j) ?? {}).map((r) => r.state))].join(","),
   };
 }
 
@@ -681,6 +687,8 @@ const memShapes: Check = {
         const j = r && r.code === 0 ? jsonOf(r.out) : undefined;
         if (!j) return { outcome: "fail", note: `bridge outbox failed or gave no JSON (exit ${r?.code ?? "none"})` };
         const s = receiptShapes(j);
+        // A receipt per sent message is where D619 reads 已读: that passes, whatever the ops say.
+        if ((s.messageReceipts as number) > 0) return { outcome: "pass", observed: s, ...(s.read ? {} : { note: "receipts are per message (outgoing), none per op: Ducter reads the message ones" }) };
         if (!s.ops) return { outcome: "not-yet", observed: s, note: "nothing in the outbox yet: send one message through the partner first" };
         if (!s.receiptField) return { outcome: "not-yet", observed: s, note: "no op carries a read receipt: Mem's server may not give them yet" };
         if (!s.confirmed) return { outcome: "not-yet", observed: s, note: "Mem has confirmed no read for any sent message yet (receipt_available false): run again after a recipient opens one" };

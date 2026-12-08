@@ -77,7 +77,7 @@ describe("D513: the list of partners", () => {
     expect(main).toContain('<PartnerList at="side" thin={A.railMode === "thin"} />');
     expect(main).toMatch(/A\.partnersOpen && A\.manyPartners\(\) \? <PartnerList at="home"/);
     // The phone's edge swipe from a conversation goes up to the list.
-    expect(main).toContain('if (A.route.name === "conv") return A.railMode === "hidden" && !phoneNow() ? A.setRail("") : A.showPartners();');
+    expect(main).toContain('if (A.route.name === "conv") return A.railMode === "hidden" && !phoneNow() && !currentSplit() ? A.setRail("") : A.showPartners();');
     expect(src("views.tsx")).toContain('<PartnersBack withShown={stackShown} />');
     expect(src("app.ts")).toContain('hash === "#partners"');
   });

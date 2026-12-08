@@ -9,6 +9,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { Fragment } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { syncBack } from "./wide.ts";
 
 /** The rows the keys walk: every enabled button in the panel (a menuitem, or a Btn in an inline menu). */
 const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
@@ -17,6 +18,7 @@ const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>("bu
  *  arrow keys under it don't walk too. */
 export function menuKeys(e: KeyboardEvent, el: HTMLElement | null, close?: () => void) {
   if (!el) return;
+  if (e.key === "Escape" && close) return e.preventDefault(), e.stopPropagation(), close();
   const list = rows(el);
   if (!list.length) return;
   const i = list.indexOf(document.activeElement as HTMLButtonElement);
@@ -110,10 +112,14 @@ export function Menu(p: MenuProps) {
     else if (!p.ownKeys && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
   }, []);
   useEffect(
-    () => () => {
-      // Back to what opened it, when the menu had the focus.
-      const o = opener.current;
-      if (o instanceof HTMLElement && o.isConnected && (document.activeElement === document.body || !document.activeElement)) o.focus({ preventScroll: true });
+    () => {
+      syncBack();
+      return () => {
+        // Back to what opened it, when the menu had the focus.
+        const o = opener.current;
+        if (o instanceof HTMLElement && o.isConnected && (document.activeElement === document.body || !document.activeElement)) o.focus({ preventScroll: true });
+        queueMicrotask(syncBack);
+      };
     },
     [],
   );

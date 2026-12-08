@@ -573,6 +573,12 @@ describe("mem-shapes (D433, D444, D458)", () => {
     const odd = await step({ operations: [{ operation: "bo1:a", read_receipt: { receipt_available: true, opened: 1 } }] });
     expect(odd).toMatchObject({ outcome: "fail", observed: { receiptField: 1, read: 0, receiptFields: ["opened", "receipt_available"] } });
     expect(JSON.stringify(odd)).not.toContain("bo1:a"); // no ids kept
+    // VERIFIED on hel, nmem 0.10.129 (2026-12-08): the ops say no receipt, `outgoing` has one per message.
+    const cloud = { operations: [{ operation: "bo1:c", phase: "accepted", receipt_available: false, read_state: "unknown" }], outgoing: [{ message: "m-1", status: "read", read_recipients: 1, recipients: 1 }, { message: "m-2", status: "delivered", read_recipients: 0, recipients: 1 }], outcome_unknown: false };
+    expect(receiptShapes(cloud)).toMatchObject({ ops: 1, confirmed: 0, messages: 2, messageReceipts: 2, messageStates: "read,unread" });
+    const got = await step(cloud);
+    expect(got).toMatchObject({ outcome: "pass", note: "receipts are per message (outgoing), none per op: Ducter reads the message ones" });
+    expect(JSON.stringify(got)).not.toContain("m-1"); // no ids kept
   });
 
   test("inbox Spaces: a personal Space still unreconciled fails and says so", async () => {
