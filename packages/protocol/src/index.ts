@@ -1179,11 +1179,14 @@ export interface Bodies {
     retryOf?: string;
     // D444, in: what the message hands over from Nowledge Mem, read once when it arrived: a
     // `nowledgemem://` reference in its words or among Mem's typed references (`resources get`, read
-    // only), or a shared plan's card (named only: Ducter never joins one). title: Mem's own title for it;
+    // only), or a shared plan's card (Ducter never joins one). title: Mem's own title for it;
     // kind: memory, artifact (a file or document), thread, plan or other; read: false when Mem didn't
     // answer (the line still names what came).
     // text: its first words as Mem gave them (clipped, secrets redacted), for the partner only.
-    refs?: { uri?: string; title: string; kind: "memory" | "artifact" | "thread" | "plan" | "other"; text?: string; read?: false }[];
+    // D903: a shared plan whose card carries Mem's reference is read too, read only
+    // (`collab read`, never a writer): doc names it (Mem's document id and generation, and the version
+    // that read saw); changed: it differs from the last time a message handed this plan over.
+    refs?: { uri?: string; title: string; kind: "memory" | "artifact" | "thread" | "plan" | "other"; text?: string; read?: false; doc?: { id: string; generation: number; version?: string }; changed?: true }[];
     // D856, in: what a chat channel bound to an Auto's inbox delivered (channel-bind.ts), as a
     // Bridge message would carry it: the conversation (one thread), act for its first message and
     // follow-up for a reply or a reaction, where it came from (`via`: the chat app, channel and thread),
@@ -3943,6 +3946,12 @@ export interface Settings {
    */
   memTalkOffer?: number;
   /**
+   * D905: 让你别的 AI 知道我手上在做什么 / Let your other AI tools know what I'm working on.
+   * A few lines in the person's Nowledge Mem Working Memory (Ducter's own section, task titles only),
+   * written each morning and when something starts waiting for them. Off by default.
+   */
+  memToday?: boolean;
+  /**
    * D451: the first-time lines already met, on any device (first-meet.ts names them). A patch's names
    * are added, never removed; an empty list in a patch starts them over (Settings › Look and sound).
    */
@@ -4133,6 +4142,12 @@ export interface MemView {
   fileTrouble?: { name: string; why: MemFileWhy; message?: string; at: string };
   /** D803: where files kept in Mem go from now on (Settings › Memory), once a file is in play. */
   filesPlace?: MemFilesPlace;
+  /**
+   * D905: Ducter's lines in Working Memory. cant "old_nmem": the installed nmem has no
+   * `working-memory patch` (its help read), so the switch stays off and says so. at: when they were
+   * last written (ISO), while the switch is on.
+   */
+  today?: { cant?: "old_nmem"; at?: string };
 }
 
 /**
