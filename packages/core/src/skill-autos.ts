@@ -1,5 +1,5 @@
 /**
- * D-PENDING-AUTOSTD: Autos written as skills, run by this home (design/auto.md §0).
+ * D909: Autos written as skills, run by this home (design/auto.md §0).
  *
  * Where skills live (the person's own skills folders, as the home's agents list them, and the
  * home's `autos/` folder), a `SKILL.md` whose `metadata.auto` is "1" is an Auto. Its `auto/wakes`

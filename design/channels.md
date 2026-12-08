@@ -746,7 +746,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   - a thread's first message is an `act` to the Auto's inbox; a reply or a reaction (`reaction_added`)
     in that thread is a follow-up on the same conversation (`slack:<channel>/<thread ts>`): one thread,
     one conversation;
-  - who said it is the chat app's own id and display name (D-PENDING-AUTOSTD retired the people
+  - who said it is the chat app's own id and display name (D909 retired the people
     table), never guessed from the words;
   - attachments are kept in Nowledge Mem (D566's path) and passed as its references;
   - an @-mention of the partner in a bound channel is still the partner's (§11–§13); bot posts, edits,

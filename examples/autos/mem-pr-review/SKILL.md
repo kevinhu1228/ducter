@@ -1,7 +1,7 @@
 ---
-name: mem-pr-review
-description: Reviews pull requests in nowledge-co/mem when someone requests a review or @-mentions the reviewer. An Auto: it also runs by itself.
-compatibility: Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill.
+name: "mem-pr-review"
+description: "Reviews pull requests in nowledge-co/mem when someone requests a review or @-mentions the reviewer. An Auto: it also runs by itself."
+compatibility: "Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill."
 metadata:
   auto: "1"
   auto/owner: wey

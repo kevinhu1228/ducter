@@ -1407,7 +1407,7 @@ export function createKeepSpecs(o: {
   /**
    * D856: the repository's channels.md (a table of Slack channel → Auto inbox; also read at
    * doors/channels.md and doors/slack.md, its earlier name), with the Autos' titles and owners by
-   * inbox from the files read with them. D-PENDING-AUTOSTD: no people table; who wrote is what the
+   * inbox from the files read with them. D909: no people table; who wrote is what the
    * chat app says, and the Auto's own words say whom it serves.
    */
   async function readBinding(repo: string, sha: string, files: PlanFile[]): Promise<{ rows: number; channels?: string[] } | undefined> {
@@ -1453,7 +1453,7 @@ export function createKeepSpecs(o: {
       if (!list) continue;
       const out: AtHead[] = [];
       for (const item of list) {
-        // D-PENDING-AUTOSTD: a folder with an AUTO.md (D864's retired form) is listed, so the plan
+        // D909: a folder with an AUTO.md (D864's retired form) is listed, so the plan
         // says plainly what to do with it; any other folder (tables/, checks/) is not an Auto.
         if (item.type === "dir") {
           const path = `${item.path}/AUTO.md`;

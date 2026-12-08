@@ -4,7 +4,7 @@
 > check** walks its file read-only on each computer it would use and puts one card on its page:
 > see [`auto-ready.md`](auto-ready.md).
 
-> **D-PENDING-AUTOSTD (2026-12-08):** an Auto is an ordinary Agent Skill that wakes itself
+> **D909 (2026-12-08):** an Auto is an ordinary Agent Skill that wakes itself
 > ([`neo-corp-standard.md`](neo-corp-standard.md)); Ducter's runtime for it is [`auto.md`](auto.md) §0. The folder
 > package (D864) and the layer of D846 (policy, records, the standing yes) are removed.
 

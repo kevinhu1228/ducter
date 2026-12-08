@@ -2597,7 +2597,7 @@ type Peers struct {
 }
 
 // MarshalJSON writes Quiet only when it is set or cleared.
-// Autos (D846): examples, absent until on (standingYes retired by D-PENDING-AUTOSTD).
+// Autos (D846): examples, absent until on (standingYes retired by D909).
 type Autos struct {
 	Examples *bool `json:"examples,omitempty"`
 }

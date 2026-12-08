@@ -9,6 +9,18 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
+
+- **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
+  and `let_go` (0.32K) go to every task's tool list, though only a routine asked for places, a
+  helper's task, a brief that lists its asks or a task owning PRs uses them: list each only where
+  the task needs it, about 1.8K chars off most tasks. *Trigger:* a task-side eval or live smoke exists.
+- **Codex's Computer Use rules only where they are used.** `codexComputerBrief` (0.70K) goes to every
+  Codex task outside a browser place; send it only with `needs.app` or `needs.browse`. *Trigger:*
+  a decision on Codex's own Computer Use in plain tasks (allowed unruled, or refused there).
+- **`wait_for`'s examples.** The largest task tool (4.6K); shrink its examples as D479 did for
+  `keep_going`. *Trigger:* the next change to `wait_for`.
+
 ## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
 
 - **A source line for a saved item.** No `[[sN]]` mark yet, so no 想起了 line naming the article under
@@ -53,10 +65,10 @@ line.
   verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
   status, pause on delete, keeper moves) with the D175 eval; (c) the rename to Auto on every client and in
   `docs/`; (e) the open format `auto: 1` with its `ducter:` block, the `[<runtime>:]` keeper and neutral `auto/<name>` names; (d) the page's lines for each difference and the pause, with shots (built; `.shots/auto-d/`). Merge order a → b → c → e, then d.
-- [ ] **Flow set up live:** (the README template `design/flow-repo/` was removed by D-PENDING-AUTOSTD) the author's PR babysitter and marketing scout exported, merged and applied on
+- [ ] **Flow set up live:** (the README template `design/flow-repo/` was removed by D909) the author's PR babysitter and marketing scout exported, merged and applied on
   hel; one change by talking seen through to a merged pull request, one closed, one teammate edit after
   `ducter auto pull`. Trigger: phase 1 merged.
-- [ ] **A second runtime on the same files:** Nowledge Mem's ai-now implementing the standard (`neo-corp-standard.md`; the older SPEC.md was removed by D-PENDING-AUTOSTD)
+- [ ] **A second runtime on the same files:** Nowledge Mem's ai-now implementing the standard (`neo-corp-standard.md`; the older SPEC.md was removed by D909)
   (its `ai-now:` block, its keeper `ai-now:<space>/<agent>`, the same statuses and `auto/<name>` pull
   requests), and a live hand-off between an ai-now Auto and a Ducter one by address, under the hand-off limit
   carried in Bridge metadata (`auto.md` §9.1). Trigger: the Mem team takes it up; the standard's page goes
@@ -4871,7 +4883,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   in, not where the person is, and the persona's call rule says they call the number they said; `call-emergency-en`
   3/3 on haiku in the full run and in two runs alone.
 
-## An Auto is a skill that wakes itself, after D-PENDING-AUTOSTD (`neo-corp-standard.md`, `auto.md` §0)
+## An Auto is a skill that wakes itself, after D909 (`neo-corp-standard.md`, `auto.md` §0)
 
 - [x] **The `SKILL.md` reader and the wake compiler:** built by D-PENDING-AUTOREADER (`auto.md` §0).
 - [ ] **A skill Auto that doesn't read says so:** today its reason is kept in `skill-autos.json` only; one card to the owner,
@@ -4940,3 +4952,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **The live check on hel** with nowledge-co/flow: statuses and Ducter's pull request land, CODEOWNERS is read, a broken file's card and its fix task, `ducter auto apply`'s Done. *Trigger:* the release that carries D891 on hel.
 - [ ] **The Auto page's standing on the web and the Mac** still says only the line for a file that doesn't read (`keep.file.st.unreadable`); show the reason (`AutoStanding.unreadable.error`, `long`) as the card and the status do. *Trigger:* the next Auto page pass, with shots.
 - [ ] **The parser's reasons in Chinese**: `{error}` in the zh card and status is the parser's English sentence. *Trigger:* a zh-speaking keeper's file that doesn't read.
+
+## More words after a merge (D908)
+
+- [ ] **A warm session**: words in the same 15 minutes the task finished in (its session still open) aren't checked against the base; a PR merged that fast keeps the old branch. *Trigger:* a merge and a follow-up seen inside one park window on hel.
+- [ ] **The live check on hel and a worker Mac**: a real squash merge on GitHub, the follow-up days later, the new branch's PR. *Trigger:* the release that carries it.
+- [ ] **Web shots** of the line in an opened task (the same note row the Mac shots show). *Trigger:* the lead's review.

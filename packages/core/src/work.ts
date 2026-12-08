@@ -89,7 +89,7 @@ export interface WorkOptions {
   checkGate?: (taskId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
   /** D854: the same for an each-wake Auto's run (its routine). */
   routineGate?: (routineId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
-  /** D-PENDING-AUTOSTD: a skill Auto's daily cap (routines.ts). */
+  /** D-PENDING-AUTOREADER: a skill Auto's daily cap (routines.ts). */
   routineCap?: (routineId: string) => number | undefined;
   /** D711: a task that is one round of a Keep's own clock (a routine's run) is never a loop of its own. */
   roundOf?: (taskId: string) => boolean;

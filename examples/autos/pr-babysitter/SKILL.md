@@ -1,7 +1,7 @@
 ---
-name: pr-babysitter
-description: Nowledge Mem PR Babysitter. Keeps a nowledge-co/mem pull request handed to it moving until it can merge or is stuck, fixing what reviewers ask; never merges. An Auto: it also runs by itself.
-compatibility: Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill. Needs GitHub and Nowledge Mem.
+name: "pr-babysitter"
+description: "Nowledge Mem PR Babysitter. Keeps a nowledge-co/mem pull request handed to it moving until it can merge or is stuck, fixing what reviewers ask; never merges. An Auto: it also runs by itself."
+compatibility: "Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill. Needs GitHub and Nowledge Mem."
 metadata:
   auto: "1"
   auto/owner: wey-gu

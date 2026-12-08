@@ -3,7 +3,7 @@
 **Date:** 2026-12-05. **Status:** an experiment for the author's Neo-Corp exploration
 (nowledge-co/mem#12514, "The first pilot set"); **no decision**. Builds on
 research 273 (`273-neo-corp-runtime-shape.md`) and 276 (`276-neo-corp-scenarios.md`) (both on their own branches
-when this was written), the Auto file (SPEC (removed by D-PENDING-AUTOSTD)), D61, D832, D837 and
+when this was written), the Auto file (SPEC (removed by D909)), D61, D832, D837 and
 principle 18.
 
 **The core, never traded away:** people just use AI naturally and the team's work moves, with nothing
@@ -23,7 +23,7 @@ Ducter's design; **INFERRED** = reasoned here, not measured.
 
 | Piece | Where |
 |---|---|
-| The `allows:` line format, its strict reader, and more/less for a change | `packages/core/src/standing-yes.ts`; SPEC §11 (removed by D-PENDING-AUTOSTD) (rewritten by D846: limits come from documents, never `allows:` lines) |
+| The `allows:` line format, its strict reader, and more/less for a change | `packages/core/src/standing-yes.ts`; SPEC §11 (removed by D909) (rewritten by D846: limits come from documents, never `allows:` lines) |
 | Three example Autos | [`expense-approver`](../packages/protocol/test/fixtures/auto1-files/auto/expense-approver.md) (rounds 1–2; since round 3 [`expense-checker`](../packages/protocol/test/fixtures/auto1-files/auto/expense-checker.md)), [`staging-access`](../packages/protocol/test/fixtures/auto1-files/auto/staging-access.md), [`release`](../packages/protocol/test/fixtures/auto1-files/auto/release.md) |
 | The runtime: a request in, the model's reading, code's edges, the act, the digest, the ask, the owner's tap, expiry sweeps | `createStandingYes` in the same file (not wired into the home) |
 | Fakes: expense system, cloud IAM with grant/revoke/expiry, release pipeline, chat app and Bridge as the transport's verified sender, a clock | `packages/core/test/fixtures/standing-yes-world.ts` |

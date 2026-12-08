@@ -1,5 +1,5 @@
 /**
- * D-PENDING-AUTOSTD: an Auto is an ordinary Agent Skill that wakes itself. A `SKILL.md` whose front
+ * D909: an Auto is an ordinary Agent Skill that wakes itself. A `SKILL.md` whose front
  * matter's `metadata` map says `auto: "1"` is one; `auto/owner` names the one person who decides and
  * `auto/wakes` says, in one sentence, when it runs by itself (absent: only when asked). Everything
  * else in the file is the skill's own (design/neo-corp-standard.md).
@@ -181,7 +181,7 @@ export function compiledWakeOf(raw: unknown): { wake: CompiledWake } | { error: 
 }
 
 /**
- * The one rule, said to every round (D-PENDING-AUTOSTD): what the words describe is approved;
+ * The one rule, said to every round (D909): what the words describe is approved;
  * anything outward they don't cover waits for the person they name (the owner by default), asked
  * where the round was woken.
  */

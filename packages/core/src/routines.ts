@@ -204,7 +204,7 @@ interface Running {
 
 interface State {
   r: RoutineBody;
-  /** D-PENDING-AUTOSTD: rounds started on this UTC day, for a daily cap. */
+  /** D-PENDING-AUTOREADER: rounds started on this UTC day, for a daily cap. */
   day?: { key: string; n: number };
   timer?: unknown;
   review?: unknown;
@@ -289,7 +289,7 @@ export function createRoutines(opts: {
   conversationOf?: (taskId: string) => string;
   /** D854: its Auto's `when.check`, run by code before a new firing (no model): no go, no run. */
   gate?: (routineId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
-  /** D-PENDING-AUTOSTD: rounds a day at most for a routine an Auto (a skill that wakes itself) runs on. */
+  /** D-PENDING-AUTOREADER: rounds a day at most for a routine an Auto (a skill that wakes itself) runs on. */
   dailyCap?: (routineId: string) => number | undefined;
 }): Routines {
   const { log, tasks, waiters } = opts;
@@ -398,7 +398,7 @@ export function createRoutines(opts: {
     await startRun(s, scheduledFor, extra);
   }
   async function startRun(s: State, scheduledFor: number, extra: StartExtra = {}) {
-    // D-PENDING-AUTOSTD: an Auto's daily cap, held by code; a retry of a round already counted is not a new one.
+    // D-PENDING-AUTOREADER: an Auto's daily cap, held by code; a retry of a round already counted is not a new one.
     const cap = !extra.attempt ? opts.dailyCap?.(s.r.routineId) : undefined;
     if (cap !== undefined) {
       const key = new Date(clock.now()).toISOString().slice(0, 10);

@@ -1,7 +1,7 @@
 ---
-name: expense-check
-description: 报销核对. Checks each expense claim posted in the #claim channel against the expense policy and keeps its row in the expenses table; never pays. An Auto: it also runs by itself.
-compatibility: Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill. Needs the nowledge-co/flow checkout (tools/ledger, expenses/).
+name: "expense-check"
+description: "报销核对. Checks each expense claim posted in the #claim channel against the expense policy and keeps its row in the expenses table; never pays. An Auto: it also runs by itself."
+compatibility: "Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill. Needs the nowledge-co/flow checkout (tools/ledger, expenses/)."
 metadata:
   auto: "1"
   auto/owner: wey-gu

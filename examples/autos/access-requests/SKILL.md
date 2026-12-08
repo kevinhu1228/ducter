@@ -1,7 +1,7 @@
 ---
-name: access-requests
-description: Access requests. Turns an access request in #infra into a plan from access/policy.md and runs it after an access approver's ok; never removes or widens past the policy. An Auto: it also runs by itself.
-compatibility: Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill. Needs the nowledge-co/flow checkout, GitHub, gcloud IAM and Nowledge Mem.
+name: "access-requests"
+description: "Access requests. Turns an access request in #infra into a plan from access/policy.md and runs it after an access approver's ok; never removes or widens past the policy. An Auto: it also runs by itself."
+compatibility: "Wakes by itself under a runtime that supports neo-corp auto/1; otherwise a normal skill. Needs the nowledge-co/flow checkout, GitHub, gcloud IAM and Nowledge Mem."
 metadata:
   auto: "1"
   auto/owner: wey-gu

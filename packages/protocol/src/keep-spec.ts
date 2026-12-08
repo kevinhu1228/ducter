@@ -197,7 +197,7 @@ export interface KeepSpecBinding {
   /** A newer file that doesn't read: the last good one keeps running (one ask per blob). */
   broken?: { sha: string; commit?: string; line?: number; error: string; decisionId?: string; /** The words are too long (D891). */ long?: { n: number; max: number } };
   /** D846: the file's owner, documents and records as applied, so a later look compares the file
-   *  with what runs rather than with nothing (read for older files; D-PENDING-AUTOSTD). */
+   *  with what runs rather than with nothing (read for older files; D909). */
   neo?: { owner?: string; policy?: string[]; records?: string; backup?: string };
 }
 
@@ -450,7 +450,7 @@ export function parseKeepSpec(text: string): KeepSpecRead {
   }
 }
 
-// ---------- D864's folder form, retired by D-PENDING-AUTOSTD ----------
+// ---------- D864's folder form, retired by D909 ----------
 
 /** `auto/<name>/AUTO.md` (also under `.ducter/auto/`): an Auto written as a folder with a binding.md (D864). */
 export function isAutoPackagePath(path: string): boolean {
@@ -458,7 +458,7 @@ export function isAutoPackagePath(path: string): boolean {
 }
 
 /**
- * D-PENDING-AUTOSTD: why a folder Auto doesn't read any more, said once, with what to do. The folder
+ * D909: why a folder Auto doesn't read any more, said once, with what to do. The folder
  * form (AUTO.md with binding.md, D864) is retired; its words and its owner go into one file.
  */
 export const AUTO_FOLDER_RETIRED = "an Auto written as a folder (AUTO.md with binding.md) isn't read any more: put its front matter, its words and binding.md's owner into one file, auto/<name>.md, then run ducter auto apply";

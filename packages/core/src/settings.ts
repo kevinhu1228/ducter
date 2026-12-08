@@ -680,7 +680,7 @@ export function openSettings(opts: {
       }
       if (typeof patch.autoUpdate === "boolean" && (data.autoUpdate === true) !== patch.autoUpdate) (data.autoUpdate = patch.autoUpdate), did.push("autoUpdate");
       if (typeof patch.limitHandoff === "boolean" && (data.limitHandoff === true) !== patch.limitHandoff) (data.limitHandoff = patch.limitHandoff), did.push("limitHandoff");
-      // D846: Autos' examples switch; off leaves no row at all (D-PENDING-AUTOSTD retired standingYes:
+      // D846: Autos' examples switch; off leaves no row at all (D909 retired standingYes:
       // an older file's value is dropped at the next write).
       if (patch.autos && typeof patch.autos === "object" && typeof patch.autos.examples === "boolean") {
         const cur = data.autos ?? {};

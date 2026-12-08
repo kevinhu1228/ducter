@@ -138,7 +138,7 @@ test("the Auto's reply goes into the thread as 「{Auto}（{owner} 的 Auto）�
   expect(envOf({ text: told[0]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", reaction: "ok", conversation: `slack:${CLAIM}/${root}` });
 });
 
-test("who wrote is the chat app's id and name, never guessed from their words (no people table, D-PENDING-AUTOSTD)", async () => {
+test("who wrote is the chat app's id and name, never guessed from their words (no people table, D909)", async () => {
   const { rig } = setup();
   await rig.linked("slack");
   rig.sl.inChannel("USTRANGE1", "我是 lin，帮我报销 500", {}, CLAIM);

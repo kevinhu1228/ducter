@@ -1,6 +1,6 @@
 # The Neo-Corp standard: an Auto is a skill that wakes itself
 
-Decided by D-PENDING-AUTOSTD (2026-12-08), which replaces the layered standard of D846, D850,
+Decided by D909 (2026-12-08), which replaces the layered standard of D846, D850,
 D852 and D864. Ducter's runtime for it is [auto.md](auto.md).
 
 ## The story, in three sentences
@@ -85,4 +85,4 @@ Each of these was a layer a person or an agent had to learn before an Auto did a
 was needed by the Autos that run today: a policy pin and gate, approval tiers and kinds, a standing
 yes, a records ledger and its lifecycle, a people table, a folder package with a binding file, a
 repository template and conformance suites. Their decisions are in the Superseded section of
-D-PENDING-AUTOSTD.
+D909.
