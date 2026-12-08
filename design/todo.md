@@ -9,6 +9,17 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## An HTML file's page, after D920 (`media.md` "An HTML file's page")
+
+- **A warm web view for pages on the Mac.** A fresh MyGo web view takes 0.2 s to 3 s to ask for its
+  first page (measured with a bare WKWebView, a new configuration each time); WebKit reuses a warm
+  process only when configurations share a process pool, and MyGo makes a new configuration per web
+  view with none set. Ask MyGo for a shared pool (or a prewarmed untrusted view), then make one at
+  sign-in. *Trigger:* the author still finds a page slow on the Mac after D920.
+- **The Mac's live timing.** The before/after on the Mac is from its parts (the fetch, a bare
+  WKWebView's start), not the app's own window, which no test may bring forward. *Trigger:* the
+  author's next look at a page in the Mac app.
+
 ## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
 
 - **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
@@ -20,6 +31,17 @@ line.
   a decision on Codex's own Computer Use in plain tasks (allowed unruled, or refused there).
 - **`wait_for`'s examples.** The largest task tool (4.6K); shrink its examples as D479 did for
   `keep_going`. *Trigger:* the next change to `wait_for`.
+- **D417's Mem context cap, sized for a window.** On Antigravity and Cursor Ducter reads Mem's
+  Context Bundle itself, clipped at `CONTEXT_MAX` (32,000 chars, ≈8K tokens), a cap set for agy's
+  185,000-byte input limit, not for the task's window: at the cap it is more than the rest of
+  Ducter's start together (D917). Log each bundle's real length on hel for a week, then
+  lower the cap toward its 95th percentile. *Trigger:* a week of real bundles, or a task on either
+  agent that compacts early.
+- **The real first turn, per agent.** The gauge renders Ducter's side from the code; what a task's
+  harness reports as its first turn's input (`turn_used` `contextTokens`) also holds the agent's
+  own prompt and the person's setup. Group a week of first turns on hel by agent, beside the gauge,
+  and record each agent's own share in harness-facts. *Trigger:* the next small-window change for
+  tasks (`taskWindows`).
 
 ## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
 
