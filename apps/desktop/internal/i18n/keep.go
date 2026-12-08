@@ -552,14 +552,13 @@ var KeepSpecFieldWords = map[Lang]map[string]string{
 		"needs": "accounts（用到的账号）", "title": "title（名字）", "at": "when（什么时候醒）",
 		"keeper": "runs-on（在谁那儿跑）", "watches": "ducter: watches（看什么）", "run": "task（怎么开任务）",
 		"ducter": "auto（格式）", "owner": "owner（归谁）", "policy": "policy（依据）",
-		"binding": "binding.md（团队填的值）", "files": "文件夹里的文件",
 	},
 	EN: {
 		"said": "instructions", "until": "until", "speaks": "tells-you", "limits": "never",
 		"a-day": "max-per-day", "every": "when", "address": "inbox", "agent": "ducter: agent",
 		"where": "ducter: computer", "needs": "accounts", "title": "title", "at": "when",
 		"keeper": "runs-on", "watches": "ducter: watches", "run": "task", "ducter": "auto",
-		"owner": "owner", "policy": "policy", "binding": "binding.md", "files": "the folder's files",
+		"owner": "owner", "policy": "policy",
 	},
 }
 

@@ -9,6 +9,18 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
+
+- **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
+  and `let_go` (0.32K) go to every task's tool list, though only a routine asked for places, a
+  helper's task, a brief that lists its asks or a task owning PRs uses them: list each only where
+  the task needs it, about 1.8K chars off most tasks. *Trigger:* a task-side eval or live smoke exists.
+- **Codex's Computer Use rules only where they are used.** `codexComputerBrief` (0.70K) goes to every
+  Codex task outside a browser place; send it only with `needs.app` or `needs.browse`. *Trigger:*
+  a decision on Codex's own Computer Use in plain tasks (allowed unruled, or refused there).
+- **`wait_for`'s examples.** The largest task tool (4.6K); shrink its examples as D479 did for
+  `keep_going`. *Trigger:* the next change to `wait_for`.
+
 ## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
 
 - **A source line for a saved item.** No `[[sN]]` mark yet, so no 想起了 line naming the article under
@@ -47,21 +59,20 @@ line.
   getting a card in the pack's first run.
 - [ ] `group` has nothing to trace yet: the chats the person is in come with gap-4's sources.
 
-## Auto as code, after D829 and D831 (`auto-as-code.md`, research/266, 267)
+## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
 
 - [x] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
   verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
   status, pause on delete, keeper moves) with the D175 eval; (c) the rename to Auto on every client and in
   `docs/`; (e) the open format `auto: 1` with its `ducter:` block, the `[<runtime>:]` keeper and neutral `auto/<name>` names; (d) the page's lines for each difference and the pause, with shots (built; `.shots/auto-d/`). Merge order a → b → c → e, then d.
-- [ ] **Flow set up live:** the README template (`design/flow-repo/`) reviewed by the author and committed
-  to `nowledge-co/flow`; the author's PR babysitter and marketing scout exported, merged and applied on
+- [ ] **Flow set up live:** (the README template `design/flow-repo/` was removed by D909) the author's PR babysitter and marketing scout exported, merged and applied on
   hel; one change by talking seen through to a merged pull request, one closed, one teammate edit after
   `ducter auto pull`. Trigger: phase 1 merged.
-- [ ] **A second runtime on the same files:** Nowledge Mem's ai-now implementing `design/flow-repo/SPEC.md`
+- [ ] **A second runtime on the same files:** Nowledge Mem's ai-now implementing the standard (`neo-corp-standard.md`; the older SPEC.md was removed by D909)
   (its `ai-now:` block, its keeper `ai-now:<space>/<agent>`, the same statuses and `auto/<name>` pull
   requests), and a live hand-off between an ai-now Auto and a Ducter one by address, under the hand-off limit
-  carried in Bridge metadata (`auto-as-code.md` §9.1). Trigger: the Mem team takes it up; SPEC.md goes to
-  them as the contract.
+  carried in Bridge metadata (`auto.md` §9.1). Trigger: the Mem team takes it up; the standard's page goes
+  to them as the contract.
 - [ ] **The human test for the name** (research/268 §4, with Auto as the candidate): "is an Auto a thing
   that runs on its own, or a car?" for en readers; zh readers on a Latin word as a section name.
   Trigger: before the website names it.
@@ -4878,38 +4889,39 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   in, not where the person is, and the persona's call rule says they call the number they said; `call-emergency-en`
   3/3 on haiku in the full run and in two runs alone.
 
-## An Auto as one folder, after D864 (`neo-corp-package-migration.md`, research 289)
+## An Auto is a skill that wakes itself, after D909 (`neo-corp-standard.md`, `auto.md` §0)
 
-- [x] Ducter's reader (`ducter auto plan | apply | pull | export`, `keep adopt`) reads `auto/<name>/AUTO.md` with its `binding.md` (owner, records, the `ducter:` map, `per-day`), derives `task` from `when` or `inbox`, and keeps reading `auto/<name>.md`. Built 2026-12-06 (`auto-as-code.md` §4.1).
-- [ ] Ducter's channel binding reads `mail …` and `github issues in …` from `inbox-from` (only `slack` is read today). Trigger: a team binds a mail or GitHub feed in a binding.
-- [ ] Re-lay `nowledge-co/flow` as four folders, `people.md` at the root, the ledger tool copied into each, its tools reading only the folder's files. Trigger: the reader above, and the author's yes on D864.
-- [ ] Fix in flow's expense code what the cold readers found: the moves table vs the words (claimant correction from `checked`, close on receipt), `paid` without the bank's reference, the 2000-artifact listing cap, the policy read from the working copy, the Python 3.12-only f-string. Trigger: the re-lay.
-- [ ] Run the second fixed line's last wording ("as front matter", "never inside this folder") cold once more, and the four real flow folders with one colleague persona each. Trigger: before any folder is linked publicly.
-- [ ] The per-step yes in Ducter: a role-holder's yes on an exact step, through a bound channel, recorded `done` with the yes's reference (Ducter's Go reaching someone other than the owner). Trigger: the release or access Auto's first gated week.
+- [x] **The `SKILL.md` reader and the wake compiler:** built by D910 (`auto.md` §0).
+- [ ] **A skill Auto that doesn't read says so:** today its reason is kept in `skill-autos.json` only; one card to the owner,
+  once per version. Trigger: the first person whose skill Auto doesn't start.
+- [ ] **The compile prompt on a real cheapest model:** a small eval of `auto/wakes` sentences (the five in `examples/autos/`, a
+  few clocks in Chinese) against `compiledWakeOf`. Trigger: before the reader is said in `docs/`.
+- [ ] **flow's release Auto on the new form, without `tools/ledger`:** its body names the approvers itself. Trigger: after
+  tonight's release on the `auto: 1` file.
+- [ ] **Choosing which Auto at a shared door by a decision model (C).** Today's routing stays. Trigger: after the routing
+  research.
+- [ ] **`https://neo-corp.co/auto/1/SKILL.md`:** the page the three lines point at (the method: set one up, run one round,
+  write another; grants nothing). Trigger: before an Auto leaves the author's own homes.
+- [ ] **flow's Autos as skills:** move `nowledge-co/flow`'s `auto: 1` files to skill folders once the reader is live
+  (the new-form examples are in [`examples/autos/`](../examples/autos/)). Trigger: the reader released.
 
 ## An Auto's one home, after D882 (accepted 2026-12-07 as the direction)
 
-- [ ] **Give a copy and Use it here:** 给 {name} 一份 on an Auto's page and by talking, the package (never `binding.md`) through Bridge or as a link; the receiver's one card, 在这儿用 making them the owner, each `needs` asked once in the partner's words; no pull request, no pin. Trigger: now.
 - [ ] **The first bind in the app, not the terminal:** making an Auto by talking needs no `ducter auto apply` or `gh`; the terminal stays only for the git home. Trigger: now.
 - [ ] **The owner connects a group:** (Ducter's own Slack app built in D893, `channels.md` §18.2: the row, the picker, by talking, kept in the home; Mem's bot and Feishu remain) 让群里的人直接交给它… on the Auto's page opens the host's step (Mem's bot first; Ducter's own Slack and Feishu apps, D856 and D884, by talking, kept in the home instead of flow's `channels.md`); the line 「{group}」里的人可以直接交给它 with 群里交来 {n} 个; the Settings line and its i18n keys (`chats.fs.bound`, Slack's bound line) moved to research/295's sentence. Trigger: the author's look at research/295's words.
 - [ ] **Anyone in a connected group reaches the Auto:** no membership check on the way in; Mem (or Ducter's adapter) marks a linked member or the chat app's id and name; the Auto's own rules say who it serves and what it refuses. Every post goes to the Auto, no @ needed; its cheap first read drops chit-chat (D883). Trigger: now, on Ducter's own adapters first.
 - [ ] **Asks to the Mem team, owed by them, not decided by us:** the hosted Feishu and Slack bot routes a connected group's messages to an agent's Bridge inbox instead of answering itself; posts the agent's reply back in the thread; carries senders who aren't members, marked by their chat-app id and name; a read grant beside today's flat Space grants; `history` telling a member's own session from an agent key; `artifact_history` on MCP (research/private/294). Trigger: now; file them on nowledge-co/mem.
 - [ ] **Direct messages, a separate design question.** The author's open idea: when the person is away, an Auto answers their direct messages for them (a person's DM covered by AI). It is not the same as a connected group: whose voice it is, who may see what, and when it hands back are all open. Trigger: after connected groups are live.
-- [ ] **A shared policy pinned by version on Mem:** the code check over `nmem artifacts history/read --json` (version and SHA-256 of the read text, the agent handed those bytes). Trigger: a tier-2 Auto in a default home.
 - [ ] **Moving homes:** 把规则放到仓库里 (export, pull request, bound after the merge) and 把规则拿回来, each a one-time move. Trigger: now.
 - [ ] **The runtime that can't run tells the owner:** an Auto whose runtime is off, signed out or missing a tool says so to its owner once. Trigger: now.
 - [ ] **A read-only directory of a team's Autos.** Trigger: only if a team asks.
-- [ ] **Propagate the rest:** `channels.md` §18–§19 (the noun 接入的群 / connected chat, the line), `standing-work.md`, `flow-repo/` (README, SPEC, `neo-corp/auto/spec/1.md`, the skill), `docs/` after research/295's human test. Trigger: now.
+- [ ] **Propagate the rest:** `channels.md` §18–§19 (the noun 接入的群 / connected chat, the line), `standing-work.md`, `docs/` after research/295's human test. Trigger: now.
 
-## Neo-Corp's standing desk, after D850 (`neo-corp.md` §4, §12)
+## A chat channel bound to an Auto, still owed (D856, D883)
 
-- [ ] A live Auto at the home: `standing.autos` is empty in production, so the desk steps aside; wire the person's own Autos (their file, owner, policy and the systems of record each acts on). Trigger: the owner's week on hel with `autos.standingYes` on.
-- [ ] Records in a Mem folder, not only the home's Log (`standing_act`). Trigger: Cloud folders on.
-- [x] A message from a non-member that an Auto would take still goes to the partner (Bridge only routes members here); its card waits for the chat-app path (D837). Closed by D883 for a channel bound to the Auto's inbox: the post is read first, the home opens the Auto's task, the thread hears it, the owner's partner wakes only for a yes or a failed task (`channels.md` §18.1). An @-mention of the partner in an unbound thread stays D837's card.
-- [ ] The bound-channel reader (`DOOR_SYSTEM`, `channel-door.ts`) on a real cheapest model: a small eval of posts in a claims channel (claims, receipts alone, corrections, thanks, people talking, an emoji, a question about one's own claim), zh and en. Trigger: before a team's real channel is bound.
-- [ ] A real task on a bound item: `inbox_reply` for one question and the outcome, and the owner's yes before marking paid, on a real Slack workspace. Trigger: the expense Auto's first week on hel.
-- [ ] The Auto's page names a bound item's poster with what the chat app says when they aren't in the people file (today it shows their display name, like anyone's). Trigger: the first unknown poster in a real channel.
-- [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs on 以后这类都照这样办. Trigger: both settings on for one owner.
+- [ ] The bound-channel reader (`DOOR_SYSTEM`, `channel-door.ts`) on a real cheapest model: a small eval of posts in a claims channel. Trigger: the first real team channel.
+- [ ] A real task on a bound item: `inbox_reply` for one question and the outcome, and the owner's yes before anything outward its words don't cover, on a real Slack workspace. Trigger: the first real team channel.
+- [ ] The offer's draft reads the owner's current words but not the examples (`autos.examples`): once both are on, the replay before a change also runs them. Trigger: examples turned on for a real Auto.
 
 - [x] **Settings pass 10 leftovers (D859; D858's four closed there).** Closed by D870 (Find a setting's
   title, an edit says **改好了**, one sign-in per account) and D875: 聊天软件 is never broken at 320
@@ -4928,7 +4940,6 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
   card's edge, D863's leftover); the row's title keeps a hyphenated computer name whole (`keepTokens`, D561).
   Shots `.shots/leftovers-1207b/{before,after}`, `plugin-steps-*` and `plugin-signin-*`.
 
-- [ ] A paid write-back from the expense system itself: today a `paid` record comes from `standingDesk.paid(seq)` or is found at the 撤回同意 tap; wire the real system's word (webhook or a read on each Done for you open). Trigger: the first live Auto on a real expense system.
 
 - [ ] Zoom on a pose seen large (D867): the pose viewer shows each pose up to 600 px on
   its two grounds with no zoom, which shows a floor shadow, specks and holes at a figure's real
@@ -4947,3 +4958,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **The live check on hel** with nowledge-co/flow: statuses and Ducter's pull request land, CODEOWNERS is read, a broken file's card and its fix task, `ducter auto apply`'s Done. *Trigger:* the release that carries D891 on hel.
 - [ ] **The Auto page's standing on the web and the Mac** still says only the line for a file that doesn't read (`keep.file.st.unreadable`); show the reason (`AutoStanding.unreadable.error`, `long`) as the card and the status do. *Trigger:* the next Auto page pass, with shots.
 - [ ] **The parser's reasons in Chinese**: `{error}` in the zh card and status is the parser's English sentence. *Trigger:* a zh-speaking keeper's file that doesn't read.
+
+## More words after a merge (D908)
+
+- [ ] **A warm session**: words in the same 15 minutes the task finished in (its session still open) aren't checked against the base; a PR merged that fast keeps the old branch. *Trigger:* a merge and a follow-up seen inside one park window on hel.
+- [ ] **The live check on hel and a worker Mac**: a real squash merge on GitHub, the follow-up days later, the new branch's PR. *Trigger:* the release that carries it.
+- [ ] **Web shots** of the line in an opened task (the same note row the Mac shots show). *Trigger:* the lead's review.

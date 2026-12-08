@@ -404,21 +404,6 @@ type Decision struct {
 	// the person's Autos. With no rule nothing is handed: this card asks the person
 	// (Take it / Not now, and Always take from {name} keeps the rule); answered by code.
 	HandFrom *HandFromAsk `json:"handFrom,omitempty"`
-	// Standing (D850): the standing desk's own card: a colleague's ask past the
-	// owner's rules ("ask"), or 以后这类都照这样办 / Do this from now on ("offer"),
-	// whose Go label is said whole.
-	Standing *DecisionStanding `json:"standing,omitempty"`
-}
-
-// DecisionStanding (D850): which Auto and which held ask a standing-desk card is for.
-type DecisionStanding struct {
-	Kind    string `json:"kind"`
-	Auto    string `json:"auto"`
-	Ask     string `json:"ask"`
-	Version string `json:"version,omitempty"`
-	// Who and About (an ask): the colleague as the glossary names them, and the ids asked about.
-	Who   string `json:"who,omitempty"`
-	About string `json:"about,omitempty"`
 }
 
 // HandFromAsk (D837): who asked, and what they asked to hand: the chat app and the
@@ -2612,11 +2597,9 @@ type Peers struct {
 }
 
 // MarshalJSON writes Quiet only when it is set or cleared.
-// Autos (D846): standingYes (D850: 准则以内的同事请求，直接替你办 /
-// Handle colleagues' requests your rules cover) and examples, each absent until on.
+// Autos (D846): examples, absent until on (standingYes retired by D909).
 type Autos struct {
-	StandingYes *bool `json:"standingYes,omitempty"`
-	Examples    *bool `json:"examples,omitempty"`
+	Examples *bool `json:"examples,omitempty"`
 }
 
 func (p SettingsPatch) MarshalJSON() ([]byte, error) {

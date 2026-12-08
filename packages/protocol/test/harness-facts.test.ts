@@ -103,7 +103,7 @@ test("D600: Cursor, Devin CLI, Kimi Code and OpenCode are task agents with every
   // D600: Kimi and OpenCode, each with its own reason and source; Antigravity left them (D771).
   expect(HARNESS_IDS.filter((h) => directOnly(h))).toEqual(["kimi", "opencode"]);
   for (const h of ["kimi", "opencode"] as const) expect(directOnlyWhy(h)?.source).toMatch(/^https:\/\//);
-  // D831 (design/auto-as-code.md §10): Kimi's line names the kind Auto in zh; its en stays as designed.
+  // D831 (design/auto.md §10): Kimi's line names the kind Auto in zh; its en stays as designed.
   expect(directOnlyWhy("kimi")?.zh).toContain("例行任务或 Auto");
   expect(directOnlyWhy("kimi")?.zh).not.toContain("看守");
   // D600: Cursor's SDK key, Devin's one env key, Kimi's OAuth (no key), OpenCode's own key only.

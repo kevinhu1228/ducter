@@ -273,7 +273,7 @@ earlier experiment on the author's machine. Nothing outside the scratch folders 
   derived from `when` or `inbox`.
 - The per-step yes (E3) is Ducter's Go, written into the standard: the person's own yes on an exact step
   lets the agent take that one step. It amends the floor's "stops one step before" for (2), (3) and (5).
-- `nowledge-co/flow` is re-laid as four packages: the plan is `design/neo-corp-package-migration.md`.
+- `nowledge-co/flow` is re-laid as four packages: the plan is `design/neo-corp-standard.md`.
 
 ## Summary
 

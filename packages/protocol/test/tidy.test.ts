@@ -15,7 +15,7 @@ test("a finished task idle past 3 days, its copy Ducter's, clean and pushed: tid
   expect(tidyVerdict(finished({ residency: "warm" }), clean, NOW).tidy).toBe(true);
 });
 
-test("the tidy's hold words name the kind Auto (design/auto-as-code.md §10)", () => {
+test("the tidy's hold words name the kind Auto (design/auto.md §10)", () => {
   expect(tidyWords("zh").keep.looking_after).toBe("Auto");
   expect(tidyWords("en").keep.looking_after).toBe("An Auto uses it");
 });

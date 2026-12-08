@@ -1,4 +1,4 @@
-// D831 (design/auto-as-code.md): the contract between the home and `ducter auto …`.
+// D831 (design/auto.md): the contract between the home and `ducter auto …`.
 // Types only. Changed by brief e (D831 (11)–(13)): the branch and status carry no runtime's
 // name, a plan row names the keeper's runtime, and `whoami` answers the exact `runs-on` value.
 // The home computes every plan, pull and export; the CLI reads the checkout, sends the texts, and
@@ -14,7 +14,7 @@ export const autoContext = (stem: string) => `auto/${stem}`;
 /** A file's stem: its name without the folder and `.md`. */
 export const autoStem = (path: string) => {
   const parts = path.split("/");
-  // D864: a folder's AUTO.md is named by its folder (auto/expense-check/AUTO.md → expense-check).
+  // D864's retired folder form: its AUTO.md is named by its folder (auto/expense-check/AUTO.md → expense-check).
   if (parts.length > 1 && parts.at(-1) === "AUTO.md") return parts.at(-2)!;
   return (parts.pop() ?? path).replace(/\.md$/i, "");
 };
@@ -38,7 +38,7 @@ export interface AutoPending {
   at: string;
 }
 
-/** How one Auto stands against its file (design/auto-as-code.md §5.5). */
+/** How one Auto stands against its file (design/auto.md §5.5). */
 export type AutoStanding =
   | { kind: "asWritten" }
   | { kind: "changedHere"; pr?: number; fields: KeepSpecField[] }
@@ -98,23 +98,16 @@ export interface AutoPullFile {
   /** same: nothing to bring; brought: `text` holds the file with the pending change; unreadable. */
   state: "same" | "brought" | "unreadable";
   text?: string;
-  /** D864: a folder's binding.md with the change brought in, when it changed too. */
-  binding?: string;
   brought?: AutoFieldChange[];
   pr?: number;
   error?: { line?: number; message: string };
 }
 
-/** One Auto as the CLI read it, working tree and default branch (null: absent). D864: a folder's
- *  AUTO.md comes with its binding.md and its surface's other files (path → blob) on both sides. */
+/** One Auto as the CLI read it, working tree and default branch (null: absent). */
 export interface AutoPlanFile {
   path: string;
   text: string | null;
   base: string | null;
-  binding?: string | null;
-  bindingBase?: string | null;
-  files?: Record<string, string>;
-  filesBase?: Record<string, string>;
 }
 
 /** Client → home. Each is answered by its `_result`. */
@@ -126,7 +119,7 @@ export type AutoClientFrame =
    *  the asks; terminal false only looks now and files the asks. No frame ever applies a widening. */
   | { t: "auto_apply"; repo: string; paths?: string[]; go?: boolean; head?: string; prune?: boolean; terminal?: boolean }
   /** The working tree's clean files; the home answers each with the keeper's pending change brought in. */
-  | { t: "auto_pull"; repo: string; files: { path: string; text: string; binding?: string | null }[] }
+  | { t: "auto_pull"; repo: string; files: { path: string; text: string }[] }
   /** Every Auto on this home that isn't bound, as its file with `runs-on` filled. */
   | { t: "auto_export_all" }
   /** The exact `runs-on` value this home writes in a file (a bare login, or login/name for a second Ducter). */

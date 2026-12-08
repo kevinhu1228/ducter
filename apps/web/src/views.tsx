@@ -359,7 +359,6 @@ export function goLabel(d: DecisionState): string {
   if (d.handover) return d.goLabel; // D809: 等你在那边退出就接上 / Pick it up when you close it there, whole
   if (d.setting) return d.goLabel; // D815: 打开 Agent 通信 / Turn on Agent messaging, whole
   if (d.handFrom) return d.goLabel; // D837: 接下 / Take it, whole
-  if (d.standing?.kind === "offer") return d.goLabel; // D850: 以后这类都照这样办 / Do this from now on, whole
   if (d.computer?.kind === "user") return t("computeruse.user.done"); // D235: their own turn in an app
   return shortGo(d.goLabel);
 }
@@ -508,9 +507,6 @@ export function answeredWords(d: DecisionState, named?: string): string {
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
   const answer = opt === "reply" ? d.resolved?.text ?? "" : opt === "hold" ? t("decision.hold") : goLabel(d);
-  // D850: a colleague's ask names the colleague and what they asked about, one quote level.
-  const st = d.standing?.kind === "ask" ? d.standing : undefined;
-  if (named && st?.who) return st.about ? t("colleague.said.about", st.who, answer, st.about) : t("colleague.said", st.who, answer);
   if (named && !d.where) return t("decision.resolved.named", named, answer);
   if (opt === "reply") return t("decision.resolved.reply", answer);
   if (opt === "hold") return d.where ? t("where.ask.waited", d.where.device) : t("decision.resolved.hold");

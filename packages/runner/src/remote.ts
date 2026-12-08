@@ -13,7 +13,7 @@ import type { HarnessEvent, HarnessPort, HarnessSession, NativeEntry, SessionSpe
 import type { ActionResult, PrOptions } from "./integrate.ts";
 import { WbFail, type WbCall, type WbFetch, type WbFetched } from "./workbench.ts";
 import type { WbAnswer, WbError } from "@ducter/protocol/src/workbench.ts";
-import type { ResolvedPlace } from "./places.ts";
+import type { Provisioned, ResolvedPlace } from "./places.ts";
 import { remoteStartMs } from "./open-wait.ts";
 import { sidecarFromWire, type BrowserSidecar, type SidecarInput, type SidecarWire } from "./browser.ts";
 import type { DucterBrowserPort } from "@ducter/protocol/src/internal.ts";
@@ -23,7 +23,8 @@ export interface PlaceOps {
   device?: { id: string; name: string; online(): boolean; onOnline(fn: () => void): () => void };
   /** D807: `move`: a task moved here, planned and proven as places.ts planMove (a worker that answers without `fetch` is older and can't). */
   plan(place: Place | undefined, taskId: string, title: string, move?: { origin?: string }): Promise<ResolvedPlace>;
-  provision(r: ResolvedPlace): Promise<void>;
+  /** D908: what it did beyond making the place (an older worker answers nothing). */
+  provision(r: ResolvedPlace): Promise<Provisioned | void>;
   harness: HarnessPort;
   merge(place: Place): Promise<ActionResult>;
   openPr(place: Place, pr?: PrOptions): Promise<ActionResult>;
@@ -225,7 +226,7 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     device: link,
     browser: (input) => remoteBrowser(link, input, o.ducter, guard),
     plan: (place, taskId, title, move) => guard(link.call<ResolvedPlace>("plan", { place, taskId, title, ...(move ? { move } : {}) })),
-    provision: (r) => guard(link.call<void>("provision", { resolved: r }, 10 * 60_000)),
+    provision: (r) => guard(link.call<Provisioned | void>("provision", { resolved: r }, 10 * 60_000)),
     harness: {
       async start(spec: SessionSpec) {
         const key = randomBytes(8).toString("hex");

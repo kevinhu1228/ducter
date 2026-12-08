@@ -102,9 +102,6 @@ func (a *App) colleaguesShown() bool {
 		if p := st.Peers; p != nil && p.KnowledgeAsks != nil && *p.KnowledgeAsks {
 			return true
 		}
-		if p := st.Autos; p != nil && p.StandingYes != nil && *p.StandingYes {
-			return true
-		}
 	}
 	oh := a.S.OnHand
 	if oh == nil {
@@ -138,29 +135,6 @@ func (a *App) nightAsksRow(c *ui.Context, st *protocol.Settings) {
 		}
 	}
 	a.saidLine(c, "nightasks")
-}
-
-// standingYesRow is 准则以内的同事请求，直接替你办 / Handle colleagues' requests
-// your rules cover (D850, autos.standingYes): a teammate's request inside
-// the rules the person confirmed is done without a tap; anything beyond is one card.
-// Off by default; saying "停" / "stop" turns it off (the web's StandingYesRow).
-func (a *App) standingYesRow(c *ui.Context, st *protocol.Settings) {
-	on := st.Autos != nil && st.Autos.StandingYes != nil && *st.Autos.StandingYes
-	if v, ch := a.toggleRow(c, "more-standingyes", a.L.T("standingyes.row"), a.L.T("standingyes.help"), on); ch {
-		next := protocol.Autos{}
-		if st.Autos != nil {
-			next = *st.Autos
-		}
-		next.StandingYes = &v
-		st.Autos = &next
-		a.SetSettings(protocol.SettingsPatch{Autos: &protocol.Autos{StandingYes: &v}})
-		if v {
-			a.say("standingyes", a.L.T("said.standingyes.on"))
-		} else {
-			a.say("standingyes", a.L.T("said.standingyes.off"))
-		}
-	}
-	a.saidLine(c, "standingyes")
 }
 
 // recordsRows is 你的 AI agent 留下的记录 / What your AI agents keep (Batch B,

@@ -29,7 +29,7 @@ func specAroundTest(s string, inner ...string) []string {
 	return out
 }
 
-// D831 (design/auto-as-code.md §5.5): a bound Auto's page says how it stands
+// D831 (design/auto.md §5.5): a bound Auto's page says how it stands
 // against its file, in the design's own words, under 规则写在 / Rules live in;
 // a PR is a link to its page; nothing is said when it runs as written.
 func TestKeepSpecStandingLines(t *testing.T) {

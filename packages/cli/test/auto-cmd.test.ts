@@ -1,11 +1,11 @@
-// D831 (design/auto-as-code.md, brief a): `ducter auto plan | apply | pull | export`.
+// D831 (design/auto.md, brief a): `ducter auto plan | apply | pull | export`.
 // The home computes every plan, pull and export; these tests use a fake git, a fake connection
 // and a fake file writer, so nothing here reaches a real repository or a running Ducter.
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AutoPlanRow, ClientFrame, ServerFrame } from "@ducter/protocol";
+import { AUTO_FOLDER_RETIRED, type AutoPlanRow, type ClientFrame, type ServerFrame } from "@ducter/protocol";
 import { applyDoneLines, cmdAuto, planLines } from "../src/auto-cmd.ts";
 import { cmdKeep } from "../src/keep-cmd.ts";
 import type { Conn } from "../src/client.ts";
@@ -481,48 +481,29 @@ test("the plan stays readable: a long until is cut, its field named once, an own
   expect(lines.some((l) => /agent: — → codex {3}/.test(l))).toBe(true);
 });
 
-test("plan reads a folder (D864): its binding and other files go with it, both sides, and it is named as the folder", async () => {
+test("plan still lists a folder (D864's retired form) with its AUTO.md alone, so the home can say what to do with it", async () => {
   dir = mkdtempSync(join(tmpdir(), "ducter-cli-auto-"));
   const root = dir;
-  mkdirSync(join(root, "auto/mem-release/tools"), { recursive: true });
+  mkdirSync(join(root, "auto/mem-release"), { recursive: true });
   writeFileSync(join(root, "auto/mem-release/AUTO.md"), "---\nauto: 1\n---\n\nRelease.\n");
-  writeFileSync(join(root, "auto/mem-release/binding.md"), "---\nowner: wey-gu\npeople: /people.md\n---\n");
-  writeFileSync(join(root, "auto/mem-release/tools/ledger.py"), "print(1)\n");
-  writeFileSync(join(root, "people.md"), "| login |\n");
-  const SHA = (c: string) => c.repeat(40);
+  writeFileSync(join(root, "auto/mem-release/binding.md"), "---\nowner: wey-gu\n---\n");
   const { git } = fakeGit([
     [(a) => a === "rev-parse --show-toplevel", { code: 0, out: root }],
     [(a) => a === "remote get-url origin", { code: 0, out: "git@github.com:nowledge-co/flow.git" }],
     [(a) => a === "symbolic-ref --short refs/remotes/origin/HEAD", { code: 0, out: "origin/main" }],
     [(a) => a === "fetch origin main", { code: 0, out: "" }],
     [(a) => a === "rev-parse origin/main", { code: 0, out: FULL }],
-    [(a) => a === "ls-tree -r --name-only origin/main -- auto", { code: 0, out: "auto/mem-release/AUTO.md\nauto/mem-release/binding.md\nauto/mem-release/tools/ledger.py" }],
+    [(a) => a === "ls-tree -r --name-only origin/main -- auto", { code: 0, out: "auto/mem-release/AUTO.md\nauto/mem-release/binding.md" }],
     [(a) => a === "show origin/main:auto/mem-release/AUTO.md", { code: 0, out: "---\nauto: 1\n---\n\nRelease.\n" }],
-    [(a) => a === "show origin/main:auto/mem-release/binding.md", { code: 0, out: "---\nowner: wey-gu\npeople: /people.md\n---\n" }],
-    [(a) => a.startsWith("hash-object -- "), (a) => ({ code: 0, out: a.slice("hash-object -- ".length).split(" ").map((_, i) => SHA(String(i + 1))).join("\n") })],
-    [
-      (a) => a === "ls-tree -r origin/main -- auto/mem-release people.md",
-      { code: 0, out: `100644 blob ${SHA("a")}\tauto/mem-release/AUTO.md\n100644 blob ${SHA("b")}\tauto/mem-release/binding.md\n100644 blob ${SHA("c")}\tauto/mem-release/tools/ledger.py\n100644 blob ${SHA("d")}\tpeople.md` },
-    ],
   ]);
-  const result: ServerFrame = {
-    t: "auto_plan_result",
-    me: "wey-gu/hel",
-    rows: [{ path: "auto/mem-release/AUTO.md", title: "Mem release", keeper: "wey-gu/hel", whose: "mine", act: "change", fields: [{ field: "files", move: "widens", to: "tools/ledger.py" }] }],
-  };
+  const result: ServerFrame = { t: "auto_plan_result", me: "wey-gu", rows: [{ path: "auto/mem-release/AUTO.md", whose: "none", act: "unreadable", fields: [], error: { message: AUTO_FOLDER_RETIRED } }] };
   const { conn, sent } = fakeConn([result]);
   const out: string[] = [];
-  expect(await cmdAuto({ t: translator("en"), target: { kind: "local", port: 1 }, json: false, rest: ["plan", "mem-release"], conn, git, cwd: root, tty: false, print: (l) => out.push(l) })).toBe(0);
+  expect(await cmdAuto({ t: translator("en"), target: { kind: "local", port: 1 }, json: false, rest: ["plan", "mem-release"], conn, git, cwd: root, tty: false, print: (l) => out.push(l) })).toBe(4);
   const frame = sent[0] as Extract<ClientFrame, { t: "auto_plan" }>;
-  const f = frame.files.find((x) => x.path === "auto/mem-release/AUTO.md")!;
-  expect(f).toMatchObject({ binding: expect.stringContaining("owner: wey-gu"), bindingBase: expect.stringContaining("owner: wey-gu") });
-  expect(Object.keys(f.files!).sort()).toEqual(["auto/mem-release/tools/ledger.py", "people.md"]);
-  expect(f.filesBase).toEqual({ "auto/mem-release/tools/ledger.py": SHA("c"), "people.md": SHA("d") });
+  expect(frame.files).toEqual([{ path: "auto/mem-release/AUTO.md", text: "---\nauto: 1\n---\n\nRelease.\n", base: "---\nauto: 1\n---\n\nRelease.\n" }]);
   expect(out.join("\n")).toContain("mem-release/");
-  expect(out.join("\n")).toContain("the folder's files: tools/ledger.py");
-  const zh: string[] = [];
-  expect(await cmdAuto({ t: translator("zh"), target: { kind: "local", port: 1 }, json: false, rest: ["plan", "mem-release"], conn: fakeConn([result]).conn, git, cwd: root, tty: false, print: (l) => zh.push(l) })).toBe(0);
-  expect(zh.join("\n")).toContain("文件夹里的文件：tools/ledger.py");
+  expect(out.join("\n")).toContain("auto/<name>.md");
 });
 
 test("D891: apply's Done says what happened, row by row, in both languages", () => {

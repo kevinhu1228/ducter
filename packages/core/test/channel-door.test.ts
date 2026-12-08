@@ -16,7 +16,6 @@ const CHANNELS_MD = `| Channel | Channel id | Feeds inbox | Auto |
 |---|---|---|---|
 | #claim | \`${CLAIM}\` | \`expenses\` | \`auto/expense-check/AUTO.md\` |
 `;
-const PEOPLE_MD = "```csv\nslack_user_id,name,mem_member\nUKAI00001,kai,kai-member\nUWEY00001,wey-gu,wey-gu\n```\n";
 
 let rig: ReturnType<typeof channelRig> | undefined;
 let door: ChannelDoor | undefined;
@@ -62,7 +61,7 @@ function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<
     judge: async (q) => (asked.push(q.reaction ? `:${q.reaction}:` : q.text), o.judge ? o.judge(q.text) : "work"),
     door: door!,
   });
-  bind.load({ repo: "acme/flow", commit: "abc123", channels: CHANNELS_MD, people: PEOPLE_MD, autos: [] });
+  bind.load({ repo: "acme/flow", commit: "abc123", channels: CHANNELS_MD, autos: [] });
   rig.hub.setBinding(bind);
   return { rig, bind, handoffs, told, opened, asked, helper, door: door! };
 }
@@ -79,7 +78,7 @@ test("a colleague outside the Space posts a receipt: the Auto's task opens at on
   await waitFor(() => opened.length === 1);
   // The item is the one hand-off record, taken by the Auto's own task, never woken through the partner.
   const e = bound()[0]!;
-  expect(e.body).toMatchObject({ direction: "in", helper: "h_exp", state: "auto", binding: { kind: "act", unknown: true, whoId: "USTRANGE1" } });
+  expect(e.body).toMatchObject({ direction: "in", helper: "h_exp", state: "auto", binding: { kind: "act", whoId: "USTRANGE1" } });
   expect(triggersPartner(e)).toBe(false);
   expect(handoffs.byMessage(e.body.messageId)).toMatchObject({ state: "taken", taskId: "t_exp1", from: { binding: `slack:${CLAIM}/${root}` } });
   // The task: the helper's partner, unattended, marked as carrying a chat's words, the post fenced as data.
@@ -89,8 +88,8 @@ test("a colleague outside the Space posts a receipt: the Auto's task opens at on
   expect(t.brief).toContain("<channel-message>");
   expect(t.brief).toContain("上周出差的打车费");
   expect(t.brief).toContain('"name": "didi.jpg"');
-  // Someone the people file doesn't list: the transport's identity, said as exactly that.
-  expect(t.brief).toContain("not in the team's people file");
+  // Who wrote: the chat app's identity, said as exactly that (no people table).
+  expect(t.brief).toContain("the chat app's user");
   expect(t.brief).toContain("USTRANGE1");
   // 收到 in the thread, under the Auto's name.
   await waitFor(() => posts().length === 1);
@@ -198,7 +197,7 @@ test("the owner posting in the channel is a claimant like anyone: an item for th
   rig.sl.inChannel("UWEY00001", "以后超过 500 的先问我。另外报销：机场大巴 30 元", {}, CLAIM);
   await waitFor(() => opened.length === 1);
   const e = bound()[0]!;
-  expect(e.body).toMatchObject({ state: "auto", binding: { who: "wey-gu", member: "mem:member/wey-gu" } });
+  expect(e.body).toMatchObject({ state: "auto", binding: { whoId: "UWEY00001" } });
   expect(e.body.mine).toBeUndefined();
   expect(opened[0]!.brief).toContain("They are not the user");
 });

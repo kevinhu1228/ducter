@@ -31,7 +31,6 @@ export const D = {
   n: 0,
   undoing: new Set<string>(),
   /** D850 addendum: each item whose 撤回同意 went out, until the list comes back. */
-  withdrawing: new Set<string>(),
   timer: 0 as unknown as ReturnType<typeof setTimeout> | 0,
 };
 
@@ -62,7 +61,6 @@ function ask(now = false) {
 export function onDidFrame(f: Result) {
   if (f.id !== D.asked) return;
   D.res = f;
-  D.withdrawing.clear();
   A.changed();
 }
 
@@ -178,21 +176,6 @@ function undo(it: DidItem) {
   A.toast(t("did.undo.sent"));
 }
 
-// D850 addendum: 撤回同意 / Withdraw agreement. The tap is the owner's own act (no second card); the home
-// withdraws the mark where it was recorded, tells the colleague, and the card comes back as 已撤回.
-function withdraw(it: DidItem) {
-  if (!it.withdraw || D.withdrawing.has(it.id)) return;
-  D.withdrawing.add(it.id);
-  A.send({ t: "standing_withdraw", seq: it.withdraw.seq });
-  setTimeout(() => ask(true), 300);
-  A.changed();
-}
-
-/** When it was withdrawn: the time on the card's own day, else the day. */
-function whenOf(iso: string, of: string): string {
-  return startOfDay(Date.parse(iso)) === startOfDay(Date.parse(of)) ? clock(iso) : day(A.L, iso);
-}
-
 // D834 (research/271 §4.3): a send that says the old thing. The tap is the person speaking: the
 // partner drafts the correction from the newer fact and stages it as a card (Ducter wrote it).
 function correct(it: DidItem) {
@@ -209,7 +192,7 @@ function Card({ it }: { it: DidItem }) {
   const undoable = folderUndo || (!!it.undoWrite && !D.undoing.has(it.id));
   const tint = TINT[it.kind];
   return (
-    <div class={`pcard did ${it.kind}${(it.undone && it.text !== undefined) || it.withdrawn ? " never" : ""}`} data-id={it.id}>
+    <div class={`pcard did ${it.kind}${it.undone && it.text !== undefined ? " never" : ""}`} data-id={it.id}>
       <div class="pmain did-main">
         <span class="did-time">{clock(it.at)}</span>
         <span class={`pebble${tint ? ` own tint-${tint}` : " guess"}`} style={{ width: 36, height: 36 }} aria-hidden="true">
@@ -231,14 +214,7 @@ function Card({ it }: { it: DidItem }) {
               it.files && it.files.changed > 0 && t("did.files.changed", it.files.changed),
               it.files && it.files.removed > 0 && t("did.files.removed", it.files.removed),
               whoOf(it),
-              // D850: the rule it rests on, what stays with a person, and where it can still be withdrawn.
-              it.rule && t("did.rule", it.rule.title, it.rule.version),
               goOf(it),
-              // D850 addendum: decided, it can be withdrawn here until paid; withdrawn, it says when; paid, the bank's.
-              it.withdrawn && t("did.withdrawn", whenOf(it.withdrawn, it.at)),
-              it.paid && t("did.paid.bank"),
-              it.rest && !it.withdrawn && !it.paid && t(`did.rest.${it.rest}`),
-              it.withdraw && t("did.reverse.pay"),
               // D774 (#353): done without asking: undone, or said plainly that it can't be undone here.
               it.undone && t("did.undone"),
               it.noUndo && t("did.noUndo"),
@@ -248,13 +224,12 @@ function Card({ it }: { it: DidItem }) {
           />
         </span>
       </div>
-      {/* D850 addendum: the amount has one place, the card's trailing slot level with the title, its ways on under it. */}
+      {/* D850 addendum: the amount has one place, the card's trailing slot level with the title, its ways on under it (a payment's). */}
       {it.amount && <span class="did-amount">{it.amount}</span>}
-      {(openTask || it.link || undoable || it.correct || it.withdraw) && (
+      {(openTask || it.link || undoable || it.correct) && (
         <span class="pacts on did-acts">
           {folderUndo && <span class="did-until">{t("did.undo.until", day(A.L, it.undo!.until))}</span>}
           {undoable && <Btn kind="secondary" size="sm" label={t("did.undo")} onClick={() => undo(it)} />}
-          {it.withdraw && <Btn kind="text" size="sm" label={t("did.withdraw")} about={lineOf(it)} busy={D.withdrawing.has(it.id)} onClick={() => withdraw(it)} />}
           {it.correct && <Btn kind="text" size="sm" label={t(it.correct.kind === "edit" ? "did.edit" : "did.correct")} onClick={() => correct(it)} />}
           {it.link && <Btn kind="text" size="sm" label={t("did.see")} onClick={() => window.open(it.link, "_blank", "noopener")} />}
           {openTask && <Btn kind="text" size="sm" label={t("did.open")} onClick={() => (close(), A.go({ name: "task", id: openTask }))} />}

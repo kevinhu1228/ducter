@@ -87,7 +87,13 @@ func (a *App) thinksLine(c *ui.Context, p protocol.PartnerInfo, extra ...string)
 		if bmp := theme.Clay(coinArt(b.Harness, false)); bmp != nil {
 			ui.Image(c, bmp).Size(18, 18).Shrink(0).AccessHidden(true)
 		}
-		a.facts(c, t.SM, t.InkSoft, append([]string{a.L.T("partners.thinks.with", harnessName(b.Harness)), model, effort}, extra...)...)
+		// Settings P3: the agent and its model are one phrase (想事情用 Claude Code 的 Opus), never two
+		// facts that read as one name; the effort stays its own fact.
+		with := a.L.T("partners.thinks.with", harnessName(b.Harness))
+		if model != "" {
+			with = a.L.T("partners.thinks.model", harnessName(b.Harness), model)
+		}
+		a.facts(c, t.SM, t.InkSoft, append([]string{with, effort}, extra...)...)
 	})
 }
 
