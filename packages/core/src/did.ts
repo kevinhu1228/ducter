@@ -37,7 +37,7 @@ export interface Did {
 }
 
 const WEEK = 7 * 24 * 3600_000;
-const KINDS: EventKind[] = ["decision", "decision_resolved", "connection_call", "bridge_msg", "phone_call", "job_status", "report", "source_write", "tool_install", "standing_act"];
+const KINDS: EventKind[] = ["decision", "decision_resolved", "connection_call", "bridge_msg", "phone_call", "job_status", "report", "source_write", "tool_install"];
 
 const clip = (s: string | undefined, n = DID_LINE): string | undefined => {
   const t = (s ?? "").replace(/\s+/g, " ").trim();
@@ -143,16 +143,10 @@ export function createDid(d: DidDeps): Did {
       const answers = new Map<string, LogEvent<"decision_resolved">>();
       // D774 (#353): writes done without asking that their Undo took back.
       const undone = new Set<string>();
-      const after = new Map<number, { state: "withdrawn" | "paid"; at: string }>();
       for (const e of events) {
         if (e.kind === "connection_call") {
           const b = e.body as Bodies["connection_call"];
           if (b.undoOf && b.state === "done") undone.add(b.undoOf);
-        }
-        // D850 addendum: what was written later about an Auto's decided act (withdrawn by the owner, or paid), by its seq.
-        if (e.kind === "standing_act") {
-          const b = e.body as Bodies["standing_act"];
-          if (b.of && (b.state === "withdrawn" || b.state === "paid") && !after.has(b.of)) after.set(b.of, { state: b.state, at: e.ts });
         }
         if (e.kind === "decision") decisions.set((e.body as Bodies["decision"]).decisionId, e as LogEvent<"decision">);
         else if (e.kind === "decision_resolved") {
@@ -291,22 +285,6 @@ export function createDid(d: DidDeps): Did {
           case "report": {
             const b = e.body as Bodies["report"];
             if (b.folder) folders.set(b.taskId, e as LogEvent<"report">);
-            break;
-          }
-          // D850: an act one of the person's Autos did for a teammate: under a clause of a document
-          // its owner confirmed (allowed before), or the person's own tap on its card.
-          case "standing_act": {
-            const b = e.body as Bodies["standing_act"];
-            // A record about an act (withdrawn, paid) is that act's card's state, never a card of its own.
-            if (b.of || !inRange(e.ts)) break;
-            const later = after.get(e.seq);
-            // Decided and not yet withdrawn or paid: 撤回同意 is offered; once paid, undoing it is the bank's.
-            const state = later?.state === "withdrawn" ? { withdrawn: later.at } : later?.state === "paid" ? { paid: true as const } : b.state === "decided" && b.act ? { withdraw: { seq: e.seq } } : {};
-            // The act is the title; the rule, the amount and what stays with a person are their own elements.
-            // Marking a claim agreed is a record: withdrawn in its own system until the step that can't be
-            // undone (paying), which is never Ducter's; so not "can't be undone here".
-            const line = clip(b.head ?? b.did);
-            items.push({ id: `e${e.seq}`, kind: "changed", sub: "auto", at: e.ts, to: b.person, via: b.title, ...(line ? { line } : {}), ...(b.amount ? { amount: b.amount } : {}), ...(b.rule ? { rule: b.rule } : {}), ...(b.rest ? { rest: b.rest } : {}), ...state, who: { by: "auto", auto: b.title }, ...(b.by === "tap" ? { go: { by: "you", at: e.ts } } : {}), ...(b.rest || b.state === "done" ? {} : { noUndo: true }) });
             break;
           }
           // D345: a tool put on the home because the person tapped for it (gh for GitHub's sign-in).

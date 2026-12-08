@@ -16,9 +16,9 @@ deeply before fixing any design; the primitives and gaps below are hypotheses fo
 
 **Method (2026-12-05).** Read: `motivation.md`'s new section (commit `a2dd913ff`, on the
 `rc/0.1.177` branch at the time of writing), the tracker issue mem#12514 (`gh issue view`),
-[`design/auto-as-code.md`](../design/auto-as-code.md) §1–§6, §9, §11,
-[`design/flow-repo/SPEC.md`](../design/flow-repo/SPEC.md) and the five example Autos in
-[`design/flow-repo/auto/`](../design/flow-repo/auto/), [`design/handoff.md`](../design/handoff.md),
+[`design/auto.md`](../design/auto.md) §1–§6, §9, §11,
+`design/flow-repo/SPEC.md` (removed by D-PENDING-AUTOSTD) and the five example Autos in
+`design/flow-repo/auto/` (removed by D-PENDING-AUTOSTD), [`design/handoff.md`](../design/handoff.md),
 [`design/bridge.md`](../design/bridge.md) (scenarios, safety, X3, D470),
 [`design/channels.md`](../design/channels.md) §1–§4 and §11,
 [`design/memory.md`](../design/memory.md) (headings and the Mem sections), D61 and D832 in
@@ -67,9 +67,9 @@ Facts about the tools, used below:
   *act* in Slack (run a skill, post an approval, call GitHub) is **not established**.
 - **AI Now** is a backend-owned, portable runtime with sessions, skills, plugins and permissions.
   DOCUMENTED (Mem memory, 2026-04-30). As a keeper of Auto files it is "coming soon" in SPEC's
-  registry. VERIFIED ([SPEC](../design/flow-repo/SPEC.md) §4 registry).
+  registry. VERIFIED (SPEC (removed by D-PENDING-AUTOSTD) §4 registry).
 - **The Auto file** today has exactly one runtime that keeps it: Ducter (built in part, D831).
-  VERIFIED ([auto-as-code.md](../design/auto-as-code.md) status line; SPEC status line).
+  VERIFIED ([auto-as-code.md](../design/auto.md) status line; SPEC status line).
 - **A loop in a terminal session** (a harness's built-in recurring prompt) runs inside that session.
   VERIFIED (its own description in this session's skill list); that it ends with the session is
   INFERRED. A harness vendor's hosted scheduled agents exist too (VERIFIED, same list); depending on

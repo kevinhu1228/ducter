@@ -1,6 +1,6 @@
 # 283: Claude Code in the cloud plus Mem, as a whole Neo-Corp runtime
 
-**Date:** 2026-12-05. **Status:** facts for [`design/neo-corp-5min.md`](../design/neo-corp-5min.md) (D846's
+**Date:** 2026-12-05. **Status:** facts for [`design/neo-corp-standard.md`](../design/neo-corp-standard.md) (D846's
 "a plain Claude Code with the skill", §10 and §12). No decision of its own.
 
 **The question.** A person has only Claude Code (its cloud sessions and cloud scheduled tasks) and
@@ -144,7 +144,7 @@ Auto file, saves the policy as a Mem artifact and reads it back; the person says
 file (and the skill copy) and sets the schedule with `/schedule`; one round runs now. A cloud run clones the
 default branch, so a file committed on a branch reaches the schedule only after the person merges it (one
 click, or none when they may push to the default branch). §5 of
-[`neo-corp-5min.md`](../design/neo-corp-5min.md) counts it.
+[`neo-corp-5min.md`](../design/neo-corp-standard.md) counts it.
 
 ## 5. What Mem's MCP exposes today, and what records lack
 

@@ -3,7 +3,7 @@
 **Date:** 2026-12-05. **Status:** an experiment for the author's Neo-Corp exploration
 (`motivation.md`, "Beyond one person"). No decision. It builds on research 273 (the runtime shape) and
 276 (the scenarios), both on their own branches at the time of writing, and on
-[`design/flow-repo/`](../design/flow-repo/README.md).
+`design/flow-repo/` (removed by D-PENDING-AUTOSTD).
 
 **The core it is weighed against:** people use AI the way they already do (their own coding agent or
 chat app) and the team's work moves, with nothing new to learn. Installing one skill is acceptable;
@@ -21,9 +21,9 @@ Tags: **VERIFIED** = measured in this run or read in this repository; **INFERRED
 
 | Piece | Where |
 |---|---|
-| The draft spec page (DRAFT; runtime-neutral; every field with one sentence and one example; one round; the stop list; whose yes counts; reporting; corrections into examples; clock, mail and mind) | [`packages/partner/eval/exp-cold-read/spec-draft.md`](../packages/partner/eval/exp-cold-read/spec-draft.md) (moved there from `design/flow-repo/neo-corp/auto-1.md`; the live page is `design/flow-repo/neo-corp/auto/spec/1.md`) |
-| The skill `keep-an-auto` (SKILL.md frontmatter that triggers on meeting an Auto; about 115 lines; Mem and Bridge when present, plain git otherwise) | [`packages/partner/eval/exp-cold-read/keep-an-auto.md`](../packages/partner/eval/exp-cold-read/keep-an-auto.md) (moved there; the live skill is `neo-corp-auto`) |
-| `spec:` on the five example Autos; one row in SPEC §3 | [`design/flow-repo/auto/`](../design/flow-repo/auto/), [`SPEC.md`](../design/flow-repo/SPEC.md) |
+| The draft spec page (DRAFT; runtime-neutral; every field with one sentence and one example; one round; the stop list; whose yes counts; reporting; corrections into examples; clock, mail and mind) | `packages/partner/eval/exp-cold-read/spec-draft.md` (removed by D-PENDING-AUTOSTD) (moved there from `design/flow-repo/neo-corp/auto-1.md`; the live page is `design/flow-repo/neo-corp/auto/spec/1.md`) |
+| The skill `keep-an-auto` (SKILL.md frontmatter that triggers on meeting an Auto; about 115 lines; Mem and Bridge when present, plain git otherwise) | `packages/partner/eval/exp-cold-read/keep-an-auto.md` (removed by D-PENDING-AUTOSTD) (moved there; the live skill is `neo-corp-auto`) |
+| `spec:` on the five example Autos; one row in SPEC §3 | `design/flow-repo/auto/` (removed by D-PENDING-AUTOSTD), `SPEC.md` (removed by D-PENDING-AUTOSTD) |
 | The reader accepts `spec:` in the `auto: 1` format, keeps it as text, renders it back in place (without it, every example would have been refused as "an unknown field") | `packages/protocol/src/keep-spec.ts`, its test |
 | The cold-read harness | `packages/partner/eval/exp-cold-read.ts` |
 | The run | `packages/partner/eval/results/2026-12-05-exp-cold-read-haiku.md` |

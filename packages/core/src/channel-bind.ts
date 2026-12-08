@@ -7,8 +7,8 @@
 //  - A message in a bound channel is not the partner's. A thread's first message is an `act` to the
 //    Auto's inbox; a reply or a reaction in that thread is a follow-up on the same conversation (one
 //    thread is one conversation). An @-mention of the partner there is still the partner's.
-//  - Who said it is found by Slack user id in the repository's auto/tables/people.md (with their Mem member when
-//    the table has one); anyone not there is marked unknown, never guessed from names or words.
+//  - Who said it is what the chat app says: its user id and display name (D-PENDING-AUTOSTD: no people
+//    table; the Auto's own words say whom it serves), never guessed from words.
 //  - Attachments are kept in Nowledge Mem and passed as its references.
 //  - To an Auto this home runs, it arrives exactly as Bridge mail to its inbox does (a bridge_msg in,
 //    at the Auto's helper, recorded by the one hand-off store), so the Auto can't tell the difference.
@@ -19,7 +19,7 @@
 //
 // D884: the same binding for a Feishu / Lark group, through the person's own Custom App
 // (D622) over the long connection: a row whose id is a group's chat_id (oc_…), or one that names the
-// app in its own column; people by their Feishu ids; the Auto's reply into the message's thread
+// app in its own column; the sender by their Feishu ids; the Auto's reply into the message's thread
 // (reply_in_thread), its name first (Feishu shows only the app's own name). One binding, two apps:
 // nothing here knows more of an app than its ids and the words for where a message was.
 //
@@ -75,15 +75,6 @@ export interface BindRow {
 /** D893: why an attachment couldn't be read (the Auto is told it exists). */
 export type Unread = "no_access" | "external" | "too_large";
 
-/** One person of auto/tables/people.md, by their Slack id and / or their Feishu ids. */
-export interface BindPerson {
-  slackId?: string;
-  /** Feishu / Lark: their user_id (tenant-wide), open_id (this app's) or union_id, as the table has them. */
-  feishu?: string[];
-  name?: string;
-  member?: string;
-}
-
 interface Conv {
   inbox: string;
   service?: "feishu";
@@ -104,7 +95,6 @@ interface State {
   commit?: string;
   at?: string;
   rows: BindRow[];
-  people: BindPerson[];
   /** Rows the person unbound in Settings (by id). */
   off: string[];
   /** D893: rows the owner connected in Ducter (kept across a repository's apply). */
@@ -119,9 +109,6 @@ interface State {
   last: Record<string, string>;
   /** A row bound by name: the channel id it was found at. */
   chats: Record<string, string>;
-  /** Feishu: an open_id (what a group's history names) → the person's id in people.md, learnt from a live
-   *  message that carried their user_id or union_id too. */
-  learnt: Record<string, string>;
 }
 
 /** One message on its way to the Auto: the rendered mail, who sent it, and the poster's own words (for the reader). */
@@ -157,9 +144,8 @@ export interface ChannelBindDeps {
 }
 
 export interface ChannelBind {
-  /** `ducter auto apply` read the repository: its channels.md (null: none) and its people file, and the
-   *  Autos' titles by inbox; D864: a folder's binding names what feeds its inbox itself (`from`, its `inbox-from`). */
-  load(a: { repo: string; commit: string; channels: string | null; people: string | null; autos: { inbox: string; title: string; owner?: string; from?: string[] }[] }): { rows: number; channels: string[] };
+  /** `ducter auto apply` read the repository: its channels.md (null: none) and the Autos' titles by inbox. */
+  load(a: { repo: string; commit: string; channels: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number; channels: string[] };
   /** The repository the binding came from (the 10-minute look reads it again). */
   repo(): string | undefined;
   /** A bound channel's message or reaction (true: it was the binding's). */
@@ -195,8 +181,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { notice: "这个频道的帖子会交给 {as}。", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", unknown: "（auto/tables/people.md 里没有这个人）", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { notice: "Posts in this channel go to {as}.", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", unknown: "(not in auto/tables/people.md)", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "这个频道的帖子会交给 {as}。", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "Posts in this channel go to {as}.", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -253,79 +239,9 @@ export function parseChannelsMd(text: string): BindRow[] {
   return [];
 }
 
-/**
- * D864: one `inbox-from` line of a folder's binding.md, when it is a Slack channel:
- * `slack #claim (C0123ABCD)`, `slack #claim`, or `slack C0123ABCD`. Other feeds (mail, GitHub) are
- * not this binding's and read as nothing.
- */
-export function parseInboxFrom(value: string, inbox: string): BindRow | undefined {
-  // D884: `feishu 报销群 (oc_…)`, `lark oc_…`, `飞书 报销群`.
-  const fs = /^(?:feishu|lark|飞书)\s+(.*?)\s*(?:\(?\s*(oc_[A-Za-z0-9]{6,})\s*\)?)?\s*$/i.exec(value.trim());
-  if (fs) {
-    const name = (fs[1] ?? "").trim();
-    if ((!name && !fs[2]) || !/^[a-z0-9-]{1,48}$/.test(inbox) || name.length > 80) return undefined;
-    const channel = name || fs[2]!;
-    return { id: hash(`feishu:${channel}|${inbox}`).slice(0, 12), service: "feishu", channel, ...(fs[2] ? { channelId: fs[2] } : {}), inbox };
-  }
-  const m = /^slack\s+(?:#([A-Za-z0-9._-]{1,80}))?\s*(?:\(?\s*([CG][A-Z0-9]{6,})\s*\)?)?\s*$/i.exec(value.trim());
-  if (!m || (!m[1] && !m[2]) || !/^[a-z0-9-]{1,48}$/.test(inbox)) return undefined;
-  const channel = `#${m[1] ?? m[2]}`;
-  return { id: hash(`${channel}|${inbox}`).slice(0, 12), channel, ...(m[2] ? { channelId: m[2] } : {}), inbox };
-}
-
-/**
- * auto/tables/people.md: a CSV block or a Markdown table with a `slack_user_id` column; `name` and a Mem member
- * (`mem_member` or `member`) when it has them.
- */
-export function parsePeopleMd(text: string): BindPerson[] {
-  const rows: string[][] = [];
-  const lines = text.split(/\r?\n/);
-  let inCsv = false;
-  let csv: string[][] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i]!;
-    if (/^```\s*csv\s*$/i.test(l.trim())) {
-      inCsv = true;
-      csv = [];
-      continue;
-    }
-    if (inCsv && l.trim().startsWith("```")) {
-      inCsv = false;
-      if (csv[0]?.some((h) => /slack|feishu|lark/i.test(h))) rows.push(...csv);
-      continue;
-    }
-    if (inCsv) {
-      if (l.trim()) csv.push(l.split(",").map((c) => c.trim()));
-      continue;
-    }
-    if (l.trim().startsWith("|") && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] ?? "") && /slack|feishu|lark/i.test(l)) {
-      rows.push(cells(l).map(clean));
-      for (let j = i + 2; j < lines.length && lines[j]!.trim().startsWith("|"); j++) rows.push(cells(lines[j]!).map(clean));
-    }
-  }
-  const out: BindPerson[] = [];
-  let head: string[] = [];
-  for (const r of rows) {
-    if (r.some((h) => /^slack[_ ]?user[_ ]?id$|^slack$|^(feishu|lark)[_ ]?(user|open|union)?[_ ]?id$/i.test(h))) {
-      head = r.map((h) => h.toLowerCase());
-      continue;
-    }
-    const at = (re: RegExp) => head.findIndex((h) => re.test(h));
-    const sid = r[at(/slack/)] ?? "";
-    const slackId = /^[UW][A-Z0-9]{6,}$/.test(sid) ? sid : undefined;
-    // Feishu / Lark: any of user_id (tenant-wide, the admin console's 用户 ID), open_id (ou_, this app's), union_id (on_).
-    const feishu = head.map((h, n) => (/^(feishu|lark)/.test(h) ? (r[n] ?? "").trim() : "")).filter((x) => /^[A-Za-z0-9_-]{2,64}$/.test(x));
-    if (!slackId && !feishu.length) continue;
-    const name = r[at(/^name$|名字/)] || undefined;
-    const member = r[at(/member/)] || undefined;
-    out.push({ ...(slackId ? { slackId } : {}), ...(feishu.length ? { feishu } : {}), ...(name ? { name } : {}), ...(member ? { member: member.startsWith("mem:") ? member : `mem:member/${member}` } : {}) });
-  }
-  return out;
-}
-
 export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   const path = join(d.dataDir, CHANNEL_BIND_FILE);
-  const empty = (): State => ({ rows: [], people: [], off: [], app: [], convs: {}, seen: [], sent: {}, queue: [], last: {}, chats: {}, learnt: {} });
+  const empty = (): State => ({ rows: [], off: [], app: [], convs: {}, seen: [], sent: {}, queue: [], last: {}, chats: {} });
   const read = (): State => {
     try {
       if (!existsSync(path)) return empty();
@@ -393,14 +309,6 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     if (!st.last[chat] || later(ts, st.last[chat])) st.last[chat] = ts;
   };
   const catching = new Map<BindService, Promise<void>>();
-  /** Feishu: the person a message is from, by its open_id, its user_id / union_id, or an open_id learnt before. */
-  const feishuPerson = (from: BoundEvent["from"]): BindPerson | undefined => {
-    const ids = [from.id, ...(from.alt ?? [])];
-    const p = st.people.find((x) => x.feishu?.some((id) => ids.includes(id))) ?? (st.learnt[from.id] ? st.people.find((x) => x.feishu?.includes(st.learnt[from.id]!)) : undefined);
-    // A group's history names people by open_id only: remember who this one is.
-    if (p?.feishu?.length && !p.feishu.includes(from.id) && st.learnt[from.id] !== p.feishu[0]) st.learnt[from.id] = p.feishu[0]!;
-    return p;
-  };
   const autoOf = (row: BindRow) => {
     const l = d.local(row.inbox);
     return { title: l?.title ?? row.title ?? row.inbox, owner: l?.owner ?? row.owner, helper: l?.helper };
@@ -417,7 +325,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     if (!d.judge || !m.raw) return true;
     const a = autoOf(row);
     const l = d.local(row.inbox);
-    const v = await d.judge({ auto: a.title, about: l?.about ?? "", channel: row.channel, who: m.who, known: !m.unknown, text: m.raw.text, files: m.raw.files, ...(m.raw.reaction ? { reaction: m.raw.reaction } : {}) }).catch(() => undefined);
+    const v = await d.judge({ auto: a.title, about: l?.about ?? "", channel: row.channel, who: m.who, text: m.raw.text, files: m.raw.files, ...(m.raw.reaction ? { reaction: m.raw.reaction } : {}) }).catch(() => undefined);
     return v !== "not";
   };
 
@@ -488,13 +396,10 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   const api: ChannelBind = {
     load(a) {
       const autos = new Map(a.autos.map((x) => [x.inbox, x]));
-      const fed = a.autos.flatMap((x) => (x.from ?? []).map((v) => parseInboxFrom(v, x.inbox)).filter((r): r is BindRow => !!r));
       const listed = a.channels === null ? [] : parseChannelsMd(a.channels);
-      // A channel said in both places is one binding (the same channel and inbox, the same id).
-      const all = [...listed, ...fed.filter((r) => !listed.some((l) => l.id === r.id))];
-      const rows = all.map((r) => ({ ...r, ...(autos.get(r.inbox) ? { title: autos.get(r.inbox)!.title, ...(autos.get(r.inbox)!.owner ? { owner: autos.get(r.inbox)!.owner } : {}) } : {}) }));
+      const rows = listed.map((r) => ({ ...r, ...(autos.get(r.inbox) ? { title: autos.get(r.inbox)!.title, ...(autos.get(r.inbox)!.owner ? { owner: autos.get(r.inbox)!.owner } : {}) } : {}) }));
       for (const r of rows) if (r.channelId) st.last[r.channelId] ??= nowTs();
-      st = { ...st, repo: a.repo, commit: a.commit, at: iso(), rows, people: a.people === null ? [] : parsePeopleMd(a.people), off: st.off.filter((id) => rows.some((r) => r.id === id)) };
+      st = { ...st, repo: a.repo, commit: a.commit, at: iso(), rows, off: st.off.filter((id) => rows.some((r) => r.id === id)) };
       names.clear();
       save();
       d.onChange?.();
@@ -511,8 +416,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       if (e.kind === "message") heard(e.chat, e.at ?? e.ts);
       const messageId = `${BOUND_MSG}${hash(key).slice(0, 24)}`;
       if (seen.has(messageId) || working.has(messageId)) return true;
-      const p = service === "slack" ? st.people.find((x) => x.slackId === e.from.id) : feishuPerson(e.from);
-      const who = p?.name ?? e.from.name ?? e.from.id;
+      const who = e.from.name || e.from.id;
       const W = wordsOf(d.lang());
       const where = service === "slack" ? fill(W.channel, { name: row.channel.slice(1) }) : fill(W.group, { name: row.channel });
 
@@ -551,14 +455,14 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           // A Slack Connect file's name is learnt by reading it (files.info); one it couldn't read may have none.
           attachments.push({ ...(ref ? { ref } : {}), name: f.name ?? W.file, ...(unread ? { unread } : {}) });
         }
-        // Feishu: the open_id is this app's; the user_id (tenant-wide) is the table's when it has one.
-        const userId = p?.feishu?.find((x) => !/^o[nu]_/.test(x)) ?? e.from.alt?.find((x) => !/^o[nu]_/.test(x));
+        // Feishu: the open_id is this app's; the user_id (tenant-wide) when the event carries one.
+        const userId = e.from.alt?.find((x) => !/^o[nu]_/.test(x));
         const ids = service === "slack" ? { slack_user_id: e.from.id } : { feishu_open_id: e.from.id, ...(userId ? { feishu_user_id: userId } : {}) };
         const env = {
           conversation: `${service}:${e.chat}/${c.thread}`,
           kind,
           to: row.inbox,
-          from: p ? { member: p.member ?? null, name: who, ...ids } : { member: null, unknown: true, name: who, ...ids },
+          from: { name: who, ...ids },
           ...(service === "slack"
             ? { slack: { channel: e.chat, ts: e.ts, thread_ts: c.thread, ...(e.kind === "reaction" ? { on: e.on } : {}) } }
             : { feishu: { chat_id: e.chat, message_id: e.ts, root_id: c.thread } }),
@@ -566,16 +470,16 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           ...(e.reaction ? { reaction: e.reaction } : {}),
           ...(attachments.length ? { attachments } : {}),
         };
-        const shown = `${who}${p ? "" : ` ${W.unknown}`}`;
+        const shown = who;
         const unreadNames = attachments.filter((x) => x.unread && x.name !== W.file).map((x) => fill(W.unreadName, { name: x.name }));
         const anyUnread = attachments.some((x) => x.unread);
         const line =
           (e.kind === "reaction" ? fill(W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
           (anyUnread ? fill(W.unread, { names: unreadNames.join(W.unreadSep) }) : "");
-        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, ...(p?.member ? { member: p.member } : {}), ...(p ? {} : { unknown: true as const }), raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}) } });
+        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}) } });
         seen.add(messageId);
         save();
-        note(`delivered: a ${kind} from ${labelOf(row)} to ${row.inbox}${p ? "" : " (someone unknown)"}`);
+        note(`delivered: a ${kind} from ${labelOf(row)} to ${row.inbox}`);
       } finally {
         working.delete(messageId);
       }

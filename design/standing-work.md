@@ -4,18 +4,15 @@
 > check** walks its file read-only on each computer it would use and puts one card on its page:
 > see [`auto-ready.md`](auto-ready.md).
 
-> **D864 (2026-12-06, reader built):** an Auto in a team's repository may be a folder,
-> `auto/<name>/AUTO.md` with the team's `binding.md`; Ducter reads both forms side by side, and a
-> change to the folder's files, its policy or its people file waits for the keeper's Go like any widening
-> ([`auto-as-code.md`](auto-as-code.md) §4.1).
-
-> **D846 (2026-12-05):** the layer above this one (people, their agents, the team's rules and records in Mem, and who may say yes) is [`neo-corp.md`](neo-corp.md). It adds `owner`, `policy`, `records`, `backup` and `## Examples` to the file and amends D61 only behind `autos.standingYes`.
+> **D-PENDING-AUTOSTD (2026-12-08):** an Auto is an ordinary Agent Skill that wakes itself
+> ([`neo-corp-standard.md`](neo-corp-standard.md)); Ducter's runtime for it is [`auto.md`](auto.md) §0. The folder
+> package (D864) and the layer of D846 (policy, records, the standing yes) are removed.
 
 
 > **D831 (2026-12-04, designed, not built): the object is called Auto, in zh and en, and a team
 > keeps each Auto's rules in one repository, changed from Ducter or from git. The name, the two-way
 > mechanics, the CLI (`ducter auto plan | apply | pull | export`) and the team's method are in
-> [`auto-as-code.md`](auto-as-code.md); its words replace §5's section name, life chip and End below.**
+> [`auto.md`](auto.md); its words replace §5's section name, life chip and End below.**
 
 > **D511: accepted; phases 1–3 of §11 built 2026-11-24. D620 adds its doorbell (a secret URL
 > that wakes a round now), built 2026-11-27. D650 (private research, 2026-11-27 §3.8) makes every Keep say a
@@ -200,7 +197,7 @@
   Its owner is the partner whose conversation made it (D631, #243): its receipt card, `[keeps]`
   line and `keep_list` are that partner's, and `keep_change` refuses another's in words. A start
   repairs an old Keep whose routine carries another partner, once, as `keep_owner_repaired`.
-- **D829 (research/266 phase 1), its rules in a file in a repository** (D831 amends three parts, not built yet: talk and the page change a bound Auto at once and Ducter opens the pull request; a deleted file pauses; `auto: 1`, an open format other runtimes read too (`flow-repo/SPEC.md`), with an enforced `runs-on` and plain-English field names (`task`, `when`, `inbox`, `max-per-day`, `tells-you`, `never`, `accounts`) that replace the `keep/1` names below, which still read; see `auto-as-code.md`). A team's Keep (the PR
+- **D829 (research/266 phase 1), its rules in a file in a repository** (D831 amends three parts, not built yet: talk and the page change a bound Auto at once and Ducter opens the pull request; a deleted file pauses; `auto: 1`, an open format other runtimes read too (`flow-repo/SPEC.md`), with an enforced `runs-on` and plain-English field names (`task`, `when`, `inbox`, `max-per-day`, `tells-you`, `never`, `accounts`) that replace the `keep/1` names below, which still read; see `auto.md`). A team's Keep (the PR
   babysitter) can follow a reviewed Markdown file, `keep/1` (`protocol/src/keep-spec.ts`): front matter for
   the rules (`title`, `run`, `keeper`, `until`, `speaks`, `limits`, `needs`; per-item `address`, `a-day`;
   same `every` or `watches`, `agent`, `where`; fresh `at` or `watches`, `agent`, `where`), the prose for the
@@ -319,7 +316,7 @@ and its `clock` (the routine under it, marked with the Keep, never a routine or 
 fresh round at its times with its own words (`does`: 导出上个月的记录) in the Auto's context. Each wake
 has one owner of its cadence, so D711 holds for both. One card, one owner, one page: its rounds, items,
 asks and next time are the one Keep's; pause, resume, Look now and stop act on both wakes. A file says it
-as `inbox` and `when` together (`auto-as-code.md`).
+as `inbox` and `when` together (`auto.md`).
 
 **Life.** `on → paused → on`, `on → done` (the model recorded the goal as met; code stops every wake, keeps
 the record), `on/paused → stopped` (the person). A round never ends a Keep (D427 holds: a round's done is the

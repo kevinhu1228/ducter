@@ -2052,7 +2052,7 @@ export function createKeeps(o: {
     const k = byId.get(id);
     if (!k) return { ok: false, error: "No Keep with that id; see keep_list." };
     const f = k.from;
-    // D831 (design/auto-as-code.md §4.1, amending D829): a rule of an Auto bound to a file may
+    // D831 (design/auto.md §4.1, amending D829): a rule of an Auto bound to a file may
     // change in Ducter when the keeper's own person makes it (the page, or a turn answering their own
     // message). Any other hand still gets D829's answer: the rule lives in the file. A gesture (pause,
     // resume, look now, stop), this round's ask, a hand-off and its doorbell stay instant (D540).
@@ -2265,7 +2265,6 @@ export function createKeeps(o: {
     if (neo?.policy) s.policy = [...neo.policy];
     if (neo?.records) s.records = neo.records;
     if (neo?.backup) s.backup = neo.backup;
-    if (neo?.package) s.package = { ...neo.package, values: neo.package.values.map((v) => ({ ...v })) };
     // D854: the file's check as applied (it lives on the binding: Ducter never makes one).
     if (k.spec?.check && f.kind !== "helper") s.check = { path: k.spec.check.path, ...(k.spec.check.timeout !== undefined ? { timeout: k.spec.check.timeout } : {}) };
     if (f.kind === "loop") {

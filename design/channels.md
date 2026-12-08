@@ -726,7 +726,7 @@ Cloud's creation guide, and the `@wecom/aibot-node-sdk` README (read only).
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
 
-- **The moment.** A team keeps its Autos in a flow repository (`auto-as-code.md`). People post
+- **The moment.** A team keeps its Autos in a flow repository (`auto.md`). People post
   expense claims in #claim and release asks in #release; each channel should feed one Auto's inbox,
   and the Auto's answers should come back into the thread. *Who:* the heavy developer whose team works
   in Slack; the consumer never meets it (it exists only when a flow repository has `channels.md`); the
@@ -739,17 +739,15 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **The file.** `channels.md` at the repository's root (also read at `doors/channels.md` and
   `doors/slack.md`, its earlier names): the first table whose header names a channel and an inbox
   (`| Channel | Channel id | Feeds inbox | Auto |`). A row with an id binds by id; a row with only
-  `#name` is found by its name (`conversations.info`, `channels:read`). People come from
-  `auto/tables/people.md` (else `people.md`, else every file in `people/`): a CSV block or table with
-  `slack_user_id`, and `name` and `mem_member` when it has them. `ducter auto apply` (the keeper's own,
-  from a terminal) reads them, with every Auto file's title and owner by its `inbox`; the 10-minute look
+  `#name` is found by its name (`conversations.info`, `channels:read`). `ducter auto apply` (the
+  keeper's own, from a terminal) reads it, with every Auto file's title and owner by its `inbox`; the 10-minute look
   reads them again, so a row removed from the file unbinds within it.
 - **What arrives.** A message in a bound channel is not the partner's:
   - a thread's first message is an `act` to the Auto's inbox; a reply or a reaction (`reaction_added`)
     in that thread is a follow-up on the same conversation (`slack:<channel>/<thread ts>`): one thread,
     one conversation;
-  - who said it is the person found by Slack id in people.md (with their Mem member); anyone not there
-    is marked unknown, never guessed from a name or the words;
+  - who said it is the chat app's own id and display name (D-PENDING-AUTOSTD retired the people
+    table), never guessed from the words;
   - attachments are kept in Nowledge Mem (D566's path) and passed as its references;
   - an @-mention of the partner in a bound channel is still the partner's (§11–§13); bot posts, edits,
     deletions and its own posts reach nobody; a reply or reaction outside a conversation it carries is
@@ -824,8 +822,8 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   了。/ This one couldn't be finished; it's back with {owner}.**; a declined item says its why (D609).
 - **The owner's partner** wakes for the task's question for the owner and for a failed task, nothing
   else. The item and its task show on the Auto's page and in Tasks like any of its work.
-- **Someone not in the people file** is still the Auto's work: the task is told only what the chat app
-  says (its user id), and the Auto's policy decides. Code never admits or refuses a poster by name.
+- **Anyone who posts** is the Auto's work: the task is told only what the chat app says (its user id
+  and name), and the Auto's own words decide. Code never admits or refuses a poster by name.
 - **The owner's own post** there is a claim like anyone's, never a rule change or a Go (rules change in
   their own conversation or the file). An @-mention of the partner stays the partner's.
 - **Any chat app.** The door reads the binding's message (`binding.via`), never Slack's shape.
@@ -915,7 +913,7 @@ or group. Evidence: `research/235` §5.
   the app is in, so a claim needs no @; also what the history read-back needs; a sensitive scope the
   tenant admin reviews), `im:message:readonly` (a message's pictures and files, and the history),
   `im:chat:readonly` (a group's name, for a row that names it) and `contact:user.employee_id:readonly`
-  (the tenant-wide user ID in the event, so people.md can use the ID the admin console shows). The
+  (the tenant-wide user ID in the event, the ID the admin console shows). The
   event is the same `im.message.receive_v1`; nothing else is subscribed. An app made before this
   keeps working in direct messages; groups reach it once the four are added and a version published
   (choose groups, copy and import again: the console skips the three already there, research/235 §5.1).
@@ -927,10 +925,8 @@ or group. Evidence: `research/235` §5.
   journal line. Answers to a group go with `reply_in_thread`, so the group stays quiet.
 - **A group bound to an Auto's inbox.** The same `channels.md` row as Slack's, with the group's
   `chat_id` (`| 报销群 | oc_… | expenses | … |`), or a row that names the group with the app in its
-  own column (`| 飞书 | 报销群 | expenses |`, found by `GET /im/v1/chats/:id`); D864's binding.md says
-  `inbox-from: "feishu 报销群 (oc_…)"`. People are found in people.md by `feishu_user_id` (or
-  `feishu_open_id`, `feishu_union_id`); the history names people by open_id only, so the binding
-  remembers each open_id it saw live with a user ID; anyone not found is unknown, never guessed.
+  own column (`| 飞书 | 报销群 | expenses |`, found by `GET /im/v1/chats/:id`). The sender is the event's own ids
+  (`feishu_open_id`, `feishu_user_id`); the history names people by open_id only.
   A message is an `act` (`feishu:<chat_id>/<message_id>`), a reply in its thread a follow-up on the
   same conversation; pictures and files go to Nowledge Mem and arrive as its references. The
   envelope carries `feishu {chat_id, message_id, root_id}` and `from {feishu_open_id,

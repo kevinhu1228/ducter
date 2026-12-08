@@ -66,7 +66,7 @@ interface SettingsFile {
   /** D297: hand a task to another signed-in agent at once when a usage limit runs out (off by default). */
   limitHandoff?: boolean;
   /** D846: Autos beyond D61 (standing yes, examples), each off unless turned on. */
-  autos?: { standingYes?: boolean; examples?: boolean };
+  autos?: { examples?: boolean };
   /** D566: a finished task's reports and documents kept in Nowledge Mem by themselves (off by default). */
   memFiles?: boolean;
   /** D822: the conversation's summaries go to Nowledge Mem for parts that close after this Log seq (the head when it was turned on); absent: off (the default). */
@@ -297,7 +297,7 @@ export function openSettings(opts: {
       windows: windowsNow().windows,
       autoUpdate: data.autoUpdate === true,
       ...(data.limitHandoff ? { limitHandoff: true } : {}),
-      ...(data.autos?.standingYes || data.autos?.examples ? { autos: { ...(data.autos.standingYes ? { standingYes: true } : {}), ...(data.autos.examples ? { examples: true } : {}) } } : {}),
+      ...(data.autos?.examples ? { autos: { examples: true } } : {}),
       ...(data.memFiles ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
       ...(data.memToday ? { memToday: true } : {}),
@@ -680,14 +680,12 @@ export function openSettings(opts: {
       }
       if (typeof patch.autoUpdate === "boolean" && (data.autoUpdate === true) !== patch.autoUpdate) (data.autoUpdate = patch.autoUpdate), did.push("autoUpdate");
       if (typeof patch.limitHandoff === "boolean" && (data.limitHandoff === true) !== patch.limitHandoff) (data.limitHandoff = patch.limitHandoff), did.push("limitHandoff");
-      // D846: each of Autos' switches on its own; both off leaves no row at all.
-      if (patch.autos && typeof patch.autos === "object") {
+      // D846: Autos' examples switch; off leaves no row at all (D-PENDING-AUTOSTD retired standingYes:
+      // an older file's value is dropped at the next write).
+      if (patch.autos && typeof patch.autos === "object" && typeof patch.autos.examples === "boolean") {
         const cur = data.autos ?? {};
-        const next = { ...cur };
-        for (const k of ["standingYes", "examples"] as const) if (typeof patch.autos[k] === "boolean") next[k] = patch.autos[k];
-        if (!!next.standingYes !== !!cur.standingYes || !!next.examples !== !!cur.examples) {
-          const keep = { ...(next.standingYes ? { standingYes: true } : {}), ...(next.examples ? { examples: true } : {}) };
-          if (Object.keys(keep).length) data.autos = keep;
+        if (!!patch.autos.examples !== !!cur.examples || "standingYes" in cur) {
+          if (patch.autos.examples) data.autos = { examples: true };
           else delete data.autos;
           did.push("autos");
         }

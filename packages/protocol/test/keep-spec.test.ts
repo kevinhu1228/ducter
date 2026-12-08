@@ -1,4 +1,4 @@
-// D829 (research/266), D831 (design/auto-as-code.md, brief e): the Auto file. The open format
+// D829 (research/266), D831 (design/auto.md, brief e): the Auto file. The open format
 // (`auto: 1`) reads with a `ducter:` block and other runtimes' blocks skipped whole; the fields
 // have self-explaining names and the earlier names read forever; `when` is one schedule model.
 // Read strictly (an unknown field, a field this kind of Auto doesn't have, a value outside the
@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { KEEP_SPEC_FIELD_WORDS, diffKeepSpec, sameInbox, homeSlug, keeperOf, ownerOf, parseKeepSpec, patchSpecText, renderKeepSpec, specPath, specRepo, type KeepSpec, type KeepSpecAt } from "../src/keep-spec.ts";
 
-const flow = (name: string) => readFileSync(join(import.meta.dir, "..", "..", "..", "design", "flow-repo", "auto", name), "utf8");
+const flow = (name: string) => readFileSync(join(import.meta.dir, "fixtures", "auto1-files", "auto", name), "utf8");
 const FLOW = ["bug-triage.md", "main-ci-watch.md", "pr-babysitter.md", "support-drafts.md", "weekly-papers.md"] as const;
 
 const file = (front: string, body = "Each PR: fix CI, push, follow until it can merge.") => `---
