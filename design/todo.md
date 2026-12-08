@@ -9,6 +9,17 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## An HTML file's page, after D920 (`media.md` "An HTML file's page")
+
+- **A warm web view for pages on the Mac.** A fresh MyGo web view takes 0.2 s to 3 s to ask for its
+  first page (measured with a bare WKWebView, a new configuration each time); WebKit reuses a warm
+  process only when configurations share a process pool, and MyGo makes a new configuration per web
+  view with none set. Ask MyGo for a shared pool (or a prewarmed untrusted view), then make one at
+  sign-in. *Trigger:* the author still finds a page slow on the Mac after D920.
+- **The Mac's live timing.** The before/after on the Mac is from its parts (the fetch, a bare
+  WKWebView's start), not the app's own window, which no test may bring forward. *Trigger:* the
+  author's next look at a page in the Mac app.
+
 ## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
 
 - **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
