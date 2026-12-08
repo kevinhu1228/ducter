@@ -1978,7 +1978,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       const c = tasks.get(taskId);
       return !!c && !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention);
     },
-    // D-PENDING-CONTEXTREF: a follow-up reopens its item's ended task, unless the person dropped it.
+    // D934: a follow-up reopens its item's ended task, unless the person dropped it.
     canReopen: (taskId) => {
       const c = tasks.get(taskId);
       return !!c && c.attention !== "dropped" && c.attention !== "superseded";
@@ -2892,7 +2892,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     lang: () => langNow(),
     judge: () => readyJudgeRef,
     clock,
-    // D-PENDING-CONTEXTREF: follow-ups held while an Auto wasn't ready run once it is.
+    // D934: follow-ups held while an Auto wasn't ready run once it is.
     onChange: () => (onHandChanged(), void channelBindRef?.flush().catch(() => {})),
     // Tests start a check themselves; a home sweeps its bound Autos every 10 minutes.
     sweepEvery: opts.keeps?.readySweep ?? process.env.NODE_ENV !== "test",

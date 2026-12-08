@@ -777,7 +777,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   and the message carries `binding {conversation,
   kind, via {kind: "slack", channel, thread}, who, whoId, member, unknown}`. A follow-up goes into the
   task on that conversation; before a task takes it, it waits and goes in on the claim; after the task
-  ended, it reopens that same task as its next turn (D-PENDING-CONTEXTREF: one thread is one item;
+  ended, it reopens that same task as its next turn (D934: one thread is one item;
   unread while the item is still open, read first once it finished; held while the Auto isn't ready,
   D890, and run once it is); only a task the person dropped makes it the conversation's next round as
   new mail. To an Auto on another runtime, the
@@ -860,7 +860,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   takes. Not work (thanks, greetings, people talking to each other, an emoji alone): no item, no
   reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work; the Auto's task can
   still decline it. A reply into a task at work goes in unread. The same read decides, for any Auto,
-  whether a reply without @ after its item finished reopens that item's task (D-PENDING-CONTEXTREF);
+  whether a reply without @ after its item finished reopens that item's task (D934);
   while the item is still open (its task ended from outside) the follow-up goes in unread.
 - **Said to someone else (D914).** A post at the top that @-mentions a person, a user group, @here,
   @channel or @everyone (Feishu: any @, @所有人) and not Ducter's bot is addressed to them: dropped

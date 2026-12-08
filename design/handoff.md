@@ -110,7 +110,7 @@ handoff  { id, from: {task | agent+Space}, to: helper, item: {kind: pr|issue|tas
   #12952 merged.**; the ending line (**…，这件结束。**) is said once, only when it really ends. Why:
   hel, 2026-12-08, a PR babysitting task holding three PRs was set done when the first merged and
   never woken for the other two.
-- **A PR a task only cites is context (D-PENDING-CONTEXTREF).** A task holds only what it opened (a
+- **A PR a task only cites is context (D934).** A task holds only what it opened (a
   PR on its card from Ducter's own look), declared (its latest checkpoint `owns`), took (a hand-off
   record) or gave away, and what its own waits are about. A PR its report cites as evidence, its words
   name, or a gh call reads is never collected: nothing is written to its card, no line is said, it
@@ -178,7 +178,7 @@ person's Autos, from their words and the Auto's title and instructions — no ph
 | **A PR's hand-off settles when the PR merges or closes; the task that gave it is done, its timers cancelled** | built (D628, now the one path in D633's `core/src/holdings.ts`): `core/test/waits-truth.test.ts`, the `settled` state and words on both clients |
 | **Everything held about an outside thing settles when it ends; the person hears one quiet summary** | built (D633): `core/src/holdings.ts` (`settleRef`), `core/src/handoffs.ts` `observeGithub`, `core/test/close-loop-dpending.test.ts` |
 | **One ref ending settles only that ref; a review never lets go of a held PR; several PR links are several records** | built (D924): `core/src/{holdings,owned,handoffs}.ts`, `protocol/src/handoff.ts` `handoffItems`; `core/test/owns-hold.test.ts` (hel's three-PR hand-off replayed on a fake clock). Not on hel yet. |
-| **A cited PR is context; first seen ended ends nothing; an inbox item ends only when the item ends; a follow-up reopens its task** | built (D-PENDING-CONTEXTREF): `core/src/{holdings,channel-bind,channel-door}.ts`; `core/test/context-ref.test.ts` (hel's mem-release item replayed), `channel-door.test.ts`. Not on hel yet. |
+| **A cited PR is context; first seen ended ends nothing; an inbox item ends only when the item ends; a follow-up reopens its task** | built (D934): `core/src/{holdings,channel-bind,channel-door}.ts`; `core/test/context-ref.test.ts` (hel's mem-release item replayed), `channel-door.test.ts`. Not on hel yet. |
 | **A teammate in a chat-app thread hands an item to an Auto, on the person's rule or one Go; one line to the teammate once taken** | built (D839): core's `team-hands.ts` (the door, the card, the rule, `hand-rules.json`), `keep_change` `from`/`takes_from`, the hub's `chat_other` and `post`, the Auto's page line on both clients; `core/test/team-hand-d837.test.ts`, the partner eval's `wp-team-hand-no-rule-zh` and `wp-team-hand-rule-en` (written, not run) |
 
 **Alternative not taken:** keep mail, and add more heuristics for "is this work". That's the

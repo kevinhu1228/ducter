@@ -173,7 +173,7 @@ test("a thanks after the Auto finished opens nothing; the model judges, no phras
   await new Promise((r) => setTimeout(r, 50));
   expect(opened).toHaveLength(1);
   expect(bound().at(-1)!.body.state).toBe("not_work");
-  // D-PENDING-CONTEXTREF: what is work after it finished reopens the same task, its outcome posted again.
+  // D934: what is work after it finished reopens the same task, its outcome posted again.
   rig.sl.inChannel("UKAI00001", "还有一张 45 元的停车票", { thread_ts: root }, CLAIM);
   await waitFor(() => told.length === 1);
   expect(told[0]!.taskId).toBe("t_exp1");
@@ -346,7 +346,7 @@ test("in a thread the Auto was called into, a reply without @ reaches it; a repl
   expect(posts()).toHaveLength(2);
   expect(asked).toEqual([]);
   // ... and the next word to the Auto in that thread reopens the same task, carrying it along
-  // (D-PENDING-CONTEXTREF: one thread is one item; never a second task for it).
+  // (D934: one thread is one item; never a second task for it).
   rig.sl.inChannel("USTRANGE1", "<@UBOT> 还有一张 45 元的停车票", { thread_ts: root }, CLAIM);
   await waitFor(() => told.length === 3);
   expect(opened).toHaveLength(1);
@@ -355,7 +355,7 @@ test("in a thread the Auto was called into, a reply without @ reaches it; a repl
   expect(told[2]!.text).toContain("收到发票了，谢谢");
 });
 
-test("D-PENDING-CONTEXTREF: a follow-up for an item whose task ended reopens that task, and while its Auto isn't ready it is held with one line, then runs once", async () => {
+test("D934: a follow-up for an item whose task ended reopens that task, and while its Auto isn't ready it is held with one line, then runs once", async () => {
   const ready = { go: false, said: [] as string[] };
   const { rig, bind, opened, told, ended, asked, handoffs } = setup({ ready, judge: () => "not" });
   await rig.linked("slack");

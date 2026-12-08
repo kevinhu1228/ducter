@@ -96,7 +96,7 @@ interface Conv {
   pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true }[];
   /** D930: replies said to someone else after its task ended, carried into its next round. */
   context?: string[];
-  /** D-PENDING-CONTEXTREF: follow-ups that reopen the item's ended task, held while its Auto isn't
+  /** D934: follow-ups that reopen the item's ended task, held while its Auto isn't
    *  ready (D890); each runs once, in order, on the first flush after it is. */
   held?: { taskId: string; body: Bodies["bridge_msg"] }[];
 }
@@ -160,7 +160,7 @@ export interface ChannelBindDeps {
   tellTask: (taskId: string, text: string) => Promise<boolean>;
   /** Whether a task is still at work (a follow-up for an ended one reopens it). */
   atWork: (taskId: string) => boolean;
-  /** D-PENDING-CONTEXTREF: whether the task may be reopened (absent: yes). A task the person dropped
+  /** D934: whether the task may be reopened (absent: yes). A task the person dropped
    *  is not: its conversation's next word is a new round. */
   canReopen?: (taskId: string) => boolean;
   /** D890: whether the Auto is ready to run now (absent: yes). Not ready: the follow-up is held, and its
@@ -379,7 +379,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     return v !== "not";
   };
 
-  /** D-PENDING-CONTEXTREF: a follow-up into the item's task, reopening it when it ended. D890: while
+  /** D934: a follow-up into the item's task, reopening it when it ended. D890: while
    *  the Auto isn't ready it is held (logged `held`, the Ready check's one line said by its gate), and
    *  runs on the first flush after; one held before keeps every later one behind it, in order. */
   const reopen = async (c: Conv, helper: string, taskId: string, body: Bodies["bridge_msg"]) => {
@@ -422,7 +422,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         logIn({ ...base, state: "not_work" });
         return;
       }
-      // D-PENDING-CONTEXTREF: one thread is one item. Its task ended: the same task takes the
+      // D934: one thread is one item. Its task ended: the same task takes the
       // follow-up as its next turn (hel, 2026-12-08: the approver's :ok: came two minutes after its task
       // was ended, went to the reader as a new round, and was dropped as not work). While the item is
       // still open it is the task's to read; once it finished, the reader still keeps a thanks from
@@ -722,7 +722,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         }
         dirty = true;
       }
-      // D-PENDING-CONTEXTREF: follow-ups held while the Auto wasn't ready (D890) run once it is.
+      // D934: follow-ups held while the Auto wasn't ready (D890) run once it is.
       for (const c of Object.values(st.convs)) {
         if (!c.held?.length) continue;
         const helper = d.local(c.inbox)?.helper;

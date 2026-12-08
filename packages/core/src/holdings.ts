@@ -98,7 +98,7 @@ export function refsInCheck(check: CheckSpec | undefined): Ref[] {
   return out.filter((r) => (seen.has(`${r.kind}:${r.ref}`) ? false : (seen.add(`${r.kind}:${r.ref}`), true)));
 }
 
-// D-PENDING-CONTEXTREF: a report's evidence is what the task cites, never what it holds. hel,
+// D934: a report's evidence is what the task cites, never what it holds. hel,
 // 2026-12-08: a release task cited the version bump PR it built on (merged hours before) in its
 // plan's evidence, and this path ended it while it waited for the approver's 🆗. What a task holds is
 // only what it opened (its card's PRs, from Ducter's own look), declared (its checkpoint's `owns`),
@@ -150,7 +150,7 @@ export function createHoldings(o: {
     }
     return has();
   };
-  // D-PENDING-CONTEXTREF: what each task holds was first seen as (task|ref). A ref it declared or
+  // D934: what each task holds was first seen as (task|ref). A ref it declared or
   // carries that had already merged or closed when it was first seen never ends anything: the task
   // built on it, it isn't waiting for it.
   const firstSeen = new Set<string>();
@@ -209,7 +209,7 @@ export function createHoldings(o: {
       if (["dropped", "superseded", "done", "failed"].includes(c.attention)) continue;
       for (const p of c.prs ?? []) add({ ref: p.pr.toLowerCase(), kind: "pr" }, { task: c.taskId });
       if (c.handoff?.item.kind === "pr" || c.handoff?.item.kind === "issue") add({ ref: c.handoff.item.ref.toLowerCase(), kind: c.handoff.item.kind }, { task: c.taskId });
-      // D-PENDING-CONTEXTREF: what it declared holds too; what its report cites does not.
+      // D934: what it declared holds too; what its report cites does not.
       for (const pr of latestOwns.get(c.taskId) ?? []) add({ ref: pr, kind: "pr" }, { task: c.taskId });
     }
     // A wait whose words name a ref already collected (a timer on "#11389"): the ref is the door's,
@@ -271,7 +271,7 @@ export function createHoldings(o: {
         const about = armed.filter((w) => refsInCheck(w.check).some((x) => x.ref === r.ref) || names(String(w.reason ?? "")));
         // A task that gave this ref away waits for that hand-off: its timers are about it.
         const gave = c.handoff?.item.ref.toLowerCase() === r.ref;
-        // D-PENDING-CONTEXTREF: what the task holds: a PR on its card (Ducter's own look of one it
+        // D934: what the task holds: a PR on its card (Ducter's own look of one it
         // opened or declared), one in its latest `owns`, or a hand-off it took about it. A ref it only
         // cites is context: nothing here touches the task, says a line or writes to its card.
         const took = o.handoffs.all().filter((h) => h.taskId === taskId);

@@ -86,7 +86,7 @@ While the last check says missing (and is less than 24 hours old), the Auto's ro
 hold is said once on the Auto's page per check. A check that comes back ready, or Check again, lets
 rounds go on. A check that fails (the time cap, the agent stopped) holds nothing.
 
-A follow-up in a bound channel's thread that reopens an item's ended task (D-PENDING-CONTEXTREF) meets
+A follow-up in a bound channel's thread that reopens an item's ended task (D934) meets
 the same gate: while the Auto isn't ready it is held (logged `held` on that task, nothing woken, the
 same one line per check), later ones wait behind it in order, and the check that comes back ready runs
 each once in that task.

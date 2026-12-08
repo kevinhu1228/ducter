@@ -121,7 +121,7 @@ export interface ChannelDoor {
   taskOf(taskId: string | undefined): { messageId: string; helper: string } | undefined;
   /** The task's `inbox_reply`: its words into the poster's thread. */
   reply(taskId: string, text: string): Promise<boolean>;
-  /** D-PENDING-CONTEXTREF: a follow-up reopened the item's task: its next outcome goes into the thread again. */
+  /** D934: a follow-up reopened the item's task: its next outcome goes into the thread again. */
   reopened(taskId: string): void;
   /** Whether an event wakes the owner's partner (false only for a bound item's own traffic). */
   wakes(e: LogEvent): boolean;

@@ -1,4 +1,4 @@
-// D-PENDING-CONTEXTREF: a PR a task only cites is context, never a thing it holds. hel, 2026-12-08:
+// D934: a PR a task only cites is context, never a thing it holds. hel, 2026-12-08:
 // the mem-release Auto's item "Siwei 在 #release：再发一个 rc 吧" (task e3etwdbx) posted its plan for
 // 0.10.133-rc1 and waited for the approver's :ok:. Its `report_to_main` (state blocked) cited the
 // version bump PR nowledge-co/mem#13018, merged hours before, as evidence ("已合并的 0.10.133 版本号

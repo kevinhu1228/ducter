@@ -19,7 +19,7 @@ line.
   waiting on a PR it no longer works on. The way out today is the task's own let-go (D602); consider
   a nudge in its wake if it happens.
 
-## Held work, after D-PENDING-CONTEXTREF (`handoff.md` §A PR a task only cites is context)
+## Held work, after D934 (`handoff.md` §A PR a task only cites is context)
 
 - [ ] **Watch hel's next release item end to end.** Trigger: the next 「再发一个 rc」 in #release
   after this ships. Check: its plan cites merged PRs and it stays waiting; the approver's :ok: reaches
