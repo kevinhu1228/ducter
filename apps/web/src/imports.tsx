@@ -640,6 +640,10 @@ function ChatGptRow() {
   const [big, setBig] = useState(false);
   return (
     <section class="set">
+      {/* Settings P2 (D289): how to get an export is the group's note, under its heading, before
+          the card; it hung under the card, read as part of the next group. */}
+      <h3>{t("imports.chatgpt.group")}</h3>
+      <p class="g-note">{t("imports.chatgpt.how")}</p>
       <Group class="imports movein-row" label={t("imports.chatgpt")}>
         <GRow tile={<Tile art="app/art/wait_file.webp" />} title={t("imports.chatgpt")} line={big ? t("imports.chatgpt.big") : t("imports.chatgpt.line")} tone={big ? "bad" : undefined}>
           <Btn kind="secondary" size="sm" label={t("imports.chatgpt.pick")} onClick={() => input.current?.click()} />
@@ -658,7 +662,6 @@ function ChatGptRow() {
           }}
         />
       </Group>
-      <p class="g-note">{t("imports.chatgpt.how")}</p>
     </section>
   );
 }

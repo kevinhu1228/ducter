@@ -9,6 +9,15 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
+
+- **A source line for a saved item.** No `[[sN]]` mark yet, so no 想起了 line naming the article under
+  the answer, and nothing opens it in Mem. Trigger: a person asks where an answer came from; the line
+  reuses D433's and opens `nowledgemem://source/<id>` (research/231 §1).
+- **Reading a part, not the whole.** `artifacts search-chunks <id> <query>` could give the matched
+  part of a long PDF instead of a task reading it all. Trigger: a person asks about one part of a long
+  saved document.
+
 ## Bringing your AI along (D869, `from-another-ai.md`)
 
 - **Another partner's conversation.** A ChatGPT export sent to a second partner (preview) reads

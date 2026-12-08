@@ -23,6 +23,14 @@ func (a *App) switchControl(c *ui.Context, key, label string, v *bool) bool {
 	return sw.Changed()
 }
 
+// switchControlDisabled is the one switch in its disabled form: shown, still, never changed
+// (D348: Memory held off by how the home was started; the row's note says why). Settings P2: the
+// view drew a raw ui.Switch for it. The web's Switch disabled.
+func (a *App) switchControlDisabled(c *ui.Context, key, label string, on bool) {
+	v := on
+	ui.Switch(c.Key("sw:"+key), &v).Label(label).Disabled(true)
+}
+
 // dangerText is the destructive text button: failed ink, flat, a soft tint
 // on hover (断开这台 MacBook, a connection's 断开).
 func (a *App) dangerText(c *ui.Context, key, label, about string) bool {

@@ -18,7 +18,8 @@ const values = (text: string, key: string) =>
 const KEYS = [
   "how.more", "how.less", "partner.trust.note", "records.look.help", "records.past.note", "handoff.help", "loadout.tasks.how",
   "chats.goes", "chats.goes.how", "chats.wx.rule", "chats.wx.rule.how", "chats.wx.who", "af.lede", "af.kept.short", "af.kept.keychain", "af.kept.file",
-  "af.d.note", "af.d.how", "af.card.why", "af.keys.ask.help", "settings.versions.night.quiet", "settings.versions.night.note",
+  "af.d.note", "af.d.how", "af.card.why", "af.keys.ask.help", "settings.versions.night.quiet", "settings.versions.night.note", "settings.versions.night.off",
+  "proactive.budget.title", "proactive.budget.note", "proactive.budget.sparing", "proactive.budget.usual", "proactive.budget.generous", "proactive.budget.none",
   "settings.versions.night.how", "settings.details.note", "mem.first.body", "peers.invite", "peers.mem.what", "settings.lede.peers",
   "bridge.mem.install.need", "bridge.mem.install.need.how", "cal.first", "own.away.nodial", "todos.own",
   ...[1, 2, 3, 4].flatMap((i) => [`partner.trust.own.${i}`, `partner.trust.asks.${i}`]),

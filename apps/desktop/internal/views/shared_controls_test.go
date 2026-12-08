@@ -18,7 +18,7 @@ var sharedControls = map[string]bool{
 	// the button family (components.go, quiet.go)
 	"buttonFor": true, "buttonForState": true, "busyButton": true, "iconButton": true, "iconButtonTip": true, "navButton": true, "quietButton": true, "quietLink": true,
 	// switches, choices and rows (shared.go, partner.go, settings.go)
-	"switchControl": true, "choices": true, "selectRow": true, "disclosureRow": true, "linkRow": true,
+	"switchControl": true, "switchControlDisabled": true, "choices": true, "selectRow": true, "disclosureRow": true, "linkRow": true,
 	"dangerText": true, "moreButton": true, "candRow": true, "railTab": true, "sideLink": true,
 	"factPill": true, // D544: a task in rounds' line under the bar (shared.go)
 	// the D161 pieces: the renamable name, coins, chips, the list's rows
@@ -36,7 +36,7 @@ var sharedControls = map[string]bool{
 	// issue #340: the same row in a list where several may be chosen (Languages I write in)
 	"menuRowAs": true, "menuTick": true,
 	// D289: a group's add row, and a destructive action before it is confirmed
-	"addRow": true, "addRowIn": true, "addRowEdge": true, "quietDanger": true, "openRow": true, "openRowOn": true, // addRowEdge (D847): an add row whose words sit on the group's text edge
+	"addRow": true, "addRowIn": true, "addRowEdge": true, "quietDanger": true, "openRow": true, "openRowOn": true, "openRowAt": true, // addRowEdge (D847): an add row whose words sit on the group's text edge
 	// D296: a row that goes elsewhere with its tile
 	"tileLinkRow": true,
 	// Batch B: a row whose whole body is the act (伙伴们's rows switch to that partner)

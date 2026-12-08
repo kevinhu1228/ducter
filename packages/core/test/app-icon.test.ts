@@ -60,7 +60,12 @@ test("served under a key only this home makes: the manifest opens straight into 
   const res = appIconResponse(m, false, 0, m.home!);
   const man = (await res.json()) as Record<string, unknown>;
   expect(man).toMatchObject({ id: `/app?app=${m.id}`, name: "北京出差 11/20–21", start_url: `/app?app=${m.id}#app=${m.id}`, display: "standalone", scope: "/" });
-  expect(JSON.stringify(man)).not.toContain("662");
+  // The app's data never rides in the manifest. Its random id and icon key are taken out first:
+  // either may hold "662" by chance (the flake), and neither is data.
+  const said = JSON.stringify(man).replaceAll(m.id, "").replaceAll(key, "");
+  expect(said).not.toContain("662");
+  expect(said).not.toContain("高铁");
+  expect(said).not.toContain("expenses");
   expect((await appIconResponse(m, true, 180, m.home!).arrayBuffer()).byteLength).toBeGreaterThan(500);
   expect(appIconResponse(m, true, 300, m.home!).status).toBe(404);
 });

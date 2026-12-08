@@ -177,6 +177,11 @@ func TestAutoUpdateOthersPlain(t *testing.T) {
 		if lg == i18n.EN && !strings.Contains(got, "MacBook Air doesn't") {
 			t.Fatalf("en: one computer, plural verb: %q", got)
 		}
+		// Settings P1: the switch off describes no night plan.
+		app.Receive(protocol.ServerFrame{T: "settings", Settings: &protocol.Settings{AutoUpdate: false}})
+		if off := app.nightNote(shown); off != app.L.T("settings.versions.night.off") {
+			t.Fatalf("%s: switch off still describes the night: %q", lg, off)
+		}
 	}
 }
 
@@ -243,9 +248,11 @@ func TestAboutOneInstallerBlockAndDarkCode(t *testing.T) {
 		app.openTab(TabAbout)
 		tt := ui.NewTesterWith(app.View, 1180, 2100, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 		tt.Frame()
+		// Count the command's own text element: Copy is spoken with the command it copies
+		// ("复制，curl …"), which is not a second block.
 		blocks := 0
 		for _, s := range tt.Texts() {
-			if strings.Contains(s, updateLineSh) {
+			if s == updateLineSh {
 				blocks++
 			}
 		}

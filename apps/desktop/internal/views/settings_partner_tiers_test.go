@@ -42,6 +42,24 @@ func TestPartnerThinksSaysOnlyTheModel(t *testing.T) {
 	}
 }
 
+// Settings P1: the thinks line takes (agent, model) in both languages; en once read
+// "Thinks with Codex in GPT-6.2-Sol".
+func TestPartnerThinksLineOrder(t *testing.T) {
+	if got := i18n.New(i18n.EN).T("loadout.brain.line", "Codex", "GPT-6.2-Sol"); got != "Thinks with GPT-6.2-Sol in Codex" {
+		t.Errorf("en: %q", got)
+	}
+	if got := i18n.New(i18n.ZH).T("loadout.brain.line", "Codex", "GPT-6.2-Sol"); got != "用 Codex 的 GPT-6.2-Sol 想事情" {
+		t.Errorf("zh: %q", got)
+	}
+	b, err := os.ReadFile("loadout.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `a.L.T("loadout.brain.line", harnessName(b.Harness), models[sel].label)`) {
+		t.Errorf("the caller no longer passes (agent, model)")
+	}
+}
+
 // 更多 stays hidden until an agent is signed in: a fresh home meets none of the
 // agent-only rows (the review's "things with no subject").
 func TestPartnerMoreHiddenForAFreshHome(t *testing.T) {
@@ -158,7 +176,7 @@ func TestPartnerRowSourceShapes(t *testing.T) {
 	}
 	more := string(m[strings.Index(string(m), "func (a *App) moreGroup"):])
 	for _, key := range []string{"more-rules", "more-newtasks", "more-records", "more-handoff", "more-trust"} {
-		if !strings.Contains(more, "openRowOn(c, \""+key+"\", nil, true") {
+		if !strings.Contains(more, "openRowEnd(c, \""+key+"\", nil, true") {
 			t.Errorf("%s is not a bare openRow (an empty art gutter)", key)
 		}
 	}

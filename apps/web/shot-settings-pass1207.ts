@@ -3,7 +3,7 @@
 // headless Chrome, zh and en, light and dark, 2x.
 //   SHOT_TAG=before bun apps/web/shot-settings-pass1207.ts
 // Writes .shots/settings-pass-1207/<SHOT_TAG>/web/<state>-<w>-<lang>-<theme>.png (DUCTER_SHOTS_DIR
-// overrides the .shots folder). SHOT_ONLY, SHOT_LANGS, SHOT_WIDTHS, SHOT_THEMES narrow it; SHOT_TEXT=1
+// overrides the .shots folder; SHOT_TOPIC the topic folder). SHOT_ONLY, SHOT_LANGS, SHOT_WIDTHS, SHOT_THEMES narrow it; SHOT_TEXT=1
 // also writes each light shot's text.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -14,7 +14,7 @@ import { launchChrome } from "../../packages/core/src/browser/chrome.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const TAG = process.env.SHOT_TAG ?? "after";
-const OUT = join(process.env.DUCTER_SHOTS_DIR ?? join(ROOT, ".shots"), "settings-pass-1207", TAG, "web");
+const OUT = join(process.env.DUCTER_SHOTS_DIR ?? join(ROOT, ".shots"), process.env.SHOT_TOPIC ?? "settings-pass-1207", TAG, "web");
 mkdirSync(OUT, { recursive: true });
 const CHROME = [process.env.DUCTER_CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"].find((p): p is string => !!p && existsSync(p));
 if (!CHROME) throw new Error("no Chrome (set DUCTER_CHROME)");

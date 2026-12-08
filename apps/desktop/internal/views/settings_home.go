@@ -300,14 +300,20 @@ func (a *App) todosSay() string {
 		return a.L.T("say.todos")
 	}
 	var items []string
+	waiting := 0
 	for _, s := range v.Sources {
 		if s.State != "ok" || s.CheckedAt == "" || s.Review <= 0 {
 			continue
 		}
 		items = append(items, a.L.T("say.todos.asked.item", protocol.SourceKindName(s.Kind)))
+		waiting += s.Review
 	}
 	if len(items) == 0 {
 		return a.L.T("say.todos")
+	}
+	// Settings P2: exactly one waiting asks whether to take it, never "which one first".
+	if waiting == 1 {
+		return a.L.T("say.todos.asked.one", items[0])
 	}
 	return a.L.T("say.todos.asked.n", strings.Join(items, a.L.T("say.todos.sep")))
 }
@@ -821,8 +827,10 @@ func (a *App) placesMap(c *ui.Context) {
 			} else if cl.LastSeen != "" {
 				p.now = a.L.T("home.now.seen", a.ago(cl.LastSeen))
 			} else {
-				// A phone paired but never here says so, as Your devices does: 随时找我 alone overclaimed.
-				p.now = a.L.T("device.client.never")
+				// Settings P2: a phone paired but never here says how to connect it, as Your devices
+				// does, in place of its role: 随时找我 / Reaches me anywhere over 还没连上过 / Hasn't
+				// connected yet claimed what it can't do yet.
+				p.role = a.L.T("device.client.never")
 			}
 			places = append(places, p)
 		}

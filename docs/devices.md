@@ -30,7 +30,7 @@ back to the middle one, because everything connects through the computer Ducter 
   and when it was last seen. Nothing needs fixing on your side; it shows up again when it's back.
 
 The list on the left has one line per device: its name and the one thing worth knowing about it
-now (*Ducter runs here*, *Awake*, *2 tasks*, *Asleep*, *Can be lent*, *Online 2 h ago*). The last line, **Add a device**, adds one: it asks what the
+now (*Ducter runs here*, *Awake*, *2 tasks*, *Asleep*, *Tasks can borrow it*, *Online 2 h ago*). The last line, **Add a device**, adds one: it asks what the
 device is for. **To talk with Ducter** is a phone, a tablet or another computer you chat from;
 **For Ducter to do tasks on** is a server at home, a NAS, another Mac or a Windows PC (preview)
 ([Add a computer](add-a-computer.md); [A Windows PC](windows-worker.md) for Windows). Choose a line
@@ -427,7 +427,7 @@ proxy. Open the computer's card, tap the **i** on **Browse**, and under **Exit**
 - **Only these sites** (recommended) sends just the sites you list through the proxy, one per
   line, such as `github.com`; their subdomains count too, and every other site connects
   directly. **All sites** sends everything through it.
-- **Its password** lives in [Passwords & cards](passwords-and-cards.md), under **Exit passwords**; the
+- **Its password** lives in [Passwords & cards](passwords-and-cards.md), under **Proxy passwords**; the
   card's Exit line takes you there. It is never kept in the setting, a log or the command that
   starts the browser. A socks5 proxy can't take a password (Chrome can't send one), so use
   socks5 without a user name, or an http or https proxy.

@@ -549,13 +549,29 @@ func (a *App) openRowKept(c *ui.Context, key string, tile func(), title, line st
 // the line (a corrected memory's 改过了 · day), drawn only when it has words.
 // keep holds the line while open (openRowKept); otherwise it goes then.
 func (a *App) openRowOn(c *ui.Context, key string, tile func(), bare bool, title, line, fact string, lineInk ui.Color, open, keep bool, control func()) bool {
+	return a.openRowAt(c, key, tile, bare, title, line, fact, lineInk, open, keep, false, control)
+}
+
+// openRowEnd is openRow with its chevron at the row's trailing edge (Settings P2, ui.md
+// row-as-action), on the same line as 伙伴们's actRow rows draw theirs: 伙伴 / Partner's
+// 默认用什么想事情, 做事的 and 更多's rows, which stand under those. The web's OpenRow end.
+func (a *App) openRowEnd(c *ui.Context, key string, tile func(), bare bool, title, line string, open, keep bool) bool {
+	return a.openRowAt(c, key, tile, bare, title, line, "", a.T.InkMuted, open, keep, true, nil)
+}
+
+func (a *App) openRowAt(c *ui.Context, key string, tile func(), bare bool, title, line, fact string, lineInk ui.Color, open, keep, end bool, control func()) bool {
 	t := a.T
 	if open && !keep {
 		line = ""
 	}
 	a.sep(c)
 	clicked := false
-	outer := ui.Row(c.Key("orow:"+key)).Gap(t.S3).Padding(t.S2, t.S5, t.S2, t.S4).MinHeight(64).AlignItems(ui.Center)
+	right := t.S5
+	if end {
+		// The button's own S2 padding plus this puts the chevron on actRow's S5 edge.
+		right = t.S5 - t.S2
+	}
+	outer := ui.Row(c.Key("orow:"+key)).Gap(t.S3).Padding(t.S2, right, t.S2, t.S4).MinHeight(64).AlignItems(ui.Center)
 	landed := a.sfMark(c, outer, title) // D663
 	outer.Children(func() {
 		b := ui.Row(c.Key("orow-b:"+key)).Grow(1).Basis(0).MinWidth(0).Gap(t.S3).Padding(t.S2, t.S2).Radius(t.RadiusMD).AlignItems(ui.Center).
@@ -571,7 +587,9 @@ func (a *App) openRowOn(c *ui.Context, key string, tile func(), bare bool, title
 			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).AccessHidden(true).Children(func() {
 				ui.Row(c).Gap(t.S1).AlignItems(ui.Center).Children(func() {
 					uiText(c, keepClauses(title)).FontSize(t.MD).FontWeight(700).LineHeight(a.leading(1.4)).SingleLine().Shrink(1).MinWidth(0)
-					a.glyph(c, 12, drawChevron(t.InkMuted, open))
+					if !end {
+						a.glyph(c, 12, drawChevron(t.InkMuted, open))
+					}
 				})
 				// The settings sweep: a line of several facts (做事的's allowance per agent) is
 				// one fact per line, each kept whole, never one run-on line cut at the edge.
@@ -584,6 +602,9 @@ func (a *App) openRowOn(c *ui.Context, key string, tile func(), bare bool, title
 					uiText(c, fact).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).SingleLine()
 				}
 			})
+			if end {
+				a.glyph(c, 12, drawChevron(t.InkMuted, open))
+			}
 		})
 		clicked = b.Clicked()
 		if control != nil {

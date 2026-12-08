@@ -584,14 +584,11 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 							a.stoneOf(c, "row-"+id, a.speakerFor(id), 40)
 						}, func() {
 							uiText(c, p.Name).FontSize(t.MD).FontWeight(700).TextColor(t.Ink).SingleLine()
-							// One quiet second line: 默认 is folded into the same facts for the
-							// default partner, never a line of its own; the about line rests in the
-							// opened state.
-							def := ""
-							if id == protocol.DefaultPartner && a.manyPartners() {
-								def = a.L.T("partners.thinks.default")
-							}
-							a.thinksLine(c, p, def)
+							// One quiet second line: what it thinks with. Settings P2: no bare 默认 /
+							// Default on the default partner's (it read as the model's name); the
+							// others' 跟 Ducter 一样 / Same as Ducter says whose is the default, and its
+							// edit says it in words. The about line rests in the opened state.
+							a.thinksLine(c, p)
 						}, func() {
 							if many && id == shown {
 								a.tag(c, "talking:"+id, a.L.T("partners.talking"), tagOn)

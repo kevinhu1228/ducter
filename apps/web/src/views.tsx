@@ -3978,7 +3978,29 @@ function NotifySettings() {
         {/* D720 (setpolish-web): on, the switch is its title alone: the pane's lede says what a
             notification is, and the preview above says quiet hours with their times. Off, it says where
             things wait instead. */}
-        <Toggle label={t("partner.notify.on")} help={s.notify ? undefined : t("partner.notify.off.note")} checked={s.notify} onChange={(notify) => (A.setSettings({ notify }), cheer())} />
+        {/* Settings P1: on while this browser can't ring yet, the row never reads On: it says this device
+            doesn't ring yet (这台手机 says 这台电脑 or 这台 iPad where it is one), with 打开 / Turn on at its
+            right edge; no separate group at the foot. */}
+        {s.notify && pushOffered() ? (
+          <div class="set-row notify-here">
+            <span class="grow">
+              <b>{t("partner.notify.on")}</b>
+              <small>{t("notify.here.silent")}</small>
+            </span>
+            <Btn
+              kind="primary"
+              size="sm"
+              label={t("notify.here.on")}
+              about={t("partner.notify.on")}
+              onClick={async () => {
+                A.push = await turnOnPush();
+                A.changed();
+              }}
+            />
+          </div>
+        ) : (
+          <Toggle label={t("partner.notify.on")} help={s.notify ? undefined : t("partner.notify.off.note")} checked={s.notify} onChange={(notify) => (A.setSettings({ notify }), cheer())} />
+        )}
         {s.notify && <Toggle label={t("partner.quiet")} checked={!!quiet} onChange={(on) => (A.setSettings({ quiet: on ? { start: "23:00", end: "08:00", tz: tz() } : null }), say("notify", on ? t("said.quiet", "23:00", "08:00") : t("said.quiet.off")), cheer())} />}
         {s.notify && quiet && (
           // D468: the hours as the Mac's (D445): a row titled 时间段, two pills of the half hours at its right edge,
@@ -4269,12 +4291,17 @@ function Accounts() {
   );
 }
 
-/** This phone's own notifications: turn them on here, what they cover, a test. */
+/** Settings P1: this browser could ring but isn't asked yet; Notifications' first row offers 打开. */
+const pushOffered = () => A.push === "off" && !!A.me?.push.publicKey && (!inApp() || !!A.me.push.apns);
+
+/** This phone's own notifications: what they cover, a test, or why it can't ring. Turning them on
+ *  here is the first row's (pushOffered), so off with nothing to say draws no group at all. */
 function PhonePush() {
   const [push, setPush] = useState<{ done: boolean } | null>(null);
   useEffect(() => {
     void A.api.call<{ done: boolean }>("api/push/settings").then((r) => r.data && setPush(r.data));
   }, [A.push]);
+  if (A.push === "off" && !(inApp() && !A.me?.push.apns)) return null;
   return (
     <section class="set">
       <h3>{t("settings.phone")}</h3>
@@ -4284,26 +4311,6 @@ function PhonePush() {
       {inApp() && A.push === "on" && appPush.why && <div class="hint">{t(appPush.why === "relay" ? "notify.app.relaydown" : appPush.why === "update" ? "notify.app.update" : "notify.app.nokey")}</div>}
       {inApp() && A.push === "on" && !appPush.why && A.me?.push.relay === "unreachable" && <div class="hint">{t("notify.app.relaydown")}</div>}
       {A.push === "denied" && <div class="hint">{t("notify.denied")}</div>}
-      {A.push === "off" && A.me?.push.publicKey && (!inApp() || A.me.push.apns) && (
-        // D273: a row like every other (title, one line, the button at the right edge), not a bar.
-        <div class="set-card">
-          <div class="set-row">
-            <span class="grow">
-              <b>{t("notify.here")}</b>
-              <small>{t("notify.here.note")}</small>
-            </span>
-            <Btn
-              kind="primary"
-              size="sm"
-              label={t("notify.here.on")}
-              onClick={async () => {
-                A.push = await turnOnPush();
-                A.changed();
-              }}
-            />
-          </div>
-        </div>
-      )}
       {A.push === "on" && (
         <>
           <Toggle
@@ -4567,7 +4574,9 @@ function SettingsRail({ page, go, close }: { page: SettingsPage; go: (p: Setting
   // names the file as `app/art/….webp`, which SectionArt's own `app/art/` prefix would double.
   const home = A.devices?.find((d) => d.home);
   const homeArt = home ? deviceArt(home).replace(/^app\/art\//, "").replace(/\.webp$/, "") : HOME_SECTION.art;
-  const rows = [{ ...HOME_SECTION, art: homeArt }, ...SECTIONS.filter((x) => x.page !== "peers" || peersPageShown())];
+  // Settings P1: the open pane is always listed, so its tab is lit (Agent messaging opened by a
+  // link before an agent can use it stood with no tab chosen at 1000).
+  const rows = [{ ...HOME_SECTION, art: homeArt }, ...SECTIONS.filter((x) => x.page !== "peers" || peersPageShown() || page === "peers")];
   const found = rows.findIndex((x) => (x.page || "") === (page || ""));
   const at = Math.max(0, found);
   // D851: while Find a setting's rows stand in the pane, 概览 isn't lit (the pane isn't it);

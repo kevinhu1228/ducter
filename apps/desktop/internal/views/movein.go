@@ -127,15 +127,15 @@ func (a *App) chatGptRow(c *ui.Context) {
 	if a.imports.moveInBig {
 		line = a.L.T("imports.chatgpt.big")
 	}
-	a.group(c, "imports-chatgpt", "", "", func() {
+	// Settings P2 (D289): how to get an export, for someone who has none yet, is the group's note
+	// under its heading, before the card; it hung under the card, read as part of the next group.
+	a.group(c, "imports-chatgpt", a.L.T("imports.chatgpt.group"), autospace(a.L.T("imports.chatgpt.how")), func() {
 		a.tileRow(c, "imports-chatgpt-row", a.clayTile(c, importsArt, false), a.L.T("imports.chatgpt"), line, func() {
 			if a.Media != nil && a.buttonFor(c, a.L.T("imports.chatgpt.pick"), a.L.T("imports.chatgpt"), btnSecondary, t.ControlSM, t.Bg) {
 				a.pickExport()
 			}
 		})
 	})
-	// Said once under the row: how to get an export, for someone who has none yet.
-	uiText(c.Key("imports-chatgpt-how"), autospace(a.L.T("imports.chatgpt.how"))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkMuted).Padding(0, t.S5)
 }
 
 // pickExport opens the open panel for the export and sends it to the

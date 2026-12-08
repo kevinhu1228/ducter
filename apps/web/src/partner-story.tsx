@@ -201,7 +201,7 @@ export function ThinksSection() {
       <h3>{title}</h3>
       {many && <p class="g-note">{t("loadout.brain.default.note")}</p>}
       <Group label={title}>
-        <OpenRow tile={<AgentTile harness={b.harness} />} title={state} line={open ? undefined : joined(notes)} open={open} onClick={() => setOpen(!open)} />
+        <OpenRow tile={<AgentTile harness={b.harness} />} title={state} line={open ? undefined : joined(notes)} end open={open} onClick={() => setOpen(!open)} />
         {open && (
           <>
             <GRow tile={<AgentTile harness={b.harness} />} title={state} line={joined(notes) || undefined}>
@@ -286,7 +286,7 @@ export function TasksSection() {
       <Group label={title}>
         {/* Settings sweep 2: with one agent its coin (every task goes to it); with more, I pick, so the
             mark is the partner's own figure, never one agent's coin (it read as that agent chosen). */}
-        <OpenRow tile={ready.length === 1 ? <AgentTile harness={ready[0]!.harness} /> : <PickTile />} title={note} line={quotaLine} keep open={open} onClick={() => setOpen(!open)} />
+        <OpenRow tile={ready.length === 1 ? <AgentTile harness={ready[0]!.harness} /> : <PickTile />} title={note} line={quotaLine} keep end open={open} onClick={() => setOpen(!open)} />
         {open && (
           <>
             {ready.map((h) => {
@@ -853,31 +853,31 @@ export function MoreTier(p: { peers?: boolean }) {
       <h3>{t("partner.more")}</h3>
       <Group label={t("partner.more")}>
         {/* Batch B: rows with nothing to draw carry no tile (D501, D582: the words on the text edge). */}
-        <OpenRow tile={undefined} title={t("loadout.rules.title")} line={rulesLine} open={isOpen("rules")} onClick={() => toggle("rules")} />
+        <OpenRow tile={undefined} end title={t("loadout.rules.title")} line={rulesLine} open={isOpen("rules")} onClick={() => toggle("rules")} />
         {isOpen("rules") && (
           <div class="g-block">
             <RulesRows />
           </div>
         )}
-        <OpenRow tile={undefined} title={t("newtasks.title")} line={newTasksState()} open={isOpen("newtasks")} onClick={() => toggle("newtasks")} />
+        <OpenRow tile={undefined} end title={t("newtasks.title")} line={newTasksState()} open={isOpen("newtasks")} onClick={() => toggle("newtasks")} />
         {isOpen("newtasks") && (
           <div class="g-block">
             <NewTasksSection />
           </div>
         )}
-        <OpenRow tile={undefined} title={t("handoff.title")} line={ready === 1 ? t("handoff.one") : t(s.limitHandoff ? "handoff.row" : "handoff.state.off")} open={isOpen("handoff")} onClick={() => toggle("handoff")} />
+        <OpenRow tile={undefined} end title={t("handoff.title")} line={ready === 1 ? t("handoff.one") : t(s.limitHandoff ? "handoff.row" : "handoff.state.off")} open={isOpen("handoff")} onClick={() => toggle("handoff")} />
         {isOpen("handoff") && (
           <div class="g-block">
             <HandoffRows />
           </div>
         )}
-        <OpenRow tile={undefined} title={t("records.title")} line={recordsLine} open={isOpen("records")} onClick={() => toggle("records")} />
+        <OpenRow tile={undefined} end title={t("records.title")} line={recordsLine} open={isOpen("records")} onClick={() => toggle("records")} />
         {isOpen("records") && (
           <div class="g-block">
             <RecordsRows />
           </div>
         )}
-        <OpenRow tile={undefined} title={t("partner.trust.title")} line={trustLine} open={isOpen("trust")} onClick={() => toggle("trust")} />
+        <OpenRow tile={undefined} end title={t("partner.trust.title")} line={trustLine} open={isOpen("trust")} onClick={() => toggle("trust")} />
         {isOpen("trust") && (
           <div class="g-block">
             <TrustRows />

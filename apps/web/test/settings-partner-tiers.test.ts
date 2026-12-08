@@ -68,6 +68,14 @@ describe("Batch B: the Partner pane in three tiers", () => {
     expect(tasks).toContain("limitWords(");
   });
 
+  test("the thinks line names the model and its agent in the right places (agent, model) in both languages", async () => {
+    const { strings } = await import("../src/i18n.ts");
+    expect(strings("en").t("loadout.brain.line", "Codex", "GPT-6.2-Sol")).toBe("Thinks with GPT-6.2-Sol in Codex");
+    expect(strings("zh").t("loadout.brain.line", "Codex", "GPT-6.2-Sol")).toBe("用 Codex 的 GPT-6.2-Sol 想事情");
+    // The caller passes the agent first, then the model.
+    expect(src("partner-story.tsx")).toContain('t("loadout.brain.line", harnessName(b.harness), model.label || model.id)');
+  });
+
   test("More stays hidden until an agent is signed in (a fresh home meets none of it)", () => {
     const p = src("partner-story.tsx");
     expect(p).toMatch(/if \(!readyAgents\(\)\.length\) return null;/);
@@ -99,11 +107,11 @@ describe("Batch B: the Partner pane in three tiers", () => {
     expect(row).toContain("partner-tail");
     expect(row).toContain('t("partners.talking")');
     expect(row).toContain("<Chev");
-    // One quiet second line: what it thinks with, and 默认 folded into it for the default partner.
+    // One quiet second line: what it thinks with. Settings P2: no bare 默认 on the default partner's
+    // (it read as the model's name); its edit says what the default is in words.
     expect(row).toContain("<ThinksLine");
-    expect(row).toContain("defaultLine");
     expect(row).toContain('t("partners.thinks.default.line")');
-    expect(p).toContain('t("partners.thinks.default")');
+    expect(p).not.toContain('t("partners.thinks.default")');
     expect(row).not.toContain("partner-about");
     expect(src("i18n-partners.ts")).toContain('"partners.thinks.default.line"');
   });

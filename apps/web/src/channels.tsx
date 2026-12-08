@@ -161,7 +161,7 @@ function RestRow({ v }: { v: ChannelView }) {
   const name = nameOf(v.kind);
   return (
     <GRow tile={<BrandTile name={v.kind} />} title={name} line={chatWhere(v)}>
-      <Btn kind="secondary" size="sm" label={t("own.setup")} about={name} onClick={() => ((S.open[v.kind] = true), A.changed())} />
+      <Btn kind="secondary" size="sm" label={t("chats.connect")} about={name} onClick={() => ((S.open[v.kind] = true), A.changed())} />
     </GRow>
   );
 }

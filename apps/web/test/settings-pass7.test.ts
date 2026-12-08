@@ -11,6 +11,8 @@ const src = (p: string) => readFileSync(join(import.meta.dir, "..", p), "utf8");
 test("a pane with no tab in the rail lights none (the knob never falls back on 概览)", () => {
   const views = src("src/views.tsx");
   expect(views).toMatch(/const finding = \(!page && !!SF\.q\.trim\(\)\) \|\| found < 0;/);
+  // Settings P1: and the open pane is always one the rail lists (Agent messaging opened by a link).
+  expect(views).toContain('SECTIONS.filter((x) => x.page !== "peers" || peersPageShown() || page === "peers")');
 });
 
 test("a Latin name keeps its particle: the line breaks at the clause, never after the name", () => {

@@ -33,7 +33,8 @@ test("one text edge in a card whose head or steps keep their mark (on a phone)",
 });
 
 test("an open row's title wraps inside itself so its chevron never meets the switch", () => {
-  expect(src("src/controls.tsx")).toContain('<span class="g-open-t">{p.title}</span>');
+  // Settings P2: an address breaks after its @ inside the same piece.
+  expect(src("src/controls.tsx")).toContain('<span class="g-open-t">{atBreak(p.title)}</span>');
   expect(src("static/app.css")).toContain(".g-open b > .g-open-t { min-width: 0; overflow-wrap: anywhere; }");
 });
 

@@ -48,10 +48,11 @@ function thinksOf(p: PartnerInfo): Brain | undefined {
   return p.brain;
 }
 
-/** D536: the line under a partner's name: its agent's coin, the agent, its model and effort, each its own fact; else the same as the default's. Batch B: the default partner folds 默认 into this same quiet line. */
-function ThinksLine({ p, defaultLine }: { p: PartnerInfo; defaultLine?: boolean }) {
+/** D536: the line under a partner's name: its agent's coin, the agent, its model and effort, each its own fact; else the same as the default's.
+ *  Settings P2: no bare 默认 / Default on the default partner's line (it read as the model's name); the
+ *  others' 跟 Ducter 一样 / Same as Ducter says whose choice is the default, and its edit says it in words. */
+function ThinksLine({ p }: { p: PartnerInfo }) {
   const b = thinksOf(p);
-  const def = defaultLine ? t("partners.thinks.default") : "";
   // D697: with no agent signed in the row cannot claim one; it says the agent set and that it can't
   // think yet, in the same facts (the head above already says the pane has no usable agent).
   if (noBrain()) {
@@ -59,16 +60,16 @@ function ThinksLine({ p, defaultLine }: { p: PartnerInfo; defaultLine?: boolean 
     return (
       <small class="partner-thinks">
         <Coin harness={b.harness} size={18} off />
-        <Facts items={[t("partners.thinks.with", harnessName(b.harness)), t("partners.thinks.notsigned"), def]} />
+        <Facts items={[t("partners.thinks.with", harnessName(b.harness)), t("partners.thinks.notsigned")]} />
       </small>
     );
   }
-  if (!b) return <small class="partner-thinks same"><Facts items={[t("partners.thinks.same", A.defaultName()), def]} /></small>;
+  if (!b) return <small class="partner-thinks same"><Facts items={[t("partners.thinks.same", A.defaultName())]} /></small>;
   const m = b.model ? (brainModels(b.harness).find((x) => x.id === b.model)?.label ?? modelName(b.model)) : undefined;
   return (
     <small class="partner-thinks">
       <Coin harness={b.harness} size={18} />
-      <Facts items={[t("partners.thinks.with", harnessName(b.harness)), m, b.effort ? t("partners.thinks.effort", t(`effort.${b.effort}`)) : null, def]} />
+      <Facts items={[t("partners.thinks.with", harnessName(b.harness)), m, b.effort ? t("partners.thinks.effort", t(`effort.${b.effort}`)) : null]} />
     </small>
   );
 }
@@ -506,6 +507,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
   const [draft, setDraft] = useState("");
   const [aboutDraft, setAboutDraft] = useState("");
   const shown = (A.shownPartner()?.id ?? DEFAULT_PARTNER) === p.id;
+  const talking = shown && (A.partners?.length ?? 0) > 1;
   const save = () => {
     const n = draft.trim();
     const a = aboutDraft.trim();
@@ -564,10 +566,21 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
           <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
           <span class="grow partner-words">
             <b>{p.name}</b>
-            <ThinksLine p={p} defaultLine={p.id === DEFAULT_PARTNER && (A.partners?.length ?? 0) > 1} />
+            {/* Settings P1: under ~360 正在聊 / Talking now stands under the name (app.css); at the
+                trailing edge it squeezed the words to one a line at 320. */}
+            {talking && (
+              <span class="partner-talking-under">
+                <Tag text={t("partners.talking")} tone="on" />
+              </span>
+            )}
+            <ThinksLine p={p} />
           </span>
           <span class="partner-tail">
-            {shown && (A.partners?.length ?? 0) > 1 && <Tag text={t("partners.talking")} tone="on" />}
+            {talking && (
+              <span class="partner-talking-tail">
+                <Tag text={t("partners.talking")} tone="on" />
+              </span>
+            )}
             <Chev />
           </span>
         </RowAct>

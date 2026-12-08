@@ -304,7 +304,7 @@ that partner's shape and colour, and an opened task says which partner gave it t
   can ask for changes there and add it later. Nothing is added until you tap. With eight partners,
   the card says so and offers no Add.
 - **Give one its own AI.** Under each partner's name a line says what it thinks with; one you
-  haven't set says **Thinks with the same as** your first partner. Opening its row shows
+  haven't set says **Same as** your first partner. Opening its row shows
   **Thinks with**: keep **Same as …**, or pick another signed-in AI agent, then its model and
   **Effort**. Its conversation, memory and replies run on it from its next message; its tasks are
   still picked as **New tasks start** and your rules say. You can also just say it to any partner:
@@ -696,8 +696,8 @@ notifications off it shows where the question waits instead.
 - **When I notice something** (once you have accounts, under **What I find**): how your partner tells you what it
   noticed by itself: **Only urgent**, **Up to 3 a day**, **Whenever useful** (until you choose) or **Only when I
   ask**; see [When I notice something](accounts.md#when-i-notice-something).
-  Under it, **How long it lasts** sets how much each account may use a month to read and judge:
-  **Lightly**, **Usually** (the default), **Generously** or **No limit**. When it runs out, your partner says so once
+  Under it, **How much I read a month** sets how much each account may use a month to read and judge:
+  **Light**, **Normal** (the default), **Generous** or **No limit**. When it runs out, your partner says so once
   and offers the one way to raise it; until the month turns it only looks for what's urgent.
   Under it, **What I looked at today** shows, in numbers only, what it looked at, what it read
   closely and why it said nothing about the rest (not urgent, waiting for the morning message,

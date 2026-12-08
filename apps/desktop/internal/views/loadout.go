@@ -585,7 +585,7 @@ func (a *App) thinksGroup(c *ui.Context) {
 		state = a.L.T("loadout.brain.line", harnessName(b.Harness), models[sel].label)
 	}
 	a.group(c, "brain", title, note, func() {
-		if a.openRow(c, "brain", a.agentTile(c, b.Harness, false), state, strings.Join(lines, "\n"), t.InkMuted, lo.open, nil) {
+		if a.openRowEnd(c, "brain", a.agentTile(c, b.Harness, false), false, state, strings.Join(lines, "\n"), lo.open, false) {
 			lo.open = !lo.open
 		}
 		if !lo.open {
@@ -741,7 +741,6 @@ func (a *App) tasksGroup(c *ui.Context) {
 	ready := withAccounts(agents, extra)
 	home := a.homeDevice()
 	lo := &a.lo
-	t := a.T
 	b := a.brain()
 	note := a.L.T("loadout.tasks.how")
 	if len(ready) == 1 {
@@ -756,7 +755,7 @@ func (a *App) tasksGroup(c *ui.Context) {
 		}
 	}
 	a.group(c, "tasks", title, "", func() {
-		if a.openRowKept(c, "tasks", a.tasksTile(c, ready), note, strings.Join(quotas, "\n"), t.InkMuted, lo.tasksOpen, nil) {
+		if a.openRowEnd(c, "tasks", a.tasksTile(c, ready), false, note, strings.Join(quotas, "\n"), lo.tasksOpen, true) {
 			lo.tasksOpen = !lo.tasksOpen
 		}
 		if !lo.tasksOpen {

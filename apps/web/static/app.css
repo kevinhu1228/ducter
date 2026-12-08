@@ -13741,8 +13741,11 @@ button.chip-file {
     flex: 1 1 11rem;
     /* D618: the words keep about 160 of real text before a control may stay beside them
        (a 12rem column is where English lines stop coming out under ~160); below that it drops
-       under them, at the right edge (D589's chat-head rule, now one rule for every row). */
-    min-width: 12rem;
+       under them, at the right edge (D589's chat-head rule, now one rule for every row).
+       Settings P1: the 11rem basis alone decides (no 12rem floor over it), so at 320 a short
+       设置, 安装 or Remove stays on its row instead of opening a line of its own; the words then
+       take what the button leaves. */
+    min-width: 0;
   }
   /* D589: a group's head row by the same rule: 连接 Tuwa beside 用 Tuwa 打 squeezed its words to a
      five-line strip on a phone. A head's switch never drops (D296). */
@@ -15419,6 +15422,10 @@ button.chip-file {
 .g-open b { display: flex; align-items: center; gap: 4px; font-size: var(--md); font-weight: 700; line-height: 1.5; }
 .g-open small { display: block; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-open small.warn { color: var(--failed-ink); }
+/* Settings P2 (row-as-action): the chevron at the row's trailing edge, as 伙伴们's rows draw it. */
+.g-open-end { flex: none; display: flex; align-items: center; color: var(--ink-muted); }
+/* The button's own --s2 padding plus this puts the chevron on 伙伴们' trailing edge (the Mac's openRowEnd). */
+.g-open-row:has(> .g-open > .g-open-end) { padding-inline-end: calc(var(--set-in, var(--s4)) - var(--s2)); }
 .switch.bare { flex: none; padding: 0; min-height: 0; margin: 0; background: none; border: 0; box-shadow: none; } /* D296: a switch alone, no card base under it */
 /* A bare switch inside a pushed page keeps its bare box: `.set-page.pushed .switch` (three
    classes) otherwise put a 56-tall, 12/16-padded row round it, pushing its tile off a 320 screen
@@ -15929,11 +15936,13 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   flex-direction: row;
   align-items: center;
   gap: 0;
-  padding: var(--s0, 0) var(--s4);
+  /* Settings P1: room above and below, so a wrapped line never touches the row's rules; a
+     resting row is still 68 (the content's 52 plus this). */
+  padding: var(--s1) var(--s4);
 }
 .partners-set .partner-row:not(.partner-editing):not(.partner-removing) > .g-row-act {
   flex: 1;
-  min-height: 68px;
+  min-height: calc(68px - 2 * var(--s1));
   padding: 0;
   margin: 0;
 }
@@ -15948,6 +15957,14 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
 /* The trailing state word is the row's, one size smaller than a card's; and the second line's
    facts sit closer, so 默认 / Default stays on that one quiet line at 390. */
 .partners-set .partner-tail .tag { padding: 2px var(--s2); font-size: var(--xs); }
+/* Settings P1: under ~360 正在聊 / Talking now stands under the name, not at the trailing edge,
+   where it squeezed the words beside it to one a line at 320. */
+.partners-set .partner-talking-under { display: none; }
+.partners-set .partner-talking-under .tag { padding: 2px var(--s2); font-size: var(--xs); align-self: flex-start; }
+@media (max-width: 359px) {
+  .partners-set .partner-talking-under { display: flex; }
+  .partners-set .partner-talking-tail { display: none; }
+}
 .partners-set .partner-thinks .facts { column-gap: var(--s1); }
 .partners-set .partner-top {
   display: flex;
@@ -17803,6 +17820,16 @@ svg .wave.w2.on {
 .lend-copy.line code { color: var(--cmd-ink); font-size: var(--sm); font-weight: 700; overflow-wrap: break-word; } /* a shell line breaks at its spaces, never inside a URL */
 .lend-copy.ghost { min-height: 64px; background: var(--surface-sunken); }
 .lend-copy.check code { font-size: var(--xs); }
+/* Settings P1: under ~360 a line to run stays one row: the command takes the flexible width and
+   scrolls in its own box (never wraps mid-command), Copy at the row's right edge, centred. */
+@media (max-width: 359px) {
+  .lend-copy.line { flex-wrap: nowrap; align-items: center; }
+  .lend-copy.line .lend-cmd { flex: 1 1 auto; min-width: 0; align-items: baseline; }
+  .lend-copy.line code { white-space: pre; overflow-x: auto; overflow-wrap: normal; scrollbar-width: none; }
+  .lend-copy.line code wbr { display: none; }
+  /* The end fades where the line runs on, so a cut command reads as one that scrolls. */
+  .lend-copy.line code { padding-inline-end: var(--s4); -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--s5)), transparent); mask-image: linear-gradient(to right, black calc(100% - var(--s5)), transparent); }
+}
 .lend-facts { display: flex; flex-direction: column; gap: 2px; }
 .lend-same { font-size: var(--sm); line-height: 1.5; color: var(--ink); }
 .lend-say { margin: 0; text-align: center; font-size: var(--md) !important; font-weight: 700; color: var(--ink) !important; }
@@ -27688,9 +27715,12 @@ img[src*="art/fig/sprout"] { filter: none !important; }
   color: var(--ink);
   -webkit-user-select: all;
   user-select: all;
-  /* D607: a one-time code wraps in its own well; Copy keeps its place at the right. */
-  white-space: normal;
+  /* D607: a one-time code stays in its own well; Copy keeps its place at the right. Settings P1:
+     the code never wraps (8694- / B656 at 320 read as two codes); a long one scrolls in its well. */
+  white-space: nowrap;
   overflow-wrap: anywhere;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .otc .btn {
   flex: none;
@@ -27733,6 +27763,12 @@ img[src*="art/fig/sprout"] { filter: none !important; }
     font-size: 1.5rem;
     letter-spacing: 0.06em;
   }
+}
+/* Settings P1: under ~360 the code's size follows the width, so the code and Copy share one row
+   (8694-B656 beside Copy in a card at 320). */
+@media (max-width: 359px) {
+  .otc { gap: var(--s2); }
+  .otc code { font-size: clamp(1rem, 5.6vw, 1.5rem); }
 }
 
 /* D611: a computer's Ducter folder row: the move in flight and the tasks that keep it from moving. */
@@ -29172,6 +29208,12 @@ button.fd-link,
 .plug-row-acts {
   flex: none;
   align-items: center;
+}
+/* Settings P1: at 320 a row with its tile has about 200 beside the tile; its words' basis is 7rem so a
+   short 安装 / Install or Set up stays beside them (Hacker News in Plugins, Slack in Chat apps
+   dropped to their own line). */
+@media (max-width: 359px) {
+  .chat-row.tiled .grow { flex-basis: 7rem; }
 }
 .plug-installed {
   font-size: var(--sm);

@@ -164,7 +164,10 @@ yourself, in your words; it never keeps something it guessed from how you react.
 It also reads, never writes, the day's focus your Nowledge Mem keeps for you, so it knows what
 you're on when it suggests what to do first or picks the morning's few things; it never repeats it
 back. Ask it how you did something in another AI tool ("how did I fix this in Codex last week?")
-and it looks through those past conversations Nowledge Mem keeps, a few lines at a time.
+and it looks through those past conversations Nowledge Mem keeps, a few lines at a time. Ask it for
+an article, page or file you saved in Nowledge Mem ("the article I saved last week about…") and it
+finds it there and tells you what it says from a short part of it; it reads, never changes it, and
+can hand the whole thing to a task to go through.
 Its tasks know you too. A task runs with your Nowledge Mem plugin, under your partner's name in
 Nowledge Mem, so it starts with what you and your partner know and its work is kept there the
 way your own sessions are. On a computer where the plugin isn't installed for that AI agent, your

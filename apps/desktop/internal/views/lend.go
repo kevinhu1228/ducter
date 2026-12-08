@@ -201,17 +201,22 @@ func (a *App) lendCopy(c *ui.Context, key, text, kind string) {
 	}
 	box := ui.Row(c.Key("lend-copy:"+key)).Gap(t.S2).Padding(t.S2, t.S2, t.S2, pad).Radius(t.RadiusSM).Background(ground).AlignItems(ui.Center)
 	box.Children(func() {
-		if kind == "line" {
-			// D620: a terminal's $ sits on the first line, not the middle of a wrapped curl.
-			uiText(c, "$").Font(t.Mono).FontSize(t.SM).FontWeight(800).TextColor(t.Accent).LineHeight(1.45).AlignSelf(ui.Start).AccessHidden(true)
-		}
-		tx := uiText(c, text).FontSize(t.SM).LineHeight(1.45).TextColor(ink).Grow(1).Basis(0).MinWidth(0).Selectable()
-		switch kind {
-		case "line":
-			tx.Font(t.Mono).FontWeight(700)
-		case "check":
-			tx.Font(t.Mono).FontSize(t.XS)
-		}
+		// D620: a terminal's $ sits on the first line, not the middle of a wrapped curl. Settings P1:
+		// the $ and the line are one block, top to top, and that block is centred against Copy (the
+		// $ alone at the box's top sat above a one-line command centred beside it).
+		cmd := ui.Row(c.Key("lend-cmd:" + key)).Gap(t.S2).AlignItems(ui.Start).Grow(1).Basis(0).MinWidth(0)
+		cmd.Children(func() {
+			if kind == "line" {
+				uiText(c, "$").Font(t.Mono).FontSize(t.SM).FontWeight(800).TextColor(t.Accent).LineHeight(1.45).AccessHidden(true)
+			}
+			tx := uiText(c, text).FontSize(t.SM).LineHeight(1.45).TextColor(ink).Grow(1).Basis(0).MinWidth(0).Selectable()
+			switch kind {
+			case "line":
+				tx.Font(t.Mono).FontWeight(700)
+			case "check":
+				tx.Font(t.Mono).FontSize(t.XS)
+			}
+		})
 		label := a.L.T("lend.copy")
 		if a.lend.copiedKey == key {
 			if since := a.Now().Sub(a.lend.copiedAt); since < 2*time.Second {
@@ -219,7 +224,8 @@ func (a *App) lendCopy(c *ui.Context, key, text, kind string) {
 				c.After(2*time.Second - since)
 			}
 		}
-		if a.buttonFor(c, label, a.L.T("lend.copy"), btnSecondary, t.ControlMD, ground) {
+		// Settings P1: spoken as 复制, then what it copies (it was 复制, 复制).
+		if a.buttonFor(c, label, text, btnSecondary, t.ControlMD, ground) {
 			c.WriteClipboard(text)
 			a.lend.copiedKey, a.lend.copiedAt = key, a.Now()
 		}

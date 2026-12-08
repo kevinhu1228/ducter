@@ -30,7 +30,7 @@ and at the top of **Settings › Chat apps**.
 
 ## Connect Telegram
 
-1. In Ducter, open **Settings › Chat apps** and press **Set up** on **Telegram**. It walks you through three
+1. In Ducter, open **Settings › Chat apps** and press **Connect** on **Telegram**. It walks you through three
    steps.
 2. In Telegram, open **BotFather** (**Open BotFather** takes you there) and send it `/newbot`.
 3. Give your bot a name (your partner's name is a good one).
@@ -39,7 +39,7 @@ and at the top of **Settings › Chat apps**.
    also send the bot `/start` and the code Settings shows.
 
 Your partner says **Linked. Talk to me here any time.** That's it. Changed your mind halfway? **Not now**
-folds the steps back until you press **Set up** again.
+folds the steps back until you press **Connect** again.
 
 If Telegram stops taking your bot's key (you made a new one in BotFather, say), the card says so and
 asks only for the new key: send BotFather `/mybots`, pick your bot, then **API Token**, and paste it.
@@ -50,7 +50,7 @@ asks only for the new key: send BotFather `/mybots`, pick your bot, then **API T
 Slack needs an app of your own in your workspace. Ducter gives you everything to paste, and the
 steps below use the names Slack shows:
 
-1. Open **Settings › Chat apps** and press **Set up** on **Slack**. It walks you through four steps.
+1. Open **Settings › Chat apps** and press **Connect** on **Slack**. It walks you through four steps.
 2. Press **Copy the app manifest** (**View** shows what's in it).
 3. **Open Slack** takes you to [api.slack.com/apps](https://api.slack.com/apps). Choose **Create New
    App**, then **From a manifest**, pick your workspace, paste the manifest in, and choose **Create**.
@@ -142,7 +142,7 @@ your own workspace — a **Custom App** (企业自建应用) — and receives it
 connection, so your computer needs no public address. Choose the console your team uses: **Feishu
 (China)** for feishu.cn, or **Lark (global)** for larksuite.com.
 
-1. Open **Settings › Chat apps** and press **Set up** on **Feishu / Lark**. Choose **Feishu
+1. Open **Settings › Chat apps** and press **Connect** on **Feishu / Lark**. Choose **Feishu
    (China)** or **Lark (global)** first; the one link under it opens that console.
 2. Press that link and create a **Custom App** (企业自建应用). Under **App Features**
    (应用能力), add **Bot** (机器人).
@@ -193,7 +193,7 @@ take it or not, as in Slack.
 
 DingTalk (钉钉) works through an app of your own in your organization — an **internal app** (企业内部应用) with a **bot**, receiving messages over **Stream mode**. Your computer needs no public address, and nothing here asks for a webhook or a server.
 
-1. Open **Settings › Chat apps** and press **Set up** on **DingTalk**. It walks you through five steps.
+1. Open **Settings › Chat apps** and press **Connect** on **DingTalk**. It walks you through five steps.
 2. **Open DingTalk's console** takes you to the developer console. Choose your organization, open **App Development** and create an app.
    - Can't open it? Ask your organization's admin for developer access, or create a team of your own in DingTalk.
 3. Under **Bot & Message Push**, turn on the bot, choose **Stream mode** as how it receives messages, then publish it.
@@ -210,7 +210,7 @@ DingTalk answers your **direct messages**; anyone else who writes to it gets no 
 
 WeCom (企业微信) works through a **smart bot** (智能机器人) of your own, in **API mode**, connected by a **long connection**. There is no server address to set up: the bot calls WeCom, and WeCom answers on that connection. An admin can make one; in the WeCom app, so can you.
 
-1. Open **Settings › Chat apps** and press **Set up** on **WeCom**. It walks you through four steps.
+1. Open **Settings › Chat apps** and press **Connect** on **WeCom**. It walks you through four steps.
 2. In WeCom, open **Workbench › Smart bots** and create a bot. If an AI page opens first, choose **Create manually**, then **Create in API mode**.
 3. Name it (your partner's name is a good one), add yourself to **Visible to**, and save.
 4. Under **API settings**, choose **Use a long connection**.
@@ -227,7 +227,7 @@ and never sends anything as you; your account stays exactly as it was.
 
 1. Update WeChat on your phone. ClawBot is still reaching WeChat accounts, so yours may not have
    it yet.
-2. Open **Settings › Chat apps**, press **Set up** on **WeChat**, then **Connect**. A QR code appears.
+2. Open **Settings › Chat apps**, press **Connect** on **WeChat**, then **Connect** in its steps. A QR code appears.
 3. Open **Scan** in WeChat on your phone, scan the code, and confirm on the phone. If WeChat shows
    a number, type it into **The number WeChat shows**. Only have the one phone? Take a
    screenshot and pick it from your photos in Scan.

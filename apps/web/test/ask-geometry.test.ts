@@ -51,6 +51,9 @@ describe("an ask's words never run past its card (D607)", () => {
     expect(code).toMatch(/min-width:\s*0/);
     expect(code).toMatch(/max-width:\s*100%/);
     expect(code).toMatch(/overflow-wrap:\s*anywhere/);
+    // Settings P1: the code never wraps (8694- / B656 at 320); a long one scrolls in its well.
+    expect(code).toMatch(/white-space:\s*nowrap/);
+    expect(code).toMatch(/overflow-x:\s*auto/);
     expect(decl(".otc .btn")).toMatch(/flex:\s*none/);
   });
 
