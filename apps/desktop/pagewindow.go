@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -28,9 +29,32 @@ import (
 // the sandbox. page_view_test.go holds both to it.
 const pageHeaderCSP = protocol.PageCSP + "; sandbox " + protocol.PageSandbox
 
+// D-PENDING-HTMLFAST: the web view is made the moment the sheet opens, and
+// its page's scheme waits for the file's bytes while they come from the
+// home: a fresh web view takes its own second or more to start, which now
+// runs beside the fetch, not after it.
+type pageDoc struct {
+	ready chan struct{}
+	once  sync.Once
+	doc   []byte // nil once ready: the file couldn't be fetched
+}
+
+func newPageDoc() *pageDoc { return &pageDoc{ready: make(chan struct{})} }
+
+// give hands the page its bytes (nil: there are none), once.
+func (p *pageDoc) give(doc []byte) {
+	p.once.Do(func() {
+		p.doc = doc
+		close(p.ready)
+	})
+}
+
+// pageWait is how long the page's scheme waits for the file's bytes.
+var pageWait = time.Minute
+
 var (
 	pagesMu sync.Mutex
-	pages   = map[string][]byte{}
+	pages   = map[string]*pageDoc{}
 )
 
 // pageHeaders sets what every answer on the page's scheme carries.
@@ -45,14 +69,26 @@ func pageHeaders(h http.Header) {
 func servePage(w http.ResponseWriter, r *http.Request) {
 	pageHeaders(w.Header())
 	pagesMu.Lock()
-	doc, ok := pages[r.URL.Host]
+	p, ok := pages[r.URL.Host]
 	pagesMu.Unlock()
 	if !ok || r.Method != http.MethodGet || (r.URL.Path != "/" && r.URL.Path != "") {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
+	select { // the bytes may still be on their way from the home
+	case <-p.ready:
+	case <-r.Context().Done():
+		return
+	case <-time.After(pageWait):
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if p.doc == nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html")
-	_, _ = w.Write(doc)
+	_, _ = w.Write(p.doc)
 }
 
 // installPages serves the pages' scheme (before any window, as a scheme
@@ -61,16 +97,19 @@ func installPages() {
 	_ = mygo.Protocol.HandleFunc("ducter-page", servePage)
 }
 
-// pageViewIn makes the web view a page is read in, in win's native UI.
-func pageViewIn(win *mygo.Window, open func(string) error) func(html []byte) (ui.NativeWebView, func()) {
-	return func(html []byte) (ui.NativeWebView, func()) {
+// pageViewIn makes the web view a page is read in, in win's native UI,
+// before its bytes are here: the func it gives back hands them over.
+func pageViewIn(win *mygo.Window, open func(string) error) func() (ui.NativeWebView, func([]byte), func()) {
+	return func() (ui.NativeWebView, func([]byte), func()) {
 		b := make([]byte, 16)
 		_, _ = rand.Read(b)
 		tok := "p" + hex.EncodeToString(b)
+		doc := newPageDoc()
 		pagesMu.Lock()
-		pages[tok] = html
+		pages[tok] = doc
 		pagesMu.Unlock()
 		let := func() {
+			doc.give(nil)
 			pagesMu.Lock()
 			delete(pages, tok)
 			pagesMu.Unlock()
@@ -83,7 +122,7 @@ func pageViewIn(win *mygo.Window, open func(string) error) func(html []byte) (ui
 		if err != nil {
 			log.Printf("ducter: a page's web view: %v", err)
 			let()
-			return nil, nil
+			return nil, nil, nil
 		}
 		pg := web.Page()
 		// A link the person clicked goes to the browser; nothing else moves the page.
@@ -99,7 +138,7 @@ func pageViewIn(win *mygo.Window, open func(string) error) func(html []byte) (ui
 			}
 			return nil
 		})
-		return web, func() {
+		return web, doc.give, func() {
 			let()
 			web.Destroy()
 		}

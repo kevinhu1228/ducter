@@ -57,8 +57,24 @@ if (typeof location === "object" && typeof document === "object" && new URLSearc
   }, 250);
 }
 
-export function PageBody({ m, name }: { m: { id: string; k: string }; name: string }) {
+/**
+ * D-PENDING-HTMLFAST: whether the viewer's own read of a file's text waits. A page shown as its
+ * page waits until its frame has drawn it: the frame fetches the page itself, and fetching the text
+ * first (as before) made the whole file come down twice, one after the other, before anything
+ * showed. Its source, and every other kind, reads at once.
+ */
+export const textWaits = (kind: string, source: boolean, drawn: boolean) => kind === "page" && !source && !drawn;
+
+/** How long the text waits for a frame that never says it loaded. */
+export const DRAWN_LATEST_MS = 4000;
+
+export function PageBody({ m, name, onDrawn }: { m: { id: string; k: string }; name: string; onDrawn?: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    if (!onDrawn) return;
+    const t = setTimeout(onDrawn, DRAWN_LATEST_MS);
+    return () => clearTimeout(t);
+  }, [m.id]);
   useEffect(() => {
     const on = (e: MessageEvent) => {
       const href = onPageMessage(e, frame.current, String(A.base || location.href));
@@ -69,7 +85,7 @@ export function PageBody({ m, name }: { m: { id: string; k: string }; name: stri
   }, [m.id]);
   return (
     <div class="fv-pagebox">
-      <iframe ref={frame} class="fv-page-frame" title={name} sandbox={PAGE_SANDBOX} src={pageUrl(m)} referrerpolicy="no-referrer" allow="" loading="eager" />
+      <iframe ref={frame} class="fv-page-frame" title={name} sandbox={PAGE_SANDBOX} src={pageUrl(m)} referrerpolicy="no-referrer" allow="" loading="eager" onLoad={onDrawn} />
     </div>
   );
 }

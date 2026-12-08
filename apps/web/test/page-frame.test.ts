@@ -5,7 +5,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { onPageMessage, openOutside, resetOpenOutside } from "../src/page-frame.tsx";
+import { DRAWN_LATEST_MS, onPageMessage, openOutside, resetOpenOutside, textWaits } from "../src/page-frame.tsx";
 
 const src = (f: string) => readFileSync(join(import.meta.dir, "../src", f), "utf8");
 const g = globalThis as Record<string, unknown>;
@@ -29,8 +29,21 @@ test("the frame is sandboxed with PAGE_SANDBOX only, at the page's own address, 
 test("看原文 / 看排版: the page by default, its source on the switch, found in its source", () => {
   const s = src("fileview.tsx");
   expect(s).toContain('const canToggle = (kind === "markdown" || kind === "table" || kind === "page") && text != null;');
-  expect(s).toMatch(/kind === "page" && !source \? \(\s*<PageBody m=\{m\} name=\{name\} \/>\s*\) : source \|\| kind === "text" \?/);
   expect(s).toContain('(kind === "page" && source)');
+});
+
+test("D-PENDING-HTMLFAST: the page's frame goes up at once; its text waits until the frame has drawn it", () => {
+  const s = src("fileview.tsx");
+  // The frame is the first thing the body decides: before the text's loading and failing states.
+  expect(s).toMatch(/const body =\s*kind === "page" && !source \? \(\s*<PageBody m=\{m\} name=\{name\} onDrawn=\{\(\) => setDrawnFor\(m\.id\)\} \/>\s*\) : got\.state === "loading" \?/);
+  expect(s).toContain("useFile(m, again, textWaits(kind, source, drawnFor === m.id))");
+  expect(src("page-frame.tsx")).toContain("onLoad={onDrawn}");
+  // A page waits; its source, and every other kind, reads at once.
+  expect(textWaits("page", false, false)).toBe(true);
+  expect(textWaits("page", false, true)).toBe(false);
+  expect(textWaits("page", true, false)).toBe(false);
+  for (const k of ["markdown", "text", "table", "picture"]) expect(textWaits(k, false, false)).toBe(false);
+  expect(DRAWN_LATEST_MS).toBeLessThanOrEqual(5000);
 });
 
 test("only the frame's own message, only a real address, is a link to open", () => {

@@ -19,7 +19,7 @@ import { markdownDoc } from "./markdown-doc.ts";
 import { MarkdownHtml } from "./mermaid-view.tsx";
 import { findAll, rangeOf, textMap } from "./fileview-find.ts";
 import { PdfBody } from "./fileview-pdf.tsx";
-import { PageBody } from "./page-frame.tsx";
+import { PageBody, textWaits } from "./page-frame.tsx";
 import { mediaFetch, mediaUrl } from "./media-fresh.ts";
 import { title } from "./store.ts";
 import { Facts, IconBtn } from "./controls.tsx";
@@ -196,12 +196,13 @@ export async function saveCopy(m: MediaRef) {
 
 type Loaded = { state: "loading" } | { state: "failed" } | { state: "ready"; text?: string; cut?: boolean; pic?: string };
 
-function useFile(m: MediaRef, again: number): Loaded {
+/** `hold`: not yet (D-PENDING-HTMLFAST: a page's text waits until its frame has drawn it). */
+function useFile(m: MediaRef, again: number, hold = false): Loaded {
   const kind = fileView(m);
   const own = kind === "video" || kind === "audio" || kind === "none" || kind === "pdf";
   const [got, setGot] = useState<Loaded>({ state: own ? "ready" : "loading" });
   useEffect(() => {
-    if (own) return;
+    if (own || hold) return;
     const ac = new AbortController();
     let pic: string | undefined;
     setGot({ state: "loading" });
@@ -222,7 +223,7 @@ function useFile(m: MediaRef, again: number): Loaded {
       ac.abort();
       if (pic) URL.revokeObjectURL(pic);
     };
-  }, [m.id, again]);
+  }, [m.id, again, hold]);
   return got;
 }
 
@@ -417,7 +418,11 @@ export function FileViewer() {
   // D439: an Office file shown with its PDF reads as its pages; Save keeps the file itself.
   const asPdf = pagesRef(m) as MediaRef | undefined;
   const kind = asPdf ? "pdf" : fileView(m);
-  const got = useFile(m, again);
+  // D-PENDING-HTMLFAST: a page's frame goes up at once and fetches the page itself; its text (for
+  // 看原文, Find and the line about parts that don't load) comes after the frame has drawn it, so the
+  // file isn't fetched twice over one line before anything shows.
+  const [drawnFor, setDrawnFor] = useState("");
+  const got = useFile(m, again, textWaits(kind, source, drawnFor === m.id));
   const name = fileName(m);
   // D567: 铺满 / Fill the window, as the person last chose for this kind of file.
   const [fill, setFill] = useState(() => kind !== "none" && !!filled()[kind]);
@@ -572,7 +577,9 @@ export function FileViewer() {
   // D291: kind, size, lines, pages: each its own small element.
   const meta = [kindWord(m), sizeWords(m.bytes), lines && kind !== "table" ? t("file.lines", lines) : "", pages ? t(pages === 1 ? "file.pages.one" : "file.pages", pages) : ""];
   const body =
-    got.state === "loading" ? (
+    kind === "page" && !source ? (
+      <PageBody m={m} name={name} onDrawn={() => setDrawnFor(m.id)} />
+    ) : got.state === "loading" ? (
       <p class="fv-note quiet">{t("file.loading")}</p>
     ) : got.state === "failed" ? (
       <div class="fv-note">
@@ -598,8 +605,6 @@ export function FileViewer() {
       <div class="fv-media">
         <img src={got.pic} alt={name} draggable={false} />
       </div>
-    ) : kind === "page" && !source ? (
-      <PageBody m={m} name={name} />
     ) : source || kind === "text" ? (
       <TextBody text={text ?? ""} name={kind === "table" ? "x.csv" : name} />
     ) : kind === "table" ? (

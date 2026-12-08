@@ -111,6 +111,14 @@ type mediaState struct {
 	onMac     map[string]string
 	onMacSeen map[string]onMacSeen
 	copies    map[string]*fileCopy
+	// kept are the pages (HTML files) read lately, newest first
+	// (D-PENDING-HTMLFAST, fileview.go rememberPage).
+	kept []keptPage
+}
+
+type keptPage struct {
+	id string
+	b  []byte
 }
 
 type taskWait struct {
