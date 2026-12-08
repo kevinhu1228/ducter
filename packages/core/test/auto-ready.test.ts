@@ -233,7 +233,7 @@ test("the answer's shape: cut, capped, a fix nobody named is the person's", () =
   expect(parseReadyAnswer("no block here")).toBeUndefined();
 });
 
-// D-PENDING-AUTOSURFACE: hel, 2026-12-07. mem-release's check fanned out to haswell and the M3; both
+// D926: hel, 2026-12-07. mem-release's check fanned out to haswell and the M3; both
 // sent their ```ready block seconds after their report, and only the home's findings were kept.
 const HOME_FIRST = ["```ready", JSON.stringify({ needs: [{ computer: "home-mac", need: "signed in to the code host", ok: true }], elsewhere: ["haswell"] }), "```"].join("\n");
 const ON_HASWELL = [

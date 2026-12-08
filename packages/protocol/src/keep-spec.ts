@@ -176,7 +176,7 @@ export interface KeepSpecBinding {
   /** The file's version as applied: "keep/1", "auto/1" or auto/1 (absent). */
   version?: "keep/1" | "auto/1";
   needs?: string[];
-  /** D-PENDING-AUTOSURFACE, D-PENDING-WHEREWHOAMI: an inbox Auto's `computer` as its file wrote it:
+  /** D926, D-PENDING-WHEREWHOAMI: an inbox Auto's `computer` as its file wrote it:
    *  its items run there (core/src/auto-where.ts) and its Ready check tries there first (design/auto-ready.md §2). */
   where?: string;
   /** D-PENDING-WHEREWHOAMI: an inbox Auto's `agent` as its file wrote it: its items run with it. */

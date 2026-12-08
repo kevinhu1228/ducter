@@ -49,7 +49,7 @@ const READY_AGAIN_MS = 6 * 3_600_000;
 /** The sweep's rhythm (bound Autos whose file changed or that were never checked). */
 const SWEEP_MS = 10 * 60_000;
 /**
- * D-PENDING-AUTOSURFACE: a check's last words may come after its report and its turn's end (a worker's
+ * D926: a check's last words may come after its report and its turn's end (a worker's
  * Codex and Claude Code both sent the ```ready block seconds after report_to_main on hel, 2026-12-07,
  * and haswell's and the M3's findings were lost). A run that ended without the block waits this long
  * for it before it counts as a check that didn't say what it found.
@@ -154,7 +154,7 @@ export function createAutoReadies(o: {
     return o.computers().find((c) => c.name.toLowerCase() === n || c.id.toLowerCase() === n)?.id;
   };
   /** The computer its file names, as written: its rules' `computer`, else (an inbox Auto) the one its
-   *  applied file named, where its items run too (D-PENDING-AUTOSURFACE, D-PENDING-WHEREWHOAMI). */
+   *  applied file named, where its items run too (D926, D-PENDING-WHEREWHOAMI). */
   const named = (keepId: string) => {
     const s = o.keeps.specOf(keepId);
     const w = (s.ok ? s.spec.where : undefined) ?? o.keeps.get(keepId)?.spec?.where;

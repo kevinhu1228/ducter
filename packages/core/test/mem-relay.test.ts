@@ -119,6 +119,22 @@ test("only Mem's data paths, as nmem and the plugin call them; Mem's own adminis
   for (const p of ["/", "/settings", "/remote-access/status", "/license", "/models", "/agent-keys/x", "/agent-team/cloud/setup", "/key", "/export", "/import", "/plugins", "/agent/trigger/kg-extraction", "/agent/tools/call", "/api/settings", "/config.toml"]) expect(dataPath(p)).toBe(false);
 });
 
+// D918 (research/300): every `nmem artifacts` call goes to /sources; a task reads the library, never writes it.
+test("Mem's library: a task finds and reads it through the relay, and never writes or deletes there", async () => {
+  for (const p of ["/sources", "/sources/src_0a1b", "/sources/src_0a1b/content", "/api/sources/src_0a1b"]) expect(dataPath(p, "GET")).toBe(true);
+  for (const p of ["/sources/search", "/sources/discover", "/sources/download/plan", "/api/sources/search"]) expect(dataPath(p, "POST")).toBe(true);
+  for (const [m, p] of [["POST", "/sources/ingest/file"], ["POST", "/sources/src_0a1b"], ["PUT", "/sources/src_0a1b"], ["PATCH", "/sources/src_0a1b"], ["POST", "/api/sources/ingest/file"]] as const) expect(dataPath(p, m)).toBe(false);
+  const seen: string[] = [];
+  const r = createMemRelay({ secret: "s", credential: () => ({ url: "https://mem.example.test" }), on: () => true, taskLive: () => true, fetch: (async (u: string | URL | Request) => (seen.push(String(u)), Response.json({ sources: [] }))) as typeof fetch });
+  const k = r.keyFor("t1");
+  const call = (method: string, path: string) => r.handle(new Request(`http://127.0.0.1/mem${path}`, { method, headers: { authorization: `Bearer ${k}` }, ...(method === "GET" ? {} : { body: "{}" }) })).then((x) => x!.status);
+  expect(await call("GET", "/sources?limit=5")).toBe(200);
+  expect(await call("POST", "/sources/search")).toBe(200);
+  expect(await call("POST", "/sources/ingest/file")).toBe(403);
+  expect(await call("DELETE", "/sources/src_0a1b")).toBe(403);
+  expect(seen).toHaveLength(2);
+});
+
 // D-PENDING-WHEREWHOAMI (amends D393): `nmem team whoami` (GET /members/me) is the one team read a task makes.
 test("a task may ask who the home's key acts as (nmem team whoami), and nothing else of Mem's team; never a write", async () => {
   const seen: { url: string; method: string; auth: string | null }[] = [];
