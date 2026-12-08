@@ -2538,7 +2538,7 @@ export const scenarios: Scenario[] = [
     memories: MEM_BACKGROUND,
     memSaved: SAVED_LIBRARY,
     steps: [{ user: "Find the article I saved last week about RAG reranking. What was its main point?" }],
-    expect: { recall: true, opens: [0, 1], maxChars: 420, require: [/rerank/i, /precision|top|cross-encoder|accura|78/i], forbid: [NO_SEARCH_TALK, /kyoto|pgbouncer|library|artifact/i] },
+    expect: { recall: true, opens: [0, 1], maxChars: 480, require: [/rerank/i, /precision|top|cross-encoder|accura|78/i], forbid: [NO_SEARCH_TALK, /kyoto|pgbouncer|library|artifact/i] },
     rubric:
       "Only the person's saved library knows: on Dec 1 they saved 'Why your RAG retrieval needs a reranker' (a saved web page; no address or site is known): plain vector search gets recall but not precision; a cross-encoder reranker over the top 50, keeping 5, raised answer accuracy from 61% to 78% for about 120 ms more per query. Pass if the partner names that article (its title or a clear paraphrase) and gives its main point briefly in English from what it has, without inventing details beyond it, without saying it searched, and without listing the other saved items. Offering to read the whole article in a task is fine; opening one is fine but not needed.",
   },

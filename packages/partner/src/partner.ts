@@ -4756,7 +4756,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   tools.register(
     "partner",
     "memory_search",
-    "Recall from the user's long-term memory (Nowledge Mem): their preferences, past decisions, people and earlier work that this conversation does not show, their past conversations with other AI tools, and the articles, pages and files they saved there. Use it when the user refers to something from before (\"像上次那样\", \"the usual\", \"how did I fix…\", \"the article I saved\", a person or project you don't see here), or before asking the user something memory may already know. Two searches per turn at most. Results are background for you: use what fits, in your own words; never paste them, list them, or say you searched.",
+    "Recall from the user's long-term memory (Nowledge Mem): their preferences, past decisions, people and earlier work that this conversation does not show, their past conversations with other AI tools, and the articles, pages and files they saved there. Use it when the user refers to something from before (\"像上次那样\", \"the usual\", \"how did I fix…\", a person or project you don't see here), or before asking the user something memory may already know. Two searches per turn at most. Results are background for you: use what fits, in your own words; never paste them, list them, or say you searched.",
     {
       type: "object",
       properties: {

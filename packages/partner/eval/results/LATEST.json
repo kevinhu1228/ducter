@@ -1,10 +1,10 @@
 {
-  "file": "2026-12-08-haiku-recall-saved.md",
+  "file": "2026-12-08-haiku-recall-saved-2.md",
   "date": "2026-12-08",
   "harness": "claude-code",
   "model": "haiku",
-  "pass": "332/398",
-  "against": "2026-12-08-haiku-auto-wave-2.md",
+  "pass": "335/398",
+  "against": "2026-12-08-haiku-recall-saved.md",
   "persona": "28581e2af9396595",
-  "tools": "fae6369d5331e834"
+  "tools": "c640d2b11db93707"
 }

@@ -257,11 +257,12 @@ export function fakeMemory(seed: { id?: string; title: string; content: string; 
       const ts = (opts.threads ?? []).filter((t) => words.some((w) => `${t.title} ${t.lines.map((l) => l.text).join(" ")}`.toLowerCase().includes(w)));
       return { ok: true, threads: ts.slice(0, limit) };
     },
-    // D-PENDING-RECALLSAVED: what they saved in Mem's library, matched by any query word in its title or piece.
+    // D-PENDING-RECALLSAVED: what they saved in Mem's library, matched by any query word in its title or piece;
+    // a long word by its first six letters ("reranking" finds "reranker"), as Mem's hybrid search would.
     async saved(query, limit) {
       savedSearches.push({ query, limit });
       if (opts.down) return downResult(opts.down);
-      const words = query.toLowerCase().split(/[\s,，。]+/).filter(Boolean);
+      const words = query.toLowerCase().split(/[\s,，。]+/).filter(Boolean).map((w) => (w.length > 6 ? w.slice(0, 6) : w));
       const ss = (opts.saved ?? []).filter((s) => words.some((w) => `${s.title} ${s.snippet}`.toLowerCase().includes(w)));
       return { ok: true, saved: ss.slice(0, limit) };
     },
