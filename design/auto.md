@@ -51,7 +51,7 @@ when asked.
 **Older files.** An `auto: 1` single file keeps running unchanged; `owner` is read, `policy`,
 `records` and `backup` are read and not acted on. The examples of the four Autos the author runs
 (expense check, access requests, Mem release, PR babysitter) in the new form are in
-`packages/protocol/test/fixtures/autos/`.
+[`examples/autos/`](../examples/autos/).
 
 
 > **D831 (the author's calls, 2026-12-04), built in part: briefs a–e (the home on a fake GitHub in its tests; phase 2 and the hand-offs between runtimes are described only).** The work Ducter keeps on for the

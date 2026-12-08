@@ -4881,7 +4881,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **`https://neo-corp.co/auto/1/SKILL.md`:** the page the three lines point at (the method: set one up, run one round,
   write another; grants nothing). Trigger: before an Auto leaves the author's own homes.
 - [ ] **flow's Autos as skills:** move `nowledge-co/flow`'s `auto: 1` files to skill folders once the reader is live
-  (the new-form examples are in `packages/protocol/test/fixtures/autos/`). Trigger: the reader released.
+  (the new-form examples are in [`examples/autos/`](../examples/autos/)). Trigger: the reader released.
 
 ## An Auto's one home, after D882 (accepted 2026-12-07 as the direction)
 
