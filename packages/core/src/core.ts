@@ -2768,7 +2768,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       save: (d) => writeFileSync(skillAutosFile, JSON.stringify(d)),
     },
     onChange: () => onHandChanged(),
-    // D-PENDING-AUTOSYNC: `ducter auto import` copies a file into this home's own autos/ folder.
+    // D928: `ducter auto import` copies a file into this home's own autos/ folder.
     // A link left there by an older setup (to a checkout, which follows whatever branch is out) is
     // replaced by a folder of its own: only what was imported runs. The link's target is never touched.
     autosDir: join(dataDir, "autos"),

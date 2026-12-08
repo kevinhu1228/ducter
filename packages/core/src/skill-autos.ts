@@ -15,7 +15,7 @@
  * Auto takes a message at a shared door: today's routing stays (the decision model waits for the
  * routing research).
  *
- * D-PENDING-AUTOSYNC: a changed version of a running Auto is judged against the last version this
+ * D928: a changed version of a running Auto is judged against the last version this
  * home took in (imported, or seen in its folder), the way D919 compares a repository file: a model
  * says whether the new words let it do more (wakes more, a limit loosened, a new outward step); a
  * changed owner always does. What does no more applies quietly; what does more is one ask that only
@@ -47,7 +47,7 @@ export interface SkillAutoState {
   /** The Auto running it, and the version it runs. */
   keepId?: string;
   runs?: string;
-  /** D-PENDING-AUTOSYNC: the last version taken in (the baseline a new one is judged against, D919). */
+  /** D928: the last version taken in (the baseline a new one is judged against, D919). */
   text?: string;
   /** The text of the version that runs, and its `auto/wakes` sentence. */
   runsText?: string;

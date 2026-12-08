@@ -1,4 +1,4 @@
-// D-PENDING-AUTOSYNC: `ducter auto export` and `ducter auto import`, against a running core with fakes
+// D928: `ducter auto export` and `ducter auto import`, against a running core with fakes
 // only: a fake model (compiles a wake, judges a widening), a fake runner, a fake git, files in temp
 // folders. Never this computer's ~/.ducter, gh or Mem.
 //   export -> import round trip (the same version, nothing asked) -> a widening import asks and

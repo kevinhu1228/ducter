@@ -167,7 +167,7 @@ export async function cmdAuto(o: Opts): Promise<number> {
     if (!o.json) print(t("auto.try.soon"));
     return done({}, AUTO_EXIT.usage);
   }
-  // D-PENDING-AUTOSYNC: `export` writes SKILL.md files and `import` takes them in. D829's file
+  // D928: `export` writes SKILL.md files and `import` takes them in. D829's file
   // (`keep export <name>`, to stdout) and D831's `auto/<name>.md` (`keep export --all`) stay as `keep`.
   if (verb === "export" && !o.legacy) return skillExport(o, args, { print, done, read, write, run, cwd });
   if (verb === "import") return skillImport(o, args, { print, done, read, write, run, cwd });
@@ -482,7 +482,7 @@ const defaultList = (p: string): string[] => {
 };
 
 /**
- * D-PENDING-AUTOSYNC: `ducter auto export <name>… | --all [--to <dir>]`. Each Auto as
+ * D928: `ducter auto export <name>… | --all [--to <dir>]`. Each Auto as
  * `<dir>/<name>/SKILL.md` (D909). The home renders them; this writes them, one line each. The folder
  * is `--to`, else the checkout's `auto/`, else `./auto`. A file already the same is left as it is.
  */
@@ -534,7 +534,7 @@ async function skillExport(o: Opts, names: string[], k: Kit): Promise<number> {
 const OLDER = /^---\r?\n(?:[^\n]*\n)*?(?:auto:\s*1\s*$|ducter:\s*(?:auto|keep)\/1\s*$)/m;
 
 /**
- * D-PENDING-AUTOSYNC: `ducter auto import <path>… [--plan] [--force]`. A path is a `SKILL.md`, a
+ * D928: `ducter auto import <path>… [--plan] [--force]`. A path is a `SKILL.md`, a
  * skill's folder, or a folder of skill folders (a repository's `auto/`). A path with changes git hasn't
  * committed is refused unless --force: what runs is what was merged, never a working tree. The home
  * takes each file in (a new one asks its owner to start it; a changed one applies what does no more and

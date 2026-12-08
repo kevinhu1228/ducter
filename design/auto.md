@@ -4,7 +4,7 @@
 > an Auto is an ordinary Agent Skill with `metadata` `auto: "1"`, `auto/owner` and `auto/wakes`. §0
 > below is how Ducter runs one. The rest of this note (§1–§14) is the older `auto: 1` single file
 > in a repository, with its two-way sync: kept because Autos already running on a home read from it.
-> **D-PENDING-AUTOSYNC:** that built-in sync is no longer the recommended path; a team keeps its Autos as
+> **D928:** that built-in sync is no longer the recommended path; a team keeps its Autos as
 > skills and an `auto-sync` Auto keeps the repository and Ducter in step (§0.1).
 
 ## 0. Running a skill that wakes itself
@@ -65,7 +65,7 @@ card for a file that doesn't read (it is kept in `skill-autos.json` with its rea
 (expense check, access requests, Mem release, PR babysitter) in the new form are in
 [`examples/autos/`](../examples/autos/).
 
-### 0.1 Kept in step with a team's repository (D-PENDING-AUTOSYNC)
+### 0.1 Kept in step with a team's repository (D928)
 
 Ducter carries no sync of its own for skill Autos. Its CLI speaks the format, and an Auto keeps the
 repository and Ducter in step.
@@ -643,8 +643,8 @@ One verb set, `ducter auto …`. `ducter keep …` is accepted as an alias and `
 | `plan [<file>…]` | What merging the checkout would do, per file: whose, each field does less or more, what waits, what Ducter changed, what doesn't read | A checkout; your own Ducter (every teammate has one) | Nothing |
 | `apply [<file>…] [--prune]` | On the keeper's computer: reads the default branch and binds, applies, starts and ends each Auto on this computer | The keeper's Ducter | Each Auto on this computer; files asks |
 | `pull [<file>…]` | Brings what runs into the checkout: fast-forward, then the keepers' pending changes | A checkout; your own Ducter | The working tree only |
-| `export <name>… \| --all [--to <dir>]` (D-PENDING-AUTOSYNC) | Each Auto as `<dir>/<name>/SKILL.md` (§0.1) | Your own Ducter | Writes in the folder only; a file already the same is left |
-| `import <path>… [--plan] [--force]` (D-PENDING-AUTOSYNC) | Takes `SKILL.md` files in: new ones ask to start, changes that do more ask, the rest apply (§0.1) | Your own Ducter; a committed path | The home's `autos/`; files asks |
+| `export <name>… \| --all [--to <dir>]` (D928) | Each Auto as `<dir>/<name>/SKILL.md` (§0.1) | Your own Ducter | Writes in the folder only; a file already the same is left |
+| `import <path>… [--plan] [--force]` (D928) | Takes `SKILL.md` files in: new ones ask to start, changes that do more ask, the rest apply (§0.1) | Your own Ducter; a committed path | The home's `autos/`; files asks |
 | `keep export <auto>` / `keep export --all` | The older file: one Auto to stdout / every unbound Auto on this computer into `auto/` | The keeper's Ducter | Writes new files in the checkout only; never overwrites |
 | `whoami` | Prints your exact `runs-on` value (`wey-gu`; `wey-gu/<name>` when you run more than one Ducter), to paste into a file | Your own Ducter | Nothing |
 | `try <file>` (phase 2) | One round on this computer, effects off | Any Ducter | Nothing outward |

@@ -27,7 +27,7 @@ function fakeModel() {
   const prompts: string[] = [];
   const compile = async (prompt: string) => {
     prompts.push(prompt);
-    // The widening judge (D-PENDING-AUTOSYNC): a changed wake does more; a new outward step (posting) does more.
+    // The widening judge (D928): a changed wake does more; a new outward step (posting) does more.
     if (prompt.startsWith(WIDEN_PROMPT_HEAD)) {
       const [, before = "", after = ""] = prompt.split(/<<<\n/).map((x) => x.split("\n>>>")[0]!);
       const wakesOf = (s: string) => /auto\/wakes: (.*)/.exec(s)?.[1] ?? "";

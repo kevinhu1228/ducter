@@ -123,7 +123,7 @@ export const SKILL_AUTO_LINES = [
 export const SKILL_NAME = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 
 /**
- * One YAML value, double-quoted and ASCII-safe (D-PENDING-AUTOSYNC): `"` and `\` escaped, every
+ * One YAML value, double-quoted and ASCII-safe (D928): `"` and `\` escaped, every
  * character outside printable ASCII written as `\uXXXX`, so a `#`, a `:` or a full-width mark never
  * changes what the line means, and any YAML reader gives back the same string.
  */

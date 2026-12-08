@@ -227,7 +227,7 @@ export interface WsDeps {
   week?: (weeks?: number) => import("@ducter/protocol").WeekReport;
   /** D829 (research/266): a Keep declared in a file: export, and adopt behind the person's Go. */
   keepSpecs?: () => import("./keep-specs.ts").KeepSpecs | undefined;
-  /** D-PENDING-AUTOSYNC: Autos as skills, imported and exported by `ducter auto import|export`. */
+  /** D928: Autos as skills, imported and exported by `ducter auto import|export`. */
   skillAutos?: () => import("./skill-autos.ts").SkillAutos | undefined;
   /** D473: `ducter repairs`: failures and self-repairs counted from the Log. */
   repairs?: (weeks?: number) => import("@ducter/protocol").RepairReport;
@@ -2274,7 +2274,7 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "auto_skill_export": {
-        // D-PENDING-AUTOSYNC: Autos as their SKILL.md; the CLI writes them where it was told.
+        // D928: Autos as their SKILL.md; the CLI writes them where it was told.
         const s = deps.skillAutos?.();
         if (!s) return send(ws, { t: "auto_skill_export_result", files: [], error: "not available" });
         try {
@@ -2287,7 +2287,7 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "auto_import": {
-        // D-PENDING-AUTOSYNC: SKILL.md files taken in; what does more only ever becomes its owner's ask.
+        // D928: SKILL.md files taken in; what does more only ever becomes its owner's ask.
         const s = deps.skillAutos?.();
         if (!s) return send(ws, { t: "auto_import_result", rows: [], error: "not available" });
         try {

@@ -124,13 +124,13 @@ export type AutoClientFrame =
   | { t: "auto_export_all" }
   /** The exact `runs-on` value this home writes in a file (a bare login, or login/name for a second Ducter). */
   | { t: "auto_whoami" }
-  /** D-PENDING-AUTOSYNC: Autos as `SKILL.md` files (D909), named or all. Writes nothing in the checkout: the CLI does. */
+  /** D928: Autos as `SKILL.md` files (D909), named or all. Writes nothing in the checkout: the CLI does. */
   | { t: "auto_skill_export"; names?: string[]; all?: boolean }
-  /** D-PENDING-AUTOSYNC: `SKILL.md` files brought into this home. `plan`: say what would change, change nothing.
+  /** D928: `SKILL.md` files brought into this home. `plan`: say what would change, change nothing.
    *  Never applies what lets an Auto do more: that waits for its owner's Go in Ducter. */
   | { t: "auto_import"; files: { path: string; text: string }[]; plan?: boolean };
 
-/** D-PENDING-AUTOSYNC: one Auto `ducter auto export` wrote, as its `SKILL.md`. */
+/** D928: one Auto `ducter auto export` wrote, as its `SKILL.md`. */
 export interface AutoSkillFile {
   /** The skill's `name`: its folder's name. */
   name: string;
@@ -139,7 +139,7 @@ export interface AutoSkillFile {
 }
 
 /**
- * D-PENDING-AUTOSYNC: what `ducter auto import` did (or, with --plan, would do) with one file.
+ * D928: what `ducter auto import` did (or, with --plan, would do) with one file.
  * new: asks its owner to start it (D910's one line); same: nothing changed; quiet: applied (it does no
  * more than before: narrower, or only reworded); asks: it would do more, so its owner is asked
  * (`widens`); held: it does no more than the last version imported but more than what runs (an
