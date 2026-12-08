@@ -114,7 +114,12 @@ func memStepNmem(m *protocol.MemView, b *protocol.BridgeView, home, why string) 
 		case b.CanRun:
 			s.Line, s.Act, s.Label = mwp("bridge.mem.install", home), "install", "bridge.mem.install.go"
 		case b.Cmd != "":
-			s.Line, s.Act, s.Cmd = mwp("memsetup.nmem.run", home), "copy", b.Cmd
+			// Settings P2: the line names what the line installs (pipx, the small tool Mem goes in with).
+			key := "memsetup.nmem.run"
+			if b.Need == "pipx" {
+				key = "memsetup.nmem.pipx"
+			}
+			s.Line, s.Act, s.Cmd = mwp(key, home), "copy", b.Cmd
 		default:
 			s.Line, s.Act, s.Label = mwp("memsetup.nmem.how", home), "check_again", "mem.health.again"
 		}
@@ -425,12 +430,42 @@ func memSetupOf(m *protocol.MemView, b *protocol.BridgeView, o memSetupOpts) mem
 		v.Tone = "done"
 	case raw[next].Look == "failed":
 		v.Head, v.Tone = mw("memsetup.head.failed"), "bad"
+	case o.Mailbox && memSetupExtra(v.Steps[next:]) > 0:
+		// Settings P2: Agent messaging says Memory's own steps once, with Memory's own count, and its
+		// two extra steps (the place, the mailbox) as their own: 还差 3 步，互发消息还要再两步,
+		// never a second count (还差 5 步) for the same setup. The web's memSetup.
+		extra := memSetupExtra(v.Steps[next:])
+		shared := len(v.Steps) - next - extra
+		then := "two"
+		if extra == 1 {
+			then = "one"
+		}
+		switch shared {
+		case 0:
+			v.Head = mw("memsetup.head.then." + then)
+		case 1:
+			v.Head = mw("memsetup.head.one.then." + then)
+		default:
+			v.Head = mw("memsetup.head.left.then."+then, strconv.Itoa(shared))
+		}
+		v.Tone = "muted"
 	case len(v.Steps)-next == 1:
 		v.Head, v.Tone = mw("memsetup.head.one"), "muted"
 	default:
 		v.Head, v.Tone = mw("memsetup.head.left", strconv.Itoa(len(v.Steps)-next)), "muted"
 	}
 	return v
+}
+
+// memSetupExtra counts Agent messaging's own steps (the place, the mailbox) among those left.
+func memSetupExtra(rest []setupStepView) int {
+	n := 0
+	for _, s := range rest {
+		if s.ID == "space" || s.ID == "mailbox" {
+			n++
+		}
+	}
+	return n
 }
 
 // memSetupNow is the setup as the panes read it now.

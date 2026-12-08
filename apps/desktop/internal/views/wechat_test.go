@@ -3,7 +3,6 @@ package views
 import (
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -45,11 +44,12 @@ func TestWechatConnect(t *testing.T) {
 	if hasTextLike(tt.Texts(), "我不登录你的微信") {
 		t.Errorf("the honest line is shown before 设置: %q", tt.Texts())
 	}
-	// D365: it rests as its row until 设置 opens the steps (its 连上 button, not the 还能连上 heading).
-	if slices.Contains(tt.Texts(), "连上") {
-		t.Errorf("the steps are open before 设置: %q", tt.Texts())
+	// D365: it rests as its row until 连上 opens the steps (Settings P2; was 设置): the steps' own
+	// 连上 is the only one spoken without the app's name.
+	if !hasText(tt, "连上，微信") || hasTextLike(tt.Texts(), "用微信自己的 ClawBot 连") {
+		t.Errorf("the steps are open before 连上: %q", tt.Texts())
 	}
-	if err := tt.Click("设置，微信"); err != nil {
+	if err := tt.Click("连上，微信"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

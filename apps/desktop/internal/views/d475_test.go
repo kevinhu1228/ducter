@@ -36,6 +36,11 @@ func TestPaneHeadsSayTheStateD475(t *testing.T) {
 		{ID: "s2", Kind: "obsidian", State: "ok", CheckedAt: "2026-11-22T08:00:00Z", Open: 3},
 		{ID: "s3", Kind: "obsidian", State: "ok", Open: 9}, // never read: never counted
 	}}
+	// Settings P2: exactly one waiting asks whether to take it.
+	if got := app.paneSay(TabTodos, ""); got != "GitHub 有 PR 等你 review；要我接手吗？" {
+		t.Fatalf("todos, one waiting: %q", got)
+	}
+	app.S.Sources.Sources[0].Review = 2
 	if got := app.paneSay(TabTodos, ""); got != "GitHub 有 PR 等你 review；想先看哪条，说一声就行。" {
 		t.Fatalf("todos: %q", got)
 	}

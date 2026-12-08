@@ -392,7 +392,7 @@ func (a *App) chatResting(kind string, v protocol.ChannelView) bool {
 // chatSetUp is the resting row's one button: it opens the app's steps.
 func (a *App) chatSetUp(c *ui.Context, kind, name string) func() {
 	return func() {
-		if a.buttonFor(c, a.L.T("own.setup"), name, btnSecondary, a.T.ControlSM, a.T.Surface) {
+		if a.buttonFor(c, a.L.T("chats.connect"), name, btnSecondary, a.T.ControlSM, a.T.Surface) {
 			a.chats.open[kind] = true
 		}
 	}

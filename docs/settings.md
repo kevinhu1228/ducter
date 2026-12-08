@@ -304,7 +304,7 @@ that partner's shape and colour, and an opened task says which partner gave it t
   can ask for changes there and add it later. Nothing is added until you tap. With eight partners,
   the card says so and offers no Add.
 - **Give one its own AI.** Under each partner's name a line says what it thinks with; one you
-  haven't set says **Thinks with the same as** your first partner. Opening its row shows
+  haven't set says **Same as** your first partner. Opening its row shows
   **Thinks with**: keep **Same as …**, or pick another signed-in AI agent, then its model and
   **Effort**. Its conversation, memory and replies run on it from its next message; its tasks are
   still picked as **New tasks start** and your rules say. You can also just say it to any partner:

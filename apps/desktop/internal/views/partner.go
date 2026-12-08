@@ -781,35 +781,35 @@ func (a *App) moreGroup(c *ui.Context, st *protocol.Settings) {
 	// about which agent does the work come first, in the order a task meets them (the rules, a new
 	// task's default, a limit running out); then what the agents keep, then what is asked first.
 	a.group(c, "more", a.L.T("partner.more"), "", func() {
-		if a.openRowOn(c, "more-rules", nil, true, a.L.T("loadout.rules.title"), a.rulesFold(ruleLines), "", t.InkMuted, openOf("rules"), false, nil) {
+		if a.openRowEnd(c, "more-rules", nil, true, a.L.T("loadout.rules.title"), a.rulesFold(ruleLines), openOf("rules"), false) {
 			toggle("rules")
 		}
 		if openOf("rules") {
 			a.rulesRows(c)
 		}
 		if a.newTasksShown() {
-			if a.openRowOn(c, "more-newtasks", nil, true, a.L.T("newtasks.title"), a.newTasksState(), "", t.InkMuted, openOf("newtasks"), false, nil) {
+			if a.openRowEnd(c, "more-newtasks", nil, true, a.L.T("newtasks.title"), a.newTasksState(), openOf("newtasks"), false) {
 				toggle("newtasks")
 			}
 			if openOf("newtasks") {
 				a.newTasksGroup(c)
 			}
 		}
-		if a.openRowOn(c, "more-handoff", nil, true, a.L.T("handoff.title"), handoffLine, "", t.InkMuted, openOf("handoff"), false, nil) {
+		if a.openRowEnd(c, "more-handoff", nil, true, a.L.T("handoff.title"), handoffLine, openOf("handoff"), false) {
 			toggle("handoff")
 		}
 		if openOf("handoff") {
 			a.handoffRows(c, st)
 		}
 		if f := a.S.First; f != nil {
-			if a.openRowOn(c, "more-records", nil, true, a.L.T("records.title"), recordsNote, "", t.InkMuted, openOf("records"), false, nil) {
+			if a.openRowEnd(c, "more-records", nil, true, a.L.T("records.title"), recordsNote, openOf("records"), false) {
 				toggle("records")
 			}
 			if openOf("records") {
 				a.recordsRows(c)
 			}
 		}
-		if a.openRowOn(c, "more-trust", nil, true, a.L.T("partner.trust.title"), trustLine, "", t.InkMuted, openOf("trust"), false, nil) {
+		if a.openRowEnd(c, "more-trust", nil, true, a.L.T("partner.trust.title"), trustLine, openOf("trust"), false) {
 			toggle("trust")
 		}
 		if openOf("trust") {

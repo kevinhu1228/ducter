@@ -19,7 +19,7 @@ func TestPass4ChatsNotNow(t *testing.T) {
 	if !hasText(tt, "You can connect these") || hasText(tt, "You can also connect") {
 		t.Fatalf("the resting group's head: %q", tt.Texts())
 	}
-	if err := tt.Click("Set up"); err != nil {
+	if err := tt.Click("Connect"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

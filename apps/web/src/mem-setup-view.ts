@@ -93,7 +93,8 @@ function nmemStep(mem: MemView | undefined, b: BridgeView | undefined, home: str
     case "install_mem": {
       if (b.detail) return { id, look: "failed", title: w("mem.step.install"), line: w("bridge.mem.install.failed"), act: b.canRun ? "install" : b.cmd ? "copy" : "check_again", label: b.canRun ? "bridge.retry" : b.cmd ? undefined : "mem.health.again", ...(b.cmd && !b.canRun ? { cmd: b.cmd } : {}), detail: b.detail };
       if (b.canRun) return { id, look: "now", title: w("mem.step.install"), line: w("bridge.mem.install", home), act: "install", label: "bridge.mem.install.go" };
-      if (b.cmd) return { id, look: "now", title: w("mem.step.install"), line: w("memsetup.nmem.run", home), act: "copy", cmd: b.cmd };
+      // Settings P2: the line names what the line installs (pipx, the small tool Nowledge Mem goes in with).
+      if (b.cmd) return { id, look: "now", title: w("mem.step.install"), line: w(b.need === "pipx" ? "memsetup.nmem.pipx" : "memsetup.nmem.run", home), act: "copy", cmd: b.cmd };
       return { id, look: "now", title: w("mem.step.install"), line: w("memsetup.nmem.how", home), act: "check_again", label: "mem.health.again" };
     }
     case "installing":
@@ -282,6 +283,13 @@ export function memSetup(mem: MemView | undefined, b: BridgeView | undefined, o:
   const done = next < 0;
   const left = done ? 0 : steps.length - next;
   const failed = !done && raw[next]!.look === "failed";
+  // Settings P2: Agent messaging says Memory's own steps once, with Memory's own count, and its two
+  // extra steps (the place, the mailbox) as their own: 还差 3 步，再两步就能互发消息, never a second
+  // count (还差 5 步) for the same setup.
+  const rest = done ? [] : steps.slice(next);
+  const extra = o.mailbox ? rest.filter((s) => s.id === "space" || s.id === "mailbox").length : 0;
+  const shared = left - extra;
+  const then = extra === 1 ? "one" : "two";
   return {
     steps,
     done,
@@ -299,9 +307,15 @@ export function memSetup(mem: MemView | undefined, b: BridgeView | undefined, o:
             : w("mem.app.on")
       : failed
         ? w("memsetup.head.failed")
-        : left === 1
-          ? w("memsetup.head.one")
-          : w("memsetup.head.left", String(left)),
+        : extra
+          ? shared === 0
+            ? w(`memsetup.head.then.${then}`)
+            : shared === 1
+              ? w(`memsetup.head.one.then.${then}`)
+              : w(`memsetup.head.left.then.${then}`, String(shared))
+          : left === 1
+            ? w("memsetup.head.one")
+            : w("memsetup.head.left", String(left)),
     tone: done ? "done" : failed ? "bad" : "muted",
   };
 }

@@ -97,7 +97,7 @@ func (a *App) memHead(c *ui.Context, st *protocol.Settings) {
 			v := st.Memory
 			// D348: held off by how the home was started: shown, still, and the note says why.
 			if st.MemoryPinned && !st.Memory {
-				ui.Switch(c.Key("sw:memory"), &v).Label(a.L.T("partner.memory.switch")).Disabled(true)
+				a.switchControlDisabled(c, "memory", a.L.T("partner.memory.switch"), v)
 			} else if a.switchControl(c, "memory", a.L.T("partner.memory.switch"), &v) {
 				st.Memory = v
 				a.SetSettings(protocol.SettingsPatch{Memory: &v})

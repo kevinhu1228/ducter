@@ -278,7 +278,7 @@ renderer and the web, both widths, zh and en, light and dark, the three users (`
 The two weakest, and what changed:
 
 - **聊天软件 / Chat apps** (21/35): every app never connected showed its whole setup. Each now rests as
-  its first row with **设置 / Set up** and its privacy line; the steps open in place. A refused key or a
+  its first row with **连上 / Connect** (Settings P2; was 设置 / Set up) and its privacy line; the steps open in place. A refused key or a
   connect on its way keeps them open. Feishu / Lark joined later with the same shape (D622, below).
   `docs/chat-apps.md` says **Set up** first.
 - **待办来源 / To-do sources** (22/35): with nothing added the add group says
@@ -627,8 +627,8 @@ web 1400 and 390, zh, light and dark). `design/where.md` §23 has the mechanics.
 C with a partner per family member; F with one partner, who sees the page exactly as before. **Where:**
 two places on Settings › 伙伴, one meaning each. **伙伴们 / Your partners**: each partner's one quiet
 second line carries its agent's coin and **想事情用 {agent} / Thinks with {agent}**, its model and
-**思考：{level} / Effort: {level}** as separate facts (the default's folds **默认 / Default** into the
-same line); a partner with none of its own says **想事情跟 {default} 一样 / Thinks with the same as
+**思考：{level} / Effort: {level}** as separate facts (Settings P2: the default's carries no bare 默认, which read as
+the model's name); a partner with none of its own says **想事情跟 {default} 一样 / Same as
 {default}** in the muted ink, no coin, so the ones set apart stand out. **Opening its row** on another
 partner adds three small pop-ups under its colours, indented as they are: **想事情用 / Thinks with**
 (**跟 {default} 一样 / Same as {default}**, then each agent the home can think with), **用哪个模型 /
@@ -2067,7 +2067,7 @@ trust view in `-more-trust`).
   left…**); the opened rows say the billing (按用量付费 / paid per use) and 想事情也用它, never the
   allowance again. The D449 free-key budget stays a thinks fact.
 - **伙伴们's rows are one normal row each.** Its stone, its name, one quiet second line (what it
-  thinks with, else **想事情跟 {default} 一样 / Thinks with the same as {default}**), and **正在聊 /
+  thinks with, else **想事情跟 {default} 一样 / Same as {default}**), and **正在聊 /
   Talking now** (when it is) with the row's chevron at its trailing edge. There is no 换到 and no
   **修改 / Change** button on a line of its own, and no blank band under the row: **the whole row
   opens its edit** (the shared row-is-the-act control: `RowAct` on the web, `actRow` on the Mac,
@@ -2408,7 +2408,7 @@ Ducter's own browser): one block, all shared controls, one left edge, a hairline
   password is kept (**它的密码已经存在密码和银行卡里。 / Its password is kept in Passwords & cards.**)
   or it needs one (**它要密码：在密码和银行卡里加上。**), with the quiet **打开密码和银行卡 /
   Open Passwords & cards** that opens that pane. The password itself is typed only in 密码和银行卡,
-  where the group **出口的密码 / Exit passwords** (after 密钥 / Keys) keeps one row per proxy
+  where the group **代理的密码 / Proxy passwords** (Settings P2; was 出口的密码 / Exit passwords; after 密钥 / Keys) keeps one row per proxy
   (address, user name, last used) with add, edit (an empty password field keeps it) and Remove —
   the same forms as the other saved things, never showing a value.
 - **Answers and states:** saved (**好了。 / Saved.**); a refusal in the failed ink with its own
@@ -2427,7 +2427,7 @@ Ducter's own browser): one block, all shared controls, one left edge, a hairline
 
 Shots: `.shots/d840/{web,mac}` — zh and en, light and dark, web 390 and 1180, Mac 1000 and 1400:
 direct, through a proxy with the recommended scope, all sites, saved, each refusal, the
-next-time line, the Mac's one line, and Passwords & cards' Exit passwords with one row and empty.
+next-time line, the Mac's one line, and Passwords & cards' Proxy passwords with one row and empty.
 
 ## Memory and Agent messaging, one more pass (mem-pane, 2026-12-05)
 
@@ -2471,7 +2471,7 @@ Telegram's key refused, DingTalk unreachable, WeCom linked; `.shots/settings-pas
 the critique in `.shots/settings-pass4/CRITIQUE.md`). No new object or name: **以后再说 / Not now** is the
 glossary's put-off verb.
 
-- **Steps fold back.** An app's steps opened by **设置 / Set up** had no way back but a reload. The setup's
+- **Steps fold back.** An app's steps opened by **连上 / Connect** (was 设置 / Set up) had no way back but a reload. The setup's
   last line now has **以后再说 / Not now** (quiet) beside **连上**: the app rests in its row again. Hidden
   while connecting; a refused key keeps the steps open as before. On a phone the two share one line (an
   empty words column takes no room).
@@ -2523,7 +2523,7 @@ the demo sources and the author's 558; Import empty and with importers whose app
   note while nothing can think (both clients).
 - **The tasks card's title is a title:** **每个任务我挑最合适、额度最够的那个** and **现在每个任务都由 {agent}
   来做** lost the full stop that stood before their chevron (the thinks card's title never had one).
-- **Exit passwords says where once:** the note says the password stays here; the add row says what it is
+- **Proxy passwords says where once:** the note says the password stays here; the add row says what it is
   for: **代理问用户名和密码时，我替浏览器填上。 / When a proxy asks for a user name and password, I fill them
   in for the browser.**
 - **Your details says "only for forms" once** (web): the row's other facts read **还存着住址。 / Also kept:
@@ -2651,7 +2651,7 @@ once; D697 and earlier are above). A later pass starts from the shortest lines.
 | 待办来源 / To-do sources | D817, D845, pass 8, pass 10, pass 1207 |
 | 导入 / Import | D817, D845, pass 8, pass 9, pass 1207 |
 | 聊天软件 / Chat apps | D817, pass 4, D851; Slack's bound channels (D856) pass 8, pass 1207; Feishu's group line and bound groups (D884, `.shots/feishu/group-after`) |
-| 密码和银行卡 / Passwords & cards | D817, D826, D845; Exit passwords D840; every form pass 9; a saved entry's name and the word after a save pass 10, pass 1207 |
+| 密码和银行卡 / Passwords & cards | D817, D826, D845; Proxy passwords D840, Settings P2; every form pass 9; a saved entry's name and the word after a save pass 10, pass 1207 |
 | 外观和声音 / This computer | D817, D851, D855, pass 8, pass 1207 |
 | 插件 / Plugins | D817, D851, pass 8, pass 10, pass 1207 |
 | 在哪儿运行 / Your devices | D817, D826, D851; a computer's Exit D840; a computer's card pass 9, pass 1207 |
@@ -3010,3 +3010,33 @@ conversation's 想起了 line, D822's offer and the card; the Mac's `TestMemJour
 
 Left, noted: the Mac card's red 忘掉 against the web's quiet one; **它是什么**'s "on your own computer" read
 by a Cloud user; a plugin update row's edge on a phone (D863).
+
+## Settings P2: one chevron edge, one count, lines that say what to do (D-PENDING-SETTINGSP2, 2026-12-08)
+
+The second batch of the 2026-12-08 read-only audit, on the web at 320, 390 and 1000 and the Mac, zh and en,
+light and dark (`apps/web/shot-settings-pass1207.ts` with `SHOT_TOPIC=settings-p2`;
+`.shots/settings-p2/{before,after}`). Two words change (below); no new object or state.
+
+- **Partner's chevrons on one edge** (both). 默认用什么想事情, 做事的 and every 更多 row end in the chevron at
+  the row's trailing edge, on the partners' rows' line, never right after the title (`OpenRow end`,
+  `openRowEnd`). Another partner's line is **跟 {name} 一样 / Same as {name}**; the default partner's line
+  drops its bare **默认**, which read as the model's name.
+- **One setup, one count** (both). Agent messaging keeps Memory's count for the shared steps and says its
+  own two as its own: **还差 3 步，互发消息还要再两步**, then **再两步就能互发消息**. The step that hands
+  over a line to get pipx says what pipx is: **它要先有一个小工具 pipx：在 {home} 的终端里运行这一行。**
+- **The Mac's switch has a disabled form** (`switchControlDisabled`): Memory held off by how the home started
+  is drawn by the shared set, not a raw switch.
+- **Accounts:** an address in a row's title breaks after its **@** at 320; the line under 再连一个账号服务
+  says **或别的账号服务** (no MCP).
+- **To-do sources:** with exactly one waiting the head asks **要我接手吗？ / Want me to take it?**
+- **Import:** **还没有导出 / No export yet?** is the note under the group heading **ChatGPT**, before its card.
+- **Chat apps:** a resting app's button is **连上 / Connect**.
+- **Passwords & cards:** the group is **代理的密码 / Proxy passwords** (word change; 出口 stays the computer
+  card's word).
+- **Devices:** **任务能借用它 / Tasks can borrow it** (word change from 能借给任务 / Can be lent); a device that
+  never connected says **在它上面打开 Ducter 就能连上 / Open Ducter on it to connect**, and on the Mac
+  Overview that line stands in place of 随时找我. The Mac's Where it runs line under 你的设备和 AI 账号:
+  **连上手机和别的电脑，在那里登录 AI 账号。**
+
+Already right, left as they were: the web hides ⌘⇧D on a touch device; **Passwords & cards** keeps **&
+cards** together at 320.
