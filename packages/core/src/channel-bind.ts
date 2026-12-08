@@ -96,6 +96,9 @@ interface Conv {
   pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true }[];
   /** D930: replies said to someone else after its task ended, carried into its next round. */
   context?: string[];
+  /** D-PENDING-CONTEXTREF: follow-ups that reopen the item's ended task, held while its Auto isn't
+   *  ready (D890); each runs once, in order, on the first flush after it is. */
+  held?: { taskId: string; body: Bodies["bridge_msg"] }[];
 }
 
 interface State {
@@ -152,11 +155,17 @@ export interface ChannelBindDeps {
   /** D883: the cheapest model reads a new post: work for the Auto, or not (no item). Absent: every post is work. */
   judge?: DoorJudge;
   /** D883: the home takes an item for an Auto it runs (its task opens now), instead of waking the owner's partner. */
-  door?: Pick<ChannelDoor, "canTake" | "take">;
-  /** Words into a task at work (the runner's send). */
+  door?: Pick<ChannelDoor, "canTake" | "take"> & Partial<Pick<ChannelDoor, "reopened">>;
+  /** Words into a task (the runner's send): one at work, or the item's ended task it reopens. */
   tellTask: (taskId: string, text: string) => Promise<boolean>;
-  /** Whether a task is still at work (a finished one starts the conversation's next round instead). */
+  /** Whether a task is still at work (a follow-up for an ended one reopens it). */
   atWork: (taskId: string) => boolean;
+  /** D-PENDING-CONTEXTREF: whether the task may be reopened (absent: yes). A task the person dropped
+   *  is not: its conversation's next word is a new round. */
+  canReopen?: (taskId: string) => boolean;
+  /** D890: whether the Auto is ready to run now (absent: yes). Not ready: the follow-up is held, and its
+   *  one line is the Ready check's own (said once per check); it runs on the next flush once ready. */
+  ready?: (helperId: string) => Promise<boolean>;
   /** The hub: a post into the thread under the Auto's name; its ts. `kind`: the chat app (absent: Slack). */
   post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind) => Promise<string | undefined>;
   /** The hub: a channel's name without the # (for a row that names it). */
@@ -368,6 +377,23 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     return v !== "not";
   };
 
+  /** D-PENDING-CONTEXTREF: a follow-up into the item's task, reopening it when it ended. D890: while
+   *  the Auto isn't ready it is held (logged `held`, the Ready check's one line said by its gate), and
+   *  runs on the first flush after; one held before keeps every later one behind it, in order. */
+  const reopen = async (c: Conv, helper: string, taskId: string, body: Bodies["bridge_msg"]) => {
+    if (c.held?.length || (d.ready && !(await d.ready(helper)))) {
+      (c.held ??= []).push({ taskId, body });
+      logIn({ ...body, taskId, state: "held" });
+      return;
+    }
+    await tellReopened(taskId, body);
+  };
+  const tellReopened = async (taskId: string, body: Bodies["bridge_msg"]) => {
+    if (!d.atWork(taskId)) d.door?.reopened?.(taskId);
+    logIn({ ...body, taskId, state: "task" });
+    await d.tellTask(taskId, body.text);
+  };
+
   /** Into the Auto this home runs, as Bridge mail to its inbox would come. */
   const deliverLocal = async (c: Conv, row: BindRow, helper: string, m: Msg) => {
     const binding = { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: m.kind, via: { kind: svcOf(c), channel: row.channel, thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) };
@@ -394,7 +420,25 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         logIn({ ...base, state: "not_work" });
         return;
       }
-      // Its task finished (or nothing in it was work yet): the conversation's next round, as new mail to the inbox.
+      // D-PENDING-CONTEXTREF: one thread is one item. Its task ended: the same task takes the
+      // follow-up as its next turn (hel, 2026-12-08: the approver's :ok: came two minutes after its task
+      // was ended, went to the reader as a new round, and was dropped as not work). While the item is
+      // still open it is the task's to read; once it finished, the reader still keeps a thanks from
+      // waking it.
+      if (h?.taskId && d.canReopen?.(h.taskId) !== false) {
+        if (HANDOFF_TERMINAL.has(h.state) && !d.atWork(h.taskId) && !(await isWork(row, m))) {
+          logIn({ ...base, taskId: h.taskId, state: "not_work" });
+          return;
+        }
+        if (c.context?.length) {
+          const W = wordsOf(d.lang());
+          base.text = `${base.text}\n\n${W.contextHead}\n${c.context.map((x) => `- ${x}`).join("\n")}`;
+          c.context = undefined;
+        }
+        await reopen(c, helper, h.taskId, base);
+        return;
+      }
+      // Its task was dropped (or nothing in it was work yet): the conversation's next round, as new mail to the inbox.
       c.root = m.messageId;
     }
     // What was said to others in this thread since its last round rides along with the new one.
@@ -669,6 +713,14 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           logIn({ direction: "in", messageId: m.messageId, from: label, agent: label, ...(helper ? { helper } : {}), text: m.text, sentAt: iso(), taskId: h.taskId, state: "task", binding: { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: "follow-up", via: { kind: svcOf(c), channel: row?.channel ?? "", thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) } });
           await d.tellTask(h.taskId, m.text);
         }
+        dirty = true;
+      }
+      // D-PENDING-CONTEXTREF: follow-ups held while the Auto wasn't ready (D890) run once it is.
+      for (const c of Object.values(st.convs)) {
+        if (!c.held?.length) continue;
+        const helper = d.local(c.inbox)?.helper;
+        if (!helper || (d.ready && !(await d.ready(helper)))) continue;
+        for (const x of c.held.splice(0)) await tellReopened(x.taskId, x.body);
         dirty = true;
       }
       if (mail && st.queue.length) {

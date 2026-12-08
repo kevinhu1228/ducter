@@ -19,6 +19,16 @@ line.
   waiting on a PR it no longer works on. The way out today is the task's own let-go (D602); consider
   a nudge in its wake if it happens.
 
+## Held work, after D-PENDING-CONTEXTREF (`handoff.md` §A PR a task only cites is context)
+
+- [ ] **Watch hel's next release item end to end.** Trigger: the next 「再发一个 rc」 in #release
+  after this ships. Check: its plan cites merged PRs and it stays waiting; the approver's :ok: reaches
+  the same task; nothing says 「这件结束」 until the release is done.
+- [ ] **e3etwdbx itself on hel** stays done from the old rule (its hand-off still `taken`). Trigger:
+  the upgrade. A follow-up in that thread now reopens it; nothing rewrites the old Log.
+- [ ] **A task that finished when its own PR merged without saying so** stays open one more turn
+  (its owned look tells it the merge, it reports done). Trigger: a task seen open after its PR merged.
+
 ## 待你处理 after D915 (`on-hand.md` §4)
 
 - [ ] **A "seen" fact in core.** A look at a stop or a PR to merge quiets it only per device today,

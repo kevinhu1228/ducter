@@ -764,7 +764,10 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   and the message carries `binding {conversation,
   kind, via {kind: "slack", channel, thread}, who, whoId, member, unknown}`. A follow-up goes into the
   task on that conversation; before a task takes it, it waits and goes in on the claim; after the task
-  ended, it opens the conversation's next round as new mail. To an Auto on another runtime, the
+  ended, it reopens that same task as its next turn (D-PENDING-CONTEXTREF: one thread is one item;
+  unread while the item is still open, read first once it finished; held while the Auto isn't ready,
+  D890, and run once it is); only a task the person dropped makes it the conversation's next round as
+  new mail. To an Auto on another runtime, the
   partner's Bridge client sends real Bridge mail to the contact Mem lists by that exact inbox name;
   that Auto's answer is posted into the thread and wakes nobody.
 - **The reply.** The Auto's reply on that conversation (the partner's `bridge_reply`, a hand-off's
@@ -822,7 +825,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **Context in its thread.** A reply in its thread that @-mentions only someone else reaches it as
   context, never answered: into the task at work, marked `"addressed": "others"` and **（说给别人的，供参考，不用回）
   / (said to someone else: context, not for you to answer)**; after the task ended it opens nothing and
-  rides along with the next round (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
+  rides along with the next word that reopens it (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
   thread (context):**).
 - **Who can say yes.** Every envelope says who spoke as the chat app says it; the task's brief says
   that whoever the Auto's words name can say yes, else its owner, and that a yes from anyone else
@@ -834,8 +837,9 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   that nobody addressed to it is read once by the cheapest model against the Auto's title and what it
   takes. Not work (thanks, greetings, people talking to each other, an emoji alone): no item, no
   reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work; the Auto's task can
-  still decline it. A reply into a task at work goes in unread. The same read opens a next round in its
-  thread for any Auto when a reply without @ comes after its task ended.
+  still decline it. A reply into a task at work goes in unread. The same read decides, for any Auto,
+  whether a reply without @ after its item finished reopens that item's task (D-PENDING-CONTEXTREF);
+  while the item is still open (its task ended from outside) the follow-up goes in unread.
 - **Said to someone else (D914).** A post at the top that @-mentions a person, a user group, @here,
   @channel or @everyone (Feishu: any @, @所有人) and not Ducter's bot is addressed to them: dropped
   before the read, with no mail, no reply, no reaction; one journal line `ignored: addressed to
