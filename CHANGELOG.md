@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.199 - 2026-12-09
+
+<!-- whats-new
+zh: 频道里的 Auto 在文件写的电脑和 agent 上干活，你的 ok 不会再丢
+zh: PR 评审的 Auto 不再自己停下，你说过的规则一直算数
+en: An Auto from a channel runs on its file's computer; your ok is never lost
+en: The PR review Auto stays on, and what you told it keeps counting
+-->
+
+**Autos**
+- Work an Auto takes from a Slack or Feishu channel runs on the computer and agent its file names, like work from its inbox.
+- A follow-up in an Auto's thread, a reply or a reaction, reopens the same task if it had ended; while the Auto isn't ready it waits and runs once it is.
+- A task is ended by a merged pull request only if it opened, declared or was handed that pull request; one it only cited never ends it.
+- The Ready check knows what Ducter itself provides (the inbox, the gate, a fresh folder, Mem's records folder) and asks only for what a person must do.
+- An Auto's tasks can read and write the records folder its file names in Mem, and nothing else in the library.
+- ducter auto export and ducter auto import read and write an Auto as a skill file; a change that does more waits for its owner.
+- The PR review Auto pauses only after reports you haven't seen, resumes once you read them, and can post the reviews you allowed.
+
+**Chat apps**
+- When your Slack app is missing a permission an Auto needs, Settings names it and the steps to add it, and your partner says so once.
+
+**Mac**
+- The task composer's controls sit on one line, and an Auto's card shows one line of what it holds.
+
 ## 0.1.198 - 2026-12-08
 
 <!-- whats-new
