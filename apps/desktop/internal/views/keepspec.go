@@ -9,7 +9,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D831 (design/auto-as-code.md §5.5): how a bound Auto stands against its
+// D831 (design/auto.md §5.5): how a bound Auto stands against its
 // file, in the design's own words. This is the one quiet line under
 // 规则写在 / Rules live in; a difference is never called drift or a spec here.
 

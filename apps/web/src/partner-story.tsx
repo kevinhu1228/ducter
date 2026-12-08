@@ -570,14 +570,14 @@ function HandoffRows() {
 }
 
 /**
- * Settings pass 9 (D857's leftover): the two colleague switches (D846, D850) are about an Auto that
- * colleagues hand work to, so they show once one has an inbox here (a Keep with an address, or an
- * older home's helper), or while either is on (so it can be turned off). Before, a person with no
- * Auto and no colleagues read two switches about colleagues' partners that could do nothing.
+ * Settings pass 9 (D857's leftover): the colleague switch (D846) is about an Auto that colleagues
+ * hand work to, so it shows once one has an inbox here (a Keep with an address, or an older home's
+ * helper), or while it is on (so it can be turned off). Before, a person with no Auto and no
+ * colleagues read a switch about colleagues' partners that could do nothing.
  */
 export function colleaguesShown(): boolean {
   const s = A.settings;
-  if (s?.peers?.knowledgeAsks || s?.autos?.standingYes) return true;
+  if (s?.peers?.knowledgeAsks) return true;
   const oh = A.S.onHand;
   return !!oh?.keeps?.some((k) => k.address) || !!oh?.helpers?.length;
 }
@@ -595,23 +595,6 @@ export function NightAsksRow() {
         onChange={(v) => (A.setSettings({ peers: { reach: "own", trusted: [], muted: [], ...s.peers, knowledgeAsks: v } satisfies PeersSettings }), say("nightasks", t(v ? "said.nightasks.on" : "said.nightasks.off")))}
       />
       <Said k="nightasks" />
-    </>
-  );
-}
-
-/** D850: 准则以内的同事请求，直接替你办 / Handle colleagues' requests your rules cover (autos.standingYes). */
-export function StandingYesRow() {
-  const s = A.settings;
-  if (!s) return null;
-  return (
-    <>
-      <Toggle
-        label={t("standingyes.row")}
-        help={t("standingyes.help")}
-        checked={!!s.autos?.standingYes}
-        onChange={(v) => (A.setSettings({ autos: { ...s.autos, standingYes: v } }), say("standingyes", t(v ? "said.standingyes.on" : "said.standingyes.off")))}
-      />
-      <Said k="standingyes" />
     </>
   );
 }
@@ -886,8 +869,6 @@ export function MoreTier(p: { peers?: boolean }) {
         {/* D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you: one switch, off by
             default; questions only, never asks to act (the Mac's more-nightasks). */}
         {colleaguesShown() && <NightAsksRow />}
-        {/* D850: one switch, off by default; "停" / stop turns it off (the Mac's more-standingyes). */}
-        {colleaguesShown() && <StandingYesRow />}
         {/* D332: the quiet way to 和你的其他 agent 通信, when someone has agents of their own and
             the tab isn't already in the rail (as the Mac's moreGroup checks its tabs). */}
         {p.peers !== false && (

@@ -1,4 +1,4 @@
-// D831 (design/auto-as-code.md): an Auto bound to a file in a repository, both ways. The
+// D831 (design/auto.md): an Auto bound to a file in a repository, both ways. The
 // keeper's own word in Ducter applies at once and goes out as one pull request two minutes later;
 // a merged, closed or overtaken pull request settles as the design says; a deleted file pauses; a
 // file naming another keeper is never run here; a write to GitHub needs the standing go for that

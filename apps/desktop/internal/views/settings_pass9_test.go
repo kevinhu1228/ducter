@@ -32,7 +32,7 @@ func TestColleagueSwitchesNeedAnInbox(t *testing.T) {
 	if app.S.Settings == nil {
 		app.S.Settings = &protocol.Settings{}
 	}
-	app.S.Settings.Autos = &protocol.Autos{StandingYes: &on}
+	app.S.Settings.Peers = &protocol.Peers{KnowledgeAsks: &on}
 	if !app.colleaguesShown() {
 		t.Fatal("a switch that is on is hidden, so it can't be turned off")
 	}

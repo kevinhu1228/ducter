@@ -1,5 +1,5 @@
 // Every model-visible string the runner produces lives in this file (snapshot-tested).
-import type { DocAsk, Place, RecalledMemory, StandingAction } from "@ducter/protocol";
+import type { DocAsk, FreshBase, Place, RecalledMemory, StandingAction } from "@ducter/protocol";
 import type { TaskMemoryNote } from "@ducter/protocol/src/internal.ts";
 import { STEP_WORDS } from "@ducter/protocol/src/standing.ts";
 import type { TaskUntrusted, UntrustedFrom } from "@ducter/protocol/src/untrusted.ts";
@@ -647,4 +647,25 @@ export function seedThen(seed: string, text: string): string {
   const m = text.trimStart();
   if (m.startsWith("/")) return `${text}\n\n${seed}`;
   return `${seed}\n\nThe latest message for you:\n${text}`;
+}
+
+/**
+ * D908: what the task hears before the person's words when it carries on after its
+ * work was already in its base: where it works now, or why its copy was kept as it was.
+ */
+export function freshBaseNote(f: FreshBase): string | undefined {
+  if (f.started) {
+    const s = f.started;
+    const was = s.merged ? `Your earlier work on ${s.was} was merged` : `Your earlier work on ${s.was} is already in ${s.base}`;
+    const where = s.branch === s.was ? `${s.branch} was brought up to ${s.base} as it is now (${s.at})` : `this continues on a new branch, ${s.branch}, made from ${s.base} as it is now (${s.at}), in the same folder; ${s.was} stays as it was`;
+    const stale = s.unfetched ? ` Origin couldn't be reached, so ${s.base} is as this computer last fetched it: fetch it before you push.` : "";
+    return `${was}, so ${where}. Build on that, and if this needs a pull request, open a new one from ${s.branch}; the earlier one is done. What you did before is in your history and saved progress.${stale}`;
+  }
+  if (f.kept) {
+    const k = f.kept;
+    const why = { uncommitted: "it has uncommitted changes", unpushed: `${k.branch} has commits made after that which are nowhere else`, busy: "a git operation is halfway there in it", other_branch: "it is on another branch now" }[k.why];
+    const was = k.merged ? `Your earlier work on ${k.branch} was merged` : `Your earlier work on ${k.branch} is already in ${k.base}`;
+    return `${was}, but your working copy was left exactly as it is, because ${why}: nothing was reset. Look at what is there first and keep it (never discard or reset it). Then bring the work up to ${k.base} as it is now (fetch it), on a new branch if the earlier pull request is done.`;
+  }
+  return undefined;
 }

@@ -217,7 +217,7 @@ function specAround(key: string, ...inner: SpecPart[]): SpecPart[] {
 }
 
 /**
- * D831 (design/auto-as-code.md §5.5): how a bound Auto stands against its file, in the design's
+ * D831 (design/auto.md §5.5): how a bound Auto stands against its file, in the design's
  * own words: the one quiet line under 规则写在 / Rules live in. Nothing when it runs as written, or
  * when the difference isn't the file's (the person paused it, it is quiet, it ended). A difference
  * is never called drift or a spec here.

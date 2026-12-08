@@ -24,7 +24,7 @@ export interface Ctx {
   /** D312: another partner than the default (its own partner role), or the partner a task is for. */
   persona?: string;
   /**
-   * D831 (design/auto-as-code.md §4.1): set by the partner runner for the turn its calls run
+   * D831 (design/auto.md §4.1): set by the partner runner for the turn its calls run
    * in: true when the person's own message (their own conversation or account) woke the turn. Facts
    * only, never words (principle 21); absent for a task's call or a turn nobody's words opened.
    */

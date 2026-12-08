@@ -1,4 +1,4 @@
-// D831 (design/auto-as-code.md §10): the Keep is called Auto. No shown value in the web's Keep,
+// D831 (design/auto.md §10): the Keep is called Auto. No shown value in the web's Keep,
 // mention, past, conversation or agent-setup tables keeps the old words — the two keep.file.gone
 // rows say a deleted file pauses now (brief d). The same constrains the Mac's Go tables, and the
 // read the person meets is in the render test (full-screen-header.test.tsx).
