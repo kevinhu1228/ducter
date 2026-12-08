@@ -244,6 +244,8 @@ if (process.env.DEMO_LONG) {
 
 // D325: DEMO_STEER=1 adds a task at work with steers (one read, one not yet) and two held messages.
 if (process.env.DEMO_STEER === "1") await (await import("./demo-steer.ts")).seedSteer(core as never, zh, tick);
+// D929: DEMO_LAYOUT=1 adds two opened tasks whose composer row carries everything (.shots/weblayout/).
+if (process.env.DEMO_LAYOUT === "1") await (await import("./demo-weblayout.ts")).seedLayout(core as never, zh, tick);
 
 // D297: DEMO_LIMIT=1 adds tasks resting on their agent's usage limit (three share one reset).
 if (process.env.DEMO_LIMIT === "1") await (await import("./demo-limits.ts")).seedLimits(core, zh);

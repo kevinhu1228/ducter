@@ -312,6 +312,19 @@ export function keepEndWords(k: KeepSheet): string {
   return k.end?.sentence ?? (k.noEnd ? t("keep.end.none") : "");
 }
 
+/** How wide a run of text reads: a Han or full-width character two (the Mac's cols). */
+export const textCols = (s: string) => [...s].reduce((n, c) => n + (/\p{Script=Han}/u.test(c) || (c >= "＀" && c <= "￯") ? 2 : 1), 0);
+
+/** D929: the most an end may run on an Auto's card: a testable end (「#11230 合并时结束」) is short;
+ *  longer words are a rule handed as an end (D650 says it is none), said whole on its page. */
+export const KEEP_END_COLS = 48;
+
+/** D929: the end as the card says it: the head's words when they fit KEEP_END_COLS, else none. */
+export function keepCardEnd(k: KeepSheet): string {
+  const e = keepEndWords(k);
+  return e && textCols(e) <= KEEP_END_COLS ? e : "";
+}
+
 /** D650: how long it has run, in the person's words ("跑了 40 分钟"). */
 export function keepAgeWords(k: KeepSheet, now = Date.now()): string {
   if (!k.since) return "";
@@ -379,6 +392,8 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
   const facts = keepFacts(k);
   const line = k.run === "perItem" && !k.health ? "" : keepLine(k);
   const beat = keepBeatWords(k);
+  const end = keepCardEnd(k);
+  const age = keepAgeWords(k);
   const nested = k.run === "perItem" ? k.items.filter((x) => x.at !== "you" && x.at !== "ready") : [];
   const shown = nested.slice(0, 3);
   return (
@@ -392,21 +407,27 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
           </span>
           {/* D677: one row grid: the title, then the reason, then the quiet facts. */}
           {line && <span class={`kp-line${k.health ? " late" : ""}`}>{line}</span>}
-          {facts.length > 0 && (
+          {/* D929: one quiet line of facts, never a paragraph: what it holds and asks, its rhythm,
+              then the head's tally (D650): its end when that is a short testable sentence, its
+              rounds and age. Words longer than an end (a standing rule handed as one) stay on its page. */}
+          {(facts.length > 0 || end || k.roundsRun > 0 || age) && (
             <span class="kp-facts">
               {facts.map((f) => (
                 <span key={f.text} class={f.tone ? `f ${f.tone}` : "f"}>
                   {f.text}
                 </span>
               ))}
+              <span class="kp-tally">
+                {end && (
+                  <span class="e" title={end}>
+                    {end}
+                  </span>
+                )}
+                {k.roundsRun > 0 && <span>{t("keep.rounds.n", k.roundsRun)}</span>}
+                {age && <span>{age}</span>}
+              </span>
             </span>
           )}
-          {/* D650: the head's three facts: when it ends, how many rounds, how long it has run. */}
-          <span class="kp-tally">
-            {keepEndWords(k) && <span class="e">{noOrphan(keepEndWords(k))}</span>}
-            {k.roundsRun > 0 && <span>{t("keep.rounds.n", k.roundsRun)}</span>}
-            {keepAgeWords(k) && <span>{keepAgeWords(k)}</span>}
-          </span>
           {stacked && beat && <span class="kp-beat">{beat}</span>}
         </span>
         {!stacked && beat && <span class="kp-beat">{beat}</span>}

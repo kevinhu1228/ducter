@@ -24594,12 +24594,30 @@ html[data-text-size="large"] .brand-mark > svg {
   line-height: 1.4;
   color: var(--ink);
 }
+/* D929: the facts and the tally are one line. Each fact stays whole: one that doesn't fit wraps
+   onto a line that is never shown, so a narrow card says fewer facts, never half of one (its page
+   says them all). */
 .kp-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  column-gap: 12px;
+  row-gap: 0;
+  min-width: 0;
+  max-height: 1.45em;
+  overflow: hidden;
+  line-height: 1.45;
+  white-space: nowrap;
   font-size: var(--sm);
   color: var(--ink-muted);
+}
+.kp-facts .kp-tally {
+  display: contents;
+}
+.kp-facts > span,
+.kp-facts .kp-tally > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kp-facts .needs {
   color: var(--needs-ink);
@@ -29029,24 +29047,62 @@ button.fd-link,
 }
 /* D677: the composer shows how it is steered. The chip names the agent before its model (muted, it
    steps out first in a narrow box); the quiet caps at the row's right while the box is empty
-   (「/ 能做的」, and 「⌘L 输入」 until the box has the keyboard), the caps give way to the warm offer, gone on touch and under 520; the
-   context ring warms at 70% (the waiting ink, as near), with its quiet 压缩 beside it. */
+   (「/ 能做的」, and 「⌘L 输入」 until the box has the keyboard), the caps give way to the warm offer, gone on touch and in a
+   narrow box (560, with the agent, D929); the context ring warms at 70% (the waiting ink, as near), with its quiet 压缩 beside it. */
 .ctune-chip .a { flex: none; font-weight: 500; color: var(--ink-muted); white-space: nowrap; }
 @container composer (max-width: 560px) { .composer .ctune-chip .a { display: none; } }
 .composer .cmp-hints { display: inline-flex; align-items: center; gap: var(--s3); align-self: center; margin-left: auto; color: var(--ink-muted); white-space: nowrap; }
 /* Stop and Send keep the edge; the caps take the auto margin only where they show (a hidden one,
    still a sibling, would pull Send off the edge on a phone). */
-@container composer (min-width: 521px) {
-  @media (any-pointer: fine) {
-    .composer.tiered .cmp-hints + .stop,
-    .composer.tiered .cmp-hints + .send-anchor { margin-left: var(--s3); }
-  }
+@media (any-pointer: fine) {
+  .composer.tiered .cmp-hints + .stop,
+  .composer.tiered .cmp-hints + .send-anchor { margin-left: var(--s3); }
+  .composer.tiered[data-drop~="hints"] .cmp-hints + .stop,
+  .composer.tiered[data-drop~="hints"] .cmp-hints + .send-anchor { margin-left: auto; }
 }
 .composer .cmp-hint { display: inline-flex; align-items: center; min-height: 28px; }
 .composer .cmp-hint .key-caps { flex-wrap: nowrap; }
 .composer:focus-within .cmp-hint.focus { display: none; }
 .composer.has-pop .cmp-hints { visibility: hidden; }
-@container composer (max-width: 520px) { .composer .cmp-hints { display: none; } }
+/* D929: the hints give way first, so a box narrow enough to lose the agent has lost them too. */
+@container composer (max-width: 560px) { .composer .cmp-hints { display: none; } }
+/* D929: an opened task's row stands on one centre line (buttons 44, the chip and the ring, the
+   caps) and gives way in one order, measured with everything shown (composer-fit.ts): the hints,
+   the meter's word, the agent's name, the effort's word; only then does the model's name cut, by
+   the room left, never by a cap of its own. */
+.composer.tiered { align-items: center; }
+.composer.tiered .ctune,
+.composer.tiered .ctx-anchor,
+.composer.tiered .cmp-hints { align-self: center; }
+.composer.tiered .ctune-chip { max-width: 100%; }
+.composer.tiered .ctune-chip .m { max-width: none; }
+/* The measure decides at every width, so a narrow pane keeps what fits; the blanket narrow-box
+   rules above stay for an untiered box. Under 340 the chip's name and the meter's figure still go. */
+@container composer (max-width: 560px) {
+  .composer.tiered .ctune-chip .a,
+  .composer.tiered .ctune-chip .e > span,
+  .composer.tiered .ctx-btn > .w { display: inline; }
+}
+/* Under 340 the chip is its level alone (issue 218): its words go with its name. */
+@container composer (max-width: 340px) {
+  .composer.tiered .ctune-chip .a,
+  .composer.tiered .ctune-chip .e > span,
+  .composer.tiered .ctx-btn > .w { display: none; }
+}
+@container composer (max-width: 560px) {
+  @media (any-pointer: fine) {
+    .composer.tiered .cmp-hints { display: inline-flex; }
+  }
+}
+.composer.tiered[data-drop~="hints"] .cmp-hints { display: none; }
+.composer.tiered[data-drop~="ring"] .ctx-btn:has(.pct) > .w { display: none; }
+.composer.tiered[data-drop~="agent"] .ctune-chip .a { display: none; }
+.composer.tiered[data-drop~="effort"] .ctune-chip .e > span { display: none; }
+.composer.tiered[data-drop~="effort"] .ctune-chip .e:not(:has(.lvl)) { display: none; }
+/* Measuring: the chip at its whole width for a moment, inside one layout read. */
+.composer.tiered.measuring .ctune { flex: none; max-width: none; }
+.composer.tiered.measuring .ctune-m,
+.composer.tiered.measuring .ctune-chip { max-width: none; }
 @media (pointer: coarse) and (not (any-pointer: fine)) { .composer .cmp-hints { display: none; } }
 .ctx-anchor.warm { display: inline-flex; align-items: center; gap: 2px; }
 .ctx-btn.warm { color: var(--waiting-ink); }
