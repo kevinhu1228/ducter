@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## What they saved in Nowledge Mem, after D-PENDING-RECALLSAVED (`memory.md` "Working Memory and past conversations")
+## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
 
 - **A source line for a saved item.** No `[[sN]]` mark yet, so no 想起了 line naming the article under
   the answer, and nothing opens it in Mem. Trigger: a person asks where an answer came from; the line

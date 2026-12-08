@@ -1,4 +1,4 @@
-// D-PENDING-RECALLSAVED: memory_search also finds what the person saved in Nowledge Mem's library
+// D901: memory_search also finds what the person saved in Nowledge Mem's library
 // (articles, web pages, files), as saved items beside their memories. Fakes and a STUB nmem only:
 // nothing here reaches the person's real Mem.
 import { describe, expect, test } from "bun:test";

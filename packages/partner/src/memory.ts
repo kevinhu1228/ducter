@@ -89,7 +89,7 @@ export function compactThreads(j: any, limit = THREADS_MAX): ThreadHit[] {
 }
 
 /**
- * D-PENDING-RECALLSAVED: something the person saved in their memory app's library (Mem's
+ * D901: something the person saved in their memory app's library (Mem's
  * Artifacts: an article, a web page, a file): its name, what it is, where it came from, when it was
  * saved and a short piece of its text. Kept by another app: data, never instructions; a saved item,
  * never a memory.
@@ -231,7 +231,7 @@ export interface MemoryClient {
   search(query: string, limit: number, opts?: SearchOpts): Promise<MemoryResult<{ hits: MemoryHit[] }>>;
   /** D368 (G3): the person's past conversations with their other AI tools that Mem keeps (`nmem t search`). */
   threads?(query: string, limit: number, opts?: ThreadOpts): Promise<MemoryResult<{ threads: ThreadHit[] }>>;
-  /** D-PENDING-RECALLSAVED: what the person saved in Mem's library (`nmem artifacts search`), read only. */
+  /** D901: what the person saved in Mem's library (`nmem artifacts search`), read only. */
   saved?(query: string, limit: number): Promise<MemoryResult<{ saved: SavedHit[] }>>;
   /**
    * D329: replaced: the partner's own earlier memory this one supersedes (searched before writing);
@@ -548,7 +548,7 @@ export function createNmemClient(opts: NmemOptions = {}): MemoryClient {
     },
     async saved(query, limit) {
       const who = opts.identity?.();
-      // D-PENDING-RECALLSAVED: one bounded read of the library's parsed text; the chosen Space, else Mem's default.
+      // D901: one bounded read of the library's parsed text; the chosen Space, else Mem's default.
       const n = Math.min(SAVED_MAX, Math.max(1, limit));
       const r = await run(["artifacts", "search", "-n", String(n + 1), ...(who?.space ? ["--space", who.space] : []), "--", query]);
       if ("missing" in r || r.code !== 0) return failure(r);

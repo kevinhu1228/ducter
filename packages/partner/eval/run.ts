@@ -961,7 +961,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     search: (q: string, n: number) => (recalls.push({ query: q, step: cur.step }), mem.memory.search(q, n)),
     add: (m: MemoryAdd) => mem.memory.add(m),
     threads: (q: string, n: number) => (threadSearches.push({ query: q, step: cur.step }), mem.memory.threads!(q, n)),
-    // D-PENDING-RECALLSAVED: what they saved in Mem's library (an empty library unless the scenario seeds one).
+    // D901: what they saved in Mem's library (an empty library unless the scenario seeds one).
     saved: (q: string, n: number) => (savedSearches.push({ query: q, step: cur.step }), mem.memory.saved!(q, n)),
     about: async () => {
       const r = await mem.memory.about!();

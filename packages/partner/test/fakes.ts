@@ -257,7 +257,7 @@ export function fakeMemory(seed: { id?: string; title: string; content: string; 
       const ts = (opts.threads ?? []).filter((t) => words.some((w) => `${t.title} ${t.lines.map((l) => l.text).join(" ")}`.toLowerCase().includes(w)));
       return { ok: true, threads: ts.slice(0, limit) };
     },
-    // D-PENDING-RECALLSAVED: what they saved in Mem's library, matched by any query word in its title or piece;
+    // D901: what they saved in Mem's library, matched by any query word in its title or piece;
     // a long word by its first six letters ("reranking" finds "reranker"), as Mem's hybrid search would.
     async saved(query, limit) {
       savedSearches.push({ query, limit });

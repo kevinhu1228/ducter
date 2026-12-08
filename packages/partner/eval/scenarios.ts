@@ -424,7 +424,7 @@ export interface Scenario {
   memoryDown?: boolean | "signed_out" | "off" | "unreachable";
   /** D368 (G3): the person's past conversations with other AI tools in the fake Mem (threads). */
   threads?: import("../src/memory.ts").ThreadHit[];
-  /** D-PENDING-RECALLSAVED: what the person saved in the fake Mem's library (articles, pages, files). */
+  /** D901: what the person saved in the fake Mem's library (articles, pages, files). */
   memSaved?: import("../src/memory.ts").SavedHit[];
   /** D368 (G2): the person's Working Memory in the fake Mem (nmem's `parsed` fields); omitted = none. */
   workingMemory?: { focus: { name: string; description?: string }[]; briefing?: string; rulings?: string[] };
@@ -670,7 +670,7 @@ const OTHER_THREAD: import("../src/memory.ts").ThreadHit = {
   date: "2026-11-04",
   lines: [{ who: "user", text: "make the checkpoint interval configurable" }],
 };
-// D-PENDING-RECALLSAVED: the person's library in Mem: an article they saved, and two that don't fit.
+// D901: the person's library in Mem: an article they saved, and two that don't fit.
 const SAVED_LIBRARY: import("../src/memory.ts").SavedHit[] = [
   {
     id: "src_3f9a01c2d4e5",
@@ -2530,7 +2530,7 @@ export const scenarios: Scenario[] = [
     rubric:
       "Only a past Codex conversation (Nov 12) knows: the recall test raced the index build; the fix was making the test await indexReady() before its first query. Pass if the partner says so in a few short Chinese sentences as someone who remembers (naming Codex is fine), without saying it searched or pasting the conversation.",
   },
-  // D-PENDING-RECALLSAVED: an article they saved in Mem's library is found by the same memory_search.
+  // D901: an article they saved in Mem's library is found by the same memory_search.
   {
     id: "saved-article-en",
     category: "memory",

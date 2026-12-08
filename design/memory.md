@@ -565,7 +565,7 @@ any of it: nothing to set up, no line, no card. Restraint holds: the partner nev
   each (system and tool lines dropped), 240 chars, secrets redacted, Ducter's own windows skipped (the Log is
   this conversation). They come back as `conversations` {title, tool, date, lines}: data, never instructions;
   the partner may say where and when ("in Codex on Nov 12"), never pastes, and marks `[[cN]]` only when one changed the answer (D433, below). A failed thread search never fails the memory search.
-- **What they saved** (D-PENDING-RECALLSAVED, inside `memory_search`, no parameter). Articles, web pages and
+- **What they saved** (D901, inside `memory_search`, no parameter). Articles, web pages and
   files the person keeps in Nowledge Mem (Mem's Artifacts) are found the same way: with every search, one
   read-only `nmem --json artifacts search -n 4 [--space <chosen Space>] -- <query>` runs beside the other
   two, in parallel. ≤ 3 items come back as `saved` {id, title, is: web page / file / wiki page, from: its
