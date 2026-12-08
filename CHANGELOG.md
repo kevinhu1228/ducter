@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.198 - 2026-12-08
+
+<!-- whats-new
+zh: 频道里的 Auto 只听叫到它的，在你指定的电脑上用指定的 agent 干活
+zh: 照看 PR 的 Auto 不再自己停下，手上的 PR 一个个看到底
+en: An Auto in a channel answers only when called, on the computer its file names
+en: The PR babysitter keeps each PR it holds until that PR ends
+-->
+
+**Autos**
+- In a shared Slack or Feishu channel, an Auto now wakes only when someone @-mentions it; the thread that starts becomes its conversation, and every reply there reaches it. A reply that mentions only someone else is left alone.
+- An Auto's file can name the computer and the agent its work runs on, and they are used; if that computer is away, Ducter says so once and picks another.
+- What a task holds (its PRs and hand-offs) stays held until each one ends, so a babysitter no longer lets go after the first PR merges.
+- The Ready check counts every computer's answer, and checks an inbox Auto where its file says it runs.
+- Changing an Auto's file no longer asks for your yes when nothing in it does more.
+
+**Tasks and memory**
+- What every agent makes lands in one place, Mem's library, and a task looks there before making a file again.
+- A task shows how full its context is.
+- The needs-you list counts and shows the same things on every device.
+- An HTML file opens faster.
+
+**Settings and look**
+- Another pass over every settings pane on the web and phone.
+- Nowledge Mem's new icon everywhere.
+
 ## 0.1.197 - 2026-12-08
 
 <!-- whats-new

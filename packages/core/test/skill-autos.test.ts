@@ -28,6 +28,7 @@ function fakeModel() {
   const compile = async (prompt: string) => {
     prompts.push(prompt);
     const wakes = /When it runs \(auto\/wakes\): (.*)/.exec(prompt)?.[1] ?? "";
+    if (wakes.includes("every new post")) return JSON.stringify({ address: { channel: "#claim", every: true }, line: "When anyone posts in #claim" });
     if (wakes.includes("#release")) return 'Here: {"address": {"channel": "#release"}, "line": "When someone asks for a release in #release"}';
     if (wakes.includes("review")) return JSON.stringify({ watch: { condition: "my review is requested", argv: ["gh", "pr", "list", "--repo", "nowledge-co/mem", "--search", "review-requested:@me", "--json", "number,headRefOid"], key: ["number", "headRefOid"], everyMinutes: 1 }, line: "When your review is requested, looked at every 5 minutes" });
     if (wakes.includes("Friday")) return JSON.stringify({ clock: { every: "week", days: [5], time: "17:00", tz: "Asia/Shanghai" }, line: "Every Friday at 17:00" });
@@ -161,4 +162,29 @@ test("the prompt carries the sentence, the zone and the reply language; the brie
   expect(p).toContain("Asia/Shanghai");
   expect(p).toContain("in Chinese");
   expect(skillAutoBrief(a, "/x/standup/SKILL.md").startsWith("This is a round of an Auto")).toBe(true);
+});
+
+// D930: by default an Auto wakes only on what is addressed to it; a wake that says to
+// read every new post keeps that door, and the owner reads so in the one line before it starts.
+test("a wake that reads every new post in a channel says so in the start line, and its address reads every post", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  mkdirSync(join(t.dir, "claims"));
+  mkdirSync(join(t.dir, "release"));
+  writeFileSync(join(t.dir, "claims", "SKILL.md"), skill("claims", '"every new post in #claim"', "Check each claim."));
+  writeFileSync(join(t.dir, "release", "SKILL.md"), skill("release", '"when someone asks me in #release"', "Cut the release."));
+  const model = fakeModel();
+  const core = boot([join(t.dir, "claims", "SKILL.md"), join(t.dir, "release", "SKILL.md")], model);
+  const cards = await waitFor(() => (asks(core).length === 2 ? asks(core) : undefined));
+  expect(model.prompts[0]).toContain('"every": true only when the sentence says to read every new post there');
+  expect(cards.map((c) => c.question).sort()).toEqual([
+    "“claims” is a skill that runs by itself: When anyone posts in #claim. Start it? It reads every new post in #claim, not only the ones addressed to it. lin decides.",
+    "“release” is a skill that runs by itself: When someone asks for a release in #release. Start it? lin decides.",
+  ]);
+  for (const c of cards) go(core, c.decisionId);
+  await waitFor(() => keepTitled(core, "claims"));
+  await waitFor(() => keepTitled(core, "release"));
+  const hs = core.helpers.list();
+  expect(hs.find((h) => h.name === "claims")).toMatchObject({ channel: "#claim", every: true });
+  expect(hs.find((h) => h.name === "release")!.every).toBeUndefined();
 });

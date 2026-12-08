@@ -156,9 +156,10 @@ export interface BoundEvent {
   /** A reaction: its name and the message it is on. */
   reaction?: string;
   on?: string;
-  /** D914: it @-mentions people (a person, a group, @here, @channel) and not this app's
-   *  bot: words to them, never the Auto's. A post that mentions the bot never comes here at all. */
-  addressed?: "others";
+  /** Who it is said to, as the chat app marks it (structure, never meaning). D930:
+   *  "me": it @-mentions this app's bot (whatever else it mentions); "others": it @-mentions people (a
+   *  person, a group, @here, @channel) and not the bot (D914). Absent: no @ at all. */
+  addressed?: "me" | "others";
 }
 
 export type Trouble = "token" | "blocked" | "conflict" | "network" | "setup";

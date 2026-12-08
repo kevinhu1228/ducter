@@ -523,6 +523,9 @@ export interface KeepMakeInput {
   channel?: string;
   /** D-PENDING-REVIEWAUTO: its rounds review other people's pull requests (the partner's judgment): each opens as a review task. */
   reviews?: boolean;
+  /** D930: with an address, its wake says to read every new post in that channel
+   *  (absent: only what is addressed to it). */
+  everyPost?: boolean;
 }
 
 export interface KeepChange {

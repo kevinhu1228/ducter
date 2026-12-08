@@ -132,7 +132,10 @@
   go to its page (words said in reply to the card still reach the partner and count as 再看 6 轮). Stop (别看了 /
   别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A system pause (the month's
   budget) is an ask in words with its number, never a reason code. A review standing belongs only to
-  a review Keep and only to its current round; a reviewed PR is never the reviewer's `owned` PR.
+  a review Keep and only to its current round; a PR a task only reviewed is never its `owned` PR.
+  D924: a review never lets go of a PR the task holds (its latest checkpoint `owns`,
+  or a hand-off it took), and a later checkpoint that lists a PR in `owns` takes a review's let-go
+  back; only the task's own let-go or the person's stays.
 - **D-PENDING-REVIEWAUTO, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
   round that told or asked the person something counts (it asked, it reports every round, or the
   partner said something after it); it pauses when 3 such reports sit unseen for 72 h. Seen is a read

@@ -138,6 +138,7 @@ import { openPins, type PinsStore } from "./pins.ts";
 import { openApps, type AppsStore } from "./apps.ts";
 import { appIconResponse } from "./app-icon.ts";
 import { APP_DATA_SCHEMA, createAppFill } from "./app-fill.ts";
+import { autoWhere } from "./auto-where.ts";
 import { createLoadout, isRuleHint, registerRuleTools, registerSwitchTool, registerBrainSwitchTool, registerNewTasksTool, type Loadout } from "./loadout.ts";
 import { createKindRetry, type KindRetry } from "./kind-retry.ts";
 import { createMender } from "./mend.ts";
@@ -1853,7 +1854,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");
       const title = k?.title ?? h.name;
       const bound = channelBindRef?.lines().find((l) => l.auto === title || l.auto === h.name)?.channel;
-      log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: helperSaidWords(langNow(), { name: h.name, title, ...(h.channel ? { channel: h.channel } : {}), ...(bound ? { bound } : {}) }, how) } });
+      log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: helperSaidWords(langNow(), { name: h.name, title, ...(h.channel ? { channel: h.channel } : {}), ...(bound ? { bound } : {}), ...(h.every ? { every: true } : {}) }, how) } });
     },
   });
   helpersRef = helpers;
@@ -1963,7 +1964,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       if (!h) return undefined;
       const k = keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === h.id && x.life !== "stopped");
       const owner = k?.spec?.keeper?.split("/")[0] || undefined;
-      return { helper: h.id, title: k?.title ?? h.name, ...(owner ? { owner } : {}), about: [h.about, h.brief].filter((x) => x?.trim()).join("\n\n") };
+      return { helper: h.id, title: k?.title ?? h.name, ...(owner ? { owner } : {}), about: [h.about, h.brief].filter((x) => x?.trim()).join("\n\n"), ...(h.every ? { every: true } : {}) };
     },
     judge: (q) => (doorJudge ? doorJudge(q) : Promise.resolve(undefined)),
     door: channelDoor,
@@ -2691,6 +2692,14 @@ export function startCore(opts: CoreOptions = {}): Core {
   log.subscribe((e) => void ((e.kind === "task_loop" || e.kind === "routine") && syncKeeps()));
   helpers.onChange(syncKeeps);
   api.keeps = keeps;
+  // D927: an inbox Auto's file decides where its items run (its binding's
+  // computer and agent as applied); what can't hold falls back and is said once (auto-where.ts).
+  api.autoWhere = async (helperId) => {
+    const k = keeps.all().find((x) => x.from.kind === "helper" && x.from.helperId === helperId && x.life !== "done" && x.life !== "stopped");
+    const b = k?.spec;
+    if (!k || !b || (!b.where && !b.agent)) return undefined;
+    return autoWhere({ ...(b.where ? { computer: b.where } : {}), ...(b.agent ? { agent: b.agent } : {}) }, await loadout.computers(), { title: k.title, lang: langNow(), settings: settings.get() });
+  };
   // D829 (research/266): a Keep bound to a file in a repository reads it at each wake and every
   // 10 minutes, through the home's own gh (read-only; nothing is written to the repository).
   const ghLook = async (args: string[], outputMax?: number) => {
