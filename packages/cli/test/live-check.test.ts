@@ -220,6 +220,19 @@ describe("offers-week (D453, D458)", () => {
     expect((await runCheck(checkNamed("offers-week")!, fakeEnv({ events: week(5, 7, 2) }))).outcome).toBe("fail");
     expect((await runCheck(checkNamed("offers-week")!, fakeEnv({ events: week(2, 7, 1000) }))).outcome).toBe("fail");
   });
+  test("D781: time-sensitive review offers are said beside the bar, not in it", async () => {
+    const extra = [0, 1, 2, 3].flatMap((i) => [
+      ev("decision", T0 - DAY - i * 3_600_000, { decisionId: `u${i}`, offer: true, question: "PR?", src: { kind: "offer", urgent: true } }),
+      ev("decision_resolved", T0 - DAY - i * 3_600_000 + MIN, { decisionId: `u${i}`, option: "go", by: "user" }),
+    ]);
+    const w = offersWeek([...week(2, 7, 7), ...extra], T0);
+    expect(w.perMorning).toBe(2);
+    expect(w.urgent).toBe(4);
+    expect(w.urgentTaken).toBe(4);
+    const r = await runCheck(checkNamed("offers-week")!, fakeEnv({ events: [...week(2, 7, 7), ...extra] }));
+    expect(r.outcome).toBe("pass");
+    expect(r.steps[0]!.note).toContain("4 time-sensitive (taken 4)");
+  });
   test("no Log here says where to run it", async () => {
     const r = await runCheck(checkNamed("offers-week")!, fakeEnv());
     expect(r.outcome).toBe("fail");

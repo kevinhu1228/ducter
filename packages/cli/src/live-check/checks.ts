@@ -23,14 +23,21 @@ const MIN = 60_000;
 export function offersWeek(events: readonly LoggedEvent[], now: number, zone?: string) {
   const offers = new Map<string, string>(); // decisionId → day
   const taken = new Set<string>();
+  // D781 (offers-batch): a time-sensitive to-do offer (a review request waiting on the person, a
+  // mention, a line due) skips the day's cap by design, so it is counted beside the bar, not in it.
+  const urgent = new Set<string>();
+  const urgentTaken = new Set<string>();
   const wider = new Map<string, Set<string>>();
   let first = Infinity;
   for (const e of events) {
     const at = Date.parse(e.ts);
-    if (e.kind === "decision" && e.body?.offer === true && typeof e.body.decisionId === "string") {
+    if (e.kind === "decision" && e.body?.offer === true && typeof e.body.decisionId === "string" && e.body.src?.kind === "offer" && e.body.src.urgent === true) {
+      urgent.add(e.body.decisionId);
+    } else if (e.kind === "decision" && e.body?.offer === true && typeof e.body.decisionId === "string") {
       offers.set(e.body.decisionId, dayOf(at, zone));
       first = Math.min(first, at);
     } else if (e.kind === "decision_resolved" && e.body?.by === "user" && e.body.option !== "hold" && offers.has(e.body.decisionId)) taken.add(e.body.decisionId);
+    else if (e.kind === "decision_resolved" && e.body?.by === "user" && e.body.option !== "hold" && urgent.has(e.body.decisionId)) urgentTaken.add(e.body.decisionId);
     else if (e.kind === "find_state" && (WIDER_KINDS as readonly string[]).includes(e.body?.kind)) {
       const s = wider.get(e.body.kind) ?? new Set<string>();
       s.add(e.body.findId);
@@ -50,6 +57,8 @@ export function offersWeek(events: readonly LoggedEvent[], now: number, zone?: s
     taken: taken.size,
     takenRate: n ? Math.round((taken.size / n) * 1000) / 1000 : 0,
     wider: Object.fromEntries(WIDER_KINDS.map((k) => [k, wider.get(k)?.size ?? 0])) as Record<string, number>,
+    urgent: urgent.size,
+    urgentTaken: urgentTaken.size,
   };
 }
 
@@ -862,9 +871,11 @@ const offers: Check = {
         // The last three days on their own, so a fix inside the week shows as a trend, not hidden by older days.
         const recent = offersWeek(ev.filter((e) => Date.parse(e.ts) >= c.env.now() - 3 * 86_400_000), c.env.now());
         Object.assign(observed, { lastThreePerMorning: recent.perMorning });
-        if (w.perMorning > 3) return { outcome: "fail", observed, note: `${w.perMorning} offers a morning: more than the one or two meant (the last three days: ${recent.perMorning})` };
+        // D781's time-sensitive ones are said beside the bar: how many, and how many the person took.
+        const besides = w.urgent ? `; besides, ${w.urgent} time-sensitive (taken ${w.urgentTaken})` : "";
+        if (w.perMorning > 3) return { outcome: "fail", observed, note: `${w.perMorning} offers a morning: more than the one or two meant (the last three days: ${recent.perMorning})${besides}` };
         if (w.takenRate < 0.05) return { outcome: "fail", observed, note: `taken up ${w.taken} of ${w.offers}: under the 1-in-20 bar` };
-        return { outcome: "pass", observed };
+        return { outcome: "pass", observed, ...(besides ? { note: besides.slice(2) } : {}) };
       },
     },
   ],
