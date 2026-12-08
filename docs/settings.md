@@ -381,6 +381,12 @@ computer.
   chat itself never does, and a part with someone else's words or anything like a key stays in
   Ducter. Only parts from after you turn it on go. Off, nothing more goes; what is already there
   stays in Nowledge Mem until you delete the conversations from Ducter there.
+- **Let your other AI tools know what I'm working on** (off unless you turn it on): each morning, and
+  when something starts waiting for you, your partner keeps a few lines in your Nowledge Mem saying
+  what it is doing, what waits for you and what just finished, by task name only. Your other AI
+  tools that read Nowledge Mem when they start, like Claude Code or Codex, see them. Nothing else in
+  your Nowledge Mem changes. Off, the lines say they are out of date. If your Nowledge Mem is too old
+  to keep them, the switch says so: update Nowledge Mem first.
 - **What all your AI tools follow** lists the rules in Nowledge Mem that every AI tool connected to it
   reads at each new conversation, your partner included. **Turn off** asks first.
 - **Your other AI tools share this memory** says which tools, like Claude Code, Codex or Cursor,

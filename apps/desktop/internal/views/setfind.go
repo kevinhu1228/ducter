@@ -90,6 +90,8 @@ var setIndex = []setEntry{
 	{id: "memplace", tab: TabMemory, key: "memfile.place.row", near: "mem.group"},
 	// D822's switch, drawn with Nowledge Mem connected; without it a find lands on the Mem group's heading.
 	{id: "memtalk", tab: TabMemory, key: "memtalk.row", near: "mem.group", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.MemTalk) })},
+	// D-PENDING-WMSECTION's switch, beside D822's.
+	{id: "memtoday", tab: TabMemory, key: "memtoday.row", near: "mem.group", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.MemToday) })},
 	// Agent 通信 / Agent messaging
 	{id: "peers", tab: TabPeers, key: "peers.switch.title"},
 	{id: "peerrules", tab: TabPeers, key: "peers.rules.title"},

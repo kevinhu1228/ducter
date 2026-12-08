@@ -672,6 +672,7 @@ function MemLink({ b }: { b: BridgeView | undefined }) {
           </GRow>
           <MemFilesRow />
           <MemTalkRow />
+          <MemTodayRow />
           {/* D459: one story with Agent messaging: the same Mem is how the person's other agents reach it. */}
           {peersPageShown() && (
             <GRow cls="act-under" title={t("mem.peers.row")}>
@@ -731,6 +732,25 @@ export function MemTalkRow() {
         <Switch label={t("memtalk.row")} on={on} onChange={(v) => (A.setSettings({ memTalk: v }), say("memtalk", t(v ? "said.memtalk.on" : "said.memtalk.off")))} />
       </GRow>
       <Said k="memtalk" />
+    </>
+  );
+}
+
+/**
+ * D-PENDING-WMSECTION: 让你别的 AI 知道我手上在忙什么 / Let your other AI tools know what I'm working on
+ * (off by default): a few lines in the person's Working Memory, task names only. An nmem without
+ * `working-memory patch` holds the switch off and its line says to update Nowledge Mem.
+ */
+export function MemTodayRow() {
+  const s = A.settings!;
+  const on = !!s.memToday;
+  const cant = A.mem?.today?.cant === "old_nmem" && !on;
+  return (
+    <>
+      <GRow cls="mem-today" title={t("memtoday.row")} line={t(cant ? "memtoday.cant" : "memtoday.row.line")}>
+        <Switch label={t("memtoday.row")} on={on} disabled={cant} onChange={(v) => (A.setSettings({ memToday: v }), say("memtoday", t(v ? "said.memtoday.on" : "said.memtoday.off")))} />
+      </GRow>
+      <Said k="memtoday" />
     </>
   );
 }

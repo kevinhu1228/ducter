@@ -1115,6 +1115,26 @@ without Mem never sees the group. How it starts: the one offer under the first �
 AI tool (`memory.md` "The conversation in Nowledge Mem"), or here. Mac `memtalk.go`, web
 `memory.tsx` `MemTalkRow`. In 找设置 / Find a setting as `memtalk` (settings pass 3), landing on the Mem group's heading when the row isn't drawn.
 
+## 记忆 › Nowledge Mem: what I'm working on (D-PENDING-WMSECTION)
+
+One more row after D822's: **让你别的 AI 知道我手上在忙什么 / Let your other AI tools know what I'm
+working on**, a switch, **off by default**. Its line: **每天早上、有事等你时，在你的 Nowledge Mem 里写几行：
+在做的、等你的、刚做完的，只写任务名。你别的 AI 一开始干活就读得到。/ Each morning, and when something
+starts waiting for you, a few lines in your Nowledge Mem: what I'm doing, what waits for you, what
+just finished, by task name only. Your other AI tools read them when they start.** When the installed
+nmem has no `working-memory patch` (MemView `today.cant: "old_nmem"`), the switch is drawn disabled and
+the line says **你装的 Nowledge Mem 还写不了这几行。更新 Nowledge Mem 以后就能打开。/ Your Nowledge Mem
+can't keep these lines yet. Update Nowledge Mem to turn this on.** The partner's word after a change
+(D296): on, **好，从现在起每天早上、有事等你时，我把手上的任务名写进你的 Nowledge Mem，你别的 AI 一开始干活就知道。
+/ Got it: each morning, and when something starts waiting for you, I'll put my tasks' names in your
+Nowledge Mem, so your other AI tools know when they start.**; off, **好，不再写了。那几行我改成了一句“已停止更新”，
+你别的 AI 不会再当真。/ Got it: I've stopped. Those lines now say they're out of date, so your other AI
+tools won't take them as current.** Who: the developer whose terminal agent reads Working Memory each
+morning; the consumer whose other Mem-connected AI should know what waits on them; the fresh user
+without Mem never sees the group. Never by talk (`setting-talk.ts` `memtoday`: what leaves for Mem is
+the person's own switch). Mac `memtalk.go` `memTodayRow`, web `memory.tsx` `MemTodayRow`; 找设置 /
+Find a setting as `memtoday`. Mechanics: `memory.md` "Ducter's lines in Working Memory".
+
 ## Memory: the update that can be found, Mem's asks as one quiet row, the newest preferences (D569)
 
 The author on 0.1.67, home on hel: Overview said 「待你处理 · Claude Code 里的 Nowledge Mem 有新版本。[去更新]」; 去更新

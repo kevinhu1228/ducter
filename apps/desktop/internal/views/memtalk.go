@@ -36,6 +36,40 @@ func (a *App) memTalkRow(c *ui.Context) {
 	}
 }
 
+// memTodayRow (D-PENDING-WMSECTION) is 让你别的 AI 知道我手上在忙什么 / Let
+// your other AI tools know what I'm working on, after D822's switch: a few
+// lines in the person's Working Memory, task names only, off by default. An
+// nmem without `working-memory patch` holds the switch off and its line says
+// to update Nowledge Mem. The web's: memory.tsx MemTodayRow.
+func (a *App) memTodayRow(c *ui.Context) {
+	st := a.S.Settings
+	if st == nil {
+		return
+	}
+	cant := !st.MemToday && a.S.Mem != nil && a.S.Mem.Today != nil && a.S.Mem.Today.Cant == "old_nmem"
+	line := a.L.T("memtoday.row.line")
+	if cant {
+		line = a.L.T("memtoday.cant")
+	}
+	v, ch := st.MemToday, false
+	a.tileRow(c, "memtoday", nil, a.L.T("memtoday.row"), line, func() {
+		if cant {
+			a.switchControlDisabled(c, "memtoday", a.L.T("memtoday.row"), false)
+			return
+		}
+		ch = a.switchControl(c, "memtoday", a.L.T("memtoday.row"), &v)
+	})
+	if ch {
+		st.MemToday = v
+		a.SetSettings(protocol.SettingsPatch{MemToday: &v})
+		if v {
+			a.say("memtoday", a.L.T("said.memtoday.on"))
+		} else {
+			a.say("memtoday", a.L.T("said.memtoday.off"))
+		}
+	}
+}
+
 // setMemTalk turns the switch on or off here at once (the home's answer
 // follows); either answer settles the one offer.
 func (a *App) setMemTalk(v bool) {
