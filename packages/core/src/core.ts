@@ -124,7 +124,7 @@ import { createMemCheck } from "./mem-check.ts";
 import { createMemHealth } from "./mem-health.ts";
 import { scrub as scrubMem } from "./worker-mem.ts";
 import { realMemUpdateSys, runMemPluginUpdate } from "./mem-plugin-update.ts";
-import { createMemRelay, homeClaudeMemPlugin, readMemCredential } from "./mem-relay.ts";
+import { createMemRelay, homeClaudeMemPlugin, readMemCredential, recordsFolderOf } from "./mem-relay.ts";
 import { createWorkingMemory } from "./working-memory.ts";
 import { createWmSection, wmFacts, type WmSection } from "./wm-section.ts";
 import { identityIdFor, readMemIdentity } from "./mem-identity.ts";
@@ -3714,6 +3714,12 @@ export function startCore(opts: CoreOptions = {}): Core {
       return !!c && c.residency !== "archived" && c.attention !== "dropped";
     },
     kitDir: mr?.kitDir ?? (agentTesting ? () => undefined : (h) => (h === "claude-code" ? homeClaudeMemPlugin() : undefined)),
+    // D-PENDING-AUTORECORDS: a task opened for an Auto reaches its own records folder, as its file names it.
+    recordsFolder: (id) => {
+      const of = keepsRef?.ofTask(id);
+      const k = of ? keepsRef?.all().find((x) => x.keepId === of.id) : undefined;
+      return k ? recordsFolderOf({ ...(k.spec?.neo?.records !== undefined ? { records: k.spec.neo.records } : {}), said: k.said }) : undefined;
+    },
     ...(mr?.fetch ? { fetch: mr.fetch } : {}),
     used: (id) => {
       const c = tasks.get(id);

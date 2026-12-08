@@ -105,6 +105,14 @@ line.
 
 ## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
 
+- Done by D-PENDING-AUTORECORDS: an Auto's task lists, adds to and updates its own records folder
+  through the relay (`folders ls`, `add --folder`, `update --base`). Still owed: (a) the live check:
+  mem-release appends a row on a worker against the real Mem, which also shows whether
+  `GET /sources/<doc>` carries `folder_id` (if not, every update is refused and the relay should ask
+  `/sources/discover?folder=` instead) and what `folders ls` with no `--space-id` calls; (b) a
+  partitioned table (expenses: `<folder>/<person>/<year>.csv`) needs its subfolders: listing and
+  writing below the records folder, and `folders mk --parent` under it. Trigger: the expense Auto
+  runs on a worker, or (a) fails.
 - Done by D927: the relay answers `nmem team whoami` (`GET /members/me`) to tasks, so
   flow's ledger reads with trust from a worker. Still owed: the live check (the first mem-release round
   on a worker reads a ledger row with trust, through the relay, against the real Mem).

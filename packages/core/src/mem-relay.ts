@@ -87,6 +87,67 @@ export function dataPath(rest: string, method = "GET"): boolean {
 export function whoamiCall(method: string, rest: string): boolean {
   return (method === "GET" || method === "HEAD") && /^(\/api)?\/members\/me\/?$/.test(rest);
 }
+/**
+ * D-PENDING-AUTORECORDS (narrows D923 and D918): a task opened for an Auto may read and write its own
+ * records folder, the one Mem folder its file names, and nothing else of the library. These are the
+ * calls that opens, by nmem 0.10.131's own paths (run against a local fake, 2026-12-09):
+ *   - `nmem artifacts folders ls` is GET /library/folders (`?limit=1000&space_id=`); the answer
+ *     comes back with that one folder only;
+ *   - `nmem artifacts add --folder <id>` is POST /sources/ingest/file, multipart with `folder_id`;
+ *   - `nmem artifacts update <doc> --base <n> --file` is POST /sources/<doc>/revisions, multipart
+ *     with `base_revision`; the relay first asks Mem (GET /sources/<doc>, what `artifacts show` calls)
+ *     whether that document is in the folder.
+ * Reading what is in it (`search --folder`, `download`, `show`, `history`) is D918's library reads.
+ * Making, renaming, moving or dissolving a folder, a URL add, and every DELETE stay refused.
+ */
+export type RecordsCall = { kind: "folders" } | { kind: "add" } | { kind: "revise"; id: string };
+export function recordsCall(method: string, rest: string): RecordsCall | undefined {
+  const p = rest.replace(/^\/api(?=\/)/, "");
+  if (p.includes("..")) return undefined;
+  if ((method === "GET" || method === "HEAD") && /^\/library\/folders\/?$/.test(p)) return { kind: "folders" };
+  if (method === "POST" && /^\/sources\/ingest\/file\/?$/.test(p)) return { kind: "add" };
+  const m = /^\/sources\/([A-Za-z0-9_-]{1,128})\/revisions\/?$/.exec(p);
+  if (method === "POST" && m) return { kind: "revise", id: m[1]! };
+  return undefined;
+}
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+/**
+ * An Auto's own records folder, as its file names it: the `records:` field of an `auto: 1` file
+ * (`mem:<folder id>` or the bare id), else, for a skill (whose form has no such field), the one
+ * folder id its words pass to `--folder` (flow's mem-release skill: `ledger.py … --folder <id>`).
+ * A `records` that isn't a folder id, two different ids, or only a placeholder names none.
+ */
+export function recordsFolderOf(k: { records?: string; said?: string }): string | undefined {
+  if (k.records !== undefined) return new RegExp(`^(?:mem:)?(${UUID})$`, "i").exec(k.records.trim())?.[1]?.toLowerCase();
+  const ids = new Set([...(k.said ?? "").matchAll(new RegExp(`--folder[ =]+(?:mem:)?(${UUID})(?![0-9a-z-])`, "gi"))].map((x) => x[1]!.toLowerCase()));
+  return ids.size === 1 ? [...ids][0] : undefined;
+}
+/** A multipart add whose only folder is the records folder (no second one, no folder by path). */
+async function addsTo(body: ArrayBuffer, type: string, folder: string): Promise<boolean> {
+  if (!/^multipart\/form-data/i.test(type)) return false;
+  let form: Awaited<ReturnType<Response["formData"]>>;
+  try {
+    form = await new Response(body, { headers: { "content-type": type } }).formData();
+  } catch {
+    return false;
+  }
+  const names = new Set<string>();
+  form.forEach((_v, k) => {
+    if (/folder/i.test(k)) names.add(k);
+  });
+  const ids = form.getAll("folder_id");
+  return names.size === 1 && names.has("folder_id") && ids.length === 1 && typeof ids[0] === "string" && ids[0].trim().toLowerCase() === folder;
+}
+/** Where Mem says a document is: `folder_id` on it (or on its `source`/`document`). */
+function folderOfDoc(j: unknown): string | undefined {
+  const o = (j ?? {}) as Record<string, unknown>;
+  for (const x of [o, o.source, o.document]) {
+    const f = (x as Record<string, unknown> | undefined)?.folder_id;
+    if (typeof f === "string") return f.toLowerCase();
+  }
+  return undefined;
+}
+
 /** A task's calls: a burst of this many, then this many a second (the plugin makes ~5 at a start). */
 export const RATE = { burst: 60, perSec: 10 } as const;
 
@@ -104,6 +165,8 @@ export interface MemRelayOptions {
   taskLive: (taskId: string) => boolean;
   /** Mem's plugin for an agent, as a folder on the home (the copy its own agent runs); undefined: none. */
   kitDir?: (harness: string) => string | undefined;
+  /** D-PENDING-AUTORECORDS: the records folder of the Auto this task was opened for (undefined: none). */
+  recordsFolder?: (taskId: string) => string | undefined;
   fetch?: typeof fetch;
   now?: () => number;
   /** A task used the relay (once per task per start; never what it asked). */
@@ -218,18 +281,35 @@ export function createMemRelay(o: MemRelayOptions): MemRelay {
       const taskId = key ? verify(key) : undefined;
       if (!taskId) return deny(401, "unauthorized");
       const rest = url.pathname.slice(4) || "/";
-      if (req.method === "DELETE" || !(dataPath(rest, req.method) || whoamiCall(req.method, rest))) return deny(403, "not for tasks");
+      // D-PENDING-AUTORECORDS: an Auto's task reaches its own records folder, and only it.
+      const rec = req.method === "DELETE" ? undefined : recordsCall(req.method, rest);
+      const own = rec ? o.recordsFolder?.(taskId)?.toLowerCase() : undefined;
+      if (rec ? !own : req.method === "DELETE" || !(dataPath(rest, req.method) || whoamiCall(req.method, rest))) return deny(403, "not for tasks");
       if (!take(taskId)) return deny(429, "slow down");
       const cred = o.credential();
       if (!cred) return deny(503, "Mem isn't connected on the home");
-      if (!told.has(taskId)) {
-        told.add(taskId);
-        o.used?.(taskId);
-      }
       const headers = new Headers();
       for (const [k, v] of req.headers) if (!DROP_IN.has(k.toLowerCase())) headers.set(k, v);
       if (cred.key) headers.set("authorization", `Bearer ${cred.key}`);
       const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer();
+      if (rec?.kind === "add" && !(await addsTo(body!, req.headers.get("content-type") ?? "", own!))) return deny(403, "not for tasks");
+      if (rec?.kind === "revise") {
+        // Mem says where the document is, asked with the home's key; anything but its folder is no.
+        const space = url.searchParams.get("space_id");
+        const at = cred.url + rest.replace(/\/revisions\/?$/, "") + (space ? `?space_id=${encodeURIComponent(space)}` : "");
+        let where: string | undefined;
+        try {
+          const r = await f(at, { method: "GET", headers: cred.key ? { authorization: `Bearer ${cred.key}` } : {}, redirect: "manual" });
+          where = r.ok ? folderOfDoc(await r.json()) : undefined;
+        } catch {
+          where = undefined;
+        }
+        if (where !== own) return deny(403, "not for tasks");
+      }
+      if (!told.has(taskId)) {
+        told.add(taskId);
+        o.used?.(taskId);
+      }
       let res: Response;
       try {
         res = await f(cred.url + rest + url.search, { method: req.method, headers, ...(body ? { body } : {}), redirect: "manual" });
@@ -238,6 +318,19 @@ export function createMemRelay(o: MemRelayOptions): MemRelay {
       }
       const out = new Headers();
       for (const [k, v] of res.headers) if (!DROP_OUT.has(k.toLowerCase())) out.set(k, v);
+      if (rec?.kind === "folders" && req.method === "GET" && res.ok) {
+        // The list of every folder goes in; the records folder alone comes out.
+        let j: Record<string, unknown>;
+        try {
+          j = (await res.json()) as Record<string, unknown>;
+        } catch {
+          return deny(502, "Mem didn't answer");
+        }
+        const kept: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(j ?? {})) kept[k] = Array.isArray(v) ? v.filter((x) => typeof (x as { folder_id?: unknown })?.folder_id === "string" && (x as { folder_id: string }).folder_id.toLowerCase() === own) : v;
+        out.set("content-type", "application/json");
+        return new Response(JSON.stringify(kept), { status: res.status, headers: out });
+      }
       return new Response(res.body ? await res.arrayBuffer() : null, { status: res.status, headers: out });
     },
   };
