@@ -3,8 +3,9 @@
 > **D909 (2026-12-08).** The standard is [`neo-corp-standard.md`](neo-corp-standard.md):
 > an Auto is an ordinary Agent Skill with `metadata` `auto: "1"`, `auto/owner` and `auto/wakes`. §0
 > below is how Ducter runs one. The rest of this note (§1–§14) is the older `auto: 1` single file
-> in a repository, with its two-way sync: kept because Autos already running on a home read from it,
-> and a team that wants review keeps an Auto in git that way (D882).
+> in a repository, with its two-way sync: kept because Autos already running on a home read from it.
+> **D928:** that built-in sync is no longer the recommended path; a team keeps its Autos as
+> skills and an `auto-sync` Auto keeps the repository and Ducter in step (§0.1).
 
 ## 0. Running a skill that wakes itself
 
@@ -71,10 +72,49 @@ daily cap is a skipped round (`daily_cap`) in `routines.ts`. A watch runs only r
 `core/test/skill-autos.test.ts`. Not built: a page of its own (it shows as any Auto on Tasks), and a
 card for a file that doesn't read (it is kept in `skill-autos.json` with its reason).
 
-**Older files.** An `auto: 1` single file keeps running unchanged; `owner` is read, `policy`,
-`records` and `backup` are read and not acted on. The examples of the four Autos the author runs
+**Older files.** An `auto: 1` single file keeps running unchanged; `owner` is read, `policy` and
+`backup` are read and not acted on.
+
+**Its records folder (D932).** `records: mem:<folder id>` in an `auto: 1` file, or,
+in a skill, the one folder id its words pass to `--folder`, is the Auto's own records folder: its
+tasks may list it, add files to it and add versions to documents in it through the home's Mem relay
+(`memory.md`, "One exception"), so a table kept with flow's `ledger.py` works from any computer.
+Nothing else of Mem's library is theirs to write; a file that names no folder id gets none. A
+partitioned table's subfolders (one per person) are not opened yet (`todo.md`). The examples of the four Autos the author runs
 (expense check, access requests, Mem release, PR babysitter) in the new form are in
 [`examples/autos/`](../examples/autos/).
+
+### 0.1 Kept in step with a team's repository (D928)
+
+Ducter carries no sync of its own for skill Autos. Its CLI speaks the format, and an Auto keeps the
+repository and Ducter in step.
+
+- **`ducter auto export <name>… | --all [--to <dir>]`** writes `<dir>/<name>/SKILL.md` (default: the
+  checkout's `auto/`). A skill Auto is its own file with the words it runs now; one made by talking is
+  rendered in the D909 form (quoted, ASCII-safe front matter; the method page's `description` and
+  `compatibility`; the three lines; the owner's words), named by its inbox, and the home keeps a copy in
+  `autos/` so the same file imported back is the same version.
+- **`ducter auto import <path>… [--plan] [--force]`** copies each `SKILL.md` into the home's
+  `autos/<name>/SKILL.md` and runs the §0 reader on it at once. Refused when git says the path has
+  uncommitted changes, unless `--force`. A **new** Auto gets the one-line Start. A **changed** one is
+  judged against the last version the home took in (D919's baseline) by a prompt on the cheapest model
+  (wakes more, a limit loosened, a new outward step; a changed `auto/owner` always counts; no usable
+  answer counts as more): what does no more applies quietly; what does more is one ask, **照文件改 /
+  Apply the file** or **先不改 / Not now**, applied only by the person's own Go. After a Not now the
+  baseline moves, so a later change that does no more than it keeps what runs and asks nothing. `--plan`
+  says the same, changing nothing. One line per Auto; exit 3 when something waits for a Go.
+- **Never two of one Auto.** A new skill whose name is a running Auto's inbox, or its title as a name
+  (`Mem release` → `mem-release`), takes that one over on its Start.
+- **The loop** is flow's `auto/auto-sync/SKILL.md` (owner: the keeper; wakes every 10 minutes and when a
+  pull request touching `auto/` merges): pull main; import what changed on main, never a branch; export
+  what changed in Ducter and open or update one pull request per Auto on `auto/<name>`, never merging
+  it; never widen another Auto itself (the import asks its owner); one line per round.
+- **Inbox names.** A skill's inbox is its `name`, so a moved Auto keeps today's inbox by its folder's
+  name: flow's `pr-babysitter` becomes `nowledge-mem-pr-babysitter`, `expense-check` becomes
+  `expenses`; `mem-release` and `access-requests` already match.
+- **The older file** (`auto: 1`, §1–§14) keeps running as before; `import` names it and leaves it to
+  `ducter auto apply`. Moving one: delete `auto/<name>.md` in the pull request that moves it; `auto-sync`
+  imports the skill, and its owner's Start takes the old one over.
 
 
 > **D831 (the author's calls, 2026-12-04), built in part: briefs a–e (the home on a fake GitHub in its tests; phase 2 and the hand-offs between runtimes are described only).** The work Ducter keeps on for the
@@ -639,7 +679,9 @@ One verb set, `ducter auto …`. `ducter keep …` is accepted as an alias and `
 | `plan [<file>…]` | What merging the checkout would do, per file: whose, each field does less or more, what waits, what Ducter changed, what doesn't read | A checkout; your own Ducter (every teammate has one) | Nothing |
 | `apply [<file>…] [--prune]` | On the keeper's computer: reads the default branch and binds, applies, starts and ends each Auto on this computer | The keeper's Ducter | Each Auto on this computer; files asks |
 | `pull [<file>…]` | Brings what runs into the checkout: fast-forward, then the keepers' pending changes | A checkout; your own Ducter | The working tree only |
-| `export <auto>` / `export --all` | One Auto to stdout as its file / every unbound Auto on this computer into `auto/` | The keeper's Ducter | Writes new files in the checkout only; never overwrites |
+| `export <name>… \| --all [--to <dir>]` (D928) | Each Auto as `<dir>/<name>/SKILL.md` (§0.1) | Your own Ducter | Writes in the folder only; a file already the same is left |
+| `import <path>… [--plan] [--force]` (D928) | Takes `SKILL.md` files in: new ones ask to start, changes that do more ask, the rest apply (§0.1) | Your own Ducter; a committed path | The home's `autos/`; files asks |
+| `keep export <auto>` / `keep export --all` | The older file: one Auto to stdout / every unbound Auto on this computer into `auto/` | The keeper's Ducter | Writes new files in the checkout only; never overwrites |
 | `whoami` | Prints your exact `runs-on` value (`wey-gu`; `wey-gu/<name>` when you run more than one Ducter), to paste into a file | Your own Ducter | Nothing |
 | `try <file>` (phase 2) | One round on this computer, effects off | Any Ducter | Nothing outward |
 
@@ -779,7 +821,7 @@ commits, never switches branches, and never overwrites a file with uncommitted e
 fast-forwards only the default branch, only when checked out and clean; on another branch it writes the
 pending changes onto that branch's files.
 
-### 8.4 `ducter auto export`
+### 8.4 `ducter keep export` (the older file; `ducter auto export` writes skills, §0.1)
 
 `export <auto>` prints one file, as D829 built (now `auto: 1`, with `runs-on` filled as `<login>`, or `<login>/<name>` when that person runs more than one Ducter).
 `export --all` writes every Auto on this computer that isn't bound into `auto/` (or `--dir`), skips any

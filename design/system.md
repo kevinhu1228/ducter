@@ -263,7 +263,9 @@ changes.
   once, at the home. A task on another computer (or in a sandbox there) gets `NMEM_API_URL` (the
   home's `/mem` relay) and `NMEM_API_KEY` (a per-task key that dies with the task); the relay puts
   on the home's own credential, which never leaves it; only Mem's data paths pass, and the one team
-  read `nmem team whoami` (`GET /members/me`, D927). A Claude Code
+  read `nmem team whoami` (`GET /members/me`, D927); the library is read-only to tasks, except that
+  a task opened for an Auto may list, add to and update the one records folder its file names
+  (D932). A Claude Code
   task there without the person's own plugin gets Mem's plugin from the home by `--plugin-url`, for
   that session only. An Antigravity task (no per-session plugin) gets Mem's two steps from Ducter
   instead, on its own computer with Mem's nmem: the Context Bundle before its first turn, its thread

@@ -105,6 +105,14 @@ line.
 
 ## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
 
+- Done by D932: an Auto's task lists, adds to and updates its own records folder
+  through the relay (`folders ls`, `add --folder`, `update --base`). Still owed: (a) the live check:
+  mem-release appends a row on a worker against the real Mem, which also shows whether
+  `GET /sources/<doc>` carries `folder_id` (if not, every update is refused and the relay should ask
+  `/sources/discover?folder=` instead) and what `folders ls` with no `--space-id` calls; (b) a
+  partitioned table (expenses: `<folder>/<person>/<year>.csv`) needs its subfolders: listing and
+  writing below the records folder, and `folders mk --parent` under it. Trigger: the expense Auto
+  runs on a worker, or (a) fails.
 - Done by D927: the relay answers `nmem team whoami` (`GET /members/me`) to tasks, so
   flow's ledger reads with trust from a worker. Still owed: the live check (the first mem-release round
   on a worker reads a ledger row with trust, through the relay, against the real Mem).
@@ -116,6 +124,17 @@ line.
   tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
 
 ## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
+
+- [ ] **`auto-sync` live on hel (D928):** merge flow's `auto/auto-sync/SKILL.md` and the
+  folder renames, `ducter auto import ~/flow/auto/auto-sync`, Start it; then move the four Autos one at
+  a time (delete `auto/<name>.md` in the move's pull request; the Start takes the old one over) and
+  check each inbox and channel binding still reaches it. Trigger: the release carrying import/export.
+- [ ] **The widening judge on a real model (D928):** an eval of `widenPrompt` on the
+  cheapest model: rewordings, a raised cap, a removed "never", a new channel to post in, a typo fix;
+  today it is checked with a fake model only. Trigger: before a second team keeps Autos this way.
+- [ ] **Retire D829's sync code (D928):** once every Auto on hel runs from its skill,
+  remove the bindings, Ducter's own pull requests and statuses, `pull` and `adopt`. Trigger: no
+  `auto: 1` file bound on any home for 30 days.
 
 - [x] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
   verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the

@@ -322,7 +322,7 @@ test("pull on a feature branch never fast-forwards", async () => {
   expect(flat.some((c) => c.startsWith("merge "))).toBe(false);
 });
 
-test("export --all writes only new files and prints CODEOWNERS lines without writing them", async () => {
+test("keep export --all (the older auto/<name>.md files) writes only new files and prints CODEOWNERS lines without writing them", async () => {
   const root = checkout({}, "autos/");
   const { git } = flowGit(root, {});
   const existing = join(root, "autos/pr-babysitter.md");
@@ -338,7 +338,7 @@ test("export --all writes only new files and prints CODEOWNERS lines without wri
   const written: Array<[string, string]> = [];
   const out: string[] = [];
   expect(
-    await cmdAuto({
+    await cmdKeep({
       t: translator("en"),
       target: { kind: "local", port: 1 },
       json: false,
