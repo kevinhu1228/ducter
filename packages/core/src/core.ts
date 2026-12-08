@@ -3762,7 +3762,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       return !!c && c.residency !== "archived" && c.attention !== "dropped";
     },
     kitDir: mr?.kitDir ?? (agentTesting ? () => undefined : (h) => (h === "claude-code" ? homeClaudeMemPlugin() : undefined)),
-    // D-PENDING-AUTORECORDS: a task opened for an Auto reaches its own records folder, as its file names it.
+    // D932: a task opened for an Auto reaches its own records folder, as its file names it.
     recordsFolder: (id) => {
       const of = keepsRef?.ofTask(id);
       const k = of ? keepsRef?.all().find((x) => x.keepId === of.id) : undefined;

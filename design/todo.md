@@ -105,7 +105,7 @@ line.
 
 ## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
 
-- Done by D-PENDING-AUTORECORDS: an Auto's task lists, adds to and updates its own records folder
+- Done by D932: an Auto's task lists, adds to and updates its own records folder
   through the relay (`folders ls`, `add --folder`, `update --base`). Still owed: (a) the live check:
   mem-release appends a row on a worker against the real Mem, which also shows whether
   `GET /sources/<doc>` carries `folder_id` (if not, every update is refused and the relay should ask

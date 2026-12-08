@@ -75,7 +75,7 @@ card for a file that doesn't read (it is kept in `skill-autos.json` with its rea
 **Older files.** An `auto: 1` single file keeps running unchanged; `owner` is read, `policy` and
 `backup` are read and not acted on.
 
-**Its records folder (D-PENDING-AUTORECORDS).** `records: mem:<folder id>` in an `auto: 1` file, or,
+**Its records folder (D932).** `records: mem:<folder id>` in an `auto: 1` file, or,
 in a skill, the one folder id its words pass to `--folder`, is the Auto's own records folder: its
 tasks may list it, add files to it and add versions to documents in it through the home's Mem relay
 (`memory.md`, "One exception"), so a table kept with flow's `ledger.py` works from any computer.

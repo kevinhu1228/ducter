@@ -88,7 +88,7 @@ export function whoamiCall(method: string, rest: string): boolean {
   return (method === "GET" || method === "HEAD") && /^(\/api)?\/members\/me\/?$/.test(rest);
 }
 /**
- * D-PENDING-AUTORECORDS (narrows D923 and D918): a task opened for an Auto may read and write its own
+ * D932 (narrows D923 and D918): a task opened for an Auto may read and write its own
  * records folder, the one Mem folder its file names, and nothing else of the library. These are the
  * calls that opens, by nmem 0.10.131's own paths (run against a local fake, 2026-12-09):
  *   - `nmem artifacts folders ls` is GET /library/folders (`?limit=1000&space_id=`); the answer
@@ -165,7 +165,7 @@ export interface MemRelayOptions {
   taskLive: (taskId: string) => boolean;
   /** Mem's plugin for an agent, as a folder on the home (the copy its own agent runs); undefined: none. */
   kitDir?: (harness: string) => string | undefined;
-  /** D-PENDING-AUTORECORDS: the records folder of the Auto this task was opened for (undefined: none). */
+  /** D932: the records folder of the Auto this task was opened for (undefined: none). */
   recordsFolder?: (taskId: string) => string | undefined;
   fetch?: typeof fetch;
   now?: () => number;
@@ -281,7 +281,7 @@ export function createMemRelay(o: MemRelayOptions): MemRelay {
       const taskId = key ? verify(key) : undefined;
       if (!taskId) return deny(401, "unauthorized");
       const rest = url.pathname.slice(4) || "/";
-      // D-PENDING-AUTORECORDS: an Auto's task reaches its own records folder, and only it.
+      // D932: an Auto's task reaches its own records folder, and only it.
       const rec = req.method === "DELETE" ? undefined : recordsCall(req.method, rest);
       const own = rec ? o.recordsFolder?.(taskId)?.toLowerCase() : undefined;
       if (rec ? !own : req.method === "DELETE" || !(dataPath(rest, req.method) || whoamiCall(req.method, rest))) return deny(403, "not for tasks");

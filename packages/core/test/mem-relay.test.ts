@@ -161,7 +161,7 @@ test("a task may ask who the home's key acts as (nmem team whoami), and nothing 
   expect(seen).toHaveLength(2);
 });
 
-// D-PENDING-AUTORECORDS (narrows D923, D918): a task opened for an Auto reads and writes its own
+// D932 (narrows D923, D918): a task opened for an Auto reads and writes its own
 // records folder, the Mem folder its file names, and nothing else of the library. The paths are
 // nmem 0.10.131's own, seen against a local fake: `artifacts folders ls` is GET /library/folders,
 // `artifacts add --folder` is POST /sources/ingest/file (multipart, `folder_id`), `artifacts update
