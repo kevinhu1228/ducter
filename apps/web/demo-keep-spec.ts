@@ -1,4 +1,4 @@
-// D831 (design/auto-as-code.md, brief d): the Auto's page says how it stands against its file.
+// D831 (design/auto.md, brief d): the Auto's page says how it stands against its file.
 // hel's babysitter exported as `ducter auto export` prints it, committed to nowledge-co/mem,
 // adopted after one Go, then one of four states:
 //   DEMO_SPEC_STATE=written  runs as written;

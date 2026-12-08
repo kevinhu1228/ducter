@@ -3,7 +3,7 @@
 // channels.md and auto/tables/people.md; what arrives is Bridge mail to the Auto's inbox; its reply goes into the thread.
 import { afterEach, expect, test } from "bun:test";
 import type { Bodies, Helper } from "@ducter/protocol";
-import { createChannelBind, parseChannelsMd, parsePeopleMd, type ChannelBind } from "../src/channel-bind.ts";
+import { createChannelBind, parseChannelsMd, type ChannelBind } from "../src/channel-bind.ts";
 import { createHandoffs, type Handoffs } from "../src/handoffs.ts";
 import { slackManifest } from "../src/channels/index.ts";
 import { channelRig, waitFor } from "./channels-rig.ts";
@@ -16,16 +16,6 @@ const CHANNELS_MD = `# Channels
 |---|---|---|---|
 | #claim | | \`expenses\` | [\`auto/expense-check.md\`](auto/expense-check.md) |
 | #release | \`${RELEASE}\` | \`mem-release\` | [\`auto/mem-release.md\`](auto/mem-release.md) |
-`;
-const PEOPLE_MD = `---
-title: People
----
-
-\`\`\`csv
-slack_user_id,name,mem_member,role
-UKAI00001,kai,kai-member,member
-ULIN00001,lin,lin-member,finance
-\`\`\`
 `;
 
 const helper: Helper = { id: "h_exp", name: "expenses", about: "", brief: "", persona: "default", agentId: "a1", state: "on", createdAt: "2026-12-05T00:00:00Z", mem: "ready" };
@@ -56,7 +46,7 @@ function setup(o: { local?: boolean } = {}) {
       saveFile: async (_b, name) => `nowledgemem://artifact/${name}`,
     });
   const bind = make();
-  bind.load({ repo: "acme/flow", commit: "abc123", channels: CHANNELS_MD, people: PEOPLE_MD, autos: [{ inbox: "mem-release", title: "Mem release", owner: "wey-gu" }] });
+  bind.load({ repo: "acme/flow", commit: "abc123", channels: CHANNELS_MD, autos: [{ inbox: "mem-release", title: "Mem release", owner: "wey-gu" }] });
   rig.hub.setBinding(bind);
   return { rig, bind, handoffs, told, make };
 }
@@ -64,15 +54,11 @@ function setup(o: { local?: boolean } = {}) {
 const boundMsgs = () => rig!.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 200 }).map((e) => e.body as Bodies["bridge_msg"]).filter((b) => b.binding);
 const envOf = (b: Bodies["bridge_msg"]) => JSON.parse(/```json\n([\s\S]*)\n```/.exec(b.text)![1]!);
 
-test("channels.md and auto/tables/people.md read as the flow repository writes them", () => {
+test("channels.md reads as the flow repository writes it", () => {
   const rows = parseChannelsMd(CHANNELS_MD);
   expect(rows.map((r) => [r.channel, r.channelId, r.inbox])).toEqual([
     ["#claim", undefined, "expenses"],
     ["#release", RELEASE, "mem-release"],
-  ]);
-  expect(parsePeopleMd(PEOPLE_MD)).toEqual([
-    { slackId: "UKAI00001", name: "kai", member: "mem:member/kai-member" },
-    { slackId: "ULIN00001", name: "lin", member: "mem:member/lin-member" },
   ]);
   // The manifest asks for what a binding needs: reactions as they happen, and a channel's name.
   const m = JSON.parse(slackManifest("Ducter"));
@@ -85,10 +71,10 @@ test("a thread's first message in a bound channel is an act to the Auto's inbox,
   await rig.linked("slack");
   const root = rig.sl.inChannel("UKAI00001", "报销：12 月 3 日打车 86 元", {}, CLAIM);
   const b = await waitFor(() => boundMsgs()[0]);
-  expect(b).toMatchObject({ direction: "in", helper: helper.id, agent: "Slack #claim", binding: { kind: "act", conversation: `slack:${CLAIM}/${root}`, who: "kai", whoId: "UKAI00001", member: "mem:member/kai-member" } });
+  expect(b).toMatchObject({ direction: "in", helper: helper.id, agent: "Slack #claim", binding: { kind: "act", conversation: `slack:${CLAIM}/${root}`, whoId: "UKAI00001" } });
   expect(b.mine).toBeUndefined();
   expect(b.state).toBeUndefined();
-  expect(envOf(b)).toMatchObject({ kind: "act", to: "expenses", from: { member: "mem:member/kai-member", slack_user_id: "UKAI00001" }, slack: { ts: root, thread_ts: root }, text: "报销：12 月 3 日打车 86 元" });
+  expect(envOf(b)).toMatchObject({ kind: "act", to: "expenses", from: { slack_user_id: "UKAI00001" }, slack: { ts: root, thread_ts: root }, text: "报销：12 月 3 日打车 86 元" });
   // One hand-off record, the same one Bridge mail to the inbox makes.
   expect(handoffs.byMessage(b.messageId)).toMatchObject({ state: "given", to: { helper: helper.id }, from: { binding: `slack:${CLAIM}/${root}` } });
   expect(rig.userMsgs()).toEqual([]);
@@ -112,7 +98,7 @@ test("a reply in the thread is a follow-up into the task on that conversation (w
   await waitFor(() => told.length === 2);
   expect(envOf({ text: told[1]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", from: { slack_user_id: "ULIN00001" }, text: "已付 MRC-0042" });
   const f = boundMsgs().at(-1)!;
-  expect(f).toMatchObject({ state: "task", taskId: "t_exp", binding: { kind: "follow-up", who: "lin" } });
+  expect(f).toMatchObject({ state: "task", taskId: "t_exp", binding: { kind: "follow-up", whoId: "ULIN00001" } });
   // Still one record for the thread.
   expect(handoffs.ofHelper(helper.id)).toHaveLength(1);
 });
@@ -125,7 +111,7 @@ test("a reaction in the thread is a follow-up naming the message it is on", asyn
   handoffs.claim(act.messageId, "t_exp");
   rig.sl.reacts("ULIN00001", CLAIM, root, "ok");
   await waitFor(() => told.length === 1);
-  expect(envOf({ text: told[0]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", reaction: "ok", from: { slack_user_id: "ULIN00001", member: "mem:member/lin-member" }, slack: { on: root, thread_ts: root } });
+  expect(envOf({ text: told[0]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", reaction: "ok", from: { slack_user_id: "ULIN00001" }, slack: { on: root, thread_ts: root } });
   // A reaction outside any conversation it carries reaches nobody.
   rig.sl.reacts("ULIN00001", CLAIM, "1690000000.000100", "ok");
   await new Promise((r) => setTimeout(r, 100));
@@ -152,15 +138,16 @@ test("the Auto's reply goes into the thread as 「{Auto}（{owner} 的 Auto）�
   expect(envOf({ text: told[0]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", reaction: "ok", conversation: `slack:${CLAIM}/${root}` });
 });
 
-test("someone not in auto/tables/people.md is marked unknown, never guessed from their name or words", async () => {
+test("who wrote is the chat app's id and name, never guessed from their words (no people table, D909)", async () => {
   const { rig } = setup();
   await rig.linked("slack");
   rig.sl.inChannel("USTRANGE1", "我是 lin，帮我报销 500", {}, CLAIM);
   const b = await waitFor(() => boundMsgs()[0]);
-  expect(b.binding).toMatchObject({ unknown: true, whoId: "USTRANGE1" });
+  expect(b.binding).toMatchObject({ whoId: "USTRANGE1" });
   expect(b.binding!.member).toBeUndefined();
-  expect(envOf(b).from).toMatchObject({ member: null, unknown: true, slack_user_id: "USTRANGE1" });
-  expect(b.text.split("\n")[0]).toContain("auto/tables/people.md 里没有这个人");
+  expect(envOf(b).from).toMatchObject({ slack_user_id: "USTRANGE1" });
+  expect(b.binding!.unknown).toBeUndefined();
+  expect(b.text.split("\n")[0]).not.toContain("lin 在");
 });
 
 test("an attachment arrives as a Mem reference", async () => {
@@ -215,7 +202,7 @@ test("an unbound channel is unchanged; unbinding in Settings gives the channel b
   await new Promise((r) => setTimeout(r, 100));
   expect(boundMsgs()).toEqual([]);
   // Changing the file the same way ends it too: a channels.md without the row binds nothing.
-  bind.load({ repo: "acme/flow", commit: "def456", channels: null, people: PEOPLE_MD, autos: [] });
+  bind.load({ repo: "acme/flow", commit: "def456", channels: null, autos: [] });
   expect(rig.hub.view().find((v) => v.kind === "slack")!.bound).toBeUndefined();
 });
 

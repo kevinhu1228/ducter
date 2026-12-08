@@ -25185,7 +25185,7 @@ a.edit-row.er-btn {
 .edit-row .v.m {
   color: var(--ink-muted);
 }
-/* D831 (design/auto-as-code.md §5.5): 规则写在 / Rules live in is one row, and under it one more
+/* D831 (design/auto.md §5.5): 规则写在 / Rules live in is one row, and under it one more
    quiet line says how the Auto stands against that file (a PR is the shared link, each named field
    its own element); nothing when it runs as written. The note carries the row group's hairline. */
 .kp-rules .er-file {

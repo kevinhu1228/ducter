@@ -1,4 +1,4 @@
-// D831 (design/auto-as-code.md): a fake GitHub behind a fake `gh api`, for the Auto-as-code
+// D831 (design/auto.md): a fake GitHub behind a fake `gh api`, for the Auto-as-code
 // tests. One repository with a default branch `main`, commits as whole snapshots of its files,
 // branches, pull requests, commit statuses and comments. It answers exactly the calls the home's
 // reader (`ghSpecReader`) and writer (`createAutoGit`) make, and records every call, so a test can

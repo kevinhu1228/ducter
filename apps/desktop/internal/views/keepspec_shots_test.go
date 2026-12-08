@@ -15,7 +15,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/i18n"
 )
 
-// D831 (design/auto-as-code.md §5.5, brief d): a bound Auto's page, its one
+// D831 (design/auto.md §5.5, brief d): a bound Auto's page, its one
 // file fact (规则写在 / Rules live in) and the standing line under it, at 1000
 // and 1400, in each drift state. A live run only, against
 // apps/web/demo-keep-spec.ts:

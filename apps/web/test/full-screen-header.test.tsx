@@ -383,7 +383,7 @@ async function drawTask(width: number, full: boolean, fold?: { axis: "vertical" 
 const clsOf = (e: El) => (e.attrs.class ?? "").split(" ").filter(Boolean);
 const hasAny = (root: El, names: string[]) => root.all().filter((e) => names.some((n) => clsOf(e).includes(n)));
 
-// The Keep is called Auto (design/auto-as-code.md §10): On hand with one Keep draws the section
+// The Keep is called Auto (design/auto.md §10): On hand with one Keep draws the section
 // head Auto, its page draws the kicker {partner}'s Auto / {partner} 的 Auto, and no 看守 survives
 // in the rendered text, in either language.
 describe("the Keep is called Auto (D831)", () => {

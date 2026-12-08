@@ -67,7 +67,6 @@ export const SET_INDEX: SetEntry[] = [
   { id: "records", page: "partner", key: "records.look", near: "records.title" },
   { id: "trust", page: "partner", key: "partner.trust.title" },
   { id: "nightasks", page: "partner", key: "nightasks.row", near: "partner.more", value: () => (S() ? onOff(!!S()!.peers?.knowledgeAsks) : ""), shown: () => colleaguesShown() },
-  { id: "standingyes", page: "partner", key: "standingyes.row", near: "partner.more", value: () => (S() ? onOff(!!S()!.autos?.standingYes) : ""), shown: () => colleaguesShown() },
   { id: "partners", page: "partner", key: "partners.add", alt: ["partners.title"] },
   // 记忆 / Memory
   { id: "memory", page: "memory", key: "partner.memory.switch", value: () => (S() ? onOff(!!S()!.memory) : "") },

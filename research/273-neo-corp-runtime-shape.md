@@ -4,7 +4,7 @@
 practise the paradigm fully in Ducter first; a memory service's own runtime follows later. So this
 report names no internals of any other system and no other products. It builds on
 [266](266-standing-work-as-code.md), [267](267-team-automation-as-code.md), the Auto file format
-([SPEC](../design/flow-repo/SPEC.md)), [`design/auto-as-code.md`](../design/auto-as-code.md),
+(SPEC (removed by D909)), [`design/auto.md`](../design/auto.md),
 [`design/standing-work.md`](../design/standing-work.md), [`design/handoff.md`](../design/handoff.md)
 and [`design/bridge.md`](../design/bridge.md).
 

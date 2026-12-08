@@ -77,10 +77,6 @@ var setIndex = []setEntry{
 		p := a.S.Settings.Peers
 		return sfOnOff(a, p != nil && p.KnowledgeAsks != nil && *p.KnowledgeAsks)
 	}), shown: (*App).colleaguesShown},
-	{id: "standingyes", tab: TabPartner, key: "standingyes.row", near: "partner.more", value: sfSet(func(a *App) string {
-		p := a.S.Settings.Autos
-		return sfOnOff(a, p != nil && p.StandingYes != nil && *p.StandingYes)
-	}), shown: (*App).colleaguesShown},
 	{id: "partners", tab: TabPartner, key: "partners.add", alt: []string{"partners.title"}},
 	// 记忆 / Memory
 	{id: "memory", tab: TabMemory, key: "partner.memory.switch", value: sfSet(func(a *App) string { return sfOnOff(a, a.S.Settings.Memory) })},

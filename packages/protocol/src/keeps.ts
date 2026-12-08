@@ -398,7 +398,7 @@ export interface KeepSpecFact {
   url: string;
   /** A newer version of the file waits: for the keeper's Go (it widens), or to be fixed (it doesn't read). */
   waits?: "go" | "broken";
-  /** D831: how this Auto stands against its file (design/auto-as-code.md §5.5). */
+  /** D831: how this Auto stands against its file (design/auto.md §5.5). */
   standing?: import("./auto.ts").AutoStanding;
 }
 
