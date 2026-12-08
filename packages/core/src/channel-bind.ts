@@ -96,6 +96,9 @@ interface Conv {
   pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true }[];
   /** D930: replies said to someone else after its task ended, carried into its next round. */
   context?: string[];
+  /** D934: follow-ups that reopen the item's ended task, held while its Auto isn't
+   *  ready (D890); each runs once, in order, on the first flush after it is. */
+  held?: { taskId: string; body: Bodies["bridge_msg"] }[];
 }
 
 interface State {
@@ -128,7 +131,7 @@ type Msg = {
   whoId: string;
   member?: string;
   unknown?: true;
-  raw?: { text: string; files: string[]; reaction?: string };
+  raw?: { text: string; files: string[]; reaction?: string; removed?: true };
   /** Addressed to the Auto (an @ of the bot, or its name): it is never read first. */
   addressed?: true;
   /** A reply in its thread said to someone else: context only, never a new round. */
@@ -152,11 +155,17 @@ export interface ChannelBindDeps {
   /** D883: the cheapest model reads a new post: work for the Auto, or not (no item). Absent: every post is work. */
   judge?: DoorJudge;
   /** D883: the home takes an item for an Auto it runs (its task opens now), instead of waking the owner's partner. */
-  door?: Pick<ChannelDoor, "canTake" | "take">;
-  /** Words into a task at work (the runner's send). */
+  door?: Pick<ChannelDoor, "canTake" | "take"> & Partial<Pick<ChannelDoor, "reopened">>;
+  /** Words into a task (the runner's send): one at work, or the item's ended task it reopens. */
   tellTask: (taskId: string, text: string) => Promise<boolean>;
-  /** Whether a task is still at work (a finished one starts the conversation's next round instead). */
+  /** Whether a task is still at work (a follow-up for an ended one reopens it). */
   atWork: (taskId: string) => boolean;
+  /** D934: whether the task may be reopened (absent: yes). A task the person dropped
+   *  is not: its conversation's next word is a new round. */
+  canReopen?: (taskId: string) => boolean;
+  /** D890: whether the Auto is ready to run now (absent: yes). Not ready: the follow-up is held, and its
+   *  one line is the Ready check's own (said once per check); it runs on the next flush once ready. */
+  ready?: (helperId: string) => Promise<boolean>;
   /** The hub: a post into the thread under the Auto's name; its ts. `kind`: the chat app (absent: Slack). */
   post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind) => Promise<string | undefined>;
   /** The hub: a channel's name without the # (for a row that names it). */
@@ -206,8 +215,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -361,11 +370,30 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   /** D883: a new item is read first; only "not" (thanks, chit-chat) keeps it from the Auto. */
   const isWork = async (row: BindRow, m: Msg): Promise<boolean> => {
     // Addressed to the Auto: it was asked, so it answers (its own task can still decline).
+    // D933: a reaction taken back asks nothing new; with no task on it, it is not work.
+    if (m.raw?.removed) return false;
     if (!d.judge || !m.raw || m.addressed) return true;
     const a = autoOf(row);
     const l = d.local(row.inbox);
     const v = await d.judge({ auto: a.title, about: l?.about ?? "", channel: row.channel, who: m.who, text: m.raw.text, files: m.raw.files, ...(m.raw.reaction ? { reaction: m.raw.reaction } : {}) }).catch(() => undefined);
     return v !== "not";
+  };
+
+  /** D934: a follow-up into the item's task, reopening it when it ended. D890: while
+   *  the Auto isn't ready it is held (logged `held`, the Ready check's one line said by its gate), and
+   *  runs on the first flush after; one held before keeps every later one behind it, in order. */
+  const reopen = async (c: Conv, helper: string, taskId: string, body: Bodies["bridge_msg"]) => {
+    if (c.held?.length || (d.ready && !(await d.ready(helper)))) {
+      (c.held ??= []).push({ taskId, body });
+      logIn({ ...body, taskId, state: "held" });
+      return;
+    }
+    await tellReopened(taskId, body);
+  };
+  const tellReopened = async (taskId: string, body: Bodies["bridge_msg"]) => {
+    if (!d.atWork(taskId)) d.door?.reopened?.(taskId);
+    logIn({ ...body, taskId, state: "task" });
+    await d.tellTask(taskId, body.text);
   };
 
   /** Into the Auto this home runs, as Bridge mail to its inbox would come. */
@@ -394,7 +422,25 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         logIn({ ...base, state: "not_work" });
         return;
       }
-      // Its task finished (or nothing in it was work yet): the conversation's next round, as new mail to the inbox.
+      // D934: one thread is one item. Its task ended: the same task takes the
+      // follow-up as its next turn (hel, 2026-12-08: the approver's :ok: came two minutes after its task
+      // was ended, went to the reader as a new round, and was dropped as not work). While the item is
+      // still open it is the task's to read; once it finished, the reader still keeps a thanks from
+      // waking it.
+      if (h?.taskId && d.canReopen?.(h.taskId) !== false) {
+        if (HANDOFF_TERMINAL.has(h.state) && !d.atWork(h.taskId) && !(await isWork(row, m))) {
+          logIn({ ...base, taskId: h.taskId, state: "not_work" });
+          return;
+        }
+        if (c.context?.length) {
+          const W = wordsOf(d.lang());
+          base.text = `${base.text}\n\n${W.contextHead}\n${c.context.map((x) => `- ${x}`).join("\n")}`;
+          c.context = undefined;
+        }
+        await reopen(c, helper, h.taskId, base);
+        return;
+      }
+      // Its task was dropped (or nothing in it was work yet): the conversation's next round, as new mail to the inbox.
       c.root = m.messageId;
     }
     // What was said to others in this thread since its last round rides along with the new one.
@@ -468,7 +514,10 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       if (!row) return false;
       // One key per event, the same whether it came live or was read back: a message by its ts, a
       // reaction by its message, person and name (a reaction read back has no time of its own).
-      const key = e.kind === "message" ? `m:${e.chat}:${e.ts}` : `r:${e.chat}:${e.on}:${e.from.id}:${e.reaction}`;
+      // D933: a reaction taken back by its event time (only live: a read-back sees
+      // standing reactions only); once delivered, the same reaction added again is new.
+      const added = `r:${e.chat}:${e.on}:${e.from.id}:${e.reaction}`;
+      const key = e.kind === "message" ? `m:${e.chat}:${e.ts}` : e.removed ? `r-:${e.chat}:${e.on}:${e.from.id}:${e.reaction}:${e.ts}` : added;
       if (e.kind === "message") heard(e.chat, e.at ?? e.ts);
       const messageId = `${BOUND_MSG}${hash(key).slice(0, 24)}`;
       if (seen.has(messageId) || working.has(messageId)) return true;
@@ -549,17 +598,19 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           ...(toAuto ? { addressed: "auto" } : context ? { addressed: "others" } : {}),
           ...(e.text ? { text: e.text } : {}),
           ...(e.reaction ? { reaction: e.reaction } : {}),
+          ...(e.removed ? { removed: true } : {}),
           ...(attachments.length ? { attachments } : {}),
         };
         const shown = who;
         const unreadNames = attachments.filter((x) => x.unread && x.name !== W.file).map((x) => fill(W.unreadName, { name: x.name }));
         const anyUnread = attachments.some((x) => x.unread);
         const line =
-          (e.kind === "reaction" ? fill(W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
+          (e.kind === "reaction" ? fill(e.removed ? W.unreacted : W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
           (anyUnread ? fill(W.unread, { names: unreadNames.join(W.unreadSep) }) : "") +
           (context ? W.context : "");
-        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}) });
+        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}), ...(e.removed ? { removed: true as const } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}) });
         seen.add(messageId);
+        if (e.removed) seen.delete(`${BOUND_MSG}${hash(added).slice(0, 24)}`);
         save();
         note(`delivered: a ${kind} from ${labelOf(row)} to ${row.inbox}`);
       } finally {
@@ -669,6 +720,14 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           logIn({ direction: "in", messageId: m.messageId, from: label, agent: label, ...(helper ? { helper } : {}), text: m.text, sentAt: iso(), taskId: h.taskId, state: "task", binding: { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: "follow-up", via: { kind: svcOf(c), channel: row?.channel ?? "", thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) } });
           await d.tellTask(h.taskId, m.text);
         }
+        dirty = true;
+      }
+      // D934: follow-ups held while the Auto wasn't ready (D890) run once it is.
+      for (const c of Object.values(st.convs)) {
+        if (!c.held?.length) continue;
+        const helper = d.local(c.inbox)?.helper;
+        if (!helper || (d.ready && !(await d.ready(helper)))) continue;
+        for (const x of c.held.splice(0)) await tellReopened(x.taskId, x.body);
         dirty = true;
       }
       if (mail && st.queue.length) {

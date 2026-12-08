@@ -47,6 +47,8 @@ export interface ChannelRec {
   sentSince?: number;
   /** D649: the one line that lists the partners and how to switch was said in this chat app (once). */
   hinted?: boolean;
+  /** D933, Slack: the missing scopes the partner last named (sorted, comma-joined); said again only when they change. */
+  scopesSaid?: string;
   /**
    * D649: the partner this chat app's thread is with now, until the person changes it. A chat
    * app's DM is one thread; a Slack channel thread keeps its own in `threads`.

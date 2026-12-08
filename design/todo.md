@@ -19,6 +19,16 @@ line.
   waiting on a PR it no longer works on. The way out today is the task's own let-go (D602); consider
   a nudge in its wake if it happens.
 
+## Held work, after D934 (`handoff.md` §A PR a task only cites is context)
+
+- [ ] **Watch hel's next release item end to end.** Trigger: the next 「再发一个 rc」 in #release
+  after this ships. Check: its plan cites merged PRs and it stays waiting; the approver's :ok: reaches
+  the same task; nothing says 「这件结束」 until the release is done.
+- [ ] **e3etwdbx itself on hel** stays done from the old rule (its hand-off still `taken`). Trigger:
+  the upgrade. A follow-up in that thread now reopens it; nothing rewrites the old Log.
+- [ ] **A task that finished when its own PR merged without saying so** stays open one more turn
+  (its owned look tells it the merge, it reports done). Trigger: a task seen open after its PR merged.
+
 ## 待你处理 after D915 (`on-hand.md` §4)
 
 - [ ] **A "seen" fact in core.** A look at a stop or a PR to merge quiets it only per device today,
@@ -4969,7 +4979,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 - [ ] Live: one test thread in #claim on the author's workspace after the manifest update (`reactions:read`, `channels:read`, `reaction_added`), watched in the journal (`[channel-binding]`). Trigger: the author reinstalls the app.
 - [x] Catch up events missed while the home was down: history after the last read `ts`, replies and `reactions.get` in threads under 14 days old, on start and every reconnect, each once (`channels.md` §18).
-- [ ] A removed reaction (taking an OK back) for an Auto whose policy reads `people/approvers.md`. Trigger: the release or access Auto bound live.
+- [x] A removed reaction (taking an OK back) reaches the task as a follow-up marked `removed` (D933).
+- [ ] An Auto's ack by reaction (`reactions.add`, the scope `reactions:write` already asked for by the manifest, D933). Trigger: an Auto whose policy wants to mark a request as seen without a reply.
+- [ ] Live: the missing-scopes line and the partner's one line on hel's app (D933), and a `reaction_removed` from a real workspace. Trigger: the next Slack check on hel (never the author's app changed by us).
 - [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
 - [x] Feishu / Lark groups bound the same way: D884 (`channels.md` §19), fakes only; its live run is under Feishu / Lark above.
 - [ ] DingTalk / WeCom groups bound the same way (their adapters are direct-only). Trigger: a team asks.
