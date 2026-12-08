@@ -248,9 +248,11 @@ func TestAboutOneInstallerBlockAndDarkCode(t *testing.T) {
 		app.openTab(TabAbout)
 		tt := ui.NewTesterWith(app.View, 1180, 2100, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 		tt.Frame()
+		// Count the command's own text element: Copy is spoken with the command it copies
+		// ("复制，curl …"), which is not a second block.
 		blocks := 0
 		for _, s := range tt.Texts() {
-			if strings.Contains(s, updateLineSh) {
+			if s == updateLineSh {
 				blocks++
 			}
 		}
