@@ -3,7 +3,7 @@
 //   - a tap on 存到 Nowledge Mem / Save to Nowledge Mem (a file card, the viewer): mem_file_save;
 //   - the partner asked in words (made_find keep);
 //   - 做好的文件也存进 Nowledge Mem (Settings › Memory): a finished task's reports and documents
-//     (memAutoKeeps), never a log, code or a picture, never a file of secrets. D-PENDING-MEMARTS
+//     (memAutoKeeps), never a log, code or a picture, never a file of secrets. D918
 //     (research/300): on by default, but the default writes only to the person's own Space (the
 //     persona's, their personal one, or the place they chose); where Mem would only offer a Space
 //     others read, the default keeps nothing and asks nothing (a tap still asks, D575). Turned on
@@ -55,7 +55,7 @@ export const MEM_FOLDER = "Ducter";
 /** An upload to Mem Cloud: a 17 MB PDF took about 20 s on 2026-11-24 (research/231 §2, INFERRED pace). */
 export const MEM_FILE_MS = 120_000;
 const SAVED_MAX = 500;
-/** D-PENDING-MEMARTS: a file the Settings default couldn't send because Mem wasn't reachable, tried again after each of these; then left (its trouble line stays). */
+/** D918: a file the Settings default couldn't send because Mem wasn't reachable, tried again after each of these; then left (its trouble line stays). */
 export const RETRY_MS = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 6 * 3_600_000] as const;
 const RETRY_MAX = 50;
 const TEXT_CHECK_BYTES = 1024 * 1024;
@@ -73,7 +73,7 @@ export interface MemFilesDeps {
   /** Memory on (the switch), the Settings default, and whether Mem answers on the home (D375's view). */
   memory: () => boolean;
   autoOn: () => boolean;
-  /** D-PENDING-MEMARTS: the person set autoOn themselves; else it is the default (own Space only). Absent: chosen. */
+  /** D918: the person set autoOn themselves; else it is the default (own Space only). Absent: chosen. */
   autoChosen?: () => boolean;
   memState: () => "connected" | "missing" | "off" | undefined;
   /** The persona's binding (D141): its Space when it has one. */
@@ -108,7 +108,7 @@ interface State {
   choice?: { target: string; pick: MemFilePick; at: string };
   /** D803: D575's question was met under a file (so Settings shows where files go). */
   asked?: true;
-  /** D-PENDING-MEMARTS: files the Settings default couldn't send (Mem unreachable), by media id: tries so far. */
+  /** D918: files the Settings default couldn't send (Mem unreachable), by media id: tries so far. */
   retry?: Record<string, number>;
 }
 
@@ -260,7 +260,7 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
     renameSync(tmp, file);
   };
   const inFlight = new Map<string, Promise<MemFileResult>>();
-  /** D-PENDING-MEMARTS: the Settings default is on only because nobody turned it off (own Space only). */
+  /** D918: the Settings default is on only because nobody turned it off (own Space only). */
   const byDefault = () => d.autoOn() && !(d.autoChosen?.() ?? true);
   let chain: Promise<unknown> = Promise.resolve();
   let webRead = false;
@@ -447,7 +447,7 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
     const failed = (op: "add" | "update" | "folder", r: Awaited<ReturnType<Run>>): MemFileResult => {
       const res: MemFileResult = { ok: false, ...whyOf(r) };
       if (res.why === "no_space") facts = undefined; // read Mem's Spaces again next time
-      // D-PENDING-MEMARTS: no nmem here at all, met by the default: nothing to log on every report.
+      // D918: no nmem here at all, met by the default: nothing to log on every report.
       if (!(res.why === "missing" && by === "auto" && byDefault())) note(op, r, res);
       return res;
     };
@@ -458,7 +458,7 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
       // D575: the only target Mem gives is read by others: nothing written; the person chooses once.
       at = { key: w.shared, args: [] };
       const res: MemFileResult = { ok: false, why: "shared_space", shared: w.ask };
-      // D-PENDING-MEMARTS: the default never asks; it keeps only in the person's own Space.
+      // D918: the default never asks; it keeps only in the person's own Space.
       if (by === "auto" && byDefault()) return res;
       note("space", undefined, res);
       if (!st.asked) {
@@ -546,7 +546,7 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
         if (!r.ok && st.retry?.[id] !== undefined) (delete st.retry[id], keep());
         return;
       }
-      // D-PENDING-MEMARTS: the default met a Space others read, or a Mem not there or signed out (said
+      // D918: the default met a Space others read, or a Mem not there or signed out (said
       // by Mem's own status in Settings): nothing kept, nothing more said.
       if ((r.why === "shared_space" || r.why === "missing" || r.why === "signed_out") && byDefault()) return;
       if (r.why === "unreachable") {
@@ -634,7 +634,7 @@ export function createMemFiles(d: MemFilesDeps): MemFiles {
     const p = facts?.place;
     return typeof p === "object" && !("shared" in p) && !facts?.spaces?.some((x) => x.id === p.personal) && !labels;
   };
-  // D-PENDING-MEMARTS: on only by default, where files go shows once one is kept (calm until then).
+  // D918: on only by default, where files go shows once one is kept (calm until then).
   const inPlay = () => (d.autoOn() && !byDefault()) || Object.keys(st.saved).length > 0 || !!st.choice || !!st.asked;
   const readPlace = (): Promise<void> =>
     (placing ??= (async () => {

@@ -4478,7 +4478,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **A judge eval for Mem's asks** (a dozen real pairs with known answers, haiku and the brain's model).
   Trigger: a wrong suggestion reported, or a second Mem account to sample.
 
-- [ ] **D-PENDING-MEMARTS phase 2 (research/300 §7).** (a) A changed file that came from Mem lands
+- [ ] **D918 phase 2 (research/300 §7).** (a) A changed file that came from Mem lands
   on that document: an optional `mem` (a Mem document id) on a shown file in the task's report, its
   brief line, and `mem-files.ts` keying the save by it (`update <mem> --base <latest>`). (b)
   `made_find` looks in Mem's library when the Log has nothing (`artifacts search`, latest versions

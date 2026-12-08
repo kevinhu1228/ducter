@@ -57,7 +57,7 @@ export function readMemCredential(env: Record<string, string | undefined> = proc
 /**
  * What a task's key may reach: Mem's data, by the first part of the path, as nmem and Mem's plugin
  * call it (read from the paths in nmem 0.10.121's binary and seen live: /health, /capabilities,
- * /agent/feed, /threads, /memories, /context; research/159; D-PENDING-MEMARTS: /sources, where every
+ * /agent/feed, /threads, /memories, /context; research/159; D918: /sources, where every
  * `nmem artifacts` call goes, research/300). Anything else (Mem's settings, its
  * keys, Access Anywhere, licence, models, team, export and import, plugins) is refused, and so are
  * the agent routes that start Mem's own jobs, and every DELETE. A leading /api is the same path.
@@ -65,7 +65,7 @@ export function readMemCredential(env: Record<string, string | undefined> = proc
 const DATA = new Set(["health", "capabilities", "memories", "threads", "context", "agent", "agents", "agent-profiles", "agent-sessions", "agent_context", "spaces", "rules", "feed", "fs", "resources", "search", "search-index", "artifacts", "sources", "skills", "entities", "labels", "communities", "graph", "wiki", "ask", "mailbox", "bridge", "collaboration", "working-memory"]);
 const AGENT_JOBS = /^\/agent\/(trigger|tools|skill-builder|ontology-builder|ai-now)(\/|$)/;
 /**
- * D-PENDING-MEMARTS: Mem's library (/sources) is read-only for a task: it finds and reads what the
+ * D918: Mem's library (/sources) is read-only for a task: it finds and reads what the
  * person's agents made, and never writes there (Ducter keeps what a task shows, mem-files.ts). Reads
  * are GET, and the searches nmem sends as POST.
  */

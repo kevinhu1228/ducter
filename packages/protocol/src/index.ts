@@ -3880,7 +3880,7 @@ export interface Settings {
   autos?: AutosSettings;
   /** D297: when an agent's usage limit runs out, hand the task to another signed-in agent at once instead of waiting for the reset. Off by default; chosen on the task's own limit card. */
   limitHandoff?: boolean;
-  /** D566: 做好的文件也存进 Nowledge Mem / Also keep files I make in Nowledge Mem: a finished task's reports and documents go to Mem by themselves. D-PENDING-MEMARTS: on by default, into the person's own Space only. */
+  /** D566: 做好的文件也存进 Nowledge Mem / Also keep files I make in Nowledge Mem: a finished task's reports and documents go to Mem by themselves. D918: on by default, into the person's own Space only. */
   memFiles?: boolean;
   /**
    * D822: 让你别的 AI 也能找到我们聊过的 / Let your other AI tools find what we talk about. Each

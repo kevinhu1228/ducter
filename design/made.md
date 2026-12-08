@@ -101,13 +101,13 @@ library (its Artifacts), where every agent that reads their Mem finds it. Eviden
   Put it in “{Space}”**; never one Ducter picks. The answer can be changed later in Settings › 记忆 ›
   **文件存到哪 / Where files are kept** (D803), for files kept from then on; files already kept stay.
 - **By itself.** Settings › 记忆: **做好的文件也存进 Nowledge Mem / Also keep files I make in
-  Nowledge Mem**, on by default (D-PENDING-MEMARTS): a done report's documents only, never a log,
+  Nowledge Mem**, on by default (D918): a done report's documents only, never a log,
   code, a screenshot or a file with a key in it (`settings.md`, `memory.md` "Files in Nowledge Mem").
   On only by default, it keeps them only in the person's own Space (the persona's, their personal
   one, or the place they chose) and never asks; where Mem would only offer a Space others read, it
   keeps nothing until they tap or choose. Mem not answering: tried again by itself, and at once
   when another save gets through.
-- **One place for every agent (D-PENDING-MEMARTS, research/300).** Mem's library is where what any
+- **One place for every agent (D918, research/300).** Mem's library is where what any
   of the person's agents made is found. Ducter is its one writer here: a task never saves to Mem
   itself; it shows what it made in its report and Ducter keeps it. Every task can read the library
   (its brief says so where it has Mem; a task on another computer reads it through the relay,

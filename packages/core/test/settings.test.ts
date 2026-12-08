@@ -58,7 +58,7 @@ test("defaults: follow the user, remember, notifications on, quiet 23:00–08:00
   expect(f.mem.noted).toEqual([]);
 });
 
-// D-PENDING-MEMARTS: 做好的文件也存进 Nowledge Mem is on by default; the person's own answer is kept either way.
+// D918: 做好的文件也存进 Nowledge Mem is on by default; the person's own answer is kept either way.
 test("keeping files in Nowledge Mem: on by default, off when turned off, and the person's answer remembered", async () => {
   const { core } = boot();
   expect(core.settings.get().memFiles).toBe(true);

@@ -184,7 +184,7 @@ test("the Settings default keeps a finished task's documents only, once", async 
   expect(s.mem().docs.map((d) => d.name)).toEqual(["trip.md"]);
 });
 
-// D-PENDING-MEMARTS (research/300): on by default, into the person's own Space only; offline, tried again.
+// D918 (research/300): on by default, into the person's own Space only; offline, tried again.
 const doneReport = (s: ReturnType<typeof seed>, media: MediaRef[]) => s.log.append({ stream: "task:kyoto", origin: "task", kind: "report", body: { taskId: "kyoto", state: "done", summary: "", questions: [], evidence: [], media } as Bodies["report"] });
 const until = async (ok: () => boolean) => {
   for (let i = 0; i < 80 && !ok(); i++) await Bun.sleep(50);

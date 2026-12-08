@@ -67,7 +67,7 @@ interface SettingsFile {
   limitHandoff?: boolean;
   /** D846: Autos beyond D61 (standing yes, examples), each off unless turned on. */
   autos?: { examples?: boolean };
-  /** D566: a finished task's reports and documents kept in Nowledge Mem by themselves. D-PENDING-MEMARTS: absent = on (the default), kept only in the person's own Space; false = the person turned it off. */
+  /** D566: a finished task's reports and documents kept in Nowledge Mem by themselves. D918: absent = on (the default), kept only in the person's own Space; false = the person turned it off. */
   memFiles?: boolean;
   /** D822: the conversation's summaries go to Nowledge Mem for parts that close after this Log seq (the head when it was turned on); absent: off (the default). */
   memTalk?: { at: number };
@@ -198,7 +198,7 @@ export interface SettingsStore extends SettingsApi {
   bridgeChanged(): void;
   /** Mem answered "not installed or not connected" the last time it was asked (D169: then nothing about its plugin shows). */
   memMissing(): boolean;
-  /** D-PENDING-MEMARTS: the person set 做好的文件也存进 Nowledge Mem themselves (else it is on by default, own Space only). */
+  /** D918: the person set 做好的文件也存进 Nowledge Mem themselves (else it is on by default, own Space only). */
   memFilesChosen(): boolean;
   /** D566: the files kept in Mem and the last one that wasn't kept by itself (mem-files.ts), read on each view. */
   setFiles(fn: () => Pick<MemView, "files" | "fileTrouble" | "filesPlace">): void;
@@ -693,7 +693,7 @@ export function openSettings(opts: {
           did.push("autos");
         }
       }
-      // D-PENDING-MEMARTS: on by default; the person's own answer is kept either way (it is then theirs, not the default).
+      // D918: on by default; the person's own answer is kept either way (it is then theirs, not the default).
       if (typeof patch.memFiles === "boolean" && (data.memFiles !== false) !== patch.memFiles) (data.memFiles = patch.memFiles), did.push("memFiles");
       // D822: the switch keeps since when it is on (only parts frozen after that go: no backfill);
       // either answer settles the one offer, so it never comes back.

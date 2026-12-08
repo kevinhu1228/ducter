@@ -1118,7 +1118,7 @@ a report is a document to find and read, not a fact to recall. `packages/core/sr
   hit on hel. Found by `folders ls` (nmem's `folder_id`, `parent_folder_id`), else made with a
   client-chosen id.
 - **When.** A tap (file card, viewer), the partner on the person's word (`made_find keep`), or the
-  Settings default: a **done** report's reports and documents (`memAutoKeeps`). D-PENDING-MEMARTS:
+  Settings default: a **done** report's reports and documents (`memAutoKeeps`). D918:
   the default is on until the person turns it off (`settings.memFiles` absent = on; their answer is
   kept as `true` or `false`, `memFilesChosen`). On only by default it writes only where no question
   is due (the persona's Space, the personal Space, the place chosen once); `shared_space`, `missing`
@@ -1127,7 +1127,7 @@ a report is a document to find and read, not a fact to recall. `packages/core/sr
   `mem-files.json`'s `retry` (tries so far), retried after 1 min, 5 min, 30 min, 2 h, 6 h
   (`RETRY_MS`; one timer; at most 50 waiting; armed again at start) and at once after any save
   that gets through; turned off meanwhile, nothing waits.
-- **Tasks read, Ducter writes (D-PENDING-MEMARTS).** A task with Mem's plugin is told the library
+- **Tasks read, Ducter writes (D918).** A task with Mem's plugin is told the library
   holds what the user's agents made (`nmem artifacts search`, `read`) and never to save files there
   itself. The relay (`mem-relay.ts`, D393) passes `/sources` (nmem's path for every `artifacts`
   call) read-only: GET, and POST only to `/sources/search`, `/discover`, `/download/plan`.

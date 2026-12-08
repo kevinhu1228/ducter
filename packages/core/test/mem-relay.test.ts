@@ -119,7 +119,7 @@ test("only Mem's data paths, as nmem and the plugin call them; Mem's own adminis
   for (const p of ["/", "/settings", "/remote-access/status", "/license", "/models", "/agent-keys/x", "/agent-team/cloud/setup", "/key", "/export", "/import", "/plugins", "/agent/trigger/kg-extraction", "/agent/tools/call", "/api/settings", "/config.toml"]) expect(dataPath(p)).toBe(false);
 });
 
-// D-PENDING-MEMARTS (research/300): every `nmem artifacts` call goes to /sources; a task reads the library, never writes it.
+// D918 (research/300): every `nmem artifacts` call goes to /sources; a task reads the library, never writes it.
 test("Mem's library: a task finds and reads it through the relay, and never writes or deletes there", async () => {
   for (const p of ["/sources", "/sources/src_0a1b", "/sources/src_0a1b/content", "/api/sources/src_0a1b"]) expect(dataPath(p, "GET")).toBe(true);
   for (const p of ["/sources/search", "/sources/discover", "/sources/download/plan", "/api/sources/search"]) expect(dataPath(p, "POST")).toBe(true);
