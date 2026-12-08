@@ -162,7 +162,7 @@ test("answered in the app, the card in Telegram is edited too; a typed 好 answe
   expect(rig.userMsgs().some((m) => m.text === "好")).toBe(false);
 });
 
-test("D-PENDING-ROUTEEXP: with two cards open, a bare 好 answers neither and goes to the partner, who asks which", async () => {
+test("D912: with two cards open, a bare 好 answers neither and goes to the partner, who asks which", async () => {
   rig = channelRig();
   const { tg, decisions } = rig;
   await rig.linked("telegram");

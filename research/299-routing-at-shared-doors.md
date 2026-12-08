@@ -298,7 +298,7 @@ answers neither…": on main the 好 settled the newer card), then the rule in t
 open in that chat; with two or more it goes to the partner as words, which asks which (D481 already
 lets it settle a card by words). Telegram, Slack, Feishu, DingTalk, WeCom and WeChat share it;
 iMessage's own bridge on the Mac keeps only the newest card and is left for later. Recorded as
-D-PENDING-ROUTEEXP. Case 9 (a teammate's @ in a bound channel) waits for the Auto prune: `todo.md`.
+D912. Case 9 (a teammate's @ in a bound channel) waits for the Auto prune: `todo.md`.
 
 ### What the numbers say about the two decision steps
 
@@ -337,7 +337,7 @@ small experiment shows it holds in Chinese. Measured the same day on haiku ($0.1
 read dropped no work post with words or files (0/324, false "work" 6.1%), the proposed mention read
 missed no work (0/201) and would have skipped 97% of the teammate-@ turns that end in silence; a
 fresh harness costs ~6 s a read against ~1.5 s of model time. A bare 好 with two open cards now
-answers none (D-PENDING-ROUTEEXP).
+answers none (D912).
 
 Sources: [Anthropic, Building effective agents](https://www.anthropic.com/research/building-effective-agents);
 [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing);

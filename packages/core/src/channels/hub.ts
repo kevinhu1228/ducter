@@ -1287,7 +1287,7 @@ export function createChannels(deps: ChannelDeps): Channels {
     const text = m.text.trim();
     if (kind === "telegram" && /^\/start\b/.test(text)) return; // Telegram's own start, not words
     // A typed 好 / 先等等 answers the one open card with buttons, as its button would. With two or
-    // more open it answers none: the words go to the partner, who asks which (D-PENDING-ROUTEEXP).
+    // more open it answers none: the words go to the partner, who asks which (D912).
     if (!m.forwarded && !m.files?.length && !m.replyTo && !m.externalQuote) {
       const goWord = GO_WORDS.test(text) ? "go" : HOLD_WORDS.test(text) ? "hold" : undefined;
       if (goWord) {
