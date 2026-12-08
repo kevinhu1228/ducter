@@ -207,6 +207,28 @@ describe("adopt: one Go binds the Keep to its file; nothing is written to the re
     expect(await core.keepSpecs!.plan(REPO, PATH)).toMatchObject({ ok: false, error: expect.stringContaining("merge isn't a field") });
   });
 
+  test("an inbox Auto's file that names a computer keeps it on its binding, as written, for its Ready check", async () => {
+    const t = tempDir();
+    stops.push(t.cleanup);
+    seedOld(t.dir);
+    const github = fakeGitHub();
+    const core = boot(t.dir, github);
+    stops.push(() => core.stop());
+    const k = babysitter(core);
+    const ex = await core.keepSpecs!.exportText(k.keepId);
+    if (!ex.ok) throw new Error(ex.error);
+    expect(ex.text).not.toContain("computer:");
+    // D927: a computer's name as Ducter shows it, spaces included, and an agent.
+    const text = ex.text.replace(/\n---\n/, "\nducter:\n  agent: codex\n  computer: Macbook Pro M3\n---\n");
+    expect(text).toContain("computer: Macbook Pro M3");
+    github.write(text);
+    const plan = await core.keepSpecs!.plan(REPO, PATH);
+    if (!plan.ok) throw new Error(plan.error);
+    expect((await core.keepSpecs!.adopt(REPO, PATH, undefined, plan.plan.sha)).ok).toBe(true);
+    // Its binding keeps both as written: its items run there with that agent, and its Ready check starts there.
+    expect(core.keeps!.get(k.keepId)!.spec).toMatchObject({ where: "Macbook Pro M3", agent: "codex" });
+  });
+
   test("a Go with a widening plan binds, applies only the narrowing fields, and files the same one ask", async () => {
     const t = tempDir();
     stops.push(t.cleanup);

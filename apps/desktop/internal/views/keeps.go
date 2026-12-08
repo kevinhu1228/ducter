@@ -307,6 +307,10 @@ func (a *App) keepHidden() map[string]bool {
 // waitsForYou is a task that stands in 等你: it asks, it failed, its wait
 // stopped, or its PR can merge (the merge is the person's, D508).
 func (a *App) waitsForYou(task *store.Task) bool {
+	// D915: under core's truth, its needs-you list (the count) says it.
+	if needs, ok := a.needsUnderTruth(task); ok {
+		return needs
+	}
 	att := task.Attention()
 	if att == protocol.NeedsYou {
 		return true
@@ -359,7 +363,7 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 					if k.Health != nil {
 						ink = t.NeedsYou.Ink
 					}
-					uiText(c.Key("line"), keepWords(autospace(line))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).SingleLine().MinWidth(0).Tooltip(line)
+					uiText(c.Key("line"), keepWords(autospace(line))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).SingleLine().MinWidth(0).Tooltip(line) // D915: one line; the whole is on its page
 				}
 				// D-PENDING-MACLAYOUT: one quiet line of facts, never a paragraph: what it holds and
 				// asks, its rhythm, its end when that is a short testable sentence (D650), its rounds

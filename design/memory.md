@@ -937,7 +937,10 @@ Three parts, nothing else:
 - **The relay** (`core/src/mem-relay.ts`): a task elsewhere gets two variables. The task key (`dmr.`,
   HMAC over task and 30 days, compared in constant time) is checked on every request: archived or
   dropped, memory off, or no Mem on the home closes it at once. Only Mem's data paths pass (an
-  allowlist by first path part, from the paths nmem itself calls); never DELETE; a burst of 60 and
+  allowlist by first path part, from the paths nmem itself calls), and one read of Mem's team:
+  `GET /members/me`, which is `nmem team whoami` (what member the home's key acts as: a name, a role,
+  a workspace, the key's kind; no secret, no write; D927). Every other team or members
+  path, and any write to that one, is refused ("not for tasks"); never DELETE; a burst of 60 and
   10 a second per task. The home drops the caller's auth, cookies and device headers and puts on
   its own credential (Mem's credential home or env, read per request, never written). Nothing is
   logged but one line on the task's stream. A worker rewrites the loopback address to the home's,
@@ -1118,7 +1121,19 @@ a report is a document to find and read, not a fact to recall. `packages/core/sr
   hit on hel. Found by `folders ls` (nmem's `folder_id`, `parent_folder_id`), else made with a
   client-chosen id.
 - **When.** A tap (file card, viewer), the partner on the person's word (`made_find keep`), or the
-  Settings default (off): a **done** report's reports and documents (`memAutoKeeps`).
+  Settings default: a **done** report's reports and documents (`memAutoKeeps`). D918:
+  the default is on until the person turns it off (`settings.memFiles` absent = on; their answer is
+  kept as `true` or `false`, `memFilesChosen`). On only by default it writes only where no question
+  is due (the persona's Space, the personal Space, the place chosen once); `shared_space`, `missing`
+  and `signed_out` end it quietly (no trouble line, no `asked`, a missing nmem not logged). Where
+  files go shows in Settings once one is kept. **Offline:** `unreachable` puts the file in
+  `mem-files.json`'s `retry` (tries so far), retried after 1 min, 5 min, 30 min, 2 h, 6 h
+  (`RETRY_MS`; one timer; at most 50 waiting; armed again at start) and at once after any save
+  that gets through; turned off meanwhile, nothing waits.
+- **Tasks read, Ducter writes (D918).** A task with Mem's plugin is told the library
+  holds what the user's agents made (`nmem artifacts search`, `read`) and never to save files there
+  itself. The relay (`mem-relay.ts`, D393) passes `/sources` (nmem's path for every `artifacts`
+  call) read-only: GET, and POST only to `/sources/search`, `/discover`, `/download/plan`.
 - **Never.** A file the shared secret detector finds a key in, or one named like a secrets file
   (`secretFileName`): not by itself, not on a tap.
 - **Saved only when Mem shows it.** After a write, `artifacts list --json` (a VERIFIED shape) must

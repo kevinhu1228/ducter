@@ -116,7 +116,7 @@ import { draftRedrawsApp, gapOf, stillFollowing } from "./follow.ts";
 import { captureTaskPlace, readTaskPlace, resolveTaskLanding, saveTaskPlace, TASK_JUMP_GAP, taskPlaceEpoch, type TaskPlace, type TaskScrollBridge } from "./task-place.ts";
 import { isImage, plainWords, type MediaRef } from "@ducter/protocol";
 import { FillButton, FullTop } from "./board.tsx";
-import { barDoorPartner, centerIn, doorItems, L as OnHandState, OnHandList, settledLine, storyOf, taskNext } from "./onhand.tsx";
+import { barDoorPartner, centerIn, doorItems, doorLineWords, L as OnHandState, OnHandList, settledLine, storyOf, taskNext } from "./onhand.tsx";
 import { dateOf, PastSheet } from "./past.tsx";
 import { Palette } from "./palette.tsx";
 import { PV, RedoSheet } from "./past-preview.tsx";
@@ -2851,7 +2851,7 @@ function DoorLine({ scroller }: { scroller: preact.RefObject<HTMLElement> }) {
   if (items.every((i) => !!(i.decisionId ?? i.askId) && inView((i.decisionId ?? i.askId)!))) return null;
   return (
     <div class="door-line">
-      <NeedsDoor words={t("door.line", items.length)} about={t("door.line.about")} onClick={() => A.openDoor?.(p)} />
+      <NeedsDoor words={doorLineWords(items)} about={t("door.line.about")} onClick={() => A.openDoor?.(p)} />
     </div>
   );
 }

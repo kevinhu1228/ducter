@@ -10,12 +10,14 @@ import { channelRig, waitFor } from "./channels-rig.ts";
 
 const CLAIM = "C0CLAIM01";
 const RELEASE = "C0RELEASE";
+// D930: these rows say to read every post (`Reads`), so D856's delivery is
+// checked as it was; what is addressed to an Auto by default is channel-door.test.ts's.
 const CHANNELS_MD = `# Channels
 
-| Channel | Channel id | Feeds inbox | Auto |
-|---|---|---|---|
-| #claim | | \`expenses\` | [\`auto/expense-check.md\`](auto/expense-check.md) |
-| #release | \`${RELEASE}\` | \`mem-release\` | [\`auto/mem-release.md\`](auto/mem-release.md) |
+| Channel | Channel id | Feeds inbox | Auto | Reads |
+|---|---|---|---|---|
+| #claim | | \`expenses\` | [\`auto/expense-check.md\`](auto/expense-check.md) | every post |
+| #release | \`${RELEASE}\` | \`mem-release\` | [\`auto/mem-release.md\`](auto/mem-release.md) | every post |
 `;
 
 const helper: Helper = { id: "h_exp", name: "expenses", about: "", brief: "", persona: "default", agentId: "a1", state: "on", createdAt: "2026-12-05T00:00:00Z", mem: "ready" };
@@ -60,6 +62,10 @@ test("channels.md reads as the flow repository writes it", () => {
     ["#claim", undefined, "expenses"],
     ["#release", RELEASE, "mem-release"],
   ]);
+  expect(rows.map((r) => r.every)).toEqual([true, true]);
+  // No Reads column, or one that doesn't say every post: only what is addressed to the Auto.
+  expect(parseChannelsMd("| Channel | Feeds inbox |\n|---|---|\n| #claim | expenses |\n")[0]!.every).toBeUndefined();
+  expect(parseChannelsMd("| Channel | Feeds inbox | Reads |\n|---|---|---|\n| #claim | expenses | addressed |\n| #pay | expenses | 每条 |\n").map((r) => r.every)).toEqual([undefined, true]);
   // The manifest asks for what a binding needs: reactions as they happen, and a channel's name.
   const m = JSON.parse(slackManifest("Ducter"));
   expect(m.oauth_config.scopes.bot).toEqual(expect.arrayContaining(["reactions:read", "channels:read", "chat:write.customize"]));

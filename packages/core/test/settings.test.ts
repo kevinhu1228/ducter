@@ -53,9 +53,24 @@ test("defaults: follow the user, remember, notifications on, quiet 23:00–08:00
   const c = await client(core.url);
   c.send({ t: "settings" });
   const f = await c.until<SettingsFrame>((x) => x.t === "settings");
-  expect(f.settings).toEqual({ name: "Ducter", language: "auto", memory: true, notify: true, quiet: { start: "23:00", end: "08:00", tz: zone() }, defaultAfterMin: 30, brain: { harness: "claude-code", model: "opus" }, windows: WINDOW_DEFAULTS, autoUpdate: false, met: [], proactive: "useful", proactiveBy: "default", proactiveBudget: 4_000_000, peers: { reach: "own", trusted: [], muted: [] }, languages: { tags: [], by: "inferred" } });
+  expect(f.settings).toEqual({ name: "Ducter", language: "auto", memory: true, notify: true, quiet: { start: "23:00", end: "08:00", tz: zone() }, defaultAfterMin: 30, brain: { harness: "claude-code", model: "opus" }, windows: WINDOW_DEFAULTS, autoUpdate: false, memFiles: true, met: [], proactive: "useful", proactiveBy: "default", proactiveBudget: 4_000_000, peers: { reach: "own", trusted: [], muted: [] }, languages: { tags: [], by: "inferred" } });
   expect(f.mem.state).toBe("missing"); // nothing has answered from Mem yet
   expect(f.mem.noted).toEqual([]);
+});
+
+// D918: 做好的文件也存进 Nowledge Mem is on by default; the person's own answer is kept either way.
+test("keeping files in Nowledge Mem: on by default, off when turned off, and the person's answer remembered", async () => {
+  const { core } = boot();
+  expect(core.settings.get().memFiles).toBe(true);
+  expect(core.settings.memFilesChosen()).toBe(false);
+  core.settings.set({ memFiles: false });
+  expect(core.settings.get().memFiles).toBeUndefined();
+  expect(core.settings.memFilesChosen()).toBe(true);
+  core.settings.set({ memFiles: true });
+  expect(core.settings.get().memFiles).toBe(true);
+  expect(core.settings.memFilesChosen()).toBe(true);
+  core.settings.set({ memFiles: false });
+  expect(core.settings.get().memFiles).toBeUndefined();
 });
 
 test("a change goes to every subscriber and persists where each setting lives", async () => {

@@ -186,7 +186,8 @@ export function handoffItemLine(item: HandoffItem): string {
 
 const GITHUB = /(?:https?:\/\/github\.com\/)?([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\/(?:pull|issues)\/|#)(\d+)/i;
 const BARE = /(?:^|[\s(（「“"'])([A-Za-z0-9_.-]+)#(\d+)(?=$|[\s)）」”"',，。:：;；])/;
-const URL_PR = /https?:\/\/github\.com\/[^/\s]+\/[^/\s]+\/(pull|issues)\/(\d+)/i;
+const URL_FULL = /https?:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/(pull|issues)\/(\d+)/i;
+const URL_PULL_ALL = /https?:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/(\d+)([^\n]*)/gi;
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
@@ -199,12 +200,19 @@ export function handoffItem(a: { text?: string; refs?: readonly { uri?: string; 
   if (a.kind === "task" && a.ref) return { kind: "task", ref: a.ref, ...(a.title ? { title: a.title } : {}) };
   const sources = [a.ref ?? "", ...(a.refs ?? []).flatMap((r) => [r.uri ?? "", r.title]), a.text ?? ""];
   for (const source of sources) {
-    const u = source.match(URL_PR);
-    const g = u ? source.match(GITHUB) : undefined;
-    const m = g ?? source.match(GITHUB) ?? source.match(BARE);
+    // D924: a URL is read whole, its kind from its own path (/pull/ is a PR), never
+    // from other words or another link in the same text (hel, 2026-12-08: a /pull/ URL was recorded
+    // as an issue because the text also linked an issue).
+    const u = URL_FULL.exec(source);
+    if (u) {
+      const ref = `${u[1]!.toLowerCase()}#${u[3]}`;
+      const title = a.title ?? (a.refs ?? []).find((r) => `${r.uri ?? ""} ${r.title}`.toLowerCase().includes(ref))?.title ?? ref;
+      return { kind: u[2]!.toLowerCase() === "pull" ? "pr" : "issue", ref, title: clean(title) };
+    }
+    const m = source.match(GITHUB) ?? source.match(BARE);
     if (!m) continue;
     const ref = `${m[1]!.toLowerCase()}#${m[2]}`;
-    const kind: HandoffItem["kind"] = /\/issues\//i.test(source) || /(?:\bissue\b|问题|工单)/i.test(source) ? "issue" : "pr";
+    const kind: HandoffItem["kind"] = /(?:\bissue\b|问题|工单)/i.test(source) ? "issue" : "pr";
     const title = a.title ?? (a.refs ?? []).find((r) => `${r.uri ?? ""} ${r.title}`.toLowerCase().includes(ref))?.title ?? ref;
     return { kind, ref, title: clean(title) };
   }
@@ -213,6 +221,29 @@ export function handoffItem(a: { text?: string; refs?: readonly { uri?: string; 
   const reading = [...first].slice(0, 80).join("");
   const title = a.title ?? reading;
   return { kind: "text", ref: `text:${reading || "work"}`, ...(title ? { title: clean(title) } : {}) };
+}
+
+/**
+ * D924: every item a hand-off is about. Words that link several pull requests
+ * (hel, 2026-12-08: "take these three PRs… 1. …/pull/12952 2. …/pull/12977 3. …/pull/12986") are one
+ * item per PR (D645: one record per repo#n), each kind "pr", titled by the words in parentheses
+ * after its link when there are some. An issue linked beside them is context, not a handed item.
+ * Anything else is the one item `handoffItem` reads.
+ */
+export function handoffItems(a: Parameters<typeof handoffItem>[0]): HandoffItem[] {
+  if (!a.ref && !a.kind) {
+    const text = [a.text ?? "", ...(a.refs ?? []).map((r) => r.uri ?? "")].join("\n");
+    const out: HandoffItem[] = [];
+    for (const m of text.matchAll(URL_PULL_ALL)) {
+      const ref = `${m[1]!.toLowerCase()}#${m[2]}`;
+      if (out.some((x) => x.ref === ref)) continue;
+      const said = /^\s*[(（]([^)）]{1,200})[)）]/.exec(m[3] ?? "")?.[1];
+      const title = (a.refs ?? []).find((r) => `${r.uri ?? ""} ${r.title}`.toLowerCase().includes(ref))?.title ?? said ?? ref;
+      out.push({ kind: "pr", ref, title: clean(title) });
+    }
+    if (out.length > 1) return out;
+  }
+  return [handoffItem(a)];
 }
 
 /**

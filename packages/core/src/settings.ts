@@ -67,7 +67,7 @@ interface SettingsFile {
   limitHandoff?: boolean;
   /** D846: Autos beyond D61 (standing yes, examples), each off unless turned on. */
   autos?: { examples?: boolean };
-  /** D566: a finished task's reports and documents kept in Nowledge Mem by themselves (off by default). */
+  /** D566: a finished task's reports and documents kept in Nowledge Mem by themselves. D918: absent = on (the default), kept only in the person's own Space; false = the person turned it off. */
   memFiles?: boolean;
   /** D822: the conversation's summaries go to Nowledge Mem for parts that close after this Log seq (the head when it was turned on); absent: off (the default). */
   memTalk?: { at: number };
@@ -198,6 +198,8 @@ export interface SettingsStore extends SettingsApi {
   bridgeChanged(): void;
   /** Mem answered "not installed or not connected" the last time it was asked (D169: then nothing about its plugin shows). */
   memMissing(): boolean;
+  /** D918: the person set 做好的文件也存进 Nowledge Mem themselves (else it is on by default, own Space only). */
+  memFilesChosen(): boolean;
   /** D566: the files kept in Mem and the last one that wasn't kept by itself (mem-files.ts), read on each view. */
   setFiles(fn: () => Pick<MemView, "files" | "fileTrouble" | "filesPlace">): void;
   /** D905: Ducter's lines in Working Memory (wm-section.ts), read on each view. */
@@ -298,7 +300,7 @@ export function openSettings(opts: {
       autoUpdate: data.autoUpdate === true,
       ...(data.limitHandoff ? { limitHandoff: true } : {}),
       ...(data.autos?.examples ? { autos: { examples: true } } : {}),
-      ...(data.memFiles ? { memFiles: true } : {}),
+      ...(data.memFiles !== false ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
       ...(data.memToday ? { memToday: true } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
@@ -613,6 +615,7 @@ export function openSettings(opts: {
       return true;
     },
     memMissing: () => memSeen === "missing",
+    memFilesChosen: () => typeof data.memFiles === "boolean",
     setFiles(fn) {
       files = fn;
     },
@@ -690,7 +693,8 @@ export function openSettings(opts: {
           did.push("autos");
         }
       }
-      if (typeof patch.memFiles === "boolean" && (data.memFiles === true) !== patch.memFiles) (data.memFiles = patch.memFiles), did.push("memFiles");
+      // D918: on by default; the person's own answer is kept either way (it is then theirs, not the default).
+      if (typeof patch.memFiles === "boolean" && (data.memFiles !== false) !== patch.memFiles) (data.memFiles = patch.memFiles), did.push("memFiles");
       // D822: the switch keeps since when it is on (only parts frozen after that go: no backfill);
       // either answer settles the one offer, so it never comes back.
       if (typeof patch.memTalk === "boolean" && !!data.memTalk !== patch.memTalk) {
