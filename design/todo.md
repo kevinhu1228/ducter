@@ -1202,6 +1202,12 @@ Dim is wired through OAR's community runtime, and OAR 0.138.0 exports it; this b
   "reached Mem through the home" line) and `sqlite3` over `~/.gemini/antigravity-cli/conversations/*.db`
   holds no `dmr.`. If (a) fails, save from Ducter's Log instead (`nmem t import` of the turns) and
   record why. Trigger: the first Antigravity live check above.
+  D904 adds: (e) the step was `t capture` and `t capture-status` reached
+  `acknowledged` (if `failed`, the `t save` after it landed; then say whether Mem's queue reads agy
+  at all); (f) with Mem stopped at the turn's end, the thread arrives once Mem is back, with no
+  second turn; (g) Mem's queue folder on hel holds no `dmr.` and no home key; (h) a capture still
+  queued when the task is archived: does it stay in hel's queue forever (then ask Mem for a way to
+  drop it, or hold the relay key a short grace after archive).
 - [ ] **Memory off vs the person's own agy Mem plugin (D417).** Ducter can't switch it off for one
   session (agy has no per-session plugin switch; OAR refuses `userConfiguration: exclude`), and
   Mem's `plugins inspect` has no `google-antigravity` host, so the device card can't say it's
@@ -1474,9 +1480,13 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       offered to that task by the partner without a turn of its own. Trigger: it happens in the author's use.
 - [ ] **在 Nowledge Mem 里打开** opens that conversation (a `nowledgemem://` thread link). Trigger: Mem names one.
 - [x] `resources get` for a link in an agent's message, and a shared plan's card named. Done as D444 (read only, once,
-      by title). Still open: `feed` for the Memory page's this week (every tool's), reading a shared plan (needs a
-      read-only `collab` look, research/191 §asks 4), native sessions for asking one open terminal session (needs a
+      by title). Reading a shared plan done as D903 (`collab read`, no writer). Still open: `feed` for the Memory page's this week (every tool's), sending a shared plan on a
+      send (phase 2: `collab create` + `--shared-document`), native sessions for asking one open terminal session (needs a
       session's own name on its card, §asks 3). Trigger: each one's scenario comes up in the author's use, or Mem answers.
+- [ ] Shared-plan reading (D903): a live `collab read --online --document-json` of a real shared
+      document (Mem's view fields and whether the alias keeps a cached view are INFERRED), then the docs sentence for
+      shared-plan reading in `docs/settings.md`, after the live read passes. Trigger: the first real shared document
+      arrives over Bridge.
 
 ## Helpers on Bridge (D494, `bridge.md` "Helpers", research/211)
 
