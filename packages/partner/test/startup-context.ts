@@ -1,4 +1,4 @@
-// D-PENDING-TASKCTXBUDGET: what Ducter itself adds to a task's starting context, per harness, rendered
+// D907: what Ducter itself adds to a task's starting context, per harness, rendered
 // from the real code (taskBrief → withBrowser → adaptSpec, the task's tools/list over Ducter's MCP
 // endpoint, the first turn's memory block at its cap). Used by startup-budget.test.ts (the ceiling)
 // and scripts/task-context.ts (the table in design/focus-window.md). It lives beside tool-budget.test.ts

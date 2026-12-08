@@ -55,7 +55,7 @@ hears **Go** with the words and that the step needs no question from now on; the
 turn wakes on it. The person's words are only theirs: their messages, card replies, words typed to a
 task, never a report's or another agent's. Merging stays the person's (their Merge, or a card).
 
-### What Ducter adds to a task's start (D-PENDING-TASKCTXBUDGET)
+### What Ducter adds to a task's start (D907)
 
 A task's window is for its work. What Ducter itself puts in front of every task (not the
 partner's brief, not the harness's own prompt, not the person's own setup) is measured from the

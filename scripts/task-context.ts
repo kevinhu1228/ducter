@@ -1,4 +1,4 @@
-// D-PENDING-TASKCTXBUDGET: prints what Ducter itself adds to a task's starting context, per harness
+// D907: prints what Ducter itself adds to a task's starting context, per harness
 // (chars, and estimated tokens in brackets), as the table design/focus-window.md carries.
 //   bun scripts/task-context.ts
 import { measure, table } from "../packages/partner/test/startup-context.ts";

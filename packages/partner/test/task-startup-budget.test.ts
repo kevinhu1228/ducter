@@ -1,4 +1,4 @@
-// D-PENDING-TASKCTXBUDGET: what Ducter itself adds to every task's starting context, per harness, has a
+// D907: what Ducter itself adds to every task's starting context, per harness, has a
 // ceiling, as the partner's tool list has (tool-budget.test.ts). A task's window is for its work: the
 // brief Ducter appends to the harness's system prompt, the task tools it lists, and the first turn's
 // memory block sit in every task's prefix, so growing them costs every task. Growing is fine; doing it
@@ -10,7 +10,7 @@ import { HARNESSES, measure, type Harness } from "./startup-context.ts";
 
 /** Characters (estimated tokens ≈ chars / 4, a CJK character one). */
 const CEILING: Record<Harness, { systemPrompt: number; tools: number; firstTurn: number; total: number }> = {
-  // D-PENDING-TASKCTXBUDGET: 10.30K system prompt, 13.22K tools, 1.78K first turn, 25.30K in all (2026-12-08,
+  // D907: 10.30K system prompt, 13.22K tools, 1.78K first turn, 25.30K in all (2026-12-08,
   // after the brief's `show` bullet left what report_to_main.show already says to the tool, -0.32K; 10.62K before)
   "claude-code": { systemPrompt: 11_350, tools: 14_500, firstTurn: 1_950, total: 27_850 },
   // the same, plus Codex's Computer Use rules (codexComputerBrief, 0.70K): 11.00K system prompt, 25.99K in all

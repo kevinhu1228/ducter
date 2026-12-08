@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## A task's starting context, after D-PENDING-TASKCTXBUDGET (`focus-window.md` "What Ducter adds to a task's start")
+## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
 
 - **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
   and `let_go` (0.32K) go to every task's tool list, though only a routine asked for places, a
