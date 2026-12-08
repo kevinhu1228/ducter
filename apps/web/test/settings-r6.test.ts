@@ -21,9 +21,9 @@ const selectorBody = (selector: string) => {
 };
 
 describe("Settings after D589 (D618)", () => {
-  test("a phone row keeps ~160 of words before keeping a control beside them", () => {
+  test("a phone row keeps an 11rem basis of words (no floor over it) before keeping a control beside them", () => {
     const phone = css.slice(css.indexOf("@media (max-width: 520px)"), css.indexOf("/* ---------- D279"));
-    expect(phone).toMatch(/\.chat-row \.grow \{[^}]*min-width: 12rem;/);
+    expect(phone).toMatch(/\.chat-row \.grow \{[^}]*flex: 1 1 11rem;[^}]*min-width: 0;/);
     expect(phone).toMatch(/\.chat-head:not\(:has\(> \.switch\.bare\)\) > \.grow \{[^}]*min-width: 10rem;/);
   });
 
@@ -151,7 +151,7 @@ const phone =
   `<section class="set-card chat-app" style="width:358px">` +
   `<div class="chat-row pro-row"><span class="grow"><b>发现了就说</b><small>早上一起说，最多 3 条；急的随时说。</small></span>` +
   `<span class="pro-pick"><span class="dselect"><button type="button" class="dselect-btn"><span class="dselect-v">每天最多 3 条</span><svg class="dselect-caret" viewBox="0 0 10 10"></svg></button></span></span></div>` +
-  `<div class="chat-row pro-row"><span class="grow"><b>够用多久</b><small>每个账号一个月用来读信和判断的用量；到上限后，只替你看急事。</small></span>` +
+  `<div class="chat-row pro-row"><span class="grow"><b>每月看多少</b><small>每个账号一个月用来读信和判断的用量；到上限后，我只替你看急事。</small></span>` +
   `<span class="pro-pick"><span class="dselect"><button type="button" class="dselect-btn"><span class="dselect-v">平常</span><svg class="dselect-caret" viewBox="0 0 10 10"></svg></button></span></span></div>` +
   `</section>` +
   `</div>`;

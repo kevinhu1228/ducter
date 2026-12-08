@@ -1,7 +1,7 @@
 // Settings Batch D (design/reviews/2026-12-01-settings.md, "Batch D"): the words that changed on
 // the web client over the real demo home (apps/web/demo-settings-real.ts: fakes, never the
 // network): 怎么说话's 回你用的语言 / 你用的语言 pair, Memory's 记得你, Agent messaging's one
-// voice and 查看 links, Notifications' 够用多久 and its one pill, Accounts' Tuwa voice row, and
+// voice and 查看 links, Notifications' 每月看多少 and its one pill, Accounts' Tuwa voice row, and
 // Plugins' 安装 / 预览. 390 and 1180, zh and en, light and dark, plus a 2x crop of each pane's
 // first card.
 //   DUCTER_SHOTS_DIR=.shots/settings-words bun apps/web/shot-settings-words.ts
@@ -61,10 +61,10 @@ const conn = await connectCdp(chrome.wsUrl);
 const demos: { kill: () => void }[] = [];
 const PANES = ["partner", "memory", "peers", "notify", "accounts", "plugins"] as const;
 const ANCHOR: Record<(typeof PANES)[number], string> = {
-  partner: "你用的语言", memory: "记得你", peers: "让它们能找到我", notify: "够用多久", accounts: "你的声音", plugins: "安装",
+  partner: "你用的语言", memory: "记得你", peers: "让它们能找到我", notify: "每月看多少", accounts: "你的声音", plugins: "安装",
 };
 const ANCHOR_EN: Record<(typeof PANES)[number], string> = {
-  partner: "Languages you write in", memory: "I remember you", peers: "Let them reach me", notify: "How long it lasts", accounts: "Your voice", plugins: "Install",
+  partner: "Languages you write in", memory: "I remember you", peers: "Let them reach me", notify: "How much I read a month", accounts: "Your voice", plugins: "Install",
 };
 try {
   let n = 0;

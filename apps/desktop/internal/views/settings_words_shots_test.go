@@ -2,7 +2,7 @@ package views
 
 // Settings Batch D (design/reviews/2026-12-01-settings.md, "Batch D"): the words that changed —
 // 你用的语言 under 怎么说话, Memory's 记得你 and the connected-empty page, Agent messaging's one
-// voice and 查看 links, Notifications' 够用多久 and the one pill, Accounts' Tuwa voice row in its
+// voice and 查看 links, Notifications' 每月看多少 and the one pill, Accounts' Tuwa voice row in its
 // one state, Plugins' 安装 / 预览. Mac at 1180, zh and en, light and dark, with a 2x crop of each
 // pane's first card.
 //
@@ -36,7 +36,7 @@ func TestSettingsWordsShots(t *testing.T) {
 		{"partner", TabPartner, "你用的语言", seedWordsPartner},
 		{"memory", TabMemory, "记得你", seedMemory},
 		{"peers", TabPeers, "让它们能找到我", seedWordsPeers},
-		{"notify", TabNotify, "够用多久", seedWordsNotify},
+		{"notify", TabNotify, "每月看多少", seedWordsNotify},
 		{"accounts", TabAccounts, "去 Tuwa 录", seedWordsAccounts},
 		{"plugins", TabPlugins, "安装", seedWordsPlugins},
 	}
@@ -67,7 +67,7 @@ func TestSettingsWordsShots(t *testing.T) {
 					if lg == i18n.EN {
 						find = map[string]string{
 							"partner": "Languages you write in", "memory": "I remember you", "peers": "Let them reach me",
-							"notify": "How long it lasts", "accounts": "Record on Tuwa", "plugins": "Install",
+							"notify": "How much I read a month", "accounts": "Record on Tuwa", "plugins": "Install",
 						}[p.name]
 					}
 					if r, ok := findText(tt, find); ok {

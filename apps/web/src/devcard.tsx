@@ -221,9 +221,11 @@ function upToDate(u: DeviceUpdate): string {
 /**
  * D690 (#280): the night's plan covers only the computers that update themselves (how "self");
  * the switch says which ones, so it never reads as "everything". An app, a source checkout or an
- * old one is named apart, and its row says how it updates.
+ * old one is named apart, and its row says how it updates. Off, there is no night plan to describe:
+ * it says only that each row says how.
  */
 export function nightHelp(devices: DeviceView[], s: NonNullable<typeof A.settings>): string {
+  if (!s.autoUpdate) return t("settings.versions.night.off");
   const said = (xs: string[]) => xs.join(t("acct.sep"));
   const covered = devices.filter((d) => d.update?.how === "self").map((d) => d.name);
   if (!covered.length) return t("settings.versions.night.none");
