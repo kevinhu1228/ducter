@@ -176,6 +176,9 @@ export interface KeepSpecBinding {
   /** The file's version as applied: "keep/1", "auto/1" or auto/1 (absent). */
   version?: "keep/1" | "auto/1";
   needs?: string[];
+  /** D926: an inbox Auto's `computer` as its file wrote it. Ducter doesn't place its
+   *  pieces by it (D864); its Ready check tries there first (design/auto-ready.md §2). */
+  where?: string;
   /** D831: the fields changed in Ducter and not merged yet (design/auto.md §5.1). */
   pending?: import("./auto.ts").AutoPending;
   /** D831: why it is paused by the file, the repository or this computer's rename (not by the person). */
