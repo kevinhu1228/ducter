@@ -179,7 +179,7 @@ row under the head line; the section heads are h2 under the page's h1.
 4. **One count (D517).** 待你处理's items are the person's one count: the Dock badge, the menu bar,
    each partner's number in the list of partners, the conversation's line and the head all count
    them, and each is drawn under 待你处理 with its action (a group with such a part stands there too).
-   **D-PENDING-NEEDSYOU: the cards are the count's items, no more and no fewer.** When the home
+   **D915: the cards are the count's items, no more and no fewer.** When the home
    sends core's one truth (D661), 待你处理 draws exactly its needs-you items, in its order, and
    nothing else: a task by its own newest word (the stream past the snapshot), a stopped line once,
    the partner's own question as its decision card, and an item that lives on an Auto (a routine
@@ -196,7 +196,7 @@ row under the head line; the section heads are h2 under the page's h1.
    once opened on this device after it last changed, then stands with the rest (a stop in 等结果, a
    failure with that day's finished, a PR in 等结果), its action kept. Offers and questions put off
    never count.
-   **The way in names the one (D-PENDING-NEEDSYOU).** With one item, the conversation's line says
+   **The way in names the one (D915).** With one item, the conversation's line says
    **「{name}」在等你 / “{name}” is waiting on you** (the task, group or Auto's name, cut at 18) and
    lands on its card in 任务 / Tasks, found and lit (D535); with more, the count as before.
    **Each needs-you card carries its own before (D722).** Above the question, one quiet

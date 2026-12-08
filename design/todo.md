@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## 待你处理 after D-PENDING-NEEDSYOU (`on-hand.md` §4)
+## 待你处理 after D915 (`on-hand.md` §4)
 
 - [ ] **A "seen" fact in core.** A look at a stop or a PR to merge quiets it only per device today,
   and only without the truth; give core's truth a per-task `seenAt` so a look quiets it on every

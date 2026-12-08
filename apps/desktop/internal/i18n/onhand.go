@@ -7,7 +7,7 @@ package i18n
 var zhOnhand = Table{
 	// D535: every needs-you count is a door.
 	"door.line": "有 %d 个待你处理",
-	// D-PENDING-NEEDSYOU: one item names itself; an item with no card of its own says what is asked.
+	// D915: one item names itself; an item with no card of its own says what is asked.
 	"door.line.one":           "「%s」在等你",
 	"needs.keep.paused":       "我先暂停了它，要接着跑吗？",
 	"needs.keep.look":         "先看看",
@@ -313,7 +313,7 @@ var zhOnhand = Table{
 var enOnhand = Table{
 	// D535: every needs-you count is a door.
 	"door.line": "%d waiting on you",
-	// D-PENDING-NEEDSYOU: one item names itself; an item with no card of its own says what is asked.
+	// D915: one item names itself; an item with no card of its own says what is asked.
 	"door.line.one":                 "“%s” is waiting on you",
 	"needs.keep.paused":             "I paused it. Resume it?",
 	"needs.keep.look":               "Look first",

@@ -91,7 +91,7 @@ func (a *App) splitOf(b store.Board) boardSplit {
 			s.working = append(s.working, x) // D473, D471: Ducter is mending it: at work, not yours yet
 			continue
 		}
-		// D-PENDING-NEEDSYOU: under core's truth, its needs-you list says it (a look here never
+		// D915: under core's truth, its needs-you list says it (a look here never
 		// takes a stop out of a count that still counts it).
 		if needs, ok := a.needsUnderTruth(x); ok {
 			if needs {
@@ -115,7 +115,7 @@ func (a *App) splitOf(b store.Board) boardSplit {
 		switch {
 		case mending:
 			s.working = append(s.working, x)
-		// D-PENDING-NEEDSYOU: under core's truth a failure is a fact, not a question: it is not
+		// D915: under core's truth a failure is a fact, not a question: it is not
 		// in the count, so it stands with what finished on its day (its card keeps 再试一次); a
 		// PR to merge stands in 待你处理 exactly while the count counts it.
 		case truth && needs:

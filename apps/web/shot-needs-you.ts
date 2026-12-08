@@ -1,4 +1,4 @@
-// D-PENDING-NEEDSYOU: 待你处理 on the web and phone, from the demo core in demo-keep-ends.ts (stub runner,
+// D915: 待你处理 on the web and phone, from the demo core in demo-keep-ends.ts (stub runner,
 // never the network, port 7777 or ~/.ducter), in headless Chrome over CDP with an emulated viewport
 // (a real 320/390, which --window-size can't give), zh and en, light and dark, 2x. Each page is shot
 // whole (the viewport grown to its height, capped at 2000) with 2x crops of the 待你处理 cards; a page

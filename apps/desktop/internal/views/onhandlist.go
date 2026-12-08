@@ -607,7 +607,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	var pds []*store.DecisionState
 	var loose, missed []*protocol.Waiter
 	var others []protocol.PartnerAsk // D312: another partner's own questions
-	var looseNeeds []needItem        // D-PENDING-NEEDSYOU: an Auto's item, a question with no card here
+	var looseNeeds []needItem        // D915: an Auto's item, a question with no card here
 	if q == "" && (a.oh.lens == "" || a.oh.lens == lensOther) {
 		loose, missed = a.looseWaiters(), a.S.MissedToday(time.Now())
 		if !filtered {
@@ -619,7 +619,7 @@ func (a *App) onHandList(c *ui.Context, b store.Board) {
 	if len(needs)+len(stopped)+len(ready)+len(failed)+len(pds)+len(others)+len(looseNeeds)+nGroups(0)+len(hsYou) > 0 && show(1) {
 		n := count(sp.needs, needs) + count(sp.stopped, stopped) + count(sp.ready, ready) + count(sp.failed, failed) + len(pds) + len(others)
 		if a.underTruth() && q == "" && !filtered {
-			// D-PENDING-NEEDSYOU: the section says the head's number: the count's items here.
+			// D915: the section says the head's number: the count's items here.
 			n = len(a.needsYouIn(b, a.oh.lens == "" || a.oh.lens == lensOther))
 		}
 		a.listSection(c, "needs", a.L.T("lane.needs_you"), n, func() {

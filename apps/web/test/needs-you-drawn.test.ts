@@ -1,4 +1,4 @@
-// D-PENDING-NEEDSYOU: the author's 0.1.196 board. The conversation said 「1 个待你处理」, its door opened
+// D915: the author's 0.1.196 board. The conversation said 「1 个待你处理」, its door opened
 // 任务, whose head said 「有一个待你处理。」, and nothing on the page said which thing or what to do: the
 // count was core's needs-you list, but 等你 was drawn from this device's own split, so a stop the
 // person had opened once stood under 一天多没有动静 and an Auto Ducter paused stood only under Auto.
@@ -63,7 +63,7 @@ async function board(lang: "zh" | "en") {
   return { A, o };
 }
 
-describe("D-PENDING-NEEDSYOU: a routine's own question is its card", () => {
+describe("D915: a routine's own question is its card", () => {
   test("a paused routine whose question this device holds is drawn as that question, once", async () => {
     const { A, o } = await board("zh");
     const q = "「自动评审」这个月的用量到了上限（2M）。要放宽到 11M 吗？";
@@ -79,7 +79,7 @@ describe("D-PENDING-NEEDSYOU: a routine's own question is its card", () => {
   });
 });
 
-describe("D-PENDING-NEEDSYOU: 等你 draws the count's items", () => {
+describe("D915: 等你 draws the count's items", () => {
   for (const lang of ["zh", "en"] as const) {
     test(`${lang}: the count, the head and the drawn cards agree`, async () => {
       const { A, o } = await board(lang);

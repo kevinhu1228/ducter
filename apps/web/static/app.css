@@ -24619,14 +24619,14 @@ html[data-text-size="large"] .brand-mark > svg {
   font-size: var(--sm);
   color: var(--ink-soft);
   line-height: 1.5;
-  /* D-PENDING-NEEDSYOU: one line on the sheet; the whole is on its page. */
+  /* D915: one line on the sheet; the whole is on its page. */
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
 }
-/* D-PENDING-NEEDSYOU: an item of 等你 with no card of its own, in the question card's shape. */
+/* D915: an item of 等你 with no card of its own, in the question card's shape. */
 .need-item > p {
   margin: 0;
 }

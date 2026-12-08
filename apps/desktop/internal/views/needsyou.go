@@ -41,7 +41,7 @@ type needItem struct {
 	keep    string // a truth item that lives on a Keep or a routine, with no task row
 	partner string
 	// line is what the item asks, in one line (core's waitsFor); need is why (a paused routine,
-	// a Keep's held item); keepOf names the Auto a question comes from (D-PENDING-NEEDSYOU).
+	// a Keep's held item); keepOf names the Auto a question comes from (D915).
 	line   string
 	need   string
 	keepOf string
@@ -82,7 +82,7 @@ func (a *App) needsYouOfTruth(b store.Board, all bool) []needItem {
 			onBoard[x.ID] = true
 		}
 	}
-	// D-PENDING-NEEDSYOU: a task's own newest word decides (needsUnderTruth), so a task the
+	// D915: a task's own newest word decides (needsUnderTruth), so a task the
 	// stream has moved on from leaves the count with its row, and one the stream just made ask
 	// joins it with its row; the list's order stays the count's order.
 	needs := map[string]bool{}
@@ -143,7 +143,7 @@ func (a *App) needsYouOfTruth(b store.Board, all bool) []needItem {
 		}
 	}
 	// An open question of the partner's own that this Mac holds is drawn as its own card, so the
-	// count and the cards agree (D-PENDING-NEEDSYOU).
+	// count and the cards agree (D915).
 	now := time.Now()
 	live := a.partnerDecisions()
 	routineOf := func(it protocol.TruthItem) string {
@@ -178,7 +178,7 @@ func (a *App) needsYouOfTruth(b store.Board, all bool) []needItem {
 	}
 	for _, it := range th.NeedsYou {
 		if it.TaskID == "" && all {
-			// D-PENDING-NEEDSYOU: a question this Mac already holds answered is gone (the snapshot
+			// D915: a question this Mac already holds answered is gone (the snapshot
 			// is behind); an Auto's or a routine's item is its open question when one asks for it.
 			if d := a.S.Decisions[firstNonEmpty(it.DecisionID, it.AskID)]; d != nil && !store.OpenAsk(d, now) {
 				continue
@@ -281,7 +281,7 @@ func (a *App) needsYouOfSplit(b store.Board, all bool) []needItem {
 func (a *App) underTruth() bool { return a.S.OnHand != nil && a.S.OnHand.Truth != nil }
 
 // needsUnderTruth is whether a task stands in core's needs-you list (D661).
-// D-PENDING-NEEDSYOU: under the truth this, and only this, says a task stands in 待你处理: a look
+// D915: under the truth this, and only this, says a task stands in 待你处理: a look
 // on this Mac never moves one out (the count is core's and counts it still), and a failure is
 // not in it (core lists it as failed; it stands with what finished on its day).
 //

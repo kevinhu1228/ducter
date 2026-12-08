@@ -1,6 +1,6 @@
 package views
 
-// D-PENDING-NEEDSYOU: 待你处理 draws the count's items and only them. The tasks, the stopped
+// D915: 待你处理 draws the count's items and only them. The tasks, the stopped
 // lines and the partner's own questions already had their cards; what had none was an item that
 // lives on an Auto (a routine Ducter paused, a held item with no task row) and a question whose
 // card this Mac doesn't hold. Each now stands in 待你处理 as a question card: whose it is, what is

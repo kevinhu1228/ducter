@@ -6,7 +6,7 @@ export const onhandWords: { zh: Record<string, string>; en: Record<string, strin
     "onhand.find.placeholder": "搜索…",
     // D535: every needs-you count is a door (apps/desktop/internal/i18n/door.go).
     "door.line": "有 %d 个待你处理",
-    // D-PENDING-NEEDSYOU: one item names itself; an item with no card of its own says what is asked.
+    // D915: one item names itself; an item with no card of its own says what is asked.
     "door.line.one": "「%s」在等你",
     "needs.keep.paused": "我先暂停了它，要接着跑吗？",
     "needs.keep.look": "先看看",
@@ -311,7 +311,7 @@ export const onhandWords: { zh: Record<string, string>; en: Record<string, strin
     "onhand.find.placeholder": "Find a task…",
     // D535: every needs-you count is a door (apps/desktop/internal/i18n/door.go).
     "door.line": "%d waiting on you",
-    // D-PENDING-NEEDSYOU: one item names itself; an item with no card of its own says what is asked.
+    // D915: one item names itself; an item with no card of its own says what is asked.
     "door.line.one": "“%s” is waiting on you",
     "needs.keep.paused": "I paused it. Resume it?",
     "needs.keep.look": "Look first",

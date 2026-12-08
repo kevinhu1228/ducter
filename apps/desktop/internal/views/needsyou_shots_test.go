@@ -1,6 +1,6 @@
 package views
 
-// D-PENDING-NEEDSYOU: the author's board in pictures, Tasks after the door and the conversation's
+// D915: the author's board in pictures, Tasks after the door and the conversation's
 // door over the composer: zh and en, light and dark, 1000, 1150 and 1400, with 2x crops of 待你处理.
 //
 //	DUCTER_SHOTS_DIR=$PWD/.shots/needs-you go test ./internal/views -run TestNeedsYouShots

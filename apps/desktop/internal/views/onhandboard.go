@@ -763,7 +763,7 @@ func (a *App) stateCounts(b store.Board, lens string) [4]int {
 	// counts that, filtered to the lens, so the Mac and the web cannot disagree.
 	if a.S.OnHand != nil && a.S.OnHand.Truth != nil {
 		n := a.truthCounts(lens)
-		// D-PENDING-NEEDSYOU: needs you is the count's items in this lens, the ones 待你处理
+		// D915: needs you is the count's items in this lens, the ones 待你处理
 		// draws (a stopped line once, a task by its own newest word), never a second tally.
 		n[0] = len(a.needsYouIn(lensBoard(b, lens), loose(lens)))
 		return n

@@ -260,7 +260,7 @@ export function boardParts(lanes: Task[][], now = Date.now()) {
   // D473, D471: what Ducter is mending right now is at work, never the person's yet.
   const mending = [...done, ...waiting].filter((x) => !!mendingOf(x));
   if (A.S.onHand?.truth) {
-    // D-PENDING-NEEDSYOU: under core's truth its needs-you list (the count) says what stands in 等你,
+    // D915: under core's truth its needs-you list (the count) says what stands in 等你,
     // and only it: a look on this device never moves a stop out of a count that still counts it,
     // and a failure (core's own list, not counted) stands with what finished on its day.
     const needs = (x: Task) => !mending.includes(x) && needsUnderTruth(x) === true;
@@ -302,7 +302,7 @@ export function looked(task: Task): boolean {
   return attention(task) !== "needs_you" && lookedAt(task.id, task.card?.updatedAt);
 }
 
-/** D-PENDING-NEEDSYOU: under core's truth (undefined without one), whether a task stands in its
+/** D915: under core's truth (undefined without one), whether a task stands in its
  *  needs-you list: the list itself, unless the stream has moved past the task's card, when its live
  *  word is newer than the snapshot (the Mac's needsUnderTruth says the same). */
 export function needsUnderTruth(x: Task | undefined): boolean | undefined {
@@ -316,7 +316,7 @@ export function needsUnderTruth(x: Task | undefined): boolean | undefined {
 /** D517: a task that stands in 等你: it asks, or (until looked at) it stopped, didn't work out, or its
  *  PR can merge. Ducter mending it is at work, not the person's yet. */
 export function waitsForYou(x: Task, now = Date.now()): boolean {
-  const under = needsUnderTruth(x); // D-PENDING-NEEDSYOU: under core's truth, its list says it
+  const under = needsUnderTruth(x); // D915: under core's truth, its list says it
   if (under !== undefined) return under;
   const a = attention(x);
   if (a === "needs_you") return true;
@@ -344,7 +344,7 @@ export function needsYouItems(lens = "", now = Date.now()): NeedItem[] {
     const items = truthInLens(truth.needsYou, lens);
     const out: NeedItem[] = [];
     const inLine = new Set<string>();
-    // D-PENDING-NEEDSYOU: a task counts by its own newest word (needsUnderTruth), in the list's
+    // D915: a task counts by its own newest word (needsUnderTruth), in the list's
     // order, then any task on this lens's board the stream has just made ask; one the stream moved
     // on from leaves the count with its row.
     const onBoard = lensLanes(lens).flat();
@@ -421,7 +421,7 @@ export function needsYouItems(lens = "", now = Date.now()): NeedItem[] {
   return out;
 }
 
-/** D-PENDING-NEEDSYOU: the count's items of no task, by the card that draws each: the partner's own
+/** D915: the count's items of no task, by the card that draws each: the partner's own
  *  open questions (their decision cards), another partner's (its ask row), and the rest (an Auto's
  *  item, a question this device holds no card for). Without core's truth, the old lists. */
 export function needsLoose(): { partnerDs: ReturnType<typeof A.S.partnerDecisions>; otherAs: ReturnType<typeof A.otherAsks>; looseNeeds: NeedItem[] } {
@@ -449,7 +449,7 @@ export function needsLoose(): { partnerDs: ReturnType<typeof A.S.partnerDecision
   return { partnerDs, otherAs, looseNeeds };
 }
 
-/** D-PENDING-NEEDSYOU: an item of 等你 with no card of its own, in the question card's shape: whose it
+/** D915: an item of 等你 with no card of its own, in the question card's shape: whose it
  *  is (an Auto's mark and name, a link to its page; else the partner), what is asked in one line, why
  *  in at most two, and its buttons. A routine Ducter paused offers 恢复 / Resume first. */
 export function NeedItemCard({ it }: { it: NeedItem }) {
@@ -1134,7 +1134,7 @@ export function stateCounts(lens: string, now = Date.now()): number[] {
     // D661 (private research, 2026-11-27 §3.3): the snapshot's own lists, never a second derivation. For "" the
     // four are exactly its counts, so the web can never disagree with the Dock or the Mac.
     return [
-      // D-PENDING-NEEDSYOU: needs you is the count's items here, the ones 等你 draws.
+      // D915: needs you is the count's items here, the ones 等你 draws.
       needsYouItems(lens, now).length,
       truthInLens(truth.working, lens).length,
       truthInLens(truth.waiting, lens).length,
@@ -2427,7 +2427,7 @@ export function OnHandList({ room }: { room: Room }) {
   const earlierOpen = earlierShown || f === 4 || !!q;
   const loose = !q && looseIn(lens);
   // D312: another partner's own questions are listed here too (answered in its conversation).
-  // D-PENDING-NEEDSYOU: under core's truth these are the count's own items, and what has no card of
+  // D915: under core's truth these are the count's own items, and what has no card of
   // its own (an Auto's item, a question this device holds no card for) stands as a question card.
   const { partnerDs, otherAs, looseNeeds } = loose && !filtered ? needsLoose() : { partnerDs: [], otherAs: [], looseNeeds: [] as NeedItem[] };
   const looseWs = loose ? A.S.armedWaiters().filter((w) => !w.taskId) : [];
@@ -3302,7 +3302,7 @@ export function doorItems(partner = ""): NeedItem[] {
   return all.map((i, n) => ({ i, n })).sort((a, b) => rank(a.i) - rank(b.i) || a.n - b.n).map((x) => x.i);
 }
 
-/** D-PENDING-NEEDSYOU: a count's door in words: with one item, which thing waits (its name), so the
+/** D915: a count's door in words: with one item, which thing waits (its name), so the
  *  person knows before the tap; with more, how many. The Mac's doorLineWords says the same. */
 export function doorLineWords(items: NeedItem[]): string {
   if (items.length !== 1) return t("door.line", items.length);
