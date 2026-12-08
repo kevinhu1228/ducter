@@ -28,7 +28,11 @@ export function fitLevel(room: number, fixed: number, parts: readonly number[]):
 /** The words for `data-drop` at a level: "hints ring agent" gives up the first three. */
 export const dropsAt = (level: number) => DROPS.slice(0, level).join(" ");
 
-const shown = (e: Element | null | undefined): e is HTMLElement => !!e && e instanceof HTMLElement && getComputedStyle(e).display !== "none" && e.getClientRects().length > 0;
+const shown = (e: Element | null | undefined): e is HTMLElement => !!e && getComputedStyle(e).display !== "none" && e.getClientRects().length > 0;
+
+/** Whether this document can be measured: a real browser lays out; a test's bare DOM does not. */
+export const canMeasure = (box: Element) =>
+  typeof ResizeObserver === "function" && typeof MutationObserver === "function" && typeof getComputedStyle === "function" && typeof box.getClientRects === "function" && typeof box.getBoundingClientRect === "function";
 const width = (e: Element | null | undefined) => (shown(e) ? e.getBoundingClientRect().width : 0);
 const gapOf = (e: Element | null | undefined) => (shown(e) ? parseFloat(getComputedStyle(e).columnGap) || 0 : 0);
 

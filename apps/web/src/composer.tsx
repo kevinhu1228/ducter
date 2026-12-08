@@ -17,7 +17,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { mentionAt, placeToken, refPieces, refSpans, slashAt, tokenOf, type MentionItem, type Ref, type RefKind, type SlashEntry } from "@ducter/protocol";
 import { A } from "./app.ts";
 import { autoTextHeight } from "./composer-height.ts";
-import { dropsAt, measureFit } from "./composer-fit.ts";
+import { canMeasure, dropsAt, measureFit } from "./composer-fit.ts";
 import { KeyCaps, KeyHint } from "./controls.tsx";
 import { harnessName } from "./format.ts";
 import { Menu, MenuItem } from "./menu.tsx";
@@ -619,7 +619,7 @@ export function ComposerBox(p: {
   const tiered = !!p.tiered;
   useLayoutEffect(() => {
     const box = boxRef.current;
-    if (!tiered || !box) return;
+    if (!tiered || !box || !canMeasure(box)) return;
     let frame = 0;
     const fit = () => {
       frame = 0;
@@ -632,7 +632,7 @@ export function ComposerBox(p: {
     fit();
     const ro = new ResizeObserver(soon);
     ro.observe(box);
-    const inWords = (n: Node) => !!(n instanceof Element ? n : n.parentElement)?.closest(".words, .mention-pop, .composer-top");
+    const inWords = (n: Node) => !!(n.nodeType === 1 ? (n as Element) : n.parentElement)?.closest(".words, .mention-pop, .composer-top");
     const mo = new MutationObserver((ms) => {
       if (ms.some((m) => !inWords(m.target))) soon();
     });
