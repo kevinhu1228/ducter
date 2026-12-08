@@ -30692,7 +30692,7 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .dc-notready { margin: 0; font-size: var(--sm); line-height: 1.5; color: var(--ink-muted); }
 .kp-ready-need + .kp-ready-who { margin-top: var(--s3); }
 
-/* ---------- Settings 3 (D-PENDING-SETTINGS3): the web's every pane, one more hand ---------- */
+/* ---------- Settings 3 (D925): the web's every pane, one more hand ---------- */
 /* To-do sources' head: the way to the PRs it names starts on the words' edge, never centred under them. */
 .pane-says .ps-words > .btn.flush { align-self: flex-start; }
 /* What Nowledge Mem is: the words take the row, the way to its site is a quiet link on their edge. */

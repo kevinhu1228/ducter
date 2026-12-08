@@ -1,4 +1,4 @@
-// Settings pass 3 (D-PENDING-SETTINGS3): every web Settings pane, from demo cores (stub runners
+// Settings pass 3 (D925): every web Settings pane, from demo cores (stub runners
 // and fakes: never the network, a real account or agent sign-in, never port 7777 or ~/.ducter), in
 // headless Chrome at 390, 1000 and 1400, zh and en, light and dark, 2x.
 //   SHOT_TAG=before bun apps/web/shot-settings3.ts

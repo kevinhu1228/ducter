@@ -3093,11 +3093,11 @@ one act. Proposed for an information-architecture pass: Agent messaging as its o
 Nowledge Mem is connected; one name per device pane across the two clients (the web's 这台电脑 / 你的设备,
 the Mac's 外观和声音 / 在哪儿运行 / 关于).
 
-## Settings 3: words that keep their clause, a question with its door, one verb for one act (D-PENDING-SETTINGS3, 2026-12-08)
+## Settings 3: words that keep their clause, a question with its door, one verb for one act (D925, 2026-12-08)
 
 Every web Settings pane, Partner's 更多 and a fresh home's Overview, walked as H, C and F at 390, 1000 and
 1400, zh and en, light and dark (`apps/web/shot-settings3.ts`; `.shots/settings3/{before,after}/web`), starting
-from D906's leftovers. Web and phone only; the Mac's twins are owed (D-PENDING-SETTINGS3). No new object,
+from D906's leftovers. Web and phone only; the Mac's twins are owed (D925). No new object,
 state or glossary word.
 
 - **What Nowledge Mem is** (Memory, Agent messaging) takes the row's width; its way out is a quiet link under

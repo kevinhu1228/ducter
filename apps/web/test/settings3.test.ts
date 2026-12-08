@@ -1,4 +1,4 @@
-// Settings 3 (D-PENDING-SETTINGS3): a clause's short opening word keeps the name or number after it;
+// Settings 3 (D925): a clause's short opening word keeps the name or number after it;
 // To-do sources' head has its door; one verb for adding a folder; a long last line takes its line on a phone.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
