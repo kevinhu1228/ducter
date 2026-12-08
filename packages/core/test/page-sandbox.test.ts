@@ -87,6 +87,18 @@ describe("a hostile page in the file viewer's frame", () => {
     expect((await fetch(`${base}/media/${ref.id}?k=wrong&page=1`)).status).toBe(404);
   });
 
+  test("an opened-again page is a 304 under the same policy; its ETag names the link script and policy too", async () => {
+    const url = `${base}/media/${ref.id}?k=${media.key(ref.id)}&page=1`;
+    const tag = (await fetch(url)).headers.get("etag") ?? "";
+    expect(tag).toMatch(new RegExp(`^"${ref.id.slice(0, 32)}-page-[0-9a-f]{12}"$`));
+    // The plain file's tag is another: a frame's copy and the text's never stand in for each other.
+    expect((await fetch(`${base}/media/${ref.id}?k=${media.key(ref.id)}`)).headers.get("etag")).not.toBe(tag);
+    const again = await fetch(url, { headers: { "if-none-match": tag } });
+    expect(again.status).toBe(304);
+    expect(again.headers.get("content-security-policy")).toContain("sandbox allow-scripts");
+    expect((await fetch(url, { headers: { "if-none-match": `"${ref.id.slice(0, 32)}-page1"` } })).status).toBe(200);
+  });
+
   test.skipIf(!CHROME_BIN)("in headless Chrome every attempt fails and only a clicked link asks to go outside", async () => {
     const prof = mkdtempSync(join(tmpdir(), "ducter-page-cdp-"));
     const proc = spawn(CHROME_BIN!, ["--headless=new", "--disable-gpu", "--no-sandbox", "--disable-crash-reporter", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${prof}`, "about:blank"], { stdio: "ignore" });

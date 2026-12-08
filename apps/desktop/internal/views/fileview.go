@@ -278,26 +278,47 @@ func (a *App) loadFile(fv *fileViewState) {
 	var data []byte
 	var err error
 	page := fileKind(fv.ref) == protocol.FilePage
-	a.later(func() {
+	// D920: a page's web view is made now, so it starts (a
+	// second or more for a fresh one) while the file comes, and gets the
+	// bytes when they land; a page read a moment ago is still here.
+	var give func([]byte)
+	if page && a.PageView != nil && fv.open && fv.letWeb == nil {
+		fv.web, give, fv.letWeb = a.PageView()
+		if fv.letWeb == nil {
+			fv.web, give = nil, nil
+		}
+	}
+	kept := a.rememberedPage(fv.ref.ID)
+	work := func() {
+		if kept != nil {
+			data = kept
+			return
+		}
 		if page { // #395: the page needs all of it; its source shows the first part
 			data, err = home.Fetch(context.Background(), fv.ref.Path())
 			return
 		}
 		data, err = home.FetchHead(context.Background(), fv.ref.Path(), protocol.FileViewBytes)
-	}, func() {
+	}
+	done := func() {
+		if give != nil {
+			give(data) // nil when the fetch failed: the page's scheme answers nothing
+		}
 		if n != fv.n {
 			return
 		}
 		fv.loading = false
 		if err != nil {
 			fv.failed = true
+			if fv.letWeb != nil { // a retry makes a fresh one
+				fv.letWeb()
+				fv.web, fv.letWeb = nil, nil
+			}
 			a.keyMaybeOld(err, fv.ref.ID)
 			return
 		}
 		if page {
-			if a.PageView != nil && fv.open && fv.web == nil {
-				fv.web, fv.letWeb = a.PageView(data)
-			}
+			a.rememberPage(fv.ref.ID, data)
 			data = data[:min(len(data), protocol.FileViewBytes)]
 		}
 		fv.text, fv.cut = protocol.ViewText(data, fv.ref.Bytes)
@@ -306,7 +327,50 @@ func (a *App) loadFile(fv *fileViewState) {
 			fv.rows, fv.more = protocol.ParseTable(fv.text, protocol.TableSep(fv.ref.Name), protocol.FileViewRows)
 			fv.csvW = nil
 		}
-	})
+	}
+	if kept != nil {
+		work()
+		done()
+		return
+	}
+	a.later(work, done)
+}
+
+// keptPages is how many pages read lately stay on this Mac, and their most
+// bytes together: opening one again shows it without a second fetch (a
+// file's id is its contents, so a kept copy is never out of date).
+const (
+	keptPages     = 4
+	keptPageBytes = 24 << 20
+)
+
+// rememberedPage is a page's bytes read lately, or nil.
+func (a *App) rememberedPage(id string) []byte {
+	for _, k := range a.med().kept {
+		if k.id == id {
+			return k.b
+		}
+	}
+	return nil
+}
+
+// rememberPage keeps a page's bytes, the newest first, within keptPages and
+// keptPageBytes.
+func (a *App) rememberPage(id string, b []byte) {
+	m := a.med()
+	out := []keptPage{{id, b}}
+	total := len(b)
+	for _, k := range m.kept {
+		if k.id == id || len(out) >= keptPages || total+len(k.b) > keptPageBytes {
+			continue
+		}
+		out = append(out, k)
+		total += len(k.b)
+	}
+	if total > keptPageBytes { // one page bigger than all: not kept
+		out = out[1:]
+	}
+	m.kept = out
 }
 
 // D567: 铺满 / Fill the window, remembered per kind of file: a report opens
@@ -663,7 +727,7 @@ func (a *App) fileBody(c *ui.Context, fv *fileViewState, kind string) {
 			}
 		})
 		return
-	case fv.loading:
+	case fv.loading && !fv.pageShown(): // a page's paper shows at once, its web view starting
 		ui.Column(c.Key("fv-loading")).Fill().AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 			uiText(c, a.L.T("file.loading")).FontSize(t.SM).TextColor(t.InkMuted)
 		})
