@@ -641,7 +641,8 @@ open this page.
 
 When one of your agents hands your partner something kept in Nowledge Mem, such as a checklist or a
 note, it is named by its title (**With "HawDB 0.9 release checklist"**), and your partner reads it
-before it answers. A shared plan is named, not opened. When another computer of yours receives your
+before it answers. A shared plan is read too, never changed: your partner can tell you in a line what it
+says, or that it changed since an agent last handed it over. When another computer of yours receives your
 partner's messages and Nowledge Mem hasn't seen it for over a day, the page says when it was last
 online, with **Receive here instead**.
 

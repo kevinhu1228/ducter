@@ -95,6 +95,20 @@ export interface MessageRef {
   uri?: string;
   title?: string;
   kind: "memory" | "artifact" | "thread" | "plan" | "other";
+  /** D-PENDING-SHAREDPLAN: a shared plan's card as Mem's DocumentRef, kept whole: what `collab read --document-json` takes. */
+  doc?: DocumentRef;
+}
+
+/**
+ * D-PENDING-SHAREDPLAN: a shared document's reference as a Bridge card carries it (Mem's `bridge_im`
+ * schema, VERIFIED on nmem 0.10.131: `{scope: {backend, authority, space_incarnation}, team_id,
+ * document_id, generation}`). Passed back to Mem unchanged; Ducter reads only the ids.
+ */
+export interface DocumentRef {
+  scope: Record<string, unknown>;
+  team_id: string;
+  document_id: string;
+  generation: number;
 }
 
 /** One recipient card from `bridge contacts`: an opaque handle plus who and where, as returned. */
@@ -270,6 +284,13 @@ export interface BridgeClient {
    * Mem's title for it and its first words. undefined when Mem didn't answer.
    */
   resource?(uri: string): Promise<{ title?: string; text?: string } | undefined>;
+  /**
+   * D-PENDING-SHAREDPLAN: a shared plan a message handed over, read once, read only
+   * (`collab read --online --document-json`: "without creating a writer"; never `join`, `edit` or
+   * `sync`). Its title, its words and items (clipped) and Mem's version of it. undefined when Mem
+   * didn't answer.
+   */
+  sharedPlan?(doc: DocumentRef): Promise<PlanView | undefined>;
   /** Read-only recipient discovery in every Space the home reads (D334; one bounded page each). */
   contacts?(query: string): Promise<BridgeResult<{ contacts: BridgeContact[]; more: boolean }>>;
   /** A new message to a contact handle the user confirmed on a card, sent in the card's Space. Failures as for `reply`. */
@@ -806,9 +827,84 @@ export function refKind(uri: string): MessageRef["kind"] {
 }
 
 /**
+ * D-PENDING-SHAREDPLAN: a card's DocumentRef, when it is a whole one (the card itself, or under
+ * `document` / `document_ref`). Anything less is not passed to Mem.
+ */
+export function docRefOf(d: any): DocumentRef | undefined {
+  for (const x of [d, d?.document, d?.document_ref]) {
+    if (!x || typeof x !== "object") continue;
+    const team = typeof x.team_id === "string" ? x.team_id : undefined;
+    const id = typeof x.document_id === "string" && x.document_id.trim() ? x.document_id : undefined;
+    const gen = x.generation;
+    if (x.scope && typeof x.scope === "object" && team !== undefined && id && Number.isSafeInteger(gen) && gen >= 1)
+      return { scope: x.scope, team_id: team, document_id: id, generation: gen };
+  }
+  return undefined;
+}
+
+/** D-PENDING-SHAREDPLAN: what the partner is given of a shared plan: its title, words and items, Mem's version. */
+export interface PlanView {
+  title?: string;
+  text?: string;
+  version?: string;
+}
+
+/** The most of a shared plan's words that reach the partner (its body, then its items, then notes). */
+export const PLAN_CHARS = 1500;
+
+/** D-PENDING-SHAREDPLAN: a plan read this recently (same document and generation) is not read again. */
+export const PLAN_LOOK_MS = 10 * 60_000;
+
+/**
+ * D-PENDING-SHAREDPLAN: a shared plan as `collab read --json` gives it, read tolerantly. The fields
+ * are INFERRED from the nmem 0.10.131 binary's DocumentView (kind, title, admitted_version, body
+ * {text, styles}, items [{id, attributes}], annotations [{text, …}], view_token), under a result or
+ * view wrapper or not; a live read is owed.
+ */
+export function planViewOf(out: string): PlanView | undefined {
+  let j: any;
+  try {
+    j = JSON.parse(out);
+  } catch {
+    const t = out.trim();
+    return t ? { text: clip(t, PLAN_CHARS) } : undefined;
+  }
+  let v: any = j;
+  for (let i = 0; i < 4 && v && typeof v === "object"; i++) {
+    if (str(v.title) || v.body !== undefined || Array.isArray(v.items)) break;
+    v = v.view ?? v.document_view ?? v.result ?? v.document ?? v.read;
+  }
+  if (!v || typeof v !== "object") return undefined;
+  const title = str(v.title);
+  const body = typeof v.body === "string" ? v.body : (str(v.body?.text) ?? str(v.text));
+  const itemWords = (it: any): string | undefined => {
+    const a = it?.attributes && typeof it.attributes === "object" ? it.attributes : it;
+    const words = str(a?.text) ?? str(a?.title) ?? str(a?.label) ?? str(a?.content);
+    if (!words) return undefined;
+    const st = str(a?.status) ?? (a?.done === true || a?.checked === true ? "done" : undefined);
+    return `- ${st ? `[${clip(st, 20)}] ` : ""}${words.replace(/\s+/g, " ")}`;
+  };
+  const items = (Array.isArray(v.items) ? v.items : []).slice(0, 40).map(itemWords).filter((x: string | undefined): x is string => !!x);
+  const notes = (Array.isArray(v.annotations) ? v.annotations : []).slice(0, 10).map((a: any) => str(a?.text)).filter((x: string | undefined): x is string => !!x);
+  const text = [body?.trim(), items.join("\n"), notes.length ? `Notes: ${notes.map((n: string) => n.replace(/\s+/g, " ")).join(" / ")}` : ""].filter((x) => !!x).join("\n\n");
+  const version = str(v.admitted_version) ?? str(v.view_token) ?? str(v.version);
+  if (!title && !text) return undefined;
+  return { ...(title ? { title: clip(title, 80) } : {}), ...(text ? { text: clip(text, PLAN_CHARS) } : {}), ...(version ? { version: clip(version, 120) } : {}) };
+}
+
+/**
+ * D-PENDING-SHAREDPLAN: the alias a read-only look goes under (`collab read` takes one: VERIFIED in its
+ * help). One per document generation, so a look never lands on another document's alias.
+ */
+export function lookAlias(doc: DocumentRef): string {
+  return `ducter-look-${doc.document_id.replace(/[^A-Za-z0-9-]/g, "").slice(0, 80)}-g${doc.generation}`;
+}
+
+/**
  * D444: what a message hands over from Mem: `nowledgemem://` references in its words, Mem's typed
  * references (`references` / `knowledge_references`, each `{uri, purpose, origin}`), and a shared
- * plan's card (`shared_document`, named only). At most three, each once.
+ * plan's card (`shared_document`: its DocumentRef kept so it can be read, D-PENDING-SHAREDPLAN; a card
+ * with a title alone is named only). At most three, each once.
  */
 export function refsIn(b: any, body: string): MessageRef[] {
   const out: MessageRef[] = [];
@@ -825,8 +921,12 @@ export function refsIn(b: any, body: string): MessageRef[] {
       }
   for (const u of body.match(REF_URI) ?? []) add({ uri: u.replace(/[.,;:!?]+$/, ""), kind: refKind(u) });
   for (const d of [b?.shared_document, m?.shared_document]) {
+    if (!d || typeof d !== "object") continue;
     const title = str(d?.title) ?? str(d?.document?.title);
-    if (d && typeof d === "object" && title) add({ title: clip(title, 80), kind: "plan" });
+    const doc = docRefOf(d);
+    if (doc && out.some((x) => x.doc?.document_id === doc.document_id)) continue;
+    if (!doc && title && out.some((x) => x.kind === "plan" && x.title === clip(title, 80))) continue;
+    if (doc || title) add({ ...(title ? { title: clip(title, 80) } : {}), kind: "plan", ...(doc ? { doc } : {}) });
   }
   return out;
 }
@@ -1907,6 +2007,16 @@ export function createNmemBridge(opts: NmemBridgeOptions): BridgeClient {
       const r = await retried(() => run(["--agent-context", home.context, "resources", "get", "--", uri], { whole: true, limitMs: Math.min(timeoutMs, 10_000) }), false);
       if ("missing" in r || r.code !== 0) return undefined;
       return resourceOf(r.out);
+    },
+    async sharedPlan(doc) {
+      // D-PENDING-SHAREDPLAN: read only, on the home, with the Context of the plan's own Space when the
+      // home reads it (Mem refuses a descriptor of another selected Space). `--online` fetches the
+      // current view; never `join`, `edit` or `sync`: no writer, nothing that keeps syncing.
+      const space = (doc.scope as { authority?: { space_id?: unknown } }).authority?.space_id;
+      const ctx = (typeof space === "string" && places.find((p) => p.spaceId === space)?.context) || home.context;
+      const r = await retried(() => run(["--agent-context", ctx, "collab", "read", "--online", "--document-json", JSON.stringify(doc), lookAlias(doc)], { whole: true, limitMs: Math.min(timeoutMs, 15_000) }), false);
+      if ("missing" in r || r.code !== 0) return undefined;
+      return planViewOf(r.out);
     },
     async send(contact, text, space) {
       await inboxShape();
