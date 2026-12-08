@@ -13280,6 +13280,11 @@ button.chip-file {
   text-overflow: ellipsis;
   overflow-wrap: normal;
 }
+/* Settings P3: the middle folds by the row's own width: the head ends in … only when it must, the
+   last folder stays whole (a fixed fold was cut again at 390: 「~/Second Brain…fe and reading …」). */
+.g-group .chat-row small.lib-path.split { display: flex; min-width: 0; }
+.g-group .chat-row small.lib-path.split > .split-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-group .chat-row small.lib-path.split > .split-tail { flex: none; white-space: pre; }
 
 /* One text edge per tile: the 会看 / 先问你 pair and a quiet note start where the head's words and
    the rows do (the text edge), directly in the group, never inside a padded block. */
@@ -23714,6 +23719,8 @@ html[data-text-size="large"] .brand-mark > svg {
 /* 发现了就说 as a row: four choices at the right edge on a wide screen, one pill on a phone. */
 .pro-row { padding-left: var(--set-in, var(--s4)); }
 .pro-row .pro-pick { display: none; }
+/* Settings P3: 发现了就说 is one pill at every width, as on the Mac (每月看多少 keeps its four). */
+.pro-row.pill-only .pro-pick { display: flex; justify-content: flex-end; }
 @media (max-width: 599px) {
   .pro-row .pro-seg { display: none; }
   .pro-row .pro-pick { display: flex; justify-content: flex-end; }
@@ -25178,7 +25185,7 @@ a.edit-row.er-btn {
 .edit-row .v.m {
   color: var(--ink-muted);
 }
-/* D831 (design/auto-as-code.md §5.5): 规则写在 / Rules live in is one row, and under it one more
+/* D831 (design/auto.md §5.5): 规则写在 / Rules live in is one row, and under it one more
    quiet line says how the Auto stands against that file (a PR is the shared link, each named field
    its own element); nothing when it runs as written. The note carries the row group's hairline. */
 .kp-rules .er-file {
@@ -29214,6 +29221,9 @@ button.fd-link,
    dropped to their own line). */
 @media (max-width: 359px) {
   .chat-row.tiled .grow { flex-basis: 7rem; }
+  /* Settings P3: a folder's row in Notes and Folders stands on the tile column too (D857), so it has
+     the same width: 移除 stays beside 我的笔记 instead of opening a line of its own under it. */
+  .set-page .lib-cards .set-card.g-group > .chat-row:not(.tiled) > .grow { flex-basis: 7rem; }
 }
 .plug-installed {
   font-size: var(--sm);
@@ -30549,8 +30559,17 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
   .set-page .set-card.g-group:has(> .setup-steps) > .chat-foot,
   .set-page .lib-cards .set-card.g-group > .chat-row:not(.tiled),
   .set-page .lib-cards .set-card.g-group > .chat-foot,
-  .set-page .calls-sec .set-card.g-group:has(> .chat-head > .g-tile) > .chat-foot {
+  .set-page .calls-sec .set-card.g-group:has(> .chat-head > .g-tile) > .chat-foot,
+  /* Settings P3: the call card's 每天最多 and 你的声音 rows too: they stood on the card's edge while
+     我在 Tuwa 上替你关了 and the last line kept the column, two text edges in one card at 390. */
+  .set-page .calls-sec .set-card.g-group:has(> .chat-head > .g-tile) > .chat-row:not(.tiled) {
     padding-left: calc(var(--set-in, var(--s4)) + var(--chat-col));
+  }
+  /* …and its $5–$50 choice stands under its own words, from that column to the right edge. */
+  .set-page .calls-sec .set-card.g-group:has(> .chat-head > .g-tile) > .chat-row:not(.tiled) > .seg {
+    flex: 1 1 100%;
+    margin-left: 0;
+    max-width: 100%;
   }
 }
 /* An open row's title (an address, a workspace) wraps inside itself when one word is wider than the

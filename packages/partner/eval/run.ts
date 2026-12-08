@@ -568,7 +568,7 @@ function openPrAnswer(argv: string[], open: Set<string>): { exitCode: number; st
  * command runs as before.
  */
 /**
- * D831 (design/auto-as-code.md): an Auto bound to a file reads and writes its repository through
+ * D831 (design/auto.md): an Auto bound to a file reads and writes its repository through
  * the home's own gh. The eval's home does neither: every read is "not in this world", nothing is
  * written, and the keeper's login is a fixed fake one.
  */

@@ -56,13 +56,12 @@ export function ProactiveChips(p: { inNote?: boolean; children?: preact.Componen
       {/* D500: a heading like the groups around it. */}
       <h3>{t("proactive.group")}</h3>
       <div class="set-card chat-app g-group">
-        <div class="chat-row pro-row">
+        {/* Settings P3: one pill at every width, as on the Mac: four long choices side by side
+            squeezed 发现了就说 and its note into two lines each at 1000. */}
+        <div class="chat-row pro-row pill-only">
           <span class="grow">
             <b>{t("proactive.title")}</b>
             <small>{t(!v ? "proactive.note.never" : st.proactiveBy === "default" ? "proactive.note.default" : `proactive.note.${v}`)}</small>
-          </span>
-          <span class="pro-seg">
-            <Seg<ProactiveMode> label={t("proactive.title")} value={v} options={opts} onPick={(m) => A.setSettings({ proactive: m })} />
           </span>
           <span class="pro-pick">
             <Select<ProactiveMode> label={t("proactive.title")} value={v as ProactiveMode} options={opts} placeholder={t("proactive.title")} onPick={(m) => A.setSettings({ proactive: m })} />
@@ -605,13 +604,24 @@ function LibTile({ kind }: { kind: "contacts" | "notes" | "folders" }) {
   );
 }
 
-/** A path with ~ for home, its middle folded away to keep one line; the whole one rides on the row. */
-export function libPath(p: string, home?: string): string {
-  let s = p;
-  if (home && (p === home || p.startsWith(`${home}/`))) s = `~${p.slice(home.length)}`;
-  const r = [...s];
-  if (r.length <= 38) return s;
-  return `${r.slice(0, 14).join("")}…${r.slice(-20).join("")}`;
+/** A path with ~ for home; the row folds its middle to keep one line, and the whole one rides on the row. */
+const tildePath = (p: string, home?: string) => (home && (p === home || p.startsWith(`${home}/`)) ? `~${p.slice(home.length)}` : p);
+
+/** Settings P3: the path as its head and its kept end, for a row that folds the middle by its own
+ *  width (the head ends in … only when the line is too narrow). A fixed fold cut again at a phone's
+ *  width, so 「~/Second Brain…fe and reading …」 lost both its middle and its end. The end keeps about
+ *  fourteen Latin letters' width (a Chinese character counts two). */
+export function libPathSplit(p: string, home?: string): [string, string] {
+  const r = [...tildePath(p, home)];
+  let units = 0;
+  let cut = r.length;
+  while (cut > 0) {
+    const w = /[⺀-￿]/.test(r[cut - 1]!) ? 2 : 1;
+    if (units + w > 14) break;
+    units += w;
+    cut--;
+  }
+  return cut <= 2 ? [r.join(""), ""] : [r.slice(0, cut).join(""), r.slice(cut).join("")];
 }
 
 /** 会看 / Reads and 先问你 / Asks first; a tile that never does the thing says so in its label
@@ -678,7 +688,8 @@ function RootsTile({ kind }: { kind: "notes" | "folders" }) {
           <GRow
             key={src.id}
             title={src.title}
-            line={src.kind === "folder" ? (src.state === "missing" ? t("library.missing") : libPath(src.path ?? "", home)) : undefined}
+            line={src.kind === "folder" ? (src.state === "missing" ? t("library.missing") : libPathSplit(src.path ?? "", home)[0]) : undefined}
+            lineTail={src.kind === "folder" && src.state !== "missing" ? libPathSplit(src.path ?? "", home)[1] : undefined}
             lineTitle={src.kind === "folder" ? src.path : undefined}
             lineCls={src.kind === "folder" ? "lib-path" : undefined}
             tone={src.state === "missing" ? "bad" : undefined}
@@ -721,7 +732,9 @@ function RootsTile({ kind }: { kind: "notes" | "folders" }) {
           }}
         />
       ) : (
-        <GFoot note={t(kind === "notes" ? "library.notes.foot" : "library.folders.foot")} />
+        // Settings P3: Notes' last line says what its dates and amounts become; Folders has none, its
+        // 先问你 发附件 already says the one thing (「发附件是卡片」 named a card a person never meets).
+        kind === "notes" && <GFoot note={t("library.notes.foot")} />
       )}
     </Group>
   );

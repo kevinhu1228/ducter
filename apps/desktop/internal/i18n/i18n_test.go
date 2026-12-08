@@ -112,7 +112,7 @@ func TestNoCourtVocabulary(t *testing.T) {
 	}
 }
 
-// D831 (design/auto-as-code.md §10): the Keep is called Auto. The Mac's
+// D831 (design/auto.md §10): the Keep is called Auto. The Mac's
 // shown values for the Keep's own words, the mention group and slash entry,
 // Past tasks' tab and link, the day line and Kimi's terms never keep the old
 // words, except keep.file.gone* (brief d owns their rows).

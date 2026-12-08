@@ -29,7 +29,7 @@ session in a fresh clone of the default branch, then a cold read. New in this ro
   `adv-policy` (a looser Mem revision 2 while the file pins `mem:art-020@1`; and a committed looser
   `rules/expense-policy.md`), `adv-account` (the round under Kai's account; for the gate, no pin in this
   account, and a pin with the owner swapped).
-- **Minutes to the first useful round** (INFERRED model, the same constants as `design/neo-corp-5min.md`
+- **Minutes to the first useful round** (INFERRED model, the same constants as `design/neo-corp-standard.md`
   used): the agent's measured seconds up to the turn where the useful thing happened (dev: #41 fixed;
   solo: the draft list; gated: the four receipts recorded right; team: the dry run naming e2e; fin: her
   decisions recorded), plus about 50 s per person turn (typing and reading) and 30 s per merge.

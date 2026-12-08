@@ -154,8 +154,6 @@ export interface WsDeps {
   rules?: RulesStore;
   /** D413: 不用问我的 / Without asking, listed with the rules; absent in tests that don't need it. */
   standing?: import("./standing.ts").StandingStore;
-  /** D850: the standing desk (standing-desk.ts), for 撤回同意 on an Auto's act; absent in tests that don't need it. */
-  standingDesk?: Pick<import("./standing-desk.ts").StandingDesk, "withdraw">;
   /** D381: 置顶 / Pinned (pins.ts); absent in tests that don't need it. */
   pins?: import("./pins.ts").PinsStore;
   /** D405: 小应用 / Apps (apps.ts); absent in tests that don't need them. */
@@ -1965,13 +1963,6 @@ export function createWsHandler(deps: WsDeps) {
         if (!r.ok) throw new Error(r.error);
         return;
       }
-      case "standing_withdraw": {
-        // D850 addendum: 撤回同意 / Withdraw agreement: the owner's own tap, no second card; a second one does nothing.
-        if (!deps.standingDesk) throw new Error("the standing desk is not available");
-        const seq = Number(f.seq);
-        if (Number.isInteger(seq) && seq > 0) deps.standingDesk.withdraw(seq);
-        return;
-      }
       case "words_undo": {
         // D832 (research/271 §4.1): 撤回 / Undo on a send the person's own words allowed, inside its window (a no-op after).
         if (!deps.connections) throw new Error("connections are not available");
@@ -2232,28 +2223,17 @@ export function createWsHandler(deps: WsDeps) {
         return;
       }
       case "auto_plan": {
-        // D831 (design/auto-as-code.md §8.1): what merging the working tree would do, computed
+        // D831 (design/auto.md §8.1): what merging the working tree would do, computed
         // by the home; read-only, answered on this socket only.
         const s = deps.keepSpecs?.();
         if (!s) return send(ws, { t: "auto_plan_result", me: "", rows: [], error: "not available" });
         const me = await s.me().catch(() => "");
         try {
-          // D864: a folder's binding and its other files' blobs come with its AUTO.md.
           const text = (v: unknown) => (typeof v === "string" ? v.slice(0, 64 * 1024) : null);
-          const blobs = (v: unknown): Record<string, string> | undefined => {
-            if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
-            const out: Record<string, string> = {};
-            for (const [k, b] of Object.entries(v as Record<string, unknown>).slice(0, 200)) if (typeof b === "string") out[k.slice(0, 400)] = b.slice(0, 80);
-            return out;
-          };
           const rows = await s.planFiles(
             String(f.repo ?? "").slice(0, 200),
             String(f.head ?? "").slice(0, 80),
-            (f.files ?? []).map((x) => {
-              const files = blobs(x.files);
-              const filesBase = blobs(x.filesBase);
-              return { path: String(x.path ?? "").slice(0, 400), text: text(x.text), base: text(x.base), ...(x.binding !== undefined ? { binding: text(x.binding) } : {}), ...(x.bindingBase !== undefined ? { bindingBase: text(x.bindingBase) } : {}), ...(files ? { files } : {}), ...(filesBase ? { filesBase } : {}) };
-            }),
+            (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: text(x.text), base: text(x.base) })),
           );
           send(ws, { t: "auto_plan_result", me, rows });
         } catch (err) {
@@ -2278,7 +2258,7 @@ export function createWsHandler(deps: WsDeps) {
         const s = deps.keepSpecs?.();
         if (!s) return send(ws, { t: "auto_pull_result", files: [], error: "not available" });
         try {
-          const files = await s.pull(String(f.repo ?? "").slice(0, 200), (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: String(x.text ?? "").slice(0, 64 * 1024), ...(x.binding !== undefined ? { binding: typeof x.binding === "string" ? x.binding.slice(0, 64 * 1024) : null } : {}) })));
+          const files = await s.pull(String(f.repo ?? "").slice(0, 200), (f.files ?? []).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: String(x.text ?? "").slice(0, 64 * 1024) })));
           send(ws, { t: "auto_pull_result", files });
         } catch (err) {
           send(ws, { t: "auto_pull_result", files: [], error: (err as Error).message.slice(0, 200) });

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// D831 (design/auto-as-code.md §5.5): a bound Auto's page carries how it
+// D831 (design/auto.md §5.5): a bound Auto's page carries how it
 // stands against its file with the TS contract's JSON names
 // (packages/protocol/src/auto.ts, AutoStanding), and the app decodes every
 // kind the home sends.

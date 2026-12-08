@@ -1,16 +1,13 @@
-// D831 (design/auto-as-code.md, brief a): `ducter auto plan | apply | pull | export`.
+// D831 (design/auto.md, brief a): `ducter auto plan | apply | pull | export`.
 //
 // The home computes every plan, pull and export; this file reads the checkout, sends the texts,
-// shows the answer and sets the exit code (design/auto-as-code.md §8). `ducter keep plan|apply|
+// shows the answer and sets the exit code (design/auto.md §8). `ducter keep plan|apply|
 // pull|export --all` is the same command set; `keep export <name>` and `keep adopt` stay as D829
 // built them.
 import {
   AUTO_DIRS,
   AUTO_EXIT,
   KEEP_SPEC_FIELD_WORDS,
-  autoBindingPath,
-  autoBindingPaths,
-  autoPackageDir,
   isAutoPackagePath,
   shortSha,
   specRepo,
@@ -68,7 +65,7 @@ const defaultGit = async (args: string[], cwd?: string): Promise<{ code: number;
   }
 };
 
-// Display width: CJK and full-width forms count 2 (design/auto-as-code.md §8's samples).
+// Display width: CJK and full-width forms count 2 (design/auto.md §8's samples).
 const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u3000-\u303f]/;
 function width(s: string): number {
   let n = 0;
@@ -78,7 +75,7 @@ function width(s: string): number {
 const pad = (s: string, w: number) => s + " ".repeat(Math.max(0, w - width(s)));
 const maxWidth = (cells: string[]) => cells.reduce((m, s) => Math.max(m, width(s)), 0);
 /** How a plan names an Auto: a file by its name, a folder (D864) as `<name>/`. */
-const baseName = (path: string) => (isAutoPackagePath(path) ? `${autoPackageDir(path).split("/").pop()}/` : (path.split("/").pop() ?? path));
+const baseName = (path: string) => (isAutoPackagePath(path) ? `${path.split("/").at(-2)}/` : (path.split("/").pop() ?? path));
 
 /** What one checkout says: the top, the repository and the default branch. */
 interface Where {
@@ -233,13 +230,7 @@ export async function cmdAuto(o: Opts): Promise<number> {
           const text = read(join(at, path));
           const shown = await run(["show", `origin/${branch}:${path}`], at);
           const base = shown.code === 0 ? shown.out : null;
-          if (!isAutoPackagePath(path)) return { path, text, base };
-          // D864: a folder comes with its binding and its surface's other files, both sides.
-          const bpath = autoBindingPath(path);
-          const binding = read(join(at, bpath));
-          const bShown = await run(["show", `origin/${branch}:${bpath}`], at);
-          const bindingBase = bShown.code === 0 ? bShown.out : null;
-          return { path, text, base, binding, bindingBase, files: await workingFiles(run, at, path, binding), filesBase: await baseFiles(run, at, branch, path, bindingBase) };
+          return { path, text, base };
         }),
       );
       c.send({ t: "auto_plan", repo, head, files } satisfies AutoClientFrame);
@@ -299,7 +290,7 @@ export async function cmdAuto(o: Opts): Promise<number> {
       if (!o.json) print(t("auto.apply.foot"));
 
       // The one Go is the person's own tap at their own terminal: a pipe or an agent's shell only
-      // looks and files the asks (design/auto-as-code.md §6.1).
+      // looks and files the asks (design/auto.md §6.1).
       const tty = o.tty ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
       if (tty) {
         const ask = o.ask ?? (await import("./keep-cmd.ts")).yes;
@@ -352,14 +343,13 @@ export async function cmdAuto(o: Opts): Promise<number> {
       const working = folder.abs ? listWorking(folder.abs, folder.rel) : [];
       const picked = args.length ? args.map((a) => selectPath(a, folder.rel, root)) : working.sort();
       const own: string[] = [];
-      const clean: { path: string; text: string; binding?: string | null }[] = [];
+      const clean: { path: string; text: string }[] = [];
       for (const path of picked) {
-        const pkg = isAutoPackagePath(path);
-        const st = await run(["status", "--porcelain", "--", path, ...(pkg ? [autoBindingPath(path)] : [])], at);
+        const st = await run(["status", "--porcelain", "--", path], at);
         if (st.code === 0 && st.out.trim()) own.push(path);
         else {
           const text = read(join(at, path));
-          if (text !== null) clean.push({ path, text, ...(pkg ? { binding: read(join(at, autoBindingPath(path))) } : {}) });
+          if (text !== null) clean.push({ path, text });
         }
       }
       let result: AutoPullFile[] = [];
@@ -378,7 +368,6 @@ export async function cmdAuto(o: Opts): Promise<number> {
         for (const f of result) {
           if (f.state !== "brought" || typeof f.text !== "string") continue;
           write(join(at, f.path), f.text);
-          if (typeof f.binding === "string" && isAutoPackagePath(f.path)) write(join(at, autoBindingPath(f.path)), f.binding);
         }
       }
       const names = [...picked.map(baseName), ...result.map((f) => baseName(f.path))];
@@ -454,7 +443,7 @@ export async function cmdAuto(o: Opts): Promise<number> {
   }
 }
 
-/** The .md files directly in the Auto folder, minus README.md, and each folder with an AUTO.md (D864). */
+/** The .md files directly in the Auto folder, minus README.md, and each folder with an AUTO.md (D864's retired form, listed so the plan says what to do with it). */
 function listWorking(abs: string, rel: string): string[] {
   try {
     const out: string[] = [];
@@ -484,63 +473,6 @@ async function listBase(run: Run, root: string, branch: string, rel: string): Pr
     .map((s) => rel + s);
 }
 
-/** D864: the folder's other files in the working tree (and its binding's policy and people), path → blob. */
-async function workingFiles(run: Run, root: string, path: string, binding: string | null): Promise<Record<string, string>> {
-  const dir = autoPackageDir(path);
-  const paths: string[] = [];
-  const walk = (rel: string, depth: number) => {
-    let names: string[] = [];
-    try {
-      names = readdirSync(join(root, rel));
-    } catch {
-      return;
-    }
-    for (const n of names.sort()) {
-      const p = `${rel}/${n}`;
-      if (paths.length >= 200) return;
-      let dirHere = false;
-      try {
-        dirHere = statSync(join(root, p)).isDirectory();
-      } catch {
-        continue;
-      }
-      if (dirHere) {
-        if (depth < 4) walk(p, depth + 1);
-      } else if (p !== path && p !== autoBindingPath(path)) paths.push(p);
-    }
-  };
-  walk(dir, 0);
-  const named = binding ? autoBindingPaths(binding) : {};
-  for (const p of [named.policy, named.people]) if (p && !p.startsWith(`${dir}/`) && !paths.includes(p)) paths.push(p);
-  const out: Record<string, string> = {};
-  if (!paths.length) return out;
-  const present = paths.filter((p) => existsSync(join(root, p)));
-  const r = present.length ? await run(["hash-object", "--", ...present], root) : { code: 0, out: "" };
-  const shas = r.code === 0 ? r.out.split("\n").map((x) => x.trim()) : [];
-  present.forEach((p, i) => {
-    if (shas[i]) out[p] = shas[i]!;
-  });
-  for (const p of paths) if (!present.includes(p)) out[p] = "missing";
-  return out;
-}
-
-/** D864: the same on the default branch. */
-async function baseFiles(run: Run, root: string, branch: string, path: string, binding: string | null): Promise<Record<string, string>> {
-  const dir = autoPackageDir(path);
-  const named = binding ? autoBindingPaths(binding) : {};
-  const extra = [named.policy, named.people].filter((p): p is string => !!p && !p.startsWith(`${dir}/`));
-  const r = await run(["ls-tree", "-r", `origin/${branch}`, "--", dir, ...extra], root);
-  const out: Record<string, string> = {};
-  if (r.code !== 0) return out;
-  for (const line of r.out.split("\n")) {
-    const m = /^\d+ (\w+) ([0-9a-f]{40})\t(.+)$/.exec(line.trim());
-    if (!m || m[3] === path || m[3] === autoBindingPath(path)) continue;
-    out[m[3]!] = m[1] === "blob" ? m[2]! : `${m[1]}:${m[2]}`;
-  }
-  for (const p of extra) out[p] ??= "missing";
-  return out;
-}
-
 /** The value of one field change ("10 → 6", "1 line added"), without the field name. */
 function changeValue(t: T, c: AutoFieldChange): string {
   const name = KEEP_SPEC_FIELD_WORDS[t.lang][c.field];
@@ -554,8 +486,6 @@ const counted = (s: string, n: number) => s.replace("line(s)", n === 1 ? "line" 
 
 /** A field line's description: `{field}: {from} → {to}`, or the words' lines added/removed. */
 function fieldDesc(t: T, c: AutoFieldChange, name: string): string {
-  // D864: the folder's files that changed, by path: no arrow, there is nothing to show on the left.
-  if (c.field === "files") return t("auto.field.files", { field: name, paths: c.to ?? "" });
   if (c.lines) {
     const parts: string[] = [];
     if (c.lines.added) parts.push(counted(t("auto.field.added", { field: name, n: c.lines.added }), c.lines.added));

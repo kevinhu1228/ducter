@@ -174,7 +174,7 @@ func TestCantUpdateRowsSayWhyAndTheLine(t *testing.T) {
 	}
 	// Settings P1 (D900): off, the switch's line describes no night plan; each row says how that
 	// computer updates.
-	if !strings.Contains(texts, "关着：每台电脑看它那一行怎么更新。") || strings.Contains(texts, "hel、Win Worker") {
+	if !strings.Contains(texts, "关着：有新版本时，等你点「更新」再更新。") || strings.Contains(texts, "hel、Win Worker") {
 		t.Errorf("the night switch off still describes a night plan: %q", texts)
 	}
 	// On, it says which computers it covers: the self ones, and which aren't in it.

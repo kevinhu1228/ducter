@@ -1,8 +1,4 @@
 // Assembles the control plane: Log, registry, decisions, living message, MCP hub, WS server.
-import { createStandingDesk, type Drafter } from "./standing-desk.ts";
-import { DRAFT_SYSTEM, READ_SYSTEM, standingDrafter, standingReader } from "./standing-read.ts";
-import type { StandingYesDeps } from "./standing-yes.ts";
-import { openLocalRuleDocs, openRuleBook, type RuleDoc } from "./rule-docs.ts";
 import { createPreviews, loopbackOf } from "./preview.ts";
 import { actAs, actingPersona } from "./acting.ts";
 import { createAlways, type Always } from "./always.ts";
@@ -15,7 +11,7 @@ import { createFreeBudget } from "./free-budget.ts";
 import { createFreshLook, diffFromWorkbench } from "./fresh-look.ts";
 import { createDocCheck } from "./doc-check.ts";
 import { createMediaStore } from "./media.ts";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname as osHostname, tmpdir } from "node:os";
 import { thisComputer } from "./this-computer.ts";
 import { basename, join, resolve, sep } from "node:path";
@@ -64,6 +60,7 @@ import { registerCoreTools } from "./tools.ts";
 import type { Waiters } from "./waiters.ts";
 import { createWork, type Work } from "./work.ts";
 import { createHarnessAsk, createHarnessJudge, type LookUsed } from "./judge.ts";
+import { createSkillAutos } from "./skill-autos.ts";
 import { createWebLook } from "./web-look.ts";
 import { createProactive, type Proactive } from "./proactive/engine.ts";
 import { dayAfterFacts } from "./day-after.ts";
@@ -448,13 +445,10 @@ export interface CoreOptions {
   platform?: string;
   /** Work over time test seams (D112-D114): fake commands, a lower look floor, the judge. */
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
-  /**
-   * D850 (D846 phase 2): the standing desk's Autos, its model reader and drafter (fakes in tests).
-   * Absent: no Auto acts for teammates (the Autos' documents and systems of record aren't wired on a live home yet).
-   */
   /** D883: the reader of a bound channel's posts (tests pass a fake; else the cheapest model once the runner is set). */
   channelDoor?: { judge?: DoorJudge };
-  standing?: { autos?: () => import("./standing-desk.ts").DeskAuto[]; read?: import("./standing-yes.ts").StandingYesDeps["read"]; draft?: import("./standing-desk.ts").Drafter; receiptFields?: import("./standing-yes.ts").StandingYesDeps["receiptFields"] };
+  /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
+  skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number };
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
@@ -608,8 +602,6 @@ export interface Core extends CoreApi {
   /** D808 (#374): a partner makes a partner: the drawing tasks, their cards and the Add it. */
   partnerDrafts: PartnerDrafts;
   settingTalk: SettingTalk;
-  /** D850: a teammate's request for an act in one of the person's Autos, behind autos.standingYes. */
-  standingDesk: import("./standing-desk.ts").StandingDesk;
   /** D856: a Slack channel bound to an Auto's inbox (channel-bind.ts). */
   channelBind: ChannelBind;
   /** #374: validated custom clay figure packs under <dataDir>/figures/. */
@@ -875,26 +867,6 @@ export function startCore(opts: CoreOptions = {}): Core {
   });
   // D815: 说一声就改: what the partner can set by talk, and the floor card's Go, through settings.set.
   const settingTalk = createSettingTalk({ settings, log, decisions: () => decisions, lang: langNow });
-  // D850 (D846 phase 2): a teammate's request for an act in one of the person's Autos, read against
-  // the Auto's rules in force behind autos.standingYes; the reader and drafter are the cheap model (setRunner).
-  let standingRead: StandingYesDeps["read"] = opts.standing?.read ?? (async () => ({ is: "other", acts: [] }));
-  let standingDraft: Drafter | undefined = opts.standing?.draft;
-  const standingDesk = createStandingDesk({
-    settings,
-    log,
-    now: () => clock.now(),
-    lang: langNow,
-    autos: opts.standing?.autos ?? (() => []),
-    book: openRuleBook({ file: join(dataDir, "standing-rules.json"), now: () => clock.now() }),
-    words: (() => {
-      const docs = openLocalRuleDocs(join(dataDir, "standing-words"));
-      return { get: (id: string) => docs.get(id), save: (doc: RuleDoc) => docs.save(doc) };
-    })(),
-    read: (q) => standingRead(q),
-    draft: (q) => (standingDraft ? standingDraft(q) : Promise.resolve(undefined)),
-    ...(opts.standing?.receiptFields ? { receiptFields: opts.standing.receiptFields } : {}),
-    file: join(dataDir, "standing-desk.json"),
-  });
   const living = createLiving({ log, tasks, decisions, clock, partnerHears: () => !!partner, ...(partners.on() ? { streamOf: (c: TaskCard) => channelOf(whose.ofTask(c.taskId)) } : {}) });
   const mcpSecret = loadSecret(dataDir);
   const mcp = createMcpHub({ secret: mcpSecret });
@@ -1004,6 +976,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   let doorJudge: DoorJudge | undefined = opts.channelDoor?.judge;
   let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
+  /** D910: Autos written as skills (skill-autos.ts). */
+  let skillAutosRef: import("./skill-autos.ts").SkillAutos | undefined;
   let autoChecksRef: import("./auto-check.ts").AutoChecks | undefined;
   // D890: 准备好了吗 / Ready check, and the cheap model that reads a failed round.
   let autoReadyRef: import("./auto-ready.ts").AutoReadies | undefined;
@@ -1057,6 +1031,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D854: an Auto's `when.check`, run by code before its wake.
     // D890: and before it, its Ready check: a round of an Auto that isn't ready is held (said once).
     checkGate: (taskId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.id) : undefined))(keepsRef?.ofTask(taskId)), autoChecksRef?.forTask(taskId)),
+    routineCap: (routineId) => skillAutosRef?.capFor(routineId),
     routineGate: (routineId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.keepId) : undefined))(keepsRef?.all().find((x) => x.from.kind === "routine" && x.from.routineId === routineId)), autoChecksRef?.forRoutine(routineId)),
     // D429: the late line names the computer, and offers another awake one (the home first: it is the one keeping time).
     loopsWhere: {
@@ -2340,7 +2315,6 @@ export function startCore(opts: CoreOptions = {}): Core {
   registerNewTasksTool(mcp, { settings, computers: whereComputers, partners, ...taskAgentCheck });
   // D815: 说一声就改 / a setting changed by saying it: the partner's setting_change, through the same write.
   api.settingTalk = settingTalk;
-  api.standingDesk = standingDesk;
   // D476: the home in the partner's [devices] line: its name, the names the person calls it, its agents.
   api.homeDevice = () => {
     const home = whereComputers()[0]!;
@@ -2736,6 +2710,67 @@ export function startCore(opts: CoreOptions = {}): Core {
       }
     },
   }));
+
+  // D910: an Auto is a skill that wakes itself. Where skills live (each agent's own
+  // skills, as the home lists them, and this home's autos/ folder), a SKILL.md with metadata
+  // auto "1" is found; its auto/wakes is compiled by a prompt and shown to the owner as one line
+  // behind a Go. Looked at every ten minutes; under test only with a fake list.
+  const skillAutoDirs = async (): Promise<string[]> => {
+    const out = new Set<string>();
+    const own = join(dataDir, "autos");
+    try {
+      for (const n of readdirSync(own)) if (existsSync(join(own, n, "SKILL.md"))) out.add(join(own, n, "SKILL.md"));
+    } catch {
+      /* no autos/ folder yet */
+    }
+    const home = (await devicesView?.frame().catch(() => undefined))?.devices.find((x) => x.home);
+    const installed = (home?.harnesses ?? []).filter((h) => h.installed).map((h) => h.harness);
+    for (const h of installed.length ? installed : SKILL_READER_HARNESSES) {
+      const entries = await runner?.inventory?.(h, "skills", homedir()).catch(() => undefined);
+      for (const e of entries ?? []) if (e.path?.endsWith("SKILL.md")) out.add(e.path);
+    }
+    return [...out];
+  };
+  const skillAutosFile = join(dataDir, "skill-autos.json");
+  const skillAutos = (skillAutosRef = createSkillAutos({
+    log,
+    now: () => clock.now(),
+    lang: () => langNow(),
+    tz: () => settings.get().quiet?.tz ?? opts.work?.defaultZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    list: opts.skillAutos?.list ?? (process.env.NODE_ENV === "test" ? async () => [] : skillAutoDirs),
+    read: (p) => {
+      try {
+        return readFileSync(p, "utf8");
+      } catch {
+        return undefined;
+      }
+    },
+    ...(opts.skillAutos?.compile
+      ? { compile: opts.skillAutos.compile }
+      : process.env.NODE_ENV === "test"
+        ? {}
+        : { compile: async (prompt: string) => (await createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "auto-wakes", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." })(prompt)).text }),
+    make: (input) => keeps.make(input),
+    change: (id, c) => keeps.change(id, c, { by: "file" }),
+    end: (id) => keeps.act(id, { action: "stop" }),
+    alive: (id) => ((k) => !!k && k.life !== "done" && k.life !== "stopped")(keeps.get(id)),
+    routineOf: (id) => ((k) => (k?.from.kind === "routine" ? k.from.routineId : undefined))(keeps.get(id)),
+    store: {
+      load: () => {
+        try {
+          return JSON.parse(readFileSync(skillAutosFile, "utf8"));
+        } catch {
+          return undefined;
+        }
+      },
+      save: (d) => writeFileSync(skillAutosFile, JSON.stringify(d)),
+    },
+    onChange: () => onHandChanged(),
+  }));
+  const skillAutosEvery = opts.skillAutos?.everyMs ?? (process.env.NODE_ENV === "test" ? 0 : 10 * 60_000);
+  const skillAutosTimer = skillAutosEvery > 0 ? setInterval(() => void skillAutos.scan().catch(() => undefined), skillAutosEvery) : undefined;
+  (skillAutosTimer as { unref?: () => void } | undefined)?.unref?.();
+  if (skillAutosEvery > 0) setTimeout(() => void skillAutos.scan().catch(() => undefined), Math.min(skillAutosEvery, 15_000)).unref?.();
   autoChecksRef = createAutoChecks({ keeps, exec: opts.keeps?.checkExec ?? gitCheckExec(dataDir), memory: fileCheckMemory(dataDir), keys: () => readKeys(dataDir), clock, lang: () => langNow() });
   // D890: 准备好了吗 / Ready check: an Auto's needs tried, read-only, on its computers.
   autoReadyRef = createAutoReadies({
@@ -3090,7 +3125,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     partners,
     customFigures,
     removePartner: (id: string) => removeOther(id),
-    core: api, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, standing, standingDesk, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, batchMs: opts.batchMs, autofill, keyCopy, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
+    core: api, move, workbench, bridgeLink, helpers: { views: () => helpers.views(helperCount), stop: (id: string) => helpers.stop(id), resume: (id: string) => helpers.resume(id) }, decisions, runner: () => runner, devices: () => devicesView, lend: () => lendRef, settings, connections, phone, rules, standing, pins, apps, loadout, models: modelCatalog, accountUsage, closing, work: workFrames, newTask, updates: () => updatesRef, sayUpdate: (o) => sayUpdateNow(o), agents: () => agentsRef, agentSetup: (device, f) => agentSetupOp(device, f), memSetup: (device, action, link) => memSetupOp(device, action, link), recordsAllow: (device, on) => recordsAllowOp(device, on), updateAll: () => updateAllRef, memPlugins: () => memPluginsRef, memHealth, anywhere: () => anywhereRef, channels, proactive: () => proactiveRef, replay: (o) => replayRef?.(o) ?? Promise.reject(new Error("not ready yet")), week: (n) => weekRef(n), keepSpecs: () => keepSpecsRef, repairs: (n) => { const weeks = Math.min(REPAIR_WEEKS_MAX, Math.max(1, Math.floor(n ?? REPAIR_WEEKS_DEFAULT))); const now = clock.now(); return repairReport(readRepairEvents(log, repairSince(now, weeks)), { now, weeks }); }, usage: (o) => usageDays(log, { ...o, now: clock.now() }), calendar: () => calendarRef, taskSources: () => taskSourcesRef, library: () => api.library?.(), taskGroups: () => taskGroups, onHandAway, batchMs: opts.batchMs, autofill, keyCopy, teamHands, chatGroups, ...(browser ? { browser } : {}), ...(exitApi ? { exit: () => exitApi } : {}), ...(ownPhone ? { ownPhone } : {}), ...(computer ? { computer } : {}), ownNumber, handsets, imports: (data) => importInto({ log, tasks, persona: persona.id, now: () => clock.now() }, data), importSources: () => importSources, themes: () => themeRuntime, sources, pluginDev: () => pluginDev, agentPlugins: () => pluginAgents, acpAgents: (device, f) => acpAgentsOp(device, f), ...(opts.agentWhich ? { agentWhich: opts.agentWhich } : {}), past: { ...past, marks, persona: () => persona.id, ongoing, keeps, outside, handovers, made, redo, ready: () => autoReadyRef }, keys: { dataDir, ...(opts.keyFetch ? { fetch: opts.keyFetch } : {}), ...(opts.keyCanRun ? { canRun: opts.keyCanRun } : {}), prepare: (h) => keyPrepare(h), ...(opts.keyTz ? { tz: opts.keyTz } : {}) }, ...(firstWordsDeps ? { firstWords: firstWordsDeps } : {}), did, ownAgents, mentions });
   handsets.onChange(() => (devicesView?.changed(), ws.onHandChanged()));
   onHandChanged = ws.onHandChanged;
   wsUp = true;
@@ -4337,7 +4372,6 @@ export function startCore(opts: CoreOptions = {}): Core {
     customFigures,
     partnerDrafts,
     settingTalk,
-    standingDesk,
     channels,
     settings,
     bridgeLink,
@@ -4412,13 +4446,6 @@ export function startCore(opts: CoreOptions = {}): Core {
         const ask = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-examples", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." });
         keepsRef?.setExampleJudge(keepExampleJudge(ask), keepExamplePicker(ask));
       }
-      // D850: the standing desk's reader and drafter, on the cheapest model (tool-less, their own folders).
-      if (!opts.standing?.read && process.env.NODE_ENV !== "test") {
-        const ask = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "standing-read", timeoutMs: 60_000, system: READ_SYSTEM });
-        standingRead = standingReader(ask, (name) => opts.standing?.autos?.().find((a) => a.name === name)?.owner ?? "");
-      }
-      if (!opts.standing?.draft && process.env.NODE_ENV !== "test")
-        standingDraft = standingDrafter(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "standing-draft", timeoutMs: 60_000, system: DRAFT_SYSTEM }));
       // D883: a bound channel's post read once (work for the Auto, or not), on the cheapest model.
       if (!opts.channelDoor?.judge && process.env.NODE_ENV !== "test")
         doorJudge = doorReader(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "channel-door", timeoutMs: 30_000, system: DOOR_SYSTEM }));
@@ -4491,6 +4518,8 @@ export function startCore(opts: CoreOptions = {}): Core {
       moveIn.stop(); // D869 phase 2: the card's Go listener
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
       keepSpecsRef?.stop();
+      skillAutosRef?.stop();
+      if (skillAutosTimer) clearInterval(skillAutosTimer);
       pluginDev.close(); // D741: its folder watch ends with the home
       clearInterval(homeLookTimer);
       clearInterval(agentLook);
@@ -4507,7 +4536,6 @@ export function startCore(opts: CoreOptions = {}): Core {
       autofill.stop();
       partnerDrafts.stop();
       settingTalk.stop();
-      standingDesk.stop();
       channelDoorRef?.stop();
       keys.stop();
       keyCopy.stop();

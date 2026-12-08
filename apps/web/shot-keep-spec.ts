@@ -1,4 +1,4 @@
-// D831 (design/auto-as-code.md §5.5, brief d): the Auto page's one file fact (规则写在 / Rules live
+// D831 (design/auto.md §5.5, brief d): the Auto page's one file fact (规则写在 / Rules live
 // in: the repository, the path, the commit) and, under it, how it stands against that file, from
 // the real web client against demo-keep-spec.ts, in headless Chrome at 390 and 1180, zh and en,
 // light and dark, 2x; each page whole, its rules card, and its file row cropped. Into

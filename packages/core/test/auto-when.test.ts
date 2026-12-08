@@ -27,7 +27,7 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const REPO = "acme/autos";
-/** The example from design/flow-repo/auto/main-ci-watch.md, with a pinned zone where the design's `mine` needs one. */
+/** The example from packages/protocol/test/fixtures/auto1-files/auto/main-ci-watch.md (an older auto: 1 file, still read), with a pinned zone where the design's `mine` needs one. */
 const CI_WATCH = `---
 auto: 1
 title: Main CI watch

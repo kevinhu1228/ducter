@@ -104,13 +104,13 @@ test("connected from the app: kept beside the file's rows, posts go to the Auto,
 
   const root = rig.sl.inChannel("UMIA00001", "上周出差的打车费 86 元", {}, CLAIM);
   const b = await waitFor(() => boundMsgs()[0]);
-  expect(b).toMatchObject({ helper: helper.id, binding: { kind: "act", conversation: `slack:${CLAIM}/${root}`, unknown: true } });
+  expect(b).toMatchObject({ helper: helper.id, binding: { kind: "act", conversation: `slack:${CLAIM}/${root}` } });
   // The Auto's reply carries the owner's name, as a file's row does.
   expect(await bind.reply(b.messageId, "收到")).toBe(true);
   expect(rig.sl.sent("chat.postMessage").at(-1)).toMatchObject({ channel: CLAIM, thread_ts: root, username: "报销核对（Wey 的 Auto）" });
 
   // A repository's apply keeps it (it replaces the file's rows only), and a restart reads it back.
-  bind.load({ repo: "acme/flow", commit: "c1", channels: "| Channel | Channel id | Feeds inbox |\n|---|---|---|\n| #release | C0RELEASE | mem-release |\n", people: null, autos: [] });
+  bind.load({ repo: "acme/flow", commit: "c1", channels: "| Channel | Channel id | Feeds inbox |\n|---|---|---|\n| #release | C0RELEASE | mem-release |\n", autos: [] });
   expect(make().lines().map((l) => l.channel).sort()).toEqual(["#release", "#报销"]);
 });
 
@@ -118,7 +118,7 @@ test("a repository row for the same channel wins; the app row shows as replaced;
   const { rig, bind } = setup();
   await rig.linked("slack");
   bind.connect({ chat: CLAIM, channel: "#报销", inbox: helper.name, owner: "Wey" });
-  bind.load({ repo: "acme/flow", commit: "c1", channels: `| Channel | Channel id | Feeds inbox |\n|---|---|---|\n| #报销 | ${CLAIM} | ${helper.name} |\n`, people: null, autos: [] });
+  bind.load({ repo: "acme/flow", commit: "c1", channels: `| Channel | Channel id | Feeds inbox |\n|---|---|---|\n| #报销 | ${CLAIM} | ${helper.name} |\n`, autos: [] });
   expect(bind.lines()).toEqual([expect.objectContaining({ channel: "#报销", from: "file" })]);
   expect(bind.groups(helper.name).map((g) => [g.channel, g.from, !!g.replaced])).toEqual([
     ["#报销", "file", false],

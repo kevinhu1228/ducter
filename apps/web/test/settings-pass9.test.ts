@@ -49,10 +49,9 @@ test("More's closed lines end without a stop, as their neighbours do", () => {
     for (const k of ["records.past.note", "handoff.one", "handoff.state.off", "partner.trust.state"]) expect(TABLES[lang][k], `${lang} ${k}`).not.toMatch(/[。.]$/);
 });
 
-test("the colleague switches show only with an Auto's inbox, or while on; Find a setting follows", () => {
+test("the colleague switch shows only with an Auto's inbox, or while on; Find a setting follows", () => {
   const more = src("src/partner-story.tsx");
   expect(more).toContain("{colleaguesShown() && <NightAsksRow />}");
-  expect(more).toContain("{colleaguesShown() && <StandingYesRow />}");
   expect(more).toContain("oh?.keeps?.some((k) => k.address)");
   expect(src("src/setfind.ts")).toContain("(e.shown && !e.shown())");
 });
