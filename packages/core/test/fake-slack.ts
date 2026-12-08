@@ -235,7 +235,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
       envelope("events_api", { event: { type: "reaction_added", user, reaction, item: { type: "message", channel, ts: on }, event_ts: t } });
       return t;
     },
-    /** D-PENDING-SLACKSCOPES: user takes a reaction away (reaction_removed). */
+    /** D933: user takes a reaction away (reaction_removed). */
     unreacts(user: string, channel: string, on: string, reaction: string) {
       const t = nextTs();
       const m = reactionsOn.get(`${channel}/${on}`);

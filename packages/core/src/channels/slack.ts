@@ -37,14 +37,14 @@ export const SLACK_BIND_SCOPES = ["reactions:read", "channels:read", "channels:h
 /** D571: what a thread it answers in needs: the channel's messages (public and private), read only there. */
 export const SLACK_THREAD_SCOPES = ["channels:history", "groups:history"];
 /**
- * D-PENDING-SLACKSCOPES: the bot scopes the manifest asks for, in its order (the pane and the
+ * D933: the bot scopes the manifest asks for, in its order (the pane and the
  * partner's line name the missing ones in this order). reactions:write is asked for, never used yet.
  */
 export const SLACK_BOT_SCOPES = ["app_mentions:read", "channels:history", "channels:read", "chat:write", SLACK_CUSTOMIZE, "groups:history", "groups:read", "im:history", "im:read", "im:write", "reactions:read", "reactions:write", "users:read", "files:read", "files:write"];
-/** D-PENDING-SLACKSCOPES: the events the manifest subscribes to. */
+/** D933: the events the manifest subscribes to. */
 export const SLACK_BOT_EVENTS = ["app_mention", "message.channels", "message.groups", "message.im", "reaction_added", "reaction_removed"];
 /**
- * D-PENDING-SLACKSCOPES: the events a scope brings. Slack never says which events an app is
+ * D933: the events a scope brings. Slack never says which events an app is
  * subscribed to, so an app missing a scope is told to add that scope's events too.
  */
 export const SLACK_SCOPE_EVENTS: Record<string, string[]> = {
@@ -54,7 +54,7 @@ export const SLACK_SCOPE_EVENTS: Record<string, string[]> = {
   "im:history": ["message.im"],
   "reactions:read": ["reaction_added", "reaction_removed"],
 };
-/** D-PENDING-SLACKSCOPES: the events to add along with these missing scopes, in the manifest's order. */
+/** D933: the events to add along with these missing scopes, in the manifest's order. */
 export const slackEventsFor = (missing: string[]) => SLACK_BOT_EVENTS.filter((ev) => missing.some((x) => SLACK_SCOPE_EVENTS[x]?.includes(ev)));
 /** D531: opens the app's messages in Slack (the desktop app when there is one, else the browser). */
 export const slackAppLink = (appId: string, teamId?: string) => `https://slack.com/app_redirect?app=${encodeURIComponent(appId)}${teamId ? `&team=${encodeURIComponent(teamId)}` : ""}`;
@@ -77,7 +77,7 @@ export const isSlackAppToken = (t: string) => /^xapp-[A-Za-z0-9-]{20,}$/.test(t.
  * let it read a thread it is @-mentioned in (conversations.replies), on the person's words there only.
  * D856: reactions:read with reaction_added, and channels:read, for a channel bound to an
  * Auto's inbox (a reaction there is a follow-up; a binding may name the channel instead of its id).
- * D-PENDING-SLACKSCOPES: reaction_removed (a withdrawn reaction is a follow-up too) and
+ * D933: reaction_removed (a withdrawn reaction is a follow-up too) and
  * reactions:write (asked for now, so a later ack by reaction needs no second reinstall).
  */
 export function slackManifest(name: string): string {
@@ -145,7 +145,7 @@ export function createSlack(o: SlackOpts): Channel {
   let myBot: string | undefined;
   const names = new Map<string, string>();
   let scopes: string | null = null;
-  /** D-PENDING-SLACKSCOPES: scopes a call was refused for (Slack's `needed`), until a listed scope set has them. */
+  /** D933: scopes a call was refused for (Slack's `needed`), until a listed scope set has them. */
   const learned = new Set<string>();
   let events: ChannelEvents | undefined;
 
@@ -177,7 +177,7 @@ export function createSlack(o: SlackOpts): Channel {
     }
     if (j.ok) return j;
     const e = String(j.error ?? "error");
-    // D-PENDING-SLACKSCOPES: a refusal names the scope it needed and the ones the token has: kept,
+    // D933: a refusal names the scope it needed and the ones the token has: kept,
     // so Settings and the partner can name exactly what to add (with or without the header).
     if (e === "missing_scope" && token === bot) {
       const x = j as { needed?: string; provided?: string };
@@ -264,7 +264,7 @@ export function createSlack(o: SlackOpts): Channel {
    */
   const boundOf = (ev: SlackEvent): BoundEvent | undefined => {
     if (!me) return undefined;
-    // D-PENDING-SLACKSCOPES: a reaction taken away is a follow-up too (a withdrawn ok).
+    // D933: a reaction taken away is a follow-up too (a withdrawn ok).
     if (ev.type === "reaction_added" || ev.type === "reaction_removed") {
       if (!ev.user || ev.user === me.id || ev.item?.type !== "message" || !ev.item.channel || !ev.item.ts || !ev.reaction) return undefined;
       return { kind: "reaction", chat: ev.item.channel, ts: ev.event_ts ?? ev.ts ?? ev.item.ts, from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, reaction: ev.reaction, on: ev.item.ts, ...(ev.type === "reaction_removed" ? { removed: true as const } : {}) };
@@ -591,7 +591,7 @@ export function cmpTs(a: string, b: string): number {
 
 /**
  * D531: what the bot token's listed scopes say it can do; true when that changed.
- * D-PENDING-SLACKSCOPES: and which scopes it lacks by name (`missing`: the manifest's it hasn't,
+ * D933: and which scopes it lacks by name (`missing`: the manifest's it hasn't,
  * then any a call was refused for). `listed` null: Slack sent no list, so only refusals count.
  */
 function fresh(me: BotInfo, listed: string | null, learned: Set<string>): boolean {

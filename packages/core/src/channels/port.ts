@@ -130,7 +130,7 @@ export interface BotInfo {
   reinstall?: boolean;
   /** D856, Slack: false when the app lacks a scope a channel binding needs (reactions:read, channels:read). */
   bindScopes?: boolean;
-  /** D-PENDING-SLACKSCOPES, Slack: the scopes it lacks by name, the manifest's order first (absent: none known). */
+  /** D933, Slack: the scopes it lacks by name, the manifest's order first (absent: none known). */
   missing?: string[];
 }
 
@@ -158,7 +158,7 @@ export interface BoundEvent {
   /** A reaction: its name and the message it is on. */
   reaction?: string;
   on?: string;
-  /** D-PENDING-SLACKSCOPES: the reaction was taken away (Slack's reaction_removed). */
+  /** D933: the reaction was taken away (Slack's reaction_removed). */
   removed?: true;
   /** Who it is said to, as the chat app marks it (structure, never meaning). D930:
    *  "me": it @-mentions this app's bot (whatever else it mentions); "others": it @-mentions people (a

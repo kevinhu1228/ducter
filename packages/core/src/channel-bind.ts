@@ -361,7 +361,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   /** D883: a new item is read first; only "not" (thanks, chit-chat) keeps it from the Auto. */
   const isWork = async (row: BindRow, m: Msg): Promise<boolean> => {
     // Addressed to the Auto: it was asked, so it answers (its own task can still decline).
-    // D-PENDING-SLACKSCOPES: a reaction taken back asks nothing new; with no task on it, it is not work.
+    // D933: a reaction taken back asks nothing new; with no task on it, it is not work.
     if (m.raw?.removed) return false;
     if (!d.judge || !m.raw || m.addressed) return true;
     const a = autoOf(row);
@@ -470,7 +470,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       if (!row) return false;
       // One key per event, the same whether it came live or was read back: a message by its ts, a
       // reaction by its message, person and name (a reaction read back has no time of its own).
-      // D-PENDING-SLACKSCOPES: a reaction taken back by its event time (only live: a read-back sees
+      // D933: a reaction taken back by its event time (only live: a read-back sees
       // standing reactions only); once delivered, the same reaction added again is new.
       const added = `r:${e.chat}:${e.on}:${e.from.id}:${e.reaction}`;
       const key = e.kind === "message" ? `m:${e.chat}:${e.ts}` : e.removed ? `r-:${e.chat}:${e.on}:${e.from.id}:${e.reaction}:${e.ts}` : added;

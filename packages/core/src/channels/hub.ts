@@ -674,14 +674,14 @@ export function createChannels(deps: ChannelDeps): Channels {
       // D531: a Slack app made before chat:write.customize: Settings asks for a reinstall.
       // D856: and one without reactions:read or channels:read, while a channel is bound.
       const reinstall = l.ch.caps.as && (l.bot?.customize === false || l.bot?.reinstall === true || (bound.length > 0 && l.bot?.bindScopes === false));
-      // D-PENDING-SLACKSCOPES: the update line names what to add, when Slack said what is missing.
+      // D933: the update line names what to add, when Slack said what is missing.
       const missing = reinstall ? (l.bot?.missing ?? []) : [];
       const scopes = missing.length ? { missing, events: slackEventsFor(missing) } : undefined;
       return { ...base, state: rec.linked ? "linked" : "unlinked", ...(until ? { openUntil: new Date(until).toISOString() } : {}), ...(reinstall ? { reinstall: true } : {}), ...(scopes ? { scopes } : {}), ...(bound.length ? { bound } : {}) };
     });
 
   /**
-   * D-PENDING-SLACKSCOPES: while a channel is bound in Slack and the app lacks a scope the binding
+   * D933: while a channel is bound in Slack and the app lacks a scope the binding
    * needs (from Slack's scope list at start and on every answer, or a refusal's `needed`), the
    * partner says so once, naming the scopes, the events and the steps. Said again only when the
    * missing set changes; forgotten once nothing is missing, so a later loss is said again.

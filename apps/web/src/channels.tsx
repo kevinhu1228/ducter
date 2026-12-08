@@ -641,7 +641,7 @@ function Link({ v }: { v: ChannelView }) {
 }
 
 /** D531: an app made before the current manifest: one plain line, the new manifest one press away. */
-/** D-PENDING-SLACKSCOPES: with what Slack said is missing, the line names the scopes, the events and the steps. */
+/** D933: with what Slack said is missing, the line names the scopes, the events and the steps. */
 export function reinstallLine(scopes?: { missing: string[]; events: string[] }): string {
   if (!scopes?.missing.length) return t("chats.sl.re.how");
   const sep = t("chats.sl.re.sep");

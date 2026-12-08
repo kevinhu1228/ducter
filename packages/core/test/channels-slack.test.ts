@@ -124,7 +124,7 @@ test("the manifest makes a bot user with DM-only scopes and Socket Mode, never a
   expect(m.oauth_config.scopes.bot).toContain("channels:history");
   expect(m.oauth_config.scopes.bot).toContain("groups:history");
   expect(m.settings.event_subscriptions.bot_events).toEqual(["app_mention", "message.channels", "message.groups", "message.im", "reaction_added", "reaction_removed"]);
-  // D-PENDING-SLACKSCOPES: reactions:write, asked for now so a later ack by reaction needs no second reinstall.
+  // D933: reactions:write, asked for now so a later ack by reaction needs no second reinstall.
   expect(m.oauth_config.scopes.bot).toContain("reactions:write");
 });
 

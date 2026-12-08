@@ -5,7 +5,7 @@
 // DEMO_SLACK: off (the steps, after 设置 / Set up), unlinked (获得口令 / Get a code, then the code with
 // 在 Slack 里打开 / Open in Slack), linked, reinstall (an app made before the current manifest),
 // bound (D856: two channels a team's channels.md binds to Autos).
-// scopes (D-PENDING-SLACKSCOPES: bound, and the app lacks reactions:read and reactions:write).
+// scopes (D933: bound, and the app lacks reactions:read and reactions:write).
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Channel } from "../../packages/core/src/channels/port.ts";

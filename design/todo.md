@@ -4961,9 +4961,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 - [ ] Live: one test thread in #claim on the author's workspace after the manifest update (`reactions:read`, `channels:read`, `reaction_added`), watched in the journal (`[channel-binding]`). Trigger: the author reinstalls the app.
 - [x] Catch up events missed while the home was down: history after the last read `ts`, replies and `reactions.get` in threads under 14 days old, on start and every reconnect, each once (`channels.md` §18).
-- [x] A removed reaction (taking an OK back) reaches the task as a follow-up marked `removed` (D-PENDING-SLACKSCOPES).
-- [ ] An Auto's ack by reaction (`reactions.add`, the scope `reactions:write` already asked for by the manifest, D-PENDING-SLACKSCOPES). Trigger: an Auto whose policy wants to mark a request as seen without a reply.
-- [ ] Live: the missing-scopes line and the partner's one line on hel's app (D-PENDING-SLACKSCOPES), and a `reaction_removed` from a real workspace. Trigger: the next Slack check on hel (never the author's app changed by us).
+- [x] A removed reaction (taking an OK back) reaches the task as a follow-up marked `removed` (D933).
+- [ ] An Auto's ack by reaction (`reactions.add`, the scope `reactions:write` already asked for by the manifest, D933). Trigger: an Auto whose policy wants to mark a request as seen without a reply.
+- [ ] Live: the missing-scopes line and the partner's one line on hel's app (D933), and a `reaction_removed` from a real workspace. Trigger: the next Slack check on hel (never the author's app changed by us).
 - [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
 - [x] Feishu / Lark groups bound the same way: D884 (`channels.md` §19), fakes only; its live run is under Feishu / Lark above.
 - [ ] DingTalk / WeCom groups bound the same way (their adapters are direct-only). Trigger: a team asks.

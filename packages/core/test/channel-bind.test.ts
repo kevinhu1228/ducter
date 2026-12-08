@@ -260,7 +260,7 @@ test("what a bound channel said while Ducter was down is read back on reconnect,
   expect(boundMsgs().filter((b) => b.binding!.kind === "act")).toHaveLength(2);
 });
 
-// D-PENDING-SLACKSCOPES: hel, 2026-12-08: an app made before D856 had no reactions:read, so every
+// D933: hel, 2026-12-08: an app made before D856 had no reactions:read, so every
 // :ok: on an Auto's plan was lost with only a journal line. Now the missing scopes are named once.
 const ALL_SCOPES = JSON.parse(slackManifest("Ducter")).oauth_config.scopes.bot as string[];
 const without = (...xs: string[]) => ALL_SCOPES.filter((x) => !xs.includes(x));

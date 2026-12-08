@@ -24,7 +24,7 @@ type ChannelView struct {
 	// D531, Slack: the app was made before the current manifest (its own
 	// name and face, @-mentions): Settings asks for a reinstall.
 	Reinstall bool `json:"reinstall,omitempty"`
-	// D-PENDING-SLACKSCOPES, Slack, with Reinstall: the scopes the app lacks
+	// D933, Slack, with Reinstall: the scopes the app lacks
 	// by name and the events to add with them; the line names both.
 	Scopes *ChannelScopes `json:"scopes,omitempty"`
 	// D622, Feishu: the open platform the app was made on (feishu.cn or
@@ -36,7 +36,7 @@ type ChannelView struct {
 }
 
 // ChannelScopes is what a Slack app lacks: its missing scopes and the events
-// that come with them (D-PENDING-SLACKSCOPES).
+// that come with them (D933).
 type ChannelScopes struct {
 	Missing []string `json:"missing"`
 	Events  []string `json:"events"`

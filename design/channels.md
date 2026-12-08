@@ -365,7 +365,7 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   **Slack 里的 App 要更新一下 / Your Slack app needs an update** with the steps and 拷贝 App 配置.
   Without the header, a `missing_scope` on the first post with a face does the same (never a refused
   token); posts go plainly meanwhile. A reinstall is seen on the next answer.
-- **Naming what is missing (D-PENDING-SLACKSCOPES).** The adapter keeps the token's missing scopes by
+- **Naming what is missing (D933).** The adapter keeps the token's missing scopes by
   name (`BotInfo.missing`): the manifest's scopes absent from `x-oauth-scopes` (read at `auth.test` on
   every start and on every answer), then any scope a call was refused for (`missing_scope` carries
   `needed` and `provided`; `provided` stands in for the header when Slack sends none). The view's
@@ -805,10 +805,10 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   (an app missing one shows the update line while a channel is bound, or on the Auto page's picker);
   `groups:read` is in the manifest for the picker's private channels, never asked for. An existing
   app: replace its manifest and reinstall (§11), or add what §11's line names by hand.
-  D-PENDING-SLACKSCOPES: the manifest also asks for `reactions:write` (nothing uses it yet: an
+  D933: the manifest also asks for `reactions:write` (nothing uses it yet: an
   Auto's ack by reaction can come later without a second reinstall; never asked for on its own)
   and the event `reaction_removed`.
-- **A reaction taken back** (`reaction_removed`, D-PENDING-SLACKSCOPES) is a follow-up like an added
+- **A reaction taken back** (`reaction_removed`, D933) is a follow-up like an added
   one, marked `removed: true` in the fields, its line **{who} 在{where} 撤回了 :{reaction}: / {who}
   took back :{reaction}: in {where}**: a withdrawn ok must reach the task that read the ok. Its key is
   the message, person, name and event time; once delivered, the same reaction added again is new.

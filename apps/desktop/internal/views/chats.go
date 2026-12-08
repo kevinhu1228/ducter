@@ -1038,7 +1038,7 @@ func (a *App) slackFaceURL() string {
 // chatReinstall is D531's one plain line for a Slack app made before the
 // current manifest: what to do, and the new manifest one press away.
 //
-// D-PENDING-SLACKSCOPES: with what Slack said is missing, the line names the
+// D933: with what Slack said is missing, the line names the
 // scopes, the events and the steps.
 func (a *App) chatReinstall(c *ui.Context, manifest string, scopes *protocol.ChannelScopes) {
 	t := a.T

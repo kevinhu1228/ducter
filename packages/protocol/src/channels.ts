@@ -57,7 +57,7 @@ export interface ChannelView {
    */
   reinstall?: boolean;
   /**
-   * D-PENDING-SLACKSCOPES, Slack, with `reinstall`: the scopes the app lacks by name (Slack's own
+   * D933, Slack, with `reinstall`: the scopes the app lacks by name (Slack's own
    * list, or a call it refused), and the events to subscribe along with them. The update line
    * names both and the steps: OAuth & Permissions, Event Subscriptions, Reinstall.
    */
