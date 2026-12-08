@@ -72,8 +72,15 @@ daily cap is a skipped round (`daily_cap`) in `routines.ts`. A watch runs only r
 `core/test/skill-autos.test.ts`. Not built: a page of its own (it shows as any Auto on Tasks), and a
 card for a file that doesn't read (it is kept in `skill-autos.json` with its reason).
 
-**Older files.** An `auto: 1` single file keeps running unchanged; `owner` is read, `policy`,
-`records` and `backup` are read and not acted on. The examples of the four Autos the author runs
+**Older files.** An `auto: 1` single file keeps running unchanged; `owner` is read, `policy` and
+`backup` are read and not acted on.
+
+**Its records folder (D932).** `records: mem:<folder id>` in an `auto: 1` file, or,
+in a skill, the one folder id its words pass to `--folder`, is the Auto's own records folder: its
+tasks may list it, add files to it and add versions to documents in it through the home's Mem relay
+(`memory.md`, "One exception"), so a table kept with flow's `ledger.py` works from any computer.
+Nothing else of Mem's library is theirs to write; a file that names no folder id gets none. A
+partitioned table's subfolders (one per person) are not opened yet (`todo.md`). The examples of the four Autos the author runs
 (expense check, access requests, Mem release, PR babysitter) in the new form are in
 [`examples/autos/`](../examples/autos/).
 

@@ -6,7 +6,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startCore } from "../src/core.ts";
-import { createMemRelay, dataPath, homeClaudeMemPlugin, MEM_LOCAL_DEFAULT, RATE, readMemCredential, storeZip, TASK_KEY_MS, whoamiCall } from "../src/mem-relay.ts";
+import { seedOld } from "./fixtures/keeps-old.ts";
+import { createMemRelay, dataPath, homeClaudeMemPlugin, MEM_LOCAL_DEFAULT, RATE, readMemCredential, recordsCall, recordsFolderOf, storeZip, TASK_KEY_MS, whoamiCall } from "../src/mem-relay.ts";
 
 let dir: string;
 let stops: (() => Promise<void> | void)[] = [];
@@ -158,6 +159,158 @@ test("a task may ask who the home's key acts as (nmem team whoami), and nothing 
   for (const p of ["/members", "/members/someone", "/members/me/keys", "/team", "/team/whoami", "/team/members", "/api/members", "/agent-team/cloud/setup", "/members/me/../keys"]) expect(await call(p)).toBe(403);
   for (const m of ["POST", "PUT", "PATCH", "DELETE"]) expect(await call("/members/me", m)).toBe(403);
   expect(seen).toHaveLength(2);
+});
+
+// D932 (narrows D923, D918): a task opened for an Auto reads and writes its own
+// records folder, the Mem folder its file names, and nothing else of the library. The paths are
+// nmem 0.10.131's own, seen against a local fake: `artifacts folders ls` is GET /library/folders,
+// `artifacts add --folder` is POST /sources/ingest/file (multipart, `folder_id`), `artifacts update
+// --base` is POST /sources/<id>/revisions (multipart, `base_revision`).
+const RECORDS = "e4565ef2-36f9-4548-9be3-407ee1b02699";
+const OTHER = "0b7c41d2-58a0-4c55-9f3e-2a6d1e0c9b11";
+function recordsRelay(folderOf: (taskId: string) => string | undefined) {
+  const seen: { method: string; url: string; body?: string; auth: string | null }[] = [];
+  const docs: Record<string, string> = { "doc-own": RECORDS, "doc-other": OTHER };
+  const r = createMemRelay({
+    secret: "s",
+    credential: () => ({ url: "https://mem.example.test", key: "home-key-for-tests" }),
+    on: () => true,
+    taskLive: () => true,
+    recordsFolder: folderOf,
+    fetch: (async (u: string, init?: RequestInit) => {
+      const url = new URL(String(u));
+      const method = init?.method ?? "GET";
+      const body = init?.body ? new TextDecoder().decode(init.body as ArrayBuffer) : undefined;
+      seen.push({ method, url: url.pathname + url.search, ...(body ? { body } : {}), auth: new Headers(init?.headers).get("authorization") });
+      if (url.pathname === "/library/folders" || url.pathname === "/api/library/folders")
+        return Response.json({ folders: [{ folder_id: RECORDS, name: "release", space_id: "sp1", parent_folder_id: null }, { folder_id: OTHER, name: "salaries", space_id: "sp1", parent_folder_id: null }], folder_view: "tree", max_items: 1000 });
+      const show = /^\/sources\/(doc-[^/]+)$/.exec(url.pathname);
+      if (show && method === "GET") return docs[show[1]!] ? Response.json({ id: show[1], document_id: show[1], folder_id: docs[show[1]!], space_id: "sp1" }) : Response.json({ error: "not found" }, { status: 404 });
+      return Response.json({ ok: true });
+    }) as typeof fetch,
+  });
+  const call = (taskId: string, method: string, path: string, body?: BodyInit) =>
+    r.handle(new Request(`http://127.0.0.1:7777/mem${path}`, { method, headers: { authorization: `Bearer ${r.keyFor(taskId)}` }, ...(body !== undefined ? { body } : {}) })).then(async (x) => ({ status: x!.status, json: x!.status === 200 && method !== "HEAD" ? await x!.json() : undefined }));
+  return { seen, call };
+}
+const fileForm = (fields: Record<string, string | string[]>) => {
+  const f = new FormData();
+  f.append("file", new Blob(["version,state\n0.10.132,planned\n"], { type: "text/csv" }), "releases.csv");
+  for (const [k, v] of Object.entries(fields)) for (const x of [v].flat()) f.append(k, x);
+  return f;
+};
+
+test("an Auto's task lists, reads, adds to and updates its own records folder through the relay", async () => {
+  const { seen, call } = recordsRelay((t) => (t === "auto1" ? RECORDS : undefined));
+  // folders ls: Mem's whole list goes in, only the records folder comes back out.
+  const ls = await call("auto1", "GET", "/library/folders?limit=1000&space_id=sp1");
+  expect(ls.status).toBe(200);
+  expect((ls.json as { folders: { folder_id: string }[] }).folders.map((f) => f.folder_id)).toEqual([RECORDS]);
+  expect((ls.json as { folder_view: string }).folder_view).toBe("tree");
+  expect((await call("auto1", "GET", "/api/library/folders?limit=1000")).status).toBe(200);
+  // Reading what is in it (D918's reads, unchanged).
+  expect((await call("auto1", "GET", `/sources/discover?limit=50&space_id=sp1&folder=${RECORDS}`)).status).toBe(200);
+  expect((await call("auto1", "POST", "/sources/download/plan", JSON.stringify({ source_ids: ["s1"], space_id: "sp1" }))).status).toBe(200);
+  // add --folder <its folder>: the file goes on as it came, with the home's key.
+  seen.length = 0;
+  expect((await call("auto1", "POST", "/sources/ingest/file", fileForm({ space_id: "sp1", folder_id: RECORDS }))).status).toBe(200);
+  expect(seen.map((s) => [s.method, s.url, s.auth])).toEqual([["POST", "/sources/ingest/file", "Bearer home-key-for-tests"]]);
+  expect(seen[0]!.body).toContain("0.10.132,planned");
+  expect(seen[0]!.body).toContain(RECORDS);
+  // update --base: Mem says the document is in its folder, then the new version goes on.
+  seen.length = 0;
+  expect((await call("auto1", "POST", "/sources/doc-own/revisions?space_id=sp1", fileForm({ base_revision: "2" }))).status).toBe(200);
+  expect(seen.map((s) => [s.method, s.url])).toEqual([
+    ["GET", "/sources/doc-own?space_id=sp1"],
+    ["POST", "/sources/doc-own/revisions?space_id=sp1"],
+  ]);
+});
+
+test("another folder, the library at large, a folder made or a delete: refused for an Auto's task too", async () => {
+  const { seen, call } = recordsRelay(() => RECORDS);
+  expect((await call("auto1", "POST", "/sources/ingest/file", fileForm({ space_id: "sp1", folder_id: OTHER }))).status).toBe(403);
+  expect((await call("auto1", "POST", "/sources/ingest/file", fileForm({ space_id: "sp1" }))).status).toBe(403);
+  expect((await call("auto1", "POST", "/sources/ingest/file", fileForm({ folder_id: [RECORDS, OTHER] }))).status).toBe(403);
+  expect((await call("auto1", "POST", "/sources/ingest/file", fileForm({ folder_id: RECORDS, folder_path: "salaries" }))).status).toBe(403);
+  expect((await call("auto1", "POST", "/sources/ingest/file", "not a form")).status).toBe(403);
+  expect((await call("auto1", "POST", "/sources/ingest/url", JSON.stringify({ url: "https://x.test", folder_id: RECORDS }))).status).toBe(403);
+  expect(seen).toEqual([]);
+  // A document in another folder (or none Mem knows): Mem is asked where it is, and the version never goes on.
+  expect((await call("auto1", "POST", "/sources/doc-other/revisions?space_id=sp1", fileForm({ base_revision: "1" }))).status).toBe(403);
+  expect((await call("auto1", "POST", "/sources/doc-gone/revisions", fileForm({ base_revision: "1" }))).status).toBe(403);
+  expect(seen.filter((s) => s.method === "POST")).toEqual([]);
+  // Folders are made, renamed, moved and dissolved by people, never by a task.
+  for (const [m, p] of [["POST", "/library/folders"], ["PATCH", `/library/folders/${RECORDS}`], ["POST", `/library/folders/${RECORDS}/move`], ["GET", `/library/folders/${RECORDS}/settings`], ["GET", "/library/folders/../settings"]] as const) expect((await call("auto1", m, p, m === "GET" ? undefined : "{}")).status).toBe(403);
+  // Never a delete: not a document in its folder, not the folder.
+  for (const p of ["/sources/doc-own", `/library/folders/${RECORDS}`, "/sources/doc-own/revisions"]) expect((await call("auto1", "DELETE", p)).status).toBe(403);
+  // Moving a document out of its folder is not an update.
+  expect((await call("auto1", "PATCH", "/sources/doc-own", JSON.stringify({ folder_id: OTHER }))).status).toBe(403);
+  expect(seen.filter((s) => s.method !== "GET")).toEqual([]);
+});
+
+test("a task that isn't an Auto's (or an Auto whose file names no folder) lists and writes nothing; whoami still answers", async () => {
+  const { seen, call } = recordsRelay((t) => (t === "auto1" ? RECORDS : undefined));
+  expect((await call("plain", "GET", "/library/folders?limit=1000&space_id=sp1")).status).toBe(403);
+  expect((await call("plain", "POST", "/sources/ingest/file", fileForm({ space_id: "sp1", folder_id: RECORDS }))).status).toBe(403);
+  expect((await call("plain", "POST", "/sources/doc-own/revisions", fileForm({ base_revision: "2" }))).status).toBe(403);
+  expect(seen).toEqual([]);
+  // D927's one team read is the same for both.
+  expect((await call("plain", "GET", "/members/me")).status).toBe(200);
+  expect((await call("auto1", "GET", "/members/me")).status).toBe(200);
+  expect((await call("auto1", "POST", "/members/me", "{}")).status).toBe(403);
+});
+
+test("through the home: the task of an Auto whose file names its records reaches that folder; another task of the home doesn't", async () => {
+  const home = join(dir, "home");
+  mkdirSync(home, { recursive: true });
+  seedOld(home);
+  const core = startCore({
+    dataDir: home,
+    port: 0,
+    batchMs: 5,
+    platform: "linux",
+    keeps: { endAsk: async () => ({}) },
+    deviceProbes: { cua: async () => undefined, native: async () => undefined, harnesses: async () => [], kind: async () => "server" },
+    memPlugins: { inspectLocal: async () => undefined, everyMs: 0, connected: () => true },
+    memRelay: {
+      credential: () => ({ url: "https://mem.example.test", key: "home-key-for-tests" }),
+      fetch: (async () => Response.json({ folders: [{ folder_id: RECORDS, name: "release" }, { folder_id: OTHER, name: "salaries" }] })) as typeof fetch,
+    },
+  });
+  stops.push(() => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  core.log.append({ stream: "task:plain", origin: "partner", kind: "task_open", body: { taskId: "plain", title: "x", project: "", place: { kind: "none" }, harness: "claude-code", brief: "x" } });
+  const k = core.keeps!.all().find((x) => x.from.kind === "loop" && x.from.taskId === "t_review")!;
+  const ls = (taskId: string) => {
+    const env = core.memCarry!.envFor(taskId, `http://127.0.0.1:${core.port}`)!;
+    return fetch(`${env.NMEM_API_URL}/library/folders?limit=1000`, { headers: { authorization: `Bearer ${env.NMEM_API_KEY}` } });
+  };
+  // Before its file names a folder, the Auto's task is like any other.
+  expect((await ls("t_review")).status).toBe(403);
+  core.keeps!.bind(k.keepId, { repo: "nowledge-co/flow", path: "auto/mem-release.md", sha: "b1", at: new Date().toISOString(), neo: { owner: "wey-gu", records: `mem:${RECORDS}` } });
+  const r = await ls("t_review");
+  expect(r.status).toBe(200);
+  expect(((await r.json()) as { folders: { folder_id: string }[] }).folders.map((f) => f.folder_id)).toEqual([RECORDS]);
+  expect((await ls("plain")).status).toBe(403);
+});
+
+test("which folder is an Auto's own: the file's records, else the one folder its words name with --folder", () => {
+  expect(recordsFolderOf({ records: `mem:${RECORDS}` })).toBe(RECORDS);
+  expect(recordsFolderOf({ records: RECORDS.toUpperCase() })).toBe(RECORDS);
+  // records wins over the words; one that isn't a folder id names none (never a guess).
+  expect(recordsFolderOf({ records: `mem:${RECORDS}`, said: `ledger.py --folder ${OTHER} append` })).toBe(RECORDS);
+  expect(recordsFolderOf({ records: "flow/release", said: `--folder ${OTHER}` })).toBeUndefined();
+  // A skill's words: the literal id after --folder, however often, as long as it is one.
+  expect(recordsFolderOf({ said: `Add it (\`python3 tools/ledger/ledger.py --table auto/tables/releases.md --folder ${RECORDS} append version=<v>\`); later \`--folder ${RECORDS} transition\`` })).toBe(RECORDS);
+  expect(recordsFolderOf({ said: "--folder <the records folder id>" })).toBeUndefined();
+  expect(recordsFolderOf({ said: `--folder ${RECORDS} and --folder ${OTHER}` })).toBeUndefined();
+  expect(recordsFolderOf({ said: `a folder ${RECORDS} mentioned in passing` })).toBeUndefined();
+  expect(recordsFolderOf({})).toBeUndefined();
+  // The calls it opens, by nmem's own paths.
+  expect(recordsCall("GET", "/library/folders")).toEqual({ kind: "folders" });
+  expect(recordsCall("POST", "/api/sources/ingest/file")).toEqual({ kind: "add" });
+  expect(recordsCall("POST", "/sources/doc-own/revisions")).toEqual({ kind: "revise", id: "doc-own" });
+  for (const [m, p] of [["POST", "/library/folders"], ["DELETE", "/sources/doc-own"], ["GET", "/sources/doc-own/revisions"], ["POST", "/sources/../settings/revisions"], ["PUT", "/sources/ingest/file"]] as const) expect(recordsCall(m, p)).toBeUndefined();
 });
 
 test("a key is slowed past its burst, per task: another task is not", async () => {
