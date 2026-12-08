@@ -746,6 +746,8 @@ func (a *App) memLink(c *ui.Context, b *protocol.BridgeView) {
 		a.memFilesPlaceRow(c)
 		// D822: the conversation's summaries in Mem, opt-in (memtalk.go).
 		a.memTalkRow(c)
+		// D905: Ducter's lines in Working Memory, opt-in (memtalk.go).
+		a.memTodayRow(c)
 		// D459: one story with 和你的其他 agent 通信: the same Mem is how the person's other
 		// agents reach the partner, said here once with the way over.
 		for _, tab := range a.visibleTabs() {
@@ -778,6 +780,7 @@ func (a *App) memLink(c *ui.Context, b *protocol.BridgeView) {
 	})
 	a.saidLine(c, "memfiles")
 	a.saidLine(c, "memtalk")
+	a.saidLine(c, "memtoday")
 }
 
 // memFilesRow is 做好的文件也存进 Nowledge Mem / Also keep files I make in

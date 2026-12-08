@@ -73,6 +73,8 @@ interface SettingsFile {
   memTalk?: { at: number };
   /** D822: memTalk's one offer: the 想起了 line it sits under (seq), "no" after 不用了, "done" once settled in Settings. */
   memTalkOffer?: number | "no" | "done";
+  /** D905: Ducter's few lines in the person's Working Memory (off by default). */
+  memToday?: boolean;
   /** D298: false after 别再看了 / Stop looking: the first words never read the person's own agents' records. */
   localAgents?: boolean;
   /** D451: the first-time lines already met, on any device. */
@@ -198,6 +200,8 @@ export interface SettingsStore extends SettingsApi {
   memMissing(): boolean;
   /** D566: the files kept in Mem and the last one that wasn't kept by itself (mem-files.ts), read on each view. */
   setFiles(fn: () => Pick<MemView, "files" | "fileTrouble" | "filesPlace">): void;
+  /** D905: Ducter's lines in Working Memory (wm-section.ts), read on each view. */
+  setToday(fn: () => MemView["today"]): void;
   /** D369: Mem's code when the partner's mailbox needs sorting out on Mem's side, else undefined. */
   bridgeTrouble(): { code: string } | undefined;
   /** A reversible decision's wait, from the setting. */
@@ -248,6 +252,7 @@ export function openSettings(opts: {
   let health: (() => MemView["health"]) | undefined;
   let check: (() => MemView["check"]) | undefined;
   let files: (() => Pick<MemView, "files" | "fileTrouble" | "filesPlace">) | undefined;
+  let today: (() => MemView["today"]) | undefined;
   let checkAnswer: ((id: string, answer: MemCheckAnswer) => Promise<boolean>) | undefined;
   let memSeen: "connected" | "missing" | undefined;
   let bridgeTrouble: { code: string } | undefined; // D369: the partner's word, never saved
@@ -295,6 +300,7 @@ export function openSettings(opts: {
       ...(data.autos?.standingYes || data.autos?.examples ? { autos: { ...(data.autos.standingYes ? { standingYes: true } : {}), ...(data.autos.examples ? { examples: true } : {}) } } : {}),
       ...(data.memFiles ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
+      ...(data.memToday ? { memToday: true } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
       ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
       ...((nt) => (nt.where || nt.agent ? { newTasks: nt } : {}))(cleanNewTasks(data.newTasks, opts.allowAgent)),
@@ -610,6 +616,9 @@ export function openSettings(opts: {
     setFiles(fn) {
       files = fn;
     },
+    setToday(fn) {
+      today = fn;
+    },
     async view() {
       const s = get();
       const state: MemView["state"] = !s.memory ? "off" : memSeen ?? (forgetter ? "connected" : "missing");
@@ -620,6 +629,7 @@ export function openSettings(opts: {
       const h = state === "connected" ? health?.() : undefined;
       const c = state === "connected" ? check?.() : undefined;
       const fv = state !== "off" ? files?.() : undefined;
+      const tv = state === "connected" ? today?.() : undefined;
       const forgotten = forgottenRecalls();
       const undone = data.undone ?? [];
       // D708: the 想起了 lines the person corrected in the conversation, newest first (their card
@@ -635,7 +645,7 @@ export function openSettings(opts: {
         .slice(0, HIDDEN_MAX);
       const keys = memHooks?.waiting() ?? new Set<string>();
       const waiting = keys.size ? opts.log.read({ stream: "channel", kinds: ["memory_noted"], limit: 500 }).filter((x) => keys.has(String((x.body as Bodies["memory_noted"]).waiting ?? "")) && !undone.includes(x.seq)).map((x) => x.seq) : [];
-      return { settings: s, mem: { state, noted: noted(), ...(forgotten.length ? { forgotten } : {}), ...(recallFixed.length ? { recallFixed } : {}), ...(undone.length ? { undone } : {}), ...(waiting.length ? { waiting } : {}), ...(keptUnder ? { keptUnder } : {}), ...(g ? { glance: g } : {}), ...(h ? { health: h } : {}), ...(c ? { check: c } : {}), ...(fv?.files && Object.keys(fv.files).length ? { files: fv.files } : {}), ...(fv?.fileTrouble ? { fileTrouble: fv.fileTrouble } : {}), ...(fv?.filesPlace && state === "connected" ? { filesPlace: fv.filesPlace } : {}) } };
+      return { settings: s, mem: { state, noted: noted(), ...(forgotten.length ? { forgotten } : {}), ...(recallFixed.length ? { recallFixed } : {}), ...(undone.length ? { undone } : {}), ...(waiting.length ? { waiting } : {}), ...(keptUnder ? { keptUnder } : {}), ...(g ? { glance: g } : {}), ...(h ? { health: h } : {}), ...(c ? { check: c } : {}), ...(fv?.files && Object.keys(fv.files).length ? { files: fv.files } : {}), ...(fv?.fileTrouble ? { fileTrouble: fv.fileTrouble } : {}), ...(fv?.filesPlace && state === "connected" ? { filesPlace: fv.filesPlace } : {}), ...(tv && (tv.cant || tv.at) ? { today: tv } : {}) } };
     },
     set(patch) {
       const did: string[] = [];
@@ -690,6 +700,12 @@ export function openSettings(opts: {
         else delete data.memTalk;
         if (data.memTalkOffer !== "no") data.memTalkOffer = "done";
         did.push("memTalk");
+      }
+      // D905: Ducter's lines in Working Memory, the person's own switch.
+      if (typeof patch.memToday === "boolean" && (data.memToday === true) !== patch.memToday) {
+        if (patch.memToday) data.memToday = true;
+        else delete data.memToday;
+        did.push("memToday");
       }
       if (patch.memTalkDecline === true && data.memTalkOffer !== "no" && !data.memTalk) (data.memTalkOffer = "no"), did.push("memTalkOffer");
       // D510: New tasks start: the whole object as sent ({} clears it); junk fields are dropped.

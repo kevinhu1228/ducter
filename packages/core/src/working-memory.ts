@@ -104,6 +104,8 @@ export function createWorkingMemory(opts: {
   /** Today in the person's zone (YYYY-MM-DD), for staleness. */
   today?: () => string;
   changed?: (v: WorkingMemoryView | undefined) => void;
+  /** D905: each read's Markdown and date, so Ducter's own section is written again when Mem's regeneration dropped it. */
+  read?: (content: string | undefined, date: string | undefined) => void;
 }): WorkingMemoryPort {
   const now = opts.now ?? Date.now;
   const ttl = opts.ttlMs ?? TTL_MS;
@@ -121,6 +123,14 @@ export function createWorkingMemory(opts: {
       at = now();
       // Mem away or slow: what it said last still holds (it is a day's focus, not a live reading).
       if (!r || r.code !== 0) return fresh(last);
+      if (opts.read) {
+        try {
+          const j = JSON.parse(r.out);
+          if (j && typeof j === "object" && j.exists !== false) opts.read(typeof j.content === "string" ? j.content : undefined, typeof j.date === "string" ? j.date : undefined);
+        } catch {
+          // Not JSON: nothing to tell.
+        }
+      }
       const v = parseWorkingMemory(r.out);
       if ((v?.key ?? "") !== (last?.key ?? "")) {
         last = v;
