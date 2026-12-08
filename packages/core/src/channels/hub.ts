@@ -214,7 +214,7 @@ type Policy = "buttons" | "open" | "never";
 export interface ChannelBinding {
   incoming(e: BoundEvent): Promise<boolean>;
   /** `service` absent: Slack (D884: a Feishu group's line is on Feishu's card). */
-  lines(): { id: string; channel: string; auto: string; service?: ChannelKind }[];
+  lines(): { id: string; channel: string; auto: string; every?: true; service?: ChannelKind }[];
   unbind(id: string): boolean;
   /** What a bound channel said while nobody read it (start, and every reconnect), for one chat app. */
   catchUp?(src: MissedSource, kind?: ChannelKind): Promise<void>;
@@ -670,7 +670,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       if (!l?.up) return { ...base, state: "starting" };
       const until = rec.linked ? openUntil(kind) : undefined;
       // D856: the channels bound to an Auto's inbox, one line each, on their own app's card.
-      const bound = BINDABLE.has(kind) ? (binding?.lines() ?? []).filter((b) => (b.service ?? "slack") === kind).map(({ id, channel, auto }) => ({ id, channel, auto })) : [];
+      const bound = BINDABLE.has(kind) ? (binding?.lines() ?? []).filter((b) => (b.service ?? "slack") === kind).map(({ id, channel, auto, every }) => ({ id, channel, auto, ...(every ? { every } : {}) })) : [];
       // D531: a Slack app made before chat:write.customize: Settings asks for a reinstall.
       // D856: and one without reactions:read or channels:read, while a channel is bound.
       const reinstall = l.ch.caps.as && (l.bot?.customize === false || l.bot?.reinstall === true || (bound.length > 0 && l.bot?.bindScopes === false));

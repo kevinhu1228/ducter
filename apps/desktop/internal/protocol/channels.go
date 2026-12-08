@@ -47,6 +47,8 @@ type ChannelBound struct {
 	ID      string `json:"id"`
 	Channel string `json:"channel"`
 	Auto    string `json:"auto"`
+	// Every: D930, it reads every new post there, not only what is addressed to it.
+	Every bool `json:"every,omitempty"`
 }
 
 // ChannelUnbindReq is channel_unbind (解除 / Unbind) on one bound channel.

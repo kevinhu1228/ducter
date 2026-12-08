@@ -320,7 +320,8 @@ function ChannelCard({ v, manifest }: { v: ChannelView; manifest: string }) {
           {/* D856: a channel the team's channels.md binds to an Auto, one plain line each. */}
           {(v.bound ?? []).map((b) => {
             // A Feishu group is bound by its name: its messages, not posts.
-            const line = t(v.kind === "feishu" ? "chats.fs.bound" : "chats.sl.bound", b.channel, b.auto);
+            // D930: only what is addressed to Ducter reaches the Auto, unless its wake reads every post.
+            const line = t(`chats.${v.kind === "feishu" ? "fs" : "sl"}.bound${b.every ? ".every" : ""}`, b.channel, b.auto);
             return (
               <Row key={b.id} title={line}>
                 {/* D857: a quiet destructive action, as the foot's 断开 (D289); the Mac's quietDanger. */}

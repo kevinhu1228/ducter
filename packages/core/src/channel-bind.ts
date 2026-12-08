@@ -186,7 +186,7 @@ export interface ChannelBind {
   incoming(e: BoundEvent): Promise<boolean>;
   /** Settings' lines: one per bound channel the person hasn't unbound (`service` absent: Slack); `from`:
    *  a repository's file or the app. */
-  lines(): { id: string; channel: string; auto: string; service?: "feishu"; from: "file" | "app"; /** The channel's id, once known. */ chat?: string }[];
+  lines(): { id: string; channel: string; auto: string; /** D930: reads every new post, not only what is addressed to it. */ every?: true; service?: "feishu"; from: "file" | "app"; /** The channel's id, once known. */ chat?: string }[];
   /** A file's row: the person's unbind; an app row: removed. */
   unbind(id: string): boolean;
   /**
@@ -618,7 +618,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       }
       return true;
     },
-    lines: () => live().map((r) => ({ id: r.id, channel: r.channel, auto: autoOf(r).title, ...(r.service ? { service: r.service } : {}), from: r.from === "app" ? ("app" as const) : ("file" as const), ...((r.channelId ?? st.chats[r.id]) ? { chat: r.channelId ?? st.chats[r.id] } : {}) })),
+    lines: () => live().map((r) => ({ id: r.id, channel: r.channel, auto: autoOf(r).title, ...(everyOf(r) ? { every: true as const } : {}), ...(r.service ? { service: r.service } : {}), from: r.from === "app" ? ("app" as const) : ("file" as const), ...((r.channelId ?? st.chats[r.id]) ? { chat: r.channelId ?? st.chats[r.id] } : {}) })),
     groups: (inbox) => [
       ...fileLive().filter((r) => r.inbox === inbox).map((r) => ({ id: r.id, channel: r.channel, ...((r.channelId ?? st.chats[r.id]) ? { channelId: r.channelId ?? st.chats[r.id] } : {}), ...(r.service ? { service: r.service } : {}), from: "file" as const })),
       ...st.app.filter((r) => r.inbox === inbox).map((r) => ({ id: r.id, channel: r.channel, ...(r.channelId ? { channelId: r.channelId } : {}), ...(r.service ? { service: r.service } : {}), from: "app" as const, ...(fileFor(r) ? { replaced: true as const } : {}) })),

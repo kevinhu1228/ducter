@@ -195,8 +195,8 @@ test("an unbound channel is unchanged; unbinding in Settings gives the channel b
   const { rig, bind } = setup();
   await rig.linked("slack");
   expect(rig.hub.view().find((v) => v.kind === "slack")!.bound).toEqual([
-    { id: expect.any(String), channel: "#claim", auto: "报销核对" },
-    { id: expect.any(String), channel: "#release", auto: "Mem release" },
+    { id: expect.any(String), channel: "#claim", auto: "报销核对", every: true },
+    { id: expect.any(String), channel: "#release", auto: "Mem release", every: true },
   ]);
   rig.sl.inChannel("UKAI00001", "今天谁值班？", {}, "C1");
   await new Promise((r) => setTimeout(r, 100));
