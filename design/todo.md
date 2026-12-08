@@ -1190,6 +1190,12 @@ Dim is wired through OAR's community runtime, and OAR 0.138.0 exports it; this b
   "reached Mem through the home" line) and `sqlite3` over `~/.gemini/antigravity-cli/conversations/*.db`
   holds no `dmr.`. If (a) fails, save from Ducter's Log instead (`nmem t import` of the turns) and
   record why. Trigger: the first Antigravity live check above.
+  D-PENDING-THREADCAPTURE adds: (e) the step was `t capture` and `t capture-status` reached
+  `acknowledged` (if `failed`, the `t save` after it landed; then say whether Mem's queue reads agy
+  at all); (f) with Mem stopped at the turn's end, the thread arrives once Mem is back, with no
+  second turn; (g) Mem's queue folder on hel holds no `dmr.` and no home key; (h) a capture still
+  queued when the task is archived: does it stay in hel's queue forever (then ask Mem for a way to
+  drop it, or hold the relay key a short grace after archive).
 - [ ] **Memory off vs the person's own agy Mem plugin (D417).** Ducter can't switch it off for one
   session (agy has no per-session plugin switch; OAR refuses `userConfiguration: exclude`), and
   Mem's `plugins inspect` has no `google-antigravity` host, so the device card can't say it's

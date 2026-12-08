@@ -13,7 +13,7 @@ import type { SessionSpec, WorkerLink, WorkerSessionFrame } from "@ducter/protoc
 import { HARNESS_FACTS } from "@ducter/protocol/src/harness-facts.ts";
 import { createMemRelay, type MemRelay } from "../../core/src/mem-relay.ts";
 import { createOarHarnessPort, createRunner, createWorkerHost, registerTaskTools } from "../src/index.ts";
-import { CONTEXT_MAX, nmemOf, readContext, saveThread, theirMemPlugin, threadSaver, type MemStepsExec } from "../src/mem-steps.ts";
+import { CAPTURE_MS, CONTEXT_MAX, CONTEXT_MS, SAVE_MS, nmemOf, readContext, saveThread, theirMemPlugin, threadSaver, type MemStepsExec } from "../src/mem-steps.ts";
 import { taskBrief } from "../src/brief.ts";
 import { createFakeCore, waitFor, type FakeCore } from "./fake-core.ts";
 
@@ -64,8 +64,89 @@ test("the Context Bundle: Mem's own context command, as the persona's identity a
 test("the thread: Mem's own transcript reader for this session, in its folder; true only on success", async () => {
   const n = fakeNmem();
   expect(await saveThread(n.exec, "nmem", "antigravity", "c0ffee-1", "/repo", { NMEM_SPACE: "Ducter" })).toBe(true);
-  expect(n.calls[0]!.argv).toEqual(["nmem", "--json", "t", "save", "--from", "antigravity", "--session-id", "c0ffee-1", "-p", "/repo", "--space", "Ducter"]);
+  expect(n.calls.find((c) => c.argv.includes("save"))!.argv).toEqual(["nmem", "--json", "t", "save", "--from", "antigravity", "--session-id", "c0ffee-1", "-p", "/repo", "--space", "Ducter"]);
   expect(await saveThread(async () => ({ code: 2, out: "" }), "nmem", "antigravity", "s", "/r", {})).toBe(false);
+});
+
+// D-PENDING-THREADCAPTURE: `nmem threads capture --help` as nmem 0.10.131 prints it (the flags Ducter passes).
+const CAPTURE_HELP = "Durably enqueue automatic session capture and return immediately\n\nUsage: nmem threads capture [OPTIONS] --from <HOST> --session-id <SESSION_ID>\n\nOptions:\n      --from <HOST>\n      --session-id <SESSION_ID>\n  -p, --project <PROJECT>\n      --space <SPACE>\n";
+/** A fake nmem with Mem's capture queue: `capture` answers `enqueue`, `capture-status` each of `states` in turn. */
+function captureNmem(o: { enqueue?: { code: number; out: string }; states?: string[]; save?: number } = {}) {
+  const states = [...(o.states ?? ["acknowledged"])];
+  return fakeNmem((argv) => {
+    if (argv.includes("--help")) return { code: 0, out: CAPTURE_HELP };
+    if (argv.includes("capture")) return o.enqueue ?? { code: 0, out: JSON.stringify({ status: "enqueued", queue_key: "q-1" }) };
+    if (argv.includes("capture-status")) return { code: 0, out: JSON.stringify({ status: states.length > 1 ? states.shift() : states[0] }) };
+    return { code: o.save ?? 0, out: "{}" };
+  });
+}
+const verbs = (n: { calls: { argv: string[] }[] }) => n.calls.map((c) => c.argv.slice(c.argv[1] === "--json" ? 2 : 1).filter((a) => !a.startsWith("-")).slice(0, 2).join(" "));
+const quick = { confirmMs: 200, everyMs: 1 };
+
+test("the thread where nmem has a capture queue: queued at once with the same session, folder, Space and env; Mem's ok ends it, no save", async () => {
+  const n = captureNmem({ states: ["pending", "acknowledged"] });
+  const env = { NMEM_SPACE: "Ducter", NMEM_AGENT_ID: "ducter-wey" };
+  expect(await saveThread(n.exec, "nmem", "antigravity", "c0ffee-1", "/repo", env, quick)).toBe(true);
+  expect(n.calls[0]!.argv).toEqual(["nmem", "threads", "capture", "--help"]);
+  expect(n.calls[1]!.argv).toEqual(["nmem", "--json", "t", "capture", "--from", "antigravity", "--session-id", "c0ffee-1", "-p", "/repo", "--space", "Ducter"]);
+  expect(n.calls[2]!.argv).toEqual(["nmem", "--json", "t", "capture-status", "--queue-key", "q-1"]);
+  expect(n.calls.every((c) => c.env.NMEM_AGENT_ID === "ducter-wey")).toBe(true); // the persona's identity, by env as before
+  expect(verbs(n)).not.toContain("t save");
+  // The help is read once per nmem.
+  await saveThread(n.exec, "nmem", "antigravity", "c0ffee-1", "/repo", env, quick);
+  expect(n.calls.filter((c) => c.argv.includes("--help")).length).toBe(1);
+});
+
+test("the thread while Mem is down: it stays in Mem's queue, nothing waits on it, no save is tried; off in Mem: nothing saved", async () => {
+  const down = captureNmem({ states: ["pending"] });
+  const t0 = Date.now();
+  expect(await saveThread(down.exec, "nmem", "antigravity", "s", "/r", {}, { confirmMs: 50, everyMs: 5 })).toBe(true);
+  expect(Date.now() - t0).toBeLessThan(2_000);
+  expect(verbs(down)).not.toContain("t save");
+  const stalled = captureNmem({ states: ["stalled"] });
+  expect(await saveThread(stalled.exec, "nmem", "antigravity", "s", "/r", {}, quick)).toBe(true);
+  expect(verbs(stalled)).not.toContain("t save");
+  // The person turned automatic capture off in Mem for this connection: that is kept, no save around it.
+  const off = captureNmem({ enqueue: { code: 0, out: JSON.stringify({ status: "skipped", reason: "automatic_capture_disabled" }) } });
+  expect(await saveThread(off.exec, "nmem", "antigravity", "s", "/r", {}, quick)).toBe(true);
+  expect(verbs(off)).toEqual(["threads capture", "t capture"]);
+});
+
+test("the thread where capture is missing or fails: Mem's own save, as before", async () => {
+  // An older nmem: no capture in its help.
+  const old = fakeNmem((argv) => (argv.includes("--help") ? { code: 2, out: "" } : { code: 0, out: "{}" }));
+  expect(await saveThread(old.exec, "nmem", "antigravity", "s", "/r", { NMEM_SPACE: "Ducter" }, quick)).toBe(true);
+  expect(old.calls.map((c) => c.argv)).toEqual([
+    ["nmem", "threads", "capture", "--help"],
+    ["nmem", "--json", "t", "save", "--from", "antigravity", "--session-id", "s", "-p", "/r", "--space", "Ducter"],
+  ]);
+  // The queue refuses (an error, an answer that isn't Mem's): saved at once.
+  for (const enqueue of [{ code: 1, out: "" }, { code: 0, out: "not json" }, { code: 0, out: JSON.stringify({ status: "rejected" }) }]) {
+    const n = captureNmem({ enqueue });
+    expect(await saveThread(n.exec, "nmem", "antigravity", "s", "/r", {}, quick)).toBe(true);
+    expect(verbs(n)).toEqual(["threads capture", "t capture", "t save"]);
+  }
+  // Queued, then Mem says it failed (a source its queue can't read yet): saved.
+  const failed = captureNmem({ states: ["pending", "failed"] });
+  expect(await saveThread(failed.exec, "nmem", "antigravity", "s", "/r", {}, quick)).toBe(true);
+  expect(verbs(failed)).toEqual(["threads capture", "t capture", "t capture-status", "t capture-status", "t save"]);
+  // Both fail: false, so the turn's saver tries once more.
+  const both = captureNmem({ enqueue: { code: 1, out: "" }, save: 1 });
+  expect(await saveThread(both.exec, "nmem", "antigravity", "s", "/r", {}, quick)).toBe(false);
+  // The help read throwing is "no capture".
+  const thrower: MemStepsExec = async (argv) => {
+    if (argv.includes("--help")) throw new Error("spawn failed");
+    return { code: 0, out: "{}" };
+  };
+  expect(await saveThread(thrower, "nmem", "antigravity", "s", "/r", {}, quick)).toBe(true);
+});
+
+test("no step waits on Mem past its own cap: the queue is asked with a short one, the save keeps its long one", async () => {
+  const caps: [string, number][] = [];
+  const n = captureNmem({ enqueue: { code: -1, out: "" } }); // a capture cut by its cap answers like a kill
+  const timed: MemStepsExec = async (argv, env, ms) => (caps.push([argv.filter((a) => !a.startsWith("-")).slice(1, 3).join(" "), ms]), n.exec(argv, env, ms));
+  await saveThread(timed, "nmem", "antigravity", "s", "/r", {}, quick);
+  expect(caps).toEqual([["threads capture", CONTEXT_MS], ["t capture", CAPTURE_MS], ["t save", SAVE_MS]]);
 });
 
 test("the nmem a session would run: NMEM_CLI_PATH when it is there, else its PATH's; none: no steps", () => {
@@ -230,6 +311,7 @@ function setupHome() {
 function workerNmem(calls: { argv: string[]; env: Record<string, string> }[]): MemStepsExec {
   return async (argv, env) => {
     calls.push({ argv, env });
+    if (argv.includes("--help")) return { code: 2, out: "" }; // help reaches no Mem; an nmem without capture here
     const path = argv.includes("context") ? "/context?source_app=google-antigravity" : "/threads";
     const url = String(env.NMEM_API_URL).replace("https://ducter.example.com", "http://127.0.0.1") + path;
     const res = await relay.handle(new Request(url, { method: argv.includes("save") ? "POST" : "GET", headers: { authorization: `Bearer ${env.NMEM_API_KEY}` }, ...(argv.includes("save") ? { body: "{}" } : {}) }));

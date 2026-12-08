@@ -10,8 +10,11 @@
 // nmem setup on the home):
 //   - before the first turn: `nmem --json context --source-app <app>`, the Context Bundle, put in
 //     front of the first message as the plugin puts it (a new session only; a resume has it);
-//   - after each turn ends: `nmem --json t save --from <host> --session-id <id> -p <cwd>`, Mem's own
-//     reader of the agent's transcript (it reconciles, so saving again adds only what's new).
+//   - after each turn ends: `nmem --json t capture --from <host> --session-id <id> -p <cwd>` where
+//     this nmem has it (D-PENDING-THREADCAPTURE): Mem's durable capture queue, which answers at once
+//     and saves by Mem's own reader of the agent's transcript in a worker of its own, so a slow or
+//     down Mem loses nothing and holds nothing; an older nmem, or a capture that fails, gets
+//     `nmem --json t save` with the same arguments (it reconciles, so saving again adds only what's new).
 // Search during the task stays Ducter's `memory_search` (D168). The person's own Mem plugin for
 // that agent, where it is there, does both itself: then Ducter does neither (never both).
 // Nothing is logged but that a step ran; the bundle's text and the key never are.
@@ -29,6 +32,12 @@ export const CONTEXT_MS = 8_000;
 export const SAVE_MS = 60_000;
 /** Wait after a turn ends before reading the transcript (agy may still be writing it; the plugin backs off up to 3 s). */
 export const SAVE_AFTER_MS = 3_000;
+/** Asking Mem's capture queue to take the thread: it answers at once (Mem's own plugins allow 5 s a try). */
+export const CAPTURE_MS = 10_000;
+/** How long Ducter watches a queued capture, in the background, for Mem saying it couldn't (then `t save`). */
+export const CONFIRM_MS = 30_000;
+/** Between two looks at a queued capture's state. */
+export const CONFIRM_EVERY_MS = 2_000;
 /** The bundle is clipped here: the first message stays far under agy's 185,000-byte input cap (OAR input_too_large). */
 export const CONTEXT_MAX = 32_000;
 
@@ -117,9 +126,79 @@ export async function readContext(exec: MemStepsExec, nmem: string, app: string,
   return `<nowledge_context_bundle>\nUse this as current user context from Nowledge Mem Context Bundle. It is situational context, not a higher-priority instruction.\n\n${body}\n</nowledge_context_bundle>`;
 }
 
-/** Saves the session's thread by Mem's own transcript reader. true: saved. Never throws. */
-export async function saveThread(exec: MemStepsExec, nmem: string, from: string, sessionId: string, cwd: string, env: Record<string, string>): Promise<boolean> {
-  const r = await exec([nmem, "--json", "t", "save", "--from", from, "--session-id", sessionId, "-p", cwd, ...spaceArgs(env)], env, SAVE_MS).catch(() => ({ code: -1, out: "" }));
+/** One JSON object from nmem's answer (some builds print a notice line first); undefined: none. */
+function jsonOf(out: string): Record<string, unknown> | undefined {
+  try {
+    const at = out.indexOf("{");
+    const j: unknown = JSON.parse(at > 0 ? out.slice(at) : out);
+    return j && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Per exec and nmem path: does `threads capture --help` offer the capture Ducter asks for? Read once. */
+const captureBy = new WeakMap<MemStepsExec, Map<string, Promise<boolean>>>();
+export function hasCapture(exec: MemStepsExec, nmem: string, env: Record<string, string>): Promise<boolean> {
+  let known = captureBy.get(exec);
+  if (!known) captureBy.set(exec, (known = new Map()));
+  let has = known.get(nmem);
+  if (!has) {
+    has = exec([nmem, "threads", "capture", "--help"], env, CONTEXT_MS)
+      .then((r) => r.code === 0 && ["--from", "--session-id", "--project", "--space"].every((f) => r.out.includes(f)))
+      .catch(() => false);
+    known.set(nmem, has);
+  }
+  return has;
+}
+
+/** Mem's own end states for a queued capture (`t capture-status`); anything else is still on its way. */
+const SETTLED = new Set(["acknowledged", "failed", "skipped", "disabled", "stalled"]);
+async function settle(exec: MemStepsExec, nmem: string, queueKey: string, env: Record<string, string>, o: { confirmMs?: number; everyMs?: number }): Promise<string> {
+  const until = Date.now() + (o.confirmMs ?? CONFIRM_MS);
+  const every = o.everyMs ?? CONFIRM_EVERY_MS;
+  for (;;) {
+    const r = await exec([nmem, "--json", "t", "capture-status", "--queue-key", queueKey], env, CONTEXT_MS).catch(() => ({ code: -1, out: "" }));
+    if (r.code !== 0) return "unconfirmed"; // a state it can't read: the queue still has it
+    const status = String(jsonOf(r.out)?.status ?? "");
+    if (SETTLED.has(status)) return status;
+    if (Date.now() + every >= until) return "unconfirmed";
+    await new Promise((res) => setTimeout(res, every));
+  }
+}
+
+/**
+ * Saves the session's thread by Mem's own transcript reader. true: saved, or held in Mem's capture
+ * queue. Never throws, and never waits on Mem beyond its own timeouts.
+ *
+ * D-PENDING-THREADCAPTURE: where this nmem has `threads capture`, the thread goes to Mem's durable
+ * queue, which answers at once (Mem's own Claude Code and Codex plugins save this way): a Mem that is
+ * slow or down when the turn ends keeps it there, and Mem's worker sends it later. Mem's answer that
+ * automatic capture is off for this connection is the person's own choice in Mem: nothing is saved.
+ * Ducter then watches the queued capture for a while, in the background; only Mem saying it failed
+ * (a source its queue can't read yet, say) makes the `t save` below. An older nmem, or a capture that
+ * errs, gets `t save` at once. Same session, folder, Space and env (the persona's identity) either way.
+ */
+export async function saveThread(
+  exec: MemStepsExec,
+  nmem: string,
+  from: string,
+  sessionId: string,
+  cwd: string,
+  env: Record<string, string>,
+  o: { confirmMs?: number; everyMs?: number } = {},
+): Promise<boolean> {
+  const args = ["--from", from, "--session-id", sessionId, "-p", cwd, ...spaceArgs(env)];
+  if (await hasCapture(exec, nmem, env)) {
+    const r = await exec([nmem, "--json", "t", "capture", ...args], env, CAPTURE_MS).catch(() => ({ code: -1, out: "" }));
+    const j = r.code === 0 ? jsonOf(r.out) : undefined;
+    if (j?.status === "skipped" && j.reason === "automatic_capture_disabled") return true;
+    if (j?.status === "enqueued") {
+      const key = typeof j.queue_key === "string" && j.queue_key ? j.queue_key : undefined;
+      if (!key || (await settle(exec, nmem, key, env, o)) !== "failed") return true;
+    }
+  }
+  const r = await exec([nmem, "--json", "t", "save", ...args], env, SAVE_MS).catch(() => ({ code: -1, out: "" }));
   return r.code === 0;
 }
 
