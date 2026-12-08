@@ -22,6 +22,20 @@ request. Each person still runs their own Ducter. The format isn't Ducter's own;
 run agents can read the same files (Nowledge Mem's ai-now is coming), and a file another one runs is
 shown in Ducter as run by it and never run here.
 
+## Kept as skills
+
+The way we recommend now: each Auto is a skill folder, `auto/<name>/SKILL.md`, and an Auto called
+`auto-sync` keeps the repository and your Ducter in step. When a change merges, it brings it in; when
+you change an Auto in Ducter, it opens a pull request with that change and never merges it. A change
+that lets an Auto do more still waits for its owner's yes in Ducter.
+
+| Command | What it does |
+|---|---|
+| `ducter auto export <name>` or `--all` | Writes each Auto as `<name>/SKILL.md` into `auto/` (or `--to <folder>`) |
+| `ducter auto import <folder>` | Brings the skills in. A new one asks its owner to start it; a change that does no more applies; one that does more asks. `--plan` only says what it would do. A folder with uncommitted changes is refused unless you add `--force` |
+
+The single files below keep working as they are.
+
 ## One file, one person
 
 ```markdown
@@ -85,7 +99,7 @@ you through Bridge.
 - **No Ducter yet:** your `runs-on` is your GitHub login. You can write and review files; nothing of
   yours runs until Ducter is installed. Then run `ducter auto whoami` to confirm.
 - **Ducter user:** run `ducter auto whoami`, read one file, and add one. Write it by hand, or, for
-  something you already made by talking, let `ducter auto export --all` write it for you.
+  something you already made by talking, let `ducter auto export --all` write it for you as a skill.
 
 ## Change it where you are
 
@@ -104,7 +118,7 @@ edit, and run `ducter auto plan`: it says, field by field, what does less and wh
 | `ducter auto pull` | Brings into your checkout what each one really runs. Never commits, never touches a file you've edited |
 | `ducter auto plan` | Says what merging your branch would do, and whose yes it needs. Changes nothing |
 | `ducter auto apply` | Starts following the files on your computer, after one question |
-| `ducter auto export --all` | A shortcut: writes each Auto you made by talking that has no file yet into `auto/`, and prints its CODEOWNERS lines |
+| `ducter keep export --all` | A shortcut: writes each Auto you made by talking that has no file yet into `auto/` as a single file, and prints its CODEOWNERS lines |
 
 | Exit | Means |
 |---|---|
