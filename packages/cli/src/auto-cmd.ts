@@ -628,7 +628,7 @@ export function importText(t: T, r: AutoImportRow, plan: boolean): string {
     case "quiet":
       return t(plan ? "auto.import.quietPlan" : "auto.import.quiet");
     case "asks":
-      return t(plan ? "auto.import.asksPlan" : "auto.import.asks", { what: (r.widens ?? []).join(t.lang === "zh" ? "；" : "; "), go });
+      return t(plan ? "auto.import.asksPlan" : "auto.import.asks", { what: (r.widens ?? []).join(t("auto.import.sep")), go });
     case "held":
       return t("auto.import.held");
     case "waits":
