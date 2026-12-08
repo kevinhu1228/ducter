@@ -332,7 +332,7 @@ each host.
 What Ducter itself adds to a task's start on each agent (its instructions and where they ride,
 its task tools, the first turn, and D417's Mem context bundle on Antigravity and Cursor at its
 32,000-char cap) is measured, not recorded here: `focus-window.md` "What Ducter adds to a task's
-start", held by `task-startup-budget.test.ts` (D907, D-PENDING-TASKCTX).
+start", held by `task-startup-budget.test.ts` (D907, D917).
 
 `bun scripts/probe-harnesses.ts` prints each channel's latest beside the verified range
 (`--offline` skips it). On 2026-11-10: Claude Code npm/installer 2.1.321, cask 2.1.311; Codex

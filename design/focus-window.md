@@ -65,7 +65,7 @@ real code and held under a ceiling, as the partner's tool list is (`tool-budget.
   equivalent), after `withBrowser` and `adaptSpec`; Codex adds its Computer Use rules
   (`codexComputerBrief`) to every task outside a browser place. pi's project files and Codex's or
   Claude Code's skill listings are the person's own and not counted. Every agent a task can run on
-  is measured (D-PENDING-TASKCTX), with its runtime's own refusals as the runner passes them: an
+  is measured (D917), with its runtime's own refusals as the runner passes them: an
   agent with no prompt channel takes the same brief at the head of its first message ("They ride
   in"), which is sent once, not on each resume.
 - **Task tools:** the `tools/list` a task gets from Ducter's MCP endpoint (names, descriptions,

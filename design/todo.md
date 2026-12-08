@@ -23,7 +23,7 @@ line.
 - **D417's Mem context cap, sized for a window.** On Antigravity and Cursor Ducter reads Mem's
   Context Bundle itself, clipped at `CONTEXT_MAX` (32,000 chars, ≈8K tokens), a cap set for agy's
   185,000-byte input limit, not for the task's window: at the cap it is more than the rest of
-  Ducter's start together (D-PENDING-TASKCTX). Log each bundle's real length on hel for a week, then
+  Ducter's start together (D917). Log each bundle's real length on hel for a week, then
   lower the cap toward its 95th percentile. *Trigger:* a week of real bundles, or a task on either
   agent that compacts early.
 - **The real first turn, per agent.** The gauge renders Ducter's side from the code; what a task's

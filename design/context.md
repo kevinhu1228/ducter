@@ -127,7 +127,7 @@ The design:
     `.claude/settings.local.json` (the clean setup keeps the project and local sources).
   - Codex (0.167): `-c model_context_window=200000 -c model_auto_compact_token_limit=200000`.
   - pi and DeepSeek Harness: no per-session knob yet (todo).
-- **A task's start, measured (D907, D-PENDING-TASKCTX).** A task gets the same small window; what
+- **A task's start, measured (D907, D917).** A task gets the same small window; what
   Ducter itself puts in front of it (its instructions, its task tools, the first turn's memory
   block, and the Mem context it reads for an agent whose Mem plugin can't load) is rendered per
   agent from the real code and held under a ceiling by `task-startup-budget.test.ts`, as the

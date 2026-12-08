@@ -1,5 +1,5 @@
 // D907: what Ducter itself adds to every task's starting context, per harness, has a
-// ceiling (D-PENDING-TASKCTX: on every agent a task runs on, with the Mem context Ducter reads itself), as the partner's tool list has (tool-budget.test.ts). A task's window is for its work: the
+// ceiling (D917: on every agent a task runs on, with the Mem context Ducter reads itself), as the partner's tool list has (tool-budget.test.ts). A task's window is for its work: the
 // brief Ducter appends to the harness's system prompt, the task tools it lists, and the first turn's
 // memory block sit in every task's prefix, so growing them costs every task. Growing is fine; doing it
 // without noticing is what this stops. Each ceiling is today's size + ~10%; it moves only with a
@@ -12,7 +12,7 @@ import { HARNESSES, measure, type Harness } from "./startup-context.ts";
 type Ceiling = { instructions: number; tools: number; firstTurn: number; memContext: number; total: number };
 /** The brief and tool list every agent shares (D907), the first turn's memory block, no Mem context of Ducter's. */
 const SHARED: Ceiling = { instructions: 11_350, tools: 14_500, firstTurn: 1_950, memContext: 1, total: 27_850 };
-/** D-PENDING-TASKCTX: D417's Mem context bundle at its cap (CONTEXT_MAX 32,000 + its wrapper: 32.18K), and the brief's line saying so (0.26K). */
+/** D917: D417's Mem context bundle at its cap (CONTEXT_MAX 32,000 + its wrapper: 32.18K), and the brief's line saying so (0.26K). */
 const MEM_STEPS: Ceiling = { instructions: 11_650, tools: 14_500, firstTurn: 1_950, memContext: 33_000, total: 59_500 };
 const CEILING: Record<Harness, Ceiling> = {
   // D907: 10.30K instructions, 13.22K tools, 1.78K first turn, 25.30K in all (2026-12-08,
@@ -22,7 +22,7 @@ const CEILING: Record<Harness, Ceiling> = {
   codex: { ...SHARED, instructions: 12_100, total: 28_600 },
   // the same as Claude Code (pi's project files are the person's own, not counted)
   pi: SHARED,
-  // D-PENDING-TASKCTX (2026-12-08): the same brief on every other agent, riding where its runtime
+  // D917 (2026-12-08): the same brief on every other agent, riding where its runtime
   // takes it (the table's "They ride in": DeepSeek Harness, Devin, Cursor and Dim on the first message)
   "deepseek-harness": SHARED,
   devin: SHARED,

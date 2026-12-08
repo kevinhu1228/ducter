@@ -1,6 +1,6 @@
 // D907: what Ducter itself adds to a task's starting context, per harness, rendered
 // from the real code (taskBrief → withBrowser → adaptSpec, the task's tools/list over Ducter's MCP
-// endpoint, the first turn's memory block at its cap). D-PENDING-TASKCTX: every agent a task can
+// endpoint, the first turn's memory block at its cap). D917: every agent a task can
 // run on (HARNESS_IDS), with each runtime's own refusals as the runner passes them, so a brief that
 // rides on the first message (no system-prompt channel) is counted where it lands, and the Mem
 // context bundle Ducter itself reads for an agent whose Mem plugin can't load (D417) at its cap. Used by startup-budget.test.ts (the ceiling)
