@@ -3,9 +3,9 @@
 ## 0.1.197 - 2026-12-08
 
 <!-- whats-new
-zh: Auto 现在就是一个会自己醒的 skill：写在 SKILL.md 里，开始前先问你一句
+zh: Auto 现在就是会自己醒的 skill，开始前先问你一句
 zh: 给别的 agent 发消息时，对方收不到会直接告诉你
-en: An Auto is now a skill that wakes itself: written as a SKILL.md, started after one line from you
+en: An Auto is now a skill that wakes itself, started after one yes from you
 en: Messages to other agents say plainly when the other side can't receive
 -->
 
