@@ -428,6 +428,8 @@ export interface CoreApi {
   handoffs?: import("./handoff.ts").HandoffsApi;
   /** D511: 照看 / Looking after, every Keep on the home (core/src/keeps.ts); absent in tests and stubs. */
   keeps?: import("./keeps.ts").KeepsApi;
+  /** D806, D-PENDING-REVIEWAUTO: the review Keep that covers a review request on ref (owner/repo#n), paused by Ducter or on. */
+  reviewCover?(ref: string): { keepId: string; title: string; paused?: true } | undefined;
   /**
    * D514: what holds a task's working copy beyond its own state (a wait of its own, a Keep on or
    * paused, an open PR it owns, the person's star or keep); undefined: nothing does. Absent in

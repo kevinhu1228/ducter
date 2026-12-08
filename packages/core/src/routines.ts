@@ -10,8 +10,10 @@
 //             fires on the change to met (a change watch: on any change) and re-arms. Each firing
 //             opens a fresh task: a run.
 //   paused    by the user, by the partner (routine_change), or by Ducter after 3 failed runs in a
-//             row, 3 unread reports in a row, the month's budget, or the review date. Only the
-//             user resumes (routine_action resume); a review asks "还要吗？/ Keep this?".
+//             row, nobody reading it (D-PENDING-REVIEWAUTO: 3 reports that told or asked the person
+//             something, unseen for 72 h), the month's budget, or the review date. Only the user
+//             resumes (routine_action resume), except an unread pause: it runs again by itself, with
+//             one line, once those reports are read; a review asks "还要吗？/ Keep this?".
 //
 // Firing robustly (D245):
 //   - Late: a run that starts 15 min or more after its time is told so in its brief, and adapts.
@@ -35,7 +37,7 @@ import { describeTrigger, nextFirings, periodMs, validateTimeTrigger } from "./s
 import { kindOf, type ArmInput, type Waiters } from "./waiters.ts";
 import { BODY_NOTE_PREFIX } from "./loadout.ts";
 import { actingPersona } from "./acting.ts";
-import { createReadPositions } from "./read-positions.ts";
+import { conversationOf as conversationOfStream, createReadPositions } from "./read-positions.ts";
 
 /** D312: a routine made while another partner acts (its tool call, its New task) is that partner's. */
 const personaNow = (): { persona?: string } => {
@@ -48,6 +50,12 @@ const MIN = 60_000;
 export const REVIEW_DAYS = 30;
 const FAILS_TO_PAUSE = 3;
 const UNREAD_TO_PAUSE = 3;
+/**
+ * D-PENDING-REVIEWAUTO: unread is measured in time, not in firings (an hourly routine used to pause
+ * after three hours of the person not opening Ducter): it pauses only when at least UNREAD_TO_PAUSE
+ * reports that told or asked them something have gone unseen this long.
+ */
+export const UNREAD_MS = 72 * 3_600_000;
 // D650 (B12): the default month in uncached input + output; INFERRED from hel's first runs and to
 // be checked against `ducter usage` before release. The old 2M counted cached input and stopped a
 // real review routine after one run (private research, 2026-11-27 §1.4 H).
@@ -119,6 +127,8 @@ export interface ProposeInput {
   language?: LangTag;
   /** D892 (make only): the Auto whose own clock this is. */
   keep?: string;
+  /** D-PENDING-REVIEWAUTO: its rounds review pull requests (the partner's judgment): each run opens as a review task. */
+  reviews?: boolean;
 }
 
 /** D185: a routine the user sets up themselves on the New task card: their words as the brief,
@@ -149,6 +159,15 @@ export interface Routines {
   pause(routineId: string, by: "user" | "partner" | "system", reason?: RoutineBody["pauseReason"]): boolean;
   /** A paused one runs again; an active one has its clock armed again (a missed firing runs late). */
   resume(routineId: string): boolean;
+  /**
+   * D-PENDING-REVIEWAUTO: the person looked at this routine (its Keep's page, one of its rounds):
+   * its reports up to now count as read, and an unread pause lifts.
+   */
+  seen(of: { routineId?: string; taskId?: string }): void;
+  /** D-PENDING-REVIEWAUTO: its rounds review pull requests from now on (carried from the person's go said on a round). */
+  markReviews(routineId: string): boolean;
+  /** D-PENDING-REVIEWAUTO: the routine whose round this task is (a run it opened), if any. */
+  ofTask(taskId: string): string | undefined;
   /** D285: 立即运行 / Run now: one run at once, outside the schedule (active or paused; a paused one stays paused). */
   runNow(routineId: string): boolean;
   /** D285: 改时间 / Change when: a new time trigger for a time routine; its next firing follows it. */
@@ -195,6 +214,8 @@ interface Running {
   detail?: string;
   /** D308: the run has reported; its result is set, it closes at its turn's end (with the turn's usage). */
   reported?: { state: "done" | "failed"; seq: number; reason?: string; timer: unknown };
+  /** D-PENDING-REVIEWAUTO: it asked the person something (a card of its own, a question or a block in a report). */
+  asked?: boolean;
   /**
    * D711: the run armed a bare timer of its own ("the next round") — a second clock beside
    * the Keep's own. It is cancelled; the round ends at its report (progress/blocked) or turn end.
@@ -224,6 +245,13 @@ interface State {
   dryRun?: RoutineView["dryRun"];
   /** A run is being opened (its task not yet started): a firing meanwhile is a said skip, never a second run. */
   starting?: boolean;
+  /**
+   * D-PENDING-REVIEWAUTO: reports that told or asked the person something, not seen yet (oldest
+   * first). A quiet round (nothing new, nothing sent, nothing said after it) is never here.
+   */
+  unseen: { seq: number; conv: string; at: number }[];
+  /** The last done round while it is still quiet: a word the partner says after it makes it a telling one. */
+  quiet?: { seq: number; conv: string; at: number };
 }
 
 const newId = (p: string) => `${p}_${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
@@ -291,6 +319,11 @@ export function createRoutines(opts: {
   gate?: (routineId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
   /** D910: rounds a day at most for a routine an Auto (a skill that wakes itself) runs on. */
   dailyCap?: (routineId: string) => number | undefined;
+  /**
+   * D-PENDING-REVIEWAUTO: what the person already let its rounds do without asking (their kept
+   * goes), as one line for the run's brief in its language; absent or empty: nothing.
+   */
+  goes?: (r: RoutineBody, lang: LangTag) => string | undefined;
 }): Routines {
   const { log, tasks, waiters } = opts;
   const clock = opts.clock ?? realClock;
@@ -323,6 +356,9 @@ export function createRoutines(opts: {
   const personalZone = () => saidZone ?? keptZone() ?? opts.defaultZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   let projectOf = opts.projectOf;
   const reads = createReadPositions(); // #407: per conversation; another partner's read never counts
+  /** D-PENDING-REVIEWAUTO: the person wrote in a conversation (from a chat app too): what came before there is read. */
+  const wrote = new Map<string, number>();
+  const seenIn = (conv: string, seq: number) => reads.seen(conv, seq) || (wrote.get(conv) ?? 0) >= seq;
   let stopped = false;
   let held = false;
 
@@ -443,10 +479,13 @@ export function createRoutines(opts: {
         run({ routineId: r.routineId, runId, scheduledFor: at, state: "skipped", reason: "budget" });
         return void pause(r.routineId, "system", "budget");
       }
-      // Unread reports in a row: the user stopped reading; ask before carrying on (D29).
-      if (s.lastDoneSeq !== undefined && !reads.seen(s.lastDoneConv ?? "channel", s.lastDoneSeq)) s.unread++;
-      else if (s.lastDoneSeq !== undefined) s.unread = 0;
-      if (s.unread >= UNREAD_TO_PAUSE) {
+      // D29, D-PENDING-REVIEWAUTO: the person stopped reading. Only reports that told or asked
+      // them something count, and only once they have sat unseen for UNREAD_MS: never "three
+      // hourly rounds while they slept". A quiet round said nothing, so nothing of it goes unread.
+      s.quiet = undefined;
+      prune(s);
+      s.unread = s.unseen.length;
+      if (s.unseen.length >= UNREAD_TO_PAUSE && clock.now() - s.unseen[0]!.at >= UNREAD_MS) {
         run({ routineId: r.routineId, runId, scheduledFor: at, state: "skipped", reason: "unread" });
         return void pause(r.routineId, "system", "unread");
       }
@@ -511,6 +550,9 @@ export function createRoutines(opts: {
       }
       return;
     }
+    // D-PENDING-REVIEWAUTO: what the person let its rounds do without asking is the exception the
+    // scope names, never contradicted by a bare "send nothing out".
+    const goes = opts.goes?.(r, lang)?.trim();
     const brief = [
       r.brief,
       "",
@@ -520,7 +562,10 @@ export function createRoutines(opts: {
       'This is one round of a Keep Ducter keeps on for the user: Ducter\'s own clock starts the next round. End this round with a report — state done (a "No change" done when nothing changed) — and never wait_for or re-arm a timer for a next round yourself: that is Ducter\'s clock, and a wait you set for it ends this round where it is. A wait inside this round, on a fact you still need before it is done, is fine.',
       ...(lateLine ? [lateLine] : []),
       ...(retryLine ? [retryLine] : []),
-      `What it may touch: ${r.effect === "read_only" ? "read only; send nothing out, change nothing" : r.effect === "drafts" ? "it may write drafts; send nothing out" : "it may change local files in its place; send nothing out"}. Anything beyond that: ask with a question in your report.`,
+      goes
+        ? `What it may touch: ${r.effect === "read_only" ? "read only, change nothing" : r.effect === "drafts" ? "it may write drafts" : "it may change local files in its place"}; nothing goes out except what the user already said may go without asking (below), and only the way it says. Anything beyond that: ask with a question in your report.`
+        : `What it may touch: ${r.effect === "read_only" ? "read only; send nothing out, change nothing" : r.effect === "drafts" ? "it may write drafts; send nothing out" : "it may change local files in its place; send nothing out"}. Anything beyond that: ask with a question in your report.`,
+      ...(goes ? [goes] : []),
       "If you are unsure whether a step is wanted or safe, don't do it: ask in your report instead.",
       SITES_BRIEF,
       r.reports === "on_change" ? 'Report done with a summary starting "No change" when nothing changed since the last run.' : r.reports === "needs_you" ? "Report only what needs the user; otherwise a one-line done." : "Report the result every time.",
@@ -532,7 +577,8 @@ export function createRoutines(opts: {
     ].join("\n");
     try {
       // D533: the agent the person picked on its Keep's page, when they did.
-      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(r.place ? { place: r.place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : {}), unattended: true, ...replaces });
+      // D-PENDING-REVIEWAUTO: a routine whose rounds review PRs opens each as a review task (D612's one flag).
+      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(r.place ? { place: r.place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, ...replaces });
       started(card.taskId);
     } catch (err) {
       afterFailure(s, { runId, scheduledFor: at, attempt, acted: false, coalesced, tokens: 0, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) }, (err as Error).message);
@@ -631,6 +677,13 @@ export function createRoutines(opts: {
     s.fails = 0;
     s.lastDoneSeq = reportSeq;
     s.lastDoneConv = opts.conversationOf?.(cur.taskId) ?? "channel";
+    // D-PENDING-REVIEWAUTO: a round that told or asked the person something waits to be seen; a
+    // quiet one becomes a telling one only if the partner says something after it.
+    if (reportSeq > 0) {
+      const mark = { seq: reportSeq, conv: s.lastDoneConv, at: clock.now() };
+      if (cur.asked || s.r.reports === "every") s.unseen.push(mark), (s.quiet = undefined);
+      else s.quiet = mark;
+    }
     const patch: Partial<RoutineBody> = {};
     // It works again: the spacing is over; said only if the person was told it was stuck.
     if (s.r.backoff) Object.assign(patch, { backoff: undefined }, s.r.backoff.failures >= 2 ? { news: "works_again" as const } : {});
@@ -785,6 +838,31 @@ export function createRoutines(opts: {
     });
   }
 
+  /** D-PENDING-REVIEWAUTO: drop the reports the person has seen since (read there, wrote there). */
+  function prune(s: State) {
+    s.unseen = s.unseen.filter((u) => !seenIn(u.conv, u.seq));
+  }
+  /**
+   * D-PENDING-REVIEWAUTO: Ducter paused it because nobody read it, and now they have: it runs on
+   * its usual times again by itself, said in one line (news), never waiting for them to find it.
+   */
+  function readAgain(s: State) {
+    if (s.r.state !== "paused" || s.r.pausedBy !== "system" || s.r.pauseReason !== "unread") return;
+    prune(s);
+    if (s.unseen.length) return;
+    s.unread = 0;
+    setState(s, { state: "active", news: "read_again" });
+    s.lastScheduled = Math.max(s.lastScheduled ?? 0, clock.now());
+    arm(s);
+  }
+  /** A read or a word in a conversation: the routines whose reports wait there are looked at again. */
+  function noteRead() {
+    for (const s of states.values()) {
+      if (s.unseen.length) prune(s);
+      readAgain(s);
+    }
+  }
+
   function pause(routineId: string, by: "user" | "partner" | "system", reason: RoutineBody["pauseReason"] = "asked"): boolean {
     const s = states.get(routineId);
     if (!s || s.r.state !== "active") return false;
@@ -849,7 +927,7 @@ export function createRoutines(opts: {
       const d = e.body as Bodies["decision"];
       // A run's own question to the person: it has posted something.
       const s = d.taskId ? states.get(byTask.get(d.taskId) ?? "") : undefined;
-      if (s?.running && s.running.taskId === d.taskId) s.running.acted = true;
+      if (s?.running && s.running.taskId === d.taskId) (s.running.acted = true), (s.running.asked = true);
     } else if (e.kind === "decision_resolved") {
       const b = e.body as Bodies["decision_resolved"];
       // D650 (B11): the budget ask. Go raises the month (and the per-run cap within it) and it runs
@@ -949,6 +1027,7 @@ export function createRoutines(opts: {
         noteReport(s, "done", e.seq);
       } else {
         s.running.acted = true; // progress, a question, blocked: it has said something to the person
+        if (r.state === "needs_input" || r.state === "blocked") s.running.asked = true;
         if (r.state === "needs_input") s.running.selfClock = undefined;
       }
     } else if (e.kind === "task_state") {
@@ -984,7 +1063,20 @@ export function createRoutines(opts: {
         void opts.runner()?.interrupt(taskId).catch(() => {});
         finishRun(s, "failed", e.seq, "budget", { noRetry: true });
       }
-    } else if (e.kind === "read_receipt") reads.note(e);
+    } else if (e.kind === "read_receipt") {
+      reads.note(e);
+      noteRead();
+    } else if (e.kind === "user_msg" && e.origin === "user") {
+      // D-PENDING-REVIEWAUTO: the person wrote (in Ducter, or from a chat app the partner's words
+      // reach them in): what came before in that conversation is read.
+      const conv = conversationOfStream(e.stream);
+      wrote.set(conv, Math.max(wrote.get(conv) ?? 0, e.seq));
+      noteRead();
+    } else if (e.kind === "ai_msg" && e.origin === "partner") {
+      // D-PENDING-REVIEWAUTO: the partner said something after a quiet round: it told the person.
+      const conv = conversationOfStream(e.stream);
+      for (const s of states.values()) if (s.quiet && s.quiet.conv === conv && e.seq > s.quiet.seq) s.unseen.push(s.quiet), (s.quiet = undefined);
+    }
   };
 
   // Rebuild.
@@ -993,7 +1085,7 @@ export function createRoutines(opts: {
     if (e.kind === "routine") {
       const r = e.body as RoutineBody;
       const prev = states.get(r.routineId);
-      states.set(r.routineId, prev ? { ...prev, r } : { r, fails: 0, unread: 0, monthTokens: 0, month: monthOf(clock.now()) });
+      states.set(r.routineId, prev ? { ...prev, r } : { r, fails: 0, unread: 0, unseen: [], monthTokens: 0, month: monthOf(clock.now()) });
     } else if (e.kind === "routine_run") {
       const b = e.body as Bodies["routine_run"];
       const s = states.get(b.routineId);
@@ -1143,12 +1235,13 @@ export function createRoutines(opts: {
         reports: input.reports ?? "on_change",
         effect: input.effect ?? "read_only",
         budget: { monthTokens: Math.max(10_000, Math.round(input.monthTokens ?? DEFAULT_MONTH_TOKENS)) },
+        ...(input.reviews ? { reviews: true as const } : {}),
         state: "active",
         createdAt: iso(now),
         reviewAt: iso(now + REVIEW_DAYS * DAY),
         ...(input.keep ? { keep: input.keep } : {}),
       };
-      const s: State = { r, fails: 0, unread: 0, monthTokens: 0, month: monthOf(now), lastScheduled: now };
+      const s: State = { r, fails: 0, unread: 0, unseen: [], monthTokens: 0, month: monthOf(now), lastScheduled: now };
       if (t.kind === "condition") {
         const d = await waiters.dryRun({ reason: t.condition, ...(t.check ? { check: t.check } : {}), ...(t.event ? { event: t.event } : {}), ...(t.judge ? { judge: t.judge } : {}), ...(t.watch ? { watch: t.watch } : {}) });
         s.dryRun = { ...d, at: iso(clock.now()) };
@@ -1184,11 +1277,12 @@ export function createRoutines(opts: {
         reports: input.reports ?? "every",
         effect: input.effect ?? "read_only",
         budget: { monthTokens: Math.max(10_000, Math.round(input.monthTokens ?? DEFAULT_MONTH_TOKENS)) },
+        ...(input.reviews ? { reviews: true as const } : {}),
         state: "proposed",
         createdAt: iso(now),
         reviewAt: iso(now + REVIEW_DAYS * DAY),
       };
-      const s: State = { r, fails: 0, unread: 0, monthTokens: 0, month: monthOf(now) };
+      const s: State = { r, fails: 0, unread: 0, unseen: [], monthTokens: 0, month: monthOf(now) };
       // A condition: look once now, so the card can say what it would see today.
       if (t.kind === "condition") {
         const d = await waiters.dryRun({ reason: t.condition, ...(t.check ? { check: t.check } : {}), ...(t.event ? { event: t.event } : {}), ...(t.judge ? { judge: t.judge } : {}), ...(t.watch ? { watch: t.watch } : {}) });
@@ -1240,13 +1334,28 @@ export function createRoutines(opts: {
         ...(input.projectKey ? { projectKey: input.projectKey, ...(input.projectName ? { projectName: input.projectName } : {}) } : {}),
         ...(input.harness ? { harness: input.harness, ...(input.model ? { model: input.model } : {}), ...(input.effort ? { effort: input.effort } : {}) } : {}),
       };
-      const s: State = { r, fails: 0, unread: 0, monthTokens: 0, month: monthOf(now), lastScheduled: now };
+      const s: State = { r, fails: 0, unread: 0, unseen: [], monthTokens: 0, month: monthOf(now), lastScheduled: now };
       states.set(r.routineId, s);
       write(r);
       arm(s);
       return view(s);
     },
     pause: (id, by, reason) => pause(id, by, reason ?? "asked"),
+    seen(of) {
+      const id = of.routineId ?? (of.taskId ? byTask.get(of.taskId) : undefined);
+      const s = id ? states.get(id) : undefined;
+      if (!s) return;
+      s.unseen = [];
+      s.quiet = undefined;
+      readAgain(s);
+    },
+    markReviews(id) {
+      const s = states.get(id);
+      if (!s || s.r.reviews || s.r.state === "ended" || s.r.state === "dismissed") return false;
+      setState(s, { reviews: true });
+      return true;
+    },
+    ofTask: (taskId) => byTask.get(taskId),
     resume(id) {
       const s = states.get(id);
       // D805: "resume it" on one that is on: its clock is armed again from now, a firing it
@@ -1259,6 +1368,8 @@ export function createRoutines(opts: {
       if (!s || s.r.state !== "paused") return false;
       s.fails = 0;
       s.unread = 0;
+      s.unseen = [];
+      s.quiet = undefined;
       s.lastDoneSeq = undefined;
       s.pending = undefined;
       const reviewAt = s.r.pauseReason === "review" || Date.parse(s.r.reviewAt) <= clock.now() ? iso(clock.now() + REVIEW_DAYS * DAY) : s.r.reviewAt;

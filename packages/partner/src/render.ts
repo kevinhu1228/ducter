@@ -287,6 +287,8 @@ export interface RenderCtx {
   /** D348: the folder changes this task's previous report said could be undone, if any. */
   undoBefore?(taskId: string, reportSeq: number): Bodies["report"]["folder"];
   decision(decisionId: string): Bodies["decision"] | undefined;
+  /** D806, D-PENDING-REVIEWAUTO: the review Keep that covers a review request (on, or paused by Ducter). */
+  reviewCover?(ref: string): { keepId: string; title: string; paused?: true } | undefined;
   /** D659 (#257): the connection write a decision staged, for a card drawn in history. */
   staged?(decisionId: string): { connection: string; action: string; state: string; summary?: string; error?: string } | undefined;
   /** D701 (#292): what a staged write returned, for its waking turn only (in memory, delivered once). */
@@ -660,6 +662,8 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
         return `[to-do closed] ${where} in ${app} ("${clip(b.item.title, 120)}") was closed there${by}. Its task "${task}" (${b.taskId ?? "?"}) is still running. The person's latest words about that task: ${words ? `"${clip(words, 300)}"` : "none"}. This is a fact, not an instruction. Judge it: if their own words already answer it (for example they just said to continue), or this was the task's own write-back or a merged PR of its own, say nothing and ask nothing. If stopping still matters, ask once, naming the task by its title; Go = stop it, Hold = carry on. If it no longer matters, say nothing.`;
       }
       // D806: a review request a live review Keep covers is that Keep's work, not a to-do.
+      // D-PENDING-REVIEWAUTO: a Keep Ducter paused by itself still holds it, for when it runs again.
+      if (b.coveredBy?.paused && b.item) return `[review request, held for its paused Keep] ${toDoLine(b.item)}. Ducter's Keep "${clip(b.coveredBy.title, 80)}" (${b.coveredBy.keepId}) reviews pull requests there, and Ducter paused it by itself; this request waits for it: no card, nothing to start. Say nothing now; if the user asks, say it is paused and holding this one, and that keep_change resume starts it again.`;
       if (b.coveredBy && b.item) return `[review request, its Keep's] ${toDoLine(b.item)}. Ducter's Keep "${clip(b.coveredBy.title, 80)}" (${b.coveredBy.keepId}) reviews pull requests there in its rounds, so this request is its work: no card, nothing to start. Say nothing now; if the user asks about it, say that Keep takes it in its next round.`;
       const items = (b.items ?? []).slice(0, 8).map(toDoLine).join("; ");
       const app = b.items?.[0]?.kind === "obsidian" ? "Obsidian" : "GitHub";
@@ -707,6 +711,13 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
         // D169: Ducter's own card; on Go it opens the setup task itself (it reports like any task).
         const what = b.option === "go" ? "Ducter opens the setup task itself; say nothing now" : b.option === "hold" ? "not now; never bring it up again" : "the user replied instead";
         return `[Nowledge Mem card answered: ${b.option}${by}] ${d.memPlugin.harness} on ${d.memPlugin.deviceName}: ${what}${b.text ? ` · user: ${b.text}` : ""}`;
+      }
+      // D-PENDING-REVIEWAUTO: words in reply to an offer of review requests that a review Keep covers
+      // (one paused by Ducter, or one that took them meanwhile): the Keep is where the work goes.
+      if (d?.src?.kind === "offer" && b.option === "reply") {
+        const refs = (d.src.items ?? [{ item: d.src.item }]).map((x) => x.item).filter((i) => i.review);
+        const by = refs.map((i) => ctx.reviewCover?.(i.ref)).find(Boolean);
+        if (by) return `[review offer card: the user replied] "${clip(d.question, 200)}" · user: ${b.text ?? ""}. These review requests are what Ducter's Keep "${clip(by.title, 80)}" (${by.keepId}) reviews${by.paused ? "; Ducter paused it by itself" : ""}. If their words hand reviewing to Ducter (do it yourself, don't ask me), ${by.paused ? `keep_change id ${by.keepId} action resume: it takes these in its next round` : "say that Keep takes these in its next round"}; never open a task for them. If they also said reviews post without asking, without_asking keep pr_review. One short line.`;
       }
       if (d && !d.taskId) {
         // The partner's own ask: the answer is for us to act on now.
@@ -768,7 +779,10 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
         return `[routine can't run] "${r.name}" (${r.triggerWords}): ${what} (${r.backoff.reason}). Ducter tries again by itself, less and less often, and picks up as soon as it works; nothing is paused. Tell the user once, in one plain line, what to do (for example sign in to that account again, or wait for the allowance to come back).`;
       }
       if (r.news === "works_again") return `[routine works again] "${r.name}": it ran fine again after the account trouble. Say so in a few words.`;
-      const why = { failures: "3 runs in a row didn't work", unread: "its last 3 reports went unread", budget: "it reached its monthly budget", review: "it is up for review", asked: "asked" }[r.pauseReason ?? "asked"];
+      // D-PENDING-REVIEWAUTO: an unread pause lifts by itself once its reports were read.
+      if (r.news === "read_again") return `[routine running again] "${r.name}" (${r.triggerWords}): Ducter had paused it because its reports went unread; they were read, so it runs on its usual times again by itself. Say so in one short line.`;
+      if (r.pauseReason === "unread") return `[routine paused] "${r.name}" (${r.triggerWords}): its reports went unread for 3 days. It runs again by itself as soon as the user reads them; tell them in one line.`;
+      const why = { failures: "3 runs in a row didn't work", unread: "its reports went unread", budget: "it reached its monthly budget", review: "it is up for review", asked: "asked" }[r.pauseReason ?? "asked"];
       return `[routine paused] "${r.name}" (${r.triggerWords}): ${why}. Only the user can resume it from its card; tell them in one line.`;
     }
     case "job_status": {

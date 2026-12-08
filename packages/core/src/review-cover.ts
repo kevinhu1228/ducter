@@ -77,14 +77,20 @@ function roundsOf(log: LogStore, k: KeepBody): string[] {
   return ids;
 }
 
-/** The live Keep that covers a review request on `ref` ("owner/repo#123"), if one does. */
-export function createReviewCover(o: { log: LogStore; keeps: () => KeepBody[] | undefined }): (ref: string) => { keepId: string; title: string } | undefined {
+/**
+ * The live Keep that covers a review request on `ref` ("owner/repo#123"), if one does.
+ * D-PENDING-REVIEWAUTO: a Keep Ducter paused by itself (`pausedBySystem`: nobody read it, its
+ * budget, failures) still covers it, marked paused: the request waits for that Keep instead of
+ * becoming an offer of a fresh review beside it. One the person paused covers nothing.
+ */
+export function createReviewCover(o: { log: LogStore; keeps: () => KeepBody[] | undefined; pausedBySystem?: (k: KeepBody) => boolean }): (ref: string) => { keepId: string; title: string; paused?: true } | undefined {
   return (ref) => {
     const owner = ownerOf(ref.split("#")[0]);
     if (!owner) return undefined;
     for (const k of o.keeps() ?? []) {
-      if (k.life !== "on") continue;
-      for (const taskId of roundsOf(o.log, k)) if (reviewedOwners(o.log, taskId).has(owner)) return { keepId: k.keepId, title: k.title };
+      const paused = k.life === "paused" && !!o.pausedBySystem?.(k);
+      if (k.life !== "on" && !paused) continue;
+      for (const taskId of roundsOf(o.log, k)) if (reviewedOwners(o.log, taskId).has(owner)) return { keepId: k.keepId, title: k.title, ...(paused ? { paused: true as const } : {}) };
     }
     return undefined;
   };

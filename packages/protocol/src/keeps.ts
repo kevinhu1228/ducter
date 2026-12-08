@@ -521,6 +521,8 @@ export interface KeepMakeInput {
   inbox?: string;
   /** D887: with an address, a chat channel the person said will feed it (#claim), in their words. */
   channel?: string;
+  /** D-PENDING-REVIEWAUTO: its rounds review other people's pull requests (the partner's judgment): each opens as a review task. */
+  reviews?: boolean;
 }
 
 export interface KeepChange {

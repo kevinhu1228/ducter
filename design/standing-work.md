@@ -133,6 +133,18 @@
   别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A system pause (the month's
   budget) is an ask in words with its number, never a reason code. A review standing belongs only to
   a review Keep and only to its current round; a reviewed PR is never the reviewer's `owned` PR.
+- **D-PENDING-REVIEWAUTO, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
+  round that told or asked the person something counts (it asked, it reports every round, or the
+  partner said something after it); it pauses when 3 such reports sit unseen for 72 h. Seen is a read
+  in its conversation, a word written there (a chat app too), or opening its page or a round; Ducter's
+  unread pause lifts by itself, in one line, once they are read. (2) *Its rounds are review tasks:* a
+  routine Keep whose rounds review pull requests (`reviews` at keep_make / routine_propose, or the
+  person's go to post reviews said on one of its rounds) opens each run with `needs.reviews`, so
+  `review_report` and the audited post reach it; the run's scope names the kept go as the exception,
+  never a bare "send nothing out". A go said on a round binds to the Keep's work, never that round;
+  goes kept for single rounds before this are lifted on start. (3) *Paused by Ducter, it still holds
+  its requests:* a review request where it reviews is held for it (no offer card); words on an older
+  offer card that hand the reviewing over resume it. Paused by the person, it holds nothing.
 - **D711, one owner of the cadence.** The mechanism a Keep runs on owns every wake: a
   routine's clock opens a fresh task each round, a task in rounds rests on the one timer Ducter
   keeps, a helper wakes on arrivals. A run is one round: its brief says Ducter's clock starts the

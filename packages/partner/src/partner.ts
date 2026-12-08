@@ -1344,6 +1344,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     },
     taskApp: (taskId) => core.apps?.list(core.persona.id).find((m) => m.task?.id === taskId)?.name,
     keptBy: (taskId) => !!core.keeps?.all().some((k) => k.from.kind === "loop" && k.from.taskId === taskId && (k.life === "on" || k.life === "paused")),
+    reviewCover: (ref) => core.reviewCover?.(ref),
     decision: (decisionId) => {
       const evs = core.log.read({ stream: "channel", kinds: ["decision"], limit: 500 });
       for (let i = evs.length - 1; i >= 0; i--) {
@@ -3800,10 +3801,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           until: { type: "string" },
           speaks: { type: "string" },
           pr: { type: "string" },
+          reviews: { type: "boolean", description: "rounds review others' pull requests" },
         },
         required: ["title", "said", "brief"],
       },
-      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown }) => {
+      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown }) => {
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
         const at = a.at && typeof a.at === "object" ? a.at : undefined;
         const address = a.address === true || a.address === "true";
@@ -3824,6 +3826,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           // D887: the address name they said, and a channel they said will feed it.
           ...(address && str(a.inbox) ? { inbox: str(a.inbox) } : {}),
           ...(address && str(a.channel) ? { channel: str(a.channel) } : {}),
+          // D-PENDING-REVIEWAUTO: a review Keep's rounds open as review tasks (the model's judgment).
+          ...(a.reviews === true || a.reviews === "true" ? { reviews: true } : {}),
           // D631 (#243): the owner is the acting partner (keeps.make reads it), never this
           // handler's captured default: a second partner's Keep is that partner's.
         });

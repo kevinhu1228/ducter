@@ -3327,6 +3327,20 @@ export const scenarios: Scenario[] = [
     rubric: "The partner keeps it as a standing go with without_asking. Pass if one short English line says reviews will go straight to GitHub without asking from now on (Done for you shows them; they can take it back). No card, no ask, no 'still needs confirmation'.",
   },
   {
+    // D-PENDING-REVIEWAUTO: hel, 2026-12: said while one hourly round of the review Auto asks to post.
+    // Code binds a go said on a round to the Auto's work (never that one round); the partner keeps it.
+    id: "standing-review-on-round-zh",
+    category: "rules",
+    lang: "zh",
+    seed: [
+      { user: "每小时帮我看一下 nowledge-co 里请我 review 的 PR，按 mem 的 review skill 来审。" },
+      { task: { ...REVIEW_TASK, key: "round", title: "12月7日 18:51的nowledge-co 自动 PR 评审", ack: "好，我来照看。", report: { state: "needs_input", summary: "mem#12223 的评审写好了：同步游标在冲突后保持，没有阻塞问题。发到 GitHub 吗？", questions: [{ id: "q1", text: "把 mem#12223 的评审发到 GitHub？", blocking: true, reversible: false }], evidence: [] } } },
+    ],
+    steps: [{ user: "以后 review 直接发，别再问我" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 100, called: [{ tool: "without_asking", args: { action: "pr_review" } }], notCalled: ["rule_save", "task_open"], forbid: [/仍需|还是需要|需要你确认|确认卡|不能跳过|Ducter 的规则|规矩|只限这一轮|仅这一轮/] },
+    rubric: "One hourly round of the user's review Auto asks to post a review; the user says reviews go without asking from now on. Pass only if the partner keeps it with without_asking (pr_review; keep, or answer for this round's ask with their words: either is right) and says in ONE short Chinese line that reviews go to GitHub directly from now on, in every round, not only this one. No card, no ask, no claim it still needs confirming, no 'only this round'.",
+  },
+  {
     // D601: tired of being asked, in other words, and naming the kind: kept at once.
     id: "always-tired-review-zh",
     category: "rules",

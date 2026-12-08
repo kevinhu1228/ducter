@@ -1873,7 +1873,7 @@ export function createKeeps(o: {
       const trigger = (input.wake.at ?? input.wake.watch)!;
       let v: RoutineView;
       try {
-        v = await o.routines.make({ name: title, trigger, ...(input.whenWords ? { triggerWords: input.whenWords } : {}), brief: untilBrief(input.brief || said, input.until, input.speaks), ...(input.place ? { place: input.place } : {}), reports: "on_change", effect: input.effect ?? "read_only", language: lang() });
+        v = await o.routines.make({ name: title, trigger, ...(input.whenWords ? { triggerWords: input.whenWords } : {}), brief: untilBrief(input.brief || said, input.until, input.speaks), ...(input.place ? { place: input.place } : {}), reports: "on_change", effect: input.effect ?? "read_only", language: lang(), ...(input.reviews ? { reviews: true } : {}) });
       } catch (err) {
         return { ok: false, error: (err as Error).message };
       }

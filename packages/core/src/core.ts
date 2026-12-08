@@ -16,7 +16,7 @@ import { homedir, hostname as osHostname, tmpdir } from "node:os";
 import { thisComputer } from "./this-computer.ts";
 import { basename, join, resolve, sep } from "node:path";
 import { randomBytes } from "node:crypto";
-import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
+import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type StandingAction, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
 import { jsonArg } from "@ducter/protocol/src/tool-schema.ts";
@@ -923,7 +923,18 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D499: a go kept for one task ends with it (listed and honoured while the task is open).
   // D596: a pr_open go said with no owners holds where the person's tasks work now (their repos' owners).
   const taskOwners = (): string[] => [...new Set(tasks.list().flatMap((c) => (c.place.kind === "repo" && c.place.clone ? [repoOfClone(c.place.clone)?.owner] : [])).filter((x): x is string => !!x))];
-  const standing = openStanding({ log, dataDir, taskOwners, reviewOrgs: () => taskSourcesRef?.pile.reviewOrgs() ?? [], alive: (id) => ((a) => !!a && !["done", "done_claimed", "superseded", "dropped", "failed"].includes(a))(tasks.get(id)?.attention) });
+  // D-PENDING-REVIEWAUTO: a go said on a routine's round binds to the routine's work (late-bound: work starts below).
+  let routineOfRound: (taskId: string) => string | undefined = () => undefined;
+  let liftedToRoutine: (routineId: string, action: StandingAction) => void = () => {};
+  const standing = openStanding({
+    log,
+    dataDir,
+    taskOwners,
+    reviewOrgs: () => taskSourcesRef?.pile.reviewOrgs() ?? [],
+    alive: (id) => ((a) => !!a && !["done", "done_claimed", "superseded", "dropped", "failed"].includes(a))(tasks.get(id)?.attention),
+    roundOf: (id) => routineOfRound(id),
+    lifted: (routineId, action) => liftedToRoutine(routineId, action),
+  });
   // D444: 别记这个, said right after the partner noted something, takes it back the moment it lands.
   const takeBack = takeBackAtOnce({ log, undo: (seq) => settings.undo(seq) });
   try {
@@ -1032,6 +1043,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D890: and before it, its Ready check: a round of an Auto that isn't ready is held (said once).
     checkGate: (taskId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.id) : undefined))(keepsRef?.ofTask(taskId)), autoChecksRef?.forTask(taskId)),
     routineCap: (routineId) => skillAutosRef?.capFor(routineId),
+    // D-PENDING-REVIEWAUTO: a review routine's run brief names the go to post reviews as the
+    // exception to its scope (never a bare "send nothing out" beside it).
+    routineGoes: (r, l) => (r.reviews ? reviewGoText(l) || undefined : undefined),
     routineGate: (routineId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.keepId) : undefined))(keepsRef?.all().find((x) => x.from.kind === "routine" && x.from.routineId === routineId)), autoChecksRef?.forRoutine(routineId)),
     // D429: the late line names the computer, and offers another awake one (the home first: it is the one keeping time).
     loopsWhere: {
@@ -1058,6 +1072,17 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
   });
   workRef = work;
+  // D-PENDING-REVIEWAUTO: a go said on a routine's round is the routine's; a go to post reviews
+  // said there also means its rounds review PRs (they open as review tasks from now on). The goes
+  // kept before this for one round (they died with it) are lifted the same way, once, now.
+  routineOfRound = (id) => work.routines.ofTask(id);
+  liftedToRoutine = (routineId, action) => void (action === "pr_review" && work.routines.markReviews(routineId));
+  try {
+    const n = standing.liftRounds();
+    if (n) console.log(`[standing] ${n} go(es) said on a routine's round now hold for the routine's work`);
+  } catch (err) {
+    console.warn("[standing] couldn't lift round goes:", (err as Error).message);
+  }
   const waiters = work.waiters;
   // D128: what each repo task changed (cached counts), for On hand by project.
   let onHandChanged = () => {};
@@ -1440,7 +1465,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     return fill(w.line, { at, refs: r.items.slice(0, REVIEW_ASKS_MAX).map((i) => i.url ?? i.ref).join(w.sep) });
   }
   function reviewGoLine(taskId: string, l: LangTag): string {
-    if (!isReview(taskId)) return "";
+    return isReview(taskId) ? reviewGoText(l) : "";
+  }
+  /** D540, D-PENDING-REVIEWAUTO: the person's kept go to post reviews, as the fact and its one means (or nothing). */
+  function reviewGoText(l: LangTag): string {
     const s = standing.list().find((x) => x.action === "pr_review" && !x.taskId);
     if (!s) return "";
     const w = words(REVIEW_GO, l);
@@ -2090,7 +2118,17 @@ export function startCore(opts: CoreOptions = {}): Core {
         .filter((w) => w.state === "armed" && w.limit && w.taskId && ((tasks.get(w.taskId)?.place as { device?: string } | undefined)?.device ?? "local") === "local")
         .map((w) => ({ harness: w.limit!.harness, ...(w.at ? { at: w.at } : {}), resetKnown: w.limit!.resetKnown })),
   });
-  const workFrames: typeof work.frames = { ...work.frames, waiter: (id, action) => handoversRef?.act(id, action) ?? limitWaits.act(id, action) ?? (action === "handoff" ? Promise.resolve(false) : work.frames.waiter(id, action)) };
+  const workFrames: typeof work.frames = {
+    ...work.frames,
+    waiter: (id, action) => handoversRef?.act(id, action) ?? limitWaits.act(id, action) ?? (action === "handoff" ? Promise.resolve(false) : work.frames.waiter(id, action)),
+    // D-PENDING-REVIEWAUTO: the person opened an Auto's page or one of its rounds: its reports are read.
+    seen: (of) => {
+      if (of.taskId) work.routines.seen({ taskId: of.taskId });
+      const k = of.keepId ? keepsRef?.get(of.keepId) : undefined;
+      if (k?.from.kind === "routine") work.routines.seen({ routineId: k.from.routineId });
+      if (k?.clock) work.routines.seen({ routineId: k.clock.routineId });
+    },
+  };
   // D388: the pages the last noticed call rested on (a holder: the Core is a copy of api).
   const noticedSources: { links?: { label: string; url: string }[]; whys?: { text: string; why: string }[] } = {};
   // D449: a free key's day: known, spent on what the person sees first, its reset said truly.
@@ -3761,6 +3799,19 @@ export function startCore(opts: CoreOptions = {}): Core {
   calendarRef = calendar;
   // D341: 待办来源 / To-do sources. Tests never reach the real gh or the person's vaults.
   const srcTesting = process.env.NODE_ENV === "test";
+  // D806, D-PENDING-REVIEWAUTO: a review Keep covers requests where its rounds review, on or paused
+  // by Ducter (nobody read it, its budget, failures): the request waits for it, never becomes an
+  // offer of a fresh review beside it. Paused by the person, it covers nothing.
+  const reviewCover = createReviewCover({
+    log,
+    keeps: () => keepsRef?.all(),
+    pausedBySystem: (k) => {
+      const id = k.from.kind === "routine" ? k.from.routineId : k.clock?.routineId;
+      const r = id ? work.routines.get(id) : undefined;
+      return r?.state === "paused" && r.pausedBy === "system";
+    },
+  });
+  api.reviewCover = reviewCover;
   const taskSources = createTaskSources({
     dataDir,
     log,
@@ -3785,7 +3836,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // the day's few are not used up; what arrives meanwhile joins the one held batch.
     offerRoom: () => offerRoom({ log, decisions, now: clock.now() }),
     // D806: a review request a live review Keep covers (its rounds review that owner's PRs) is never offered.
-    reviewCover: createReviewCover({ log, keeps: () => keepsRef?.all() }),
+    reviewCover: (ref) => reviewCover(ref),
     now: () => clock.now(),
     // D359: a handed-over to-do opens like 交给{name} on On hand: its repository's folder, its words as the brief.
     openTask: async (item, extra) => {
