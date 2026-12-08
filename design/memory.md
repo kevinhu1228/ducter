@@ -770,7 +770,8 @@ blocked feature. Copy never implies payment.
   `hooks.json`, community repo 2026-11-10): SessionStart injects the Context Bundle (Working
   Memory as fallback) and restores it after compaction; UserPromptSubmit nudges one targeted
   search for prior-decision work; Stop / SessionEnd capture the session as a thread with
-  `nmem t save --from <agent> --session-id <native id>`.
+  `nmem t capture --from <agent> --session-id <native id>`, Mem's durable queue (its Claude Code,
+  Codex and Cursor plugins, community repo 2026-12-04; older ones ran `nmem t save`).
 - **Provenance:** the plugin's writes carry the persona's identity and the agent's own
   `source_app` (DOCUMENTED); it takes no other provenance from the environment (VERIFIED: the
   NMEM_* names its scripts read). The link to the Log is the native session id, which the Log
@@ -953,8 +954,12 @@ Three parts, nothing else:
   load only from folders in the repository or `~/.gemini`, and whose Mem plugin would write the key
   into its MCP config). On the computer the agent runs on, with Mem's own nmem and the session's env:
   `nmem context --source-app google-antigravity` before a new session's first turn, put in front of
-  its first message as Mem's plugin puts it; `nmem t save --from antigravity` after each turn ends
-  (Mem's own transcript reader). Search stays the floor's. Neither runs where the person's own
+  its first message as Mem's plugin puts it; after each turn ends, `nmem t capture --from antigravity`
+  (D904): Mem's own durable capture queue, which answers at once and saves through
+  Mem's transcript reader when Mem can take it, so a slow or down Mem loses nothing and nothing waits;
+  an nmem without capture, a capture that errs, or Mem saying the queued one failed gets
+  `nmem t save` (Mem's own reader, as before). Capture turned off in Mem for that connection is kept:
+  nothing saved. Search stays the floor's. Neither runs where the person's own
   Mem plugin for agy is there, with memory off, or with no nmem there. Nothing is installed or
   written in `~/.gemini`; the key is in the env only.
 

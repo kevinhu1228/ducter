@@ -1179,11 +1179,14 @@ export interface Bodies {
     retryOf?: string;
     // D444, in: what the message hands over from Nowledge Mem, read once when it arrived: a
     // `nowledgemem://` reference in its words or among Mem's typed references (`resources get`, read
-    // only), or a shared plan's card (named only: Ducter never joins one). title: Mem's own title for it;
+    // only), or a shared plan's card (Ducter never joins one). title: Mem's own title for it;
     // kind: memory, artifact (a file or document), thread, plan or other; read: false when Mem didn't
     // answer (the line still names what came).
     // text: its first words as Mem gave them (clipped, secrets redacted), for the partner only.
-    refs?: { uri?: string; title: string; kind: "memory" | "artifact" | "thread" | "plan" | "other"; text?: string; read?: false }[];
+    // D903: a shared plan whose card carries Mem's reference is read too, read only
+    // (`collab read`, never a writer): doc names it (Mem's document id and generation, and the version
+    // that read saw); changed: it differs from the last time a message handed this plan over.
+    refs?: { uri?: string; title: string; kind: "memory" | "artifact" | "thread" | "plan" | "other"; text?: string; read?: false; doc?: { id: string; generation: number; version?: string }; changed?: true }[];
     // D856, in: what a chat channel bound to an Auto's inbox delivered (channel-bind.ts), as a
     // Bridge message would carry it: the conversation (one thread), act for its first message and
     // follow-up for a reply or a reaction, where it came from (`via`: the chat app, channel and thread),
