@@ -762,7 +762,11 @@ func (a *App) stateCounts(b store.Board, lens string) [4]int {
 	// D661 (private research, 2026-11-27 §3.3): the home derived one state for the whole board; the strip
 	// counts that, filtered to the lens, so the Mac and the web cannot disagree.
 	if a.S.OnHand != nil && a.S.OnHand.Truth != nil {
-		return a.truthCounts(lens)
+		n := a.truthCounts(lens)
+		// D-PENDING-NEEDSYOU: needs you is the count's items in this lens, the ones 待你处理
+		// draws (a stopped line once, a task by its own newest word), never a second tally.
+		n[0] = len(a.needsYouIn(lensBoard(b, lens), loose(lens)))
+		return n
 	}
 	sp := a.splitOf(b)
 	// D517: 等你 is the person's one count's items (needsyou.go), the Dock

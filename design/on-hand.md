@@ -179,9 +179,26 @@ row under the head line; the section heads are h2 under the page's h1.
 4. **One count (D517).** 待你处理's items are the person's one count: the Dock badge, the menu bar,
    each partner's number in the list of partners, the conversation's line and the head all count
    them, and each is drawn under 待你处理 with its action (a group with such a part stands there too).
-   A question leaves when answered; a stop, a failure or a PR to merge leaves once opened on this
-   device after it last changed, then stands with the rest (a stop in 等结果, a failure with that
-   day's finished, a PR in 等结果), its action kept. Offers and questions put off never count.
+   **D-PENDING-NEEDSYOU: the cards are the count's items, no more and no fewer.** When the home
+   sends core's one truth (D661), 待你处理 draws exactly its needs-you items, in its order, and
+   nothing else: a task by its own newest word (the stream past the snapshot), a stopped line once,
+   the partner's own question as its decision card, and an item that lives on an Auto (a routine
+   Ducter paused, a held item with no task row) as its own question card: the Auto's name as the
+   kicker (a link to its page), what is asked in one line (a paused one says **我先暂停了它，要接着跑吗？
+   / I paused it. Resume it?** with the why under it, two lines at most), and the way on as
+   buttons (**恢复 / Resume** first, **先看看 / Look first**; else **打开看看 / Open it**). When the
+   Auto's question is itself in the conversation (a budget ask, a stall ask), that decision card is
+   its one card. A failure under the truth is not a needs-you item, so it stands with that day's
+   finished; a PR to merge stands in 待你处理 while the truth says so. The per-device "opened"
+   rule below applies only to a home without the truth: the list never hides what the count still
+   counts. Both clients carry a test that the count and the drawn items are the same set.
+   A question leaves when answered; without the truth, a stop, a failure or a PR to merge leaves
+   once opened on this device after it last changed, then stands with the rest (a stop in 等结果, a
+   failure with that day's finished, a PR in 等结果), its action kept. Offers and questions put off
+   never count.
+   **The way in names the one (D-PENDING-NEEDSYOU).** With one item, the conversation's line says
+   **「{name}」在等你 / “{name}” is waiting on you** (the task, group or Auto's name, cut at 18) and
+   lands on its card in 任务 / Tasks, found and lit (D535); with more, the count as before.
    **Each needs-you card carries its own before (D722).** Above the question, one quiet
    backstory line from the Log: the person's own words that started the subject, with when, cut at a
    word's end, and how many steps happened since as its own element; a press opens the short

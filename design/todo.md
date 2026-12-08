@@ -9,6 +9,18 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## 待你处理 after D-PENDING-NEEDSYOU (`on-hand.md` §4)
+
+- [ ] **A "seen" fact in core.** A look at a stop or a PR to merge quiets it only per device today,
+  and only without the truth; give core's truth a per-task `seenAt` so a look quiets it on every
+  device, count and list together. Trigger: the author or a person says a stop they looked at
+  "keeps nagging".
+- [ ] **A call or a wait with no task as a needs-you card.** Both clients count them under the
+  truth but draw them only where they already were (the call's card, the waits); add their own
+  question card if one is ever counted without its row. Trigger: a count-vs-cards test fails on one.
+- [ ] **Resume from the card, live.** The paused Auto's 恢复 is the Auto page's own act; not yet
+  pressed against a live home. Check on hel with a babysit paused by a gh sign-in.
+
 ## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
 
 - **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)

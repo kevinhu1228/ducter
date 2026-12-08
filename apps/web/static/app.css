@@ -24619,6 +24619,32 @@ html[data-text-size="large"] .brand-mark > svg {
   font-size: var(--sm);
   color: var(--ink-soft);
   line-height: 1.5;
+  /* D-PENDING-NEEDSYOU: one line on the sheet; the whole is on its page. */
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* D-PENDING-NEEDSYOU: an item of 等你 with no card of its own, in the question card's shape. */
+.need-item > p {
+  margin: 0;
+}
+.need-item .ni-why {
+  font-size: var(--sm);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.need-item .asker.ni-partner {
+  cursor: default;
+}
+.need-item .asker.ni-partner:active {
+  text-decoration: none;
 }
 .kp-line.late {
   color: var(--needs-ink);
