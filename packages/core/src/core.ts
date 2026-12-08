@@ -924,7 +924,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   // D499: a go kept for one task ends with it (listed and honoured while the task is open).
   // D596: a pr_open go said with no owners holds where the person's tasks work now (their repos' owners).
   const taskOwners = (): string[] => [...new Set(tasks.list().flatMap((c) => (c.place.kind === "repo" && c.place.clone ? [repoOfClone(c.place.clone)?.owner] : [])).filter((x): x is string => !!x))];
-  // D-PENDING-REVIEWAUTO: a go said on a routine's round binds to the routine's work (late-bound: work starts below).
+  // D931: a go said on a routine's round binds to the routine's work (late-bound: work starts below).
   let routineOfRound: (taskId: string) => string | undefined = () => undefined;
   let liftedToRoutine: (routineId: string, action: StandingAction) => void = () => {};
   const standing = openStanding({
@@ -1044,7 +1044,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D890: and before it, its Ready check: a round of an Auto that isn't ready is held (said once).
     checkGate: (taskId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.id) : undefined))(keepsRef?.ofTask(taskId)), autoChecksRef?.forTask(taskId)),
     routineCap: (routineId) => skillAutosRef?.capFor(routineId),
-    // D-PENDING-REVIEWAUTO: a review routine's run brief names the go to post reviews as the
+    // D931: a review routine's run brief names the go to post reviews as the
     // exception to its scope (never a bare "send nothing out" beside it).
     routineGoes: (r, l) => (r.reviews ? reviewGoText(l) || undefined : undefined),
     routineGate: (routineId) => bothGates(((k) => (k ? autoReadyRef?.gate(k.keepId) : undefined))(keepsRef?.all().find((x) => x.from.kind === "routine" && x.from.routineId === routineId)), autoChecksRef?.forRoutine(routineId)),
@@ -1073,7 +1073,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
   });
   workRef = work;
-  // D-PENDING-REVIEWAUTO: a go said on a routine's round is the routine's; a go to post reviews
+  // D931: a go said on a routine's round is the routine's; a go to post reviews
   // said there also means its rounds review PRs (they open as review tasks from now on). The goes
   // kept before this for one round (they died with it) are lifted the same way, once, now.
   routineOfRound = (id) => work.routines.ofTask(id);
@@ -1468,7 +1468,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   function reviewGoLine(taskId: string, l: LangTag): string {
     return isReview(taskId) ? reviewGoText(l) : "";
   }
-  /** D540, D-PENDING-REVIEWAUTO: the person's kept go to post reviews, as the fact and its one means (or nothing). */
+  /** D540, D931: the person's kept go to post reviews, as the fact and its one means (or nothing). */
   function reviewGoText(l: LangTag): string {
     const s = standing.list().find((x) => x.action === "pr_review" && !x.taskId);
     if (!s) return "";
@@ -2122,7 +2122,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const workFrames: typeof work.frames = {
     ...work.frames,
     waiter: (id, action) => handoversRef?.act(id, action) ?? limitWaits.act(id, action) ?? (action === "handoff" ? Promise.resolve(false) : work.frames.waiter(id, action)),
-    // D-PENDING-REVIEWAUTO: the person opened an Auto's page or one of its rounds: its reports are read.
+    // D931: the person opened an Auto's page or one of its rounds: its reports are read.
     seen: (of) => {
       if (of.taskId) work.routines.seen({ taskId: of.taskId });
       const k = of.keepId ? keepsRef?.get(of.keepId) : undefined;
@@ -3809,7 +3809,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   calendarRef = calendar;
   // D341: 待办来源 / To-do sources. Tests never reach the real gh or the person's vaults.
   const srcTesting = process.env.NODE_ENV === "test";
-  // D806, D-PENDING-REVIEWAUTO: a review Keep covers requests where its rounds review, on or paused
+  // D806, D931: a review Keep covers requests where its rounds review, on or paused
   // by Ducter (nobody read it, its budget, failures): the request waits for it, never becomes an
   // offer of a fresh review beside it. Paused by the person, it covers nothing.
   const reviewCover = createReviewCover({

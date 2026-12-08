@@ -565,10 +565,10 @@ Two primitives plus one property cover every case.
     consecutive failures, or when nobody reads it: 3 reports that told or asked the person
     something, unseen for 72 h (a quiet round counts for nothing; seen is a read in its own
     partner's conversation, D811, a word written there from a chat app too, or opening its Auto or
-    one of its rounds; D-PENDING-REVIEWAUTO). That pause lifts by itself, said in one line, once
+    one of its rounds; D931). That pause lifts by itself, said in one line, once
     those reports are read. At its review date it asks "还要吗？ / Keep this?". A retried
     failure and an account error before the spacing reaches 24 h don't count (D245).
-  - **Review rounds (D-PENDING-REVIEWAUTO):** a routine whose rounds review other people's pull
+  - **Review rounds (D931):** a routine whose rounds review other people's pull
     requests (the partner's judgment when it is made, or the person's go to post reviews said on
     one of its rounds) opens each run as a review task; its scope names the person's kept go as
     the one exception to "nothing goes out". A go said on one of its rounds holds for the

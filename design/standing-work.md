@@ -136,7 +136,7 @@
   D924: a review never lets go of a PR the task holds (its latest checkpoint `owns`,
   or a hand-off it took), and a later checkpoint that lists a PR in `owns` takes a review's let-go
   back; only the task's own let-go or the person's stays.
-- **D-PENDING-REVIEWAUTO, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
+- **D931, a review Auto that keeps going.** (1) *Unread is attention, in time:* only a
   round that told or asked the person something counts (it asked, it reports every round, or the
   partner said something after it); it pauses when 3 such reports sit unseen for 72 h. Seen is a read
   in its conversation, a word written there (a chat app too), or opening its page or a round; Ducter's

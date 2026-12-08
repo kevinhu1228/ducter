@@ -865,7 +865,7 @@ export interface Bodies {
      *  not woken (the card is the offer), and render says nothing over it. */
     offered?: boolean;
     /** D806: new: a review request a live review Keep covers (its work, never offered; the partner is not woken). */
-    /** D-PENDING-REVIEWAUTO: paused: the Keep is paused by Ducter (not by the person); it holds the request for when it runs again. */
+    /** D931: paused: the Keep is paused by Ducter (not by the person); it holds the request for when it runs again. */
     coveredBy?: { keepId: string; title: string; paused?: true };
   };
   // D341: one write to the to-do's app on the person's behalf (comment, close, tick, untick), with
@@ -1899,13 +1899,13 @@ export interface RoutineBody {
   backoff?: { trouble: RoutineTrouble; reason: string; since: string; nextTryAt: string; stepMs: number; failures: number };
   /** D245: set only on the one snapshot the partner says: "stuck" when account errors repeat
    *  (the second in a row), "works_again" when the first run after that works.
-   *  D-PENDING-REVIEWAUTO: "read_again" when a routine Ducter paused because nobody read it runs again by itself, once its reports were read. */
+   *  D931: "read_again" when a routine Ducter paused because nobody read it runs again by itself, once its reports were read. */
   news?: "stuck" | "works_again" | "read_again";
   /** D892: the Auto (its keepId) whose own clock this is, beside its inbox: shown only as
    *  that Auto's wake, never as a routine or a Keep of its own. */
   keep?: string;
   /**
-   * D-PENDING-REVIEWAUTO: its rounds review pull requests (the partner's judgment at routine_propose
+   * D931: its rounds review pull requests (the partner's judgment at routine_propose
    * or keep_make, or carried from the person's go said on one of its rounds): each run opens as a
    * review task (needs.reviews), so a kept go to post reviews reaches it.
    */

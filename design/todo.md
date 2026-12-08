@@ -5033,7 +5033,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **The live check on hel and a worker Mac**: a real squash merge on GitHub, the follow-up days later, the new branch's PR. *Trigger:* the release that carries it.
 - [ ] **Web shots** of the line in an opened task (the same note row the Mac shots show). *Trigger:* the lead's review.
 
-## The review Auto that keeps going (D-PENDING-REVIEWAUTO)
+## The review Auto that keeps going (D931)
 
 - [ ] **The live check on hel**: after the release, `kp_16a8a15d65` resumes on the author's first read, its next round opens with `needs.reviews`, posts under `st_800f641b6a` (in Done for you), and the sixteen round goes are gone from Settings › Partner. *Trigger:* the release that carries it.
 - [ ] **The Auto page's held line** (暂停中，N 个在等 / Paused, N waiting) for requests held for a Keep Ducter paused; today only the partner says it. *Trigger:* the lead's review of the page, or a person asking where a request went.

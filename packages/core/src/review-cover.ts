@@ -79,7 +79,7 @@ function roundsOf(log: LogStore, k: KeepBody): string[] {
 
 /**
  * The live Keep that covers a review request on `ref` ("owner/repo#123"), if one does.
- * D-PENDING-REVIEWAUTO: a Keep Ducter paused by itself (`pausedBySystem`: nobody read it, its
+ * D931: a Keep Ducter paused by itself (`pausedBySystem`: nobody read it, its
  * budget, failures) still covers it, marked paused: the request waits for that Keep instead of
  * becoming an offer of a fresh review beside it. One the person paused covers nothing.
  */

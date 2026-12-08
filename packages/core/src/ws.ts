@@ -302,7 +302,7 @@ export interface WorkFrames {
   waiter(waiterId: string, action: "look" | "cancel" | "rearm" | "handoff"): Promise<boolean>;
   routine(routineId: string, action: "pause" | "resume" | "end"): boolean;
   until(taskId: string, action: "stop"): boolean;
-  /** D-PENDING-REVIEWAUTO: the person opened an Auto's page (keepId) or a task (one of its rounds): what it reported is read. */
+  /** D931: the person opened an Auto's page (keepId) or a task (one of its rounds): what it reported is read. */
   seen?(of: { keepId?: string; taskId?: string }): void;
   /** D633: the person's end (结束任务, 不用跟了, keep_change stop): finished → done, at work → put down. */
   end?(taskId: string): Promise<import("./end-task.ts").EndTaskOutcome>;
@@ -3059,7 +3059,7 @@ export function createWsHandler(deps: WsDeps) {
         if (!k) throw new Error("Auto is not available");
         const id = String(f.id ?? "").slice(0, 64);
         const page = k.page(id);
-        // D-PENDING-REVIEWAUTO: the person opened its page: what its rounds reported is read.
+        // D931: the person opened its page: what its rounds reported is read.
         if (page && ws.data.client !== "cli") deps.work?.seen?.({ keepId: id });
         // D620: a URL a partner turned on is revealed to the page once (the plaintext is not
         // in the Log or the sheet); a later open says it is on and offers a new one.
@@ -3362,7 +3362,7 @@ export function createWsHandler(deps: WsDeps) {
         const page = log.read({ stream, beforeSeq: f.beforeSeq, limit: limit + 1 });
         const more = page.length > limit;
         const events = more ? page.slice(1) : page;
-        // D-PENDING-REVIEWAUTO: the person opened the task (its newest window): a routine's round read there is read.
+        // D931: the person opened the task (its newest window): a routine's round read there is read.
         if (f.beforeSeq == null && ws.data.client !== "cli") deps.work?.seen?.({ taskId: f.taskId });
         send(ws, { t: "task_history", taskId: f.taskId, events, more, ...(f.beforeSeq != null ? { beforeSeq: f.beforeSeq } : {}) });
         return;

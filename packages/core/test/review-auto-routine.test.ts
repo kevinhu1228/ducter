@@ -1,4 +1,4 @@
-// D-PENDING-REVIEWAUTO (B, C): hel's 「nowledge-co 自动 PR 评审」, a routine (rt_01ae95a83d) under
+// D931 (B, C): hel's 「nowledge-co 自动 PR 评审」, a routine (rt_01ae95a83d) under
 // Keep kp_16a8a15d65. Its rounds could never post: every run brief said "read only; send nothing
 // out", the runs opened without needs.reviews (so no review_report, no REVIEW_GO), and the org-wide
 // go to post reviews on nowledge-co (st_800f641b6a) never reached them; the author's sixteen

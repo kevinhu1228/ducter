@@ -1,4 +1,4 @@
-// D-PENDING-REVIEWAUTO (A): hel's 「nowledge-co 自动 PR 评审」 (rt_01ae95a83d, hourly) paused itself
+// D931 (A): hel's 「nowledge-co 自动 PR 评审」 (rt_01ae95a83d, hourly) paused itself
 // after about three hours of the author not opening Ducter, because every done report counted as
 // unread, the quiet "nothing new, sent nothing" rounds too, and it stayed paused when the author read
 // everything eight minutes later. Now only rounds that told or asked the person something count,

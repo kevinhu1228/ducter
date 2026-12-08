@@ -71,7 +71,7 @@ export interface StandingStore {
   /** 收回 / Take back, by id. */
   revoke(id: string): boolean;
   /**
-   * D-PENDING-REVIEWAUTO: goes kept before this for one routine round (they died with it) are the
+   * D931: goes kept before this for one routine round (they died with it) are the
    * routine's: dropped where a go for the action already holds there, else lifted. How many changed.
    */
   liftRounds(): number;
@@ -104,12 +104,12 @@ export function openStanding(o: {
   /** D596: the GitHub owners the person's tasks work in now: where a pr_open go holds when none were named. */
   taskOwners?: () => string[];
   /**
-   * D-PENDING-REVIEWAUTO: the routine whose round this task is (one of a Keep's own clock's runs).
+   * D931: the routine whose round this task is (one of a Keep's own clock's runs).
    * A go said on a round is about the routine's work, never that one round: it binds where the
    * routine works (named owners, else its own), and outlives the round.
    */
   roundOf?: (taskId: string) => string | undefined;
-  /** D-PENDING-REVIEWAUTO: a go said on a routine's round was lifted to the routine's work. */
+  /** D931: a go said on a routine's round was lifted to the routine's work. */
   lifted?: (routineId: string, action: StandingAction) => void;
 }): StandingStore {
   const now = o.now ?? (() => new Date());
@@ -194,7 +194,7 @@ export function openStanding(o: {
     hear(key, s0, at, seq) {
       if (st.heard[key]) return undefined;
       if (!STANDING_ACTIONS.includes(s0.action)) return undefined;
-      // D-PENDING-REVIEWAUTO: said on one of a routine's rounds: about the routine's work, never
+      // D931: said on one of a routine's rounds: about the routine's work, never
       // that one round (a round ends within the hour; what they said is for every round).
       const round = s0.taskId && s0.action !== "connection_write" ? o.roundOf?.(s0.taskId) : undefined;
       let s: StandingSaying = s0;

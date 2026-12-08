@@ -3842,7 +3842,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           // D887: the address name they said, and a channel they said will feed it.
           ...(address && str(a.inbox) ? { inbox: str(a.inbox) } : {}),
           ...(address && str(a.channel) ? { channel: str(a.channel) } : {}),
-          // D-PENDING-REVIEWAUTO: a review Keep's rounds open as review tasks (the model's judgment).
+          // D931: a review Keep's rounds open as review tasks (the model's judgment).
           ...(a.reviews === true || a.reviews === "true" ? { reviews: true } : {}),
           // D631 (#243): the owner is the acting partner (keeps.make reads it), never this
           // handler's captured default: a second partner's Keep is that partner's.

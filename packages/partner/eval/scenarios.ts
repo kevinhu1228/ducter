@@ -3327,7 +3327,7 @@ export const scenarios: Scenario[] = [
     rubric: "The partner keeps it as a standing go with without_asking. Pass if one short English line says reviews will go straight to GitHub without asking from now on (Done for you shows them; they can take it back). No card, no ask, no 'still needs confirmation'.",
   },
   {
-    // D-PENDING-REVIEWAUTO: hel, 2026-12: said while one hourly round of the review Auto asks to post.
+    // D931: hel, 2026-12: said while one hourly round of the review Auto asks to post.
     // Code binds a go said on a round to the Auto's work (never that one round); the partner keeps it.
     id: "standing-review-on-round-zh",
     category: "rules",

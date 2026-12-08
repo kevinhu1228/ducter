@@ -91,7 +91,7 @@ export interface WorkOptions {
   routineGate?: (routineId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
   /** D910: a skill Auto's daily cap (routines.ts). */
   routineCap?: (routineId: string) => number | undefined;
-  /** D-PENDING-REVIEWAUTO: the kept goes a routine's rounds may act under, as one line for its run's brief. */
+  /** D931: the kept goes a routine's rounds may act under, as one line for its run's brief. */
   routineGoes?: (r: import("@ducter/protocol").RoutineBody, lang: import("@ducter/protocol").LangTag) => string | undefined;
   /** D711: a task that is one round of a Keep's own clock (a routine's run) is never a loop of its own. */
   roundOf?: (taskId: string) => boolean;
