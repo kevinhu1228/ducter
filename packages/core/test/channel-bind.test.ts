@@ -28,8 +28,8 @@ afterEach(() => {
   rig = undefined;
 });
 
-function setup(o: { local?: boolean } = {}) {
-  rig = channelRig({ slackChannels: { [CLAIM]: "claim", C1: "general" } });
+function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: boolean } = {}) {
+  rig = channelRig({ slackChannels: { [CLAIM]: "claim", C1: "general" }, ...(o.slackScopes ? { slackScopes: o.slackScopes } : {}), ...(o.slackHideScopes ? { slackHideScopes: true } : {}) });
   const told: { taskId: string; text: string }[] = [];
   const handoffs: Handoffs = createHandoffs({ log: rig.log, helper: (id) => (id === helper.id ? helper : undefined), now: () => rig!.clock.now() });
   const make = () =>
@@ -68,8 +68,8 @@ test("channels.md reads as the flow repository writes it", () => {
   expect(parseChannelsMd("| Channel | Feeds inbox | Reads |\n|---|---|---|\n| #claim | expenses | addressed |\n| #pay | expenses | 每条 |\n").map((r) => r.every)).toEqual([undefined, true]);
   // The manifest asks for what a binding needs: reactions as they happen, and a channel's name.
   const m = JSON.parse(slackManifest("Ducter"));
-  expect(m.oauth_config.scopes.bot).toEqual(expect.arrayContaining(["reactions:read", "channels:read", "chat:write.customize"]));
-  expect(m.settings.event_subscriptions.bot_events).toContain("reaction_added");
+  expect(m.oauth_config.scopes.bot).toEqual(expect.arrayContaining(["reactions:read", "reactions:write", "channels:read", "chat:write.customize"]));
+  expect(m.settings.event_subscriptions.bot_events).toEqual(expect.arrayContaining(["reaction_added", "reaction_removed"]));
 });
 
 test("a thread's first message in a bound channel is an act to the Auto's inbox, as Bridge mail; never the partner's words", async () => {
@@ -258,4 +258,87 @@ test("what a bound channel said while Ducter was down is read back on reconnect,
   await new Promise((r) => setTimeout(r, 400));
   expect(told).toHaveLength(3);
   expect(boundMsgs().filter((b) => b.binding!.kind === "act")).toHaveLength(2);
+});
+
+// D933: hel, 2026-12-08: an app made before D856 had no reactions:read, so every
+// :ok: on an Auto's plan was lost with only a journal line. Now the missing scopes are named once.
+const ALL_SCOPES = JSON.parse(slackManifest("Ducter")).oauth_config.scopes.bot as string[];
+const without = (...xs: string[]) => ALL_SCOPES.filter((x) => !xs.includes(x));
+const partnerLines = () => rig!.log.read({ stream: "channel", kinds: ["ai_msg"], limit: 50 }).map((e) => (e.body as Bodies["ai_msg"]).text);
+
+test("an app without reactions:read, with a channel bound: Settings and the partner name the scopes, the events and the steps, once until they change", async () => {
+  const { rig, bind } = setup({ slackScopes: without("reactions:read", "reactions:write") });
+  await rig.linked("slack");
+  const view = () => rig.hub.view().find((v) => v.kind === "slack")!;
+  expect(view()).toMatchObject({ reinstall: true, scopes: { missing: ["reactions:read", "reactions:write"], events: ["reaction_added", "reaction_removed"] } });
+  const said = await waitFor(() => (partnerLines().length ? partnerLines() : undefined));
+  expect(said).toHaveLength(1);
+  expect(said[0]).toContain("reactions:read、reactions:write");
+  expect(said[0]).toContain("OAuth & Permissions");
+  expect(said[0]).toContain("Event Subscriptions 加上 reaction_added、reaction_removed");
+  expect(said[0]).toContain("Reinstall");
+  // A restart: Slack lists the same scopes; nothing is said again.
+  rig.hub.stop();
+  const again = rig.make(rig.dir);
+  again.setBinding(bind);
+  await again.start();
+  rig.hub = again;
+  await waitFor(() => rig.hub.view().find((v) => v.kind === "slack")?.scopes);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(partnerLines()).toHaveLength(1);
+  // The scopes change (another one missing): said once more, naming the new set.
+  rig.sl.setScopes(without("reactions:read", "reactions:write", "channels:read"));
+  await rig.hub.chats("slack");
+  const two = await waitFor(() => (partnerLines().length === 2 ? partnerLines() : undefined));
+  expect(two[1]).toContain("channels:read、reactions:read、reactions:write");
+  // Reinstalled with everything: the line goes from Settings, and nothing more is said.
+  rig.sl.setScopes(ALL_SCOPES);
+  await rig.hub.chats("slack");
+  await waitFor(() => !rig.hub.view().find((v) => v.kind === "slack")!.reinstall);
+  expect(rig.hub.view().find((v) => v.kind === "slack")!.scopes).toBeUndefined();
+  expect(partnerLines()).toHaveLength(2);
+});
+
+test("an app with every scope it needs but no binding: nothing is said", async () => {
+  rig = channelRig({ slackScopes: without("reactions:read", "reactions:write") });
+  await rig.linked("slack");
+  await new Promise((r) => setTimeout(r, 100));
+  expect(partnerLines()).toEqual([]);
+});
+
+test("Slack lists no scopes: a read-back refused for missing_scope names what it needed, once", async () => {
+  const { rig, handoffs } = setup({ slackScopes: without("reactions:read", "reactions:write"), slackHideScopes: true });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("UKAI00001", "发版 0.10.130", {}, CLAIM);
+  const act = await waitFor(() => boundMsgs()[0]);
+  handoffs.claim(act.messageId, "t_exp");
+  expect(partnerLines()).toEqual([]);
+  rig.sl.reactedQuietly("ULIN00001", CLAIM, root, "ok");
+  const opened = rig.sl.opened();
+  rig.sl.refresh();
+  await waitFor(() => rig!.sl.opened() > opened);
+  const said = await waitFor(() => (partnerLines().length ? partnerLines() : undefined), 6000);
+  expect(said[0]).toContain("reactions:read");
+  expect(rig.hub.view().find((v) => v.kind === "slack")).toMatchObject({ reinstall: true, scopes: { missing: expect.arrayContaining(["reactions:read"]), events: ["reaction_added", "reaction_removed"] } });
+  // Refused again on the next reconnect: still once.
+  rig.sl.refresh();
+  await new Promise((r) => setTimeout(r, 400));
+  expect(partnerLines()).toHaveLength(1);
+});
+
+test("a reaction taken back is a follow-up marked removed; added again, it is delivered again", async () => {
+  const { rig, handoffs, told } = setup();
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("UKAI00001", "计划：先打 tag", {}, CLAIM);
+  const act = await waitFor(() => boundMsgs()[0]);
+  handoffs.claim(act.messageId, "t_exp");
+  rig.sl.reacts("ULIN00001", CLAIM, root, "ok");
+  await waitFor(() => told.length === 1);
+  rig.sl.unreacts("ULIN00001", CLAIM, root, "ok");
+  await waitFor(() => told.length === 2);
+  expect(told[1]!.text.split("\n")[0]).toBe("Wey 在 #claim 撤回了 :ok:");
+  expect(envOf({ text: told[1]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", reaction: "ok", removed: true, slack: { on: root } });
+  rig.sl.reacts("ULIN00001", CLAIM, root, "ok");
+  await waitFor(() => told.length === 3);
+  expect(envOf({ text: told[2]!.text } as Bodies["bridge_msg"]).removed).toBeUndefined();
 });

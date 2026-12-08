@@ -131,7 +131,7 @@ type Msg = {
   whoId: string;
   member?: string;
   unknown?: true;
-  raw?: { text: string; files: string[]; reaction?: string };
+  raw?: { text: string; files: string[]; reaction?: string; removed?: true };
   /** Addressed to the Auto (an @ of the bot, or its name): it is never read first. */
   addressed?: true;
   /** A reply in its thread said to someone else: context only, never a new round. */
@@ -215,8 +215,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -370,6 +370,8 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   /** D883: a new item is read first; only "not" (thanks, chit-chat) keeps it from the Auto. */
   const isWork = async (row: BindRow, m: Msg): Promise<boolean> => {
     // Addressed to the Auto: it was asked, so it answers (its own task can still decline).
+    // D933: a reaction taken back asks nothing new; with no task on it, it is not work.
+    if (m.raw?.removed) return false;
     if (!d.judge || !m.raw || m.addressed) return true;
     const a = autoOf(row);
     const l = d.local(row.inbox);
@@ -512,7 +514,10 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       if (!row) return false;
       // One key per event, the same whether it came live or was read back: a message by its ts, a
       // reaction by its message, person and name (a reaction read back has no time of its own).
-      const key = e.kind === "message" ? `m:${e.chat}:${e.ts}` : `r:${e.chat}:${e.on}:${e.from.id}:${e.reaction}`;
+      // D933: a reaction taken back by its event time (only live: a read-back sees
+      // standing reactions only); once delivered, the same reaction added again is new.
+      const added = `r:${e.chat}:${e.on}:${e.from.id}:${e.reaction}`;
+      const key = e.kind === "message" ? `m:${e.chat}:${e.ts}` : e.removed ? `r-:${e.chat}:${e.on}:${e.from.id}:${e.reaction}:${e.ts}` : added;
       if (e.kind === "message") heard(e.chat, e.at ?? e.ts);
       const messageId = `${BOUND_MSG}${hash(key).slice(0, 24)}`;
       if (seen.has(messageId) || working.has(messageId)) return true;
@@ -593,17 +598,19 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           ...(toAuto ? { addressed: "auto" } : context ? { addressed: "others" } : {}),
           ...(e.text ? { text: e.text } : {}),
           ...(e.reaction ? { reaction: e.reaction } : {}),
+          ...(e.removed ? { removed: true } : {}),
           ...(attachments.length ? { attachments } : {}),
         };
         const shown = who;
         const unreadNames = attachments.filter((x) => x.unread && x.name !== W.file).map((x) => fill(W.unreadName, { name: x.name }));
         const anyUnread = attachments.some((x) => x.unread);
         const line =
-          (e.kind === "reaction" ? fill(W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
+          (e.kind === "reaction" ? fill(e.removed ? W.unreacted : W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
           (anyUnread ? fill(W.unread, { names: unreadNames.join(W.unreadSep) }) : "") +
           (context ? W.context : "");
-        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}) });
+        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}), ...(e.removed ? { removed: true as const } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}) });
         seen.add(messageId);
+        if (e.removed) seen.delete(`${BOUND_MSG}${hash(added).slice(0, 24)}`);
         save();
         note(`delivered: a ${kind} from ${labelOf(row)} to ${row.inbox}`);
       } finally {

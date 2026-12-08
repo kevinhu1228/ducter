@@ -940,7 +940,9 @@ Three parts, nothing else:
   allowlist by first path part, from the paths nmem itself calls), and one read of Mem's team:
   `GET /members/me`, which is `nmem team whoami` (what member the home's key acts as: a name, a role,
   a workspace, the key's kind; no secret, no write; D927). Every other team or members
-  path, and any write to that one, is refused ("not for tasks"); never DELETE; a burst of 60 and
+  path, and any write to that one, is refused ("not for tasks"). A task opened for an Auto also
+  reaches its own records folder, the one its file names, and only it (D932, under
+  "Tasks read, Ducter writes" below). Never DELETE; a burst of 60 and
   10 a second per task. The home drops the caller's auth, cookies and device headers and puts on
   its own credential (Mem's credential home or env, read per request, never written). Nothing is
   logged but one line on the task's stream. A worker rewrites the loopback address to the home's,
@@ -1134,6 +1136,14 @@ a report is a document to find and read, not a fact to recall. `packages/core/sr
   holds what the user's agents made (`nmem artifacts search`, `read`) and never to save files there
   itself. The relay (`mem-relay.ts`, D393) passes `/sources` (nmem's path for every `artifacts`
   call) read-only: GET, and POST only to `/sources/search`, `/discover`, `/download/plan`.
+- **One exception: an Auto's own records folder (D932).** An Auto's file says where
+  its records go: `records: mem:<folder id>` in an `auto: 1` file, else the one folder id a skill's
+  words pass to `--folder` (flow's `ledger.py`). A task opened for that Auto may, through the relay,
+  list that folder (`GET /library/folders`, answered with that folder alone), add a file to it
+  (`POST /sources/ingest/file` whose form's one `folder_id` is it) and add a version to a document
+  in it (`POST /sources/<doc>/revisions`, after Mem, asked with the home's key, says the document is
+  there). Another folder, a task that isn't an Auto's, making or moving folders, and every DELETE
+  stay refused. Ducter stays the one writer of everything else in the library.
 - **Never.** A file the shared secret detector finds a key in, or one named like a secrets file
   (`secretFileName`): not by itself, not on a tap.
 - **Saved only when Mem shows it.** After a write, `artifacts list --json` (a VERIFIED shape) must

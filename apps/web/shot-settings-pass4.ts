@@ -43,6 +43,7 @@ const STATES: State[] = [
   { name: "chats-slack-linked", script: "demo-slack-setup.ts", env: { DEMO_SLACK: "linked" }, pane: "chats" },
   { name: "chats-slack-reinstall", script: "demo-slack-setup.ts", env: { DEMO_SLACK: "reinstall" }, pane: "chats" },
   { name: "chats-slack-bound", script: "demo-slack-setup.ts", env: { DEMO_SLACK: "bound" }, pane: "chats" },
+  { name: "chats-slack-scopes", script: "demo-slack-setup.ts", env: { DEMO_SLACK: "scopes" }, pane: "chats" },
   { name: "chats-cn-setup", script: "demo-cnchats.ts", env: { DEMO_STATE: "setup" }, pane: "chats" },
   { name: "chats-cn-linked", script: "demo-cnchats.ts", env: { DEMO_STATE: "linked" }, pane: "chats" },
   { name: "chats-bad", script: "demo-cnchats.ts", env: { DEMO_STATE: "bad" }, pane: "chats" },
