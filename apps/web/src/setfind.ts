@@ -77,6 +77,8 @@ export const SET_INDEX: SetEntry[] = [
   { id: "memplace", page: "memory", key: "memfile.place.row", near: "mem.group" },
   // D822's switch, drawn with Nowledge Mem connected; without it a find lands on the Mem group's heading.
   { id: "memtalk", page: "memory", key: "memtalk.row", near: "mem.group", value: () => (S() ? onOff(!!S()!.memTalk) : "") },
+  // D905's switch, beside D822's.
+  { id: "memtoday", page: "memory", key: "memtoday.row", near: "mem.group", value: () => (S() ? onOff(!!S()!.memToday) : "") },
   // Agent 通信 / Agent messaging
   { id: "peers", page: "peers", key: "peers.switch.title", args: name },
   { id: "peerrules", page: "peers", key: "peers.rules.title" },

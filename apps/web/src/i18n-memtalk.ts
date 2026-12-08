@@ -12,6 +12,12 @@ export const memTalkWords: { zh: Record<string, string>; en: Record<string, stri
     "memtalk.offer.go": "打开",
     "memtalk.offer.no": "不用了",
     "memtalk.offer.done": "打开了。在 设置 › 记忆 里随时能关。",
+    // D905: Ducter's few lines in the person's Working Memory.
+    "memtoday.row": "让你别的 AI 知道我手上在忙什么",
+    "memtoday.row.line": "每天早上、有事等你时，在你的 Nowledge Mem 里写几行：在做的、等你的、刚做完的，只写任务名。你别的 AI 一开始干活就读得到。",
+    "memtoday.cant": "你装的 Nowledge Mem 还写不了这几行。更新 Nowledge Mem 以后就能打开。",
+    "said.memtoday.on": "好，从现在起每天早上、有事等你时，我把手上的任务名写进你的 Nowledge Mem，你别的 AI 一开始干活就知道。",
+    "said.memtoday.off": "好，不再写了。那几行我改成了一句“已停止更新”，你别的 AI 不会再当真。",
   },
   en: {
     "memtalk.row": "Let your other AI tools find what we talk about",
@@ -22,5 +28,10 @@ export const memTalkWords: { zh: Record<string, string>; en: Record<string, stri
     "memtalk.offer.go": "Turn on",
     "memtalk.offer.no": "No thanks",
     "memtalk.offer.done": "Turned on. Turn it off any time in Settings › Memory.",
+    "memtoday.row": "Let your other AI tools know what I'm working on",
+    "memtoday.row.line": "Each morning, and when something starts waiting for you, a few lines in your Nowledge Mem: what I'm doing, what waits for you, what just finished, by task name only. Your other AI tools read them when they start.",
+    "memtoday.cant": "Your Nowledge Mem can't keep these lines yet. Update Nowledge Mem to turn this on.",
+    "said.memtoday.on": "Got it: each morning, and when something starts waiting for you, I'll put my tasks' names in your Nowledge Mem, so your other AI tools know when they start.",
+    "said.memtoday.off": "Got it: I've stopped. Those lines now say they're out of date, so your other AI tools won't take them as current.",
   },
 };
