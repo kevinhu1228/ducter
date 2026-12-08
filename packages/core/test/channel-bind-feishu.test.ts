@@ -154,6 +154,16 @@ test("an @ of the bot in a group is the partner's (the linked person's words; a 
   expect(rig.userMsgs()).toHaveLength(1);
 });
 
+test("an @ of a teammate (not the bot) in a bound group is said to them: no mail to the Auto", async () => {
+  const { rig } = setup();
+  await rig.linked("feishu");
+  rig.fs.groupSays("ou_kai_app", "@_user_1 在处理吗?", { chat: CLAIM, mentions: [{ key: "@_user_1", id: { open_id: "ou_lin" }, name: "Lin" }] });
+  await new Promise((r) => setTimeout(r, 120));
+  expect(boundMsgs()).toEqual([]);
+  rig.fs.groupSays("ou_kai_app", "报销：12 月 3 日打车 86 元", { chat: CLAIM });
+  await waitFor(() => boundMsgs().length === 1);
+});
+
 test("an unbound group's own talk reaches nobody; Settings shows the bound group in one line and Unbind gives it back", async () => {
   const { rig, bind } = setup();
   await rig.linked("feishu");
