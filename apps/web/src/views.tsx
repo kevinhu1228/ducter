@@ -2382,7 +2382,8 @@ export function Composer({ taskId }: { taskId?: string }) {
   const submit = (queue = false) => {
     // What is typed now, not this render's copy (Enter can come before the next render).
     const now = taskId ? (A.taskDrafts.get(taskId) ?? "") : A.draft;
-    const ok = taskId ? A.sendToTask(taskId, now, false, queue) : A.sendMessage(now);
+    // Hold-to-talk made these words: the partner reads them as heard, a name maybe misheard.
+    const ok = taskId ? A.sendToTask(taskId, now, false, queue) : A.sendMessage(now, false, false, voice().voiceDraft);
     if (ok) {
       // D305: words that came by voice went: their reply may be read aloud.
       if (!taskId) voice().sentDraft();

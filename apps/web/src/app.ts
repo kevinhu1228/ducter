@@ -4464,7 +4464,7 @@ class AppState {
   }
 
   /** spoken (D876): said aloud in a hands-free talk, so the partner answers to be heard. */
-  sendMessage(text: string, force = false, spoken = false): boolean {
+  sendMessage(text: string, force = false, spoken = false, dictated = false): boolean {
     text = text.trim();
     const pics = this.picks.get("") ?? [];
     const quotes = this.quotes;
@@ -4494,7 +4494,7 @@ class AppState {
     // D206: the pictures went up when they were picked; one still going holds the message (with its words).
     // Pin the target partner at send time so switching partners mid-upload never misroutes it.
     const want = reply ? { reply: wantOf(reply) } : {};
-    this.afterUpload(pics, (media) => this.sendKept({ t: "send", persona, text, clientId, ...(media.length ? { media } : {}), ...want, ...(refs.length ? { refs } : {}), ...(quotes.length ? { quotes: quotes.map(quoteWant) } : {}), ...(spoken ? { spoken: true as const } : {}) }, reply, persona), () => ((p.failed = true), this.changed()));
+    this.afterUpload(pics, (media) => this.sendKept({ t: "send", persona, text, clientId, ...(media.length ? { media } : {}), ...want, ...(refs.length ? { refs } : {}), ...(quotes.length ? { quotes: quotes.map(quoteWant) } : {}), ...(spoken ? { spoken: true as const } : dictated ? { dictated: true as const } : {}) }, reply, persona), () => ((p.failed = true), this.changed()));
     this.changed();
     return true;
   }
