@@ -288,7 +288,7 @@ if (process.env.DEMO_MEMTALK && memOn) {
   if (process.env.DEMO_MEMTALK === "offer" && ev) core.settings.offerMemTalk?.(ev.seq);
   if (process.env.DEMO_MEMTALK === "on") core.settings.set({ memTalk: true });
 }
-// D-PENDING-WMSECTION: DEMO_MEMTODAY=on: Settings › 记忆's 让你别的 AI 知道我手上在忙什么 is on; old: the
+// D905: DEMO_MEMTODAY=on: Settings › 记忆's 让你别的 AI 知道我手上在忙什么 is on; old: the
 // pretend nmem has no `working-memory patch`, so the switch is held off (demo-mem.ts).
 if (process.env.DEMO_MEMTODAY === "on" && memOn) core.settings.set({ memToday: true });
 // D710: DEMO_MEMPAST=1 corrects one memory in the week's list and one on the 想起了 card (the real

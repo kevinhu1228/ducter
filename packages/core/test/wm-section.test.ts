@@ -1,4 +1,4 @@
-// D-PENDING-WMSECTION: Ducter's own section of the person's Working Memory, over a fake nmem (never the
+// D905: Ducter's own section of the person's Working Memory, over a fake nmem (never the
 // real one): titles only, opt-in, once in the morning and after a needs-you change (debounced), never
 // when nothing changed, written again when Mem's regeneration dropped it, a closing line on off, and
 // the switch held off when the installed nmem has no `working-memory patch`.

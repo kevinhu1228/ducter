@@ -3946,7 +3946,7 @@ export interface Settings {
    */
   memTalkOffer?: number;
   /**
-   * D-PENDING-WMSECTION: 让你别的 AI 知道我手上在做什么 / Let your other AI tools know what I'm working on.
+   * D905: 让你别的 AI 知道我手上在做什么 / Let your other AI tools know what I'm working on.
    * A few lines in the person's Nowledge Mem Working Memory (Ducter's own section, task titles only),
    * written each morning and when something starts waiting for them. Off by default.
    */
@@ -4143,7 +4143,7 @@ export interface MemView {
   /** D803: where files kept in Mem go from now on (Settings › Memory), once a file is in play. */
   filesPlace?: MemFilesPlace;
   /**
-   * D-PENDING-WMSECTION: Ducter's lines in Working Memory. cant "old_nmem": the installed nmem has no
+   * D905: Ducter's lines in Working Memory. cant "old_nmem": the installed nmem has no
    * `working-memory patch` (its help read), so the switch stays off and says so. at: when they were
    * last written (ISO), while the switch is on.
    */

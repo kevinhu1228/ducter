@@ -1,4 +1,4 @@
-// D-PENDING-WMSECTION: Settings › 记忆's 让你别的 AI 知道我手上在忙什么 / Let your other AI tools know
+// D905: Settings › 记忆's 让你别的 AI 知道我手上在忙什么 / Let your other AI tools know
 // what I'm working on, on the web and phone client from the real page: off (the default), turned on
 // (with the partner's word), turned off again, and held off when the pretend nmem has no
 // `working-memory patch`. Headless Chrome over CDP against demo.ts with DEMO_MEM=cloud and

@@ -1,4 +1,4 @@
-// D-PENDING-WMSECTION (design/memory.md "Ducter's lines in Working Memory"): the one section of the
+// D905 (design/memory.md "Ducter's lines in Working Memory"): the one section of the
 // person's Nowledge Mem Working Memory that Ducter writes, so their other AI tools (Claude Code, Codex
 // with the Mem plugin) start the day knowing what Ducter is carrying. Opt-in (Settings `memToday`, off
 // by default), written only while memory is on and Mem answers, with `nmem working-memory patch

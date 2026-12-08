@@ -1115,7 +1115,7 @@ without Mem never sees the group. How it starts: the one offer under the first �
 AI tool (`memory.md` "The conversation in Nowledge Mem"), or here. Mac `memtalk.go`, web
 `memory.tsx` `MemTalkRow`. In 找设置 / Find a setting as `memtalk` (settings pass 3), landing on the Mem group's heading when the row isn't drawn.
 
-## 记忆 › Nowledge Mem: what I'm working on (D-PENDING-WMSECTION)
+## 记忆 › Nowledge Mem: what I'm working on (D905)
 
 One more row after D822's: **让你别的 AI 知道我手上在忙什么 / Let your other AI tools know what I'm
 working on**, a switch, **off by default**. Its line: **每天早上、有事等你时，在你的 Nowledge Mem 里写几行：

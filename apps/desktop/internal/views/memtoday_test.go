@@ -11,7 +11,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D-PENDING-WMSECTION: Ducter's few lines in the person's Working Memory,
+// D905: Ducter's few lines in the person's Working Memory,
 // opt-in, after D822's switch. The web's twin: memory.tsx MemTodayRow.
 
 // The switch: off by default with its line; a tap sends memToday and the

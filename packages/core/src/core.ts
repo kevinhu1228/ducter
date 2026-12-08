@@ -2069,7 +2069,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // Called only after a read (never while this block runs), so wmSection below is there by then.
     read: (content, date) => wmSection.sawWorkingMemory(content, date),
   });
-  // D-PENDING-WMSECTION: Ducter's own few lines in that Working Memory (its `## Ducter` section), so the
+  // D905: Ducter's own few lines in that Working Memory (its `## Ducter` section), so the
   // person's other AI tools start the day knowing what Ducter carries; the person's switch, gated like the read.
   const wmSection: WmSection = createWmSection({
     dataDir,
@@ -4487,7 +4487,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     async stop() {
       handovers.stop(); // D809: the look at handed-over conversations here
-      wmSection.stop(); // D-PENDING-WMSECTION: its morning look and debounce
+      wmSection.stop(); // D905: its morning look and debounce
       moveIn.stop(); // D869 phase 2: the card's Go listener
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
       keepSpecsRef?.stop();

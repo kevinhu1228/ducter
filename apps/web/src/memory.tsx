@@ -737,7 +737,7 @@ export function MemTalkRow() {
 }
 
 /**
- * D-PENDING-WMSECTION: 让你别的 AI 知道我手上在忙什么 / Let your other AI tools know what I'm working on
+ * D905: 让你别的 AI 知道我手上在忙什么 / Let your other AI tools know what I'm working on
  * (off by default): a few lines in the person's Working Memory, task names only. An nmem without
  * `working-memory patch` holds the switch off and its line says to update Nowledge Mem.
  */

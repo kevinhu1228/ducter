@@ -12,7 +12,7 @@ export const memTalkWords: { zh: Record<string, string>; en: Record<string, stri
     "memtalk.offer.go": "打开",
     "memtalk.offer.no": "不用了",
     "memtalk.offer.done": "打开了。在 设置 › 记忆 里随时能关。",
-    // D-PENDING-WMSECTION: Ducter's few lines in the person's Working Memory.
+    // D905: Ducter's few lines in the person's Working Memory.
     "memtoday.row": "让你别的 AI 知道我手上在忙什么",
     "memtoday.row.line": "每天早上、有事等你时，在你的 Nowledge Mem 里写几行：在做的、等你的、刚做完的，只写任务名。你别的 AI 一开始干活就读得到。",
     "memtoday.cant": "你装的 Nowledge Mem 还写不了这几行。更新 Nowledge Mem 以后就能打开。",

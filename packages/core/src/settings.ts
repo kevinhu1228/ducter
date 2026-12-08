@@ -73,7 +73,7 @@ interface SettingsFile {
   memTalk?: { at: number };
   /** D822: memTalk's one offer: the 想起了 line it sits under (seq), "no" after 不用了, "done" once settled in Settings. */
   memTalkOffer?: number | "no" | "done";
-  /** D-PENDING-WMSECTION: Ducter's few lines in the person's Working Memory (off by default). */
+  /** D905: Ducter's few lines in the person's Working Memory (off by default). */
   memToday?: boolean;
   /** D298: false after 别再看了 / Stop looking: the first words never read the person's own agents' records. */
   localAgents?: boolean;
@@ -200,7 +200,7 @@ export interface SettingsStore extends SettingsApi {
   memMissing(): boolean;
   /** D566: the files kept in Mem and the last one that wasn't kept by itself (mem-files.ts), read on each view. */
   setFiles(fn: () => Pick<MemView, "files" | "fileTrouble" | "filesPlace">): void;
-  /** D-PENDING-WMSECTION: Ducter's lines in Working Memory (wm-section.ts), read on each view. */
+  /** D905: Ducter's lines in Working Memory (wm-section.ts), read on each view. */
   setToday(fn: () => MemView["today"]): void;
   /** D369: Mem's code when the partner's mailbox needs sorting out on Mem's side, else undefined. */
   bridgeTrouble(): { code: string } | undefined;
@@ -701,7 +701,7 @@ export function openSettings(opts: {
         if (data.memTalkOffer !== "no") data.memTalkOffer = "done";
         did.push("memTalk");
       }
-      // D-PENDING-WMSECTION: Ducter's lines in Working Memory, the person's own switch.
+      // D905: Ducter's lines in Working Memory, the person's own switch.
       if (typeof patch.memToday === "boolean" && (data.memToday === true) !== patch.memToday) {
         if (patch.memToday) data.memToday = true;
         else delete data.memToday;

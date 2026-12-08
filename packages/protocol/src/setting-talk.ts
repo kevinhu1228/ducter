@@ -52,7 +52,7 @@ export const SETTING_TALK: Record<string, TalkEntry> = {
   rules: { how: "verb", verb: "rule_save" },
   memplace: { how: "settings", why: "device" },
   memtalk: { how: "settings", why: "connect" }, // D822: what leaves for Mem is the person's own switch
-  memtoday: { how: "settings", why: "connect" }, // D-PENDING-WMSECTION: the same, for the lines in Working Memory
+  memtoday: { how: "settings", why: "connect" }, // D905: the same, for the lines in Working Memory
   // Agent 通信 / Agent messaging
   peers: { how: "set" },
   // D846: 夜里可以替你问同事的伙伴 / At night, ask colleagues' partners for you (on: a card the person taps).

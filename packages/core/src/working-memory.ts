@@ -104,7 +104,7 @@ export function createWorkingMemory(opts: {
   /** Today in the person's zone (YYYY-MM-DD), for staleness. */
   today?: () => string;
   changed?: (v: WorkingMemoryView | undefined) => void;
-  /** D-PENDING-WMSECTION: each read's Markdown and date, so Ducter's own section is written again when Mem's regeneration dropped it. */
+  /** D905: each read's Markdown and date, so Ducter's own section is written again when Mem's regeneration dropped it. */
   read?: (content: string | undefined, date: string | undefined) => void;
 }): WorkingMemoryPort {
   const now = opts.now ?? Date.now;

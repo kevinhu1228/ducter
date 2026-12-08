@@ -4790,7 +4790,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - **Mem's own thread distillation.** Mem may distill the imported thread into memories, which the partner would then recall as its own words from another tool; `compactThreads` skips source `ducter`, memories with `source_app = ducter` may need the same. Trigger: the live check.
 - **也把之前的放进去 / Add the earlier ones too.** No backfill now; an action under the switch that sends the digests closed before it was on. Trigger: the first person who asks.
 
-## Ducter's lines in Working Memory (D-PENDING-WMSECTION)
+## Ducter's lines in Working Memory (D905)
 
 - **A live write against a scratch Space.** Never the author's Working Memory: `working-memory patch --heading '## Ducter' --content …` on a scratch Space, then `read` shows the section beside Mem's own and leaves them as they were; and whether the next day's regeneration keeps it (`history` answered 404 on Cloud, so only a read the next morning tells). If it does keep it, the re-write on a lost section stays as a guard. Trigger: before the switch is offered to anyone but the author.
 - **Whether Mem's own briefing picks up the section's lines** (and then says Ducter's tasks back as the person's focus to the partner's L4). Trigger: the live check.

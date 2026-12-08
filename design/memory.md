@@ -1176,7 +1176,7 @@ Mem's own thread search. **Off by default, pending the author's principle call (
   Settings › Memory.** on that device; 不用了 (`memTalkDecline`) or any change of the switch in Settings
   settles it for good. Memory off: no offer is placed.
 
-## Ducter's lines in Working Memory (D-PENDING-WMSECTION, built 2026-12-08; off by default)
+## Ducter's lines in Working Memory (D905, built 2026-12-08; off by default)
 
 Ducter reads the person's Working Memory (D368) but never wrote it, so the morning a developer opens
 Claude Code, its Mem plugin reads Working Memory and knows nothing of the four tasks Ducter ran

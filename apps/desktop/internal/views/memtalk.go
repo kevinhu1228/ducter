@@ -36,7 +36,7 @@ func (a *App) memTalkRow(c *ui.Context) {
 	}
 }
 
-// memTodayRow (D-PENDING-WMSECTION) is 让你别的 AI 知道我手上在忙什么 / Let
+// memTodayRow (D905) is 让你别的 AI 知道我手上在忙什么 / Let
 // your other AI tools know what I'm working on, after D822's switch: a few
 // lines in the person's Working Memory, task names only, off by default. An
 // nmem without `working-memory patch` holds the switch off and its line says
