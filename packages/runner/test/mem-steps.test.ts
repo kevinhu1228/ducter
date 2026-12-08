@@ -68,7 +68,7 @@ test("the thread: Mem's own transcript reader for this session, in its folder; t
   expect(await saveThread(async () => ({ code: 2, out: "" }), "nmem", "antigravity", "s", "/r", {})).toBe(false);
 });
 
-// D-PENDING-THREADCAPTURE: `nmem threads capture --help` as nmem 0.10.131 prints it (the flags Ducter passes).
+// D904: `nmem threads capture --help` as nmem 0.10.131 prints it (the flags Ducter passes).
 const CAPTURE_HELP = "Durably enqueue automatic session capture and return immediately\n\nUsage: nmem threads capture [OPTIONS] --from <HOST> --session-id <SESSION_ID>\n\nOptions:\n      --from <HOST>\n      --session-id <SESSION_ID>\n  -p, --project <PROJECT>\n      --space <SPACE>\n";
 /** A fake nmem with Mem's capture queue: `capture` answers `enqueue`, `capture-status` each of `states` in turn. */
 function captureNmem(o: { enqueue?: { code: number; out: string }; states?: string[]; save?: number } = {}) {

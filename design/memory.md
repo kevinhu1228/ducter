@@ -955,7 +955,7 @@ Three parts, nothing else:
   into its MCP config). On the computer the agent runs on, with Mem's own nmem and the session's env:
   `nmem context --source-app google-antigravity` before a new session's first turn, put in front of
   its first message as Mem's plugin puts it; after each turn ends, `nmem t capture --from antigravity`
-  (D-PENDING-THREADCAPTURE): Mem's own durable capture queue, which answers at once and saves through
+  (D904): Mem's own durable capture queue, which answers at once and saves through
   Mem's transcript reader when Mem can take it, so a slow or down Mem loses nothing and nothing waits;
   an nmem without capture, a capture that errs, or Mem saying the queued one failed gets
   `nmem t save` (Mem's own reader, as before). Capture turned off in Mem for that connection is kept:

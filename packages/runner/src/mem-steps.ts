@@ -11,7 +11,7 @@
 //   - before the first turn: `nmem --json context --source-app <app>`, the Context Bundle, put in
 //     front of the first message as the plugin puts it (a new session only; a resume has it);
 //   - after each turn ends: `nmem --json t capture --from <host> --session-id <id> -p <cwd>` where
-//     this nmem has it (D-PENDING-THREADCAPTURE): Mem's durable capture queue, which answers at once
+//     this nmem has it (D904): Mem's durable capture queue, which answers at once
 //     and saves by Mem's own reader of the agent's transcript in a worker of its own, so a slow or
 //     down Mem loses nothing and holds nothing; an older nmem, or a capture that fails, gets
 //     `nmem --json t save` with the same arguments (it reconciles, so saving again adds only what's new).
@@ -171,7 +171,7 @@ async function settle(exec: MemStepsExec, nmem: string, queueKey: string, env: R
  * Saves the session's thread by Mem's own transcript reader. true: saved, or held in Mem's capture
  * queue. Never throws, and never waits on Mem beyond its own timeouts.
  *
- * D-PENDING-THREADCAPTURE: where this nmem has `threads capture`, the thread goes to Mem's durable
+ * D904: where this nmem has `threads capture`, the thread goes to Mem's durable
  * queue, which answers at once (Mem's own Claude Code and Codex plugins save this way): a Mem that is
  * slow or down when the turn ends keeps it there, and Mem's worker sends it later. Mem's answer that
  * automatic capture is off for this connection is the person's own choice in Mem: nothing is saved.

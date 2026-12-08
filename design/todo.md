@@ -1190,7 +1190,7 @@ Dim is wired through OAR's community runtime, and OAR 0.138.0 exports it; this b
   "reached Mem through the home" line) and `sqlite3` over `~/.gemini/antigravity-cli/conversations/*.db`
   holds no `dmr.`. If (a) fails, save from Ducter's Log instead (`nmem t import` of the turns) and
   record why. Trigger: the first Antigravity live check above.
-  D-PENDING-THREADCAPTURE adds: (e) the step was `t capture` and `t capture-status` reached
+  D904 adds: (e) the step was `t capture` and `t capture-status` reached
   `acknowledged` (if `failed`, the `t save` after it landed; then say whether Mem's queue reads agy
   at all); (f) with Mem stopped at the turn's end, the thread arrives once Mem is back, with no
   second turn; (g) Mem's queue folder on hel holds no `dmr.` and no home key; (h) a capture still
