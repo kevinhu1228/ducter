@@ -476,6 +476,8 @@ const zh: Record<string, string> = {
   "library.notes.asks": "你的笔记",
   "library.notes.never.label": "不会改",
   "library.notes.add": "加一个笔记文件夹…",
+  // Settings 3: the web's quiet link under What Nowledge Mem is (the Mac keeps its 查看 button, memory.go).
+  "mem.app.site": "去它的网站看看",
   "library.notes.add.help": "比如 ~/Notes 或一个 Obsidian 库。",
   "library.notes.foot": "日期、到期、金额会进到我注意的事里",
   "library.folders": "文件夹",
@@ -1727,6 +1729,7 @@ const en: Record<string, string> = {
   "library.notes.asks": "Your notes",
   "library.notes.never.label": "Never changes",
   "library.notes.add": "Add a notes folder…",
+  "mem.app.site": "Visit its site",
   "library.notes.add.help": "Like ~/Notes or an Obsidian vault.",
   "library.notes.foot": "Their dates, expiries and amounts join what I watch for you",
   "library.folders": "Folders",

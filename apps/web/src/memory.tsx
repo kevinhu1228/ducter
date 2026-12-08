@@ -824,7 +824,7 @@ export function MemWhat({ line }: { line: string }) {
         <small>
           <Kept s={line} />
         </small>
-        <LinkBtn kind="text" size="sm" class="flush" href={MEM_SITE} label={t("mem.app.open")} />
+        <LinkBtn kind="text" size="sm" class="flush" href={MEM_SITE} label={t("mem.app.site")} />
       </span>
     </div>
   );
