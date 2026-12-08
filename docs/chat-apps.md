@@ -103,17 +103,22 @@ earlier messages there and asks you for the link.
 
 ### Let people in a channel hand work to an Auto
 
-Colleagues can post requests straight to one of your Autos in a Slack channel, without an @ and
-without Ducter of their own. Your Auto takes what is work, answers in their thread, and asks
-you only when it needs your yes.
+Colleagues can hand work to one of your Autos in a Slack channel, without Ducter of their own:
+they @-mention your Slack app (or type @ and the Auto's name) in their post. Your Auto answers in
+their thread, and asks you only when it needs your yes. Inside that thread nobody needs to @ it
+again: it reads every reply, and leaves alone the ones meant for someone else. Everything else in
+the channel stays the channel's own.
+
+If you want an Auto to read every new post in a channel instead, say so when you say when it runs
+("every new post in #claims"); before it starts you see a line that says it reads every post.
 
 1. Open the Auto's page (**Tasks › Auto ›** the Auto). Under **How it runs**, open **Chat groups**
    and choose **Take requests from a group…**.
 2. Find the channel and pick it. If it says **Ducter isn't in this channel yet**, type
    `/invite @` and your Slack app's name in that channel first (**Open #channel in Slack** takes you
    there), then pick it again.
-3. Press **Connect**. Your Slack app posts one line in the channel: **Posts in this channel go to
-   {Auto} ({you}'s Auto).**
+3. Press **Connect**. Your Slack app posts one line in the channel: **@-mention me or @{Auto} in
+   this channel and it goes to {Auto} ({you}'s Auto).**
 
 The row then reads **People in #channel can hand it work**, with how many they handed in under it.
 You can also just tell your partner: "connect #claims to Expense check".

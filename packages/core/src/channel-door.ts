@@ -4,6 +4,9 @@
 // in a teammate turn, which can only ask the owner. Here the binding itself is the owner's go for work
 // arriving there (a reviewed file their team merged and their keeper applied), so the home takes it:
 //
+//   - D-PENDING-ADDRESSED: by default only what is addressed to the Auto reaches here (an @ of the
+//     bot or of its name, a reply in a thread it was called into), and an addressed post is never read
+//     first. An Auto whose wake says to read every new post keeps the reader below for the rest.
 //   - The cheapest model reads each new post against the Auto's title and what it takes: work, or not
 //     (thanks, greetings, people talking to each other). Not work makes no item, no reply, wakes no
 //     one. Unsure, or the reader down: work (the Auto's own task can still decline it, D609).
@@ -146,7 +149,8 @@ export function ackText(a: DoorAck, lang: string): string | undefined {
     .replace(/<#C\w+\|([^>]+)>/g, "#$1")
     .replace(/<[^>]*>/g, "")
     .split("\n")
-    .map((l) => l.trim())
+    // An @ at the start (the Auto called by name) is how it was called, not what was asked.
+    .map((l) => l.trim().replace(/^(@\S+\s+)+/, ""))
     .find(Boolean);
   const said = line ?? a.files[0] ?? (a.reaction ? `:${a.reaction}:` : "");
   if (!said) return undefined;
@@ -169,6 +173,8 @@ export function doorBrief(h: Helper, b: Bodies["bridge_msg"], owner?: string): s
     h.brief.trim(),
     `Answering them: use inbox_reply to write into their thread, in their language and short: one question when something you need is missing (their answer comes back here as a new message), and the outcome when you are done. The user is not in that thread.`,
     `Ask the user (report_to_main with state needs_input) only for a yes the Auto's rules or Ducter's floor need before a step (marking something paid, anything that can't be undone); never for what the person in the thread can answer.`,
+    // D-PENDING-ADDRESSED: who is speaking is the transport's (the "from" fields below); whose yes counts is the Auto's words.
+    `Who can say yes is whoever the Auto's words name; if they name no one, ${owner ?? "its owner"}. A yes from anyone else in the thread doesn't count: say so in the thread. Every reply in this thread reaches you; one marked "addressed": "others" was said to someone else: read it as context and don't answer it.`,
     `If this is outside what ${h.name} takes, or it can't be done, report_to_main with state "blocked" and handoff {back: "declined" or "returned", why: "..."}: your reason goes back into their thread.`,
     `When it is done, report done with a one-line summary for them; it is posted into their thread if you haven't answered there since their last message.`,
     "",

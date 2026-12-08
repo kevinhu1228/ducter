@@ -742,21 +742,26 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   `#name` is found by its name (`conversations.info`, `channels:read`). `ducter auto apply` (the
   keeper's own, from a terminal) reads it, with every Auto file's title and owner by its `inbox`; the 10-minute look
   reads them again, so a row removed from the file unbinds within it.
-- **What arrives.** A message in a bound channel is not the partner's:
-  - a thread's first message is an `act` to the Auto's inbox; a reply or a reaction (`reaction_added`)
-    in that thread is a follow-up on the same conversation (`slack:<channel>/<thread ts>`): one thread,
-    one conversation;
+- **What arrives.** By default only what is addressed to the Auto (D-PENDING-ADDRESSED, §18.1):
+  - a post at the top that @-mentions Ducter's bot, or names the Auto typed as **@{title}** /
+    **@{inbox}**, is an `act` to the Auto's inbox; an @ of the bot inside any other thread calls the
+    Auto into that thread; a reply or a reaction (`reaction_added`) in a thread it was called into is a
+    follow-up on the same conversation (`slack:<channel>/<thread ts>`): one thread, one conversation;
+  - everything else in the channel is ignored in silence (no Log line, no mail, one journal line);
+  - an Auto whose `auto/wakes` says to read every new post there (or whose `channels.md` row says
+    `every post` in a `Reads` column) keeps the older door: every post at the top is read first
+    (§18.1), and an @ of the bot at the top is still the partner's;
   - who said it is the chat app's own id and display name (D909 retired the people
     table), never guessed from the words;
   - attachments are kept in Nowledge Mem (D566's path) and passed as its references;
-  - an @-mention of the partner in a bound channel is still the partner's (§11–§13); bot posts, edits,
-    deletions and its own posts reach nobody; a reply or reaction outside a conversation it carries is
-    dropped.
+  - bot posts, edits, deletions and its own posts reach nobody; a reply or reaction outside a
+    conversation it carries, with no @ of the Auto, is dropped.
 - **Delivery.** To an Auto this home runs, it is a `bridge_msg` in at the Auto's helper, recorded by
   the one hand-off store (D609) exactly as Bridge mail to its inbox is, so the Auto can't tell the
   difference; its text is one readable line, then the fields `expenses/slack.md` names
   (`conversation`, `kind`, `to`, `from {member, name, slack_user_id, unknown}`, `slack {channel, ts,
-  thread_ts, on}`, `text`, `reaction`, `attachments`), and the message carries `binding {conversation,
+  thread_ts, on}`, `addressed` (`auto`, or `others` for context), `text`, `reaction`, `attachments`),
+  and the message carries `binding {conversation,
   kind, via {kind: "slack", channel, thread}, who, whoId, member, unknown}`. A follow-up goes into the
   task on that conversation; before a task takes it, it waits and goes in on the claim; after the task
   ended, it opens the conversation's next round as new mail. To an Auto on another runtime, the
@@ -808,17 +813,34 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   that is the owner's go for work arriving in that channel, as making a helper is the go for the
   person's own agents. It widens nothing: the work runs inside the Auto's file, its daily cap
   (`daily`, default 10) and the floor.
-- **Read first.** A post that would make a new item (a thread's first post; a post in a thread whose
-  task ended, or whose earlier posts weren't work) is read once by the cheapest model against the
-  Auto's title and what it takes. Not work (thanks, greetings, people talking to each other, an emoji
-  alone): no item, no reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work;
-  the Auto's task can still decline it. A reply into a task at work goes in unread.
-- **Said to someone else (D914).** A post, at the top or inside a thread the Auto is
-  on, that @-mentions a person, a user group, @here, @channel or @everyone (Feishu: any @, @所有人) and
-  not Ducter's bot is addressed to them: dropped before the read, with no mail, no reply, no reaction,
-  nothing told to the task; one journal line `ignored: addressed to someone else`. Who is addressed is
-  the chat app's mention, so code decides it. (The live case: 「@同事 在处理吗?」 in #release, which the
-  door had taken for the release Auto and answered 收到.)
+- **Addressed to it (D-PENDING-ADDRESSED; the standard's "Who it listens to").** By default an Auto
+  wakes only on what is addressed to it: a post at the top that @-mentions Ducter's bot or names it as
+  **@{title}**, an @ of the bot inside any thread (that thread becomes its conversation), and every
+  reply in a thread it was called into. An addressed post is never read first: it was asked. A post
+  nobody addressed to it is ignored in silence. Who is addressed is the chat app's mention, so code
+  decides it; what it asks is the Auto's to judge.
+- **Context in its thread.** A reply in its thread that @-mentions only someone else reaches it as
+  context, never answered: into the task at work, marked `"addressed": "others"` and **（说给别人的，供参考，不用回）
+  / (said to someone else: context, not for you to answer)**; after the task ended it opens nothing and
+  rides along with the next round (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
+  thread (context):**).
+- **Who can say yes.** Every envelope says who spoke as the chat app says it; the task's brief says
+  that whoever the Auto's words name can say yes, else its owner, and that a yes from anyone else
+  doesn't count (and it says so in the thread). Code decides nothing about meaning.
+- **Read first (an Auto that reads every post).** When `auto/wakes` says to read every new post there
+  (the start ask says so in its own sentence, **它会读 {channel} 里的每条新帖，不只是 @ 它的。/ It reads
+  every new post in {channel}, not only the ones addressed to it.**), a post that would make a new item
+  (a thread's first post; a post in a thread whose task ended, or whose earlier posts weren't work) and
+  that nobody addressed to it is read once by the cheapest model against the Auto's title and what it
+  takes. Not work (thanks, greetings, people talking to each other, an emoji alone): no item, no
+  reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work; the Auto's task can
+  still decline it. A reply into a task at work goes in unread. The same read opens a next round in its
+  thread for any Auto when a reply without @ comes after its task ended.
+- **Said to someone else (D914).** A post at the top that @-mentions a person, a user group, @here,
+  @channel or @everyone (Feishu: any @, @所有人) and not Ducter's bot is addressed to them: dropped
+  before the read, with no mail, no reply, no reaction; one journal line `ignored: addressed to
+  someone else`. (The live case: 「@同事 在处理吗?」 in #release, which the door had taken for the
+  release Auto and answered 收到.) Inside its own thread such a reply is context (above).
 - **Taken.** One hand-off record (D609), claimed at once by a task the home opens on the helper's
   partner: unattended, marked as carrying a chat's words, the post fenced as data, with the helper's
   brief and how to answer. Past the daily cap, or before the runner is up, it waits for the owner as
@@ -835,7 +857,8 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **Anyone who posts** is the Auto's work: the task is told only what the chat app says (its user id
   and name), and the Auto's own words decide. Code never admits or refuses a poster by name.
 - **The owner's own post** there is a claim like anyone's, never a rule change or a Go (rules change in
-  their own conversation or the file). An @-mention of the partner stays the partner's.
+  their own conversation or the file). An @ of the bot there is the Auto's (D-PENDING-ADDRESSED),
+  except at the top for an Auto that reads every post, where it stays the partner's.
 - **Any chat app.** The door reads the binding's message (`binding.via`), never Slack's shape.
 - **Not verified:** a real workspace; the reader's prompt on a real cheapest model (no eval of it yet);
   a real task using `inbox_reply`.
@@ -873,13 +896,15 @@ workspace yet. This is D882's default home for §18's binding: the owner's own r
   and kept across an apply. A file's row for the same channel wins (by its id, else its name); one
   channel feeds one Auto (refused with where it goes). The person linked in Slack is the owner the
   Auto's name carries (**{Auto}（{owner} 的 Auto）**). From then on it is §18 and §18.1 exactly: the
-  posts go straight to the Auto, read first, answered in their thread.
+  posts addressed to the Auto go straight to it, answered in their thread.
 - **The Go.** The owner's tap on their own Auto's page, or their own words to the partner (the turn
   opened with them, D831): nobody else reaches it. Code connects only a channel the app can see and is
   in, with every scope a binding needs, read fresh at that moment.
 - **The notice.** Once per connect, top level in the channel, in the home's language:
-  **这个频道的帖子会交给 报销核对（{owner} 的 Auto）。/ Posts in this channel go to Expense check
-  ({owner}'s Auto).** Connecting the same channel to the same Auto again says nothing.
+  **在这个频道里 @ 我或 @报销核对，就会交给 报销核对（{owner} 的 Auto）。/ @-mention me or @Expense check
+  in this channel and it goes to Expense check ({owner}'s Auto).** (D-PENDING-ADDRESSED; an Auto that
+  reads every post: **这个频道的帖子会交给 报销核对（{owner} 的 Auto）。/ Posts in this channel go to
+  Expense check ({owner}'s Auto).**) Connecting the same channel to the same Auto again says nothing.
 - **Removing.** On the opened row, each channel connected here has **移除 / Remove**; tapped, it asks in
   place (**移除后，「#报销」里的帖子不再交给它。** with 移除 and **留着 / Keep it**), then ends at once. A
   file's row is unbound in Settings (§18) or removed in its file.
@@ -928,8 +953,9 @@ or group. Evidence: `research/235` §5.
   keeps working in direct messages; groups reach it once the four are added and a version published
   (choose groups, copy and import again: the console skips the three already there, research/235 §5.1).
 - **What arrives, by rule** (`feishu.ts`): a direct message is §14's, now with its pictures and files.
-  In a group, a message is first offered to the binding (D856); one that @-mentions the app is the
-  partner's (`mention`, §11's rules: the linked person's words, answered in a thread under them; a
+  In a group, a message is first offered to the binding (D856), an @ of the app included: in a bound
+  group that is the Auto's (D-PENDING-ADDRESSED, §18.1) unless its Auto reads every post. Elsewhere
+  one that @-mentions the app is the partner's (`mention`, §11's rules: the linked person's words, answered in a thread under them; a
   teammate's for the partner to judge, D837); a reply in a thread goes to the hub, which takes it
   only in a thread a partner answers in (D571); a group's own talk reaches nobody and writes no
   journal line. Answers to a group go with `reply_in_thread`, so the group stays quiet.

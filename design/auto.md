@@ -22,7 +22,7 @@ into one or more of:
 | Kind | From words like | Becomes |
 |---|---|---|
 | clock | "every weekday at 9:00" | a routine's time trigger |
-| address | "someone posts in #claim", "a colleague hands it work" | the Auto's inbox (a bound channel or a Bridge door) |
+| address | "when someone asks it in #claim", "a colleague hands it work"; "every new post in #claim" for more | the Auto's inbox (a bound channel or a Bridge door); `every` only when the sentence says every post |
 | watch | "someone requests my review on a pull request in nowledge-co/mem" | a check that prints only what is new; a round runs only on new items |
 
 Code guards only the invariants:
@@ -38,8 +38,20 @@ Code guards only the invariants:
   anything outward it doesn't cover waits for the person the body names (the owner by default),
   asked where it woke.
 
+**Who it listens to (D-PENDING-ADDRESSED; the standard's section of that name).** A message is
+addressed to an Auto when it mentions the Auto, is sent to it directly, is a reply in a thread it was
+called into, or is a request made to it (a review request). By default an Auto wakes only on those.
+To watch more (every new post in a channel, every new issue), `auto/wakes` says so; the compiled
+address carries `every`, and code adds one sentence to the start ask (**它会读 {channel} 里的每条新帖，
+不只是 @ 它的。/ It reads every new post in {channel}, not only the ones addressed to it.**). In a
+thread it was called into every reply reaches it as context; it answers the ones meant for it and
+leaves alone a reply that only mentions someone else. How a chat channel does this is
+`channels.md` §18.1.
+
 **Who decides.** `auto/owner` is the one person whose answer counts; absent, the person whose home
-runs it.
+runs it. **Who can say yes** to a step is whoever the body names ("one of Weizhen, Siwei, TJ"),
+otherwise the owner; a yes from anyone else doesn't count, and the Auto says so. Every message
+carries who sent it as the transport says it; the Auto's words judge, code never does.
 
 **A shared door.** Several Autos at one channel are routed as today (D856, D883). Choosing by a
 decision model waits for the routing research (`todo.md`).

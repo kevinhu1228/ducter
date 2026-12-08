@@ -225,8 +225,10 @@ export function createSlack(o: SlackOpts): Channel {
   const note = (what: string) => console.info(`[slack] ${what}`);
   /**
    * D856: a channel's message or reaction as a channel binding reads it: people's own words
-   * only (no bot, no edit, no deletion, nothing of its own), and never a message that @-mentions it
-   * (that one is the partner's, as today).
+   * only (no bot, no edit, no deletion, nothing of its own). D-PENDING-ADDRESSED: a message that
+   * @-mentions the bot comes too, marked `addressed: "me"` (the binding says whether it is the Auto's
+   * or, for an Auto that watches every post, still the partner's); Slack's app_mention for the same
+   * post is the same message (one ts, one key).
    */
   const boundOf = (ev: SlackEvent): BoundEvent | undefined => {
     if (!me) return undefined;
@@ -234,15 +236,19 @@ export function createSlack(o: SlackOpts): Channel {
       if (!ev.user || ev.user === me.id || ev.item?.type !== "message" || !ev.item.channel || !ev.item.ts || !ev.reaction) return undefined;
       return { kind: "reaction", chat: ev.item.channel, ts: ev.event_ts ?? ev.ts ?? ev.item.ts, from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, reaction: ev.reaction, on: ev.item.ts };
     }
-    if (ev.type !== "message" || (ev.channel_type !== "channel" && ev.channel_type !== "group")) return undefined;
+    const mention = ev.type === "app_mention" && /^[CG]/.test(ev.channel ?? "");
+    if (!mention && (ev.type !== "message" || (ev.channel_type !== "channel" && ev.channel_type !== "group"))) return undefined;
     if (ev.bot_id || !ev.user || ev.user === me.id || !ev.channel || !ev.ts) return undefined;
     if (ev.subtype && ev.subtype !== "file_share" && ev.subtype !== "thread_broadcast") return undefined;
-    if ((ev.text ?? "").includes(`<@${me.id}`)) return undefined;
+    const raw = ev.text ?? "";
+    const toMe = mention || raw.includes(`<@${me.id}`);
     const files = (ev.files ?? []).map(fileOf);
     // D914: an @ of a person or a group (<@U…>, <!subteam^…>, <!here>, <!channel>,
     // <!everyone>) and none of the bot: said to them. Structure, not meaning: the binding drops it.
-    const others = /<@[UW][A-Z0-9]+|<!(subteam\^|here|channel|everyone)/.test(ev.text ?? "");
-    return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(ev.text ?? ""), ...(files.length ? { files } : {}), ...(others ? { addressed: "others" as const } : {}) };
+    const others = !toMe && /<@[UW][A-Z0-9]+|<!(subteam\^|here|channel|everyone)/.test(raw);
+    // The bot's own @ is taken out of the words: the Auto reads what was asked of it, not its handle.
+    const text = toMe ? raw.split(new RegExp(`<@${me.id}(?:\\|[^>]*)?>\\s*`)).join("") : raw;
+    return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(text), ...(files.length ? { files } : {}), ...(toMe ? { addressed: "me" as const } : others ? { addressed: "others" as const } : {}) };
   };
   /** D856: one Web API read, waiting Slack's Retry-After on a 429 (a few times at most). */
   const read = async <T extends Record<string, unknown>>(method: string, body: Record<string, unknown>): Promise<T> => {
@@ -289,7 +295,7 @@ export function createSlack(o: SlackOpts): Channel {
   const onEvent = async (ev: SlackEvent, on: ChannelEvents) => {
     if (on.bound) {
       const d = boundOf(ev);
-      if (d && (await on.bound(d))) return note(d.addressed ? "ignored: addressed to someone else (a bound channel)" : `taken: a ${d.kind} in a bound channel`);
+      if (d && (await on.bound(d))) return note(d.addressed === "others" ? "ignored: addressed to someone else (a bound channel)" : `taken: a ${d.kind} in a bound channel`);
     }
     const mention = ev.type === "app_mention";
     const where = mention ? "a mention" : `a message (${ev.channel_type ?? "?"})`;

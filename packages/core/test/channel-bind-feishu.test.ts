@@ -11,12 +11,18 @@ import { channelRig, waitFor } from "./channels-rig.ts";
 
 const CLAIM = "oc_claim0001";
 const RELEASE = "oc_release01";
+// D-PENDING-ADDRESSED: these rows read every post (`Reads`), so D884's delivery is checked as it
+// was; ADDRESSED_MD is the default, where only what is addressed to the Auto reaches it.
 const CHANNELS_MD = `# Channels
 
-| Channel | Channel id | Feeds inbox | Auto |
-|---|---|---|---|
-| 报销群 | \`${CLAIM}\` | \`expenses\` | [\`auto/expense-check.md\`](auto/expense-check.md) |
-| #release | C0RELEASE | \`mem-release\` | [\`auto/mem-release.md\`](auto/mem-release.md) |
+| Channel | Channel id | Feeds inbox | Auto | Reads |
+|---|---|---|---|---|
+| 报销群 | \`${CLAIM}\` | \`expenses\` | [\`auto/expense-check.md\`](auto/expense-check.md) | every post |
+| #release | C0RELEASE | \`mem-release\` | [\`auto/mem-release.md\`](auto/mem-release.md) | every post |
+`;
+const ADDRESSED_MD = `| Channel | Channel id | Feeds inbox |
+|---|---|---|
+| 报销群 | \`${CLAIM}\` | \`expenses\` |
 `;
 
 const helper: Helper = { id: "h_exp", name: "expenses", about: "", brief: "", persona: "default", agentId: "a1", state: "on", createdAt: "2026-12-05T00:00:00Z", mem: "ready" };
@@ -164,6 +170,34 @@ test("an @ of a teammate (not the bot) in a bound group is said to them: no mail
   await waitFor(() => boundMsgs().length === 1);
 });
 
+test("by default only what is addressed to the Auto reaches it: an @ of the bot opens its conversation; replies there reach it, one said to someone else as context", async () => {
+  const { rig, handoffs, told } = setup({ channels: ADDRESSED_MD });
+  await rig.linked("feishu");
+  // Nobody addressed it: ignored in silence, and not the partner's either.
+  rig.fs.groupSays("ou_kai_app", "报销：12 月 3 日打车 86 元", { chat: CLAIM, userId: "kai01" });
+  await new Promise((r) => setTimeout(r, 120));
+  expect(boundMsgs()).toEqual([]);
+  expect(rig.userMsgs()).toEqual([]);
+  // An @ of the bot is the Auto's, never the partner's; who said it is the ids the event carries.
+  const root = rig.fs.groupSays("ou_kai_app", "@_user_1 报销：午饭 120 元", { chat: CLAIM, userId: "kai01", mentions: [rig.fs.atBot()] });
+  const act = await waitFor(() => boundMsgs()[0]);
+  expect(act).toMatchObject({ helper: helper.id, binding: { kind: "act", conversation: `feishu:${CLAIM}/${root}`, whoId: "ou_kai_app" } });
+  expect(envOf(act)).toMatchObject({ kind: "act", addressed: "auto", from: { feishu_open_id: "ou_kai_app", feishu_user_id: "kai01" }, text: "报销：午饭 120 元" });
+  await new Promise((r) => setTimeout(r, 80));
+  expect(rig.userMsgs()).toEqual([]);
+  handoffs.claim(act.messageId, "t_exp");
+  // A reply in its thread with no @ reaches it.
+  rig.fs.groupSays("ou_kai_app", "补一张票", { chat: CLAIM, root, userId: "kai01" });
+  await waitFor(() => told.length === 1);
+  expect(envOf(told[0]!)).toMatchObject({ kind: "follow-up", text: "补一张票" });
+  // A reply that @-mentions only a teammate: context, marked so.
+  rig.fs.groupSays("ou_kai_app", "@_user_2 你那张也交一下", { chat: CLAIM, root, userId: "kai01", mentions: [{ key: "@_user_2", id: { open_id: "ou_lin" }, name: "Lin" }] });
+  await waitFor(() => told.length === 2);
+  expect(envOf(told[1]!)).toMatchObject({ kind: "follow-up", addressed: "others", text: "@Lin 你那张也交一下" });
+  expect(told[1]!.text.split("\n")[0]).toContain("（说给别人的，供参考，不用回）");
+  expect(handoffs.ofHelper(helper.id)).toHaveLength(1);
+});
+
 test("an unbound group's own talk reaches nobody; Settings shows the bound group in one line and Unbind gives it back", async () => {
   const { rig, bind } = setup();
   await rig.linked("feishu");
@@ -185,7 +219,7 @@ test("an unbound group's own talk reaches nobody; Settings shows the bound group
 test("a row that names the group only is found by the group's name", async () => {
   const { rig } = setup({ channels: "| Chat app | Channel | Feeds inbox |\n|---|---|---|\n| Feishu | 报销群 | expenses |\n" });
   await rig.linked("feishu");
-  const root = rig.fs.groupSays("ou_kai_app", "报销：打车 86 元", { chat: CLAIM, userId: "kai01" });
+  const root = rig.fs.groupSays("ou_kai_app", "@_user_1 报销：打车 86 元", { chat: CLAIM, userId: "kai01", mentions: [rig.fs.atBot()] });
   const b = await waitFor(() => boundMsgs()[0]);
   expect(b.binding).toMatchObject({ conversation: `feishu:${CLAIM}/${root}`, via: { kind: "feishu", channel: "报销群" } });
 });
