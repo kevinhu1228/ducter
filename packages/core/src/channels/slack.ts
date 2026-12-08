@@ -239,7 +239,10 @@ export function createSlack(o: SlackOpts): Channel {
     if (ev.subtype && ev.subtype !== "file_share" && ev.subtype !== "thread_broadcast") return undefined;
     if ((ev.text ?? "").includes(`<@${me.id}`)) return undefined;
     const files = (ev.files ?? []).map(fileOf);
-    return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(ev.text ?? ""), ...(files.length ? { files } : {}) };
+    // D914: an @ of a person or a group (<@U…>, <!subteam^…>, <!here>, <!channel>,
+    // <!everyone>) and none of the bot: said to them. Structure, not meaning: the binding drops it.
+    const others = /<@[UW][A-Z0-9]+|<!(subteam\^|here|channel|everyone)/.test(ev.text ?? "");
+    return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(ev.text ?? ""), ...(files.length ? { files } : {}), ...(others ? { addressed: "others" as const } : {}) };
   };
   /** D856: one Web API read, waiting Slack's Retry-After on a 429 (a few times at most). */
   const read = async <T extends Record<string, unknown>>(method: string, body: Record<string, unknown>): Promise<T> => {
@@ -286,7 +289,7 @@ export function createSlack(o: SlackOpts): Channel {
   const onEvent = async (ev: SlackEvent, on: ChannelEvents) => {
     if (on.bound) {
       const d = boundOf(ev);
-      if (d && (await on.bound(d))) return note(`taken: a ${d.kind} in a bound channel`);
+      if (d && (await on.bound(d))) return note(d.addressed ? "ignored: addressed to someone else (a bound channel)" : `taken: a ${d.kind} in a bound channel`);
     }
     const mention = ev.type === "app_mention";
     const where = mention ? "a mention" : `a message (${ev.channel_type ?? "?"})`;
