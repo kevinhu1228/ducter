@@ -27711,9 +27711,12 @@ img[src*="art/fig/sprout"] { filter: none !important; }
   color: var(--ink);
   -webkit-user-select: all;
   user-select: all;
-  /* D607: a one-time code wraps in its own well; Copy keeps its place at the right. */
-  white-space: normal;
+  /* D607: a one-time code stays in its own well; Copy keeps its place at the right. Settings P1:
+     the code never wraps (8694- / B656 at 320 read as two codes); a long one scrolls in its well. */
+  white-space: nowrap;
   overflow-wrap: anywhere;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .otc .btn {
   flex: none;
@@ -27756,6 +27759,12 @@ img[src*="art/fig/sprout"] { filter: none !important; }
     font-size: 1.5rem;
     letter-spacing: 0.06em;
   }
+}
+/* Settings P1: under ~360 the code's size follows the width, so the code and Copy share one row
+   (8694-B656 beside Copy in a card at 320). */
+@media (max-width: 359px) {
+  .otc { gap: var(--s2); }
+  .otc code { font-size: clamp(1rem, 5.6vw, 1.5rem); }
 }
 
 /* D611: a computer's Ducter folder row: the move in flight and the tasks that keep it from moving. */
