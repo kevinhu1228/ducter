@@ -9,7 +9,7 @@ package views
 // (sunken and flat, its arrow muted, not pressable; D547), ready (raised on
 // its ledge), sending (pressed into its ledge, the words greyed, until the
 // home has them). D547: every button in the row is one size (ControlMD),
-// round, on one bottom line; an opened task's card is tiered (the words their
+// round, on one bottom line (a tiered row, one centre line); an opened task's card is tiered (the words their
 // own line, the buttons under them). The
 // web's apps/web/src/composer.tsx is the same; TestOneComposer fails on any
 // other copy.
@@ -194,7 +194,9 @@ func (a *App) composerBox(c *ui.Context, o composerOpts) ui.Element {
 			if o.tight {
 				gap = 6
 			}
-			ui.Row(c).Gap(gap).AlignItems(ui.End).MinWidth(0).Children(func() {
+			// D-PENDING-MACLAYOUT: the words have their own line, so the row's controls share one
+			// centre line (buttons 44, the chip and the ring 36, the hints' caps), never one bottom.
+			ui.Row(c).Gap(gap).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				if o.lead != nil {
 					o.lead()
 				}

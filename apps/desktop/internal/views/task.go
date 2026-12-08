@@ -874,6 +874,16 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 	if a.columnsOn {
 		padX = t.S4
 	}
+	// D-PENDING-MACLAYOUT: the row under the words is measured first, so it stands on one
+	// line and gives way in one order (cmpFit): the hints, the ring's word, the agent, the
+	// effort's word; the model's name last.
+	hints := strings.TrimSpace(draft) == "" && !a.composerNarrow() && !warmOf(task, meterOfTask(task))
+	a.ctune.fit = 0
+	if w := a.tpage.colW; w > 0 {
+		rowW := min(w-2*padX, readMeasure) - 2*t.S2
+		a.ctune.fit = a.cmpFit(c, task, rowW, hints, working)
+	}
+	defer func() { a.ctune.fit = 0 }()
 	ui.Row(c).Justify(ui.Center).Padding(t.S2, padX, t.S4, padX).Children(func() {
 		ui.Column(c).Grow(1).MaxWidth(readMeasure).MinWidth(0).Gap(t.S1).Children(func() {
 			a.heldChips(c, task, working, steers)
@@ -904,7 +914,7 @@ func (a *App) taskComposer(c *ui.Context, task *store.Task) {
 					end: func() {
 						// D677: how the box is steered, while it is empty: / and ⌘L in drawn caps.
 						// They give way first: to a narrow column and to the warm ring's offer.
-						if strings.TrimSpace(draft) == "" && !a.composerNarrow() && !warmOf(task, meterOfTask(task)) {
+						if hints && !a.cmpDrops(cmpDropHints) {
 							a.composerHints(c)
 						}
 						if working && a.roundButton(c, a.L.T("task.action.pause"), btnSecondary, drawStop) {

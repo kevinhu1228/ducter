@@ -1,6 +1,7 @@
 package views
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -32,6 +33,8 @@ type composerTuneState struct {
 	saidFor   string
 	saidAt    time.Time
 	shownWith string
+	// fit (D-PENDING-MACLAYOUT) is what the composer being drawn gives up in its row (cmpFit).
+	fit int
 }
 
 // tuneSaidFor is how long 下一轮起用 {model} / From its next turn… stays.
@@ -217,7 +220,7 @@ func (a *App) tuneChip(c *ui.Context, task *store.Task, model *protocol.ModelCho
 	if len(levels) > 0 {
 		about = spoken(a.L, agent, a.L.T("newtask.model"), model.Label, a.L.T("newtask.effort"), eWord)
 	}
-	narrow := a.composerNarrow()
+	narrow := a.cmpDrops(cmpDropEffort)
 	return a.tuneChipLook(c, "ct-chip", about, open, func(ink, muted ui.Color) {
 		a.tuneChipAgent(c, agent, muted)
 		uiText(c, model.Label).FontSize(t.XS).FontWeight(650).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).AccessHidden(true)
@@ -246,7 +249,7 @@ func (a *App) tuneStillChip(c *ui.Context, task *store.Task) ui.Element {
 	if e := task.Effort(); e != "" {
 		effort = a.effortWord(e)
 	}
-	narrow := a.composerNarrow()
+	narrow := a.cmpDrops(cmpDropEffort)
 	return a.tuneChipLook(c, "ct-still", spoken(a.L, agent, model, effort), false, func(ink, muted ui.Color) {
 		a.tuneChipAgent(c, agent, muted)
 		uiText(c, model).FontSize(t.XS).FontWeight(650).TextColor(ink).SingleLine().Shrink(1).MinWidth(0).AccessHidden(true)
@@ -258,7 +261,7 @@ func (a *App) tuneStillChip(c *ui.Context, task *store.Task) ui.Element {
 
 // tuneChipAgent is the chip's agent, muted; it steps out in a narrow column.
 func (a *App) tuneChipAgent(c *ui.Context, agent string, muted ui.Color) {
-	if agent == "" || a.composerNarrow() {
+	if agent == "" || a.cmpDrops(cmpDropAgent) {
 		return
 	}
 	uiText(c.Key("ct-agent"), agent).FontSize(a.T.XS).FontWeight(500).TextColor(muted).SingleLine().Shrink(0).AccessHidden(true)
@@ -473,8 +476,120 @@ func (a *App) composerNarrow() bool { w := a.tpage.colW; return w > 0 && w < 640
 // 「⌘L 输入」 (the key that brings the keyboard here). The web's ComposerHints.
 func (a *App) composerHints(c *ui.Context) {
 	t := a.T
-	ui.Row(c.Key("cmp-hints")).Height(t.ControlLG).Gap(t.S4).AlignItems(ui.Center).Shrink(0).Children(func() {
+	ui.Row(c.Key("cmp-hints")).Height(composerButton(t)).Gap(t.S4).AlignItems(ui.Center).Shrink(0).Children(func() {
 		a.keyHint(c, "slash", "/", a.L.T("composer.hint.slash"))
 		a.keyHint(c, "focus", "⌘L", a.L.T("composer.hint.focus"))
 	})
+}
+
+// The opened task's composer row (D-PENDING-MACLAYOUT) is measured before it is drawn, so
+// nothing in it wraps or cuts while there is room, and what gives way goes in one order:
+// the hints first (they only teach), then the ring's word (the ring and its figure stay),
+// then the agent's name, then the effort's word (its level mark stays); only then does
+// the model's name cut. A narrow column (composerNarrow) has given up all four already.
+const (
+	cmpDropHints = iota + 1
+	cmpDropRingWord
+	cmpDropAgent
+	cmpDropEffort
+)
+
+// cmpDrops: the composer being drawn has given up what level names.
+func (a *App) cmpDrops(level int) bool { return a.composerNarrow() || a.ctune.fit >= level }
+
+// cmpFit is how much the task's composer row gives up to stand on one line inside
+// rowW, its row's inner width: 0 keeps everything, cmpDropEffort gives up all it can.
+func (a *App) cmpFit(c *ui.Context, task *store.Task, rowW float32, hints, stop bool) int {
+	t := a.T
+	tw := func(s string, weight int) float32 {
+		if s == "" {
+			return 0
+		}
+		w, _ := c.MeasureText(0, ui.Span{Text: s, Size: t.XS, Weight: weight})
+		return w
+	}
+	gap := t.S2
+	btn := composerButton(t)
+	// What never gives way: the leading button, Stop and Send with the room that keeps
+	// them apart.
+	fixed := btn // send
+	if a.Media != nil {
+		fixed += btn + gap
+	}
+	if stop {
+		fixed += btn + gap + t.S1
+	}
+	agent, model, effort, mark := a.tuneChipWords(task)
+	chipGap := t.S1 + 3
+	chip := func(level int) float32 {
+		if !canSwitch(task) {
+			return 0
+		}
+		w := 2*(t.S2+2) + tw(model, 650) + chipGap + 8 // its padding, the model, the caret
+		if agent != "" && level < cmpDropAgent {
+			w += tw(agent, 500) + chipGap
+		}
+		if mark {
+			w += 12 + chipGap
+		}
+		if effort != "" && level < cmpDropEffort {
+			w += tw(effort, 500) + chipGap
+		}
+		return w + gap
+	}
+	ring := func(level int) float32 {
+		m := meterOfTask(task)
+		if !hasMeter(m) {
+			return 0
+		}
+		w := 2*t.S2 + 14 + gap
+		if m.Percent != nil {
+			w += t.S1 + tw(fmt.Sprintf("%d%%", *m.Percent), 400)
+		}
+		if level < cmpDropRingWord {
+			w += t.S1 + tw(a.L.T("ctx.title"), 400)
+		}
+		return w
+	}
+	hint := func(keys, words string) float32 {
+		return 2*(t.S1+2) + tw(keys, 600) + t.S1 + 2 + tw(words, 400)
+	}
+	hintsW := float32(0)
+	if hints {
+		hintsW = hint("/", a.L.T("composer.hint.slash")) + t.S4 + hint("⌘L", a.L.T("composer.hint.focus")) + gap
+	}
+	for level := 0; level < cmpDropEffort; level++ {
+		w := fixed + chip(level) + ring(level)
+		if level < cmpDropHints {
+			w += hintsW
+		}
+		if w+t.S4 <= rowW { // a margin, so nothing touches its neighbour
+			return level
+		}
+	}
+	return cmpDropEffort
+}
+
+// tuneChipWords are the chip's words as it would show them: the agent, the model, the
+// effort and whether its level mark stands.
+func (a *App) tuneChipWords(task *store.Task) (agent, model, effort string, mark bool) {
+	agent = a.agentName(task)
+	if _, m, e, ok := a.liveTune(task, task.Place().Device); ok && m != nil {
+		model = m.Label
+		if len(m.Efforts) > 0 {
+			effort = a.L.T("newtask.effort.default")
+			if slices.Contains(m.Efforts, e) {
+				effort, mark = a.effortWord(e), true
+			}
+		}
+		return
+	}
+	model = a.L.T("newtask.effort.default")
+	if m := task.Model(); m != "" {
+		model = a.modelWord(task.Harness(), task.Place().Device, m)
+	}
+	if e := task.Effort(); e != "" {
+		effort = a.effortWord(e)
+	}
+	return
 }
