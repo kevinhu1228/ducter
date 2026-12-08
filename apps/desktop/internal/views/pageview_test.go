@@ -64,7 +64,7 @@ func TestFileViewerPage(t *testing.T) {
 	}
 }
 
-// D-PENDING-HTMLFAST: the page's paper shows while its bytes come (the web
+// D920: the page's paper shows while its bytes come (the web
 // view already starting), a page read a moment ago opens again without a
 // second fetch, and a failed fetch lets its web view go (a retry makes a
 // fresh one).

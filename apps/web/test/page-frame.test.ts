@@ -32,7 +32,7 @@ test("看原文 / 看排版: the page by default, its source on the switch, foun
   expect(s).toContain('(kind === "page" && source)');
 });
 
-test("D-PENDING-HTMLFAST: the page's frame goes up at once; its text waits until the frame has drawn it", () => {
+test("D920: the page's frame goes up at once; its text waits until the frame has drawn it", () => {
   const s = src("fileview.tsx");
   // The frame is the first thing the body decides: before the text's loading and failing states.
   expect(s).toMatch(/const body =\s*kind === "page" && !source \? \(\s*<PageBody m=\{m\} name=\{name\} onDrawn=\{\(\) => setDrawnFor\(m\.id\)\} \/>\s*\) : got\.state === "loading" \?/);

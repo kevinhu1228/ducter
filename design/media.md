@@ -353,7 +353,7 @@ is read where it was handed over.
   - *What doesn't load:* scripts, styles, fonts and pictures from the web or from files beside it.
     When the page asks for any (`pageReachesOut`), one line above the foot says **这个页面有些部分在
     网上或别的文件里，这里不加载。** The partner reads an HTML file as text, as before.
-  - *Shown at once (D-PENDING-HTMLFAST).* The page's white paper is up as the sheet opens. On the
+  - *Shown at once (D920).* The page's white paper is up as the sheet opens. On the
     web and phone the frame is the first thing the sheet draws and fetches the page itself; the
     viewer's own read of the text (看原文, Find, the line above) waits until the frame has loaded
     (`textWaits`; at most 4 s), so the file never comes down twice in a row before anything shows.

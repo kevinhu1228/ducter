@@ -29,7 +29,7 @@ export interface Sniffed {
   h?: number;
 }
 
-// D-PENDING-HTMLFAST: what a served page is besides its file (the link script, the policy): in its
+// D920: what a served page is besides its file (the link script, the policy): in its
 // ETag, so a frame's copy from before an update is never taken as current.
 const PAGE_TAG = createHash("sha256").update(PAGE_LINK_JS).update(JSON.stringify(pageHeaders())).digest("hex").slice(0, 12);
 

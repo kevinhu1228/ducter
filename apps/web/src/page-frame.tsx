@@ -58,7 +58,7 @@ if (typeof location === "object" && typeof document === "object" && new URLSearc
 }
 
 /**
- * D-PENDING-HTMLFAST: whether the viewer's own read of a file's text waits. A page shown as its
+ * D920: whether the viewer's own read of a file's text waits. A page shown as its
  * page waits until its frame has drawn it: the frame fetches the page itself, and fetching the text
  * first (as before) made the whole file come down twice, one after the other, before anything
  * showed. Its source, and every other kind, reads at once.

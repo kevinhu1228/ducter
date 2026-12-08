@@ -54,7 +54,7 @@ func TestServePageHeaders(t *testing.T) {
 	}
 }
 
-// D-PENDING-HTMLFAST: the web view asks for its page before the bytes are
+// D920: the web view asks for its page before the bytes are
 // here; the scheme waits for them, answers nothing when they never come
 // (a failed fetch, the sheet closed) or after pageWait.
 func TestServePageWaitsForBytes(t *testing.T) {

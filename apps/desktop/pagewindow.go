@@ -29,7 +29,7 @@ import (
 // the sandbox. page_view_test.go holds both to it.
 const pageHeaderCSP = protocol.PageCSP + "; sandbox " + protocol.PageSandbox
 
-// D-PENDING-HTMLFAST: the web view is made the moment the sheet opens, and
+// D920: the web view is made the moment the sheet opens, and
 // its page's scheme waits for the file's bytes while they come from the
 // home: a fresh web view takes its own second or more to start, which now
 // runs beside the fetch, not after it.

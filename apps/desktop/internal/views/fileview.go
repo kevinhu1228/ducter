@@ -278,7 +278,7 @@ func (a *App) loadFile(fv *fileViewState) {
 	var data []byte
 	var err error
 	page := fileKind(fv.ref) == protocol.FilePage
-	// D-PENDING-HTMLFAST: a page's web view is made now, so it starts (a
+	// D920: a page's web view is made now, so it starts (a
 	// second or more for a fresh one) while the file comes, and gets the
 	// bytes when they land; a page read a moment ago is still here.
 	var give func([]byte)

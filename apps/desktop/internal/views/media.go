@@ -112,7 +112,7 @@ type mediaState struct {
 	onMacSeen map[string]onMacSeen
 	copies    map[string]*fileCopy
 	// kept are the pages (HTML files) read lately, newest first
-	// (D-PENDING-HTMLFAST, fileview.go rememberPage).
+	// (D920, fileview.go rememberPage).
 	kept []keptPage
 }
 

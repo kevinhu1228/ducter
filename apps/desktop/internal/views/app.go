@@ -108,7 +108,7 @@ type App struct {
 	// PageView (#395) makes the web view an HTML file is read in, as the
 	// page it is (pagewindow.go: someone else's page on its own scheme,
 	// sandboxed, its links opened in the browser), the func that hands it
-	// the file's bytes when they come (D-PENDING-HTMLFAST: the web view
+	// the file's bytes when they come (D920: the web view
 	// starts while they are fetched; nil: none came), and the func that
 	// lets it go; nil, or no web view made, shows its source.
 	PageView func() (ui.NativeWebView, func(html []byte), func())

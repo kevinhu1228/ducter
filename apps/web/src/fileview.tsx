@@ -196,7 +196,7 @@ export async function saveCopy(m: MediaRef) {
 
 type Loaded = { state: "loading" } | { state: "failed" } | { state: "ready"; text?: string; cut?: boolean; pic?: string };
 
-/** `hold`: not yet (D-PENDING-HTMLFAST: a page's text waits until its frame has drawn it). */
+/** `hold`: not yet (D920: a page's text waits until its frame has drawn it). */
 function useFile(m: MediaRef, again: number, hold = false): Loaded {
   const kind = fileView(m);
   const own = kind === "video" || kind === "audio" || kind === "none" || kind === "pdf";
@@ -418,7 +418,7 @@ export function FileViewer() {
   // D439: an Office file shown with its PDF reads as its pages; Save keeps the file itself.
   const asPdf = pagesRef(m) as MediaRef | undefined;
   const kind = asPdf ? "pdf" : fileView(m);
-  // D-PENDING-HTMLFAST: a page's frame goes up at once and fetches the page itself; its text (for
+  // D920: a page's frame goes up at once and fetches the page itself; its text (for
   // 看原文, Find and the line about parts that don't load) comes after the frame has drawn it, so the
   // file isn't fetched twice over one line before anything shows.
   const [drawnFor, setDrawnFor] = useState("");
