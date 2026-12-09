@@ -740,6 +740,10 @@ Cloud's creation guide, and the `@wecom/aibot-node-sdk` README (read only).
 task's question goes there too (once), a step only the owner can allow is said there as waiting on
 them, and the person's own linked account is said as the owner (「Siwei（wey-gu 本人）」). The owner's
 Ducter mirrors it and can still answer.
+The run keeps one task: when the owner asks their partner about the run's work or to help with it
+(its branch, tags, a push), the partner tells the run's own task (task_send, which takes an ended one
+up again and puts its next outcome in the thread), never a second task. task_open refuses work that
+names the run or answers it, and weighs the first open once while a run is on hand (D939 D).
 
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.

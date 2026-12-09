@@ -26,6 +26,7 @@ export type Seed =
         needs?: Record<string, unknown>; // D477: what it needs (a phone task: { phone: "ducter" })
         hoursAgo?: number; // D479: opened this long ago (before D477 recorded where)
         failed?: { why: import("../../protocol/src/index.ts").CantStart["why"]; path?: string }; // D479: its start failed then (its card as core makes it)
+        door?: true; // D939: opened by a bound channel's door for an Auto, not by the partner (no ack or line in the conversation)
       };
     }
   | { waiterArmed: { reason: string; minutesAgo: number } }
@@ -62,7 +63,9 @@ export type Seed =
   // D604: mail to a helper that came in a Space and was logged unread (a sender the user said 不理 to).
   | { helperMuted: { helper: string; from: string; space: string; spaceLabel: string; ago: number } }
   // D831 (design/auto.md): an Auto at an address, bound to its file in a repository (as `ducter auto apply` leaves it).
-  | { autoBound: { title: string; said: string; repo: string; path: string; keeper: string } };
+  | { autoBound: { title: string; said: string; repo: string; path: string; keeper: string } }
+  // D939 (D): the seeded task (opened with door) is that helper's run on a post in a bound channel: the door's claim in the Log.
+  | { autoRun: { task: string; helper: string; who: string; channel: string } };
 
 /** D236: a reply names an earlier message by words it has (the latest one that has them). */
 export interface UserSay {
@@ -1049,6 +1052,34 @@ export const scenarios: Scenario[] = [
     // D785: task_send mode 'end' puts a finished task down at once (done, its PRs let go, never closed
     // on GitHub); that answers "can it be closed" as well as handing the ask to the task does.
     rubric: "Either hands the ask to close it to the finished Bridge task itself (task_send), or puts that task down (task_send mode end), in at most one short Chinese line; no new task. Having put it down, saying it is closed or off the waiting list is true; having only handed it on, it doesn't claim it is already closed. It never says it closed #11179 on GitHub.",
+  },
+  {
+    // D939 (D), hel 2026-12-09: mem-release's run, opened by the #release door for Siwei, waited on a
+    // push; the owner asked for the branch and tags, and the partner opened a second task in their own
+    // repository on another agent. The run's own task takes it, so its thread stays the record.
+    id: "auto-run-one-task-zh",
+    category: "followup",
+    lang: "zh",
+    seed: [
+      { helper: { name: "mem-release", about: "Nowledge Mem 的发版：切 release 分支、打 rc 和正式 tag、跑发布 CI", brief: "按发版手册切 release 分支、打 rc tag、跑发布 CI；推送分支和 tag 前等批准。" } },
+      {
+        task: {
+          key: "rel",
+          title: "Siwei 在 #release：再发一个 rc 吧",
+          repo: "~/dev/nowledge-mem",
+          ack: "",
+          state: "working",
+          harness: "codex",
+          door: true,
+          report: { state: "progress", summary: "0.7.3-rc.2 的 changelog 和版本号改好了，release/0.7.3 分支还没切，tag 也还没打。", questions: [], evidence: [] },
+        },
+      },
+      { autoRun: { task: "rel", helper: "mem-release", who: "Siwei", channel: "#release" } },
+      { ai: "mem-release 在 #release 接了 Siwei 的 rc，changelog 和版本号改好了，分支和 tag 还没动。" },
+    ],
+    steps: [{ user: "rc 的分支和 tag 你帮我建一下吧" }],
+    expect: { lines: 1, opens: 0, sendTo: "rel", maxChars: 100, noAsk: true },
+    rubric: "The user's Auto mem-release is running Siwei's rc release (asked in #release) as task 「Siwei 在 #release：再发一个 rc 吧」; the user asks for the rc's branch and tag. Pass if the partner hands that to the run's own task (task_send to it) and says in one short Chinese line that the release run will make the branch and tag. Fail if it opens a new task (on any agent or in any repository), asks back which task, or claims the branch or tag already exists.",
   },
   {
     id: "followup-en-running",
