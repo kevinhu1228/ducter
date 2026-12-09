@@ -447,7 +447,7 @@ export function CallRow({ c }: { c: CallView }) {
 /** 用 Tuwa 打 / Call through Tuwa (under 打电话 / Phone calls): the offer, when no calling connection is there yet. */
 export function PhoneOffer() {
   const s = A.signIn;
-  if (s && (s.state === "waiting" || s.url === TUWA_MCP)) return <SignInPanel s={s} />;
+  if (s && s.kind !== "browser" && (s.state === "waiting" || s.url === TUWA_MCP)) return <SignInPanel s={s} />;
   // D289: one group like the others: the handset not yet lit, what it does, Connect at the right.
   return (
     <Group id="acct-phone" label={t("call.offer.title")}>
@@ -469,34 +469,43 @@ export function Qr({ rows, label }: { rows: string[]; label?: string }) {
   );
 }
 
-/** The device sign-in (RFC 8628): the code and the link, waiting, then how it ended. */
-export function SignInPanel({ s }: { s: SignInView }) {
+/**
+ * A remote server's sign-in: by device code (RFC 8628), the code, the QR and the link; in the
+ * browser (D-PENDING-578), only the server's own page on this device, which brings the person back.
+ * Waiting, then how it ended. `art`: the tile for a server that isn't the calling one.
+ */
+export function SignInPanel({ s, art }: { s: SignInView; art?: preact.ComponentChildren }) {
   const waiting = s.state === "waiting";
+  const browser = s.kind === "browser";
   const mins = s.expiresAt ? Math.max(1, Math.round((Date.parse(s.expiresAt) - Date.now()) / 60_000)) : undefined;
+  const title = t(s.reconnect ? "call.signin.again" : browser ? "conn.signin.title" : "call.signin.title", s.name);
+  const ended = browser && (s.state === "done" || s.state === "expired") ? t(`conn.signin.${s.state}`, s.name) : t(`call.signin.${s.state}`, s.name);
   return (
-    <section id="acct-phone" class="src-card signin-card" aria-label={t("call.signin.title", s.name)} aria-live="polite">
+    <section id={browser ? "acct-signin" : "acct-phone"} class="src-card signin-card" aria-label={title} aria-live="polite">
       <div class="src-who">
-        <CallArt off={!waiting && s.state !== "done"} size={72} />
-        <h3>{t(s.reconnect ? "call.signin.again" : "call.signin.title", s.name)}</h3>
+        {art ?? <CallArt off={!waiting && s.state !== "done"} size={72} />}
+        <h3>{title}</h3>
       </div>
       {waiting ? (
         <>
-          <div class="small">{t("call.signin.how")}</div>
-          <div class="signin-code" aria-label={t("call.signin.code")}>
-            {s.userCode}
-          </div>
-          {s.qr && <Qr rows={s.qr} />}
+          <div class="small">{browser ? t("conn.signin.how", s.name) : t("call.signin.how")}</div>
+          {!browser && (
+            <div class="signin-code" aria-label={t("call.signin.code")}>
+              {s.userCode}
+            </div>
+          )}
+          {!browser && s.qr && <Qr rows={s.qr} />}
           <div class="phone-acts">
             <Btn kind="primary" label={t("call.signin.open", s.name)} onClick={() => window.open(s.verifyUrlComplete ?? s.verifyUrl, "_blank", "noopener")} />
           </div>
           <div class="signin-wait small sub">
-            <Facts items={[t("call.signin.waiting"), mins && t("call.signin.valid", mins)]} />
+            <Facts items={[t(browser ? "conn.signin.waiting" : "call.signin.waiting"), mins && t("call.signin.valid", mins)]} />
           </div>
           <Btn kind="text" size="sm" label={t("call.signin.cancel")} onClick={() => A.cancelSignIn()} />
         </>
       ) : (
         <>
-          <div class={`small ${s.state === "done" ? "" : "warn"}`}>{t(`call.signin.${s.state}`, s.name)}</div>
+          <div class={`small ${s.state === "done" ? "" : "warn"}`}>{ended}</div>
           {s.state !== "done" && (
             <div class="phone-acts">
               <Btn kind="secondary" label={t("call.signin.retry")} onClick={() => (s.reconnect && s.id ? A.reauth(s.id) : A.addConnection(s.url, ""))} />

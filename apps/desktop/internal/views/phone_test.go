@@ -271,6 +271,41 @@ func TestCallD208(t *testing.T) {
 	}
 }
 
+// D-PENDING-578: a browser sign-in shows the server's page to open and the
+// wait, never a code to check or a phone to scan with; Open goes to the page.
+func TestBrowserSignIn(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		app, _ := iaApp(t, lang)
+		var opened []string
+		app.OpenExternal = func(u string) error { opened = append(opened, u); return nil }
+		app.Receive(protocol.ServerFrame{T: "connections", Connections: []protocol.ConnectionView{}, Oo: &protocol.OoDetect{}})
+		app.openTab(TabAccounts)
+		tt := ui.NewTesterWith(app.View, 1280, 1000, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+		tt.Frame()
+		page := "https://mcp.linear.app/authorize?response_type=code&state=s1"
+		app.Receive(protocol.ServerFrame{T: "connection_signin", SignIn: &protocol.SignInView{URL: "https://mcp.linear.app/mcp", Name: "Linear", Kind: "browser", State: "waiting", VerifyURL: page, ExpiresAt: time.Now().Add(10 * time.Minute).UTC().Format(time.RFC3339)}})
+		tt.Frame()
+		if !hasText(tt, app.L.T("conn.signin.title", "Linear")) || !hasText(tt, app.L.T("conn.signin.lede", "Linear")) {
+			t.Fatalf("%s: the browser sign-in: %q", lang, tt.Texts())
+		}
+		if hasText(tt, app.L.T("phone.signin.code")) || hasText(tt, app.L.T("phone.signin.lede")) {
+			t.Fatalf("%s: a code or a phone in a browser sign-in: %q", lang, tt.Texts())
+		}
+		if err := tt.Click(app.L.T("phone.signin.open")); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if len(opened) != 1 || opened[0] != page {
+			t.Fatalf("%s: Open went to %q", lang, opened)
+		}
+		app.Receive(protocol.ServerFrame{T: "connection_signin", SignIn: &protocol.SignInView{URL: "https://mcp.linear.app/mcp", Name: "Linear", Kind: "browser", State: "expired"}})
+		tt.Frame()
+		if !hasText(tt, app.L.T("conn.signin.expired")) {
+			t.Fatalf("%s: expired: %q", lang, tt.Texts())
+		}
+	}
+}
+
 // Every phone surface in zh and en, for review (gitignored .shots/calls; the Mac has one theme):
 //
 //	DUCTER_SHOTS_DIR=../../../../.shots/calls go test ./internal/views -run PhoneShots
@@ -326,6 +361,16 @@ func TestPhoneShots(t *testing.T) {
 		shot(app, "phone-signin", 1280, 900)
 		app.Receive(protocol.ServerFrame{T: "connection_signin", SignIn: &protocol.SignInView{URL: protocol.TuwaMCP, Name: "Tuwa", State: "expired"}})
 		shot(app, "phone-signin-expired", 1280, 700)
+
+		// 2b. D-PENDING-578: a server that signs in in the browser: no code, no QR; how it can end.
+		app = base()
+		app.Receive(protocol.ServerFrame{T: "connections", Connections: []protocol.ConnectionView{}, Oo: &protocol.OoDetect{}})
+		app.openTab(TabAccounts)
+		shot(app, "browser-signin-before", 1280, 900)
+		app.Receive(protocol.ServerFrame{T: "connection_signin", SignIn: &protocol.SignInView{URL: "https://mcp.linear.app/mcp", Name: "Linear", Kind: "browser", State: "waiting", VerifyURL: "https://mcp.linear.app/authorize?response_type=code", ExpiresAt: iso(10 * time.Minute)}})
+		shot(app, "browser-signin", 1280, 900)
+		app.Receive(protocol.ServerFrame{T: "connection_signin", SignIn: &protocol.SignInView{URL: "https://mcp.linear.app/mcp", Name: "Linear", Kind: "browser", State: "expired"}})
+		shot(app, "browser-signin-expired", 1280, 700)
 
 		// 3. The phone card: before a voice, and with the owner's voice on.
 		app = base()
