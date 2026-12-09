@@ -148,6 +148,13 @@ function world(opts: { card?: Partial<TaskCard>; bridge?: Partial<BridgeClient> 
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
 describe("a task's silence said once, by the same windows as the person's own message", () => {
+  test("a post in an Auto's thread waits on no one: the card never says it waits on an unnamed agent (hel 2026-12-09)", async () => {
+    const w = world();
+    w.fc.core.log.append({ stream: "channel", origin: "partner", kind: "bridge_msg", body: { direction: "out", messageId: `${CHANNEL_OUT_PREFIX}out-1`, by: "task", taskId: "t1", text: "核心晋升已通过。", state: "sent" } as Bodies["bridge_msg"] });
+    await w.partner.checkBridge();
+    expect(w.card.reason).toBe("在等 Codex 回话");
+    expect(w.card.reason).not.toContain("没留名字");
+  });
   test("the card says 在等{who}回话 while it waits; after 2 h, with the person around, one line names the task; never again", async () => {
     const w = world();
     await w.partner.checkBridge();

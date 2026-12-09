@@ -96,7 +96,7 @@ export function doorReader(ask: Ask): DoorJudge {
 
 // ---------- the door: the home takes the item, and says back into the thread ----------
 
-type OpenInput = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] } };
+type OpenInput = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] }; forAuto?: string };
 
 export interface ChannelDoorDeps {
   log: LogStore;
@@ -282,7 +282,8 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       asked.add(key);
       const gated = (GATED_STEPS as readonly string[]).includes(String(q.step ?? ""));
       const line = gated && owner ? W.ownerGo.replace("{owner}", owner).replace("{q}", text) : text;
-      logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line, by: "task" }, await d.post(t.messageId, line).catch(() => false));
+      // The door relays it: never counted as the task having said something there (answered()).
+      logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
     }
   };
 
@@ -301,7 +302,8 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     stoppedSaid.set(r.taskId, why);
     if (answered(r.taskId, lastIn)) return;
     const line = wordsFor(langOf(t.messageId)).stopped.replace("{why}", why);
-    logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line, by: "task" }, await d.post(t.messageId, line).catch(() => false));
+    // The door relays it: never counted as the task having said something there (answered()).
+      logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
   };
 
   const off = d.log.subscribe((e) => {
@@ -351,6 +353,8 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
         language: lang as LangTag,
         unattended: true,
         untrusted: { from: ["chat"] },
+        // D939 (A): the task is this Auto's run from its first moment (its env and brief are built before the claim is logged).
+        forAuto: h.id,
       });
       d.handoffs()?.claim(body.messageId, card.taskId);
       const asker = body.binding?.who?.trim();
