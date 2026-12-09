@@ -92,6 +92,8 @@ interface Conv {
   ids: string[];
   /** The Slack messages in it: the people's and the Auto's posts (a reaction names one of these). */
   ts: string[];
+  /** The Auto's own posts in it, by ts: the first line of each (a reaction on one is on its own words). */
+  mine?: Record<string, string>;
   /** Follow-ups that came before any task of the Auto took the conversation. */
   pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true }[];
   /** D930: replies said to someone else after its task ended, carried into its next round. */
@@ -215,8 +217,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", reactedMine: "{who} 在{where}你发的「{text}」上点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", reactedMine: "{who} reacted :{reaction}: in {where} on your message “{text}”", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -586,13 +588,16 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         // Feishu: the open_id is this app's; the user_id (tenant-wide) when the event carries one.
         const userId = e.from.alt?.find((x) => !/^o[nu]_/.test(x));
         const ids = service === "slack" ? { slack_user_id: e.from.id } : { feishu_open_id: e.from.id, ...(userId ? { feishu_user_id: userId } : {}) };
+        // A reaction on one of the Auto's own posts here: said as on its words, so its task never
+        // has to ask which message it was (hel 2026-12-09: mem-release asked for the plan's link).
+        const mineOn = e.kind === "reaction" && e.on ? c.mine?.[e.on] : undefined;
         const env = {
           conversation: `${service}:${e.chat}/${c.thread}`,
           kind,
           to: row.inbox,
           from: { name: who, ...ids },
           ...(service === "slack"
-            ? { slack: { channel: e.chat, ts: e.ts, thread_ts: c.thread, ...(e.kind === "reaction" ? { on: e.on } : {}) } }
+            ? { slack: { channel: e.chat, ts: e.ts, thread_ts: c.thread, ...(e.kind === "reaction" ? { on: e.on, ...(mineOn ? { on_your_message: mineOn } : {}) } : {}) } }
             : { feishu: { chat_id: e.chat, message_id: e.ts, root_id: c.thread } }),
           // Who it was said to, as the chat app marked it: the Auto, or someone else (context only).
           ...(toAuto ? { addressed: "auto" } : context ? { addressed: "others" } : {}),
@@ -605,7 +610,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         const unreadNames = attachments.filter((x) => x.unread && x.name !== W.file).map((x) => fill(W.unreadName, { name: x.name }));
         const anyUnread = attachments.some((x) => x.unread);
         const line =
-          (e.kind === "reaction" ? fill(e.removed ? W.unreacted : W.reacted, { who: shown, where, reaction: e.reaction ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
+          (e.kind === "reaction" ? fill(e.removed ? W.unreacted : mineOn ? W.reactedMine : W.reacted, { who: shown, where, reaction: e.reaction ?? "", text: mineOn ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
           (anyUnread ? fill(W.unread, { names: unreadNames.join(W.unreadSep) }) : "") +
           (context ? W.context : "");
         await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}), ...(e.removed ? { removed: true as const } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}) });
@@ -751,6 +756,9 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     const ts = c.service ? await d.post(c.chat, text, c.thread, { name }, c.service) : await d.post(c.chat, text, c.thread, { name });
     if (!ts) return false;
     c.ts.push(ts);
+    // Its own words by ts, the newest 20: an :ok: later on one is known as on its own plan.
+    const mine = { ...(c.mine ?? {}), [ts]: text.trim().split("\n")[0]!.slice(0, 160) };
+    c.mine = Object.fromEntries(Object.entries(mine).slice(-20));
     save();
     return true;
   };
