@@ -866,10 +866,11 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   reply in a thread it was called into. An addressed post is never read first: it was asked. A post
   nobody addressed to it is ignored in silence. Who is addressed is the chat app's mention, so code
   decides it; what it asks is the Auto's to judge.
-- **Context in its thread.** A reply in its thread that @-mentions only someone else reaches it as
-  context, never answered: into the task at work, marked `"addressed": "others"` and **（说给别人的，供参考，不用回）
-  / (said to someone else: context, not for you to answer)**; after the task ended it opens nothing and
-  rides along with the next word that reopens it (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
+- **Context in its thread (D953).** While the thread's item is open, every reply in it reaches its task,
+  at work or between rounds; one that @-mentions only someone else is marked `"addressed": "others"`
+  and **（这句 @ 的是别人，不是你；是不是要你做，你来判断） / (this @-mentions someone else, not you; judge
+  whether it is yours to do)**: code says who was mentioned, the task judges what it asks. After the
+  item ended it opens nothing and rides along with the next word that reopens it (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
   thread (context):**).
 - **Who can say yes.** Every envelope says who spoke as the chat app says it; the task's brief says
   that whoever the Auto's words name can say yes, else its owner, and that a yes from anyone else
