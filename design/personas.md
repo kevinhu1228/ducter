@@ -426,7 +426,9 @@ Built:
 - **Its own session.** The same partner code on its own view of core (`core/src/partner-view.ts`):
   `channel` and `partner` are its `channel:<id>` and `partner:<id>`; it sees only its own tasks,
   conversation, waits and routines; its session state is in `<dataDir>/partners/<id>`; its digests
-  are in the one spine table under ids of its own; its activity shows only where it is shown. It
+  are in the one spine table under ids of its own (`<id>/S0001`), while the default's are the
+  unprefixed ids and it reads only those. Each wraps the raw table, never the default's filtered
+  view (D948, #541); its activity shows only where it is shown. It
   starts on its first message (at boot when it ran before) and parks itself when idle.
 - **Its own words.** Its L1 identity says its name and that the person has other partners whose
   conversations it never sees (`otherIdentity`, core/src/persona.ts).

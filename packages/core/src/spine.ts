@@ -57,6 +57,7 @@ const SPINE_MEM_SCHEMA = "CREATE TABLE IF NOT EXISTS spine_mem (id TEXT PRIMARY 
 export function openSpine(db: Database, clock: Clock): SpineStore {
   db.exec(SPINE_MEM_SCHEMA);
   const insert = db.prepare("INSERT INTO spine (id, kind, from_seq, to_seq, created, body) VALUES (?, ?, ?, ?, ?, ?)");
+  const exists = db.prepare("SELECT 1 FROM spine WHERE id = ?");
   const iso = () => new Date(clock.now()).toISOString();
   return {
     list() {
@@ -74,6 +75,9 @@ export function openSpine(db: Database, clock: Clock): SpineStore {
       const rec: SpineRecord = { ...r, createdAt: iso() };
       insert.run(rec.id, rec.kind, rec.fromSeq, rec.toSeq, rec.createdAt, JSON.stringify(rec.body));
       return rec;
+    },
+    has(id) {
+      return !!exists.get(id);
     },
     attempt(a: SpineAttempt) {
       db.prepare("INSERT INTO spine_attempts (at, from_seq, to_seq, n, ok, writer, reasons) VALUES (?, ?, ?, ?, ?, ?, ?)").run(

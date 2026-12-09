@@ -11,6 +11,16 @@
 The spine is rendered as a few large blocks (principle 2). The ledger is recomputed only
 at cut points, and changes between cuts arrive as L4 deltas.
 
+**The spine is per partner (D948, #541).** The default partner's digests are the unprefixed
+ids; another partner's are under `<id>/S0001` and it reads only those. The default's view
+(`defaultSpine`, `core/src/partner-view.ts`) hides every prefixed row, and an epoch whose
+`segments` do not exactly name the default's own segments inside its range (each once, the
+count equal) is not active: its own segments are active again, so the next roll-up writes a
+clean epoch. The frozen rows stay untouched, and a sub-partner always wraps the raw table,
+never the default's view. History the default skipped before this fix is not rewritten: its
+frozen digests stay as they are, and those messages are still in the Log for recall and
+`log_search`.
+
 ## Segment digest schema (~1–3K tokens, fixed order)
 
 1. **TOC**: one row per topic, giving its gist, fact-style keywords, and Log range `[seg:msg–msg]`.
@@ -94,7 +104,9 @@ is written again.
   never touches it. **Epochs**: past 16 standalone segments, the oldest 8 roll up by
   concatenation: TOC rows one per segment (gists joined, keys unioned, ≤ 24), decisions in force
   copied, Superseded carried, anchors the newest two per segment, open obligations and every
-  task's last state carried, narratives dropped. Level-2 epochs are not built.
+  task's last state carried, narratives dropped. Level-2 epochs are not built. The next `S`/`E`
+  id is the highest number this partner can see + 1, then skips any id the raw table still holds
+  (D948), so a filtered view never reuses a frozen id.
 - **Projection** (`render.ts`), for a fresh session: `<earlier_conversation>` (epochs, then
   segments) · `<your_words>` (D733: every user line before the window, verbatim, oldest
   first) · `<open_items>` (the ledger) · `<conversation_so_far>` (the window, each line with
@@ -742,6 +754,10 @@ Settings › 记忆 now carries the few that change what the partner and every o
 - **The rules on**: **你的 AI 都照着做的 / What all your AI tools follow**, at most 8, each with **停用 / Turn
   off** (asked first). Mem's context bundle carries them to every connected tool at a new conversation; the
   partner reads the same `rule_stack` (`core/src/persona.ts`), so a rule turned on reaches it too.
+  The stack is an array in older bundles and an object of `agent`, `space`, `owner`, `global` arrays in
+  Mem 0.10.x (`{title, body, status, priority}`). `identityFromBundle` reads both: scopes most specific
+  first, `priority` descending inside each, only `status: "active"` (no status counts as active), text
+  `body ?? text ?? content`; `IDENTITY_RULE_MAX`, `IDENTITY_RULES_MAX` and `IDENTITY_MAX` still cut it.
 - **Not taken:** skill suggestions (92 % of the queue; activating one writes into the person's tools),
   `skills match` for briefs (404 on the cloud backend), the queue in the morning's offers (the page is pull;
   an offer would be a second place for the same question). In `todo.md`.

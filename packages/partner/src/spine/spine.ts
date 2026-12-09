@@ -94,6 +94,14 @@ export function createSpine(o: SpineOptions): Spine {
     }
     return { d, o: ob };
   };
+  /** D948 (#541): count this view's highest id of the kind, then skip any id the raw table still holds. */
+  const nextId = (ds: AnyDigest[], kind: "segment" | "epoch"): string => {
+    const pre = kind === "segment" ? "S" : "E";
+    const highest = ds.reduce((m, d) => (d.kind === kind ? Math.max(m, Number(d.id.slice(2)) || 0) : m), 0);
+    let n = highest + 1;
+    while (o.store.has?.(`${pre}${pad(n)}`)) n++;
+    return `${pre}${pad(n)}`;
+  };
 
   const toUnit = (e: LogEvent): Unit | null => {
     const l = o.line(e);
@@ -130,8 +138,7 @@ export function createSpine(o: SpineOptions): Spine {
   };
 
   async function writeOne(c: { from: number; to: number; units: Unit[] }, ds: AnyDigest[]): Promise<"frozen" | "stop"> {
-    const segs = ds.filter((d) => d.kind === "segment");
-    const id = `S${pad(segs.length + 1)}`;
+    const id = nextId(ds, "segment");
     const led = computeLedger(active(ds));
     const ids = usedIds(ds);
     const base: Omit<WriterInput, "feedback"> = { id, from: c.from, to: c.to, units: c.units, inForce: led.inForce, open: led.open, mustKeep: salientIdentifiers(c.units) };
@@ -203,8 +210,7 @@ export function createSpine(o: SpineOptions): Spine {
       const ds = all();
       const standalone = active(ds).filter((d): d is { kind: "segment" } & SegmentDigest => d.kind === "segment");
       if (standalone.length <= epochAfter) return;
-      const epochs = ds.filter((d) => d.kind === "epoch").length;
-      const e = rollUp(`E${pad(epochs + 1)}`, standalone.slice(0, epochSize));
+      const e = rollUp(nextId(ds, "epoch"), standalone.slice(0, epochSize));
       o.store.freeze({ id: e.id, kind: "epoch", fromSeq: e.from, toSeq: e.to, body: e });
     }
   }
@@ -305,6 +311,7 @@ export function memorySpineStore(): SpineStore & { records: SpineRecord[]; tries
       records.push(rec);
       return rec;
     },
+    has: (id) => records.some((r) => r.id === id),
     attempt: (a) => void tries.push(a),
     attempts: (limit = 50) => tries.slice(-limit),
     recalled: (r) => void recalls.push(r),
