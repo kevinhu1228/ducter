@@ -142,6 +142,8 @@ export async function main(mods: BootModules = {}) {
   let runner: Runner | undefined;
   const runnerMod = mods.runner ?? (await loadModule("@ducter/runner", "../../runner/src/index.ts", "createRunner"));
   if (runnerMod) {
+    // D940: the person's login-shell environment for every task here, read once now (never waited on).
+    if (typeof runnerMod.startLoginEnv === "function") void runnerMod.startLoginEnv();
     try {
       // Task-role tools (report_to_main, checkpoint) are the runner's; register them once.
       // The branch check reads the runner, created just below; reports only come after it is.

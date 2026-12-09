@@ -2,6 +2,7 @@
 export { createRunner, shortId, slashOf, type Slash } from "./runner.ts";
 export type { RunnerExt, RunnerOptions } from "./runner.ts";
 export { createOarHarnessPort } from "./oar.ts";
+export { startLoginEnv, rereadLoginEnv, currentLoginEnv } from "./login-env.ts";
 export type { OarPortOptions, HarnessSessionExt, RuntimeLoader } from "./oar.ts";
 export { registerTaskTools, normalizeReport, reportToMainSchema, checkpointSchema } from "./tools.ts";
 export { taskBrief, kickoff, freshRound, NUDGE, backgroundEnded, REOPENED, RESUME_AFTER_RESTART, PRECOMPACT_NOTE, SAVE_BEFORE_COMPACT, afterCompaction } from "./brief.ts";
