@@ -4,13 +4,14 @@
 // task opens by itself, the thread hears it, and the owner's partner is never woken unless the Auto
 // asks the owner for a yes.
 import { afterEach, expect, test } from "bun:test";
-import type { Bodies, Helper, LogEvent } from "@ducter/protocol";
+import type { Bodies, Helper, LogEvent, MediaRef } from "@ducter/protocol";
 import { autoWhere } from "../src/auto-where.ts";
 import type { Computer } from "../src/candidates.ts";
 import { createChannelBind, type ChannelBind } from "../src/channel-bind.ts";
 import { ackText, createChannelDoor, doorPrompt, doorReader, type ChannelDoor, type DoorVerdict } from "../src/channel-door.ts";
 import { triggersPartner } from "../src/core.ts";
 import { createHandoffs, type Handoffs } from "../src/handoffs.ts";
+import { createMediaStore } from "../src/media.ts";
 import { channelRig, waitFor } from "./channels-rig.ts";
 
 const CLAIM = "C0CLAIM01";
@@ -28,9 +29,9 @@ afterEach(() => {
   rig = undefined;
 });
 
-type Opened = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; unattended?: true; untrusted?: { from: string[] } };
+type Opened = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; unattended?: true; untrusted?: { from: string[] }; media?: MediaRef[] };
 
-function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<DoorVerdict | undefined>; daily?: number; noRunner?: boolean; every?: boolean; where?: Parameters<typeof createChannelDoor>[0]["where"]; ready?: { go: boolean; said: string[] } } = {}) {
+function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<DoorVerdict | undefined>; daily?: number; noRunner?: boolean; every?: boolean; where?: Parameters<typeof createChannelDoor>[0]["where"]; ready?: { go: boolean; said: string[] }; keep?: boolean } = {}) {
   rig = channelRig({ slackChannels: { [CLAIM]: "claim" }, slackNames: { USTRANGE1: "Mia Chen" } });
   const helper: Helper = { id: "h_exp", name: "expenses", about: "报销单：打车、餐费、住宿", brief: "Check each claim against the expense policy.", persona: "default", agentId: "a1", state: "on", createdAt: "2026-12-05T00:00:00Z", mem: "ready", ...(o.daily ? { daily: o.daily } : {}) };
   const told: { taskId: string; text: string }[] = [];
@@ -65,6 +66,8 @@ function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<
     chatName: (chat) => rig!.hub.chatName("slack", chat),
     judge: async (q) => (asked.push(q.reaction ? `:${q.reaction}:` : q.text), o.judge ? o.judge(q.text) : "work"),
     door: door!,
+    // D893: a post's files kept in the home's media store.
+    ...(o.keep ? { keep: (b: Uint8Array, name: string) => createMediaStore(rig!.dir).put(b, { name, sent: true }) } : {}),
     // D890: the Auto's Ready check as its gate says it (the held line said once, by the gate).
     ...(o.ready ? { ready: async (h: string) => (o.ready!.go ? true : (o.ready!.said.includes(h) || o.ready!.said.push(h), false)) } : {}),
   });
@@ -572,4 +575,15 @@ test("the owner's answer is said in the thread's language", async () => {
   rig.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: "d_en", option: "hold", by: "user" } } as never);
   await waitFor(() => posts().length === 2);
   expect(posts().at(-1)!.text).toBe("wey-gu answered in Ducter: Not now");
+});
+
+test("D893: a post's picture opens the Auto's task with it, as a person's own picture goes with a brief", async () => {
+  const { rig, opened } = setup({ keep: true });
+  await rig.linked("slack");
+  const shot = new Uint8Array(64);
+  shot.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 2, 128, 0, 0, 1, 224]);
+  rig.sl.fileInChannel("UKAI00001", "<@UBOT> 报销：打车票", { id: "F0TAXI001", name: "taxi.png", bytes: shot }, CLAIM);
+  await waitFor(() => opened.length === 1);
+  expect(opened[0]!.media?.map((m) => m.type)).toEqual(["image/png"]);
+  expect(opened[0]!.brief).toContain("附了一张图「taxi.png」");
 });

@@ -31,14 +31,17 @@
 // their Auto's page, or told the partner. It is kept here beside the file's rows; a file's row for the
 // same channel replaces it (shown as replaced, never two), and a channel feeds one Auto. Connecting
 // posts one notice in the channel, once. A file Slack won't let it read (a Slack Connect file the host
-// keeps, research/297 A.1) is named to the Auto as unread, never dropped in silence.
+// keeps, research/297 A.1) is named to the Auto as unread, never dropped in silence. A file it read is
+// kept in the home's media store and handed to the Auto's task as a person's own picture or file is
+// (the runner's image input; the files line with its path where the task runs); Mem keeps a copy as
+// an extra. One it couldn't keep anywhere is unread ("not_saved"), never a bare name.
 //
 // Code guards only what it must: which channel is bound (the file and the person's unbind), the
 // conversation's identity, and who sent it. What the Auto does with it is its own file's business.
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Bodies, ChannelKind, LangTag } from "@ducter/protocol";
+import { isImageType, type Bodies, type ChannelKind, type LangTag, type MediaRef } from "@ducter/protocol";
 import type { HandoffBody } from "@ducter/protocol/src/handoff.ts";
 import { HANDOFF_TERMINAL } from "@ducter/protocol/src/handoff.ts";
 import { BOUND_MSG } from "@ducter/protocol/src/helpers.ts";
@@ -78,8 +81,9 @@ export interface BindRow {
   every?: true;
 }
 
-/** D893: why an attachment couldn't be read (the Auto is told it exists). */
-export type Unread = "no_access" | "external" | "too_large";
+/** D893: why an attachment couldn't be read (the Auto is told it exists). "not_saved": it couldn't be
+ *  read or kept anywhere the Auto's task can open it (a fetch that failed, no store, a save that failed). */
+export type Unread = "no_access" | "external" | "too_large" | "not_saved";
 
 interface Conv {
   inbox: string;
@@ -95,7 +99,7 @@ interface Conv {
   /** The Auto's own posts in it, by ts: the first line of each (a reaction on one is on its own words). */
   mine?: Record<string, string>;
   /** Follow-ups that came before any task of the Auto took the conversation. */
-  pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true }[];
+  pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true; media?: MediaRef[] }[];
   /** D930: replies said to someone else after its task ended, carried into its next round. */
   context?: string[];
   /** D934: follow-ups that reopen the item's ended task, held while its Auto isn't
@@ -138,6 +142,8 @@ type Msg = {
   addressed?: true;
   /** A reply in its thread said to someone else: context only, never a new round. */
   context?: true;
+  /** D893: its files, kept in the home's media store (for an Auto this home runs). */
+  media?: MediaRef[];
 };
 /** Context kept for a conversation's next round, at most. */
 const CONTEXT_MAX = 20;
@@ -162,7 +168,7 @@ export interface ChannelBindDeps {
   /** D883: the home takes an item for an Auto it runs (its task opens now), instead of waking the owner's partner. */
   door?: Pick<ChannelDoor, "canTake" | "take"> & Partial<Pick<ChannelDoor, "reopened">>;
   /** Words into a task (the runner's send): one at work, or the item's ended task it reopens. */
-  tellTask: (taskId: string, text: string) => Promise<boolean>;
+  tellTask: (taskId: string, text: string, media?: MediaRef[]) => Promise<boolean>;
   /** Whether a task is still at work (a follow-up for an ended one reopens it). */
   atWork: (taskId: string) => boolean;
   /** D934: whether the task may be reopened (absent: yes). A task the person dropped
@@ -175,7 +181,11 @@ export interface ChannelBindDeps {
   post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind) => Promise<string | undefined>;
   /** The hub: a channel's name without the # (for a row that names it). */
   chatName?: (chat: string, kind?: ChannelKind) => Promise<string | undefined>;
-  /** A file kept in Nowledge Mem: its reference, or undefined when it wasn't kept. */
+  /** D893: a file kept in the home's media store (what a person's own pictures go through): the ref
+   *  the Auto's task gets it by. Throws or undefined when it can't be kept. */
+  keep?: (bytes: Uint8Array, name: string) => MediaRef | undefined;
+  /** A file kept in Nowledge Mem too (an extra; the only way for an Auto on another runtime): its
+   *  reference, or undefined when it wasn't kept. */
   saveFile?: (bytes: Uint8Array, name: string) => Promise<string | undefined>;
   /** D893: one line of Ducter's own into a channel (the notice on connecting), never a thread. */
   notice?: (chat: string, text: string, kind?: ChannelKind) => void;
@@ -220,8 +230,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", selfAs: "{who}（{owner} 本人）", reactedMine: "{who} 在{where}你发的「{text}」上点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", selfAs: "{who} ({owner} themself)", reactedMine: "{who} reacted :{reaction}: in {where} on your message “{text}”", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", picture: "（附了一张图「{name}」，图片 {id}，随这条消息给你：先看图）", attached: "（附了一个文件「{name}」，文件 {id}，在哪里读随这条消息说明）", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", selfAs: "{who}（{owner} 本人）", reactedMine: "{who} 在{where}你发的「{text}」上点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", picture: " (a picture is attached: {name}, picture {id}; it comes with this message: look at it)", attached: " (a file is attached: {name}, file {id}; where to read it comes with this message)", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", selfAs: "{who} ({owner} themself)", reactedMine: "{who} reacted :{reaction}: in {where} on your message “{text}”", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -398,25 +408,25 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
   const tellReopened = async (taskId: string, body: Bodies["bridge_msg"]) => {
     if (!d.atWork(taskId)) d.door?.reopened?.(taskId);
     logIn({ ...body, taskId, state: "task" });
-    await d.tellTask(taskId, body.text);
+    await d.tellTask(taskId, body.text, body.media);
   };
 
   /** Into the Auto this home runs, as Bridge mail to its inbox would come. */
   const deliverLocal = async (c: Conv, row: BindRow, helper: string, m: Msg) => {
     const binding = { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: m.kind, via: { kind: svcOf(c), channel: row.channel, thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) };
-    const base: Bodies["bridge_msg"] = { direction: "in", messageId: m.messageId, from: labelOf(row), agent: labelOf(row), helper, text: m.text, sentAt: iso(), binding };
+    const base: Bodies["bridge_msg"] = { direction: "in", messageId: m.messageId, from: labelOf(row), agent: labelOf(row), helper, text: m.text, sentAt: iso(), binding, ...(m.media?.length ? { media: m.media } : {}) };
     if (m.kind === "follow-up") {
       const h = d.handoffs?.byMessage(c.root);
       if (h && !HANDOFF_TERMINAL.has(h.state)) {
         if (h.taskId && d.atWork(h.taskId)) {
           // One thread is one conversation: its follow-up goes into the task already on it.
           logIn({ ...base, taskId: h.taskId, state: "task" });
-          await d.tellTask(h.taskId, m.text);
+          await d.tellTask(h.taskId, m.text, m.media);
           return;
         }
         if (!h.taskId) {
           // Nothing took it yet: it waits for the task that takes the conversation.
-          (c.pending ??= []).push({ messageId: m.messageId, text: m.text, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) });
+          (c.pending ??= []).push({ messageId: m.messageId, text: m.text, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}), ...(m.media?.length ? { media: m.media } : {}) });
           return;
         }
       }
@@ -573,20 +583,40 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       }
       working.add(messageId);
       try {
-        const attachments: { ref?: string; name: string; unread?: Unread }[] = [];
+        // D893: a file reaches the Auto's task as something it can open, or is named unread with why.
+        // An Auto this home runs gets it from the home's media store, as a person's own picture
+        // (image input) or file (the files line, its path where the task runs); Mem's copy is an
+        // extra. An Auto on another runtime gets only what Mem kept (its reference travels in the mail).
+        const here = !!d.local(row.inbox)?.helper;
+        const attachments: { ref?: string; name: string; media?: string; type?: string; unread?: Unread }[] = [];
+        const kept: MediaRef[] = [];
         for (const f of e.files ?? []) {
+          // A Slack Connect file's name is learnt by reading it (files.info); one it couldn't read may have none.
+          const nameOf = () => f.name ?? W.file;
           let ref: string | undefined;
+          let m: MediaRef | undefined;
           let unread: Unread | undefined;
           if (f.bytes !== undefined && f.bytes > FILE_MAX) unread = "too_large";
-          else if (d.saveFile) {
-            // D893: a file the chat app won't let it read is named as unread, never dropped in silence.
-            const bytes = await f.fetch().catch((err) => (err instanceof FileUnread ? err.why : undefined));
+          else if (!(here && d.keep) && !d.saveFile) unread = "not_saved";
+          else {
+            // A file the chat app won't let it read says why (FileUnread); any other failure is not_saved.
+            const bytes = await f.fetch().catch((err): Unread => (err instanceof FileUnread ? err.why : "not_saved"));
             if (typeof bytes === "string") unread = bytes;
-            else if (bytes && bytes.length > FILE_MAX) unread = "too_large";
-            else if (bytes) ref = await d.saveFile(bytes, f.name ?? W.file).catch(() => undefined);
+            else if (bytes.length > FILE_MAX) unread = "too_large";
+            else {
+              if (here && d.keep) {
+                try {
+                  m = d.keep(bytes, nameOf());
+                } catch (err) {
+                  note(`a file from ${labelOf(row)} wasn't kept: ${(err as Error).message}`);
+                }
+              }
+              if (d.saveFile) ref = await d.saveFile(bytes, nameOf()).catch(() => undefined);
+              if (!m && !ref) unread = "not_saved";
+            }
           }
-          // A Slack Connect file's name is learnt by reading it (files.info); one it couldn't read may have none.
-          attachments.push({ ...(ref ? { ref } : {}), name: f.name ?? W.file, ...(unread ? { unread } : {}) });
+          if (m) kept.push(m);
+          attachments.push({ ...(ref ? { ref } : {}), name: nameOf(), ...(m ? { media: m.id.slice(0, 12), type: m.type } : {}), ...(unread ? { unread } : {}) });
         }
         // Feishu: the open_id is this app's; the user_id (tenant-wide) when the event carries one.
         const userId = e.from.alt?.find((x) => !/^o[nu]_/.test(x));
@@ -616,11 +646,14 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         const shown = isSelf ? fill(W.selfAs, { who, owner: ownerHere! }) : who;
         const unreadNames = attachments.filter((x) => x.unread && x.name !== W.file).map((x) => fill(W.unreadName, { name: x.name }));
         const anyUnread = attachments.some((x) => x.unread);
+        // D893: said plainly, so a model looks at the picture it was given and reads the file.
+        const keptWords = kept.map((m) => fill(isImageType(m.type) ? W.picture : W.attached, { name: m.name ?? W.file, id: m.id.slice(0, 12) })).join("");
         const line =
           (e.kind === "reaction" ? fill(e.removed ? W.unreacted : mineOn ? W.reactedMine : W.reacted, { who: shown, where, reaction: e.reaction ?? "", text: mineOn ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
+          keptWords +
           (anyUnread ? fill(W.unread, { names: unreadNames.join(W.unreadSep) }) : "") +
           (context ? W.context : "");
-        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}), ...(e.removed ? { removed: true as const } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}) });
+        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}), ...(e.removed ? { removed: true as const } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}), ...(kept.length ? { media: kept } : {}) });
         seen.add(messageId);
         if (e.removed) seen.delete(`${BOUND_MSG}${hash(added).slice(0, 24)}`);
         save();
@@ -729,8 +762,8 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         const helper = d.local(c.inbox)?.helper;
         for (const m of c.pending.splice(0)) {
           const label = labelOf({ service: svcOf(c), channel: row?.channel ?? "" });
-          logIn({ direction: "in", messageId: m.messageId, from: label, agent: label, ...(helper ? { helper } : {}), text: m.text, sentAt: iso(), taskId: h.taskId, state: "task", binding: { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: "follow-up", via: { kind: svcOf(c), channel: row?.channel ?? "", thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) } });
-          await d.tellTask(h.taskId, m.text);
+          logIn({ direction: "in", messageId: m.messageId, from: label, agent: label, ...(helper ? { helper } : {}), text: m.text, sentAt: iso(), taskId: h.taskId, state: "task", binding: { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: "follow-up", via: { kind: svcOf(c), channel: row?.channel ?? "", thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) }, ...(m.media?.length ? { media: m.media } : {}) });
+          await d.tellTask(h.taskId, m.text, m.media);
         }
         dirty = true;
       }

@@ -1975,9 +1975,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     judge: (q) => (doorJudge ? doorJudge(q) : Promise.resolve(undefined)),
     door: channelDoor,
-    tellTask: async (taskId, text) => {
+    // D893: a post's files go with its words, as a person's own pictures and files do.
+    tellTask: async (taskId, text, media) => {
       if (!runner) return false;
-      await runner.send(taskId, text, undefined, "partner");
+      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined);
       return true;
     },
     atWork: (taskId) => {
@@ -1998,7 +1999,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     post: (chat, text, thread, as, kind) => channels.postAs(kind ?? "slack", chat, text, thread, as),
     chatName: (chat, kind) => channels.chatName(kind ?? "slack", chat),
-    // Attachments are kept in Nowledge Mem (D566's path) and passed as its references.
+    // D893: a post's file is kept in the home's media store, as any file a person sends (D259), and
+    // reaches the Auto's task the way theirs do. Mem's copy (D566's path) is an extra, and the only
+    // way for an Auto on another runtime.
+    keep: (bytes, name) => media.put(bytes, { name, sent: true }),
     saveFile: async (bytes, name) => {
       const mf = bindingMemFiles;
       if (!mf) return undefined;
