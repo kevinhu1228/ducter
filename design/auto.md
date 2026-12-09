@@ -381,7 +381,8 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    honour it) and `push` (D939 A: the pushes its own tasks may make by themselves, a list of
    `<owner>/<repo> <ref-pattern>` such as `nowledge-co/mem refs/heads/release/*` and
    `nowledge-co/mem refs/tags/v*-rc*`; each pattern under `refs/heads/` or `refs/tags/`, a literal part
-   before any `*`, `*` within one segment only, never `main`, `master`, `trunk` or `develop`; an entry
+   before any `*`, `*` within one segment only, never `main`, `master`, `trunk` or `develop`; held the
+   same for `git push` and for a ref or release tag written through gh, `system.md`; an entry
    added does more and waits for the owner's Go, one removed does less). A runtime reads only its own
    block and skips every other block whole. Every line, inside any block, still passes the secret check
    (SPEC §8).

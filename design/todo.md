@@ -241,7 +241,8 @@ line.
 ## Untrusted-sourced tasks, after D780 (`system.md` "A task that started from untrusted content")
 
 - **gh comments, issues and API writes from a marked task** (`pr comment|review`, `issue
-  create|comment`, `gh api` with a method or fields) are not refused: each needs a Go path where
+  create|comment`, `gh api` with a method or fields; ref and branch writes are held since D939 A)
+  are not refused: each needs a Go path where
   Ducter posts it on the person's Go, as it pushes. *Trigger:* the next change to the gh shim, or a
   marked task seen posting.
 - **Any network call** (curl, an MCP tool, the agent's own web tools) can still carry data out. Only

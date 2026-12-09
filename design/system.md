@@ -401,6 +401,18 @@ the containment is that the way out needs the person.
   `pr create|new|merge|ready` (not on Windows). The refusal tells the agent to ask with
   `report_to_main` (step `branch_push` or `pr_open`). Its brief says the same, and lists no
   standing goes; `open_pr` refuses it.
+- **A ref through gh is held to the hook's rule (D939 A).** The shim reads `gh api` as gh does
+  (`-f/-F/--field/--raw-field`, `-X/--method`, else POST with fields or `--input`, else GET;
+  `{owner}/{repo}` filled from the current repository). A POST to `repos/<o>/<r>/git/refs` passes
+  only if `<o>/<r> <ref>` matches `DUCTER_PUSH_ALLOW` by the hook's own function (`allowed`, with
+  its bans); PATCH or DELETE on `git/refs/...` never. A release that would create its tag (POST
+  `releases`, a PATCH with `tag_name`, `gh release create`, `gh release edit --tag`) passes only for
+  an allowed `refs/tags/<tag>`; `gh release delete --cleanup-tag` never. The API's other branch
+  writes (contents, merges, merge-upstream, a branch rename, update-branch, `gh repo sync`,
+  `gh pr update-branch`), the GraphQL mutations that move a ref, and `gh alias set|import` are
+  refused; the API's PR create and merge get the `pr_open` refusal. On those endpoints anything it
+  can't read (`--input`, a `@file` ref, a host other than github.com, a repository it can't name)
+  refuses. Every other call, reads and other endpoints, passes as before.
 - **The card is the floor (D61 GQ5).** The task's step card carries `untrusted` with where it came
   from and says why in one line (glossary). No default, no countdown, no **以后这类直接做 / Always
   do this**, no answer for the person under a kept go (D499, D601, D774), never by voice.
@@ -415,7 +427,7 @@ the containment is that the way out needs the person.
   remote's default, then pushes to that GitHub address with no hooks and never `--force` (pr_open:
   a draft PR with `gh --repo --head`).
 - **Not a wall.** The agent runs as the person: `git push --no-verify`, its own
-  `-c core.hooksPath=`, gh's API or curl step around it. The gate stops the ordinary path, makes any
+  `-c core.hooksPath=`, the real gh by its full path, or curl step around it. The gate stops the ordinary path, makes any
   other a deliberate step around an explicit refusal, and that step shows in the transcript.
   Still ungated (`todo.md`): comments and issues through gh, any network call, ACP agents
   (their own spawn path), to-do sources' and routines' tasks, and untrusted text read in an
