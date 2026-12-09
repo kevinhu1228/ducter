@@ -16,6 +16,10 @@
 //     release that would create its tag, `gh release create`) passes only under the same rule as
 //     the pre-push hook (`allowed`, one function in both); PATCH or DELETE on `git/refs/...`, a
 //     tag deleted with its release, and the API's other branch writes are always refused.
+//     A PR only asks for review, so `gh pr create|new` (and `gh api` POST `repos/O/R/pulls`)
+//     passes when its head branch on that repository is `allowed` (head from --head / `head`, else
+//     the current branch; repository from -R, else gh's own): an Auto that pushes its release
+//     branch opens its PR without a Go. `pr merge`, `pr ready` and every merge stay refused.
 // The refusal tells the agent to ask (report_to_main, step branch_push or pr_open); on the
 // person's own Go, Ducter pushes the branch (and opens the PR) through its own path, whose git
 // runs in Ducter's environment, never this one.
@@ -149,13 +153,14 @@ exec "$(dirname "$0")/_chain" pre-push "$@"
 `;
 
 /**
- * The gh shim. For a marked task: `pr create|new|merge|ready` refused (D780), and the ways gh moves
+ * The gh shim. For a marked task: `pr merge|ready` refused (D780), `pr create|new` (and the API's
+ * PR create) unless its head branch is `allowed` (D939 A), and the ways gh moves
  * a ref without git held to the pre-push hook's rule (D939 A): `gh api` POST `repos/O/R/git/refs`
  * only for a ref `allowed`; PATCH or DELETE on `git/refs/...` never; a release POST (or PATCH with
  * `tag_name`) and `gh release create|edit --tag` only for an allowed `refs/tags/<tag>`;
  * `gh release delete --cleanup-tag` never. Writes that move a branch by the API (contents, merges,
  * merge-upstream, a branch rename, update-branch, `gh repo sync`, `gh pr update-branch`) and the
- * GraphQL mutations that do the same are refused, as are the API's PR create and merge. Anything it
+ * GraphQL mutations that do the same are refused, as is the API's PR merge (and GraphQL's PR create). Anything it
  * can't read on those endpoints (`--input`, a `@file` ref, a host that isn't github.com, a
  * placeholder it can't fill) refuses. Every other call, reads and other endpoints, passes.
  * The method is gh's: `-X/--method`, else POST when fields or `--input` are given, else GET.
@@ -200,6 +205,37 @@ ${ALLOWED}
     case "$2" in ""|refs/*|*[!A-Za-z0-9._+-]*) refuse "the tag \\"$2\\" on \${1:-this repository} can't be checked against this Auto's file (ducter: push), so it doesn't go by itself.";; esac
     allowed "$1" "refs/tags/$2" || refuse "refs/tags/$2 on \${1:-this repository} isn't among the pushes this Auto's file allows (ducter: push); this release would create that tag, so it doesn't go by itself."
   }
+  # D939 (A): a PR only asks for review. One whose head branch is a ref this Auto's file allows on
+  # that repository ($1 owner/repo, $2 the head, "owner:branch" for another owner's copy) may be
+  # opened by the task itself; merging it stays the person's.
+  head_ok() {
+    _hr=$1; _hh=$2
+    case "$_hh" in *:*) _hr="\${_hh%%:*}/\${_hr#*/}"; _hh=\${_hh#*:};; esac
+    case "$_hh" in ""|-*|*[!A-Za-z0-9._/+-]*|*//*|*/|*..*) return 1;; esac
+    allowed "$_hr" "refs/heads/$_hh"
+  }
+  # gh pr create: its repository (-R, else gh's own) and head (-H, else the current branch).
+  pr_create_ok() {
+    _R=""; _H=""; _s=""
+    for _x in "$@"; do
+      if [ -n "$_s" ]; then
+        case "$_s" in R) _R=$_x;; H) _H=$_x;; esac
+        _s=""; continue
+      fi
+      case "$_x" in
+        -R|--repo) _s=R;;
+        --repo=*) _R=\${_x#--repo=};;
+        -H|--head) _s=H;;
+        --head=*) _H=\${_x#--head=};;
+        --*) case "$_x" in --base|--title|--body|--body-file|--assignee|--label|--milestone|--project|--reviewer|--template|--recover) _s=x;; esac;;
+        -R?*) _R=\${_x#-R};;
+        -H?*) _H=\${_x#-H};;
+        -B|-t|-b|-F|-a|-l|-m|-p|-r|-T) _s=x;;
+      esac
+    done
+    [ -z "$_H" ] && _H=$(git symbolic-ref --quiet --short HEAD 2>/dev/null)
+    head_ok "$(repo_of "$_R")" "$_H"
+  }
   a=""; b=""; skip=""
   for x in "$@"; do
     if [ -n "$skip" ]; then skip=""; continue; fi
@@ -207,7 +243,8 @@ ${ALLOWED}
     if [ -z "$a" ]; then a="$x"; elif [ -z "$b" ]; then b="$x"; break; fi
   done
   case "$a $b" in
-    "pr create"|"pr new"|"pr merge"|"pr ready") refuse_pr;;
+    "pr create"|"pr new") pr_create_ok "$@" || refuse_pr;;
+    "pr merge"|"pr ready") refuse_pr;;
     "pr update-branch"|"repo sync") refuse "gh $a $b writes a branch on GitHub, and this task doesn't move a branch by itself.";;
     "alias set"|"alias import") refuse "a gh alias runs past this check, so this task doesn't add one.";;
   esac
@@ -238,12 +275,12 @@ ${ALLOWED}
     esac
   fi
   if [ "$a" = api ]; then
-    method=""; fields=""; input=""; host=\${GH_HOST:-github.com}; eps=""; refs=""; hasref=""; tagname=""; hastag=""; texts=""; files=""; first=1; skip=""
+    method=""; fields=""; input=""; host=\${GH_HOST:-github.com}; eps=""; refs=""; hasref=""; tagname=""; hastag=""; heads=""; hashead=""; texts=""; files=""; first=1; skip=""
     field() {
       _k=\${1%%=*}
       _v=\${1#*=}
       fields=1
-      case "$_k" in ref) refs="$refs$_v$nl"; hasref=1;; tag_name) tagname=$_v; hastag=1;; esac
+      case "$_k" in ref) refs="$refs$_v$nl"; hasref=1;; tag_name) tagname=$_v; hastag=1;; head) heads="$heads\${_v:-?}$nl"; hashead=1;; esac
       texts="$texts$_v$nl"
       case "$_v" in @*) files="$files\${_v#@}$nl";; esac
     }
@@ -332,7 +369,17 @@ ${ALLOWED}
         "POST releases"|"PATCH releases/"*)
           [ -n "$input" ] && refuse "$method $p with --input can't be checked against this Auto's file (ducter: push), so it doesn't go by itself."
           if [ -n "$hastag" ]; then tag_ok "$repo" "$tagname"; elif [ "$method" = POST ]; then tag_ok "$repo" ""; fi;;
-        "POST pulls"|"PUT pulls/"*/merge) refuse_pr;;
+        "POST pulls")
+          # D939 (A): a PR for a head branch the file allows, as gh pr create.
+          [ -n "$input" ] && refuse_pr
+          [ -n "$hashead" ] || refuse_pr
+          IFS=$nl
+          for hd in $heads; do
+            IFS=$old_ifs
+            head_ok "$repo" "$hd" || refuse_pr
+          done
+          IFS=$old_ifs;;
+        "PUT pulls/"*/merge) refuse_pr;;
         "PUT contents/"*|"DELETE contents/"*|"POST merges"|"POST merge-upstream"|"POST branches/"*|"PUT pulls/"*/update-branch)
           refuse "$method $p writes a branch on $repo, and this task doesn't move a branch by itself through the API.";;
       esac

@@ -168,6 +168,12 @@ const LIVE_DEAD = 45_000;
 export const PROBE_MS = 4_000;
 /** D543: a dial that hasn't heard its welcome by then is dead too (opened into a dead network): let go and dialled again. */
 export const WELCOME_WAIT_MS = 8_000;
+/** A home that answers, slowly (its own work holds it up for seconds), is still there: a socket is
+ *  given at least twice the slowest answer it lately took (a welcome after its dial, a pong), and a
+ *  dial let go without its welcome doubles the next one's wait, up to the steady ping's limit.
+ *  Without it a home that takes 9 s to welcome is dialled every 8 s and never kept (hel, 0.1.204),
+ *  and every dial it can't keep up with is one more hello it must answer. */
+export const patience = (base: number, slowest: number, missed = 0) => Math.min(LIVE_DEAD, Math.max(base, 2 * slowest) * 2 ** missed);
 
 /** D284: the page can unzip a gzipped frame (Safari 16.4+, every current browser). */
 const CAN_GUNZIP = typeof DecompressionStream !== "undefined";
@@ -190,6 +196,12 @@ export class Connection {
   private live?: ReturnType<typeof setInterval>;
   private heardAt = 0;
   private dueAt = 0;
+  /** The slowest answer the home lately gave (a welcome after its dial, a pong after its ping), ms. */
+  slowest = 0;
+  /** Dials let go in a row without their welcome (each doubles the next wait). */
+  private missed = 0;
+  private dialAt = 0;
+  private pingAt = 0;
   /** Called with each frame written to a welcomed socket (the app tracks actions in flight). */
   onWritten?: (f: ClientFrame) => void;
   /** D532: a socket closed before its welcome (refused, or the home not up): the app may ask the
@@ -205,7 +217,19 @@ export class Connection {
     private hello: () => ClientFrame,
     private onFrame: (f: ServerFrame) => void,
     private onStatus: (s: ConnStatus) => void,
+    /** The waits before a socket is believed dead (tests make them short). */
+    private waits: { welcome: number; probe: number } = { welcome: WELCOME_WAIT_MS, probe: PROBE_MS },
   ) {}
+
+  /** An answer from the home that took `ms`: the slowest lately is remembered, easing back as faster ones come. */
+  private answered(ms: number) {
+    this.slowest = Math.max(ms, Math.round(this.slowest * 0.75));
+  }
+
+  private ping(ws: WebSocket) {
+    if (!this.pingAt) this.pingAt = Date.now();
+    ws.send(JSON.stringify({ t: "ping" }));
+  }
 
   start() {
     this.stopped = false;
@@ -253,6 +277,7 @@ export class Connection {
   /** D532: the network came back: a socket from before it went may be dead while it looks open. */
   private online = () => {
     if (this.stopped) return;
+    this.missed = 0; // a new network: a dial into it starts from the plain wait
     if (this.ws?.readyState === WebSocket.OPEN && Date.now() - this.heardAt > 5_000) return void this.abandon(this.ws);
     this.wake();
   };
@@ -266,15 +291,15 @@ export class Connection {
    * in the app's outbox goes on the new one. One probe at a time; a stalled link that would have
    * recovered costs a redial, never a lost or doubled message.
    */
-  probe(ms = PROBE_MS) {
+  probe(ms = this.waits.probe) {
     const ws = this.ws;
     if (this.stopped || this.probing || !ws || ws.readyState !== WebSocket.OPEN || !this.welcomed) return;
     const from = Date.now();
-    if (this.pings) ws.send(JSON.stringify({ t: "ping" }));
+    if (this.pings) this.ping(ws);
     this.probing = setTimeout(() => {
       this.probing = undefined;
       if (this.ws === ws && ws.readyState === WebSocket.OPEN && this.heardAt < from) this.abandon(ws);
-    }, ms);
+    }, patience(ms, this.slowest));
   }
 
   /** Try now (the notice's button, coming back): a fresh dial, the backoff from its start. */
@@ -298,6 +323,8 @@ export class Connection {
     this.ws = ws;
     this.welcomed = false;
     this.helloOwed = 0;
+    this.dialAt = Date.now();
+    this.pingAt = 0;
     // D284: a large frame (a task's history) comes gzipped where the page can unzip it.
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
@@ -305,7 +332,11 @@ export class Connection {
       if (this.ws === ws) this.helloOwed++;
     };
     clearTimeout(this.helloWait);
-    this.helloWait = setTimeout(() => !this.welcomed && this.abandon(ws), WELCOME_WAIT_MS);
+    this.helloWait = setTimeout(() => {
+      if (this.welcomed || this.ws !== ws) return;
+      this.missed++;
+      this.abandon(ws);
+    }, patience(this.waits.welcome, this.slowest, this.missed));
     ws.onmessage = (m) => {
       this.heardAt = Date.now();
       const data = m.data as string | ArrayBuffer;
@@ -369,6 +400,8 @@ export class Connection {
       return;
     }
     if (f.t === "welcome") {
+      if (!this.welcomed && this.dialAt) this.answered(Date.now() - this.dialAt);
+      this.missed = 0;
       this.helloOwed = Math.max(0, this.helloOwed - 1);
       this.welcomed = true;
       clearTimeout(this.helloWait);
@@ -379,7 +412,10 @@ export class Connection {
       this.pings = !!f.ping;
       if (f.ping) this.keepAlive();
     }
-    if (f.t === "pong") return;
+    if (f.t === "pong") {
+      if (this.pingAt) this.answered(Date.now() - this.pingAt), (this.pingAt = 0);
+      return;
+    }
     this.onFrame(f);
     if (f.t === "welcome") this.flush();
   }
@@ -400,7 +436,7 @@ export class Connection {
       this.dueAt = now;
       if (late) this.heardAt = now;
       else if (now - this.heardAt > LIVE_DEAD) return this.abandon(ws);
-      ws.send(JSON.stringify({ t: "ping" }));
+      this.ping(ws);
     }, LIVE_EVERY);
   }
 
