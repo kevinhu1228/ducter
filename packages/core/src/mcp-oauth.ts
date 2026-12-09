@@ -1,6 +1,6 @@
 // MCP OAuth 2.1 sign-in for remote MCP servers (D193; RFC 8628, RFC 9728, RFC 8414, RFC 7591,
 // RFC 8707), two ways. By device code: the authorization server has a device_authorization_endpoint;
-// the owner opens the link on their phone and checks the short code. In the browser (D-PENDING-578,
+// the owner opens the link on their phone and checks the short code. In the browser (D955,
 // #578; the MCP spec's own flow: authorization code with PKCE S256): the owner opens the server's
 // sign-in page on the device they use Ducter on, and the page sends them back to Ducter's own
 // address (`/oauth/callback`). Ducter never sees a password. Tokens go to connection-tokens.json
@@ -19,7 +19,7 @@ export interface OAuthServer {
   tokenEndpoint: string;
   /** RFC 8628: present when the server signs in by device code. */
   deviceEndpoint?: string;
-  /** D-PENDING-578: present when the server signs in in the browser (authorization code + PKCE). */
+  /** D955: present when the server signs in in the browser (authorization code + PKCE). */
   authorizationEndpoint?: string;
   registrationEndpoint?: string;
   revocationEndpoint?: string;
@@ -236,7 +236,7 @@ export async function pollDevice(s: OAuthServer, d: DeviceStart, f: Fetcher = fe
   return { state: "failed", error: str(data.error_description) ?? err ?? `status ${status}` };
 }
 
-// ---------- D-PENDING-578 (#578): in the browser, authorization code with PKCE (RFC 7636, S256) ----------
+// ---------- D955 (#578): in the browser, authorization code with PKCE (RFC 7636, S256) ----------
 
 /** A browser sign-in begun: the page to open, and what only Ducter keeps until the page sends the person back. */
 export interface BrowserStart {

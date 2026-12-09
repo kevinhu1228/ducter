@@ -759,7 +759,7 @@ export function sameOriginWs(req: Request): boolean {
 }
 
 /**
- * D-PENDING-578: the address a socket's client reached the home at, from its upgrade's Origin (a
+ * D955: the address a socket's client reached the home at, from its upgrade's Origin (a
  * browser's page origin; the Mac app sends the address it dialed). Only a bare http(s) origin.
  */
 export function wsOrigin(req: Request): string | undefined {
@@ -1338,10 +1338,6 @@ export function startCore(opts: CoreOptions = {}): Core {
   log.subscribe(indexBridgeWait);
   /** D507: what each helper keeps now (the one model: On hand's sheet reads it, a helper's app will too). */
   const helperItemsOf = (id: string) => helperItems(id, { tasksOf: () => helperIndex.tasks, card: (t) => tasks.get(t) });
-  const helperHolds = (taskId: string): boolean => {
-    const id = helperIndex.tasks.get(taskId);
-    return !!id && helperItemsOf(id).some((x) => x.taskId === taskId);
-  };
   const helperWorks = (): HelperWork[] => (helpersRef?.views(helperCount) ?? []).filter((h) => h.state === "on").map((h) => ({ ...h, items: helperItemsOf(h.id) }));
   const helpersDecorate = (o: OnHand): OnHand => {
     const hs = helpersRef?.list() ?? [];
@@ -2087,7 +2083,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   const helperCount = (id: string) => {
     const since = Date.now() - 7 * 86_400_000;
     const week = helperIndex.ins.filter((x) => x.helper === id && x.at >= since).length;
-    const open = [...helperIndex.tasks].filter(([t, h]) => h === id && helperHolds(t)).length;
+    // D952: its items once (each a task it holds), never once per task it was handed.
+    const open = new Set(helperItemsOf(id).map((x) => x.taskId)).size;
     return { open, week };
   };
   (helperTimer as { unref?: () => void }).unref?.();
@@ -4553,7 +4550,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       // a picture's bytes: the caller is a CI job or a script with no device token.
       const bell = await handleDoorbell(req, keeps);
       if (bell) return bell;
-      // D-PENDING-578: a server's sign-in page sending the person back (no device token; the
+      // D955: a server's sign-in page sending the person back (no device token; the
       // random single-use state is the secret, and the code needs the verifier only the home holds).
       const back = await handleOAuthCallback(req, connections.finishSignIn);
       if (back) return back;

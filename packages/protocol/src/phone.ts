@@ -158,13 +158,13 @@ export interface PhoneView {
 /**
  * A sign-in to a remote MCP server in progress: what Settings shows while the owner approves. By
  * device code (RFC 8628, D193): a code and a link the owner may open on their phone. In the browser
- * (D-PENDING-578): only the server's sign-in page (`verifyUrl`), opened on this device; the page
+ * (D955): only the server's sign-in page (`verifyUrl`), opened on this device; the page
  * sends the owner back to Ducter, and no code or QR is shown.
  */
 export interface SignInView {
   url: string; // the MCP address being connected
   name: string; // "Tuwa"
-  /** Absent: device (a home before D-PENDING-578). */
+  /** Absent: device (a home before D955). */
   kind?: "device" | "browser";
   state: "waiting" | "done" | "denied" | "expired" | "failed";
   userCode?: string;

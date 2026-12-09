@@ -1,4 +1,4 @@
-// D-PENDING-578 (#578): a remote MCP server that signs in only in the browser (authorization code
+// D955 (#578): a remote MCP server that signs in only in the browser (authorization code
 // with PKCE S256, the MCP spec's own flow), against a fake server over real HTTP: discovery without
 // a device endpoint, the registration with Ducter's real callback, the sign-in page's address, the
 // person coming back to /oauth/callback (before the gate), the code exchanged with the verifier,

@@ -1058,7 +1058,7 @@ broker speaks only MCP.
   already holds can be pasted as the key, as JSON (the import path). The broker's requests carry
   `User-Agent: Ducter/<version>` (Cloudflare refuses some default agents: `blocked`, error 1010).
   Code: `packages/core/src/mcp-oauth.ts`; first user: the calling connection (`phone.md`).
-- **MCP OAuth 2.1 in the browser (D-PENDING-578, #578, built):** a server whose authorization
+- **MCP OAuth 2.1 in the browser (D955, #578, built):** a server whose authorization
   server has no device endpoint but an `authorization_endpoint` is signed in the way the MCP spec
   itself describes, authorization code with PKCE (S256), `state` and `resource`. The redirect is
   the address the person's own client reached Ducter at (its socket's Origin: the page's origin on

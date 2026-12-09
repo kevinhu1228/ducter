@@ -28,7 +28,7 @@ import { whichNow } from "@ducter/protocol/src/which.ts";
 
 export const CONNECTIONS_FILE = "connections.json";
 export const CONNECTION_TOKENS_FILE = "connection-tokens.json";
-/** D-PENDING-578: where a server's sign-in page sends the person back (core.ts serves it before the gate). */
+/** D955: where a server's sign-in page sends the person back (core.ts serves it before the gate). */
 export const OAUTH_CALLBACK_PATH = "/oauth/callback";
 const RESULT_MAX = 24_000; // characters of a result handed to a model
 const SUMMARY_MAX = 200;
@@ -662,7 +662,7 @@ export interface ConnectionsStore extends ConnectionsApi {
   view(): ConnectionView[];
   /** Settings: checks the address and token, then saves. */
   /** apps: the accounts connected there, when it is an OpenConnector that said ([] = none yet). */
-  /** callbackBase (D-PENDING-578): the address the person's client reached Ducter at, for a browser sign-in. */
+  /** callbackBase (D955): the address the person's client reached Ducter at, for a browser sign-in. */
   add(input: { url: string; token?: string; name?: string; via?: "manual" | "oo"; callbackBase?: string }): Promise<{ ok: true; id: string; apps?: OoApp[] } | { ok: false; reason: ConnectionReason }>;
   remove(id: string): boolean;
   oo(): OoDetect;
@@ -701,7 +701,7 @@ export interface ConnectionsStore extends ConnectionsApi {
   onSignIn(fn: (v: SignInView) => void): () => void;
   cancelSignIn(): void;
   /**
-   * D-PENDING-578: the server's sign-in page sent the person back with `state` and a `code` (or an
+   * D955: the server's sign-in page sent the person back with `state` and a `code` (or an
    * `error`). Undefined: no browser sign-in waits for that state (a stale or forged link).
    */
   finishSignIn(params: { state: string; code?: string; error?: string }): Promise<SignInView | undefined>;
@@ -1096,7 +1096,7 @@ export function openConnections(opts: {
     return { ok: true, id, ...(apps ? { apps } : {}) };
   }
 
-  // ---------- D193: the sign-in, one at a time: by device code (RFC 8628), or in the browser (D-PENDING-578) ----------
+  // ---------- D193: the sign-in, one at a time: by device code (RFC 8628), or in the browser (D955) ----------
   type SignInInput = { name?: string; via?: "manual" | "oo"; reconnect?: string; callbackBase?: string };
   type SignInState = { view: SignInView; server: OAuthServer; start?: DeviceStart; browser?: BrowserStart; timer?: ReturnType<typeof setTimeout>; input: SignInInput };
   let signIn: SignInState | undefined;

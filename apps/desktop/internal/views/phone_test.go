@@ -271,7 +271,7 @@ func TestCallD208(t *testing.T) {
 	}
 }
 
-// D-PENDING-578: a browser sign-in shows the server's page to open and the
+// D955: a browser sign-in shows the server's page to open and the
 // wait, never a code to check or a phone to scan with; Open goes to the page.
 func TestBrowserSignIn(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
@@ -362,7 +362,7 @@ func TestPhoneShots(t *testing.T) {
 		app.Receive(protocol.ServerFrame{T: "connection_signin", SignIn: &protocol.SignInView{URL: protocol.TuwaMCP, Name: "Tuwa", State: "expired"}})
 		shot(app, "phone-signin-expired", 1280, 700)
 
-		// 2b. D-PENDING-578: a server that signs in in the browser: no code, no QR; how it can end.
+		// 2b. D955: a server that signs in in the browser: no code, no QR; how it can end.
 		app = base()
 		app.Receive(protocol.ServerFrame{T: "connections", Connections: []protocol.ConnectionView{}, Oo: &protocol.OoDetect{}})
 		app.openTab(TabAccounts)

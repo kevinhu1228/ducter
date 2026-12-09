@@ -1,4 +1,4 @@
-// D-PENDING-578 (#578): where a remote MCP server's sign-in page sends the person back
+// D955 (#578): where a remote MCP server's sign-in page sends the person back
 // (`/oauth/callback?code=…&state=…`). Answered before the device gate: the browser that comes
 // back carries no device token. The `state` is the secret (random, single use, ten minutes, bound
 // to the one waiting sign-in), and the code is worthless without the PKCE verifier only the home

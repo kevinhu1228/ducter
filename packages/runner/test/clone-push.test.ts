@@ -1,13 +1,14 @@
 // D939 (research/304 row 6): push-for-the-task from a fresh clone in the task's scratch folder.
 // Real git against a temp bare origin; the clone's origin says github.com and a temp global git
 // config (GIT_CONFIG_GLOBAL, the person's own config in real life) points that address at the bare
-// repository, so nothing leaves this computer. gh is never run.
+// repository, so nothing leaves this computer. gh is a stand-in that records its arguments.
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { githubOrigin, plainBranch, pushFromClone } from "../src/clone-push.ts";
 import { normalizeReport } from "../src/tools.ts";
+import { createWorkerHost } from "../src/worker-host.ts";
 
 const ADDRESS = "https://github.com/acme/widget.git";
 let root: string;
@@ -123,4 +124,60 @@ test("report_to_main: a push question carries its clone's folder and branch, onl
   expect(q({ step: "pr_open" })).toMatchObject({ repoDir: "/d/scratch/t1/w", branch: "release/1.2" });
   expect(q({ step: "ci_rerun" }).repoDir).toBeUndefined();
   expect(q({}).repoDir).toBeUndefined();
+});
+
+// Live 2026-12-09 (mem-release on a worker Mac): the task had pushed its allowed release branch
+// itself; the Go on pr_open then failed with "nothing was pushed". A branch already on GitHub at
+// the clone's commit is only given its PR, from this computer or a worker's.
+function fakeGh(out: { code: number; stdout?: string; stderr?: string }) {
+  const bin = join(root, "gh");
+  const log = join(root, "gh.args");
+  writeFileSync(bin, `#!/bin/sh\necho "$*" > "${log}"\n${out.stdout ? `printf '%s\\n' '${out.stdout}'\n` : ""}${out.stderr ? `printf '%s\\n' '${out.stderr}' >&2\n` : ""}exit ${out.code}\n`);
+  chmodSync(bin, 0o755);
+  return { bin, args: () => readFileSync(log, "utf8").trim() };
+}
+
+/** The origin refuses every push from now on, so a test sees that none was tried. */
+function originRefusesPushes() {
+  const hook = join(bare, "hooks", "pre-receive");
+  writeFileSync(hook, "#!/bin/sh\necho no pushes here >&2\nexit 1\n");
+  chmodSync(hook, 0o755);
+}
+
+test("a branch already on GitHub at the clone's commit isn't pushed again: its PR is opened as it is", async () => {
+  g(clone, "push", "-q", "origin", "release/1.2");
+  originRefusesPushes();
+  const gh = fakeGh({ code: 0, stdout: "https://github.com/acme/widget/pull/42" });
+  const r = await pushFromClone({ dir: clone, branch: "release/1.2" }, { scratch, pr: {}, gh: gh.bin });
+  expect(r).toEqual({ ok: true, message: "Opened a draft PR for release/1.2 on acme/widget (the branch was already there).", ref: "https://github.com/acme/widget/pull/42" });
+  expect(gh.args()).toBe("pr create --repo acme/widget --draft --head release/1.2 --fill");
+  expect(r.message).not.toContain("nothing was pushed");
+  // A push alone: nothing more to do, said as done.
+  expect(await pushFromClone({ dir: clone, branch: "release/1.2" }, { scratch })).toEqual({ ok: true, message: "release/1.2 is already on acme/widget at the task's commit; there was nothing more to push.", ref: "release/1.2" });
+  // The task opened the PR itself already: that PR is the answer.
+  const open = fakeGh({ code: 1, stderr: 'a pull request for branch "release/1.2" into branch "main" already exists:\nhttps://github.com/acme/widget/pull/41' });
+  expect(await pushFromClone({ dir: clone, branch: "release/1.2" }, { scratch, pr: {}, gh: open.bin })).toEqual({ ok: true, message: "release/1.2 is already on acme/widget at the task's commit, and its PR is open already.", ref: "https://github.com/acme/widget/pull/41" });
+  // A commit the remote lacks is pushed (and here refused by the origin): never claimed as there.
+  writeFileSync(join(clone, "c.txt"), "c\n");
+  g(clone, "add", ".");
+  g(clone, "commit", "-qm", "more");
+  expect(await pushFromClone({ dir: clone, branch: "release/1.2" }, { scratch, pr: {}, gh: gh.bin })).toMatchObject({ ok: false, message: expect.stringContaining("Pushing release/1.2 to acme/widget failed") });
+});
+
+test("on a worker: the clonePush op checks and opens the PR there, from that computer's scratch folder", async () => {
+  g(clone, "push", "-q", "origin", "release/1.2");
+  originRefusesPushes();
+  const gh = fakeGh({ code: 0, stdout: "https://github.com/acme/widget/pull/43" });
+  const sent: { id?: number; result?: unknown }[] = [];
+  const host = createWorkerHost({ dataDir: join(root, "data"), harness: {} as never, mainBase: "http://main", deviceToken: "dvc", send: (f) => sent.push(f), home: root, env: {}, gh: gh.bin });
+  let n = 0;
+  const call = async (args: object) => {
+    const id = ++n;
+    await host.handle({ t: "req", id, op: "clonePush", args } as never);
+    return sent.find((f) => f.id === id)!.result as { ok: boolean; message: string; ref?: string };
+  };
+  expect(await call({ taskId: "t1", dir: "widget", branch: "release/1.2", pr: true })).toEqual({ ok: true, message: "Opened a draft PR for release/1.2 on acme/widget (the branch was already there).", ref: "https://github.com/acme/widget/pull/43" });
+  // Another task's scratch folder holds no such clone; a task id that is a path is refused.
+  expect((await call({ taskId: "t2", dir: clone, branch: "release/1.2", pr: true })).ok).toBe(false);
+  expect((await call({ taskId: "../t1", dir: "widget", branch: "release/1.2" })).ok).toBe(false);
 });

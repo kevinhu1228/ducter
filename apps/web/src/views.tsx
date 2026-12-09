@@ -4319,7 +4319,7 @@ function Accounts() {
         </form>
       )}
       {!adding && refusal && <AcctRefusal reason={refusal} hosted={false} />}
-      {/* D-PENDING-578: a server that signs in on its own page, right under where it was added. */}
+      {/* D955: a server that signs in on its own page, right under where it was added. */}
       <BrowserSignIn />
       <div class="small sub acct-honest">{t("acct.honest")}</div>
       <Said k="acct-stop" />

@@ -471,7 +471,7 @@ export function Qr({ rows, label }: { rows: string[]; label?: string }) {
 
 /**
  * A remote server's sign-in: by device code (RFC 8628), the code, the QR and the link; in the
- * browser (D-PENDING-578), only the server's own page on this device, which brings the person back.
+ * browser (D955), only the server's own page on this device, which brings the person back.
  * Waiting, then how it ended. `art`: the tile for a server that isn't the calling one.
  */
 export function SignInPanel({ s, art }: { s: SignInView; art?: preact.ComponentChildren }) {

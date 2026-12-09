@@ -46,7 +46,7 @@ export type AutoStanding =
   | { kind: "foreign"; pr: number }
   | { kind: "fileNewer"; waits: "look" | "go" | "notNow"; commit: string }
   | { kind: "bothChanged"; pr?: number; fields: KeepSpecField[] }
-  | { kind: "unreadable"; commit: string; line?: number; error: string; /** The words are too long (D891). */ long?: { n: number; max: number } }
+  | { kind: "unreadable"; commit: string; line?: number; error: string; /** The words are too long (D891). */ long?: { n: number; max: number }; /** The commit of the version Ducter still runs (the last that read), when known. */ running?: string }
   | { kind: "paused"; why: "fileDeleted" | "repoUnread" | "renamedHome" | "person"; commit?: string }
   | { kind: "moving"; to: string }
   | { kind: "quiet"; days: number }

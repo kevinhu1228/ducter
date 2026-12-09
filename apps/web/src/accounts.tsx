@@ -297,7 +297,7 @@ export function AppMark({ service }: { service: string }) {
 }
 
 /**
- * D-PENDING-578: a browser sign-in (a server added under 其他 / Something else that signs in on
+ * D955: a browser sign-in (a server added under 其他 / Something else that signs in on
  * its own page), shown where it was added, with the source's own tile; never under Calls.
  */
 export function BrowserSignIn() {

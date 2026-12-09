@@ -131,7 +131,7 @@ func (a *App) phoneOffer(c *ui.Context) {
 
 // phoneSignIn is a remote server's sign-in. By device code (RFC 8628): the
 // QR to scan with the phone, the code to check there, the link, and the wait.
-// In the browser (D-PENDING-578, Kind "browser"): only the server's own page,
+// In the browser (D955, Kind "browser"): only the server's own page,
 // opened here, which brings the person back to Ducter; no code, no QR. Then
 // how it ended.
 func (a *App) phoneSignIn(c *ui.Context) {

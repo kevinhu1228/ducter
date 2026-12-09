@@ -163,7 +163,7 @@ type PhoneView struct {
 }
 
 // SignInView is a remote MCP server's sign-in in progress: by device code
-// (RFC 8628), or in the browser (D-PENDING-578: Kind "browser", no code or QR;
+// (RFC 8628), or in the browser (D955: Kind "browser", no code or QR;
 // VerifyURL is the server's sign-in page).
 type SignInView struct {
 	URL               string   `json:"url"`
