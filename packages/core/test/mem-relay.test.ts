@@ -123,7 +123,7 @@ test("only Mem's data paths, as nmem and the plugin call them; Mem's own adminis
 // D918 (research/300): every `nmem artifacts` call goes to /sources; a task reads the library, never writes it.
 test("Mem's library: a task finds and reads it through the relay, and never writes or deletes there", async () => {
   for (const p of ["/sources", "/sources/src_0a1b", "/sources/src_0a1b/content", "/api/sources/src_0a1b"]) expect(dataPath(p, "GET")).toBe(true);
-  for (const p of ["/sources/search", "/sources/discover", "/sources/download/plan", "/api/sources/search"]) expect(dataPath(p, "POST")).toBe(true);
+  for (const p of ["/sources/search", "/sources/discover", "/sources/download/plan", "/sources/download", "/api/sources/search"]) expect(dataPath(p, "POST")).toBe(true);
   for (const [m, p] of [["POST", "/sources/ingest/file"], ["POST", "/sources/src_0a1b"], ["PUT", "/sources/src_0a1b"], ["PATCH", "/sources/src_0a1b"], ["POST", "/api/sources/ingest/file"]] as const) expect(dataPath(p, m)).toBe(false);
   const seen: string[] = [];
   const r = createMemRelay({ secret: "s", credential: () => ({ url: "https://mem.example.test" }), on: () => true, taskLive: () => true, fetch: (async (u: string | URL | Request) => (seen.push(String(u)), Response.json({ sources: [] }))) as typeof fetch });
@@ -212,6 +212,8 @@ test("an Auto's task lists, reads, adds to and updates its own records folder th
   // Reading what is in it (D918's reads, unchanged).
   expect((await call("auto1", "GET", `/sources/discover?limit=50&space_id=sp1&folder=${RECORDS}`)).status).toBe(200);
   expect((await call("auto1", "POST", "/sources/download/plan", JSON.stringify({ source_ids: ["s1"], space_id: "sp1" }))).status).toBe(200);
+  // `artifacts download`'s second call fetches the file (hel 2026-12-09: refused, so the release couldn't read its CSV).
+  expect((await call("auto1", "POST", "/sources/download", JSON.stringify({ source_ids: ["s1"], space_id: "sp1" }))).status).toBe(200);
   // add --folder <its folder>: the file goes on as it came, with the home's key.
   seen.length = 0;
   expect((await call("auto1", "POST", "/sources/ingest/file", fileForm({ space_id: "sp1", folder_id: RECORDS }))).status).toBe(200);
