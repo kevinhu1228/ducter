@@ -256,7 +256,11 @@ export async function cmdAuto(o: Opts): Promise<number> {
         return done({}, AUTO_EXIT.couldNot);
       }
       const exit = p.rows.some((r) => r.act === "unreadable") ? AUTO_EXIT.unreadable : AUTO_EXIT.done;
-      if (!o.json) for (const line of planLines(t, p.rows, head, repo, branch)) print(line);
+      // A file that doesn't read is named as the copy on this disk (its path, and its commit when it
+      // has no uncommitted change), never confused with the version Ducter runs (2026-12-09).
+      const sources: Record<string, FileSource> = {};
+      if (!o.json) for (const r of p.rows) if (r.error && !r.missing && !r.ambiguous) sources[r.path] = await fileSource(run, at, r.path);
+      if (!o.json) for (const line of planLines(t, p.rows, head, repo, branch, sources)) print(line);
       return done({ rows: p.rows }, exit);
     }
 
@@ -726,6 +730,24 @@ function unreadableText(t: T, error?: { line?: number; message: string }): strin
     : t("auto.act.unreadableNoLine", { error: error?.message ?? "" });
 }
 
+/** The file a plan read, as it stands on this disk: its commit when it is committed unchanged. */
+export type FileSource = { commit?: string; uncommitted?: true };
+
+async function fileSource(run: (args: string[], at?: string) => Promise<{ code: number; out: string }>, at: string, path: string): Promise<FileSource> {
+  const st = await run(["status", "--porcelain", "--", path], at);
+  if (st.code !== 0) return {};
+  if (st.out.trim()) return { uncommitted: true };
+  const log = await run(["log", "-1", "--format=%H", "--", path], at);
+  const commit = log.code === 0 ? log.out.trim() : "";
+  return commit ? { commit } : {};
+}
+
+/** A plan's line for a file that doesn't read: which copy (the file on this disk), and why. */
+function fileUnreadableText(t: T, path: string, src: FileSource, error: { line?: number; message: string }): string {
+  const file = src.uncommitted ? t("auto.plan.fileUncommitted", { path }) : src.commit ? t("auto.plan.fileAt", { path, commit: shortSha(src.commit) }) : path;
+  return error.line !== undefined ? t("auto.plan.unreadableLine", { file, line: error.line, error: error.message }) : t("auto.plan.unreadable", { file, error: error.message });
+}
+
 /** One Auto's standing as the plan says it (§5.5). */
 function standingText(t: T, row: AutoPlanRow): string | undefined {
   const s = row.standing;
@@ -749,8 +771,14 @@ function standingText(t: T, row: AutoPlanRow): string | undefined {
           : t("auto.st.fileNewer.notNow", { login, commit: shortSha(s.commit) });
     case "bothChanged":
       return t("auto.st.bothChanged", { fields: fields(s.fields.map((field) => ({ field, move: "narrows" as const }))) });
-    case "unreadable":
-      return unreadableText(t, { ...(s.line !== undefined ? { line: s.line } : {}), message: s.error });
+    case "unreadable": {
+      // Only shown beside a file that reads (a row whose own file doesn't read stops earlier): the
+      // copy that didn't read is an older commit, and Ducter still runs the last version that read.
+      const why = s.error ? (s.line !== undefined ? t("auto.st.whyLine", { line: s.line, error: s.error }) : s.error) : t("auto.st.whyStatus");
+      return s.running
+        ? t("auto.st.heldBroken", { running: shortSha(s.running), commit: shortSha(s.commit), why })
+        : t("auto.st.heldBrokenLast", { commit: shortSha(s.commit), why });
+    }
     case "paused": {
       const why =
         s.why === "fileDeleted" ? t("auto.st.why.fileDeleted")
@@ -769,7 +797,7 @@ function standingText(t: T, row: AutoPlanRow): string | undefined {
 }
 
 /** The plan's lines after the head: rows, their fields and what stands in the way. */
-export function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string, branch: string): string[] {
+export function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string, branch: string, sources?: Record<string, FileSource>): string[] {
   const out: string[] = [t("auto.plan.head", { repo, branch, commit: shortSha(head) }), ""];
   const names = rows.map((r) => baseName(r.path));
   const nameW = maxWidth(names) + 3;
@@ -789,7 +817,8 @@ export function planLines(t: T, rows: AutoPlanRow[], head: string, repo: string,
       return;
     }
     if (row.act === "unreadable" || row.error) {
-      out.push("  " + pad(name, nameW) + unreadableText(t, row.error));
+      const src = row.error && !row.missing ? sources?.[row.path] : undefined;
+      out.push("  " + pad(name, nameW) + (src && row.error ? fileUnreadableText(t, row.path, src, row.error) : unreadableText(t, row.error)));
       return;
     }
     const keeper = row.keeper ?? "";
