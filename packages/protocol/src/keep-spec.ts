@@ -214,6 +214,9 @@ export interface KeepSpecBinding {
   /** D846: the file's owner, documents and records as applied, so a later look compares the file
    *  with what runs rather than with nothing (read for older files; D909). */
   neo?: { owner?: string; policy?: string[]; records?: string; backup?: string };
+  /** D946 phase 4: each policy document's blob as last seen (its path from the repository's root):
+   *  a new blob tells the Auto's live runs to read its rules again. */
+  policyBlobs?: Record<string, string>;
 }
 
 /** The fields a file holds, by their names in the file. */

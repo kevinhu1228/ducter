@@ -5102,3 +5102,10 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] An Auto proposes a policy change from a lasting suggestion in its thread (neo-corp's new rule; Ducter's half: `auto/learn/*` branch + PR behind the gate).
 - [ ] The closure test's `test.todo`s (`packages/core/test/auto-run-closure.test.ts`) each become a step of its walk: D939 A (the door's task starts with `DUCTER_PUSH_ALLOW`; the approver's ok as their Go), B (a done or question after the door's own relay still said; no standing card for a question the thread answers), C, D (#607), E (a stop the thread holds wakes the owner only as a mirror), F, H. Trigger: each fix lands with its step turned from todo to test.
 
+## The Mac card for an Auto's stop and a rule's pull request (D946, `auto-debug.md`)
+
+The web and phone card shows 卡在 / What stopped it with See the rule and Change this rule, and a
+rule pull request's edit; the Mac app's card shows only the question. *Trigger:* the first owner who
+debugs an Auto from the Mac app. Also owed: a blocked report's own card (its stop is said in the
+thread and by the partner today), an eval scenario for `keep_change rule` with a fake bound Auto,
+and the live check on hel with mem-release.

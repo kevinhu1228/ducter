@@ -1102,8 +1102,10 @@ export function createWsHandler(deps: WsDeps) {
         const about = typeof f.app === "string" ? deps.apps?.get(f.app) : undefined;
         const app = about && about.persona === appsPersona() ? { app: { id: about.id, name: about.name } } : {};
         // D511: typed on a Keep's page: about that Keep (the partner changes it with keep_change).
-        const kp = typeof f.keep === "string" ? deps.past?.keeps?.get(f.keep) : undefined;
-        const keep = kp ? { keep: { id: kp.keepId, title: kp.title } } : {};
+        // D946: 改这条规则 / Change this rule on an Auto's stop card: about that Auto, with the rule that stopped it.
+        const ruleStop = typeof f.ruleOf === "string" ? (log.read({ stream: "channel", kinds: ["decision"], limit: 5000 }).find((e) => (e.body as Bodies["decision"]).decisionId === f.ruleOf)?.body as Bodies["decision"] | undefined)?.stop : undefined;
+        const kp = typeof f.keep === "string" ? deps.past?.keeps?.get(f.keep) : ruleStop ? deps.past?.keeps?.get(ruleStop.keepId) : undefined;
+        const keep = kp ? { keep: { id: kp.keepId, title: kp.title, ...(ruleStop && ruleStop.keepId === kp.keepId ? { rule: ruleStop } : {}) } } : {};
         logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...app, ...keep, ...points, ...quotes, ...refs, ...corrects, ...spoken, ...relayed });
         return; // the partner is triggered by core's user_msg subscription
       }

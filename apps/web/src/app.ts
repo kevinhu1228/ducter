@@ -4307,6 +4307,18 @@ class AppState {
     return false;
   }
 
+  /** D946: 改这条规则 / Change this rule, pressed on an Auto's stop card: said for the person, with that card,
+   *  so the partner hears which rule (code's words) and asks what it should say. */
+  sendRuleChange(decisionId: string, text: string) {
+    const persona = this.S.persona || this.partnerShown || DEFAULT_PARTNER;
+    const clientId = this.cid("p");
+    this.pending.push({ clientId, text });
+    this.thinkingSince = Date.now();
+    this.markRead();
+    this.sendKept({ t: "send", persona, text, clientId, ruleOf: decisionId }, undefined, persona);
+    haptic("light");
+    this.changed();
+  }
   /** D303: words a tap says for the person (a choice, a checklist's progress): sent as their reply,
    *  without the composer's pictures or its reply-to. */
   sendWords(text: string, corrects?: string) {

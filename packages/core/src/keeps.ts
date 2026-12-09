@@ -2737,6 +2737,10 @@ export function registerKeepTools(
     examples?: boolean;
     /** D890: 准备好了吗 / Is it ready, by the person's words. */
     ready?: Pick<import("./auto-ready.ts").AutoReadies, "check">;
+    /** D946 phase 2: a rule of a file-bound Auto, changed as a pull request (keep-specs' proposeRule). */
+    proposeRule?: import("./keep-specs.ts").KeepSpecs["proposeRule"];
+    /** D946: the person's own latest messages (never relayed): a rule change's quote must be in one. */
+    ownWords?: () => string[];
   } = {},
 ) {
   const owns = o.isOf ?? ((p, want) => p === want);
@@ -2801,17 +2805,31 @@ export function registerKeepTools(
         takes_from: { type: "object", description: "D837: the user said 以后 {name} 交来的都接 / Whatever {name} hands it, for this Auto: keep it (one rule per teammate + Auto) and say so in one line. Their words only, never offered.", properties: { chat: { type: "string", description: "the chat app the ask comes from: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in that chat app" } }, required: ["chat", "who"] },
         doorbell: { type: "boolean", description: "true: a secret URL that wakes a round now (the URL is on its page, never in chat); false: turn it off" },
         channel: { type: "string", description: "the #channel" },
+        rule: { type: "object", description: "A rule in its repository file or a policy document it names, as the user said it (from now on): file, the exact text to replace (once in it), the new text, said (their words, verbatim). Ducter opens the pull request; it applies once they merge it.", properties: { file: { type: "string" }, find: { type: "string" }, replace: { type: "string" }, said: { type: "string" } }, required: ["file", "find", "replace", "said"] },
         ...(examplesOn() ? { keep_anyway: { type: "boolean", description: "the change was refused because it breaks an example they gave before, and they said to change it anyway" } } : {}),
       },
       required: ["id"],
     },
-    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; channel?: string; keep_anyway?: boolean }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
+    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; channel?: string; keep_anyway?: boolean; rule?: { file?: string; find?: string; replace?: string; said?: string } }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
       const me = persona();
       const k = find(String(a.id ?? ""));
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
       // D631 (#243): a partner changes its own Keeps only. The person's own page calls
       // keeps.change directly, so this guard never takes their hand off any Keep.
       if (!owns(k.persona, me)) return { ok: false, error: `that one is ${ownerName(k.persona)}'s; ask in its conversation` };
+      // D946 phase 2: a rule of its file, as the person said it: one pull request through Ducter's own
+      // writer, never self-accepted. Code guards that the quote is theirs and the edit lands once.
+      if (a.rule && typeof a.rule === "object") {
+        const r = a.rule;
+        if (typeof r.file !== "string" || typeof r.find !== "string" || typeof r.replace !== "string" || typeof r.said !== "string" || !r.said.trim()) return { ok: false, error: "rule: file, find, replace and said (their words)." };
+        if (!o.proposeRule) return { ok: false, error: "changing an Auto's file isn't available here." };
+        const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+        const theirs = (o.ownWords?.() ?? []).some((t) => flat(t).includes(flat(r.said!)));
+        if (ctx?.personSaid !== true || !theirs) return { ok: false, opened: false, error: "said must be the user's own words from their latest messages, quoted exactly. Ask them what the rule should say; nothing was opened." };
+        const p = await o.proposeRule(k.keepId, { file: r.file, find: r.find, replace: r.replace, said: r.said });
+        if (!p.ok) return { ok: false, opened: false, ...(p.waitsForWrites ? { waitsForWrites: true } : {}), error: p.error, ...(p.current ? { fileNow: p.current } : {}) };
+        return { ok: true, opened: true, pr: p.pr, file: p.file, cardShown: true, tell: `Pull request #${p.pr} is open on its repository, and its card (the edit, Merge on GitHub, Close) stands under your words. Say in one line that it applies once they merge it, and if a run of it is live, that run is told when it does. Never paste the diff.` };
+      }
       // D837: 以后 {name} 交来的都接 / Whatever {name} hands it: the person's own
       // words keep the rule for this teammate and this Auto (shown on its page, removable there).
       const tf = a.takes_from;
@@ -2898,7 +2916,7 @@ export function registerKeepTools(
           ruleLivesIn: `${r.file.repo}/${r.file.path}`,
           ...(r.file.commit ? { at: shortSha(r.file.commit) } : {}),
           applied: false,
-          tell: "Say in one line that this rule lives in its file in that repository, so it changes there, by a pull request; nothing changed now. Offer to draft that pull request (the file's edit, one line quoting their words). Open a task for it only after they say yes: it takes effect once the pull request merges. Pause, resume, run now and an ask for this round only still work at once.",
+          tell: "This rule lives in its file in that repository, so it changes there, by a pull request; nothing changed now. Call keep_change again with rule (the file, the exact text to replace, the new text, their words as said): Ducter opens the pull request and shows its card. If what it should say isn't clear from their words, ask them first. Pause, resume, run now and an ask for this round only still work at once.",
         };
       if (!r.ok) return { ok: false, error: r.error };
       if (bell) return { ok: true, doorbell: r.keep.bell ? "on" : "off", tell: r.keep.bell ? "Say in one line that its doorbell is on. The URL is on its page, under How it runs; never put it in chat yourself, and never guess it." : "Say in one line that its doorbell is off, and the old URL stopped working at once." };

@@ -82,6 +82,7 @@ export * from "./background.ts";
 export * from "./subagent.ts";
 export * from "./first-meet.ts";
 export * from "./untrusted.ts";
+export * from "./auto-stop.ts";
 export * from "./mem-source.ts";
 export * from "./mem-health.ts";
 export * from "./memory-line.ts";
@@ -486,7 +487,7 @@ export interface Bodies {
   // via "imessage" (D277): through the Mac app's iMessage bridge.
   // app (D405): words about one of the person's apps (typed in its sheet), or the app's own ask (app.ask).
   // passed (D486): the person's words, said to another partner and passed on by it (that partner's id).
-  user_msg: { text: string; clientId?: string; media?: MediaRef[]; reply?: ReplyRef; /** A chat-app quote not resolved to a Log reply: outside data, with its own media. */ externalQuote?: { title?: string; text?: string; media?: MediaRef[] }; via?: ChannelKind | "imessage" | "share"; /** D876: said aloud in a hands-free talk (放手说): the reply is heard, not read. */ spoken?: true; /** Hold-to-talk dictation made (some of) these words: a name may be misheard as a like-sounding one. */ dictated?: true; /** D652: the memory id the person's own 这条不对 tap named, carried to the partner. */ corrects?: string; /** D537: through the phone's share sheet: where the shared thing begins in text, and from which app. */ shared?: import("./share.ts").SharedFrom; forwarded?: { from?: string }; /** D580: the chat-app thread these words were written in, before them (outside data). */ thread?: ChatThread; app?: AppRef; passed?: { from: string; /** D649: the chat app this turn came from, and which of the person's messages it was. */ via?: ChannelKind; seq?: number }; /** D511: typed on a Keep's page: about that Keep. */ keep?: { id: string; title: string }; /** D534: what the person referred to with @ or /, as the home resolved it. */ refs?: import("./mentions.ts").HeldRef[]; /** D704 (#294): the pins the person pointed at in the app, as the home cleaned them; the partner reads them fenced. */ points?: import("./app-point.ts").AppPoint[]; /** #307 (D737): the parts of earlier messages the person quoted, each with its note, in the order made (quote.ts); never an answer. */ quotes?: import("./quote.ts").QuoteRef[]; /** D943: came through the CLI (`ducter say`), a path another program may use on the person's behalf: never their own words for a standing go. */ relayed?: "cli" };
+  user_msg: { text: string; clientId?: string; media?: MediaRef[]; reply?: ReplyRef; /** A chat-app quote not resolved to a Log reply: outside data, with its own media. */ externalQuote?: { title?: string; text?: string; media?: MediaRef[] }; via?: ChannelKind | "imessage" | "share"; /** D876: said aloud in a hands-free talk (放手说): the reply is heard, not read. */ spoken?: true; /** Hold-to-talk dictation made (some of) these words: a name may be misheard as a like-sounding one. */ dictated?: true; /** D652: the memory id the person's own 这条不对 tap named, carried to the partner. */ corrects?: string; /** D537: through the phone's share sheet: where the shared thing begins in text, and from which app. */ shared?: import("./share.ts").SharedFrom; forwarded?: { from?: string }; /** D580: the chat-app thread these words were written in, before them (outside data). */ thread?: ChatThread; app?: AppRef; passed?: { from: string; /** D649: the chat app this turn came from, and which of the person's messages it was. */ via?: ChannelKind; seq?: number }; /** D511: typed on a Keep's page: about that Keep. D946: `rule`, the rule that stopped its run, when the person pressed 改这条规则 / Change this rule on that card. */ keep?: { id: string; title: string; rule?: import("./auto-stop.ts").AutoStop }; /** D534: what the person referred to with @ or /, as the home resolved it. */ refs?: import("./mentions.ts").HeldRef[]; /** D704 (#294): the pins the person pointed at in the app, as the home cleaned them; the partner reads them fenced. */ points?: import("./app-point.ts").AppPoint[]; /** #307 (D737): the parts of earlier messages the person quoted, each with its note, in the order made (quote.ts); never an answer. */ quotes?: import("./quote.ts").QuoteRef[]; /** D943: came through the CLI (`ducter say`), a path another program may use on the person's behalf: never their own words for a standing go. */ relayed?: "cli" };
   // decisionId: a task's question said in the partner's own words (D129); clients show it as
   // that decision's question, not as a message of its own.
   // media (D206): what a task showed, relayed with the partner's words about it.
@@ -586,6 +587,12 @@ export interface Bodies {
     // D831: an Auto file's ask (keep-specs.ts): what its Go means, carried out by code where the file
     // is read (D891: it wakes no partner turn).
     auto?: { kind: string; [k: string]: unknown };
+    // D946: an Auto's run asks: which gate or rule stopped it (code's words and link), and the card's
+    // 改这条规则 / Change this rule.
+    stop?: import("./auto-stop.ts").AutoStop;
+    // D946: a rule change Ducter opened as a pull request on the Auto's repository: the card shows the
+    // edit; Go (在 GitHub 上合并 / Merge on GitHub) opens it there, Hold (关掉这个 PR / Close it) closes it.
+    rulePr?: import("./auto-stop.ts").AutoRuleChange & { pr: number; url: string; title: string };
     // D650 (B11): a routine paused by Ducter because the month's budget is used: Go raises the cap,
     // Hold leaves it paused. `monthTokens` is the cap the question asks about.
     budget?: { monthTokens: number };
@@ -833,6 +840,14 @@ export interface Bodies {
     letGo?: { pr: string; why: "duplicate" | "unneeded" }[];
     /** D830: places worth the person's own visit, as Ducter kept them (checked, one per thread, none an earlier run of the same routine picked, ranked, cut to what was asked). */
     picks?: import("./picks.ts").Pick[];
+    /** D946: the task's own word on a rule of its Auto's file (or a document it names) that stopped it. */
+    rule?: import("./auto-stop.ts").AutoRule;
+    /** D946: the task's own word on an outside check that refused (its run page, https only). */
+    check?: import("./auto-stop.ts").AutoCheck;
+    /** D946: set by Ducter (never the task) on an Auto's run: which gate or rule stopped it, with the link code built. */
+    stop?: import("./auto-stop.ts").AutoStop;
+    /** D946: the owner said a rule for from now on in the run's thread; the run relays it (their words verbatim) for Ducter to open as a pull request. */
+    ruleChange?: { said: string; file: string; find: string; replace: string };
   };
   /** D483: owns: what the task declared it owns outside ("owner/repo#123"), so news about it wakes it (core/src/owned.ts). */
   checkpoint: { taskId: string; text: string; gitRef?: string; owns?: string[] };
@@ -1154,7 +1169,7 @@ export interface Bodies {
     // follow-up for a reply or a reaction, where it came from (`via`: the chat app, channel and thread),
     // and who said it, found by their chat-app id in the flow repo's auto/tables/people.md (unknown: nobody
     // there). The words and attachments are in `text`. Its reply goes into the thread, never through Mem.
-    binding?: { conversation: string; kind: "act" | "follow-up"; via: { kind: "slack" | "feishu"; channel: string; thread: string }; who: string; whoId: string; member?: string; unknown?: true };
+    binding?: { conversation: string; kind: "act" | "follow-up"; via: { kind: "slack" | "feishu"; channel: string; thread: string }; who: string; whoId: string; member?: string; unknown?: true; /** D946: the Auto's owner themself (D939 G). */ owner?: true };
   };
   // D619: the latest read receipt Mem gave for one message Ducter sent on the person's behalf
   // (bridge_msg out), read on the inbox check Ducter already runs. One per op, appended only when the
@@ -2006,7 +2021,7 @@ export type ClientFrame =
   // media (D206): ids from POST /api/media; the home turns them into refs. text may be empty then.
   // reply (D236): the one message this answers (core fills in its quote from the Log).
   // via (D277): the Mac app's iMessage bridge relays words the person wrote in iMessage.
-  | { t: "send"; text: string; clientId: string; persona?: string; media?: string[]; reply?: ReplyWant; via?: "imessage"; /** D876: said aloud in a hands-free talk; the home keeps it on the user_msg. */ spoken?: true; /** Hold-to-talk dictation made (some of) the words; the home keeps it on the user_msg. */ dictated?: true; app?: string; keep?: string; /** D652: the id a 这条不对 tap named (the person's own claim). */ corrects?: string; /** D534: what the words refer to with @ or / (mentions.ts). */ refs?: import("./mentions.ts").Ref[]; /** D704 (#294): the pins pointed at in the app, sent in one turn (cleaned by the home). */ points?: import("./app-point.ts").AppPoint[]; /** #307 (D737): 引用 / Quote, the parts of earlier messages quoted with their notes (cleaned by the home). */ quotes?: import("./quote.ts").QuoteWant[] } // app (D405): typed in that app's sheet; keep (D511): on that Keep's page
+  | { t: "send"; text: string; clientId: string; persona?: string; media?: string[]; reply?: ReplyWant; via?: "imessage"; /** D876: said aloud in a hands-free talk; the home keeps it on the user_msg. */ spoken?: true; /** Hold-to-talk dictation made (some of) the words; the home keeps it on the user_msg. */ dictated?: true; app?: string; keep?: string; /** D946: 改这条规则 / Change this rule, pressed on this card (its decision id): the home puts the card's stop on the turn. */ ruleOf?: string; /** D652: the id a 这条不对 tap named (the person's own claim). */ corrects?: string; /** D534: what the words refer to with @ or / (mentions.ts). */ refs?: import("./mentions.ts").Ref[]; /** D704 (#294): the pins pointed at in the app, sent in one turn (cleaned by the home). */ points?: import("./app-point.ts").AppPoint[]; /** #307 (D737): 引用 / Quote, the parts of earlier messages quoted with their notes (cleaned by the home). */ quotes?: import("./quote.ts").QuoteWant[] } // app (D405): typed in that app's sheet; keep (D511): on that Keep's page
   // D277: the Mac app's iMessage bridge says how it stands (on: it reads and answers there).
   // While some socket says on and the person last wrote from iMessage, the home's push stays quiet
   // for what the bridge carries, so each thing reaches them once.

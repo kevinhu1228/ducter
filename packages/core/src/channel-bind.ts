@@ -95,7 +95,7 @@ interface Conv {
   /** The Auto's own posts in it, by ts: the first line of each (a reaction on one is on its own words). */
   mine?: Record<string, string>;
   /** Follow-ups that came before any task of the Auto took the conversation. */
-  pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true }[];
+  pending?: { messageId: string; text: string; who: string; whoId: string; member?: string; unknown?: true; owner?: true }[];
   /** D930: replies said to someone else after its task ended, carried into its next round. */
   context?: string[];
   /** D934: follow-ups that reopen the item's ended task, held while its Auto isn't
@@ -133,6 +133,8 @@ type Msg = {
   whoId: string;
   member?: string;
   unknown?: true;
+  /** D946: the Auto's owner themself, by the account they linked (D939 G): their words can be a rule for from now on. */
+  owner?: true;
   raw?: { text: string; files: string[]; reaction?: string; removed?: true };
   /** Addressed to the Auto (an @ of the bot, or its name): it is never read first. */
   addressed?: true;
@@ -403,7 +405,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
 
   /** Into the Auto this home runs, as Bridge mail to its inbox would come. */
   const deliverLocal = async (c: Conv, row: BindRow, helper: string, m: Msg) => {
-    const binding = { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: m.kind, via: { kind: svcOf(c), channel: row.channel, thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) };
+    const binding = { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: m.kind, via: { kind: svcOf(c), channel: row.channel, thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}), ...(m.owner ? { owner: true as const } : {}) };
     const base: Bodies["bridge_msg"] = { direction: "in", messageId: m.messageId, from: labelOf(row), agent: labelOf(row), helper, text: m.text, sentAt: iso(), binding };
     if (m.kind === "follow-up") {
       const h = d.handoffs?.byMessage(c.root);
@@ -416,7 +418,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         }
         if (!h.taskId) {
           // Nothing took it yet: it waits for the task that takes the conversation.
-          (c.pending ??= []).push({ messageId: m.messageId, text: m.text, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) });
+          (c.pending ??= []).push({ messageId: m.messageId, text: m.text, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}), ...(m.owner ? { owner: true as const } : {}) });
           return;
         }
       }
@@ -620,7 +622,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           (e.kind === "reaction" ? fill(e.removed ? W.unreacted : mineOn ? W.reactedMine : W.reacted, { who: shown, where, reaction: e.reaction ?? "", text: mineOn ?? "" }) : fill(W.said, { who: shown, where, text: (e.text ?? "").split("\n")[0]!.slice(0, 200) })) +
           (anyUnread ? fill(W.unread, { names: unreadNames.join(W.unreadSep) }) : "") +
           (context ? W.context : "");
-        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}), ...(e.removed ? { removed: true as const } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}) });
+        await deliver(c, row, { messageId, text: render(env, line), kind, who, whoId: e.from.id, ...(isSelf ? { owner: true as const } : {}), raw: { text: e.text ?? "", files: attachments.map((x) => x.name), ...(e.reaction ? { reaction: e.reaction } : {}), ...(e.removed ? { removed: true as const } : {}) }, ...(toAuto ? { addressed: true as const } : {}), ...(context ? { context: true as const } : {}) });
         seen.add(messageId);
         if (e.removed) seen.delete(`${BOUND_MSG}${hash(added).slice(0, 24)}`);
         save();
@@ -729,7 +731,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         const helper = d.local(c.inbox)?.helper;
         for (const m of c.pending.splice(0)) {
           const label = labelOf({ service: svcOf(c), channel: row?.channel ?? "" });
-          logIn({ direction: "in", messageId: m.messageId, from: label, agent: label, ...(helper ? { helper } : {}), text: m.text, sentAt: iso(), taskId: h.taskId, state: "task", binding: { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: "follow-up", via: { kind: svcOf(c), channel: row?.channel ?? "", thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}) } });
+          logIn({ direction: "in", messageId: m.messageId, from: label, agent: label, ...(helper ? { helper } : {}), text: m.text, sentAt: iso(), taskId: h.taskId, state: "task", binding: { conversation: `${svcOf(c)}:${c.chat}/${c.thread}`, kind: "follow-up", via: { kind: svcOf(c), channel: row?.channel ?? "", thread: c.thread }, who: m.who, whoId: m.whoId, ...(m.member ? { member: m.member } : {}), ...(m.unknown ? { unknown: true as const } : {}), ...(m.owner ? { owner: true as const } : {}) } });
           await d.tellTask(h.taskId, m.text);
         }
         dirty = true;

@@ -909,6 +909,15 @@ const zh: Record<string, string> = {
   "look.lead": "另一个 AI 看过",
   // D780: a task that started from untrusted content asks before its branch or PR goes out; the card says why.
   "untrusted.line": "这事是从%s来的，内容不是你写的，所以推送之前先问你一声。",
+  // D946: an Auto's run that stops names what stopped it; 改这条规则 / Change this rule.
+  "autostop.why": "卡在：%s",
+  "autostop.see": "看这条规则",
+  "autostop.seeCheck": "看检查结果",
+  "autostop.change": "改这条规则",
+  "autostop.change.said": "改一下这条规则",
+  "rulepr.before": "原来",
+  "rulepr.after": "改成",
+  "rulepr.said": "照这句话：「%s」",
   "untrusted.from.web": "一个网页",
   "untrusted.from.account": "一封邮件或文档",
   "untrusted.from.forwarded": "一条转发来的消息",
@@ -2156,6 +2165,15 @@ const en: Record<string, string> = {
   "look.lead": "Another AI looked it over",
   // D780: a task that started from untrusted content asks before its branch or PR goes out; the card says why.
   "untrusted.line": "This one came from %s, so it asks before anything goes out.",
+  // D946: an Auto's run that stops names what stopped it; Change this rule.
+  "autostop.why": "What stopped it: %s",
+  "autostop.see": "See the rule",
+  "autostop.seeCheck": "See the check",
+  "autostop.change": "Change this rule",
+  "autostop.change.said": "Change this rule",
+  "rulepr.before": "Before",
+  "rulepr.after": "After",
+  "rulepr.said": "From the words: “%s”",
   "untrusted.from.web": "a web page you didn't write",
   "untrusted.from.account": "an email or document you didn't write",
   "untrusted.from.forwarded": "a forwarded message you didn't write",
