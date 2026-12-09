@@ -92,6 +92,12 @@ export interface WsData {
   imessageOn?: string;
   /** D293: how this socket reached the home (core reads it off the upgrade request). */
   via?: import("@ducter/protocol").DeviceVia & { url?: string };
+  /**
+   * D955: the address this socket's client reached the home at (its upgrade's Origin: the
+   * page's own for a browser, the address dialed for the Mac app), so a browser on that device can
+   * come back to it from a server's sign-in page. Absent: a client that sent none.
+   */
+  origin?: string;
   /** D651 (private research, 2026-11-28): an import's stream while its chunks arrive. */
   importBuf?: string;
 }
@@ -2043,7 +2049,7 @@ export function createWsHandler(deps: WsDeps) {
       case "connection_reauth": {
         if (!deps.connections) throw new Error("connections are not available");
         ws.data.connections = true;
-        const r = await deps.connections.reauth(String(f.id ?? ""));
+        const r = await deps.connections.reauth(String(f.id ?? ""), ws.data.origin);
         if (!r.ok) send(ws, { t: "connection_result", ok: false, reason: r.reason });
         return;
       }
@@ -2113,7 +2119,7 @@ export function createWsHandler(deps: WsDeps) {
       case "connection_oo": {
         if (!deps.connections) throw new Error("connections are not available");
         ws.data.connections = true;
-        const r = f.t === "connection_add" ? await deps.connections.add({ url: String(f.url ?? ""), token: f.token, name: f.name }) : await deps.connections.addFromOo();
+        const r = f.t === "connection_add" ? await deps.connections.add({ url: String(f.url ?? ""), token: f.token, name: f.name, ...(ws.data.origin ? { callbackBase: ws.data.origin } : {}) }) : await deps.connections.addFromOo();
         // D158: what it can read now goes with the answer (the oo kind's from the connections view).
         const apps: OoApp[] | undefined = r.ok ? (("apps" in r ? (r.apps as OoApp[] | undefined) : undefined) ?? deps.connections.view().find((c) => c.id === r.id)?.apps) : undefined;
         send(ws, r.ok ? { t: "connection_result", ok: true, id: r.id, ...(apps ? { readable: apps } : {}) } : { t: "connection_result", ok: false, reason: r.reason });

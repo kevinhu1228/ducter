@@ -162,11 +162,14 @@ type PhoneView struct {
 	} `json:"rails,omitempty"`
 }
 
-// SignInView is the device sign-in in progress (RFC 8628).
+// SignInView is a remote MCP server's sign-in in progress: by device code
+// (RFC 8628), or in the browser (D955: Kind "browser", no code or QR;
+// VerifyURL is the server's sign-in page).
 type SignInView struct {
 	URL               string   `json:"url"`
 	Name              string   `json:"name"`
-	State             string   `json:"state"` // waiting | done | denied | expired | failed
+	Kind              string   `json:"kind,omitempty"` // device | browser; empty: device
+	State             string   `json:"state"`          // waiting | done | denied | expired | failed
 	UserCode          string   `json:"userCode,omitempty"`
 	VerifyURL         string   `json:"verifyUrl,omitempty"`
 	VerifyURLComplete string   `json:"verifyUrlComplete,omitempty"`

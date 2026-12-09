@@ -296,6 +296,16 @@ export function AppMark({ service }: { service: string }) {
   );
 }
 
+/**
+ * D955: a browser sign-in (a server added under 其他 / Something else that signs in on
+ * its own page), shown where it was added, with the source's own tile; never under Calls.
+ */
+export function BrowserSignIn() {
+  const s = A.signIn;
+  if (!s || s.kind !== "browser") return null;
+  return <SignInPanel s={s} art={<Tile mark><Mailbox source="mcp" off={s.state !== "waiting" && s.state !== "done"} /></Tile>} />;
+}
+
 /** The source's clay mailbox, small in the tile column (D289); grey when signed out or refused. */
 export function Mailbox({ source, off }: { source: ConnectionView["source"]; off: boolean }) {
   const body = off ? "var(--ink-muted)" : source === "oomol" || source === "oo" ? "var(--accent)" : source === "self" ? "var(--working-dot)" : "var(--ink-muted)";
@@ -765,7 +775,7 @@ export function CallsSection({ list }: { list: ConnectionView[] }) {
     <section class="set calls-sec">
       <h3>{t("acct.sec.calls")}</h3>
       {phones.length ? phones.map((c) => <PhoneCard key={c.id} c={c} />) : <PhoneOffer />}
-      {phones.length > 0 && A.signIn && !A.signIn.reconnect && <SignInPanel s={A.signIn} />}
+      {phones.length > 0 && A.signIn && A.signIn.kind !== "browser" && !A.signIn.reconnect && <SignInPanel s={A.signIn} />}
       <OwnPhoneCard />
     </section>
   );

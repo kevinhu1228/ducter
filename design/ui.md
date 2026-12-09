@@ -612,6 +612,7 @@ A new control is added to the set (and to this table) before it is used.
 | A live preview stage on the paper: the page's choices drawn as the thing they change, the partner smiling a moment after a change (D150, D445) | `lookPreview`, `notifyPreview` (`settings_delight.go`), `cheer` | `LookPreview`, `NotifyPreview`, `cheer` (`settings-delight.tsx`) |
 | The partner's voice under a language choice: a small partner bubble in that language (D445) | `talkSample` | `TalkSample` |
 | Choice row (a theme, Remove's plan; D705 #284: a quiet variant for the personal places to pick from, its words on the step's text edge) | `selectRow` (`shared.go`; `quiet`) | `SelectRow` (`controls.tsx`; `quiet`) |
+| A clock mark beside a waiting line (a sign-in's wait, D955): a ring and two hands in the line's muted ink | `drawClock` (`components.go`) | `ClockMark` (`controls.tsx`) |
 | A choice mark at a row's trailing edge (D705 #284): an empty ring at rest, filled with the check once picked; the ring is the affordance a touch screen can see, never a hint of its own | `choiceMark` (`shared.go`) | `ChoiceMark` (`controls.tsx`) |
 | A value row's side link (检查更新 and its 正在检查…, 没能更新 ›; D167) | `sideLink` inside `valueRow` (`settings.go`) | the `Versions` line under the device list (`Btn` kind `text`) |
 | Disclosure row (素材和致谢) and link row | `disclosureRow` (`shared.go`), `linkRow` (`settings.go`) | — |

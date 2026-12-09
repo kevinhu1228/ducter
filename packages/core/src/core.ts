@@ -157,6 +157,7 @@ import { createNotes, type Notes } from "./notes.ts";
 import { createFolders, type Folders } from "./folders.ts";
 import { openSources, type SourcesStore } from "./plugins/source.ts";
 import { withSources } from "./plugins/source-broker.ts";
+import { handleOAuthCallback } from "./oauth-callback.ts";
 import { callWakes, neverCall, openPhone, type Phone } from "./phone.ts";
 import { openOwnPhone } from "./phone-own/index.ts";
 import { providerOf } from "./phone-provider.ts";
@@ -754,6 +755,22 @@ export function sameOriginWs(req: Request): boolean {
     return loop(o.hostname) && loop(h.hostname) && o.port === h.port;
   } catch {
     return false;
+  }
+}
+
+/**
+ * D955: the address a socket's client reached the home at, from its upgrade's Origin (a
+ * browser's page origin; the Mac app sends the address it dialed). Only a bare http(s) origin.
+ */
+export function wsOrigin(req: Request): string | undefined {
+  const o = req.headers.get("origin");
+  if (!o) return;
+  try {
+    const u = new URL(o);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return;
+    return u.origin;
+  } catch {
+    return;
   }
 }
 
@@ -4533,6 +4550,10 @@ export function startCore(opts: CoreOptions = {}): Core {
       // a picture's bytes: the caller is a CI job or a script with no device token.
       const bell = await handleDoorbell(req, keeps);
       if (bell) return bell;
+      // D955: a server's sign-in page sending the person back (no device token; the
+      // random single-use state is the secret, and the code needs the verifier only the home holds).
+      const back = await handleOAuthCallback(req, connections.finishSignIn);
+      if (back) return back;
       // Off-machine callers need a paired device token (auth.ts); /pair is answered here.
       const g = await gate.check(req, srv.requestIP(req)?.address);
       if (!g.pass) return g.response;
@@ -4553,7 +4574,8 @@ export function startCore(opts: CoreOptions = {}): Core {
         // D238: a paired app that dials in over loopback (an SSH tunnel) is still that device when
         // it offers its token: its phone's 用这台手机 is spoken for by it alone.
         const own = g.via === "device" ? g.device : gate.deviceOf(req);
-        const data = { ...ws.newData(), ...(own ? { device: own } : {}), via: via(), ...(g.via === "local" ? { local: true } : {}) };
+        const back = wsOrigin(req);
+        const data = { ...ws.newData(), ...(own ? { device: own } : {}), via: via(), ...(g.via === "local" ? { local: true } : {}), ...(back ? { origin: back } : {}) };
         // A browser that offered ["ducter", <token>] gets "ducter" back: Bun echoes the first
         // offered subprotocol by itself (adding the header again would send it twice).
         return srv.upgrade(req, { data }) ? undefined : new Response("upgrade failed", { status: 400 });

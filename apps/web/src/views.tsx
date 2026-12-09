@@ -44,7 +44,7 @@ import { Coin } from "./coin.tsx";
 import { EyeShut, liveSize } from "./live.tsx";
 import { AddRow, AppsMark, BackstoryLine, BackstoryStep, Btn, Chev, ChipButton, Choice, CountDoor, DevicesMark, Facts, Gear, KindMark, NavBtn, NeedsDoor, OnHandMark, PlaceSeg, PlacesMenu, PlusMark, RailTab, Seg, TextLink, Toggle, UpdatePebble } from "./controls.tsx";
 import { deviceArt, deviceCardShown, DevicesSection } from "./devcard.tsx";
-import { CallsSection, LibraryTiles, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
+import { BrowserSignIn, CallsSection, LibraryTiles, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
 import { OwnPhoneCard } from "./own-phone.tsx";
 import { GRow, Said, say, Waiting } from "./set-grid.tsx";
 import { AskText, BackGlyph, LinkBtn, Notice, TaskLink } from "./controls.tsx";
@@ -4210,6 +4210,7 @@ function Accounts() {
               <AddRow label={t("acct.add.title")} help={t("acct.add.line")} onClick={() => setAdding(true)} />
             </div>
             {refusal && <AcctRefusal reason={refusal} hosted={false} />}
+            <BrowserSignIn />
           </>
         }
         after={<LibraryTiles />}
@@ -4318,6 +4319,8 @@ function Accounts() {
         </form>
       )}
       {!adding && refusal && <AcctRefusal reason={refusal} hosted={false} />}
+      {/* D955: a server that signs in on its own page, right under where it was added. */}
+      <BrowserSignIn />
       <div class="small sub acct-honest">{t("acct.honest")}</div>
       <Said k="acct-stop" />
       <Said k="acct-added" />
