@@ -8,7 +8,7 @@ import { useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandTile } from "./brand.tsx";
 import { ComposerBox } from "./composer.tsx";
-import { Btn, Chev, DangerButton, Facts, Seg, Switch } from "./controls.tsx";
+import { Btn, Chev, ClockMark, DangerButton, Facts, Seg, Switch } from "./controls.tsx";
 import { shownDeviceName, spoken } from "./format.ts";
 import type { DecisionState } from "./store.ts";
 import { DIAL, dialHere, dialOn, dialsHere } from "./handset.tsx";
@@ -495,13 +495,15 @@ export function SignInPanel({ s, art }: { s: SignInView; art?: preact.ComponentC
             </div>
           )}
           {!browser && s.qr && <Qr rows={s.qr} />}
-          <div class="phone-acts">
-            <Btn kind="primary" label={t("call.signin.open", s.name)} onClick={() => window.open(s.verifyUrlComplete ?? s.verifyUrl, "_blank", "noopener")} />
-          </div>
+          {/* The Mac's order: the wait line with its clock, then Open and Cancel as one pair. */}
           <div class="signin-wait small sub">
+            <ClockMark />
             <Facts items={[t(browser ? "conn.signin.waiting" : "call.signin.waiting"), mins && t("call.signin.valid", mins)]} />
           </div>
-          <Btn kind="text" size="sm" label={t("call.signin.cancel")} onClick={() => A.cancelSignIn()} />
+          <div class="phone-acts">
+            <Btn kind="primary" label={t("call.signin.open", s.name)} onClick={() => window.open(s.verifyUrlComplete ?? s.verifyUrl, "_blank", "noopener")} />
+            <Btn kind="text" label={t("call.signin.cancel")} onClick={() => A.cancelSignIn()} />
+          </div>
         </>
       ) : (
         <>
