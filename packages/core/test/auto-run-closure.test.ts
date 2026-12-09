@@ -264,9 +264,9 @@ test("the Auto's file names a push: a task the door opens for it gets the list i
   expect(env.DUCTER_UNTRUSTED).toBe("chat");
   const allow = core.pushAllowFor?.(taskId!);
   expect(allow).toEqual([ALLOW]);
-  // Not yet: DUCTER_PUSH_ALLOW in the env the task started with. The runner builds the env before the
-  // door logs its claim (after the 收到 post), so core doesn't know the task is the Auto's yet and the
-  // list is missing (see the D939 A todo below). Today `env.DUCTER_PUSH_ALLOW` is undefined here.
+  // The task starts with the file's list (#6): the door opens it for its Auto (forAuto), so the runner
+  // knows the list before the door has logged its claim.
+  expect(env.DUCTER_PUSH_ALLOW).toBe(ALLOW);
 
   // The pre-push hook with the file's list: the release branch goes through (no question for the
   // owner); main is still refused (it is the gate's question, said in the thread as waiting on the owner).
@@ -289,10 +289,8 @@ test("the Auto's file names a push: a task the door opens for it gets the list i
 // Found by this file: the door's task starts without its Auto's pushes. The door logs its claim (the
 // bridge_msg core's helper index reads, so keeps' ofTask and pushAllowFor know the task) only after
 // openTask returns and the 收到 post is sent; the runner has built the task's env by then.
-test.todo("D939 A (#6): a task the door opens for an Auto whose file names pushes starts with DUCTER_PUSH_ALLOW and the brief's one exception (today both are missing: the env is built before the door's claim is logged)");
 // Found by this file too: the door logs its own relays of a question or a stop as the task's words
 // in the thread (by "task"), so `answered` takes them as the task having spoken there.
-test.todo("D939 B/E (#2, #4): after the door relays a question or a stop, the next question, stop or done with no word in between is still said in the thread (today it is dropped: a done after a gate the owner answered in Ducter never reaches the thread)");
 test.todo("D939 B (#2): a question the thread can answer (the plan's ok, per the Auto's file) makes no card in the owner's Ducter, or its card closes when the thread answers (on this rig the plan's card has no resolution after the approver's :ok:, and the repeated report made a second card)");
 test.todo("D939 E (#4): a stop or question the thread already holds wakes the owner's partner only as a mirror the owner may skip (today door.wakes is true for blocked and needs_input while the item is open)");
 test.todo("D939 A (owed): an approver's ok on the Auto's own plan is their Go, code-checked (the approver's id in the file's table, the ok on the plan per #598, the refs matching)");
@@ -300,3 +298,23 @@ test.todo("D939 C: an owner's Go given in Ducter is said in the thread");
 test.todo("D939 D (#607): the partner never opens a second task for an Auto's run; it tells the run's own task");
 test.todo("D939 F: a Ready check that holds a round tells the thread who asked");
 test.todo("D939 H: a one-off Go card's words never narrow the file's yes rule; a narrowing is said in the thread");
+
+test("after the door relays a question and a stop, the next stop and the done are still said in the thread with no word in between (#2, #4, D939 B/E)", async () => {
+  const { rig, opened } = setup();
+  await rig.linked("slack");
+  const posts = () => rig.sl.sent("chat.postMessage").filter((p) => p.channel === RELEASE);
+  const report = (state: Bodies["report"]["state"], summary: string, questions: unknown[] = []) =>
+    rig.log.append({ stream: "task:t_rel1", origin: "task", kind: "report", body: { taskId: "t_rel1", state, summary, questions, evidence: [] } } as never);
+  const root = rig.sl.inChannel(COLLEAGUE, "<@UBOT> 发个 0.10.133 的 rc", {}, RELEASE);
+  await waitFor(() => opened.length === 1 && posts().length === 1);
+  report("needs_input", "等批准", [{ id: "plan", text: "计划：切 rc1", blocking: true, reversible: true }]);
+  await waitFor(() => posts().length === 2);
+  report("blocked", "等构建");
+  await waitFor(() => posts().length === 3);
+  // Nobody writes in the thread; the door's own relays are not the task having spoken there.
+  report("blocked", "等签名");
+  await waitFor(() => posts().length === 4);
+  report("done", "rc1 已发布。");
+  await waitFor(() => posts().length === 5);
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: "rc1 已发布。" });
+});
