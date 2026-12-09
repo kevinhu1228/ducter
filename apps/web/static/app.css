@@ -27501,8 +27501,15 @@ img[src*="art/fig/sprout"] { filter: none !important; }
   border-radius: var(--r-md);
   background: var(--surface-sunken);
 }
-/* Issue 374: with figures of the person's own, seven or eight chips: two rows of four. */
-.fig-pick.four { grid-template-columns: repeat(4, 64px); }
+/* D956 (issue 588): with figures of the person's own, two groups under 它的样子: the person's
+   own first, up to four a row (three on a phone), each chip wider so its folder's name takes two
+   lines before it is cut; then the six, 3 × 2 as always. Never one wall of every figure. */
+.fig-groups { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
+.fig-groups > .fig-group { color: var(--ink-muted); }
+.fig-groups > .fig-pick + .fig-group { margin-top: var(--s1); }
+.fig-pick.yours { grid-template-columns: repeat(var(--n, 4), 80px); }
+.fig-pick.yours .fig-name { white-space: normal; max-width: 72px; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@media (max-width: 480px) { .fig-pick.yours { grid-template-columns: repeat(var(--n-narrow, 3), 76px); } }
 .partners-set .partner-row > .fig-pick,
 .partners-set .partner-row > .said-line { margin-inline-start: 52px; }
 /* D582: the figure and the colours, opened by 改一下 / Change: under the name's edge, each with its
@@ -27517,9 +27524,18 @@ img[src*="art/fig/sprout"] { filter: none !important; }
 }
 .partners-set .partner-edit > .small { color: var(--ink-muted); }
 .partners-set .partner-edit > .small + .fig-pick,
-.partners-set .partner-edit > .small + .look-pick { margin-top: calc(-1 * var(--s1)); }
+.partners-set .partner-edit > .small + .look-pick,
+.partners-set .partner-edit > .small + .partner-look-line,
+.partners-set .partner-looks > .small + .look-pick { margin-top: calc(-1 * var(--s1)); }
+/* D956 (issue 588): the look it has in words, then 换个样子 / Change look on the same line; the
+   figures and the colours open under it with the same enter. */
+.partners-set .partner-look-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s1); min-height: 32px; }
+.partners-set .partner-look-now { font-weight: 700; color: var(--ink); }
+.partners-set .partner-looks { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); animation: dc-enter 220ms var(--ease) both; }
+.partners-set .partner-looks > .small { color: var(--ink-muted); }
 @media (prefers-reduced-motion: reduce) {
-  .partners-set .partner-edit { animation: none; }
+  .partners-set .partner-edit,
+  .partners-set .partner-looks { animation: none; }
 }
 .partners-set .partner-row > .said-line { padding: 0; }
 .fig-chip {
@@ -30447,9 +30463,9 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
    a zoom-in pointer, a sunken ground and a small lift on hover, the press sinks it. */
 .pd-pose .icon-btn.pd-pose-btn { width: 100%; height: auto; min-height: 60px; align-items: flex-end; padding: var(--s1) 0 2px; border-radius: var(--r-sm); cursor: zoom-in; }
 .pd-pose .icon-btn.pd-pose-btn:hover { background: var(--sunken); }
-.pd-pose .pd-pose-btn .avatar { transition: transform var(--t-hover) var(--ease); }
-.pd-pose .pd-pose-btn:hover .avatar { transform: translateY(-2px); }
-.pd-pose .pd-pose-btn:active .avatar { transform: none; transition-duration: var(--t-press); }
+.pd-pose .pd-pose-btn :is(.avatar, .stone) { transition: transform var(--t-hover) var(--ease); }
+.pd-pose .pd-pose-btn:hover :is(.avatar, .stone) { transform: translateY(-2px); }
+.pd-pose .pd-pose-btn:active :is(.avatar, .stone) { transform: none; transition-duration: var(--t-press); }
 /* The pose viewer (pose-viewer.tsx): the picture viewer holding one pose twice, on Pebble's light and
    dark papers, side by side (one above the other where that makes each larger), each a clay ground
    with a hairline and its ledge; the figure stands on its bottom, still; the state said under it. */
@@ -30465,8 +30481,8 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .viewer.poses .pv-bar { justify-content: center; }
 .viewer.poses .pv-says { font-size: var(--sm); font-weight: 700; color: var(--ink-soft); text-align: center; }
 @media (prefers-reduced-motion: reduce) {
-  .pd-pose .pd-pose-btn .avatar,
-  .pd-pose .pd-pose-btn:hover .avatar { transition: none; transform: none; }
+  .pd-pose .pd-pose-btn :is(.avatar, .stone),
+  .pd-pose .pd-pose-btn:hover :is(.avatar, .stone) { transition: none; transform: none; }
 }
 /* The drawn partner's card is set in to the text like everything under a bubble (an app's card too), at the bubble's measure. */
 .askq.pdraft > .decision { box-sizing: border-box; width: min(100% - 14px, var(--bubble-measure)); gap: var(--s3); }
@@ -30775,6 +30791,11 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
    fields now that each says what it is (叫它什么, 它管什么). */
 .partners-set .partner-editing .partner-top { align-items: flex-start; }
 .partners-set .partner-editing .partner-top > .stone { margin-top: calc(var(--sm) * 1.5 + 6px + 2px); }
+/* D956 (issue 588): in the open row the figure is a button that opens it large (D867's pose
+   cell): it stands where the stone stood, its feet on the name field's foot. */
+.partners-set .partner-editing .partner-top > .partner-face { flex: none; width: 40px; min-height: 0; margin-top: calc(var(--sm) * 1.5 + 6px + 2px - 16px); }
+/* Its cell reaches 6 past the stone's 40 on each side (the hover ground), so the fields keep the 52 edge. */
+.partners-set .partner-editing .partner-top > .partner-face .icon-btn.pd-pose-btn { width: 52px; min-height: 60px; margin-inline: -6px; }
 /* D869 phase 2: 从 ChatGPT 带进来 / From ChatGPT. One card: the head, a line per kind with up to
    three examples in a sunken well under it, the note once, Bring them in and Not now. Answered, it
    folds to its head and one quiet line. Under the message that carried the export: reading, or

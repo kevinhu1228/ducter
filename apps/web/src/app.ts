@@ -1687,6 +1687,8 @@ class AppState {
   palette?: { frame: (f: Extract<ServerFrame, { t: "past_result" } | { t: "made_result" } | { t: "conv_find_result" }>) => void; reset: () => void };
   /** D838: the conversation find's own answers (conv-find.tsx sets it; no import cycle). */
   convFind?: { frame: (f: Extract<ServerFrame, { t: "conv_find_result" }>) => void; reset: () => void };
+  /** D956: pose-viewer.tsx registers D867's opener, so Settings' partner row opens a figure large (no import cycle). */
+  openPoses?: (set: NonNullable<ViewerState["poses"]>, pose: import("@ducter/protocol/src/partners.ts").PartnerPose) => void;
   /** D391: past.tsx registers its opener, so a link (#past, #past=words) opens Past tasks. */
   openPast?: (q?: string, tab?: "past" | "made" | "ongoing") => void;
   /** D535: set by keep.tsx: On hand was left, its Keep's page closes. */
