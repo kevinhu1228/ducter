@@ -5051,21 +5051,31 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
      * another agent's): their messages, the words they replied to a card with, and what they typed
      * straight to a task.
      */
-    const heardForStanding = (t: TurnState | null): string[] => [
-      ...(t?.userTexts ?? []),
-      ...core.log
+    const heardForStanding = (t: TurnState | null): string[] => {
+      // D943: words relayed through the CLI (`ducter say`, `ducter answer`) are never the
+      // person's own here (hel 2026-12-09: "（Claude 按 Wey 的批准转达）…" was quoted as theirs).
+      const said = (e: LogEvent) => (e.body as Bodies["user_msg"]).text ?? "";
+      const msgs = core.log
         .read({ stream: "channel", kinds: ["user_msg"], limit: HEARD_MESSAGES })
-        .filter((e) => e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded && (!e.persona || e.persona === core.persona.id))
-        .map((e) => (e.body as Bodies["user_msg"]).text ?? ""),
-      ...core.log
-        .read({ stream: "channel", kinds: ["decision_resolved"], limit: HEARD_MESSAGES })
-        .filter((e) => e.origin === "user" && (!e.persona || e.persona === core.persona.id))
-        .map((e) => (e.body as Bodies["decision_resolved"]).text ?? ""),
-      ...core.log
-        .read({ kinds: ["task_event"], limit: 400 })
-        .filter((e) => e.origin === "user" || (e.body as Bodies["task_event"]).from === "user")
-        .map((e) => (e.body as Bodies["task_event"]).text ?? ""),
-    ];
+        .filter((e) => e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded && (!e.persona || e.persona === core.persona.id));
+      const relayed = new Set(msgs.filter((e) => (e.body as Bodies["user_msg"]).relayed).map((e) => e.seq));
+      return [
+        ...(t?.triggers ?? []).filter((e) => e.kind === "user_msg" && !(e.body as Bodies["user_msg"]).relayed).map(said),
+        ...msgs.filter((e) => !relayed.has(e.seq)).map(said),
+        ...core.log
+          .read({ stream: "channel", kinds: ["decision_resolved"], limit: HEARD_MESSAGES })
+          .filter((e) => e.origin === "user" && (!e.persona || e.persona === core.persona.id))
+          .filter((e) => {
+            const b = e.body as Bodies["decision_resolved"];
+            return !b.relayed && !(b.msgSeq !== undefined && relayed.has(b.msgSeq));
+          })
+          .map((e) => (e.body as Bodies["decision_resolved"]).text ?? ""),
+        ...core.log
+          .read({ kinds: ["task_event"], limit: 400 })
+          .filter((e) => e.origin === "user" || (e.body as Bodies["task_event"]).from === "user")
+          .map((e) => (e.body as Bodies["task_event"]).text ?? ""),
+      ];
+    };
     /**
      * D774 (#353): a go (or Never) for one write on one connection, in the person's words. The
      * bound is the connection and the action, optionally one account. Code keeps a go only for a

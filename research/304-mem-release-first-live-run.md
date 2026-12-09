@@ -23,8 +23,8 @@ that was unreasonable, the layer it belongs to, and where it stands. Sources: he
 | 11 | The Prow MCP never mounted: Ducter.app has no login-shell environment, so `STI_MCP_API_KEY` was missing | D940: the login shell's environment for harnesses | PR #604; open call: pass a secret-shaped variable to an untrusted task only when the person's harness config names it |
 | 12 | The Ready check found one missing thing per round (five rounds, ~5 minutes each) | D942: one round finds everything, `after` for dependent needs | merged (#603) |
 | 13 | The Mac app didn't refresh the Ready check after 再查一次 | refresh on the frame | owed |
-| 14 | The wording of a one-off Go card ("continue verification") held GA after the policy's second ok | a card's words never narrow the file's yes rule; a narrowing is said in the thread | owed (D939 H) |
-| 15 | Words relayed through `ducter say` were quoted as the owner's own when a standing go answered a card | relayed words are marked and never match a standing go | owed |
+| 14 | The wording of a one-off Go card ("continue verification") held GA after the policy's second ok | a card's words never narrow the file's yes rule; a narrowing is said in the thread | D939 H, built |
+| 15 | Words relayed through `ducter say` were quoted as the owner's own when a standing go answered a card | relayed words are marked and never match a standing go | D943, built |
 | 16 | A task Ducter opened for the Auto used the author's personal working copy | an Auto's repository work is always a fresh clone | owed (with D) |
 | 17 | The Auto page lists a task's own waits as Autos; cards say `waiting`, `state: OPEN` | the page lists Autos only; a task's wait lives on its card | owed (UI) |
 | 18 | No way to start an Auto from the Auto page | 「+ 新 Auto」 opening 「/新 Auto」 | owed (UI) |

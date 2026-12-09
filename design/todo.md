@@ -5086,9 +5086,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 ## Mem release, the first live run (research/304)
 
-- [ ] D939 H: a one-off Go card's words never narrow the Auto file's yes rule; a narrowing is said in the thread. Trigger: next channel-door change.
-- [ ] D939 C: an owner's Go given in Ducter is said in the run's thread.
-- [ ] Words relayed through `ducter say` are marked as relayed and never match a standing go.
+- [x] D939 H: a one-off Go card's words never narrow the Auto file's yes rule; a narrowing is said in the thread. Built: every answer relayed into an Auto's run carries `AUTO_ANSWER_SCOPE`.
+- [x] D939 C: an owner's Go given in Ducter is said in the run's thread. Built: 「{owner} 在 Ducter 里回了：{answer}」, once per answer.
+- [x] Words relayed through `ducter say` are marked as relayed and never match a standing go (D943).
 - [ ] Push-for-the-task (D780's Go) works for a fresh clone in a task's scratch folder ("no branch of its own").
 - [ ] The `~/.ducter` boundary: tasks never read Ducter's own files (brief line; harness deny where it can) and a "what I sent" tool.
 - [ ] An Auto's repository work is always a fresh clone, never the person's own working copy (with D939 D).
