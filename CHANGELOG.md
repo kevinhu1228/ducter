@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.201 - 2026-12-09
+
+<!-- whats-new
+zh: 自己登录了 Mem 的电脑上，任务直接用那台电脑的 Mem
+zh: 频道里对 Auto 自己消息点的 ok，它自己就认得出来
+en: On a computer signed in to Mem, tasks use that computer's own Mem
+en: An Auto knows an ok in its channel is on its own message
+-->
+
+**Nowledge Mem**
+- On a computer that is signed in to Mem itself, tasks use its own Mem client; the home only carries Mem to computers without one.
+
+**Autos**
+- A reaction on an Auto's own message in a channel thread reaches its task with that message's words, so it never asks which one it was.
+- While an Auto waits on someone in a channel, its line names who and where.
+
 ## 0.1.200 - 2026-12-09
 
 <!-- whats-new
