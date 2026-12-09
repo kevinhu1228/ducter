@@ -143,6 +143,8 @@ import { openApps, type AppsStore } from "./apps.ts";
 import { appIconResponse } from "./app-icon.ts";
 import { APP_DATA_SCHEMA, createAppFill } from "./app-fill.ts";
 import { autoWhere } from "./auto-where.ts";
+import { computerBy } from "@ducter/protocol/src/where.ts";
+import { writeGatePin } from "@ducter/protocol/src/gate-pin.ts";
 import { createLoadout, isRuleHint, registerRuleTools, registerSwitchTool, registerBrainSwitchTool, registerNewTasksTool, type Loadout } from "./loadout.ts";
 import { createKindRetry, type KindRetry } from "./kind-retry.ts";
 import { createMender } from "./mend.ts";
@@ -454,7 +456,7 @@ export interface CoreOptions {
   channelDoor?: { judge?: DoorJudge };
   /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
   skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number };
-  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean };
+  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean; /** D950: how the home writes a gate pin line here (a fake in tests; under test without one, nothing is written). */ pinWrite?: (line: string) => { ok: true } | { ok: false; error: string } };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
   /** D661 demo/test seam: false leaves the old board (no derived truth, no gists), for a before shot. */
@@ -2765,6 +2767,21 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
   });
   const specGit = opts.keeps?.specGit ?? createAutoGit({ gh: ghLook, write: ghWrite, clock });
+  /** D950: one pin line written where the Auto runs (see keep-specs recordYes). */
+  async function pinGate({ where, line }: { where?: string; line: string }): Promise<{ ok: true; computer: string } | { ok: false; computer: string; error: string }> {
+    const devs = (await devicesView?.frame().catch(() => undefined))?.devices ?? [];
+    const c = where ? computerBy(devs, where) : devs.find((d) => d.home);
+    const name = c?.name ?? where ?? (savedHomeName(dataDir) ?? osHostname());
+    if (where && !c) return { ok: false, computer: name, error: "it isn't one of Ducter's computers" };
+    if (!c || c.home) {
+      const r = (opts.keeps?.pinWrite ?? ((l: string) => writeGatePin(l)))(line);
+      return r.ok ? { ok: true, computer: name } : { ok: false, computer: name, error: r.error };
+    }
+    const link = workers.link(c.id);
+    if (!link?.online()) return { ok: false, computer: name, error: "it isn't connected now" };
+    const r = await link.call<{ ok: boolean; error?: string } | null>("gate_pin", { line }, 30_000).catch((err: Error) => ({ ok: false, error: /unknown op/.test(err.message) ? "its Ducter is too old to record it; update it" : err.message }));
+    return r?.ok ? { ok: true, computer: name } : { ok: false, computer: name, error: r?.error ?? "it didn't answer" };
+  }
   const keepSpecs = (keepSpecsRef = createKeepSpecs({
     keeps,
     log,
@@ -2806,6 +2823,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     // D946 phase 4: the Auto's rules changed while its runs may be live: each is told once.
     onRulesChanged: (keepId, c) => rulesChangedForRuns(keepId, c),
+    // D950: the owner's yes as the gate's pin, on the computer the Auto runs on (its file's
+    // `computer`, else the home): the home's own account here, a worker's through its gate_pin op.
+    // Under test, only with the test's own writer: a test never writes a real account's pins.
+    ...(opts.keeps?.pinWrite || process.env.NODE_ENV !== "test" ? { pinGate } : {}),
   }));
 
   // ---------- D946 (design/auto-debug.md): debug an Auto from where it stopped ----------

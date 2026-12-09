@@ -20,6 +20,7 @@ import type { AutoGit } from "./auto-git.ts";
 import type { Bodies, KeepAdoptPlan, KeepBody, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecDiff, KeepSpecField, LangTag, RoutineTrigger } from "@ducter/protocol";
 import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBranch, changedSections, rulePathCandidates, autoContext, autoStem, diffKeepSpec, fill, homeSlug, keeperOf, ownerOf, parseAutoFile, parseKeepSpec, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
 import { describeTrigger } from "./schedule.ts";
+import { gateOwner, gatePinLine } from "@ducter/protocol/src/gate-pin.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import type { Keeps } from "./keeps.ts";
@@ -150,6 +151,8 @@ const W = {
     writesAsk: "让 {home} 往 {repo} 里写吗：每个 Auto 的文件上一条状态，你在 Ducter 里改了就开一个 PR。",
     writesGo: "可以",
     writesHold: "先不",
+    yesRecorded: "也记下了你的同意。",
+    yesNotRecorded: "没能在 {computer} 上记下你的同意，gate 会拦住它：{why}",
     sep: "、",
     colon: "：",
     saidLines: "多了 {a} 行，少了 {r} 行",
@@ -218,6 +221,8 @@ const W = {
     writesAsk: "Let {home} write to {repo}: a status on each Auto's file, and a pull request whenever you change an Auto in Ducter?",
     writesGo: "Allow",
     writesHold: "Not now",
+    yesRecorded: "Your yes is recorded for the gate.",
+    yesNotRecorded: "Your yes couldn't be recorded on {computer}, so the gate will stop it: {why}",
     sep: ", ",
     colon: ": ",
     saidLines: "{a} line(s) added, {r} removed",
@@ -513,6 +518,11 @@ export function createKeepSpecs(o: {
   /** D946 phase 4: the Auto's applied file, or a policy document it names, changed: what changed
    *  (field names, the file's sections, a document's path), for its live runs to read again. */
   onRulesChanged?: (keepId: string, c: { commit?: string; what: string[] }) => void;
+  /**
+   * D950: write one `neo-corp-gate` pin line on the computer the Auto runs on (`where`: the file's
+   * computer as written; absent, the home), through that computer's own Ducter. Absent: no pin.
+   */
+  pinGate?: (a: { where?: string; line: string }) => Promise<{ ok: true; computer: string } | { ok: false; computer: string; error: string }>;
 }): KeepSpecs {
   const { keeps, log, git } = o;
   const clock = o.clock ?? realClock;
@@ -527,8 +537,11 @@ export function createKeepSpecs(o: {
   const closedAsks = new Set<string>();
   let stopped = false;
 
+  /** The login meNow last read (for an ask's words, which are written without waiting). */
+  let knownLogin: string | undefined;
   async function meNow(): Promise<Me> {
     const login = await (o.login ? o.login() : git.whoami()).catch(() => undefined);
+    knownLogin = login;
     const home = homeSlug(o.home()) || "home";
     const others = (o.otherDucters?.() ?? []).map((x) => homeSlug(x)).filter((x) => x && x !== home);
     return { ...(login ? { login } : {}), home, ...(others.length ? { others } : {}) };
@@ -651,7 +664,7 @@ export function createKeepSpecs(o: {
   }
 
   /** Apply a file's spec to its Auto through the one change path, and write what was applied. */
-  async function applySpec(k: KeepBody, spec: KeepSpec, b: Omit<KeepSpecBinding, "at"> & { at?: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  async function applySpec(k: KeepBody, spec: KeepSpec, b: Omit<KeepSpecBinding, "at"> & { at?: string }, pin = true): Promise<{ ok: true } | { ok: false; error: string }> {
     const now = keeps.specOf(k.keepId);
     if (!now.ok) return now;
     const check = await pinCheck(b.repo, spec);
@@ -708,7 +721,47 @@ export function createKeepSpecs(o: {
       const what = rulesWhat(now.spec, spec, d.fields.map((x) => x.field));
       if (what.length) o.onRulesChanged?.(k.keepId, { ...(b.commit ? { commit: b.commit } : {}), what });
     }
+    // D950: the owner's yes to this version is the gate's pin too (not while a widening still waits).
+    if (pin) await recordYes(k.keepId, spec, b);
     return { ok: true };
+  }
+
+  /** D950: whether a Go on this file would record the owner's yes for the gate (the card says so). */
+  const yesGoes = (spec: KeepSpec) => !!o.pinGate && !!git.tree && !!spec.owner && !!knownLogin && spec.owner.toLowerCase() === knownLogin.toLowerCase();
+
+  /**
+   * D950: one yes, not two. The applied file at its commit, read as `neo-corp-gate print --ref` reads
+   * it; its pin line written on the computer the Auto runs on. Only for a file whose owner is this
+   * Ducter's own person (its GitHub login); a file that names someone else, or no one, gets nothing
+   * and no word. What fails after that is one line among its rounds, never a retry loop.
+   */
+  async function recordYes(keepId: string, spec: KeepSpec, b: { repo: string; path: string; commit?: string }) {
+    if (!o.pinGate || !git.tree || !b.commit) return;
+    const me = await meNow();
+    if (!me.login) return;
+    const where = spec.where && spec.where !== "auto" ? spec.where : undefined;
+    let computer = where ?? "";
+    let why: string | undefined;
+    try {
+      const f = await git.readFile(b.repo, b.path, b.commit);
+      if (f.state !== "ok") return;
+      const owner = gateOwner(f.text);
+      if (!owner || owner.toLowerCase() !== me.login.toLowerCase()) return;
+      const tree = await git.tree(b.repo, b.commit);
+      if ("error" in tree) why = tree.error;
+      else {
+        const p = gatePinLine({ auto: b.path, commit: b.commit, text: f.text, tree });
+        if (!p.ok) why = p.why;
+        else {
+          const r = await o.pinGate({ ...(where ? { where } : {}), line: p.line });
+          computer = r.computer;
+          if (!r.ok) why = r.error;
+        }
+      }
+    } catch (err) {
+      why = (err as Error).message;
+    }
+    if (why) keeps.fileLine(keepId, { commit: shortSha(b.commit), note: fill(w().yesNotRecorded, { computer: computer || homeSlug(o.home()) || "home", why }) });
   }
 
   /** D946: the changed fields' names (as the file writes them) and the sections of its words that changed. */
@@ -789,7 +842,7 @@ export function createKeepSpecs(o: {
     if (!now.ok) return now;
     const d = diffKeepSpec(now.spec, p.spec);
     const waitsForGo = d.fields.some((x) => x.move === "widens");
-    const r = await applySpec(p.k, waitsForGo ? onlyNarrowing(now.spec, p.spec, d.fields) : p.spec, { repo: p.plan.repo, path: p.plan.path, sha: p.plan.sha, ...(p.commit ? { commit: p.commit } : {}), at: iso(clock.now()) });
+    const r = await applySpec(p.k, waitsForGo ? onlyNarrowing(now.spec, p.spec, d.fields) : p.spec, { repo: p.plan.repo, path: p.plan.path, sha: p.plan.sha, ...(p.commit ? { commit: p.commit } : {}), at: iso(clock.now()) }, !waitsForGo);
     if (!r.ok) return r;
     if (waitsForGo) askWidening(keeps.get(p.k.keepId)!, { sha: p.plan.sha, ...(p.commit ? { commit: p.commit } : {}), ...(p.author ? { author: p.author } : {}) }, p.spec, d.fields);
     o.onChange?.();
@@ -808,13 +861,14 @@ export function createKeepSpecs(o: {
     for (const [id, a] of autoAsks) if (!closedAsks.has(id) && "keepId" in a && a.keepId === k.keepId) resolve(id);
   }
 
-  function ask(k: KeepBody | undefined, kind: "file" | "fileBroken", question: string, go: string, hold: string, auto: AutoAsk): string {
+  function ask(k: KeepBody | undefined, kind: "file" | "fileBroken", question: string, go: string, hold: string, auto: AutoAsk, afterGo?: string): string {
     const decisionId = newDecisionId();
     const body = {
       decisionId,
       question,
       goLabel: go,
       holdLabel: hold,
+      ...(afterGo ? { afterGo } : {}),
       defaultOption: "hold" as const,
       reversible: false,
       ...(k ? { keep: { id: k.keepId, title: k.title, ask: kind } } : {}),
@@ -994,7 +1048,7 @@ export function createKeepSpecs(o: {
     const x = w();
     const names = [...new Set(widens.map((y) => x.field[y.field]))].join(x.sep);
     const vars = { title: k.title, commit: shortSha(f.commit) || shortSha(f.sha), fields: names, author: f.author ?? "" };
-    const decisionId = ask(k, "file", fill(f.author ? x.widenBy : x.widen, vars), x.widenGo, x.widenHold, { kind: "widen", keepId: k.keepId, ...(f.commit ? { commit: f.commit } : {}) });
+    const decisionId = ask(k, "file", fill(f.author ? x.widenBy : x.widen, vars), x.widenGo, x.widenHold, { kind: "widen", keepId: k.keepId, ...(f.commit ? { commit: f.commit } : {}) }, yesGoes(spec) ? x.yesRecorded : undefined);
     keeps.bind(k.keepId, {
       ...k.spec,
       broken: undefined,
@@ -1270,7 +1324,7 @@ export function createKeepSpecs(o: {
     const applyNarrow = narrow.map((c) => c.field);
     if (applyNarrow.length) {
       const want = specWith(live, file, applyNarrow);
-      const r = await applySpec(cur, want, { ...cur.spec!, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}) });
+      const r = await applySpec(cur, want, { ...cur.spec!, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}) }, !widen.length && !other.length);
       if (r.ok) {
         const summary = narrow.map((c) => changeWords(w() as typeof W.zh, c)).join(w().sep);
         keeps.fileLine(k.keepId, { ...(f.commit ? { commit: shortSha(f.commit) } : {}), note: fill(w().closedBack, { pr: String(p.pr ?? "?"), changes: summary }) });
@@ -1281,7 +1335,7 @@ export function createKeepSpecs(o: {
       const x = w();
       const question = fill(x.closedAsk, { pr: String(p.pr ?? "?"), fields: widen.map((c) => x.field[c.field]).join(x.sep) || other.map((c) => x.field[c.field]).join(x.sep) });
       // The pending stays (state kept until the person answers): the ask's Go applies exactly its fields.
-      const decisionId = ask(cur, "file", question, x.closedGo, x.closedHold, { kind: "closed", keepId: k.keepId, pr: p.pr ?? 0, sha: f.sha, fields: [...widen, ...other].map((c) => c.field), spec: file });
+      const decisionId = ask(cur, "file", question, x.closedGo, x.closedHold, { kind: "closed", keepId: k.keepId, pr: p.pr ?? 0, sha: f.sha, fields: [...widen, ...other].map((c) => c.field), spec: file }, yesGoes(file) ? x.yesRecorded : undefined);
       keeps.bind(k.keepId, {
         ...cur.spec!,
         pending: { ...p, state: "kept", fields: p.fields },
@@ -1431,6 +1485,8 @@ export function createKeepSpecs(o: {
       // D939 (A): the Start is the owner's Go on the whole file, its pushes too.
       ...(spec.push?.length ? { push: [...spec.push] } : {}),
     });
+    // D950: the Start is the owner's yes to this version: the gate's pin too.
+    await recordYes(keepId, spec, a);
     await writeStatus(keepId);
   }
 
@@ -1840,10 +1896,10 @@ export function createKeepSpecs(o: {
       if (!parsed?.ok || !f.sha) return;
       const x = w();
       if (row.act === "new") {
-        ask(undefined, "file", fill(x.newAsk, { repo, title: parsed.spec.title }), x.newGo, x.newHold, { kind: "new", repo, path: row.path, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), spec: parsed.spec });
+        ask(undefined, "file", fill(x.newAsk, { repo, title: parsed.spec.title }), x.newGo, x.newHold, { kind: "new", repo, path: row.path, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), spec: parsed.spec }, yesGoes(parsed.spec) ? x.yesRecorded : undefined);
         done.asks++;
       } else if (row.act === "takeover" && row.keepId) {
-        ask(undefined, "file", fill(x.newAsk, { repo, title: parsed.spec.title }), x.newGo, x.newHold, { kind: "new", repo, path: row.path, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), spec: parsed.spec, takeover: row.keepId });
+        ask(undefined, "file", fill(x.newAsk, { repo, title: parsed.spec.title }), x.newGo, x.newHold, { kind: "new", repo, path: row.path, sha: f.sha, ...(f.commit ? { commit: f.commit } : {}), spec: parsed.spec, takeover: row.keepId }, yesGoes(parsed.spec) ? x.yesRecorded : undefined);
         done.asks++;
       }
     };

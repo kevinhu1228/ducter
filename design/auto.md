@@ -643,6 +643,32 @@ login and its own name. When they stop matching (the file moved it, or the compu
 - **Renamed computer.** The file's `<home>` no longer matches: the Auto pauses with one ask, naming the
   file and the new name. A one-line pull request fixes it.
 
+### 6.2.1 The owner's yes is the gate's pin too (D950)
+
+A file written for a runtime without Ducter may say "start each item only through `neo-corp-gate run
+auto/<name>.md`", and that gate starts nothing without a pin line in the owner's own account on that
+computer (`${NEO_CORP_HOME:-~/.config/neo-corp}/pins`). The yes is given once, in Ducter: whenever Ducter
+applies a version of a file whose `owner` is this Ducter's own person (the Start, the Go on a change that
+does more, the Go back to the file after a closed pull request, `ducter auto apply`, a change that
+applies by itself; never while a widening still waits for its Go), it writes that file's pin line on the
+computer the Auto runs on (its `ducter: computer`, else the home; a worker through its `gate_pin` op).
+
+- **The line** is exactly what `neo-corp-gate print --ref <applied commit> auto/<name>.md` prints: the
+  owner, the commit and the surface id, computed from the commit's tree as GitHub lists it
+  (`protocol/src/gate-pin.ts`, tested against the script itself). Only the one-file form: Ducter applies
+  no folder Auto (D909).
+- **The file:** folder 700, file 600, written whole; the same Auto's older line is replaced, every other
+  line is left as it was; only a line of the pin's exact shape is written, and a pins file that is a link
+  is left alone.
+- **Whose:** never for a file whose owner is someone else, or no one (no pin, no word).
+- **What the person sees:** after their Go, the card says **也记下了你的同意。 / Your yes is recorded for
+  the gate.** A pin that couldn't be written is one line among its rounds: **没能在 {computer} 上记下你的
+  同意，gate 会拦住它：{why} / Your yes couldn't be recorded on {computer}, so the gate will stop it:
+  {why}**. No retry loop, no setting.
+- **What it doesn't change:** Ducter itself runs no gate. The pin is for the applied commit, so a later
+  change to anything else agents read (another file in `auto/`, a CLAUDE.md) still stops the gate until
+  that version is applied too: the gate's own rule.
+
 ### 6.3 A file deleted, a repository gone
 
 - **Deleted on the default branch: the Auto pauses** (amends D829's stop), with one line and one ask:

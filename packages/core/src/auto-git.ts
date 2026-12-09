@@ -41,6 +41,9 @@ export interface AutoGit {
   lastCommit(repo: string, path: string, ref?: string): Promise<{ commit?: string; author?: string }>;
   /** The files in one repository directory at a ref (the default branch when omitted; undefined when
    *  the directory doesn't exist). `sha`: a file's blob, a folder's tree. */
+  /** D950: a commit's whole tree (blobs, trees, submodules), for the gate's pin; an error when
+   *  GitHub cut it short. Optional: a fake without it writes no pin. */
+  tree?(repo: string, commit: string): Promise<import("@ducter/protocol/src/gate-pin.ts").GateTreeEntry[] | { error: string }>;
   listDir(repo: string, dir: string, ref?: string): Promise<{ path: string; name: string; type: string; sha?: string }[] | undefined>;
   /** Whether .github/CODEOWNERS has a line covering `path` (SPEC §9; a missing file is false). */
   hasCodeowners(repo: string, path: string): Promise<boolean>;
@@ -165,6 +168,15 @@ export function createAutoGit(o: { gh: GhApi; write?: GhApi; clock?: Clock }): A
     readFile,
     lastCommit,
     hasCodeowners,
+    async tree(repo, commit) {
+      if (!SHA.test(commit)) return { error: "no full commit" };
+      const r = await call("GET", `repos/${repo}/git/trees/${commit}?recursive=1`, { jq: "{t: .truncated, e: [.tree[] | [.path, .mode, .type, .sha]]}", outputMax: 16 * 1024 * 1024 });
+      if (r.exitCode !== 0) return { error: firstLine(r.output) };
+      const j = json<{ t?: boolean; e?: [string, string, string, string][] }>(r.output);
+      if (!j || !Array.isArray(j.e)) return { error: "the tree didn't read" };
+      if (j.t) return { error: "the repository is too large to list in one read" };
+      return j.e.filter((x) => x[2] === "blob" || x[2] === "tree" || x[2] === "commit").map(([path, mode, type, sha]) => ({ path, mode, type: type as "blob" | "tree" | "commit", sha }));
+    },
     async listDir(repo, dir, ref) {
       const r = await call("GET", `repos/${repo}/contents/${enc(dir.replace(/\/+$/, ""))}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`, { jq: "[.[] | {path, name, type, sha}]" });
       if (r.exitCode !== 0) return undefined;
