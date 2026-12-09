@@ -283,8 +283,10 @@ that partner's shape and colour, and an opened task says which partner gave it t
 - **Change or remove one.** In **Your partners**, each partner is one row: its figure, its name,
   and one quiet line saying what it thinks with. The one you're talking with says **Talking now**
   and every row has a chevron at its end. Click the row itself to rename it, edit what it looks
-  after, or pick another figure (**How it looks**) or colour; a new figure or colour takes at once,
-  and it tells you it's still itself. **Save** closes it again. Your first partner can change its
+  after, or change its look: under **How it looks**, **Change look** shows the figures and colours,
+  and a new figure or colour takes at once, and it tells you it's still itself. Click its figure
+  there to **See it large**: its six moments on a light and a dark background, one after another
+  with ← and →; nothing changes. **Save** closes it again. Your first partner can change its
   figure too, even when it is your only one, and its quiet line says **Default** (what new
   partners get by default). **Remove** sits at the far end of the same open row, across from
   **Save**, and asks once. Its conversation is kept, and your first partner takes over its tasks.
@@ -293,8 +295,8 @@ that partner's shape and colour, and an opened task says which partner gave it t
   <folder>` and give a partner that figure in its partner file (`ducter partner import`). The Mac
   app and the web show it everywhere a partner's figure appears. If the folder has no picture for a
   moment (at work, needs you, waiting, done), its resting picture shows with that moment's small
-  mark on its shoulder. Under **How it looks**, your figures come first, by their own names: pick
-  one of the six and yours stays there, so you can pick it back. A figure that keeps its own colours
+  mark on its shoulder. Under **Change look**, **Your figures** come first, by their own names, above
+  the six (**Built-in figures**): pick one of the six and yours stays there, so you can pick it back. A figure that keeps its own colours
   has no colour to pick. While a folder can't be used, the pebble stands in.
 - **Have one drawn.** Say how it should look ("make me a research partner, a little clay owl").
   Your partner gives the drawing to one task, done by an agent that can make pictures (Codex or

@@ -9,6 +9,16 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A partner's look, after D956 (issue #588)
+
+- [ ] **A cast view**: every partner together at a generous size, and every figure folder on the
+  home (earlier looks kept after a redraw too), each opening its six states. Needs its place
+  decided (a new place to learn, or a fold of 伙伴们) before it is built. Trigger: a second person
+  who keeps more figure folders than partners, or asks again for the whole cast at once.
+- [ ] **Save a pose from the viewer**: the frame as a PNG for a figure the person made (never a
+  draft's). A Save in D867's viewer is a new action on a picture-like layer; decide it with the
+  picture viewer's own Save. Trigger: a second ask to keep or share a figure's frames.
+
 ## The event loop on a big home, after D952
 
 - [ ] **Check on hel** after the release: the main thread's CPU back near its old ~10% a day, and a

@@ -360,6 +360,18 @@ if (process.env.DEMO_PARTNERS === "1") {
       const r = core.customFigures.install(figDir, "mochi");
       if (!r.ok) console.error(`DEMO_FIGURE_DIR: ${r.issues.join(" ")}`);
       else core.partners.set(home.partner.id, { figure: "mochi" });
+      // D956 (#588): DEMO_FIGURE_MORE=1: an earlier look of the same figure kept after a
+      // redraw (D860), its name long enough to need two lines in How it looks.
+      if (process.env.DEMO_FIGURE_MORE === "1") {
+        const { cpSync, mkdtempSync, writeFileSync } = await import("node:fs");
+        const { tmpdir } = await import("node:os");
+        const { join } = await import("node:path");
+        const first = join(mkdtempSync(join(tmpdir(), "demo-fig-")), "mochi-first");
+        cpSync(figDir, first, { recursive: true });
+        writeFileSync(join(first, "figure.json"), JSON.stringify({ name: zh ? "糯米团子最早那一版" : "Mochi, the very first try", tint: "none" }));
+        const r2 = core.customFigures.install(first, "mochi-first");
+        if (!r2.ok) console.error(`DEMO_FIGURE_MORE: ${r2.issues.join(" ")}`);
+      }
     }
     await tick();
   }

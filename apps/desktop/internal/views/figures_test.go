@@ -87,8 +87,12 @@ func TestD565Picker(t *testing.T) {
 		t.Fatal(err)
 	}
 	d513Frames(tt)
+	if _, ok := tt.Find(label); ok {
+		t.Fatalf("the figure picker shows before 换个样子 (D956)")
+	}
+	openLooks(t, tt, app, "Ducter")
 	if _, ok := tt.Find(label); !ok {
-		t.Fatalf("no figure picker after 改一下: %q", tt.Texts())
+		t.Fatalf("no figure picker after 换个样子: %q", tt.Texts())
 	}
 	*sent = nil
 	if err := tt.Click(label); err != nil {
