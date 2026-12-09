@@ -156,6 +156,13 @@ func TestTaskSessionShots(t *testing.T) {
 					}
 					sub(fmt.Sprintf("mac%d-%s-%s-mid-2x", w, lang, paper), image.Rect(200*2, 60*2, 950*2, 560*2))
 					sub(fmt.Sprintf("mac%d-%s-%s-foot-2x", w, lang, paper), image.Rect(200*2, 560*2, 950*2, 1000*2))
+					// The words hovered: their quiet line in the room under them,
+					// clear of the next row.
+					tt.Move(600, 650)
+					tt.Advance(time.Second)
+					tt.Frame()
+					img = tt.Image()
+					sub(fmt.Sprintf("mac%d-%s-%s-hover-2x", w, lang, paper), image.Rect(380*2, 490*2, 1060*2, 740*2))
 					tt.SetScale(1)
 				}
 			}

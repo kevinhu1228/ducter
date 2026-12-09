@@ -658,10 +658,13 @@ func (a *App) voice(c *ui.Context, task *store.Task, b *Block) {
 	done := a.justCopied(c, key)
 	answer := a.tpage.answer == b.Seq
 	shown := col.Hovered() || done || answer
+	// A paragraph stands S4 clear of what is above and below it (the turn's
+	// S3 gap and S1 of its own on each side). The quiet line that shows on
+	// hover lies in the room below (its S1 and the gap), so it never lands
+	// on the next row and the paragraph's air is the same above and below.
+	col.Padding(t.S1, 0, 0, 0)
 	if !b.Saved && !answer {
-		// The quiet line that shows on hover keeps its own room under the
-		// words, so it never lands on the next row.
-		col.Padding(0, 0, voiceMetaRoom, 0)
+		col.Padding(t.S1, 0, t.S1, 0)
 	}
 	took := a.tpage.took
 	a.replyMenu(c, col, nil, b.Text)
@@ -675,8 +678,9 @@ func (a *App) voice(c *ui.Context, task *store.Task, b *Block) {
 		}
 		meta := ui.Row(c.Key("meta")).Gap(t.S3).MinHeight(voiceMetaH).AlignItems(ui.Center).MinWidth(0)
 		if !b.Saved && !answer {
-			// In the room kept under the words, so nothing moves when it shows.
-			meta.Absolute().Left(0).Bottom(0)
+			// In the room under the words (its S1 and the turn's gap), so
+			// nothing moves when it shows.
+			meta.Absolute().Left(0).Bottom(-t.S3).Height(voiceMetaH)
 		}
 		meta.Children(func() {
 			ink := t.InkMuted
@@ -697,13 +701,9 @@ func (a *App) voice(c *ui.Context, task *store.Task, b *Block) {
 	})
 }
 
-// voiceMetaH is the agent's words' quiet line (time, how long, Copy);
-// voiceMetaRoom the room kept for it under words whose line shows on hover
-// (the words' own leading is its air).
-const (
-	voiceMetaH    = 18
-	voiceMetaRoom = voiceMetaH
-)
+// voiceMetaH is the agent's words' quiet line (time, how long, Copy): the
+// S1 under the words and the turn's S3 gap.
+const voiceMetaH = 16
 
 // copyLink is the quiet line's Copy (D492): the drawn copy mark and its
 // word in the small type; the check and 已拷贝 in the done ink once it
