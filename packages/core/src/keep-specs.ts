@@ -317,7 +317,7 @@ export function standingOf(b: KeepSpecBinding): AutoStanding {
   if (b.pending?.fields.length) return { kind: "changedHere", ...(b.pending.pr ? { pr: b.pending.pr } : {}), fields: b.pending.fields };
   if (b.wait) return { kind: "fileNewer", waits: "go", commit: b.wait.commit ?? b.wait.sha };
   if (b.declined) return { kind: "fileNewer", waits: "notNow", commit: b.commit ?? b.declined };
-  if (b.broken) return { kind: "unreadable", commit: b.broken.commit ?? b.broken.sha, ...(b.broken.line ? { line: b.broken.line } : {}), error: b.broken.error, ...(b.broken.long ? { long: b.broken.long } : {}) };
+  if (b.broken) return { kind: "unreadable", commit: b.broken.commit ?? b.broken.sha, ...(b.broken.line ? { line: b.broken.line } : {}), error: b.broken.error, ...(b.broken.long ? { long: b.broken.long } : {}), ...(b.commit ? { running: b.commit } : {}) };
   return { kind: "asWritten" };
 }
 

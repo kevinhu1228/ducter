@@ -764,8 +764,13 @@ nowledge-co/flow：你的工作区对比 main 上的 7c41e0a
 工作区里的改动不会生效。
 ```
 
-A file that doesn't read: `  weekly.md   line 7 doesn't read: max-per-day is a whole number from 1 to 30, like 6` /
-`  weekly.md   第 7 行读不了：max-per-day 是 1 到 30 的整数`, exit 4.
+A file that doesn't read is named as the copy on this disk, its path and its commit (or "not committed"
+when it has changes): `  weekly.md   auto/weekly.md at 7c41e0a doesn't read, line 7: max-per-day is a whole
+number from 1 to 30, like 6` / `  weekly.md   7c41e0a 上的 auto/weekly.md 第 7 行读不了：max-per-day 是 1 到 30 的整数`,
+exit 4. Plan reads only the file it is given. When that file reads but an earlier commit didn't (§5.4,
+step 5), the older copy is context under its row, never the file's own error: `Ducter is still running the
+version at 1a2b3c4; the file at 9f8e7d6 didn't read: {why}` / `Ducter 还在按 1a2b3c4 的版本跑；9f8e7d6
+的文件读不了：{why}` (2026-12-09: a fixed file of 1977 characters was shown as the refused commit's 2097).
 
 ### 8.2 `ducter auto apply`
 
