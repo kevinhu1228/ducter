@@ -2124,6 +2124,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         // D780: none for a task that started from untrusted content: its pushes and PRs ask each time.
         ...((g) => (g.length ? { goes: g.map((s) => ({ action: s.action, words: s.text, ...(s.orgs?.length ? { where: s.orgs } : {}) })) } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted) ? [] : (core.goesFor?.(id) ?? [])),
         ...((u) => (u ? { untrusted: u, ...((a) => (a?.length ? { pushAllow: a } : {}))(core.pushAllowFor?.(id, open.forAuto)) } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted)),
+        // D946: a run of a file-bound Auto reads its rules at the applied commit and names what stops it.
+        ...((a) => (a ? { autoRun: a } : {}))(core.autoRunOf?.(id, open.forAuto)),
       }),
       mcp: [mcp],
       permissionMode: "bypass",

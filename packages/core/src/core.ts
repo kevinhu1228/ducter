@@ -18,7 +18,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { describeTrigger } from "./schedule.ts";
 import { randomBytes } from "node:crypto";
 import { githubRepoOfUrl, pushLineNeeded, runThreadWords } from "@ducter/protocol";
-import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type StandingAction, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
+import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type KeepBody, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type StandingAction, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
 import { jsonArg } from "@ducter/protocol/src/tool-schema.ts";
@@ -116,6 +116,8 @@ import { helperQuestions } from "@ducter/protocol/src/handoff.ts";
 import { createKeeps, keepEndAsk, keepRoundAsk, keepRulesAsk, nextRoundLine, registerKeepTools, type Keeps } from "./keeps.ts";
 import { keepExampleJudge, keepExamplePicker } from "./keep-examples.ts";
 import { createKeepSpecs, ghSpecReader } from "./keep-specs.ts";
+import { createAutoStops, ownerSaidInThread } from "./auto-stop.ts";
+import { rulePathCandidates } from "@ducter/protocol/src/auto-stop.ts";
 import { createAutoChecks, fileCheckMemory, gitCheckExec } from "./auto-check.ts";
 import { createAutoReadies, bothGates } from "./auto-ready.ts";
 import { createAutoGhWrite, createAutoGit } from "./auto-git.ts";
@@ -2802,7 +2804,68 @@ export function startCore(opts: CoreOptions = {}): Core {
         return { ok: false, error: (err as Error).message };
       }
     },
+    // D946 phase 4: the Auto's rules changed while its runs may be live: each is told once.
+    onRulesChanged: (keepId, c) => rulesChangedForRuns(keepId, c),
   }));
+
+  // ---------- D946 (design/auto-debug.md): debug an Auto from where it stopped ----------
+  /** The Auto a task is a run of: its round or its inbox item, or (before the door logged its claim) the Auto it was opened for. */
+  const autoOfTask = (taskId: string, forAuto?: string) => {
+    const id = keepsRef?.ofTask(taskId)?.id;
+    if (id) return keepsRef?.get(id);
+    const open = forAuto ? undefined : (log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0]?.body as Bodies["task_open"] | undefined);
+    const helper = forAuto ?? open?.forAuto;
+    return helper ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === helper && x.life !== "stopped") : undefined;
+  };
+  /** The Auto's rule files from the repository's root: its file, then each policy document (where it was last seen, else beside the file). */
+  const ruleFilesOf = (b: NonNullable<KeepBody["spec"]>) => [b.path, ...(b.neo?.policy ?? []).map((p) => rulePathCandidates(b.path, p).find((c) => b.policyBlobs?.[c]) ?? rulePathCandidates(b.path, p)[0]).filter((x): x is string => !!x)];
+  api.autoRunOf = (taskId, forAuto) => {
+    const k = autoOfTask(taskId, forAuto);
+    const b = k?.spec;
+    return k && b?.commit ? { title: k.title, repo: b.repo, files: ruleFilesOf(b), commit: b.commit } : undefined;
+  };
+  const autoOwner = (k: KeepBody) => k.spec?.neo?.owner ?? (k.spec?.keeper ? k.spec.keeper.split("/")[0] : undefined);
+  const autoStops = createAutoStops({
+    keepOf: autoOfTask,
+    branchOf: (taskId) => {
+      const p = tasks.get(taskId)?.place;
+      return p?.kind === "repo" ? p.branch : undefined;
+    },
+    readFile: (repo, path, ref) => specGit.readFile(repo, path, ref),
+    ownerOf: autoOwner,
+  });
+  api.autoStop = (taskId, body) => autoStops.name(taskId, body);
+  // Phase 2, the thread's door: the owner's own words in the run's thread become a pull request.
+  api.autoRuleChange = async (taskId, change) => {
+    const k = autoOfTask(taskId);
+    if (!k?.spec) return "Not opened: this run's Auto has no rules file in a repository.";
+    const door = channelDoor.taskOf(taskId);
+    const said = ownerSaidInThread(log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }), taskId, change.said, door?.messageId);
+    if (!said) return "Not opened: those words aren't the owner's own message in this thread (only a post the chat app marks as theirs counts). Quote their message exactly, or leave the rule as it is.";
+    const by = autoOwner(k);
+    const r = await keepSpecs.proposeRule(k.keepId, { ...change, ...(by ? { by } : {}) });
+    if (!r.ok) return `Not opened: ${r.error}`;
+    void channelDoor.say(taskId, { kind: "rulePr", url: r.url, owner: by }).catch(() => undefined);
+    return `Opened as pull request #${r.pr} (${r.url}) for the owner to merge; Ducter said so in the thread. Until it merges the rule stays as it is: keep following the file as it stands. If it merges while you run, you are told.`;
+  };
+  /** Phase 4: each live run of the Auto hears once, before its next step, that its rules changed and where; its thread hears one line. */
+  const rulesTold = new Set<string>();
+  function rulesChangedForRuns(keepId: string, c: { commit?: string; what: string[] }) {
+    const k = keepsRef?.get(keepId);
+    if (!k || !runner) return;
+    const live = tasks.list().filter((t) => !["done", "done_claimed", "failed", "dropped", "superseded"].includes(t.attention) && keepsRef?.ofTask(t.taskId)?.id === keepId);
+    const at = c.commit ? c.commit.slice(0, 7) : "";
+    const where = k.spec ? ` (${k.spec.repo}: ${[k.spec.path, ...(k.spec.neo?.policy ?? [])].join(", ")})` : "";
+    for (const t of live) {
+      const key = `${t.taskId}\n${c.commit ?? c.what.join(",")}`;
+      if (rulesTold.has(key)) continue;
+      rulesTold.add(key);
+      const read = k.spec && c.commit ? ` at commit ${c.commit} (gh api "repos/${k.spec.repo}/contents/<path>?ref=${c.commit}" --jq .content | base64 --decode)${where}` : where;
+      const text = `Your Auto's rules changed${at ? ` at ${at}` : ""}: ${c.what.join(", ")}. Read them again${read} before your next step, and go on by them from here.`;
+      void runner.send(t.taskId, text, "steer", "ducter").catch(() => undefined);
+      void channelDoor.say(t.taskId, { kind: "rulesChanged", what: c.what }).catch(() => undefined);
+    }
+  }
 
   // D910: an Auto is a skill that wakes itself. Where skills live (each agent's own
   // skills, as the home lists them, and this home's autos/ folder), a SKILL.md with metadata
@@ -3074,6 +3137,15 @@ export function startCore(opts: CoreOptions = {}): Core {
     examples: settings.get().autos?.examples === true,
     // D890: 准备好了吗 / Is it ready, by their words.
     ready: { check: (id, why) => autoReadyRef?.check(id, why) ?? Promise.resolve({ started: false, error: "Ready check isn't available yet." }) },
+    // D946 phase 2: a rule change the partner drafted opens as a pull request through Ducter's own writer,
+    // quoting words checked as the person's own (their latest messages, never relayed ones, D943).
+    proposeRule: (id, c) => keepSpecsRef?.proposeRule(id, c) ?? Promise.resolve({ ok: false as const, error: "Auto files aren't available yet." }),
+    ownWords: () =>
+      log
+        .read({ kinds: ["user_msg"], limit: 200 })
+        .filter((e) => e.origin === "user" && (e.stream === "channel" || e.stream.startsWith("channel:")) && !(e.body as Bodies["user_msg"]).relayed)
+        .slice(-10)
+        .map((e) => String((e.body as { text?: unknown }).text ?? "")),
     // The person's own latest messages, the words an example's want is checked against.
     userTexts: () =>
       log

@@ -1146,7 +1146,7 @@ textarea,
 /* D291: a candidate's agent in bold, its model apart in muted ink. */
 .cand .facts.nm {
   align-items: baseline;
-  column-gap: var(--s2, 8px);
+  column-gap: var(--s2);
   font-size: var(--sm);
   color: var(--ink-muted);
 }
@@ -1742,6 +1742,74 @@ textarea,
   line-height: 1.45;
   color: var(--ink-soft);
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* D946: what stopped an Auto's run, in code's words, the same soft line as the one above; its two quiet
+   text buttons (See the rule, Change this rule) follow on one row, wrapping under it on a narrow card. */
+.autostop-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s2);
+  margin: 6px 0;
+  font-size: var(--sm);
+  line-height: 1.45;
+  color: var(--ink-soft);
+  min-width: 0;
+}
+.autostop-line .autostop-why {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.autostop-line .autostop-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: var(--s2);
+}
+.askq > .autostop-line {
+  max-width: min(88%, var(--bubble-measure));
+  margin-top: 2px;
+  margin-bottom: 2px;
+}
+/* D946: a rule's pull request, the edit itself: before struck in soft ink, after in ink, each under a
+   small caption; the file's path above in the mono face; the words it comes from below, soft. */
+.rulepr {
+  max-width: min(88%, var(--bubble-measure));
+  margin: 4px 0 6px;
+  display: grid;
+  row-gap: 4px;
+  font-size: var(--sm);
+  line-height: 1.45;
+  min-width: 0;
+}
+.rulepr-file {
+  font-family: var(--mono);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.rulepr-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--s2);
+  min-width: 0;
+}
+.rulepr-cap {
+  color: var(--ink-soft);
+}
+.rulepr-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration-thickness: 1px;
+}
+.rulepr-row.before .rulepr-text {
+  color: var(--ink-soft);
+}
+.rulepr-row.after .rulepr-text {
+  text-decoration: none;
+  color: var(--ink);
+}
+.rulepr-said {
+  color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
 /* In the conversation's ask: set in like every line under a bubble, within the bubble's measure. */

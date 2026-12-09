@@ -125,6 +125,21 @@ test("a push the Auto's file doesn't cover: the thread says the one line the fil
   expect(needs).toHaveLength(1);
 });
 
+test("D946 with the push line: Ducter's push gate is said once (the line it needs), with the file's link; another stop keeps its own words", async () => {
+  const { rig, posts, root } = await started();
+  const GATE = "推送 nowledge-labs-website 的 release/0.10.133 分支？";
+  const LINK = "https://github.com/nowledge-co/flow/blob/c0ffee/auto/mem-release.md#L9";
+  const stop = { kind: "push_gate", keepId: "k1", title: "Mem release", ref: "refs/heads/release/0.10.133", link: LINK };
+  rig.log.append({ stream: "task:t_rel1", origin: "task", kind: "report", body: { taskId: "t_rel1", state: "needs_input", summary: "补丁好了", questions: [{ id: "web", text: GATE, blocking: true, reversible: false, step: "branch_push", repoDir: "website", branch: "release/0.10.133" }], evidence: [], stop } } as never);
+  await waitFor(() => posts().length === 2);
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: `在等 wey-gu 在 Ducter 里确认：${GATE}\n要它自己推，Auto 文件的 push 里需要这一行：\`nowledge-co/nowledge-labs-website refs/heads/release/*\`\n${LINK}` });
+  expect(posts().at(-1)!.text).not.toContain("卡在");
+  // A push with no clone named: no needed line, so the stop's own sentence says it.
+  rig.log.append({ stream: "task:t_rel1", origin: "task", kind: "report", body: { taskId: "t_rel1", state: "needs_input", summary: "等", questions: [{ id: "web2", text: "推送？", blocking: true, reversible: false, step: "branch_push" }], evidence: [], stop } } as never);
+  await waitFor(() => posts().length === 3);
+  expect(posts().at(-1)!.text).toBe(`在等 wey-gu 在 Ducter 里确认：推送？\n卡在 Ducter 的推送关卡：Auto 文件的 push 里没有 release/0.10.133\n${LINK}`);
+});
+
 test("the push line: none when the list covers it or none could; a branch under a folder is named by its folder", () => {
   expect(pushLineNeeded(ALLOW, "nowledge-co/mem", "refs/heads/release/0.10.133")).toBeUndefined();
   expect(pushLineNeeded(ALLOW, "Nowledge-Co/Mem", "refs/tags/v0.10.133-rc1")).toBeUndefined();

@@ -5113,3 +5113,11 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **A Keep woken only from outside, with no clock** (a doorbell-only Keep): today `ring` holds a Keep's wakes unless it is on, and `keep_make` requires a clock, a watch or an address, so a Keep woken only from outside does not exist. A new kind of wake changes `keep_make` (a partner tool, D175 eval) and the Auto page. *Trigger:* a second person who wakes an Auto only from outside.
 - [ ] **Unread for a person who only acts on notifications** (D931 stands): a pause needs three reports that told or asked them something unseen for 72 h, so a person who never opens Ducter for three days while acting only on notifications can still get an unread pause. *Trigger:* a person who acts only on notifications reports a pause.
 - [ ] The web client's opened task in the one row grammar (D949, Mac built): `transcript.tsx` step rows at 13 regular with the trailing time and kept chevron room, `task-result.tsx` RelayLine and AgainLine, saved progress as a row, the work head's quiet pill, `bg-tray.tsx`'s folded finished ones as a row, the composer's progressive hint, zero-height folded turns. Trigger: next web change to the opened task.
+
+## The Mac card for an Auto's stop and a rule's pull request (D946, `auto-debug.md`)
+
+The web and phone card shows the 卡在 … / Stopped at … line with See the rule and Change this rule, and a
+rule pull request's edit; the Mac app's card shows only the question. *Trigger:* the first owner who
+debugs an Auto from the Mac app. Also owed: a blocked report's own card (its stop is said in the
+thread and by the partner today), an eval scenario for `keep_change rule` with a fake bound Auto,
+and the live check on hel with mem-release.

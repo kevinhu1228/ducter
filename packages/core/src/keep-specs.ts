@@ -18,7 +18,7 @@
 import type { AutoApplyDone, AutoFieldChange, AutoPending, AutoPlanRow, AutoPullFile, AutoStanding } from "@ducter/protocol";
 import type { AutoGit } from "./auto-git.ts";
 import type { Bodies, KeepAdoptPlan, KeepBody, KeepSpec, KeepSpecAt, KeepSpecBinding, KeepSpecDiff, KeepSpecField, LangTag, RoutineTrigger } from "@ducter/protocol";
-import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBranch, autoContext, autoStem, diffKeepSpec, fill, homeSlug, keeperOf, ownerOf, parseAutoFile, parseKeepSpec, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
+import { AUTO_DIRS, AUTO_SPEC_V1, KEEP_SPEC_EVERY_MS, KEEP_SPEC_FIELD_WORDS, autoBranch, changedSections, rulePathCandidates, autoContext, autoStem, diffKeepSpec, fill, homeSlug, keeperOf, ownerOf, parseAutoFile, parseKeepSpec, patchSpecText, renderKeepSpec, shortSha, specPath, specRepo, specUrl, words } from "@ducter/protocol";
 import { describeTrigger } from "./schedule.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
@@ -90,6 +90,13 @@ export interface KeepSpecs {
   pull(repo: string, files: { path: string; text: string; binding?: string | null }[]): Promise<AutoPullFile[]>;
   /** D831: `ducter auto export --all`: every unbound Auto on this home. */
   exportAll(): Promise<{ ok: true; me: string; files: { stem: string; title: string; text: string }[] } | { ok: false; error: string }>;
+  /**
+   * D946 phase 2: one rule of the Auto's file, or of a policy document it names, changed as a pull
+   * request through Ducter's own writer (its `auto/<stem>-rule` branch, never the default branch and
+   * never a task). `find` must stand exactly once in the file at the default branch's head, and an
+   * Auto's file must still read after it. One card shows the edit; merging is the owner's, on GitHub.
+   */
+  proposeRule(keepId: string, c: { file: string; find: string; replace: string; said: string; by?: string }): Promise<{ ok: true; pr: number; url: string; file: string; decisionId: string } | { ok: false; error: string; waitsForWrites?: true; /** The file as it stands (cut to 6000 characters) when the text to replace wasn't found once. */ current?: string }>;
   stop(): void;
 }
 
@@ -106,6 +113,14 @@ const W = {
     brokenFixGo: "开个 PR 修好它",
     brokenHold: "先这样",
     fixTitle: "修好「{title}」的文件",
+    ruleAsk: "「{title}」改规则的 PR #{pr} 开好了，改的是 {file}。合并之后才照新的跑。",
+    ruleGo: "去 GitHub 合并",
+    ruleHold: "关掉这个 PR",
+    rulePrTitle: "{title}：改 {file} 里的一条规则",
+    rulePrBody: "{by}的原话：\n\n{said}\n\n这是 {keeper} 的 Ducter 照这句话起草的，合并之前不生效。合并就照新的跑；关掉就不改。",
+    rulePrClosed: "在 Ducter 里关掉了，规则不改。",
+    ruleYou: "你",
+    rulesChanged: "规则在 {commit} 改了：{what}",
     writeFailAsk: "Ducter 往 {repo} 里写不进去：{error}。「{title}」照常在跑，文件上的状态和 PR 等能写了再补上。",
     writeFailGo: "再试一次",
     writeFailHold: "先这样",
@@ -166,6 +181,14 @@ const W = {
     brokenFixGo: "Open a pull request that fixes it",
     brokenHold: "Leave it",
     fixTitle: "Fix the file of “{title}”",
+    ruleAsk: "The pull request that changes a rule of “{title}” is open: #{pr}, in {file}. It runs the new way only once it's merged.",
+    ruleGo: "Merge on GitHub",
+    ruleHold: "Close this pull request",
+    rulePrTitle: "{title}: change a rule in {file}",
+    rulePrBody: "In {by}'s own words:\n\n{said}\n\nDrafted from those words by Ducter on {keeper}; nothing changes until it is merged. Merge it to run the new way; close it to leave the rule as it is.",
+    rulePrClosed: "Closed in Ducter; the rule stays as it is.",
+    ruleYou: "you",
+    rulesChanged: "Its rules changed at {commit}: {what}",
     writeFailAsk: "Ducter can't write to {repo}: {error}. “{title}” runs as before; the status on its file and its pull request go out once writing works again.",
     writeFailGo: "Try again",
     writeFailHold: "Leave it",
@@ -241,7 +264,10 @@ type AutoAsk =
   | { kind: "repo"; keepId: string; repo: string }
   | { kind: "renamed"; keepId: string; old: string; home: string }
   | { kind: "closed"; keepId: string; pr: number; sha: string; fields: KeepSpecField[]; spec: KeepSpec }
-  | { kind: "new"; repo: string; path: string; sha: string; commit?: string; spec: KeepSpec; takeover?: string };
+  | { kind: "new"; repo: string; path: string; sha: string; commit?: string; spec: KeepSpec; takeover?: string }
+  /** D946: a rule change Ducter opened as a pull request: Hold closes it; merging is on GitHub.
+   *  Its Auto is `ruleOf`, not `keepId`, so a file ask closing never takes it with it. */
+  | { kind: "rule"; ruleOf: string; repo: string; pr: number };
 
 type Me = { login?: string; home: string; others?: string[] };
 
@@ -484,6 +510,9 @@ export function createKeepSpecs(o: {
   startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
   /** D891: open one task with this title and brief (the owner's Go on a broken file's card). */
   openTask?: (input: { title: string; brief: string; persona?: string }) => Promise<{ ok: true; taskId: string } | { ok: false; error: string }>;
+  /** D946 phase 4: the Auto's applied file, or a policy document it names, changed: what changed
+   *  (field names, the file's sections, a document's path), for its live runs to read again. */
+  onRulesChanged?: (keepId: string, c: { commit?: string; what: string[] }) => void;
 }): KeepSpecs {
   const { keeps, log, git } = o;
   const clock = o.clock ?? realClock;
@@ -673,7 +702,28 @@ export function createKeepSpecs(o: {
       moving: undefined,
     });
     if (movedOn) await keeps.act(k.keepId, { action: "resume" });
+    // D946 phase 4: a newer file applied while its runs may be live: what changed, built from the
+    // diff (its fields by their names in the file, and the sections of its words that moved).
+    if (old?.sha && old.sha !== b.sha) {
+      const what = rulesWhat(now.spec, spec, d.fields.map((x) => x.field));
+      if (what.length) o.onRulesChanged?.(k.keepId, { ...(b.commit ? { commit: b.commit } : {}), what });
+    }
     return { ok: true };
+  }
+
+  /** D946: the changed fields' names (as the file writes them) and the sections of its words that changed. */
+  function rulesWhat(before: KeepSpec, after: KeepSpec, fields: KeepSpecField[]): string[] {
+    const names = KEEP_SPEC_FIELD_WORDS.en;
+    const out: string[] = [];
+    for (const f of fields) {
+      if (f === "keeper" || f === "ducter") continue;
+      if (f === "said") {
+        const secs = changedSections(before.said, after.said);
+        if (secs.length) for (const s of secs) out.push(`§ ${s}`);
+        else out.push(names.said);
+      } else if (!out.includes(names[f])) out.push(names[f]);
+    }
+    return out;
   }
 
   /**
@@ -803,6 +853,138 @@ export function createKeepSpecs(o: {
       `Check that the file reads (ducter auto plan ${a.path}, in a checkout of the branch) before opening the pull request. Never push to the default branch; the owner merges it.`,
     ].join("\n\n");
     await o.openTask({ title: fill(w().fixTitle, { title: a.title }), brief, ...(a.persona ? { persona: a.persona } : {}) });
+  }
+
+  // ---------- D946: change this rule, and the rules a live run reads ----------
+
+  /** The Auto's own file and the policy documents it names, as paths from the repository's root. */
+  function ruleFiles(b: KeepSpecBinding): string[] {
+    return [b.path, ...(b.neo?.policy ?? []).flatMap((p) => rulePathCandidates(b.path, p))];
+  }
+
+  /** Where a named file may live among the Auto's rule files (its folder first, then the root). */
+  function ruleFileOf(b: KeepSpecBinding, named: string): string[] {
+    const allowed = ruleFiles(b);
+    return rulePathCandidates(b.path, named).filter((p) => allowed.includes(p));
+  }
+
+  const proposing = new Set<string>();
+  async function proposeRule(keepId: string, c: { file: string; find: string; replace: string; said: string; by?: string }): Promise<{ ok: true; pr: number; url: string; file: string; decisionId: string } | { ok: false; error: string; waitsForWrites?: true; current?: string }> {
+    const k = keeps.get(keepId);
+    const b = k?.spec;
+    if (!k || !b || ended(k)) return { ok: false, error: "This Auto has no rules file in a repository, so there is no pull request to open." };
+    const said = c.said.trim();
+    if (!said) return { ok: false, error: "A rule change quotes the words it comes from; none were given." };
+    if (!c.find || c.find === c.replace) return { ok: false, error: "find is the exact text to replace, and replace must differ from it." };
+    // Code guards the blast radius: only the Auto's own file and the documents it names.
+    const files = ruleFileOf(b, c.file);
+    if (!files.length) return { ok: false, error: `${c.file} isn't this Auto's file (${b.path}) or a document it names${b.neo?.policy?.length ? ` (${b.neo.policy.join(", ")})` : ""}.` };
+    if (!coversWrite(b.repo)) {
+      askWrites(b.repo);
+      return { ok: false, waitsForWrites: true, error: `Ducter may not write to ${b.repo} yet: the user has a card asking for that. Once they allow it, ask again.` };
+    }
+    const key = `${keepId}\n${files.join(",")}\n${c.find}\n${c.replace}`;
+    if (proposing.has(key)) return { ok: false, error: "This same change is being opened already." };
+    proposing.add(key);
+    try {
+      const head = await git.defaultHead(b.repo).catch(() => undefined);
+      if (!head) return { ok: false, error: `${b.repo} didn't answer.` };
+      let file = files[0]!;
+      let f: SpecText | undefined;
+      for (const p of files) {
+        f = await git.readFile(b.repo, p, head.sha).catch(() => undefined);
+        file = p;
+        if (f?.state === "ok") break;
+      }
+      if (f?.state !== "ok") return { ok: false, error: `${c.file} doesn't read at ${b.repo}'s head.` };
+      const at = f.text.indexOf(c.find);
+      if (at < 0) return { ok: false, error: `The text to replace isn't in ${file} as it stands now: copy it exactly from the file's text below.`, current: f.text.slice(0, 6000) };
+      if (f.text.indexOf(c.find, at + 1) >= 0) return { ok: false, error: `The text to replace stands more than once in ${file}: give more of it, so it stands once.`, current: f.text.slice(0, 6000) };
+      const text = f.text.slice(0, at) + c.replace + f.text.slice(at + c.find.length);
+      if (file === b.path) {
+        const p = parseAt(b.path, { text });
+        if (!p.ok) return { ok: false, error: `With this change ${file} wouldn't read: ${p.error}` };
+      }
+      const x = w();
+      const me = runsOnOf(await meNow());
+      const by = c.by?.trim() || x.ruleYou;
+      const quoted = said.split("\n").map((l) => `> ${l}`).join("\n");
+      const words = { title: fill(x.rulePrTitle, { title: k.title, file }), body: fill(x.rulePrBody, { by: lang().startsWith("zh") && /^[\x21-\x7e]/.test(by) ? `${by} ` : by, said: quoted, keeper: me || "this home" }) };
+      const stem = autoStem(b.path);
+      let out: { pr: number; head: string } | { error: string } | undefined;
+      for (let n = 1; n <= 10 && !out; n++) {
+        const r = await git.writePending(b.repo, [{ path: file, text }], `${stem}-rule${n > 1 ? `-${n}` : ""}`, undefined, words);
+        if ("foreign" in r) continue;
+        out = r;
+      }
+      if (!out) return { ok: false, error: "Every rule branch Ducter would use already has someone else's work on it." };
+      if ("error" in out) {
+        writeFailed(b.repo, k, out.error);
+        return { ok: false, error: out.error };
+      }
+      writeWent(b.repo);
+      const url = `https://github.com/${b.repo}/pull/${out.pr}`;
+      const decisionId = newDecisionId();
+      const auto: AutoAsk = { kind: "rule", ruleOf: keepId, repo: b.repo, pr: out.pr };
+      log.append({
+        stream: "channel",
+        origin: "system",
+        kind: "decision",
+        ...(k.persona ? { persona: k.persona } : {}),
+        body: {
+          decisionId,
+          question: fill(x.ruleAsk, { title: k.title, pr: String(out.pr), file }),
+          goLabel: x.ruleGo,
+          holdLabel: x.ruleHold,
+          defaultOption: "hold",
+          reversible: false,
+          keep: { id: keepId, title: k.title, ask: "file" },
+          auto,
+          rulePr: { repo: b.repo, file, find: c.find, replace: c.replace, said, by, pr: out.pr, url, title: k.title },
+        },
+      } as never);
+      autoAsks.set(decisionId, auto);
+      return { ok: true, pr: out.pr, url, file, decisionId };
+    } finally {
+      proposing.delete(key);
+    }
+  }
+
+  /** D946: a rule pull request merged or closed on GitHub: its card settles (no answer is asked of anyone). */
+  async function settleRulePrs(keepId: string) {
+    for (const [id, a] of autoAsks) {
+      if (a.kind !== "rule" || a.ruleOf !== keepId || closedAsks.has(id)) continue;
+      const pr = await git.prState(a.repo, a.pr).catch(() => undefined);
+      if (pr && pr.state !== "open") resolve(id);
+    }
+  }
+
+  /**
+   * D946 phase 4: the policy documents the applied file names, each a cheap blob look: a new blob
+   * tells its live runs to read again (the first look only records it). A document that doesn't read
+   * is left as it was: the Ready check and the run say that one.
+   */
+  async function policyMoved(id: string, b: KeepSpecBinding) {
+    const docs = (b.neo?.policy ?? []).map((p) => rulePathCandidates(b.path, p));
+    if (!docs.length) return;
+    const seen: Record<string, string> = { ...(b.policyBlobs ?? {}) };
+    const moved: string[] = [];
+    for (const cands of docs) {
+      for (const path of cands) {
+        const blob = await blobAuto(b.repo, path).catch(() => undefined);
+        if (blob?.state !== "ok") continue;
+        if (seen[path] && seen[path] !== blob.sha) moved.push(path);
+        seen[path] = blob.sha;
+        break;
+      }
+    }
+    if (JSON.stringify(seen) === JSON.stringify(b.policyBlobs ?? {})) return;
+    const cur = keeps.get(id);
+    if (cur?.spec) keeps.bind(id, { ...cur.spec, policyBlobs: seen });
+    if (moved.length) {
+      const last = await git.lastCommit(b.repo, moved[0]!).catch(() => ({}) as { commit?: string });
+      o.onRulesChanged?.(id, { ...(last.commit ? { commit: last.commit } : {}), what: moved });
+    }
   }
 
   function askWidening(k: KeepBody, f: { sha: string; commit?: string; author?: string }, spec: KeepSpec, fields: KeepSpecDiff["fields"]) {
@@ -1177,6 +1359,9 @@ export function createKeepSpecs(o: {
           await writeStatus(a.keepId);
         } else if (a.kind === "new" && r.option === "go" && r.by === "user") {
           await startFromFile(a);
+        } else if (a.kind === "rule" && r.option === "hold" && r.by === "user") {
+          // D946: 关掉这个 PR / Close this pull request: the owner's own tap closes it; the rule stays.
+          await git.closePr(a.repo, a.pr, w().rulePrClosed);
         }
         o.onChange?.();
       } catch {
@@ -1321,6 +1506,13 @@ export function createKeepSpecs(o: {
           keeps.bind(id, b);
           closeAsks(cur);
         }
+      }
+      // D946: its rule pull requests that merged or closed settle their cards; a policy document it
+      // names that changed tells its live runs (phase 4).
+      await settleRulePrs(id).catch(() => undefined);
+      if (!b.moving && !b.pausedBy) {
+        await policyMoved(id, b).catch(() => undefined);
+        b = keeps.get(id)?.spec ?? b;
       }
       // A file already seen: nothing new to read. A moving copy (it watches for the new keeper's
       // status), a renamed one, and a binding whose keeper no longer names this home read it whole.
@@ -1825,6 +2017,7 @@ export function createKeepSpecs(o: {
     apply,
     pull,
     exportAll,
+    proposeRule,
     wake(id) {
       const k = keeps.get(id);
       if (!k?.spec || ended(k)) return;

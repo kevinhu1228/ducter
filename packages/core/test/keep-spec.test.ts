@@ -517,14 +517,17 @@ describe("reconcile: the file wins, one way", () => {
 });
 
 describe("talk on a bound Keep", () => {
-  test("“from now on” is answered with where the rule lives and an offer to draft the PR; never applied", async () => {
+  test("“from now on” is answered with where the rule lives and the way to its PR (keep_change rule, D946); never applied", async () => {
     const { core, k } = await bound();
     const before = core.keeps!.get(k.keepId)!;
     const lines = edits(core, k.keepId).length;
     const r = (await core.mcp.call({ role: "partner" }, "keep_change", { id: k.keepId, also: "以后只发 /lgtm" })) as { ok: boolean; ruleLivesIn?: string; applied?: boolean; tell?: string };
     expect(r).toMatchObject({ ok: false, ruleLivesIn: `${REPO}/${PATH}`, applied: false });
     expect(r.tell).toContain("pull request");
-    expect(r.tell).toContain("only after they say yes");
+    expect(r.tell).toContain("keep_change again with rule");
+    // D946: a rule change quotes the person's own words: words they never said open nothing.
+    const notTheirs = (await core.mcp.call({ role: "partner" }, "keep_change", { id: k.keepId, rule: { file: PATH, find: "x", replace: "y", said: "以后只发 /lgtm" } })) as { ok: boolean; opened?: boolean };
+    expect(notTheirs).toMatchObject({ ok: false, opened: false });
     for (const c of [{ until: "#11230 合并" }, { cap: 3 }, { speaks: "只在能合并时说" }]) expect(((await core.mcp.call({ role: "partner" }, "keep_change", { id: k.keepId, ...c })) as { ok: boolean }).ok).toBe(false);
     expect(core.keeps!.get(k.keepId)!.said).toBe(before.said);
     expect(core.helpers!.get("nowledge-mem-pr-babysitter")!.daily).toBeUndefined();

@@ -22,6 +22,7 @@
 // it is still the Auto's work, said to the task as exactly that, and the Auto's own policy decides.
 // Nothing here is Slack's: a binding of any chat app hands its item to the same door.
 import { GATED_STEPS } from "@ducter/protocol/src/untrusted.ts";
+import { autoStopLine } from "@ducter/protocol/src/auto-stop.ts";
 import { randomUUID } from "node:crypto";
 import type { Bodies, LangTag, LogEvent, MediaRef } from "@ducter/protocol";
 import type { HandoffBody } from "@ducter/protocol/src/handoff.ts";
@@ -131,6 +132,8 @@ export interface ChannelDoor {
   reply(taskId: string, text: string): Promise<boolean>;
   /** D934: a follow-up reopened the item's task: its next outcome goes into the thread again. */
   reopened(taskId: string): void;
+  /** D946: Ducter's own line into a run's thread: a rule's pull request opened, or its rules changed while it runs. False when it isn't a thread's run. */
+  say(taskId: string, s: { kind: "rulePr"; url: string; owner?: string } | { kind: "rulesChanged"; what: string[] }): Promise<boolean>;
   /** D939 (2026-12-09): the owner's partner asked the owner something about this run (its card in
    *  Ducter): said in the run's thread too, as waiting on the owner, once per card; the owner's
    *  answer in Ducter is then said there as any card's (C). False: not a run, or already said. */
@@ -150,8 +153,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", ownerless: "负责人", hold: "先不用", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", ownerless: "The owner", hold: "Not now", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`" },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", ownerless: "负责人", hold: "先不用", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", ownerless: "The owner", hold: "Not now", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", " },
 };
 const wordsFor = (l: string) => (l.toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const GIST_MAX = 60;
@@ -274,6 +277,12 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
    * only the owner can answer (Ducter's push or PR gate, D780) is said there as waiting on them.
    * Once per question; not when the task already said it in the thread itself.
    */
+  /** D946: what stopped it, on its own line under the words, with the link code built (never the task's for a rule). */
+  const stopSuffix = (r: Bodies["report"], lang: string) => {
+    if (!r.stop) return "";
+    const line = autoStopLine(r.stop, lang);
+    return `\n${line}${r.stop.link ? `\n${r.stop.link}` : ""}`;
+  };
   const asked = new Set<string>();
   const askInThread = async (r: Bodies["report"]) => {
     const t = tasks.get(r.taskId);
@@ -290,7 +299,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const gated = (GATED_STEPS as readonly string[]).includes(String(q.step ?? ""));
       // D939 (2026-12-09): a push the Auto's file doesn't cover says the one line it would need.
       const need = gated && q.repoDir && q.branch ? await d.pushNeed?.(r.taskId, { dir: q.repoDir, branch: q.branch }).catch(() => undefined) : undefined;
-      const line = (gated && owner ? W.ownerGo.replace("{owner}", owner).replace("{q}", text) : text) + (need ? `\n${W.pushNeed.replace("{line}", need)}` : "");
+      // D946 with D939: what stopped it (its link) and the push line it would need, said once: for
+      // Ducter's push gate the needed line already says what is missing, so it stands for the stop's words.
+      const needLine = need ? `\n${W.pushNeed.replace("{line}", need)}` : "";
+      const tail = need && r.stop?.kind === "push_gate" ? `${needLine}${r.stop.link ? `\n${r.stop.link}` : ""}` : `${stopSuffix(r, langOf(t.messageId))}${needLine}`;
+      const line = (gated && owner ? W.ownerGo.replace("{owner}", owner).replace("{q}", text) : text) + tail;
       // The door relays it: never counted as the task having said something there (answered()).
       logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
     }
@@ -310,7 +323,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     const lastIn = d.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }).filter((e) => (e.body as Bodies["bridge_msg"]).taskId === r.taskId && (e.body as Bodies["bridge_msg"]).direction === "in").at(-1)?.seq ?? 0;
     stoppedSaid.set(r.taskId, why);
     if (answered(r.taskId, lastIn)) return;
-    const line = wordsFor(langOf(t.messageId)).stopped.replace("{why}", why);
+    const line = wordsFor(langOf(t.messageId)).stopped.replace("{why}", why) + stopSuffix(r, langOf(t.messageId));
     // The door relays it: never counted as the task having said something there (answered()).
       logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
   };
@@ -417,6 +430,16 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       if (!t || !words) return false;
       const ok = await d.post(t.messageId, words).catch(() => false);
       logOut({ taskId, helper: t.helper, inReplyTo: t.messageId, text: words, by: "task" }, ok);
+      return ok;
+    },
+    async say(taskId, s) {
+      const t = tasks.get(taskId);
+      if (!t) return false;
+      const W = wordsFor(langOf(t.messageId));
+      const text = s.kind === "rulePr" ? W.rulePr.replace("{url}", s.url).replace("{owner}", s.owner ?? W.ownerless) : W.rulesChanged.replace("{what}", s.what.join(W.sep));
+      // Ducter's own line, not the task's (no `by`): a later question or stop of the task is still said.
+      const ok = await d.post(t.messageId, text).catch(() => false);
+      logOut({ taskId, helper: t.helper, inReplyTo: t.messageId, text }, ok);
       return ok;
     },
     async partnerAsked(taskId, decisionId, question) {
