@@ -17,6 +17,7 @@ import { thisComputer } from "./this-computer.ts";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { describeTrigger } from "./schedule.ts";
 import { randomBytes } from "node:crypto";
+import { githubRepoOfUrl, pushLineNeeded, runThreadWords } from "@ducter/protocol";
 import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type StandingAction, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
@@ -1945,6 +1946,18 @@ export function startCore(opts: CoreOptions = {}): Core {
     owner: ownerOfHelper,
     // D935: the same placement task_open gives Bridge mail (api.autoWhere, D927, set below).
     where: (helperId) => api.autoWhere?.(helperId) ?? Promise.resolve(undefined),
+    // D939 (2026-12-09): the push line the run's file would need, read from the clone's own git
+    // config (never git itself: everything in that folder was written by the task), on this computer only.
+    pushNeed: async (taskId, at) => {
+      const p = tasks.get(taskId)?.place;
+      if (p && "device" in p && p.device && p.device !== "local") return undefined;
+      const dir = resolve(join(dataDir, "scratch", taskId), at.dir);
+      const git = join(dir, ".git");
+      if (!existsSync(git) || !lstatSync(git).isDirectory()) return undefined;
+      const url = /\[remote "origin"\][^[]*?^\s*url\s*=\s*(\S+)/m.exec(readFileSync(join(git, "config"), "utf8"))?.[1];
+      const repo = url ? githubRepoOfUrl(url) : undefined;
+      return repo ? pushLineNeeded(pushAllowFor(taskId) ?? [], repo, `refs/heads/${at.branch}`) : undefined;
+    },
   }));
   mcp.registerWhen(
     "task",
@@ -2173,6 +2186,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D449: on a free key a result's look is skipped; an outward Go's still gets one until the day runs low.
     frugal: (by, what) => freeBudget.frugal(by.harness) && (what === "code" || freeBudget.low()),
     onFrugal: () => void freeBudget.lookSkipped(),
+    // D939 (2026-12-09): an Auto's run is read against its thread's latest words too (who, and whether the owner's).
+    thread: (id) => (channelDoorRef?.taskOf(id) ? runThreadWords(log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }), id) : undefined),
   });
   // D439: a document to send is checked page by page before it reaches the person; the pages are
   // drawn into the task's own evidence folder when it works on this computer.

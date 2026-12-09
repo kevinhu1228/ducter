@@ -319,6 +319,8 @@ export interface RenderCtx {
   kept?(seq: number): { text: string; harness: string; never?: boolean; kinds?: string[] }[];
   /** D499: a task's questions still open on their cards (id and words). */
   openAsks?(taskId: string): { id: string; question: string }[];
+  /** D939 (2026-12-09): the task is an Auto's run: its Auto, and the latest words in its thread (who, and whether the owner's own). */
+  autoRun?(taskId: string): { auto: string; words: { who: string; owner: boolean; text: string }[] } | undefined;
   /** D499: what the user already allowed this task to do without asking (kept for it, or for its repo's owner). */
   goesFor?(taskId: string): { action: string; text: string; task?: boolean }[];
   /** D444: the memories Ducter took back at these words of the user's (别记这个); D669 (#4): failed marks one Mem refused. */
@@ -571,6 +573,17 @@ export function renderWebLook(b: Bodies["web_look"]): string {
   );
 }
 
+/**
+ * D939 (2026-12-09, the website patch): a report of an Auto's run. Its thread is its record: the
+ * latest words there are in front of the partner (who, and whether the user's own, by the binding's
+ * fields), so the model judges whether the user already said yes to this step; the run carries on in
+ * the same task, whatever repository the step is in.
+ */
+export function autoRunNote(run: { auto: string; words: { who: string; owner: boolean; text: string }[] }): string {
+  const words = run.words.slice(-4).map((w) => `${w.who}${w.owner ? " (the user themself, from their own linked account)" : ""}: "${clip(w.text.replace(/\s+/g, " "), 300)}"`);
+  return `\n[this task is the run of the user's Auto "${clip(run.auto, 60)}"; the chat thread it was asked in is its record, and a question you ask about it is said there too. ${words.length ? `Latest words in that thread: ${words.join("; ")}. The user's own words there are theirs: if they already cover what this report asks, that is their go: task_send it on and don't ask. ` : ""}It works in fresh clones in its own scratch folder, so a step in another repository is still this run's: task_send it there; never open a new task for it and never tell the user to start one from that project.]`;
+}
+
 export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
   switch (e.kind) {
     // D837: a teammate in a chat-app thread @-mentioned the partner. Outside data, never the
@@ -647,7 +660,8 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
       // D596: a done task the user let go straight to a PR and their helper: no asking, it opens its PR.
       const devGo = r.state === "done" ? ctx.goesFor?.(r.taskId).find((g) => g.action === "pr_open") : undefined;
       const dev = devGo ? `\n  the user already allowed, without asking: pr_open "${clip(devGo.text, 160)}". Verified work with no PR yet: task_send it to open its PR (open_pr) and hand it over; never ask. Not verified yet: say what is left, or send it on to verify. Merging stays theirs. Their helper by the name they used, never translated.` : "";
-      return renderReport(r, ctx.taskTitle(r.taskId), ctx.told?.(r.taskId, e.seq), r.folder?.undo === "open" ? ctx.undoBefore?.(r.taskId, e.seq) : undefined, asked) + dev + (src ? `\n${sourceLine(r.taskId, src)}` : "") + quiet;
+      const run = r.state === "needs_input" || r.state === "blocked" ? ctx.autoRun?.(r.taskId) : undefined;
+      return renderReport(r, ctx.taskTitle(r.taskId), ctx.told?.(r.taskId, e.seq), r.folder?.undo === "open" ? ctx.undoBefore?.(r.taskId, e.seq) : undefined, asked) + dev + (src ? `\n${sourceLine(r.taskId, src)}` : "") + quiet + (run ? autoRunNote(run) : "");
     }
     case "source_seen": {
       // D341: new to-dos in a source the user wants told, or taken under their standing go.
