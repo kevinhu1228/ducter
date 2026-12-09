@@ -69,7 +69,7 @@ export function untrustedBrief(u: TaskUntrusted, server: string, noReportTool = 
   if (!u.from.length) return "";
   const ask = noReportTool
     ? "When your branch is ready, commit it and ask plainly in your reply what goes out so the user can approve pushing it."
-    : `When your branch is ready, commit it and ask with \`report_to_main\` on the \`${server}\` server: state "needs_input", one blocking question with \`step\` "branch_push" (push the branch) or "pr_open" (push it and open the PR), saying what goes out. Working in a clone you made in your scratch folder, give its full path as \`repo_dir\` and its \`branch\` with that question.`;
+    : `When your branch is ready, commit it and ask with \`report_to_main\` on the \`${server}\` server: state "needs_input", one blocking question with \`step\` "branch_push" (push the branch) or "pr_open" (push it and open the PR), saying what goes out. From a clone in your scratch folder, also give its path as \`repo_dir\` and its \`branch\`.`;
   return `
 ## Started from untrusted content
 
