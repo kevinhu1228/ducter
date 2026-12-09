@@ -317,3 +317,64 @@ test("gh api: reads and other endpoints pass as before; an unmarked task isn't g
   expect(p.exitCode).toBe(0);
   expect(readFileSync(ghLog, "utf8")).toBe(`api -X DELETE ${REFS}/heads/main\n`);
 });
+
+// ---------- gh: a PR for an allowed branch (live 2026-12-09, mem-release) ----------
+// A PR only asks for review: an Auto that pushed its release branch opens its PR itself, without a
+// Go. Merging stays refused, and so does a PR for any branch the file doesn't allow.
+
+test("gh pr create: a head branch the file allows opens without asking; any other still asks", () => {
+  passed([
+    ["pr", "create", "--head", "release/0.10.134-version-bump", "--base", "main", "--title", "Release 0.10.134", "--body", "x"],
+    ["pr", "create", "-R", "nowledge-co/mem", "-H", "release/0.10.134", "-B", "main", "-t", "t", "-b", "b"],
+    ["pr", "new", "--repo=nowledge-co/mem", "--head=release/0.10.134", "--fill", "--draft"],
+    ["pr", "create", "--head", "nowledge-co:release/0.10.134", "--fill"],
+  ]);
+  refused([
+    [["pr", "create", "--head", "feature/x", "--fill"], "step pr_open"],
+    [["pr", "create", "--head", "main", "--fill"], "step pr_open"],
+    [["pr", "create", "--head", "release/a/b", "--fill"], "step pr_open"],
+    [["pr", "create", "-R", "nowledge-co/other", "--head", "release/0.10.134", "--fill"], "step pr_open"],
+    // The repository gh would use is another one.
+    [["pr", "create", "--head", "release/0.10.134", "--fill"], "step pr_open", "nowledge-co/other"],
+    // A head on someone else's copy.
+    [["pr", "create", "--head", "someone:release/0.10.134", "--fill"], "step pr_open"],
+    // A value that only looks like the flag is a title, not the head.
+    [["pr", "create", "--title", "-Hrelease/0.10.134", "--fill"], "step pr_open"],
+    // Merging, and marking ready, stay the user's.
+    [["pr", "merge", "7", "--squash"], "step pr_open"],
+    [["pr", "ready", "7"], "step pr_open"],
+  ]);
+  // With no list, every PR asks, as before.
+  expect(gh(["pr", "create", "--head", "release/0.10.134", "--fill"], { allow: "" }).code).toBe(1);
+});
+
+test("gh pr create with no --head reads the current branch", () => {
+  const repo = mkdtempSync(join(root, "clone-"));
+  Bun.spawnSync(["git", "init", "-q", "-b", "release/0.10.134", repo]);
+  const run = (branch: string) => {
+    Bun.spawnSync(["git", "-C", repo, "symbolic-ref", "HEAD", `refs/heads/${branch}`]);
+    rmSync(ghLog, { force: true });
+    const env: Record<string, string> = { PATH: `${gate.bin}:${realBin}:/usr/bin:/bin`, DUCTER_UNTRUSTED: "chat", FAKE_REPO: "nowledge-co/mem", DUCTER_PUSH_ALLOW: ALLOW.join("\n") };
+    return Bun.spawnSync(["/bin/sh", shim, "pr", "create", "--fill"], { cwd: repo, env, stdout: "pipe", stderr: "pipe" }).exitCode;
+  };
+  expect(run("release/0.10.134")).toBe(0);
+  expect(readFileSync(ghLog, "utf8")).toBe("pr create --fill\n");
+  expect(run("feature/x")).toBe(1);
+});
+
+test("gh api: POST pulls with an allowed head goes; any other head, none, or --input asks", () => {
+  const pulls = "repos/nowledge-co/mem/pulls";
+  passed([
+    ["api", pulls, "-f", "head=release/0.10.134", "-f", "base=main", "-f", "title=Release"],
+    ["api", "-X", "POST", pulls, "-f", "head=nowledge-co:release/0.10.134", "-f", "base=main"],
+  ]);
+  refused([
+    [["api", pulls, "-f", "head=feature/x", "-f", "base=main"], "step pr_open"],
+    [["api", pulls, "-f", "head=", "-f", "base=main"], "step pr_open"],
+    [["api", pulls, "-f", "base=main", "-f", "title=x"], "step pr_open"],
+    [["api", pulls, "-F", "head=@head.txt"], "step pr_open"],
+    [["api", pulls, "--input", "body.json"], "step pr_open"],
+    [["api", "repos/nowledge-co/other/pulls", "-f", "head=release/0.10.134", "-f", "base=main"], "step pr_open"],
+    [["api", "-X", "PUT", `${pulls}/7/merge`], "step pr_open"],
+  ]);
+});

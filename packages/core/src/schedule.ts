@@ -29,7 +29,7 @@ export function zoned(y: number, m: number, d: number, hh: number, mm: number, t
 }
 
 /**
- * D-PENDING-582: 0 when `ms` is inside the window's hours in its zone, else how long until it next
+ * D954: 0 when `ms` is inside the window's hours in its zone, else how long until it next
  * opens (today's `from` if it is still ahead, else tomorrow's).
  */
 export function windowOpensIn(w: { from: string; to: string; tz: string }, ms: number): number {
@@ -44,7 +44,7 @@ export function windowOpensIn(w: { from: string; to: string; tz: string }, ms: n
   return Math.max(0, opens - ms);
 }
 
-/** D-PENDING-582: a watch's window, checked: HH:MM before HH:MM (or 24:00), a zone that exists. */
+/** D954: a watch's window, checked: HH:MM before HH:MM (or 24:00), a zone that exists. */
 export function validateWindow(w: unknown): string | undefined {
   const x = w as { from?: unknown; to?: unknown; tz?: unknown } | undefined;
   if (!x || typeof x !== "object" || typeof x.from !== "string" || typeof x.to !== "string" || typeof x.tz !== "string") return "a window needs from, to (HH:MM) and its time zone";

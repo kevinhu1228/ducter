@@ -6,7 +6,7 @@
 //          checkpoint kept here, never in a model.
 //   judge  a check or event plus a yes/no question a cheap model answers over what was fetched,
 //          only when what was fetched changed, and at most once per judgeMinMs.
-//   change a watch (D245): a read-only look diffed by code, no model. D-PENDING-582 (#582): it may
+//   change a watch (D245): a read-only look diffed by code, no model. D954 (#582): it may
 //          carry a judge, asked only over the items that are new or updated (a "no" marks them
 //          seen and nothing wakes), and a window of hours it looks in (none outside them).
 // `waiter {state:"armed"}` arms it; core appends "fired" (met), "expired" (past `until`) or
@@ -60,7 +60,7 @@ export interface ArmInput {
   /** D245: a change watch (kind "change"), and what it saw last when it is re-armed. */
   watch?: WatchSpec;
   baseline?: WatchBaseline;
-  /** D-PENDING-582: a change watch looks only inside these hours. */
+  /** D954: a change watch looks only inside these hours. */
   window?: WatchWindow;
   /** D145: what to say if it can no longer come true (check.failWhen), in the user's words. */
   unmetSays?: string;
@@ -189,7 +189,7 @@ export function createWaiters(opts: WaiterDeps): Waiters {
     if (stopped || !armed.has(a.w.waiterId)) return;
     if (a.timer !== undefined) clock.clearTimeout(a.timer);
     a.nextLookAt = clock.now() + ms;
-    // D-PENDING-582: a look that would fall outside the watch's hours waits for them to open.
+    // D954: a look that would fall outside the watch's hours waits for them to open.
     if (a.w.window) a.nextLookAt += windowOpensIn(a.w.window, a.nextLookAt);
     after(a, a.nextLookAt, () => void lookOnce(a), "timer");
   };
@@ -226,7 +226,7 @@ export function createWaiters(opts: WaiterDeps): Waiters {
   /** D245: a change watch's look: no model; it fires only when what it sees differs from last time. */
   async function lookChange(a: Entry, asked = false): Promise<void> {
     const w = a.w;
-    // D-PENDING-582: outside its hours it doesn't look (Look now still does): what comes meanwhile
+    // D954: outside its hours it doesn't look (Look now still does): what comes meanwhile
     // is new at the first look after they open.
     if (w.window && !asked && windowOpensIn(w.window, clock.now()) > 0) return scheduleLook(a, 0);
     const got = opts.fetchWatch ? await opts.fetchWatch(w.watch!, { taskId: w.taskId }) : ({ ok: false, error: "watches can't run here" } as const);
@@ -257,7 +257,7 @@ export function createWaiters(opts: WaiterDeps): Waiters {
       return scheduleLook(a, every(w));
     }
     const said = describeChange(d, seen);
-    // D-PENDING-582: a judged watch asks the cheap model about the new and updated items only. A
+    // D954: a judged watch asks the cheap model about the new and updated items only. A
     // "no" marks them seen (never judged again) and nothing wakes; a judge that can't answer
     // wakes the round as a watch without one would (an item is never lost to a failed judge).
     if (w.judge && !d.unsure) {
@@ -478,7 +478,7 @@ export function createWaiters(opts: WaiterDeps): Waiters {
       if (input.watch) {
         const v = validateWatch(input.watch);
         if (!v.ok) throw new Error(v.error);
-        // D-PENDING-582: a watch may carry a judge (asked over its new items) and its hours; never a time, check or event.
+        // D954: a watch may carry a judge (asked over its new items) and its hours; never a time, check or event.
         if (input.at || input.check || input.event) throw new Error("a change watch stands alone: no time, check or event with it (a judge and a window may come with it)");
         if (input.window) {
           const bad = validateWindow(input.window);

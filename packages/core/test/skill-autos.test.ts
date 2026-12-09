@@ -165,7 +165,7 @@ test("a watch is held to the 5-minute floor, and a clock or watch Auto runs at m
   expect(runs.filter((x) => x.state === "started").length).toBeLessThanOrEqual(AUTO_DAILY_CAP);
 });
 
-test("D-PENDING-582 (#582): a watch Auto carries its judge and its hours to the routine, the hours in the owner's zone", async () => {
+test("D954 (#582): a watch Auto carries its judge and its hours to the routine, the hours in the owner's zone", async () => {
   const t = tempDir();
   stops.push(() => t.cleanup());
   mkdirSync(join(t.dir, "pr-feedback"));

@@ -173,7 +173,7 @@ export interface CompiledWake {
     every?: true;
   };
   /**
-   * A check that prints only what is new: its rounds run only on new items. D-PENDING-582: `judge`,
+   * A check that prints only what is new: its rounds run only on new items. D954: `judge`,
    * a yes/no question a cheap model answers over the new items before a round opens (no: they are
    * marked seen, nothing wakes); `window`, the hours it looks in on the owner's clock (`tz` filled
    * by the runtime from the owner's zone when the sentence names none).

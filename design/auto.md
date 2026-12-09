@@ -25,7 +25,7 @@ into one or more of:
 | clock | "every weekday at 9:00" | a routine's time trigger |
 | address | "when someone asks it in #claim", "a colleague hands it work"; "every new post in #claim" for more | the Auto's inbox (a bound channel or a Bridge door); `every` only when the sentence says every post |
 | watch | "someone requests my review on a pull request in nowledge-co/mem" | a check that prints only what is new; a round runs only on new items |
-| watch with a judge and hours (D-PENDING-582) | "maintainer comments on my PRs, every 30 minutes between 09:00 and 22:00, only when one asks for a change or a test" | the same watch, plus `judge` (a yes/no question a cheap model answers over the new and updated items alone, their whole JSON; no: they are marked seen and nothing wakes) and `window` (the hours it looks in, the owner's zone unless the sentence names one; no look outside them, so what came overnight is seen at once when they open) |
+| watch with a judge and hours (D954) | "maintainer comments on my PRs, every 30 minutes between 09:00 and 22:00, only when one asks for a change or a test" | the same watch, plus `judge` (a yes/no question a cheap model answers over the new and updated items alone, their whole JSON; no: they are marked seen and nothing wakes) and `window` (the hours it looks in, the owner's zone unless the sentence names one; no look outside them, so what came overnight is seen at once when they open) |
 
 Code guards only the invariants:
 
@@ -36,7 +36,7 @@ Code guards only the invariants:
   never compiled again, and a changed `auto/wakes` is compiled and shown again.
 - **A floor and a cap.** A watch polls no faster than every 5 minutes; an Auto runs at most its daily
   cap of rounds (the same cap as an inbox's, D883).
-- **A judge never loses an item (D-PENDING-582).** Nothing new: no judge call (zero tokens). New
+- **A judge never loses an item (D954).** Nothing new: no judge call (zero tokens). New
   items: one judge call for the batch. A judge that errors or isn't there wakes the round as a watch
   without one would. A yes wakes one round with every new item named in `<observed>` (the round
   reads the items itself and leaves the courtesy ones alone); a per-item filter is not done.
@@ -770,8 +770,13 @@ nowledge-co/flow：你的工作区对比 main 上的 7c41e0a
 工作区里的改动不会生效。
 ```
 
-A file that doesn't read: `  weekly.md   line 7 doesn't read: max-per-day is a whole number from 1 to 30, like 6` /
-`  weekly.md   第 7 行读不了：max-per-day 是 1 到 30 的整数`, exit 4.
+A file that doesn't read is named as the copy on this disk, its path and its commit (or "not committed"
+when it has changes): `  weekly.md   auto/weekly.md at 7c41e0a doesn't read, line 7: max-per-day is a whole
+number from 1 to 30, like 6` / `  weekly.md   7c41e0a 上的 auto/weekly.md 第 7 行读不了：max-per-day 是 1 到 30 的整数`,
+exit 4. Plan reads only the file it is given. When that file reads but an earlier commit didn't (§5.4,
+step 5), the older copy is context under its row, never the file's own error: `Ducter is still running the
+version at 1a2b3c4; the file at 9f8e7d6 didn't read: {why}` / `Ducter 还在按 1a2b3c4 的版本跑；9f8e7d6
+的文件读不了：{why}` (2026-12-09: a fixed file of 1977 characters was shown as the refused commit's 2097).
 
 ### 8.2 `ducter auto apply`
 

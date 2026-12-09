@@ -285,7 +285,7 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
     if (!r.ok || !s.wake) return;
     const a = r.auto;
     const w = s.wake;
-    // D-PENDING-582: a watch's judge and hours go with it; its hours are the owner's when the sentence named no zone.
+    // D954: a watch's judge and hours go with it; its hours are the owner's when the sentence named no zone.
     const ww = w.watch;
     const wake: KeepMakeInput["wake"] = ww
       ? { watch: { kind: "condition", condition: ww.condition, everyMs: ww.everyMs, watch: { argv: ww.argv, ...(ww.key ? { key: ww.key } : {}) }, ...(ww.judge ? { judge: ww.judge } : {}), ...(ww.window ? { window: { from: ww.window.from, to: ww.window.to, tz: ww.window.tz ?? d.tz() } } : {}) } }

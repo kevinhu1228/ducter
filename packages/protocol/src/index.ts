@@ -939,8 +939,8 @@ export interface Bodies {
     detail?: string; // D245: fired: what changed, longer than observed (<= 2000 chars; untrusted data)
     unsure?: boolean; // D245: fired on a look it can't trust (all of it gone at once, a changed shape): ask, don't run
     event?: EventSpec;
-    judge?: string; // the yes/no question a cheap model answers over the fetched data; D-PENDING-582: with a watch, over the new items only
-    window?: WatchWindow; // D-PENDING-582: a change watch looks only inside these hours
+    judge?: string; // the yes/no question a cheap model answers over the fetched data; D954: with a watch, over the new items only
+    window?: WatchWindow; // D954: a change watch looks only inside these hours
     everyMs?: number; // how often it looks (check/event); backs off on errors
     until?: string; // ISO deadline
     observed?: string; // fired/expired: what it saw last (<= 200 chars)
@@ -1775,7 +1775,7 @@ export interface LimitWait {
 export type WaitKind = "timer" | "check" | "event" | "judge" | "change";
 
 /**
- * D-PENDING-582: the hours a change watch looks in, on the owner's wall clock (HH:MM, from before to;
+ * D954: the hours a change watch looks in, on the owner's wall clock (HH:MM, from before to;
  * "24:00" ends at midnight). Outside them it doesn't look: what came meanwhile is seen at the first
  * look after `from`, all at once.
  */

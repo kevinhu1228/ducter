@@ -99,7 +99,7 @@ const idOf = (item: unknown, key: string[] | undefined) => {
 };
 
 /**
- * D-PENDING-582: the whole items of a look whose ids are `ids` (the new and updated ones), one JSON
+ * D954: the whole items of a look whose ids are `ids` (the new and updated ones), one JSON
  * line each, for a cheap judge to read; at most `max` characters. Empty when the answer isn't a list.
  */
 export function itemsFor(data: unknown, spec: Pick<WatchSpec, "path" | "key" | "files">, ids: string[], max = 6000): string {

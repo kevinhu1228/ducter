@@ -1,4 +1,4 @@
-// D-PENDING-582 (#582): a change watch with a cheap judge over its new items, and the hours it
+// D954 (#582): a change watch with a cheap judge over its new items, and the hours it
 // looks in. On a fake clock with a fake look and a fake judge: zero tokens while nothing is new,
 // one judge call per batch of new items (only those items), a "no" marks them seen and wakes
 // nothing, a "yes" fires once, a judge that can't answer never loses an item, and outside its

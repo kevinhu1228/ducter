@@ -60,7 +60,11 @@ const base = (path: string, text: string): Handler => [
 
 /** The three files of the samples, on origin/main. */
 function flowGit(root: string, baseText: Record<string, string>) {
-  return fakeGit([
+  return fakeGit(flowHandlers(root, baseText));
+}
+
+function flowHandlers(root: string, baseText: Record<string, string>): Handler[] {
+  return [
     [(a) => a === "rev-parse --show-toplevel", { code: 0, out: root }],
     [(a) => a === "remote get-url origin", { code: 0, out: "git@github.com:nowledge-co/flow.git" }],
     [(a) => a === "symbolic-ref --short refs/remotes/origin/HEAD", { code: 0, out: "origin/main" }],
@@ -68,7 +72,7 @@ function flowGit(root: string, baseText: Record<string, string>) {
     [(a) => a === "rev-parse origin/main", { code: 0, out: FULL }],
     [(a) => a === "ls-tree -r --name-only origin/main -- auto", { code: 0, out: Object.keys(baseText).join("\n") }],
     [(a) => a.startsWith("show origin/main:auto/"), (a) => ({ code: baseText[a.slice("show origin/main:".length)] ? 0 : 1, out: baseText[a.slice("show origin/main:".length)] ?? "" })],
-  ]);
+  ];
 }
 
 const PLAN_RESULT: ServerFrame = {
@@ -175,9 +179,53 @@ test("plan exits 4 when a file doesn't read, 0 otherwise", async () => {
   };
   const out: string[] = [];
   expect(await cmdAuto({ t: translator("en"), target: { kind: "local", port: 1 }, json: false, rest: ["plan"], conn: fakeConn([unreadable]).conn, git, cwd: root, tty: false, print: (l) => out.push(l) })).toBe(4);
-  expect(out).toContain("  weekly.md   line 7 doesn't read: a-day is a whole number from 1 to 30");
+  expect(out).toContain("  weekly.md   auto/weekly.md doesn't read, line 7: a-day is a whole number from 1 to 30");
   const ok: ServerFrame = { t: "auto_plan_result", me: "wey-gu/hel", rows: [PLAN_RESULT.rows[2]!] };
   expect(await cmdAuto({ t: translator("en"), target: { kind: "local", port: 1 }, json: false, rest: ["plan"], conn: fakeConn([ok]).conn, git, cwd: root, tty: false, print: () => {} })).toBe(0);
+});
+
+// hel, 2026-12-09: the file was fixed (1977 characters) and plan still printed 2097, the length of the
+// commit Ducter had refused, as if the file on disk were broken. Each line now says which copy it means.
+const TOO_LONG = "the words are at most 2000 characters (they are 2097)";
+const HELD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+const BAD = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
+
+test("a fixed file plans; the copy Ducter refused is named as context, never as this file", async () => {
+  const root = checkout({ "mem-release.md": "---\nducter: auto/1\n---\n\nRelease.\n" });
+  const { git } = flowGit(root, {});
+  const result: ServerFrame = {
+    t: "auto_plan_result",
+    me: "wey-gu",
+    rows: [{ path: "auto/mem-release.md", keeper: "wey-gu", whose: "mine", act: "apply", fields: [{ field: "said", move: "narrows", lines: { added: 2, removed: 5 } }], standing: { kind: "unreadable", commit: BAD, error: TOO_LONG, long: { n: 2097, max: 2000 }, running: HELD } }],
+  };
+  const en: string[] = [];
+  expect(await cmdAuto({ t: translator("en"), target: { kind: "local", port: 1 }, json: false, rest: ["plan", "auto/mem-release.md"], conn: fakeConn([result]).conn, git, cwd: root, tty: false, print: (l) => en.push(l) })).toBe(0);
+  expect(en).toContain(`    Ducter is still running the version at 1a2b3c4; the file at 9f8e7d6 didn't read: ${TOO_LONG}`);
+  expect(en.join("\n")).not.toContain("auto/mem-release.md doesn't read");
+  const zh: string[] = [];
+  expect(await cmdAuto({ t: translator("zh"), target: { kind: "local", port: 1 }, json: false, rest: ["plan", "auto/mem-release.md"], conn: fakeConn([result]).conn, git, cwd: root, tty: false, print: (l) => zh.push(l) })).toBe(0);
+  expect(zh).toContain(`    Ducter 还在按 1a2b3c4 的版本跑；9f8e7d6 的文件读不了：${TOO_LONG}`);
+});
+
+test("a broken file is named by its path and commit, with its own length; uncommitted when it has changes", async () => {
+  const root = checkout({ "mem-release.md": "---\nducter: auto/1\n---\n\nRelease.\n" });
+  const result: ServerFrame = {
+    t: "auto_plan_result",
+    me: "wey-gu",
+    rows: [{ path: "auto/mem-release.md", whose: "none", act: "unreadable", fields: [], error: { line: 6, message: TOO_LONG } }],
+  };
+  const committed = fakeGit([
+    ...flowHandlers(root, {}),
+    [(a) => a === "status --porcelain -- auto/mem-release.md", { code: 0, out: "" }],
+    [(a) => a === "log -1 --format=%H -- auto/mem-release.md", { code: 0, out: BAD }],
+  ]);
+  const out: string[] = [];
+  expect(await cmdAuto({ t: translator("en"), target: { kind: "local", port: 1 }, json: false, rest: ["plan", "auto/mem-release.md"], conn: fakeConn([result]).conn, git: committed.git, cwd: root, tty: false, print: (l) => out.push(l) })).toBe(4);
+  expect(out).toContain(`  mem-release.md   auto/mem-release.md at 9f8e7d6 doesn't read, line 6: ${TOO_LONG}`);
+  const dirty = fakeGit([...flowHandlers(root, {}), [(a) => a === "status --porcelain -- auto/mem-release.md", { code: 0, out: " M auto/mem-release.md" }]]);
+  const zh: string[] = [];
+  expect(await cmdAuto({ t: translator("zh"), target: { kind: "local", port: 1 }, json: false, rest: ["plan", "auto/mem-release.md"], conn: fakeConn([result]).conn, git: dirty.git, cwd: root, tty: false, print: (l) => zh.push(l) })).toBe(4);
+  expect(zh).toContain(`  mem-release.md   auto/mem-release.md（还没提交） 第 6 行读不了：${TOO_LONG}`);
 });
 
 test("apply without a TTY sends go with terminal false and never true", async () => {
