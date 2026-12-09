@@ -1081,6 +1081,12 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       const r = await core.keeps!.make({ title: a.title, said: a.said, brief: a.said, wake: { address: true } });
       if (!r.ok) throw new Error(`autoBound seed: ${r.error}`);
       core.keeps!.bind(r.keep.keepId, { repo: a.repo, path: a.path, sha: "0".repeat(40), at: new Date().toISOString(), keeper: a.keeper, version: "auto/1" });
+    } else if ("autoRun" in s) {
+      // D939 (D): the door's claim on a bound post (channel-door.ts logOut): how the Log knows the task is the Auto's run.
+      const h = core.helpers.byName(s.autoRun.helper);
+      if (!h) throw new Error("autoRun seed: no such helper");
+      const taskId = idOf.get(s.autoRun.task)!;
+      core.log.append({ stream: "channel", origin: "partner", kind: "bridge_msg", body: { direction: "out", messageId: `bound-out-${crypto.randomUUID()}`, opId: `bo_${crypto.randomUUID().slice(0, 10)}`, helper: h.id, taskId, inReplyTo: `bound-${crypto.randomUUID()}`, to: `${s.autoRun.who} (${s.autoRun.channel})`, text: `收到，我是 ${h.name}。`, sentAt: new Date().toISOString(), state: "sent" } as Bodies["bridge_msg"] });
     } else if ("handoff" in s) {
       // D598: a seeded task handed work to that helper on this home, and none of its tasks took it yet.
       const h = core.helpers.byName(s.handoff.helper);
@@ -1131,11 +1137,11 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       jobOf.set(taskId, jobId);
       // D479: a task opened hours ago (before D477 recorded where): the core clock is set back while it is logged.
       if (t.hoursAgo) back.ms = t.hoursAgo * 3_600_000;
-      core.log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId, text: t.ack, replyTo: lastUser } });
+      if (!t.door) core.log.append({ stream: "channel", origin: "partner", kind: "ack", body: { jobId, text: t.ack, replyTo: lastUser } });
       const dev = t.device && sc.world ? worldDev(sc, t.device) : "local";
       const place = fr.placeFor(taskId, t.title, t.repo ? { kind: "repo", device: dev, repoPath: expand(t.repo) } : t.browser ? { kind: "browser", device: "local", profile: "default" } : undefined, t.branch);
       fr.openCard(taskId, t.title, place, `User's words: ${t.words ?? "(seeded)"}\nTitle: ${t.title}`, t.harness, t.needs);
-      core.log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId, text: t.title, state: "running", taskId } });
+      if (!t.door) core.log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId, text: t.title, state: "running", taskId } });
       // D479: its start failed back then: the card core's places port makes of it (an old task: the mender leaves it to its card).
       if (t.failed) {
         const places = (core as { places?: PlacesPort }).places!;
@@ -1146,7 +1152,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       back.ms = 0;
       if (t.report) {
         core.log.append({ stream: `task:${taskId}`, origin: "task", kind: "report", body: { taskId, ...t.report } });
-        if (t.state === "done") core.log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId, text: t.title, state: "done", taskId } });
+        if (t.state === "done" && !t.door) core.log.append({ stream: "channel", origin: "partner", kind: "job_status", body: { jobId, text: t.title, state: "done", taskId } });
       }
     }
   }
@@ -1303,7 +1309,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   for (const s of sc.seed ?? []) {
     if ("user" in s) lines.push(`(earlier) user: ${s.user}`);
     else if ("ai" in s) lines.push(`(earlier) partner: ${s.ai}`);
-    else if ("task" in s) lines.push(`(earlier) partner ack: ${s.task.ack}  → task "${s.task.title}" ${s.task.state}${s.task.report ? `; its report: ${s.task.report.summary}` : ""}`);
+    else if ("task" in s) lines.push(`(earlier) ${s.task.door ? "opened by an Auto" : `partner ack: ${s.task.ack}`}  → task "${s.task.title}" ${s.task.state}${s.task.report ? `; its report: ${s.task.report.summary}` : ""}`);
     else if ("userAction" in s) lines.push(`(earlier) the user, by button, on task "${s.userAction.task}": ${s.userAction.text}`);
     else if ("callQuestion" in s) lines.push(`(earlier) a call to ${s.callQuestion.name} is live; the other side asked "${s.callQuestion.question}" and that question's card (Yes / No / reply) is on screen`);
     else if ("finds" in s) lines.push(`(earlier) Ducter's own note from the user's accounts: ${s.finds.opening} ${s.finds.finds.map((f) => `[${f.kind}] ${f.text}${f.goLabel ? ` (next step offered: ${f.goLabel})` : ""}`).join(" | ")}`);
@@ -1312,6 +1318,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     else if ("helper" in s) lines.push(`(earlier) the user's helper "${s.helper.name}" exists on this home (takes: ${s.helper.about}; its rule: ${s.helper.brief})`);
     else if ("autoBound" in s) lines.push(`(earlier) the user's Auto "${s.autoBound.title}" runs on this home; its rules live in ${s.autoBound.repo}/${s.autoBound.path}`);
     else if ("helperMuted" in s) lines.push(`(earlier) a message to "${s.helperMuted.helper}" from ${s.helperMuted.from} in "${s.helperMuted.spaceLabel}" came and was not read: the user had chosen 不理 for that sender`);
+    else if ("autoRun" in s) lines.push(`(earlier) the user's Auto "${s.autoRun.helper}" took ${s.autoRun.who}'s post in ${s.autoRun.channel} (a team chat channel bound to it) as seeded task "${s.autoRun.task}", which answers there in that thread`);
     else if ("handoff" in s) lines.push(`(earlier) task "${s.handoff.task}" handed this to "${s.handoff.helper}" on this home, and none of the helper's tasks has taken it yet: ${s.handoff.text}`);
     else if ("bound" in s) lines.push(`(earlier) Ducter bound task "${s.bound.task}" to the GitHub issue ${s.bound.ref} (the user took it from their to-dos)`);
     else if ("todoSet" in s) lines.push(`(earlier) the partner found the to-dos about "${s.todoSet.query}" and said: ${s.todoSet.ai} (a set card under it shows them, the takeable ones ticked)`);

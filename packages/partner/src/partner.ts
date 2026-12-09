@@ -205,6 +205,8 @@ interface TurnState {
   continued?: Set<string>;
   /** D373: this turn's first task_open was weighed against the task the message follows. */
   openWeighed?: boolean;
+  /** D939 (D): this turn's task_open was weighed once against an Auto's run on hand. */
+  autoWeighed?: boolean;
   /** D391: task_find found two that fit alike and the user's words name neither: no task_send or task_fork to either this turn. */
   ambiguous?: { ids: string[]; line: string };
   /** D373: the line a task_open asked back already put up: the task carried on goes under it. */
@@ -410,6 +412,8 @@ const TASK_SEND_RE = /(^|__)task_send$/;
 const FOLLOWS_HOURS = 12;
 /** D373: a task that has finished: a follow-up sent to it goes back to work, under a new line in the conversation. */
 const FINISHED = new Set(["done", "done_claimed", "failed"]);
+/** D939 (D): an Auto's run ended this recently is still its work's one task (a word to it takes it up again, D934). */
+const AUTO_RUN_RECENT_MS = 6 * 3_600_000;
 /** D479: a start that failed on its place (CantStart.why): sending to it again would start it there again. */
 const PLACE_CANT = new Set(["no_folder", "no_repo", "clone_failed"]);
 /** A partner tool call as the step the user sees (D104); undefined keeps the current step. */
@@ -2103,6 +2107,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     if (!title) return;
     // #304: D373 will ask this turn's first open back; starting it now would leave a dropped task.
     if (!(typeof head.group === "string" && head.group.trim()) && followsFinished(t)) return;
+    // D939 (D): the same while an Auto's run is on hand: the call is refused or weighed first.
+    if (autoRunHeld(t, [title])) return;
     const s = (k: string) => (typeof head[k] === "string" && (head[k] as string).trim() ? { [k]: (head[k] as string).trim() } : {});
     const needs = parseNeeds(head.needs);
     const who = { ...s("project"), ...s("harness"), ...s("model"), ...(needs ? { needs } : {}), ...(isWorkKind(head.kind) ? { workKind: head.kind } : {}) };
@@ -3369,6 +3375,31 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           };
         }
       }
+      // D939 (D): an Auto's run keeps one task (hel 2026-12-09: the partner opened a second task, on
+      // another agent in the owner's own repository, for mem-release's branch and tags, and the run's
+      // thread heard nothing). Work that names the run, or a turn on it (its question, a reply to or
+      // a quote of it, @ it, the message following it), is refused: it goes to that task. With a run
+      // on hand and none of that, the first open is weighed once, as D373's: the model judges.
+      if (t && !forMessage && !(typeof raw.replaces === "string" && raw.replaces.trim())) {
+        const run = autoRunOf(t, [args.title, args.brief, ...t.userTexts]);
+        const weigh = !run && !t.autoWeighed ? autoRuns() : [];
+        if (run || weigh.length) {
+          t.autoWeighed = true;
+          t.opensHandled++;
+          const early = t.early.find((e) => !e.used);
+          if (early) {
+            early.used = true;
+            early.brief.reject(new Error("an Auto's run is on hand"));
+          }
+          t.redirectJob = early?.jobId ?? claimAck(t)?.jobId;
+          return {
+            ok: false,
+            error: run
+              ? `Not opened: this is the work of task ${run.taskId} "${run.title}", ${autoRunWords(run)}. An Auto's run keeps one task, and the thread it was asked in is its record: task_send it there with what the user asked (${FINISHED.has(run.attention) ? "it finished: the message takes it up again" : "it is still on it"}). Never a second task for it, on any agent or computer. Say nothing about this.`
+              : `Not opened yet: ${weigh.map((r) => `task ${r.taskId} "${r.title}" is ${autoRunWords(r)}`).join("; ")}. If this is part of that run's work (its branch, tags, a push, a step it waits on, its outcome), task_send it to that task instead: the thread it was asked in is its record. Only if it is separate work, call task_open again as it was. Say nothing about this.`,
+          };
+        }
+      }
       if (t) t.redirectJob = undefined; // opened after all: separate work
       let jobId: string;
       const userTexts = t?.userTexts ?? [];
@@ -3673,6 +3704,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // the task's open decision. Every automated wake or watcher news leaves this unset.
         const r = await runner.send(args.taskId, redactSecrets(args.text, t?.userTexts ?? []) + asksBrief(sendWords), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: true });
         linesUnder(t, args.taskId, sendWords);
+        // D939 (D), D934: an Auto's run taken up again: its next outcome goes into its thread again.
+        if (was && FINISHED.has(was)) core.channelDoor?.reopened?.(args.taskId);
         // D598: work handed to a helper, joined to the helper's task already on it: that task took it (its claim goes back).
         if (t) {
           const questions = helperQuestions(loggedBridge());
@@ -6567,6 +6600,64 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       .filter((c): c is TaskCard => !!c && !["done", "failed", "dropped", "superseded"].includes(c.attention))
       .map((c) => ({ taskId: c.taskId, title: c.title }))
       .reverse();
+  }
+
+  // ---------- D939 (D): an Auto's run keeps one task ----------
+  type AutoRun = { taskId: string; title: string; helper: string; to?: string; attention: string };
+  /** Tasks that are an Auto's run (a bound channel's item, or mail to an Auto's inbox, by their
+   *  claim in the Log): not ended, or ended within AUTO_RUN_RECENT_MS (a word to it takes it up again, D934). */
+  function autoRuns(): AutoRun[] {
+    const by = new Map<string, { helper: string; to?: string }>();
+    for (const e of loggedBridge()) {
+      const b = e.body;
+      if (b.direction === "out" && b.helper && b.taskId && b.inReplyTo && !by.has(b.taskId)) by.set(b.taskId, { helper: b.helper, ...(typeof b.to === "string" && b.to ? { to: b.to } : {}) });
+    }
+    const out: AutoRun[] = [];
+    for (const [taskId, x] of by) {
+      const c = core.tasks.get(taskId);
+      if (!c || c.attention === "dropped" || c.attention === "superseded") continue;
+      if (FINISHED.has(c.attention) && !(now() - Date.parse(c.updatedAt) <= AUTO_RUN_RECENT_MS)) continue;
+      out.push({ taskId, title: c.title, helper: x.helper, ...(x.to ? { to: x.to } : {}), attention: c.attention });
+    }
+    return out;
+  }
+  /** The Auto's run this turn is plainly about: the words name it (its id or whole title), or the
+   *  turn is on it (its report, an answer to its question, a reply to or quote of it, @ it, or the
+   *  message follows it). Never a guess from the words' meaning: that is the model's (weighed once). */
+  function autoRunOf(t: TurnState, texts: string[]): AutoRun | undefined {
+    const runs = autoRuns();
+    if (!runs.length) return undefined;
+    const byId = (id: string | undefined) => (id ? runs.find((r) => r.taskId === id) : undefined);
+    for (const r of runs) if (texts.some((x) => x.includes(r.taskId) || ([...r.title].length >= 6 && x.includes(r.title)))) return r;
+    let decisions: LogEvent[] | undefined;
+    for (const e of t.triggers) {
+      let ids: (string | undefined)[] = [];
+      if (e.kind === "report") ids = [(e.body as Bodies["report"]).taskId];
+      else if (e.kind === "decision_resolved") {
+        const id = (e.body as Bodies["decision_resolved"]).decisionId;
+        decisions ??= core.log.read({ stream: "channel", kinds: ["decision"], limit: 2000 });
+        ids = [(decisions.find((d) => (d.body as Bodies["decision"]).decisionId === id)?.body as Bodies["decision"] | undefined)?.taskId];
+      } else if (e.kind === "user_msg") {
+        const u = e.body as Bodies["user_msg"];
+        ids = [...(u.reply?.taskIds ?? []), ...(u.quotes ?? []).flatMap((q) => q.taskIds ?? []), ...(u.refs ?? []).filter((r) => r.kind === "task").map((r) => r.id), ctx.follows?.(e.seq)?.taskId];
+      }
+      for (const id of ids) {
+        const hit = byId(id);
+        if (hit) return hit;
+      }
+    }
+    return undefined;
+  }
+  /** D120's early open waits while task_open would refuse this call or weigh it first. */
+  function autoRunHeld(t: TurnState, texts: string[]): boolean {
+    if (!autoRuns().length) return false;
+    return !t.autoWeighed || !!autoRunOf(t, [...texts, ...t.userTexts]);
+  }
+  /** "mem-release's run, asked by Siwei (#release), waiting on the user": the facts, in words. */
+  function autoRunWords(r: AutoRun): string {
+    const name = core.helpers?.get(r.helper)?.name ?? r.helper;
+    const state = FINISHED.has(r.attention) ? "finished" : r.attention === "needs_you" || r.attention === "blocked" ? "waiting" : "at work";
+    return `the run of the user's Auto "${name}"${r.to ? `, asked by ${r.to}` : ""} (${state})`;
   }
 
   // ---------- X2 (D163, D170): a standing go for one of the user's own agents ----------

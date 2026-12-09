@@ -742,6 +742,10 @@ them, and the person's own linked account is said as the owner (「Siwei（wey-g
 Ducter mirrors it and can still answer. An Auto's file may name the pushes its run makes by itself (`ducter: push`, D939 A,
 `design/auto.md` §4 item 3): those refs go without the owner's Go even from a thread; anything else,
 and every PR and merge, still waits on them.
+The run keeps one task: when the owner asks their partner about the run's work or to help with it
+(its branch, tags, a push), the partner tells the run's own task (task_send, which takes an ended one
+up again and puts its next outcome in the thread), never a second task. task_open refuses work that
+names the run or answers it, and weighs the first open once while a run is on hand (D939 D).
 
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
