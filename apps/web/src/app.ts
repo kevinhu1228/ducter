@@ -1362,7 +1362,7 @@ class AppState {
     if (f.t === "connection_signin") {
       this.signIn = f.signIn;
       if (f.signIn.state !== "waiting") this.connecting = false;
-      if (f.signIn.state === "done") (this.signIn = undefined), this.toast(this.L.t("call.signin.done", f.signIn.name));
+      if (f.signIn.state === "done") (this.signIn = undefined), this.toast(this.L.t(f.signIn.kind === "browser" ? "conn.signin.done" : "call.signin.done", f.signIn.name));
       return this.changed();
     }
     if (f.t === "phone_voice_result") {

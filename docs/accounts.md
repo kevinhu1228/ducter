@@ -71,6 +71,13 @@ the steps for the choice you picked.
 
 The key is kept only in Ducter's own data folder, and is never shown again.
 
+Some services have no key: you sign in on their own page instead. Leave the key empty and press
+**Check and add**. If the service shows a short code, open its page (on your phone if you like)
+and check the code there. If it signs in in the browser, a card says **Sign in to {service} in
+your browser**: press **Open the sign-in page**, say yes on the service's page, and it brings you
+back to Ducter with the account connected. Open it on the same device you are using Ducter on, and
+within ten minutes.
+
 ## Reading X, Reddit and Hacker News
 
 Your partner can look at all three for you, for example every morning for threads worth your

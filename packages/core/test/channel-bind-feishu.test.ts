@@ -33,7 +33,7 @@ afterEach(() => {
   rig = undefined;
 });
 
-function setup(o: { channels?: string } = {}) {
+function setup(o: { channels?: string; atWork?: () => boolean } = {}) {
   rig = channelRig({ feishuChats: { [CLAIM]: "报销群", oc_chat: "闲聊" }, feishuFiles: { img_v3_receipt: new Uint8Array([1, 2, 3]), file_v3_pdf: new Uint8Array([4, 5]) } });
   const told: { taskId: string; text: string }[] = [];
   const saved: string[] = [];
@@ -48,7 +48,7 @@ function setup(o: { channels?: string } = {}) {
       handoffs,
       local: (inbox) => (inbox === "expenses" ? { helper: helper.id, title: "报销核对", owner: "wey-gu" } : undefined),
       tellTask: async (taskId, text) => (told.push({ taskId, text }), true),
-      atWork: () => true,
+      atWork: o.atWork ?? (() => true),
       post: (chat, text, thread, as, kind) => rig!.hub.postAs(kind ?? "slack", chat, text, thread, as),
       chatName: (chat, kind) => rig!.hub.chatName(kind ?? "slack", chat),
       saveFile: async (bytes, name) => (saved.push(`${name}:${bytes.length}`), `nowledgemem://artifact/${name}`),
@@ -194,8 +194,23 @@ test("by default only what is addressed to the Auto reaches it: an @ of the bot 
   rig.fs.groupSays("ou_kai_app", "@_user_2 你那张也交一下", { chat: CLAIM, root, userId: "kai01", mentions: [{ key: "@_user_2", id: { open_id: "ou_lin" }, name: "Lin" }] });
   await waitFor(() => told.length === 2);
   expect(envOf(told[1]!)).toMatchObject({ kind: "follow-up", addressed: "others", text: "@Lin 你那张也交一下" });
-  expect(told[1]!.text.split("\n")[0]).toContain("（说给别人的，供参考，不用回）");
+  expect(told[1]!.text.split("\n")[0]).toContain("（这句 @ 的是别人，不是你；是不是要你做，你来判断）");
   expect(handoffs.ofHelper(helper.id)).toHaveLength(1);
+});
+
+test("D953: while its item is open, a reply that @-mentions someone else reaches its task between rounds too", async () => {
+  // hel 2026-12-10: the owner's "can you fix it? ask @Qizhi if you need help" came while the run
+  // waited between rounds; it was kept as context and never reached the run.
+  const { rig, handoffs, told } = setup({ channels: ADDRESSED_MD, atWork: () => false });
+  await rig.linked("feishu");
+  const root = rig.fs.groupSays("ou_kai_app", "@_user_1 报销：午饭 120 元", { chat: CLAIM, userId: "kai01", mentions: [rig.fs.atBot()] });
+  const act = await waitFor(() => boundMsgs()[0]);
+  handoffs.claim(act.messageId, "t_exp");
+  rig.fs.groupSays("ou_kai_app", "@_user_2 能修一下么？需要人帮忙请 Lin 看下", { chat: CLAIM, root, userId: "kai01", mentions: [{ key: "@_user_2", id: { open_id: "ou_lin" }, name: "Lin" }] });
+  await waitFor(() => told.length === 1);
+  expect(told[0]!.taskId).toBe("t_exp");
+  expect(envOf(told[0]!)).toMatchObject({ kind: "follow-up", addressed: "others" });
+  expect(told[0]!.text.split("\n")[0]).toContain("是不是要你做，你来判断");
 });
 
 test("an unbound group's own talk reaches nobody; Settings shows the bound group in one line and Unbind gives it back", async () => {
