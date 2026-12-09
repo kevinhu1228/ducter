@@ -1,6 +1,6 @@
 # 准备好了吗 / Ready check: an Auto walks its file before a real round needs it
 
-Decision: D890. Builds on D511 (`standing-work.md`), D854 (an Auto's check gates), D882
+Decision: D890 (one check finds everything it can: D942). Builds on D511 (`standing-work.md`), D854 (an Auto's check gates), D882
 (an Auto's one home). Code: `packages/core/src/auto-ready.ts`, `packages/protocol/src/auto-ready.ts`,
 the card in `apps/web/src/keep-ready.tsx` and `apps/desktop/internal/views/keepready.go`.
 
@@ -31,6 +31,17 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
   file into that doesn't exist (`~/.config/neo-corp`, `No such file or directory`) is missing, with the
   line that makes it (700, the file 600). Both are said by the agent from the file's words, never from a
   per-account checklist in code.
+- **One check finds everything it can (D942).** It reads the file to its end and then every document
+  the file links or names that a round follows (a policy, an SOP, a runbook, a skill it says to follow),
+  read only, from the repository the file lives in (the brief names the file's path and repository, so
+  a relative path resolves). Each step of each is a step a round takes. It lists what every step needs on
+  every computer they name before trying anything, then tries every need: a missing one never ends the
+  walk. A need that can only be tried once another is fixed (what a refused download would bring, a
+  sign-in on a host it can't reach yet) is still listed, missing, with **after** naming the need it
+  waits on, and its `saw` says so; it is never left for the next check. Tries are short, so the walk
+  fits the time cap. On mem-release's live run (2026-12-09) each check found about one new thing (a
+  download's 403, agy off PATH, Docker buildx, the policy's relative paths, a Windows batch ssh), and
+  the owner pressed Check again five times, minutes each; Check again is for after the fixes.
 - **The model judges** what the file needs and whether each need is met. No list of checks in code.
 - **Code guards three things:** the harness runs read-only (Codex in its workspace-write sandbox with
   nothing to write; Claude Code and pi without their edit and write tools), a time cap (12 minutes),
@@ -87,7 +98,8 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
   - All ready: one quiet line, **它要用的都准备好了 / Everything it needs is there** with **{time} 查过 / Checked {time}**.
   - Checking: **正在查它要用的东西，什么都不改… / Checking what it needs, changing nothing…**.
   - Not finished: **这次没查完：{why} / This check didn't finish: {why}**.
-  - Missing: **还差 n 样 / n things missing**, grouped by computer; in each, *Only you* first (the
+  - Missing: **还差 n 样 / n things missing**, every need the check found, one line each, grouped by
+    computer (a need that waits on another after the rest, its `saw` saying what it waits on); in each, *Only you* first (the
     line, Copy, **在 {computer} 上运行 / Run on {computer}**), then *I can do it* with one **好 / Go** per computer:
     **这 n 样我来弄好，然后再查一次 / I'll set these n up, then check again.** (one: **这 1 样… / I'll set this one up…**) While it runs: **正在 {computer} 上弄，弄好再查一次… / Setting up {computer}, then checking again…**. The Go starts a fix task
     on that computer with only those needs; when it ends, the check runs again.
@@ -114,6 +126,10 @@ each once in that task.
 - Claude Code's Bash is not sandboxed: its write tools are taken away, and the brief says never to
   install, clone or write; the judge is trusted for the rest. Writability is never judged either way
   (D935).
+- Walking everything is words too (D942): a model can still stop early, and nothing in code counts the
+  steps it walked. The eval replays D935's needs (still 0/9 false, 0/3 real missed on haiku with the
+  new brief); an eval of the walk itself (does one check list all five of 12-09's rounds) is owed. The
+  card shows a need's `after` only through its `saw` words.
 - The provided facts are words: a model can still overrule them. The eval is one fixture (hel's
   13 needs), two runs on haiku; Codex, the agent mem-release checks with, is not in it.
 - The fan-out reaches only the person's Ducter computers.
