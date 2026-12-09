@@ -29,7 +29,9 @@ import { Normalizer } from "./normalize.ts";
 import { nativeUsage } from "./native-usage.ts";
 import { bridgeCommand, writeBridgeTarget } from "./mcp-bridge.ts";
 import { nmemOf, readContext, realExec, saveThread, theirMemPlugin, threadSaver, type MemStepsExec } from "./mem-steps.ts";
-import { childEnvOverlay } from "./child-env.ts";
+import { childEnvOverlay, withLogin } from "./child-env.ts";
+import { currentLoginEnv } from "./login-env.ts";
+import { isSecretName } from "@ducter/protocol/src/keys.ts";
 import { cursorRuntimePlan } from "./cursor.ts";
 import { taskCredentials } from "./task-credentials.ts";
 import { ensureGate, gateEnv } from "./push-gate.ts";
@@ -405,18 +407,25 @@ export function harnessKey(dataDir: string, name: string, env: Record<string, st
 export { readEnvFile };
 
 /**
- * The env a harness process gets (D102): the allowlist, its own keys, the git/GitHub route
- * (task-credentials.ts, D272), then Ducter's explicit vars.
+ * The env a harness process gets (D102): the allowlist, the person's login-shell layer (D940),
+ * its own keys, the git/GitHub route (task-credentials.ts, D272), then Ducter's explicit vars.
+ * Every harness launch on this computer (sessions, probes, sign-ins) passes through here.
  */
-export function harnessEnv(h: HarnessId, ctx: { env?: Record<string, string | null>; dataDir: string; inherited?: Record<string, string | undefined> }, explicit?: Record<string, string | null>): Record<string, string | null> {
+export function harnessEnv(h: HarnessId, ctx: { env?: Record<string, string | null>; dataDir: string; inherited?: Record<string, string | undefined>; login?: Record<string, string> | null }, explicit?: Record<string, string | null>): Record<string, string | null> {
   const grants = h === "codex" ? codexKeyNames(readCodexConfig(ctx.env ?? {})) : [];
   const inherited = ctx.inherited ?? process.env;
-  const seen: Record<string, string | undefined> = { ...inherited };
+  const untrusted = !!(explicit?.[UNTRUSTED_ENV] ?? ctx.env?.[UNTRUSTED_ENV]);
+  // D940: what the person's login shell adds (login-env.ts), seen by the git route and the gate
+  // below as well; a task started from untrusted content (D780) gets none of its secret-shaped names.
+  const shell = ctx.login === null ? undefined : (ctx.login ?? currentLoginEnv());
+  const login = shell && untrusted ? Object.fromEntries(Object.entries(shell).filter(([k]) => !isSecretName(k))) : shell;
+  const pathFirst = [join(ctx.dataDir, "tools", "prefer")];
+  const seen: Record<string, string | undefined> = login ? withLogin(inherited, login, pathFirst) : { ...inherited };
   for (const [k, v] of Object.entries(ctx.env ?? {})) seen[k] = v ?? undefined;
   const git = taskCredentials({ kind: "home" }, seen).env;
   // D780: a task that started from untrusted content: its own push and PR meet the gate (push-gate.ts).
-  const gate = (explicit?.[UNTRUSTED_ENV] ?? ctx.env?.[UNTRUSTED_ENV]) ? gateEnv({ ...seen, ...explicit }, ensureGate(ctx.dataDir)) : {};
-  return childEnvOverlay(h, { inherited, overlay: ctx.env, keys: readKeys(ctx.dataDir), grants, explicit: { ...git, OO_CONFIG_DIR: ooSignedOut(ctx.dataDir), ...explicit, ...gate } });
+  const gate = untrusted ? gateEnv({ ...seen, ...explicit }, ensureGate(ctx.dataDir)) : {};
+  return childEnvOverlay(h, { inherited, ...(login ? { login, pathFirst } : {}), overlay: ctx.env, keys: readKeys(ctx.dataDir), grants, explicit: { ...git, OO_CONFIG_DIR: ooSignedOut(ctx.dataDir), ...explicit, ...gate } });
 }
 
 /**

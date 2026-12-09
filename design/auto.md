@@ -377,9 +377,14 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    `never` instructs the agent; the lock is `accounts`.
 3. **Runtime options go in a block named after the runtime.** For Ducter, `ducter:` with `agent`
    (`claude-code`, `codex`, `pi`, `opencode`, `cursor`, or `auto`), `computer` (which of the person's
-   computers does the work, or `auto`) and `watches` (a look Ducter's code runs, so no other runtime can
-   honour it). A runtime reads only its own block and skips every other block whole. Every line, inside
-   any block, still passes the secret check (SPEC §8).
+   computers does the work, or `auto`), `watches` (a look Ducter's code runs, so no other runtime can
+   honour it) and `push` (D939 A: the pushes its own tasks may make by themselves, a list of
+   `<owner>/<repo> <ref-pattern>` such as `nowledge-co/mem refs/heads/release/*` and
+   `nowledge-co/mem refs/tags/v*-rc*`; each pattern under `refs/heads/` or `refs/tags/`, a literal part
+   before any `*`, `*` within one segment only, never `main`, `master`, `trunk` or `develop`; an entry
+   added does more and waits for the owner's Go, one removed does less). A runtime reads only its own
+   block and skips every other block whole. Every line, inside any block, still passes the secret check
+   (SPEC §8).
 4. **`runs-on` names a person's runtime, never a computer: `[<runtime>:]<owner>[/<instance>]`.** One
    person runs one Ducter, so `runs-on: wey-gu` (a bare login) means wey-gu's Ducter: the default, and
    every example's form. `wey-gu/<name>` only when that person runs more than one Ducter (a second

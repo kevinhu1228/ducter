@@ -739,7 +739,9 @@ Cloud's creation guide, and the `@wecom/aibot-node-sdk` README (read only).
 **The run lives in its thread (D939).** Whatever a run needs is said in the thread it was asked in: a
 task's question goes there too (once), a step only the owner can allow is said there as waiting on
 them, and the person's own linked account is said as the owner (「Siwei（wey-gu 本人）」). The owner's
-Ducter mirrors it and can still answer.
+Ducter mirrors it and can still answer. An Auto's file may name the pushes its run makes by itself (`ducter: push`, D939 A,
+`design/auto.md` §4 item 3): those refs go without the owner's Go even from a thread; anything else,
+and every PR and merge, still waits on them.
 The run keeps one task: when the owner asks their partner about the run's work or to help with it
 (its branch, tags, a push), the partner tells the run's own task (task_send, which takes an ended one
 up again and puts its next outcome in the thread), never a second task. task_open refuses work that

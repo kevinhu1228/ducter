@@ -167,6 +167,26 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
   - Claude Code and Codex sign in from their own stored logins (Keychain or
     `~/.claude/.credentials.json`; `CODEX_HOME/auth.json`); the live task test passes on both.
   - A task no longer inherits tokens such as `GITHUB_TOKEN` from the shell Ducter started in.
+- **What the person's login shell exports reaches every harness too** (D940,
+  `packages/runner/src/login-env.ts`, merged in `child-env.ts` through `oar.ts` `harnessEnv`, the
+  one place every session, probe and sign-in passes): a home or worker the Dock or launchd started
+  never ran `~/.zshrc`, so an MCP server configured with `bearer_token_env_var` failed to mount.
+  - *When:* once at start, not waited on, on the person's own long-lived computers. Not from a
+    terminal: `$SHELL -l -i -c` printing `env -0` between two markers made for that read, stdin
+    closed, 5 s at most; only what lies between the markers counts. From a terminal: the process
+    environment is the shell's, nothing is started. Never on Windows, as root, in a container,
+    with `DUCTER_LOGIN_ENV=0`, or under `bun test`. `rereadLoginEnv()` reads again (for
+    Settings; no control yet); an update or restart reads afresh. Held in memory only.
+  - *What:* what the shell adds or changes, every name, as the person's own terminal gives every
+    agent, so a secret-shaped name passes the allowlist here. Left out: `DUCTER_*`, `NMEM_*`,
+    `OO_CONFIG_DIR`, the GitHub tokens (D272), every agent's sign-in key (those keep the
+    `keys.env` route, so a key in `.zshrc` never moves a signed-in agent onto API billing) and the
+    shell's session marks (`PWD`, `SHLVL`, …). PATH: the shell's first, then the app's, D386's
+    `tools/prefer` ahead of both. What Ducter sets for the task is applied after and always wins.
+    A task started from untrusted content (D780) gets none of the layer's secret-shaped names.
+  - *Fails:* a hang, a failure or no markers keeps the app's environment with one log line; the
+    log never names a variable or a value, only how many. ACP agents (acp.ts) keep their own
+    granted list and are not widened.
 - **What a task inherits for git and GitHub is decided in one place** (D272,
   `packages/runner/src/task-credentials.ts` `taskCredentials`, applied by `oar.ts` `harnessEnv`):
   - *Today (`home`)*: a task runs as the person, on the computer that does the work. Its git reads

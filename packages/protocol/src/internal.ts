@@ -170,6 +170,12 @@ export interface CoreApi {
   /** Paired worker machines (system.md "Workers"); absent in tests and stubs. */
   workers?: WorkerLinks;
   /**
+   * D939 (A): the pushes a task opened for an Auto (its round or its item) may make by itself:
+   * the applied file's `ducter: push`, never a newer file still waiting for the owner's Go.
+   * Undefined for every other task, or when the Auto names none. Absent in tests and stubs.
+   */
+  pushAllowFor?(taskId: string): string[] | undefined;
+  /**
    * D763 phase 2 (Option A): the partner's tools may name a task agent that is an installed &
    * consented custom ACP agent, not only a built-in harness. Absent in tests and stubs (then:
    * built-ins only). The shared check lives in protocol/src/harnesses.ts (taskAgentError).

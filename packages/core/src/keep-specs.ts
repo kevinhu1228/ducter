@@ -331,6 +331,8 @@ function shortValue(s: KeepSpec, f: KeepSpecField): string | undefined {
       return ownerOf(s);
     case "policy":
       return s.policy?.length ? s.policy.join(", ") : undefined;
+    case "push":
+      return s.push?.length ? s.push.join(", ") : undefined;
   }
 }
 
@@ -416,6 +418,10 @@ function specWith(live: KeepSpec, from: KeepSpec, fields: KeepSpecField[]): Keep
       case "policy":
         if (from.policy?.length) s.policy = [...from.policy];
         else delete s.policy;
+        break;
+      case "push":
+        if (from.push?.length) s.push = [...from.push];
+        else delete s.push;
         break;
       case "ducter":
         break;
@@ -657,6 +663,8 @@ export function createKeepSpecs(o: {
       placed: k.from.kind === "helper" ? true : undefined,
       check,
       neo: neoOf(spec),
+      // D939 (A): what its tasks may push by themselves, as applied (a widening waits for the Go).
+      push: spec.push?.length ? [...spec.push] : undefined,
       wait: undefined,
       broken: undefined,
       declined: undefined,
@@ -1235,6 +1243,8 @@ export function createKeepSpecs(o: {
       version: spec.version ?? "auto/1",
       ...(spec.needs ? { needs: spec.needs } : {}),
       neo: neoOf(spec),
+      // D939 (A): the Start is the owner's Go on the whole file, its pushes too.
+      ...(spec.push?.length ? { push: [...spec.push] } : {}),
     });
     await writeStatus(keepId);
   }
