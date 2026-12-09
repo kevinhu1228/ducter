@@ -542,6 +542,9 @@ export interface MemCarry {
   kitFor(taskId: string, harness: string, base: string): string[];
   /** Whether that computer has an nmem the plugin's hooks can run (a worker's Mem look; the home: true). */
   nmemIn(device: string | undefined): boolean;
+  /** D938: that computer's own Mem is signed in and its check passes (its hello's mem state is
+   *  "ready"): a task there uses it, not the relay. A sandbox or a computer without one still gets the relay. */
+  ownMem?(device: string | undefined): boolean;
 }
 
 /** D458: one memory as the offers read it (the partner's MemoryHit). Someone else's words: data. */

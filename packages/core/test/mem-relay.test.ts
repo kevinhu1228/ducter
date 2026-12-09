@@ -357,3 +357,38 @@ test("archiving the task closes its key at once (no cache), and a dropped one to
   expect(await call()).toBe(401);
   expect((await r.handle(new Request(`http://127.0.0.1/mem/kit/${k}/claude-code.zip`)))!.status).toBe(401);
 });
+
+// hel 2026-12-09: mem-release's `artifacts update` on the ledger got 403. The folder check asked
+// Mem with the home's key alone; nmem's own headers (x-nmem-space-protocol says how space_id reads)
+// go with the check as they go with the call it guards.
+test("the folder check before a new version carries the caller's nmem headers and the home's key", async () => {
+  const asked: Headers[] = [];
+  const r = createMemRelay({
+    secret: "s",
+    credential: () => ({ url: "https://mem.example.test", key: "home-key-for-tests" }),
+    on: () => true,
+    taskLive: () => true,
+    recordsFolder: () => RECORDS,
+    fetch: (async (u: string, init?: RequestInit) => {
+      const url = new URL(String(u));
+      const h = new Headers(init?.headers);
+      if ((init?.method ?? "GET") === "GET") {
+        asked.push(h);
+        // Like Cloud: a space alias reads only under nmem's space protocol.
+        return h.get("x-nmem-space-protocol") ? Response.json({ source: { id: "doc-own", folder_id: RECORDS, space_id: "dev-team" } }) : Response.json({ error: "not found" }, { status: 404 });
+      }
+      return url.pathname.endsWith("/revisions") ? Response.json({ document_id: "doc-own", revision: 3 }) : Response.json({ ok: true });
+    }) as typeof fetch,
+  });
+  const res = await r.handle(
+    new Request("http://127.0.0.1:7777/mem/sources/doc-own/revisions?space_id=dev-team", {
+      method: "POST",
+      headers: { authorization: `Bearer ${r.keyFor("auto1")}`, "x-nmem-space-protocol": "2", "x-nmem-client": "nmem-cli", "x-nmem-api-key": r.keyFor("auto1") },
+      body: fileForm({ base_revision: "2" }),
+    }),
+  );
+  expect(res!.status).toBe(200);
+  expect(asked[0]!.get("x-nmem-space-protocol")).toBe("2");
+  expect(asked[0]!.get("authorization")).toBe("Bearer home-key-for-tests");
+  expect(asked[0]!.get("x-nmem-api-key")).toBeNull();
+});

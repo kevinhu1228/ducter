@@ -915,6 +915,10 @@ on every computer, without owning it (D17):
 
 ## Mem carried to every task (D393, built 2026-11-19)
 
+**Only where the computer has none (D938).** A long-lived computer signed in to Mem itself (its worker says
+**ready**, D366) keeps its own client: its tasks get no relay address, no task key and no carried plugin.
+What follows is for a computer without one: an ad-hoc sandbox runner, a fresh worker.
+
 *Who:* the developer whose tasks run on haswell, a NAS, a cloud box, and soon in a sandbox per task;
 the consumer lending a NAS; the fresh user never sees it (no Mem on the home, nothing shows). *Before:*
 one memory, set up again on every computer (install, a one-time link from Mem's app, a paste, a

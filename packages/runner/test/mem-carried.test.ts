@@ -247,6 +247,26 @@ test("the person's own plugin there is reused, never doubled; a task on the home
   await runner.dispose();
 });
 
+// D938: a long-lived computer signed in to Mem itself (its hello says ready) keeps its own nmem:
+// no relay address, no task key, no carried plugin. Only one with none (a sandbox) is carried.
+test("a computer with its own Mem signed in keeps it: no relay, no task key, no carried plugin", async () => {
+  core.taskMemory = { on: () => true, recall: async () => undefined };
+  core.memPluginIn = () => false;
+  core.memCarry = { ...core.memCarry!, ownMem: (d) => d === "vps-2" || d === "w1" };
+  const seen = { options: [] as any[] };
+  const w = fakeWorker(async () => {}, seen);
+  core.workers = { link: (d) => (d === "vps-2" || d === "w1" ? w.link : undefined), list: () => [] };
+  const ids = ["tskmem06"];
+  const runner = createRunner(core, { newId: () => ids.shift()! });
+  const card = await runner.openTask({ persona: "p1", title: "x", brief: "x", place: { kind: "none", device: "vps-2" }, harness: "claude-code" });
+  await runner.whenStarted(card.taskId);
+  await waitFor(() => seen.options.length > 0, "started");
+  expect(seen.options[0].env?.NMEM_API_URL).toBeUndefined();
+  expect(seen.options[0].env?.NMEM_API_KEY).toBeUndefined();
+  expect(JSON.stringify(seen.options[0].launchArgs ?? [])).not.toContain("--plugin-url");
+  await runner.dispose();
+});
+
 test("a task on the home keeps the home's own Mem connection: no relay, no carried plugin", async () => {
   core.taskMemory = { on: () => true, recall: async () => undefined };
   core.memPluginIn = () => false;

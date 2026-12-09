@@ -304,7 +304,11 @@ export function createMemRelay(o: MemRelayOptions): MemRelay {
         const at = cred.url + rest.replace(/\/revisions\/?$/, "") + (space ? `?space_id=${encodeURIComponent(space)}` : "");
         let where: string | undefined;
         try {
-          const r = await f(at, { method: "GET", headers: cred.key ? { authorization: `Bearer ${cred.key}` } : {}, redirect: "manual" });
+          // The same headers as the call it guards (nmem's x-nmem-space-protocol says how
+          // space_id reads; without it Mem Cloud answered no, hel 2026-12-09), the home's key.
+          const ask = new Headers();
+          for (const [k, v] of headers) if (k.toLowerCase() !== "content-type") ask.set(k, v);
+          const r = await f(at, { method: "GET", headers: ask, redirect: "manual" });
           where = r.ok ? folderOfDoc(await r.json()) : undefined;
         } catch {
           where = undefined;
