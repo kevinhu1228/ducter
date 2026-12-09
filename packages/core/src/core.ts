@@ -839,6 +839,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   /** D292: the conversation's language now (the setting, else what the person writes in, else English). */
   const langNow = (): LangTag => talkLang(settings, log) ?? "en";
   let workRef: Work | undefined; // set below: until loops hold their tries' done reports (D113)
+  let channelDoorRef: ChannelDoor | undefined; // D883: set once the door is made (below); decisions asks it (D939 H)
   let alwaysRef: Always | undefined; // D601: set below, once the standing store and the tasks' owners are
   const decisions = createDecisions({
     log,
@@ -853,12 +854,15 @@ export function startCore(opts: CoreOptions = {}): Core {
     dress: (d, step) => alwaysRef?.dress(d, step) ?? {},
     // D780: a task that started from untrusted content: on the person's own Go, Ducter pushes its
     // branch (and opens a draft PR) through its own git, never the task's gated environment.
-    takeStep: async (taskId, step) => {
+    // D939 (research/304 row 6): from the task's own clone in its scratch folder, when its question named one.
+    takeStep: async (taskId, step, at) => {
       if (!runner?.pushBranch || !runner.openPr) return "Ducter couldn't push from here right now: nothing went out. Say so in your report.";
-      const r = step === "pr_open" ? await runner.openPr(taskId, { ready: false }) : await runner.pushBranch(taskId);
+      const r = at ? await runner.pushBranch(taskId, { at, pr: step === "pr_open" }) : step === "pr_open" ? await runner.openPr(taskId, { ready: false }) : await runner.pushBranch(taskId);
       if (r.ok && step === "pr_open" && r.ref) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${r.ref}`, act: "open_pr", ref: r.ref } });
       return r.ok ? `Done on the user's Go: ${r.message}${r.ref && step === "pr_open" ? ` ${r.ref}` : ""} Carry on; anything else that goes out still asks the same way.` : `It didn't go out: ${r.message} Say so in your report, or fix it and ask again.`;
     },
+    // D939 (H): an Auto's run (a bound channel's item) hears that a card's answer never narrows its file.
+    autoRun: (taskId) => !!channelDoorRef?.taskOf(taskId),
     onDecision: async (taskId, text, r) => {
       if (!runner) return console.warn(`[core] no runner: decision for ${taskId} not forwarded`);
       // D284: a Go relayed is Ducter's words, a reply the person's. #363: an answer: nobody hears a
@@ -985,7 +989,6 @@ export function startCore(opts: CoreOptions = {}): Core {
   // (D711: one owner of the cadence; a routine's run task is never a loop of its own).
   let keepsRef: Keeps | undefined;
   let channelBindRef: ChannelBind | undefined;
-  let channelDoorRef: ChannelDoor | undefined;
   let doorJudge: DoorJudge | undefined = opts.channelDoor?.judge;
   let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
@@ -2207,9 +2210,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.importsGit ? { git: opts.importsGit } : {}),
   });
   // D939 (A): an Auto's own task's pre-authorized pushes, from its applied file only.
-  const pushAllowFor = (taskId: string): string[] | undefined => {
-    const k = keepsRef?.ofTask(taskId);
-    const push = k ? keepsRef?.get(k.id)?.spec?.push : undefined;
+  const pushAllowFor = (taskId: string, forAuto?: string): string[] | undefined => {
+    // The task's own Auto, or (before the door has logged its claim) the Auto it was opened for.
+    const id = keepsRef?.ofTask(taskId)?.id ?? (forAuto ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === forAuto && x.life !== "stopped")?.keepId : undefined);
+    const push = id ? keepsRef?.get(id)?.spec?.push : undefined;
     return push?.length ? [...push] : undefined;
   };
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;

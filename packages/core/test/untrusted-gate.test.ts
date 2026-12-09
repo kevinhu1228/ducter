@@ -144,3 +144,29 @@ test("the mark survives a switch of agent (a later task_open without it) and a r
   const d = ask(b.core, "t1", "branch_push");
   expect(d.untrusted?.step).toBe("branch_push");
 });
+
+test("D939 (research/304 row 6): a push from the task's own clone in its scratch folder carries the folder and branch to the Go", async () => {
+  const { core, told, dataDir } = boot();
+  const calls: unknown[] = [];
+  core.setRunner({
+    harness: { start: async () => Promise.reject(new Error("no model")), available: async () => [] },
+    openTask: async (): Promise<TaskCard> => Promise.reject(new Error("no")),
+    send: async (taskId: string, text: string) => (told.push({ taskId, text }), { delivered: "prompted" as const }),
+    interrupt: async () => {},
+    drop: async () => {},
+    pushBranch: async (taskId: string, clone?: unknown) => (calls.push({ taskId, clone }), { ok: true, message: "Pushed release/0.10.133 to nowledge-co/mem on GitHub.", ref: "release/0.10.133" }),
+    openPr: async () => ({ ok: false, message: "not this way" }),
+  } as unknown as Runner);
+  // An Auto's run: no repo place of Ducter's, a fresh clone in its scratch folder.
+  core.log.append({ stream: "task:t9", origin: "system", kind: "task_open", body: { taskId: "t9", title: "发个 rc", project: "", place: { kind: "none" }, harness: "codex", brief: "按 mem-release 发 rc", untrusted: { from: ["chat"] } } });
+  core.tasks.setState("t9", "working", "hot");
+  const dir = join(dataDir, "scratch", "t9", "mem");
+  const question = { id: "q", text: "把 release/0.10.133 推到 nowledge-co/mem 并开 PR？", blocking: true, default: "推送", reversible: true, step: "pr_open" as const, repoDir: dir, branch: "release/0.10.133" };
+  core.log.append({ stream: "task:t9", origin: "task", kind: "report", body: { taskId: "t9", state: "needs_input", summary: "rc 分支好了。", evidence: [], questions: [question] } });
+  const d = core.log.read({ stream: "channel", kinds: ["decision"], limit: 200 }).map((e) => e.body as Bodies["decision"]).at(-1)!;
+  expect(d.untrusted).toEqual({ from: ["chat"], step: "pr_open", at: { dir, branch: "release/0.10.133" } });
+  core.decisions.decide(d.decisionId, "go");
+  await until(() => calls.length === 1 && told.length === 2);
+  expect(calls).toEqual([{ taskId: "t9", clone: { at: { dir, branch: "release/0.10.133" }, pr: true } }]);
+  expect(told[1]!.text).toContain("Pushed release/0.10.133");
+});

@@ -183,10 +183,17 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
     `keys.env` route, so a key in `.zshrc` never moves a signed-in agent onto API billing) and the
     shell's session marks (`PWD`, `SHLVL`, …). PATH: the shell's first, then the app's, D386's
     `tools/prefer` ahead of both. What Ducter sets for the task is applied after and always wins.
-    A task started from untrusted content (D780) gets none of the layer's secret-shaped names.
-  - *Fails:* a hang, a failure or no markers keeps the app's environment with one log line; the
+    A task started from untrusted content (D780) gets none of the layer's secret-shaped names,
+    except one the person's own config of that agent names for an MCP server (D940's open call,
+    `mcp-env-names.ts`: Codex's `bearer_token_env_var`, `env_vars`, `env_http_headers`; Claude
+    Code's user-scope `${NAME}` references; names only, never a value, never a project's `.mcp.json`).  - *Fails:* a hang, a failure or no markers keeps the app's environment with one log line; the
     log never names a variable or a value, only how many. ACP agents (acp.ts) keep their own
     granted list and are not widened.
+- **Ducter's own folder is not a task's** (D944). Every task's brief says its data folder is
+  Ducter's, never to be read or changed, the task's own folders in it aside; Claude Code's file
+  tools are denied Ducter's private files there (`ducter-boundary.ts`: databases, keys, settings,
+  logs, kept sign-ins, the partners' folders), never the whole folder. Codex, pi and the rest have
+  no per-session path rule: the brief line holds there.
 - **What a task inherits for git and GitHub is decided in one place** (D272,
   `packages/runner/src/task-credentials.ts` `taskCredentials`, applied by `oar.ts` `harnessEnv`):
   - *Today (`home`)*: a task runs as the person, on the computer that does the work. Its git reads
@@ -412,6 +419,13 @@ the containment is that the way out needs the person.
 - **On the person's own Go Ducter takes the step**: `pushBranch` (its own branch, never the base,
   never `--force`) or `openPr` as a draft, through Ducter's own git, never the task's gated
   environment; the task hears that it is under way and then what came of it.
+- **From the task's own clone** (D939, research/304 row 6). A task with no branch of Ducter's (a
+  fresh clone in its scratch folder, as an Auto's repository work always is) names the clone with
+  its push question (`repo_dir`, `branch`); on the Go `clone-push.ts` checks the folder, the
+  repository's top and git directory are inside the task's scratch folder, its local git config
+  runs nothing and sends nowhere else, its origin is GitHub and the branch is plain and never the
+  remote's default, then pushes to that GitHub address with no hooks and never `--force` (pr_open:
+  a draft PR with `gh --repo --head`).
 - **Not a wall.** The agent runs as the person: `git push --no-verify`, its own
   `-c core.hooksPath=`, the real gh by its full path, or curl step around it. The gate stops the ordinary path, makes any
   other a deliberate step around an explicit refusal, and that step shows in the transcript.

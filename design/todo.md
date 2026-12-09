@@ -5084,3 +5084,26 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **The live check on hel**: after the release, `kp_16a8a15d65` resumes on the author's first read, its next round opens with `needs.reviews`, posts under `st_800f641b6a` (in Done for you), and the sixteen round goes are gone from Settings › Partner. *Trigger:* the release that carries it.
 - [ ] **The Auto page's held line** (暂停中，N 个在等 / Paused, N waiting) for requests held for a Keep Ducter paused; today only the partner says it. *Trigger:* the lead's review of the page, or a person asking where a request went.
 - [ ] **The unread list survives a restart** (it lives in memory; a restart starts it afresh and any read lifts an unread pause). *Trigger:* an Auto paused for unread right after a restart.
+
+## Mem release, the first live run (research/304)
+
+- [x] D939 H: a one-off Go card's words never narrow the Auto file's yes rule; a narrowing is said in the thread. Built: every answer relayed into an Auto's run carries `AUTO_ANSWER_SCOPE`.
+- [x] D939 C: an owner's Go given in Ducter is said in the run's thread. Built: 「{owner} 在 Ducter 里回了：{answer}」, once per answer.
+- [x] Words relayed through `ducter say` are marked as relayed and never match a standing go (D943).
+- [ ] Push-for-the-task (D780's Go) works for a fresh clone in a task's scratch folder ("no branch of its own").
+- [ ] The `~/.ducter` boundary: tasks never read Ducter's own files (brief line; harness deny where it can) and a "what I sent" tool.
+- [ ] An Auto's repository work is always a fresh clone, never the person's own working copy (with D939 D).
+- [ ] D940 open call: an untrusted task gets a secret-shaped login-shell variable only when the person's harness config names it (e.g. Codex `bearer_token_env_var`).
+- [ ] The Mac app refreshes the Ready check after 再查一次.
+- [ ] Fold a forwarded follow-up's JSON behind its one line (UI, shots).
+- [ ] The Auto page lists Autos only (a task's wait on its own card), card words in plain language, 「+ 新 Auto」 (UI, shots).
+- [ ] D939 F: a short-lived read-only link to the run's task page, filtered to what the thread may see (UI, shots).
+- [ ] Write mem-release's local `releases.csv` rows for 0.10.133 back to the shared ledger once D938 is on hel.
+- [ ] mem-release: `ducter: push` entries once D939 A ships; people.md rows by Mem member id.
+- [ ] An Auto proposes a policy change from a lasting suggestion in its thread (neo-corp's new rule; Ducter's half: `auto/learn/*` branch + PR behind the gate).
+- [ ] The closure test's `test.todo`s (`packages/core/test/auto-run-closure.test.ts`) each become a step of its walk: D939 A (the door's task starts with `DUCTER_PUSH_ALLOW`; the approver's ok as their Go), B (a done or question after the door's own relay still said; no standing card for a question the thread answers), C, D (#607), E (a stop the thread holds wakes the owner only as a mirror), F, H. Trigger: each fix lands with its step turned from todo to test.
+
+## A round stopped at its per-run cap (issue #581)
+
+- [ ] **A Keep woken only from outside, with no clock** (a doorbell-only Keep): today `ring` holds a Keep's wakes unless it is on, and `keep_make` requires a clock, a watch or an address, so a Keep woken only from outside does not exist. A new kind of wake changes `keep_make` (a partner tool, D175 eval) and the Auto page. *Trigger:* a second person who wakes an Auto only from outside.
+- [ ] **Unread for a person who only acts on notifications** (D931 stands): a pause needs three reports that told or asked them something unseen for 72 h, so a person who never opens Ducter for three days while acting only on notifications can still get an unread pause. *Trigger:* a person who acts only on notifications reports a pause.

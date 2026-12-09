@@ -74,7 +74,7 @@ import { bridgeFor, bridgeKeyFor, createNmemBridge, MEM_TTL_MS, PLAN_LOOK_MS, ty
 import { BOUND_MSG, HELPER_DAILY, HELPER_TAKE_MS, LOCAL_MSG, isHelperWork, type Helper } from "../../protocol/src/helpers.ts";
 import { helperQuestions } from "../../protocol/src/handoff.ts";
 import { paneName } from "../../protocol/src/settings-panes.ts";
-import { claimText, fixedOutcome, followCandidates, followGroup, followLine, foldOut, taskWaits, inQuiet, langOfRequest, lostLine, mayHaveGone, namesForUser, overAsks, peerAnswer, pingLine, recipientKey, whoForModel, whoForUser, PING_LATE_MS, PING_SAID_MS, AFTER_SEND_MS, CHECK_EVERY_MS, DAY_MS, FOLLOW_ACTIVE_MS, LIVE_CHECK_MS, LIVE_MS, WAIT_RETRY_MS, WATCH_BACKOFF_MAX_MS, WATCH_BACKOFF_MS, WATCH_TRIES, WAIT_S, WAITING_EVERY_MS, STUCK_EVERY_MS, PEER_ASKS_OPEN, PEER_NOT_YET_MS, SENDER_DAILY, TRUST_AFTER, TRUST_WINDOW_MS, TRUSTED_DAILY, type OutKind, type OutOp, type OutState } from "./bridge-out.ts";
+import { CHANNEL_OUT_PREFIX, claimText, fixedOutcome, followCandidates, followGroup, followLine, foldOut, taskWaits, inQuiet, langOfRequest, lostLine, mayHaveGone, namesForUser, overAsks, peerAnswer, pingLine, recipientKey, whoForModel, whoForUser, PING_LATE_MS, PING_SAID_MS, AFTER_SEND_MS, CHECK_EVERY_MS, DAY_MS, FOLLOW_ACTIVE_MS, LIVE_CHECK_MS, LIVE_MS, WAIT_RETRY_MS, WATCH_BACKOFF_MAX_MS, WATCH_BACKOFF_MS, WATCH_TRIES, WAIT_S, WAITING_EVERY_MS, STUCK_EVERY_MS, PEER_ASKS_OPEN, PEER_NOT_YET_MS, SENDER_DAILY, TRUST_AFTER, TRUST_WINDOW_MS, TRUSTED_DAILY, type OutKind, type OutOp, type OutState } from "./bridge-out.ts";
 import { createNmemClient, noMemory, SAVED_MAX, THREAD_LINES_MAX, THREADS_MAX, type MemoryClient, type MemoryHit, type MemThread, type MemWhy, type Replaced, type SavedHit, type ThreadHit, type ThreadOpts } from "./memory.ts";
 import { withOutbox } from "./outbox.ts";
 import { AI_TOOLS, memSource } from "../../protocol/src/mem-source.ts";
@@ -3569,6 +3569,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(handed.length ? { media: handed } : {}),
           // D780: by code, from what this turn took in: the task's own pushes and PRs ask.
           ...((u) => (u ? { untrusted: u } : {}))(untrustedOfTurn(t, { trustedAgent: !!trustedFor, forAgent: !!forOriginal })),
+          // D939 (research/304 row 16): an Auto's item never works in the person's own copy: the
+          // runner turns a repository place into a fresh clone in the task's scratch folder.
+          ...(autoOf ? { forAuto: autoOf } : {}),
         };
         // D360: a later part in the same folder waits for the one before it: held, no task yet.
         if (groupName && groups && groups.wouldHold(core.persona.id, groupName, place)) {
@@ -5051,21 +5054,31 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
      * another agent's): their messages, the words they replied to a card with, and what they typed
      * straight to a task.
      */
-    const heardForStanding = (t: TurnState | null): string[] => [
-      ...(t?.userTexts ?? []),
-      ...core.log
+    const heardForStanding = (t: TurnState | null): string[] => {
+      // D943: words relayed through the CLI (`ducter say`, `ducter answer`) are never the
+      // person's own here (hel 2026-12-09: "（Claude 按 Wey 的批准转达）…" was quoted as theirs).
+      const said = (e: LogEvent) => (e.body as Bodies["user_msg"]).text ?? "";
+      const msgs = core.log
         .read({ stream: "channel", kinds: ["user_msg"], limit: HEARD_MESSAGES })
-        .filter((e) => e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded && (!e.persona || e.persona === core.persona.id))
-        .map((e) => (e.body as Bodies["user_msg"]).text ?? ""),
-      ...core.log
-        .read({ stream: "channel", kinds: ["decision_resolved"], limit: HEARD_MESSAGES })
-        .filter((e) => e.origin === "user" && (!e.persona || e.persona === core.persona.id))
-        .map((e) => (e.body as Bodies["decision_resolved"]).text ?? ""),
-      ...core.log
-        .read({ kinds: ["task_event"], limit: 400 })
-        .filter((e) => e.origin === "user" || (e.body as Bodies["task_event"]).from === "user")
-        .map((e) => (e.body as Bodies["task_event"]).text ?? ""),
-    ];
+        .filter((e) => e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded && (!e.persona || e.persona === core.persona.id));
+      const relayed = new Set(msgs.filter((e) => (e.body as Bodies["user_msg"]).relayed).map((e) => e.seq));
+      return [
+        ...(t?.triggers ?? []).filter((e) => e.kind === "user_msg" && !(e.body as Bodies["user_msg"]).relayed).map(said),
+        ...msgs.filter((e) => !relayed.has(e.seq)).map(said),
+        ...core.log
+          .read({ stream: "channel", kinds: ["decision_resolved"], limit: HEARD_MESSAGES })
+          .filter((e) => e.origin === "user" && (!e.persona || e.persona === core.persona.id))
+          .filter((e) => {
+            const b = e.body as Bodies["decision_resolved"];
+            return !b.relayed && !(b.msgSeq !== undefined && relayed.has(b.msgSeq));
+          })
+          .map((e) => (e.body as Bodies["decision_resolved"]).text ?? ""),
+        ...core.log
+          .read({ kinds: ["task_event"], limit: 400 })
+          .filter((e) => e.origin === "user" || (e.body as Bodies["task_event"]).from === "user")
+          .map((e) => (e.body as Bodies["task_event"]).text ?? ""),
+      ];
+    };
     /**
      * D774 (#353): a go (or Never) for one write on one connection, in the person's words. The
      * bound is the connection and the action, optionally one account. Code keeps a go only for a
@@ -6470,6 +6483,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   function taskOpSettled(b: Bodies["bridge_msg"], st: OutState) {
     const taskId = b.taskId;
     if (!taskId) return;
+    // A post in an Auto's thread (the channel door's, D939) waits on no one: the thread answers when it does.
+    if (b.messageId?.startsWith(CHANNEL_OUT_PREFIX)) return;
     const who = whoForTask({ ...b, label: b.to });
     if (st === "sent") {
       core.log.append({ persona: core.tasks.get(taskId)?.persona, stream: `task:${taskId}`, origin: "task", kind: "task_event", body: { taskId, role: "system", from: "runner", text: `sent to ${who} through Nowledge Mem`, raw: { bridge: "sent", opId: b.opId ?? null } } });
