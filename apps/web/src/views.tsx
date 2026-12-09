@@ -929,7 +929,7 @@ export function AutoStopLine({ d }: { d: DecisionState }) {
   const s = d.stop!;
   return (
     <div class="autostop-line" role="note" dir="auto">
-      <span class="autostop-why">{t("autostop.why", autoStopLine(s, String(A.L.lang)))}</span>
+      <span class="autostop-why">{autoStopLine(s, String(A.L.lang))}</span>
       <span class="autostop-acts">
         {s.link && (
           <LinkBtn kind="text" size="sm" class="flush" href={s.link} label={t(s.kind === "check" ? "autostop.seeCheck" : "autostop.see")} />

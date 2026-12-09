@@ -128,13 +128,17 @@ async function started() {
 
 // ---------- the words and paths (protocol) ----------
 
-test("the stop's line names the gate or rule plainly, in both languages", () => {
+test("the stop's line is one sentence a person reads, in both languages: no stacked labels, line numbers or field syntax", () => {
   const base = { keepId: "k", title: "Mem release" };
-  expect(autoStopLine({ ...base, kind: "push_gate", ref: "refs/heads/hotfix/x" }, "zh")).toBe("Ducter 的推送关卡：这个 Auto 的文件（ducter: push）里没有 hotfix/x");
-  expect(autoStopLine({ ...base, kind: "push_gate", ref: "refs/heads/hotfix/x" }, "en")).toBe("Ducter's push gate: hotfix/x isn't in this Auto's file (ducter: push)");
-  expect(autoStopLine({ ...base, kind: "widening", commit: "abcdef1234", owner: "wey-gu" }, "en")).toBe("the file added this at abcdef1, still waiting for wey-gu to say yes");
-  expect(autoStopLine({ ...base, kind: "rule", file: POLICY, section: "Approvals", line: 5, quote: "Only cut a GA after an approver says ok" }, "zh")).toBe(`规则：${POLICY} §Approvals L5「Only cut a GA after an approver says ok」`);
-  expect(autoStopLine({ ...base, kind: "check", check: "mobile_promotion" }, "en")).toBe("An outside check refused: mobile_promotion");
+  expect(autoStopLine({ ...base, kind: "push_gate", ref: "refs/heads/hotfix/0.10.133-mac" }, "zh")).toBe("卡在 Ducter 的推送关卡：Auto 文件的 push 里没有 hotfix/0.10.133-mac");
+  expect(autoStopLine({ ...base, kind: "push_gate", ref: "refs/heads/hotfix/0.10.133-mac" }, "en")).toBe("Stopped at Ducter's push gate: hotfix/0.10.133-mac isn't in the Auto file's push list");
+  expect(autoStopLine({ ...base, kind: "widening", commit: "abcdef1234", owner: "wey-gu" }, "en")).toBe("Stopped at a change not yet in effect: the Auto file added this at abcdef1, still waiting for wey-gu to say yes");
+  const rule = { ...base, kind: "rule" as const, file: POLICY, section: "§Approvals", line: 5, quote: "Only cut a GA after an approver says ok" };
+  expect(autoStopLine(rule, "zh")).toBe(`卡在 ${POLICY} 的 Approvals 一节：「Only cut a GA after an approver says ok」`);
+  expect(autoStopLine(rule, "en")).toBe(`Stopped at ${POLICY}, Approvals: “Only cut a GA after an approver says ok”`);
+  expect(autoStopLine({ ...base, kind: "rule", file: POLICY, quote: "x" }, "en")).toBe(`Stopped at ${POLICY}: “x”`);
+  expect(autoStopLine({ ...base, kind: "check", check: "mobile_promotion" }, "en")).toBe("Stopped at an outside check: mobile_promotion refused");
+  for (const lang of ["zh", "en"]) for (const s of [rule, { ...base, kind: "push_gate" as const }]) expect(autoStopLine(s, lang)).not.toMatch(/§|L5|ducter: push|：.*：|: .*: /);
 });
 
 test("a path the file names resolves from its folder first, then the root; never above the root", () => {
@@ -360,7 +364,7 @@ test("in the thread: what stopped it with its link, a rule's pull request, and t
   const stop: AutoStop = { kind: "rule", keepId: "k1", title: "Mem release", repo: REPO, file: POLICY, section: "Approvals", line: 5, quote: "Only cut a GA after an approver says ok", commit: "c0ffee", link: LINK };
   rig.log.append({ stream: "task:t_rel1", origin: "task", kind: "report", body: { taskId: "t_rel1", state: "blocked", summary: "还没有人批准 GA", questions: [], evidence: [], stop } } as never) as LogEvent<"report">;
   await waitFor(() => posts().length === 2);
-  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: `先停在这儿：还没有人批准 GA\n卡在：规则：${POLICY} §Approvals L5「Only cut a GA after an approver says ok」\n${LINK}` });
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: `先停在这儿：还没有人批准 GA\n卡在 ${POLICY} 的 Approvals 一节：「Only cut a GA after an approver says ok」\n${LINK}` });
 
   // The owner's own words in the thread are marked as theirs on the Log (D939 G), and count.
   rig.sl.inChannel(OWNER, "以后 GA 要审批人和 QA 都点头", { thread_ts: root }, RELEASE);

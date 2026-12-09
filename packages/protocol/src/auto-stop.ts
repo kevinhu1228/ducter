@@ -75,25 +75,31 @@ export interface AutoRuleChange {
   by: string;
 }
 
+// One sentence a person reads, never labels stacked with colons; no line number or section mark (the
+// link carries the line), no field syntax (the push list, not `ducter: push`).
 const WORDS = {
   zh: {
-    push_gate: "Ducter 的推送关卡：这个 Auto 的文件（ducter: push）里没有 {ref}",
-    pushNoRef: "Ducter 的推送关卡：要推的分支不在这个 Auto 的文件（ducter: push）里",
-    pr_gate: "Ducter 的 PR 关卡：开 PR 和合并要 {owner} 点头",
-    widening: "文件在 {commit} 加了这一条，还在等 {owner} 点头",
-    rule: "规则：{where}「{quote}」",
-    ruleNoQuote: "规则：{where}",
-    check: "外部检查没通过：{check}",
+    push_gate: "卡在 Ducter 的推送关卡：Auto 文件的 push 里没有 {ref}",
+    pushNoRef: "卡在 Ducter 的推送关卡：要推的分支不在 Auto 文件的 push 里",
+    pr_gate: "卡在 Ducter 的 PR 关卡：开 PR 和合并要 {owner} 点头",
+    widening: "卡在还没生效的改动：Auto 文件在 {commit} 加了这一条，还在等 {owner} 点头",
+    rule: "卡在 {file} 的 {section} 一节：「{quote}」",
+    ruleNoSection: "卡在 {file}：「{quote}」",
+    ruleBare: "卡在 {file} 的 {section} 一节",
+    ruleFile: "卡在 {file}",
+    check: "卡在外部检查：{check} 没通过",
     owner: "负责人",
   },
   en: {
-    push_gate: "Ducter's push gate: {ref} isn't in this Auto's file (ducter: push)",
-    pushNoRef: "Ducter's push gate: the branch isn't in this Auto's file (ducter: push)",
-    pr_gate: "Ducter's PR gate: opening or merging a PR waits for {owner}",
-    widening: "the file added this at {commit}, still waiting for {owner} to say yes",
-    rule: "Rule: {where} “{quote}”",
-    ruleNoQuote: "Rule: {where}",
-    check: "An outside check refused: {check}",
+    push_gate: "Stopped at Ducter's push gate: {ref} isn't in the Auto file's push list",
+    pushNoRef: "Stopped at Ducter's push gate: the branch isn't in the Auto file's push list",
+    pr_gate: "Stopped at Ducter's PR gate: opening or merging a PR waits for {owner}",
+    widening: "Stopped at a change not yet in effect: the Auto file added this at {commit}, still waiting for {owner} to say yes",
+    rule: "Stopped at {file}, {section}: “{quote}”",
+    ruleNoSection: "Stopped at {file}: “{quote}”",
+    ruleBare: "Stopped at {file}, {section}",
+    ruleFile: "Stopped at {file}",
+    check: "Stopped at an outside check: {check} refused",
     owner: "the owner",
   },
 };
@@ -113,8 +119,8 @@ export function autoStopLine(s: AutoStop, lang: string): string {
     case "widening":
       return fillIn(W.widening, { commit: (s.commit ?? "").slice(0, 7), owner });
     case "rule": {
-      const where = [s.file, s.section ? `§${s.section}` : "", s.line ? `L${s.line}` : ""].filter(Boolean).join(" ");
-      return s.quote ? fillIn(W.rule, { where, quote: s.quote }) : fillIn(W.ruleNoQuote, { where });
+      const v = { file: s.file ?? "", section: (s.section ?? "").replace(/^[§#\s]+/, "").trim(), quote: s.quote ?? "" };
+      return fillIn(v.quote ? (v.section ? W.rule : W.ruleNoSection) : v.section ? W.ruleBare : W.ruleFile, v);
     }
     case "check":
       return fillIn(W.check, { check: s.check ?? "" });

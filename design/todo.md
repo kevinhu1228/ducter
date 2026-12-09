@@ -5104,7 +5104,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 ## The Mac card for an Auto's stop and a rule's pull request (D946, `auto-debug.md`)
 
-The web and phone card shows 卡在 / What stopped it with See the rule and Change this rule, and a
+The web and phone card shows the 卡在 … / Stopped at … line with See the rule and Change this rule, and a
 rule pull request's edit; the Mac app's card shows only the question. *Trigger:* the first owner who
 debugs an Auto from the Mac app. Also owed: a blocked report's own card (its stop is said in the
 thread and by the partner today), an eval scenario for `keep_change rule` with a fake bound Auto,

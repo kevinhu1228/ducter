@@ -910,7 +910,6 @@ const zh: Record<string, string> = {
   // D780: a task that started from untrusted content asks before its branch or PR goes out; the card says why.
   "untrusted.line": "这事是从%s来的，内容不是你写的，所以推送之前先问你一声。",
   // D946: an Auto's run that stops names what stopped it; 改这条规则 / Change this rule.
-  "autostop.why": "卡在：%s",
   "autostop.see": "看这条规则",
   "autostop.seeCheck": "看检查结果",
   "autostop.change": "改这条规则",
@@ -2166,7 +2165,6 @@ const en: Record<string, string> = {
   // D780: a task that started from untrusted content asks before its branch or PR goes out; the card says why.
   "untrusted.line": "This one came from %s, so it asks before anything goes out.",
   // D946: an Auto's run that stops names what stopped it; Change this rule.
-  "autostop.why": "What stopped it: %s",
   "autostop.see": "See the rule",
   "autostop.seeCheck": "See the check",
   "autostop.change": "Change this rule",

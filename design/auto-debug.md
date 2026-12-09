@@ -41,7 +41,7 @@ The Ready check's held round already names itself in its own line (D890); it is 
 Where it is said:
 
 - **The thread** (D939): under the line it already says (先停在这儿：… / a question / 在等 {owner} 在
-  Ducter 里确认：…), one more line **卡在：{what} / What stopped it: {what}** and the link.
+  Ducter 里确认：…), one more line, one sentence that starts **卡在 … / Stopped at …** (e.g. 卡在 Ducter 的推送关卡：Auto 文件的 push 里没有 {ref} / Stopped at Ducter's push gate: {ref} isn't in the Auto file's push list; 卡在 {file} 的 {section} 一节：「{quote}」 / Stopped at {file}, {section}: “{quote}”), and the link. No stacked labels, no line number or § (the link carries the line), no field syntax (the push list).
 - **The card in Ducter** (needs_input): the same line under the question, with **看这条规则 / See the
   rule** (or **看检查结果 / See the check**) and **改这条规则 / Change this rule**, both quiet text
   buttons of the existing card. No button for the PR gate or a check: there is no rule of the Auto's

@@ -146,8 +146,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", ownerless: "负责人", hold: "先不用", stopWhy: "卡在：{line}", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", ownerless: "The owner", hold: "Not now", stopWhy: "What stopped it: {line}", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", " },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", ownerless: "负责人", hold: "先不用", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", ownerless: "The owner", hold: "Not now", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", " },
 };
 const wordsFor = (l: string) => (l.toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const GIST_MAX = 60;
@@ -273,7 +273,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   /** D946: what stopped it, on its own line under the words, with the link code built (never the task's for a rule). */
   const stopSuffix = (r: Bodies["report"], lang: string) => {
     if (!r.stop) return "";
-    const line = wordsFor(lang).stopWhy.replace("{line}", autoStopLine(r.stop, lang));
+    const line = autoStopLine(r.stop, lang);
     return `\n${line}${r.stop.link ? `\n${r.stop.link}` : ""}`;
   };
   const asked = new Set<string>();
