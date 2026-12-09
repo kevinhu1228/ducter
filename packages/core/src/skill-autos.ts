@@ -167,8 +167,8 @@ export function wakePrompt(a: SkillAuto, tz: string, lang: LangTag): string {
     "Answer with one JSON object and nothing else, with any of:",
     '- "clock": times, {"every": "day"|"weekday"|"week"|"month"|"hours"|"minutes", "time": "HH:MM", "days": [0-6, Sunday is 0] for a week, "dayOfMonth", "hours", "minutes", "window": {"from": "HH:MM", "to": "HH:MM"}, "tz": the zone};',
     '- "address": when people or agents hand it work or post somewhere it reads (a chat channel, a group, its inbox): {"channel": the channel as written, e.g. "#claim", or omit; "every": true only when the sentence says to read every new post there (not only the ones that mention it, reply in its thread or ask it), else omit}. By default an Auto wakes only on what is addressed to it;',
-    '- "watch": when something happens that a command can see: {"condition": what is watched, in words; "argv": one read-only command, as an array, that prints the current items as JSON (e.g. ["gh","pr","list","--repo","owner/repo","--search","review-requested:@me","--json","number,headRefOid,url"]; only reading commands); "key": the fields that make an item new (e.g. ["number","headRefOid"]); "everyMinutes": how often to look, 5 or more}.',
-    'A watch stands alone; an address may also have a clock. Always add "line": one plain sentence for the owner, in ' + (lang.startsWith("zh") ? "Chinese" : "English") + ', saying when it will run and how often it looks, with no jargon.',
+    '- "watch": when something happens that a command can see: {"condition": what is watched, in words; "argv": one read-only command, as an array, that prints the current items as JSON (e.g. ["gh","pr","list","--repo","owner/repo","--search","review-requested:@me","--json","number,headRefOid,url"]; only reading commands); "key": the fields that make an item new (e.g. ["number","headRefOid"]); "everyMinutes": how often to look, 5 or more; "judge": only when the sentence says to wake for some new items and not others, the yes/no question that tells them apart, asked over the new items alone (e.g. "Does any of these comments ask for a code change, a test or a reply, rather than only thanking or approving?"), else omit; "window": only when the sentence names the hours to look in, {"from": "HH:MM", "to": "HH:MM"} on the owner\'s clock, else omit}.',
+    'A watch stands alone (its hours go in its own window, never a clock); an address may also have a clock. Always add "line": one plain sentence for the owner, in ' + (lang.startsWith("zh") ? "Chinese" : "English") + ', saying when it will run and how often it looks, with no jargon.',
   ].join("\n");
 }
 
@@ -285,8 +285,10 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
     if (!r.ok || !s.wake) return;
     const a = r.auto;
     const w = s.wake;
-    const wake: KeepMakeInput["wake"] = w.watch
-      ? { watch: { kind: "condition", condition: w.watch.condition, everyMs: w.watch.everyMs, watch: { argv: w.watch.argv, ...(w.watch.key ? { key: w.watch.key } : {}) } } }
+    // D954: a watch's judge and hours go with it; its hours are the owner's when the sentence named no zone.
+    const ww = w.watch;
+    const wake: KeepMakeInput["wake"] = ww
+      ? { watch: { kind: "condition", condition: ww.condition, everyMs: ww.everyMs, watch: { argv: ww.argv, ...(ww.key ? { key: ww.key } : {}) }, ...(ww.judge ? { judge: ww.judge } : {}), ...(ww.window ? { window: { from: ww.window.from, to: ww.window.to, tz: ww.window.tz ?? d.tz() } } : {}) } }
       : w.address
         ? { address: true, ...(w.clock ? { at: w.clock } : {}) }
         : { at: w.clock! };

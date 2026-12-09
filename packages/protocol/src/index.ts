@@ -939,7 +939,8 @@ export interface Bodies {
     detail?: string; // D245: fired: what changed, longer than observed (<= 2000 chars; untrusted data)
     unsure?: boolean; // D245: fired on a look it can't trust (all of it gone at once, a changed shape): ask, don't run
     event?: EventSpec;
-    judge?: string; // the yes/no question a cheap model answers over the fetched data
+    judge?: string; // the yes/no question a cheap model answers over the fetched data; D954: with a watch, over the new items only
+    window?: WatchWindow; // D954: a change watch looks only inside these hours
     everyMs?: number; // how often it looks (check/event); backs off on errors
     until?: string; // ISO deadline
     observed?: string; // fired/expired: what it saw last (<= 200 chars)
@@ -1774,6 +1775,17 @@ export interface LimitWait {
 export type WaitKind = "timer" | "check" | "event" | "judge" | "change";
 
 /**
+ * D954: the hours a change watch looks in, on the owner's wall clock (HH:MM, from before to;
+ * "24:00" ends at midnight). Outside them it doesn't look: what came meanwhile is seen at the first
+ * look after `from`, all at once.
+ */
+export interface WatchWindow {
+  from: string;
+  to: string;
+  tz: string;
+}
+
+/**
  * D245: what a "when something changes" routine watches, looked at without a model. Exactly one
  * source: files (names, sizes, modification times; a folder's direct entries), argv (a reading
  * command under the check rules: its output), url (a public GET), tool (a reading tool of a
@@ -1855,7 +1867,7 @@ export type RoutineTrigger =
       zone: "personal" | "world"; // personal follows the user; world stays pinned (D29)
       tz: string; // IANA zone; for personal, replaced by the user's current zone at each firing
     }
-  | { kind: "condition"; condition: string; check?: CheckSpec; event?: EventSpec; judge?: string; watch?: WatchSpec; everyMs: number };
+  | { kind: "condition"; condition: string; check?: CheckSpec; event?: EventSpec; judge?: string; watch?: WatchSpec; window?: WatchWindow; everyMs: number };
 
 /** D245: an account error a run hit: signed out (an AI agent or an app), or out of allowance. */
 export type RoutineTrouble = "signin" | "quota";
