@@ -142,6 +142,10 @@ test("the Auto's reply goes into the thread as 「{Auto}（{owner} 的 Auto）�
   rig.sl.reacts("UKAI00001", CLAIM, rig.sl.lastTs(), "ok");
   await waitFor(() => told.length === 1);
   expect(envOf({ text: told[0]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", reaction: "ok", conversation: `slack:${CLAIM}/${root}` });
+  // It is said as on the Auto's own words, so its task never asks which message it was
+  // (hel 2026-12-09: mem-release asked the approver for the plan's link).
+  expect(envOf({ text: told[0]!.text } as Bodies["bridge_msg"])).toMatchObject({ slack: { on_your_message: "核对好了：打车 86 元，等你的 :ok:" } });
+  expect(told[0]!.text.split("\n")[0]).toContain("你发的「核对好了：打车 86 元，等你的 :ok:」上点了 :ok:");
 });
 
 test("who wrote is the chat app's id and name, never guessed from their words (no people table, D909)", async () => {

@@ -195,7 +195,7 @@ export function doorBrief(h: Helper, b: Bodies["bridge_msg"], owner?: string): s
 export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   const iso = () => new Date(d.now()).toISOString();
   /** taskId → the bound message it answers (from the claims in the Log: ours, or the partner's on the owner's Go). */
-  const tasks = new Map<string, { messageId: string; helper: string; at: number }>();
+  const tasks = new Map<string, { messageId: string; helper: string; at: number; /** Who asked, where ("Siwei (#release)"). */ to?: string }>();
   const settled = new Set<string>();
   /** Tasks a follow-up reopened after their item finished: their next outcome is posted again. */
   const again = new Set<string>();
@@ -218,8 +218,12 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     return detect(words)?.lang ?? d.lang();
   };
 
-  const logOut = (t: { taskId: string; helper: string; inReplyTo: string; text: string; by?: "task" }, ok: boolean) =>
-    d.log.append({ stream: "channel", origin: "partner", kind: "bridge_msg", body: { direction: "out", messageId: ok ? `${BOUND_PREFIX}out-${randomUUID()}` : "", opId: `bo_${randomUUID().slice(0, 10)}`, helper: t.helper, taskId: t.taskId, inReplyTo: t.inReplyTo, text: t.text, sentAt: iso(), ...(t.by ? { by: t.by } : {}), state: ok ? "sent" : "failed" } });
+  // `to`: who in the chat it answers ("Siwei (#release)"), so a wait on it names a person, never
+  // "an unnamed agent" (hel 2026-12-09).
+  const logOut = (t: { taskId: string; helper: string; inReplyTo: string; text: string; by?: "task" }, ok: boolean) => {
+    const to = tasks.get(t.taskId)?.to;
+    d.log.append({ stream: "channel", origin: "partner", kind: "bridge_msg", body: { direction: "out", messageId: ok ? `${BOUND_PREFIX}out-${randomUUID()}` : "", opId: `bo_${randomUUID().slice(0, 10)}`, helper: t.helper, taskId: t.taskId, inReplyTo: t.inReplyTo, ...(to ? { to } : {}), text: t.text, sentAt: iso(), ...(t.by ? { by: t.by } : {}), state: ok ? "sent" : "failed" } });
+  };
 
   /** The task answered in the thread after the last word that came in for it (or after it opened). */
   const answered = (taskId: string, since: number) => {
@@ -302,7 +306,9 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
         untrusted: { from: ["chat"] },
       });
       d.handoffs()?.claim(body.messageId, card.taskId);
-      tasks.set(card.taskId, { messageId: body.messageId, helper: h.id, at: d.now() });
+      const asker = body.binding?.who?.trim();
+      const where = body.binding?.via?.channel?.trim();
+      tasks.set(card.taskId, { messageId: body.messageId, helper: h.id, at: d.now(), ...(asker ? { to: where ? `${asker} (${where})` : asker } : {}) });
       // D914: the first word comes only here, after the door read took it as work, and
       // names who speaks and what it took. The claim is logged with it (how a task is known to answer
       // this thread); with nothing to say it is logged as not posted.

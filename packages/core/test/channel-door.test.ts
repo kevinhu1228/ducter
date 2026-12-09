@@ -104,6 +104,9 @@ test("a colleague outside the Space posts a receipt: the Auto's task opens at on
   // One question when something is missing: into the thread; the answer goes into the task.
   expect(await door.reply("t_exp1", "麻烦补一下出差审批单号")).toBe(true);
   expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: "麻烦补一下出差审批单号" });
+  // The question names who it waits on (who asked, where), never "an unnamed agent" (hel 2026-12-09).
+  const asked = rig.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 200 }).map((x) => x.body as Bodies["bridge_msg"]).filter((b) => b.direction === "out" && b.text === "麻烦补一下出差审批单号");
+  expect(asked[0]?.to).toMatch(/\(#/);
   rig.sl.inChannel("USTRANGE1", "TRIP-2291", { thread_ts: root }, CLAIM);
   await waitFor(() => told.length === 1);
   expect(told[0]!.taskId).toBe("t_exp1");
