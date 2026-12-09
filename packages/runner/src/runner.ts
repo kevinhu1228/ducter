@@ -3684,8 +3684,12 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // D939 (research/304 row 6): no branch of Ducter's (a fresh clone in its scratch folder, as an
       // Auto's work is): the clone its question named, checked and pushed by Ducter's own git.
       if (clone && (card.place.kind !== "repo" || !card.place.branch)) {
+        // On a worker the clone is checked and pushed there; a branch already on GitHub at the
+        // clone's commit (the task pushed an allowed ref itself) is only given its PR (clone-push.ts).
         const r: ActionResult = t.ops.device
-          ? { ok: false, message: `Ducter doesn't push from a task's own clone on ${t.ops.device.name} yet: nothing was pushed.` }
+          ? t.ops.clonePush
+            ? await t.ops.clonePush(taskId, clone.at, !!clone.pr)
+            : { ok: false, message: `The Ducter on ${t.ops.device.name} can't push from a task's own clone: nothing was pushed.` }
           : await pushFromClone(clone.at, { scratch: join(t.dataDir ?? core.dataDir, "scratch", taskId), ...(clone.pr ? { pr: {} } : {}), ...(opts.gh ? { gh: opts.gh } : {}) });
         if (r.ok) logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "outside", what: clone.pr ? "draft_pr" : "push", ref: r.ref } });
         else logEvent(t, { role: "system", from: "runner", text: r.message, raw: { failed: clone.pr ? "draft_pr" : "push" } });

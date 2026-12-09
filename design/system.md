@@ -410,9 +410,16 @@ the containment is that the way out needs the person.
   an allowed `refs/tags/<tag>`; `gh release delete --cleanup-tag` never. The API's other branch
   writes (contents, merges, merge-upstream, a branch rename, update-branch, `gh repo sync`,
   `gh pr update-branch`), the GraphQL mutations that move a ref, and `gh alias set|import` are
-  refused; the API's PR create and merge get the `pr_open` refusal. On those endpoints anything it
+  refused; the API's PR merge and GraphQL's PR create get the `pr_open` refusal. On those endpoints anything it
   can't read (`--input`, a `@file` ref, a host other than github.com, a repository it can't name)
   refuses. Every other call, reads and other endpoints, passes as before.
+- **A PR for an allowed branch opens without a Go (D939 A).** A PR only asks for review, and an
+  Auto is autonomous within what its file allows. So `gh pr create|new` passes when its head
+  branch (`--head`/`-H`, `owner:branch` read as that owner's copy, else the current branch) on its
+  repository (`-R`/`--repo`, else gh's own: the clone's origin) is `allowed` as `refs/heads/<head>`;
+  the same for `gh api` POST `repos/<o>/<r>/pulls` with an allowed `head` (no `--input`). Any
+  other head asks with `pr_open` as before. `pr merge`, `pr ready`, the API's merge and every ref
+  rewrite or delete stay refused. The marked brief says it in one clause.
 - **The card is the floor (D61 GQ5).** The task's step card carries `untrusted` with where it came
   from and says why in one line (glossary). No default, no countdown, no **以后这类直接做 / Always
   do this**, no answer for the person under a kept go (D499, D601, D774), never by voice.
@@ -425,7 +432,10 @@ the containment is that the way out needs the person.
   repository's top and git directory are inside the task's scratch folder, its local git config
   runs nothing and sends nowhere else, its origin is GitHub and the branch is plain and never the
   remote's default, then pushes to that GitHub address with no hooks and never `--force` (pr_open:
-  a draft PR with `gh --repo --head`).
+  a draft PR with `gh --repo --head`). A branch already on GitHub at the clone's commit (the task
+  pushed an allowed ref itself) isn't pushed again: the PR is opened for it as it is, and a PR for
+  it that is open already is the answer. On a worker the same checks and steps run there (the
+  worker's `clonePush` op, against its own scratch folder).
 - **Not a wall.** The agent runs as the person: `git push --no-verify`, its own
   `-c core.hooksPath=`, the real gh by its full path, or curl step around it. The gate stops the ordinary path, makes any
   other a deliberate step around an explicit refusal, and that step shows in the transcript.

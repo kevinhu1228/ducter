@@ -10,6 +10,7 @@ import type { AcpSession } from "./acp.ts";
 import { folderInfo, realGit, type GitRun } from "@ducter/protocol/src/folder-info.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type PrOptions } from "./integrate.ts";
 import { wbErrorOf, wbHost, type WbCall, type WbFetch } from "./workbench.ts";
+import { pushFromClone } from "./clone-push.ts";
 import { expandHome, planMove, planPlace, provisionPlace } from "./places.ts";
 import { branchRules } from "./branch-name.ts";
 import { createFolderStore } from "./folder.ts";
@@ -266,6 +267,13 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
     // #371: a task moving here reads its branch on origin from here (its old computer couldn't push).
     remoteBranch: (a) => remoteBranchAt(a.place, String(a.branch ?? "")),
     openPr: (a) => openDraftPr(a.place, { gh: o.gh, ...(a.pr && typeof a.pr === "object" ? (a.pr as PrOptions) : {}) }),
+    // D939: on the person's Go, the task's own clone in its scratch folder here, checked here
+    // (clone-push.ts); a branch already on GitHub at its commit is only given its PR.
+    clonePush: async (a: { taskId?: unknown; dir?: unknown; branch?: unknown; pr?: unknown }) => {
+      const taskId = String(a.taskId ?? "");
+      if (!/^[A-Za-z0-9_-]+$/.test(taskId)) return { ok: false, message: "That isn't a task of this computer's: nothing was pushed." };
+      return pushFromClone({ dir: String(a.dir ?? ""), branch: String(a.branch ?? "") }, { scratch: join(o.dataDir, "scratch", taskId), ...(a.pr === true ? { pr: {} } : {}), ...(o.gh ? { gh: o.gh } : {}) });
+    },
     changes: (a) => branchChanges(a.place),
     archive: (a) => archiveWorktree(a.place, o.dataDir, { unstarted: a.unstarted === true }),
     // D514: read-only facts about a copy here, for the home's tidy (the removal itself is archive, checked again here).
