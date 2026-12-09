@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Bodies, LogEvent, TaskCard } from "../../protocol/src/index.ts";
 import { createNmemBridge, createPartner, type BridgeClient, type BridgeMessage } from "../src/index.ts";
-import { followCandidates, followGroup, followLine, taskWaits } from "../src/bridge-out.ts";
+import { CHANNEL_OUT_PREFIX, followCandidates, followGroup, followLine, taskWaits } from "../src/bridge-out.ts";
 import { FakeClock, fakeCore, fakeMemory, fakeRunner } from "./fakes.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "ducter-bridge-task-follow-"));
@@ -375,4 +375,18 @@ esac`,
     const c = createNmemBridge({ context: "ducter-test", bin, env: {} });
     expect(await c.follow!("op-1")).toMatchObject({ ok: true, adopted: false, messages: [] });
   });
+});
+
+// hel 2026-12-09: an Auto's question into a Slack thread it was called into (the channel door's
+// `bound-` ids) is the task's own wait on people there, never Bridge mail the partner chases.
+test("an Auto's words in a chat thread hold no Bridge wait and are never followed through", async () => {
+  const { BOUND_PREFIX } = await import("../../core/src/channel-door.ts");
+  expect(CHANNEL_OUT_PREFIX).toBe(BOUND_PREFIX);
+  const t0 = Date.parse("2026-12-09T02:00:00Z");
+  const events = [
+    ev(1, t0, { direction: "out", messageId: `${BOUND_PREFIX}out-1`, opId: "bo_1", helper: "mem-release", taskId: "tRel", inReplyTo: "bound-in-1", text: "要等现有 rc1，还是另起 rc2？", sentAt: new Date(t0).toISOString(), by: "task", state: "sent" }),
+  ];
+  const at = t0 + 2 * 3_600_000;
+  expect(taskWaits(events, at, () => true)).toEqual([]);
+  expect(followCandidates(events, at)).toEqual([]);
 });
