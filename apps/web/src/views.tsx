@@ -511,7 +511,9 @@ export function answeredWords(d: DecisionState, named?: string): string {
   if (named && !d.where) return t("decision.resolved.named", named, answer);
   if (opt === "reply") return t("decision.resolved.reply", answer);
   if (opt === "hold") return d.where ? t("where.ask.waited", d.where.device) : t("decision.resolved.hold");
-  return t("decision.resolved.go", answer);
+  const went = t("decision.resolved.go", answer);
+  // D950: what the person's own Go also did, in one short sentence after it (an Auto file's yes, recorded for the gate).
+  return d.afterGo ? t("decision.resolved.also", went, d.afterGo) : went;
 }
 
 /**

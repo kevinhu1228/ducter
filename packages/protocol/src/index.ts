@@ -652,6 +652,9 @@ export interface Bodies {
     // through as questions, Hold (不理 / Ignore, the default) mutes it. Remembered per sender.
     sender?: { from: string; space?: string; messageId: string };
     holdLabel?: string; // D334: Hold's own words when the card's code names them (不理 / Ignore)
+    // D950: one short sentence (the person's language) of what the person's own Go also does, said
+    // after their answer on the card: an Auto file's Go records their yes for the gate.
+    afterGo?: string;
     // D599: 登录 {service} / Sign in to {service} with a one-time code: Open {service} and the code with Copy;
     // no Go before the code runs out (Ducter sees the sign-in by the CLI's own check, or the task says
     // so), then 再要一个码 / Get a new code; settled when signed in. No default, never put off.

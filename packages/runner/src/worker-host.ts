@@ -26,6 +26,7 @@ import { cloneRepo, type GitSpawn } from "@ducter/protocol/src/clone.ts";
 import { answerClones } from "@ducter/protocol/src/clones.ts";
 import { newProjectFolder } from "@ducter/protocol/src/new-folder.ts";
 import { createGitLogin, type GhRun } from "@ducter/protocol/src/git-login.ts";
+import { writeGatePin } from "@ducter/protocol/src/gate-pin.ts";
 
 export interface WorkerHostOptions {
   dataDir: string; // the worker's own ~/.ducter (worktrees, scratch)
@@ -377,6 +378,10 @@ export function createWorkerHost(o: WorkerHostOptions): WorkerHost {
       if ((a.id !== "web" && a.id !== "computer") || !o.abilities) return { ok: false, reason: "failed" };
       return o.abilities.set(a.id, a.on === true);
     },
+    // D950: the owner's yes to an Auto file, as the gate's pin line in this computer's own account
+    // (`${NEO_CORP_HOME:-~/.config/neo-corp}/pins`). Only a line of the pin's exact shape; the same
+    // Auto's older line is replaced and nothing else in the file is touched (gate-pin.ts).
+    gate_pin: async (a: { line?: unknown }) => writeGatePin(a.line, { ...(o.env ? { env: o.env } : {}), ...(o.home ? { home: o.home } : {}) }),
     ...(o.keys?.ops ?? {}),
     ...(o.extraOps ?? {}),
   };

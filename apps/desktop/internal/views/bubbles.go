@@ -206,6 +206,9 @@ func (a *App) answeredWordsAbout(d *store.DecisionState, named string) string {
 	case opt == "hold":
 		return a.L.T("decision.resolved.hold")
 	}
+	if d.AfterGo != "" { // D950: what the person's own Go also did (an Auto file's yes, recorded for the gate)
+		return a.L.T("decision.resolved.also", a.L.T("decision.resolved.go", a.goLabel(d)), d.AfterGo)
+	}
 	return a.L.T("decision.resolved.go", a.goLabel(d))
 }
 
