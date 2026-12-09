@@ -110,6 +110,8 @@ if [ -n "$${UNTRUSTED_ENV}" ]; then
       epat=\${entry#* }
       [ "$erepo" = "$entry" ] && continue
       case "$epat" in refs/heads/?*|refs/tags/?*) ;; *) continue;; esac
+      # The file's own bans held here too, so a list set by hand in the shell can't reach them.
+      case "$epat" in refs/heads/\\**|refs/tags/\\**|refs/heads/main|refs/heads/master|refs/heads/trunk|refs/heads/develop|refs/heads/ma*|refs/heads/tr*|refs/heads/de*) continue;; esac
       case "$epat" in *[!A-Za-z0-9._*+/-]*) continue;; esac
       [ "$(printf '%s' "$erepo" | tr 'A-Z' 'a-z')" = "$repo_lc" ] || continue
       [ "$(printf '%s' "$epat" | tr -cd '/' | wc -c | tr -d ' ')" = "$rslashes" ] || continue

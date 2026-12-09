@@ -166,3 +166,16 @@ test("a remote that isn't GitHub, or can't be read, is refused", () => {
     expect(r.err).toContain("isn't a GitHub repository");
   }
 });
+
+// A list set by hand in the shell (not from the Auto's file) still can't reach main or a bare `*`.
+test("the hook holds the file's bans even for a list set by hand", () => {
+  const cases: [string, string][] = [
+    ["nowledge-co/mem refs/heads/main", "refs/heads/main"],
+    ["nowledge-co/mem refs/heads/ma*", "refs/heads/main"],
+    ["nowledge-co/mem refs/heads/*", "refs/heads/x"],
+    ["nowledge-co/mem refs/tags/*", "refs/tags/x"],
+  ];
+  for (const [allow, ref] of cases) expect(pre([line(ref)], { allow }).code).toBe(1);
+  // An ordinary allowed one still goes.
+  expect(pre([line("refs/heads/release/0.7")], { allow: "nowledge-co/mem refs/heads/release/*" }).code).toBe(0);
+});
