@@ -696,11 +696,6 @@ export function Choice(p: { label: string; on: boolean; onClick: () => void; chi
   );
 }
 
-/**
- * D705 (issue 284): the choice mark at a row's trailing edge: an empty ring at rest, filled
- * with the check once picked (the Mac's `choiceMark`). The ring is the affordance a touch screen
- * needs; it is never a hint of its own.
- */
 /** The clock mark beside a waiting line (the Mac's `drawClock`): a ring and its two hands, stroked
  *  in the line's own ink, never filled. */
 export function ClockMark(p: { size?: number }) {
@@ -713,6 +708,11 @@ export function ClockMark(p: { size?: number }) {
   );
 }
 
+/**
+ * D705 (issue 284): the choice mark at a row's trailing edge: an empty ring at rest, filled
+ * with the check once picked (the Mac's `choiceMark`). The ring is the affordance a touch screen
+ * needs; it is never a hint of its own.
+ */
 export function ChoiceMark(p: { on: boolean }) {
   return (
     <span class={`choice-mark${p.on ? " on" : ""}`} aria-hidden="true">
