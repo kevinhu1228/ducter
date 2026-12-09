@@ -22,7 +22,7 @@ import { endTaskByPerson } from "./end-task.ts";
 
 const RUNS = 12;
 const ACTIVE = new Set(["queued", "working", "done_claimed"]);
-/** D-PENDING-ROUNDSLOT: a task that is over this way never comes back to its paused waits. */
+/** D947: a task that is over this way never comes back to its paused waits. */
 const FINISHED = new Set(["done", "failed", "dropped", "superseded"]);
 
 interface Paused {
@@ -80,7 +80,7 @@ export function createOngoing(o: {
     renameSync(`${file}.tmp`, file);
   };
   /**
-   * D-PENDING-ROUNDSLOT: paused.json follows the Log. A task missing or finished (done, failed,
+   * D947: paused.json follows the Log. A task missing or finished (done, failed,
    * dropped, superseded), a task whose loop has ended, and a routine missing, ended or dismissed
    * keep no paused wait: nothing is re-armed for work that is over. Returns whether anything went.
    */
@@ -262,7 +262,7 @@ export function createOngoing(o: {
   function resumeTask(id: string): boolean {
     const p = paused[id];
     if (!p) return false;
-    // D-PENDING-ROUNDSLOT: never re-arm a wait for a finished (or missing) task; its entry goes.
+    // D947: never re-arm a wait for a finished (or missing) task; its entry goes.
     const c = o.tasks.get(id);
     if (!c || FINISHED.has(c.attention)) {
       delete paused[id];

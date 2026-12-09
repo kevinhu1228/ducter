@@ -170,7 +170,7 @@
   a plain wake, its next report ends the round, and the next firing is fresh. Tests with the fake
   clock: `core/test/keep-round-cadence.test.ts`; the fold and the 等你 line on both clients
   (`apps/web/test/d550.test.ts`, `apps/desktop/internal/views/keepcadence_test.go`).
-- **D-PENDING-ROUNDSLOT, a round that runs long goes to the partner (D481 for routines).** A
+- **D947, a round that runs long goes to the partner (D481 for routines).** A
   routine's run that stays at work is never skipped in silence: at a firing that would skip as
   上一轮还在跑, once its run has gone past its look budget (three rhythms, at least two hours; a
   condition routine's own `everyMs`), and then at most every six hours, its facts (when it began,

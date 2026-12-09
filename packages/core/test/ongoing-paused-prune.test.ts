@@ -1,4 +1,4 @@
-// D-PENDING-ROUNDSLOT (issue #580): paused.json follows the Log. Before, an entry stayed forever
+// D947 (issue #580): paused.json follows the Log. Before, an entry stayed forever
 // when its task finished any way but resume/run now/End, so a `pausedUntil` entry was re-armed by
 // sweep for a task that already finished, and a routine ended for good kept its until. Now a task
 // missing or finished (done, failed, dropped, superseded), a task whose loop ended, and a routine

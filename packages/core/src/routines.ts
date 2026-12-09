@@ -208,7 +208,7 @@ interface Running {
   taskId: string;
   runId: string;
   scheduledFor: string;
-  /** When the run's task opened (D-PENDING-ROUNDSLOT: its look budget counts from here). */
+  /** When the run's task opened (D947: its look budget counts from here). */
   startedAt?: number;
   tokens: number;
   attempt: number;
@@ -216,7 +216,7 @@ interface Running {
   coalesced: number;
   observed?: string;
   detail?: string;
-  /** D-PENDING-ROUNDSLOT: when this run was last handed to the partner to look at (once a run, then every LOOK_AGAIN_MS). */
+  /** D947: when this run was last handed to the partner to look at (once a run, then every LOOK_AGAIN_MS). */
   lookedAt?: number;
   /** D308: the run has reported; its result is set, it closes at its turn's end (with the turn's usage). */
   reported?: { state: "done" | "failed"; seq: number; reason?: string; timer: unknown };
@@ -479,7 +479,7 @@ export function createRoutines(opts: {
     if (s.running && tasks.get(s.running.taskId) && isActive(tasks.get(s.running.taskId)!.attention)) {
       const cur = s.running;
       const card = tasks.get(cur.taskId)!;
-      // D-PENDING-ROUNDSLOT (D481 for routines): a round that runs long is handed to the partner,
+      // D947 (D481 for routines): a round that runs long is handed to the partner,
       // never failed or interrupted by time alone. A run waiting on the person (needs_you, or it
       // asked) is theirs to answer. Once a run, then at most every LOOK_AGAIN_MS; the skip is said.
       const atWork = card.attention === "working" || card.attention === "queued" || card.attention === "blocked";
@@ -495,7 +495,7 @@ export function createRoutines(opts: {
       run({ routineId: r.routineId, runId, scheduledFor: at, state: "skipped", reason: "previous_running" });
       return;
     }
-    // D-PENDING-ROUNDSLOT: one slot, one run. A safe retry replaces the try before it; if that try
+    // D947: one slot, one run. A safe retry replaces the try before it; if that try
     // is at work again it is the run (never a second task), and if it already finished the slot
     // ran once and is done. Only a try that is really gone opens a fresh task.
     if (attempt > 0 && extra.replaces) {
@@ -565,7 +565,7 @@ export function createRoutines(opts: {
     // D747 (#338): a safe retry (opened only because the try before it did nothing) records that
     // it carries that try's work, so core sets the failed one aside. A new round never does.
     const replaces = attempt && extra.replaces ? { replaces: extra.replaces } : {};
-    // D-PENDING-ROUNDSLOT: a retry of a routine whose own place names no computer opens on the
+    // D947: a retry of a routine whose own place names no computer opens on the
     // computer of the try it repeats (its folder is there); the runner's own rules still apply.
     const place = (() => {
       if (attempt > 0 && extra.replaces && !r.place?.device) {
@@ -732,7 +732,7 @@ export function createRoutines(opts: {
   }
 
   /**
-   * D308/D931: the done bookkeeping, whichever way the task of a slot finished (D-PENDING-ROUNDSLOT:
+   * D308/D931: the done bookkeeping, whichever way the task of a slot finished (D947:
    * a done report from the try a retry replaced too). Its failures reset, its report waits to be
    * seen, and the account spacing is over. Returns the routine patch to write.
    */
@@ -1092,7 +1092,7 @@ export function createRoutines(opts: {
       const rid = byTask.get(r.taskId);
       const s = rid ? states.get(rid) : undefined;
       if (!s || s.running?.taskId !== r.taskId) {
-        // D-PENDING-ROUNDSLOT: the try a safe retry replaced came back and reported done (a lost
+        // D947: the try a safe retry replaced came back and reported done (a lost
         // worker, not lost work). One slot, one run: the retry is cancelled, its slot is recorded
         // done with this task, and this report does the done bookkeeping. Never a second task.
         if (s && r.state === "done" && s.pending?.replaces === r.taskId) {

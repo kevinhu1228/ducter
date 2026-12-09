@@ -1,4 +1,4 @@
-// D481 / D-PENDING-ROUNDSLOT: what Ducter knows of a round that runs long, for the partner to
+// D481 / D947: what Ducter knows of a round that runs long, for the partner to
 // judge — never a verdict. A task in rounds (loops.ts) and a routine's run (routines.ts) both hand
 // it over as a `mend` of class "round": its earlier rounds, its latest steps, what it waits on now.
 import type { Bodies, RoundFacts } from "@ducter/protocol";

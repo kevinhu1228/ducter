@@ -151,11 +151,11 @@ looked yellow, running blue and breathing); a pebble opens its run. Sections: �
 pebble settled 2 pt; it lifts back on resume. A kept wait or a paused-until never outlives the
 work it was for: an entry whose task is over or gone, or whose loop ended, is pruned from
 `paused.json` at start and on every sweep, so nothing is armed again for a task that finished
-any other way than resume (`core/src/ongoing.ts`, D-PENDING-ROUNDSLOT).
+any other way than resume (`core/src/ongoing.ts`, D947).
 
 | Gesture | Routine | Task resting on a wait |
 |---|---|---|
-| **暂停 / Pause** ▾ 1 小时 · 明天早上 · 一周 · 直到我恢复 | the routine's own pause; the time kept beside it | its waits end and are kept as they were (`paused.json`), pruned once the task ends (D-PENDING-ROUNDSLOT) |
+| **暂停 / Pause** ▾ 1 小时 · 明天早上 · 一周 · 直到我恢复 | the routine's own pause; the time kept beside it | its waits end and are kept as they were (`paused.json`), pruned once the task ends (D947) |
 | **恢复 / Resume** | resumes; also by itself at the time | the same waits armed again |
 | **现在跑一次 / Run now** · **现在就去看一次 / Check now** | one run now (also while paused) | one look now |
 | **改时间 / Change when** | every day, weekdays, every week, every few hours, and the time | (a wait keeps its own pace) |

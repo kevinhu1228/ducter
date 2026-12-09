@@ -1,4 +1,4 @@
-// D-PENDING-ROUNDSLOT (issue #580): one slot, one run. A routine's safe retry carries `replaces` =
+// D947 (issue #580): one slot, one run. A routine's safe retry carries `replaces` =
 // the try it repeats. If that try comes back and reports done (a lost worker, not lost work), the
 // retry must not open a second task: the report cancels it and records the slot done. If the
 // replaced try is active again at retry time, it is adopted, never replaced. And a place-less

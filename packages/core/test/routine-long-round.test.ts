@@ -1,4 +1,4 @@
-// D-PENDING-ROUNDSLOT (D481 for routines): an hourly routine whose run stays working never has
+// D947 (D481 for routines): an hourly routine whose run stays working never has
 // its round looked at, so every later firing is skipped as previous_running in silence (19 rounds
 // over 13 h, issue #580). A long round is never judged stuck from time alone: at most once a run,
 // and then at most every LOOK_AGAIN_MS, its facts go to the partner as a `mend` of class "round",
