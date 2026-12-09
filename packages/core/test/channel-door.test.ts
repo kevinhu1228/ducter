@@ -469,3 +469,29 @@ test("the first word in English; the gist is the poster's own first line, cut at
   expect(ackText({ auto: "发版", text: "发".repeat(70), files: [] }, "zh")).toBe(`我是发版，这件我接了：「${"发".repeat(59)}…」`);
   expect(ackText({ auto: "mem-release", text: "", files: ["notes.pdf"] }, "en")).toBe("mem-release here. I've taken this: “notes.pdf”");
 });
+
+// D939 (B, E): hel 2026-12-09, mem-release's questions reached only the owner's Ducter; a colleague
+// who started the release in #release would have waited in silence. A question goes into the thread
+// too, once; one only the owner can answer (the push gate) is said there as waiting on them.
+test("a task's question goes into its thread, once; a push only the owner can allow is said as waiting on them", async () => {
+  const { rig, opened } = setup({ every: true });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "上周出差的打车费，发票在附件", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  await waitFor(() => posts().length === 1); // the ack
+  const ask = (questions: unknown[]) =>
+    rig!.log.append({ stream: "task:t_exp1", origin: "task", kind: "report", body: { taskId: "t_exp1", state: "needs_input", summary: "等补充", questions, evidence: [] } } as never);
+  ask([{ id: "q1", text: "麻烦补一下出差审批单号", blocking: true, reversible: true }]);
+  await waitFor(() => posts().length === 2);
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: "麻烦补一下出差审批单号" });
+  // The same question reported again is not said twice.
+  ask([{ id: "q1", text: "麻烦补一下出差审批单号", blocking: true, reversible: true }]);
+  await new Promise((r) => setTimeout(r, 80));
+  expect(posts()).toHaveLength(2);
+  // The person answers in the thread; then a push only the owner can allow is said as waiting on them.
+  rig.sl.inChannel("USTRANGE1", "TRIP-2291", { thread_ts: root }, CLAIM);
+  await new Promise((r) => setTimeout(r, 80));
+  ask([{ id: "q2", text: "推送分支 claims/2291？", blocking: true, reversible: false, step: "branch_push" }]);
+  await waitFor(() => posts().length === 3);
+  expect(posts().at(-1)!.text).toBe("在等 wey-gu 在 Ducter 里确认：推送分支 claims/2291？");
+});

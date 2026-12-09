@@ -195,6 +195,8 @@ export interface Channels {
   chats(kind: ChannelKind): Promise<{ ok: true; list: (ChatPick & { url: string })[]; app: string; me?: string; update?: true } | { ok: false; reason: "not_connected" | "failed" }>;
   /** D893: whether a channel can be connected in this chat app now (off: not connected; update: a scope is missing). */
   bindable(kind: ChannelKind): "ready" | "update" | "off";
+  /** D939 (G): the person's own account in this chat app (the one they linked), by its id there. */
+  linkedId(kind: ChannelKind): string | undefined;
   onChange(fn: () => void): () => void;
   /** The partner's turn ended (core's activity went quiet): no more typing. */
   turnEnded(): void;
@@ -1719,6 +1721,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       list.sort((a, b) => a.name.localeCompare(b.name));
       return { ok: true, list: list.map((c) => ({ ...c, url: slackChannelLink(c.id, team) })), app: l.bot?.name ?? "", ...(me ? { me } : {}), ...(l.bot?.bindScopes === false ? { update: true as const } : {}) };
     },
+    linkedId: (kind) => linkedOf(kind)?.id,
     bindable(kind) {
       const l = live.get(kind);
       if (!l?.up || !l.ch.chats) return "off";

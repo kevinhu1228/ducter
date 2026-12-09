@@ -1957,6 +1957,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     (ctx) => !!channelDoor.taskOf(ctx.taskId),
   );
   const channelBind = (channelBindRef = createChannelBind({
+    self: (service) => channels.linkedId(service),
     dataDir,
     log,
     now: () => clock.now(),
