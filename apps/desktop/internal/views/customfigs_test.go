@@ -280,7 +280,7 @@ func TestCustomFigureMarkAndColourRow(t *testing.T) {
 	tt := ui.NewTesterWith(app.View, 1150, 2400, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
 	d513Frames(tt)
-	app.partners.editing = "p2"
+	app.partners.editing, app.partners.looking = "p2", true
 	d513Frames(tt)
 	if !hasText(tt, app.L.T("partners.figure")) {
 		t.Fatalf("the owl's row isn't open: %q", tt.Texts())

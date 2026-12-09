@@ -142,8 +142,13 @@ func TestD568PickerForEveryone(t *testing.T) {
 		t.Fatal(err)
 	}
 	d513Frames(tt)
+	// D-PENDING-588: the open row's figures rest behind 换个样子 until asked.
+	if n := countAccess(tt, ui.RoleRadioGroup, app.L.T("partners.figure")); n != 0 {
+		t.Fatalf("改一下 should keep the figures behind 换个样子, found %d", n)
+	}
+	openLooks(t, tt, app, ps[0].Name)
 	if n := countAccess(tt, ui.RoleRadioGroup, app.L.T("partners.figure")); n != 1 {
-		t.Fatalf("改一下 should open one row's figures, found %d", n)
+		t.Fatalf("换个样子 should open one row's figures, found %d", n)
 	}
 
 	one := []protocol.PartnerInfo{{ID: "default", Name: "Ducter", Look: "sand", Figure: "bun"}}
@@ -154,6 +159,7 @@ func TestD568PickerForEveryone(t *testing.T) {
 		t.Fatal(err)
 	}
 	d513Frames(tt)
+	openLooks(t, tt, app, "Ducter")
 	if _, ok := tt.Find(label); !ok {
 		t.Fatalf("one partner: no figure picker: %q", tt.Texts())
 	}

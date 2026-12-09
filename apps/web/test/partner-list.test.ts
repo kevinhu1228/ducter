@@ -45,15 +45,19 @@ describe("a partner's row in Settings never squeezes its words (the picker on a 
     const tops = row.split('<span class="partner-top">').slice(1);
     expect(tops.length).toBe(2); // the row, and the row asking to remove
     for (const part of tops) {
-      // Up to the colours or the actions, whichever comes first: the figure and the words only.
-      const ends = ["<LookPick", '<span class="partner-acts">'].map((m) => part.indexOf(m)).filter((n) => n > -1);
+      // Up to the look, the colours or the actions, whichever comes first: the figure and the words only.
+      const ends = ['<div class="partner-edit">', "<LookPick", '<span class="partner-acts">'].map((m) => part.indexOf(m)).filter((n) => n > -1);
       const top = part.slice(0, Math.min(...ends));
       expect(top).not.toContain("<Btn");
       expect(top).toContain("partner-words");
     }
     expect(row).toContain('<span class="partner-acts">');
-    // Each row's buttons (keep and remove, or switch, change and remove) are all in its actions.
+    // Each row's buttons (keep and remove, or switch, change and remove) come after the name, and
+    // D-PENDING-588's 换个样子 / Change look stands on its own line under 它的样子.
     const acts = row.split('<span class="partner-acts">').slice(1).join("");
+    const look = row.split('<span class="partner-look-line">').slice(1).map((x) => x.slice(0, x.indexOf("</span>\n          {looking")));
+    expect(look.length).toBe(1);
+    expect((look[0]!.match(/<Btn /g) ?? []).length).toBe(1);
     expect((acts.match(/<Btn /g) ?? []).length).toBe((row.match(/<Btn /g) ?? []).length);
   });
   test("the colours sit under the name, one row of five chips on 320", () => {

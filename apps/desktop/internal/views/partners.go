@@ -48,6 +48,8 @@ type partnersUI struct {
 	editName  string
 	editAbout string
 	removing  string
+	// D-PENDING-588 (#588): the open row's figures and colours, shown behind 换个样子 / Change look.
+	looking bool
 }
 
 // manyPartners: more than one partner, so the bar shows whose this is.
@@ -511,8 +513,10 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 						ui.Column(c).Gap(t.S2).Padding(t.S3, t.S5).Children(func() {
 							ui.Row(c).Gap(t.S3).AlignItems(ui.Start).MinWidth(0).Children(func() {
 								// Settings pass 9: the stone stands beside the name field, under its label.
-								ui.Column(c).Padding(t.SM*1.5+t.S1+2, 0, 0, 0).Children(func() {
-									a.stoneOf(c, "row-"+id, a.speakerFor(id), 40)
+								// D-PENDING-588 (#588): it opens large, its six states on a light and a
+								// dark ground (D867's viewer, which changes nothing).
+								ui.Column(c).Width(40).Padding(t.SM*1.5+t.S1+2-12, 0, 0, 0).Children(func() {
+									a.rowFace(c, id)
 								})
 								ui.Column(c).Grow(1).MinWidth(0).Gap(t.S1).Children(func() {
 									// D536: the shared field, both at the control height (the line used
@@ -537,18 +541,37 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 							edit.Children(func() {
 								uiText(c, a.L.T("partners.figure")).FontSize(t.SM).TextColor(t.InkMuted)
 								was := firstNonEmpty(p.Figure, "pebble")
-								if f := a.figurePick(c, id, was, p.Look, false); f != "" && f != was {
-									a.send(protocol.PartnerSet{T: "partner_set", ID: id, Figure: f})
-									a.sayAs("fig:"+id, a.L.T("said.figure", a.figureName(f)), theme.Wear(p.Look, f))
-								}
-								// #374, D791 (e): a figure of the person's own that keeps its own
-								// colours has no colour to pick: no row, never one that changes nothing.
-								if !theme.KeepsOwnColours(p.Figure) {
-									uiText(c, a.L.T("partners.look")).FontSize(t.SM).TextColor(t.InkMuted)
-									if l := a.lookPick(c, id, p.Look, p.Figure); l != "" && l != p.Look {
-										a.send(protocol.PartnerSet{T: "partner_set", ID: id, Look: l})
+								// D-PENDING-588 (#588): the look it has in words, and 换个样子 / Change
+								// look, which opens the figures and the colours in place.
+								ui.Row(c.Key("look-line")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
+									uiText(c, a.figureName(was)).FontSize(t.MD).FontWeight(700).TextColor(t.Ink)
+									chev := 1
+									if ps.looking {
+										chev = 2
 									}
+									if a.quietButton(c, "look:"+id, a.L.T("partners.figure.change"), p.Name, false, chev) {
+										ps.looking = !ps.looking
+									}
+								})
+								if !ps.looking {
+									return
 								}
+								looks := ui.Column(c.Key("looks:" + id)).Gap(t.S2)
+								a.enter(c, looks)
+								looks.Children(func() {
+									if f := a.figurePick(c, id, was, p.Look, false); f != "" && f != was {
+										a.send(protocol.PartnerSet{T: "partner_set", ID: id, Figure: f})
+										a.sayAs("fig:"+id, a.L.T("said.figure", a.figureName(f)), theme.Wear(p.Look, f))
+									}
+									// #374, D791 (e): a figure of the person's own that keeps its own
+									// colours has no colour to pick: no row, never one that changes nothing.
+									if !theme.KeepsOwnColours(p.Figure) {
+										uiText(c, a.L.T("partners.look")).FontSize(t.SM).TextColor(t.InkMuted)
+										if l := a.lookPick(c, id, p.Look, p.Figure); l != "" && l != p.Look {
+											a.send(protocol.PartnerSet{T: "partner_set", ID: id, Look: l})
+										}
+									}
+								})
 							})
 							a.thinksPick(c, p)
 							a.tasksPick(c, p)
@@ -596,7 +619,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 							a.glyph(c, 12, drawChevron(t.InkMuted, false))
 						}, false)
 						if opened {
-							ps.editing, ps.editName, ps.editAbout, ps.removing = id, p.Name, p.About, ""
+							ps.editing, ps.editName, ps.editAbout, ps.removing, ps.looking = id, p.Name, p.About, "", false
 						}
 					})
 					ui.Column(c).Padding(0, 0, 0, 52).Children(func() { a.saidLineAt(c, "fig:"+id, 0) })
