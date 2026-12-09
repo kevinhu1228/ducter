@@ -196,6 +196,39 @@ export function unwrapShell(cmd: string): string {
 const SKIP_SEGMENT = ["cd", "set", "source", ".", "export", "pushd", "popd", "unset", "true", ":", "local", "for", "while", "if", "done", "fi", "esac", "case"];
 const PREFIX = ["sudo", "time", "env", "nohup", "exec", "do", "then", "else", "builtin"];
 
+/**
+ * A command line split at && || ; | and newlines, never inside quotes: `grep -E 'pypi|PyPI' x` is
+ * one command whose pattern is 'pypi|PyPI', not `grep -E 'pypi` and a dangling `PyPI'`. A quote
+ * never closed (an apostrophe in words) splits as if unquoted. The Mac's shellSegments is the same.
+ */
+export function shellSegments(s: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  let quote = "";
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]!;
+    if (quote) {
+      if (ch === "\\" && quote === '"' && i + 1 < s.length) i++;
+      else if (ch === quote) quote = "";
+    } else if (ch === "\\" && i + 1 < s.length) i++;
+    else if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === ";" || ch === "\n") {
+      out.push(s.slice(start, i));
+      start = i + 1;
+    } else if ((ch === "&" && s[i + 1] === "&") || (ch === "|" && s[i + 1] === "|")) {
+      out.push(s.slice(start, i));
+      start = i + 2;
+      i++;
+    } else if (ch === "|") {
+      out.push(s.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (quote) return s.split(/&&|\|\||[;|\n]/);
+  out.push(s.slice(start));
+  return out;
+}
+
 function tokens(seg: string): string[] {
   return seg.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
 }
@@ -203,7 +236,7 @@ const unquote = (s: string) => s.replace(/^(["'])([\s\S]*)\1$/, "$2");
 
 /** The tokens of the command that does the work: wrappers, `cd … &&`, `set -a; source …` and env assignments dropped. */
 export function mainCommand(cmd: string): string[] {
-  const segs = unwrapShell(cmd).split(/&&|\|\||[;|\n]/).map((s) => s.trim()).filter(Boolean);
+  const segs = shellSegments(unwrapShell(cmd)).map((s) => s.trim()).filter(Boolean);
   let first: string[] = [];
   for (const seg of segs) {
     let ts = tokens(seg);

@@ -25,6 +25,7 @@
   {"harness": "codex", "tool": {"name": "commandExecution", "input": "/bin/zsh -lc \"set -a; source .env; set +a; xcrun altool --validate-app -f build/App.ipa\""}, "want": {"kind": "ran", "target": "xcrun altool"}},
   {"harness": "codex", "tool": {"name": "commandExecution", "input": "/bin/zsh -lc 'sed -n 1,200p apps/ios/Info.plist'"}, "want": {"kind": "read", "target": "ios/Info.plist"}},
   {"harness": "codex", "tool": {"name": "commandExecution", "input": "/bin/zsh -lc \"rg -n \\\"CFBundleVersion\\\" apps/ios\""}, "want": {"kind": "searched", "target": "CFBundleVersion", "probe": true}},
+  {"harness": "claude-code", "tool": {"name": "Bash", "input": {"command": "grep -rnE 'pypi|PyPI' .github/workflows | head -5"}}, "want": {"kind": "searched", "target": "pypi|PyPI", "probe": true}},
   {"harness": "codex", "tool": {"name": "commandExecution", "input": "/bin/zsh -lc 'ls -la fastlane'"}, "want": {"kind": "read", "act": "list", "target": "fastlane", "probe": true}},
   {"harness": "codex", "tool": {"name": "commandExecution", "input": "/bin/zsh -lc 'open -a \"Google Chrome\" https://appstoreconnect.apple.com/login'"}, "want": {"kind": "browsed", "act": "open", "target": "appstoreconnect.apple.com/login", "app": "Chrome"}},
   {"harness": "codex", "tool": {"name": "fileChange", "input": {"changes": [{"path": "/Users/someone/dev/app/fastlane/metadata/en-US/description.txt", "kind": "update"}, {"path": "fastlane/metadata/zh-Hans/description.txt", "kind": "add"}]}}, "want": {"kind": "edited", "target": "en-US/description.txt", "more": 1}},

@@ -31,6 +31,7 @@ import { bridgeCommand, writeBridgeTarget } from "./mcp-bridge.ts";
 import { nmemOf, readContext, realExec, saveThread, theirMemPlugin, threadSaver, type MemStepsExec } from "./mem-steps.ts";
 import { childEnvOverlay, withLogin } from "./child-env.ts";
 import { currentLoginEnv } from "./login-env.ts";
+import { claudeMcpEnvNames, codexMcpEnvNames } from "./mcp-env-names.ts";
 import { isSecretName } from "@ducter/protocol/src/keys.ts";
 import { cursorRuntimePlan } from "./cursor.ts";
 import { taskCredentials } from "./task-credentials.ts";
@@ -394,6 +395,26 @@ export function codexKeyNames(config: CodexConfig | undefined): string[] {
     .filter((k): k is string => typeof k === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(k));
 }
 
+/** Claude Code's own user-scope config file (`<CLAUDE_CONFIG_DIR>/.claude.json`, else `~/.claude.json`). */
+function readClaudeJson(env: Record<string, string | null | undefined>): unknown {
+  const dir = env.CLAUDE_CONFIG_DIR || process.env.CLAUDE_CONFIG_DIR;
+  try {
+    return JSON.parse(readFileSync(join(dir || homedir(), ".claude.json"), "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * D940's open call: the variable names this agent's own config (the person's) routes into their
+ * MCP servers: Codex's config.toml, Claude Code's user-scope servers. Other agents: none.
+ */
+export function mcpEnvNamesFor(h: HarnessId, env: Record<string, string | null | undefined>): string[] {
+  if (h === "codex") return codexMcpEnvNames(readCodexConfig(env));
+  if (h === "claude-code") return claudeMcpEnvNames(readClaudeJson(env));
+  return [];
+}
+
 /**
  * A harness key: the env Ducter runs with first, then Ducter's key file (<dataDir>/keys.env,
  * 0600, D102). Never logged, never in the Log, and passed only to the harness HARNESS_KEYS grants.
@@ -418,7 +439,10 @@ export function harnessEnv(h: HarnessId, ctx: { env?: Record<string, string | nu
   // D940: what the person's login shell adds (login-env.ts), seen by the git route and the gate
   // below as well; a task started from untrusted content (D780) gets none of its secret-shaped names.
   const shell = ctx.login === null ? undefined : (ctx.login ?? currentLoginEnv());
-  const login = shell && untrusted ? Object.fromEntries(Object.entries(shell).filter(([k]) => !isSecretName(k))) : shell;
+  // D940's open call (research/304): except a name the person's own config of this agent routes into
+  // one of their MCP servers (mcp-env-names.ts; names only, never a value), so that server mounts.
+  const named = shell && untrusted ? new Set(mcpEnvNamesFor(h, ctx.env ?? {})) : undefined;
+  const login = shell && untrusted ? Object.fromEntries(Object.entries(shell).filter(([k]) => !isSecretName(k) || named!.has(k))) : shell;
   const pathFirst = [join(ctx.dataDir, "tools", "prefer")];
   const seen: Record<string, string | undefined> = login ? withLogin(inherited, login, pathFirst) : { ...inherited };
   for (const [k, v] of Object.entries(ctx.env ?? {})) seen[k] = v ?? undefined;

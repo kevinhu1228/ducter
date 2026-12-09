@@ -777,7 +777,9 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
     (§18.1), and an @ of the bot at the top is still the partner's;
   - who said it is the chat app's own id and display name (D909 retired the people
     table), never guessed from the words;
-  - attachments are kept in Nowledge Mem (D566's path) and passed as its references;
+  - attachments are kept in the home's media store and reach the Auto's task as a person's own
+    pictures and files do (D206: image input; D259's files line); Nowledge Mem's reference (D566's
+    path) is an extra, and the only way to an Auto on another runtime (D893, §18.2);
   - bot posts, edits, deletions and its own posts reach nobody; a reply or reaction outside a
     conversation it carries, with no @ of the Auto, is dropped.
 - **Delivery.** To an Auto this home runs, it is a `bridge_msg` in at the Auto's helper, recorded by
@@ -956,6 +958,15 @@ workspace yet. This is D882's default home for §18's binding: the owner's own r
   never get the token, over 20 MB) reaches the Auto as `{name, unread: no_access | external |
   too_large}` with one clause in its line, so it can ask in the thread; never dropped in silence. Copy
   on arrival (20 MB) stays; copy on keep is owed (`todo.md`).
+  **Built (2026-12-09, a colleague's screenshot in the mem-release thread reached its task as a bare
+  name):** a file it read is kept in the home's media store (`media.put`, `sent`) and travels with the
+  words as `media` on the `bridge_msg`: the opened task gets it with its brief, a follow-up with its
+  turn, so a picture is image input (a worker's session gets the bytes) and a file is the runner's
+  files line with its path where the task runs. The envelope's attachment names it (`{name, media:
+  <id12>, type}`, plus Mem's `ref` when Mem kept a copy) and the line says it plainly: **(a picture is
+  attached: {name}, picture {id}; it comes with this message: look at it)**. One kept nowhere (the
+  fetch failed, no store, Mem's save failed or absent for an Auto on another runtime) is `unread:
+  "not_saved"` with the same unread clause; never a bare name.
 - **Not verified:** a real workspace (`conversations.list` paging and `is_member`, `files.info` on a
   real Slack Connect file, the notice in a real channel), the Mac picker driven by hand.
 

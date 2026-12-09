@@ -43,6 +43,8 @@ export interface BriefInput {
   goes?: { action: StandingAction; words: string; /** D540: the owners it holds in (absent: anywhere). */ where?: string[] }[];
   /** #309: this computer's absolute scratch and evidence folders, so a refused `show` names a way to fix it. */
   folders?: { scratch: string; evidence: string };
+  /** D944: Ducter's own data folder on this computer: the task never reads or changes it (its own folders aside). */
+  ducterDir?: string;
   /** D780: the brief carries content that isn't the user's own words (set by code): pushes and PRs ask. */
   untrusted?: TaskUntrusted;
   /** D939 (A): with `untrusted`, the refs its Auto's applied file lets it push by itself. */
@@ -97,7 +99,7 @@ export function untrustedBrief(u: TaskUntrusted, server: string, noReportTool = 
   if (!u.from.length) return "";
   const ask = noReportTool
     ? "When your branch is ready, commit it and ask plainly in your reply what goes out so the user can approve pushing it."
-    : `When your branch is ready, commit it and ask with \`report_to_main\` on the \`${server}\` server: state "needs_input", one blocking question with \`step\` "branch_push" (push the branch) or "pr_open" (push it and open the PR), saying what goes out.`;
+    : `When your branch is ready, commit it and ask with \`report_to_main\` on the \`${server}\` server: state "needs_input", one blocking question with \`step\` "branch_push" (push the branch) or "pr_open" (push it and open the PR), saying what goes out. From a clone in your scratch folder, also give its path as \`repo_dir\` and its \`branch\`.`;
   return `
 ## Started from untrusted content
 
@@ -270,6 +272,14 @@ ${timeLine(b.zone)}
 - If you lack context, use \`log_search\` / \`log_read\` on the same server before asking.`;
 }
 
+/**
+ * D944 (research/304 row 10): Model-visible: Ducter's own folder is its data, never the task's to
+ * read or change; what the task needs of it comes through Ducter's tools (snapshot-tested).
+ */
+export function ducterDirLine(dir: string, noReportTool = false): string {
+  return `- Ducter's own folder (${dir}) is Ducter's data, not yours: never read or change it (its databases, settings, logs and keys included), except your own folders named above and a file Ducter hands you by its path.${noReportTool ? "" : " Use Ducter's tools for what you need of it: log_search and log_read for what was said and sent."}`;
+}
+
 /** Appended to the harness's own system prompt for a task session. */
 export function taskBrief(b: BriefInput): string {
   const s = b.mcpServerName;
@@ -299,7 +309,7 @@ Your own folders on this computer: scratch ${b.folders.scratch}; evidence ${b.fo
 
 - Anything the brief does not ask for. Note follow-ups in your report instead of doing them.
 - Files outside your working place, pushing to remotes, merging into the base branch, opening a PR, publishing, deleting user data, or spending money, unless the brief says so explicitly. Integrating your branch is the user's call; offer it in your report, don't ask before committing.
-${b.noReportTool ? `- The user's own phone is reached only through Ducter's \`phone_*\` tools. This session has none: if the work needs a phone, say plainly in your reply what you would do on it; ${b.partnerName} offers the user the way to lend it.` : deviceRule(b.partnerName)}
+${b.ducterDir ? `${ducterDirLine(b.ducterDir, b.noReportTool)}\n` : ""}${b.noReportTool ? `- The user's own phone is reached only through Ducter's \`phone_*\` tools. This session has none: if the work needs a phone, say plainly in your reply what you would do on it; ${b.partnerName} offers the user the way to lend it.` : deviceRule(b.partnerName)}
 ${b.noReportTool ? "" : b.goes?.length ? goesBrief(b.goes) : ""}${b.untrusted ? untrustedBrief(b.untrusted, s, b.noReportTool, b.pushAllow) : ""}${b.autoRun ? autoRunBrief(b.autoRun, b.noReportTool) : ""}
 ## How you report (required)
 

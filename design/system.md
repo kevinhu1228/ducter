@@ -183,10 +183,17 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
     `keys.env` route, so a key in `.zshrc` never moves a signed-in agent onto API billing) and the
     shell's session marks (`PWD`, `SHLVL`, …). PATH: the shell's first, then the app's, D386's
     `tools/prefer` ahead of both. What Ducter sets for the task is applied after and always wins.
-    A task started from untrusted content (D780) gets none of the layer's secret-shaped names.
-  - *Fails:* a hang, a failure or no markers keeps the app's environment with one log line; the
+    A task started from untrusted content (D780) gets none of the layer's secret-shaped names,
+    except one the person's own config of that agent names for an MCP server (D940's open call,
+    `mcp-env-names.ts`: Codex's `bearer_token_env_var`, `env_vars`, `env_http_headers`; Claude
+    Code's user-scope `${NAME}` references; names only, never a value, never a project's `.mcp.json`).  - *Fails:* a hang, a failure or no markers keeps the app's environment with one log line; the
     log never names a variable or a value, only how many. ACP agents (acp.ts) keep their own
     granted list and are not widened.
+- **Ducter's own folder is not a task's** (D944). Every task's brief says its data folder is
+  Ducter's, never to be read or changed, the task's own folders in it aside; Claude Code's file
+  tools are denied Ducter's private files there (`ducter-boundary.ts`: databases, keys, settings,
+  logs, kept sign-ins, the partners' folders), never the whole folder. Codex, pi and the rest have
+  no per-session path rule: the brief line holds there.
 - **What a task inherits for git and GitHub is decided in one place** (D272,
   `packages/runner/src/task-credentials.ts` `taskCredentials`, applied by `oar.ts` `harnessEnv`):
   - *Today (`home`)*: a task runs as the person, on the computer that does the work. Its git reads
@@ -394,14 +401,33 @@ the containment is that the way out needs the person.
   `pr create|new|merge|ready` (not on Windows). The refusal tells the agent to ask with
   `report_to_main` (step `branch_push` or `pr_open`). Its brief says the same, and lists no
   standing goes; `open_pr` refuses it.
+- **A ref through gh is held to the hook's rule (D939 A).** The shim reads `gh api` as gh does
+  (`-f/-F/--field/--raw-field`, `-X/--method`, else POST with fields or `--input`, else GET;
+  `{owner}/{repo}` filled from the current repository). A POST to `repos/<o>/<r>/git/refs` passes
+  only if `<o>/<r> <ref>` matches `DUCTER_PUSH_ALLOW` by the hook's own function (`allowed`, with
+  its bans); PATCH or DELETE on `git/refs/...` never. A release that would create its tag (POST
+  `releases`, a PATCH with `tag_name`, `gh release create`, `gh release edit --tag`) passes only for
+  an allowed `refs/tags/<tag>`; `gh release delete --cleanup-tag` never. The API's other branch
+  writes (contents, merges, merge-upstream, a branch rename, update-branch, `gh repo sync`,
+  `gh pr update-branch`), the GraphQL mutations that move a ref, and `gh alias set|import` are
+  refused; the API's PR create and merge get the `pr_open` refusal. On those endpoints anything it
+  can't read (`--input`, a `@file` ref, a host other than github.com, a repository it can't name)
+  refuses. Every other call, reads and other endpoints, passes as before.
 - **The card is the floor (D61 GQ5).** The task's step card carries `untrusted` with where it came
   from and says why in one line (glossary). No default, no countdown, no **以后这类直接做 / Always
   do this**, no answer for the person under a kept go (D499, D601, D774), never by voice.
 - **On the person's own Go Ducter takes the step**: `pushBranch` (its own branch, never the base,
   never `--force`) or `openPr` as a draft, through Ducter's own git, never the task's gated
   environment; the task hears that it is under way and then what came of it.
+- **From the task's own clone** (D939, research/304 row 6). A task with no branch of Ducter's (a
+  fresh clone in its scratch folder, as an Auto's repository work always is) names the clone with
+  its push question (`repo_dir`, `branch`); on the Go `clone-push.ts` checks the folder, the
+  repository's top and git directory are inside the task's scratch folder, its local git config
+  runs nothing and sends nowhere else, its origin is GitHub and the branch is plain and never the
+  remote's default, then pushes to that GitHub address with no hooks and never `--force` (pr_open:
+  a draft PR with `gh --repo --head`).
 - **Not a wall.** The agent runs as the person: `git push --no-verify`, its own
-  `-c core.hooksPath=`, gh's API or curl step around it. The gate stops the ordinary path, makes any
+  `-c core.hooksPath=`, the real gh by its full path, or curl step around it. The gate stops the ordinary path, makes any
   other a deliberate step around an explicit refusal, and that step shows in the transcript.
   Still ungated (`todo.md`): comments and issues through gh, any network call, ACP agents
   (their own spawn path), to-do sources' and routines' tasks, and untrusted text read in an

@@ -7,13 +7,14 @@ import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@duct
 import { createOarHarnessPort, INVENTORY_MS } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
-import { cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, type ResolvedPlace } from "./places.ts";
+import { autoFreshClone, cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, type ResolvedPlace } from "./places.ts";
 import { RESUME_OPEN_MS, slowOpen } from "./open-wait.ts";
 import { TIDY_DROPPED_MS, TIDY_FINISHED_MS, copyVerdict, taskVerdict, type CopyFacts, type TaskTidyFacts, type TidyPlan, type TidyRow, type TidyVerdict, type TidyWhy, type TidyWindows } from "@ducter/protocol/src/tidy.ts";
 import { browserSidecar, codexComputerBrief, computerUseGuard, type BrowserGuardHit, type BrowserOptions, type BrowserSidecar, type BrowserTool, type SidecarInput } from "./browser.ts";
 import { checkEvidence } from "./evidence.ts";
 import { PREVIEW_MAX, preview } from "./normalize.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type PrOptions } from "./integrate.ts";
+import { pushFromClone, type CloneAt } from "./clone-push.ts";
 import { branchRules, nameBranch } from "./branch-name.ts";
 import { DEVICE_BACK, DeviceOfflineError, deviceOf, isOffline, localFolderOps, remoteOps, type PlaceOps } from "./remote.ts";
 import { createFolderStore, type CantKeep } from "./folder.ts";
@@ -26,6 +27,7 @@ import { carrySession } from "./account-carry.ts";
 import { accountHome } from "@ducter/protocol/src/accounts.ts";
 import { wbHost, WbFail } from "./workbench.ts";
 import { userEditsNote } from "./brief.ts";
+import { ducterDenyRules } from "./ducter-boundary.ts";
 import { MEM_PLUGIN_IDS } from "@ducter/protocol/src/mem-plugins.ts";
 import { fill, words, type LangTag } from "@ducter/protocol/src/lang.ts";
 import { directTurn, withDirectNote } from "./direct.ts";
@@ -122,7 +124,7 @@ export interface RunnerExt extends Runner {
   merge(taskId: string): Promise<ActionResult>;
   openPr(taskId: string, pr?: PrOptions): Promise<ActionResult>;
   /** D780: push the task's own branch (never the base, never --force), as Ducter. */
-  pushBranch(taskId: string): Promise<ActionResult>;
+  pushBranch(taskId: string, clone?: { at: CloneAt; pr?: boolean }): Promise<ActionResult>;
   /** What the task's branch holds that its base doesn't; undefined when not a repo task or unknown. */
   branchChanges(taskId: string): Promise<BranchChanges | undefined>;
   /** A done report's evidence with `check` set where it can be checked here (evidence.ts); a worker's task: unchecked. */
@@ -2097,6 +2099,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         noReportTool: !agentHasMcp(open.harness, id),
         // #309: absolute paths, so a refused `show` names the one folder that would work.
         ...(dataDir ? { folders: { scratch: join(dataDir, "scratch", id), evidence: join(dataDir, "evidence", id) } } : {}),
+        // D944: Ducter's own folder is its data, not the task's (research/304 row 10).
+        ...(dataDir ? { ducterDir: dataDir } : {}),
         ...(open.language ? { language: open.language } : {}),
         // D528: the person's zone: the times they read are written in it, never UTC.
         ...((z) => (z ? { zone: z } : {}))(core.zone?.()),
@@ -2183,6 +2187,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     // D142: a folder task writes only inside its folder where the harness can hold it there (Codex's sandbox).
     if (open.place.kind === "folder") spec.confineWrites = true;
+    // D944: and Ducter's private files are denied to its file tools where the harness takes path
+    // rules (Claude Code); elsewhere the brief's line is what holds (ducter-boundary.ts says why).
+    // A worker's task: its own data folder, the path on that computer (a Windows path gets no rule).
+    if (open.harness === "claude-code") {
+      const deny = ducterDenyRules(dataDir);
+      if (deny.length) spec.disallowedTools = [...new Set([...(spec.disallowedTools ?? []), ...deny])];
+    }
     // D890: a Ready check tries what a round needs and changes nothing: writes only in its
     // scratch folder where the harness holds it (Codex's workspace sandbox, network on, so `ssh host
     // exit` and `gh auth status` still answer), and Claude Code and pi without their file-writing tools.
@@ -2411,6 +2422,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   const withBranch = (place: Place | undefined, branch: string | undefined): Place | undefined => (branch && place?.kind === "repo" && !place.branch && !place.worktree ? { ...place, branch } : place);
 
   async function open(input: Parameters<Runner["openTask"]>[0], briefIn: string | Promise<string>, mediaIn?: Promise<MediaRef[]>): Promise<TaskCard> {
+    // D939 (research/304 row 16): an Auto's work never runs in the person's own copy of a
+    // repository: it clones fresh in its scratch folder, and its brief's first line says so.
+    if (input.forAuto && input.place?.kind === "repo") {
+      const fresh = await autoFreshClone(input.place);
+      const line = fresh.line;
+      input = { ...input, place: fresh.place };
+      if (line) briefIn = typeof briefIn === "string" ? `${line}\n\n${briefIn}` : briefIn.then((b) => `${line}\n\n${b}`);
+    }
     const id = newId();
     // D522: the branch's words are written while who does it is chosen (a repo stays where it is).
     const naming = nameFor(input.place, opsFor(input.place), id, input.title.trim() || "Untitled task", input.todo);
@@ -3659,10 +3678,20 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       return r;
     },
 
-    async pushBranch(taskId) {
+    async pushBranch(taskId, clone) {
       const t = get(taskId);
       const card = core.tasks.get(taskId) ?? t.card;
-      if (card.place.kind !== "repo" || !card.place.branch) return { ok: false, message: "This task has no branch of its own to push." };
+      // D939 (research/304 row 6): no branch of Ducter's (a fresh clone in its scratch folder, as an
+      // Auto's work is): the clone its question named, checked and pushed by Ducter's own git.
+      if (clone && (card.place.kind !== "repo" || !card.place.branch)) {
+        const r: ActionResult = t.ops.device
+          ? { ok: false, message: `Ducter doesn't push from a task's own clone on ${t.ops.device.name} yet: nothing was pushed.` }
+          : await pushFromClone(clone.at, { scratch: join(t.dataDir ?? core.dataDir, "scratch", taskId), ...(clone.pr ? { pr: {} } : {}), ...(opts.gh ? { gh: opts.gh } : {}) });
+        if (r.ok) logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "outside", what: clone.pr ? "draft_pr" : "push", ref: r.ref } });
+        else logEvent(t, { role: "system", from: "runner", text: r.message, raw: { failed: clone.pr ? "draft_pr" : "push" } });
+        return r;
+      }
+      if (card.place.kind !== "repo" || !card.place.branch) return { ok: false, message: "This task has no branch of its own to push. If you work in a clone in your scratch folder, ask again with its repo_dir and branch." };
       if (card.place.baseBranch && card.place.branch === card.place.baseBranch) return { ok: false, message: `${card.place.branch} is the repository's own branch, not this task's: nothing was pushed.` };
       const r = await t.ops.push(card.place);
       // Pushing leaves the user's machines: an outside effect (I-results "Outside").
