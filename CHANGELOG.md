@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.204 - 2026-12-09
+
+<!-- whats-new
+zh: Auto 停下时说清卡在哪条规则，点一下就能改
+zh: 规则改了，正在跑的 Auto 接着用新的
+en: When an Auto stops, it names the rule and lets you change it
+en: A rule you change reaches the Auto's run already going
+-->
+
+**Autos**
+- When an Auto's run stops, its card and thread say what stopped it in one line, with See the rule and Change this rule.
+- Say "from now on…" in the thread, or tap Change this rule: Ducter opens a pull request on the Auto's file with your words; you merge it.
+- Once a rule change is merged, the run already going is told and carries on with the new rule. A run reads its rules at the version Ducter applied, never a copy someone is editing.
+
 ## 0.1.203 - 2026-12-09
 
 <!-- whats-new
