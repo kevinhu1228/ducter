@@ -25,6 +25,7 @@ into one or more of:
 | clock | "every weekday at 9:00" | a routine's time trigger |
 | address | "when someone asks it in #claim", "a colleague hands it work"; "every new post in #claim" for more | the Auto's inbox (a bound channel or a Bridge door); `every` only when the sentence says every post |
 | watch | "someone requests my review on a pull request in nowledge-co/mem" | a check that prints only what is new; a round runs only on new items |
+| watch with a judge and hours (D954) | "maintainer comments on my PRs, every 30 minutes between 09:00 and 22:00, only when one asks for a change or a test" | the same watch, plus `judge` (a yes/no question a cheap model answers over the new and updated items alone, their whole JSON; no: they are marked seen and nothing wakes) and `window` (the hours it looks in, the owner's zone unless the sentence names one; no look outside them, so what came overnight is seen at once when they open) |
 
 Code guards only the invariants:
 
@@ -35,6 +36,11 @@ Code guards only the invariants:
   never compiled again, and a changed `auto/wakes` is compiled and shown again.
 - **A floor and a cap.** A watch polls no faster than every 5 minutes; an Auto runs at most its daily
   cap of rounds (the same cap as an inbox's, D883).
+- **A judge never loses an item (D954).** Nothing new: no judge call (zero tokens). New
+  items: one judge call for the batch. A judge that errors or isn't there wakes the round as a watch
+  without one would. A yes wakes one round with every new item named in `<observed>` (the round
+  reads the items itself and leaves the courtesy ones alone); a per-item filter is not done.
+  A watch still stands alone otherwise: no clock beside it (its hours are its `window`), no address.
 - **Nothing outward the body doesn't cover.** A round reads the body as its brief, with the one rule:
   anything outward it doesn't cover waits for the person the body names (the owner by default),
   asked where it woke.
