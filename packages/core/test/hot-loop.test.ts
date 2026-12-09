@@ -1,4 +1,4 @@
-// D-PENDING-HOTLOOP: work per On hand and per Log event must not grow with the Log. hel (0.1.195–
+// D952: work per On hand and per Log event must not grow with the Log. hel (0.1.195–
 // 0.1.204, 156k events, a few channel-bound inbox Autos) kept its event loop at a full core: each
 // inbox Auto's sheet, part of every On hand, read the channel's last 8000 decisions and waits once
 // per task it was handed and the last 5000 Bridge mails once more; every window rebuilt On hand on
@@ -72,7 +72,7 @@ function inboxAuto(core: ReturnType<typeof boot>, arrivals: number, filler: numb
   return core.keeps.all().find((k) => k.from.kind === "helper" && k.from.helperId === made.helper.id)!;
 }
 
-describe("D-PENDING-HOTLOOP: what On hand reads does not grow with the Log", () => {
+describe("D952: what On hand reads does not grow with the Log", () => {
   test("an inbox Auto's sheet reads the channel once; again, nothing it already read", () => {
     const core = boot();
     const k = inboxAuto(core, 30, 2000);

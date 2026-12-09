@@ -2066,7 +2066,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   const helperCount = (id: string) => {
     const since = Date.now() - 7 * 86_400_000;
     const week = helperIndex.ins.filter((x) => x.helper === id && x.at >= since).length;
-    // D-PENDING-HOTLOOP: its items once (each a task it holds), never once per task it was handed.
+    // D952: its items once (each a task it holds), never once per task it was handed.
     const open = new Set(helperItemsOf(id).map((x) => x.taskId)).size;
     return { open, week };
   };

@@ -554,7 +554,7 @@ export function createKeeps(o: {
   isReviewTask?: (taskId: string) => boolean;
 }): Keeps {
   const { log, tasks } = o;
-  // D-PENDING-HOTLOOP: the channel's decisions, waits and mail read once and caught up from the Log's
+  // D952: the channel's decisions, waits and mail read once and caught up from the Log's
   // head; a task's rounds worked out once per change of what they read (a sheet is part of every On
   // hand, and an inbox Auto's sheet walks every task it was handed).
   const roundIndex = createRoundIndex(log);

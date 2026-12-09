@@ -264,7 +264,7 @@ export function openSettings(opts: {
 
   // D750 (issue #340): the person's languages, inferred from the Log (so a restart reads the
   // same) and the interface's, kept until the Log or the locales move.
-  // D-PENDING-HOTLOOP: read again only when the person said something on the channel (the only
+  // D952: read again only when the person said something on the channel (the only
   // words it reads), never on every event: settings are read on each event (D905's switch), and
   // a reading per event kept a big home's event loop busy.
   let langKey = "";

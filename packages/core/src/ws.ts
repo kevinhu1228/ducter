@@ -379,7 +379,7 @@ export function createWsHandler(deps: WsDeps) {
 
   const flush = () => {
     flushTimer = undefined;
-    // D-PENDING-HOTLOOP: one On hand per flush for every window that needs it (it is the same for
+    // D952: one On hand per flush for every window that needs it (it is the same for
     // all of them), never one per window.
     let onHand: OnHand | undefined;
     for (const ws of sockets) {

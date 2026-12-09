@@ -1,4 +1,4 @@
-// D-PENDING-HOTLOOP: what an Auto's rounds read from the Log, kept up to date incrementally.
+// D952: what an Auto's rounds read from the Log, kept up to date incrementally.
 //
 // A Keep's sheet is part of every On hand (keepsDecorate), and On hand is rebuilt for each live
 // client after each change. An inbox Auto's sheet walked every task it was handed, and each walk
