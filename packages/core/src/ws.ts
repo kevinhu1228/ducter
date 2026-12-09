@@ -134,6 +134,8 @@ export interface WsDeps {
   themes?: () => import("./plugins/theme.ts").ThemeRuntime | undefined;
   /** D830: Settings › Plugins › Sites, public places Ducter reads (source plugins). */
   sources?: import("./plugins/source.ts").SourcesStore;
+  /** D941: connector plugins (added and removed through the connections broker). */
+  connectors?: import("./plugins/connector.ts").ConnectorsStore;
   /** issue #343: the person's own local ACP agents (plugin kind `agent`). */
   agentPlugins?: () => import("./plugins/agent.ts").AgentPluginRuntime | undefined;
   /** D769: a command on this home's agent PATH (Plugins' Add sheet finds agents with it; never runs one). Tests inject it. */
@@ -2960,6 +2962,20 @@ export function createWsHandler(deps: WsDeps) {
         const op = f.t === "source_plugin_install" ? "install" : "remove";
         const r = op === "install" ? src.install(id) : src.remove(id);
         return send(ws, { t: "source_plugin_answer", id, op, ok: r.ok, ...(r.ok ? {} : { error: r.error }) });
+      }
+      // D941: a connector plugin: its manifest adds one connection through the broker, with the
+      // plugin's id on it; removing it removes that connection (its token revoked). The same rights
+      // as connection_add (any connection the person may add, they may add as a plugin). Phase 1's
+      // caller is `ducter plugin add <folder>`; the shelf's card comes with its shots.
+      case "connector_plugins":
+      case "connector_install":
+      case "connector_remove": {
+        const cs = deps.connectors;
+        if (!cs) throw new Error("connector plugins aren't available here");
+        if (f.t === "connector_plugins") return send(ws, { t: "connector_plugins", rows: cs.rows() });
+        const r = f.t === "connector_install" ? await cs.install(f.manifest, typeof f.token === "string" ? { token: f.token } : {}) : cs.remove(typeof f.id === "string" ? f.id : "");
+        const op = f.t === "connector_install" ? "install" : "remove";
+        return send(ws, r.ok ? { t: "connector_answer", id: r.id, op, ok: true, ...(r.connectionId ? { connectionId: r.connectionId } : {}), ...(r.signingIn ? { signingIn: true as const } : {}) } : { t: "connector_answer", id: r.id, op, ok: false, error: r.error, ...(r.detail ? { detail: r.detail } : {}) });
       }
       case "themes":
       case "theme_set":

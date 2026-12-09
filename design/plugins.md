@@ -1,7 +1,8 @@
 # Plugins: what Ducter connects to (D941)
 
 > Design note · 2026-12-09 · Decided: D941 (extends D673's `ducter-plugin/2`, D830's sources) ·
-> Phase 1 is this note's build; phases 2 and 3 are owed.
+> Phase 1 built (the `connector` kind on the home and the command line; bundled ones next); phases 2
+> and 3 are owed.
 
 The author's call (2026-12-09): OpenConnector, oo, Tuwa and Nowledge Mem, and any new one (X DMs for a
 GTM Auto), are plugins, not code paths each its own. One manifest, one place (Settings › 插件 /
@@ -28,9 +29,12 @@ The floor stays in core and no plugin moves it: Go before anything that sends, p
 | `theme` | a look: one token file | D673 |
 | `source` | a public place read by GET, no account | D830 |
 | `importer` | reads another app's history into Past tasks | D668/D740 (manifest v1) |
-| **`connector`** | an account the partner and tasks read and, behind Go, write: one MCP server | **phase 1, this note** |
-| `memory` | the memory Ducter carries: Nowledge Mem | phase 3 |
+| **`connector`** | an account the partner and tasks read and, behind Go, write: one MCP server | **phase 1, built (D941)** |
+| `memory` | the memory Ducter carries: Nowledge Mem | phase 3 (reserved until then) |
 | `ui`, `channel` | reserved until a plugin needs one (a chat app stays core: its inbound loop isn't declarative) | — |
+
+A reserved kind is named in the type so a manifest that says it is refused with a clear sentence,
+never read as something else.
 
 ## The `connector` object
 
@@ -65,9 +69,20 @@ shelf as 随 Ducter 带的 / Comes with Ducter; a connection the person added by
 
 ## Phases
 
-1. **`connector` kind (this build):** the type, the parser, install and remove through the broker, the
-   bundled three, `ducter plugin` on the command line. The Plugins shelf's card for a connector comes
-   with its shots (the UI bar), after the backend.
+1. **`connector` kind: built.** The type (`packages/protocol/src/plugins.ts`), the parser (a `url` must be
+   https, or http on this computer, with no user, key or query in it, and its host named in
+   `permissions.network`; a `command` is refused with "local connectors come in phase 2"), the store
+   (`packages/core/src/plugins/connector.ts`: install adds the connection through the broker with
+   `via: "plugin"` and the plugin's id on it, and writes the installed ledger with the connection's id;
+   remove removes that connection, revoking its key, and the record; a connection added by hand to the
+   same server makes the install a plain `duplicate` and is never touched), the home's
+   `connector_plugins` / `connector_install` / `connector_remove` (`packages/protocol/src/connector-plugins.ts`),
+   and the command line: `ducter plugin check <folder>`, `ducter plugin add <folder|git-url>` (the
+   running home adds it; a key comes on stdin with `--with-token`, never on the command line; an OAuth
+   one prints the sign-in page and code and waits, as `ducter git login` does) and `ducter plugin
+   remove <id>`. **Bundled ones next:** OpenConnector hosted, oo and Tuwa aren't shipped as manifests
+   yet, because their flows (OOMOL's key steps, oo's own CLI, Tuwa's phone card) aren't faithfully a
+   manifest yet. The Plugins shelf's card for a connector comes with its shots (the UI bar).
 2. **X Chat (the GTM Auto):** a connector plugin with a local MCP server around X's Chat API
    (`/2/chat/*`, OAuth with the person's own X developer app, X's SDK for the encryption; the old DM
    endpoints end 2026-12-31). Read first (the partner sorts and drafts), then sends behind a Go card per

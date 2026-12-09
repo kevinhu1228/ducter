@@ -39,6 +39,7 @@ export * from "./plugins.ts";
 export * from "./acp.ts";
 export * from "./agents.ts";
 export * from "./source-plugins.ts";
+export * from "./connector-plugins.ts";
 export * from "./picks.ts";
 export * from "./theme.ts";
 export * from "./themes.ts";
@@ -2456,6 +2457,7 @@ export type ClientFrame =
   | AgentsClientFrame
   // D830: Settings › Plugins › Sites, public places Ducter reads (source plugins).
   | import("./source-plugins.ts").SourcePluginsClientFrame
+  | import("./connector-plugins.ts").ConnectorPluginsClientFrame
   // D360: a group of tasks that are one piece of work (task-groups.ts).
   | TaskGroupFrame
   // D454: 移走 / Remove a finished card or group from Tasks.
@@ -2851,6 +2853,7 @@ export type ServerFrame =
   | AgentsServerFrame
   // D830: Settings › Plugins › Sites, public places Ducter reads (source plugins).
   | import("./source-plugins.ts").SourcePluginsServerFrame
+  | import("./connector-plugins.ts").ConnectorPluginsServerFrame
   | { t: "error"; message: string };
 
 /** D154: the decisionId of a 试一下 / Try it live view (no card behind it). */
@@ -3787,7 +3790,9 @@ export interface ConnectionView {
   url: string; // the MCP endpoint, without any secret
   source: ConnectionSource;
   addedAt: string;
-  via: "manual" | "oo";
+  /** D941: plugin = added by installing a connector plugin (its id in `plugin`). */
+  via: "manual" | "oo" | "plugin";
+  plugin?: string;
   state: "ok" | "unreachable" | "unauthorized" | "unknown";
   checkedAt?: string;
   /** What it can read: as oo last listed it (source oo), or the accounts connected in an OpenConnector (D158). */
