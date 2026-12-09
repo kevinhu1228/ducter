@@ -26,7 +26,7 @@
  */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { AUTO_DAILY_CAP, SKILL_NAME, compiledWakeOf, parseSkillAuto, renderSkillAuto, skillAutoRule, type AutoImportRow, type AutoSkillFile, type CompiledWake, type KeepChange, type KeepMakeInput, type LangTag, type SkillAuto } from "@ducter/protocol";
+import { AUTO_DAILY_CAP, KEEP_SAID_MAX, SKILL_NAME, compiledWakeOf, parseSkillAuto, renderSkillAuto, skillAutoRule, type AutoImportRow, type AutoSkillFile, type CompiledWake, type KeepChange, type KeepMakeInput, type LangTag, type SkillAuto } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 
 /** One Auto found, as the home keeps it between looks. */
@@ -82,7 +82,9 @@ export interface SkillAutosDeps {
   /** The prompt that judges whether a new version does more (widenPrompt); default: compile. */
   judge?: (prompt: string) => Promise<string | undefined>;
   make: (input: KeepMakeInput) => Promise<{ ok: true; keep: { keepId: string } } | { ok: false; error: string }>;
-  change: (keepId: string, c: KeepChange) => Promise<unknown>;
+  /** D-PENDING (#579): changes a running Auto's words (its Keep's, clipped) and, when a file's edit
+   *  passed them, its routine's whole brief (opt.brief); ok false: the words guard refused it. */
+  change: (keepId: string, c: KeepChange, brief?: string) => Promise<{ ok: boolean; error?: string }>;
   /** Stops an Auto for good (a changed wake replaces it). */
   end: (keepId: string) => Promise<unknown>;
   /** Whether an Auto is still there and not ended. */
@@ -317,8 +319,17 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
     const r = parseSkillAuto(text);
     if (!r.ok) return;
     if (bound(s) && (r.auto.wakes ?? "") === (s.runsWakes ?? r.auto.wakes ?? "")) {
-      await d.change(s.keepId!, { said: r.auto.body.trim() }).catch(() => undefined);
-      took(s, text);
+      // D-PENDING (#579): a file's words reach its routine's brief whole (the full text, never
+      // clipped), while the Keep's words stay the summary its page shows. A refused change keeps the
+      // old version running and records why: it never counts as taken.
+      const said = [...r.auto.body.trim()].slice(0, KEEP_SAID_MAX).join("");
+      const changed = await d.change(s.keepId!, { said }, skillAutoBrief(r.auto, s.path)).catch((err: unknown) => ({ ok: false as const, error: (err as Error)?.message || "the change didn't take." }));
+      if (changed.ok) {
+        took(s, text);
+        s.error = undefined;
+      } else {
+        s.error = changed.error ?? "the change didn't take.";
+      }
       return;
     }
     const old = s.keepId;

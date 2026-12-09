@@ -4,12 +4,12 @@
 //   an Auto runs (a clock, an address with its channel, a watch) -> cached by version ->
 //   only the words changed: taken quietly -> the wake changed: asked again -> the daily cap.
 import { afterEach, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AUTO_DAILY_CAP, AUTO_WATCH_FLOOR_MS, type Bodies, type KeepBody, type TaskCard } from "@ducter/protocol";
+import { AUTO_DAILY_CAP, AUTO_WATCH_FLOOR_MS, KEEP_SAID_MAX, type Bodies, type KeepBody, type TaskCard } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
-import { WIDEN_PROMPT_HEAD, skillAutoBrief, wakePrompt } from "../src/skill-autos.ts";
+import { WIDEN_PROMPT_HEAD, skillAutoBrief, wakePrompt, type SkillAutoState } from "../src/skill-autos.ts";
 import { tempDir } from "./helpers.ts";
 
 let stops: (() => Promise<void> | void)[] = [];
@@ -46,9 +46,11 @@ function fakeModel() {
   return { compile, prompts };
 }
 
-function boot(paths: string[], model: ReturnType<typeof fakeModel>) {
-  const t = tempDir();
-  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, skillAutos: { list: async () => paths, compile: model.compile, everyMs: 30 }, keeps: { endAsk: async () => ({ none: true }) }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
+function boot(paths: string[], model: ReturnType<typeof fakeModel>, dataDir?: string) {
+  const t = dataDir ? { dir: dataDir, cleanup: () => {} } : tempDir();
+  // #579: a file's words become its round's brief by code, so this fake is never what a skill's edit
+  // relies on (it is there so no test reaches a real model through the wiring).
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, skillAutos: { list: async () => paths, compile: model.compile, everyMs: 30 }, keeps: { endAsk: async () => ({ none: true }), briefAsk: async (w) => w.brief }, deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
   core.setPartner({ onTrigger: () => {} });
   let n = 0;
   core.setRunner({
@@ -196,4 +198,92 @@ test("a wake that reads every new post in a channel says so in the start line, a
   const hs = core.helpers.list();
   expect(hs.find((h) => h.name === "claims")).toMatchObject({ channel: "#claim", every: true });
   expect(hs.find((h) => h.name === "release")!.every).toBeUndefined();
+});
+
+// #579: a file's changed words reach the round's brief whole. A SKILL.md over KEEP_SAID_MAX used to be
+// refused by the words guard (a returned ok:false) while the version was still marked running, so both
+// the Keep's words and its brief stayed old and the edit vanished.
+const autoFile = (name: string, body: string, wakes = "every weekday at 9:00") =>
+  `---\nname: ${name}\ndescription: ${name} for tests.\nmetadata:\n  auto: "1"\n  auto/owner: lin\n  auto/wakes: ${wakes}\n---\n${body}\n`;
+
+/** A body of exactly 2,600 characters whose one changing word sits after character 2,200. */
+const longBody = (tail: string) => {
+  const at = 2200;
+  const prefix = ("Write the weekly release notes from the merged pull requests. ").repeat(50).slice(0, at);
+  const marker = `\n\n${tail}\n\n`;
+  const rest = "Report what changed to the owner at the end.".repeat(40).slice(0, 2600 - at - marker.length);
+  return prefix + marker + rest;
+};
+
+const storeOf = (dir: string): SkillAutoState[] => (JSON.parse(readFileSync(join(dir, "skill-autos.json"), "utf8")) as { autos?: SkillAutoState[] }).autos ?? [];
+
+test("#579: a 2,600-character body changed after 2,200: the round's brief holds the new text whole, the words clip at 2,000, and the version runs", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  mkdirSync(join(t.dir, "long"));
+  const path = join(t.dir, "long", "SKILL.md");
+  const first = autoFile("long", longBody("ALPHA-VERSION"));
+  writeFileSync(path, first);
+  const model = fakeModel();
+  const core = boot([path], model, t.dir);
+  const card = await waitFor(() => asks(core)[0]);
+  go(core, card.decisionId);
+  const k = await waitFor(() => keepTitled(core, "long"));
+  expect(k.said).toBe(longBody("ALPHA-VERSION"));
+  const routineId = (k.from as { routineId: string }).routineId;
+  expect(core.work.routines.get(routineId)!.brief).toContain("ALPHA-VERSION");
+
+  const second = autoFile("long", longBody("OMEGA-VERSION"));
+  writeFileSync(path, second);
+  const edited = await waitFor(() => {
+    const now = keepTitled(core, "long");
+    return now && now.said !== first.trim() && now.said.length === KEEP_SAID_MAX ? now : undefined;
+  });
+  const r = core.work.routines.get(routineId)!;
+  // The full text, never clipped: the changed word after 2,200 is in the round's brief.
+  expect(r.brief).toContain("OMEGA-VERSION");
+  expect(r.brief).not.toContain("ALPHA-VERSION");
+  expect(edited.said).toHaveLength(KEEP_SAID_MAX);
+  expect(edited.said).not.toContain("OMEGA-VERSION");
+  // The version runs: the store took the new text with no error.
+  const st = storeOf(t.dir).find((x) => x.path === path)!;
+  expect(st.error).toBeUndefined();
+  expect(st.runsText).toBe(second);
+});
+
+test("#579: a refused words change keeps the old version running and records why", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  mkdirSync(join(t.dir, "refused"));
+  const path = join(t.dir, "refused", "SKILL.md");
+  const first = skill("refused", "every weekday at 9:00", "Say what changed.");
+  writeFileSync(path, first);
+  const model = fakeModel();
+  const core = boot([path], model, t.dir);
+  go(core, (await waitFor(() => asks(core)[0])).decisionId);
+  const k = await waitFor(() => keepTitled(core, "refused"));
+  const before = storeOf(t.dir).find((x) => x.path === path)!;
+  expect(before.runsText).toBe(first);
+  const routineId = (k.from as { routineId: string }).routineId;
+  const oldBrief = core.work.routines.get(routineId)!.brief;
+
+  // The same wake, but no words: the code guard refuses an empty `said`.
+  writeFileSync(path, autoFile("refused", ""));
+  const failed = await waitFor(() => storeOf(t.dir).find((x) => x.path === path && x.error));
+  expect(failed.runsText).toBe(first);
+  expect(failed.runs).toBe(before.runs);
+  expect(keepTitled(core, "refused")!.said).toBe(k.said);
+  expect(core.work.routines.get(routineId)!.brief).toBe(oldBrief);
+
+  // A later good version still applies: a refusal holds that one version, never the Auto.
+  const good = autoFile("refused", "Say what changed, in three lines.");
+  writeFileSync(path, good);
+  const edited = await waitFor(() => {
+    const now = keepTitled(core, "refused");
+    return now?.said.includes("three lines") ? now : undefined;
+  });
+  expect(edited.said).toContain("three lines");
+  const after = storeOf(t.dir).find((x) => x.path === path)!;
+  expect(after.error).toBeUndefined();
+  expect(after.runsText).toBe(good);
 });

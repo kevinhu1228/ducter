@@ -188,7 +188,11 @@
   One path: the page's `keep_change` frame and the partner's `keep_change` tool are `keeps.change(id, c, { by })`,
   checked in code (ranges, lengths, a field the Keep has; nothing in a change can touch D61). Once changed, every
   run of a routine is told its rules as they are now (`rulesFor`); a loop's round hears the whole Keep every
-  time (above). A change is said as what changed (D593 `cutEdit`: the part that differs, with a few characters
+  time (above). D-PENDING-KEEPWORDS (issue #579): the routine's brief follows the Keep's words too —
+  `Routines.rebrief` writes it (a file's words whole, by code; the person's or the partner's rewritten by the
+  cheap model, else the new words themselves, never the stale brief), so `rulesFor` stops repeating the words as
+  a 600-character clip once the brief carries them (`KeepBody.briefAt`; Keeps edited before keep the line), and a
+  paused Keep's Look now hears its rules too. A change is said as what changed (D593 `cutEdit`: the part that differs, with a few characters
   around it, never both full texts: **你把…看板规则；不巡查100gle分派、部署或生产。改成了…看板规则；不部署或生产。**),
   and words added from now on as **你加了一句：…**.
 - **D535, the way in and out.** The page lives only while On hand is shown (leaving On hand closes it; a deep

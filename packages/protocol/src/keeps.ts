@@ -106,6 +106,10 @@ export interface KeepBody {
   migratedAt?: string;
   /** D533: the last time the person (or the partner) changed it: from then on each round is told its rules as they are now. */
   editedAt?: string;
+  /** D-PENDING (#579): when its brief was last made to follow its words. From then on every round
+   *  hears the words in its brief, never again as a clip in its rules; a Keep edited before this
+   *  change has none and keeps the line. */
+  briefAt?: string;
   /** D540: a one-off ask for its next round only, in the person's words ("这一轮先审 #551"): the
    *  round's wake carries it first, then it is gone. Never its goal (`until`). */
   next?: { text: string; at: string };
