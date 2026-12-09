@@ -96,7 +96,7 @@ export function doorReader(ask: Ask): DoorJudge {
 
 // ---------- the door: the home takes the item, and says back into the thread ----------
 
-type OpenInput = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] } };
+type OpenInput = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] }; forAuto?: true };
 
 export interface ChannelDoorDeps {
   log: LogStore;
@@ -351,6 +351,8 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
         language: lang as LangTag,
         unattended: true,
         untrusted: { from: ["chat"] },
+        // D939 (research/304 row 16): its repository work is a fresh clone, never the person's own copy.
+        forAuto: true,
       });
       d.handoffs()?.claim(body.messageId, card.taskId);
       const asker = body.binding?.who?.trim();

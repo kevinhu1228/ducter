@@ -311,6 +311,13 @@ export interface Question {
    * plain ask, an owner known, never the floor or a merge) before the card offers Always do this.
    */
   step?: StandingAction;
+  /**
+   * D939 (research/304 row 6): with step branch_push or pr_open, the task's own clone in its
+   * scratch folder (a task with no branch of Ducter's, an Auto's fresh clone): the folder and the
+   * branch Ducter pushes on the Go. Checked by code before anything runs there (clone-push.ts).
+   */
+  repoDir?: string;
+  branch?: string;
 }
 
 /**
@@ -670,7 +677,7 @@ export interface Bodies {
     // D780: a task that started from untrusted content asks to push or open its PR: the card
     // says why (untrustedLine), Go is the person's own tap (no default, no standing go, no Always
     // do this, never by voice) and Ducter takes the step itself on that Go (`step`).
-    untrusted?: import("./untrusted.ts").TaskUntrusted & { step?: import("./untrusted.ts").GatedStep };
+    untrusted?: import("./untrusted.ts").TaskUntrusted & { step?: import("./untrusted.ts").GatedStep; /** D939: the task's own clone the step pushes from (its question's repo_dir and branch). */ at?: { dir: string; branch: string } };
     // D837: a teammate in a chat-app thread asked to hand work to one of the person's Autos.
     // With no rule for that teammate and that Auto nothing is handed: this card asks the person
     // (Take it / Not now, and Always take from {name} which keeps the rule). Go (or the always tap)

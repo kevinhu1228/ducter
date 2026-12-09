@@ -3538,6 +3538,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(handed.length ? { media: handed } : {}),
           // D780: by code, from what this turn took in: the task's own pushes and PRs ask.
           ...((u) => (u ? { untrusted: u } : {}))(untrustedOfTurn(t, { trustedAgent: !!trustedFor, forAgent: !!forOriginal })),
+          // D939 (research/304 row 16): an Auto's item never works in the person's own copy: the
+          // runner turns a repository place into a fresh clone in the task's scratch folder.
+          ...(autoOf ? { forAuto: true as const } : {}),
         };
         // D360: a later part in the same folder waits for the one before it: held, no task yet.
         if (groupName && groups && groups.wouldHold(core.persona.id, groupName, place)) {
