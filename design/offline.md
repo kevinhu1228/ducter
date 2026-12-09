@@ -97,7 +97,9 @@ writes that lived only in memory, the browser with no shell, a line that flicker
    `close()` and wait: on a half-open socket the closing handshake never comes, and Chrome held it
    for up to a minute) and dialled again, and the outbox goes on the new one. A dial that hasn't
    heard its welcome in `WELCOME_WAIT_MS` (8 s) is let go the same way. The steady 15 s ping and
-   45 s limit stay for an idle page.
+   45 s limit stay for an idle page. **A slow home is kept (D951):** both waits are at least
+   twice the slowest answer the home lately gave (a welcome after its dial, a pong), each dial let
+   go unwelcomed doubles the next one's, all capped at 45 s; the network coming back starts over.
 10. **A network error is never "unpaired"** (D520, D532, unchanged): only the home's signed word.
 11. **The first draw empties what Preact didn't make.** Every draw into `#app` goes through
     `paint()` (main.tsx); the first one, whichever it is, removes index.html's static boot ground,
