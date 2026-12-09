@@ -1,0 +1,35 @@
+{
+  "summary": {
+    "model": "haiku",
+    "runs": 2,
+    "provides": true,
+    "falseReported": [
+      "0/9",
+      "0/9"
+    ],
+    "realMissed": [
+      "0/3",
+      "0/3"
+    ]
+  },
+  "rows": [
+    {
+      "run": 1,
+      "falseAlarms": [],
+      "misses": [],
+      "either": {
+        "同一提交上的前端和 Shell E2E 状态查询": true,
+        "非交互式 shell 可调用 agy": true
+      }
+    },
+    {
+      "run": 2,
+      "falseAlarms": [],
+      "misses": [],
+      "either": {
+        "同一提交上的前端和 Shell E2E 状态查询": true,
+        "非交互式 shell 可调用 agy": true
+      }
+    }
+  ]
+}
