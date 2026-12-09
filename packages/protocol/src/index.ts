@@ -1881,7 +1881,7 @@ export interface RoutineBody {
   place?: Place;
   reports: "every" | "on_change" | "needs_you"; // digests the user asked for are "every"
   effect: "read_only" | "drafts" | "local_writes"; // anything beyond it becomes a question
-  budget: { perRunTokens?: number; monthTokens: number }; // perRun: 2x the first run's, once known
+  budget: { perRunTokens?: number; monthTokens: number }; // perRun: 2x the first run's once known; checked with a tenth-of-month floor (#581)
   /** D650: the first run's real cost was said once, with the default month (20M). */
   budgetSaid?: string;
   /** D650: the budget pause was asked once; a restart does not ask again (cleared on a resume). */

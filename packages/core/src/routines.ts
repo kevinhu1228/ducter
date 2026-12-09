@@ -266,6 +266,14 @@ export function cleanTokensUp(n: number): number {
   const step = 10 ** (Math.floor(Math.log10(v)) - 1);
   return Math.ceil(v / step) * step;
 }
+/**
+ * #581: the cap a round is really checked against. The stored value is twice the first round's
+ * cost once known; the floor is a tenth of the month, so a quiet first round cannot make every
+ * real repair round a "failure", and the month stays the money guard.
+ */
+export function perRunCap(budget: { perRunTokens?: number; monthTokens: number }): number {
+  return Math.min(budget.monthTokens, Math.max(budget.perRunTokens ?? 0, Math.floor(budget.monthTokens / 10)));
+}
 
 // The routine's own cards (D292: in its language, through the fallback chain; ko → en).
 const W = {
@@ -281,7 +289,8 @@ const W = {
     budgetAsk: "「{name}」这个月的用量到了上限（{n}）。要放宽到 {to} 吗？",
     budgetGo: "放宽到 {to}",
     budgetHold: "先这样",
-    budgetFirst: "「{name}」第一次跑了 {n} 个 token。这个月默认 {month}，一轮最多 {cap}；可以在它的页面上改。",
+    budgetFirst: "「{name}」第一次跑了 {n} 个 token。这个月默认 {month}，一轮最多 {cap}；这个月可以在它的页面上改。",
+    budgetStop: "「{name}」这一轮用到了单轮上限（{cap}），先停在这里；下一轮照常。",
   },
   en: {
     propose: "Start the routine “{name}”?",
@@ -294,7 +303,8 @@ const W = {
     budgetAsk: "“{name}” has used this month's limit ({n}). Raise it to {to}?",
     budgetGo: "Raise it to {to}",
     budgetHold: "Leave it",
-    budgetFirst: "“{name}” cost {n} tokens its first run. This month starts at {month}, and a run stops at {cap}; both can be changed on its page.",
+    budgetFirst: "“{name}” cost {n} tokens its first run. This month starts at {month}, and a run stops at {cap}; the month can be changed on its page.",
+    budgetStop: "“{name}” reached its per-round limit ({cap}) and stopped here; its next round runs as usual.",
   },
 };
 
@@ -602,7 +612,7 @@ export function createRoutines(opts: {
    * again while it is still worth running, if the run had done nothing); any other error gets the
    * one safe retry under the same condition. Only what isn't retried counts toward "3 in a row".
    */
-  function afterFailure(s: State, cur: Omit<Running, "taskId"> & { taskId?: string }, reason: string, opt: { noRetry?: boolean } = {}) {
+  function afterFailure(s: State, cur: Omit<Running, "taskId"> & { taskId?: string }, reason: string, opt: { noRetry?: boolean; counts?: boolean } = {}) {
     const now = clock.now();
     const trouble = opt.noRetry ? undefined : troubleOf(reason);
     const active = s.r.state === "active";
@@ -643,7 +653,7 @@ export function createRoutines(opts: {
       // The second account error in a row is said once; a single blip stays quiet.
       setState(s, { backoff: { trouble, reason: clip(reason, 200), since: b?.since ?? iso(now), nextTryAt: iso(now + stepMs), stepMs, failures }, ...(failures === 2 ? { news: "stuck" as const } : {}) });
     }
-    if (counts) failed(s);
+    if (counts && opt.counts !== false) failed(s);
     if (retryAt !== undefined) arm(s); // the try again goes first
   }
 
@@ -667,7 +677,7 @@ export function createRoutines(opts: {
     finishRun(s, rep.state, rep.seq, rep.reason);
   }
 
-  function finishRun(s: State, state: "done" | "failed", reportSeq: number, reason?: string, opt: { noRetry?: boolean } = {}) {
+  function finishRun(s: State, state: "done" | "failed", reportSeq: number, reason?: string, opt: { noRetry?: boolean; counts?: boolean } = {}) {
     const cur = s.running;
     if (!cur) return;
     s.running = undefined;
@@ -687,15 +697,17 @@ export function createRoutines(opts: {
     const patch: Partial<RoutineBody> = {};
     // It works again: the spacing is over; said only if the person was told it was stuck.
     if (s.r.backoff) Object.assign(patch, { backoff: undefined }, s.r.backoff.failures >= 2 ? { news: "works_again" as const } : {});
-    // Per-run budget: 2x what the first run actually cost (D29), shown and editable.
-    // D650 (B12): the per-run cap is at most the month, never above it.
+    // Per-run budget: 2x what the first run actually cost (D29), stored so its numbers stay
+    // stable; #581 checks it with perRunCap's tenth-of-the-month floor.
+    // D650 (B12): the stored per-run cap is at most the month, never above it.
     if (s.r.budget.perRunTokens === undefined && cur.tokens > 0) patch.budget = { ...s.r.budget, perRunTokens: Math.min(cur.tokens * 2, s.r.budget.monthTokens) };
-    // D650 (B12): its first run's real cost is said once, with the default month and the run's cap.
+    // D650 (B12), #581: its first run's real cost is said once, with the default month and the
+    // effective cap the check uses.
     if (!s.r.budgetSaid && cur.tokens > 0) {
       patch.budgetSaid = iso(clock.now());
       const w = words(W, langOfText(s.r.name));
       const month = (patch.budget ?? s.r.budget).monthTokens;
-      const cap = (patch.budget ?? s.r.budget).perRunTokens ?? Math.min(cur.tokens * 2, month);
+      const cap = perRunCap(patch.budget ?? s.r.budget);
       log.append({ stream: `task:${cur.taskId}`, origin: "system", kind: "subject_info", body: { taskId: cur.taskId, text: fill(w.budgetFirst, { name: s.r.name, n: tokensWords(cur.tokens), month: tokensWords(month), cap: tokensWords(cap) }) } });
     }
     if (Object.keys(patch).length) setState(s, patch);
@@ -1057,11 +1069,13 @@ export function createRoutines(opts: {
       // D308: the turn's usage after its report: the run closes now, its result as reported.
       if (s.running.reported) return closeReported(s);
       if (turnEnd && s.running.selfClock) return void finishRun(s, "done", 0);
-      const cap = s.r.budget.perRunTokens;
-      if (cap && s.running.tokens > Math.min(cap, s.r.budget.monthTokens)) {
+      const cap = perRunCap(s.r.budget);
+      if (s.running.tokens > cap) {
         const { taskId } = s.running;
+        const w = words(W, langOfText(s.r.name));
+        log.append({ stream: `task:${taskId}`, origin: "system", kind: "subject_info", body: { taskId, text: fill(w.budgetStop, { name: s.r.name, cap: tokensWords(cap) }) } });
         void opts.runner()?.interrupt(taskId).catch(() => {});
-        finishRun(s, "failed", e.seq, "budget", { noRetry: true });
+        finishRun(s, "failed", e.seq, "budget", { noRetry: true, counts: false });
       }
     } else if (e.kind === "read_receipt") {
       reads.note(e);
@@ -1101,7 +1115,8 @@ export function createRoutines(opts: {
         s.pending = b.retryAt ? { scheduledFor: Date.parse(b.scheduledFor), at: Date.parse(b.retryAt), attempt: (b.attempt ?? 0) + 1, coalesced: 0, ...(b.taskId ? { replaces: b.taskId } : {}) } : undefined;
         // What counted toward "3 in a row" when it happened (D245): not a retried one, not an account error before the spacing was spent.
         if (b.state === "done") s.fails = 0;
-        else if (!b.retryAt && (!b.trouble || b.spent)) s.fails++;
+        // #581: a stop at the per-run cap is spend, not a reliability failure.
+        else if (b.reason !== "budget" && !b.retryAt && (!b.trouble || b.spent)) s.fails++;
         if (b.tokens && monthOf(Date.parse(e.ts)) === s.month) s.monthTokens += b.tokens;
       }
     } else if (reads.note(e)) continue;
