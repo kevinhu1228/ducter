@@ -1321,10 +1321,6 @@ export function startCore(opts: CoreOptions = {}): Core {
   log.subscribe(indexBridgeWait);
   /** D507: what each helper keeps now (the one model: On hand's sheet reads it, a helper's app will too). */
   const helperItemsOf = (id: string) => helperItems(id, { tasksOf: () => helperIndex.tasks, card: (t) => tasks.get(t) });
-  const helperHolds = (taskId: string): boolean => {
-    const id = helperIndex.tasks.get(taskId);
-    return !!id && helperItemsOf(id).some((x) => x.taskId === taskId);
-  };
   const helperWorks = (): HelperWork[] => (helpersRef?.views(helperCount) ?? []).filter((h) => h.state === "on").map((h) => ({ ...h, items: helperItemsOf(h.id) }));
   const helpersDecorate = (o: OnHand): OnHand => {
     const hs = helpersRef?.list() ?? [];
@@ -2070,7 +2066,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   const helperCount = (id: string) => {
     const since = Date.now() - 7 * 86_400_000;
     const week = helperIndex.ins.filter((x) => x.helper === id && x.at >= since).length;
-    const open = [...helperIndex.tasks].filter(([t, h]) => h === id && helperHolds(t)).length;
+    // D-PENDING-HOTLOOP: its items once (each a task it holds), never once per task it was handed.
+    const open = new Set(helperItemsOf(id).map((x) => x.taskId)).size;
     return { open, week };
   };
   (helperTimer as { unref?: () => void }).unref?.();

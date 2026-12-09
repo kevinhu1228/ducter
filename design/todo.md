@@ -9,6 +9,17 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## The event loop on a big home, after D-PENDING-HOTLOOP
+
+- [ ] **Check on hel** after the release: the main thread's CPU back near its old ~10% a day, and a
+  request answered in well under a second. Trigger: the first release with D-PENDING-HOTLOOP.
+- [ ] **A sampler that needs no restart**: with `DUCTER_PROFILE=1` the home writes a `.cpuprofile`
+  of the next 30 s on SIGUSR2 (`<home>/profiles/`), so a hot loop on a real home is profiled where it
+  happens. Trigger: the next time a home runs hot and the synthetic home does not reproduce it.
+- [ ] **On hand's other per-build walks**: the first On hand after a start reads each listed task's
+  latest step and background work (seconds on a big home, once); `routineRounds` and `ongoing.list`
+  read a routine's runs on every build. Trigger: a profile that shows them.
+
 ## Held work, after D924 (`handoff.md` §One ref ending settles only that ref)
 
 - [ ] **Watch hel's next multi-PR hand-off end to end.** Trigger: the next Bridge mail that links

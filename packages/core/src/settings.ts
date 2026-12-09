@@ -264,14 +264,25 @@ export function openSettings(opts: {
 
   // D750 (issue #340): the person's languages, inferred from the Log (so a restart reads the
   // same) and the interface's, kept until the Log or the locales move.
+  // D-PENDING-HOTLOOP: read again only when the person said something on the channel (the only
+  // words it reads), never on every event: settings are read on each event (D905's switch), and
+  // a reading per event kept a big home's event loop busy.
   let langKey = "";
   let langVal: YourLanguages = { tags: [], by: "inferred" };
+  let seenHead = -1;
+  let saidAt = 0;
   const yourLanguages = (): YourLanguages => {
     const chosen = cleanLanguages(data.languages);
     if (chosen?.length) return { tags: chosen, by: "chosen" };
     const ui = data.uiLocales ?? [];
     try {
-      const key = `${opts.log.head()}|${ui.join(",")}`;
+      const head = opts.log.head();
+      if (head !== seenHead) {
+        // One row: the newest thing the person said (cheap beside reading and detecting LANG_READ).
+        saidAt = opts.log.read({ stream: "channel", kinds: ["user_msg"], limit: 1 })[0]?.seq ?? 0;
+        seenHead = head;
+      }
+      const key = `${saidAt}|${ui.join(",")}`;
       if (key !== langKey) {
         // Oldest first, so a tie between two languages goes to the one written first.
         const texts = opts.log.read({ stream: "channel", kinds: ["user_msg"], limit: LANG_READ }).map((e) => (e.body as Bodies["user_msg"]).text ?? "");

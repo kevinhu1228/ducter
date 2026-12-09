@@ -30,7 +30,7 @@ import { firstWords, forgetFirstWordsIn, lookWords } from "./first-words.ts";
 import { addKey } from "./api-key.ts";
 import { keyWords, normalizeTag } from "@ducter/protocol";
 import type { FirstFolder } from "./first-words.ts";
-import type { FirstScreen } from "@ducter/protocol";
+import type { FirstScreen, OnHand } from "@ducter/protocol";
 import type { DucterBrowser } from "./browser/index.ts";
 import type { LiveSink } from "./browser/live.ts";
 import { profileName } from "@ducter/protocol/src/browser-profile.ts";
@@ -379,12 +379,15 @@ export function createWsHandler(deps: WsDeps) {
 
   const flush = () => {
     flushTimer = undefined;
+    // D-PENDING-HOTLOOP: one On hand per flush for every window that needs it (it is the same for
+    // all of them), never one per window.
+    let onHand: OnHand | undefined;
     for (const ws of sockets) {
       if (!ws.data.live) continue;
       if (ws.data.buf.length) send(ws, { t: "events", events: ws.data.buf.splice(0) });
       if (ws.data.onHandDirty) {
         ws.data.onHandDirty = false;
-        send(ws, { t: "on_hand", onHand: tasks.onHand() });
+        send(ws, { t: "on_hand", onHand: (onHand ??= tasks.onHand()) });
       }
     }
   };
