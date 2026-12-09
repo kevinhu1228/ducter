@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.205 - 2026-12-10
+
+<!-- whats-new
+zh: 大的家也不卡了，手机一直连得上
+zh: Auto 给允许的分支自己开 PR，不再来问你
+en: A big home stays quick, and your phone stays connected
+en: An Auto opens its own PR on a branch its file allows
+-->
+
+**Speed**
+- A home with many Autos and a busy channel answered slowly, up to many seconds a request. Ducter no longer re-reads a channel's history for each item an Auto got, builds the Tasks view once for every open window, and checks your languages only when you say something.
+
+**Phone and web**
+- On a slow connection or a busy home, the app waits for the answer instead of reconnecting again and again.
+
+**Autos**
+- An Auto opens the pull request for a branch its file lets it push, by itself; merging stays with you.
+- Opening a PR for a branch that is already on GitHub no longer pushes it again, on any computer, a worker Mac included.
+- Your yes to an Auto file's change also lets its gate run it: one yes, not two.
+
 ## 0.1.204 - 2026-12-09
 
 <!-- whats-new
