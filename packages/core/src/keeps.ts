@@ -2265,6 +2265,8 @@ export function createKeeps(o: {
     if (neo?.policy) s.policy = [...neo.policy];
     if (neo?.records) s.records = neo.records;
     if (neo?.backup) s.backup = neo.backup;
+    // D939 (A): the pushes its tasks may make by themselves, as the file had them when applied.
+    if (k.spec?.push?.length) s.push = [...k.spec.push];
     // D854: the file's check as applied (it lives on the binding: Ducter never makes one).
     if (k.spec?.check && f.kind !== "helper") s.check = { path: k.spec.check.path, ...(k.spec.check.timeout !== undefined ? { timeout: k.spec.check.timeout } : {}) };
     if (f.kind === "loop") {
