@@ -746,6 +746,13 @@ The run keeps one task: when the owner asks their partner about the run's work o
 (its branch, tags, a push), the partner tells the run's own task (task_send, which takes an ended one
 up again and puts its next outcome in the thread), never a second task. task_open refuses work that
 names the run or answers it, and weighs the first open once while a run is on hand (D939 D).
+The partner's own questions about a run are the thread's too: a card it asks the owner is said there
+as waiting on them, and the owner's answer in Ducter follows it there (C). Before it asks, the latest
+words of the thread are in front of it, the owner's own marked as theirs; if the owner already said
+yes there, the partner tells the run to go on and asks nothing (the model judges whether the words
+cover the step). A step in another repository is still the run's (it works in fresh clones); a push
+its file doesn't list is said with the one line the file would need under `push:`. The second reader
+(另一个 AI 看过) reads a run against those same latest words, not only the first ask.
 
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
