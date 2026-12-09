@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { docAsk, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
-import { UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
+import { PUSH_ALLOW_ENV, UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
 import type { CoreApi, HarnessEvent, HarnessPort, HarnessSession, MoveBehind, Runner, SendFile, SendImage, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
 import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@ducter/protocol/src/harness-facts.ts";
@@ -2119,7 +2119,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         // D499: what the user already allowed this task to do without asking (kept for it, or for its repo's owner).
         // D780: none for a task that started from untrusted content: its pushes and PRs ask each time.
         ...((g) => (g.length ? { goes: g.map((s) => ({ action: s.action, words: s.text, ...(s.orgs?.length ? { where: s.orgs } : {}) })) } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted) ? [] : (core.goesFor?.(id) ?? [])),
-        ...((u) => (u ? { untrusted: u } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted)),
+        ...((u) => (u ? { untrusted: u, ...((a) => (a?.length ? { pushAllow: a } : {}))(core.pushAllowFor?.(id)) } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted)),
       }),
       mcp: [mcp],
       permissionMode: "bypass",
@@ -2192,7 +2192,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // D780: a task that started from untrusted content: its own git push and gh pr create /
     // merge / ready meet the gate (push-gate.ts, set up where the harness starts, a worker too).
     const marked = untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted);
-    if (marked) spec.env = { ...(spec.env ?? {}), [UNTRUSTED_ENV]: untrustedEnvValue(marked) };
+    if (marked) {
+      spec.env = { ...(spec.env ?? {}), [UNTRUSTED_ENV]: untrustedEnvValue(marked) };
+      // D939 (A): an Auto's own task may push the refs its applied file names by itself (the
+      // pre-push hook checks each ref); PRs and merges stay gated. Only for a marked task: an
+      // unmarked one isn't gated at all.
+      const allow = core.pushAllowFor?.(id);
+      if (allow?.length) spec.env[PUSH_ALLOW_ENV] = allow.join("\n");
+    }
     return spec;
   }
 

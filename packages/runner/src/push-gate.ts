@@ -7,6 +7,9 @@
 //     points at Ducter's own hooks folder. Its pre-push refuses; every other hook passes to the
 //     hook the repository itself would run (its own core.hooksPath, local then global then system,
 //     else <git-common-dir>/hooks), so the person's pre-commit and the rest still run.
+//     D939 (A): an Auto's own task whose applied file names refs under `ducter: push` gets them in
+//     DUCTER_PUSH_ALLOW; its pre-push lets exactly those through (never a deletion, never a tag
+//     rewrite) and refuses every other ref as before.
 //   - gh: a `gh` first on PATH refuses `pr create|new|merge|ready` and runs the real gh for
 //     everything else (macOS and Linux; on Windows only the git hook holds).
 // The refusal tells the agent to ask (report_to_main, step branch_push or pr_open); on the
@@ -19,7 +22,7 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import type { OsPlatform } from "@ducter/protocol/src/os-env.ts";
-import { UNTRUSTED_ENV } from "@ducter/protocol/src/untrusted.ts";
+import { PUSH_ALLOW_ENV, UNTRUSTED_ENV } from "@ducter/protocol/src/untrusted.ts";
 
 /** The client-side hooks git runs; each passes through to the repository's own. */
 export const HOOK_NAMES = [
@@ -48,11 +51,81 @@ const PASS = (name: string) => `#!/bin/sh
 exec "$(dirname "$0")/_chain" ${name} "$@"
 `;
 
+/**
+ * D939 (A): the pre-push hook. A marked task is refused, unless its Auto's applied file names the
+ * refs it may push by itself (DUCTER_PUSH_ALLOW, one `<owner>/<repo> <ref-pattern>` per line): then
+ * every ref of this push must be on the remote's GitHub repository and match an entry, `*` within
+ * one segment only (the ref has as many `/` as the pattern, so no `*` can take one). Never a
+ * deletion, never a tag that already exists on the remote. Anything not understood refuses.
+ */
 const PRE_PUSH = `#!/bin/sh
-# Ducter (push-gate.ts): a task that started from untrusted content doesn't push by itself.
+# Ducter (push-gate.ts): a task that started from untrusted content doesn't push by itself,
+# except the refs its Auto's file names under ducter: push (D939).
 if [ -n "$${UNTRUSTED_ENV}" ]; then
-  echo "${REFUSE_PUSH}" >&2
-  exit 1
+  if [ -z "$${PUSH_ALLOW_ENV}" ]; then
+    echo "${REFUSE_PUSH}" >&2
+    exit 1
+  fi
+  set -f
+  refuse() {
+    echo "Ducter: $1" >&2
+    echo "${REFUSE_PUSH}" >&2
+    exit 1
+  }
+  url="$2"
+  repo=""
+  case "$url" in
+    git@github.com:*) repo=\${url#git@github.com:};;
+    https://github.com/*) repo=\${url#https://github.com/};;
+    ssh://git@github.com/*) repo=\${url#ssh://git@github.com/};;
+  esac
+  repo=\${repo%/}
+  repo=\${repo%.git}
+  case "$repo" in
+    */*/*|/*|*/|"") repo="";;
+    */*) ;;
+    *) repo="";;
+  esac
+  case "$repo" in *[!A-Za-z0-9._/-]*) repo="";; esac
+  [ -z "$repo" ] && refuse "this push's remote isn't a GitHub repository (github.com/<owner>/<repo>), and this Auto's file names only those, so it doesn't go by itself."
+  repo_lc=$(printf '%s' "$repo" | tr 'A-Z' 'a-z')
+  input=$(cat)
+  nl='
+'
+  while read -r lref lsha rref rsha; do
+    [ -z "$lref$lsha$rref$rsha" ] && continue
+    case "$lsha" in
+      *[!0]*) ;;
+      *) refuse "$rref on $repo would be deleted; this Auto's file never lets a task delete a ref, so it doesn't go by itself.";;
+    esac
+    case "$rref" in
+      refs/tags/*) case "$rsha" in *[!0]*) refuse "$rref on $repo already exists; this Auto's file never lets a task rewrite a tag, so it doesn't go by itself.";; esac;;
+    esac
+    rslashes=$(printf '%s' "$rref" | tr -cd '/' | wc -c | tr -d ' ')
+    ok=""
+    old_ifs=$IFS; IFS=$nl
+    for entry in $${PUSH_ALLOW_ENV}; do
+      IFS=$old_ifs
+      erepo=\${entry%% *}
+      epat=\${entry#* }
+      [ "$erepo" = "$entry" ] && continue
+      case "$epat" in refs/heads/?*|refs/tags/?*) ;; *) continue;; esac
+      case "$epat" in *[!A-Za-z0-9._*+/-]*) continue;; esac
+      [ "$(printf '%s' "$erepo" | tr 'A-Z' 'a-z')" = "$repo_lc" ] || continue
+      [ "$(printf '%s' "$epat" | tr -cd '/' | wc -c | tr -d ' ')" = "$rslashes" ] || continue
+      case "$rref" in $epat) ok=1; break;; esac
+    done
+    IFS=$old_ifs
+    [ -n "$ok" ] || refuse "$rref on $repo isn't among the pushes this Auto's file allows (ducter: push), so it doesn't go by itself."
+  done <<EOF
+$input
+EOF
+  set +f
+  if [ -n "$input" ]; then
+    printf '%s\\n' "$input" | "$(dirname "$0")/_chain" pre-push "$@"
+    exit $?
+  fi
+  exec "$(dirname "$0")/_chain" pre-push "$@" </dev/null
 fi
 exec "$(dirname "$0")/_chain" pre-push "$@"
 `;
