@@ -11,7 +11,11 @@
 //     DUCTER_PUSH_ALLOW; its pre-push lets exactly those through (never a deletion, never a tag
 //     rewrite) and refuses every other ref as before.
 //   - gh: a `gh` first on PATH refuses `pr create|new|merge|ready` and runs the real gh for
-//     everything else (macOS and Linux; on Windows only the git hook holds).
+//     everything else (macOS and Linux; on Windows only the git hook holds). D939 (A) closes the
+//     API's way around the hook: a ref written through gh (`gh api` POST `repos/O/R/git/refs`, a
+//     release that would create its tag, `gh release create`) passes only under the same rule as
+//     the pre-push hook (`allowed`, one function in both); PATCH or DELETE on `git/refs/...`, a
+//     tag deleted with its release, and the API's other branch writes are always refused.
 // The refusal tells the agent to ask (report_to_main, step branch_push or pr_open); on the
 // person's own Go, Ducter pushes the branch (and opens the PR) through its own path, whose git
 // runs in Ducter's environment, never this one.
@@ -32,7 +36,7 @@ export const HOOK_NAMES = [
 ] as const;
 
 const REFUSE_PUSH =
-  "Ducter: this task started from content that isn't the user's own words ($DUCTER_UNTRUSTED), so it doesn't push by itself. Commit your work, then ask with report_to_main: state needs_input, a blocking question with step branch_push (or pr_open to open the PR too). On the user's own Go, Ducter pushes your branch for you.";
+  "Ducter: this task started from content that isn't the user's own words ($DUCTER_UNTRUSTED), so it doesn't push by itself. Commit your work, then ask with report_to_main: state needs_input, a blocking question with step branch_push (or pr_open to open the PR too), and repo_dir and branch when this is a clone you made in your scratch folder. On the user's own Go, Ducter pushes your branch for you.";
 const REFUSE_PR =
   "Ducter: this task started from content that isn't the user's own words ($DUCTER_UNTRUSTED), so it doesn't open or merge a PR by itself. Ask with report_to_main: state needs_input, a blocking question with step pr_open. On the user's own Go, Ducter pushes your branch and opens the PR for you. Merging stays the user's.";
 
@@ -52,6 +56,37 @@ exec "$(dirname "$0")/_chain" ${name} "$@"
 `;
 
 /**
+ * D939 (A): `allowed <owner/repo> <ref>` succeeds when DUCTER_PUSH_ALLOW (one `<owner>/<repo>
+ * <ref-pattern>` per line) has an entry for that GitHub repository (any case) whose pattern matches
+ * the ref, `*` within one segment only (the ref has as many `/` as the pattern). The Auto file's own
+ * bans hold here too, so a list set by hand in the shell can't reach them: never a bare
+ * `refs/heads/*` or `refs/tags/*`, never main, master, trunk or develop. Shared by the pre-push hook
+ * and the gh shim; both call it under `set -f`.
+ */
+const ALLOWED = `  allowed() {
+    _repo=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+    case "$_repo" in */*/*|/*|*/|"") return 1;; */*) ;; *) return 1;; esac
+    case "$_repo" in *[!a-z0-9._/-]*) return 1;; esac
+    _n=$(printf '%s' "$2" | tr -cd '/' | wc -c | tr -d ' ')
+    _ifs=$IFS; IFS='
+'
+    for _e in $${PUSH_ALLOW_ENV}; do
+      IFS=$_ifs
+      _er=\${_e%% *}
+      _ep=\${_e#* }
+      [ "$_er" = "$_e" ] && continue
+      case "$_ep" in refs/heads/?*|refs/tags/?*) ;; *) continue;; esac
+      case "$_ep" in refs/heads/\\**|refs/tags/\\**|refs/heads/main|refs/heads/master|refs/heads/trunk|refs/heads/develop|refs/heads/ma*|refs/heads/tr*|refs/heads/de*) continue;; esac
+      case "$_ep" in *[!A-Za-z0-9._*+/-]*) continue;; esac
+      [ "$(printf '%s' "$_er" | tr 'A-Z' 'a-z')" = "$_repo" ] || continue
+      [ "$(printf '%s' "$_ep" | tr -cd '/' | wc -c | tr -d ' ')" = "$_n" ] || continue
+      case "$2" in $_ep) IFS=$_ifs; return 0;; esac
+    done
+    IFS=$_ifs
+    return 1
+  }`;
+
+/**
  * D939 (A): the pre-push hook. A marked task is refused, unless its Auto's applied file names the
  * refs it may push by itself (DUCTER_PUSH_ALLOW, one `<owner>/<repo> <ref-pattern>` per line): then
  * every ref of this push must be on the remote's GitHub repository and match an entry, `*` within
@@ -67,6 +102,7 @@ if [ -n "$${UNTRUSTED_ENV}" ]; then
     exit 1
   fi
   set -f
+${ALLOWED}
   refuse() {
     echo "Ducter: $1" >&2
     echo "${REFUSE_PUSH}" >&2
@@ -88,10 +124,7 @@ if [ -n "$${UNTRUSTED_ENV}" ]; then
   esac
   case "$repo" in *[!A-Za-z0-9._/-]*) repo="";; esac
   [ -z "$repo" ] && refuse "this push's remote isn't a GitHub repository (github.com/<owner>/<repo>), and this Auto's file names only those, so it doesn't go by itself."
-  repo_lc=$(printf '%s' "$repo" | tr 'A-Z' 'a-z')
   input=$(cat)
-  nl='
-'
   while read -r lref lsha rref rsha; do
     [ -z "$lref$lsha$rref$rsha" ] && continue
     case "$lsha" in
@@ -101,24 +134,7 @@ if [ -n "$${UNTRUSTED_ENV}" ]; then
     case "$rref" in
       refs/tags/*) case "$rsha" in *[!0]*) refuse "$rref on $repo already exists; this Auto's file never lets a task rewrite a tag, so it doesn't go by itself.";; esac;;
     esac
-    rslashes=$(printf '%s' "$rref" | tr -cd '/' | wc -c | tr -d ' ')
-    ok=""
-    old_ifs=$IFS; IFS=$nl
-    for entry in $${PUSH_ALLOW_ENV}; do
-      IFS=$old_ifs
-      erepo=\${entry%% *}
-      epat=\${entry#* }
-      [ "$erepo" = "$entry" ] && continue
-      case "$epat" in refs/heads/?*|refs/tags/?*) ;; *) continue;; esac
-      # The file's own bans held here too, so a list set by hand in the shell can't reach them.
-      case "$epat" in refs/heads/\\**|refs/tags/\\**|refs/heads/main|refs/heads/master|refs/heads/trunk|refs/heads/develop|refs/heads/ma*|refs/heads/tr*|refs/heads/de*) continue;; esac
-      case "$epat" in *[!A-Za-z0-9._*+/-]*) continue;; esac
-      [ "$(printf '%s' "$erepo" | tr 'A-Z' 'a-z')" = "$repo_lc" ] || continue
-      [ "$(printf '%s' "$epat" | tr -cd '/' | wc -c | tr -d ' ')" = "$rslashes" ] || continue
-      case "$rref" in $epat) ok=1; break;; esac
-    done
-    IFS=$old_ifs
-    [ -n "$ok" ] || refuse "$rref on $repo isn't among the pushes this Auto's file allows (ducter: push), so it doesn't go by itself."
+    allowed "$repo" "$rref" || refuse "$rref on $repo isn't among the pushes this Auto's file allows (ducter: push), so it doesn't go by itself."
   done <<EOF
 $input
 EOF
@@ -132,26 +148,200 @@ fi
 exec "$(dirname "$0")/_chain" pre-push "$@"
 `;
 
+/**
+ * The gh shim. For a marked task: `pr create|new|merge|ready` refused (D780), and the ways gh moves
+ * a ref without git held to the pre-push hook's rule (D939 A): `gh api` POST `repos/O/R/git/refs`
+ * only for a ref `allowed`; PATCH or DELETE on `git/refs/...` never; a release POST (or PATCH with
+ * `tag_name`) and `gh release create|edit --tag` only for an allowed `refs/tags/<tag>`;
+ * `gh release delete --cleanup-tag` never. Writes that move a branch by the API (contents, merges,
+ * merge-upstream, a branch rename, update-branch, `gh repo sync`, `gh pr update-branch`) and the
+ * GraphQL mutations that do the same are refused, as are the API's PR create and merge. Anything it
+ * can't read on those endpoints (`--input`, a `@file` ref, a host that isn't github.com, a
+ * placeholder it can't fill) refuses. Every other call, reads and other endpoints, passes.
+ * The method is gh's: `-X/--method`, else POST when fields or `--input` are given, else GET.
+ */
 const GH = `#!/bin/sh
-# Ducter (push-gate.ts): a task that started from untrusted content doesn't open or merge a PR by itself.
+# Ducter (push-gate.ts): a task that started from untrusted content doesn't open or merge a PR by
+# itself, and moves no ref through gh except those its Auto's file names (D939).
 self=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+real=""
+old_ifs=$IFS; IFS=:
+for d in $PATH; do
+  [ -z "$d" ] && continue
+  [ "$d" = "$self" ] && continue
+  if [ -x "$d/gh" ]; then real="$d/gh"; break; fi
+done
+IFS=$old_ifs
 if [ -n "$${UNTRUSTED_ENV}" ]; then
+  set -f
+  nl='
+'
+${ALLOWED}
+  refuse() {
+    echo "Ducter: $1" >&2
+    echo "${REFUSE_PUSH}" >&2
+    exit 1
+  }
+  refuse_pr() {
+    echo "${REFUSE_PR}" >&2
+    exit 1
+  }
+  # The repository gh itself would use: -R, else GH_REPO, else the current one (through the real gh).
+  repo_of() {
+    _r=$1
+    [ -z "$_r" ] && _r=$GH_REPO
+    if [ -z "$_r" ] && [ -n "$real" ]; then _r=$("$real" repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null); fi
+    _r=\${_r#https://}
+    _r=\${_r#github.com/}
+    printf '%s' "\${_r%.git}"
+  }
+  # A tag this repository's Auto file allows, else refuse.
+  tag_ok() {
+    case "$2" in ""|refs/*|*[!A-Za-z0-9._+-]*) refuse "the tag \\"$2\\" on \${1:-this repository} can't be checked against this Auto's file (ducter: push), so it doesn't go by itself.";; esac
+    allowed "$1" "refs/tags/$2" || refuse "refs/tags/$2 on \${1:-this repository} isn't among the pushes this Auto's file allows (ducter: push); this release would create that tag, so it doesn't go by itself."
+  }
   a=""; b=""; skip=""
   for x in "$@"; do
     if [ -n "$skip" ]; then skip=""; continue; fi
     case "$x" in -R|--repo) skip=1; continue;; -*) continue;; esac
     if [ -z "$a" ]; then a="$x"; elif [ -z "$b" ]; then b="$x"; break; fi
   done
-  if [ "$a" = "pr" ]; then
-    case "$b" in create|new|merge|ready) echo "${REFUSE_PR}" >&2; exit 1;; esac
+  case "$a $b" in
+    "pr create"|"pr new"|"pr merge"|"pr ready") refuse_pr;;
+    "pr update-branch"|"repo sync") refuse "gh $a $b writes a branch on GitHub, and this task doesn't move a branch by itself.";;
+    "alias set"|"alias import") refuse "a gh alias runs past this check, so this task doesn't add one.";;
+  esac
+  if [ "$a" = release ]; then
+    pos=0; tag=""; etag=""; tagset=""; cleanup=""; R=""; skip=""
+    for x in "$@"; do
+      if [ -n "$skip" ]; then
+        case "$skip" in R) R=$x;; T) etag=$x; tagset=1;; esac
+        skip=""; continue
+      fi
+      case "$x" in
+        -R|--repo) skip=R; continue;;
+        --repo=*) R=\${x#--repo=}; continue;;
+        -R?*) R=\${x#-R}; continue;;
+        --tag) skip=T; continue;;
+        --tag=*) etag=\${x#--tag=}; tagset=1; continue;;
+        --cleanup-tag|--cleanup-tag=true) cleanup=1; continue;;
+        --target|-t|--title|-n|--notes|-F|--notes-file|--discussion-category|--notes-start-tag) skip=x; continue;;
+        -*) continue;;
+      esac
+      pos=$((pos+1))
+      [ "$pos" = 3 ] && tag=$x
+    done
+    case "$b" in
+      create) tag_ok "$(repo_of "$R")" "$tag";;
+      edit) [ -n "$tagset" ] && tag_ok "$(repo_of "$R")" "$etag";;
+      delete) [ -n "$cleanup" ] && refuse "gh release delete --cleanup-tag deletes the tag $tag; this Auto's file never lets a task delete a ref.";;
+    esac
   fi
+  if [ "$a" = api ]; then
+    method=""; fields=""; input=""; host=\${GH_HOST:-github.com}; eps=""; refs=""; hasref=""; tagname=""; hastag=""; texts=""; files=""; first=1; skip=""
+    field() {
+      _k=\${1%%=*}
+      _v=\${1#*=}
+      fields=1
+      case "$_k" in ref) refs="$refs$_v$nl"; hasref=1;; tag_name) tagname=$_v; hastag=1;; esac
+      texts="$texts$_v$nl"
+      case "$_v" in @*) files="$files\${_v#@}$nl";; esac
+    }
+    for x in "$@"; do
+      if [ -n "$skip" ]; then
+        case "$skip" in X) method=$x;; f) field "$x";; i) input=$x;; h) host=$x;; esac
+        skip=""; continue
+      fi
+      case "$x" in
+        -X|--method) skip=X;;
+        --method=*) method=\${x#--method=};;
+        -X?*) method=\${x#-X};;
+        -f|-F|--field|--raw-field) skip=f;;
+        --field=*) field "\${x#--field=}";;
+        --raw-field=*) field "\${x#--raw-field=}";;
+        -f?*|-F?*) field "\${x#-?}";;
+        --input) skip=i;;
+        --input=*) input=\${x#--input=};;
+        --hostname) skip=h;;
+        --hostname=*) host=\${x#--hostname=};;
+        -H|--header|-q|--jq|-t|--template|-p|--preview|--cache) skip=x;;
+        -*) ;;
+        *) if [ -n "$first" ]; then first=""; else eps="$eps$x$nl"; fi;;
+      esac
+    done
+    if [ -z "$method" ]; then
+      if [ -n "$fields$input" ]; then method=POST; else method=GET; fi
+    fi
+    method=$(printf '%s' "$method" | tr 'a-z' 'A-Z')
+    IFS=$nl
+    for ep in $eps; do
+      IFS=$old_ifs
+      p=$ep; h=$host
+      case "$p" in
+        http://*|https://*)
+          h=\${p#*://}; h=\${h%%/*}; p=\${p#*://"$h"}
+          case "$h" in api.github.com) h=github.com;; *) p=\${p#/api/v3};; esac;;
+      esac
+      p=\${p#/}; p=\${p%%\\?*}; p=\${p%%#*}; p=\${p%/}
+      case "$method" in GET|HEAD) continue;; esac
+      if [ "$p" = graphql ]; then
+        body=$texts
+        if [ -n "$input" ]; then files="$files$input$nl"; fi
+        IFS=$nl
+        for f in $files; do
+          IFS=$old_ifs
+          [ "$f" = - ] && refuse "gh api graphql reading from stdin can't be checked for a mutation that moves a ref, so it doesn't go by itself."
+          body="$body$(cat -- "$f" 2>/dev/null)$nl"
+        done
+        IFS=$old_ifs
+        if printf '%s' "$body" | grep -Eq 'createPullRequest|mergePullRequest|markPullRequestReadyForReview|enablePullRequestAutoMerge'; then refuse_pr; fi
+        if printf '%s' "$body" | grep -Eq 'createRef|updateRef|deleteRef|createCommitOnBranch|mergeBranch|updatePullRequestBranch'; then
+          refuse "this GraphQL mutation moves a ref on GitHub, and this task doesn't move one by itself through the API."
+        fi
+        continue
+      fi
+      case "$p" in
+        *"{owner}"*|*"{repo}"*)
+          # gh fills these from the current repository; one it can't name stays "?", which no entry allows.
+          hr=$(repo_of "")
+          case "$hr" in */*/*|*[!A-Za-z0-9._/-]*|"") hr="?/?";; */*) ;; *) hr="?/?";; esac
+          p=$(printf '%s' "$p" | sed "s|{owner}|\${hr%%/*}|g; s|{repo}|\${hr#*/}|g");;
+      esac
+      case "$p" in repos/*/*/?*) ;; *) continue;; esac
+      rest=\${p#repos/}; o=\${rest%%/*}; rest=\${rest#*/}; r=\${rest%%/*}; rest=\${rest#*/}
+      repo="$o/$r"
+      case "$rest" in
+        git/refs|git/refs/*|releases|releases/*|contents/*|merges|merge-upstream|branches/*/rename|pulls|pulls/*/merge|pulls/*/update-branch) ;;
+        *) continue;;
+      esac
+      [ "$h" = github.com ] || refuse "$method $p on $h isn't on github.com, and this Auto's file names only GitHub repositories, so it doesn't go by itself."
+      case "$method $rest" in
+        "POST git/refs")
+          [ -n "$input" ] && refuse "$method $p with --input can't be checked against this Auto's file (ducter: push), so it doesn't go by itself."
+          [ -n "$hasref" ] || refuse "$method $p names no ref this can check, so it doesn't go by itself."
+          IFS=$nl
+          for ref in $refs; do
+            IFS=$old_ifs
+            case "$ref" in refs/heads/?*|refs/tags/?*) ;; *) refuse "the ref \\"$ref\\" on $repo can't be checked against this Auto's file (ducter: push), so it doesn't go by itself.";; esac
+            case "$ref" in *[!A-Za-z0-9._/+-]*|*//*|*/) refuse "the ref \\"$ref\\" on $repo can't be checked against this Auto's file (ducter: push), so it doesn't go by itself.";; esac
+            allowed "$repo" "$ref" || refuse "$ref on $repo isn't among the pushes this Auto's file allows (ducter: push), so it doesn't go by itself."
+          done
+          IFS=$old_ifs;;
+        *" git/refs"|*" git/refs/"*)
+          refuse "$method $p would move or delete a ref on $repo; this Auto's file never lets a task rewrite or delete a ref, so it doesn't go by itself.";;
+        "POST releases"|"PATCH releases/"*)
+          [ -n "$input" ] && refuse "$method $p with --input can't be checked against this Auto's file (ducter: push), so it doesn't go by itself."
+          if [ -n "$hastag" ]; then tag_ok "$repo" "$tagname"; elif [ "$method" = POST ]; then tag_ok "$repo" ""; fi;;
+        "POST pulls"|"PUT pulls/"*/merge) refuse_pr;;
+        "PUT contents/"*|"DELETE contents/"*|"POST merges"|"POST merge-upstream"|"POST branches/"*|"PUT pulls/"*/update-branch)
+          refuse "$method $p writes a branch on $repo, and this task doesn't move a branch by itself through the API.";;
+      esac
+    done
+    IFS=$old_ifs
+  fi
+  set +f
 fi
-old_ifs=$IFS; IFS=:
-for d in $PATH; do
-  [ -z "$d" ] && continue
-  [ "$d" = "$self" ] && continue
-  if [ -x "$d/gh" ]; then IFS=$old_ifs; exec "$d/gh" "$@"; fi
-done
+[ -n "$real" ] && exec "$real" "$@"
 echo "gh: command not found" >&2
 exit 127
 `;

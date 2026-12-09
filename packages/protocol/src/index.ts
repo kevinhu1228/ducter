@@ -311,6 +311,13 @@ export interface Question {
    * plain ask, an owner known, never the floor or a merge) before the card offers Always do this.
    */
   step?: StandingAction;
+  /**
+   * D939 (research/304 row 6): with step branch_push or pr_open, the task's own clone in its
+   * scratch folder (a task with no branch of Ducter's, an Auto's fresh clone): the folder and the
+   * branch Ducter pushes on the Go. Checked by code before anything runs there (clone-push.ts).
+   */
+  repoDir?: string;
+  branch?: string;
 }
 
 /**
@@ -670,7 +677,7 @@ export interface Bodies {
     // D780: a task that started from untrusted content asks to push or open its PR: the card
     // says why (untrustedLine), Go is the person's own tap (no default, no standing go, no Always
     // do this, never by voice) and Ducter takes the step itself on that Go (`step`).
-    untrusted?: import("./untrusted.ts").TaskUntrusted & { step?: import("./untrusted.ts").GatedStep };
+    untrusted?: import("./untrusted.ts").TaskUntrusted & { step?: import("./untrusted.ts").GatedStep; /** D939: the task's own clone the step pushes from (its question's repo_dir and branch). */ at?: { dir: string; branch: string } };
     // D837: a teammate in a chat-app thread asked to hand work to one of the person's Autos.
     // With no rule for that teammate and that Auto nothing is handed: this card asks the person
     // (Take it / Not now, and Always take from {name} which keeps the rule). Go (or the always tap)
@@ -1155,6 +1162,9 @@ export interface Bodies {
     // and who said it, found by their chat-app id in the flow repo's auto/tables/people.md (unknown: nobody
     // there). The words and attachments are in `text`. Its reply goes into the thread, never through Mem.
     binding?: { conversation: string; kind: "act" | "follow-up"; via: { kind: "slack" | "feishu"; channel: string; thread: string }; who: string; whoId: string; member?: string; unknown?: true };
+    // D893, in (a bound channel's post): the files it carried, kept in the home's media store, handed to
+    // the Auto's task the way a person's own pictures and files are (image input; the files line).
+    media?: MediaRef[];
   };
   // D619: the latest read receipt Mem gave for one message Ducter sent on the person's behalf
   // (bridge_msg out), read on the inbox check Ducter already runs. One per op, appended only when the
@@ -1874,7 +1884,7 @@ export interface RoutineBody {
   place?: Place;
   reports: "every" | "on_change" | "needs_you"; // digests the user asked for are "every"
   effect: "read_only" | "drafts" | "local_writes"; // anything beyond it becomes a question
-  budget: { perRunTokens?: number; monthTokens: number }; // perRun: 2x the first run's, once known
+  budget: { perRunTokens?: number; monthTokens: number }; // perRun: 2x the first run's once known; checked with a tenth-of-month floor (#581)
   /** D650: the first run's real cost was said once, with the default month (20M). */
   budgetSaid?: string;
   /** D650: the budget pause was asked once; a restart does not ask again (cleared on a resume). */

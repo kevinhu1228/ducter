@@ -23,7 +23,7 @@
 // Nothing here is Slack's: a binding of any chat app hands its item to the same door.
 import { GATED_STEPS } from "@ducter/protocol/src/untrusted.ts";
 import { randomUUID } from "node:crypto";
-import type { Bodies, LangTag, LogEvent } from "@ducter/protocol";
+import type { Bodies, LangTag, LogEvent, MediaRef } from "@ducter/protocol";
 import type { HandoffBody } from "@ducter/protocol/src/handoff.ts";
 import { HANDOFF_TERMINAL } from "@ducter/protocol/src/handoff.ts";
 import { HELPER_DAILY, type Helper } from "@ducter/protocol/src/helpers.ts";
@@ -96,7 +96,7 @@ export function doorReader(ask: Ask): DoorJudge {
 
 // ---------- the door: the home takes the item, and says back into the thread ----------
 
-type OpenInput = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] }; forAuto?: string };
+type OpenInput = { persona: string; title: string; brief: string; place?: { kind: "none"; device?: string }; harness?: string; language?: LangTag; unattended?: true; untrusted?: { from: "chat"[] }; forAuto?: string; media?: MediaRef[] };
 
 export interface ChannelDoorDeps {
   log: LogStore;
@@ -372,12 +372,14 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
         title: title.length > 60 ? `${title.slice(0, 59)}…` : title,
         // What couldn't hold is said once, on the item itself: the first line of its brief.
         brief: at?.said ? `${at.said}\n\n${brief}` : brief,
+        // D893: the post's files, as a person's own pictures and files go with a brief (image input; the files line).
+        ...(body.media?.length ? { media: body.media } : {}),
         ...(at?.device ? { place: { kind: "none" as const, device: at.device } } : {}),
         ...(at?.harness ? { harness: at.harness } : {}),
         language: lang as LangTag,
         unattended: true,
         untrusted: { from: ["chat"] },
-        // D939 (A): the task is this Auto's run from its first moment (its env and brief are built before the claim is logged).
+        // D939: this Auto's run from its first moment: its pushes (A) and a fresh clone for repo work (research/304 row 16).
         forAuto: h.id,
       });
       d.handoffs()?.claim(body.messageId, card.taskId);

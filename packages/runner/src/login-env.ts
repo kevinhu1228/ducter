@@ -16,6 +16,10 @@
 //   - every agent's sign-in key (HARNESS_KEYS): those keep D102's route (Ducter's key file, a kept
 //     key), so a key in .zshrc never quietly moves a signed-in agent onto API billing;
 //   - the shell's own session marks (PWD, SHLVL, a terminal's session ids).
+// A task started from untrusted content (D780) gets none of the layer's secret-shaped names, except
+// one the person's own config of that agent names for an MCP server (oar.ts harnessEnv,
+// mcp-env-names.ts: Codex's bearer_token_env_var / env_vars / env_http_headers, Claude Code's
+// user-scope ${NAME} references; names only, never a value read from the config).
 // child-env.ts lays it over the process environment and lets its names through the allowlist; the
 // variables Ducter sets for a task are applied after it and always win. PATH: the shell's first,
 // then the app's (D386's preferred nmem folder stays ahead of both).
