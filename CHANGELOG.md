@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.200 - 2026-12-09
+
+<!-- whats-new
+zh: 按住说话的话会被当作听到的，叫错的名字也能对上
+zh: Auto 的任务能读回自己记录目录里的文件
+en: Words you hold to say are read as heard, so a misheard name still lands
+en: An Auto's tasks can read back the files in their records folder
+-->
+
+**Conversation**
+- Words you dictate by holding the key are read as heard: a name the recogniser got wrong is matched to the one in your work.
+
+**Autos**
+- An Auto's tasks can download the files in Mem they may read, such as the records folder its file names.
+- Settings says which messages in a bound channel reach its Auto: only the ones sent to Ducter, unless the Auto reads every post.
+
+**Nowledge Mem**
+- The Mem plugins for Codex and pi show Update when a newer one is out, from Mem's own list.
+
 ## 0.1.199 - 2026-12-09
 
 <!-- whats-new
