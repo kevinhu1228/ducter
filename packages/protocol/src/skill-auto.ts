@@ -172,8 +172,13 @@ export interface CompiledWake {
      *  addressed to it (an @ of it, a thread it was called into, a request made to it). */
     every?: true;
   };
-  /** A check that prints only what is new: its rounds run only on new items. */
-  watch?: { condition: string; argv: string[]; key?: string[]; everyMs: number };
+  /**
+   * A check that prints only what is new: its rounds run only on new items. D-PENDING-582: `judge`,
+   * a yes/no question a cheap model answers over the new items before a round opens (no: they are
+   * marked seen, nothing wakes); `window`, the hours it looks in on the owner's clock (`tz` filled
+   * by the runtime from the owner's zone when the sentence names none).
+   */
+  watch?: { condition: string; argv: string[]; key?: string[]; everyMs: number; judge?: string; window?: { from: string; to: string; tz?: string } };
   line: string;
 }
 
@@ -232,7 +237,15 @@ export function compiledWakeOf(raw: unknown): { wake: CompiledWake } | { error: 
     const condition = typeof w.condition === "string" && w.condition.trim() ? w.condition.trim().slice(0, 240) : line;
     const asked = typeof w.everyMinutes === "number" && Number.isFinite(w.everyMinutes) ? w.everyMinutes * 60_000 : AUTO_WATCH_FLOOR_MS;
     const key = Array.isArray(w.key) ? (w.key as unknown[]).filter((x): x is string => typeof x === "string" && !!x) : [];
-    out.watch = { condition, argv, ...(key.length ? { key } : {}), everyMs: Math.max(AUTO_WATCH_FLOOR_MS, Math.round(asked)) };
+    const judge = typeof w.judge === "string" && w.judge.trim() ? w.judge.trim().slice(0, 300) : undefined;
+    const win = w.window as Record<string, unknown> | undefined;
+    const hhmm = (s: unknown, end = false) => typeof s === "string" && (/^([01]\d|2[0-3]):[0-5]\d$/.test(s) || (end && s === "24:00"));
+    let window: { from: string; to: string; tz?: string } | undefined;
+    if (win && typeof win === "object") {
+      if (!hhmm(win.from) || !hhmm(win.to, true) || String(win.from) >= String(win.to).replace("24:00", "24:01")) return { error: "a watch's window is HH:MM to a later HH:MM" };
+      window = { from: win.from as string, to: win.to as string, ...(typeof win.tz === "string" && win.tz ? { tz: win.tz } : {}) };
+    }
+    out.watch = { condition, argv, ...(key.length ? { key } : {}), everyMs: Math.max(AUTO_WATCH_FLOOR_MS, Math.round(asked)), ...(judge ? { judge } : {}), ...(window ? { window } : {}) };
   }
   if (!out.clock && !out.address && !out.watch) return { error: "the sentence named no time, no address and nothing to watch" };
   if (out.watch && out.address) return { error: "a watch stands alone; an address may have its own times" };
