@@ -2209,9 +2209,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.importsGit ? { git: opts.importsGit } : {}),
   });
   // D939 (A): an Auto's own task's pre-authorized pushes, from its applied file only.
-  const pushAllowFor = (taskId: string): string[] | undefined => {
-    const k = keepsRef?.ofTask(taskId);
-    const push = k ? keepsRef?.get(k.id)?.spec?.push : undefined;
+  const pushAllowFor = (taskId: string, forAuto?: string): string[] | undefined => {
+    // The task's own Auto, or (before the door has logged its claim) the Auto it was opened for.
+    const id = keepsRef?.ofTask(taskId)?.id ?? (forAuto ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === forAuto && x.life !== "stopped")?.keepId : undefined);
+    const push = id ? keepsRef?.get(id)?.spec?.push : undefined;
     return push?.length ? [...push] : undefined;
   };
   const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;

@@ -760,6 +760,8 @@ export interface Bodies {
     // D890: an Auto's 准备好了吗 / Ready check: it changes nothing outside its scratch
     // folder (Codex's workspace sandbox; Claude Code and pi without their write tools), kept on resume.
     readyCheck?: true;
+    /** D939 (A): opened for this Auto (its helper id) by the channel door. */
+    forAuto?: string;
   };
   task_state: { taskId: string; attention: Attention; residency: Residency; reason?: string; cant?: CantStart; /** D645 (private research, 2026-11-27 §3.7): what it waits for when it waits on the person, in one line. */ waitsFor?: string };
   // D662 (private research, 2026-11-27 §3.5): one bulk action on a selection, logged once as a batch, with what

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.202 - 2026-12-09
+
+<!-- whats-new
+zh: 频道里的 Auto 有问题、停下来，都会在原来的线程里说
+zh: Auto 文件可以事先写好能推哪些分支和标签，审批人点 ok 就能走
+en: An Auto from a channel asks and says it stopped in the thread it was asked in
+en: An Auto's file can name what it pushes, so an approver's ok is enough
+-->
+
+**Autos**
+- A question an Auto's task asks, and a stop it makes, are said in the channel thread it was asked in, not only in your Ducter.
+- What you write in the thread from your own linked account counts as you, the Auto's owner.
+- An Auto's file can name the branches and tags its tasks push themselves; nothing else, and never a delete or a rewritten tag.
+- Your partner sends help with an Auto's run to that run's own task instead of opening another one.
+- One Ready check now finds everything that's missing, and says what waits on what.
+- Your partner no longer keeps reminding you about an Auto's thread replies.
+
+**Tasks**
+- Tasks get what your login shell sets up (like keys your MCP servers need), even when Ducter started from the Dock.
+
 ## 0.1.201 - 2026-12-09
 
 <!-- whats-new
