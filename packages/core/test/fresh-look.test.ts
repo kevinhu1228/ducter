@@ -33,7 +33,7 @@ const done = (o: Partial<Bodies["report"]> = {}): Bodies["report"] => ({
   ...o,
 });
 
-function setup(o: { answers?: string[]; home?: string[]; rules?: RuleView[]; worker?: string; diff?: string | null; send?: LookDeps["send"]; perDay?: number; dir?: string; fixWaitMs?: number; frugal?: LookDeps["frugal"]; onFrugal?: LookDeps["onFrugal"] } = {}) {
+function setup(o: { answers?: string[]; home?: string[]; rules?: RuleView[]; worker?: string; diff?: string | null; send?: LookDeps["send"]; perDay?: number; dir?: string; fixWaitMs?: number; frugal?: LookDeps["frugal"]; onFrugal?: LookDeps["onFrugal"]; thread?: LookDeps["thread"] } = {}) {
   const t = o.dir ? { dir: o.dir } : tempDir();
   const log = openLog({ path: join(t.dir, "ducter.db"), persona: "default" });
   const cards = new Map<string, TaskCard>();
@@ -62,6 +62,7 @@ function setup(o: { answers?: string[]; home?: string[]; rules?: RuleView[]; wor
     ...(o.fixWaitMs !== undefined ? { fixWaitMs: o.fixWaitMs } : {}),
     ...(o.frugal ? { frugal: o.frugal } : {}),
     ...(o.onFrugal ? { onFrugal: o.onFrugal } : {}),
+    ...(o.thread ? { thread: o.thread } : {}),
   });
   stops.push(() => look.stop());
   stops.push(() => log.close?.());
@@ -124,6 +125,14 @@ test("a clean look: the report goes on with an empty look, nothing for any card;
   expect(s.asked[0]!.who).toEqual({ harness: "claude-code", model: "haiku" });
   expect(s.asked[0]!.prompt).toContain("Windows");
   expect(s.states.at(-1)).toBe("done_claimed");
+});
+
+// D939 (2026-12-09): an Auto's run is read against its thread's latest words, the owner's marked.
+test("an Auto's run: the look reads the thread's latest words with who said them", async () => {
+  const s = setup({ answers: ['{"ok": true}'], thread: (id) => (id === "t1" ? [{ who: "Siwei", owner: true, text: "Windows 先不用改", at: "" }] : undefined) });
+  expect(s.look.take("t1", done())).toBe(true);
+  await s.look.idle();
+  expect(s.asked[0]!.prompt).toContain("Later, in the thread, Siwei (the Auto's owner: the person themself) said: Windows 先不用改");
 });
 
 test("a finding goes back to the task once; its fix is checked on the same points; fixed: the card says nothing", async () => {

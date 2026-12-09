@@ -126,3 +126,80 @@ test("a word to an ended run takes it up again, and its thread hears its next ou
   expect(fr.sent.map((x) => x.taskId)).toEqual([RUN]);
   expect(reopened).toEqual([RUN]);
 });
+
+// D939 (2026-12-09, the website patch): the owner wrote 「网站 pr 部署等后续工作都直接做掉吧」 in the
+// run's thread from his own linked account; the run then asked about a push, and the partner asked
+// him again in Ducter, and the thread heard nothing. Now the owner's thread words are in front of the
+// partner, its first ask about the run is weighed once against them (the model judges), and a
+// question it does ask is said in the thread too.
+const OWNER_WORDS = "网站 pr 部署等后续工作都直接做掉吧";
+function seedThread(fc: ReturnType<typeof fakeCore>, clock: FakeClock, owner: boolean, text = OWNER_WORDS) {
+  const env = { conversation: "slack:C0RELEASE/1.1", kind: "follow-up", to: "mem-release", from: { name: "Siwei", slack_user_id: "UOWNER001", ...(owner ? { is_owner: true } : {}) }, text };
+  fc.core.log.append({ stream: "channel", origin: "peer", kind: "bridge_msg", body: { direction: "in", messageId: `bound-in-${text.length}`, from: "Slack #release", helper: "h_rel", taskId: RUN, text: `Siwei 在 #release：${text}\n\n\`\`\`json\n${JSON.stringify(env, null, 2)}\n\`\`\``, sentAt: new Date(clock.now()).toISOString(), state: "task", binding: { conversation: env.conversation, kind: "follow-up", via: { kind: "slack", channel: "#release", thread: "1.1" }, who: "Siwei", whoId: "UOWNER001" } } as Bodies["bridge_msg"] });
+}
+const ASK = { question: "Mem 0.10.133 正式版已发布；要用这份官网发布日期补丁开 PR 送审吗？", goLabel: "开 PR", reversible: false, default: "hold" };
+function runAsks(fc: ReturnType<typeof fakeCore>) {
+  return fc.core.log.append({ stream: `task:${RUN}`, origin: "task", kind: "report", body: { taskId: RUN, state: "needs_input", summary: "官网日期补丁好了，push 列表不含 nowledge-co/nowledge-labs-website", questions: [{ id: "web", text: "推送官网补丁分支？", blocking: true, reversible: false, step: "branch_push" }], evidence: [] } as Bodies["report"] });
+}
+function doorFake(fc: ReturnType<typeof fakeCore>, asked: string[]) {
+  (fc.core as { channelDoor?: unknown }).channelDoor = { taskOf: (id: string | undefined) => (id === RUN ? { messageId: "bound-1", helper: "h_rel" } : undefined), partnerAsked: async (id: string, _d: string, q: string) => (asked.push(`${id}:${q}`), true) };
+}
+
+test("the run asks; the owner already said it in the thread: his words are in front, the first ask is weighed and the run carries on", async () => {
+  const asked: string[] = [];
+  let input = "";
+  let first: unknown;
+  const { fc, fr, partner, clock } = setup(async (i, s) => {
+    input = i;
+    first = await fc.callTool("ask", ASK);
+    await fc.callTool("task_send", { taskId: RUN, text: "Siwei 在帖子里说了网站 PR 和部署都直接做，继续" });
+    s.end();
+  });
+  doorFake(fc, asked);
+  seedRun(fc, clock);
+  seedThread(fc, clock, true);
+  await partner.onTrigger(runAsks(fc));
+  await partner.idle();
+  // In front when it decides: the thread's latest words, the owner's marked; a step in another repository is still the run's.
+  expect(input).toContain(`Siwei (the user themself, from their own linked account): "${OWNER_WORDS}"`);
+  expect(input).toContain("never tell the user to start one from that project");
+  expect(String((first as { error: string }).error)).toContain(`"${OWNER_WORDS}"`);
+  expect(fc.core.log.read({ stream: "channel", kinds: ["decision"], limit: 50 }).filter((e) => e.origin === "partner")).toHaveLength(0);
+  expect(asked).toEqual([]);
+  expect(fr.sent.map((x) => x.taskId)).toEqual([RUN]);
+});
+
+test("a question the partner does ask about the run is said in its thread too", async () => {
+  const asked: string[] = [];
+  const tries: unknown[] = [];
+  const { fc, partner, clock } = setup(async (_i, s) => {
+    tries.push(await fc.callTool("ask", ASK));
+    // Not covered (the model's call): asked again, as it was.
+    tries.push(await fc.callTool("ask", ASK));
+    s.end();
+  });
+  doorFake(fc, asked);
+  seedRun(fc, clock);
+  seedThread(fc, clock, true, "先只发 rc");
+  await partner.onTrigger(runAsks(fc));
+  await partner.idle();
+  expect(tries[0]).toMatchObject({ ok: false });
+  expect(tries[1]).toMatchObject({ ok: true });
+  expect(asked).toEqual([`${RUN}:${ASK.question}`]);
+});
+
+test("only the owner's own words weigh an ask: with a colleague's word in the thread it asks at once (and is said there)", async () => {
+  const asked: string[] = [];
+  let first: unknown;
+  const { fc, partner, clock } = setup(async (_i, s) => {
+    first = await fc.callTool("ask", ASK);
+    s.end();
+  });
+  doorFake(fc, asked);
+  seedRun(fc, clock);
+  seedThread(fc, clock, false);
+  await partner.onTrigger(runAsks(fc));
+  await partner.idle();
+  expect(first).toMatchObject({ ok: true });
+  expect(asked).toEqual([`${RUN}:${ASK.question}`]);
+});

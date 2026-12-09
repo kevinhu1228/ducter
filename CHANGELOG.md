@@ -15,6 +15,7 @@ en: A screenshot posted in Slack reaches the task as a picture
 - A task can no longer move a branch or tag through the GitHub API past the Auto's push list.
 - A run that reaches its per-run spending cap stops as spend, not as a failure, and its round keeps its slot.
 - A finished run is closed even when the thread was the last to speak.
+- When your partner needs you for an Auto's run, it asks in the run's thread too, and takes what the owner already said there instead of asking again.
 
 **Tasks**
 - The opened task reads calmer: one kind of row with times in a column, no empty gaps, short commit ids, and a quiet background line.

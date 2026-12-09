@@ -54,7 +54,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { AliveSource } from "../../protocol/src/alive.ts";
-import { ASKS_MAX, SAME_CAUSE_WHYS, type AskLine, callWakes, STANDING_ACTIONS, type StandingAction, FREE_TIERS, fileView, harnessName, HARNESSES, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL, pickTag, HARNESS_IDS, PARTNER_NAMED_HARNESS_IDS, isHarnessId, relaysBridge, isImage, isWorkKind, WORK_KINDS, type WorkKind, taskAgentError, MEDIA_LIMITS, viewText, type MediaRef, type ActivityStep, type Bodies, type BodyWhy, type Brain, type CalEvent, type CalGlance, type DayAfter, type EventKind, type HarnessId, type TaskAgentId, type LogEvent, type Place, type TaskBound, type TaskCard, type TaskGroupFrame, type TaskGroupView, type TaskNeeds } from "../../protocol/src/index.ts";
+import { ASKS_MAX, SAME_CAUSE_WHYS, type AskLine, callWakes, STANDING_ACTIONS, type StandingAction, FREE_TIERS, runThreadWords, type RunThreadWord, fileView, harnessName, HARNESSES, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL, pickTag, HARNESS_IDS, PARTNER_NAMED_HARNESS_IDS, isHarnessId, relaysBridge, isImage, isWorkKind, WORK_KINDS, type WorkKind, taskAgentError, MEDIA_LIMITS, viewText, type MediaRef, type ActivityStep, type Bodies, type BodyWhy, type Brain, type CalEvent, type CalGlance, type DayAfter, type EventKind, type HarnessId, type TaskAgentId, type LogEvent, type Place, type TaskBound, type TaskCard, type TaskGroupFrame, type TaskGroupView, type TaskNeeds } from "../../protocol/src/index.ts";
 import type { RecallThreadLine } from "../../protocol/src/mem-source.ts";
 import { boundWords } from "../../protocol/src/where.ts";
 import { untrustedOf, type TaskUntrusted, type UntrustedFrom } from "../../protocol/src/untrusted.ts";
@@ -207,6 +207,8 @@ interface TurnState {
   openWeighed?: boolean;
   /** D939 (D): this turn's task_open was weighed once against an Auto's run on hand. */
   autoWeighed?: boolean;
+  /** D939 (2026-12-09): this turn's ask about an Auto's run was weighed once against the owner's own words in its thread. */
+  ownerWeighed?: boolean;
   /** D391: task_find found two that fit alike and the user's words name neither: no task_send or task_fork to either this turn. */
   ambiguous?: { ids: string[]; line: string };
   /** D373: the line a task_open asked back already put up: the task carried on goes under it. */
@@ -1308,6 +1310,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         .map((e) => ({ id: (e.body as Bodies["decision"]).decisionId, question: (e.body as Bodies["decision"]).question }));
     },
     goesFor: (taskId) => (core.goesFor?.(taskId) ?? []).map((s) => ({ action: s.action, text: s.text, ...(s.taskId ? { task: true } : {}) })),
+    // D939 (2026-12-09): an Auto's run: its Auto's name and the latest words in its thread.
+    autoRun: (taskId) => {
+      const r = autoRuns().find((x) => x.taskId === taskId);
+      return r ? { auto: core.helpers?.get(r.helper)?.name ?? r.helper, words: autoThread(taskId) } : undefined;
+    },
     // D426: the lines a many-things message asked for (core/src/asks.ts).
     asksOf: (taskId) => (core as { asks?: AsksReadPort }).asks?.forTask(taskId),
     asksBefore: (seq) => {
@@ -3395,7 +3402,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           return {
             ok: false,
             error: run
-              ? `Not opened: this is the work of task ${run.taskId} "${run.title}", ${autoRunWords(run)}. An Auto's run keeps one task, and the thread it was asked in is its record: task_send it there with what the user asked (${FINISHED.has(run.attention) ? "it finished: the message takes it up again" : "it is still on it"}). Never a second task for it, on any agent or computer. Say nothing about this.`
+              ? `Not opened: this is the work of task ${run.taskId} "${run.title}", ${autoRunWords(run)}. An Auto's run keeps one task, and the thread it was asked in is its record: task_send it there with what the user asked (${FINISHED.has(run.attention) ? "it finished: the message takes it up again" : "it is still on it"}). Never a second task for it, on any agent or computer, and never tell the user to start one: it clones any repository it needs in its own scratch folder, another one included. Say nothing about this.`
               : `Not opened yet: ${weigh.map((r) => `task ${r.taskId} "${r.title}" is ${autoRunWords(r)}`).join("; ")}. If this is part of that run's work (its branch, tags, a push, a step it waits on, its outcome), task_send it to that task instead: the thread it was asked in is its record. Only if it is separate work, call task_open again as it was. Say nothing about this.`,
           };
         }
@@ -3689,7 +3696,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       flushPending(); // a line written before this call is a message, not an ack
       // A turn woken only by a task's question: the user answers it on its card (eval: the
       // partner sent "Go：…" to the task on the user's behalf).
-      if (turn?.quiet) return { ok: false, error: "The user answers this question on its card; send the task nothing and end your turn." };
+      // D939 (2026-12-09): except an Auto's run whose thread holds the user's own words (their linked
+      // account): the model judged those cover the step, so the run goes on with them.
+      if (turn?.quiet && !(autoRunOf(turn, [])?.taskId === args.taskId && autoThread(args.taskId).some((w) => w.owner)))
+        return { ok: false, error: "The user answers this question on its card; send the task nothing and end your turn." };
       // D236: a reply that answered this task's open question already reached it, word for word
       // (eval: the partner sent the same words again in 2 of 2 runs).
       const answered = turn?.triggers.some((e) => {
@@ -4765,6 +4775,24 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const where = typeof args.where === "string" && args.where.trim() ? args.where.trim().slice(0, 80) : undefined;
         asker = { messageId: forMessage, agent, mine: true, ...(where ? { where } : {}), ...(args.suggests === true ? { suggests: true } : {}), ...(other ? { other } : {}) };
       }
+      // D939 (2026-12-09): a question about an Auto's run. The owner may already have said it in the
+      // run's thread from their own linked account (hel: 「网站 pr 部署等后续工作都直接做掉吧」, then
+      // the partner asked again in Ducter). Their words there are put in front once; the model
+      // judges whether they cover this step (no phrase list). Asked anyway, it is said in the thread too.
+      const run = turn && !asker ? autoRunOf(turn, [args.question, args.goLabel]) : undefined;
+      if (run && turn && !turn.ownerWeighed) {
+        const own = autoThread(run.taskId).filter((w) => w.owner);
+        if (own.length) {
+          turn.ownerWeighed = true;
+          return {
+            ok: false,
+            error: `Not asked yet: this is about task ${run.taskId} "${run.title}", ${autoRunWords(run)}. In its thread the user themself (their own linked chat account) already said: ${own
+              .slice(-3)
+              .map((w) => `"${clipLine(w.text, 300)}"`)
+              .join("; ")}. If those words already cover this step, they are the user's go: don't ask; task_send the run to go on with it, and say nothing about this. Only if they don't cover it, call ask again as it was: the question is also said in that thread.`,
+          };
+        }
+      }
       // D340: a card whose Go deletes or wipes something is never reversible and never goes by itself
       // (research/124: 「要把它自己加的 README.md 和 NOTES.md 删掉吗？」 defaulted to 「好，删掉」).
       const reversible = asker || destructiveChoice(args.question, args.goLabel) ? false : Boolean(args.reversible);
@@ -4806,6 +4834,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       }
       core.log.append({ stream: "channel", origin: "partner", kind: "decision", body });
       if (turn) (turn.asked = true), (turn.askedId = body.decisionId);
+      // D939 (2026-12-09): a run lives in its thread: the partner's question about it is said there too.
+      if (run && core.channelDoor?.taskOf(run.taskId)) void core.channelDoor.partnerAsked?.(run.taskId, body.decisionId, body.question).catch(onError);
       // Spike (J-Q7): a card asked about another agent's request carries that request, so the
       // task opened on its Go is linked without the model having to pass forMessage.
       if (asker) return { ok: true, decisionId: body.decisionId, note: "The user sees the question with who asks. Ducter sends their answer back; don't bridge_reply, don't open a task. End your turn now." };
@@ -6667,6 +6697,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   function autoRunHeld(t: TurnState, texts: string[]): boolean {
     if (!autoRuns().length) return false;
     return !t.autoWeighed || !!autoRunOf(t, [...texts, ...t.userTexts]);
+  }
+  /** D939 (2026-12-09): the latest words in a run's thread after its first ask (who, and whether the owner's own). */
+  function autoThread(taskId: string): RunThreadWord[] {
+    return runThreadWords(loggedBridge(), taskId);
   }
   /** "mem-release's run, asked by Siwei (#release), waiting on the user": the facts, in words. */
   function autoRunWords(r: AutoRun): string {

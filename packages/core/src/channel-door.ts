@@ -115,6 +115,9 @@ export interface ChannelDoorDeps {
    *  computer and agent, read at each item) and the line when that couldn't hold. Absent or
    *  undefined: Ducter places it as any task. */
   where?: (helperId: string) => Promise<{ device?: string; harness?: string; said?: string } | undefined>;
+  /** D939 (2026-12-09): the `ducter: push` line the run's Auto file would need for a push its
+   *  question names (its clone and branch), or undefined when the file covers it or it can't be read. */
+  pushNeed?: (taskId: string, at: { dir: string; branch: string }) => Promise<string | undefined>;
 }
 
 export interface ChannelDoor {
@@ -131,6 +134,10 @@ export interface ChannelDoor {
   reopened(taskId: string): void;
   /** D946: Ducter's own line into a run's thread: a rule's pull request opened, or its rules changed while it runs. False when it isn't a thread's run. */
   say(taskId: string, s: { kind: "rulePr"; url: string; owner?: string } | { kind: "rulesChanged"; what: string[] }): Promise<boolean>;
+  /** D939 (2026-12-09): the owner's partner asked the owner something about this run (its card in
+   *  Ducter): said in the run's thread too, as waiting on the owner, once per card; the owner's
+   *  answer in Ducter is then said there as any card's (C). False: not a run, or already said. */
+  partnerAsked(taskId: string, decisionId: string, question: string): Promise<boolean>;
   /** Whether an event wakes the owner's partner (false only for a bound item's own traffic). */
   wakes(e: LogEvent): boolean;
   stop(): void;
@@ -146,8 +153,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", ownerless: "负责人", hold: "先不用", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", ownerless: "The owner", hold: "Not now", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", " },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", ownerless: "负责人", hold: "先不用", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", ownerless: "The owner", hold: "Not now", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", " },
 };
 const wordsFor = (l: string) => (l.toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const GIST_MAX = 60;
@@ -290,7 +297,13 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       if (!text || asked.has(key)) continue;
       asked.add(key);
       const gated = (GATED_STEPS as readonly string[]).includes(String(q.step ?? ""));
-      const line = (gated && owner ? W.ownerGo.replace("{owner}", owner).replace("{q}", text) : text) + stopSuffix(r, langOf(t.messageId));
+      // D939 (2026-12-09): a push the Auto's file doesn't cover says the one line it would need.
+      const need = gated && q.repoDir && q.branch ? await d.pushNeed?.(r.taskId, { dir: q.repoDir, branch: q.branch }).catch(() => undefined) : undefined;
+      // D946 with D939: what stopped it (its link) and the push line it would need, said once: for
+      // Ducter's push gate the needed line already says what is missing, so it stands for the stop's words.
+      const needLine = need ? `\n${W.pushNeed.replace("{line}", need)}` : "";
+      const tail = need && r.stop?.kind === "push_gate" ? `${needLine}${r.stop.link ? `\n${r.stop.link}` : ""}` : `${stopSuffix(r, langOf(t.messageId))}${needLine}`;
+      const line = (gated && owner ? W.ownerGo.replace("{owner}", owner).replace("{q}", text) : text) + tail;
       // The door relays it: never counted as the task having said something there (answered()).
       logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
     }
@@ -326,8 +339,10 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   const answerInThread = async (r: Bodies["decision_resolved"]) => {
     if (r.by !== "user" || answeredSaid.has(r.decisionId)) return;
     const q = d.log.read({ kinds: ["decision"], limit: 5000 }).find((e) => (e.body as Bodies["decision"]).decisionId === r.decisionId)?.body as Bodies["decision"] | undefined;
-    const t = q?.taskId ? tasks.get(q.taskId) : undefined;
-    if (!q?.taskId || !t) return;
+    // The partner's own card about a run carries no taskId (its Go answers the partner): the run it was said in.
+    const taskId = q?.taskId ?? partnerCards.get(r.decisionId);
+    const t = taskId ? tasks.get(taskId) : undefined;
+    if (!q || !taskId || !t) return;
     answeredSaid.add(r.decisionId);
     const W = wordsFor(langOf(t.messageId));
     const first = r.option === "reply" ? ((r.text ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "") : "";
@@ -335,8 +350,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     if (!answer?.trim()) return;
     const line = W.answered.replace("{owner}", d.owner?.(t.helper) ?? W.ownerless).replace("{answer}", answer.trim());
     // Not the task's own words (no `by`): a later question or stop of the task is still said.
-    logOut({ ...t, taskId: q.taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
+    logOut({ ...t, taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
   };
+
+  /** D939 (2026-12-09): the partner's cards about a run, by decision: their run's task. */
+  const partnerCards = new Map<string, string>();
 
   const off = d.log.subscribe((e) => {
     learn(e);
@@ -422,6 +440,20 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       // Ducter's own line, not the task's (no `by`): a later question or stop of the task is still said.
       const ok = await d.post(t.messageId, text).catch(() => false);
       logOut({ taskId, helper: t.helper, inReplyTo: t.messageId, text }, ok);
+      return ok;
+    },
+    async partnerAsked(taskId, decisionId, question) {
+      const t = tasks.get(taskId);
+      const text = question.trim();
+      if (!t || !text || partnerCards.has(decisionId)) return false;
+      partnerCards.set(decisionId, taskId);
+      const owner = d.owner?.(t.helper);
+      const W = wordsFor(langOf(t.messageId));
+      // Only the owner answers the partner's card: said as waiting on them (E's words).
+      const line = owner ? W.ownerGo.replace("{owner}", owner).replace("{q}", text) : text;
+      // The door relays it: never counted as the task having said something there (answered()).
+      const ok = await d.post(t.messageId, line).catch(() => false);
+      logOut({ ...t, taskId, inReplyTo: t.messageId, text: line }, ok);
       return ok;
     },
     reopened(taskId) {
