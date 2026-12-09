@@ -390,7 +390,8 @@ test("a tunnel from Cloudflare's dashboard: its token kept 0600 in a file, never
   expect(envFile).toBe(join(anywhereDir(dataDir), "token.env"));
   expect(readFileSync(envFile, "utf8")).toBe("TUNNEL_TOKEN=eyJhIjoiYWNjIiwidCI6InR1biIsInMiOiJzZWNyZXQifQ==\n");
   expect(statSync(envFile).mode & 0o777).toBe(0o600);
-  expect(cloudflaredArgs(f.starts[0]!).join(" ")).not.toContain("eyJ");
+  // The token itself, never its "eyJ" prefix alone: a random temp folder name can hold those three letters.
+  expect(cloudflaredArgs(f.starts[0]!).join(" ")).not.toContain("eyJhIjoiYWNjIiwidCI6InR1biIs");
   expect(own()).toBe("https://home.example.com");
   expect(await a.turnOn({ token: "short", hostname: "home.example.com" })).toMatchObject({ ok: false, detail: "token" });
   a.close();
