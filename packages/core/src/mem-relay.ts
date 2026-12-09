@@ -69,7 +69,9 @@ const AGENT_JOBS = /^\/agent\/(trigger|tools|skill-builder|ontology-builder|ai-n
  * person's agents made, and never writes there (Ducter keeps what a task shows, mem-files.ts). Reads
  * are GET, and the searches nmem sends as POST.
  */
-const LIBRARY_READS = /^\/sources\/(search|discover|download\/plan)\/?$/;
+// `nmem artifacts download` is two calls (nmem 0.10.131, run against a local fake 2026-12-09):
+// POST /sources/download/plan, then POST /sources/download with the same source_ids for the file.
+const LIBRARY_READS = /^\/sources\/(search|discover|download\/plan|download)\/?$/;
 export function dataPath(rest: string, method = "GET"): boolean {
   const p = rest.replace(/^\/api(?=\/)/, "");
   if (p.includes("..") || AGENT_JOBS.test(p)) return false;
