@@ -130,6 +130,11 @@ line.
   Not built: a computer that is asleep falls back at once instead of waiting a while for it to wake;
   a wake path (A3) for an Auto's computer. Trigger: an item that ran elsewhere while its computer slept
   and the owner says it should have waited.
+- **Strict "this computer only" for Autos** (after D927's fallback and D157's ranking): an inbox
+  Auto whose file names a `computer:` runs only there; while that computer is away its item waits
+  instead of opening on another computer by the ranking. *Trigger:* a second report of an Auto's
+  work run where its files aren't (the first was the mem-release request that ran on the home,
+  D935 (B)); then as the person's own choice on the Auto, not a new default.
 - haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
   tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
 - After D935 (what Ducter gives every round; a bound channel's item placed
