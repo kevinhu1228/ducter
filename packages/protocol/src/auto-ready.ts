@@ -19,6 +19,8 @@ export interface ReadyNeed {
   saw?: string;
   /** Not ok: who fixes it, and (`you`) the one line to run and where it runs. */
   fix?: { by: ReadyFixer; line?: string; where?: string };
+  /** Not ok, D942: it can only be tried once this other missing need is fixed (that need's words). Listed, never hidden. */
+  after?: string;
 }
 
 /** Why a check ran: the Auto was made or applied, its file changed, the person asked, or a round failed on its computer. */
@@ -87,6 +89,8 @@ export function parseReadyAnswer(text: string): { needs: ReadyNeed[]; elsewhere:
         const where = clip(v.where ?? (v.fix as { where?: unknown } | undefined)?.where, 80);
         // A need nobody named a fixer for is the person's: Ducter never assumes it can.
         n.fix = { by: by === "me" ? "me" : "you", ...(line ? { line } : {}), ...(where ? { where } : {}) };
+        const after = clip(v.after, 160);
+        if (after && after.toLowerCase() !== need.toLowerCase()) n.after = after;
       }
       out.push(n);
     }
@@ -98,9 +102,10 @@ export function parseReadyAnswer(text: string): { needs: ReadyNeed[]; elsewhere:
   return undefined;
 }
 
-/** Missing first, in the order the check said them; the ready ones after. */
+/** Missing first, in the order the check said them, those waiting on another (D942) after the rest; the ready ones after. */
 export function readyOrder(needs: ReadyNeed[]): ReadyNeed[] {
-  return [...needs.filter((n) => !n.ok), ...needs.filter((n) => n.ok)];
+  const missing = needs.filter((n) => !n.ok);
+  return [...missing.filter((n) => !n.after), ...missing.filter((n) => n.after), ...needs.filter((n) => n.ok)];
 }
 
 /** A need's identity across checks, so the same missing thing is never said twice. */
