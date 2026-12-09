@@ -36,6 +36,7 @@ import type { Loops } from "./loops.ts";
 import { sayOngoing, type Ongoing } from "./ongoing.ts";
 import type { CoreRegistry } from "./registry.ts";
 import type { Routines } from "./routines.ts";
+import { createRoundIndex } from "./round-index.ts";
 import { kindOf } from "./waiters.ts";
 
 const DAY = 86_400_000;
@@ -553,6 +554,11 @@ export function createKeeps(o: {
   isReviewTask?: (taskId: string) => boolean;
 }): Keeps {
   const { log, tasks } = o;
+  // D952: the channel's decisions, waits and mail read once and caught up from the Log's
+  // head; a task's rounds worked out once per change of what they read (a sheet is part of every On
+  // hand, and an inbox Auto's sheet walks every task it was handed).
+  const roundIndex = createRoundIndex(log);
+  const roundsMemo = new Map<string, { key: string; rounds: Round[] }>();
   const clock = o.clock ?? realClock;
   const lang = () => o.lang?.() ?? "en";
   const isOf = o.isOf ?? ((p, want) => (p ?? o.persona()) === want);
@@ -1192,6 +1198,14 @@ export function createKeeps(o: {
    * with no wake before it is a round of its own (the first, or one the person started).
    */
   function taskRounds(taskId: string, opts: { first?: boolean; change?: string } = {}): Round[] {
+    const key = `${roundIndex.version(taskId)}|${AT_WORK.has(tasks.get(taskId)?.attention ?? "") ? 1 : 0}|${opts.first === false ? 0 : 1}|${opts.change ?? ""}`;
+    const hit = roundsMemo.get(taskId);
+    if (hit?.key === key) return hit.rounds.map((r) => ({ ...r }));
+    const rounds = taskRoundsRead(taskId, opts);
+    roundsMemo.set(taskId, { key, rounds });
+    return rounds.map((r) => ({ ...r }));
+  }
+  function taskRoundsRead(taskId: string, opts: { first?: boolean; change?: string }): Round[] {
     const out: Round[] = [];
     let wake: { at: string; woke: KeepRound["woke"]; what?: string; met?: true; pr?: PrWake } | undefined;
     let asked = false;
@@ -1202,16 +1216,13 @@ export function createKeeps(o: {
     // D650 (B10): this round's own newest review_report, by Log order.
     let review: LogEvent | undefined;
     let n = 0;
-    const mine = (e: LogEvent) => {
-      const b = e.body as { taskId?: string };
-      return b.taskId === taskId;
-    };
     // A task's questions and its wakes stand on the channel (decisions.ts, waiters.ts); its reports on its own stream.
-    const shared = log.read({ stream: "channel", kinds: ["decision", "waiter"], limit: 8000 }).filter(mine);
+    const shared = roundIndex.shared(taskId);
     const own = log.read({ stream: `task:${taskId}`, kinds: ["waiter", "report", "decision"], limit: READ_MAX });
     // D550: the task's review_reports (a review loop's; others have none). One that marked a PR
     // changed makes its round changed; the newest in a round is its review standing (D650 B10).
-    const reviews = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX }).filter((e) => {
+    const steps = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX });
+    const reviews = steps.filter((e) => {
       const tool = (e.body as Bodies["task_event"]).tool;
       return !!tool && /(^|__)review_report$/.test(tool.name);
     });
@@ -1220,7 +1231,7 @@ export function createKeeps(o: {
       return Array.isArray(prs) && prs.some((x) => x?.changed === true);
     };
     // D633: an outside thing that ended is the round's own line ("#11389 已合并，这件结束").
-    const settled = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX }).filter((e) => {
+    const settled = steps.filter((e) => {
       const raw = (e.body as Bodies["task_event"]).raw as { settled?: { text?: string } } | undefined;
       return !!raw?.settled?.text;
     });
@@ -1343,7 +1354,7 @@ export function createKeeps(o: {
       // A helper: each piece of work handed to it is a round (its arrival), and each of its tasks' reports one more (a change on what it holds).
       const claims = new Map<string, string>();
       const ins: LogEvent[] = [];
-      const mail = log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 });
+      const mail = roundIndex.mail();
       const questions = helperQuestions(mail); // D609: only answers to its own tasks' questions are not work
       for (const e of mail) {
         const b = e.body as Bodies["bridge_msg"];
