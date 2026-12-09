@@ -143,8 +143,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}" },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}" },
 };
 const wordsFor = (l: string) => (l.toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const GIST_MAX = 60;
@@ -286,12 +286,31 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     }
   };
 
+  /**
+   * D939 (E): a run that stops says so in its thread. A report the task itself makes as blocked
+   * (never a wait Ducter holds for it, which reports nothing) is said there once, unless the task
+   * already said something there since its last word in (hel 2026-12-09: GA stopped on a gate and
+   * the thread heard nothing).
+   */
+  const stoppedSaid = new Map<string, string>();
+  const stopInThread = async (r: Bodies["report"]) => {
+    const t = tasks.get(r.taskId);
+    const why = r.summary?.trim();
+    if (!t || !why || stoppedSaid.get(r.taskId) === why) return;
+    const lastIn = d.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }).filter((e) => (e.body as Bodies["bridge_msg"]).taskId === r.taskId && (e.body as Bodies["bridge_msg"]).direction === "in").at(-1)?.seq ?? 0;
+    stoppedSaid.set(r.taskId, why);
+    if (answered(r.taskId, lastIn)) return;
+    const line = wordsFor(langOf(t.messageId)).stopped.replace("{why}", why);
+    logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line, by: "task" }, await d.post(t.messageId, line).catch(() => false));
+  };
+
   const off = d.log.subscribe((e) => {
     learn(e);
     if (e.kind !== "report") return;
     const r = e.body as Bodies["report"];
     if (!tasks.has(r.taskId)) return;
     if (r.state === "done" || r.state === "failed") void settle(r.taskId, r.state, r.summary ?? "").catch((err) => console.warn(`[channel-door] the outcome of ${r.taskId} didn't go: ${(err as Error).message}`));
+    if (r.state === "blocked") void stopInThread(r).catch((err) => console.warn(`[channel-door] the stop of ${r.taskId} didn't go: ${(err as Error).message}`));
     if (r.state === "needs_input") void askInThread(r).catch((err) => console.warn(`[channel-door] the question of ${r.taskId} didn't go: ${(err as Error).message}`));
   });
 
