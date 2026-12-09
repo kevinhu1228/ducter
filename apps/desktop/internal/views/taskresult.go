@@ -72,54 +72,43 @@ func (a *App) marginMark(c *ui.Context, task *store.Task) {
 	a.stone(c, "margin", a.ownerLook(a.taskPartner(task)), 16)
 }
 
-// relayLine is one line for what Ducter told the task: its mark, the
-// words, the facts, the time; with raw, the row is a button and the text the
-// task read opens under it, in place.
+// relayLine is one line for what Ducter told the task, a row of the
+// transcript's one grammar (stepLineEnd): its mark, the words, then at the
+// trailing edge the facts, the time and the chevron; with raw, the row is a
+// button and the text the task read opens under it, in place.
 // A wake (the task's own wait came true) has a small dot in place of the
 // figure: it is no one's words, and a long loop draws hundreds of them.
 func (a *App) relayLine(c *ui.Context, task *store.Task, key, line string, more []string, at, raw string, figure bool) {
 	t := a.T
 	open := a.open[key]
 	ui.Column(c.Key(key)).Gap(t.S1).MinWidth(0).Children(func() {
-		row := ui.Row(c.Key("head")).Gap(t.S2).MinHeight(stepRowH).AlignItems(ui.Center).MinWidth(0).Label(spoken(a.L, append(append([]string{line}, more...), at)...))
-		hover := false
-		if raw != "" {
-			row.Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable()
-			hover = row.Hovered()
-		}
-		row.Children(func() {
-			ink := t.InkMuted
-			if hover {
-				ink = t.InkSoft
-			}
+		label := spoken(a.L, append(append([]string{line}, more...), at)...)
+		clicked := a.stepLineEnd(c, label, raw != "", open, func(ui.Element) {
 			if figure {
 				a.marginMark(c, task)
 			} else {
 				a.glyph(c, 16, drawDot(t.Faint))
 			}
 			// The words wrap to a second line before anything is cut.
-			uiText(c, line).FontSize(t.XS).TextColor(ink).MaxLines(2).MinWidth(0).Shrink(1).AccessHidden(true)
+			uiText(c, line).FontSize(stepSize).TextColor(t.InkMuted).MaxLines(2).MinWidth(0).Shrink(1).AccessHidden(true)
+		}, func() {
 			for i, m := range more {
 				uiText(c.Key(fmt.Sprint("m", i)), m).FontSize(t.XS).TextColor(t.InkMuted).SingleLine().Shrink(0).FontFeatures("tnum").AccessHidden(true)
 			}
-			if at != "" {
-				uiText(c, at).FontSize(t.XS).TextColor(t.Faint).SingleLine().Shrink(0).FontFeatures("tnum").AccessHidden(true)
-			}
-			if raw != "" {
-				a.glyph(c, 12, drawChevron(t.Faint, open))
-			}
+			a.rowAt(c, at)
 		})
-		if raw != "" && row.Clicked() {
+		if clicked {
 			a.open[key] = !open
 		}
 		if open && raw != "" {
 			uiText(c.Key("raw"), raw).FontSize(t.XS).LineHeight(leadingFor(raw, 1.55)).TextColor(t.InkSoft).Selectable().
-				Padding(t.S2, t.S3).Margin(0, 0, t.S1, 18).Radius(t.RadiusSM).Background(t.SurfaceSunken)
+				Padding(t.S2, t.S3).Margin(0, 0, t.S1, 24).Radius(t.RadiusSM).Background(t.SurfaceSunken)
 		}
 	})
 }
 
-// againLine is 「又确认了一次，没有变化」: one quiet line that opens what it folds.
+// againLine is 「又确认了一次，没有变化」: one row of the one grammar that
+// opens what it folds.
 func (a *App) againLine(c *ui.Context, key string, n int, at string) bool {
 	t := a.T
 	open := againOpen[key]
@@ -127,22 +116,14 @@ func (a *App) againLine(c *ui.Context, key string, n int, at string) bool {
 	if n > 1 {
 		words = a.L.T("again.many", n)
 	}
-	row := ui.Row(c.Key("again:" + key)).Gap(t.S2).MinHeight(stepRowH).AlignItems(ui.Center).MinWidth(0).
-		Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable().Label(spoken(a.L, words, at))
-	hover := row.Hovered()
-	row.Children(func() {
-		ink := t.InkMuted
-		if hover {
-			ink = t.InkSoft
-		}
-		a.glyph(c, 14, drawCheck(t.Done.Ink.Alpha(0.7)))
-		uiText(c, words).FontSize(t.XS).TextColor(ink).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
-		if at != "" {
-			uiText(c, at).FontSize(t.XS).TextColor(t.Faint).SingleLine().Shrink(0).FontFeatures("tnum").AccessHidden(true)
-		}
-		a.glyph(c, 12, drawChevron(t.Faint, open))
+	clicked := false
+	ui.Column(c.Key("again:" + key)).MinWidth(0).Children(func() {
+		clicked = a.stepLineAt(c, spoken(a.L, words, at), at, true, open, func(ui.Element) {
+			a.glyph(c, 16, drawCheck(t.Done.Ink.Alpha(0.7)))
+			uiText(c, words).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
+		})
 	})
-	if row.Clicked() {
+	if clicked {
 		againOpen[key] = !open
 		return true
 	}
