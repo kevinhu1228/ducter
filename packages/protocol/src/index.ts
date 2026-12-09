@@ -1155,6 +1155,9 @@ export interface Bodies {
     // and who said it, found by their chat-app id in the flow repo's auto/tables/people.md (unknown: nobody
     // there). The words and attachments are in `text`. Its reply goes into the thread, never through Mem.
     binding?: { conversation: string; kind: "act" | "follow-up"; via: { kind: "slack" | "feishu"; channel: string; thread: string }; who: string; whoId: string; member?: string; unknown?: true };
+    // D893, in (a bound channel's post): the files it carried, kept in the home's media store, handed to
+    // the Auto's task the way a person's own pictures and files are (image input; the files line).
+    media?: MediaRef[];
   };
   // D619: the latest read receipt Mem gave for one message Ducter sent on the person's behalf
   // (bridge_msg out), read on the inbox check Ducter already runs. One per op, appended only when the
