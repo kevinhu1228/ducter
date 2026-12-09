@@ -6,7 +6,7 @@ import { letGoPr, prIdentity } from "@ducter/protocol/src/owned.ts";
 import { directTurn } from "./direct.ts";
 import { normalizePicks, pickKey, PICK_LIMITS } from "@ducter/protocol/src/picks.ts";
 import { DEVICE_CODE_MINUTES, deviceFlowIn } from "@ducter/protocol/src/device-signin.ts";
-import { RULE_QUOTE_MAX, type AutoStop } from "@ducter/protocol/src/auto-stop.ts";
+import { RULE_ALSO_MAX, RULE_QUOTE_MAX, type AutoStop, type RuleEdit } from "@ducter/protocol/src/auto-stop.ts";
 
 const SUMMARY_MAX = 600;
 const STATES = ["progress", "needs_input", "blocked", "done", "failed"] as const;
@@ -111,7 +111,13 @@ export const reportToMainSchema = {
     rule_change: {
       type: "object",
       description: "Auto run: its owner said a rule from now on in the thread",
-      properties: { said: { type: "string", description: "their words, verbatim" }, file: { type: "string" }, find: { type: "string" }, replace: { type: "string" } },
+      properties: {
+        said: { type: "string", description: "their words, verbatim" },
+        file: { type: "string" },
+        find: { type: "string" },
+        replace: { type: "string" },
+        also: { type: "array", maxItems: 5, description: "the other edits this rule needs, same pull request", items: { type: "object", properties: { file: { type: "string" }, find: { type: "string" }, replace: { type: "string" } }, required: ["file", "find", "replace"] } },
+      },
       required: ["said", "file", "find", "replace"],
     },
     remember: {
@@ -278,8 +284,11 @@ export function normalizeAutoNamed(args: any): Pick<Bodies["report"], "rule" | "
   const w = args?.rule_change;
   // The text itself is kept as written (line breaks count in a file); only bounded.
   const raw = (x: unknown, n: number) => (typeof x === "string" && x.length <= n ? x : "");
-  if (w && typeof w === "object" && raw(w.said, 2000).trim() && s(w.file, 300) && raw(w.find, 4000) && typeof w.replace === "string" && w.replace.length <= 8000)
-    out.ruleChange = { said: w.said.trim(), file: s(w.file, 300), find: w.find, replace: w.replace };
+  if (w && typeof w === "object" && raw(w.said, 2000).trim() && s(w.file, 300) && raw(w.find, 4000) && typeof w.replace === "string" && w.replace.length <= 8000) {
+    // D957: the other edits the same rule needs, each bounded like the first; a malformed one drops the change.
+    const also = Array.isArray(w.also) ? w.also.slice(0, RULE_ALSO_MAX).map((e: { file?: unknown; find?: unknown; replace?: unknown }) => (e && typeof e === "object" && s(e.file, 300) && raw(e.find, 4000) && typeof e.replace === "string" && e.replace.length <= 8000 ? { file: s(e.file, 300), find: e.find as string, replace: e.replace } : undefined)) : [];
+    if (!also.some((e: unknown) => !e)) out.ruleChange = { said: w.said.trim(), file: s(w.file, 300), find: w.find, replace: w.replace, ...(also.length ? { also: also as RuleEdit[] } : {}) };
+  }
   return out;
 }
 
