@@ -145,6 +145,9 @@ const CONTEXT_MAX = 20;
 export type BindingMail = (inbox: string, text: string, messageId: string) => Promise<{ ok: true; messageId: string } | { ok: false; unknown?: boolean }>;
 
 export interface ChannelBindDeps {
+  /** D939 (G): the person's own account in a chat app (the one they linked): what they say in a
+   *  bound thread is the owner's own words when the Auto is theirs, never a colleague's to ask about. */
+  self?: (service: "slack" | "feishu") => string | undefined;
   dataDir: string;
   log: LogStore;
   now: () => number;
@@ -217,8 +220,8 @@ export interface ChannelBind {
 }
 
 const WORDS = {
-  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", reactedMine: "{who} 在{where}你发的「{text}」上点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
-  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", reactedMine: "{who} reacted :{reaction}: in {where} on your message “{text}”", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
+  zh: { notice: "在这个频道里 @ 我或 @{auto}，就会交给 {as}。", noticeEvery: "这个频道的帖子会交给 {as}。", context: "（说给别人的，供参考，不用回）", contextHead: "这个帖子里之前说给别人的（供参考）：", unread: "（读不到附件{names}，可以在帖子里请对方换个方式发）", unreadName: "「{name}」", unreadSep: "", as: "{auto}（{owner} 的 Auto）", said: "{who} 在{where}：{text}", reacted: "{who} 在{where} 点了 :{reaction}:", selfAs: "{who}（{owner} 本人）", reactedMine: "{who} 在{where}你发的「{text}」上点了 :{reaction}:", unreacted: "{who} 在{where} 撤回了 :{reaction}:", file: "附件", group: "「{name}」", channel: " #{name}" },
+  en: { notice: "@-mention me or @{auto} in this channel and it goes to {as}.", noticeEvery: "Posts in this channel go to {as}.", context: " (said to someone else: context, not for you to answer)", contextHead: "Said to others earlier in this thread (context):", unread: " (couldn't read the attachment{names}; ask in the thread for it another way)", unreadName: " {name}", unreadSep: ",", as: "{auto} ({owner}'s Auto)", said: "{who} in {where}: {text}", reacted: "{who} reacted :{reaction}: in {where}", selfAs: "{who} ({owner} themself)", reactedMine: "{who} reacted :{reaction}: in {where} on your message “{text}”", unreacted: "{who} took back :{reaction}: in {where}", file: "attachment", group: "{name}", channel: "#{name}" },
 };
 /** A Slack channel's id (C…/G…) or a Feishu group's chat_id (oc_…). */
 const SLACK_ID = /^[CG][A-Z0-9]{6,}$/;
@@ -588,6 +591,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
         // Feishu: the open_id is this app's; the user_id (tenant-wide) when the event carries one.
         const userId = e.from.alt?.find((x) => !/^o[nu]_/.test(x));
         const ids = service === "slack" ? { slack_user_id: e.from.id } : { feishu_open_id: e.from.id, ...(userId ? { feishu_user_id: userId } : {}) };
+        const isSelfOf = (id: string | undefined) => !!autoOf(row).owner && !!id && d.self?.(service) === id;
         // A reaction on one of the Auto's own posts here: said as on its words, so its task never
         // has to ask which message it was (hel 2026-12-09: mem-release asked for the plan's link).
         const mineOn = e.kind === "reaction" && e.on ? c.mine?.[e.on] : undefined;
@@ -595,7 +599,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           conversation: `${service}:${e.chat}/${c.thread}`,
           kind,
           to: row.inbox,
-          from: { name: who, ...ids },
+          from: { name: who, ...ids, ...(isSelfOf(e.from.id) ? { is_owner: true } : {}) },
           ...(service === "slack"
             ? { slack: { channel: e.chat, ts: e.ts, thread_ts: c.thread, ...(e.kind === "reaction" ? { on: e.on, ...(mineOn ? { on_your_message: mineOn } : {}) } : {}) } }
             : { feishu: { chat_id: e.chat, message_id: e.ts, root_id: c.thread } }),
@@ -606,7 +610,10 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           ...(e.removed ? { removed: true } : {}),
           ...(attachments.length ? { attachments } : {}),
         };
-        const shown = who;
+        // D939 (G): the person themself, by the account they linked: said as the Auto's owner.
+        const ownerHere = autoOf(row).owner;
+        const isSelf = !!ownerHere && !!e.from.id && d.self?.(service) === e.from.id;
+        const shown = isSelf ? fill(W.selfAs, { who, owner: ownerHere! }) : who;
         const unreadNames = attachments.filter((x) => x.unread && x.name !== W.file).map((x) => fill(W.unreadName, { name: x.name }));
         const anyUnread = attachments.some((x) => x.unread);
         const line =

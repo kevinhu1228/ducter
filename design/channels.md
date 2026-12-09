@@ -736,6 +736,11 @@ Cloud's creation guide, and the `@wecom/aibot-node-sdk` README (read only).
 
 ## 18. A channel bound to an Auto's inbox (D856)
 
+**The run lives in its thread (D939).** Whatever a run needs is said in the thread it was asked in: a
+task's question goes there too (once), a step only the owner can allow is said there as waiting on
+them, and the person's own linked account is said as the owner (「Siwei（wey-gu 本人）」). The owner's
+Ducter mirrors it and can still answer.
+
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
 

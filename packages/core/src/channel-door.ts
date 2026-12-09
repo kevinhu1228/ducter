@@ -21,6 +21,7 @@
 // Who posted is the transport's (the binding's people file by the chat app's user id); someone not in
 // it is still the Auto's work, said to the task as exactly that, and the Auto's own policy decides.
 // Nothing here is Slack's: a binding of any chat app hands its item to the same door.
+import { GATED_STEPS } from "@ducter/protocol/src/untrusted.ts";
 import { randomUUID } from "node:crypto";
 import type { Bodies, LangTag, LogEvent } from "@ducter/protocol";
 import type { HandoffBody } from "@ducter/protocol/src/handoff.ts";
@@ -142,8 +143,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished." },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}" },
 };
 const wordsFor = (l: string) => (l.toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const GIST_MAX = 60;
@@ -259,12 +260,39 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     }
   };
 
+  /**
+   * D939 (B, E): a run lives in its thread. A question the task asks (needs_input) goes into the
+   * thread too, where the person who asked and the approvers are, not only to the owner's Ducter
+   * (hel 2026-12-09: a colleague who started a release would have waited in silence). A question
+   * only the owner can answer (Ducter's push or PR gate, D780) is said there as waiting on them.
+   * Once per question; not when the task already said it in the thread itself.
+   */
+  const asked = new Set<string>();
+  const askInThread = async (r: Bodies["report"]) => {
+    const t = tasks.get(r.taskId);
+    if (!t) return;
+    const lastIn = d.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }).filter((e) => (e.body as Bodies["bridge_msg"]).taskId === r.taskId && (e.body as Bodies["bridge_msg"]).direction === "in").at(-1)?.seq ?? 0;
+    if (answered(r.taskId, lastIn)) return;
+    const W = wordsFor(langOf(t.messageId));
+    const owner = d.owner?.(t.helper);
+    for (const q of r.questions ?? []) {
+      const key = `${r.taskId}:${q.id}`;
+      const text = q.text?.trim();
+      if (!text || asked.has(key)) continue;
+      asked.add(key);
+      const gated = (GATED_STEPS as readonly string[]).includes(String(q.step ?? ""));
+      const line = gated && owner ? W.ownerGo.replace("{owner}", owner).replace("{q}", text) : text;
+      logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line, by: "task" }, await d.post(t.messageId, line).catch(() => false));
+    }
+  };
+
   const off = d.log.subscribe((e) => {
     learn(e);
     if (e.kind !== "report") return;
     const r = e.body as Bodies["report"];
     if (!tasks.has(r.taskId)) return;
     if (r.state === "done" || r.state === "failed") void settle(r.taskId, r.state, r.summary ?? "").catch((err) => console.warn(`[channel-door] the outcome of ${r.taskId} didn't go: ${(err as Error).message}`));
+    if (r.state === "needs_input") void askInThread(r).catch((err) => console.warn(`[channel-door] the question of ${r.taskId} didn't go: ${(err as Error).message}`));
   });
 
   const claimsToday = (helperId: string) => {
