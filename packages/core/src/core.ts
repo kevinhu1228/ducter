@@ -3803,6 +3803,11 @@ export function startCore(opts: CoreOptions = {}): Core {
       const st = w?.hello?.mem?.state;
       return !!st && st !== "absent";
     },
+    ownMem: (device) => {
+      if (!device || device === "local") return false;
+      const w = workers.online().find((x) => x.deviceId === device || x.name === device);
+      return w?.hello?.mem?.state === "ready";
+    },
   };
   memPlugins.onChange(() => devicesView?.changed());
   {

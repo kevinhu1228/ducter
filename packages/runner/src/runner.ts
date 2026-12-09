@@ -2160,7 +2160,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // so nothing there needs a Mem sign-in and no Mem secret reaches it. A worker rewrites the
       // loopback address to the home's (worker-host.ts), and a sandbox there inherits the env.
       const carry = core.memCarry;
-      if (carry && elsewhere && open.place.kind !== "browser") {
+      // D938: a long-lived computer signed in to Mem itself keeps its own client: the relay is
+      // only for one that has none (a sandbox, a fresh worker), so its allow-list never stands
+      // between a task and the person's own Mem there.
+      if (carry && elsewhere && open.place.kind !== "browser" && !carry.ownMem?.(open.place.device)) {
         const base = new URL(mcp.url).origin;
         const env = carry.envFor(id, base);
         if (env) spec.env = { ...(spec.env ?? {}), ...env };
