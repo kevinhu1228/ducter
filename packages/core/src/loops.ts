@@ -22,7 +22,7 @@
 //     itself once that is no longer so (D481). A round that only runs long is never said from the
 //     time alone (D481, principle 21): the partner gets its facts (its steps, what it waits on, how
 //     long its earlier rounds took) on a `mend` hand-over of class "round", looks, and judges.
-import type { Bodies, LangTag, LogEvent, OngoingHealth, RoundFacts, RoutineTrigger, TaskLoopBody, WaiterView } from "@ducter/protocol";
+import type { Bodies, LangTag, LogEvent, OngoingHealth, RoutineTrigger, TaskLoopBody, WaiterView } from "@ducter/protocol";
 import { fill, words } from "@ducter/protocol";
 import type { LogStore, Runner, WorkerLinks } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
@@ -30,6 +30,7 @@ import { intlLocale } from "./lang.ts";
 import { describeTrigger, nextFirings } from "./schedule.ts";
 import type { CoreRegistry } from "./registry.ts";
 import { kindOf, type Waiters } from "./waiters.ts";
+import { own, roundFacts } from "./round-facts.ts";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -171,8 +172,6 @@ interface State {
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
-const own = (w: Pick<Bodies["waiter"], "taskId" | "wakes" | "limit" | "routineId" | "check" | "event" | "watch" | "judge" | "kind">, taskId?: string) =>
-  !!w.taskId && (!taskId || w.taskId === taskId) && !w.routineId && !w.limit && (kindOf(w) === "timer" ? w.wakes === "task" : true);
 
 export function createLoops(o: {
   log: LogStore;
@@ -511,44 +510,6 @@ export function createLoops(o: {
     }
   }
 
-  /** D481: what the keeper knows of a round that runs long: facts for the partner, never a verdict. */
-  function factsOf(s: State): RoundFacts {
-    const taskId = s.b.taskId;
-    const since = s.lastFire ?? clock.now();
-    // Its earlier rounds: from each wake of its own to the next wait it armed (its round's end).
-    const ws = log.read({ kinds: ["waiter"], limit: 2000 }).filter((e) => own(e.body as Bodies["waiter"], taskId));
-    const earlier: number[] = [];
-    let fired: number | undefined;
-    for (const e of ws) {
-      const w = e.body as Bodies["waiter"];
-      const at = Date.parse(e.ts);
-      if (w.state === "fired") fired = at;
-      else if (w.state === "armed" && fired !== undefined && at < since) (earlier.push(Math.max(1, Math.round((at - fired) / MIN))), (fired = undefined));
-    }
-    const evs = log.read({ stream: `task:${taskId}`, kinds: ["task_state", "task_event", "report"], limit: 200 });
-    const steps: RoundFacts["steps"] = [];
-    let report: RoundFacts["report"];
-    for (const e of evs) {
-      if (e.kind === "task_state") {
-        const b = e.body as Bodies["task_state"];
-        if (b.reason) steps.push({ at: e.ts, text: `${b.attention}: ${b.reason.slice(0, 200)}` });
-      } else if (e.kind === "report") {
-        const b = e.body as Bodies["report"];
-        if (Date.parse(e.ts) >= since) report = { at: e.ts, state: b.state, summary: b.summary.slice(0, 300) };
-      } else {
-        const b = e.body as Bodies["task_event"];
-        if (b.role === "assistant" && b.text?.trim()) steps.push({ at: e.ts, text: `said: ${b.text.trim().slice(0, 200)}` });
-        else if (b.role === "tool" && b.tool?.name) steps.push({ at: e.ts, text: `used ${b.tool.name}${b.tool.ok === false ? " (it failed)" : ""}` });
-      }
-    }
-    const waits = waiters
-      .views()
-      .filter((v) => v.state === "armed" && v.taskId === taskId)
-      .map((v) => v.reason)
-      .filter(Boolean);
-    return { since: iso(since), ...(s.b.everyMs ? { everyMs: s.b.everyMs } : {}), ...(s.b.reason ? { reason: s.b.reason } : {}), ...(earlier.length ? { earlier: earlier.slice(-6) } : {}), steps: steps.slice(-8), ...(waits.length ? { waits: waits.slice(0, 3) } : {}), ...(report ? { report } : {}) };
-  }
-
   /**
    * D481: a round going on past its look budget is handed to the partner with its facts (a `mend`
    * of class "round"): it looks at the steps and judges. Once a round, then at most every LOOK_AGAIN_MS.
@@ -561,7 +522,7 @@ export function createLoops(o: {
     if (s.looked && s.looked.round === s.lastFire && now - s.looked.at < LOOK_AGAIN_MS) return;
     s.looked = { round: s.lastFire, at: now };
     const attempt = log.read({ stream: `task:${s.b.taskId}`, kinds: ["mend"], limit: 200 }).length + 1;
-    log.append({ stream: `task:${s.b.taskId}`, origin: "system", kind: "mend", body: { taskId: s.b.taskId, cls: "round", rung: "rethink", attempt, tried: [], state: "ok", round: factsOf(s) } });
+    log.append({ stream: `task:${s.b.taskId}`, origin: "system", kind: "mend", body: { taskId: s.b.taskId, cls: "round", rung: "rethink", attempt, tried: [], state: "ok", round: roundFacts(log, waiters, s.b.taskId, s.lastFire, s.b.everyMs, s.b.reason) } });
   }
 
   function sweep() {

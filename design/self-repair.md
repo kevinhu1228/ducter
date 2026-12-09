@@ -25,7 +25,7 @@ out yet), which rungs apply, and who acts at each.
 | Class | Failures | Idempotent? | Rungs |
 |---|---|---|---|
 | **Start** (never ran) | no folder; no copy of the repository; a clone that failed; git busy (a lock); the computer away or the wrong one; its agent missing or signed out (D363), or refusing to run as root, or exiting the moment it starts (D549); its limit out (D297) | Yes: nothing ran, nothing went out | retry, repair, rethink, ask; a cause that holds there goes straight to rethink (D549). **Built** (limit: D297's own) |
-| **Mid-run** (it ran) | an answer or words its session can't come back to take (#363: its agent gone from that computer; failed with `cant.resume`, the answer held); the agent's process gone (crash, restart); a stuck loop (a long round is never judged stuck from the time alone: D481 hands its facts to the partner, `cls: "round"`, never shown as mending or counted as a failure); context overflow (compaction failed); tool errors; a phone or computer that went away (D293's grace); a network blip; the limit mid-turn (D297) | **No**: it may have sent, posted or paid; never resend a turn blindly | resume from the session or checkpoint (built: recovery, principle 13); hand over (D297, D446); the stall rule's nudge then **rethink** (built, D473); ask |
+| **Mid-run** (it ran) | an answer or words its session can't come back to take (#363: its agent gone from that computer; failed with `cant.resume`, the answer held); the agent's process gone (crash, restart); a stuck loop (a long round is never judged stuck from the time alone: D481 hands its facts to the partner, `cls: "round"`, never shown as mending or counted as a failure; a routine's run that runs long gets the same hand-over, D947); context overflow (compaction failed); tool errors; a phone or computer that went away (D293's grace); a network blip; the limit mid-turn (D297) | **No**: it may have sent, posted or paid; never resend a turn blindly | resume from the session or checkpoint (built: recovery, principle 13); hand over (D297, D446); the stall rule's nudge then **rethink** (built, D473); ask |
 | **Finish** | claims done but isn't (D450's checks, `done?`'s ref check) | n/a | the task sent back by the partner (built); asked when it needs judgment |
 | **Partner** | its turn stuck; its harness session gone; the prompt cache expired; a tool call failing; a Bridge or connector error; update all failing; a bad turn (D462's promise-only line) | Its outgoing messages: yes by D106's outbox; its turns: re-run only before anything went out | the turn watchdog (10 min, interrupt); a gone session rebuilt from the Log (principle 1); D435's hold and re-run; D402's back-off and stop for a watched account; D462's settling line. **Counting** is D473's (below) |
 | **Data and state** | a Log inconsistency; a duplicate open (D472); a card out of step with the runner | n/a | repaired at the source (D472); invariants checked by the soak (`packages/soak`) |
@@ -65,7 +65,9 @@ Cheapest first; each rung is one `mend` event on the task's stream, logged befor
    hears the facts and opens the work again with `replaces` (D479). A stall comes here directly with the same facts, never classified by a threshold: the
    partner judges whether it did the work and only didn't report, stopped partway, or never really
    started, and sends one clear next step, switches its agent, or opens it again; it never asks the
-   task to redo anything outward.
+   task to redo anything outward. The same facts go for a routine's run that runs long
+   (D947): past its look budget it is handed to the partner once, then every six
+   hours, and the partner judges; code never interrupts it by time.
 4. **Ask the person, once** (the partner): the second time a task comes back, or when no other
    way can work: one short line in their language, the one real fix as the choice. No error
    text, no list of what failed.
