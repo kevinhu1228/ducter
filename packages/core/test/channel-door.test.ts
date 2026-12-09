@@ -495,3 +495,21 @@ test("a task's question goes into its thread, once; a push only the owner can al
   await waitFor(() => posts().length === 3);
   expect(posts().at(-1)!.text).toBe("在等 wey-gu 在 Ducter 里确认：推送分支 claims/2291？");
 });
+
+// D939 (E): hel 2026-12-09, GA stopped on a gate and the thread heard nothing. A stop the task
+// itself reports (blocked) is said in the thread once; the same reason twice is said once.
+test("a task's own stop is said in its thread, once per reason", async () => {
+  const { rig, opened } = setup({ every: true });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "上周出差的打车费，发票在附件", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  await waitFor(() => posts().length === 1); // the ack
+  const stop = (summary: string) =>
+    rig!.log.append({ stream: "task:t_exp1", origin: "task", kind: "report", body: { taskId: "t_exp1", state: "blocked", summary, questions: [], evidence: [] } } as never);
+  stop("准则第 3 版要求出差审批单，单号还没有");
+  await waitFor(() => posts().length === 2);
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: "先停在这儿：准则第 3 版要求出差审批单，单号还没有" });
+  stop("准则第 3 版要求出差审批单，单号还没有");
+  await new Promise((r) => setTimeout(r, 80));
+  expect(posts()).toHaveLength(2);
+});
