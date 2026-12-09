@@ -58,6 +58,15 @@ rule, the run lives in its thread, is the fix for the shape; B, E, G are in, A a
 are next. The acceptance test is a colleague asking for a release in #release and two approver oks
 carrying it to GA with nobody opening Ducter.
 
+The closure test now guards it: `packages/core/test/auto-run-closure.test.ts` walks a release-shaped
+run with fakes only (a colleague's ask, the plan asked and ok'd in the thread, a stop, the owner's own
+account, the push gate, the file's push, the outcome) and fails when something the run needs is only
+in the owner's Ducter. What it can't assert yet is written there as `test.todo` with its D939 letter,
+three of them found by writing it (VERIFIED on fakes): the door's task starts without its Auto's
+`DUCTER_PUSH_ALLOW` (the env is built before the door logs its claim); after the door relays a question
+or a stop, the next question, stop or done with no word in between is dropped (its own relay counts as
+the task having spoken); a question the thread answers still leaves a card in the owner's Ducter.
+
 ## Summary
 
 The first end-to-end Auto run shipped Nowledge Mem 0.10.133 but needed the owner in Ducter at every
