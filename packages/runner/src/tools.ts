@@ -110,13 +110,13 @@ export const reportToMainSchema = {
     check: { type: "object", description: "Auto run: an outside check that refused", properties: { name: { type: "string" }, url: { type: "string" } }, required: ["name"] },
     rule_change: {
       type: "object",
-      description: "Auto run: its owner said a rule from now on in the thread",
+      description: "Auto run: a rule its owner set in the thread; also: more {file, find, replace}",
       properties: {
-        said: { type: "string", description: "their words, verbatim" },
+        said: { type: "string", description: "verbatim" },
         file: { type: "string" },
         find: { type: "string" },
         replace: { type: "string" },
-        also: { type: "array", maxItems: 5, description: "the other edits this rule needs, same pull request", items: { type: "object", properties: { file: { type: "string" }, find: { type: "string" }, replace: { type: "string" } }, required: ["file", "find", "replace"] } },
+        also: { type: "array" },
       },
       required: ["said", "file", "find", "replace"],
     },
