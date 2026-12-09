@@ -1,4 +1,4 @@
-// D943: Ducter's own folder is Ducter's data, not a task's (research/304 row 10: on 2026-12-09 a
+// D944: Ducter's own folder is Ducter's data, not a task's (research/304 row 10: on 2026-12-09 a
 // task read ~/.ducter/ducter.db with sqlite to find a message it had sent).
 //
 // Two layers. Every task's brief says it in one line (brief.ts, "Out of scope"), naming the folder

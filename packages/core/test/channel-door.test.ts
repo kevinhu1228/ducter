@@ -513,3 +513,63 @@ test("a task's own stop is said in its thread, once per reason", async () => {
   await new Promise((r) => setTimeout(r, 80));
   expect(posts()).toHaveLength(2);
 });
+
+// D939 (C): hel 2026-12-09, the owner's Go on a card in Ducter carried the release on, and the
+// thread never heard it. An answer the owner gives in Ducter is said there, once per answer: the
+// option's label, or the reply's first line; an answer Ducter gave for them says nothing.
+test("the owner's answer in Ducter is said in the run's thread, once per answer", async () => {
+  const { rig, opened } = setup({ every: true });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "上周出差的打车费，发票在附件", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  await waitFor(() => posts().length === 1); // the ack
+  const card = (decisionId: string, extra: Record<string, unknown> = {}) =>
+    rig!.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId, taskId: "t_exp1", question: "标记为已付？", goLabel: "标记已付", defaultOption: "hold", ...extra } } as never);
+  const answer = (decisionId: string, option: "go" | "hold" | "reply", by: string, text?: string) =>
+    rig!.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId, option, by, ...(text ? { text } : {}) } } as never);
+  card("d_go");
+  answer("d_go", "go", "user");
+  await waitFor(() => posts().length === 2);
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: "wey-gu 在 Ducter 里回了：标记已付" });
+  // The same answer seen again is not said twice.
+  answer("d_go", "go", "user");
+  // A Go Ducter gave on their standing word, or a default, says nothing here.
+  card("d_said");
+  answer("d_said", "go", "said");
+  card("d_def");
+  answer("d_def", "hold", "default");
+  await new Promise((r) => setTimeout(r, 80));
+  expect(posts()).toHaveLength(2);
+  // Hold says the card's own Hold words (or 先不用); a reply its first line, cut at 120.
+  card("d_hold", { holdLabel: "先别付" });
+  answer("d_hold", "hold", "user");
+  await waitFor(() => posts().length === 3);
+  expect(posts().at(-1)!.text).toBe("wey-gu 在 Ducter 里回了：先别付");
+  card("d_reply");
+  answer("d_reply", "reply", "user", `\n${"金额对不上".repeat(30)}\n第二行`);
+  await waitFor(() => posts().length === 4);
+  const line = posts().at(-1)!.text as string;
+  expect(line.startsWith("wey-gu 在 Ducter 里回了：金额对不上")).toBe(true);
+  expect([...line.slice("wey-gu 在 Ducter 里回了：".length)]).toHaveLength(120);
+  expect(line.endsWith("…")).toBe(true);
+  expect(line).not.toContain("第二行");
+  // A card of a task that isn't an Auto's run is not the thread's.
+  rig.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d_other", taskId: "t_mine", question: "推送？", goLabel: "推送", defaultOption: "hold" } } as never);
+  answer("d_other", "go", "user");
+  // The task's question after the owner's answer is still said (the line is not the task's own words).
+  rig.log.append({ stream: "task:t_exp1", origin: "task", kind: "report", body: { taskId: "t_exp1", state: "needs_input", summary: "等", questions: [{ id: "q9", text: "发票抬头是公司吗？", blocking: true, reversible: true }], evidence: [] } } as never);
+  await waitFor(() => posts().length === 5);
+  expect(posts().at(-1)!.text).toBe("发票抬头是公司吗？");
+});
+
+test("the owner's answer is said in the thread's language", async () => {
+  const { rig, opened } = setup({ every: true });
+  await rig.linked("slack");
+  rig.sl.inChannel("USTRANGE1", "Taxi to the airport last Tuesday, the receipt is attached", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  await waitFor(() => posts().length === 1);
+  rig.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d_en", taskId: "t_exp1", question: "Mark it paid?", goLabel: "Mark paid", defaultOption: "hold" } } as never);
+  rig.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: "d_en", option: "hold", by: "user" } } as never);
+  await waitFor(() => posts().length === 2);
+  expect(posts().at(-1)!.text).toBe("wey-gu answered in Ducter: Not now");
+});

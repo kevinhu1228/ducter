@@ -1,7 +1,7 @@
 // research/304's run edges, through the real runner with a fake harness and a fake core:
 //   - D939 (row 16): work for an Auto never runs in the person's own copy of a repository: a repo
 //     place becomes the task's scratch folder and the brief's first line says what to clone there;
-//   - D943 (row 10): every task's brief says Ducter's own folder is not its to read or change, and
+//   - D944 (row 10): every task's brief says Ducter's own folder is not its to read or change, and
 //     a Claude Code task's file tools are denied Ducter's private files (rules checked here, not
 //     against a live Claude Code).
 import { afterEach, beforeEach, expect, test } from "bun:test";
@@ -62,7 +62,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 test("D939 (row 16): an Auto's task never gets the person's own copy: a fresh clone in its scratch folder, said first in its brief", async () => {
   const runner = createRunner(core, { harness: port(), newId: () => "tskauto1" });
   const mine = join(dir, "dev", "nowledge-mem"); // the person's own copy (no folder needed: the address is given)
-  const card = await runner.openTask({ persona: "p1", title: "发个 rc", brief: "按 mem-release 发 rc", harness: "codex", place: { kind: "repo", device: "local", repoPath: mine, clone: "nowledge-co/mem" }, forAuto: true, unattended: true, untrusted: { from: ["chat"] } });
+  const card = await runner.openTask({ persona: "p1", title: "发个 rc", brief: "按 mem-release 发 rc", harness: "codex", place: { kind: "repo", device: "local", repoPath: mine, clone: "nowledge-co/mem" }, forAuto: "h_rel", unattended: true, untrusted: { from: ["chat"] } });
   expect(card.place).toEqual({ kind: "none" });
   await runner.whenStarted(card.taskId);
   const brief = specs[0]!.appendSystemPrompt!;
@@ -83,7 +83,7 @@ test("D939 (row 16): a task that isn't an Auto's keeps its repository place", as
   expect(u.line).toContain("`git -C ~/dev/mem remote get-url origin`");
 });
 
-test("D943 (row 10): every task's brief names Ducter's own folder as not its own; Claude Code's file tools are denied its private files", async () => {
+test("D944 (row 10): every task's brief names Ducter's own folder as not its own; Claude Code's file tools are denied its private files", async () => {
   const ids = ["tskcc001", "tskcx001"];
   const runner = createRunner(core, { harness: port(), newId: () => ids.shift()! });
   const data = join(dir, "data");
@@ -103,7 +103,7 @@ test("D943 (row 10): every task's brief names Ducter's own folder as not its own
   expect((specs[1]!.disallowedTools ?? []).some((r) => r.startsWith("Read("))).toBe(false);
 });
 
-test("D943: deny rules only for a POSIX absolute data folder", () => {
+test("D944: deny rules only for a POSIX absolute data folder", () => {
   expect(ducterDenyRules(undefined)).toEqual([]);
   expect(ducterDenyRules("C:\\Users\\p\\.ducter")).toEqual([]);
   expect(ducterDenyRules("/home/p/.ducter/")[0]).toBe("Read(//home/p/.ducter/*.db)");

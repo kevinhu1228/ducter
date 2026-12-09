@@ -2099,7 +2099,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         noReportTool: !agentHasMcp(open.harness, id),
         // #309: absolute paths, so a refused `show` names the one folder that would work.
         ...(dataDir ? { folders: { scratch: join(dataDir, "scratch", id), evidence: join(dataDir, "evidence", id) } } : {}),
-        // D943: Ducter's own folder is its data, not the task's (research/304 row 10).
+        // D944: Ducter's own folder is its data, not the task's (research/304 row 10).
         ...(dataDir ? { ducterDir: dataDir } : {}),
         ...(open.language ? { language: open.language } : {}),
         // D528: the person's zone: the times they read are written in it, never UTC.
@@ -2123,7 +2123,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         // D499: what the user already allowed this task to do without asking (kept for it, or for its repo's owner).
         // D780: none for a task that started from untrusted content: its pushes and PRs ask each time.
         ...((g) => (g.length ? { goes: g.map((s) => ({ action: s.action, words: s.text, ...(s.orgs?.length ? { where: s.orgs } : {}) })) } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted) ? [] : (core.goesFor?.(id) ?? [])),
-        ...((u) => (u ? { untrusted: u, ...((a) => (a?.length ? { pushAllow: a } : {}))(core.pushAllowFor?.(id)) } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted)),
+        ...((u) => (u ? { untrusted: u, ...((a) => (a?.length ? { pushAllow: a } : {}))(core.pushAllowFor?.(id, open.forAuto)) } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted)),
       }),
       mcp: [mcp],
       permissionMode: "bypass",
@@ -2185,7 +2185,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     // D142: a folder task writes only inside its folder where the harness can hold it there (Codex's sandbox).
     if (open.place.kind === "folder") spec.confineWrites = true;
-    // D943: and Ducter's private files are denied to its file tools where the harness takes path
+    // D944: and Ducter's private files are denied to its file tools where the harness takes path
     // rules (Claude Code); elsewhere the brief's line is what holds (ducter-boundary.ts says why).
     // A worker's task: its own data folder, the path on that computer (a Windows path gets no rule).
     if (open.harness === "claude-code") {
@@ -2208,7 +2208,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // D939 (A): an Auto's own task may push the refs its applied file names by itself (the
       // pre-push hook checks each ref); PRs and merges stay gated. Only for a marked task: an
       // unmarked one isn't gated at all.
-      const allow = core.pushAllowFor?.(id);
+      const allow = core.pushAllowFor?.(id, open.forAuto);
       if (allow?.length) spec.env[PUSH_ALLOW_ENV] = allow.join("\n");
     }
     return spec;
@@ -2513,6 +2513,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const body: Bodies["task_open"] = { taskId: id, title, project, place: resolved.place, harness: h, model, ...(effort ? { effort } : {}), ...(account && h === pick?.harness ? { account } : {}), ...(projectKey ? { projectKey, ...(projectName ? { projectName } : {}) } : {}), ...(projectGroup ? { projectGroup } : {}), brief: typeof briefIn === "string" ? briefIn : "", ...(!later && input.media?.length ? { media: input.media } : {}), ...(input.language ? { language: input.language } : {}), ...(you ? { origin: "you" as const } : {}), ...(input.from ? { from: input.from } : {}), ...(input.from && input.fromStep ? { fromStep: input.fromStep, ...(input.fromCommit ? { fromCommit: input.fromCommit } : {}) } : {}), ...(input.needs && Object.keys(input.needs).length ? { needs: input.needs } : {}), ...(workKind ? { workKind } : {}), ...(input.bound ? { bound: input.bound } : {}), ...(input.replaces ? { replaces: input.replaces } : {}), ...(input.adopt ? { outside: { agent: input.adopt.agent, sessionId: input.adopt.sessionId, startedAt: input.adopt.startedAt, ...(input.adopt.note !== undefined || input.adopt.fresh ? { handed: true as const } : {}), ...(input.adopt.ongoing ? { ongoing: true as const } : {}) } } : {}), ...((u) => (u ? { untrusted: u } : {}))(untrustedOf(input.untrusted)) };
     // D890: an Auto's Ready check opens read-only to its computer (specFor), and stays so on every resume.
     if (input.readyCheck) body.readyCheck = true;
+    if (input.forAuto) body.forAuto = input.forAuto;
     const opened = core.log.append({ persona, stream: stream(id), origin: "system", kind: "task_open", body });
     core.log.append({ persona, stream: stream(id), origin: "system", kind: "body_selected", body: { taskId: id, harness: h, ...(agentNameOf(h) ? { name: agentNameOf(h) } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), why: pick?.why ?? { kind: input.harness ? (you ? "you" : "partner") : "default" } } });
     const card: TaskCard = {

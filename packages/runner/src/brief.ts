@@ -43,7 +43,7 @@ export interface BriefInput {
   goes?: { action: StandingAction; words: string; /** D540: the owners it holds in (absent: anywhere). */ where?: string[] }[];
   /** #309: this computer's absolute scratch and evidence folders, so a refused `show` names a way to fix it. */
   folders?: { scratch: string; evidence: string };
-  /** D943: Ducter's own data folder on this computer: the task never reads or changes it (its own folders aside). */
+  /** D944: Ducter's own data folder on this computer: the task never reads or changes it (its own folders aside). */
   ducterDir?: string;
   /** D780: the brief carries content that isn't the user's own words (set by code): pushes and PRs ask. */
   untrusted?: TaskUntrusted;
@@ -243,7 +243,7 @@ ${timeLine(b.zone)}
 }
 
 /**
- * D943 (research/304 row 10): Model-visible: Ducter's own folder is its data, never the task's to
+ * D944 (research/304 row 10): Model-visible: Ducter's own folder is its data, never the task's to
  * read or change; what the task needs of it comes through Ducter's tools (snapshot-tested).
  */
 export function ducterDirLine(dir: string, noReportTool = false): string {

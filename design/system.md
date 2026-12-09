@@ -189,7 +189,7 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
     Code's user-scope `${NAME}` references; names only, never a value, never a project's `.mcp.json`).  - *Fails:* a hang, a failure or no markers keeps the app's environment with one log line; the
     log never names a variable or a value, only how many. ACP agents (acp.ts) keep their own
     granted list and are not widened.
-- **Ducter's own folder is not a task's** (D943). Every task's brief says its data folder is
+- **Ducter's own folder is not a task's** (D944). Every task's brief says its data folder is
   Ducter's, never to be read or changed, the task's own folders in it aside; Claude Code's file
   tools are denied Ducter's private files there (`ducter-boundary.ts`: databases, keys, settings,
   logs, kept sign-ins, the partners' folders), never the whole folder. Codex, pi and the rest have

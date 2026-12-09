@@ -24,7 +24,7 @@ export type DecisionHook = (taskId: string, text: string, resolved: Bodies["deci
 
 export interface Decisions {
   /** extra.delivered (D233): the task already has the answer; it is not forwarded. extra.msgSeq (D236): the reply message that answered it, when the answer was a reply in the conversation. */
-  decide(decisionId: string, option: "go" | "hold" | "reply", text?: string, extra?: { delivered?: boolean; msgSeq?: number; copied?: true; /** D601: Go with Always do this, and the permission it kept. */ always?: true; standing?: string }): LogEvent<"decision_resolved">;
+  decide(decisionId: string, option: "go" | "hold" | "reply", text?: string, extra?: { delivered?: boolean; msgSeq?: number; copied?: true; /** D601: Go with Always do this, and the permission it kept. */ always?: true; standing?: string; /** D943: through the CLI: never the person's own words for a standing go. */ relayed?: "cli" }): LogEvent<"decision_resolved">;
   get(decisionId: string): Bodies["decision"] | undefined;
   isPending(decisionId: string): boolean;
   /** D443: a task's questions still open (oldest first), for a reply to its line under a message. */
@@ -125,6 +125,20 @@ export function untrustedGoText(goLabel: string, step: GatedStep): string {
   return `Go: ${goLabel}. The user said go. Ducter is ${what} now: this task started from content that isn't the user's own words, so it doesn't push by itself. Don't push or open a PR yourself; the next message says what came of it.`;
 }
 
+/**
+ * D939 (H): what a task that is an Auto's run hears after an answer the owner gave on its card in
+ * Ducter (model-visible). A card's words are one question's; who may approve what is the Auto's
+ * file and its policy (hel 2026-12-09: a Go worded "continue verification" held GA after the
+ * policy's second approver said ok in the thread).
+ */
+export const AUTO_ANSWER_SCOPE =
+  "This answers only that one question. It never changes who may approve what: the Auto's file and its policy decide that, and an approver's ok in the thread still counts as the policy says. Only the user's own words that say so narrow it.";
+
+/** D939 (H): an answer relayed into an Auto's run carries the scope line after it. */
+export function scopedForAuto(text: string): string {
+  return text ? `${text}\n\n${AUTO_ANSWER_SCOPE}` : text;
+}
+
 export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"]): string {
   // D780: Ducter takes the step itself on this Go (takeStep); the task hears that now, and what came of it next.
   if (r.option === "go" && d.untrusted?.step) return untrustedGoText(d.goLabel, d.untrusted.step);
@@ -218,8 +232,15 @@ export function createDecisions(opts: {
    * PR), answering with what the task hears of it.
    */
   takeStep?: (taskId: string, step: GatedStep, at?: { dir: string; branch: string }) => Promise<string>;
+  /** D939 (H): a task that is an Auto's run (a bound channel's item): its relayed answers carry AUTO_ANSWER_SCOPE. */
+  autoRun?: (taskId: string) => boolean;
 }): Decisions {
   const { log, tasks } = opts;
+  /** What a task hears of an answer: forwardText, and for an Auto's run the scope line (D939 H). */
+  const relayText = (d: Bodies["decision"], r: Bodies["decision_resolved"]) => {
+    const text = forwardText(d, r);
+    return d.taskId && opts.autoRun?.(d.taskId) ? scopedForAuto(text) : text;
+  };
   const clock = opts.clock ?? realClock;
   const delay = () => opts.defaultDelayMs ?? opts.delayMs?.() ?? DEFAULT_DELAY_MS;
   let hook: DecisionHook | undefined = opts.onDecision;
@@ -450,7 +471,7 @@ export function createDecisions(opts: {
       if (r.option === "hold" && !d.key && !d.copyKey && !d.checkout) setAttention(taskId, "blocked"); // no reason text: the card shows Waiting (D436: 先不买 is an answer it finishes on)
       else setAttention(taskId, "working");
     }
-    const text = silent.delete(r.decisionId) ? "" : forwardText(d, r);
+    const text = silent.delete(r.decisionId) ? "" : relayText(d, r);
     if (hook && text) {
       Promise.resolve()
         .then(() => hook!(taskId, text, r))
@@ -588,13 +609,15 @@ export function createDecisions(opts: {
   const unforwarded: { taskId: string; text: string; decisionId: string; from: "user" | "ducter"; logged?: number }[] = [];
   for (const [taskId, e] of lastAnswer) {
     const d = all.get(e.body.decisionId)!;
-    const text = forwardText(d, e.body);
+    const text = relayText(d, e.body);
     if (!text || tasks.get(taskId)?.attention === "dropped") continue;
     // It asked something newer since: it got past this one.
     if ([...all.values()].some((x) => x.taskId === taskId && (askedAt.get(x.decisionId) ?? 0) > e.seq)) continue;
     const after = askedAt.get(d.decisionId) ?? 0;
     const evs = log.read({ stream: `task:${taskId}`, fromSeq: after + 1, limit: Number.MAX_SAFE_INTEGER, kinds: ["task_event"] });
-    const isInput = (b: Bodies["task_event"]) => b.role === "user" && (b.text === text || (e.body.option === "reply" && b.text === e.body.text));
+    // D939 (H): at a restart the Auto's door may not know its runs yet: the scoped text counts as the same input.
+    const plain = forwardText(d, e.body);
+    const isInput = (b: Bodies["task_event"]) => b.role === "user" && (b.text === text || b.text === plain || b.text === scopedForAuto(plain) || (e.body.option === "reply" && b.text === e.body.text));
     const input = evs.findLast((x) => isInput(x.body as Bodies["task_event"]));
     if (!input) {
       unforwarded.push({ taskId, text, decisionId: d.decisionId, from: forwardFrom(e.body) });
@@ -714,6 +737,7 @@ export function createDecisions(opts: {
       if (text) body.text = hideMemSecrets(text).text;
       if (extra?.delivered) body.delivered = true;
       if (extra?.msgSeq) body.msgSeq = extra.msgSeq;
+      if (extra?.relayed) body.relayed = extra.relayed;
       // D601: only a Go on a card that offered it (always.ts tap keeps the permission first).
       if (extra?.always && option === "go" && all.get(decisionId)!.always) (body.always = true), extra.standing && (body.standing = extra.standing);
       return log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body });
