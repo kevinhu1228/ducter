@@ -143,8 +143,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}" },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", ownerless: "负责人", hold: "先不用" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", ownerless: "The owner", hold: "Not now" },
 };
 const wordsFor = (l: string) => (l.toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const GIST_MAX = 60;
@@ -306,8 +306,32 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       logOut({ ...t, taskId: r.taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
   };
 
+  /**
+   * D939 (C): the owner's answer given in Ducter is said in the run's thread. When the owner
+   * answers a card of an Auto's run in Ducter (Go, Hold, or a reply), the thread hears one line,
+   * 「{owner} 在 Ducter 里回了：{answer}」: the option's label, or the reply's first line. Once per
+   * answer; an answer Ducter gave for them (a standing go, a default, the task ending) says nothing.
+   */
+  const answeredSaid = new Set<string>();
+  const ANSWER_MAX = 120;
+  const answerInThread = async (r: Bodies["decision_resolved"]) => {
+    if (r.by !== "user" || answeredSaid.has(r.decisionId)) return;
+    const q = d.log.read({ kinds: ["decision"], limit: 5000 }).find((e) => (e.body as Bodies["decision"]).decisionId === r.decisionId)?.body as Bodies["decision"] | undefined;
+    const t = q?.taskId ? tasks.get(q.taskId) : undefined;
+    if (!q?.taskId || !t) return;
+    answeredSaid.add(r.decisionId);
+    const W = wordsFor(langOf(t.messageId));
+    const first = r.option === "reply" ? ((r.text ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "") : "";
+    const answer = r.option === "go" ? q.goLabel : r.option === "hold" ? (q.holdLabel ?? W.hold) : [...first].length > ANSWER_MAX ? `${[...first].slice(0, ANSWER_MAX - 1).join("")}…` : first;
+    if (!answer?.trim()) return;
+    const line = W.answered.replace("{owner}", d.owner?.(t.helper) ?? W.ownerless).replace("{answer}", answer.trim());
+    // Not the task's own words (no `by`): a later question or stop of the task is still said.
+    logOut({ ...t, taskId: q.taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
+  };
+
   const off = d.log.subscribe((e) => {
     learn(e);
+    if (e.kind === "decision_resolved") return void answerInThread(e.body as Bodies["decision_resolved"]).catch((err) => console.warn(`[channel-door] the owner's answer didn't go into the thread: ${(err as Error).message}`));
     if (e.kind !== "report") return;
     const r = e.body as Bodies["report"];
     if (!tasks.has(r.taskId)) return;

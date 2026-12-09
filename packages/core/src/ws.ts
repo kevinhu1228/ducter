@@ -1089,10 +1089,13 @@ export function createWsHandler(deps: WsDeps) {
         const corrects = typeof f.corrects === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(f.corrects) ? { corrects: f.corrects } : {};
         // D876: said aloud in a hands-free talk, so the partner answers to be heard.
         const spoken = f.spoken === true ? { spoken: true as const } : f.dictated === true ? { dictated: true as const } : {};
+        // D943: words through the CLI (`ducter say`) may be another program's, relayed for the
+        // person: marked, so a standing go never rests on them as theirs.
+        const relayed = ws.data.client === "cli" ? { relayed: "cli" as const } : {};
         // D309: words to a second partner go into its own conversation; D312: a reply quotes within it.
         if (targetPartner) {
           // D516: iMessage on a Mac showing it: the bridge marks the turn by its via and answers there.
-          logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...refs, ...points, ...quotes, ...corrects, ...spoken, stream: targetStream });
+          logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...refs, ...points, ...quotes, ...corrects, ...spoken, ...relayed, stream: targetStream });
           return;
         }
         // D405: typed in an app's sheet: about that app.
@@ -1101,7 +1104,7 @@ export function createWsHandler(deps: WsDeps) {
         // D511: typed on a Keep's page: about that Keep (the partner changes it with keep_change).
         const kp = typeof f.keep === "string" ? deps.past?.keeps?.get(f.keep) : undefined;
         const keep = kp ? { keep: { id: kp.keepId, title: kp.title } } : {};
-        logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...app, ...keep, ...points, ...quotes, ...refs, ...corrects, ...spoken });
+        logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...app, ...keep, ...points, ...quotes, ...refs, ...corrects, ...spoken, ...relayed });
         return; // the partner is triggered by core's user_msg subscription
       }
       case "partners": {
@@ -1186,7 +1189,7 @@ export function createWsHandler(deps: WsDeps) {
           if (!r.ok) throw new Error(r.error);
           return;
         }
-        decisions.decide(f.decisionId, f.option, f.text);
+        decisions.decide(f.decisionId, f.option, f.text, ws.data.client === "cli" ? { relayed: "cli" } : undefined);
         return;
       }
       case "later": {
