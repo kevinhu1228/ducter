@@ -334,7 +334,7 @@ can do or what its states mean.
   Motion: no breath, blink, hop or walk; the chosen one still stands raised.
 - **Changing later:** Settings › 伙伴, each partner's row (the default's too, and the only one's,
   D568): the row rests as the figure it has; **改一下 / Change** opens it in place (D582). There its
-  figure opens large (D-PENDING-588, #588): the shared pose cell, heard as **放大看 / See it large** and
+  figure opens large (D956, #588): the shared pose cell, heard as **放大看 / See it large** and
   its name, opens the picture viewer on its six states on both papers (D867's, changing nothing).
   **它的样子 / How it looks** says the figure it wears by name, and **换个样子 / Change look** opens
   the 3 × 2 picker above its colours, each figure shown in that partner's colour; free, at once, any
@@ -517,7 +517,7 @@ made from a file").
     draws the kept frames at once when the home lists the figure the same way, and the home's own
     replace them when they come; a figure the home no longer lists is let go. With nothing kept,
     until the frames come, or when they can't be had, the pebble stands in.
-  - **How it looks (D800 (7), D-PENDING-588, Mac and web):** behind 换个样子 in a partner's open
+  - **How it looks (D800 (7), D956, Mac and web):** behind 换个样子 in a partner's open
     row the folders the person added come first, as their own group **你加的样子 / Your figures**
     (up to four a row, three on a phone, each chip wider so its name takes two lines before it is
     cut), then **自带的样子 / Built-in figures**, the six in 3 × 2; each folder a chip named by its
@@ -578,7 +578,7 @@ clay owl".
    arrows or a swipe step through the six; Esc, a tap beside the grounds, Back or ⌘W close, the
    figures shrinking back into the face. It has no Add it, Wear it or Not now and sends nothing: the
    card's Go stays the person's own tap on the card. A partner already added opens the same viewer
-   from its figure in its open row in Settings › 伙伴 (D-PENDING-588).
+   from its figure in its open row in Settings › 伙伴 (D956).
 5. **Add it** is the person's own Go (never by the partner, never by a default; the answer wakes no
    partner turn). Core installs the figure (`CustomFigures.install`, the CLI's `figures add`, a slug
    from the figure's name, the same slug again for this draft) and imports the file with that figure

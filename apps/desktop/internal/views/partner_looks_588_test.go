@@ -16,7 +16,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/theme"
 )
 
-// D-PENDING-588 (#588): Settings › 伙伴, a partner's open row (the web's
+// D956 (#588): Settings › 伙伴, a partner's open row (the web's
 // partner-looks-588.test.tsx). Its figure is D867's pose cell: a click
 // opens the viewer on its six states and sends nothing; its figures and
 // colours rest behind 换个样子 / Change look; with a figure of the person's

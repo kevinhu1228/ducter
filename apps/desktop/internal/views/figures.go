@@ -3,7 +3,7 @@ package views
 // D565: a partner's figure, its shape beside its clay (design/personas.md
 // "Figures"), the same as the web's (apps/web/src/partners.tsx): the six
 // on the paper when a partner is made (meetStage), a 3 × 2 picker in
-// Settings › 伙伴 above the colours (figurePick; D-PENDING-588: behind
+// Settings › 伙伴 above the colours (figurePick; D956: behind
 // 换个样子, with the person's own figures as a group of their own), its
 // figure opening large from its open row (rowFace), and the one just made
 // walking into its own conversation (walkIn, welcome.go's helloAvatar).
@@ -44,7 +44,7 @@ func (a *App) lookForFigure(figure string) string {
 // folders the person added come too, each a chip named by its folder and
 // drawn from its idle frame (#374, D800): the one the partner wears is the
 // chosen one, and every usable folder stays there while it is installed,
-// so a figure picked away can be picked back. D-PENDING-588 (#588): with
+// so a figure picked away can be picked back. D956 (#588): with
 // folders the picker is two groups, 你加的样子 / Your figures first (up to
 // four a row, each chip wider so its folder's name takes two lines before
 // it is cut) and 自带的样子 / Built-in figures under it, never one wall of
@@ -259,7 +259,7 @@ func walkIn(el time.Duration) (dx, dy float32) {
 }
 
 // rowFace is a partner's figure in its open row in Settings › 伙伴
-// (D-PENDING-588, #588): D867's pose cell, heard as 放大看 / See it large
+// (D956, #588): D867's pose cell, heard as 放大看 / See it large
 // and whose it is; a click opens the viewer on its six states, growing out
 // of the figure and going back into it from whichever pose it shows. It
 // changes nothing.

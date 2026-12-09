@@ -202,7 +202,7 @@ export const figureName = (f: PartnerFigureId) => (isFigure(f) ? t(`partners.fig
  *  (`own`, when a partner is being made); the chosen one ringed and a touch taller. In a partner's row
  *  (not `own`) the figure folders the person added come too (#374, D800), each a chip named by its
  *  folder and drawn from its idle frame: the one it wears is chosen, and every installed folder stays
- *  there, so a figure picked away can be picked back. D-PENDING-588 (#588): with folders there are two
+ *  there, so a figure picked away can be picked back. D956 (#588): with folders there are two
  *  groups, 你加的样子 / Your figures first and 自带的样子 / Built-in figures under it, the folders'
  *  chips wider so their names take two lines before they are cut. */
 export function FigurePick({ value, look, onPick, own }: { value: PartnerFigureId; look?: PartnerLook; onPick: (f: PartnerFigureId) => void; own?: boolean }) {
@@ -526,7 +526,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
   const [removing, setRemoving] = useState(false);
   const [draft, setDraft] = useState("");
   const [aboutDraft, setAboutDraft] = useState("");
-  // D-PENDING-588 (#588): the figures and colours rest behind 换个样子 / Change look in the open row.
+  // D956 (#588): the figures and colours rest behind 换个样子 / Change look in the open row.
   const [looking, setLooking] = useState(false);
   const shown = (A.shownPartner()?.id ?? DEFAULT_PARTNER) === p.id;
   const talking = shown && (A.partners?.length ?? 0) > 1;
@@ -542,7 +542,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
     if (e.key === "Escape") e.stopPropagation(), setEditing(false);
   };
   const wear: Wear = { figure: p.figure ?? "pebble", look: p.look };
-  // D-PENDING-588: the face the viewer grows out of and goes back into, whichever pose it shows.
+  // D956: the face the viewer grows out of and goes back into, whichever pose it shows.
   const card = `partner:${p.id}`;
   const viewing = A.viewer?.poses?.card === card ? A.viewer.poses.list[A.viewer.index] : undefined;
   // Batch B: a resting row is one normal row — its stone, its name, one quiet second line —
@@ -569,7 +569,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
           row carries no 修改 button on a line of its own, and no blank band under it. */}
       {editing ? (
         <span class="partner-top">
-          {/* D-PENDING-588 (#588): the figure it wears opens large, its six states on a light and a
+          {/* D956 (#588): the figure it wears opens large, its six states on a light and a
               dark ground (D867's viewer, which never changes anything). */}
           <span class="partner-face pd-pose" data-pose-tile={`${card}:${viewing ?? "idle"}`}>
             <IconBtn label={t("pdraft.pose.open")} about={p.name} cls="pd-pose-btn" onClick={() => A.openPoses?.({ card, name: p.name, wear, list: POSE_STAGE }, "idle")}>
@@ -623,7 +623,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
       {editing && (
         <div class="partner-edit">
           <span class="small">{t("partners.figure")}</span>
-          {/* D-PENDING-588 (#588): the look it has in words, and 换个样子 / Change look, which opens
+          {/* D956 (#588): the look it has in words, and 换个样子 / Change look, which opens
               the figures and the colours in place; the open row is about its name until asked. */}
           <span class="partner-look-line">
             <span class="partner-look-now">{figureName(p.figure ?? "pebble")}</span>

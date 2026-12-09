@@ -53,7 +53,7 @@ describe("a partner's row in Settings never squeezes its words (the picker on a 
     }
     expect(row).toContain('<span class="partner-acts">');
     // Each row's buttons (keep and remove, or switch, change and remove) come after the name, and
-    // D-PENDING-588's 换个样子 / Change look stands on its own line under 它的样子.
+    // D956's 换个样子 / Change look stands on its own line under 它的样子.
     const acts = row.split('<span class="partner-acts">').slice(1).join("");
     const look = row.split('<span class="partner-look-line">').slice(1).map((x) => x.slice(0, x.indexOf("</span>\n          {looking")));
     expect(look.length).toBe(1);

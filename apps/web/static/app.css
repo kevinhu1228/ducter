@@ -27483,7 +27483,7 @@ img[src*="art/fig/sprout"] { filter: none !important; }
   border-radius: var(--r-md);
   background: var(--surface-sunken);
 }
-/* D-PENDING-588 (issue 588): with figures of the person's own, two groups under 它的样子: the person's
+/* D956 (issue 588): with figures of the person's own, two groups under 它的样子: the person's
    own first, up to four a row (three on a phone), each chip wider so its folder's name takes two
    lines before it is cut; then the six, 3 × 2 as always. Never one wall of every figure. */
 .fig-groups { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
@@ -27509,7 +27509,7 @@ img[src*="art/fig/sprout"] { filter: none !important; }
 .partners-set .partner-edit > .small + .look-pick,
 .partners-set .partner-edit > .small + .partner-look-line,
 .partners-set .partner-looks > .small + .look-pick { margin-top: calc(-1 * var(--s1)); }
-/* D-PENDING-588 (issue 588): the look it has in words, then 换个样子 / Change look on the same line; the
+/* D956 (issue 588): the look it has in words, then 换个样子 / Change look on the same line; the
    figures and the colours open under it with the same enter. */
 .partners-set .partner-look-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s1); min-height: 32px; }
 .partners-set .partner-look-now { font-weight: 700; color: var(--ink); }
@@ -30773,7 +30773,7 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
    fields now that each says what it is (叫它什么, 它管什么). */
 .partners-set .partner-editing .partner-top { align-items: flex-start; }
 .partners-set .partner-editing .partner-top > .stone { margin-top: calc(var(--sm) * 1.5 + 6px + 2px); }
-/* D-PENDING-588 (issue 588): in the open row the figure is a button that opens it large (D867's pose
+/* D956 (issue 588): in the open row the figure is a button that opens it large (D867's pose
    cell): it stands where the stone stood, its feet on the name field's foot. */
 .partners-set .partner-editing .partner-top > .partner-face { flex: none; width: 40px; min-height: 0; margin-top: calc(var(--sm) * 1.5 + 6px + 2px - 16px); }
 /* Its cell reaches 6 past the stone's 40 on each side (the hover ground), so the fields keep the 52 edge. */

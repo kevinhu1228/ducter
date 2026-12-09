@@ -1,4 +1,4 @@
-// D-PENDING-588 (#588): Settings › 伙伴, a partner's open row. Shots of the real client over demo
+// D956 (#588): Settings › 伙伴, a partner's open row. Shots of the real client over demo
 // cores (fakes, never the network): a home whose second partner wears a figure of the person's own,
 // with an earlier look of it kept beside it (DEMO_FIGURE_DIR, DEMO_FIGURE_MORE), and a home with
 // the built-in six only. At 320, 390 and 1180, zh and en, light and dark: the open row (its look

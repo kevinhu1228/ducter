@@ -142,7 +142,7 @@ func TestD568PickerForEveryone(t *testing.T) {
 		t.Fatal(err)
 	}
 	d513Frames(tt)
-	// D-PENDING-588: the open row's figures rest behind 换个样子 until asked.
+	// D956: the open row's figures rest behind 换个样子 until asked.
 	if n := countAccess(tt, ui.RoleRadioGroup, app.L.T("partners.figure")); n != 0 {
 		t.Fatalf("改一下 should keep the figures behind 换个样子, found %d", n)
 	}

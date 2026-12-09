@@ -88,7 +88,7 @@ func TestD565Picker(t *testing.T) {
 	}
 	d513Frames(tt)
 	if _, ok := tt.Find(label); ok {
-		t.Fatalf("the figure picker shows before 换个样子 (D-PENDING-588)")
+		t.Fatalf("the figure picker shows before 换个样子 (D956)")
 	}
 	openLooks(t, tt, app, "Ducter")
 	if _, ok := tt.Find(label); !ok {

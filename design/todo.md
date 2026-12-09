@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## A partner's look, after D-PENDING-588 (issue #588)
+## A partner's look, after D956 (issue #588)
 
 - [ ] **A cast view**: every partner together at a generous size, and every figure folder on the
   home (earlier looks kept after a redraw too), each opening its six states. Needs its place

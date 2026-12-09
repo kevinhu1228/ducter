@@ -1,4 +1,4 @@
-// D-PENDING-588 (#588): Settings › 伙伴, a partner's open row. Its figure is a button that opens
+// D956 (#588): Settings › 伙伴, a partner's open row. Its figure is a button that opens
 // D867's viewer on its six states (it changes nothing); the figures and the colours rest behind
 // 换个样子 / Change look; with figures of the person's own the picker is two groups, theirs first,
 // never one wall of every figure. The Mac draws the same (partner_looks_588_test.go).

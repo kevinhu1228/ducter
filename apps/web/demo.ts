@@ -360,7 +360,7 @@ if (process.env.DEMO_PARTNERS === "1") {
       const r = core.customFigures.install(figDir, "mochi");
       if (!r.ok) console.error(`DEMO_FIGURE_DIR: ${r.issues.join(" ")}`);
       else core.partners.set(home.partner.id, { figure: "mochi" });
-      // D-PENDING-588 (#588): DEMO_FIGURE_MORE=1: an earlier look of the same figure kept after a
+      // D956 (#588): DEMO_FIGURE_MORE=1: an earlier look of the same figure kept after a
       // redraw (D860), its name long enough to need two lines in How it looks.
       if (process.env.DEMO_FIGURE_MORE === "1") {
         const { cpSync, mkdtempSync, writeFileSync } = await import("node:fs");

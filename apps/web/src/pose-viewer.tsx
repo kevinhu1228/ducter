@@ -6,7 +6,7 @@
 // beside the grounds, a swipe down, Back); no zoom tools and no Save or Copy (a draft's frames are
 // not pictures of the conversation). It grows out of the face tapped and shrinks back into the face
 // shown; under reduced motion it only fades. It never answers the card: the card's Go stays the
-// person's own tap on the card. D-PENDING-588 (#588): a partner the person already has opens the
+// person's own tap on the card. D956 (#588): a partner the person already has opens the
 // same way from its open row in Settings › 伙伴 (its six states, from its figure there); it changes
 // nothing there either.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -43,7 +43,7 @@ export function openPoses(set: NonNullable<ViewerState["poses"]>, pose: PartnerP
   A.viewer = { items: [], index: Math.max(0, set.list.indexOf(pose)), ctx: { kind: "conv" }, poses: { ...set, nth }, ...(tile ? { from: tile.getBoundingClientRect() } : {}) };
   A.changed();
 }
-// D-PENDING-588 (#588): Settings' partner row opens its figure here too, through A (no import cycle).
+// D956 (#588): Settings' partner row opens its figure here too, through A (no import cycle).
 A.openPoses = openPoses;
 
 /** The pose that lays a figure of rect f over the face at tile (moved and scaled about centres). */

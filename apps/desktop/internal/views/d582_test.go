@@ -26,7 +26,7 @@ func TestD582PartnerRowRests(t *testing.T) {
 		rest := len(tt.Texts())
 		app.partners.editing, app.partners.editName = "p4", ps[3].Name
 		d513Frames(tt)
-		// D-PENDING-588: open, the row names its look; the figures wait behind 换个样子.
+		// D956: open, the row names its look; the figures wait behind 换个样子.
 		if n := countAccess(tt, ui.RoleRadioGroup, app.L.T("partners.figure")); n != 0 {
 			t.Fatalf("%s: the figures show before 换个样子 (%d)", lang, n)
 		}
@@ -103,7 +103,7 @@ func d582Shot(t *testing.T, app *App, lang i18n.Lang, dark bool) {
 	}
 }
 
-// openLooks clicks an open row's 换个样子 / Change look (D-PENDING-588), which
+// openLooks clicks an open row's 换个样子 / Change look (D956), which
 // shows its figures and colours.
 func openLooks(t *testing.T, tt *ui.Tester, app *App, name string) {
 	t.Helper()

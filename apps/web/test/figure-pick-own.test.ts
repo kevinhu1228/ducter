@@ -1,7 +1,7 @@
 // #374, D800: Settings' 它的样子 / How it looks for a partner wearing a figure of the person's
 // own. The folder's figure is the first chip and the chosen one; picking a built-in switches to it,
 // and the folder's chip stays so the person can pick it back. Only the folders the home lists (it
-// lists usable ones) show; the add form's picker (own) shows the six only. D-PENDING-588 (#588): with
+// lists usable ones) show; the add form's picker (own) shows the six only. D956 (#588): with
 // folders the picker is two groups, the person's own first, then the six.
 import { afterEach, describe, expect, test } from "bun:test";
 import type { CustomFigureInfo, PartnerFigureId } from "@ducter/protocol/src/partners.ts";
@@ -34,7 +34,7 @@ describe("How it looks with a figure of your own (#374)", () => {
     expect(cs[0]!.props["aria-label"]).toContain("Hoot");
     expect(cs.filter((c) => c.props["aria-checked"]).length).toBe(1);
     expect(figureName("owl")).toBe("Hoot");
-    // D-PENDING-588: two groups, Your figures then Built-in figures, never one wall of seven.
+    // D956: two groups, Your figures then Built-in figures, never one wall of seven.
     const root = FigurePick({ value: "owl", look: "sage", onPick: () => {} }) as unknown as Group;
     expect(root.props.class).toBe("fig-groups");
     const parts = root.props.children as Group[];

@@ -48,7 +48,7 @@ type partnersUI struct {
 	editName  string
 	editAbout string
 	removing  string
-	// D-PENDING-588 (#588): the open row's figures and colours, shown behind 换个样子 / Change look.
+	// D956 (#588): the open row's figures and colours, shown behind 换个样子 / Change look.
 	looking bool
 }
 
@@ -513,7 +513,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 						ui.Column(c).Gap(t.S2).Padding(t.S3, t.S5).Children(func() {
 							ui.Row(c).Gap(t.S3).AlignItems(ui.Start).MinWidth(0).Children(func() {
 								// Settings pass 9: the stone stands beside the name field, under its label.
-								// D-PENDING-588 (#588): it opens large, its six states on a light and a
+								// D956 (#588): it opens large, its six states on a light and a
 								// dark ground (D867's viewer, which changes nothing).
 								ui.Column(c).Width(40).Padding(t.SM*1.5+t.S1+2-12, 0, 0, 0).Children(func() {
 									a.rowFace(c, id)
@@ -541,7 +541,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 							edit.Children(func() {
 								uiText(c, a.L.T("partners.figure")).FontSize(t.SM).TextColor(t.InkMuted)
 								was := firstNonEmpty(p.Figure, "pebble")
-								// D-PENDING-588 (#588): the look it has in words, and 换个样子 / Change
+								// D956 (#588): the look it has in words, and 换个样子 / Change
 								// look, which opens the figures and the colours in place.
 								ui.Row(c.Key("look-line")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
 									uiText(c, a.figureName(was)).FontSize(t.MD).FontWeight(700).TextColor(t.Ink)
