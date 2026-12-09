@@ -35,6 +35,9 @@ type composerTuneState struct {
 	shownWith string
 	// fit (D929) is what the composer being drawn gives up in its row (cmpFit).
 	fit int
+	// focused is the task whose composer had the keyboard last frame: its
+	// hint shows only then (calm at rest).
+	focused string
 }
 
 // tuneSaidFor is how long 下一轮起用 {model} / From its next turn… stays.
@@ -471,14 +474,15 @@ func drawReset(col ui.Color) func(p *ui.Painter, r ui.Rect) {
 // agent and the composer's caps (the web's 560 / 520 container widths).
 func (a *App) composerNarrow() bool { w := a.tpage.colW; return w > 0 && w < 640 }
 
-// composerHints (D677) say quietly, at the row's right while the box is
-// empty, how it is steered: 「/ 能做的」 (typing / opens its list, D534) and
-// 「⌘L 输入」 (the key that brings the keyboard here). The web's ComposerHints.
+// composerHints (D677) say quietly, at the row's right, how the box is
+// steered: 「/ 能做的」 (typing / opens its list, D534). Progressive: only
+// while the box has the keyboard and is empty, where the key is the next
+// thing to press; at rest the row is the agent, its model and the controls,
+// no legend (⌘L, the key that brings the keyboard here, is on its menu item).
 func (a *App) composerHints(c *ui.Context) {
 	t := a.T
 	ui.Row(c.Key("cmp-hints")).Height(composerButton(t)).Gap(t.S4).AlignItems(ui.Center).Shrink(0).Children(func() {
 		a.keyHint(c, "slash", "/", a.L.T("composer.hint.slash"))
-		a.keyHint(c, "focus", "⌘L", a.L.T("composer.hint.focus"))
 	})
 }
 
@@ -556,7 +560,7 @@ func (a *App) cmpFit(c *ui.Context, task *store.Task, rowW float32, hints, stop 
 	}
 	hintsW := float32(0)
 	if hints {
-		hintsW = hint("/", a.L.T("composer.hint.slash")) + t.S4 + hint("⌘L", a.L.T("composer.hint.focus")) + gap
+		hintsW = hint("/", a.L.T("composer.hint.slash")) + gap
 	}
 	for level := 0; level < cmpDropEffort; level++ {
 		w := fixed + chip(level) + ring(level)

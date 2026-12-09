@@ -259,13 +259,13 @@ func (a *App) taskBody(c *ui.Context, task *store.Task) {
 					return
 				}
 			}
-			// D544: a quiet round folded into the row of the run's first takes no room.
-			if i >= 1 && i <= len(turns) && i != len(turns) {
-				if tu := m.slots[i-1].Turn(); tu != nil && tu.Prompt != nil && tu.Prompt.K == "wake" {
-					if q, ok := quietOf(task)[tu.Prompt.Seq]; ok && !q.first && !quietOpen[quietKey(task, q.id)] {
-						ui.Box(c).Height(0)
-						return
-					}
+			// D544, D677: a turn folded into the row of its run's first (a quiet
+			// round, a restatement) draws nothing, so it takes no room: no
+			// padding of its own, never a band of empty rows.
+			if i >= 1 && i <= len(turns) {
+				if tu := m.slots[i-1].Turn(); tu != nil && turnFoldedAway(task, tu, working && i == len(turns)) {
+					ui.Box(c).Height(0)
+					return
 				}
 			}
 			top, bottom := float32(0), float32(0)
@@ -315,7 +315,7 @@ func (a *App) taskBody(c *ui.Context, task *store.Task) {
 					}
 				})
 			})
-		}).Grow(1)
+		}).Grow(1).Scrollbars(!a.locatorShows(task, turns))
 		// D320: the window follows the rows on screen: pages ahead of the
 		// scroll, far ones let go (D284's paging at the head without an index).
 		if first, last := ls.Visible(); last >= first {
@@ -341,6 +341,29 @@ func (a *App) taskBody(c *ui.Context, task *store.Task) {
 	})
 }
 
+// turnFoldedAway: a turn that draws nothing because the row of its run's
+// first stands for it, folded (turn's own early returns, said once here):
+// a quiet round opened by its wake (D544), a turn Ducter opened that only
+// said the result again (D677).
+func turnFoldedAway(task *store.Task, tu *Turn, live bool) bool {
+	p := tu.Prompt
+	if p == nil || live {
+		return false
+	}
+	q, quiet := quietOf(task)[p.Seq]
+	if p.K == "wake" && quiet {
+		return !q.first && !quietOpen[quietKey(task, q.id)]
+	}
+	if quiet || p.K == "brief" || p.K == "you" || p.K == "go" {
+		return false // only a turn Ducter opened can be a restatement
+	}
+	_, members := resultsFor(task)
+	if g, ok := members[p.Seq]; ok {
+		return !g.first && !againOpen[fmt.Sprintf("%s:again:%d", task.ID, g.id)]
+	}
+	return false
+}
+
 // taskHead is the page's head (D74, D89 layout): the clay partner's state
 // face beside one block that reads top to bottom (one quiet meta line, the
 // headline or the outcome, a pending ask), then its wait's groove and a
@@ -357,7 +380,18 @@ func (a *App) taskHead(c *ui.Context, task *store.Task, m *taskMemo) {
 // outside, and how a keep-going loop checks.
 func (a *App) taskTail(c *ui.Context, task *store.Task, m *taskMemo) {
 	t := a.T
+	// A gap stands between parts that show, never above an empty one: an
+	// empty end and an empty wait's facts made a band of nothing (S6 each)
+	// between the last step and what went out.
 	ui.Column(c.Key("tailcol")).Gap(t.S6).MinWidth(0).Children(func() {
+		if !a.tailEndShows(task, m) {
+			a.changes(c, task)
+			a.outsideActs(c, task)
+			if task.Card != nil && task.Card.Until != nil {
+				a.waitFacts(c, task)
+			}
+			return
+		}
 		ui.Column(c.Key("end")).Gap(t.S5).MinWidth(0).Children(func() {
 			for _, sd := range task.Sends {
 				if sd.Seq == 0 {
@@ -388,8 +422,27 @@ func (a *App) taskTail(c *ui.Context, task *store.Task, m *taskMemo) {
 		// never as a raw path in the transcript.
 		a.changes(c, task)
 		a.outsideActs(c, task)
-		a.waitFacts(c, task)
+		if task.Card != nil && task.Card.Until != nil {
+			a.waitFacts(c, task)
+		}
 	})
+}
+
+// tailEndShows: the tail's end column has something to draw (the words
+// still on their way, the end line, the hand-off's note).
+func (a *App) tailEndShows(task *store.Task, m *taskMemo) bool {
+	for _, sd := range task.Sends {
+		if sd.Seq == 0 {
+			return true
+		}
+	}
+	if len(a.waitingTaskSends(task.ID)) > 0 || task.Card != nil && task.Card.Handoff != nil {
+		return true
+	}
+	if m.working && m.inTurn {
+		return a.workingLineShows(task, m.turns, m.blocks)
+	}
+	return a.S.WaiterFor(task.ID) != nil && task.Attention() != protocol.NeedsYou && !finished(task)
 }
 
 // D609: the one quiet line under the task's last report: given → taken → its outcome. No card,
@@ -600,11 +653,16 @@ func (a *App) dividerTip(c *ui.Context, label, at, tip string) {
 // 已拷贝 in place; right-click has Copy too.
 func (a *App) voice(c *ui.Context, task *store.Task, b *Block) {
 	t := a.T
-	col := ui.Column(c.Key("voice")).Gap(2).MinWidth(0)
+	col := ui.Column(c.Key("voice")).Gap(t.S1).MinWidth(0)
 	key := fmt.Sprintf("voice-copy:%s:%d", task.ID, b.Seq)
 	done := a.justCopied(c, key)
 	answer := a.tpage.answer == b.Seq
 	shown := col.Hovered() || done || answer
+	if !b.Saved && !answer {
+		// The quiet line that shows on hover keeps its own room under the
+		// words, so it never lands on the next row.
+		col.Padding(0, 0, voiceMetaRoom, 0)
+	}
 	took := a.tpage.took
 	a.replyMenu(c, col, nil, b.Text)
 	col.Children(func() {
@@ -615,15 +673,15 @@ func (a *App) voice(c *ui.Context, task *store.Task, b *Block) {
 		if !b.Saved && !shown {
 			return
 		}
-		meta := ui.Row(c.Key("meta")).Gap(t.S2).MinHeight(16).AlignItems(ui.Center).MinWidth(0)
+		meta := ui.Row(c.Key("meta")).Gap(t.S3).MinHeight(voiceMetaH).AlignItems(ui.Center).MinWidth(0)
 		if !b.Saved && !answer {
-			// Over the gap under the words, so nothing moves when it shows.
-			meta.Absolute().Left(0).Bottom(-15)
+			// In the room kept under the words, so nothing moves when it shows.
+			meta.Absolute().Left(0).Bottom(0)
 		}
 		meta.Children(func() {
-			ink := t.InkMuted.Alpha(0.8)
+			ink := t.InkMuted
 			if b.Saved {
-				uiText(c, a.L.T("task.saved")).FontSize(t.XXS).TextColor(ink).Shrink(0)
+				uiText(c, a.L.T("task.saved")).FontSize(t.XS).TextColor(ink).Shrink(0)
 			}
 			if !shown {
 				return
@@ -631,13 +689,21 @@ func (a *App) voice(c *ui.Context, task *store.Task, b *Block) {
 			// D291: its time and how long it worked, each its own small element.
 			for i, s := range []string{clock(a.tsOf(task, b.Seq)), took} {
 				if s != "" {
-					uiText(c.Key(i), s).FontSize(t.XXS).TextColor(ink).FontFeatures("tnum").Shrink(0)
+					uiText(c.Key(i), s).FontSize(t.XS).TextColor(ink).FontFeatures("tnum").Shrink(0)
 				}
 			}
 			a.copyLink(c, key, b.Text, done)
 		})
 	})
 }
+
+// voiceMetaH is the agent's words' quiet line (time, how long, Copy);
+// voiceMetaRoom the room kept for it under words whose line shows on hover
+// (the words' own leading is its air).
+const (
+	voiceMetaH    = 18
+	voiceMetaRoom = voiceMetaH
+)
 
 // copyLink is the quiet line's Copy (D492): the drawn copy mark and its
 // word in the small type; the check and 已拷贝 in the done ink once it
@@ -659,25 +725,24 @@ func (a *App) copyLink(c *ui.Context, key, text string, done bool) {
 	}
 	cp.Children(func() {
 		ui.Box(c).Size(14, 14).Shrink(0).Draw(draw(ink))
-		uiText(c, label).FontSize(t.XXS).FontWeight(600).TextColor(ink).SingleLine().Unselectable()
+		uiText(c, label).FontSize(t.XS).TextColor(ink).SingleLine().Unselectable()
 	})
 	if cp.Clicked() {
 		a.copyMessage(c, key, text)
 	}
 }
 
-// savedLine (D349) is a checkpoint that was the agent's own note: only
-// "保存了进度", and on hover its time, never the note.
+// savedLine (D349) is a checkpoint that was the agent's own note, standing
+// alone (no words of its own just before it): a row of the one grammar, a
+// small flag, 「保存了进度」 and its time at the trailing edge; never the note.
 func (a *App) savedLine(c *ui.Context, task *store.Task, b *Block) {
 	t := a.T
-	ink := t.InkMuted.Alpha(0.8)
-	row := ui.Row(c.Key("saved")).Gap(t.S2).MinHeight(16).AlignItems(ui.Center).MinWidth(0)
-	hover := row.Hovered()
-	row.Children(func() {
-		uiText(c, a.L.T("task.saved")).FontSize(t.XXS).TextColor(ink).Shrink(0)
-		if at := clock(a.tsOf(task, b.Seq)); hover && at != "" {
-			uiText(c.Key("at"), at).FontSize(t.XXS).TextColor(ink).FontFeatures("tnum").Shrink(0)
-		}
+	words, at := a.L.T("task.saved"), clock(a.tsOf(task, b.Seq))
+	ui.Column(c.Key("saved")).MinWidth(0).Children(func() {
+		a.stepLineAt(c, spoken(a.L, words, at), at, false, false, func(ui.Element) {
+			a.glyph(c, 16, drawFlag(t.InkMuted))
+			uiText(c, words).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
+		})
 	})
 }
 
@@ -867,6 +932,12 @@ func (a *App) turnTint(c *ui.Context, task *store.Task, seq int64) {
 // a soft clay thumb behind the ones in view that glides as the page
 // moves; hovered, a clay card rises out of the rail listing what was said,
 // newest at the bottom, the ones in view marked; a click glides there.
+// locatorShows: the page has its locator's rail, which is then its one
+// scroll indicator: the list's own bar would stand beside it as a second.
+func (a *App) locatorShows(task *store.Task, turns []Turn) bool {
+	return len(turns) >= 3 && a.tpage.colW >= locatorMin && len(a.locatorLandmarks(task)) > 0
+}
+
 func (a *App) locator(c *ui.Context, task *store.Task, turns []Turn, ls *ui.ListState) {
 	t := a.T
 	if len(turns) < 3 || a.tpage.colW < locatorMin {

@@ -47,6 +47,9 @@ const (
 	// a chip's in it.
 	stepRowH  = 28
 	stepChipH = 20
+	// stepPillH is a turn's work head as a pill (D677): a row's height less
+	// its air, so the pill is no taller than the rows it folds.
+	stepPillH = 24
 	// stepTail is how many of a long stretch's rows show under "前面还有
 	// n 步" (D530), which opens the rest in place.
 	stepTail = 8
@@ -222,6 +225,7 @@ func (a *App) turn(c *ui.Context, task *store.Task, tu *Turn, queued, live bool)
 			}
 		}
 	}
+	var prev *Block
 	for i := from; i < len(tu.Body); i++ {
 		b := &tu.Body[i]
 		if i < folded && !saidOut(b) {
@@ -236,8 +240,28 @@ func (a *App) turn(c *ui.Context, task *store.Task, tu *Turn, queued, live bool)
 			}
 			continue
 		}
-		ui.Column(c.Key(fmt.Sprintf("b:%s:%d", b.K, b.Seq))).Gap(t.S1).MinWidth(0).Children(func() { a.block(c, task, b) })
+		col := ui.Column(c.Key(fmt.Sprintf("b:%s:%d", b.K, b.Seq))).Gap(t.S1).MinWidth(0)
+		// Rows of the one grammar that follow rows stand as one list, the
+		// rows' own rhythm, never the 12 between the agent's items.
+		if rowLike(task, b) && prev != nil && rowLike(task, prev) {
+			col.Margin(-t.S3, 0, 0, 0)
+		}
+		col.Children(func() { a.block(c, task, b) })
+		prev = b
 	}
+}
+
+// rowLike: a block drawn as rows of the transcript's one grammar (steps,
+// saved progress, a report that only said the result again).
+func rowLike(task *store.Task, b *Block) bool {
+	switch b.K {
+	case "steps", "saved":
+		return true
+	case "report":
+		r, _ := resultsFor(task)
+		return r.again[b.Seq] && !againOpen[fmt.Sprintf("%s:again-report:%d", task.ID, b.Seq)]
+	}
+	return false
 }
 
 // promptCard is the brief, or what the partner passed on: a quiet sunken
@@ -723,6 +747,23 @@ func (a *App) liveWords(blocks []Block) string {
 // spinner: the current step in plain words and that step's time, 「正在跑命令，
 // 42 秒」; with no step under way, 「还在做，这一轮 5 分 1 秒」 (the turn's total
 // only labeled). A retry says itself here instead.
+// workingLineShows: the working line draws anything (not while the live
+// step's own row says it).
+func (a *App) workingLineShows(task *store.Task, turns []Turn, blocks []Block) bool {
+	_, seq := a.footWords(blocks)
+	if seq == 0 {
+		return true
+	}
+	if n := len(blocks); n > 0 && blocks[n-1].K == "note" && blocks[n-1].Say == "retry" {
+		return true
+	}
+	if len(turns) == 0 {
+		return false
+	}
+	tu := &turns[len(turns)-1]
+	return workEnd(tu, true) > 0 && a.open[fmt.Sprintf("turn:%s:%d", task.ID, tu.Seq)+":shut"]
+}
+
 func (a *App) workingLine(c *ui.Context, task *store.Task, turns []Turn, blocks []Block) {
 	t := a.T
 	doing, seq := a.footWords(blocks)

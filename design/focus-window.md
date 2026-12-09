@@ -420,7 +420,7 @@ What the window writes is what the user reads when they open the task, in one co
   other message between) is drawn as that card alone, its own words one tap away under **它的原话 /
   Its own words** (D680). Inside, the agent's words at their own size and one 28-tall row per
   step: a drawn mark by kind (shell, read, edit, search, web, subagent, a service's plug,
-  thinking), a plain verb in 13 medium, and its object: a command or pattern in a mono chip cut
+  thinking), a plain verb in 13 regular (D-PENDING), and its object: a command or pattern in a mono chip cut
   at a word's end, its heredoc left out (`chipText`), a file as a file chip that opens it in
   Ducter's viewer (D356; the row carries the tool's whole `path`), a query, a subagent's task or
   a thought's first line in muted words. A connected service's tool is said by the service and
