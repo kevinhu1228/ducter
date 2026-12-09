@@ -362,6 +362,33 @@ export function worktreeFor(dataDir: string, repoPath: string, branch: string, f
   return path;
 }
 
+/** An address with any user:password@ (a token in a URL) taken out, so it can stand in a brief. */
+function plainAddress(url: string): string {
+  return url.trim().replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, "$1");
+}
+
+/**
+ * D939 (research/304 row 16): an Auto's repository work is always a fresh clone, never the
+ * person's own copy (their checkout carries their hooks, config, branches and uncommitted work;
+ * on 2026-12-09 a task opened for mem-release worked in the author's ~/dev/nowledge-mem). A repo
+ * place becomes the task's scratch folder on the same computer, and the brief's first line says
+ * what to clone there: the place's clone address, else the local copy's origin (read here, its
+ * credentials left out), else the task reads the origin itself. Any other place is kept.
+ */
+export async function autoFreshClone(place: Place): Promise<{ place: Place; line?: string }> {
+  if (place.kind !== "repo") return { place };
+  const device = place.device && place.device !== "local" ? place.device : undefined;
+  let addr = place.clone ? (/^[\w.-]+\/[\w.-]+$/.test(place.clone) ? `https://github.com/${place.clone}.git` : plainAddress(place.clone)) : undefined;
+  const path = expandHome(place.repoPath);
+  if (!addr && !device && existsSync(path)) {
+    const r = await git(path, ["config", "--get", "remote.origin.url"]).catch(() => undefined);
+    if (r?.ok && r.out) addr = plainAddress(r.out);
+  }
+  const what = addr ? `\`git clone ${addr}\`` : `a clone of the repository whose origin \`git -C ${place.repoPath} remote get-url origin\` names`;
+  const line = `This is an Auto's work, so its repository work happens in a fresh clone, never in the person's own copy: make ${what} inside your working folder and work, commit and push only there. Never work in, commit to or push from ${place.repoPath}.`;
+  return { place: { kind: "none", ...(device ? { device } : {}) }, line };
+}
+
 /** Working directory of an already-planned place (task recovery after a restart). */
 export function cwdOf(p: Place, taskId: string, dataDir: string): string {
   switch (p.kind) {

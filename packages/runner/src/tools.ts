@@ -52,7 +52,10 @@ export const reportToMainSchema = {
           blocking: { type: "boolean" },
           default: { type: "string", description: "What you will do if nobody answers, as a short verb in the user's language (at most 6 Chinese characters or 3 English words, no full stop): it is the label of the user's Go button, e.g. 继续 / Continue, 先填描述 / Fill in the text." },
           reversible: { type: "boolean", description: "Whether the default can be undone." },
-          step: { type: "string", enum: [...TASK_STEP_ACTIONS], description: "Only when Go does exactly one of these: ci_rerun reruns your PR's checks, pr_comment comments on your PR, branch_push pushes your own branch, issue_comment comments on your issue, pr_open pushes your branch and opens your PR" },
+          step: { type: "string", enum: [...TASK_STEP_ACTIONS], description: "Only when Go does just one: ci_rerun reruns your PR's checks, pr_comment comments on your PR, branch_push pushes your branch, issue_comment comments on your issue, pr_open pushes your branch and opens your PR" },
+          // D939 (research/304 row 6): the brief says when (untrustedBrief); the task tools' budget is tight.
+          repo_dir: { type: "string" },
+          branch: { type: "string" },
         },
         required: ["id", "text", "blocking", "reversible"],
       },
@@ -204,6 +207,10 @@ export function normalizeReport(taskId: string, raw: any, o: { seenPicks?: Reado
         reversible: Boolean(q?.reversible),
         // D601: the kind of step its Go is, in the task's word; one Ducter doesn't know is dropped.
         ...(TASK_STEP_ACTIONS.includes(q?.step) ? { step: q.step } : {}),
+        // D939 (research/304 row 6): a push from the task's own clone names its folder and branch.
+        ...((q?.step === "branch_push" || q?.step === "pr_open") && typeof q?.repo_dir === "string" && q.repo_dir.trim() && typeof q?.branch === "string" && q.branch.trim()
+          ? { repoDir: cut(q.repo_dir.trim(), 1000), branch: cut(q.branch.trim(), 200) }
+          : {}),
       }))
     : [];
   const evidence: EvidenceRef[] = Array.isArray(args?.evidence)

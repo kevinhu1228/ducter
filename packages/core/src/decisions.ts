@@ -231,7 +231,7 @@ export function createDecisions(opts: {
    * card), and the step Ducter takes on the person's own Go (push its branch, or push and open its
    * PR), answering with what the task hears of it.
    */
-  takeStep?: (taskId: string, step: GatedStep) => Promise<string>;
+  takeStep?: (taskId: string, step: GatedStep, at?: { dir: string; branch: string }) => Promise<string>;
   /** D939 (H): a task that is an Auto's run (a bound channel's item): its relayed answers carry AUTO_ANSWER_SCOPE. */
   autoRun?: (taskId: string) => boolean;
 }): Decisions {
@@ -386,7 +386,9 @@ export function createDecisions(opts: {
         // Always do this, never by voice), and its why on the card. Ducter takes a gated step itself.
         const mark = q.step ? tasks.get(r.taskId)?.untrusted : undefined;
         if (mark && q.step) {
-          body.untrusted = { from: mark.from, ...((GATED_STEPS as readonly string[]).includes(q.step) ? { step: q.step as GatedStep } : {}) };
+          const gated = (GATED_STEPS as readonly string[]).includes(q.step);
+          // D939 (research/304 row 6): the task's own clone the step pushes from, when it named one.
+          body.untrusted = { from: mark.from, ...(gated ? { step: q.step as GatedStep } : {}), ...(gated && q.repoDir && q.branch ? { at: { dir: q.repoDir, branch: q.branch } } : {}) };
           body.defaultOption = "hold";
         }
         if (q.reversible && hasDefault && !q.deviceSignIn && !body.untrusted) body.defaultAt = new Date(clock.now() + delay()).toISOString();
@@ -479,8 +481,9 @@ export function createDecisions(opts: {
     const step = d.untrusted?.step;
     if (step && r.option === "go" && r.by === "user" && opts.takeStep) {
       const take = opts.takeStep;
+      const at = d.untrusted?.at;
       Promise.resolve()
-        .then(() => take(taskId, step))
+        .then(() => take(taskId, step, at))
         .then((said) => (hook && said ? hook(taskId, said, r) : undefined))
         .catch((err) => console.error(`[decisions] ${step} for ${taskId} failed:`, err));
     }

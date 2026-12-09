@@ -377,7 +377,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
         language: lang as LangTag,
         unattended: true,
         untrusted: { from: ["chat"] },
-        // D939 (A): the task is this Auto's run from its first moment (its env and brief are built before the claim is logged).
+        // D939: this Auto's run from its first moment: its pushes (A) and a fresh clone for repo work (research/304 row 16).
         forAuto: h.id,
       });
       d.handoffs()?.claim(body.messageId, card.taskId);
