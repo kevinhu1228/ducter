@@ -538,8 +538,9 @@ Two primitives plus one property cover every case.
   - **Time zone:** personal-time routines follow the user ("every morning at 9, brief me");
     world-time routines are pinned ("at market open", "team standup"). Ducter infers which
     and states it on the card.
-  - **Budget:** each run is capped at 2× the first run's actual cost, plus a monthly cap.
-    Both are shown and editable.
+  - **Budget:** a run is guarded at the larger of 2× the first run's actual cost or a tenth of
+    the month, never above the month. The month is shown and can be changed on the routine's
+    page; the per-run guard is not a setting.
   - **Reporting:** report on change, or when it needs you. Digests the user asked for are
     always delivered.
   - **Missed firings** (devices asleep) coalesce. Ducter tries, in order: another device, then

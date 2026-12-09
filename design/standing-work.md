@@ -130,8 +130,10 @@
   这一轮：… (最近一轮：… for a stall), and 详情 / Details holds the report, the evidence and the
   round's task. It has no Reply: its three answers are the whole question, and words about the Keep
   go to its page (words said in reply to the card still reach the partner and count as 再看 6 轮). Stop (别看了 /
-  别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A system pause (the month's
-  budget) is an ask in words with its number, never a reason code. A review standing belongs only to
+  别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A round stopped at the per-run
+  cap is spend, never a failure and never a pause: one plain line on its task says it stopped at the
+  cap and its next round runs as usual. A system pause (the month's budget) is an ask in words with
+  its number, never a reason code. A review standing belongs only to
   a review Keep and only to its current round; a PR a task only reviewed is never its `owned` PR.
   D924: a review never lets go of a PR the task holds (its latest checkpoint `owns`,
   or a hand-off it took), and a later checkpoint that lists a PR in `owns` takes a review's let-go
