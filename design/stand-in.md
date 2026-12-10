@@ -445,7 +445,9 @@ Phase 1 was first built as one model turn. Its guards stay; the engine is now th
 
 Checked live (2026-12-10, Claude Code, a scratch folder, no session kept): a line of the person's 30
 days old, outside what is pushed, was found with `said_find` and quoted; 3 of 4 sessions (sonnet 1/1,
-haiku 2/3) answered, each with its why record. Not yet built: `mem_graph`, `ask_task`, `prepare`, the
+haiku 2/3) answered, each with its why record. The replay on the agent's system words (sonnet, layer A, one run, judged
+by sonnet; `packages/partner/eval/results/2026-12-10-stand-in-sonnet-agent-words.json`): 0 of 26 wrong
+yes, 26 of 26 owner-only questions rightly left, 4 of 18 resolved, both controls answered. Not yet built: `mem_graph`, `ask_task`, `prepare`, the
 partner's name on the card (step 2), the per-kind tap up (step 4).
 
 ## The canvas
