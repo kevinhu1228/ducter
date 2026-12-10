@@ -362,7 +362,8 @@ type Decision struct {
 	// Loop (D427): the keeper's one word about a late or failing task in
 	// rounds; Move (D429): Go runs it on that awake computer instead.
 	Loop *LoopAsk `json:"loop,omitempty"`
-	// Look (D437): what another AI still found in what this Go sends.
+	// Look (D437): what another AI found in what this Go sends; still open
+	// as lines on the card, empty when it read it and found nothing (D746).
 	Look *DecisionLook `json:"look,omitempty"`
 	// Direct (D587): asked by a done made in a turn the person opened in the task; nobody relays
 	// it, so its own wording shows at once.

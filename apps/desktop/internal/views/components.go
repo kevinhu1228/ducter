@@ -1121,7 +1121,7 @@ func (a *App) defaultUnder(c *ui.Context, d *store.DecisionState, ink ui.Color, 
 	// D493: at the column's edge (under the Go's own edge), the ring centred
 	// on the sentence's first line, so a sentence that wraps hangs under itself.
 	ui.Row(c.Key("dflt:" + d.DecisionID)).Gap(t.S2).Wrap().AlignItems(ui.Start).Children(func() {
-		if left, ok := a.defaultIn(d); ok && d.DefaultOption == "go" && d.Reversible && d.Where == nil {
+		if left, ok := a.defaultIn(d); ok && d.DefaultOption == "go" && d.Reversible && d.Where == nil && store.SettlesByDefault(d) {
 			frac := float32(1)
 			if total := store.ParseTime(d.DefaultAt).Sub(a.decisionTime(d)); total > 0 {
 				frac = max(0, float32(left)/float32(total))
@@ -1262,6 +1262,11 @@ func (a *App) defaultLine(c *ui.Context, d *store.DecisionState) string {
 	}
 	if d.DefaultOption != "go" {
 		return a.L.T("decision.default.hold")
+	}
+	// D746: findings still open, or a Go that reaches other people unread: the home never applies
+	// it, so the card says it has no default rather than count down to nothing.
+	if !store.SettlesByDefault(d) {
+		return a.L.T("decision.no_default")
 	}
 	left, ok := a.defaultIn(d)
 	if !ok {

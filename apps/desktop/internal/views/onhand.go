@@ -374,7 +374,7 @@ func (a *App) forecastBand(c *ui.Context, b store.Board) {
 			continue
 		}
 		at := store.ParseTime(d.DefaultAt)
-		if at.IsZero() || !d.Reversible || d.DefaultOption != "go" {
+		if at.IsZero() || !d.Reversible || !store.SettlesByDefault(d) {
 			continue
 		}
 		items = append(items, coming{a.when(at), shortTitle(task.Title())})
