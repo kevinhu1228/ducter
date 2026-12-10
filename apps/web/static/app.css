@@ -2003,16 +2003,76 @@ textarea,
   gap: 2px;
   min-width: 0;
 }
-.standin-said {
+/* Their words, set apart as a quote (the document viewer's quiet bar). */
+.standin-quote {
+  margin: 0;
+  padding: 1px 0 1px var(--s3);
+  font-size: var(--sm);
   font-weight: 500;
+  line-height: 1.45;
   color: var(--ink-muted);
+  box-shadow: inset 3px 0 0 var(--line-2);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .standin-acts {
   display: flex;
   margin-top: 2px;
   margin-left: -8px;
 }
+/* D967: why it answered so (one tap away): each fact its own quiet line. */
+.standin-why {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink-muted);
+  text-wrap: pretty;
+}
+.standin-read {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s2);
+}
+/* D967: the answer its kind has ready (备好 / Prepared), above the card's own choices. */
+.standin-ready {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0 0 var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+.standin-ready .standin-label {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.standin-answer {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.standin-ready .standin-acts {
+  gap: var(--s2);
+  margin-left: 0;
+}
+/* D967: 你交给它的 / What you've handed it: one row per kind of question. */
+.standin-kinds li .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.standin-kinds li + li {
+  margin-top: var(--s3);
+}
+.standin-kinds .kind-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+
 .tick {
   width: 16px;
   height: 16px;
@@ -5344,18 +5404,29 @@ a.btn {
   color: var(--ink-muted);
   text-align: right;
 }
-/* D965: under an answer given as the person said: their words, then 撤回 / Take back. */
-.askq > .said.standin-foot {
+/* D967: an answer the stand-in gave sits on the partner's side, under its question, at the partner
+   side's 14px step in: the answer, their words as a quote, the why, then 为什么 / 撤回 on that edge. */
+.askq > .standin-answered {
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: calc(min(88%, var(--bubble-measure)) - 14px);
+  margin-left: 14px;
   display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  margin-top: -2px;
-}
-.standin-foot .standin-said {
+  flex-direction: column;
+  gap: var(--s1);
   font-size: var(--sm);
-  overflow-wrap: anywhere;
+  line-height: 1.45;
+  text-wrap: pretty;
+  animation: settle 320ms var(--spring);
+}
+/* The small text buttons' 10px side padding, so their words keep this one left edge. */
+.standin-answered .standin-acts {
+  margin-top: 0;
+  margin-left: -10px;
+}
+.standin-answered .standin-line {
+  font-weight: 700;
+  color: var(--ink-soft);
 }
 .det .its {
   font-size: var(--sm);

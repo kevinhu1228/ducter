@@ -30,6 +30,7 @@ import { HeldClock, realClock, type Clock } from "./clock.ts";
 import { createDecisions, forwardFrom, plainAsk, type Decisions } from "./decisions.ts";
 import { createStandIn } from "./stand-in.ts";
 import { createStandInAgent } from "./stand-in-agent.ts";
+import { standInSame, standInSamePrompt } from "@ducter/protocol";
 import { createLiving, type Living } from "./living.ts";
 import { openLog, type SqliteLog } from "./log.ts";
 import { createMcpHub, type CoreMcpHub } from "./mcp.ts";
@@ -430,6 +431,8 @@ export interface CoreOptions {
   memAdvise?: (prompt: string) => Promise<string>;
   /** D965: the stand-in's model turn (tests and demos: a fake; else the partner's own model, never in a test). */
   standInAsk?: import("./stand-in.ts").StandInAsk;
+  /** D967: tests: whether a silent verdict and the person's own answer agree. */
+  standInAgree?: (o: { question: string; would: string; said: string }) => Promise<boolean>;
   /** D380: the quick web look (tests, the eval and demos: a fake; else one on the agent the partner thinks with). */
   webLook?: import("@ducter/protocol/src/internal.ts").WebLookPort;
   /** D218: seams for the own-number phone (tests and demos: a fake phone, a loopback cable, a fake voice engine). */
@@ -2582,6 +2585,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   // stand-in, the person's own agent (stand-in-agent.ts: the partner's model, a fresh isolated session
   // per question with only Ducter's read-only stand-in tools), which answers only what the person
   // already answered.
+  const agreeAsk = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: "stand-in-score", timeoutMs: 60_000, system: "You answer with one line of JSON and nothing else. You never use tools." });
+  const standInAgree = async (o: { question: string; would: string; said: string }) => standInSame((await agreeAsk(standInSamePrompt(o))).text);
   const standInAgent = createStandInAgent({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), mcp, dataDir, timeoutMs: 90_000 });
   const standIn = createStandIn({
     log,
@@ -2589,6 +2594,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     clock,
     mcp,
     ask: () => opts.standInAsk ?? (process.env.NODE_ENV === "test" || !runner?.harness ? undefined : standInAgent),
+    // D967: a silent verdict scored against the person's own answer (the cheap model judges the words).
+    agree: () => opts.standInAgree ?? (process.env.NODE_ENV === "test" || !runner?.harness ? undefined : standInAgree),
     settings: () => settings.get().standIn,
     name: () => "the user",
     lang: () => langNow(),
@@ -3407,7 +3414,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     flushUpdate();
   };
   const ws = createWsHandler({
-    standIn: { undo: (id) => api.standIn?.undo(id) ?? { ok: false as const, error: "answers for you are not available" } },
+    standIn: { undo: (id) => api.standIn?.undo(id) ?? { ok: false as const, error: "answers for you are not available" }, kinds: () => api.standIn?.kinds() ?? [], prepared: () => api.standIn?.prepared() ?? [], move: (kind, dir) => api.standIn?.move(kind, dir) ?? { ok: false as const, error: "answers for you are not available" } },
     home: {
       fp: identity.fp,
       ways: waysFrame,

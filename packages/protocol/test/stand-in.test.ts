@@ -1,6 +1,6 @@
 // D965: the stand-in's invariants, as code holds them (the model judges the rest).
 import { expect, test } from "bun:test";
-import { parseStandIn, quoteHolds, standInActs, standInHolds, standInKind, standInNarrowed, standInRung, type StandInGround } from "../src/stand-in.ts";
+import { parseStandIn, quoteHolds, standInActs, standInHolds, standInKind, standInNarrowed, standInRung, standInMoves, standInOffers, standInSame, type StandInGround, type StandInRecordEntry } from "../src/stand-in.ts";
 
 const said: StandInGround[] = [{ source: "said", text: "Siwei（wey-gu 本人） 在 #release：网站 pr 请你直接创建然后合并，别等别人", where: "thread" }];
 const verdict = (o: Record<string, unknown>) => parseStandIn(JSON.stringify({ outcome: "already_answered", touches: [], answer: "直接创建并合并。", quote: "网站 pr 请你直接创建然后合并", ...o }));
@@ -57,4 +57,18 @@ test("D967: the ladder per kind: where a kind starts, down on a take-back, up on
   expect(standInRung({ outcome: "already_answered", record: [{ undone: true }, { undone: true }, { undone: true }] })).toBe(0);
   expect(standInKind("  发版里 等不等  某个平台 ")).toBe("发版里 等不等 某个平台");
   expect(parseStandIn(JSON.stringify({ outcome: "only_owner", kind: "Ｋind" }))?.kind).toBe("Ｋind");
+});
+
+test("D967: the offer to raise a kind: three scored agreements since the last move, none differing; never capped, never at Answers", () => {
+  const ok = (n: number): StandInRecordEntry[] => Array.from({ length: n }, (_, i) => ({ at: `2026-12-0${i + 1}`, scored: true as const, matched: true, rung: 0 as const }));
+  expect(standInOffers({ rung: 0, record: ok(2) })).toBe(false);
+  expect(standInOffers({ rung: 0, record: ok(3) })).toBe(true);
+  expect(standInOffers({ rung: 0, record: [...ok(3), { at: "2026-12-09", scored: true, matched: false, rung: 0 }] })).toBe(false);
+  expect(standInOffers({ rung: 1, record: [...ok(3), { at: "2026-12-09", up: true }] })).toBe(false);
+  expect(standInOffers({ rung: 0, capped: true, record: ok(5) })).toBe(false);
+  expect(standInOffers({ rung: 2, record: ok(5) })).toBe(false);
+  // A differing answer counts against the kind only once it is Prepared or above.
+  expect(standInMoves([{ at: "a", scored: true, matched: false, rung: 0 }, { at: "b", scored: true, matched: false, rung: 1 }, { at: "c", up: true }, { at: "d", down: true }, { at: "e", answered: true, undone: true }])).toEqual([{ undone: true }, { up: true }, { undone: true }, { undone: true }]);
+  expect(standInSame('{"same": false}')).toBe(false);
+  expect(() => standInSame("maybe")).toThrow();
 });
