@@ -4097,10 +4097,10 @@ Codex first, once OAR is near 1.0. See `research/17`.
       reads as can't connect"** failed once in a full local run while e2e and other suites ran
       (19 ms, not a timeout); it passed 14/14 alone three times and in three loaded reruns of
       core + web. Capture its error the next time it fails and fix the race. Trigger: the next failure.
-- [ ] **`channels-wechat.test.ts` "their words come into the one conversation…"** fails alone, not only under
+- [x] **`channels-wechat.test.ts` "their words come into the one conversation…"** fails alone, not only under
       load, on 2026-11-17 at 03:50 UTC: `wechat().openUntil` reads 03:00:00.000Z, already past `Date.now()`
       (a whole hour, so the window may be computed from a rounded or fixed time). Seen while checking D324,
-      unrelated to it. Trigger: now (it fails every run at this hour).
+      unrelated to it. Fixed: the test reads the rig's clock, not the real one.
 
 - [ ] **D325 follow-ups (steer and held words).** (1) Done 2026-11-17 (research/116): live on
       Claude Code, Codex and pi the echo comes at the step the model reads the words, and the
@@ -4112,13 +4112,13 @@ Codex first, once OAR is near 1.0. See `research/17`.
 
 ## The 0.0.70 live walk (research/124, 2026-11-17)
 
-- [ ] **The partner doesn't see what the person says straight to a task** (F1). Live, it called the
+- [x] **The partner doesn't see what the person says straight to a task** (F1). Live, it called the
       person's own README, NOTES and `sleep` requests unrequested, steered the task to stop, and offered
       to delete the files. Proposed: a report carries the person's own words to that task since the
-      last report, marked as theirs. Needs a Dn and the partner eval (D175). Trigger: now.
-- [ ] **D332 (3)'s unasked connect from a second home** (F2): a home with its own data folder on a Mac
+      last report, marked as theirs. Needs a Dn and the partner eval (D175). Built (D340 (1)).
+- [x] **D332 (3)'s unasked connect from a second home** (F2): a home with its own data folder on a Mac
       whose Mem has no Ducter connection connects itself. Proposed: unasked only for the default home;
-      others on the switch or **Receive here instead**. Needs a Dn. Trigger: now.
+      others on the switch or **Receive here instead**. Built (D324 (2): a second home never connects beside the first on its own).
 - [ ] **The partner's `wait_for` description** still gives its examples as 「中文 / English」 pairs, which
       a task copied as both (F7; the task tool is fixed). Trigger: the next partner-tool change (D175's eval).
 - [ ] **D348 walked live** (F8's small things, closed against the demo cores): a real wait with a long
@@ -4965,7 +4965,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 ## Personal-agent jobs, after research/271 (D832–D836 of 2026-12-04)
 
 - [ ] **Wire the pack's world** (brief gap-0): a fake life connection (mail, chats, calendar, notes, contacts, files) in the partner eval, `life` steps, `expect.life` graded on state. *Trigger:* before any gap below is called done.
-- [ ] **Your own words are the Go** (brief gap-2): `core/src/own-words.ts`, the partner's `connection_call` claim, Done for you's `by: "words"` with the exact text; D175 eval. *Trigger:* now (wave A).
+- [x] **Your own words are the Go** (brief gap-2): `core/src/own-words.ts`, the partner's `connection_call` claim, Done for you's `by: "words"` with the exact text; D175 eval. Built (D832, `core/src/own-words.ts`).
 - [x] **What changed since I acted** (brief gap-1): `acted` facts and the cheapest-model check over them; the find kind 我替你做的有变. Built on fakes (`core/src/proactive/acted.ts`).
 - [ ] **What changed since I acted: the live check.** A real sent mail and a real calendar event Ducter made, a later mail moving the plan, the find said once, its move and correction cards run on Go; the tokens a pass costs on a real inbox. *Trigger:* gap-1 merged and a home with mail and calendar connected.
 - [ ] **What changed since I acted: moving an all-day event.** The calendar tool's move needs a time, so today the card says to move it in the calendar; a date-only move in `calendar.ts` `propose`. *Trigger:* with gap-3 (it owns calendar.ts), or the first time an all-day event Ducter made goes stale.
