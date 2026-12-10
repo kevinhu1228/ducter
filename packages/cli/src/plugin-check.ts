@@ -193,7 +193,7 @@ export function checkConnector(m: PluginManifestV2, dir?: string): CheckResult {
       ok: inFolder,
       ...(inFolder ? {} : { field: "connector.mcp.command" }),
       detail: inFolder
-        ? `runs \`${c.mcp.command.join(" ")}\` on this computer in its sandbox, sign-in ${c.auth}; reads ${reads.length ? reads.join(", ") : "only its own folder"}; ${hosts.length ? `goes online to ${hosts.join(", ")}` : "never goes online"}`
+        ? `runs \`${c.mcp.command.join(" ")}\` on this computer in its sandbox${c.mcp.stays ? ", kept running" : ""}, sign-in ${c.auth}; reads ${reads.length ? reads.join(", ") : "only its own folder"}; ${hosts.length ? `goes online to ${hosts.join(", ")}` : "never goes online"}`
         : `connector.mcp.command: ${file ?? "(nothing)"} isn't in the plugin's folder`,
     });
   }

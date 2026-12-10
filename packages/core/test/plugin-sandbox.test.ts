@@ -92,6 +92,16 @@ test("a declared online use gets outbound network and the command it starts, and
   expect(off).not.toContain("(allow network-outbound)");
 });
 
+test("bwrap: a connector server's kept state folder is bound read-write and is its HOME; nothing else is", () => {
+  const args = bwrapArgs(spec({ dir: fixture, argv: ["/opt/ducter/bun", "server.ts"], tempDir: "/var/ducter/plugin-state/x-chat", keepsTemp: true }), { path: "/usr/bin:/bin" });
+  const binds = args.flatMap((a, i) => (a === "--bind" ? [args[i + 1]] : []));
+  expect(binds).toEqual(["/var/ducter/plugin-state/x-chat"]);
+  expect(args[args.indexOf("HOME") + 1]).toBe("/var/ducter/plugin-state/x-chat");
+  const plain = bwrapArgs(spec({ dir: fixture, argv: ["/opt/ducter/bun", "server.ts"] }), { path: "/usr/bin:/bin" });
+  expect(plain).not.toContain("--bind");
+  expect(plain[plain.indexOf("HOME") + 1]).not.toContain("plugin-state");
+});
+
 test("bwrap gets a read-only bind per declaration, a tmpfs /tmp, no network and no capabilities", () => {
   const tb = tempDir();
   const install = join(tb.dir, "pkg");

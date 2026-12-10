@@ -9,6 +9,28 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## X Chat and servers that stay, after D991 (`plugins.md` 2b, research/315)
+- **The first live run against X.** The author's or a test X account: a developer app with
+  pay-per-use credits, `setup.ts` (OAuth PKCE, a connected app owner's fresh keys), `bun install` in
+  the folder, `ducter plugin add`; then read a conversation, a stream DM waking a wait, one reply on
+  Go. Checks what the stand-ins couldn't: X's Chat SDK (WASM) under Bun inside Seatbelt, the events
+  API's field name (`encoded_event` assumed), the stream's framing (newline-delimited assumed), the
+  token endpoint's rotation. Trigger: an X account to test with, or before 2027-01-01 (legacy DMs end).
+- **Catching up after a gap.** Back after more than five minutes (sleep, a long crash), the stream
+  replays nothing; read each recent conversation's events once and add what is new. Trigger: the
+  live run, or a DM missed.
+- **The day's spend on the account card** (D828's `PAY_PER_USE`), from `spend_today`. Trigger: the
+  shelf's card.
+- **The shelf's card and consent sheet for a connector plugin** (web, Mac, phone), naming the host,
+  "stays running on this computer", the key and that every send asks first; with shots (the UI bar).
+  Trigger: the first connector plugin a person installs from the shelf.
+- **Shipping X Chat with the app** (its folder in the release, `bun install` done at build time,
+  shown as 随 Ducter 带的 / Comes with Ducter). Trigger: the live run passes.
+- **A GTM Auto on X Chat**: new DMs sorted by the partner by default (silence for noise, a line for
+  what needs the person), drafts as cards, X's rules said once. Trigger: the live run passes.
+- **A notice that lands during a look** is dropped by the busy wait and met at the next rhythm (up to
+  5 minutes late). Trigger: a wait seen late in use.
+
 ## A run's thread and its card, after D988
 - **Live check in #release:** a colleague's word while a run works is answered within 5 minutes,
   and the status post's 现在 follows checkpoints. Trigger: the next mem-release run.
