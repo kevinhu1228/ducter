@@ -1,4 +1,4 @@
-// D962: a routine's new round may read what the round before it was let read. The partner shared a
+// D963: a routine's new round may read what the round before it was let read. The partner shared a
 // connection with one round's task (connection_share); the next round's task gets the same share
 // as it opens, so an agent without its own connectors (Antigravity, Codex) doesn't stop at its
 // start to ask for it again. Nothing is shared that no earlier round had.
@@ -63,7 +63,7 @@ function setup() {
   return { clock, log, work, go, grants, connections, turnEnd };
 }
 
-test("D962: the next round opens with the connections the round before it was shared; a round with none carries none", async () => {
+test("D963: the next round opens with the connections the round before it was shared; a round with none carries none", async () => {
   const s = setup();
   const v = await s.work.routines.propose({ name: "早上看邮件", trigger: daily9, brief: "Read the mail." });
   s.go(v.decisionId!);

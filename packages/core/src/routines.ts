@@ -341,7 +341,7 @@ export function createRoutines(opts: {
    */
   goes?: (r: RoutineBody, lang: LangTag) => string | undefined;
   /**
-   * D962: a new round reads what the round before it was let read: the connections shared
+   * D963: a new round reads what the round before it was let read: the connections shared
    * with the previous run's task are shared with this one as it opens (read only, as before).
    */
   carryReads?: (fromTaskId: string, toTaskId: string) => void;
@@ -579,7 +579,7 @@ export function createRoutines(opts: {
       }
       return r.place;
     })();
-    // D962: the task of the round before this one (read before this one's "started" replaces it).
+    // D963: the task of the round before this one (read before this one's "started" replaces it).
     const prevTask = s.lastRun?.taskId;
     const carry = (taskId: string) => {
       if (!prevTask || prevTask === taskId || !opts.carryReads) return;

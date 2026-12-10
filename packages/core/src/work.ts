@@ -399,7 +399,7 @@ export function createWork(o: WorkOptions): Work {
   let keepRules: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined;
   let appNote: ((taskId: string) => string | undefined) | undefined;
   let settledNote: ((taskId: string, lang: import("@ducter/protocol").LangTag) => string | undefined) | undefined;
-  /** D962: share again with a routine's new round each connection the round before it was let read. */
+  /** D963: share again with a routine's new round each connection the round before it was let read. */
   const carryReads = (from: string, to: string) => {
     const ids = new Set<string>();
     for (const e of log.read({ stream: `task:${from}`, kinds: ["connection_call"], limit: 5000 })) {
