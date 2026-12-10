@@ -137,7 +137,8 @@ export function createMender(o: {
   /** #363: the words that didn't get through were the partner's own (task_send): it heard the throw itself. */
   const partnerSent = (taskId: string) => {
     const last = o.log.read({ stream: taskStream(taskId), kinds: ["task_event"], limit: 50 }).findLast((e) => (e.body as Bodies["task_event"]).role === "user")?.body as Bodies["task_event"] | undefined;
-    return !!last && last.from === "partner" && !answer(last);
+    // D974: words held for the next session (a word in an Auto's thread) were not thrown at anyone.
+    return !!last && last.from === "partner" && !answer(last) && (last.raw as { kept?: boolean } | undefined)?.kept !== true;
   };
 
   /** D549: this task and the ones it carries on (task_open's recorded `replaces`), newest first, at most 8. */

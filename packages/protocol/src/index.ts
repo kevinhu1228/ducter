@@ -867,6 +867,8 @@ export interface Bodies {
     stop?: import("./auto-stop.ts").AutoStop;
     /** D946: the owner said a rule for from now on in the run's thread; the run relays it (their words verbatim) for Ducter to open as a pull request. */
     ruleChange?: { said: string; file: string; find: string; replace: string; also?: import("./auto-stop.ts").RuleEdit[] };
+    /** D974: an Auto's run's own word that this progress is a step its thread waits on (an approval taken, a step of its plan done): code posts it there. */
+    milestone?: true;
   };
   /** D483: owns: what the task declared it owns outside ("owner/repo#123"), so news about it wakes it (core/src/owned.ts). */
   checkpoint: { taskId: string; text: string; gitRef?: string; owns?: string[] };
