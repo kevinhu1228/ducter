@@ -245,6 +245,12 @@ own behind **More** — shown only once an AI agent is signed in.
   time, one line says so with the links; after that every one is in Done for you. Work that isn't
   verified yet gets no pull request: it says what is left. Merging, and anything on your default
   branch, still stays yours.
+- **Answered as you said.** When a task asks something you already answered (in the conversation,
+  in its thread, or in a rule you kept), your partner answers it in your own words. The question
+  reads **Answered as you said** with your words under it and **Take back**. Take it back and the
+  question comes back to you, and the task is told. It never answers a payment, a deletion, skipping
+  a check, or an OK that has to be yours, and it is listed in **Done for you**. It is on from the
+  start; turn it off under **On my own, or ask you first** (on the web and the phone for now).
 
 ### More than one partner
 
