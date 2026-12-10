@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.1.209 - 2026-12-11
+
+<!-- whats-new
+zh: 网页和手机上也有新的任务侧栏，任何时候都能放下一个任务
+zh: 会发给别人的事，你本人点过才去做
+en: The new task sidebar on the web and phone; drop any task at any time
+en: Anything that would reach other people waits for your own tap
+-->
+
+**Tasks**
+- The web and the phone get the new task sidebar: find anything, to-dos, pinned, recent, your groups and projects, one row per Auto with its rounds tucked away.
+- When you tell your partner about something that belongs in one of your groups, it files the new task there and says so, with Undo.
+- Drop a task at any time, running or not: from the opened task's header or its row's menu.
+
+**Answered as you said**
+- When you come back, the first line tells you what was answered for you while you were away, one task per line, and which question still waits.
+- An opened task shows each answer given for you as your partner's line, never as yours, with Take back.
+- On the Mac, the switch for answering for you and Take back on each answer; and a partner can be marked as one someone else talks to, so their words are never used to answer for you.
+
+**Trust**
+- A Go that would push, open a PR, post, reply, merge or send mail no longer goes by itself after a wait unless another AI has read what goes out and found nothing to fix. Otherwise it waits for your own tap, in the app, in chat apps and in notifications. Thanks to HamsteRider-m.
+
+**Autos**
+- A task never runs without Ducter's tools: if they don't connect at the start, it tries once more, then says so in the thread instead of working silently.
+- Ready check looks for every command an Auto's file says to use on the computer it will run on, and tells you before the run if one is missing.
+
 ## 0.1.208 - 2026-12-10
 
 <!-- whats-new

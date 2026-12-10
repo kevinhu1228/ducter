@@ -36,6 +36,11 @@ export interface TaskGroupView {
    */
   stopped?: { taskId: string; why: "failed" | "dropped" };
   createdAt: string;
+  /**
+   * D966 (3): the partner filed a new task into this group of the person's because its subject plainly
+   * matched: the clients say it in one quiet line with 撤销 / Undo (the task back out) for a while.
+   */
+  filed?: { taskId: string; at: string };
   /** D385: made by a hand-over of to-dos: its note, shape, plan and review (design/handover.md). */
   hand?: import("./handover.ts").GroupHandView;
 }

@@ -43,6 +43,8 @@ line.
 - The partner's short title for chat-door tasks, the channel as a fact.
 - 经过 from the Log's checkpoints and reports; steps folded per stretch.
 - Human raters on 分组 / 待办 / 交给{name}去做 (LLM proxies only so far); the phone on the iOS Simulator.
+- The Mac draws the partner's filed line (「{name} 把「{title}」放了进来」 with 撤销) as the web does: core sends `TaskGroupView.filed` already.
+- Drag on a touch screen (a long press lifts a row); today a phone moves a row with its ⋯ menu.
 - Trigger: the author's yes on the canvas.
 
 ## Passed words, after D971 (`channels.md` §10)

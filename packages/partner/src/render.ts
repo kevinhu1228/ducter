@@ -322,6 +322,8 @@ export interface RenderCtx {
   merged?(taskId: string): boolean;
   /** D360: the group a task is in: its name, which part it is, and the parts still held in line. */
   taskGroup?(taskId: string): { name: string; part: number; of: number; held: string[] } | undefined;
+  /** D966 (3): the groups the user made in Tasks (their names, how many tasks each holds). */
+  yourGroups?(): { name: string; tasks: number; titles?: string[] }[];
   /** D511: the task is Ducter's rounds of something it looks after (a loop): changed or stopped with keep_change. */
   keptBy?(taskId: string): boolean;
   /** Spike: a Bridge message we sent, by its id (an incoming reply renders as its answer). */
@@ -1254,7 +1256,7 @@ function prStanding(c: TaskCard): string {
   return ` · PR ${pr.pr}: ${parts.join("; ")}`;
 }
 
-export function renderTasks(all: TaskCard[], maxDone = 8, ctx?: Pick<RenderCtx, "merged" | "taskBase" | "taskGroup" | "keptBy">): string {
+export function renderTasks(all: TaskCard[], maxDone = 8, ctx?: Pick<RenderCtx, "merged" | "taskBase" | "taskGroup" | "keptBy" | "yourGroups">): string {
   // A task dropped before its brief arrived (D120) never did anything: not worth a line.
   // D661: a PR shown under its holder's row is one task here too, never two.
   const cards = all.filter((c) => !c.heldUnder && !(c.attention === "dropped" && c.reason === "not started"));
@@ -1306,6 +1308,14 @@ export function renderTasks(all: TaskCard[], maxDone = 8, ctx?: Pick<RenderCtx, 
     const older = earlier.length + (own.length - allOpen.length - closed.length);
     if (older > 0) out.push(`- (${older} earlier tasks not listed; task_find finds one by the user's words)`);
   }
+  // D966 (3): the user's own groups; a new task of one's same subject goes in with task_open's group.
+  const mineG = ctx?.yourGroups?.() ?? [];
+  if (mineG.length)
+    out.push(
+      `The user's own groups in Tasks (a new task of one's subject goes in with task_open group = its exact name):\n${mineG
+        .map((g) => `- "${clip(g.name, 40)}": ${g.tasks} task${g.tasks === 1 ? "" : "s"}${g.titles?.length ? `, e.g. ${g.titles.map((x) => `"${clip(x, 50)}"`).join(", ")}` : ""}`)
+        .join("\n")}`,
+    );
   return out.join("\n");
 }
 
