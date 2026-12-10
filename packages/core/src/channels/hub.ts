@@ -48,6 +48,10 @@ import { openChannelStore, THREADS_KEPT, type ChannelRec, type ChannelStore, typ
 import { createTelegram, isTelegramToken } from "./telegram.ts";
 import { createWechat, wechatLogin, WECHAT_API, type WechatLogin } from "./wechat.ts";
 import { qrRows } from "../devices.ts";
+import type { MentionRead } from "../mention-read.ts";
+
+/** The chat apps' own names, for the mention read's prompt. */
+const APP_LABEL: Partial<Record<ChannelKind, string>> = { slack: "Slack", feishu: "Feishu", telegram: "Telegram", dingtalk: "DingTalk", wecom: "WeCom", wechat: "WeChat" };
 
 /** A turn started in a chat app is "now" for this long: its answers, asks and status go there at once. */
 export const TURN_MS = 15 * 60_000;
@@ -154,6 +158,9 @@ export interface ChannelDeps {
   openUrl?: () => string | undefined;
   /** D601: 以后这类直接做 / Always do this tapped in a chat app (core's always.tap). */
   always?: (decisionId: string) => { ok: boolean; error?: string };
+  /** D969: a teammate's @, read through the decision port before a partner turn
+   *  (core's mention-read.ts). Absent: every teammate's @ is the partner's to judge (D837). */
+  teammate?: MentionRead;
   /** Tests: the adapters against fakes. */
   make?: (kind: ChannelKind, rec: ChannelRec, store: ChannelStore) => Channel;
   sleep?: (ms: number) => Promise<void>;
@@ -1326,13 +1333,30 @@ export function createChannels(deps: ChannelDeps): Channels {
       // card) — never a Go, and nothing is said back to the teammate. Other asks get nothing.
       if (!acc) return note(kind, "ignored: a mention before an account is linked");
       const t = m.replyTo ?? m.id; // Slack's own thread for the answer (D531: the thread it was in, else the mention)
-      const known = threadOf(kind, m.chat, t);
-      // The partner is reading these words now, so the person's next words there need not bring them again (D580).
-      if (known) keepThread(kind, m.chat, t, known.with, { caught: true });
       const text = m.text.trim();
       if (!text && !(m.files ?? []).length) return note(kind, "ignored: a mention from a teammate with no words");
-      log.append({ stream: "channel", origin: "peer", kind: "chat_other", body: { kind, chat: m.chat, thread: t, who: m.from.name || m.from.id, whoId: m.from.id, text, messageId: m.id } });
-      note(kind, "taken: a mention from a teammate, for the partner to judge");
+      const body: Bodies["chat_other"] = { kind, chat: m.chat, thread: t, who: m.from.name || m.from.id, whoId: m.from.id, text, messageId: m.id };
+      const toPartner = () => {
+        const known = threadOf(kind, m.chat, t);
+        // The partner is reading these words now, so the person's next words there need not bring them again (D580).
+        if (known) keepThread(kind, m.chat, t, known.with, { caught: true });
+        log.append({ stream: "channel", origin: "peer", kind: "chat_other", body });
+        note(kind, "taken: a mention from a teammate, for the partner to judge");
+      };
+      if (!deps.teammate) return toPartner();
+      // D969: read once before it costs a partner turn (mention-read.ts), off the
+      // inbound path so the person's own words never wait behind it. Anything but a confident
+      // "nothing for an Auto" or one Auto's name is the partner's turn, as before.
+      const files = (m.files ?? []).map((f) => f.name).filter((n): n is string => !!n);
+      void deps
+        .teammate({ ...body, app: APP_LABEL[kind] ?? kind, partner: deps.personaName(), ...(files.length ? { files } : {}) })
+        .catch(() => "partner" as const)
+        .then((r) => {
+          if (r === "partner") return toPartner();
+          // Not read by the partner: a thread it answers in notes it missed something (D580).
+          missedIn(kind, m.chat, t, m.id);
+          note(kind, r === "handed" ? "taken: a mention from a teammate, handed to an Auto's ask (read)" : "ignored: a mention from a teammate with nothing for an Auto");
+        });
       return;
     }
     if (!acc) {

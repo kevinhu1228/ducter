@@ -1,0 +1,13 @@
+{
+  "_note": "Shaped from TypeSafe's documented System One response (a choice answer: the option, a probability per option, a confidence). Not a live capture: E3 replaces it with one.",
+  "model": "jev-1.14.0",
+  "answers": {
+    "pick": {
+      "type": "choice",
+      "choice": "none",
+      "probabilities": { "k_exp": 0.021, "none": 0.962, "partner": 0.017 },
+      "confidence": 0.962
+    }
+  },
+  "usage": { "input_tokens": 412, "output_tokens": 0 }
+}
