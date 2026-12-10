@@ -207,9 +207,16 @@ func (a *App) railOrder() []string {
 	b := a.S.Board()
 	b = lensBoard(b, a.currentLens(a.lensGroups(b))) // D261: the lens holds beside a task
 	var out []string
+	// D966 (a): an Auto's rounds are not rail rows, so ⌘⇧] never walks them.
+	var skip map[string]bool
+	if a.S.OnHand != nil && a.S.OnHand.Keeps != nil {
+		skip = a.keepHidden()
+	}
 	for _, l := range []store.Lane{store.LaneNeedsYou, store.LaneWorking, store.LaneWaiting, store.LaneDone} {
 		for _, x := range b.Lanes[l] {
-			out = append(out, x.ID)
+			if !skip[x.ID] {
+				out = append(out, x.ID)
+			}
 		}
 	}
 	return out
