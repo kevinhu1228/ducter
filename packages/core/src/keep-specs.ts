@@ -1772,7 +1772,7 @@ export function createKeepSpecs(o: {
    * doors/channels.md and doors/slack.md, its earlier name), with the Autos' titles and owners by
    * inbox from the files read with them. D909: who wrote is what the chat app says, and the
    * Auto's own words say whom it serves; the people table (when the repository keeps one) only
-   * says whom a run may @ in its thread (D-PENDING-RUNMENTION).
+   * says whom a run may @ in its thread (D979).
    */
   async function readBinding(repo: string, sha: string, files: PlanFile[]): Promise<{ rows: number; channels?: string[] } | undefined> {
     const binding = o.binding?.();
@@ -1786,7 +1786,7 @@ export function createKeepSpecs(o: {
       return null;
     };
     const channels = await first(["channels.md", "doors/channels.md", "doors/slack.md"]);
-    // D-PENDING-RUNMENTION: the people table, for whom a run may @ in its thread (a role there).
+    // D979: the people table, for whom a run may @ in its thread (a role there).
     const people = await first(["auto/tables/people.md", "tables/people.md", "people.md"]).catch(() => null);
     const autos: { inbox: string; title: string; owner?: string }[] = [];
     for (const f of files) {

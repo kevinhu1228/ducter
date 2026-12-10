@@ -367,7 +367,7 @@ test("the person's own linked account in a bound thread is said as the Auto's ow
   expect(theirs.text.split("\n")[0]).not.toContain("本人");
 });
 
-// D-PENDING-RUNMENTION (research/314 D6): mem-release's 0.10.135 run wrote <@U0C3N46H05P> to ask a
+// D979 (research/314 D6): mem-release's 0.10.135 run wrote <@U0C3N46H05P> to ask a
 // colleague for help, and Slack showed it as text: every < was escaped. A run may @ someone with a
 // role in the repository's people table, once until a person speaks in the thread again.
 const PEOPLE_MD = `# People

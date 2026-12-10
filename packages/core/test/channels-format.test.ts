@@ -59,7 +59,7 @@ test("the button policy: reversible asks only; people, devices, merges open in D
   expect(cardPolicy({ ...base, signIn: { site: "github.com" } })).toBe("never");
 });
 
-// D-PENDING-RUNMENTION: only the ids given pass as mentions, never inside code, never a broadcast.
+// D979: only the ids given pass as mentions, never inside code, never a broadcast.
 test("toSlack passes the given user mentions and escapes everything else", () => {
   const p = parseMarkdown("<@U123> and <@U999> **<@U123>** `<@U123>` <!here> <@W456>");
   expect(toSlack(p, new Set(["U123", "W456"]))).toBe("<@U123> and &lt;@U999&gt; *<@U123>* `&lt;@U123&gt;` &lt;!here&gt; <@W456>");

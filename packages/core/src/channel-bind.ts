@@ -105,7 +105,7 @@ interface Conv {
   /** D934: follow-ups that reopen the item's ended task, held while its Auto isn't
    *  ready (D890); each runs once, in order, on the first flush after it is. */
   held?: { taskId: string; body: Bodies["bridge_msg"] }[];
-  /** D-PENDING-RUNMENTION: people the Auto mentioned since the last message from a person here. */
+  /** D979: people the Auto mentioned since the last message from a person here. */
   mentioned?: string[];
 }
 
@@ -128,7 +128,7 @@ interface State {
   last: Record<string, string>;
   /** A row bound by name: the channel id it was found at. */
   chats: Record<string, string>;
-  /** D-PENDING-RUNMENTION: Slack user ids with a role in the repository's people table. */
+  /** D979: Slack user ids with a role in the repository's people table. */
   mentionable?: string[];
 }
 
@@ -184,7 +184,7 @@ export interface ChannelBindDeps {
    *  one line is the Ready check's own (said once per check); it runs on the next flush once ready. */
   ready?: (helperId: string) => Promise<boolean>;
   /** The hub: a post into the thread under the Auto's name; its ts. `kind`: the chat app (absent: Slack). */
-  /** `mentions`: user ids the text may mention for real (D-PENDING-RUNMENTION). */
+  /** `mentions`: user ids the text may mention for real (D979). */
   post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind, mentions?: string[]) => Promise<string | undefined>;
   /** The hub: a channel's name without the # (for a row that names it). */
   chatName?: (chat: string, kind?: ChannelKind) => Promise<string | undefined>;
@@ -300,7 +300,7 @@ export function parseChannelsMd(text: string): BindRow[] {
 }
 
 /**
- * D-PENDING-RUNMENTION: the Slack user ids a run may mention, from the repository's people table
+ * D979: the Slack user ids a run may mention, from the repository's people table
  * (flow's `auto/tables/people.md`): the first csv block (fenced) or Markdown table whose header names a
  * Slack user id and roles; a row counts only with a valid id and at least one role.
  */
@@ -852,7 +852,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     const a = autoOf(row);
     const W = wordsOf(d.lang());
     const name = a.owner ? fill(W.as, { auto: a.title, owner: a.owner }) : a.title;
-    // D-PENDING-RUNMENTION: an @ of someone with a role in the people table is a real mention, once per
+    // D979: an @ of someone with a role in the people table is a real mention, once per
     // person until a person speaks here again; anyone else's stays written out.
     const said = [...new Set([...text.matchAll(/<@([UW][A-Z0-9]{2,})>/g)].map((m) => m[1]!))];
     const mentions = c.service ? [] : said.filter((id) => (st.mentionable ?? []).includes(id) && !(c.mentioned ?? []).includes(id));

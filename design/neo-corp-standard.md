@@ -65,15 +65,15 @@ chat thread, the person's own conversation.
 There is no other approval layer: no tiers, no standing yes, nothing the runtime adds. A team that
 wants a rule writes it in the body, where every agent reads it, or in a document the body names (a
 policy, a people table, a records ledger): those are the body's own words, and an agent reads them
-the same way (D-PENDING-TEAMDOCS).
+the same way (D978).
 
 - **Steps live where the thing ships.** How to do the work (cut a release, run a migration) is that
   repository's own skill, named by the body at the commit it read. The Auto and its documents say
   only the organization's part: who asks, whose yes, the limits, where it runs. The skill names the
-  decisions it asks for; the policy says who answers each (D-PENDING-PROCBOUNDARY).
+  decisions it asks for; the policy says who answers each (D980).
 - **Words for once stay once.** The named person's explicit words in the thread that let this one
   round past one named step are that round's exception: said back, recorded, no file changed. Only
-  words that say "from now on" change a rule (D-PENDING-RUNEXCEPTION).
+  words that say "from now on" change a rule (D977).
 
 ## Waking
 
@@ -99,4 +99,4 @@ was needed by the Autos that run today: a policy pin and gate, approval tiers an
 yes, a records lifecycle the runtime enforces, a folder package with a binding file, a
 repository template and conformance suites. Their decisions are in the Superseded section of
 D909. A team's own policy, people table or ledger, named by the body, is not one of these layers
-(D-PENDING-TEAMDOCS).
+(D978).

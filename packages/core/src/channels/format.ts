@@ -207,7 +207,7 @@ export const slackEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g,
 const SLACK_MENTION = /^<@([UW][A-Z0-9]{2,})>/;
 
 /**
- * `mentions`: user ids whose `<@id>` passes as a real mention (D-PENDING-RUNMENTION), only outside
+ * `mentions`: user ids whose `<@id>` passes as a real mention (D979), only outside
  * code and only where no mark opens or closes inside it; every other `<` is escaped.
  */
 export function toSlack(p: Parsed, mentions?: ReadonlySet<string>): string {

@@ -189,7 +189,7 @@ export interface Channels {
    *  and reactions go to, and the lines Settings shows. */
   setBinding(d: ChannelBinding | undefined): void;
   /** D856: an Auto's reply into the thread it answers, under its own name; the message's ts. */
-  /** `mentions`: user ids the text may mention for real (D-PENDING-RUNMENTION); others stay escaped. */
+  /** `mentions`: user ids the text may mention for real (D979); others stay escaped. */
   postAs(kind: ChannelKind, chat: string, text: string, thread: string, as: { name: string; icon?: string }, mentions?: string[]): Promise<string | undefined>;
   /** D856: a channel's name without the #, when the chat app says. */
   chatName(kind: ChannelKind, chat: string): Promise<string | undefined>;
