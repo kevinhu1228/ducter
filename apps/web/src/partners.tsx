@@ -347,7 +347,7 @@ function RailFace({ p, i, size, needs, hop, fresh }: { p: PartnerInfo; i: number
  *  of what of its own waits on the person. D517: no tooltip (the name is always there to read).
  *  #407: words of its own not read yet put the quiet dot at the row's trailing edge on its name line (on its face when the list
  *  is thin), never for the conversation in view (`inView`; none on a phone's list).
- *  D-PENDING-PARTNERORDER: the row itself is dragged to reorder (a finger holds it first; ⌥↑ ⌥↓ on
+ *  D975: the row itself is dragged to reorder (a finger holds it first; ⌥↑ ⌥↓ on
  *  it), as on the Mac: no grip on a list that is read far more often than it is ordered. */
 function PartnerRowItem({ p, i, shown, face, inView, order }: { p: PartnerInfo; i: number; shown: string; face: number; inView: string | undefined; order: Reorder }) {
   const on = p.id === shown;
@@ -406,7 +406,7 @@ export function PartnerList({ at, places, slim, thin }: { at: "side" | "home"; p
   const rows = (
     <ul ref={order.ref} class={`pl-rows${drag ? " reordering" : ""}`} style={{ "--at": at_ } as Record<string, number>}>
       {/* D517: the chosen pebble glides to the row picked, on a spring; the rows never move
-          (D-PENDING-PARTNERORDER: except the one the person drags, and those it passes). */}
+          (D975: except the one the person drags, and those it passes). */}
       <li class="pl-knob" aria-hidden="true" />
       {ps.map((p, i) => (
         <PartnerRowItem key={p.id} p={p} i={i} shown={shown} face={at === "home" ? 52 : thin ? 30 : 40} inView={at === "home" ? undefined : shown} order={order} />
@@ -537,7 +537,7 @@ export function PassedFrom({ from }: { from: string }) {
   );
 }
 
-/** D-PENDING-PARTNERORDER: `order` once there are two or more: the grip at the row's end, and a
+/** D975: `order` once there are two or more: the grip at the row's end, and a
  *  mouse can drag the row itself (a finger uses the grip, so the page still scrolls). */
 function PartnerRow({ p, index, order }: { p: PartnerInfo; index: number; order?: Reorder }) {
   const [editing, setEditing] = useState(false);

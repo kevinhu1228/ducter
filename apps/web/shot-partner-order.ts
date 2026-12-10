@@ -1,4 +1,4 @@
-// D-PENDING-PARTNERORDER: the person's order of partners on the web and phone client, from the real
+// D975: the person's order of partners on the web and phone client, from the real
 // page against demo-407.ts (four partners): beside the conversation at 1400 (the grip under the
 // pointer, a row dragged by the mouse, dropped), Settings › Partner › Your partners (the grips, a
 // row dragged by its grip, dropped), and a phone's list at 390 (a finger holds a row, drags it,

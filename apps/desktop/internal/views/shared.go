@@ -780,7 +780,7 @@ func (a *App) othersStack(c *ui.Context) {
 	}
 }
 
-// reorderState is one list's drag (D-PENDING-PARTNERORDER): the row held, how far it has moved, the
+// reorderState is one list's drag (D975): the row held, how far it has moved, the
 // slot it would land in, and an epoch that starts the rows' parting afresh after each drop.
 type reorderState struct {
 	id       string
@@ -793,7 +793,7 @@ type reorderState struct {
 	dropping bool
 }
 
-// reorderDrag (D-PENDING-PARTNERORDER, D161) is a row of a list the person orders by dragging it:
+// reorderDrag (D975, D161) is a row of a list the person orders by dragging it:
 // the web's twin is controls.tsx DragGrip with partner-drag.ts useReorder. A press that moves 6
 // points lifts the row onto the floating clay under the pointer; the rows it passes part on
 // Snappy; the drop is kept in st until the list is drawn (reorderDone), so one frame never shows

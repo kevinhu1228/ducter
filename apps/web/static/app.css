@@ -7221,7 +7221,7 @@ button.dev-name {
 .dc-via { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: var(--sm); color: var(--ink-muted); }
 .more-btn { height: max(24px, 1.5rem); padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--ink-muted); font: inherit; font-weight: 800; letter-spacing: 1px; cursor: pointer; }
 .more-btn:hover, .more-btn.open { background: var(--sunken); color: var(--ink); }
-/* D-PENDING-PARTNERORDER: the shared grip (controls.tsx DragGrip): six dots in the muted ink on a
+/* D975: the shared grip (controls.tsx DragGrip): six dots in the muted ink on a
    full touch target, the sunken tint under the pointer and while its row is held. */
 .drag-grip {
   flex: none;
@@ -16183,7 +16183,7 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   margin-inline-start: auto;
   color: var(--ink-muted);
 }
-/* D-PENDING-PARTNERORDER: a row the person drags lifts onto the floating clay; the rows it
+/* D975: a row the person drags lifts onto the floating clay; the rows it
    passes part on Snappy. The grip is the shared .drag-grip. */
 .partners-set .partner-row.drag-shift { transition: transform var(--t-fast) var(--ease); }
 .partners-set .partner-row.dragging {
@@ -24467,7 +24467,7 @@ html[data-text-size="large"] .brand-mark > svg {
   pointer-events: none;
 }
 .pl-rows > li:not(.pl-knob) { position: relative; }
-/* D-PENDING-PARTNERORDER: the list of partners ordered by dragging a row (a finger holds it
+/* D975: the list of partners ordered by dragging a row (a finger holds it
    first). The row held lifts onto the floating clay; the rows it passes part on Snappy; the
    chosen pebble glides to where it will land. */
 .pl-item { display: flex; align-items: center; }

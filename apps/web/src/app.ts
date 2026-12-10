@@ -2897,7 +2897,7 @@ class AppState {
     // D513: a home always has at least its default partner. An empty snapshot (a socket answer
     // mid-restart, a page resuming) never blanks a sidebar that already had names: keep the last.
     if (!f.partners.length && this.partners?.length) return;
-    // D-PENDING-PARTNERORDER: an order this page sent and the home has not answered yet stays drawn
+    // D975: an order this page sent and the home has not answered yet stays drawn
     // through any partners frame that comes first (a count changing, another device's frame).
     const pendingReorder = this.partnerAsk?.kind === "reorder" && f.clientId !== this.partnerAsk.cid ? this.partnerAsk.order : undefined;
     if (pendingReorder?.length) {
@@ -2925,7 +2925,7 @@ class AppState {
     if (!this.manyPartners()) this.partnersOpen = false;
     const ask = this.partnerAsk;
     if (ask && f.clientId === ask.cid) {
-      // D-PENDING-PARTNERORDER: a refused order is let go; the home's order (this frame's) stands.
+      // D975: a refused order is let go; the home's order (this frame's) stands.
       if (f.error && ask.kind === "reorder") this.partnerAsk = undefined;
       else if (f.error) ask.error = f.error;
       else {
@@ -3149,7 +3149,7 @@ class AppState {
     this.changed();
   }
 
-  /** D-PENDING-PARTNERORDER: the person's order of partners, drawn at once and kept on the home
+  /** D975: the person's order of partners, drawn at once and kept on the home
    *  (partners.json), so every device and ⌥⌘1–⌥⌘8 follow it. */
   reorderPartners(ids: readonly string[]) {
     if (!this.partners || this.partners.length < 2) return;

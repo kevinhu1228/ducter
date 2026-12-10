@@ -2418,7 +2418,7 @@ type PartnerRemove struct {
 	ClientID string `json:"clientId,omitempty"`
 }
 
-// PartnerReorder (D-PENDING-PARTNERORDER) is the person's order of partners, the default
+// PartnerReorder (D975) is the person's order of partners, the default
 // anywhere in it: kept on the home (partners.json), so every device's list, Settings and
 // ⌥⌘1–⌥⌘8 follow it.
 type PartnerReorder struct {

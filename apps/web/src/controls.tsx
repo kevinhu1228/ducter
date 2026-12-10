@@ -345,7 +345,7 @@ export function MoreButton(p: { label: string; open: boolean; onClick: () => voi
 }
 
 /**
- * D-PENDING-PARTNERORDER: the grip that reorders a list by dragging (Settings › Partner › Your
+ * D975: the grip that reorders a list by dragging (Settings › Partner › Your
  * partners). Six dots in the muted ink, a full touch target, ↑ and ↓ move its row one place. The
  * list beside the conversation and a phone's list are dragged by the row itself, as the Mac's are
  * (`reorderDrag`), with ⌥↑ and ⌥↓ on a row.

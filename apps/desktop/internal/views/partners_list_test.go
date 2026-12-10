@@ -190,7 +190,7 @@ func railDrag(tt *ui.Tester, name string, dy float32, shoot func(step int)) {
 	d513Frames(tt)
 }
 
-// TestPartnerRailReorder (D-PENDING-PARTNERORDER): dragging a row of the list beside the
+// TestPartnerRailReorder (D975): dragging a row of the list beside the
 // conversation lands it where it is let go, the default anywhere; the order is drawn at once and
 // sent to the home once per drop; a frame from the home before its answer never puts the old order
 // back; a drag is never also a switch; ⌥↑ and ⌥↓ move the focused row; with

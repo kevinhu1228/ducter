@@ -1,4 +1,4 @@
-// D-PENDING-PARTNERORDER: a list the person orders by dragging (Settings › Partner › Your partners,
+// D975: a list the person orders by dragging (Settings › Partner › Your partners,
 // and the list of partners beside the conversation and on a phone). Pointer Events rather than
 // HTML5 drag and drop, so a mouse, a trackpad and a finger (iOS Safari, Android's WebView) share one
 // interaction. `useReorder` is the one way a view uses it; the grip is controls.tsx's `DragGrip`.
@@ -191,7 +191,7 @@ export function beginPointerDrag(opts: {
 export type DragFrom = "grip" | "row";
 
 /**
- * D-PENDING-PARTNERORDER: one list ordered by dragging. `rows` selects the list's slots under the
+ * D975: one list ordered by dragging. `rows` selects the list's slots under the
  * element `ref` is on (each carries `data-partner-slot`); `commit` gets the new order once, on the
  * drop. The keyboard's way: ↑ and ↓ on the grip, ⌥↑ and ⌥↓ on a row (the Mac's same keys).
  */

@@ -145,7 +145,7 @@ A family that needs privacy from each other needs separate homes.
 - **The bar speaks for the shown partner only**: its figure leads (on a phone, the others tuck
   behind it as the way to them), its name and counts line; no other partner's face stands beside
   its name.
-- **The person's order (D-PENDING-PARTNERORDER).** The list is in the order the person gives it,
+- **The person's order (D975).** The list is in the order the person gives it,
   the default anywhere in it: in Settings › Partner › 伙伴们 / Your partners each row has a grip at
   its end (↑ ↓ on it move the row); in the list beside the conversation and on a phone the row
   itself is dragged (a finger holds it first, so a swipe still scrolls; ⌥↑ ⌥↓ on a row). The row

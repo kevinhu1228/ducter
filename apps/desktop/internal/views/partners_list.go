@@ -57,7 +57,7 @@ type railUI struct {
 	lastAt   map[string]string
 	hopAt    map[string]time.Time
 	switched time.Time
-	// order is a row being dragged to reorder the list (D-PENDING-PARTNERORDER); sent is the
+	// order is a row being dragged to reorder the list (D975); sent is the
 	// order sent to the home and not answered yet, drawn through any partners frame before it.
 	order     reorderState
 	sentOrder []string
@@ -292,7 +292,7 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 	if row.FocusVisible() {
 		row.Border(2, t.Accent) // the keyboard's ring, as every focusable control has
 	}
-	// D-PENDING-PARTNERORDER: the person orders the list by dragging a row (or ⌥↑ ⌥↓ on it).
+	// D975: the person orders the list by dragging a row (or ⌥↑ ⌥↓ on it).
 	wasDragged := a.reorderDrag(c, row, &a.rail.order, p.ID, i, len(a.S.Partners), rowH+railRowGap, func(to int) { a.movePartner(p.ID, to) })
 	nameInk := t.InkSoft
 	if on {
@@ -341,7 +341,7 @@ func (a *App) partnerIDs() []string {
 	return ids
 }
 
-// movePartner (D-PENDING-PARTNERORDER) puts a partner at slot to: drawn at once, sent to the
+// movePartner (D975) puts a partner at slot to: drawn at once, sent to the
 // home once, and kept drawn through any partners frame that comes before the home's answer.
 func (a *App) movePartner(id string, to int) {
 	ids := a.partnerIDs()
