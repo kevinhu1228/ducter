@@ -124,12 +124,15 @@ func TestD967Shots(t *testing.T) {
 			around(name("card-2x"), w, []string{map[i18n.Lang]string{i18n.ZH: "这几天有", i18n.EN: "times lately"}[lang]}, []string{L.T("standin.kinds.offer.0"), L.T("standin.kinds.offer")})
 		case "kinds":
 			h.app.openTab(TabPartner)
+			h.wait = 40 * time.Second // a fresh home's first settings frame can be slow
 			h.until("settings", func() bool { return h.app.S.Settings != nil })
+			h.wait = 0
 			h.tt.SetSize(w, 2400)
-			settle()
-			if err := h.tt.Click(L.T("partner.trust.title")); err != nil {
-				t.Logf("trust: %v", err)
+			// 要不要先问 / On my own, or ask you first opens in place (a click toggles it, so set it).
+			if h.app.open == nil {
+				h.app.open = map[string]bool{}
 			}
+			h.app.open["more:trust"] = true
 			settle()
 			save(name("pane"), h.tt.Image())
 			around(name("kinds-2x"), w, []string{L.T("standin.kinds.title")}, []string{L.T("standin.kinds.down"), L.T("standin.kinds.offer.0")})
