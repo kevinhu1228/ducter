@@ -27,7 +27,7 @@ import { resolve } from "node:path";
 import { ghEnv } from "@ducter/protocol/src/tool-env.ts";
 import { isInside } from "@ducter/protocol/src/os-env.ts";
 import { git } from "./places.ts";
-import type { ActionResult } from "./integrate.ts";
+import { remoteSha, type ActionResult } from "./integrate.ts";
 
 /** Where a task's own clone is, as its question named it. */
 export interface CloneAt {
@@ -119,7 +119,12 @@ export async function pushFromClone(at: CloneAt, o: { scratch: string; pr?: { ti
     if (!pushed.ok) return { ok: false, message: `Pushing ${branch} to ${gh0.repo} failed: ${pushed.err.split("\n").find((l) => l.trim()) ?? "git push failed"}` };
   }
   const on = already ? `${branch} is already on ${gh0.repo} at the task's commit` : `${branch} is pushed to ${gh0.repo}`;
-  if (!o.pr) return { ok: true, message: already ? `${on}; there was nothing more to push.` : `Pushed ${branch} to ${gh0.repo} on GitHub.`, ref: branch };
+  if (!o.pr) {
+    // Pushed means GitHub holds the clone's commit now, read back from it (D973).
+    const now = already ? sha : await remoteSha(topReal, gh0.address, branch);
+    if (now !== sha) return { ok: false, message: `${branch} went to ${gh0.repo}, but GitHub doesn't show it at the task's commit${now ? ` (it has ${now.slice(0, 7)})` : ""}.` };
+    return { ok: true, message: already ? `${on}; there was nothing more to push.` : `Pushed ${branch} to ${gh0.repo} on GitHub.`, ref: branch, sha };
+  }
   const title = o.pr.title?.trim().slice(0, 200);
   const args = ["pr", "create", "--repo", gh0.repo, "--draft", "--head", branch, ...(title ? ["--title", title, "--body", o.pr.body?.trim().slice(0, 8000) || title] : ["--fill"])];
   const pr = await gh(args, topReal, o.gh ?? "gh");

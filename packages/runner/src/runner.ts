@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { docAsk, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
+import { docAsk, prLink, readBack, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
 import { PUSH_ALLOW_ENV, UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
 import type { CoreApi, HarnessEvent, HarnessPort, HarnessSession, MoveBehind, Runner, SendFile, SendImage, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
@@ -124,7 +124,8 @@ export interface RunnerExt extends Runner {
   merge(taskId: string): Promise<ActionResult>;
   openPr(taskId: string, pr?: PrOptions): Promise<ActionResult>;
   /** D780: push the task's own branch (never the base, never --force), as Ducter. */
-  pushBranch(taskId: string, clone?: { at: CloneAt; pr?: boolean }): Promise<ActionResult>;
+  /** fromClone: the clone even when the task has its own branch (core's other way, D973). */
+  pushBranch(taskId: string, clone?: { at: CloneAt; pr?: boolean; fromClone?: boolean }): Promise<ActionResult>;
   /** What the task's branch holds that its base doesn't; undefined when not a repo task or unknown. */
   branchChanges(taskId: string): Promise<BranchChanges | undefined>;
   /** A done report's evidence with `check` set where it can be checked here (evidence.ts); a worker's task: unchecked. */
@@ -3026,12 +3027,24 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   async function openPrNow(taskId: string, pr?: PrOptions): Promise<ActionResult> {
     const t = get(taskId);
     const card = core.tasks.get(taskId) ?? t.card;
-    const r = await t.ops.openPr(card.place, pr);
-    // Pushing and opening a PR leave the user's machines: an outside effect (I-results "Outside").
-    if (r.ok) logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "outside", what: pr?.ready ? "pr" : "draft_pr", ref: r.ref } });
-    // A failure stays on the task, not only in a toast that fades (fresh-user QA: no origin).
-    else logEvent(t, { role: "system", from: "runner", text: r.message, raw: { failed: "draft_pr" } });
-    return r;
+    return outside(t, await t.ops.openPr(card.place, pr), pr?.ready ? "pr" : "draft_pr");
+  }
+
+  /**
+   * An outside effect (I-results "Outside": pushing and opening a PR leave the user's machines) is
+   * logged done only with what the remote gave back: the PR's link, the commit it holds now
+   * (D973). An ok without it (an older worker, gh's words without a link) is not done:
+   * it says so. A failure stays on the task, not only in a toast that fades (fresh-user QA: no origin).
+   */
+  function outside(t: TaskRt, r: ActionResult, what: "push" | "draft_pr" | "pr"): ActionResult {
+    const back = what === "push" ? readBack(r.sha) : prLink(r.ref);
+    if (r.ok && back) {
+      logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "outside", what, ref: r.ref, readBack: back } });
+      return r;
+    }
+    const out: ActionResult = r.ok ? { ...r, ok: false, message: `${r.message} But Ducter couldn't read it back from GitHub, so it isn't counted as done.` } : r;
+    logEvent(t, { role: "system", from: "runner", text: out.message, raw: { failed: what === "push" ? "push" : "draft_pr" } });
+    return out;
   }
 
   // D148: what a restart mustn't cut short (a merge, an undo, a keep), and the hold an update
@@ -3688,10 +3701,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       const card = core.tasks.get(taskId) ?? t.card;
       // A PR asked for on a task with its own branch opens through openPr, whatever clone the
       // question also named (hel 2026-12-10, e3hcw6by: a plain push here was logged as the PR).
-      if (clone?.pr && card.place.kind === "repo" && card.place.branch) return openPrNow(taskId, { ready: false });
+      if (clone?.pr && !clone.fromClone && card.place.kind === "repo" && card.place.branch) return openPrNow(taskId, { ready: false });
       // D939 (research/304 row 6): no branch of Ducter's (a fresh clone in its scratch folder, as an
       // Auto's work is): the clone its question named, checked and pushed by Ducter's own git.
-      if (clone && (card.place.kind !== "repo" || !card.place.branch)) {
+      if (clone && (clone.fromClone || card.place.kind !== "repo" || !card.place.branch)) {
         // On a worker the clone is checked and pushed there; a branch already on GitHub at the
         // clone's commit (the task pushed an allowed ref itself) is only given its PR (clone-push.ts).
         const r: ActionResult = t.ops.device
@@ -3699,17 +3712,11 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
             ? await t.ops.clonePush(taskId, clone.at, !!clone.pr)
             : { ok: false, message: `The Ducter on ${t.ops.device.name} can't push from a task's own clone: nothing was pushed.` }
           : await pushFromClone(clone.at, { scratch: join(t.dataDir ?? core.dataDir, "scratch", taskId), ...(clone.pr ? { pr: {} } : {}), ...(opts.gh ? { gh: opts.gh } : {}) });
-        if (r.ok) logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "outside", what: clone.pr ? "draft_pr" : "push", ref: r.ref } });
-        else logEvent(t, { role: "system", from: "runner", text: r.message, raw: { failed: clone.pr ? "draft_pr" : "push" } });
-        return r;
+        return outside(t, r, clone.pr ? "draft_pr" : "push");
       }
       if (card.place.kind !== "repo" || !card.place.branch) return { ok: false, message: "This task has no branch of its own to push. If you work in a clone in your scratch folder, ask again with its repo_dir and branch." };
       if (card.place.baseBranch && card.place.branch === card.place.baseBranch) return { ok: false, message: `${card.place.branch} is the repository's own branch, not this task's: nothing was pushed.` };
-      const r = await t.ops.push(card.place);
-      // Pushing leaves the user's machines: an outside effect (I-results "Outside").
-      if (r.ok) logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "outside", what: "push", ref: r.ref } });
-      else logEvent(t, { role: "system", from: "runner", text: r.message, raw: { failed: "push" } });
-      return r;
+      return outside(t, await t.ops.push(card.place), "push");
     },
 
     async branchChanges(taskId) {
