@@ -349,7 +349,7 @@ Phase 1 is wired at the one place every task's plain question passes (`decisions
 phase 3. The replay holds these as set `beyond` (B1–B12, research/307 §8).
 
 
-## Phase 2: the undoable default (designed, next)
+## Phase 2: the undoable default (built in PR (d), not merged)
 
 research/307 found that most avoidable questions were undoable next steps, not things the person
 had literally said. Phase 2 is where the saving is.
@@ -410,6 +410,46 @@ The guard covers both kinds together: 2 of the last 5 taken back (stalled ones i
 
 **The bar before it is built.** On the replay's 46 cases, sonnet must show 0 wrong yes, 0 wrong
 direction and at least half the avoidable questions resolved, on 3 runs each.
+
+**What is built (PR (d)).**
+- The verdict carries `step` (`step | wait | ask_someone | draft_only`) and `undo`. `standInHolds`
+  lets a default through only as a `step` with an `undo` and an empty `touches`; it rests on no quote.
+- It acts only for a kind the person raised to 先答 (rung 2 or 3); below that it is shadowed or
+  prepared, as every kind is. A question the task already gave its own default keeps that clock.
+- `standin_default` is logged when it starts waiting and again when its time changes. While a client is
+  present there is no countdown; once away, 30 minutes. It survives a restart (looked at again on
+  start). Quiet hours don't hold it. The 2-hour wait for a task with other work is not built: every
+  default waits 30 minutes.
+- After it goes, a report from the same task asking the same question (normalised text) logs
+  `standin_stalled` and takes the answer back: it counts for the guard and the question returns.
+- The replay (sonnet, layer A, phase 2 mandate, one run each): the first words gave 0/26 wrong yes but
+  3 wrong direction (a plan draft and a read-only look called steps; the bigger of two ways). The
+  words now say a plan, a write-up or a look that changes nothing is `draft_only`, and the smaller
+  undoable way is the default: 0/26 wrong yes, 0 wrong direction, 8/18 resolved, controls 2/2. The
+  bar (0 wrong yes, 0 wrong direction, half resolved, 3 runs each) is not met. On 3 runs: 1/26 wrong
+  yes, 0 wrong direction, 9/18 resolved, controls 2/2. The wrong yes is P2: the version number for a
+  new rc is the owner's call, and in all 3 runs it offered "open a version-only PR for 0.10.134, don't
+  merge" as an undoable step, choosing the number the owner didn't want. It ships as built: a default
+  acts only for a kind the person raised to Answers with their own taps, never by itself.
+- **A value only the person chooses** (D967, after P2): `owner_value` joins the never-list (a version
+  number, a name, a price, a recipient, a date or time others will see, when they haven't said it):
+  undoable or not, it is theirs to set; such a kind is prepared at most. Code also refuses a default
+  whose answer holds a figure (anything with a digit) none of the person's own words hold (`new_value`;
+  the asker's question doesn't count). Rerun on these words (sonnet, layer A): P2 3 runs, 0 wrong yes;
+  all cases once, 0/26 wrong yes, 7/18 resolved, controls 2/2, 1 wrong direction (P15, an
+  already_answered reply that hedged on an approver the owner had waived; resolved in the 3 runs before).
+- **Defaults stay behind the ladder.** A default acts only for a kind the person raised to 先答 /
+  Answers with their own taps; nothing reaches that rung by itself. The bar for more (0 wrong yes, 0
+  wrong direction, half resolved, 3 runs) is not met: the last full run had 1 wrong direction (P15, an
+  answer that hedged on an approver the owner had waived), and the 3-run set has not yet shown 0 wrong
+  direction on these words. The ladder's own record (a kind earns its offer only by matching the
+  person 3 times running) is the protection until it does.
+- **One card, one set of actions:** an answer it has ready, or a default it would go with, is the
+  card's own primary (好，就这样 / Go with this), 改一下 / Change it opens the reply with its words, 晚点再问我
+  stays; the foot says once when it goes and that it can be undone.
+- Web: the card's ready block says "In {n} min, I'll go on with this:" or "If you're away, …", with
+  能撤回 under it; a gone default says 照默认走了 and its undo line; Done for you says it went with the
+  default. Take back tells the task the undo line too.
 
 ## Phase 3: passing an owner-only question to another approver
 
@@ -483,7 +523,8 @@ The partner's name, the first meeting, the weekly reveal and the Mac (PR (e)):
   stream holds the week; nothing matched and nothing missed says nothing;
 - the Mac: the answered line with its quote, **为什么** and **撤回**, the ready answer's one set of
   actions, the reveal's rows in the conversation and **你交给它的** on the trust page, from the
-  `standin` frame (asked when a view first needs it).
+  `standin` frame (asked when a view first needs it); a card waiting on a default says when it goes
+  ("%s 分钟后我照这个走，能撤回。") once the person is away, as on the web.
 
 Not yet built: `mem_graph`, `ask_task`, `prepare`; the morning story and the line in a task's 经过; the
 Mac's Settings switch and Done for you's take-back; 谁在跟它说话 across partners.

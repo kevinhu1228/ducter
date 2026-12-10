@@ -2033,6 +2033,12 @@ textarea,
   font-size: var(--sm);
   color: var(--ink-muted);
 }
+.standin-undo {
+  font-size: var(--sm);
+  font-weight: 500;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
 /* Their words, set apart as a quote (the document viewer's quiet bar). */
 .standin-quote {
   margin: 0;

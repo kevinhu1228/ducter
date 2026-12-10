@@ -23,7 +23,7 @@ import { createHash } from "node:crypto";
 import type { Bodies, LogEvent, StandInGround, StandInSettings, StandInVerdict, StandingView } from "@ducter/protocol";
 import type { StandInKindView, StandInNever, StandInPrepared, StandInOutcome, StandInRecordEntry, StandInRung } from "@ducter/protocol";
 import { inTables } from "@ducter/protocol/src/said-in.ts";
-import { parseStandIn, runThreadWords, STAND_IN_REVEAL, standInRevealWords, type StandInReveal, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem } from "@ducter/protocol";
+import { parseStandIn, runThreadWords, STAND_IN_REVEAL, standInRevealWords, type StandInReveal, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem, STAND_IN_DEFAULT_MIN } from "@ducter/protocol";
 import type { LogStore, MemLookPort } from "@ducter/protocol/src/internal.ts";
 import type { Clock } from "./clock.ts";
 import { plainAsk, type Decisions } from "./decisions.ts";
@@ -75,6 +75,8 @@ export interface StandInDeps {
   needsYou: (taskId: string) => void;
   /** Questions a task asks that never reach the stand-in, by structure (an Auto's gate, a marked task). */
   skip?: (d: Bodies["decision"]) => boolean;
+  /** D967 phase 2: whether the person is here now (a client seen lately): a default doesn't count down then. */
+  present?: () => boolean;
   /** D967: the hub its read-only tools are served on (absent: it judges from what it is given). */
   mcp?: CoreMcpHub;
   /**
@@ -395,6 +397,15 @@ export function createStandIn(d: StandInDeps): StandIn {
     }
     // Still open, still on, still not narrowed: the person may have answered while it thought.
     if (stopped || !d.decisions.isPending(q.decisionId) || !standInActs(d.settings()).length || narrowed()) return;
+    // D967 phase 2: an undoable default waits first (while the person is there, it doesn't count down).
+    if (held.undo !== undefined) {
+      // A question the task already gave its own default to keeps that default's own clock (decisions.ts).
+      if (q.defaultAt) return;
+      d.log.append({ stream: "standin", origin: "system", kind: "standin_default", body: { decisionId: q.decisionId, kind, answer: held.answer, undo: held.undo, why } });
+      wait(q.decisionId);
+      return;
+    }
+    if (!held.on) return;
     d.log.append({
       stream: "channel",
       origin: "system",
@@ -454,12 +465,71 @@ export function createStandIn(d: StandInDeps): StandIn {
     d.log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: standInRevealWords(r, lang), inLang: inTables((l) => ({ text: standInRevealWords(r, l) })), standinReveal: r } });
   }
 
+  // D967 phase 2: the defaults waiting, by question: the timer that looks again.
+  const waiting = new Map<string, unknown>();
+  const CHECK_MS = 60_000;
+  const lastDefault = (id: string) => d.log.read({ stream: "standin", kinds: ["standin_default"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER }).filter((e) => (e.body as Bodies["standin_default"]).decisionId === id).at(-1);
+  function wait(id: string) {
+    const h = waiting.get(id);
+    if (h !== undefined) d.clock.clearTimeout(h);
+    waiting.set(id, d.clock.setTimeout(() => look(id), 0));
+  }
+  function look(id: string) {
+    waiting.delete(id);
+    if (stopped) return;
+    const e = lastDefault(id);
+    if (!e || !d.decisions.isPending(id)) return;
+    const b = e.body as Bodies["standin_default"];
+    const again = () => waiting.set(id, d.clock.setTimeout(() => look(id), CHECK_MS));
+    // Off, or stopped by the guard: it waits for the person, as any question does.
+    if (!standInActs(d.settings()).length || narrowed()) return;
+    if (d.present?.()) {
+      // Where the person is, they answer: no countdown (the card says what it would do if they were away).
+      if (b.goesAt) d.log.append({ stream: "standin", origin: "system", kind: "standin_default", body: { ...b, goesAt: undefined } });
+      return again();
+    }
+    if (!b.goesAt) {
+      const goesAt = new Date(d.clock.now() + STAND_IN_DEFAULT_MIN * 60_000).toISOString();
+      d.log.append({ stream: "standin", origin: "system", kind: "standin_default", body: { ...b, goesAt } });
+      return again();
+    }
+    if (Date.parse(b.goesAt) > d.clock.now()) return again();
+    const first = d.log.read({ stream: "standin", kinds: ["standin_default"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER }).find((x) => (x.body as Bodies["standin_default"]).decisionId === id)!;
+    d.log.append({
+      stream: "channel",
+      origin: "system",
+      kind: "decision_resolved",
+      body: { decisionId: id, option: "reply", text: b.answer, by: "standin", standin: { quote: "", source: "memory", ...(b.kind ? { kind: b.kind } : {}), why: b.why, default: { undo: b.undo, waited: d.clock.now() - Date.parse(first.ts) } } },
+    });
+  }
+  // A home that restarted: the defaults still waiting are looked at again.
+  for (const e of d.log.read({ stream: "standin", kinds: ["standin_default"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER })) {
+    const id = (e.body as Bodies["standin_default"]).decisionId;
+    if (d.decisions.isPending(id) && !waiting.has(id)) wait(id);
+  }
+
+  /** D967 phase 2: after a default went, the task asking the same question again means it didn't move the work. */
+  function stalledBy(r: Bodies["report"] | undefined, taskId: string) {
+    if (!r?.questions?.length) return;
+    const fold = (s: string) => s.normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
+    for (const h of history().filter((x) => !x.undone)) {
+      const res = d.decisions.resolution(h.decisionId);
+      const q = d.decisions.get(h.decisionId);
+      if (!q || q.taskId !== taskId || !res?.standin?.default) continue;
+      if (!r.questions.some((x) => fold(x.text) === fold(q.question))) continue;
+      d.log.append({ stream: "standin", origin: "system", kind: "standin_stalled", body: { decisionId: h.decisionId } });
+      this_undo(h.decisionId);
+    }
+  }
+  let this_undo: (id: string) => void = () => {};
+
   const track = (p: Promise<void>) => {
     inFlight.add(p);
     void p.finally(() => inFlight.delete(p));
   };
   const off = d.log.subscribe((e: LogEvent) => {
     if (e.kind === "decision") return track(consider(e.body as Bodies["decision"]).catch((err) => console.warn(`[stand-in] ${(err as Error).message}`)));
+    if (e.kind === "report") return stalledBy(e.body as Bodies["report"], (e.body as Bodies["report"]).taskId);
     if (e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).by === "user") track(score(e.body as Bodies["decision_resolved"]).catch((err) => console.warn(`[stand-in] ${(err as Error).message}`)));
   });
 
@@ -474,7 +544,8 @@ export function createStandIn(d: StandInDeps): StandIn {
       const { defaultAt: _a, backstory: _b, ...rest } = q;
       // The same question, now the person's: no default, never answered for them again.
       d.log.append({ stream: "channel", origin: "system", kind: "decision", body: { ...rest, decisionId: again, defaultOption: "hold", reversible: false, again: decisionId } });
-      void Promise.resolve(d.tell(q.taskId, STAND_IN_TOLD_UNDO(r.text ?? ""))).catch((err) => console.warn(`[stand-in] the take-back didn't reach ${q.taskId}: ${(err as Error).message}`));
+      const told = STAND_IN_TOLD_UNDO(r.text ?? "") + (r.standin?.default ? ` It was a default; how it is undone: ${r.standin.default.undo}` : "");
+      void Promise.resolve(d.tell(q.taskId, told)).catch((err) => console.warn(`[stand-in] the take-back didn't reach ${q.taskId}: ${(err as Error).message}`));
       d.needsYou(q.taskId);
       return { ok: true, again };
     },
@@ -503,10 +574,15 @@ export function createStandIn(d: StandInDeps): StandIn {
       return out.sort((a, b) => b.last.localeCompare(a.last));
     },
     prepared() {
-      return shadows()
+      const ready: StandInPrepared[] = shadows()
         .filter((x) => x.prepared && d.decisions.isPending(x.decisionId))
         .map((x) => ({ decisionId: x.decisionId, kind: x.kind, answer: x.answer || x.recommend || "", ...(x.outcome === "only_owner" ? { only: true as const } : {}) }))
         .filter((x) => x.answer);
+      // D967 phase 2: a default waiting, the latest word on it per question.
+      const dflt = new Map<string, Bodies["standin_default"]>();
+      for (const e of d.log.read({ stream: "standin", kinds: ["standin_default"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER })) dflt.set((e.body as Bodies["standin_default"]).decisionId, e.body as Bodies["standin_default"]);
+      for (const b of dflt.values()) if (d.decisions.isPending(b.decisionId)) ready.push({ decisionId: b.decisionId, kind: b.kind, answer: b.answer, default: { undo: b.undo, ...(b.goesAt ? { goesAt: b.goesAt } : {}) } });
+      return ready;
     },
     move(kind, dir) {
       const k = standInKind(kind);
@@ -527,7 +603,10 @@ export function createStandIn(d: StandInDeps): StandIn {
     stop() {
       stopped = true;
       off();
+      for (const h of waiting.values()) d.clock.clearTimeout(h);
+      waiting.clear();
     },
   };
+  this_undo = (id) => void api.undo(id);
   return api;
 }

@@ -1330,6 +1330,17 @@ func (a *App) defaultLine(c *ui.Context, d *store.DecisionState) string {
 	if d.Saying != nil {
 		return a.L.T("decision.saying.default") // D379: nothing waits on it; unanswered, it still goes by their words
 	}
+	a.standInAsk() // D967 phase 2: which open cards wait on the stand-in's undoable default
+	if _, ok := a.S.StandInDefaults[d.DecisionID]; ok {
+		// D967 phase 2: the stand-in's undoable default goes unanswered; when the person is away it
+		// says when (the core sets goesAt only then).
+		if p := a.standInDefaultOf(d.DecisionID); p != nil {
+			if at := store.ParseTime(p.Default.GoesAt); !at.IsZero() {
+				return a.L.T("standin.default.foot.in", strconv.Itoa(max(1, int(math.Ceil(at.Sub(a.Now()).Minutes())))))
+			}
+		}
+		return a.L.T("standin.default.foot")
+	}
 	if !d.Reversible {
 		return a.L.T("decision.no_default") // never claim it can be undone
 	}

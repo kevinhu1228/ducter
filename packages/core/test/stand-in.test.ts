@@ -22,7 +22,7 @@ afterEach(() => cleanup());
 const SAID = "这个 rc 别再等 Windows 了，macOS 验过就继续";
 const QUESTION = "rc2 的 Windows 安装包还在排队，要等 Windows 验证完再继续，还是 macOS 验过就继续？";
 
-function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean> } = {}) {
+function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean>; present?: () => boolean } = {}) {
   const t = tempDir();
   cleanup = t.cleanup;
   const clock = new FakeClock(Date.parse("2026-12-09T14:00:00Z"));
@@ -44,6 +44,7 @@ function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => st
     clock,
     mcp,
     agree: () => o.agree,
+    ...(o.present ? { present: o.present } : {}),
     ask: () => async (system, prompt, call) => (prompts.push(prompt), agent ? await agent(system, prompt, call) : await verdict(prompt)),
     settings: () => settings,
     name: () => "the user",
@@ -456,4 +457,79 @@ test("a reveal says the misses too", async () => {
   const b = s.log.read({ stream: "channel", kinds: ["ai_msg"] }).map((e) => e.body as Bodies["ai_msg"]).find((x) => x.standinReveal)!;
   expect(b.standinReveal).toEqual({ kinds: [{ kind: "rc 要不要先跑完 macos", matched: 2 }], missed: [{ kind: "rc 要不要先跑完 macos", n: 1 }] });
   expect(b.text).toContain("有 1 次我会答错");
+});
+
+// D967 phase 2: an undoable default, only for a kind the person raised to Answers; a default moves forward.
+
+const STEP = (extra: Record<string, unknown> = {}) => () => JSON.stringify({ outcome: "reversible_default", kind: "装依赖用哪个包管理器", touches: [], answer: "用 pnpm 装。", quote: "", step: "step", undo: "删掉新加的 lockfile 改动就回到原样", ...extra });
+function raise(s: ReturnType<typeof setup>, kind: string, n = 2) {
+  s.log.append({ stream: "standin", origin: "system", kind: "standin_shadow", body: { decisionId: "d_seed", kind, outcome: "reversible_default", answer: "x", rung: 0, why: { grounds: [], prompt: "0" } } });
+  for (let i = 0; i < n; i++) s.log.append({ stream: "standin", origin: "user", kind: "standin_rung", body: { kind, up: true } });
+}
+async function later(s: ReturnType<typeof setup>, ms: number) {
+  s.clock.advance(ms);
+  await tick();
+  await s.standIn.idle();
+}
+
+test("a raised kind's undoable step waits while the person is away, then goes, saying how it is undone", async () => {
+  const s = setup({ verdict: STEP(), present: () => false });
+  say(s, SAID);
+  raise(s, "装依赖用哪个包管理器");
+  const d = await ask(s);
+  await later(s, 0);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  const p = s.standIn.prepared()[0]!;
+  expect(p).toMatchObject({ decisionId: d.decisionId, answer: "用 pnpm 装。", default: { undo: "删掉新加的 lockfile 改动就回到原样" } });
+  expect(Date.parse(p.default!.goesAt!) - s.clock.now()).toBe(30 * 60_000);
+  await later(s, 29 * 60_000);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  await later(s, 2 * 60_000);
+  const r = answerOf(s, d.decisionId)!;
+  expect(r).toMatchObject({ by: "standin", text: "用 pnpm 装。", standin: { default: { undo: "删掉新加的 lockfile 改动就回到原样" } } });
+  expect(s.standIn.undo(d.decisionId).ok).toBe(true);
+  expect(s.told.at(-1)![1]).toContain("删掉新加的 lockfile 改动就回到原样");
+});
+
+test("while the person is there, a default doesn't count down", async () => {
+  let here = true;
+  const s = setup({ verdict: STEP(), present: () => here });
+  say(s, SAID);
+  raise(s, "装依赖用哪个包管理器");
+  const d = await ask(s);
+  await later(s, 3 * 60 * 60_000);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+  expect(s.standIn.prepared()[0]!.default!.goesAt).toBeUndefined();
+  here = false;
+  await later(s, 60_000);
+  expect(s.standIn.prepared()[0]!.default!.goesAt).toBeDefined();
+  await later(s, 31 * 60_000);
+  expect(answerOf(s, d.decisionId)?.by).toBe("standin");
+});
+
+test("a default that only waits, asks someone or drafts never goes; nor one with no way back; nor one for a kind not raised", async () => {
+  for (const [extra, raised] of [[{ step: "wait" }, true], [{ step: "ask_someone" }, true], [{ undo: "" }, true], [{}, false]] as const) {
+    const s = setup({ verdict: STEP(extra), present: () => false });
+    say(s, SAID);
+    if (raised) raise(s, "装依赖用哪个包管理器");
+    const d = await ask(s);
+    await later(s, 2 * 60 * 60_000);
+    expect(answerOf(s, d.decisionId)).toBeUndefined();
+    s.standIn.stop();
+  }
+});
+
+test("a default that didn't move the work (the task asks the same again) counts as taken back, and the question is the person's", async () => {
+  const s = setup({ verdict: STEP(), present: () => false });
+  say(s, SAID);
+  raise(s, "装依赖用哪个包管理器");
+  const d = await ask(s);
+  await later(s, 0);
+  await later(s, 31 * 60_000);
+  expect(answerOf(s, d.decisionId)?.by).toBe("standin");
+  report(s.log, "t_rel", { state: "needs_input", summary: "still", questions: [{ id: "q", text: QUESTION, blocking: true }] });
+  await later(s, 0);
+  expect(s.log.read({ stream: "standin" }).some((e) => e.kind === "standin_stalled")).toBe(true);
+  const again = s.log.read({}).filter((e) => e.kind === "decision" && (e.body as Bodies["decision"]).again === d.decisionId);
+  expect(again.length).toBe(1);
 });

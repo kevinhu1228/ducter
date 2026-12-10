@@ -592,6 +592,14 @@ type StandInAnswer struct {
 	Kind  string      `json:"kind,omitempty"`
 	Why   *StandInWhy `json:"why,omitempty"`
 	First bool        `json:"first,omitempty"`
+	// D967 phase 2: it went as an undoable default (no quote): how it is undone.
+	Default *StandInDefault `json:"default,omitempty"`
+}
+
+// StandInDefault (D967 phase 2): an undoable default that went after waiting.
+type StandInDefault struct {
+	Undo   string `json:"undo"`
+	Waited int64  `json:"waited"`
 }
 
 // StandInFrame (D967, packages/protocol ServerFrame "standin"): each kind of question it met,
@@ -625,6 +633,12 @@ type StandInPrepared struct {
 	Kind       string `json:"kind"`
 	Answer     string `json:"answer"`
 	Only       bool   `json:"only,omitempty"`
+	// D967 phase 2: an undoable default its kind may go with: how it is undone, and when it goes
+	// (empty while the person is there).
+	Default *struct {
+		Undo   string `json:"undo"`
+		GoesAt string `json:"goesAt,omitempty"`
+	} `json:"default,omitempty"`
 }
 
 // StandInReveal (D967, the shadow reveal): the kinds it would have answered as the person did.
@@ -2548,6 +2562,9 @@ type Settings struct {
 	// MemTalk (D822): 让你别的 AI 也能找到我们聊过的, each closed part's
 	// summary kept in the person's Mem (off by default).
 	MemTalk bool `json:"memTalk,omitempty"`
+	// Decide (D969): 用 Jev 判断 / Decide with Jev, present only
+	// while it is offered or on; the key itself never comes to a client.
+	Decide *DecideSettings `json:"decide,omitempty"`
 	// MemTalkOffer (D822): the 想起了 line (its seq) memTalk's one offer
 	// waits under; 0 when none waits.
 	MemTalkOffer int64 `json:"memTalkOffer,omitempty"`
@@ -2599,6 +2616,20 @@ type NewTasks struct {
 
 // SettingsPatch is a change to some settings. Quiet is sent as given, so
 // a patch that sets ClearQuiet sends "quiet": null.
+// DecideSettings is 用 Jev 判断 / Decide with Jev: on, whether a key is kept,
+// and whether it is offered at all (D969).
+type DecideSettings struct {
+	Jev     bool `json:"jev"`
+	Key     bool `json:"key"`
+	Offered bool `json:"offered,omitempty"`
+}
+
+// DecidePatch changes only what it carries.
+type DecidePatch struct {
+	Jev *bool   `json:"jev,omitempty"`
+	Key *string `json:"key,omitempty"`
+}
+
 type SettingsPatch struct {
 	Name            *string                `json:"name,omitempty"`
 	Language        string                 `json:"language,omitempty"`
@@ -2620,6 +2651,8 @@ type SettingsPatch struct {
 	MemTalk         *bool  `json:"memTalk,omitempty"`        // D822
 	MemTalkDecline  bool   `json:"memTalkDecline,omitempty"` // D822: 不用了 on the one offer
 	MemToday        *bool  `json:"memToday,omitempty"`       // D905
+	// Decide (D969): the switch, or a pasted key ("" removes it).
+	Decide *DecidePatch `json:"decide,omitempty"`
 	// Met adds first-time lines met here (D451); never removes.
 	Met []string `json:"met,omitempty"`
 	// ChromeSites (D505 rev.) keeps only these sites (移除 / Remove); never adds.
@@ -3934,6 +3967,8 @@ type ServerFrame struct {
 	ChatGroups *ChatGroupsFrame `json:"-"`
 	// D967: the standin frame (its kinds, and the open cards it has an answer ready for).
 	StandIn *StandInFrame `json:"-"`
+	// D967 phase 2 (the standin frame): decision id to how its waiting default is undone.
+	StandInDefaults map[string]string `json:"-"`
 	// D662: task_bulk_result / task_bulk_undone, and view_saved's views, read on their own.
 	Bulk        *BulkResult `json:"-"`
 	Views       []BoardView `json:"-"`
@@ -4603,12 +4638,20 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		return decodeChatGroups(data, ServerFrame{T: head.T})
 	case "standin":
 		// D967: the stand-in's kinds and ready answers ("kinds" is a list of strings in the shared
-		// struct, so the frame is read on its own).
+		// struct, so the frame is read on its own). StandInDefaults keeps, per open card, how its
+		// waiting default is undone, so a card never says it won't go when it will.
 		var sf StandInFrame
+		f := ServerFrame{T: head.T, StandInDefaults: map[string]string{}}
 		if err := json.Unmarshal(data, &sf); err != nil {
-			return ServerFrame{T: head.T}, err
+			return f, err
 		}
-		return ServerFrame{T: head.T, StandIn: &sf}, nil
+		f.StandIn = &sf
+		for _, p := range sf.Prepared {
+			if p.Default != nil {
+				f.StandInDefaults[p.DecisionID] = p.Default.Undo
+			}
+		}
+		return f, nil
 	case "task_bulk_result", "task_bulk_undone":
 		return decodeBulk(data, ServerFrame{T: head.T})
 	case "view_saved":

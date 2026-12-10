@@ -329,6 +329,9 @@ export const tagLabel = (a: Attention) => t(`task.tag.${a === "done_claimed" ? "
 export function defaultInfo(d: DecisionState, now: number): { line: string; frac?: number } {
   if (d.asker) return { line: t("peer.default") }; // silence never answers for the user (D164)
   if (d.saying) return { line: t("decision.saying.default") }; // D379: nothing waits on it; unanswered, it still goes by their words
+  // D967 phase 2: the stand-in's undoable default waits on it (its block above says when and how it's undone).
+  const sd = A.standInReady.get(d.decisionId)?.default;
+  if (sd) return { line: sd.goesAt ? t("standin.default.foot", String(Math.max(1, Math.ceil((Date.parse(sd.goesAt) - now) / 60_000)))) : t("standin.default.foot.here") };
   if (!d.reversible) return { line: t("decision.no_default") };
   const at = d.defaultAt ? Date.parse(d.defaultAt) : NaN;
   if (d.defaultOption !== "go" || Number.isNaN(at)) return { line: t("decision.default.hold") };
@@ -424,6 +427,14 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
     A.laterOpen.delete(id);
     A.changed();
   };
+  // D967: an answer the stand-in has ready (or a default it would go with) is this card's own
+  // choice: 好，就这样 is the primary, 改一下 opens the reply with its words, 晚点再问我 stays.
+  const ready = !lead && !d.asker ? A.standInReady.get(id) : undefined;
+  const sr = ready && !ready.only ? ready : undefined;
+  const change = () => {
+    A.replyDraft.set(id, sr!.answer);
+    toggleReply();
+  };
   return (
     <div class={`dk${replying ? " replying" : ""}`}>
       {/* D601 (D61 GQ4): said go to this kind twice here: the offer leads, in one line. */}
@@ -448,13 +459,15 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
         <div class="dk-acts" role="group" aria-describedby={lineId}>
           {/* D599: a card whose lead is not a Go (Open {service} on a one-time-code sign-in). */}
           {/* #327: a long Go (an agent's own option, a card's action) takes two lines in the card, never past it. */}
-          {lead ?? <Btn kind="primary" size={size} two label={d.asker ? d.goLabel : goLabel(d)} about={about} onClick={() => A.decide(id, "go")} />}
+          {lead ?? (sr ? <Btn kind="primary" size={size} label={t("standin.ready.go")} about={about} onClick={() => A.decide(id, "reply", sr.answer)} /> : <Btn kind="primary" size={size} two label={d.asker ? d.goLabel : goLabel(d)} about={about} onClick={() => A.decide(id, "go")} />)}
           {/* D601: 以后这类直接做 / Always do this: Go now and from now on, beside Go; never the default. */}
-          {(d.always || d.handFrom) && !lead && <Btn kind="secondary" size={size} two label={alwaysLabel(d)} about={about} onClick={() => A.decideAlways(id)} />}
+          {(d.always || d.handFrom) && !lead && !sr && <Btn kind="secondary" size={size} two label={alwaysLabel(d)} about={about} onClick={() => A.decideAlways(id)} />}
           {/* D493: the quiet ways wrap as one group: beside the Go, or under it with the first word's
               letters at the card's edge (never one word alone on a line, indented by its padding). */}
           <span class="dk-quiet">
-            {d.asker?.other ? (
+            {sr ? (
+              <Btn kind="text" size={size} label={t("standin.ready.edit")} about={about} onClick={change} />
+            ) : d.asker?.other ? (
               // X1: its second option, answered in its own words (a reply), never Hold.
               <Btn kind="text" size={size} two label={d.asker.other} about={about} onClick={() => A.decide(id, "reply", d.asker!.other)} />
             ) : (
@@ -464,7 +477,7 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
             {d.keep?.ask === "stall" && <Btn kind="text" size={size} label={t("keep.ask.changeEnd")} about={about} onClick={() => openKeep(d.keep!.id, "until")} />}
             {/* A Keep's own ask has its three choices (End, Six more, Change the end) and a budget
                 ask two; no Reply or Ask me later on them (the page is where to say more). */}
-            {!d.keep && !d.budget && (
+            {!d.keep && !d.budget && !sr && (
               <button class={`btn text${sm ? " sm" : ""}`} data-dk-reply={id} aria-expanded={false} aria-label={spoken(A.L, t("decision.reply"), about)} onClick={toggleReply}>
                 <span class="lbl">{t("decision.reply")}</span>
               </button>
@@ -506,7 +519,7 @@ export function answeredWords(d: DecisionState, named?: string): string {
   if (d.resolved?.by === "said") return t("decision.resolved.said");
   // D965: answered for them from their own words (its quote and 撤回 under it, Resolved).
   // D967: the partner's name on the card: who answered, so a second partner's answer reads as theirs.
-  if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : t("standin.resolved.by", A.S.personaName || "Ducter", d.resolved.text ?? "");
+  if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : d.resolved.standin?.default ? t("standin.default.went", d.resolved.text ?? "") : t("standin.resolved.by", A.S.personaName || "Ducter", d.resolved.text ?? "");
   // D601: Go, and Always do this.
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
@@ -604,7 +617,7 @@ export function Resolved({ d, named }: { d: DecisionState; named?: string }) {
       {st ? (
         <span class="standin-body">
           <span>{msg}</span>
-          {st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
+          {st.default ? <small class="standin-undo">{t("standin.default.undo", st.default.undo)}</small> : st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
           {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
           <span class="standin-acts">
             <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
@@ -651,21 +664,11 @@ function StandInReady({ d }: { d: DecisionState }) {
   const p = A.standInReady.get(d.decisionId);
   // Changing it: the words are in the reply field now, once.
   if (!p || A.replyOpen.has(d.decisionId)) return null;
-  const change = () => {
-    A.replyDraft.set(d.decisionId, p.answer);
-    A.replyOpen.add(d.decisionId);
-    A.changed();
-  };
   return (
     <div class="standin-ready">
-      <small class="standin-label">{t(p.only ? "standin.ready.only" : "standin.ready")}</small>
+      <small class="standin-label">{t(p.default ? "standin.default.head" : p.only ? "standin.ready.only" : "standin.ready")}</small>
       <div class="standin-answer">{p.answer}</div>
-      {!p.only && (
-        <span class="standin-acts">
-          <Btn kind="secondary" size="sm" label={t("standin.ready.go")} about={d.question} onClick={() => A.decide(d.decisionId, "reply", p.answer)} />
-          <Btn kind="text" size="sm" label={t("standin.ready.edit")} about={d.question} onClick={change} />
-        </span>
-      )}
+      {p.default && <small class="standin-label">{t("standin.default.how", p.default.undo)}</small>}
     </div>
   );
 }
@@ -681,7 +684,8 @@ function StandInAnswered({ d, children }: { d: DecisionState; children: string }
   return (
     <div class="standin-answered" role="status">
       <div class="standin-line">{children}</div>
-      {st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
+      {/* D967 phase 2: a default rests on no quote; it says how it is undone. */}
+      {st.default ? <small class="standin-undo">{t("standin.default.undo", st.default.undo)}</small> : st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
       {/* D967 (the first meeting): its first answer ever says once, in its own voice, how this works. */}
       {st.first && <small class="standin-first">{t("standin.first")}</small>}
       {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}

@@ -232,6 +232,19 @@ func (a *App) standInReady(id string) *protocol.StandInPrepared {
 	return nil
 }
 
+// standInDefaultOf is the open card's waiting default, when the stand-in has one.
+func (a *App) standInDefaultOf(id string) *protocol.StandInPrepared {
+	if a.S.StandIn == nil {
+		return nil
+	}
+	for i := range a.S.StandIn.Prepared {
+		if p := &a.S.StandIn.Prepared[i]; p.DecisionID == id && p.Default != nil {
+			return p
+		}
+	}
+	return nil
+}
+
 // standInReadyBlock is the ready answer above the card's actions: what it has ready, quiet.
 func (a *App) standInReadyBlock(c *ui.Context, p *protocol.StandInPrepared) {
 	t := a.T

@@ -564,6 +564,8 @@ type Store struct {
 	ChatGroups *protocol.ChatGroupsFrame
 	// D967: the last standin frame (nil until asked for).
 	StandIn *protocol.StandInFrame
+	// D967 phase 2: the stand-in's undoable defaults waiting, by decision id (how each is undone).
+	StandInDefaults map[string]string
 	// Views (D662) are the person's saved views as the home last said them.
 	Views         []protocol.BoardView
 	KeepProposals map[string]*protocol.KeepEditFrame
@@ -1283,6 +1285,7 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 		s.KeepsVersion++
 	case "standin":
 		s.StandIn = f.StandIn
+		s.StandInDefaults = f.StandInDefaults
 	case "chat_groups":
 		s.ChatGroups = f.ChatGroups
 		s.KeepsVersion++

@@ -4997,9 +4997,10 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **A missed @ in a thread the binding never carried is not read back** (D930): the reconnect read-back reads the channel's top level and its own threads, so an @ of the bot inside some other thread while the home was down is lost. Trigger: a real report of one, or the read-back's next change.
 - [ ] **The wake prompt's `every` on a real model** (D930): only fakes say when a sentence means every post. Trigger: the D910 prompt eval (above).
 - [ ] **A reaction on the Auto's own reply is a follow-up** (research/299 E1: a ✅ or 👍 alone as a round's first post was read "not work" 36 of 36 times, by `DOOR_SYSTEM`'s own rule, with no context to tell an OK from a cheer). Which message a reaction is on is structure: one on the Auto's reply goes to that item (its task, or the item's next round) unread; any other reaction alone stays dropped. Trigger: the Auto prune has merged.
-- [ ] **The mention read in front of a teammate's @** (research/299 §4, E2: 0/201 work missed, 97% of the partner turns that end in silence skipped, ~$0.00015 a read): one `decide` call on the person's own cheapest model, `MENTION_SYSTEM` from `packages/partner/eval/exp-routing.ts` as the starting prompt, picks an Auto / none / partner; none ends there, anything else (and any error, timeout or a day over budget) wakes the partner as today. One Log event per read. Trigger: the Auto prune has merged and case 9 above is in; then replay real teammate mentions from the Log before turning it on.
+- [x] **The mention read in front of a teammate's @** (research/299 §4, E2): built as D969 (2026-12-10) through the decision port on the person's cheapest model; none is silence, an Auto gets D837's card, anything else is today's partner turn; one `decide_read` per read. Still owed: replay real teammate mentions from hel's Log against it.
 - [ ] **A direct API path for the cheap reads** (research/299 E1/E2: a fresh `claude -p` took p50 ~6 s against ~1.5 s of model time). Trigger: a door that must answer inside a chat app's own deadline (Slack's 3 s), or the mention read built.
-- [ ] **E3, a typed decision model** (research/299 "E3, the plan"): the same corpus as `noul` / `choice` questions with a polarity check and three wordings, zh above all. Trigger: the author opts in and a key is at hand.
+- [ ] **E3, a typed decision model** (research/299 "E3, the plan"; D969): the client, the backend, the Settings row and the runner are built; what is owed is the run: the author's TypeSafe key in the run's environment only (`JEV_API_KEY=… bun packages/partner/eval/exp-routing.ts --e e1|e2 --via port --backend jev [--variant inverted|w2|w3]`, `DUCTER_JEV_MODEL` to pin a version), zh and en. Passes when it misses no more work than haiku (E1 0 false not, E2 0 missed) in both languages, its polarity check agrees, and p50 is under 0.5 s; then drop the `DUCTER_DECIDE_JEV` gate so the row shows. Trigger: the author hands over a key or runs it.
+- [ ] **A day's decide budget reached** (D969: 200 door reads, 50 mention reads): today it falls back silently to the partner's turn and the door's `work`, logged as `budget`. Say it once on a busy team? Trigger: a `decide_read` with `fell: budget` in a real Log.
 - [ ] **iMessage's typed 好 with two open cards** (D912 covers the hub's chat apps): the Mac bridge keeps only the newest card (`imessage/bridge.go`), so a bare 好 there still answers the newest while an older one is open. Trigger: iMessage seen live, or the bridge's next change.
 - [ ] DingTalk and WeCom group/thread delivery: their adapters are direct-chat-only today (D687), so a teammate's @-mention cannot arrive there yet; the hub's `chat_other`, the guard and the card need nothing new when they do (Feishu's is built, D884). Trigger: the first real team on one of them.
 - [ ] The person's "以后 {name} 交来的都接" said in Ducter after a card in a chat app: the partner has to carry the chat app and the teammate from the conversation (the card's data is not in its context); the spoken path is `keep_change takes_from` with the two of them. Trigger: a live miss, or research/271's follow-up.
@@ -5164,17 +5165,17 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 - **The author's review** of `.shots/d468/{before,after}`, pane by pane. Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
 ## 按你说过的答 / Answered as you said, after phase 1 (D965, `stand-in.md`)
 
-- **The stand-in as its own agent (D967):** being built as a PR stack (`stand-in.md` "Build order"): (a) the agent, its adapter, the why record, the never-list and the guard; (b) the ladder, shadow and the weekly reveal; (c) the surfaces on web, phone and Mac; (d) phase 2's undoable defaults. PR #645 (the one-turn phase 1) is reworked into (a). Human raters for the form before anything public.
+- **The stand-in as its own agent (D967):** (a) to (c) merged in #645; (d) phase 2's undoable defaults in #655; (e) the partner's name on the card, the weekly reveal, the first meeting and the Mac views next. Human raters for the form before anything public.
 - **The final name.** The author's call between 按你说过的答 / Answered as you said and 答过的不再问 /
   Not asked twice (research/307 §5); human raters before a public page uses it.
 - **Mac phase 1b, what is left:** Done for you's take-back and the Settings switch (the card's 撤回 / Take back,
   Why, the ready answer, the reveal and 你交给它的 are built, PR (e)).
 - **The guard said:** when two of five answers are taken back it stops quietly today; the partner
   says so once.
-- **Phase 2, the undoable default** (designed in `stand-in.md`): the verdict's `step | wait |
-  ask_someone | draft_only`, the `undo` line, the stalled check, presence-aware waiting, the second
-  mandate line. *Trigger:* the replay clears 0 wrong yes, 0 wrong direction, half of avoidable on
-  sonnet ×3 over all sets. Next after phase 1.
+- **Defaults out from behind the ladder:** phase 2 is built (#655) but a default acts only for a kind
+  the person raised to Answers with their own taps. The 2-hour wait when a task has other work is not
+  built. *Trigger:* the replay clears 0 wrong yes, 0 wrong direction and half of avoidable on sonnet,
+  3 runs over all sets (last: 0/26 wrong yes, 1 wrong direction (P15), 7/18 resolved on one run).
 - **Phase 3:** 交给 {name} 定 / Let {name} decide on an owner-only card when a policy names another
   approver; X1 (D170), a colleague's agent's ask through Bridge.
 - **"While you decide, these go on"** on an owner-only card: the task names its unblocked work.
