@@ -38,18 +38,37 @@ only when it has rows, and no heads at all while there is one kind of thing:
 | **Auto** | one row per Auto: its lantern, its name, its next round or what it holds; never its rounds | the person's drag, else newest change |
 
 A row is one line: the state mark (flag, pebble, ring, tick, cross; a dashed ring for a to-do; the
-Auto's lantern), the title (the partner's short subject, cut at a word's end) and the right-hand words
+Auto's lantern), drawn on the ground with no tile behind it, the title (the partner's short subject, cut at a word's end) and the right-hand words
 (**42 分钟**, **等 Tide**, **19:27**, **下一轮 12:51**). A second line only for what asks (in the
 needs-you ink) or why it stopped; never **它说：**. A state change never moves a row to another part. A
 part shows its open rows, then today's finished receding, and folds past five into **还有 n 个今天做完的
 / n more done today**; what finished before today is in 做过的事, found by ⌘K. Each head folds, kept on
 the home. At the foot, **做过的事 ›** and **替你做过的 ›**.
 
+**States (walked on the canvas's States board).**
+- *Nothing yet:* the one line **现在没有任务。在对话里说一句，{name} 就去做。** and **+ 待办**; no heads.
+- *First pin:* the only time pinning says anything, once, for 4 s: **置顶了。你的每台设备上都在最上面。**
+- *First group:* a row held over another shows the drop ring; letting go makes the group with the
+  cursor in its name, filled with the partner's guess (⏎ keeps it, Esc keeps the guess too).
+- *Ungroup:* **取消分组（任务都留着）** asks nothing more; the tasks go back to where they were, with
+  **撤销 / Undo** for 8 s.
+- *Drag edges:* an Auto takes no drop (it dims, the row springs back); onto **置顶** pins; a group
+  dropped on a group moves, never merges; past the edge the list scrolls; Esc cancels.
+- *An Auto:* on, its next round as a quiet time on the right (**下一轮 12:51**); asking, the only Auto
+  row with a second line, in the needs-you ink; **已暂停** or **已结束**, its lantern unlit and the row
+  faded. Every Auto row is the same height unless it asks.
+- *A pinned task finishes:* it stays in 置顶 with the done tick, until unpinned.
+- *Long titles:* one line cut with …, the full title on hover and in the task; the right-hand words
+  never cut, in English too (about 1.3 times the length).
+- *Keyboard and motion:* the focus ring is the warm 2 pt ring; with reduced motion rows move without
+  sliding and the first-pin line appears without rising.
+
 **The board** in the middle keeps D467/D471's ledger; a group's or project's head narrows it, as the
 lens did. The peek beside it shows from 1560 while the sidebar shows.
 
-**The opened task.** **现在 / Now** (one sentence in the state's ink, and its one action), then
-**经过 / How it went**: the person's words that started it, each checkpoint and report as a sentence
+**The opened task.** Under the title its facts as quiet words, never chips (**来自 Slack #release**,
+**你在 13:48 说的**, the agent, the computer). **现在 / Now** (one sentence in the state's ink, and its one action), then
+**经过 / How it went** (its switch with **每一步** is its only heading): the person's words that started it, each checkpoint and report as a sentence
 with its time, and the steps under each as **跑了 23 条命令，看了 9 个文件**, opening in place. **每一步
 / Every step** shows the log, kept per device. An Auto's round opens the Auto's page.
 
@@ -68,7 +87,7 @@ is a line in the task's 经过, its row's mark unchanged; nothing of its own in 
 
 | Axis | What it answers | How it is shown | Kept |
 |---|---|---|---|
-| **Project** (lens) | Which repository, or part of my work, is moving? | A column at the left of the board (Mac ≥ 1100 pt, web ≥ 1120 px); a row of names when narrower and on the phone, never wrapping (what does not fit is in **更多 / More**) | Per device (`OnHandLens` on the Mac, `ducter.onhand.lens` on the web) |
+| **Project** (lens) | Which repository, or part of my work, is moving? | D966: an automatic group in the sidebar; its head narrows the board (until (c)/(d) land, the D261 column) | Per device (`OnHandLens` on the Mac, `ducter.onhand.lens` on the web) |
 | **State** (filter) | What needs me, what works, what waits, what got done? | The strip: four counts, each a filter; the board's sections | Not kept: Esc or a second press lets go |
 | **From** (filter, D654) | Is this work from GitHub, Obsidian, Linear? | **来自 / From** chips over any project | Not kept: Esc lets go |
 
@@ -79,8 +98,8 @@ Ducter made records, reads as `github.com/owner/repo`, and keys stamped before a
 load, cards and `projects.json` alike, so one repository is never two rows) and every client reads the card. A folder with no
 remote is its own project, keyed by its computer and path. A nested repository (the website inside
 the mem checkout) is its own origin, so its own project. Machines and worktrees are attributes,
-never projects. A task of no folder stands under **不在项目里 / Not in a project**, or under
-**电脑上的事 / On your computers** when it is an errand or a machine set-up. Projects added by hand
+never projects. A task of no folder stands in **最近 / Recent** (D966; before, under **不在项目里 / Not in a
+project** or **电脑上的事 / On your computers**). Projects added by hand
 (D186) are still rows, before their first task. What belongs to no task (the partner's own asks,
 task-less waits, calls) shows under All and 不在项目里.
 
