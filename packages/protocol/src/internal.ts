@@ -90,6 +90,8 @@ export interface SpineAttempt {
 export interface SpineStore {
   list(): SpineRecord[]; // by fromSeq, an epoch before the segments it covers
   freeze(r: Omit<SpineRecord, "createdAt">): SpineRecord; // throws on a duplicate id
+  /** D948 (#541): whether the raw table already holds `id` (a filtered view may not list it). */
+  has?(id: string): boolean;
   attempt(a: SpineAttempt): void;
   attempts(limit?: number): SpineAttempt[];
   /** Automatic recall offered to the model (model-visible means logged). */
