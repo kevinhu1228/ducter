@@ -30,13 +30,31 @@ test("a taskless decision: user Go wakes the partner, nothing is forwarded, card
 
   core.log.append({
     stream: "channel", origin: "partner", kind: "decision",
-    body: { decisionId: "d2", question: "Open a draft PR?", goLabel: "Open it", defaultOption: "go", reversible: true, defaultAt: new Date(clock.now() + 60_000).toISOString() },
+    body: { decisionId: "d2", question: "Change the signature?", goLabel: "Change it", defaultOption: "go", reversible: true, defaultAt: new Date(clock.now() + 60_000).toISOString() },
   });
   clock.advance(60_000);
   const r = core.log.read({ kinds: ["decision_resolved"] }).at(-1)!.body as Bodies["decision_resolved"];
   expect(r).toEqual({ decisionId: "d2", option: "go", by: "default" });
   await Bun.sleep(5);
   expect(woke.map((e) => e.kind)).toEqual(["decision_resolved", "decision_resolved"]);
+});
+
+// D746: a partner's card whose Go would reach other people waits for the person: no look reads a
+// partner's own ask, so its default never applies itself.
+test("a partner's outward card (a draft PR) never goes by itself, though it slipped through as reversible with a Go default", async () => {
+  const t = tempDir();
+  const clock = new FakeClock();
+  const core: Core = startCore({ dataDir: t.dir, port: 0, clock, defaultDelayMs: 60_000 });
+  stops.push(t.cleanup, () => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+
+  core.log.append({
+    stream: "channel", origin: "partner", kind: "decision",
+    body: { decisionId: "d8", question: "Open a draft PR?", goLabel: "Open it", defaultOption: "go", reversible: true, defaultAt: new Date(clock.now() + 60_000).toISOString() },
+  });
+  clock.advance(120_000);
+  expect(core.log.read({ kinds: ["decision_resolved"] })).toEqual([]);
+  expect(core.decisions.isPending("d8")).toBe(true);
 });
 
 // D340 (research/124 F1): a card whose Go deletes something never goes by itself, whoever made it.

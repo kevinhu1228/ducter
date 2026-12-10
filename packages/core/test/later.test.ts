@@ -34,7 +34,7 @@ const kinds = (log: ReturnType<typeof openLog>, k: string) => log.read({}).filte
 async function ask(s: ReturnType<typeof setup>, taskId = "t1") {
   openTask(s.log, taskId);
   s.tasks.setState(taskId, "working", "hot");
-  report(s.log, taskId, { state: "needs_input", summary: "Send the weekly report?", questions: [{ id: "q", text: "Send the weekly report to Example Lead?", blocking: true, default: "Send", reversible: true }] });
+  report(s.log, taskId, { state: "needs_input", summary: "Run the weekly report?", questions: [{ id: "q", text: "Run the weekly report now?", blocking: true, default: "Run it", reversible: true }] });
   await tick();
   return kinds(s.log, "decision").at(-1)!.body as Bodies["decision"];
 }
@@ -96,7 +96,7 @@ test("put off: out of Needs you, no default while away; back at its time, no def
   s.clock.advance(MIN);
   expect(kinds(s.log, "decision_resolved").at(-1)!.body).toMatchObject({ decisionId: d.decisionId, option: "go", by: "default" });
   await tick();
-  expect(s.forwarded).toEqual([["t1", "User says Go: Send."]]);
+  expect(s.forwarded).toEqual([["t1", "User says Go: Run it."]]);
 });
 
 test("answered while away: the answer stands and it never comes back", async () => {

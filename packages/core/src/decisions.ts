@@ -1,13 +1,14 @@
 // Reports -> attention + decisions (D10). Reversible defaults auto-resolve; resolutions are
 // forwarded to the task through the onDecision hook (main.ts wires it to runner.send).
 import type { AlwaysAsk, Attention, Bodies, EvidenceRef, LogEvent, Question, StandingAction, StandingView } from "@ducter/protocol";
-import { STEP_WORDS } from "@ducter/protocol/src/standing.ts";
+import { STEP_WORDS, TASK_STEP_ACTIONS } from "@ducter/protocol/src/standing.ts";
 import { hideMemSecrets } from "@ducter/protocol/src/mem-plugins.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import type { CoreRegistry } from "./registry.ts";
 import { keyReadyText, keyRefusedText } from "./saved/key-words.ts";
 import { destructiveChoice } from "@ducter/protocol/src/destructive.ts";
+import { outwardChoice } from "@ducter/protocol/src/outward-ask.ts";
 import { laterable, laterRefusal } from "@ducter/protocol/src/later.ts";
 import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { detect, words, type LangTag } from "@ducter/protocol/src/lang.ts";
@@ -159,6 +160,19 @@ export function evidenceConfirmable(evidence: EvidenceRef[]): boolean {
   return !evidence.some((e) => e.check === "missing");
 }
 
+/**
+ * D746: whether this card's Go may ever apply itself. Never while another AI's findings are still
+ * on it (D437), never when it deletes something (D340), and never when it would reach other people
+ * without a look that read it: a card with no look record was read by no one, one whose record is
+ * empty was read and found clean. Checked again when a default comes due, so a card made before
+ * this rule (or by a client) is held too.
+ */
+export function goMayApplyItself(d: Pick<Bodies["decision"], "question" | "goLabel" | "look">): boolean {
+  if (d.look?.left.length) return false;
+  if (destructiveChoice(d.question, d.goLabel)) return false;
+  return !outwardChoice(d.question, d.goLabel) || !!d.look;
+}
+
 export function createDecisions(opts: {
   log: LogStore;
   tasks: CoreRegistry;
@@ -239,7 +253,8 @@ export function createDecisions(opts: {
     if (laterAt.has(d.decisionId)) return; // D382: put off: its countdown waits until it is back
     if (unseen.has(d.decisionId)) return; // D382: back but not seen yet: no default on a card nobody saw
     // D340: a card whose Go deletes something never goes by itself, whoever made it.
-    if (d.defaultOption === "go" && destructiveChoice(d.question, d.goLabel)) return;
+    // D746: nor one with findings still open, nor one that reaches other people unread.
+    if (d.defaultOption === "go" && !goMayApplyItself(d)) return;
     const ms = Date.parse(d.defaultAt!) - clock.now();
     const fire = () => {
       timers.delete(d.decisionId);
@@ -256,7 +271,7 @@ export function createDecisions(opts: {
   const settleDefault = (d: Bodies["decision"]): boolean => {
     if (resolved.has(d.decisionId)) return false;
     if (dropped(d.taskId)) return false; // no default for a dropped task; it waits for Undo
-    if (d.defaultOption === "go" && destructiveChoice(d.question, d.goLabel)) return false;
+    if (d.defaultOption === "go" && !goMayApplyItself(d)) return false;
     log.append({
       stream: "channel",
       origin: "system",
@@ -282,7 +297,14 @@ export function createDecisions(opts: {
       for (const q of qs) {
         // D340: a task's question whose Go would delete or wipe something has no default: it waits.
         const named = !!q.default?.trim();
-        const hasDefault = named && !destructiveChoice(q.text, q.default);
+        // D746: a Go that would reach other people (its words, or the step the task named) has no
+        // default either until a look has read what it sends and left nothing open. The card waits
+        // for the person, however long they take, and keeps its buttons (the action is still what
+        // the task said it was); their own standing permission is untouched (D499 answers a plain
+        // card for them, never one with findings on it).
+        const outward = (!!q.step && TASK_STEP_ACTIONS.includes(q.step)) || outwardChoice(q.text, q.default);
+        const goAlone = !r.look?.left.length && (!outward || !!r.look);
+        const hasDefault = named && !destructiveChoice(q.text, q.default) && goAlone;
         const body: Bodies["decision"] = {
           decisionId: newId(),
           taskId: r.taskId,
@@ -314,8 +336,9 @@ export function createDecisions(opts: {
           ...(q.signInWhere ? { signInWhere: { site: q.signInWhere.site, url: q.signInWhere.url, to: q.signInWhere.to }, goLabel: q.default?.trim() || "Move it there", defaultOption: "hold" as const, reversible: true, ...(q.signInWhere.hold ? { holdLabel: q.signInWhere.hold } : {}) } : {}),
           // D238: may it use the person's own phone now: no default ever (silence never lends a phone).
           ...(q.handset ? { handset: q.handset, goLabel: "Go", defaultOption: "hold" as const } : {}),
-          // D437: what another AI still found in what this Go sends: said on the card, plainly.
-          ...(r.look?.left.length ? { look: { by: r.look.by, left: r.look.left } } : {}),
+          // D437: what another AI found in what this Go sends: still open, said on the card plainly;
+          // nothing open, recorded so the default knows it was read (D746; nothing is drawn for it).
+          ...(r.look ? { look: { by: r.look.by, left: r.look.left } } : {}),
           // D587: a direct done's own ask: nobody relays it, its card says it.
           ...(r.direct && r.state === "done" ? { direct: true as const } : {}),
         };
@@ -431,6 +454,7 @@ export function createDecisions(opts: {
   const restartAt = (id: string): string | undefined => {
     const d = all.get(id);
     if (!d?.reversible || !d.defaultAt) return undefined;
+    if (d.defaultOption === "go" && !goMayApplyItself(d)) return undefined;
     const asked = askedTs.get(id);
     const len = asked !== undefined && Number.isFinite(asked) ? Math.max(60_000, Date.parse(d.defaultAt) - asked) : delay();
     return new Date(clock.now() + len).toISOString();
@@ -444,7 +468,7 @@ export function createDecisions(opts: {
   /** Its countdown, once it needs one, from the first read past its return. */
   const counts = (id: string) => {
     const d = all.get(id);
-    return !!d?.reversible && !!d.defaultAt;
+    return !!d?.reversible && !!d.defaultAt && (d.defaultOption !== "go" || goMayApplyItself(d));
   };
   const seen = () => {
     for (const [id, seq] of [...unseen]) {

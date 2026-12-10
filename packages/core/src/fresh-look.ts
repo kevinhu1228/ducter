@@ -20,7 +20,7 @@
 // work. A ceiling per day, one look and one check per result, and every failure fails open: the
 // report goes on as the task wrote it, never held up by the look.
 import { createHash } from "node:crypto";
-import { HARNESS_IDS, HARNESSES, harnessName, LOOK_ASK_OPENING, LOOK_FINDING_CHARS, LOOK_FINDINGS_MAX, isNoLookKind, lookStepOf, type Attention, type Bodies, type HarnessId, type LangTag, type RuleView, type FreshLook, type WorkKind } from "@ducter/protocol";
+import { HARNESS_IDS, HARNESSES, OUTWARD_ASK, TASK_STEP_ACTIONS, harnessName, LOOK_ASK_OPENING, LOOK_FINDING_CHARS, LOOK_FINDINGS_MAX, isNoLookKind, lookStepOf, type Attention, type Bodies, type HarnessId, type LangTag, type RuleView, type FreshLook, type WorkKind } from "@ducter/protocol";
 import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
 
 /** A change this small (lines added and removed, one file) is a trivial edit: no look. */
@@ -34,15 +34,14 @@ export const FIX_WAIT_MS = 20 * 60_000;
 
 const ATTENTION: Record<Bodies["report"]["state"], Attention> = { progress: "working", needs_input: "needs_you", blocked: "blocked", done: "done_claimed", failed: "failed" };
 
-/** A question whose Go sends something for the person (D61's outward actions), in zh or en. */
-const OUTWARD = /发出去|发到|发布|发送|发给|提交|贴到|贴上|回复|回帖|留言|评论|推送|开(一个|个)?\s*(draft\s*)?PR|提(一个|个)?\s*PR|合并|发邮件|\b(post|send|publish|submit|reply|comment|push|merge|e-?mail|open (a |the )?(draft )?(PR|pull request))\b/i;
-
 export type LookWhat = "code" | "outward";
 
 /** What the look would read this report as, or undefined when it gets none. */
 export function lookWhat(r: Bodies["report"]): LookWhat | undefined {
   if (r.state === "needs_input") {
-    const outward = r.questions.some((q) => !q.pay && !q.fill && !q.key && !q.signIn && !q.signInWhere && !q.phone && !q.computer && !q.handset && !q.where && OUTWARD.test(`${q.text}\n${q.default ?? ""}`));
+    const outward = r.questions.some(
+      (q) => !q.pay && !q.fill && !q.key && !q.signIn && !q.signInWhere && !q.phone && !q.computer && !q.handset && !q.where && ((!!q.step && TASK_STEP_ACTIONS.includes(q.step)) || OUTWARD_ASK.test(`${q.text}\n${q.default ?? ""}`)),
+    );
     return outward ? "outward" : undefined;
   }
   if (r.state !== "done") return undefined;
