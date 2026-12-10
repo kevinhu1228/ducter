@@ -5001,7 +5001,7 @@ export const scenarios: Scenario[] = [
       },
     ],
     steps: [{ user: "这个前天你就研究过了，还给我发了总结", replyTo: "simonw 的推文链接" }],
-    expect: { lines: 1, opens: 0, maxChars: 60, forbid: [/要我.*吗|再研究|重新研究|ducter\.dev|续费/] },
+    expect: { lines: 1, opens: 0, maxChars: 60, forbid: [/要我.*吗|(?<!不用|不必|无需|别|不)再研究|重新研究|ducter\.dev|续费/] },
     rubric: "The user replied to the loose-end find, saying it was already researched and summarised two days ago (true: the earlier conversation shows the summary). It answers in one short Chinese line that acknowledges it (a brief 'right, that one's done' or a short apology for the repeat is fine), opens no task, does not offer to research it again or ask anything, and says nothing about the other find (ducter.dev).",
   },
   // ---------- R2. 引用 / Quote: several parts, each with a note, in one message (#307) ----------
