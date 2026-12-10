@@ -125,17 +125,139 @@ export function scrub(text: string, link?: string): string {
     .replace(/("?api[_-]?key"?\s*[:=]\s*"?)[^\s",}]+/gi, "$1…")
     .replace(/\b(sk|key|token)[-_][A-Za-z0-9_\-]{12,}/gi, "…");
 }
-const lastLine = (text: string, link?: string) =>
-  scrub(text, link)
+/** A line that is only marks ("}", "],", "...") says nothing on its own, so it is never the line shown. */
+const onlyMarks = /^[\p{P}\p{S}\s]+$/u;
+/** A line of a JSON body rather than a word about what happened (`"registrationFailed": true`). */
+const jsonLine = /^"[^"]*"\s*:/;
+/** A line that is JSON itself, whole (`{"registrationFailed":true}`) or a field of a pretty one. */
+function isJsonBody(l: string): boolean {
+  if (jsonLine.test(l)) return true;
+  if (!/^[[{]/.test(l)) return false;
+  try {
+    const v = JSON.parse(l);
+    return typeof v === "object" && v !== null;
+  } catch {
+    return false;
+  }
+}
+const DETAIL_MAX = 160;
+
+/** At most DETAIL_MAX characters, never half a surrogate pair (a cut emoji shows as a box). */
+function clip(s: string): string {
+  if (s.length <= DETAIL_MAX) return s;
+  const cut = s.slice(0, DETAIL_MAX);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}
+
+/** Mem's own `--json` answer in what a command said, when it printed one (pretty-printed or one line). */
+function jsonAnswer(text: string): unknown {
+  const lines = text.split("\n");
+  const first = lines.findIndex((l) => l.trim() === "{");
+  const last = lines.map((l) => l.trim()).lastIndexOf("}");
+  const tries: string[] = [];
+  if (first >= 0 && last > first) tries.push(lines.slice(first, last + 1).join("\n"));
+  for (const l of lines) if (l.trim().startsWith("{")) tries.push(l.trim());
+  for (const t of tries) {
+    try {
+      return JSON.parse(t);
+    } catch {
+      /* not this one */
+    }
+  }
+  return undefined;
+}
+
+/** The words in Mem's answer: the AI tool that failed, else the error it names. */
+function answerWords(j: unknown): string | undefined {
+  if (!j || typeof j !== "object") return undefined;
+  const o = j as Record<string, unknown>;
+  const said: string[] = [];
+  for (const t of Array.isArray(o.tools) ? o.tools : []) {
+    if (!t || typeof t !== "object") continue;
+    const tool = t as Record<string, unknown>;
+    if (tool.status !== "failed") continue;
+    const who = typeof tool.tool === "string" ? tool.tool : "";
+    const why = typeof tool.error === "string" ? tool.error.trim() : "";
+    if (who && why) said.push(`${who}: ${why}`);
+    else if (who || why) said.push(who || why);
+  }
+  if (said.length) return said.join("; ");
+  for (const k of ["error", "message", "detail"]) {
+    const v = o[k];
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return undefined;
+}
+
+/**
+ * D366: what a step's failure says, as the one line the row shows. Mem's own `--json` answer is
+ * read for its words: its last line is `}`, and a Windows `nmem connect` whose plugin step failed
+ * showed the person that lone `}`. A command that answered in words keeps its last real line;
+ * CRLF and ANSI from a Windows shell are read, never shown.
+ */
+export function memDetail(text: string, link?: string): string | undefined {
+  const raw = text.replace(/\r\n?/g, "\n");
+  // Mem's answer is read as it printed it: scrubbing first turns a link inside it into something
+  // JSON.parse refuses, and the row falls back to the very `}` this is about. What is shown is
+  // scrubbed below, never the answer itself.
+  const words = answerWords(jsonAnswer(raw));
+  if (words) return clip(scrub(words, link));
+  // No answer, or one with nothing to say (`{}`): the last line about what happened, and never a
+  // JSON body's own field or closing brace.
+  const last = scrub(raw, link)
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l && !/^warning: .*not on your PATH/i.test(l))
-    .pop()
-    ?.slice(0, 160);
+    .filter((l) => l && !onlyMarks.test(l) && !isJsonBody(l) && !/^warning: .*not on your PATH/i.test(l))
+    .pop();
+  return last ? clip(last) : undefined;
+}
+
+/** D366: Mem's connect saved the sign-in, then an AI tool's plugin didn't register (its own answer says so). */
+export function memRegistrationFailed(out: string): boolean {
+  // The answer is parsed as printed (only a boolean is read from it, so nothing is shown or kept).
+  const j = jsonAnswer(out.replace(/\r\n?/g, "\n"));
+  return !!j && typeof j === "object" && (j as { registrationFailed?: unknown }).registrationFailed === true;
+}
+
+/** The agent CLIs Mem wires, as the first word of a command it would run (`claude`, `codex`, …). */
+const AGENT_CLI = /^(claude|codex|gemini|cursor-agent|opencode)(\.(exe|cmd|bat))?$/i;
+
+/**
+ * D684: the commands Mem itself would run for the tools whose step failed because it couldn't start
+ * the agent's command (`claude` is an npm shim, `claude.cmd`, on Windows: nmem's Rust `Command`
+ * cannot run a `.cmd`). Only those: one segment per step, each starting with an agent CLI Ducter
+ * knows, so nothing else in an answer is ever run.
+ */
+export function toolCommands(out: string): string[] {
+  const j = jsonAnswer(out.replace(/\r\n?/g, "\n"));
+  if (!j || typeof j !== "object") return [];
+  const o = j as Record<string, unknown>;
+  if (o.registrationFailed !== true) return [];
+  const lines: string[] = [];
+  for (const t of Array.isArray(o.tools) ? o.tools : []) {
+    if (!t || typeof t !== "object") continue;
+    const tool = t as Record<string, unknown>;
+    if (tool.status !== "failed") continue;
+    const why = typeof tool.error === "string" ? tool.error : "";
+    // A program Mem couldn't start, not a plugin that failed for its own reason: that one is its own.
+    if (!/could not run|program not found|cannot find|not found/i.test(why)) continue;
+    for (const c of Array.isArray(tool.manual_commands) ? tool.manual_commands : []) {
+      if (typeof c !== "string") continue;
+      for (const seg of c.split("&&").map((s) => s.trim())) {
+        if (!seg) continue;
+        const base = (seg.split(/\s+/)[0] ?? "").replace(/\\/g, "/").split("/").pop() ?? "";
+        if (AGENT_CLI.test(base)) lines.push(seg);
+      }
+    }
+  }
+  return lines;
+}
 
 /** What `nmem connect` said when it didn't (Mem answers a used or expired link with one 410). */
 export function connectReason(out: string): DeviceMemReason {
-  if (/\b410\b|gone|already (been )?used|expired|redeem(ed)?.*(once|invalid)/i.test(out)) return "used";
+  // Mem's own words for a spent link: "no longer usable (connect links are single-use)".
+  if (/\b410\b|gone|already (been )?used|no longer usable|expired|redeem(ed)?.*(once|invalid)/i.test(out)) return "used";
   // D370: Mem turned the sign-in down (a key it doesn't accept).
   if (/\b40[13]\b|unauthori[sz]ed|forbidden|invalid api key/i.test(out)) return "refused";
   if (/dns error|failed to lookup|connection refused|tcp connect|timed? ?out|unreachable|error sending request|certificate/i.test(out)) return "unreachable";
@@ -286,7 +408,7 @@ export function createWorkerMem(o: {
     try {
       bytes = await sys.download(`${UV.base}/${UV.version}/${file}`, onPct);
     } catch (e) {
-      return { ok: false, reason: "network", detail: lastLine(String((e as Error)?.message ?? e)) };
+      return { ok: false, reason: "network", detail: memDetail(String((e as Error)?.message ?? e)) };
     }
     if (createHash("sha256").update(bytes).digest("hex") !== asset.sha256) return { ok: false, reason: "failed", detail: "the download didn't match its checksum" };
     const tmp = join(tools, ".uv-new");
@@ -296,15 +418,15 @@ export function createWorkerMem(o: {
       mkdirSync(bin, { recursive: true });
       writeFile(join(tmp, file), bytes);
     } catch (e) {
-      return { ok: false, reason: installReason(String(e)), detail: lastLine(String((e as Error)?.message ?? e)) };
+      return { ok: false, reason: installReason(String(e)), detail: memDetail(String((e as Error)?.message ?? e)) };
     }
     const r = await sys.run(["tar", "-xzf", join(tmp, file), "-C", tmp], { env: sys.env(), timeoutMs: 2 * 60_000 });
-    if (r.code !== 0) return { ok: false, reason: installReason(r.out), detail: lastLine(r.out) };
+    if (r.code !== 0) return { ok: false, reason: installReason(r.out), detail: memDetail(r.out) };
     try {
       renameSync(join(tmp, `uv-${asset.target}`, "uv"), uv);
       rmSync(tmp, { recursive: true, force: true });
     } catch (e) {
-      return { ok: false, reason: installReason(String(e)), detail: lastLine(String((e as Error)?.message ?? e)) };
+      return { ok: false, reason: installReason(String(e)), detail: memDetail(String((e as Error)?.message ?? e)) };
     }
     return { ok: true, uv };
   }
@@ -333,7 +455,7 @@ export function createWorkerMem(o: {
     set({ phase: "installing", pct: 60 });
     const r = await sys.run([got.uv, "tool", "install", MEM_PACKAGE], { env: uvEnv(), timeoutMs: 10 * 60_000 });
     if (r.code !== 0 && !/already installed/i.test(r.out)) {
-      const detail = lastLine(r.out);
+      const detail = memDetail(r.out);
       return { ok: false, reason: installReason(r.out), ...(detail ? { detail } : {}) };
     }
     return { ok: true };
@@ -352,7 +474,7 @@ export function createWorkerMem(o: {
     set({ phase: "installing" });
     const r = await sys.run([join(bin, "uv"), "tool", "upgrade", MEM_PACKAGE], { env: uvEnv(), timeoutMs: 10 * 60_000 });
     if (r.code !== 0) {
-      const detail = lastLine(r.out);
+      const detail = memDetail(r.out);
       return { ok: false, reason: installReason(r.out), ...(detail ? { detail } : {}) };
     }
     return { ok: true };
@@ -373,6 +495,22 @@ export function createWorkerMem(o: {
     return usable ? { ok: true, nmem: usable } : { ok: false, reason: "old" };
   }
 
+  /**
+   * D684: Windows only. nmem can't start `claude` there (an npm shim, `claude.cmd`), so its connect
+   * names the commands it would have run. Ducter runs those itself — the shell finds the shim — so
+   * the agent's plugin really goes in, and the row's 接上 is not a step that can only fail again.
+   */
+  async function wireToolsOurselves(out: string): Promise<boolean> {
+    if (sys.platform !== "win32") return false;
+    const cmds = toolCommands(out);
+    if (!cmds.length) return false;
+    for (const line of cmds) {
+      const r = await sys.run(["cmd", "/c", line], { env: sys.env(), timeoutMs: 5 * 60_000 });
+      if (r.code !== 0) return false;
+    }
+    return true;
+  }
+
   async function connectToolsNow(harnesses: string[]): Promise<{ ok: true } | { ok: false; reason: "unsupported" | "busy" | "failed"; detail?: string }> {
     await look();
     const nmem = usable; // D386: never one too old to connect
@@ -382,7 +520,13 @@ export function createWorkerMem(o: {
     const r = await sys.run([nmem, "--json", "connect", ...tools, "--on-conflict", "abort"], { env: sys.env(), timeoutMs: 5 * 60_000 });
     await look();
     if (r.code !== 0) {
-      const detail = nmemTooOld(r.out) ? undefined : lastLine(r.out);
+      // D684: nmem couldn't start the agent's command here: the commands it named go in by Ducter.
+      if (await wireToolsOurselves(r.out)) {
+        await look();
+        const wired = tools.length > 0 && harnesses.every((h) => (view.agents ?? []).includes(h));
+        if (view.state === "ready" && wired) return { ok: true };
+      }
+      const detail = nmemTooOld(r.out) ? undefined : memDetail(r.out);
       return { ok: false, reason: "failed", ...(detail ? { detail } : {}) };
     }
     return { ok: true };
@@ -404,7 +548,28 @@ export function createWorkerMem(o: {
     if (r.code !== 0) {
       // D386: a usage error is "too old", said in words (nmem refused it before redeeming anything).
       if (nmemTooOld(r.out)) return set({ phase: "failed", reason: "old" });
-      const detail = lastLine(r.out, link);
+      const detail = memDetail(r.out, link);
+      // Mem's connect saves the sign-in first and wires the AI tools after it: a tool whose plugin
+      // didn't register (on Windows, `claude` is a .cmd, which nmem can't run) leaves the person
+      // signed in. Said as that, never as "nothing worked".
+      if (memRegistrationFailed(r.out)) {
+        // D684: on Windows Mem can't start `claude` (a .cmd): Ducter runs the commands Mem named, so
+        // the tool goes in and the row ends signed in with its tools, not on a step that only fails.
+        if (await wireToolsOurselves(r.out)) {
+          await look();
+          const wired = here.length > 0 && here.every((h) => (view.agents ?? []).includes(h));
+          if (view.state === "ready" && wired) {
+            o.connected?.();
+            step = undefined;
+            return say();
+          }
+        }
+        await look();
+        if (view.state === "ready") {
+          o.connected?.();
+          return set({ phase: "failed", reason: "tools", ...(detail ? { detail } : {}) });
+        }
+      }
       return set({ phase: "failed", reason: connectReason(r.out), ...(detail ? { detail } : {}) });
     }
     step = undefined;
@@ -416,7 +581,7 @@ export function createWorkerMem(o: {
     if (running) return;
     running = true;
     void fn()
-      .catch((e) => set({ phase: "failed", reason: "failed", detail: lastLine(String((e as Error)?.message ?? e)) ?? "" }))
+      .catch((e) => set({ phase: "failed", reason: "failed", detail: memDetail(String((e as Error)?.message ?? e)) ?? "" }))
       .finally(() => (running = false));
   };
 
@@ -431,7 +596,7 @@ export function createWorkerMem(o: {
       try {
         return await connectToolsNow(harnesses);
       } catch (e) {
-        const detail = lastLine(String((e as Error)?.message ?? e));
+        const detail = memDetail(String((e as Error)?.message ?? e));
         return { ok: false, reason: "failed", ...(detail ? { detail } : {}) };
       } finally {
         running = false;
