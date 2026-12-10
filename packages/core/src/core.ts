@@ -1104,6 +1104,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     log,
     tasks,
     mcp,
+    // D982: a task waits on a person while a card of it is open, or while an Auto's
+    // run has asked someone in its thread and no word there answered: its own timer is held.
+    waitsOnPerson: (taskId) => tasks.pendingDecisions(taskId).length > 0 || !!channelDoorRef?.asksPerson(taskId),
     runner: () => runner,
     workers: () => workersRef,
     connections,
@@ -2057,6 +2060,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     runner: () => runner,
     handoffs: () => handoffs,
     post: (messageId, text) => channelBindRef?.reply(messageId, text) ?? Promise.resolve(false),
+    status: (messageId, run, text) => channelBindRef?.status(messageId, run, text) ?? Promise.resolve(false as const),
     owner: ownerOfHelper,
     // D935: the same placement task_open gives Bridge mail (api.autoWhere, D927, set below).
     where: (helperId) => api.autoWhere?.(helperId) ?? Promise.resolve(undefined),
@@ -2086,13 +2090,15 @@ export function startCore(opts: CoreOptions = {}): Core {
   mcp.registerWhen(
     "task",
     "inbox_reply",
-    "Write into the chat thread the work you are on came from (a post in a channel bound to the Auto's inbox): one question when something you need is missing (their answer comes back to you as a new message), or the outcome when you are done. Short, in the poster's language; the user is not in that thread.",
-    { type: "object", properties: { text: { type: "string", description: "Your words to the person who posted it" } }, required: ["text"] },
+    "Write into the chat thread the work you are on came from (a post in a channel bound to the Auto's inbox). Short, in the poster's language; the user is not in that thread. kind: ask (a question or an OK you need from someone there; their answer comes back to you as a new message), answer (to what someone there just said), status (where it stands: what runs, what you wait on; it edits the run's one status post there, no new message).",
+    { type: "object", properties: { text: { type: "string", description: "Your words to the person who posted it" }, kind: { type: "string", enum: ["ask", "answer", "status"] } }, required: ["text", "kind"] },
     async (args, ctx) => {
       if (!ctx.taskId || !channelDoor.taskOf(ctx.taskId)) return { ok: false, note: "This task isn't working on a post from a bound channel: there is no thread to write into." };
       const text = typeof (args as { text?: unknown })?.text === "string" ? (args as { text: string }).text : "";
-      const ok = await channelDoor.reply(ctx.taskId, text);
-      return ok ? { ok: true, note: "Posted into their thread. Their answer, if any, arrives here as a new message." } : { ok: false, note: "It didn't go into the thread (the chat app refused or is away). Carry on; your done summary is posted when you report." };
+      const k = (args as { kind?: unknown })?.kind;
+      const kind = k === "ask" || k === "answer" || k === "status" ? k : undefined;
+      const ok = await channelDoor.reply(ctx.taskId, text, kind);
+      return ok ? { ok: true, note: kind === "status" ? "The run's status post in their thread says it now." : "Posted into their thread. Their answer, if any, arrives here as a new message." } : { ok: false, note: "It didn't go into the thread (the chat app refused or is away). Carry on; your done summary is posted when you report." };
     },
     (ctx) => !!channelDoor.taskOf(ctx.taskId),
   );
@@ -2136,7 +2142,9 @@ export function startCore(opts: CoreOptions = {}): Core {
       const gate = k ? autoReadyRef?.gate(k.keepId) : undefined;
       return gate ? (await gate()).go : true;
     },
-    post: (chat, text, thread, as, kind) => channels.postAs(kind ?? "slack", chat, text, thread, as),
+    post: (chat, text, thread, as, kind, mentions) => channels.postAs(kind ?? "slack", chat, text, thread, as, mentions),
+    canEdit: (kind) => channels.canEdit(kind ?? "slack"),
+    edit: (chat, id, text, as, kind) => channels.editAs(kind ?? "slack", chat, id, text, as),
     chatName: (chat, kind) => channels.chatName(kind ?? "slack", chat),
     // D893: a post's file is kept in the home's media store, as any file a person sends (D259), and
     // reaches the Auto's task the way theirs do. Mem's copy (D566's path) is an extra, and the only

@@ -2003,6 +2003,37 @@ textarea,
   gap: 2px;
   min-width: 0;
 }
+/* D967: the first answer's one line: the partner speaking, after the actions, in body ink. */
+.standin-first {
+  margin: var(--s2) 0 0;
+  font-size: var(--md);
+  line-height: 1.55;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+/* D967 (the shadow reveal): one row per kind that earned an offer, under the partner's words. */
+.standin-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  max-width: min(88%, var(--bubble-measure));
+}
+.standin-reveal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+}
+.standin-reveal-kind {
+  font-size: var(--sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.standin-reveal-now {
+  font-size: var(--sm);
+  color: var(--ink-muted);
+}
 .standin-undo {
   font-size: var(--sm);
   font-weight: 500;

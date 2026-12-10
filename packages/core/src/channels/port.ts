@@ -48,6 +48,9 @@ export interface OutPart {
   silent?: boolean;
   /** D531: the partner this part is from, its name and its face's public address (caps.as). */
   as?: { name: string; icon: string };
+  /** D979: chat-app user ids whose `<@id>` in `text` is sent as a real mention
+   *  (Slack); every other `<` is escaped as before. */
+  mentions?: string[];
 }
 
 export interface InFile {

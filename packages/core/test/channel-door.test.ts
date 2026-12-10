@@ -620,6 +620,27 @@ test("the owner's answer in Ducter is said in the run's thread, once per answer"
   expect(posts().at(-1)!.text).toBe("发票抬头是公司吗？");
 });
 
+// mem-release 0.10.135 (hel 2026-12-10, research/314): the partner answered two of the run's cards
+// with a message built from the owner's words in the thread, and the thread heard 「wey-gu 在 Ducter
+// 里回了：…」 although wey-gu had said nothing in Ducter. A partner's reply is the owner's Ducter's.
+test("a card the partner answered is said as the owner's Ducter, never as the owner", async () => {
+  const { rig, opened } = setup({ every: true });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "上周出差的打车费，发票在附件", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  await waitFor(() => posts().length === 1); // the ack
+  rig.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d_p", taskId: "t_exp1", question: "在现有账户上升级？", goLabel: "升级", defaultOption: "go" } } as never);
+  rig.log.append({ stream: "channel", origin: "partner", kind: "decision_resolved", body: { decisionId: "d_p", option: "reply", by: "user", text: "按线程里说的，在现有账户里测。" } } as never);
+  await waitFor(() => posts().length === 2);
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: "wey-gu 的 Ducter 按 wey-gu 之前说过的回：按线程里说的，在现有账户里测。" });
+  expect(posts().at(-1)!.text).not.toContain("在 Ducter 里回了");
+  // The owner's own reply in Ducter is still said as theirs.
+  rig.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d_u", taskId: "t_exp1", question: "标记为已付？", goLabel: "标记已付", defaultOption: "hold" } } as never);
+  rig.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: "d_u", option: "go", by: "user" } } as never);
+  await waitFor(() => posts().length === 3);
+  expect(posts().at(-1)!.text).toBe("wey-gu 在 Ducter 里回了：标记已付");
+});
+
 test("the owner's answer is said in the thread's language", async () => {
   const { rig, opened } = setup({ every: true });
   await rig.linked("slack");

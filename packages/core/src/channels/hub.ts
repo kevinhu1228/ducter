@@ -195,7 +195,12 @@ export interface Channels {
    *  and reactions go to, and the lines Settings shows. */
   setBinding(d: ChannelBinding | undefined): void;
   /** D856: an Auto's reply into the thread it answers, under its own name; the message's ts. */
-  postAs(kind: ChannelKind, chat: string, text: string, thread: string, as: { name: string; icon?: string }): Promise<string | undefined>;
+  /** `mentions`: user ids the text may mention for real (D979); others stay escaped. */
+  postAs(kind: ChannelKind, chat: string, text: string, thread: string, as: { name: string; icon?: string }, mentions?: string[]): Promise<string | undefined>;
+  /** D981: whether the chat app can edit a message Ducter posted (Slack, Feishu). */
+  canEdit(kind: ChannelKind): boolean;
+  /** D981: an Auto's own post edited in place (Slack chat.update, Feishu's PUT); true when it was. */
+  editAs(kind: ChannelKind, chat: string, id: string, text: string, as: { name: string }): Promise<boolean>;
   /** D856: a channel's name without the #, when the chat app says. */
   chatName(kind: ChannelKind, chat: string): Promise<string | undefined>;
   /** D856: Settings' 解除 / Unbind on one bound channel's line. */
@@ -1739,7 +1744,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       binding = d;
       changed();
     },
-    async postAs(kind, chat, text, thread, as) {
+    async postAs(kind, chat, text, thread, as, mentions) {
       const l = live.get(kind);
       if (!l?.up) return undefined;
       text = redact(text);
@@ -1750,7 +1755,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       // One line per chat (Slack's Retry-After is the outbox's); the Auto's name on each part.
       for (const [s0, e0] of cutPoints(text, max)) {
         try {
-          const id = await outbox.run(`${kind}:${chat}`, () => l.ch.send(chat, { text: text.slice(s0, e0), replyTo: thread, ...(l.ch.caps.as ? { as: { name: as.name.slice(0, 80), icon: as.icon ?? "" } } : {}) }));
+          const id = await outbox.run(`${kind}:${chat}`, () => l.ch.send(chat, { text: text.slice(s0, e0), replyTo: thread, ...(l.ch.caps.as ? { as: { name: as.name.slice(0, 80), icon: as.icon ?? "" } } : {}), ...(mentions?.length ? { mentions } : {}) }));
           first ??= id;
         } catch (err) {
           troubled(kind, err);
@@ -1759,6 +1764,22 @@ export function createChannels(deps: ChannelDeps): Channels {
         }
       }
       return first;
+    },
+    canEdit: (kind) => !!live.get(kind)?.ch.caps.edit,
+    async editAs(kind, chat, id, text, as) {
+      const l = live.get(kind);
+      if (!l?.up || !l.ch.caps.edit) return false;
+      text = redact(text);
+      // As postAs: an app that shows only its own name on every message gets the Auto's name first.
+      if (!l.ch.caps.as) text = fill(w().as, { name: as.name.slice(0, 80), text });
+      try {
+        await outbox.run(`${kind}:${chat}`, () => l.ch.edit(chat, id, { text: text.slice(0, l.ch.caps.maxText - 64) }), { send: false });
+        return true;
+      } catch (err) {
+        troubled(kind, err);
+        console.warn(`[channels] ${kind}: an Auto's post wasn't edited: ${(err as Error).message}`);
+        return false;
+      }
     },
     async chatName(kind, chat) {
       const l = live.get(kind);

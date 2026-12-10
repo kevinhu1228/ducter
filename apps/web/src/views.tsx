@@ -518,7 +518,8 @@ export function answeredWords(d: DecisionState, named?: string): string {
   // D499: Ducter said Go for them, under what they said.
   if (d.resolved?.by === "said") return t("decision.resolved.said");
   // D965: answered for them from their own words (its quote and 撤回 under it, Resolved).
-  if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : t(d.resolved.standin?.default ? "standin.default.went" : "standin.resolved", d.resolved.text ?? "");
+  // D967: the partner's name on the card: who answered, so a second partner's answer reads as theirs.
+  if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : d.resolved.standin?.default ? t("standin.default.went", d.resolved.text ?? "") : t("standin.resolved.by", A.S.personaName || "Ducter", d.resolved.text ?? "");
   // D601: Go, and Always do this.
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
@@ -690,6 +691,8 @@ function StandInAnswered({ d, children }: { d: DecisionState; children: string }
         <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
         <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
       </span>
+      {/* D967 (the first meeting): its first answer ever, the partner says once, in its own voice, how this works. */}
+      {st.first && <p class="standin-first">{t("standin.first")}</p>}
     </div>
   );
 }
@@ -1975,6 +1978,26 @@ function RichWords({ e, ans, rk }: { e: Entry; ans?: { seq: number; quote: strin
  * D623: the day after the first run. The partner's own words say the recap; code's true
  * facts sit under them, each a link to the thing the person set up yesterday.
  */
+/** D967: the reveal's offers: each kind that earned one, its offer while it stands, else where it is now. */
+function StandInRevealBlock({ r }: { r: NonNullable<Bodies["ai_msg"]["standinReveal"]> }) {
+  const offered = r.kinds.filter((k) => k.offer);
+  if (!offered.length) return null;
+  const now = new Map((A.standInKinds ?? []).map((k) => [k.kind, k]));
+  return (
+    <div class="standin-reveal">
+      {offered.map((k) => {
+        const v = now.get(k.kind);
+        return (
+          <div key={k.kind} class="standin-reveal-row">
+            <span class="standin-reveal-kind">{k.kind}</span>
+            {v?.offer ? <Btn kind="secondary" size="sm" two label={t(v.rung === 0 ? "standin.kinds.offer.0" : "standin.kinds.offer")} about={k.kind} onClick={() => A.standInMove(k.kind, "up")} /> : v && <small class="standin-reveal-now">{t(`standin.rung.${v.rung}`)}</small>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function DayAfterBlock({ d }: { d: NonNullable<Bodies["ai_msg"]["dayAfter"]> }) {
   const opens = (it: NonNullable<Bodies["ai_msg"]["dayAfter"]>["items"][number]) => {
     if (it.kind === "task") return () => A.openTaskPage(it.id);
@@ -2101,6 +2124,8 @@ function EntryBody({ e, chipOwner, livingItems, join, prevUser, nextIsQuestion }
         {e.ai.picks && <PicksBlock v={e.ai.picks} />}
         {/* D623: the day after the first run: what was set up yesterday, each a link. */}
         {e.ai.dayAfter && <DayAfterBlock d={e.ai.dayAfter} />}
+        {/* D967 (the shadow reveal): an offer per kind that earned one, under the words. */}
+        {e.ai.standinReveal && <StandInRevealBlock r={e.ai.standinReveal} />}
         {/* D222: the day card under the partner's words (or alone in its column). */}
         {e.ai.cal && <DayCard g={e.ai.cal} />}
         {/* D206: what a task showed, under the partner's words about it. */}

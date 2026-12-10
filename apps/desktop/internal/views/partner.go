@@ -712,6 +712,7 @@ func (a *App) trustRows(c *ui.Context) {
 		list(a.L.T("partner.trust.asks"), "partner.trust.asks.", drawAsk)
 	})
 	a.standingList(c)
+	a.standInKinds(c) // D967: 你交给它的 / What you've handed it
 	a.saidLine(c, "trust")
 }
 
