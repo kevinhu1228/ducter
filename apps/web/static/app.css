@@ -5379,12 +5379,26 @@ a.btn {
   max-width: min(88%, var(--bubble-measure));
   box-shadow: inset 1.5px 0 0 var(--line);
 }
-/* An answer that wraps keeps its mark by its first line. */
+/* The task's name on its own line (one line, cut short), its answer under it in body ink; the mark
+   stays by the name. */
 .standin-story .line {
   align-items: flex-start;
 }
 .standin-story .line .ic {
   height: 1lh;
+}
+.standin-story .story-line .tx {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.standin-story .story-line .lead {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.standin-story .story-line .answer {
+  color: var(--ink);
 }
 /* An ask (D129): the question in the partner's bubble, one compact tray under it (Reply… · Hold
    as quiet text, Go last and named by the action), the default as one small grey line; once

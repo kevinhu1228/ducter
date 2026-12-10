@@ -277,10 +277,12 @@ is there, it answers all the same. That moment is the 惊喜.
 - **Silent:** an answered question pushes nothing (silence means success), and its card is already
   answered when seen.
 - **On return:** the morning story, in the living message under 你不在的时候 / While you were away,
-  from the Log: "我按你说过的替你答了 3 个。还有 2 个等你。" / "I answered 3 questions as you'd said.
-  2 more wait for you.", then one line per answer (the task's name, then the answer) that opens
-  its task. Only someone away sees it (present, they saw each card answered); one taken back leaves
-  it, and the next morning starts fresh (an item read is never told again). Each answer is a
+  from the Log: "我按你说过的替你答了 2 个。" / "I answered 2 questions as you'd said." Under it, each
+  task on its own line (bold, one line, cut short) with its answer beneath in body ink, "答：…" /
+  "Answered: …", the check mark by the name; then one line that opens what still waits, "还有 1 个等你：
+  {task}" / "One more waits for you: {task}" (several: "还有 2 个等你，先看：{task}"). Each line opens its
+  task. Only someone away sees it (present, they saw each card answered); one taken back leaves it,
+  and the next morning starts fresh (an item read is never told again). Each answer is a
   `living_msg` item of kind `answered`, within the last day.
 - **In the task:** the task's 经过 / What happened shows the answer as a told line, never as the
   person's own bubble: "{task}按你说过的答了：…", "{task}照默认走了：…" for a default, and "你撤回了替你

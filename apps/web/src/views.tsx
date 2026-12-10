@@ -1471,10 +1471,14 @@ function News({ it, k, owns, seq }: { it: LivingItem; k: string; owns: boolean; 
 }
 
 /** D967 (the morning story): one sentence of what was answered for them and what waits, each answer under it. */
-function StandInStory({ items, waiting, seq }: { items: LivingItem[]; waiting: number; seq: number }) {
+/** D967 (the morning story): one sentence of what was answered for them; under it each task on its
+ *  own line with its answer beneath, then the one line that opens what still waits. */
+function StandInStory({ items, waiting, seq }: { items: LivingItem[]; waiting: LivingItem[]; seq: number }) {
   const n = items.length;
-  const head = t("living.standin", n === 1 ? t("living.standin.n1") : t("living.standin.n", n)) + (waiting ? t(waiting === 1 ? "living.standin.left1" : "living.standin.left", waiting) : "");
+  const head = t("living.standin", n === 1 ? t("living.standin.n1") : t("living.standin.n", n));
   const rk = replyKey({ seq, from: "partner", quote: head });
+  const next = waiting[0];
+  const open = (id: string) => id && A.go({ name: "task", id });
   return (
     <div class="partner standin-story" data-reply={rk} data-seq={seq}>
       <div class="bubble" dir="auto">
@@ -1483,8 +1487,24 @@ function StandInStory({ items, waiting, seq }: { items: LivingItem[]; waiting: n
       </div>
       <div class="lines">
         {items.map((it) => (
-          <LivingLine key={it.decisionId} it={it} />
+          <button key={it.decisionId} class="line story-line" onClick={() => open(it.taskId)}>
+            <span class="ic">
+              <Check />
+            </span>
+            <span class="tx">
+              <b class="lead">{it.title || t("living.it")}</b>
+              <span class="answer" dir="auto">{t("living.standin.answer", it.text)}</span>
+            </span>
+          </button>
         ))}
+        {next && (
+          <button class="line story-line waits" onClick={() => open(next.taskId)}>
+            <span class="ic">
+              <Clock />
+            </span>
+            <span class="tx">{waiting.length === 1 ? t("living.standin.left1", next.title || t("living.it")) : t("living.standin.left", waiting.length, next.title || t("living.it"))}</span>
+          </button>
+        )}
       </div>
     </div>
   );
@@ -1870,7 +1890,7 @@ function Living({ e, items: given, chipOwner }: { e: Entry; items: LivingItem[];
   return (
     <section class="living" key={`${e.firstSeq}:${e.revision}`} aria-label={t("living.title")}>
       {away && <div class="when"><Facts items={[t("living.away"), clockOf(e.ev.ts)]} /></div>}
-      {told.length > 0 && <StandInStory items={told} waiting={given.filter((it) => it.kind === "decision" && openAsk(it.decisionId ? A.S.decisions.get(it.decisionId) : undefined)).length} seq={e.firstSeq} />}
+      {told.length > 0 && <StandInStory items={told} waiting={given.filter((it) => it.kind === "decision" && openAsk(it.decisionId ? A.S.decisions.get(it.decisionId) : undefined))} seq={e.firstSeq} />}
       {news.map((it, i) => (
         <News key={`n${i}`} it={it} k={`l${e.firstSeq}:${it.taskId}`} owns={chipOwner.get(it.taskId) === e.firstSeq} seq={e.firstSeq} />
       ))}

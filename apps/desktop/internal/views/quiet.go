@@ -609,10 +609,10 @@ func (a *App) livingQuiet(c *ui.Context, e *store.Entry, away bool) {
 	var answered, waiting []askItem
 	var news, lines, told []protocol.LivingItem
 	// D967: the morning story counts every question still open, one still being put into words too.
-	open := 0
+	var open []protocol.LivingItem
 	for _, it := range items {
 		if d := a.S.Decisions[it.DecisionID]; it.Kind == "decision" && d != nil && openAsk(d) {
-			open++
+			open = append(open, it)
 		}
 	}
 	for _, it := range items {

@@ -133,7 +133,7 @@ func TestD967Shots(t *testing.T) {
 			// D967 (f): back after a night away: the story, each answer under it.
 			tall(w)
 			save(name("conv"), h.tt.Image())
-			around(name("story-2x"), w, []string{L.T("living.away")}, []string{map[i18n.Lang]string{i18n.ZH: "链接放在最后一行", i18n.EN: "link it on the last line"}[lang]})
+			around(name("story-2x"), w, []string{L.T("living.away")}, []string{map[i18n.Lang]string{i18n.ZH: "链接放在最后一行", i18n.EN: "link it on the last line"}[lang], map[i18n.Lang]string{i18n.ZH: "还有 1 个等你", i18n.EN: "One more waits for you"}[lang]})
 		case "task":
 			// D967 (f): the answer in the task's 经过 as a told line, never the person's bubble.
 			h.app.OpenTask("t1")
