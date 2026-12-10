@@ -1283,19 +1283,31 @@ export function KeepRail() {
     <aside class="kp-rail" aria-label={t("keep.section")}>
       {/* D535: no back link here: the way back is the header's breadcrumb (对话 / 任务 / the Keep). */}
       <SectionHead label={t("keep.section")} />
-      {ks.map((k) => {
-        const facts = keepFacts(k).filter((f) => f.tone === "needs");
-        return (
-          <button key={k.id} class={`k${k.id === K.open ? " on" : ""}`} onClick={() => openKeep(k.id)} aria-current={k.id === K.open ? "page" : undefined} title={k.title}>
-            <KeepMark life={k.life} size={32} />
-            <span class="kp-rtx">
-              <span class="t">{noOrphan(cutAtWord(k.title, RAIL_COLS))}</span>
-              <span class={facts.length ? "l needs" : "l"}>{facts[0]?.text ?? keepBeatWords(k)}</span>
-            </span>
-          </button>
-        );
-      })}
+      {ks.map((k) => (
+        <KeepRow key={k.id} k={k} on={k.id === K.open} />
+      ))}
     </aside>
+  );
+}
+
+/** One Auto as one row: its mark, its title in two lines cut at a word's end, and one line (what
+ *  waits for the person, else its beat). Beside a Keep's page and, D966 (a), in the rail beside an
+ *  opened task, where it stands for all its rounds. */
+//
+// In the rail beside a task it is that rail's own row: the title on one line at the rows' left edge,
+// its line under it only when it has one, the mark at the right where a task row has its face.
+export function KeepRow({ k, on, rail = false }: { k: KeepSheet; on: boolean; rail?: boolean }) {
+  const facts = keepFacts(k).filter((f) => f.tone === "needs");
+  const line = facts[0]?.text ?? keepBeatWords(k);
+  return (
+    <button class={`k${on ? " on" : ""}`} onClick={() => openKeep(k.id)} aria-current={on ? "page" : undefined} title={k.title}>
+      {!rail && <KeepMark life={k.life} size={32} />}
+      <span class="kp-rtx">
+        <span class="t">{rail ? k.title : noOrphan(cutAtWord(k.title, RAIL_COLS))}</span>
+        {(line || !rail) && <span class={facts.length ? "l needs" : "l"}>{line}</span>}
+      </span>
+      {rail && <KeepMark life={k.life} size={24} />}
+    </button>
   );
 }
 

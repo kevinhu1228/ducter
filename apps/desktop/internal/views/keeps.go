@@ -526,31 +526,58 @@ func (a *App) keepRail(c *ui.Context) {
 		}
 		for i := range a.S.OnHand.Keeps {
 			k := &a.S.OnHand.Keeps[i]
-			on := k.ID == a.oh.keep.open
-			r := ui.Row(c.Key("k:"+k.ID)).Gap(10).Padding(10, 12).MinHeight(72).Radius(t.RadiusMD).AlignItems(ui.Center).
-				Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(k.Title).Focusable()
-			switch {
-			case on:
-				a.knob(r)
-			case r.Hovered():
-				r.Background(t.Ink.Alpha(0.04))
-			}
-			r.Children(func() {
-				a.keepMark(c, k.ID, k.Life, 32)
-				ui.Column(c.Key("tx")).Gap(1).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-					uiText(c.Key("t"), noOrphan(sayWords(k.Title, keepRailCols))).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).LineHeight(1.35).MaxLines(2)
-					sub, ink := a.keepBeat(k), t.InkMuted
-					if k.Asks > 0 {
-						sub, ink = a.L.T("keep.asks", k.Asks), t.NeedsYou.Ink
-					}
-					uiText(c.Key("l"), sub).FontSize(t.XS).TextColor(ink).SingleLine()
-				})
-			})
-			if r.Clicked() {
-				a.openKeep(k.ID)
-			}
+			a.keepRow(c, k, k.ID == a.oh.keep.open)
 		}
 	})
+}
+
+// keepRow is one Auto as one row: its mark, its title in two lines cut at a
+// word's end, and one line (what waits for the person, else its beat); the open
+// one raised as the knob (D270). Beside a Keep's page and, D966 (a), in the rail
+// beside an opened task, where it stands for all its rounds.
+//
+// In the rail (D966 (a)) it is the rail's own row height: one line of title, its
+// mark at the rail face's size, its line only when it has one.
+func (a *App) keepRow(c *ui.Context, k *protocol.KeepSheet, on bool) {
+	t := a.T
+	inRail := a.oh.room == "rail"
+	r := ui.Row(c.Key("k:"+k.ID)).Gap(10).Padding(10, 12).MinHeight(72).Radius(t.RadiusMD).AlignItems(ui.Center).
+		Cursor(ui.CursorPointer).Role(ui.RoleLink).Label(k.Title).Focusable()
+	if inRail {
+		r.MinHeight(0).Padding(t.S2, t.S3).Gap(t.S3)
+	}
+	switch {
+	case on:
+		a.knob(r)
+	case r.Hovered():
+		r.Background(t.Ink.Alpha(0.04))
+	}
+	r.Children(func() {
+		lines := 2
+		if inRail {
+			// The rail's own row: the title on the rail's left edge, the mark in the
+			// status place at the right, where a task row has its face (D244).
+			lines = 1
+		} else {
+			a.keepMark(c, k.ID, k.Life, 32)
+		}
+		ui.Column(c.Key("tx")).Gap(1).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+			uiText(c.Key("t"), noOrphan(sayWords(k.Title, keepRailCols))).FontSize(t.SM).FontWeight(600).TextColor(t.Ink).LineHeight(1.35).MaxLines(lines)
+			sub, ink := a.keepBeat(k), t.InkMuted
+			if k.Asks > 0 {
+				sub, ink = a.L.T("keep.asks", k.Asks), t.NeedsYou.Ink
+			}
+			if sub != "" || !inRail {
+				uiText(c.Key("l"), sub).FontSize(t.XS).TextColor(ink).SingleLine()
+			}
+		})
+		if inRail {
+			a.keepMark(c, k.ID, k.Life, 24)
+		}
+	})
+	if r.Clicked() {
+		a.openKeep(k.ID)
+	}
 }
 
 func (a *App) keepSheetByID(id string) *protocol.KeepSheet {
