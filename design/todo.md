@@ -9,6 +9,12 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A task's wait, after D970 (research/311)
+
+- A real Auto (its brief repeats) whose loop look is a terminal state check (`gh pr view … state` ∈ MERGED/CLOSED) still reads its end from the brief alone, so D650's done-round ask can reach it before the merge. Read the end from the look as well (structured, no words). Trigger: one seen live.
+- `repeatsIn` is a regex over the brief (INFERRED); a person's 一直盯着 in a later message, not the brief, makes no rounds. Trigger: a person who said it later and lost the rounds.
+- Watch hel's next start: kp_602376c267 unmade, its loop ended `wait`, e3hcw6by still 等结果 until #13279 merges. Check: read-only on hel's Log.
+
 ## The Tasks sidebar, after the author's yes on D966 (research/308)
 
 - Build the sidebar on the Mac and the web from one model in core (`OnHand.sidebar`: parts, rows, order, pins, groups, to-dos), so the two clients cannot disagree; the Auto fold first (it alone ends the flood).
@@ -17,6 +23,18 @@ line.
 - 经过 from the Log's checkpoints and reports; steps folded per stretch.
 - Human raters on 分组 / 待办 / 交给{name}去做 (LLM proxies only so far); the phone on the iOS Simulator.
 - Trigger: the author's yes on the canvas.
+
+## Passed words, after D971 (`channels.md` §10)
+
+- [x] **A mark on the person's own message when it went to another partner.** Built by
+  D972 (`passed_on`, 小玛 接手了 / Ma has it).
+- [ ] **A line in the thread when a handed turn ends unanswered** (an error, no words): today 👀
+  stays on and nothing is said. *Trigger:* the first such turn seen on hel.
+- [ ] **A connection write card says where and as whom it posts** ("in #release, as you"): the
+  model's question says it today, or not. *Trigger:* the next connection write to a chat app.
+- [ ] **A connection reply to the turn's own thread.** Left as a Go (D61). *Trigger:* a partner
+  posts its answer through a connection into the thread it is already answering in again.
+- [ ] **Live on hel:** 「小玛看一下？」 in a Slack thread; 小玛 answers there, no card.
 
 ## A partner's look, after D956 (issue #588)
 

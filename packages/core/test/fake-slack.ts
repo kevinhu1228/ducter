@@ -72,7 +72,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
       const ok = (x: Record<string, unknown> = {}) => Response.json({ ok: true, ...x }, { headers });
       switch (method) {
         case "auth.test":
-          return ok({ user_id: "UBOT", user: "ducter", team: "Acme", team_id: "T0ACME", bot_id: "B1" });
+          return ok({ user_id: "UBOT", user: "ducter", team: "Acme", team_id: "T0ACME", bot_id: "B1", url: "https://acme.slack.com/" });
         case "bots.info":
           return ok({ bot: { id: body.bot, app_id: "A0DUCTER", name: "ducter" } });
         case "apps.connections.open":
@@ -110,6 +110,17 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
           const size = Number(body.limit ?? 100);
           const more = from + size < all.length;
           return ok({ messages: all.slice(from, from + size), has_more: more, ...(more ? { response_metadata: { next_cursor: String(from + size) } } : {}) });
+        }
+        case "reactions.add":
+        case "reactions.remove": {
+          if (scopes && !scopes.includes("reactions:write")) return Response.json({ ok: false, error: "missing_scope", needed: "reactions:write", provided: scopes.join(",") }, { headers });
+          const m = reactionsOn.get(`${body.channel}/${body.timestamp}`) ?? new Map<string, string[]>();
+          const users = m.get(String(body.name)) ?? [];
+          if (method === "reactions.add") m.set(String(body.name), [...users.filter((u) => u !== "UBOT"), "UBOT"]);
+          else if (users.includes("UBOT")) m.set(String(body.name), users.filter((u) => u !== "UBOT"));
+          else return Response.json({ ok: false, error: "no_reaction" }, { headers });
+          reactionsOn.set(`${body.channel}/${body.timestamp}`, m);
+          return ok();
         }
         case "reactions.get": {
           if (scopes && !scopes.includes("reactions:read")) return Response.json({ ok: false, error: "missing_scope", needed: "reactions:read", provided: scopes.join(",") }, { headers });
@@ -244,6 +255,8 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
       envelope("events_api", { event: { type: "reaction_removed", user, reaction, item: { type: "message", channel, ts: on }, event_ts: t } });
       return t;
     },
+    /** The reactions the app itself has on a message (its heard mark). */
+    botReactions: (channel: string, on: string) => [...(reactionsOn.get(`${channel}/${on}`) ?? new Map<string, string[]>())].filter(([, users]) => users.includes("UBOT")).map(([name]) => name),
     /** A reaction added while nobody read the socket (no event; reactions.get still shows it). */
     reactedQuietly: (user: string, channel: string, on: string, reaction: string) => react(channel, on, user, reaction),
     /** The same event again, as Slack resends one (after a restart, or an ack that didn't arrive). */

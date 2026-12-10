@@ -93,7 +93,7 @@ const PrMark = () => (
     <path d="M4 5.1v5.8M12 10.9V6.5c0-1.1-.9-2-2-2H7.5" />
   </svg>
 );
-import { clayStyle, figArt, PartnerMark, PartnersBack, PartnersSection, PassedFrom, RailToggle, Stone } from "./partners.tsx";
+import { clayStyle, figArt, PartnerMark, PartnersBack, PartnersSection, PassedFrom, PassedTo, RailToggle, Stone } from "./partners.tsx";
 import { DEFAULT_PARTNER, isFigure } from "@ducter/protocol/src/partners.ts";
 import { pointCount } from "@ducter/protocol/src/ask-words.ts";
 import { appPush, disablePush, enablePush } from "./push-client.ts";
@@ -2024,10 +2024,13 @@ function EntryView(p: { e: Entry; chipOwner: Map<string, number>; livingItems: (
   // D869 phase 2: a ChatGPT export it carried: reading now, or nothing to bring.
   const mi = p.e.user ? A.S.moveInsByMsg.get(p.e.firstSeq) : undefined;
   const miLine = mi && (mi.state === "reading" || ((mi.state === "empty" || mi.state === "failed") && !!mi.line));
-  if (asks || cards?.length || miLine)
+  // The person's words went to another partner: who has them now, under them.
+  const po = p.e.user ? A.S.passedOn.get(p.e.firstSeq) : undefined;
+  if (asks || cards?.length || miLine || po)
     return (
       <>
         <EntryBody {...p} />
+        {po && <PassedTo to={po.to} />}
         {miLine && <MoveInLine b={mi!} />}
         {asks && <AskLines a={a!} />}
         {!!cards?.length && <SubjectCards cards={cards} msgSeq={p.e.firstSeq} />}
@@ -2069,7 +2072,7 @@ function EntryBody({ e, chipOwner, livingItems, join, prevUser, nextIsQuestion }
     if (e.user.passed)
       return (
         <div class={`user-m user-app${join ? " join" : ""}`} data-reply={rk} data-seq={e.firstSeq}>
-          <PassedFrom from={e.user.passed.from} />
+          <PassedFrom from={e.user.passed.from} via={e.user.passed.via} link={e.user.passed.link} />
           <UserWords text={e.user.text} reply={e.user.reply} refs={e.user.refs} quotes={e.user.quotes} cls="user" peb={rk} />
         </div>
       );

@@ -16,7 +16,7 @@
 //
 // The model judges whose a request is (principle 21); code guards the invariants only: the four
 // at most, a unique name, never passing to itself, never removing (Settings does that, two taps).
-import type { Bodies, ChannelKind } from "@ducter/protocol";
+import type { Bodies, ChannelKind, ChatThread } from "@ducter/protocol";
 import { CHANNEL_KINDS } from "@ducter/protocol";
 import type { LogStore, SettingsApi } from "@ducter/protocol/src/internal.ts";
 import { langName, normalizeTag, type SettingsPatch } from "@ducter/protocol";
@@ -29,20 +29,22 @@ import type { PartnerDrafts } from "./partner-draft.ts";
 /** How long passed words may be (the person's words, not a summary of this conversation). */
 export const PASS_MAX = 2_000;
 
-/** D649: the chat-app turn the person's latest message belongs to, while it is now. */
-function chatTurn(log: LogStore, me: string, now: () => number): { kind: ChannelKind; text: string; seq: number } | undefined {
+/** D649: the chat-app turn the person's latest message belongs to, while it is now; with the thread
+ *  it was written in (D580), so the partner it is passed or switched to reads it too. */
+function chatTurn(log: LogStore, me: string, now: () => number): { kind: ChannelKind; text: string; seq: number; thread?: ChatThread } | undefined {
   const e = log.read({ stream: channelOf(me), kinds: ["user_msg"], limit: 1 })[0];
   if (!e) return undefined;
   const b = e.body as Bodies["user_msg"];
-  // Words another partner passed on are not the person writing in the chat app.
-  if (b.passed) return undefined;
-  if (!b.via || !(CHANNEL_KINDS as readonly string[]).includes(b.via)) return undefined;
+  // Words another partner passed on belong to a chat-app turn only when they carry it (passed.via):
+  // the partner they went to answers in that chat app, so it may hand the turn on in turn.
+  const via = b.passed ? b.passed.via : b.via;
+  if (!via || !(CHANNEL_KINDS as readonly string[]).includes(via)) return undefined;
   const at = Date.parse(e.ts);
   if (Number.isFinite(at) && now() - at > TURN_MS) return undefined;
-  return { kind: b.via as ChannelKind, text: b.text, seq: e.seq };
+  return { kind: via as ChannelKind, text: b.text, seq: e.seq, ...(b.thread ? { thread: b.thread } : {}) };
 }
 
-export function registerPartnerTool(mcp: CoreMcpHub, deps: { log: LogStore; partners: Partners; now?: () => number; settings?: SettingsApi & { set(patch: SettingsPatch): string[] }; /** D808: do=design opens the one task that draws a partner. */ drafts?: Pick<PartnerDrafts, "start"> }) {
+export function registerPartnerTool(mcp: CoreMcpHub, deps: { log: LogStore; partners: Partners; now?: () => number; /** A link that opens the person's chat-app message at this seq (its thread), where the app has one. */ link?: (seq: number) => string | undefined; settings?: SettingsApi & { set(patch: SettingsPatch): string[] }; /** D808: do=design opens the one task that draws a partner. */ drafts?: Pick<PartnerDrafts, "start"> }) {
   const { partners, log } = deps;
   const now = deps.now ?? Date.now;
   const description =
@@ -111,16 +113,28 @@ export function registerPartnerTool(mcp: CoreMcpHub, deps: { log: LogStore; part
         const turn = chatTurn(log, me, now);
         if (!turn) return { ok: false, error: "Not in a chat app just now: in the user's Ducter apps they switch with a tap on a partner; for words meant for one there, use do=pass." };
         if (target.id === me) return { ok: true, with: target.name, next: `The chat is already with you here: answer the user's words now, in one short line.` };
-        // D649: the person's own words go along, so the partner they asked for knows what was said.
-        log.append({ stream: channelOf(target.id), origin: "user", kind: "user_msg", persona: target.id, body: { text: [...turn.text].slice(0, PASS_MAX).join(""), passed: { from: me, via: turn.kind, seq: turn.seq } } });
-        return { ok: true, with: target.name, next: `The chat is with ${target.name} now, and ${target.name} answers there first under its name. Say at most one short line here (it is coming, or answer the person's question if they asked one); never answer for ${target.name}.` };
+        // D649: the person's own words go along, so the partner they asked for knows what was said;
+        // and the thread they were written in (D580, already bounded when read), so it answers what
+        // they are about there.
+        const link = deps.link?.(turn.seq);
+        log.append({ stream: channelOf(target.id), origin: "user", kind: "user_msg", persona: target.id, body: { text: [...turn.text].slice(0, PASS_MAX).join(""), ...(turn.thread ? { thread: turn.thread } : {}), passed: { from: me, via: turn.kind, seq: turn.seq, ...(link ? { link } : {}) } } });
+        // The person sees, under their words here, who has them now.
+        log.append({ stream: channelOf(me), origin: "system", kind: "passed_on", persona: me, body: { aboutSeq: turn.seq, to: target.id, how: "switch" } });
+        return { ok: true, with: target.name, next: `The chat is with ${target.name} now; ${target.name} has the user's words and the thread, and answers there first under its name. Ducter shows the user that ${target.name} has it (a line under their words here; in the chat app, ${target.name}'s answer). Say nothing more, unless they also asked you something: then answer only that, in one short line; never answer for ${target.name}.` };
       }
       if (a.do === "pass") {
         if (target.id === me) return { ok: false, error: "That is you: answer it here." };
         const text = String(a.text ?? "").trim();
         if (!text) return { ok: false, error: "Nothing to pass: text is the user's words for it." };
-        log.append({ stream: channelOf(target.id), origin: "user", kind: "user_msg", persona: target.id, body: { text: [...text].slice(0, PASS_MAX).join(""), passed: { from: me } } });
-        return { ok: true, passed: target.name, next: `It is in ${target.name}'s own conversation; ${target.name} answers there, and right here when they wrote from a chat app (the user sees the dot on its stone). Say so in one short line, nothing more; you won't see its answer.` };
+        // During a chat-app turn the words carry that turn (its app, which message, the thread it was
+        // written in): the partner answers there, so it reads what the person is about there.
+        const turn = chatTurn(log, me, now);
+        const link = turn ? deps.link?.(turn.seq) : undefined;
+        log.append({ stream: channelOf(target.id), origin: "user", kind: "user_msg", persona: target.id, body: { text: [...text].slice(0, PASS_MAX).join(""), ...(turn?.thread ? { thread: turn.thread } : {}), passed: { from: me, ...(turn ? { via: turn.kind, seq: turn.seq } : {}), ...(link ? { link } : {}) } } });
+        // Under the person's latest words here, who has them now (in a chat app or in the app).
+        const said = turn?.seq ?? log.read({ stream: channelOf(me), kinds: ["user_msg"], limit: 1 }).find((e) => e.origin === "user")?.seq;
+        if (said !== undefined) log.append({ stream: channelOf(me), origin: "system", kind: "passed_on", persona: me, body: { aboutSeq: said, to: target.id, how: "pass" } });
+        return { ok: true, passed: target.name, next: `It is in ${target.name}'s own conversation; ${target.name} answers there, and in the chat app when they wrote from one. The user sees under their words that ${target.name} has it. Say so in one short line, nothing more; you won't see its answer.` };
       }
       return { ok: false, error: "do is make, pass, switch or set." };
     },

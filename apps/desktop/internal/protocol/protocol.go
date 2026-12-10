@@ -151,9 +151,24 @@ type UserMsg struct {
 	Quotes []QuoteRef `json:"quotes,omitempty"`
 }
 
-// PassedFrom names the partner that passed the person's words on (D486).
+// PassedFrom names the partner that passed the person's words on (D486); in a
+// chat-app turn (D649), the chat app and a link that opens the person's
+// message there.
 type PassedFrom struct {
 	From string `json:"from"`
+	Via  string `json:"via,omitempty"`
+	Link string `json:"link,omitempty"`
+}
+
+// KindPassedOn: the person's words at AboutSeq went to another partner
+// (switch or pass); one quiet line under them names who has them now.
+const KindPassedOn = "passed_on"
+
+// PassedOn is the passed_on event.
+type PassedOn struct {
+	AboutSeq int64  `json:"aboutSeq"`
+	To       string `json:"to"`
+	How      string `json:"how"`
 }
 
 type AIMsg struct {
@@ -1261,6 +1276,8 @@ func (e LogEvent) Typed() (any, error) {
 		v = &KeyCopy{}
 	case KindMoveIn:
 		v = &MoveIn{}
+	case KindPassedOn:
+		v = &PassedOn{}
 	case KindReadReceipt:
 		v = &ReadReceipt{}
 	case KindTaskOpen:
