@@ -75,6 +75,7 @@ export * from "./made.ts";
 export * from "./apps.ts";
 export * from "./app-point.ts";
 export * from "./mend.ts";
+export * from "./read-back.ts";
 export * from "./app-lift.ts";
 export * from "./app-glyphs.ts";
 export * from "./reach.ts";

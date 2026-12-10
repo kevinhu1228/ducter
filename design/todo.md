@@ -15,6 +15,18 @@ line.
 - `repeatsIn` is a regex over the brief (INFERRED); a person's 一直盯着 in a later message, not the brief, makes no rounds. Trigger: a person who said it later and lost the rounds.
 - Watch hel's next start: kp_602376c267 unmade, its loop ended `wait`, e3hcw6by still 等结果 until #13279 merges. Check: read-only on hel's Log.
 
+
+## Outward effects read back, after D973 (research/312)
+
+- Read back what a task did on a Go Ducter gave for the person (D499's said steps: the comment's
+  link, the rerun's run id), so its Done for you item drops **结果不确定 / Outcome unclear**.
+  Trigger: the first such item the person asks about.
+- A Go'd branch push as its own Done for you item (today only the PR has a `job_status` act).
+  Trigger: next change to `did.ts`.
+- The Go'd-step rungs as `mend` events (a `MendClass` for them, words on both clients), so the
+  task's steps say them quietly and `ducter repairs` counts them. Trigger: a client pass on mend.
+- The standing Go for a failed step across a restart (it is in memory today). Trigger: a restart
+  seen between a failed Go'd step and its re-ask.
 ## The Tasks sidebar, after the author's yes on D966 (research/308)
 
 - Build the sidebar on the Mac and the web from one model in core (`OnHand.sidebar`: parts, rows, order, pins, groups, to-dos), so the two clients cannot disagree; the Auto fold first (it alone ends the flood).

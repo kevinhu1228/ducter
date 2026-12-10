@@ -45,6 +45,14 @@ tool call) is not the record.
 | 删除 / Deleted | a calendar event cancelled, anything deleted through an account or tapped in an app | `decision.cal` cancel; connection writes whose action deletes; effect delete |
 | 看过的 / Looked at | each account it read from, counted per day and per task. **Never what it read** | `connection_call` (read, done) |
 
+**Only what came back (D973; research/312).** An item is a fact only with what the
+far side gave back: a merge's commit, a PR's or a comment's link, the service's answer to a write, a
+call's snapshot. A merge or a PR whose `job_status` has no such ref isn't listed. A step a task
+took itself on a Go (D499's said steps, a payment with a saved card, a tap on a phone or a
+computer) is something Ducter didn't read back: it carries **结果不确定 / Outcome unclear** until the
+task reported done after that Go. A Go'd step that failed is never an item: the person hears one
+honest line from the partner instead.
+
 Not in it: the partner's own replies to the person, tasks' work inside their own place (a repo
 branch before merge), anything that failed before it went out (a held card, a refused send), and
 the values of anything saved (principle 18; `autofill.md`). A send whose answer never came back is
