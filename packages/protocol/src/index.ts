@@ -1681,7 +1681,7 @@ export interface OnHand {
    *  It takes the place of `helpers` and the cards' `rounds` for a client that reads it (an older
    *  client still reads those, kept for it). */
   keeps?: import("./keeps.ts").KeepSheet[];
-  /** D966: the person's sidebar: pins, drag orders, folds and to-dos, the same on every device. */
+  /** D966: the person's sidebar: pins, drag orders, folds and to-dos, the same on every device (absent: nothing yet). */
   sidebar?: import("./sidebar.ts").SidebarView;
   /** D661 (private research, 2026-11-27 §3.3): the one computed state every surface reads. */
   truth?: import("./truth.ts").OnHandTruth;

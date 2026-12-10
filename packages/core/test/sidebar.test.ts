@@ -69,7 +69,7 @@ async function client(core: Core) {
 }
 
 type OnHandFrame = Extract<ServerFrame, { t: "on_hand" }>;
-const side = (f: ServerFrame) => (f as OnHandFrame).onHand.sidebar!;
+const side = (f: ServerFrame) => (f as OnHandFrame).onHand.sidebar ?? { pins: [], order: {}, folded: [], todos: [] }; // absent: nothing yet
 
 test("a pin reaches every window, is Past's star, and survives a restart; a star in Past shows as a pin", async () => {
   const { core, dir } = boot();
