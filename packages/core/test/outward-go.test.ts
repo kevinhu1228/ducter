@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 const TEN_MIN = 10 * 60_000;
-const LEFT = "packages/core：Windows 下 the assistant 无法运行的根因未修复";
+const LEFT = "packages/core：Windows 下无法运行的根因未修复";
 const PR = { text: "现在把分支推上去并开 PR 吗？", go: "推上去并开 PR" };
 
 function boot() {

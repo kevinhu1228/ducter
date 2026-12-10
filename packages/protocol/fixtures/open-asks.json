@@ -105,7 +105,7 @@
         "look": {
           "by": "codex",
           "left": [
-            "packages/core：Windows 下 the assistant 无法运行的根因未修复"
+            "packages/core：Windows 下无法运行的根因未修复"
           ]
         }
       },
