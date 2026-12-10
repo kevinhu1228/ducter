@@ -489,11 +489,14 @@ test("a switch or pass made in a chat-app thread carries the thread and the turn
   const u = core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "小玛看一下？", via: "slack", thread } });
   expect(await call({ do: "switch", to: "小玛" })).toMatchObject({ ok: true, with: "小玛" });
   expect(core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 5 }).at(-1)!.body).toEqual({ text: "小玛看一下？", thread, passed: { from: "default", via: "slack", seq: u.seq } });
+  // Under the person's words here, a line says 小玛 has them.
+  expect(core.log.read({ stream: "channel", kinds: ["passed_on"], limit: 1 })[0]!.body).toEqual({ aboutSeq: u.seq, to: "p2", how: "switch" });
 
   // A pass in the same turn: the person's words for it, with the turn and the thread too.
   const v = core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "也让小玛记一下", via: "slack", thread } });
   expect(await call({ do: "pass", to: "小玛", text: "记一下 FAQ 第二版要上线" })).toMatchObject({ ok: true });
   expect(core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 5 }).at(-1)!.body).toEqual({ text: "记一下 FAQ 第二版要上线", thread, passed: { from: "default", via: "slack", seq: v.seq } });
+  expect(core.log.read({ stream: "channel", kinds: ["passed_on"], limit: 1 })[0]!.body).toEqual({ aboutSeq: v.seq, to: "p2", how: "pass" });
 
   // 小玛, answering in that thread, can hand it back the same way: the turn and the thread go along.
   const back = core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 1 })[0]!;
