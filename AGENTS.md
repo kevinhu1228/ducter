@@ -106,6 +106,7 @@ Design notes:
 - `move.md`: moving Ducter to another computer with nothing lost: what goes, what is redone and why, what follows the new address, work under way, the Mem/Bridge handover, cut-over and the way back; `ducter move --plan` first (D504).
 - `tidy.md`: 整理工作副本 / tidying the working copies Ducter made: the keep-rules, the windows (finished 3 days, dropped 7) from hel's Log, `git worktree remove` only, the quiet line, `ducter worktrees` (D514).
 - `self-repair.md`: what fails (task starts, mid-run, finish, the partner, state), the ladder Ducter climbs by itself within budgets, the partner as the judgment rung, the person once; `ducter repairs` (D473).
+- `stand-in.md`: 按你说过的答 / Answered as you said (working name), a task's question answered by the person's own partner from their own earlier words: labeled, in Done for you, taken back; never the never-list; the replay harness `packages/partner/eval/stand-in` (D965, phase 1 built).
 - `handoff.md`: a hand-off between agents as one record with an owner: given, taken, done, returned; one key per item; every door the same; never silent (D609).
 - `from-another-ai.md`: 从 ChatGPT 带进来 / Bring your AI along: a consumer AI's export read on the person's computer into one card; what it noted and the custom instructions to their own Mem, scheduled tasks as routine drafts, what the file lacks asked for (D869, research/292; phase 1 built).
 - `hand-to-ducter.md`: 交给 Ducter / Hand it to Ducter, the person's own running Claude Code conversation handed over from its terminal (`ducter take`) or picked up from Ducter when it closes: the hand-over note as brief and first checkpoint, a huge transcript carried on from its own summary (D809).
@@ -155,6 +156,13 @@ Design notes:
   directory. Never modify the user's config or existing sessions. Afterwards, delete only the
   `~/.claude/projects/*` folders your experiment created. Never paste secrets, emails, or
   env dumps into reports.
+- **An experiment's sessions never reach the author's Mem.** The Mem plugin saves every Claude
+  Code session it sees when it stops (its Stop and SessionEnd hooks read the transcript), and Mem
+  then distills it into memories written as the author's own. research/306's plain `claude -p`
+  runs left 27 threads and 88 memories that way. Run every experiment call with
+  `--no-session-persistence --setting-sources "" --strict-mcp-config` (no transcript is written and
+  no plugin or hook loads), as Ducter's own cheap calls do (`isolateUserConfig`). For other
+  harnesses, use their clean setup (`harness-facts.ts`) and check `nmem t list` afterwards.
 - **Public vs private.** Public `research/` holds facts Ducter depends on: harness/model behaviour,
   protocols, platform APIs, our own measurements and experiments, and user research about Ducter.
   Research mainly about another product or company goes in `research/private/` (gitignored), concepts only.

@@ -75,6 +75,8 @@ interface SettingsFile {
   memTalkOffer?: number | "no" | "done";
   /** D905: Ducter's few lines in the person's Working Memory (off by default). */
   memToday?: boolean;
+  /** D965: 代你答 (absent: on). off: the person turned it off; since: when they last turned it on (the guard counts from there). */
+  standIn?: { off?: true; since?: string };
   /** D298: false after 别再看了 / Stop looking: the first words never read the person's own agents' records. */
   localAgents?: boolean;
   /** D451: the first-time lines already met, on any device. */
@@ -317,6 +319,7 @@ export function openSettings(opts: {
       ...(data.memFiles !== false ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
       ...(data.memToday ? { memToday: true } : {}),
+      ...(data.standIn?.off || data.standIn?.since ? { standIn: { ...(data.standIn.off ? { off: true as const } : {}), ...(data.standIn.since ? { since: data.standIn.since } : {}) } } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
       ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
       ...((nt) => (nt.where || nt.agent ? { newTasks: nt } : {}))(cleanNewTasks(data.newTasks, opts.allowAgent)),
@@ -727,6 +730,11 @@ export function openSettings(opts: {
         if (patch.memToday) data.memToday = true;
         else delete data.memToday;
         did.push("memToday");
+      }
+      // D965: the person's own switch; turning it on again starts the guard's count afresh.
+      if (patch.standIn && typeof patch.standIn === "object" && !!data.standIn?.off !== !!patch.standIn.off) {
+        data.standIn = patch.standIn.off ? { off: true } : { since: new Date().toISOString() };
+        did.push("standIn");
       }
       if (patch.memTalkDecline === true && data.memTalkOffer !== "no" && !data.memTalk) (data.memTalkOffer = "no"), did.push("memTalkOffer");
       // D510: New tasks start: the whole object as sent ({} clears it); junk fields are dropped.

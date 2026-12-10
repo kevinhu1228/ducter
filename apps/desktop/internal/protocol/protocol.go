@@ -288,6 +288,9 @@ type Decision struct {
 	// Retries (#388): the write card this one asks again, corrected, after
 	// its write failed on Go; this card says so, and that one folds away.
 	Retries string `json:"retries,omitempty"`
+	// Again (D965): the card answered for the person and taken
+	// back; this one asks the same question again, now theirs.
+	Again string `json:"again,omitempty"`
 	// Later and BackAt (D382) come on a task card's pendingDecision: put
 	// off until Later (晚点再问我 / Ask me later), or back since BackAt.
 	Later  string `json:"later,omitempty"`
@@ -571,6 +574,26 @@ type DecisionResolved struct {
 	SignedIn bool `json:"signedIn,omitempty"`
 	// Always (D601): Go given with 以后这类直接做 / Always do this.
 	Always bool `json:"always,omitempty"`
+	// Standin (D965, By "standin"): answered for the person
+	// from their own earlier words; Quote is those words.
+	Standin *StandInAnswer `json:"standin,omitempty"`
+}
+
+// StandInAnswer (D965, packages/protocol/src/stand-in.ts): the
+// words an answer given as the person said stood on.
+type StandInAnswer struct {
+	Quote  string `json:"quote"`
+	Source string `json:"source"`
+	At     string `json:"at,omitempty"`
+	Where  string `json:"where,omitempty"`
+	// D967 phase 2: it went as an undoable default (no quote): how it is undone.
+	Default *StandInDefault `json:"default,omitempty"`
+}
+
+// StandInDefault (D967 phase 2): an undoable default that went after waiting.
+type StandInDefault struct {
+	Undo   string `json:"undo"`
+	Waited int64  `json:"waited"`
 }
 
 // AlwaysAsk (D601, packages/protocol/src/standing.ts): the standing action
@@ -3864,6 +3887,8 @@ type ServerFrame struct {
 	KeepEdit *KeepEditFrame `json:"-"`
 	// D893: chat_groups, read on its own.
 	ChatGroups *ChatGroupsFrame `json:"-"`
+	// D967 phase 2 (the standin frame): decision id to how its waiting default is undone.
+	StandInDefaults map[string]string `json:"-"`
 	// D662: task_bulk_result / task_bulk_undone, and view_saved's views, read on their own.
 	Bulk        *BulkResult `json:"-"`
 	Views       []BoardView `json:"-"`
@@ -4531,6 +4556,28 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		return decodeKeepEdit(data, ServerFrame{T: head.T})
 	case "chat_groups":
 		return decodeChatGroups(data, ServerFrame{T: head.T})
+	case "standin":
+		// D967: the stand-in's kinds and ready answers. The Mac reads only the undoable defaults
+		// waiting (phase 2), so a card never says it won't go when it will ("kinds" is a list of
+		// strings in the shared struct, so the frame is read on its own).
+		var sf struct {
+			Prepared []struct {
+				DecisionID string `json:"decisionId"`
+				Default    *struct {
+					Undo string `json:"undo"`
+				} `json:"default"`
+			} `json:"prepared"`
+		}
+		f := ServerFrame{T: head.T, StandInDefaults: map[string]string{}}
+		if err := json.Unmarshal(data, &sf); err != nil {
+			return f, err
+		}
+		for _, p := range sf.Prepared {
+			if p.Default != nil {
+				f.StandInDefaults[p.DecisionID] = p.Default.Undo
+			}
+		}
+		return f, nil
 	case "task_bulk_result", "task_bulk_undone":
 		return decodeBulk(data, ServerFrame{T: head.T})
 	case "view_saved":

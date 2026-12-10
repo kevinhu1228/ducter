@@ -66,6 +66,8 @@ export const SET_INDEX: SetEntry[] = [
   { id: "talk", page: "partner", key: "settings.talk.row", near: "partner.talk.title", value: () => (!S() ? "" : S()!.language === "auto" ? t("partner.talk.auto") : autonym(S()!.language)) },
   { id: "records", page: "partner", key: "records.look", near: "records.title" },
   { id: "trust", page: "partner", key: "partner.trust.title" },
+  // D965: 按你说过的答 / Answered as you said, under the trust lists (the Mac's switch is owed: phase 1b).
+  { id: "standin", page: "partner", key: "standin.row", near: "partner.trust.title", value: () => (S() ? onOff(!S()!.standIn?.off) : "") },
   { id: "nightasks", page: "partner", key: "nightasks.row", near: "partner.more", value: () => (S() ? onOff(!!S()!.peers?.knowledgeAsks) : ""), shown: () => colleaguesShown() },
   { id: "partners", page: "partner", key: "partners.add", alt: ["partners.title"] },
   // 记忆 / Memory

@@ -100,6 +100,8 @@ export function lineOf(it: DidItem): string {
   // D832 (research/271 §4.1): a send in their words taken back in its window: it never went.
   if (it.undone && it.text !== undefined) return t(it.sub === "mail" ? "did.never.mail" : "did.never.message", it.to ?? "");
   switch (`${it.kind}.${it.sub}`) {
+    case "sent.answer":
+      return t("did.l.sent.answer", it.to ?? "");
     case "sent.mail":
     case "sent.agent":
       return t(`did.l.${it.kind}.${it.sub}`, it.to ?? it.via ?? "");
@@ -142,6 +144,7 @@ function goOf(it: DidItem): string {
   if (it.go.by === "you") return t("did.go.you", it.go.at ? clock(it.go.at) : "");
   // D774 (#353): a go kept by a tap is said as a tap, never as their words.
   if (it.go.by === "said") return t(it.go.tapped ? "did.go.tapped" : "did.go.said", it.go.words ?? "");
+  if (it.go.by === "standin") return it.go.words ? t("did.go.standin", it.go.words) : t("did.go.standin.default"); // D965; D967 phase 2: a default rests on no quote
   if (it.go.by === "paid") return t("did.go.paid", it.go.at ? clock(it.go.at) : ""); // D436
   if (it.go.by === "words") return t(it.undone ? "did.go.words.never" : "did.go.words", it.go.words ?? ""); // D832 (research/271 §4.1): not sent, only their words
   return t(`did.go.${it.go.by}`);
@@ -169,7 +172,7 @@ function dayLabel(dayStart: number): { name: string; date?: string } {
 // ---------- pieces ----------
 
 function undo(it: DidItem) {
-  if (!it.undo && !it.undoWrite && !it.undoMem) return;
+  if (!it.undo && !it.undoWrite && !it.undoMem && !it.takeBack) return;
   D.undoing.add(it.id);
   // D961: two memories the partner settled: both kept in Mem, then the list is read again.
   if (it.undoMem) {
@@ -178,6 +181,8 @@ function undo(it: DidItem) {
     A.toast(t("did.undo.sent"));
     return;
   }
+  // D965: an answer given as they said: taken back, the question is theirs again.
+  if (it.takeBack) return void (A.standInUndo(it.takeBack.decisionId), setTimeout(() => ask(true), 600));
   // D774 (#353): a connection write done without asking: its inverse runs once, then the list is read again.
   if (it.undoWrite) A.send({ t: "write_undo", callId: it.undoWrite.callId }), setTimeout(() => ask(true), 600);
   else A.folderAction(it.undo!.taskId, "undo");
@@ -197,7 +202,7 @@ function correct(it: DidItem) {
 function Card({ it }: { it: DidItem }) {
   const openTask = it.taskId && A.S.tasks.get(it.taskId) ? it.taskId : undefined;
   const folderUndo = !!it.undo && Date.parse(it.undo.until) > Date.now() && !D.undoing.has(it.id);
-  const undoable = folderUndo || ((!!it.undoWrite || !!it.undoMem) && !D.undoing.has(it.id));
+  const undoable = folderUndo || ((!!it.undoWrite || !!it.undoMem || !!it.takeBack) && !D.undoing.has(it.id));
   const tint = TINT[it.kind];
   return (
     <div class={`pcard did ${it.kind}${it.undone && it.text !== undefined ? " never" : ""}`} data-id={it.id}>
@@ -237,7 +242,7 @@ function Card({ it }: { it: DidItem }) {
       {(openTask || it.link || undoable || it.correct) && (
         <span class="pacts on did-acts">
           {folderUndo && <span class="did-until">{t("did.undo.until", day(A.L, it.undo!.until))}</span>}
-          {undoable && <Btn kind="secondary" size="sm" label={t("did.undo")} onClick={() => undo(it)} />}
+          {undoable && <Btn kind="secondary" size="sm" label={t(it.takeBack ? "standin.undo" : "did.undo")} onClick={() => undo(it)} />}
           {it.correct && <Btn kind="text" size="sm" label={t(it.correct.kind === "edit" ? "did.edit" : "did.correct")} onClick={() => correct(it)} />}
           {it.link && <Btn kind="text" size="sm" label={t("did.see")} onClick={() => window.open(it.link, "_blank", "noopener")} />}
           {openTask && <Btn kind="text" size="sm" label={t("did.open")} onClick={() => (close(), A.go({ name: "task", id: openTask }))} />}
