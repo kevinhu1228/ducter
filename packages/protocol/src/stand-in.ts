@@ -287,6 +287,15 @@ export interface StandInKindView {
 }
 
 /** D967: raising a kind is offered once its last scored shadow verdicts agree: at least 3, none differing, of the last 5. */
+/** D967: an open question its kind has ready (备好 / Prepared): the card shows it with 就这样 / 改一下. */
+export interface StandInPrepared {
+  decisionId: string;
+  kind: string;
+  /** What it would answer, or for a question only the person can answer, its recommendation. */
+  answer: string;
+  only?: true;
+}
+
 export const STAND_IN_OFFER = { window: 5, matched: 3 } as const;
 
 /** One entry of a kind's record, oldest first (core reads it from the Log). */

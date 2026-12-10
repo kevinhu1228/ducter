@@ -670,6 +670,46 @@ function StandInRow() {
   );
 }
 
+/**
+ * D967: 你交给它的 / What you've handed it: each kind of question the stand-in has met, its rung in
+ * plain words, its record, and the person's two taps: 以后这类我直接答 (only once its record earned
+ * the offer) and 降一级.
+ */
+function StandInKinds() {
+  const s = A.settings;
+  if (!s || s.standIn?.off) return null;
+  const ks = A.standInKinds;
+  return (
+    <div class="trust own standin-kinds" id="standin-kinds">
+      <b>{t("standin.kinds.title")}</b>
+      {!ks.length ? (
+        <small>{t("standin.kinds.empty")}</small>
+      ) : (
+        <ul>
+          {ks.map((k) => (
+            <li key={k.kind}>
+              <span class="grow">
+                <span>{k.kind}</span>
+                <small>{t(`standin.rung.${k.rung}`)}</small>
+                {k.answered > 0 && <small>{t("standin.kinds.answered", String(k.answered), String(k.takenBack))}</small>}
+                {k.matched + k.differed > 0 && <small>{t("standin.kinds.matched", String(k.matched + k.differed), String(k.matched))}</small>}
+                {k.capped && <small>{t("standin.kinds.capped")}</small>}
+                {k.offer && k.examples[0] && <small>{t("standin.kinds.example", k.examples[0].would, k.examples[0].said)}</small>}
+                {((k.offer && !k.capped) || k.rung > 0) && (
+                  <span class="kind-acts">
+                    {k.offer && !k.capped && <Btn kind="secondary" size="sm" label={t(k.rung === 0 ? "standin.kinds.offer.0" : "standin.kinds.offer")} about={k.kind} onClick={() => A.standInMove(k.kind, "up")} />}
+                    {k.rung > 0 && <Btn kind="text" size="sm" flush label={t("standin.kinds.down")} about={k.kind} onClick={() => A.standInMove(k.kind, "down")} />}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** D413: 不用问我的 / Without asking, inside 要不要先问: what the person said may go without asking, each with 收回. */
 function StandingList() {
   const xs = A.standing;
@@ -802,6 +842,7 @@ function TrustRows() {
         <StandingList />
       </div>
       <StandInRow />
+      <StandInKinds />
       <Said k="trust" />
     </>
   );

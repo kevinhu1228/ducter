@@ -2814,7 +2814,7 @@ export type ServerFrame =
   | { t: "mem_answered"; id: string; answer: MemCheckAnswer; ok: boolean }
   // D372: defaults: the built-in default per kind of work, when it differs between kinds.
   // D413: standing: what the person said Ducter may do without asking (不用问我的 / Without asking).
-  | { t: "standin"; kinds: import("./stand-in.ts").StandInKindView[] }
+  | { t: "standin"; kinds: import("./stand-in.ts").StandInKindView[]; /** D967: open questions whose kind is at 备好 / Prepared: the answer it has ready. */ prepared?: import("./stand-in.ts").StandInPrepared[] }
   | { t: "rules"; rules: RuleView[]; defaults?: KindDefault[]; standing?: StandingView[]; /** D774 (#353): connection writes set to Never (exact policy.deny entries). */ nevers?: ConnNever[] }
   // D381: what is pinned in the default conversation, newest first; after the welcome and on every
   // change. refused (to the asking socket only): why a pin didn't happen (full: PINS_MAX already;

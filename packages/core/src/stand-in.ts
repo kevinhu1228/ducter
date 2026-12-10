@@ -21,7 +21,7 @@
 // kind a rung, so that kind stops acting by itself while the others go on.
 import { createHash } from "node:crypto";
 import type { Bodies, LogEvent, StandInGround, StandInSettings, StandInVerdict, StandingView } from "@ducter/protocol";
-import type { StandInKindView, StandInNever, StandInOutcome, StandInRecordEntry, StandInRung } from "@ducter/protocol";
+import type { StandInKindView, StandInNever, StandInPrepared, StandInOutcome, StandInRecordEntry, StandInRung } from "@ducter/protocol";
 import { parseStandIn, runThreadWords, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem } from "@ducter/protocol";
 import type { LogStore, MemLookPort } from "@ducter/protocol/src/internal.ts";
 import type { Clock } from "./clock.ts";
@@ -42,6 +42,8 @@ export interface StandIn {
   narrowed(): boolean;
   /** D967: every kind of question it has met, with its rung and record (你交给它的 / What you've handed it). */
   kinds(): StandInKindView[];
+  /** D967: open questions its kind has ready (备好 / Prepared). */
+  prepared(): StandInPrepared[];
   /** D967: the person's tap: a kind up a rung (only after its record earned the offer) or down. */
   move(kind: string, dir: "up" | "down"): { ok: true; rung: StandInRung } | { ok: false; error: string };
   /** Settles what is in flight (tests). */
@@ -466,6 +468,12 @@ export function createStandIn(d: StandInDeps): StandIn {
         });
       }
       return out.sort((a, b) => b.last.localeCompare(a.last));
+    },
+    prepared() {
+      return shadows()
+        .filter((x) => x.prepared && d.decisions.isPending(x.decisionId))
+        .map((x) => ({ decisionId: x.decisionId, kind: x.kind, answer: x.answer || x.recommend || "", ...(x.outcome === "only_owner" ? { only: true as const } : {}) }))
+        .filter((x) => x.answer);
     },
     move(kind, dir) {
       const k = standInKind(kind);
