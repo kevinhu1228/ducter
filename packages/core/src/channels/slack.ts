@@ -437,7 +437,7 @@ export function createSlack(o: SlackOpts): Channel {
       },
     ];
   };
-  const textOf = (p: OutPart) => toSlack(splitParsed(parseMarkdown(p.text), SLACK_MAX_TEXT)[0]!) || "…";
+  const textOf = (p: OutPart) => toSlack(splitParsed(parseMarkdown(p.text), SLACK_MAX_TEXT)[0]!, p.mentions?.length ? new Set(p.mentions) : undefined) || "…";
 
   return {
     kind: "slack",
