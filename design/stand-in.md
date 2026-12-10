@@ -8,13 +8,13 @@ and apart from the task that wants to finish. It does one of three things:
 - leaves the question with the person, made quick to answer.
 
 Every answer is labeled where it shows, listed in Done for you and taken back with one tap. Nothing on
-the never-list is ever answered for the person. Decided in D965 (direction) and D-PENDING-STANDIN2
-(this design, awaiting the author). Evidence: `research/306`, `research/307` (the replay, every Mem
+the never-list is ever answered for the person. Decided in D965 (direction) and D967
+(this design). Evidence: `research/306`, `research/307` (the replay, every Mem
 layer, beyond Autos), `research/308` (its form, the agent), `research/309` (human factors: delegation and trust). Words are the glossary's; the look is
 Pebble's. Prototypes: the author's canvas (`design/ui.md` lists it).
 
-**Status.** This is a design, awaiting the author. Phase 1 was built as one model turn of the partner
-(PR #645, not merged). This design makes the stand-in its own agent. The branch's guards, words, UI
+**Status.** Decided (D967); being built as a stack of PRs ("Build order"). Phase 1 was first built as one
+model turn of the partner (PR #645, not merged). This design makes the stand-in its own agent. The branch's guards, words, UI
 and replay carry over, and only its engine changes.
 
 ## The person first
@@ -47,7 +47,7 @@ every form understood; the forms differed in feeling).
   The raters trusted this form most. It is the yes rule's own shape: every limit is a document.
 - **Inside, it is its own agent, one per person, under every partner** (F1, never shown). The mandate
   page says so in one line for whoever looks: "替你看着问题的，是你所有伙伴共用的一个独立 agent。"
-- **Alternative (the author's call):** a named deputy with its own clay figure (F2, 小值). Raters found
+- **Not chosen (the author, D967):** a named deputy with its own clay figure (F2, 小值). Raters found
   it the most delightful. It also adds a second "who" to the person's world, against "one partner
   reports to you". F6, a double that looks like the person, is ruled out: 17 of 18 rankers named it
   the worst ("像有人冒充我").
@@ -460,7 +460,7 @@ differed:
 - **The countdown:** adopted as drawn.
 - **Passing to another approver:** adopted as phase 3, as the person's tap.
 
-## Build order (after the author agrees)
+## Build order
 
 1. **The agent:**
    - its adapter capability (`tools: read-only`) and the kind record;
@@ -476,14 +476,16 @@ differed:
 6. **Phase 2,** behind its bar.
 7. **Phase 3,** and X1.
 
-## The author's calls
+## The author's calls (answered 2026-12-10)
 
-1. **Its face:** the partner's role (recommended) or a named deputy, 小值 (research/308).
-2. **Across partners:** it reads the person's own words across all their partners (recommended, with
-   **谁在跟它说话** defaulting to **我自己**), or it stays within the asking partner's conversation.
-3. **Where a kind starts:**
-   - recommended: already-answered at rung 2; every other kind at rung 0, earned by the person's tap
-     after the shadow reveal;
-   - the alternative: today's task-marked reversible defaults kept at rung 2 from the start, as Ducter
-     already goes on them after 30 minutes;
-   - the final name stays open too (research/307 §5).
+The author's word: the most reasonable way, nothing the person could confuse, close to the mechanism,
+a good experience.
+
+1. **Its face:** the partner acting in a role, never a named deputy. Each label says the literal thing:
+   it answered for you, on what grounds (the why one tap away), and you can take it back. Nothing
+   implies the partner itself was chatting.
+2. **Across partners:** it reads the person's own words across all their partners. The partner form
+   gains **谁在跟它说话 / Who's talking to it**, default **我自己 / Just me**.
+3. **Where a kind starts:** already-answered questions at 先答马上说; every other kind in shadow
+   (看着). A kind rises only on the person's tap.
+4. **The name:** 按你说过的答 / Answered as you said.
