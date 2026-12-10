@@ -11,6 +11,58 @@ progress line, a turn's own time, rounds as Ongoing, steps in sentences, the per
 in the to-do source; research/216).
 Words are the glossary's (`product-model.md`); the visuals are Pebble's (`ui.md`).
 
+## Proposed: one sidebar the person owns (D-PENDING-TASKSIDEBAR, awaiting the author)
+
+Not built. The author reviews the canvas (https://claude.ai/artifact/TghTWKN7wbMLeoEJX1oQ2N) first;
+the evidence is research/308. On a yes, this section replaces "The project column" and "A row (the
+rail beside an opened task)" below, and those move to the decisions log.
+
+**Who, what they feel, how it starts.** The heavy developer (36 on hand, 29 in no project, an hourly
+Auto's rounds as 22 rows beside an opened task): before, the left changed shape between the overview
+and a task, and rows jumped between state sections; after, the left is his map and stays still. The
+consumer (five errands and a routine): before, 「不在项目里」 said her tasks were misfiled; after, one
+calm list with the trip pinned. The fresh user (one task): one row, no heads, nothing to learn.
+
+**The sidebar.** One column (288 at 1400), the same on the overview and beside an opened task, on the
+deeper ground. At its top, Find (⌘K) and ＋ (a task or a to-do). Under it, while anything needs the
+person, **{n} 个待你处理 / {n} need you** with **下一个 / Next** (⌘J), D535's door. Then, each head
+only when it has rows, and no heads at all while there is one kind of thing:
+
+| Part | What is in it | Order |
+|---|---|---|
+| **置顶 / Pinned** | any task, group, Auto or project the person pinned; a pinned task stays after it finishes | the person's drag |
+| **最近 / Recent** | loose tasks and to-dos (in no group, no project) | drag once dragged; else newest come-back first |
+| each **分组 / Group** | the person's (made by name, by a drag of one row onto another, or ⇧G; side by side) and the partner's (D360, in order) | as above |
+| each project | its repository's tasks (D654), headed by its short name, a drawn repository mark and its computers | as above |
+| **Auto** | one row per Auto: its lantern, its name, its next round or what it holds; never its rounds | the person's drag, else newest change |
+
+A row is one line: the state mark (flag, pebble, ring, tick, cross; a dashed ring for a to-do; the
+Auto's lantern), the title (the partner's short subject, cut at a word's end) and the right-hand words
+(**42 分钟**, **等 Tide**, **19:27**, **下一轮 12:51**). A second line only for what asks (in the
+needs-you ink) or why it stopped; never **它说：**. A state change never moves a row to another part. A
+part shows its open rows, then today's finished receding, and folds past five into **还有 n 个今天做完的
+/ n more done today**; what finished before today is in 做过的事, found by ⌘K. Each head folds, kept on
+the home. At the foot, **做过的事 ›** and **替你做过的 ›**.
+
+**The board** in the middle keeps D467/D471's ledger; a group's or project's head narrows it, as the
+lens did. The peek beside it shows from 1560 while the sidebar shows.
+
+**The opened task.** **现在 / Now** (one sentence in the state's ink, and its one action), then
+**经过 / How it went**: the person's words that started it, each checkpoint and report as a sentence
+with its time, and the steps under each as **跑了 23 条命令，看了 9 个文件**, opening in place. **每一步
+/ Every step** shows the log, kept per device. An Auto's round opens the Auto's page.
+
+**Widths.** Mac 1400: sidebar | board or task (| workbench from 1560, as D244). Mac 1000: the sidebar
+beside the board; beside an opened task it is folded, shown by ⌃⌘S or the bar's **任务栏** button. The
+phone: 待你处理's cards, then the same tree, each item said once.
+
+**Keys.** ↑↓ or j k, ⏎, → ← fold, ⌥↑ ⌥↓ move, ⇧P pin, ⇧G group, ⇧T to-do, ⌘J the next that needs you,
+⌃⌘S the sidebar, ⌘⇧] ⌘⇧[ in the sidebar's order, ⌘K. Listed in the keys sheet under **在任务栏里 / In
+the sidebar**.
+
+**Where the stand-in would surface** (another design, not decided here): an answer given for the person
+is a line in the task's 经过, its row's mark unchanged; nothing of its own in the sidebar.
+
 ## The two axes
 
 | Axis | What it answers | How it is shown | Kept |
