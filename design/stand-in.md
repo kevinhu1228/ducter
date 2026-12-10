@@ -109,7 +109,7 @@ deciding sentence with its speaker (research/307 §6 asks 1 and 3), M1 and M2 mo
 The rule stays: a memory alone is a reason for a default, never a quote. At least one ground of an
 already-answered verdict is the person's own words or rule.
 
-## Ducter's own history (D-PENDING-STANDINCTX)
+## Ducter's own history (D987)
 
 What an absent person would say is mostly already somewhere in Ducter: in another task they steered,
 in what they told another partner, in an earlier question like this one. The stand-in reads it on
@@ -578,7 +578,7 @@ the Mac's **替你看着问题 / Look after questions for me** switch on the tru
 **撤回 / Take back**; 谁在跟它说话 on the add form and 改一下 (web and Mac), honoured by the grounds
 and `said_find`.
 
-Then built (D-PENDING-STANDINCTX): Ducter's own history, read on demand (above): every partner's
+Then built (D987): Ducter's own history, read on demand (above): every partner's
 conversation and the person's words in every task, other tasks on the subject, earlier questions' stories
 and the Auto's frame.
 

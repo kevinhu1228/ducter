@@ -32,7 +32,7 @@ import type { Past } from "./past.ts";
 import { DEFAULT_PARTNER, partnerOfStream } from "@ducter/protocol/src/partners.ts";
 
 /**
- * D-PENDING-STANDINCTX: an Auto a task is a run of, as the stand-in reads it: its words, limits and
+ * D987: an Auto a task is a run of, as the stand-in reads it: its words, limits and
  * rules as they are now (the person's), its recent rounds (its own lines, context), and its file's
  * owner, policy and backup (facts: a policy's named OK never reaches the stand-in).
  */
@@ -110,7 +110,7 @@ export interface StandInDeps {
    */
   agree?: () => ((o: { question: string; would: string; said: string }) => Promise<boolean>) | undefined;
   /**
-   * D-PENDING-STANDINCTX: 做过的事 / Past tasks' own search (the one behind ⌘K and the partner's
+   * D987: 做过的事 / Past tasks' own search (the one behind ⌘K and the partner's
    * task_find): other tasks on the subject, and the person's own steps in each (absent: not read).
    */
   past?: () => Pick<Past, "query" | "steps"> | undefined;
@@ -118,7 +118,7 @@ export interface StandInDeps {
   card?: (taskId: string) => TaskCard | undefined;
   /** A partner's name, to say where the person's words were said ("to Home"). */
   partnerName?: (persona: string) => string | undefined;
-  /** D-PENDING-STANDINCTX: the Auto a task is a run of (absent: not an Auto's run, or not read). */
+  /** D987: the Auto a task is a run of (absent: not an Auto's run, or not read). */
   auto?: (taskId: string) => StandInAuto | undefined;
 }
 
@@ -131,7 +131,7 @@ const ASK_TIMEOUT_MS = 90_000;
 /** What one pull may return (characters), and how far back said_find looks. */
 const PULL_MAX = 6_000;
 const FIND_DAYS = 90;
-/** D-PENDING-STANDINCTX: how many of the person's own lines to the asking task are pushed. */
+/** D987: how many of the person's own lines to the asking task are pushed. */
 const TASK_SAID_MAX = 10;
 
 /** One question being decided: what it was given and pulled, the tools it called, its verdict. */
@@ -224,7 +224,7 @@ export function createStandIn(d: StandInDeps): StandIn {
     return standInRung({ outcome, touches: touches ?? r?.touches, record: standInMoves(r?.entries ?? []) });
   }
 
-  // D-PENDING-STANDINCTX: whose a line is. A conversation's partner is its stream's ("channel:<id>"),
+  // D987: whose a line is. A conversation's partner is its stream's ("channel:<id>"),
   // else the event's own; a task's is its card's. A partner someone else talks to is never the person's.
   const partnerOf = (e: LogEvent): string | undefined => (e.stream.startsWith("channel:") ? e.stream.slice("channel:".length) : e.persona);
   const taskOf = (e: LogEvent): string | undefined => (e.stream.startsWith("task:") ? e.stream.slice("task:".length) : undefined);
@@ -283,7 +283,7 @@ export function createStandIn(d: StandInDeps): StandIn {
     const out: StandInGround[] = [];
     const from = d.clock.now() - SAID_DAYS * 86_400_000;
     // Their own messages to any of their partners (never a report's, never another agent's; D499 (4)),
-    // and their replies on cards. D-PENDING-STANDINCTX: every conversation of theirs, not only the default's.
+    // and their replies on cards. D987: every conversation of theirs, not only the default's.
     const said: StandInGround[] = [];
     for (const e of d.log.read({ kinds: ["user_msg", "decision_resolved"], limit: 4000 })) {
       if (Date.parse(e.ts) < from) continue;
@@ -291,7 +291,7 @@ export function createStandIn(d: StandInDeps): StandIn {
       if (g) said.push(g);
     }
     out.push(...said.slice(-SAID_MAX));
-    // D-PENDING-STANDINCTX: their own words to the asking task itself (its brief when they wrote it,
+    // D987: their own words to the asking task itself (its brief when they wrote it,
     // what they typed into it): the person often settles a thing there, not in the conversation.
     if (q.taskId) out.push(...taskSaid(q.taskId).slice(-TASK_SAID_MAX));
     // In an Auto's thread, their own linked account's words (D939 G): the run's thread, after its first ask.
@@ -355,7 +355,7 @@ export function createStandIn(d: StandInDeps): StandIn {
       const have = words(text);
       return [...want].filter((w) => have.has(w)).length;
     };
-    // D-PENDING-STANDINCTX: the person's own words wherever they said them to Ducter: any of their
+    // D987: the person's own words wherever they said them to Ducter: any of their
     // partners, their replies on cards, and what they told a task or wrote as its brief. Their
     // conversations are scanned (few, small events); task streams are reached through the Log's own
     // search (the one log_search uses), never a new index.
@@ -407,7 +407,7 @@ export function createStandIn(d: StandInDeps): StandIn {
         return { task: id, title: titleOf(id), ...endOf(id), saidThere: capped(keep(c, [...said, ...thread]).map(lineOf)), steps: capped(steps.slice(-12)) };
       },
     );
-    // D-PENDING-STANDINCTX: other tasks on the same subject, through Past tasks' own search (⌘K, task_find).
+    // D987: other tasks on the same subject, through Past tasks' own search (⌘K, task_find).
     tool("tasks_find", "Find the person's other tasks on this subject (the same repo, PR, Auto or errand), by words: each with how it ended and the person's own last words to it. Read one further with task_trail.", query, (c, a) => {
       const past = d.past?.();
       if (!past) return { tasks: [], note: "past tasks aren't readable here" };
@@ -432,7 +432,7 @@ export function createStandIn(d: StandInDeps): StandIn {
       });
       return { tasks: capped(tasks) };
     });
-    // D-PENDING-STANDINCTX: a past question's whole story: what was asked, what the person chose, what came after.
+    // D987: a past question's whole story: what was asked, what the person chose, what came after.
     tool("decisions_find", "Find earlier questions put to the person that match: what was asked, who answered (the person, you for them, or its default) and how, and what came after (taken back, asked again, how the task ended, its next report). The person's typed answer is quotable; a tap (Go, Hold) and what came after are reasons, never a quote.", query, (c, a) => {
       const want = words(str(a.query));
       const res = new Map<string, LogEvent>();
@@ -480,7 +480,7 @@ export function createStandIn(d: StandInDeps): StandIn {
       });
       return { decisions: capped(out) };
     });
-    // D-PENDING-STANDINCTX: the asking task's Auto: its words and rules as they are now, its recent rounds, its file's facts.
+    // D987: the asking task's Auto: its words and rules as they are now, its recent rounds, its file's facts.
     tool("auto_read", "When the asking task is a run of an Auto: its words, limits and rules as they are now (the person's, quotable), its recent rounds (context), and its file's owner, policy and backup (facts). A policy's named OK never comes to you; what the owner allowed for this run only is in thread_read.", none, (c) => {
       const au = c.q.taskId ? d.auto?.(c.q.taskId) : undefined;
       if (!au) return { auto: null, note: "The asking task is not a run of an Auto." };

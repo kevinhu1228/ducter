@@ -2700,7 +2700,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D967 phase 2: where the person is, a default doesn't count down.
     present: () => ws.present(),
     someoneElse: (p) => !!p && partners.get(p)?.talks === "other",
-    // D-PENDING-STANDINCTX: Ducter's own history, read on demand: Past tasks' search, a task's card,
+    // D987: Ducter's own history, read on demand: Past tasks' search, a task's card,
     // a partner's name, and the asking task's Auto.
     // (Past is made further down; a question can't reach a tool before start-up is over.)
     past: () => {

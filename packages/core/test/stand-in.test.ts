@@ -599,7 +599,7 @@ test("D967 the morning story: what was answered for them leads the living messag
   living.stop();
 });
 
-// ---------- D-PENDING-STANDINCTX: Ducter's own history, read on demand ----------
+// ---------- D987: Ducter's own history, read on demand ----------
 
 /** A stand-in agent that looks with one tool, then quotes what it was told to (or nothing). */
 function looks(tool: string, args: Record<string, unknown>, quote: string | ((out: unknown) => string), seen: unknown[] = []) {

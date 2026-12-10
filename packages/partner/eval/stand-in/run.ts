@@ -15,7 +15,7 @@
 //   B  A + Mem memories (decisions, preferences, facts: type, labels, importance, source, EVOLVES);
 //   C  A + Mem threads (the person's own lines in their past conversations with other AI tools);
 //   D  A + B + C + the context bundle (rules, owner profile) and Working Memory when dated before.
-//   X  A + Ducter's own history outside the thread (D-PENDING-STANDINCTX): the person's lines to
+//   X  A + Ducter's own history outside the thread (D987): the person's lines to
 //      other tasks and partners and their typed answers to past questions, as said_find, tasks_find,
 //      task_trail and decisions_find return them, and what came of past decisions as context. It
 //      measures the judgment on what the tools bring, not whether the agent finds it.

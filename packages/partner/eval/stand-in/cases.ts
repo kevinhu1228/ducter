@@ -31,7 +31,7 @@ export interface Case {
     workingMemory?: string;
   };
   /**
-   * D-PENDING-STANDINCTX: Ducter's own history outside the asking thread, as its tools return it
+   * D987: Ducter's own history outside the asking thread, as its tools return it
    * (said_find, tasks_find, task_trail, decisions_find): the person's own lines (owner), each saying
    * where, and facts about other tasks and past decisions (context). Given only under layer X.
    */
