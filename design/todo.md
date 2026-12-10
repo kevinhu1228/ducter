@@ -5213,6 +5213,8 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 - **The stand-in as its own agent (D967):** (a) to (c) merged in #645; (d) phase 2's undoable defaults in #655; (e) the partner's name on the card, the weekly reveal, the first meeting and the Mac views in #663; (f) the morning story, the line in 经过, the Mac switch and take-back, 谁在跟它说话. Human raters for the form before anything public.
 - **The final name.** The author's call between 按你说过的答 / Answered as you said and 答过的不再问 /
   Not asked twice (research/307 §5); human raters before a public page uses it.
+- **The stand-in on the phone, in the iOS Simulator:** the card answered, the morning story, 经过's line and 撤回
+  in iPhone Safari. *Trigger:* a session where the Simulator window may open (a headless boot won't open Safari).
 - **Quoting across partners says where:** a quote from another partner's conversation says "你对家里那位说过"
   on the person's own screen. *Trigger:* a second partner in daily use answering from the first's words.
 - **The guard said:** when two of five answers are taken back it stops quietly today; the partner
