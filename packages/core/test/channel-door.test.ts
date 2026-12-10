@@ -8,7 +8,8 @@ import type { Bodies, Helper, LogEvent, MediaRef } from "@ducter/protocol";
 import { autoWhere } from "../src/auto-where.ts";
 import type { Computer } from "../src/candidates.ts";
 import { createChannelBind, type ChannelBind } from "../src/channel-bind.ts";
-import { ackText, createChannelDoor, doorPrompt, doorReader, type ChannelDoor, type DoorVerdict } from "../src/channel-door.ts";
+import { ackText, createChannelDoor, DOOR_QUESTION_ID, doorPrompt, doorReader, type ChannelDoor, type DoorVerdict } from "../src/channel-door.ts";
+import { createDecide, modelBackend } from "../src/decide.ts";
 import { triggersPartner } from "../src/core.ts";
 import { createHandoffs, type Handoffs } from "../src/handoffs.ts";
 import { createMediaStore } from "../src/media.ts";
@@ -53,6 +54,8 @@ function setup(o: { judge?: (text: string) => DoorVerdict | undefined | Promise<
     ...(o.where ? { where: o.where } : {}),
   });
   bind = createChannelBind({
+    // D939 (G): the person's own Slack account (the one rig.linked links).
+    self: (svc) => (svc === "slack" ? "UWEY" : undefined),
     dataDir: rig.dir,
     log: rig.log,
     now: () => 1_700_000_000_000,
@@ -240,6 +243,8 @@ test("past the Auto's daily cap, or with no runner yet, the item waits for the o
   await rig.linked("slack");
   rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
   await waitFor(() => opened.length === 1);
+  // The day's count is the Auto's first words in its threads: wait for the first one's (a race before).
+  await waitFor(() => posts().length === 1);
   rig.sl.inChannel("UKAI00001", "报销：午饭 120 元", {}, CLAIM);
   await waitFor(() => bound().length === 2);
   const second = bound()[1]!;
@@ -260,14 +265,23 @@ test("the owner posting in the channel is a claimant like anyone: an item for th
   expect(opened[0]!.brief).toContain("They are not the user");
 });
 
-test("the reader: one JSON object, two tries, nothing readable is no verdict", async () => {
+test("the reader: through the decision port, one JSON pick, two tries, anything unreadable is work", async () => {
   const q = { auto: "报销核对", about: "报销单", channel: "#claim", who: "kai", known: true, text: "谢谢", files: [] };
   expect(doorPrompt(q)).toContain('"""谢谢"""');
-  expect(await doorReader(async () => ({ text: '```json\n{"work": false, "why": "thanks"}\n```' }))(q)).toBe("not");
-  expect(await doorReader(async () => ({ text: '{"work": true}' }))(q)).toBe("work");
+  const reads: Bodies["decide_read"][] = [];
+  const on = (answer: () => string) => createDecide({ backend: () => modelBackend(() => async () => ({ text: answer() })), now: () => 0, log: (b) => reads.push(b) });
+  expect(await doorReader(on(() => '```json\n{"pick": "not", "why": "thanks"}\n```'))(q)).toBe("not");
+  expect(await doorReader(on(() => '{"pick": "work"}'))(q)).toBe("work");
   let n = 0;
-  expect(await doorReader(async () => (n++, { text: "hmm" }))(q)).toBeUndefined();
+  expect(await doorReader(on(() => (n++, "hmm")))(q)).toBe("work");
   expect(n).toBe(2);
+  // Logged without the words: which door, the wording's id, the pick, and that it fell back.
+  expect(reads.map((r) => [r.door, r.question, r.pick, r.fell])).toEqual([
+    ["door", DOOR_QUESTION_ID, "not", undefined],
+    ["door", DOOR_QUESTION_ID, "work", undefined],
+    ["door", DOOR_QUESTION_ID, "work", "error"],
+  ]);
+  expect(JSON.stringify(reads)).not.toContain("谢谢");
 });
 
 test("an item the Auto declines is said back into the thread (D609) and wakes nobody", async () => {
@@ -302,12 +316,12 @@ test("a root post that @-mentions another teammate, not the bot, is theirs: no r
   await waitFor(() => opened.length === 1);
 });
 
-test("an Auto whose wake says to watch every post keeps the old door: an un-addressed post is read, an @ of the bot at the top is the partner's", async () => {
+test("an Auto whose wake says to watch every post keeps the old door: an un-addressed post is read, the person's own @ of the bot at the top is the partner's", async () => {
   const { rig, opened, asked } = setup({ every: true });
   await rig.linked("slack");
-  rig.sl.inChannel("UKAI00001", "<@UBOT> <@U0BQ59FQUDA> 在处理吗?", {}, CLAIM);
-  rig.sl.mentions("UKAI00001", CLAIM, "<@U0BQ59FQUDA> 在处理吗?");
-  await waitFor(() => chatOthers().length === 1);
+  rig.sl.inChannel("UWEY", "<@UBOT> 这周报销了多少？", {}, CLAIM);
+  rig.sl.mentions("UWEY", CLAIM, "这周报销了多少？");
+  await waitFor(() => rig!.userMsgs().length === 1);
   await new Promise((r) => setTimeout(r, 80));
   expect(bound()).toEqual([]);
   expect(opened).toEqual([]);
@@ -315,6 +329,25 @@ test("an Auto whose wake says to watch every post keeps the old door: an un-addr
   rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
   await waitFor(() => opened.length === 1);
   expect(asked).toEqual(["报销：打车 86 元"]);
+});
+
+// D-PENDING-DECIDEPORT (research/299 case 9): a colleague who @s the bot by habit in a channel whose
+// Auto reads every post ("@Ducter here's my taxi receipt") reached the owner's partner, which could
+// only make the owner a card. It is the Auto's, as an @ of the bot is in any bound channel: asked, so not read.
+test("a teammate's @ of the bot in a channel whose Auto watches every post is the Auto's, unread, and never the partner's", async () => {
+  const { rig, opened, asked } = setup({ every: true });
+  await rig.linked("slack");
+  rig.sl.inChannel("UKAI00001", "<@UBOT> 上周出差的打车费", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  await new Promise((r) => setTimeout(r, 80));
+  expect(asked).toEqual([]);
+  expect(chatOthers()).toEqual([]);
+  expect(bound()[0]!.body).toMatchObject({ state: "auto", binding: { whoId: "UKAI00001" } });
+  // Inside a thread it was never called into, the same: the @ calls it into that thread.
+  rig.sl.inChannel("UKAI00002", "<@UBOT> 这张也报一下", { thread_ts: "1700000999.000100" }, CLAIM);
+  await waitFor(() => bound().length === 2);
+  expect(bound()[1]!.body.binding).toMatchObject({ whoId: "UKAI00002", kind: "act" });
+  expect(chatOthers()).toEqual([]);
 });
 
 // D930: by default an Auto wakes only on posts addressed to it. A post at the

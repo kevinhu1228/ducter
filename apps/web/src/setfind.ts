@@ -114,6 +114,8 @@ export const SET_INDEX: SetEntry[] = [
   { id: "wecom", page: "chats", key: "chats.wecom" },
   { id: "wechat", page: "chats", key: "chats.wechat" },
   { id: "imessage", page: "chats", brand: "iMessage" },
+  // D-PENDING-DECIDEPORT: drawn only while the home offers it (after E3).
+  { id: "decide", page: "chats", key: "decide.row", near: "decide.head", value: () => (S()?.decide ? onOff(!!S()!.decide!.jev) : ""), shown: () => !!S()?.decide?.offered },
   // 密码和银行卡 / Passwords & cards
   { id: "signins", page: "autofill", key: "af.signins" },
   { id: "cards", page: "autofill", key: "af.cards" },

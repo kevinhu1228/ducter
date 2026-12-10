@@ -17,7 +17,7 @@ import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { A } from "./app.ts";
 import { BrandTile } from "./brand.tsx";
-import { Btn, DangerButton, How, LinkBtn, Seg } from "./controls.tsx";
+import { Btn, DangerButton, How, LinkBtn, Seg, Switch } from "./controls.tsx";
 import { keepClauses } from "./format.ts";
 import { Qr } from "./phone.tsx";
 import { GConfirm, GRow, Group, Said, say, SecHead, Waiting } from "./set-grid.tsx";
@@ -139,6 +139,50 @@ export function ChatAppsSettings() {
         ),
       )}
       {(imOn || lastRest < 0) && <IMessageCard frame={f} />}
+      {A.settings?.decide?.offered && <DecideJev />}
+    </>
+  );
+}
+
+/**
+ * D-PENDING-DECIDEPORT: 用 Jev 判断 / Decide with Jev. In a team chat, whether a teammate's @ is work
+ * for one of your Autos is read by your own AI on its cheapest model; this switch hands that read to
+ * TypeSafe's Jev instead, with your own key. Its line says plainly that the messages go to TypeSafe.
+ * Shown only while the home offers it (after the E3 test).
+ */
+export function DecideJev() {
+  const d = A.settings!.decide!;
+  const [key, setKey] = useState("");
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <SecHead title={t("decide.head")} />
+      <Group label={t("decide.row")} class="decide-jev">
+        <GRow title={t("decide.row")} line={t(d.jev ? "decide.on" : "decide.line")}>
+          <Switch label={t("decide.row")} on={d.jev} disabled={!d.key} onChange={(v) => (A.setSettings({ decide: { jev: v } }), say("decide", t(v ? "said.decide.on" : "said.decide.off")))} />
+        </GRow>
+        {d.key ? (
+          asking ? (
+            <GConfirm ask={t("decide.key.forget.ask")} keep={t("card.stop.keep")} go={t("decide.key.forget")} about={t("decide.key")} onKeep={() => setAsking(false)} onGo={() => (setAsking(false), A.setSettings({ decide: { key: "" } }), say("decide", t("said.decide.key.off")))} />
+          ) : (
+            <Foot note={t("decide.key.kept")}>
+              <DangerButton label={t("decide.key.forget")} about={t("decide.key")} quiet onClick={() => setAsking(true)} />
+            </Foot>
+          )
+        ) : (
+          <>
+            <div class="chat-row decide-key">
+              <span class="grow">
+                <Field id="decide-key" label={t("decide.key")} value={key} placeholder={t("decide.key.placeholder")} onInput={setKey} />
+              </span>
+            </div>
+            <Foot note={t("decide.key.kept")}>
+              <Btn kind="primary" label={t("decide.key.save")} about={t("decide.key")} disabled={!key.trim()} onClick={() => (A.setSettings({ decide: { key: key.trim() } }), setKey(""), say("decide", t("said.decide.key.on")))} />
+            </Foot>
+          </>
+        )}
+      </Group>
+      <Said k="decide" />
     </>
   );
 }

@@ -554,6 +554,12 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       const toAuto = e.addressed === "me" || (e.kind === "message" && namedIn(e.text, row));
       const top = e.kind === "message" && (!e.thread || e.thread === e.ts);
       const who = e.from.name || e.from.id;
+      // D-PENDING-DECIDEPORT (research/299 case 9): in a channel whose Auto reads every post, an @ of
+      // the bot is the partner's only from the person themself (their own linked account). A
+      // teammate's @ there is the Auto's, as in any bound channel (D930): it was asked, so it is not
+      // read first. Before, it reached the owner's partner, which could only make the owner a card.
+      const mine = !!e.from.id && d.self?.(service) === e.from.id;
+      const partners = every && e.addressed === "me" && mine;
       const W = wordsOf(d.lang());
       const where = service === "slack" ? fill(W.channel, { name: row.channel.slice(1) }) : fill(W.group, { name: row.channel });
 
@@ -563,8 +569,8 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       const open = (thread: string) =>
         (st.convs[`${e.chat}/${thread}`] ??= { inbox: row.inbox, ...(service === "feishu" ? { service } : {}), chat: e.chat, thread, root: messageId, at: iso(), ids: [], ts: thread === e.ts ? [e.ts] : [thread, e.ts] });
       if (top) {
-        // An Auto that reads every post keeps D883's door, where an @ of the bot at the top is the partner's.
-        if (every && e.addressed === "me") return false;
+        // An Auto that reads every post keeps D883's door, where the person's own @ of the bot at the top is the partner's.
+        if (partners) return false;
         // D914: said to people, not to the bot: theirs, for every Auto.
         if (e.addressed === "others" && !toAuto) return skip("addressed to someone else");
         if (!every && !toAuto) return skip("not addressed to the Auto");
@@ -577,7 +583,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           // A reply or a reaction under something the binding never delivered (before it, or the channel's
           // own talk). An @ of the Auto there calls it into that thread: the thread becomes its conversation.
           if (e.kind !== "message" || !toAuto) return skip(`a ${e.kind} outside a conversation it carries`);
-          if (every && e.addressed === "me") return false;
+          if (partners) return false;
           kind = "act";
           c = open(e.thread!);
         } else {

@@ -126,6 +126,9 @@ type chatsState struct {
 	fsCopied   bool
 	fsView     bool
 	forgetting string // D289: the app whose Disconnect asks in place
+	// D-PENDING-DECIDEPORT: the TypeSafe key being pasted, and 移除密钥 asking in place.
+	decideKey string
+	decideAsk bool
 	// was is each app's state as last drawn, so becoming linked is answered once (D404).
 	was map[string]string
 	// open: the apps whose setup the person opened with 设置 / Set up (D365): an
@@ -212,6 +215,7 @@ func (a *App) chatsPanel(c *ui.Context) {
 		a.chatsResting(c, resting, inUse)
 	}
 	a.imessageGroup(c)
+	a.decideGroup(c)
 }
 
 // chatsResting is the apps never set up, one card titled 还能连上 / You can also connect (可以连上这些
