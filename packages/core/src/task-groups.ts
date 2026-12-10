@@ -121,6 +121,7 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
     createdAt: g.createdAt,
     ...(g.stopped ? { stopped: g.stopped } : {}),
     ...(g.hand ? { hand: g.hand } : {}),
+    ...(g.filed ? { filed: g.filed } : {}),
     members: g.members.map((m): GroupMember => (isHeld(m as GroupMember) ? { key: (m as Held).key, title: (m as Held).title, at: (m as Held).at, ...((m as Held).device ? { device: (m as Held).device } : {}) } : { taskId: (m as { taskId: string }).taskId })),
   });
   const placeOfMember = (m: Rec["members"][number]): Place | undefined => ("key" in m ? m.open.place : card(m.taskId)?.place);
@@ -128,7 +129,8 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
   const live = (g: Rec) => !g.doneAt;
   const named = (persona: string, name: string) => {
     const n = clean(name);
-    return groups.find((g) => live(g) && g.persona === persona && same(g.name, n));
+    // D966: a group the person made stays theirs after its tasks are done, so a filing still finds it.
+    return groups.find((g) => (live(g) || g.by === "you") && g.persona === persona && same(g.name, n));
   };
 
   /** D385: a hand-over's line: its folder, or the group itself when the part has none (one after another means it). */
@@ -318,7 +320,8 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
     named: (persona, name) => ((g) => (g ? view(g) : undefined))(named(persona, name)),
     wouldHold(persona, name, place) {
       const g = named(persona, name);
-      if (!g || g.order === "side_by_side") return false;
+      // D966: a group the person made holds its tasks side by side; filing into it never holds one.
+      if (!g || g.order === "side_by_side" || g.by === "you") return false;
       const line = lineOf(place);
       if (!line) return false;
       return g.members.some((m) => {
@@ -354,6 +357,8 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
       const g = named(persona, name) ?? make(persona, name, by);
       take(ids, g);
       if (!groups.includes(g)) return { error: "a group needs two tasks" };
+      // D966 (3): the partner filed a new task into the person's own group: one quiet line with 撤销.
+      if (g.by === "you" && by === "partner") g.filed = { taskId: ids[0]!, at: iso() };
       delete g.doneAt;
       save();
       return view(g);
@@ -389,6 +394,7 @@ export function createTaskGroups(d: TaskGroupsDeps): TaskGroups {
           const k = g!.members.findIndex((m) => ("key" in m ? m.key : m.taskId) === f.member);
           if (k < 0) return { ok: false, error: "That isn't in this group." };
           const [m] = g!.members.splice(k, 1);
+          if (g!.filed && g!.filed.taskId === f.member) delete g!.filed;
           // A held member taken out is not dropped: it opens now, on its own.
           if (m && "key" in m) {
             const r = d.runner();

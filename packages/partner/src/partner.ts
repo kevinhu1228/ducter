@@ -1347,6 +1347,15 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       }
       return undefined;
     },
+    // D966 (3): the groups the user made in Tasks, by name, so a new task of the same subject can be filed there.
+    yourGroups: () =>
+      ((core as { taskGroups?: { list(): TaskGroupView[] } }).taskGroups?.list() ?? [])
+        .filter((g) => g.by === "you" && g.persona === core.persona.id)
+        .slice(0, 12)
+        .map((g) => {
+          const ids = g.members.flatMap((m) => ("taskId" in m ? [m.taskId] : []));
+          return { name: g.name, tasks: ids.length, titles: ids.slice(-3).map((id) => core.tasks.get(id)?.title ?? "").filter(Boolean) };
+        }),
     handGroup: (id) => {
       const g = (core as { taskGroups?: { get?(id: string): TaskGroupView | undefined } }).taskGroups?.get?.(id);
       return g?.hand ? { name: g.name, planning: !!g.hand.plan && g.hand.plan.state !== "going" } : undefined;
@@ -3211,7 +3220,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       type: "object",
       properties: {
         asks: { type: "array", items: { type: "string" }, description: "Set it whenever the message asks for two or more separate things (even when each gets its own task): the ones THIS task does, each in the user's own short words; the app lists them under the message and ticks each off. One goal told in several clauses is not several things." },
-        group: { type: "string", description: "When the user lists separate parts to do in turn (\"先…然后…最后…\", \"一件做完再做下一件\"): one task per part, one short name on every part, written first. Parts in the same repo or folder run one after another, each from the one before's branch (Ducter holds the later ones): open every part now, in order." },
+        group: { type: "string", description: "When the user lists separate parts to do in turn (\"先…然后…最后…\", \"一件做完再做下一件\"): one task per part, one short name on every part, written first. Parts in the same repo or folder run one after another, each from the one before's branch (Ducter holds the later ones): open every part now, in order. Or the exact name of one of the user's own groups (under <tasks>) when this new task is plainly more of its subject, not just the same repo." },
         title: { type: "string", description: "A whole short title in the user's language (about 24 Han characters or 48 letters), naming the work; never a sentence cut off mid-clause" },
         kind: {
           type: "string",
@@ -3480,9 +3489,12 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // D360: one part of a split: joined to its group; a later part in the same folder is held in line.
       const groupName = typeof raw.group === "string" ? raw.group.trim().slice(0, 40) : "";
       const groups = (core as { taskGroups?: TaskGroupsPort }).taskGroups;
+      // D966 (3): a group the user made in Tasks: this one task is filed into it (one quiet line with 撤销
+      // there), never a split's part: it opens and acks like any task.
+      const mine = !!groupName && groups?.named(core.persona.id, groupName)?.by === "you";
       const note = forOriginal
         ? `Task opened. Ducter already told ${forOriginal.agent ?? forOriginal.from ?? "the agent that asked"} it is taken; don't reply to it now. When the task reports, you'll be told to send the outcome.`
-        : groupName && groups
+        : groupName && groups && !mine
           ? GROUP_NOTE
           : OPENED_NOTE;
       const joinGroup = (taskId: string) => {
@@ -3539,7 +3551,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         }
         early.brief.reject(new Error("the call names another place, agent or needs")); // dropped; opened below instead
       } else if (t) {
-        const isolated = !askWords.length && !groupName;
+        const isolated = !askWords.length && (!groupName || mine);
         let ack = reclaimFailedOpen(t, args.title, false) ?? claimAck(t);
         if (!ack && !t.openAcked) {
           // The MCP call can overtake the streamed text; give the stream a moment.
@@ -3550,7 +3562,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           }
         }
         if (!ack) ack = reclaimFailedOpen(t, args.title, isolated);
-        const later = !!groupName && !!groups?.named(core.persona.id, groupName);
+        const later = !!groupName && !mine && !!groups?.named(core.persona.id, groupName);
         if (!ack && later) ack = { jobId: newId("job") } as NonNullable<typeof ack>;
         // D512: the turn's ack is out (a parallel open): this one says nothing of its own.
         if (!ack) ack = openLine(t, args.title);

@@ -18,6 +18,22 @@ is one row beside an opened task (Mac and web); (b) the sidebar's model and prot
 views; (d) the web and the phone; (e) the opened task's story. The look is the canvas
 (https://claude.ai/artifact/TghTWKN7wbMLeoEJX1oQ2N); the evidence is research/308.
 
+**On the web and the phone (d).** The web draws the Mac's sidebar from the same model
+(`apps/web/src/sidebar-model.ts`, `sidebar.tsx`): beside the board from 960, and beside an opened task
+where the window has the room (1120, ⌃⌘S folds or shows it); its head narrows the board to a group or a
+project. On a phone, and in the pane beside the conversation, 待你处理 / Needs you keeps its cards and
+the same parts follow them as the tree, each needs-you task said once; Find and a filter keep the
+state sections. Drag is by pointer on a desktop; a touch screen moves a row with its ⋯ menu.
+**放下 / Put down** is in sight wherever a task can still be put down, whatever its state (at work,
+waiting, an Auto's round running): the opened task's facts end with it, and a task row's ⋯ menu has
+it; the toast undoes it. Before, only 待你处理's cards showed it.
+
+**Filed by the partner.** When a new task plainly is more of one of the person's own groups (the model
+judges from the groups' names and a few of their tasks in its world state, never the same repository
+alone), `task_open` names the group and the task goes in as one more task, never held as a split's next
+part. The group shows one quiet line for 12 hours, **{name} 把「{title}」放了进来 / {name} put “{title}”
+here** with **撤销 / Undo** (it takes the task out again, and the line goes).
+
 **Who, what they feel, how it starts.** The heavy developer (36 on hand, 29 in no project, an hourly
 Auto's rounds as 22 rows beside an opened task): before, the left changed shape between the overview
 and a task, and rows jumped between state sections; after, the left is his map and stays still. The
@@ -87,7 +103,7 @@ is a line in the task's 经过, its row's mark unchanged; nothing of its own in 
 
 | Axis | What it answers | How it is shown | Kept |
 |---|---|---|---|
-| **Project** (lens) | Which repository, or part of my work, is moving? | D966: an automatic group in the sidebar; its head narrows the board (the Mac since (c); the web keeps the D261 column until (d)) | Per device (`OnHandLens` on the Mac, `ducter.onhand.lens` on the web) |
+| **Project** (lens) | Which repository, or part of my work, is moving? | D966: an automatic group in the sidebar; its head narrows the board (a group's head does too) | Per device (`OnHandLens` on the Mac, `ducter.onhand.lens` on the web) |
 | **State** (filter) | What needs me, what works, what waits, what got done? | The strip: four counts, each a filter; the board's sections | Not kept: Esc or a second press lets go |
 | **From** (filter, D654) | Is this work from GitHub, Obsidian, Linear? | **来自 / From** chips over any project | Not kept: Esc lets go |
 
@@ -106,9 +122,8 @@ task-less waits, calls) shows under All and 不在项目里.
 ## The project column (superseded by D966)
 
 Replaced by the sidebar above: a project is an automatic group in it, **+ 添加文件夹 / Add folder**
-is the sidebar's ＋, and there is no **不在项目里 / Not in a project** row. Until phase (c) (Mac) and
-(d) (web, phone) land, the clients still draw the old column; its text is in the decisions log
-under D966's Superseded.
+is the sidebar's ＋, and there is no **不在项目里 / Not in a project** row. The Mac (c) and the web
+and phone (d) draw the sidebar; the column's text is in the decisions log under D966's Superseded.
 
 ## The board
 
