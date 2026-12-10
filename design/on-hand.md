@@ -87,7 +87,7 @@ is a line in the task's 经过, its row's mark unchanged; nothing of its own in 
 
 | Axis | What it answers | How it is shown | Kept |
 |---|---|---|---|
-| **Project** (lens) | Which repository, or part of my work, is moving? | D966: an automatic group in the sidebar; its head narrows the board (until (c)/(d) land, the D261 column) | Per device (`OnHandLens` on the Mac, `ducter.onhand.lens` on the web) |
+| **Project** (lens) | Which repository, or part of my work, is moving? | D966: an automatic group in the sidebar; its head narrows the board (the Mac since (c); the web keeps the D261 column until (d)) | Per device (`OnHandLens` on the Mac, `ducter.onhand.lens` on the web) |
 | **State** (filter) | What needs me, what works, what waits, what got done? | The strip: four counts, each a filter; the board's sections | Not kept: Esc or a second press lets go |
 | **From** (filter, D654) | Is this work from GitHub, Obsidian, Linear? | **来自 / From** chips over any project | Not kept: Esc lets go |
 
