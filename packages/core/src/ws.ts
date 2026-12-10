@@ -2987,7 +2987,7 @@ export function createWsHandler(deps: WsDeps) {
         const cs = deps.connectors;
         if (!cs) throw new Error("connector plugins aren't available here");
         if (f.t === "connector_plugins") return send(ws, { t: "connector_plugins", rows: cs.rows() });
-        const r = f.t === "connector_install" ? await cs.install(f.manifest, typeof f.token === "string" ? { token: f.token } : {}) : cs.remove(typeof f.id === "string" ? f.id : "");
+        const r = f.t === "connector_install" ? await cs.install(f.manifest, { ...(typeof f.token === "string" ? { token: f.token } : {}), ...(ws.data.origin ? { callbackBase: ws.data.origin } : {}) }) : cs.remove(typeof f.id === "string" ? f.id : "");
         const op = f.t === "connector_install" ? "install" : "remove";
         return send(ws, r.ok ? { t: "connector_answer", id: r.id, op, ok: true, ...(r.connectionId ? { connectionId: r.connectionId } : {}), ...(r.signingIn ? { signingIn: true as const } : {}) } : { t: "connector_answer", id: r.id, op, ok: false, error: r.error, ...(r.detail ? { detail: r.detail } : {}) });
       }

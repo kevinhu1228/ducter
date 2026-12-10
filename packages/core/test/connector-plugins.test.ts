@@ -13,6 +13,7 @@ import { parseManifestV2 } from "../src/plugins/manifest.ts";
 import { openConnectors } from "../src/plugins/connector.ts";
 import { readInstalledLedger } from "../src/plugins/ledger.ts";
 import { startCore } from "../src/core.ts";
+import { fakeBrowserMcp } from "./fake-browser-mcp.ts";
 import { fakePlainMcp, type FakeServer } from "./fake-mcp.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -225,6 +226,65 @@ test("ws: connector_install adds the connection and the record; connector_remove
 
   ws.send(JSON.stringify({ t: "connector_remove", id: "notes" }));
   expect(await until((f) => f.t === "connector_answer")).toEqual({ t: "connector_answer", id: "notes", op: "remove", ok: true });
+  expect(core.connections.view()).toEqual([]);
+  expect(readInstalledLedger(d).notes).toBeUndefined();
+});
+
+// ---------- D955: a connector whose server signs in only in the browser ----------
+
+test("ws: an OAuth connector whose server signs in only in the browser comes back to the address the client dialed; it lands with the plugin's id", async () => {
+  const d = dir();
+  const f = fakeBrowserMcp();
+  stops.push(() => f.stop());
+  const core = startCore({ dataDir: d, port: 0, batchMs: 5, platform: "darwin", ooSource: noOo });
+  stops.push(() => core.stop());
+  const base = `http://127.0.0.1:${core.port}`;
+  // A native client says the address it dialed as its Origin (the Mac app, `ducter plugin add`).
+  const ws = new WebSocket(core.url, { headers: { origin: base } } as never);
+  const frames: ServerFrame[] = [];
+  ws.onmessage = (m) => void frames.push(JSON.parse(String(m.data)));
+  await new Promise<void>((res, rej) => ((ws.onopen = () => res()), (ws.onerror = rej)));
+  stops.push(() => ws.close());
+  const until = async (pred: () => boolean, ms = 6000) => {
+    const end = Date.now() + ms;
+    while (!pred()) {
+      if (Date.now() > end) throw new Error(`timeout; got ${JSON.stringify(frames.map((x) => x.t))}`);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  };
+  ws.send(JSON.stringify({ t: "hello" }));
+  await until(() => frames.some((x) => x.t === "welcome"));
+
+  const m = manifest({ id: "notes", name: { en: "Notes" }, permissions: { network: ["127.0.0.1"] } }, { mcp: { url: f.url }, auth: "oauth" });
+  ws.send(JSON.stringify({ t: "connector_install", manifest: m }));
+  await until(() => frames.some((x) => x.t === "connector_answer"));
+  expect(frames.find((x) => x.t === "connector_answer")).toMatchObject({ id: "notes", op: "install", ok: true, signingIn: true });
+  const v = core.connections.signInView()!;
+  expect(v).toMatchObject({ kind: "browser", state: "waiting" });
+  expect(new URL(v.verifyUrl!).searchParams.get("redirect_uri")).toBe(`${base}/oauth/callback`);
+
+  // The person signs in on the server's page and comes back to the home.
+  expect((await fetch(f.approve(v.verifyUrl!))).status).toBe(200);
+  await until(() => core.connections.view().length === 1);
+  expect(core.connections.view()).toEqual([expect.objectContaining({ via: "plugin", plugin: "notes", state: "ok" })]);
+  expect(core.connectors.rows()).toEqual([expect.objectContaining({ id: "notes", connectionId: core.connections.view()[0]!.id })]);
+});
+
+test("removed while its sign-in is still open: the sign-in ends too, so nothing lands later", async () => {
+  const d = dir();
+  const f = fakeBrowserMcp();
+  stops.push(() => f.stop());
+  const core = startCore({ dataDir: d, port: 0, batchMs: 5, platform: "darwin", ooSource: noOo });
+  stops.push(() => core.stop());
+  const base = `http://127.0.0.1:${core.port}`;
+  const m = manifest({ id: "notes", name: { en: "Notes" }, permissions: { network: ["127.0.0.1"] } }, { mcp: { url: f.url }, auth: "oauth" });
+  expect(await core.connectors.install(m, { callbackBase: base })).toEqual({ ok: true, id: "notes", signingIn: true });
+  const v = core.connections.signInView()!;
+  expect(core.connectors.remove("notes").ok).toBe(true);
+  expect(core.connections.signInView()).toBeUndefined();
+  // A late return from the page finds no sign-in waiting: nothing is added.
+  await fetch(f.approve(v.verifyUrl!));
+  await new Promise((r) => setTimeout(r, 200));
   expect(core.connections.view()).toEqual([]);
   expect(readInstalledLedger(d).notes).toBeUndefined();
 });

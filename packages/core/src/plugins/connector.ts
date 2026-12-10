@@ -17,7 +17,7 @@
 import { createHash } from "node:crypto";
 import type { ConnectorPluginRow } from "@ducter/protocol/src/connector-plugins.ts";
 import type { PluginManifestV2 } from "@ducter/protocol/src/plugins.ts";
-import type { ConnectionsStore } from "../connections.ts";
+import { normalizeUrl, type ConnectionsStore } from "../connections.ts";
 import { hostRangeOk } from "../imports/plugins.ts";
 import { parseManifestV2 } from "./manifest.ts";
 import { readInstalledLedger, writeInstalledKind, type InstalledRecord } from "./ledger.ts";
@@ -29,8 +29,12 @@ export type ConnectorAnswer =
 export interface ConnectorsStore {
   /** The installed connector plugins. */
   rows(): ConnectorPluginRow[];
-  /** Parses `raw` (a manifest as JSON) and adds its connection; `token` only for auth token. */
-  install(raw: unknown, o?: { token?: string }): Promise<ConnectorAnswer>;
+  /**
+   * Parses `raw` (a manifest as JSON) and adds its connection; `token` only for auth token.
+   * `callbackBase` (D955): the address the client reached the home at, for a server that signs in
+   * only in the browser (its page sends the person back there).
+   */
+  install(raw: unknown, o?: { token?: string; callbackBase?: string }): Promise<ConnectorAnswer>;
   /** Removes the plugin's connection (revoking its token) and its record. */
   remove(id: string): ConnectorAnswer;
   onChange(fn: () => void): () => void;
@@ -38,7 +42,9 @@ export interface ConnectorsStore {
 
 const hashOf = (m: unknown) => createHash("sha256").update(JSON.stringify(m)).digest("hex");
 
-export function openConnectors(o: { dataDir: string; connections: Pick<ConnectionsStore, "add" | "remove" | "view">; now?: () => number }): ConnectorsStore {
+type Broker = Pick<ConnectionsStore, "add" | "remove" | "view"> & Partial<Pick<ConnectionsStore, "signInView" | "cancelSignIn">>;
+
+export function openConnectors(o: { dataDir: string; connections: Broker; now?: () => number }): ConnectorsStore {
   const now = o.now ?? Date.now;
   const listeners: (() => void)[] = [];
   const changed = () => listeners.forEach((f) => f());
@@ -80,7 +86,7 @@ export function openConnectors(o: { dataDir: string; connections: Pick<Connectio
       if (have) return { ok: true, id, connectionId: have.id };
       const token = opts.token?.trim() || undefined;
       if (c.auth === "token" && !token) return { ok: false, id, error: "needs_token", detail: "this connector signs in with a key the person pastes" };
-      const added = await o.connections.add({ url: c.mcp.url, name: m.name.en, via: "plugin", plugin: id, ...(c.auth === "token" ? { token } : {}) });
+      const added = await o.connections.add({ url: c.mcp.url, name: m.name.en, via: "plugin", plugin: id, ...(c.auth === "token" ? { token } : {}), ...(opts.callbackBase ? { callbackBase: opts.callbackBase } : {}) });
       const signingIn = !added.ok && added.reason === "signing_in";
       if (!added.ok && !signingIn) return { ok: false, id, error: added.reason };
       const at = new Date(now()).toISOString();
@@ -107,7 +113,12 @@ export function openConnectors(o: { dataDir: string; connections: Pick<Connectio
       const recs = records();
       const r = recs[id];
       if (!r) return { ok: false, id, error: "not_installed" };
-      for (const conn of connectionsOf(id)) o.connections.remove(conn.id);
+      const conns = connectionsOf(id);
+      // Removed while its sign-in is still open: that sign-in ends too, so no connection lands later
+      // carrying the id of a plugin that is gone.
+      const url = r.connector && "url" in r.connector.mcp ? normalizeUrl(r.connector.mcp.url) : undefined;
+      if (!conns.length && url && o.connections.signInView?.()?.url === url) o.connections.cancelSignIn?.();
+      for (const conn of conns) o.connections.remove(conn.id);
       delete recs[id];
       writeInstalledKind(o.dataDir, "connector", recs);
       changed();

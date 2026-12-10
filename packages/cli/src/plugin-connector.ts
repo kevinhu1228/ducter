@@ -28,7 +28,9 @@ const isAnswer = (f: ServerFrame): f is Answer => f.t === "connector_answer";
 const isSignIn = (f: ServerFrame): f is SignIn => f.t === "connection_signin";
 
 async function home(c: ConnectorCmdCtx): Promise<Conn | undefined> {
-  const conn = await connect({ kind: "local", port: c.port }, { timeoutMs: 3000 });
+  // The address dialed, as the socket's Origin: a server that signs in only in the browser sends
+  // the person back to this home (D955), on this computer.
+  const conn = await connect({ kind: "local", port: c.port }, { timeoutMs: 3000, origin: `http://127.0.0.1:${c.port}` });
   if (!conn) c.print(c.t("plugin.dev.noHome"));
   return conn;
 }
@@ -72,7 +74,8 @@ export async function addConnector(c: ConnectorCmdCtx, manifest: { id: string; n
     const first = signIns.at(-1) ?? (await conn.next(isSignIn, 10_000))?.signIn;
     off();
     if (first && !c.json) {
-      c.print(c.t("plugin.connector.signIn", { url: first.verifyUrlComplete ?? first.verifyUrl ?? "", code: first.userCode ?? "" }));
+      const url = first.verifyUrlComplete ?? first.verifyUrl ?? "";
+      c.print(first.userCode ? c.t("plugin.connector.signIn", { url, code: first.userCode }) : c.t("plugin.connector.signInBrowser", { url }));
     }
     const until = c.signInMs ?? Math.min(15 * 60_000, first?.expiresAt ? Math.max(1000, Date.parse(first.expiresAt) - Date.now()) : 15 * 60_000);
     const end = first && first.state !== "waiting" ? first : (await conn.next((f): f is SignIn => isSignIn(f) && f.signIn.state !== "waiting", until))?.signIn;
