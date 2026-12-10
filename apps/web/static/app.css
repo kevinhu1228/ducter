@@ -25075,7 +25075,7 @@ html[data-text-size="large"] .brand-mark > svg {
   height: 12px;
   margin: 6px 0 0 10px;
 }
-/* D-PENDING-RUNLIVE: a round at work on an Auto's card. Resting on its own wait: the waiting dot.
+/* D988: a round at work on an Auto's card. Resting on its own wait: the waiting dot.
    Moving: D498's pebble at work, beating once when a step lands (keyed by its newest step) and
    dimmed once none has come for a while; nothing else moves. Its newest words under its title, one
    line, with when they were written. */
@@ -25133,14 +25133,20 @@ html[data-text-size="large"] .brand-mark > svg {
   background: var(--ink-muted);
   opacity: 0.5;
 }
-.kp-h .s .sw {
+.kp-h .s .sw,
+.kp-beat .sw {
   display: none;
 }
+.kp-beat.wait {
+  color: var(--waiting-ink);
+}
 @media (max-width: 600px) {
-  .kp-h .s .lw {
+  .kp-h .s .lw,
+  .kp-beat .lw {
     display: none;
   }
-  .kp-h .s .sw {
+  .kp-h .s .sw,
+  .kp-beat .sw {
     display: inline;
   }
 }

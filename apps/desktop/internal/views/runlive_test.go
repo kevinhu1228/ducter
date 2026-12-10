@@ -23,7 +23,7 @@ const (
 )
 
 // runLiveTasks is the author's Tasks with Mem release's round at work, as the
-// home says it (D-PENDING-RUNLIVE); run nil is the card before this change.
+// home says it (D988); run nil is the card before this change.
 func runLiveTasks(t *testing.T, w int, dark bool, lang i18n.Lang, run *protocol.KeepItemRun) (*App, *ui.Tester) {
 	t.Helper()
 	app, tt := authorSidebar(t, w, dark)
@@ -53,7 +53,7 @@ func runLiveTasks(t *testing.T, w int, dark bool, lang i18n.Lang, run *protocol.
 
 func runAt(ago time.Duration) string { return time.Now().Add(-ago).UTC().Format(time.RFC3339Nano) }
 
-// D-PENDING-RUNLIVE: an Auto's row and card say what its round is doing now,
+// D988: an Auto's row and card say what its round is doing now,
 // moving or away, never its beat alone or a report older than its checkpoint.
 func TestAutoRoundLiveState(t *testing.T) {
 	app, tt := runLiveTasks(t, 1400, false, i18n.ZH, &protocol.KeepItemRun{State: "moving", Now: runLiveNow, At: runAt(4 * time.Minute)})
@@ -70,8 +70,15 @@ func TestAutoRoundLiveState(t *testing.T) {
 	app, tt = runLiveTasks(t, 1400, false, i18n.ZH, &protocol.KeepItemRun{State: "away", Computer: "Macbook Pro M3", Now: runLiveNow, At: runAt(20 * time.Minute)})
 	sbSettle(tt)
 	_, right, _, _ = app.sbRowWords(sbItem{keep: app.keepSheetByID("k5")})
-	if right != "Macbook Pro M3 没响应" {
+	if right != "这一轮没响应" {
 		t.Fatalf("an away computer reads %q", right)
+	}
+	// D988: the card's head follows the round away, never 随叫随到 beside 没响应.
+	if b := app.keepBeat(app.keepSheetByID("k5")); b != "这一轮在 Macbook Pro M3 上，它没响应" {
+		t.Fatalf("an away round's head reads %q", b)
+	}
+	if hasText(tt, "随叫随到") {
+		t.Fatalf("the head still says it is on call beside a round away: %q", tt.Texts())
 	}
 
 	// Asking the person still wins the row's second line.

@@ -343,7 +343,14 @@ export function keepLine(k: KeepSheet): string {
 }
 
 /** At its right edge: when it wakes next, or why it doesn't. */
+/** D988: a held round whose computer doesn't answer, while the Auto is on and no round runs: the
+ *  head follows that round (never 随叫随到 beside a row that says 没响应). */
+export const keepAwayRun = (k: KeepSheet) => (k.life === "on" && !k.running ? k.items.find((x) => x.run?.state === "away")?.run : undefined);
+const awayWords = (r: KeepItemRun) => (r.computer ? t("keep.beat.away", r.computer) : t("keep.beat.awayShort"));
+
 export function keepBeatWords(k: KeepSheet, now = Date.now()): string {
+  const away = keepAwayRun(k);
+  if (away) return awayWords(away);
   switch (keepBeat(k)) {
     case "arrives":
       return t("keep.beat.arrives");
@@ -360,14 +367,14 @@ export function keepBeatWords(k: KeepSheet, now = Date.now()): string {
   }
 }
 
-/** D-PENDING-RUNLIVE: a round at work in words: moving, resting on its own wait, its computer away. */
+/** D988: a round at work in words: moving, resting on its own wait, its computer away. */
 export const runWords = (r: KeepItemRun): { text: string; tone: "work" | "wait" } =>
   r.state === "resting" ? { text: t("keep.item.waits"), tone: "wait" } : r.state === "away" ? { text: r.computer ? t("keep.item.away", r.computer) : t("keep.item.awayHere"), tone: "wait" } : { text: t("keep.item.work"), tone: "work" };
 
 const itemWords = (x: KeepItem): { text: string; tone: "needs" | "ok" | "work" | "wait" | "" } =>
   x.at === "ready" ? { text: t("keep.item.ready"), tone: "ok" } : x.at === "you" ? { text: x.yours || t("keep.item.you"), tone: "needs" } : x.said ? { text: prPhaseWords(x.said), tone: "work" } : x.run ? runWords(x.run) : { text: t(`keep.item.${x.at}`), tone: x.at === "work" ? "work" : "" };
 
-/** D-PENDING-RUNLIVE: a held item's mark: a round moving is the pebble at work (D498), beating once
+/** D988: a held item's mark: a round moving is the pebble at work (D498), beating once
  *  when a step lands (keyed by its newest step) and dimmed once none has come for a while; resting on
  *  its own wait the waiting dot; its computer away the quiet dot. */
 function ItemMark({ x }: { x: KeepItem }) {
@@ -379,8 +386,8 @@ function ItemMark({ x }: { x: KeepItem }) {
   return <i key={step?.seq ?? 0} class={`kp-peb${still ? " still" : ""}`} aria-hidden="true" />;
 }
 
-/** D-PENDING-RUNLIVE: the round an Auto's row speaks for: its first held item with a live round. */
-const runOf = (k: KeepSheet) => k.items.find((x) => x.run);
+/** D988: the round an Auto's row speaks for: its first held item with a live round. */
+export const runOf = (k: KeepSheet) => k.items.find((x) => x.run);
 
 const prNum = (pr?: string) => (pr ? pr.replace(/^.*#/, "#") : "");
 
@@ -403,6 +410,18 @@ function ItemMore({ keepId, x }: { keepId: string; x: KeepItem }) {
           </Menu>,
           document.body,
         )}
+    </span>
+  );
+}
+
+/** The head's wake words; a round away says the computer, and only 这一轮没响应 on a narrow card. */
+function BeatWords({ k, beat }: { k: KeepSheet; beat: string }) {
+  const away = keepAwayRun(k);
+  if (!away?.computer) return <span class="kp-beat">{beat}</span>;
+  return (
+    <span class="kp-beat wait" title={beat}>
+      <span class="lw">{beat}</span>
+      <span class="sw">{t("keep.beat.awayShort")}</span>
     </span>
   );
 }
@@ -447,9 +466,9 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
               </span>
             </span>
           )}
-          {stacked && beat && <span class="kp-beat">{beat}</span>}
+          {stacked && beat && <BeatWords k={k} beat={beat} />}
         </span>
-        {!stacked && beat && <span class="kp-beat">{beat}</span>}
+        {!stacked && beat && <BeatWords k={k} beat={beat} />}
       </button>
       {shown.length > 0 && (
         <div class="kp-held">
@@ -464,7 +483,7 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
                       {x.pr && !x.title.includes(prNum(x.pr)) && <b>{prNum(x.pr)}</b>}
                       <span>{x.title}</span>
                     </span>
-                    {/* D-PENDING-RUNLIVE: what the round is doing now, its newest words, and when. */}
+                    {/* D988: what the round is doing now, its newest words, and when. */}
                     {x.run?.now && (
                       <span class="nw">
                         <span class="x">{x.run.now}</span>
@@ -1334,7 +1353,7 @@ export function KeepRail() {
 // its line under it only when it has one, the mark at the right where a task row has its face.
 export function KeepRow({ k, on, rail = false }: { k: KeepSheet; on: boolean; rail?: boolean }) {
   const facts = keepFacts(k).filter((f) => f.tone === "needs");
-  // D-PENDING-RUNLIVE: a round at work says what it is doing now (its newest words), moving or
+  // D988: a round at work says what it is doing now (its newest words), moving or
   // away, never its beat alone.
   const live = facts.length ? undefined : runOf(k);
   const run = live?.run;

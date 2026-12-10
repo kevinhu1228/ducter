@@ -1219,7 +1219,7 @@ export function createKeeps(o: {
         if (it) items.push(it);
       }
     const rank = { you: 0, ready: 1, work: 2, rest: 3 } as const;
-    // D-PENDING-RUNLIVE: a round at work says what it is doing now and whether it moves (its newest
+    // D988: a round at work says what it is doing now and whether it moves (its newest
     // words, never a report older than its checkpoint), and a computer away reads as away.
     return items
       .map((x) => {
@@ -1669,7 +1669,7 @@ export function createKeeps(o: {
       ...(everyMs ? { everyMs } : {}),
       ...(og?.kind === "routine" && og.cadence ? { cadence: og.cadence } : {}),
       ...(og?.nextAt && og.state !== "running" ? { nextAt: og.nextAt } : ck?.nextAt && !ck.running ? { nextAt: ck.nextAt } : {}),
-      // D-PENDING-RUNLIVE: a held item's round at work is a round running (its head says so, never 随叫随到).
+      // D988: a held item's round at work is a round running (its head says so, never 随叫随到).
       ...(og?.state === "running" || ck?.running || items.some((x) => x.run && x.run.state !== "away") ? { running: true } : {}),
       ...(og?.health ? { health: og.health } : {}),
       // D650 (B9): the newest round's own line, or its report's first sentence; never an older one's.

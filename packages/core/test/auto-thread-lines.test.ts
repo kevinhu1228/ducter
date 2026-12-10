@@ -185,7 +185,7 @@ test("hel 07:58: a question while the run's computer can't start it hears one ho
   expect(s.posts().at(-1)!.text).toBe("我在 Macbook Pro M3 上跑，它现在没响应；它一醒我就接着。");
 });
 
-// D-PENDING-RUNLIVE (refines the above): a word to a run whose session is up waits a little for the
+// D988 (refines the above): a word to a run whose session is up waits a little for the
 // run's own answer; one that hears nothing gets one line, once (here no way to ask the run first).
 test("a word that reaches a run whose session is up waits for its report; unanswered, the door says one line, once", async () => {
   const s = setup();

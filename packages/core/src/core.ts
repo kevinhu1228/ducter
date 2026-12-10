@@ -2086,7 +2086,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     zone: () => settings.get().quiet?.tz ?? opts.work?.defaultZone,
     setTimer: (fn, ms) => clock.setTimeout(fn, ms),
     clearTimer: (h) => clock.clearTimeout(h),
-    // D-PENDING-RUNLIVE: a word in its thread waits on an answer: Ducter's own word, steered into the turn.
+    // D988: a word in its thread waits on an answer: Ducter's own word, steered into the turn.
     nudge: async (taskId, text) => {
       if (!runner) return false;
       await runner.send(taskId, text, "steer", "ducter");

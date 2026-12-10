@@ -102,7 +102,7 @@ export interface WsData {
   importBuf?: string;
 }
 
-// D-PENDING-RUNLIVE: a checkpoint changes what an Auto's round at work says it is doing now.
+// D988: a checkpoint changes what an Auto's round at work says it is doing now.
 const ON_HAND_KINDS = new Set<string>([...PROJECTED_KINDS, "phone_call", "checkpoint"]);
 /** D284: frames longer than this go gzipped to a client that asked (hello.gzip). */
 const GZIP_MIN = 16 * 1024;

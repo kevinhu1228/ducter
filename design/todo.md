@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## A run's thread and its card, after D-PENDING-RUNLIVE
+## A run's thread and its card, after D988
 - **Live check in #release:** a colleague's word while a run works is answered within 5 minutes,
   and the status post's 现在 follows checkpoints. Trigger: the next mem-release run.
 - **The 2 + 3 minute windows:** read how often the door's own line is said; if a run's long tool

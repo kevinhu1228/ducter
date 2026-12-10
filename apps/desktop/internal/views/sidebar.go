@@ -756,10 +756,14 @@ func (a *App) sbRowWords(it sbItem) (title, right, second string, ink ui.Color) 
 		k := it.keep
 		title = k.Title
 		right = a.keepBeat(k) // 下一轮 12:51, 已暂停, 已结束: a quiet time on the right
-		// D-PENDING-RUNLIVE (amends D966 (5) for an Auto): a round at work says where it stands on
-		// the right (正在做, 在等, {computer} 没响应) and what it is doing now on its second line.
+		// D988 (amends D966 (5) for an Auto): a round at work says where it stands on
+		// the right (正在做, 在等, 这一轮没响应: the computer's name is the card's) and what it is
+		// doing now on its second line.
 		if run := keepRunOf(k); run != nil {
 			right, _ = a.keepRunWords(run)
+			if run.State == "away" {
+				right = a.L.T("keep.beat.awayShort")
+			}
 			second = run.Now
 		}
 		if k.Asks > 0 {
@@ -890,7 +894,7 @@ func (a *App) sidebarRow(c *ui.Context, it sbItem) {
 			})
 			if second != "" {
 				ui.Row(c.Key("l2r")).Gap(t.S1 + 2).AlignItems(ui.Center).MinWidth(0).Children(func() {
-					// D-PENDING-RUNLIVE: an Auto's round moving: D498's pebble, beating once when a step lands.
+					// D988: an Auto's round moving: D498's pebble, beating once when a step lands.
 					if it.keep != nil && it.keep.Asks == 0 {
 						if run := keepRunOf(it.keep); run != nil && run.State == "moving" {
 							var beat time.Time

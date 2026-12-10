@@ -274,6 +274,11 @@ func (a *App) keepBeat(k *protocol.KeepSheet) string {
 		return a.L.T("keep.beat.paused")
 	case k.Running:
 		return a.L.T("keep.beat.running")
+	case keepAwayRun(k) != nil: // D988: the head follows a held round whose computer doesn't answer
+		if r := keepAwayRun(k); r.Computer != "" {
+			return a.L.T("keep.beat.away", r.Computer)
+		}
+		return a.L.T("keep.beat.awayShort")
 	case k.NextAt != "":
 		return a.L.T("keep.beat.next", a.soon(store.ParseTime(k.NextAt)))
 	}
@@ -337,6 +342,13 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 		Shadow(0, 2, 0, 0, t.Line).Shadow(0, 6, 14, -10, t.Ink.Alpha(0.16)).Margin(2, 0, 6, 0).Children(func() {
 		facts := a.keepFacts(k)
 		beat := a.keepBeat(k)
+		beatInk := t.InkMuted
+		if r := keepAwayRun(k); r != nil { // D988: a round away is said in the waiting ink; a narrow card says it short
+			beatInk = t.Waiting.Ink
+			if stacked {
+				beat = a.L.T("keep.beat.awayShort")
+			}
+		}
 		line := a.keepLine(k)
 		// D677 (research/249): the task card's one row grid: the mark in the same 32 column on the
 		// title's first line, the title, then the reason, then the quiet facts; the time on the
@@ -387,12 +399,12 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 					}
 				})
 				if stacked && beat != "" {
-					uiText(c.Key("beat"), beat).FontSize(t.SM).TextColor(t.InkMuted)
+					uiText(c.Key("beat"), beat).FontSize(t.SM).TextColor(beatInk)
 				}
 			})
 			if !stacked && beat != "" {
 				ui.Box(c.Key("beatline")).Height(lineH).AlignItems(ui.Center).Shrink(0).Children(func() {
-					uiText(c.Key("beat"), beat).FontSize(t.SM).TextColor(t.InkMuted).SingleLine().Shrink(0)
+					uiText(c.Key("beat"), beat).FontSize(t.SM).TextColor(beatInk).SingleLine().Shrink(0)
 				})
 			}
 		})
@@ -476,7 +488,7 @@ func (a *App) keepDot(c *ui.Context, at string, size float32) {
 // keepItemMark is a held item's mark: a round at work moving is the pebble at
 // work (D498), beating once when a step lands and dimmed once none has come for
 // a while; resting on its own wait the waiting dot; its computer away the
-// quiet dot (D-PENDING-RUNLIVE). Anything else keeps its dot.
+// quiet dot (D988). Anything else keeps its dot.
 func (a *App) keepItemMark(c *ui.Context, x protocol.KeepItem) {
 	t := a.T
 	if x.Run == nil {
@@ -505,7 +517,7 @@ func (a *App) keepItemMark(c *ui.Context, x protocol.KeepItem) {
 }
 
 // keepRunNow is a round at work's newest words under its title, one line, and
-// when they were written (D-PENDING-RUNLIVE): never an older report.
+// when they were written (D988): never an older report.
 func (a *App) keepRunNow(c *ui.Context, x protocol.KeepItem) {
 	t := a.T
 	if x.Run == nil || x.Run.Now == "" {
@@ -520,7 +532,7 @@ func (a *App) keepRunNow(c *ui.Context, x protocol.KeepItem) {
 }
 
 // keepRunWords is a round at work in words, and its ink: moving, resting on its
-// own wait, or its computer away (D-PENDING-RUNLIVE).
+// own wait, or its computer away (D988).
 func (a *App) keepRunWords(r *protocol.KeepItemRun) (string, ui.Color) {
 	t := a.T
 	switch r.State {
@@ -636,7 +648,7 @@ func (a *App) keepRow(c *ui.Context, k *protocol.KeepSheet, on bool) {
 			sub, ink := a.keepBeat(k), t.InkMuted
 			run := keepRunOf(k)
 			if run != nil {
-				// D-PENDING-RUNLIVE: a round at work says what it is doing now, never its beat alone.
+				// D988: a round at work says what it is doing now, never its beat alone.
 				sub, ink = run.Now, t.InkMuted
 				if run.State == "away" || sub == "" {
 					sub, ink = a.keepRunWords(run)
@@ -668,7 +680,7 @@ func (a *App) keepRow(c *ui.Context, k *protocol.KeepSheet, on bool) {
 }
 
 // keepRunOf is the round at work an Auto's row speaks for: its first held item
-// with a live round (D-PENDING-RUNLIVE), else nil.
+// with a live round (D988), else nil.
 func keepRunOf(k *protocol.KeepSheet) *protocol.KeepItemRun {
 	for i := range k.Items {
 		if k.Items[i].Run != nil {
@@ -1432,4 +1444,17 @@ func (a *App) keepItemItems(m *ui.Menu, keepID string, x protocol.KeepItem) {
 	if m.Item(a.L.T("keep.item.task")).Chosen() {
 		a.OpenTask(x.TaskID)
 	}
+}
+
+// keepAwayRun is a held round whose computer doesn't answer, while the Auto is on and no round runs (D988).
+func keepAwayRun(k *protocol.KeepSheet) *protocol.KeepItemRun {
+	if k.Life != "on" || k.Running {
+		return nil
+	}
+	for i := range k.Items {
+		if r := k.Items[i].Run; r != nil && r.State == "away" {
+			return r
+		}
+	}
+	return nil
 }

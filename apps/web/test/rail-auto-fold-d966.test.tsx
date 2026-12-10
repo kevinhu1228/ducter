@@ -247,7 +247,7 @@ test("D966 (a): the rail beside an opened task shows an Auto once, not its round
   render(null, root as never);
 });
 
-// D-PENDING-RUNLIVE: an Auto's row and card show its round's live state, never its last report alone.
+// D988: an Auto's row and card show its round's live state, never its last report alone.
 // hel 2026-12-10 (mem-release, 732hkw6y): the card said 正在做 beside the raw Slack title and the row
 // 随叫随到 while the run wrote checkpoints and its Mac dropped.
 test("an Auto's row and card say what its round is doing now, moving or away", async () => {
@@ -291,6 +291,12 @@ test("an Auto's row and card say what its round is doing now, moving or away", a
   const cardA = draw(h(KeepSheetCard, { k: away as never, stacked: false }));
   expect(cardA.text).toContain("Macbook Pro M3 没响应");
   expect(cardA.text).toContain(NOW);
+  // D988: its head follows the round away, never 随叫随到 beside a row that says 没响应.
+  expect(cardA.text).toContain("这一轮在 Macbook Pro M3 上，它没响应");
+  expect(cardA.text).not.toContain("随叫随到");
+  // In the sidebar (the phone's Tasks), the short words, and what it last did on its second line.
+  const { rowWords } = await import("../src/sidebar.tsx");
+  expect(rowWords({ keep: away } as never)).toMatchObject({ right: "这一轮没响应", second: NOW });
 
   const resting = sheet({ state: "resting", now: "检查 RC 预检所需的子模块是否下载完成", at: "2026-12-10T15:56:31Z" });
   const cardR = draw(h(KeepSheetCard, { k: resting as never, stacked: false }));

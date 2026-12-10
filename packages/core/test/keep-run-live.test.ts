@@ -1,4 +1,4 @@
-// D-PENDING-RUNLIVE: an Auto's card shows its round's live state, not its last report.
+// D988: an Auto's card shows its round's live state, not its last report.
 // hel 2026-12-10 (mem-release, 732hkw6y): the card said 正在做 beside the raw Slack title while the run
 // wrote checkpoints and its Mac dropped; here, on hel's own Keep shapes (fixtures/keeps-old.ts), the
 // held item at work carries what it is doing now, newest words first, and a computer away reads as away.

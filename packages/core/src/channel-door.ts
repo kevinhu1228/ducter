@@ -137,16 +137,16 @@ export interface ChannelDoorDeps {
   /** D974: timers (the fake clock in tests). */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (h: unknown) => void;
-  /** D-PENDING-RUNLIVE: Ducter's own word to the run's session (steered into its turn): it owes
+  /** D988: Ducter's own word to the run's session (steered into its turn): it owes
    *  someone in its thread an answer. False when it couldn't be said. */
   nudge?: (taskId: string, text: string) => Promise<boolean>;
 }
 
 /** D974: how long a word in a run's thread waits for a session before the thread hears the computer isn't answering. */
 export const DOWN_AFTER_MS = 60_000;
-/** D-PENDING-RUNLIVE: a word that reached a run whose session is up and heard nothing this long: the run is asked to answer it. */
+/** D988: a word that reached a run whose session is up and heard nothing this long: the run is asked to answer it. */
 export const ANSWER_ASK_MS = 2 * 60_000;
-/** D-PENDING-RUNLIVE: still nothing this long after the run was asked: the door says one line itself. */
+/** D988: still nothing this long after the run was asked: the door says one line itself. */
 export const ANSWER_SAY_MS = 3 * 60_000;
 
 export interface ChannelDoor {
@@ -237,7 +237,7 @@ export function doorBrief(h: Helper, b: Bodies["bridge_msg"], owner?: string): s
     `When it is done, report done with a one-line summary for them; it is posted into their thread if you haven't answered there since their last message.`,
     // D974: the model says which progress the thread waits on; code posts it.
     `While it runs, report progress with milestone: true when you reach a step the people in this thread wait on (an approval you took, each step of the plan done); its summary is posted there, so write it for them. Your first report after a message in the thread is posted there too, unless you answered it with inbox_reply. Other progress only updates the run's status post there.`,
-    // D-PENDING-RUNLIVE: a checkpoint's first sentence is the status post's "now"; the model knows it is read there.
+    // D988: a checkpoint's first sentence is the status post's "now"; the model knows it is read there.
     `The first sentence of each checkpoint you write also becomes the status post's "now" line there: start it with where the work stands, for them. When someone there writes to you, answer them with inbox_reply (kind "answer") within a few minutes, even mid-step: one line on what you are doing now.`,
     "",
     "<channel-message>",
@@ -522,7 +522,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const st = down.get(b.taskId);
       if (st) for (const h of st.timers) clearT(h);
       down.delete(b.taskId);
-      // D-PENDING-RUNLIVE: the outage is over: the status post stops saying its computer is away
+      // D988: the outage is over: the status post stops saying its computer is away
       // (hel 15:37–16:01 it said 没响应 while the run worked), and a word still owed is answered.
       if (st?.wait && statuses.get(b.taskId)?.wait === clip(st.wait)) void runStatus(b.taskId, { wait: undefined });
       armAnswer(b.taskId);
@@ -548,7 +548,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     st.timers.push(h);
   };
 
-  // ---------- D-PENDING-RUNLIVE: a person's word in the thread always gets an answer there ----------
+  // ---------- D988: a person's word in the thread always gets an answer there ----------
   // hel 2026-12-10 (mem-release, task 732hkw6y): at 15:45:35 the owner wrote 「继续吧 m3 恢复了」 in the
   // thread to a run whose session was up. The run went on working (checkpoints at 15:50 and 15:56, a
   // wait of its own at 15:56) but wrote no report and no inbox_reply until 16:01:12, so for 16 minutes
@@ -660,7 +660,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   const off = d.log.subscribe((e) => {
     learn(e);
     if (e.kind === "task_state") return onState(e.body as Bodies["task_state"]);
-    // D-PENDING-RUNLIVE: the status post follows the round's newest words, a checkpoint's first
+    // D988: the status post follows the round's newest words, a checkpoint's first
     // sentence included (the brief tells the run it is read there), edited in place.
     if (e.kind === "checkpoint") {
       const c = e.body as Bodies["checkpoint"];
@@ -750,7 +750,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       // stands edits the status post. An "answer" when nobody said anything since its last post
       // answers no one: where it stands too. A question or an OK asked of someone is a post.
       const claimSeq = d.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }).find((e) => (e.body as Bodies["bridge_msg"]).taskId === taskId && (e.body as Bodies["bridge_msg"]).direction === "out")?.seq ?? 0;
-      // D-PENDING-RUNLIVE: "status" while someone there waits on an answer is that answer: a post,
+      // D988: "status" while someone there waits on an answer is that answer: a post,
       // so the person sees it (an edit pings nobody, and the post is one scroll up).
       const someoneWaits = wordWaiting(taskId) !== undefined;
       if ((kind === "status" && !someoneWaits) || (kind === "answer" && answered(taskId, claimSeq))) {

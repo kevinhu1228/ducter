@@ -1,4 +1,4 @@
-// D-PENDING-RUNLIVE: the Auto's card on Tasks and its row beside an opened task, from the real web
+// D988: the Auto's card on Tasks and its row beside an opened task, from the real web
 // client against demo-run-liveness.ts, in headless Chrome at 390 and 1400, light and dark, with 2x
 // crops of the card and the row. Into .shots/run-liveness/, named by DEMO_RUN (before: the same
 // seed on main).
@@ -41,6 +41,15 @@ for (const w of [390, 1400]) {
       await sleep(400);
       await page.shot(join(OUT, `${name}.png`));
       if (card) await page.shot(join(OUT, `${name}-card.png`), card);
+      // The phone's Tasks is the sidebar (D966 (d)): the Auto's row there, 2x.
+      const sb = await page.eval<Box | null>(`(() => {
+        const els = [...document.querySelectorAll(".sb *")].filter((e) => e.textContent.includes("mem-release") && e.getBoundingClientRect().height < 90);
+        const el = els.sort((a, b) => b.getBoundingClientRect().height * b.getBoundingClientRect().width - a.getBoundingClientRect().height * a.getBoundingClientRect().width)[0];
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: Math.max(0, r.x - 8), y: Math.max(0, r.y - 8), width: Math.min(r.width + 16, ${w}), height: r.height + 16 };
+      })()`);
+      if (sb) await page.shot(join(OUT, `${name}-sidebar.png`), sb);
       // Beside an opened task, the Auto's one row (D966 (a)).
       if (w >= 1000) {
         await page.send("Page.navigate", { url: `http://127.0.0.1:${PORT}/app#task=t_rel136/full` });

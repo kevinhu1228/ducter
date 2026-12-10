@@ -1,4 +1,4 @@
-// D-PENDING-RUNLIVE: what a round at work is doing now, from its Log only.
+// D988: what a round at work is doing now, from its Log only.
 //
 // hel 2026-12-10 (mem-release, task 732hkw6y on "Macbook Pro M3"): the run's last report was 15:18;
 // from 15:37 to 16:01 it wrote three checkpoints and flipped working ↔ waiting on its own loop ("检查

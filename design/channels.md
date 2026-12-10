@@ -837,7 +837,7 @@ status. A chat app that can't edit keeps the posts it had before: what used to b
 plain progress isn't.
 
 **A word is answered within minutes; the status post says what the round is doing now
-(D-PENDING-RUNLIVE).** A word that reaches a run whose session is up is owed an answer: the run's own
+(D988).** A word that reaches a run whose session is up is owed an answer: the run's own
 (`inbox_reply` `kind: "answer"`, or its first report after the word). After 2 minutes without one,
 Ducter tells the run once that someone is waiting and to answer with one line on what it is doing
 now, never repeating their words (the word is not quoted into Ducter's message). After 3 more

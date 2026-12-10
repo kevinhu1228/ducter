@@ -1,4 +1,4 @@
-// D-PENDING-RUNLIVE: an Auto's round at work on Tasks, as hel's release run stood on 2026-12-10
+// D988: an Auto's round at work on Tasks, as hel's release run stood on 2026-12-10
 // (mem-release, 732hkw6y): its last report 15:18, a checkpoint at 15:56, its Mac back or away.
 // DEMO_RUN: moving (default), resting, away. The same seed on main shows the card before the change.
 //   DUCTER_PORT=7631 DEMO_LANG=zh DEMO_RUN=moving bun apps/web/demo-run-liveness.ts

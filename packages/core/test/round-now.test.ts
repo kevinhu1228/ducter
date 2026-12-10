@@ -1,4 +1,4 @@
-// D-PENDING-RUNLIVE: what an Auto's round at work says it is doing now, from its Log only.
+// D988: what an Auto's round at work says it is doing now, from its Log only.
 // hel 2026-12-10, task 732hkw6y: the run's last report 15:18, checkpoints 15:40, 15:50, 15:56, a
 // wait of its own at 15:56 (「检查 RC 预检所需的子模块是否下载完成」), the Mac away at 15:51.
 import { afterEach, expect, test } from "bun:test";

@@ -1,4 +1,4 @@
-// D-PENDING-RUNLIVE: a person's word in a run's thread always gets an answer there, and the run's
+// D988: a person's word in a run's thread always gets an answer there, and the run's
 // status post follows where it stands now.
 //
 // hel, 2026-12-10, mem-release (task 732hkw6y on the worker Mac "Macbook Pro M3", #release), replayed

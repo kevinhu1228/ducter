@@ -172,12 +172,12 @@ export interface KeepItem {
   pr?: string;
   /** D508: where that PR stands. */
   said?: PrSaid;
-  /** D-PENDING-RUNLIVE: the round at work on it, as it stands now (absent when it isn't at work). */
+  /** D988: the round at work on it, as it stands now (absent when it isn't at work). */
   run?: KeepItemRun;
 }
 
 /**
- * D-PENDING-RUNLIVE: a round at work, live: moving (a turn runs), resting (its session waits on its
+ * D988: a round at work, live: moving (a turn runs), resting (its session waits on its
  * own wait), away (its computer isn't answering). `now` is its newest words about where it stands
  * (its latest checkpoint, the reason it waits on, or its last report, whichever is newest; never a
  * report older than a checkpoint), first sentence only; `at` when they were written.
