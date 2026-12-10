@@ -251,6 +251,8 @@ export interface WsDeps {
   library?: () => import("@ducter/protocol/src/library.ts").LibraryView | undefined;
   /** D360: groups of tasks that are one piece of work (task-groups.ts). */
   taskGroups?: () => import("./task-groups.ts").TaskGroups | undefined;
+  /** D966: the person's sidebar of Tasks. */
+  sidebar?: import("./sidebar.ts").Sidebar;
   /** D454: 移走 / Remove, finished cards taken off On hand. */
   onHandAway?: import("./onhand-away.ts").OnHandAway;
   /** D285: 做过的事 / Past tasks (past.ts); absent in tests that don't need it. */
@@ -2682,11 +2684,38 @@ export function createWsHandler(deps: WsDeps) {
         return send(ws, { t: "source_result", op: "set", ok, id: sid });
       }
       // D360: a group of tasks (task-groups.ts): made, renamed, reordered, taken apart, its line moved on.
+      case "sidebar": {
+        // D966: the person's sidebar: pins, drag orders, folds and to-dos, kept on the home.
+        const sb = deps.sidebar;
+        if (!sb) throw new Error("the sidebar isn't kept here");
+        const cid = typeof f.clientId === "string" && f.clientId ? { clientId: f.clientId } : {};
+        if (f.op === "todo_hand") {
+          // 交给{name}去做 / Have {name} do it: the line becomes the task's ask, in the same place.
+          const todo = sb.todo(String(f.todoId ?? ""));
+          if (!todo) return send(ws, { t: "sidebar_result", ok: false, ...cid, error: "That to-do isn't there any more." });
+          if (!deps.newTask) throw new Error("new tasks are not available");
+          const r = await actAs(ws.data.partner, () => deps.newTask!.open({ words: todo.text }));
+          if (!r.ok) return send(ws, { t: "sidebar_result", ok: false, ...cid, todoId: todo.id, error: r.message });
+          if ("routine" in r) {
+            // The line read as something to do every so often: it became a routine, so it lets go too.
+            sb.change({ t: "sidebar", op: "todo_remove", todoId: todo.id });
+            return send(ws, { t: "sidebar_result", ok: true, ...cid, todoId: todo.id });
+          }
+          const taskId = r.card.taskId;
+          if (todo.groupId) deps.taskGroups?.()?.attach(todo.groupId, taskId, false);
+          sb.handed(todo.id, taskId);
+          return send(ws, { t: "sidebar_result", ok: true, ...cid, todoId: todo.id, taskId });
+        }
+        const r = sb.change(f);
+        return send(ws, { t: "sidebar_result", ok: r.ok, ...cid, ...(r.ok && r.todoId ? { todoId: r.todoId } : {}), ...(!r.ok ? { error: r.error } : {}) });
+      }
       case "task_group": {
         const g = deps.taskGroups?.();
         if (!g) throw new Error("groups aren't available here");
         const r = await g.frame(f);
         if (!r.ok) return send(ws, { t: "error", message: r.error });
+        // D966: a group taken apart lets go of its pin and its place; its to-dos go back to 最近.
+        if (f.op === "dissolve" && f.groupId) deps.sidebar?.forget({ kind: "group", id: f.groupId });
         return;
       }
       // D454: 移走 / Remove a finished card or group from Tasks (back: 撤销 / Undo).
@@ -3134,6 +3163,8 @@ export function createWsHandler(deps: WsDeps) {
         const routine = !card && deps.past.ongoing?.list(deps.past.persona()).some((i) => i.kind === "routine" && i.id === f.taskId);
         if (!card && !routine) throw new Error("I can't find that task.");
         const mark = deps.past.marks.set(card?.persona ?? deps.past.persona(), f.taskId, f.patch && typeof f.patch === "object" ? f.patch : {});
+        // D966: the star is the sidebar's pin (one fact): starring pins it, unstarring unpins it.
+        if (card && f.patch && typeof f.patch.starred === "boolean") deps.sidebar?.change({ t: "sidebar", op: f.patch.starred ? "pin" : "unpin", ref: { kind: "task", id: f.taskId } });
         // Every window: the card here, the same task's title in On hand and the task's head.
         for (const s of sockets) if (s.data.live && s.data.client !== "cli") send(s, { t: "past_marked", taskId: f.taskId, mark: mark ?? null });
         if (!sockets.has(ws)) send(ws, { t: "past_marked", taskId: f.taskId, mark: mark ?? null });

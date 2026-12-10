@@ -43,7 +43,7 @@ export interface TaskGroupView {
 /** Client → home: make, rename, reorder or take apart a group; move a stopped line on. */
 export type TaskGroupFrame = {
   t: "task_group";
-  /** make: a new group of these tasks (≥ 2); add: these tasks into groupId. */
+  /** make: a new group of these tasks (D966: the person's, from one task or a name alone); add: these tasks into groupId. */
   op: "make" | "add" | "rename" | "remove" | "dissolve" | "move" | "order" | "next" | "drop_rest";
   groupId?: string;
   name?: string;
@@ -53,6 +53,8 @@ export type TaskGroupFrame = {
   /** move: the member's new index among the group's held members (0 = next to open). */
   to?: number;
   order?: GroupOrder;
+  /** make with no task: whose group it is (the partner the person is with); default the first. */
+  persona?: string;
   clientId?: string;
 };
 

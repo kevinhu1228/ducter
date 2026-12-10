@@ -6779,8 +6779,131 @@ The brief said "Do this every time"; the glossary already has **Do this from now
 
 | # | Decision | Source | Propagated to |
 |---|---|---|---|
-| D967 | **The stand-in is its own agent, one per person under every partner, met as the person's partner acting in a role, its limits one page in the person's words (你交给它的), its latitude earned per kind of question on a ladder (看着, 备好, 先答马上说, 先答回头一起说), shadow first.** *Who and felt:* see `stand-in.md` "The person first"; research/309 for how people delegate (calibrated trust, latitude per matter, over-trust drift, a small real handle, colleagues discounting labeled posts, trust lost in one easy mistake). *Form (research/308):* seven forms, naive raters; F4 face (one partner, the partner knows), F7 control (trusted most), F1 inside; F2 (a named deputy, most delightful) the alternative; F6 ruled out (17/18 worst). *Agent:* the person's own harness and the partner's model, sessionless, read-only Ducter tools plus `ask_task` and night asks, `verdict` and `prepare` as its writes, about 8k pushed and 16k pulled tokens, 1–2 cents a question; Mem pulled until it keeps who said what. *Principles:* 9 gains the stand-in as a second sessionless agent; 12 and 20 hold. *Code holds:* verified quotes, the never-list capped at rung 1, act only if undoable, a replayable why trail per answer, shadow verdicts, per-kind records (up on the tap, down on a take-back or edit), the guard, learned rules as Mem memories the person can delete, no warmth or new audiences in threads. *The author's calls (2026-12-10, "the most reasonable way, nothing the person could confuse, close to the mechanism, a good experience"):* (1) the face is the partner acting in a role, never a named deputy; each label says the literal thing: it answered for you, on what grounds (the why one tap away), and you can take it back; nothing implies the partner itself was chatting. (2) It reads the person's own words across all their partners; the partner form gains 谁在跟它说话 / Who's talking to it, default 我自己 / Just me. (3) Questions already answered start at 先答马上说; every other kind starts in shadow; a kind rises only on the person's tap. (4) The name stays 按你说过的答 / Answered as you said. *Alternative:* keep the one-turn engine of D965 phase 1. Not chosen: a turn can't shadow, learn or chase facts. | the author (2026-12-10); research/307, 308, 309 | `design/stand-in.md`, `design/product-model.md` (proposed words), `research/308`, `research/309`, the canvas |
+| D967 | **The stand-in is its own agent, one per person under every partner, met as the person's partner acting in a role, its limits one page in the person's words (你交给它的), its latitude earned per kind of question on a ladder (看着, 备好, 先答马上说, 先答回头一起说), shadow first.** *Who and felt:* see `stand-in.md` "The person first"; research/309 for how people delegate (calibrated trust, latitude per matter, over-trust drift, a small real handle, colleagues discounting labeled posts, trust lost in one easy mistake). *Form (research/310):* seven forms, naive raters; F4 face (one partner, the partner knows), F7 control (trusted most), F1 inside; F2 (a named deputy, most delightful) the alternative; F6 ruled out (17/18 worst). *Agent:* the person's own harness and the partner's model, sessionless, read-only Ducter tools plus `ask_task` and night asks, `verdict` and `prepare` as its writes, about 8k pushed and 16k pulled tokens, 1–2 cents a question; Mem pulled until it keeps who said what. *Principles:* 9 gains the stand-in as a second sessionless agent; 12 and 20 hold. *Code holds:* verified quotes, the never-list capped at rung 1, act only if undoable, a replayable why trail per answer, shadow verdicts, per-kind records (up on the tap, down on a take-back or edit), the guard, learned rules as Mem memories the person can delete, no warmth or new audiences in threads. *The author's calls (2026-12-10, "the most reasonable way, nothing the person could confuse, close to the mechanism, a good experience"):* (1) the face is the partner acting in a role, never a named deputy; each label says the literal thing: it answered for you, on what grounds (the why one tap away), and you can take it back; nothing implies the partner itself was chatting. (2) It reads the person's own words across all their partners; the partner form gains 谁在跟它说话 / Who's talking to it, default 我自己 / Just me. (3) Questions already answered start at 先答马上说; every other kind starts in shadow; a kind rises only on the person's tap. (4) The name stays 按你说过的答 / Answered as you said. *Alternative:* keep the one-turn engine of D965 phase 1. Not chosen: a turn can't shadow, learn or chase facts. | the author (2026-12-10); research/307, 309, 310 | `design/stand-in.md`, `design/product-model.md` (proposed words), `research/310`, `research/309`, the canvas |
 
 ## Superseded
 - **D965 phase 1's one-turn engine: the partner's model in one tool-less call over grounds Ducter gathered, and its guard of a fixed share since it was turned on.** Superseded by D967: the stand-in is its own sessionless agent with read-only tools, a why record per answer, per-kind rungs and the guard over the last five answers of a kind. D965's never-list, verified quotes, labels, take-back and the switch stay.
 - **D465 (2)'s "at most 3 contradictions (two titles, earlier first)" shown as Mem flagged them, and D569's "until it answers, or with no agent, Mem's own suggestion stands" for a contradiction.** Superseded by D961: a contradiction is shown only after the partner read it and found a real disagreement, with what differs; one that plainly replaces the other is settled by the partner and listed in Done for you; one it hasn't read stays in Mem. A learned rule keeps D465 and D569 as they were.
+
+## 2026-12-10: a pr_open Go opens the PR, and Ducter says it opened only from GitHub's own link (D968; hel's Log, task e3hcw6by on haswell; D780, D939)
+
+| # | Decision | Source | Propagated to |
+|---|---|---|---|
+| D968 | **Built on `fix/pr-open-opens-pr`, checked with fakes and real git (`packages/runner/test/integrate.test.ts`, `packages/core/test/untrusted-gate.test.ts`); not reviewed by the author; no persona or partner-tool text changed (no D175 run).** *Who:* the heavy developer whose marked Codex task asked to open a PR. *Felt before:* 被骗了: two Goes, each logged **Ducter opened this task's draft PR … ducter/task-e3hcw6by** and told the task "Done", while only the branch was pushed: the task, which had its own branch and also named a clone, fell to `pushBranch`'s plain push, which ignores `pr`, and its `ref` (the branch) was taken for the PR. The task found no PR, asked again, and ended failed; the author opened nowledge-co/mem#13279 by hand. *After:* 放心: one Go, one PR, or one true line. **(1)** A `pr_open` Go goes through `openPr` whenever the task has its own branch, whatever clone its question named (core `takeStep`, and the runner's `pushBranch` with `pr` on such a task, here or on its worker); only a task with no branch of Ducter's pushes and opens from its clone (`pushFromClone`, the worker's `clonePush`). **(2)** A PR is said opened (the `job_status` `open_pr`, the standing go's line, "Done on the user's Go") only with a `…/pull/<n>` link read back from gh; an open PR for the head (`already exists`) is found and is the answer; otherwise the result is a failure that says the branch is pushed and gh's words. **(3)** D780's Go is a draft (the gh shim refuses `pr ready` to a marked task; marking ready stays the person's), so the card's Go reads **开草稿 PR / Open draft PR** (glossary) whatever label the task proposed, and the task's gate refusal and Go line say "as a draft". | hel's Log 2026-12-10 (read only); the coordinator's report | system.md (D780 section) |
+
+## D966: one sidebar the person owns; an Auto is one row; a task reads as a story
+
+| # | Decision | Source | Propagated to |
+|---|---|---|---|
+| D966 | **Decided by the author on 2026-12-10 (「任务栏这个原型看起来好多了……第一性原理按照建议做吧」, all nine calls at their defaults); built in five pieces, (a) the Auto fold beside a task first.** **The left of 任务 / Tasks becomes one sidebar, the same on the overview and beside an opened task, and it is the person's: 置顶 / Pinned, then 最近 / Recent (loose tasks and to-dos), then the groups (the person's and the partner's, D360's 分组), then each project as an automatic group, then Auto with one row per Auto. It replaces both the project column (D261) and the state-sorted rail (D244's rows). State is a row's mark and right-hand words, never a section, so nothing moves under the pointer. The board in the middle keeps its attention ledger (D467, D471) unchanged. An opened task leads with its story: 现在 / Now, then 经过 / How it went (the ask, each checkpoint and report as one sentence with its time, the steps folded under their stretch), with 每一步 / Every step one press away.** *Who:* the heavy developer (the author on 2026-12-10: 36 tasks on hand, 29 in no project, 22 of them one Auto's hourly rounds flooding the rail; on hel 190 tasks in a week, 181 in no project, 100 of them that Auto's rounds, research/308); the consumer with five errands and a daily routine; the fresh user with one task. *Felt before:* 「这项目机制很乱，用不起来」: the left changed shape between the overview and a task, rows jumped between sections, an Auto's rounds buried his three PR tasks, 「不在项目里 29」 said most of his work was misfiled, every row began 「它说：」, titles were raw Slack text, and an opened task was a run log of 179 folded steps. *After:* the left is his map and stays still; the release task and the Babysitter stay pinned; the Wrapped work is one group he made by dragging; an idea is a to-do he hands over with one press; each Auto is one row; opening a task tells him what was asked, what happened and where it stands in five sentences. *First time:* nothing to set up. With one kind of thing the sidebar is a plain list with no heads; heads appear only when there are two kinds; pin, group and to-do are on each row's ⋯ and its right-click, and dragging a row onto another makes a group. (1) **An Auto is one row** on every client, in the sidebar as on the board: its rounds are never rows (the Mac's `keepsOn && !rail` and the web's rail gate go); a round that needs the person shows as its Auto's row in the needs-you ink and in 待你处理 as today; a round opened from the Auto's page stands as the one row under its Auto while open. Amends D542. (2) **置顶 / Pin** any row (a task, a group, an Auto, a project), per person, kept on the home for every device and partner, ordered by drag; a pinned task stays after it finishes until unpinned. Past's 标星 / Star (D285) folds into pin. (3) **分组 / Group** (D360) opens to the person: **新建分组…**, a drag of one row onto another, or ⇧G; a group the person makes stays until removed, holds its tasks side by side, and folds and is renamed like any; the partner's groups keep D360's order; the partner may file a new task into a person's group when the subject plainly matches (the model judges; one quiet line with 撤销 / Undo). Ungroup always says **（任务都留着）**. A project is an automatic group (its repository, D654); no project column, no **不在项目里**. (4) **待办 / To-do**: a line the person jots (**+ 待办**, ⇧T), the person's until **交给{name}去做 / Have {name} do it**, which starts a task with the line as its ask in the same place; kept on the home; a D341 to-do dragged into a group is a to-do there, still bound to its source. (5) **A row is one line**: mark, title, right-hand words; a second line only to ask (needs-you ink) or say why it stopped; never **它说：**. Every task gets the partner's short title, chat-door ones included; the message's channel and author become a fact (**来自 Slack #release**). (6) **Order**: Pinned by drag only; in a section, the person's drag order once dragged, else newest come-back first (a row rises only when it comes back to the person), never by state. A section shows its open rows, then today's finished receding, folding past five (**还有 n 个今天做完的**). (7) **Keys**: ↑↓ / j k, ⏎, → ← fold, ⌥↑ ⌥↓ move, ⇧P pin, ⇧G group, ⇧T to-do, ⌘J the next that needs you, ⌃⌘S show or hide the sidebar, ⌘⇧] ⌘⇧[ in the sidebar's order, ⌘K. (8) **Widths**: Mac 1400 sidebar 288 \| board or task; the peek beside the board from 1560 (was 1280) when the sidebar shows; Mac 1000 the sidebar beside the board, and beside an opened task folded behind ⌃⌘S; the phone's 任务 is 待你处理's cards, then the same tree, each needs-you item said once. (9) **The opened task**: 现在 / Now (one sentence, the state's ink, its one action), 经过 / How it went from the Log (the person's words in their ink, each checkpoint and report, the steps under each as **跑了 23 条命令，看了 9 个文件** opening in place), **每一步 / Every step** kept per device; an Auto's round opens the Auto's page, never a run log. Not taken: 分区 / Section (4 of 6 raters feared deleting it deletes the tasks, research/133 and 308), 文件夹 / Folder (a project's folder, D654), a pushpin glyph on rows, coloured dots per group, user-chosen state sections. | Author 2026-12-10 (two screenshots), research/308 (hel counts, the views' code, the name test, the metaphor rubric) | `design/on-hand.md` ("One sidebar the person owns"), `design/product-model.md` (glossary row), `design/scenarios.md`, `design/todo.md`, `research/308`; the canvas https://claude.ai/artifact/TghTWKN7wbMLeoEJX1oQ2N |
+
+## Superseded
+- D261's project column and its foot **+ 添加文件夹** in the column (the sheet stays, opened from the sidebar's ＋), superseded by D966 (3).
+- D244 (3)'s state-sorted rail rows beside an opened task, superseded by D966 (1), (5), (6).
+- D542's "a Keep in rounds stands in the rail as its round's task", superseded by D966 (1): the Auto stands once, as its own row.
+- D285's 标星 / Star, folded into 置顶 / Pin, superseded by D966 (2).
+- research/133 §7 (1)'s "never a sidebar of folders to curate", superseded by D966 (3): the person's groups, never folders.
+- D654's **不在项目里 / Not in a project** as a row, superseded by D966 (3).
+
+The text these replaced in `design/on-hand.md`, kept here as written:
+
+> ## The project column
+>
+> `全部 / All`, each project in the order that matters now: pinned first, then the person's drag
+> order, else a project with something that needs the person, then the most recent activity; then
+> 不在项目里 and 电脑上的事. Core sends that order (`OnHand.projectList`), and both clients draw it.
+> A row (D679, D677: each project row, and the chosen lens tab, carries a **＋** in its count's
+> place on hover and focus, always on touch at 44: **在 {project} 开一个任务 / New task in {project}** opens
+> the new-task card with the project's latest working place, its repository's default branch and the
+> agent that worked there last, focused and ⌘⏎-ready):
+>
+> - the name: the repository's short name (`mem`, `mem-backbone`, `nowledge-labs-website`), or
+>   `owner/repo` when two repositories share one; the person's rename wins. It is one line, cut in
+>   the middle when too long (`nowledge-…-website`, the start and the end kept), the whole in the
+>   row's tooltip and the ⋯ menu's head. **其他 / Other** is now **不在项目里 / Not in a project**,
+>   in muted ink; a person's asks and task-less waits stay there;
+> - D455: with two or more computers, under it every computer the project lives on (where its tasks
+>   ran, its routines start and it was added; one origin on any number of computers is one project),
+>   home first, on one line, each its own small word (never joined), read aloud **在 {computers} 上 /
+>   on {computers}**; what does not fit is **+N**, and the whole list is in the row's tooltip;
+> - D471: no line counts (a sum of branches says nothing about a project) and no faces;
+> - its count, in the needs-you ink where something there needs you (a question, a wait that
+>   stopped, a task that didn't work out); in the narrow row of names, the name itself in that ink.
+>
+> D471 (amended): the name is never two ragged lines at a hyphen; one line with a middle ellipsis
+> keeps its start and end. Middle ellipsis is for project names only: the fixed words
+> **不在项目里 / Not in a project** and **电脑上的事 / On your computers** (and 全部 / All) never
+> truncate mid-word — they wrap, or the column gives them room, at any width. A project whose every
+> task never started there (its folder missing on that computer, D395) is no project yet: no row; its
+> tasks stand under All, where their fix is. All counts every task.
+>
+> **Managing a project, with zero setup.** Everything is on the row's ⋯ (D421's one menu), and every
+> one is reversible from the same menu: **改名 / Rename** (kept per project key on the home, so every
+> device sees it; **恢复原名 / Undo rename**), **合并到… / Merge into…** (for two remotes the person
+> counts as one, a fork; it records an alias, **取消合并 / Undo merge**), **隐藏 / Hide** (its tasks
+> still count under 全部 and in needs-you; a hidden project with something needing the person shows
+> again), **置顶 / Pin** (pinned rows first, then by urgency). A drag on a project row keeps the
+> person's order on the Mac and the wide web; the order is kept on the home too. The partner can do
+> the same in words through one `project_change` tool (D175's eval owed).
+>
+> **The tab row never wraps.** On the phone and the narrow web, one row of names; what does not fit
+> goes into one **更多 / More** menu. The column and the row keep the same order and the same names.
+>
+> **Origin is a filter, not a project.** 来自 GitHub, Obsidian and Linear are **来自 / From** chips
+> over any project lens ("mem, from GitHub issues"), never a row in the project column. The D341
+> summary card stays on the board. No project lens is made from a to-do source.
+>
+> The chosen row is the knob (D270: the card's white on its clay ledge). Opening a task turns the board into the rail (D244), narrowed by the
+> same lens, whose head names it and goes back. With one project there is no lens to name, but the head stays: **‹ 任务 / Tasks** goes back
+> to the board, so the sidebar always has its bar and rule. The column never stands beside the rail.
+>
+> At its foot, **＋ 添加文件夹 / Add a folder** (on the phone and the narrow web, a **＋** at the end
+> of the lens row) opens D455's sheet: **在哪台电脑上 / On which computer** first (chips; the
+> computer of the newest task with a folder already chosen), then **选已有的文件夹 / Choose a
+> folder** (that computer's folders, looked through by that computer: **最近 / Recent** first, a
+> field **输入名字筛选，或输入路径 / Type to filter, or type a path**, each repo with its origin,
+> **添加 {name} / Add {name}**), **从 Git 地址克隆 / Clone from a Git address** or **新建文件夹 /
+> New folder** (D272's panels), **取消 / Cancel**. Added, the sheet closes on that project's lens.
+> Never this Mac's picker for another computer; on the Mac, **用访达选… / Pick in Finder…** for this
+> Mac's own folders. Details: `new-task.md` (Adding a folder anywhere, D272, D455).
+>
+> D457 brings the sheet to the clay bar: each computer a small clay tile (its drawn device, its name,
+> one state word: **{name} 在这台上 / {name} runs here** for the home, else **醒着 / Awake** or
+> **睡着了 / Asleep**), home first, the chosen one on an ink ledge; the ways one segmented track; the
+> browser an instrument: the breadcrumb (`~ / code / hawdb`, each part a step back), ↑↓ ⏎ ⌘↑ ⌘⏎
+> said once at the foot in drawn caps, rows with a repo's mark in the accent's tint, its origin, a
+> recent one's last use and **已添加 / Added**; an empty, missing or away folder each says the way
+> on (**回到 {where} / Back to {where}**, **换到 {home} / Use {home} instead**); the button reads
+> **添加 {name}（{computer} 上）/ Add {name} on {computer}**, and at the home folder, where nothing
+> can be added, **进到一个文件夹里，再添加它 / Go into a folder to add it** in place of a greyed
+> button. Added, the project's row rises into the column with an accent ring that fades (1.8 s;
+> none under Reduce Motion), and a project with nothing yet says **在 {name} 里开个任务 / Start a
+> task in {name}** where the bare ＋ stood.
+>
+> ## A row (the rail beside an opened task)
+>
+> Two lines (one line cut the news to half a width). D315: beside an opened task a row says only its
+> title and its face; a wait's small cloud of a bubble is not drawn there (two signs read as one
+> unknown icon).
+>
+> - **Line one:** the title (short form, full on hover); then **+a −d**, 草稿 PR / 已合并, a new
+>   result's face, the time (how long it has worked; else when it changed, in days past 36 h).
+> - **Line two:** what it is on now, in words:
+>
+> | State | Source, in order (deterministic; never a model) |
+> |---|---|
+> | Needs you | the decision's question, the report's question, the report |
+> | Working | a keep-going loop's line; the latest step in D210's words (with its mark), or the agent's latest words |
+> | Waiting | the waiter's reason (as 等 …); the state's reason; the first line of the last report; **停下了，没说在等什么** |
+> | Done, didn't work | the result's first line |
+>
+>   A wait adds when it comes back with a 12-pt ring of the interval gone by (**11:39 回来 / back at
+>   11:39**, D279),
+>   or, once quiet, **上次有动静是 2 天前**. The right end says where: the project (under All, from
+>   two groups) and the computer (with two or more). The branch and the agent are in the task.
+>
+> D542: a row opens what it names. A Keep in rounds stands in the rail as its round's task; its row
+> opens the Keep's page (the other Keeps at its left from 1120, the page on the right), never the
+> round's task; a Keep's item (one PR it babysits) opens its own task. A task opens at its
+> conversation, never at another task's workbench page (`workbench.md`). On a touch screen a tap
+> anywhere on a row opens the row: what a row reveals on hover takes no tap while faded.
