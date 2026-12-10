@@ -5239,6 +5239,10 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
   in iPhone Safari. *Trigger:* a session where the Simulator window may open (a headless boot won't open Safari).
 - **Quoting across partners says where:** a quote from another partner's conversation says "你对家里那位说过"
   on the person's own screen. *Trigger:* a second partner in daily use answering from the first's words.
+- **Ducter's own history, live (D987):** the agent finding an answer in another task or
+  partner by itself, with the real tools, on the author's home (the replay hands it what the tools return);
+  the `said_find` scan's time on a year's Log; the notes on quoted parts (D737) as the person's words.
+  *Trigger:* the next live stand-in check.
 - **The guard said:** when two of five answers are taken back it stops quietly today; the partner
   says so once.
 - **Defaults out from behind the ladder:** phase 2 is built (#655) but a default acts only for a kind

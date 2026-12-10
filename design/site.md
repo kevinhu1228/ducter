@@ -61,8 +61,8 @@ user docs rendered from `docs/` at `/docs`. What it says was audited in
   page with three or more `##` sections gets **On this page**: a rail at 1240 px and wider, a fold
   under the lede otherwise. Every code block has **Copy**.
 
-- **`/talks/neo-corp-auto`** and **`/talks/context-loop`**: two design pages that double as talk decks,
-  `design/neo-corp-auto.html` and `design/context-loop.html`, copied as they are into `public/talks/` at
+- **`/talks/neo-corp-auto`**, **`/talks/context-loop`** and **`/talks/stand-in`**: three design pages that
+  double as talk decks, `design/neo-corp-auto.html`, `design/context-loop.html` and `design/stand-in.html`, copied as they are into `public/talks/` at
   build time by `scripts/talks.mjs` (generated and gitignored, like `public/skills/`), so each has a
   stable address to open or to iframe (`?bare=1` hides the controls; `#id` or `?scene=` opens one
   slide). Nothing links to them from the home or the docs: they are builder material, reached by their

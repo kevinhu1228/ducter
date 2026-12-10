@@ -2706,6 +2706,37 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D967 phase 2: where the person is, a default doesn't count down.
     present: () => ws.present(),
     someoneElse: (p) => !!p && partners.get(p)?.talks === "other",
+    // D987: Ducter's own history, read on demand: Past tasks' search, a task's card,
+    // a partner's name, and the asking task's Auto.
+    // (Past is made further down; a question can't reach a tool before start-up is over.)
+    past: () => {
+      try {
+        return past;
+      } catch {
+        return undefined;
+      }
+    },
+    card: (taskId) => tasks.get(taskId),
+    partnerName: (p) => partners.get(p)?.name,
+    auto: (taskId) => {
+      const ks = keepsRef;
+      const of = ks?.ofTask(taskId);
+      const k = of ? ks?.get(of.id) : undefined;
+      if (!ks || !k) return undefined;
+      const spec = ks.specOf(k.keepId);
+      return {
+        title: k.title,
+        said: k.said,
+        ...(k.limits ? { limits: k.limits } : {}),
+        ...(k.speaks ? { speaks: k.speaks } : {}),
+        ...(k.until ? { until: k.until } : {}),
+        ...((r) => (r ? { rules: r } : {}))(ks.rulesFor({ taskId })),
+        rounds: (ks.page(k.keepId)?.rounds ?? []).map((r) => ({ at: r.at, ...(r.did ? { did: r.did } : {}), spoke: r.spoke })),
+        ...(spec.ok && spec.spec.owner ? { owner: spec.spec.owner } : {}),
+        ...(spec.ok && spec.spec.policy?.length ? { policy: spec.spec.policy } : {}),
+        ...(spec.ok && spec.spec.backup ? { backup: spec.spec.backup } : {}),
+      };
+    },
     agree: () => opts.standInAgree ?? (process.env.NODE_ENV === "test" || !runner?.harness ? undefined : standInAgree),
     settings: () => settings.get().standIn,
     name: () => "the user",
