@@ -9,6 +9,15 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## The Tasks sidebar, after the author's yes on D966 (research/308)
+
+- Build the sidebar on the Mac and the web from one model in core (`OnHand.sidebar`: parts, rows, order, pins, groups, to-dos), so the two clients cannot disagree; the Auto fold first (it alone ends the flood).
+- A gist for every report, so no row falls back to 它说 (cost: one cheap-model call per report; hel has 1,119 gists for 2,267 reports).
+- The partner's short title for chat-door tasks, the channel as a fact.
+- 经过 from the Log's checkpoints and reports; steps folded per stretch.
+- Human raters on 分组 / 待办 / 交给{name}去做 (LLM proxies only so far); the phone on the iOS Simulator.
+- Trigger: the author's yes on the canvas.
+
 ## Passed words, after D-PENDING-PASSTHREAD (`channels.md` §10)
 
 - [ ] **A mark on the person's own message when it went to another partner.** Today the source
