@@ -286,7 +286,7 @@ that partner's shape and colour, and an opened task says which partner gave it t
 - **Put them in your order.** Drag a partner by the dots at the end of its row in **Your
   partners**, or drag a row in the list beside the conversation (on a phone, hold it a moment
   first). Your first partner can go anywhere. The order is the same on all your devices, and
-  ⌥⌘1 to ⌥⌘4 follow it. With the keyboard, ⌥↑ and ⌥↓ move the row you're on.
+  ⌥⌘1 to ⌥⌘4 follow it. With the keyboard, hold Option (Alt) and press the up or down arrow to move the row you're on.
 - **Pass something on.** Say it to the partner you're talking to ("tell Home to remind me about the
   vaccine on Saturday"). It goes into that partner's conversation as your words, with **Passed on
   by …** over them, and that partner answers there. Nothing else of the conversation goes along.
