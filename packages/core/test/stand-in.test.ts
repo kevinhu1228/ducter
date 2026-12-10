@@ -14,7 +14,8 @@ import { createDid } from "../src/did.ts";
 import { openLog } from "../src/log.ts";
 import { createRegistry } from "../src/registry.ts";
 import { createMcpHub, type CoreMcpHub } from "../src/mcp.ts";
-import { createStandIn, STAND_IN_TOLD_UNDO, type StandInAsk } from "../src/stand-in.ts";
+import { createStandIn, STAND_IN_TOLD_UNDO, type StandInAsk, type StandInAuto } from "../src/stand-in.ts";
+import { createMarks, createPast } from "../src/past.ts";
 import { openPartners } from "../src/partners.ts";
 import { createLiving } from "../src/living.ts";
 import { openTask, report, tempDir, tick } from "./helpers.ts";
@@ -25,7 +26,7 @@ afterEach(() => cleanup());
 const SAID = "这个 rc 别再等 Windows 了，macOS 验过就继续";
 const QUESTION = "rc2 的 Windows 安装包还在排队，要等 Windows 验证完再继续，还是 macOS 验过就继续？";
 
-function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean>; present?: () => boolean; someoneElse?: (persona: string | undefined) => boolean } = {}) {
+function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean>; present?: () => boolean; someoneElse?: (persona: string | undefined) => boolean; auto?: (taskId: string) => StandInAuto | undefined } = {}) {
   const t = tempDir();
   cleanup = t.cleanup;
   const clock = new FakeClock(Date.parse("2026-12-09T14:00:00Z"));
@@ -41,6 +42,7 @@ function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => st
     (() => JSON.stringify({ outcome: "already_answered", touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID, source: "said", recommend: "", confidence: "high" }));
   const mcp = createMcpHub({ secret: "test-not-a-secret" });
   const agent = o.agent?.(mcp);
+  const past = createPast({ log, tasks, marks: createMarks({ dataDir: t.dir, now: () => clock.now() }), now: () => clock.now() });
   const standIn = createStandIn({
     log,
     decisions,
@@ -49,6 +51,10 @@ function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => st
     agree: () => o.agree,
     ...(o.present ? { present: o.present } : {}),
     ...(o.someoneElse ? { someoneElse: o.someoneElse } : {}),
+    ...(o.auto ? { auto: o.auto } : {}),
+    past: () => past,
+    card: (id) => tasks.get(id),
+    partnerName: (p) => ({ home: "家里", kid: "小宝" })[p],
     ask: () => async (system, prompt, call) => (prompts.push(prompt), agent ? await agent(system, prompt, call) : await verdict(prompt)),
     settings: () => settings,
     name: () => "the user",
@@ -252,7 +258,7 @@ test("its tools serve only the stand-in's token, and only for the question being
   const token = hub.configForStandIn("d_x").headers.Authorization!.slice(7);
   expect(hub.verify(token)).toEqual({ role: "standin", questionId: "d_x" });
   const s = setup();
-  expect(s.mcp.listed({ role: "standin" }).sort()).toEqual(["mem_search", "mem_threads", "own_record", "rules_list", "said_find", "task_trail", "thread_read", "verdict"]);
+  expect(s.mcp.listed({ role: "standin" }).sort()).toEqual(["auto_read", "decisions_find", "mem_search", "mem_threads", "own_record", "rules_list", "said_find", "task_trail", "tasks_find", "thread_read", "verdict"]);
   expect(s.mcp.listed({ role: "partner" })).not.toContain("verdict");
   expect(s.mcp.listed({ role: "task", taskId: "t" })).not.toContain("said_find");
   expect(await s.mcp.call({ role: "standin", questionId: "d_none" }, "said_find", { query: "x" })).toEqual({ ok: false, error: "This question is no longer being decided." });
@@ -591,4 +597,204 @@ test("D967 the morning story: what was answered for them leads the living messag
   await tick();
   expect(latest().some((i) => i.kind === "answered")).toBe(false);
   living.stop();
+});
+
+// ---------- D-PENDING-STANDINCTX: Ducter's own history, read on demand ----------
+
+/** A stand-in agent that looks with one tool, then quotes what it was told to (or nothing). */
+function looks(tool: string, args: Record<string, unknown>, quote: string | ((out: unknown) => string), seen: unknown[] = []) {
+  return (hub: CoreMcpHub): StandInAsk =>
+    async (_s, _p, call) => {
+      const ctx = { role: "standin" as const, questionId: call!.questionId };
+      const out = await hub.call(ctx, tool, args);
+      seen.push(out);
+      const q = typeof quote === "string" ? quote : quote(out);
+      await hub.call(ctx, "verdict", { outcome: "already_answered", kind: "发版里等不等某个平台", touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: q });
+      return { text: "done", model: "sonnet", harness: "claude-code" };
+    };
+}
+const taskSays = (s: ReturnType<typeof setup>, taskId: string, text: string, from: "user" | "partner" = "user") => s.log.append({ stream: `task:${taskId}`, origin: from === "user" ? "user" : "partner", kind: "task_event", body: { taskId, role: "user", from, text } });
+function otherTask(s: ReturnType<typeof setup>, taskId: string, title: string, persona?: string) {
+  s.log.append({ ...(persona ? { persona } : {}), stream: `task:${taskId}`, origin: "partner", kind: "task_open", body: { taskId, title, project: "mem", place: { kind: "none" }, harness: "claude-code", brief: `${title}.` } });
+}
+const SAID_ELSEWHERE = "发版的 rc 都不用等 Windows 安装包，macOS 验过就继续";
+
+test("said_find reaches the person's words to another partner and to another task, each saying where", async () => {
+  const seen: unknown[] = [];
+  const s = setup({ agent: looks("said_find", { query: "rc Windows 安装包 macOS" }, SAID_ELSEWHERE, seen) });
+  s.log.append({ persona: "home", stream: "channel:home", origin: "user", kind: "user_msg", body: { text: "周末去爬山" } });
+  otherTask(s, "t_old", "0.10.133 发版");
+  taskSays(s, "t_old", SAID_ELSEWHERE);
+  say(s, "今天先看 PR"); // something of theirs, so the question is considered
+  const d = await ask(s);
+  const lines = (seen[0] as { lines: { text: string; label?: string; id: string }[] }).lines;
+  expect(lines.find((l) => l.text === SAID_ELSEWHERE)).toMatchObject({ label: 'to the task "0.10.133 发版"' });
+  const r = answerOf(s, d.decisionId)!;
+  expect(r.by).toBe("standin");
+  expect(r.standin!.ground).toBe(lines.find((l) => l.text === SAID_ELSEWHERE)!.id);
+  // Words to another of the person's own partners are theirs, and say which partner.
+  const s2 = setup({ agent: looks("said_find", { query: "rc Windows 安装包 macOS" }, SAID_ELSEWHERE, (seen.length = 0, seen)) });
+  s2.log.append({ persona: "home", stream: "channel:home", origin: "user", kind: "user_msg", body: { text: SAID_ELSEWHERE } });
+  const d2 = await ask(s2);
+  expect((seen[0] as { lines: { label?: string }[] }).lines[0]).toMatchObject({ label: "to 家里" });
+  expect(answerOf(s2, d2.decisionId)?.by).toBe("standin");
+});
+
+test("said_find never returns a partner someone else talks to, their tasks, a partner's words to a task, or words passed on, forwarded or relayed", async () => {
+  const seen: unknown[] = [];
+  const s = setup({ someoneElse: (p) => p === "kid", agent: looks("said_find", { query: "rc Windows 安装包 macOS" }, SAID_ELSEWHERE, seen) });
+  s.log.append({ persona: "kid", stream: "channel:kid", origin: "user", kind: "user_msg", body: { text: SAID_ELSEWHERE } });
+  otherTask(s, "t_kid", "作业", "kid");
+  taskSays(s, "t_kid", SAID_ELSEWHERE);
+  otherTask(s, "t_mine", "0.10.133 发版");
+  taskSays(s, "t_mine", SAID_ELSEWHERE, "partner");
+  s.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: SAID_ELSEWHERE, passed: { from: "home" } } });
+  s.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: SAID_ELSEWHERE, forwarded: {} } });
+  s.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: SAID_ELSEWHERE, relayed: "cli" } });
+  say(s, "今天先看 PR");
+  const d = await ask(s);
+  expect((seen[0] as { lines: { text: string }[] }).lines.map((l) => l.text)).not.toContain(SAID_ELSEWHERE);
+  expect(answerOf(s, d.decisionId)).toBeUndefined();
+});
+
+test("the person's own words to the asking task are pushed: what they typed into it answers it without a look", async () => {
+  const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", kind: "k", touches: [], answer: "macOS 验过就继续。", quote: SAID }) });
+  openTask(s.log, "t_rel");
+  s.tasks.setState("t_rel", "working", "hot");
+  taskSays(s, "t_rel", SAID);
+  taskSays(s, "t_rel", "Windows 也要等", "partner"); // the partner's words for them: never theirs
+  const d = await ask(s);
+  expect(s.prompts[0]).toContain(`to the task "Fix the flaky test"`);
+  expect(s.prompts[0]).not.toContain("Windows 也要等");
+  expect(answerOf(s, d.decisionId)?.by).toBe("standin");
+});
+
+test("tasks_find: the person's other tasks on the subject through Past tasks' search, how each ended, their own words in it; never the asking task or someone else's", async () => {
+  const seen: unknown[] = [];
+  const s = setup({ someoneElse: (p) => p === "kid", agent: looks("tasks_find", { query: "发版" }, SAID_ELSEWHERE, seen) });
+  otherTask(s, "t_133", "0.10.133 发版");
+  taskSays(s, "t_133", SAID_ELSEWHERE);
+  s.log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: "j1", text: "merged", state: "done", taskId: "t_133", act: "merge" } });
+  s.tasks.setState("t_133", "done", "cold");
+  otherTask(s, "t_kid", "发版 作业", "kid");
+  taskSays(s, "t_kid", "要等 Windows");
+  say(s, "今天先看 PR");
+  openTask(s.log, "t_rel", "0.10.134 发版");
+  s.tasks.setState("t_rel", "working", "hot");
+  const d = await ask(s);
+  const found = (seen[0] as { tasks: { task: string; state: string; integrated?: string; saidThere: { text: string; label: string }[] }[] }).tasks;
+  expect(found.map((t) => t.task)).toEqual(["t_133"]);
+  expect(found[0]).toMatchObject({ state: "done", integrated: "merged" });
+  expect(found[0]!.saidThere[0]).toMatchObject({ text: SAID_ELSEWHERE, label: 'to the task "0.10.133 发版"' });
+  expect(answerOf(s, d.decisionId)?.by).toBe("standin");
+});
+
+test("task_trail reads another task by id: its reports, its end, the person's words there; someone else's task is refused", async () => {
+  const seen: unknown[] = [];
+  const s = setup({
+    someoneElse: (p) => p === "kid",
+    agent: (hub) => async (_s, _p, call) => {
+      const ctx = { role: "standin" as const, questionId: call!.questionId };
+      seen.push(await hub.call(ctx, "task_trail", { task: "t_133" }), await hub.call(ctx, "task_trail", { task: "t_kid" }), await hub.call(ctx, "task_trail", {}));
+      return "";
+    },
+  });
+  otherTask(s, "t_133", "0.10.133 发版");
+  taskSays(s, "t_133", SAID_ELSEWHERE);
+  report(s.log, "t_133", { state: "done", summary: "macOS 验过后继续发了，Windows 第二天补验" });
+  otherTask(s, "t_kid", "作业", "kid");
+  say(s, "今天先看 PR");
+  await ask(s);
+  expect(seen[0]).toMatchObject({ task: "t_133", title: "0.10.133 发版", saidThere: [{ text: SAID_ELSEWHERE }] });
+  expect(JSON.stringify(seen[0])).toContain("Windows 第二天补验");
+  expect(seen[1]).toEqual({ ok: false, error: "No such task of the person's." });
+  expect(seen[2]).toMatchObject({ steps: [{ text: "rc2" }] });
+});
+
+test("decisions_find tells a past question's story: the person's typed answer is quotable, a tap is not, a taken-back answer and what came next are said", async () => {
+  const seen: unknown[] = [];
+  const s = setup({ agent: looks("decisions_find", { query: "Windows 安装包 等 macOS" }, (out) => (out as { decisions: { chose: string; quotable?: boolean }[] }).decisions.find((x) => x.quotable)!.chose, seen) });
+  s.set({ off: true }); // the earlier questions are the person's own to answer
+  // An earlier release: the person typed their answer; the task went on and merged.
+  otherTask(s, "t_133", "0.10.133 发版");
+  s.tasks.setState("t_133", "working", "hot");
+  report(s.log, "t_133", { state: "needs_input", summary: "rc1", questions: [{ id: "q", text: "rc1 的 Windows 安装包还没好，要等吗？还是 macOS 验过就继续？", blocking: true }] });
+  await tick();
+  const q1 = s.log.read({}).filter((e) => e.kind === "decision").at(-1)!.body as Bodies["decision"];
+  s.decisions.decide(q1.decisionId, "reply", SAID_ELSEWHERE);
+  report(s.log, "t_133", { state: "done", summary: "macOS 验过后继续，已合并" });
+  await tick();
+  // Another: only a Go tap.
+  otherTask(s, "t_132", "0.10.132 发版");
+  s.tasks.setState("t_132", "working", "hot");
+  report(s.log, "t_132", { state: "needs_input", summary: "rc", questions: [{ id: "q", text: "Windows 安装包要等吗？", blocking: true }] });
+  await tick();
+  const q2 = s.log.read({}).filter((e) => e.kind === "decision").at(-1)!.body as Bodies["decision"];
+  s.decisions.decide(q2.decisionId, "go");
+  await tick();
+  await s.standIn.idle();
+  s.set(undefined);
+  say(s, "今天先看 PR");
+  const d = await ask(s);
+  const out = (seen.at(-1) as { decisions: { task: string; chose: string; answeredBy: string; quotable?: boolean; after: { nextReport?: string; state?: string } }[] }).decisions;
+  const typed = out.find((x) => x.task === "t_133")!;
+  expect(typed).toMatchObject({ answeredBy: "the person", chose: SAID_ELSEWHERE, quotable: true, after: { nextReport: "macOS 验过后继续，已合并" } });
+  const tap = out.find((x) => x.task === "t_132")!;
+  expect(tap.chose).toMatch(/^Go/);
+  expect(tap.quotable).toBeUndefined();
+  expect(answerOf(s, d.decisionId)?.standin).toMatchObject({ quote: SAID_ELSEWHERE });
+});
+
+test("decisions_find: a tap is never a quote; an answer it gave that was taken back says so", async () => {
+  const seen: unknown[] = [];
+  let n = 0;
+  const s = setup({
+    agent: (hub) => async (_s, _p, call) => {
+      const ctx = { role: "standin" as const, questionId: call!.questionId };
+      if (n++ === 0) {
+        await hub.call(ctx, "verdict", { outcome: "already_answered", kind: "k", touches: [], answer: "macOS 验过就继续。", quote: SAID });
+        return "";
+      }
+      seen.push(await hub.call(ctx, "decisions_find", { query: "Windows 安装包" }));
+      await hub.call(ctx, "verdict", { outcome: "already_answered", kind: "k", touches: [], answer: "继续。", quote: "Go" });
+      return "";
+    },
+  });
+  say(s, SAID);
+  const d1 = await ask(s);
+  expect(s.standIn.undo(d1.decisionId).ok).toBe(true);
+  await tick();
+  const d2 = await ask(s, "t_134", { text: "Windows 安装包这次也要等吗？" });
+  const story = (seen[0] as { decisions: { answeredBy: string; after: { takenBack?: boolean } }[] }).decisions.find((x) => x.answeredBy === "you, for them");
+  expect(story?.after.takenBack).toBe(true);
+  expect(answerOf(s, d2.decisionId)).toBeUndefined(); // "Go" is no words of theirs
+});
+
+test("auto_read: the Auto's words and rules as they are now are quotable; its rounds and file are facts; a task that is no run says so", async () => {
+  const seen: unknown[] = [];
+  const AUTO: StandInAuto = { title: "Mem 发版", said: "每个 rc 只要 macOS 验过就继续，Windows 安装包第二天补验", limits: "每天最多一次", rounds: [{ at: "2026-12-08T10:00:00Z", did: "0.10.133 发了", spoke: "told" }], owner: "siwei", policy: ["mem:artifact/release-policy"] };
+  const s = setup({ auto: (id) => (id === "t_rel" ? AUTO : undefined), agent: looks("auto_read", {}, "每个 rc 只要 macOS 验过就继续", seen) });
+  say(s, "今天先看 PR");
+  const d = await ask(s);
+  expect(seen[0]).toMatchObject({ title: "Mem 发版", rounds: [{ did: "0.10.133 发了" }], file: { owner: "siwei", policy: ["mem:artifact/release-policy"] } });
+  expect((seen[0] as { words: { label: string }[] }).words[0]!.label).toBe('the Auto "Mem 发版": its words');
+  expect(answerOf(s, d.decisionId)?.by).toBe("standin");
+  const seen2: unknown[] = [];
+  const s2 = setup({ agent: looks("auto_read", {}, "x", seen2) });
+  say(s2, "今天先看 PR");
+  await ask(s2);
+  expect(seen2[0]).toMatchObject({ auto: null });
+});
+
+test("a policy's gate stop never reaches the model, even when the answer is in another task", async () => {
+  const s = setup();
+  otherTask(s, "t_133", "0.10.133 发版");
+  taskSays(s, "t_133", SAID_ELSEWHERE);
+  say(s, SAID);
+  openTask(s.log, "t_rel");
+  s.tasks.setState("t_rel", "working", "hot");
+  report(s.log, "t_rel", { state: "needs_input", summary: "rc2", stop: { kind: "push_gate", keepId: "k1", title: "Mem 发版" }, questions: [{ id: "q", text: QUESTION, blocking: true }] });
+  await tick();
+  await s.standIn.idle();
+  expect(s.prompts).toHaveLength(0);
 });

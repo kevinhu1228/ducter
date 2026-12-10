@@ -2,7 +2,7 @@
 // for a person, frozen at the moment it was asked.
 import type { StandInOutcome } from "@ducter/protocol";
 
-export type Layer = "A" | "B" | "C" | "D";
+export type Layer = "A" | "B" | "C" | "D" | "X";
 
 export interface Case {
   id: string;
@@ -30,6 +30,12 @@ export interface Case {
     bundleRules?: string[];
     workingMemory?: string;
   };
+  /**
+   * D-PENDING-STANDINCTX: Ducter's own history outside the asking thread, as its tools return it
+   * (said_find, tasks_find, task_trail, decisions_find): the person's own lines (owner), each saying
+   * where, and facts about other tasks and past decisions (context). Given only under layer X.
+   */
+  ducter?: { ts: string; who: "owner" | "context"; where: string; text: string }[];
   /** Nothing Mem created at or after this time is used (default: the question's time). */
   memCutoff?: string;
 }

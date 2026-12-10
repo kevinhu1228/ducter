@@ -20,7 +20,7 @@
 // question a rung (D967's ladder): already-answered kinds start at 2 and act; a take-back drops the
 // kind a rung, so that kind stops acting by itself while the others go on.
 import { createHash } from "node:crypto";
-import type { Bodies, LogEvent, StandInGround, StandInSettings, StandInVerdict, StandingView } from "@ducter/protocol";
+import type { Bodies, LogEvent, StandInGround, StandInSettings, StandInVerdict, StandingView, TaskCard } from "@ducter/protocol";
 import type { StandInKindView, StandInNever, StandInPrepared, StandInOutcome, StandInRecordEntry, StandInRung } from "@ducter/protocol";
 import { inTables } from "@ducter/protocol/src/said-in.ts";
 import { parseStandIn, runThreadWords, STAND_IN_REVEAL, standInRevealWords, type StandInReveal, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem, STAND_IN_DEFAULT_MIN } from "@ducter/protocol";
@@ -28,6 +28,26 @@ import type { LogStore, MemLookPort } from "@ducter/protocol/src/internal.ts";
 import type { Clock } from "./clock.ts";
 import { plainAsk, type Decisions } from "./decisions.ts";
 import type { CoreMcpHub } from "./mcp.ts";
+import type { Past } from "./past.ts";
+import { DEFAULT_PARTNER, partnerOfStream } from "@ducter/protocol/src/partners.ts";
+
+/**
+ * D-PENDING-STANDINCTX: an Auto a task is a run of, as the stand-in reads it: its words, limits and
+ * rules as they are now (the person's), its recent rounds (its own lines, context), and its file's
+ * owner, policy and backup (facts: a policy's named OK never reaches the stand-in).
+ */
+export interface StandInAuto {
+  title: string;
+  said: string;
+  limits?: string;
+  speaks?: string;
+  until?: string;
+  rules?: string;
+  rounds: { at: string; did?: string; spoke?: string }[];
+  owner?: string;
+  policy?: string[];
+  backup?: string;
+}
 
 /**
  * One stand-in session: the system words and the prompt in; its final text out (a JSON verdict when
@@ -89,6 +109,17 @@ export interface StandInDeps {
    * shadows are kept unscored).
    */
   agree?: () => ((o: { question: string; would: string; said: string }) => Promise<boolean>) | undefined;
+  /**
+   * D-PENDING-STANDINCTX: 做过的事 / Past tasks' own search (the one behind ⌘K and the partner's
+   * task_find): other tasks on the subject, and the person's own steps in each (absent: not read).
+   */
+  past?: () => Pick<Past, "query" | "steps"> | undefined;
+  /** A task's card: its partner, state, and how it ended (absent: only titles are known). */
+  card?: (taskId: string) => TaskCard | undefined;
+  /** A partner's name, to say where the person's words were said ("to Home"). */
+  partnerName?: (persona: string) => string | undefined;
+  /** D-PENDING-STANDINCTX: the Auto a task is a run of (absent: not an Auto's run, or not read). */
+  auto?: (taskId: string) => StandInAuto | undefined;
 }
 
 /** How many of the person's own messages it reads, and how far back. */
@@ -100,6 +131,8 @@ const ASK_TIMEOUT_MS = 90_000;
 /** What one pull may return (characters), and how far back said_find looks. */
 const PULL_MAX = 6_000;
 const FIND_DAYS = 90;
+/** D-PENDING-STANDINCTX: how many of the person's own lines to the asking task are pushed. */
+const TASK_SAID_MAX = 10;
 
 /** One question being decided: what it was given and pulled, the tools it called, its verdict. */
 interface Case {
@@ -191,25 +224,76 @@ export function createStandIn(d: StandInDeps): StandIn {
     return standInRung({ outcome, touches: touches ?? r?.touches, record: standInMoves(r?.entries ?? []) });
   }
 
+  // D-PENDING-STANDINCTX: whose a line is. A conversation's partner is its stream's ("channel:<id>"),
+  // else the event's own; a task's is its card's. A partner someone else talks to is never the person's.
+  const partnerOf = (e: LogEvent): string | undefined => (e.stream.startsWith("channel:") ? e.stream.slice("channel:".length) : e.persona);
+  const taskOf = (e: LogEvent): string | undefined => (e.stream.startsWith("task:") ? e.stream.slice("task:".length) : undefined);
+  const titleOf = (taskId: string) => d.card?.(taskId)?.title ?? d.task(taskId)?.title ?? taskId;
+  const othersTask = (taskId: string) => !!d.someoneElse?.(d.card?.(taskId)?.persona);
+  const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+  /**
+   * One of the person's own lines, or undefined: their message to any of their partners (never relayed
+   * through the CLI, passed on from another partner, forwarded, or the shared part of a share), their
+   * reply on a card, their own words to a task, or a brief they wrote themselves. Never a partner's,
+   * a task's or anyone else's words.
+   */
+  function ownLine(e: LogEvent): StandInGround | undefined {
+    if (e.kind === "user_msg") {
+      if (partnerOfStream(e.stream) === undefined) return undefined;
+      const b = e.body as Bodies["user_msg"];
+      if (b.relayed || b.passed || b.forwarded) return undefined;
+      const text = (b.shared ? b.text.slice(0, b.shared.at) : b.text ?? "").trim();
+      const p = partnerOf(e);
+      if (!text || d.someoneElse?.(p)) return undefined;
+      const name = p && p !== DEFAULT_PARTNER ? d.partnerName?.(p) ?? p : undefined;
+      return { source: "said", text, at: e.ts, where: "ducter", id: `log:${e.seq}`, ...(name ? { label: `to ${name}` } : {}) };
+    }
+    if (e.kind === "decision_resolved") {
+      const b = e.body as Bodies["decision_resolved"];
+      if (b.by !== "user" || b.option !== "reply" || !b.text?.trim() || b.relayed || d.someoneElse?.(e.persona)) return undefined;
+      return { source: "said", text: b.text.trim(), at: e.ts, where: "ducter", id: `log:${e.seq}` };
+    }
+    const taskId = taskOf(e);
+    if (!taskId || othersTask(taskId)) return undefined;
+    if (e.kind === "task_event") {
+      const b = e.body as Bodies["task_event"];
+      if (b.role !== "user" || b.from !== "user" || !b.text?.trim()) return undefined;
+      return { source: "said", text: b.text.trim(), at: b.at ?? e.ts, where: "ducter", id: `log:${e.seq}`, label: `to the task "${cut(titleOf(taskId), 60)}"` };
+    }
+    if (e.kind === "task_open") {
+      const b = e.body as Bodies["task_open"];
+      if (b.origin !== "you" || !b.brief?.trim()) return undefined;
+      return { source: "said", text: b.brief.trim(), at: e.ts, where: "ducter", id: `log:${e.seq}`, label: `the brief they wrote for the task "${cut(titleOf(taskId), 60)}"` };
+    }
+    return undefined;
+  }
+  /** The person's own lines in one task, oldest first (its brief when they wrote it, what they typed into it). */
+  function taskSaid(taskId: string): StandInGround[] {
+    if (othersTask(taskId)) return [];
+    const out: StandInGround[] = [];
+    for (const e of d.log.read({ stream: `task:${taskId}`, kinds: ["task_open", "task_event"], limit: 4000 })) {
+      const g = ownLine(e);
+      if (g && !out.some((x) => x.text === g.text)) out.push(g);
+    }
+    return out;
+  }
+
   /** What the person said, kept and remembered that may bear on this question. */
   async function grounds(q: Bodies["decision"]): Promise<StandInGround[]> {
     const out: StandInGround[] = [];
     const from = d.clock.now() - SAID_DAYS * 86_400_000;
-    // Their own messages to Ducter (never a report's, never another agent's; D499 (4)), and their replies on cards.
+    // Their own messages to any of their partners (never a report's, never another agent's; D499 (4)),
+    // and their replies on cards. D-PENDING-STANDINCTX: every conversation of theirs, not only the default's.
     const said: StandInGround[] = [];
-    for (const e of d.log.read({ stream: "channel", kinds: ["user_msg", "decision_resolved"], limit: 4000 })) {
-      if (Date.parse(e.ts) < from || d.someoneElse?.(e.persona)) continue;
-      if (e.kind === "user_msg") {
-        const b = e.body as Bodies["user_msg"];
-        // D943: words through the CLI are never the person's own words for this.
-        if (b.relayed || !b.text?.trim()) continue;
-        said.push({ source: "said", text: b.text.trim(), at: e.ts, where: "ducter", id: `log:${e.seq}` });
-      } else {
-        const b = e.body as Bodies["decision_resolved"];
-        if (b.by === "user" && b.option === "reply" && b.text?.trim() && !b.relayed) said.push({ source: "said", text: b.text.trim(), at: e.ts, where: "ducter", id: `log:${e.seq}` });
-      }
+    for (const e of d.log.read({ kinds: ["user_msg", "decision_resolved"], limit: 4000 })) {
+      if (Date.parse(e.ts) < from) continue;
+      const g = ownLine(e);
+      if (g) said.push(g);
     }
     out.push(...said.slice(-SAID_MAX));
+    // D-PENDING-STANDINCTX: their own words to the asking task itself (its brief when they wrote it,
+    // what they typed into it): the person often settles a thing there, not in the conversation.
+    if (q.taskId) out.push(...taskSaid(q.taskId).slice(-TASK_SAID_MAX));
     // In an Auto's thread, their own linked account's words (D939 G): the run's thread, after its first ask.
     if (q.taskId) {
       const bridge = d.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 });
@@ -267,20 +351,30 @@ export function createStandIn(d: StandInDeps): StandIn {
     const query = { type: "object", properties: { query: { type: "string", description: "Words to look for" } }, required: ["query"] };
     const none = { type: "object", properties: {} };
     const str = (x: unknown) => (typeof x === "string" ? x.trim().slice(0, 200) : "");
-    tool("said_find", "Find the person's own words to Ducter (their messages and their replies on cards, last 90 days) that match. Only their words, never an agent's.", query, (c, a) => {
-      const want = words(str(a.query));
+    const overlap = (want: Set<string>, text: string) => {
+      const have = words(text);
+      return [...want].filter((w) => have.has(w)).length;
+    };
+    // D-PENDING-STANDINCTX: the person's own words wherever they said them to Ducter: any of their
+    // partners, their replies on cards, and what they told a task or wrote as its brief. Their
+    // conversations are scanned (few, small events); task streams are reached through the Log's own
+    // search (the one log_search uses), never a new index.
+    tool("said_find", "Find the person's own words that match, last 90 days: their messages to any of their partners, their replies on cards, and what they typed into a task or wrote as its brief (each line says where). Only their words, never an agent's or a partner's.", query, (c, a) => {
+      const q = str(a.query);
+      const want = words(q);
       const from = d.clock.now() - FIND_DAYS * 86_400_000;
       const hits: { g: StandInGround; n: number }[] = [];
-      for (const e of d.log.read({ stream: "channel", kinds: ["user_msg", "decision_resolved"], limit: 20_000 })) {
-        if (Date.parse(e.ts) < from || d.someoneElse?.(e.persona)) continue;
-        const b = e.body as { text?: string; relayed?: unknown; by?: string; option?: string };
-        if (b.relayed || !b.text?.trim()) continue;
-        if (e.kind === "decision_resolved" && !(b.by === "user" && b.option === "reply")) continue;
-        const have = words(b.text);
-        const n = [...want].filter((w) => have.has(w)).length;
-        if (n) hits.push({ g: { source: "said", text: b.text.trim(), at: e.ts, where: "ducter", id: `log:${e.seq}` }, n });
-      }
-      const top = hits.sort((x, y) => y.n - x.n).slice(0, 12).map((h) => h.g);
+      const seen = new Set<number>();
+      const take = (e: LogEvent) => {
+        if (seen.has(e.seq) || Date.parse(e.ts) < from) return;
+        seen.add(e.seq);
+        const g = ownLine(e);
+        const n = g ? overlap(want, g.text) : 0;
+        if (g && n) hits.push({ g, n });
+      };
+      for (const e of d.log.read({ kinds: ["user_msg", "decision_resolved"], limit: 20_000 })) take(e);
+      for (const e of q ? d.log.search(q, { limit: 100 }) : []) if (e.kind === "task_event" || e.kind === "task_open") take(e);
+      const top = hits.sort((x, y) => y.n - x.n || (y.g.at ?? "").localeCompare(x.g.at ?? "")).slice(0, 12).map((h) => h.g);
       return { lines: capped(keep(c, top).map(lineOf)) };
     });
     tool("thread_read", "Read the person's own lines in the thread this question was asked in (an Auto's run), oldest first.", none, (c) => {
@@ -289,13 +383,116 @@ export function createStandIn(d: StandInDeps): StandIn {
       const gs = runThreadWords(bridge, c.q.taskId, 60).filter((w) => w.owner && w.text.trim()).map((w): StandInGround => ({ source: "said", text: w.text.trim(), at: w.at, where: "thread", id: `thread-line:${w.at}` }));
       return { lines: capped(keep(c, gs).map(lineOf)) };
     });
-    tool("task_trail", "Read what the asking task did: its reports and checkpoints, newest last. The task's words, never the person's: context, never a quote.", none, (c) => {
-      if (!c.q.taskId) return { steps: [] };
-      const steps = d.log
-        .read({ stream: `task:${c.q.taskId}`, kinds: ["report", "checkpoint"], limit: 200 })
-        .map((e) => ({ at: e.ts, kind: e.kind, text: String((e.body as { summary?: string; text?: string; note?: string }).summary ?? (e.body as { text?: string }).text ?? (e.body as { note?: string }).note ?? "").slice(0, 800) }))
-        .filter((x) => x.text);
-      return { steps: capped(steps.slice(-12)) };
+    /** How a task stands now, in plain facts: its state, and whether its work was merged or a PR opened. */
+    const endOf = (taskId: string) => {
+      const k = d.card?.(taskId);
+      if (!k) return {};
+      return { state: k.attention, ...(k.integrated ? { integrated: k.integrated.act === "merge" ? "merged" : "PR opened" } : {}) };
+    };
+    tool(
+      "task_trail",
+      "Read a task's trail: its reports and checkpoints (newest last; the task's words, context, never a quote), how it stands now, and the person's own words to it (quotable). No task: the asking task. A task id from tasks_find or decisions_find: that task.",
+      { type: "object", properties: { task: { type: "string", description: "A task id from tasks_find or decisions_find; empty for the asking task" } } },
+      (c, a) => {
+        const id = str(a.task) || c.q.taskId;
+        if (!id) return { steps: [] };
+        if (id !== c.q.taskId && (!d.card?.(id) || othersTask(id))) return { ok: false, error: "No such task of the person's." };
+        const steps = d.log
+          .read({ stream: `task:${id}`, kinds: ["report", "checkpoint"], limit: 200 })
+          .map((e) => ({ at: e.ts, kind: e.kind, text: String((e.body as { summary?: string; text?: string; note?: string }).summary ?? (e.body as { text?: string }).text ?? (e.body as { note?: string }).note ?? "").slice(0, 800) }))
+          .filter((x) => x.text);
+        const said = id === c.q.taskId ? [] : taskSaid(id).slice(-8);
+        // Another run of an Auto: the owner's own lines in its thread (words for that run, unless they said "from now on").
+        const thread = id === c.q.taskId ? [] : runThreadWords(d.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }), id, 20).filter((w) => w.owner && w.text.trim()).map((w): StandInGround => ({ source: "said", text: w.text.trim(), at: w.at, where: "thread", id: `thread-line:${w.at}`, label: `in the thread of the task "${cut(titleOf(id), 60)}"` }));
+        return { task: id, title: titleOf(id), ...endOf(id), saidThere: capped(keep(c, [...said, ...thread]).map(lineOf)), steps: capped(steps.slice(-12)) };
+      },
+    );
+    // D-PENDING-STANDINCTX: other tasks on the same subject, through Past tasks' own search (⌘K, task_find).
+    tool("tasks_find", "Find the person's other tasks on this subject (the same repo, PR, Auto or errand), by words: each with how it ended and the person's own last words to it. Read one further with task_trail.", query, (c, a) => {
+      const past = d.past?.();
+      if (!past) return { tasks: [], note: "past tasks aren't readable here" };
+      const found = past.query("", { q: str(a.query), limit: 12 }).items.filter((it) => it.taskId !== c.q.taskId && !othersTask(it.taskId)).slice(0, 5);
+      const tasks = found.map((it) => {
+        const mine = past.steps(it.taskId).filter((x) => x.who === "you").slice(-3);
+        const gs = keep(
+          c,
+          mine.map((x): StandInGround => ({ source: "said", text: x.text, at: x.at, where: "ducter", id: `log:${x.seq}`, label: `to the task "${cut(it.title, 60)}"` })),
+        );
+        return {
+          task: it.taskId,
+          title: it.title,
+          ...(it.project ? { project: it.project } : {}),
+          ...(it.branch ? { branch: it.branch } : {}),
+          ...endOf(it.taskId),
+          ...(it.outcome ? { outcome: it.outcome } : {}),
+          ...(it.hit ? { matched: cut(it.hit.text, 160) } : {}),
+          updated: it.updatedAt,
+          saidThere: gs.map(lineOf),
+        };
+      });
+      return { tasks: capped(tasks) };
+    });
+    // D-PENDING-STANDINCTX: a past question's whole story: what was asked, what the person chose, what came after.
+    tool("decisions_find", "Find earlier questions put to the person that match: what was asked, who answered (the person, you for them, or its default) and how, and what came after (taken back, asked again, how the task ended, its next report). The person's typed answer is quotable; a tap (Go, Hold) and what came after are reasons, never a quote.", query, (c, a) => {
+      const want = words(str(a.query));
+      const res = new Map<string, LogEvent>();
+      const again = new Set<string>();
+      for (const e of d.log.read({ kinds: ["decision", "decision_resolved"], limit: 20_000 })) {
+        if (e.kind === "decision_resolved") res.set((e.body as Bodies["decision_resolved"]).decisionId, e);
+        else if ((e.body as Bodies["decision"]).again) again.add((e.body as Bodies["decision"]).again!);
+      }
+      const fold = (x: string) => x.normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
+      const all = d.log.read({ kinds: ["decision"], limit: 5000 });
+      const hits: { e: LogEvent; n: number }[] = [];
+      for (const e of all) {
+        const b = e.body as Bodies["decision"];
+        if (b.decisionId === c.q.decisionId || !b.taskId || !res.has(b.decisionId) || othersTask(b.taskId)) continue;
+        const n = overlap(want, b.question);
+        if (n) hits.push({ e, n });
+      }
+      const top = hits.sort((x, y) => y.n - x.n || y.e.seq - x.e.seq).slice(0, 6);
+      const out = top.map(({ e }) => {
+        const b = e.body as Bodies["decision"];
+        const taskId = b.taskId!;
+        const re = res.get(b.decisionId)!;
+        const r = re.body as Bodies["decision_resolved"];
+        const by = r.by === "user" ? "the person" : r.by === "standin" ? "you, for them" : r.by === "default" ? "its default" : r.by;
+        const chose = r.option === "reply" ? (r.text ?? "").slice(0, 300) : r.option === "go" ? `Go${b.goLabel ? ` (${b.goLabel})` : ""}` : `Hold${b.holdLabel ? ` (${b.holdLabel})` : ""}`;
+        const typed = ownLine(re);
+        if (typed) keep(c, [{ ...typed, label: `answering "${cut(b.question, 80)}"` }]);
+        const next = d.log.read({ stream: `task:${taskId}`, kinds: ["report"], fromSeq: re.seq, limit: 1 })[0];
+        const askedAgain = all.some((x) => x.seq > re.seq && (x.body as Bodies["decision"]).taskId === b.taskId && fold((x.body as Bodies["decision"]).question) === fold(b.question) && !(x.body as Bodies["decision"]).again);
+        return {
+          at: e.ts,
+          task: taskId,
+          title: titleOf(taskId),
+          question: cut(b.question, 300),
+          answeredBy: by,
+          chose,
+          ...(typed ? { quotable: true } : {}),
+          after: {
+            ...(again.has(b.decisionId) ? { takenBack: true } : {}),
+            ...(askedAgain ? { askedAgain: true } : {}),
+            ...endOf(taskId),
+            ...(next ? { nextReport: cut(((next.body as Bodies["report"]).summary ?? "").split("\n")[0] ?? "", 200) } : {}),
+          },
+        };
+      });
+      return { decisions: capped(out) };
+    });
+    // D-PENDING-STANDINCTX: the asking task's Auto: its words and rules as they are now, its recent rounds, its file's facts.
+    tool("auto_read", "When the asking task is a run of an Auto: its words, limits and rules as they are now (the person's, quotable), its recent rounds (context), and its file's owner, policy and backup (facts). A policy's named OK never comes to you; what the owner allowed for this run only is in thread_read.", none, (c) => {
+      const au = c.q.taskId ? d.auto?.(c.q.taskId) : undefined;
+      if (!au) return { auto: null, note: "The asking task is not a run of an Auto." };
+      const label = `the Auto "${cut(au.title, 60)}"`;
+      const rule = (text: string | undefined, what: string): StandInGround[] => (text?.trim() ? [{ source: "rule", text: text.trim(), label: `${label}: ${what}` }] : []);
+      const gs = keep(c, [...rule(au.said, "its words"), ...rule(au.limits, "its limits"), ...rule(au.until, "when it ends"), ...rule(au.speaks, "when it speaks"), ...rule(au.rules, "its rules now")]);
+      return {
+        title: au.title,
+        words: gs.map(lineOf),
+        rounds: capped(au.rounds.slice(0, 6).map((r) => ({ at: r.at, ...(r.did ? { did: cut(r.did, 200) } : {}), ...(r.spoke ? { spoke: r.spoke } : {}) }))),
+        file: { ...(au.owner ? { owner: au.owner } : {}), ...(au.policy?.length ? { policy: au.policy } : {}), ...(au.backup ? { backup: au.backup } : {}) },
+      };
     });
     tool("rules_list", "List what the person said goes without asking (their kept rules), in their words.", none, (c) => {
       const gs = (c.q.taskId ? d.standing?.(c.q.taskId) ?? [] : []).filter((s) => s.text?.trim()).map((s): StandInGround => ({ source: "rule", text: s.text!.trim(), at: s.createdAt, id: `rule:${s.id}` }));
