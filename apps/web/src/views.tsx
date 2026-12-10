@@ -1470,11 +1470,31 @@ function News({ it, k, owns, seq }: { it: LivingItem; k: string; owns: boolean; 
   );
 }
 
+/** D967 (the morning story): one sentence of what was answered for them and what waits, each answer under it. */
+function StandInStory({ items, waiting, seq }: { items: LivingItem[]; waiting: number; seq: number }) {
+  const n = items.length;
+  const head = t("living.standin", n === 1 ? t("living.standin.n1") : t("living.standin.n", n)) + (waiting ? t(waiting === 1 ? "living.standin.left1" : "living.standin.left", waiting) : "");
+  const rk = replyKey({ seq, from: "partner", quote: head });
+  return (
+    <div class="partner standin-story" data-reply={rk} data-seq={seq}>
+      <div class="bubble" dir="auto">
+        {head}
+        <HoverReply k={rk} />
+      </div>
+      <div class="lines">
+        {items.map((it) => (
+          <LivingLine key={it.decisionId} it={it} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function LivingLine({ it }: { it: LivingItem }) {
   // D291: the task's name leads in its own weight, then what happened; never joined by a dot.
   return (
     <button class="line" onClick={() => it.taskId && A.go({ name: "task", id: it.taskId })}>
-      <span class="ic">{it.kind === "done" ? <Check /> : it.kind === "blocked" ? <Clock /> : it.kind === "failed" ? <Cross /> : <Forward />}</span>
+      <span class="ic">{it.kind === "done" || it.kind === "answered" ? <Check /> : it.kind === "blocked" ? <Clock /> : it.kind === "failed" ? <Cross /> : <Forward />}</span>
       <span class="tx">
         {it.title && <b class="lead">{it.title}</b>}
         {it.text}
@@ -1843,10 +1863,14 @@ function Living({ e, items: given, chipOwner }: { e: Entry; items: LivingItem[];
   const defaults = waiting.filter((x) => x.d.reversible).length;
   const news = items.filter((it) => it.kind === "failed" || it.kind === "done");
   const lines = shown ? items.filter((it) => it.kind === "progress" || it.kind === "blocked") : [];
-  if (!asks.length && !news.length && !lines.length) return null;
+  // D967 (the morning story): coming back, what was answered for them as they said, then what waits;
+  // said only to someone away (present, they saw each card answered as it happened).
+  const told = away ? items.filter((it) => it.kind === "answered") : [];
+  if (!asks.length && !news.length && !lines.length && !told.length) return null;
   return (
     <section class="living" key={`${e.firstSeq}:${e.revision}`} aria-label={t("living.title")}>
       {away && <div class="when"><Facts items={[t("living.away"), clockOf(e.ev.ts)]} /></div>}
+      {told.length > 0 && <StandInStory items={told} waiting={given.filter((it) => it.kind === "decision" && openAsk(it.decisionId ? A.S.decisions.get(it.decisionId) : undefined)).length} seq={e.firstSeq} />}
       {news.map((it, i) => (
         <News key={`n${i}`} it={it} k={`l${e.firstSeq}:${it.taskId}`} owns={chipOwner.get(it.taskId) === e.firstSeq} seq={e.firstSeq} />
       ))}

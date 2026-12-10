@@ -254,3 +254,49 @@ func (a *App) standInReadyBlock(c *ui.Context, p *protocol.StandInPrepared) {
 		uiText(c, autospace(p.Answer)).FontSize(t.MD).TextColor(t.Ink).LineHeight(1.45)
 	})
 }
+
+// standInSwitch is 按你说过的答 / Answered as you said: the person's own switch (on unless they
+// turned it off), with what it does and never does under it; the partner says the change once.
+func (a *App) standInSwitch(c *ui.Context) {
+	st := a.S.Settings
+	if st == nil {
+		return
+	}
+	on := st.StandIn == nil || !st.StandIn.Off
+	ui.Column(c.Key("standin-switch")).Padding(0, a.T.S5).Children(func() {
+		if v, ch := a.switchRow(c, "standin", a.L.T("standin.row"), a.L.T("standin.row.line"), on); ch {
+			a.send(protocol.SettingsSet{T: "settings_set", Patch: protocol.SettingsPatch{StandIn: &protocol.StandInSettings{Off: !v}}})
+			key := "said.standin.off"
+			if v {
+				key = "said.standin.on"
+			}
+			a.sayAfter("trust", a.L.T(key), func(s *protocol.Settings) bool { return (s.StandIn == nil || !s.StandIn.Off) == v })
+		}
+	})
+}
+
+// standInStory is the morning story (D967): one sentence of what was answered for them as they
+// said and what still waits, each answer under it as a line that opens its task.
+func (a *App) standInStory(c *ui.Context, seq int64, items []protocol.LivingItem, waiting int) {
+	t := a.T
+	n := a.L.T("living.standin.n", len(items))
+	if len(items) == 1 {
+		n = a.L.T("living.standin.n1")
+	}
+	head := a.L.T("living.standin", n)
+	if waiting == 1 {
+		head += a.L.T("living.standin.left1")
+	} else if waiting > 1 {
+		head += a.L.T("living.standin.left", waiting)
+	}
+	ui.Column(c.Key("standin-story")).Gap(t.S2).Children(func() {
+		a.rp.next = &replyTo{seq: seq, from: "partner", quote: head}
+		a.partnerWords(c, head)
+		a.rp.next = nil
+		ui.Column(c).Gap(t.S2).Padding(t.S1, 0, t.S1, t.S4).Children(func() {
+			for _, it := range items {
+				a.livingLine(c.Key(it.DecisionID), it)
+			}
+		})
+	})
+}

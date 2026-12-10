@@ -75,6 +75,11 @@ export interface StandInDeps {
   needsYou: (taskId: string) => void;
   /** Questions a task asks that never reach the stand-in, by structure (an Auto's gate, a marked task). */
   skip?: (d: Bodies["decision"]) => boolean;
+  /**
+   * D967 (谁在跟它说话): this conversation belongs to a partner someone else talks to: what was said
+   * there is that person's, never the owner's words (absent: every conversation is the person's).
+   */
+  someoneElse?: (persona: string | undefined) => boolean;
   /** D967 phase 2: whether the person is here now (a client seen lately): a default doesn't count down then. */
   present?: () => boolean;
   /** D967: the hub its read-only tools are served on (absent: it judges from what it is given). */
@@ -193,7 +198,7 @@ export function createStandIn(d: StandInDeps): StandIn {
     // Their own messages to Ducter (never a report's, never another agent's; D499 (4)), and their replies on cards.
     const said: StandInGround[] = [];
     for (const e of d.log.read({ stream: "channel", kinds: ["user_msg", "decision_resolved"], limit: 4000 })) {
-      if (Date.parse(e.ts) < from) continue;
+      if (Date.parse(e.ts) < from || d.someoneElse?.(e.persona)) continue;
       if (e.kind === "user_msg") {
         const b = e.body as Bodies["user_msg"];
         // D943: words through the CLI are never the person's own words for this.
@@ -267,7 +272,7 @@ export function createStandIn(d: StandInDeps): StandIn {
       const from = d.clock.now() - FIND_DAYS * 86_400_000;
       const hits: { g: StandInGround; n: number }[] = [];
       for (const e of d.log.read({ stream: "channel", kinds: ["user_msg", "decision_resolved"], limit: 20_000 })) {
-        if (Date.parse(e.ts) < from) continue;
+        if (Date.parse(e.ts) < from || d.someoneElse?.(e.persona)) continue;
         const b = e.body as { text?: string; relayed?: unknown; by?: string; option?: string };
         if (b.relayed || !b.text?.trim()) continue;
         if (e.kind === "decision_resolved" && !(b.by === "user" && b.option === "reply")) continue;

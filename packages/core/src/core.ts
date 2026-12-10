@@ -2671,6 +2671,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D967: a silent verdict scored against the person's own answer (the cheap model judges the words).
     // D967 phase 2: where the person is, a default doesn't count down.
     present: () => ws.present(),
+    someoneElse: (p) => !!p && partners.get(p)?.talks === "other",
     agree: () => opts.standInAgree ?? (process.env.NODE_ENV === "test" || !runner?.harness ? undefined : standInAgree),
     settings: () => settings.get().standIn,
     name: () => "the user",

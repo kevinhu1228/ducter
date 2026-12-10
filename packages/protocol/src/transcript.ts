@@ -152,12 +152,15 @@ export function relayNewsOf(b: Bodies["owned_news"]): RelayNews | undefined {
 }
 
 /** What Ducter told the agent (D271). */
-export type ToldSay = "adopted" | "lent" | "returned" | "stopped" | "declined" | "reopened" | "taken_back" | "given_back" | "loan_lost" | "looked" | "other";
+export type ToldSay = "adopted" | "lent" | "returned" | "stopped" | "declined" | "reopened" | "taken_back" | "given_back" | "loan_lost" | "looked" | "standin" | "standin_default" | "standin_back" | "other";
 
 /** What a note says (D207). Every other system line (session started, memory recalled, a retry, an archive) says nothing. */
 export type NoteSay = "earlier" | "limit" | "compacted" | "compact_failed" | "interrupted" | "retry" | "stalled" | "offline" | "reconnecting" | "back" | "waiting_device" | "fresh" | "fresh_slow" | "fresh_large" | "moved" | "switched" | "retuned" | "account" | "account_other" | "effort_dropped" | "model_refused" | "guard" | "to_own_browser" | "error" | "error_delivery" | "error_start" | "error_resume" | "mend_reopen" | "mend_clone_here" | "mend_start_at" | "mend_clear_lock" | "mend_rethink" | "mend_stall" | "fresh_base" | "fresh_base_kept" | "fresh_base_kept_unpushed" | "fresh_base_kept_other";
 
 const KICKOFF = /^(<brief>|Start the task ")/;
+// D967: core/src/decisions.ts standInForward and core/src/stand-in.ts STAND_IN_TOLD_UNDO, read back.
+const STANDIN_TOLD = /^Ducter answered this for the user from what they already said \("([\s\S]*?)"\): ([^\n]+)/;
+const STANDIN_BACK = /^The user took back the answer Ducter gave for them on your question \("([^\n]*?)"\)/;
 
 /** A system line as a note, or undefined when it says nothing to a person (D207). Shared by the Go port. */
 export function noteOf(text: string, raw: unknown): { say: NoteSay; name?: string; bad?: boolean; effort?: string; from?: number; to?: number; at?: string; cant?: CantStart; reported?: string } | undefined {
@@ -296,6 +299,12 @@ const TOLD: [RegExp, ToldSay][] = [
  * line from "user" is when its words are one of Ducter's own. Undefined for the person's words.
  */
 export function toldOf(text: string, from?: string): { say: ToldSay; name?: string } | undefined {
+  // D967: the stand-in's answer as the task heard it (decisions.ts standInForward): the line in the
+  // task's 经过 says who answered and what, never "gave it a note"; a default rests on no quote.
+  const si = STANDIN_TOLD.exec(text.trim());
+  if (si) return { say: si[1] ? "standin" : "standin_default", name: si[2]!.trim() };
+  const back = STANDIN_BACK.exec(text.trim());
+  if (back) return { say: "standin_back", name: back[1]!.trim() };
   for (const [re, say] of TOLD) {
     const m = re.exec(text.trim());
     if (m) return { say, ...(m[1] ? { name: m[1].trim() } : {}) };

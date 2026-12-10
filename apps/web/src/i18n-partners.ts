@@ -80,6 +80,11 @@ export const partnersWords: { zh: Record<string, string>; en: Record<string, str
     "said.partner.tasks": "好，以后%s的任务交给 %s。",
     "said.partner.tasks.direct": "好，以后%s的任务交给 %s。它只在你发话时干活，定时和重复的事我交给别的 AI。",
     "said.partner.tasks.same": "好，%s的任务又跟新任务默认一样了。",
+    "partners.talks.title": "谁在跟它说话",
+    "partners.talks.me": "我自己",
+    "partners.talks.other": "别人",
+    "said.partner.talks.other": "好，跟%s说的话算那个人的，不会拿来替你答。",
+    "said.partner.talks.me": "好，你跟%s说过的，也会拿来替你答。",
     // D565: each partner's figure, its shape, and the one line of how it carries itself (never what it can do).
     "partners.look.butter": "奶黄",
     "partners.figure": "它的样子",
@@ -200,6 +205,11 @@ export const partnersWords: { zh: Record<string, string>; en: Record<string, str
     "said.partner.tasks": "Got it: %s's tasks go to %s from now on.",
     "said.partner.tasks.direct": "Got it: %s's tasks go to %s from now on. It works only when you ask, so anything on a timer or on repeat goes to another AI.",
     "said.partner.tasks.same": "Got it: %s's tasks follow New tasks start again.",
+    "partners.talks.title": "Who talks to it",
+    "partners.talks.me": "Me",
+    "partners.talks.other": "Someone else",
+    "said.partner.talks.other": "Got it. What's said to %s is that person's, and it's never used to answer for you.",
+    "said.partner.talks.me": "Got it. What you've told %s can be used to answer for you too.",
     // D565: each partner's figure, its shape, and the one line of how it carries itself (never what it can do).
     "partners.look.butter": "Butter",
     "partners.figure": "How it looks",

@@ -156,6 +156,29 @@ function TasksPick({ p }: { p: PartnerInfo }) {
   );
 }
 
+/**
+ * D967: 改一下's 谁在跟它说话 / Who talks to it, for another partner: 我自己 / Me (the default) or 别人 /
+ * Someone else. Someone else's words there are theirs: the stand-in never quotes them for the owner.
+ */
+function TalksPick({ p }: { p: PartnerInfo }) {
+  if (p.id === DEFAULT_PARTNER) return null;
+  const now = p.talks ?? "me";
+  const pick = (v: string) => {
+    if (v === now) return;
+    const talks = v === "other" ? "other" : "me";
+    A.setPartner(p.id, { talks });
+    A.sayAfter(`tasks:${p.id}`, t(`said.partner.talks.${talks}`, p.name), () => (A.partners?.find((x) => x.id === p.id)?.talks ?? "me") === talks);
+  };
+  return (
+    <span class="partner-thinks-pick">
+      <span class="pick">
+        <span class="small">{t("partners.talks.title")}</span>
+        <Select label={t("partners.talks.title")} value={now} options={[{ v: "me", label: t("partners.talks.me") }, { v: "other", label: t("partners.talks.other") }]} onPick={pick} />
+      </span>
+    </span>
+  );
+}
+
 /** #374: `--clay: none` for a custom figure painted in its own colours (figure.json tint "none"); else none needed. */
 export function clayStyle(look: PartnerLook | undefined, figure?: PartnerFigureId, tint?: PartnerTint): Record<string, string> | undefined {
   const own = tint ?? A.customFig(figure)?.tint;
@@ -676,6 +699,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
       )}
       {editing && <ThinksPick p={p} />}
       {editing && <TasksPick p={p} />}
+      {editing && <TalksPick p={p} />}
       {/* D583: 移除 rests with the rest of 改一下, the shared quiet destructive action (D289) at
           the far end, asking in place; a resting row has no actions line of its own (Batch B). */}
       {editing && (
@@ -699,6 +723,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
 function AddForm({ done }: { done: () => void }) {
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
+  const [talks, setTalks] = useState<"me" | "other">("me"); // D967: 谁在跟它说话, 我自己 by default
   // D565: the first figure nobody has, in its own clay unless taken; a picked figure brings its own
   // clay along until the person picks a colour themselves.
   const taken = A.partners ?? [];
@@ -711,7 +736,7 @@ function AddForm({ done }: { done: () => void }) {
   };
   const ask = A.partnerAsk?.kind === "add" ? A.partnerAsk : undefined;
   const go = () => {
-    A.addPartner(name, look, about, figure);
+    A.addPartner(name, look, about, figure, talks === "other" ? "other" : undefined);
     setName("");
     setAbout("");
   };
@@ -734,6 +759,10 @@ function AddForm({ done }: { done: () => void }) {
       </label>
       <span class="small">{t("partners.look")}</span>
       <LookPick value={look} figure={figure} label={t("partners.look")} onPick={(l) => (setLook(l), setOwnLook(true))} />
+      <span class="pick">
+        <span class="small">{t("partners.talks.title")}</span>
+        <Select label={t("partners.talks.title")} value={talks} options={[{ v: "me", label: t("partners.talks.me") }, { v: "other", label: t("partners.talks.other") }]} onPick={(v) => setTalks(v === "other" ? "other" : "me")} />
+      </span>
       {ask?.error && (
         <p class="small partner-error" role="alert">
           {errorWord(ask.error)}

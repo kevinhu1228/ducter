@@ -5371,6 +5371,21 @@ a.btn {
 .det.lines {
   gap: 4px;
 }
+/* D967 (the morning story): what was answered for them, one line each under the sentence. */
+.standin-story > .lines {
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 0 2px 14px;
+  max-width: min(88%, var(--bubble-measure));
+  box-shadow: inset 1.5px 0 0 var(--line);
+}
+/* An answer that wraps keeps its mark by its first line. */
+.standin-story .line {
+  align-items: flex-start;
+}
+.standin-story .line .ic {
+  height: 1lh;
+}
 /* An ask (D129): the question in the partner's bubble, one compact tray under it (Reply… · Hold
    as quiet text, Go last and named by the action), the default as one small grey line; once
    answered, a tiny line on the user's side in their own words. */

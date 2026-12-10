@@ -117,8 +117,11 @@ agent, Mem's conflict pairs.
   ("你对家里那位说过"). It shows only on the person's own screen and never in a team thread.
 - **Partners used by someone else.** Where a partner is used by another person (personas.md: "one for
   each person in the family"), words said to that partner are that person's, and are never quoted for
-  the owner. The Add a partner form gains one question: **谁在跟它说话 / Who talks to it**, with
-  **我自己 / Me** as the default. This is the author's call (below).
+  the owner. The Add a partner form, and another partner's 改一下 / Change, ask one question:
+  **谁在跟它说话 / Who talks to it**, **我自己 / Me** (the default) or **别人 / Someone else**. The
+  stand-in's grounds and `said_find` skip every word said in a conversation whose partner someone
+  else talks to; the default partner is always the person's own. Changing it gets one line from the
+  partner (好，跟{name}说的话算那个人的，不会拿来替你答。).
 
 ## It learns, and the person sees it
 
@@ -273,7 +276,15 @@ is there, it answers all the same. That moment is the 惊喜.
 **The daily rhythm.**
 - **Silent:** an answered question pushes nothing (silence means success), and its card is already
   answered when seen.
-- **On return:** one line in the living message, from the Log: "你不在时：替你答了 3 个，2 个等你。"
+- **On return:** the morning story, in the living message under 你不在的时候 / While you were away,
+  from the Log: "我按你说过的替你答了 3 个。还有 2 个等你。" / "I answered 3 questions as you'd said.
+  2 more wait for you.", then one line per answer (the task's name, then the answer) that opens
+  its task. Only someone away sees it (present, they saw each card answered); one taken back leaves
+  it, and the next morning starts fresh (an item read is never told again). Each answer is a
+  `living_msg` item of kind `answered`, within the last day.
+- **In the task:** the task's 经过 / What happened shows the answer as a told line, never as the
+  person's own bubble: "{task}按你说过的答了：…", "{task}照默认走了：…" for a default, and "你撤回了替你
+  答的：…" after a take-back.
 - **Weekly:** Done for you has the full list.
 
 **What it shows, and what stays silent.**
@@ -528,8 +539,13 @@ The partner's name, the first meeting, the weekly reveal and the Mac (PR (e)):
   `standin` frame (asked when a view first needs it); a card waiting on a default says when it goes
   ("%s 分钟后我照这个走，能撤回。") once the person is away, as on the web.
 
-Not yet built: `mem_graph`, `ask_task`, `prepare`; the morning story and the line in a task's 经过; the
-Mac's Settings switch and Done for you's take-back; 谁在跟它说话 across partners.
+Then built (PR (f)): the morning story (web, phone and Mac); the line in a task's 经过 (web and Mac);
+the Mac's **替你看着问题 / Look after questions for me** switch on the trust page and Done for you's
+**撤回 / Take back**; 谁在跟它说话 on the add form and 改一下 (web and Mac), honoured by the grounds
+and `said_find`.
+
+Not yet built: `mem_graph`, `ask_task`, `prepare`; a quote from another partner's conversation saying
+where it was said ("你对家里那位说过").
 
 ## The canvas
 
@@ -580,7 +596,7 @@ a good experience.
    it answered for you, on what grounds (the why one tap away), and you can take it back. Nothing
    implies the partner itself was chatting.
 2. **Across partners:** it reads the person's own words across all their partners. The partner form
-   gains **谁在跟它说话 / Who's talking to it**, default **我自己 / Just me**.
+   gains **谁在跟它说话 / Who talks to it**, default **我自己 / Me**.
 3. **Where a kind starts:** already-answered questions at 先答马上说; every other kind in shadow
    (看着). A kind rises only on the person's tap.
 4. **The name:** 按你说过的答 / Answered as you said.
