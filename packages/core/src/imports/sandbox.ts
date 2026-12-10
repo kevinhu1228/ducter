@@ -57,6 +57,11 @@ export interface PluginRun {
   network?: boolean;
   /** The one folder the reader may write. */
   tempDir: string;
+  /**
+   * D-PENDING-XCHAT: `tempDir` is a connector server's own state folder, kept across its runs: on
+   * Linux it is bound read-write and is its HOME (instead of the throwaway /tmp).
+   */
+  keepsTemp?: boolean;
   timeoutMs?: number;
   env?: Record<string, string>;
   /** The home the `~` in a declaration means; default this process's. */
@@ -385,9 +390,12 @@ export function bwrapArgs(run: PluginRun, o: { bunPath?: string; path?: string }
     ro(root);
   }
   const path = [...new Set([...uses.map((u) => dirname(u.real)), "/usr/local/bin", "/usr/bin", "/bin"])].join(":");
-  // Only /tmp is writable inside; the reader's temp folder is that tmpfs.
+  // Only /tmp is writable inside; the reader's temp folder is that tmpfs. A server's kept state
+  // folder is bound read-write too, and is its HOME.
+  const keep = run.keepsTemp ? normalize(run.tempDir) : undefined;
   return [
     ...args,
+    ...(keep ? ["--bind", keep, keep] : []),
     "--chdir",
     run.dir,
     "--clearenv",
@@ -396,7 +404,7 @@ export function bwrapArgs(run: PluginRun, o: { bunPath?: string; path?: string }
     run.env?.PATH ?? path,
     "--setenv",
     "HOME",
-    run.home ?? "/tmp",
+    keep ?? run.home ?? "/tmp",
     "--setenv",
     "TMPDIR",
     "/tmp",

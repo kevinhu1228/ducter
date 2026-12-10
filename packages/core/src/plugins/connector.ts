@@ -175,6 +175,7 @@ export function openConnectors(o: {
       starts: [],
       network: r.online === true,
       tempDir,
+      ...(stays ? { keepsTemp: true } : {}),
       ...(token ? { env: { DUCTER_KEY: token } } : {}),
     };
     const plan = (o.plan ?? sandboxPlan)(run);
