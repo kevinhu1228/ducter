@@ -86,7 +86,8 @@ for (const lang of ["zh", "en"] as const) {
         await tab.probe(`(() => { const b = document.querySelector('.sb-row[data-sb="task:s4"] .sb-more button') || document.querySelectorAll(".sb-more button")[2]; b && b.click(); })()`);
         await sleep(400);
         await png(tab, `state-menu-${lang}-${d}.png`, { x: 0, y: 0, width: 700, height: 900 });
-        await tab.probe(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+        await tab.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+        await tab.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
         await sleep(200);
         // + 待办: the field open
         await tab.probe(`(() => { const b = [...document.querySelectorAll(".sb-top .btn")].find((x) => /待办|To-do/.test(x.textContent || "")); b && b.click(); })()`);

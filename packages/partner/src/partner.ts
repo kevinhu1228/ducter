@@ -3219,7 +3219,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       type: "object",
       properties: {
         asks: { type: "array", items: { type: "string" }, description: "Set it whenever the message asks for two or more separate things (even when each gets its own task): the ones THIS task does, each in the user's own short words; the app lists them under the message and ticks each off. One goal told in several clauses is not several things." },
-        group: { type: "string", description: "When the user lists separate parts to do in turn (\"先…然后…最后…\", \"一件做完再做下一件\"): one task per part, one short name on every part, written first. Parts in the same repo or folder run one after another, each from the one before's branch (Ducter holds the later ones): open every part now, in order. Or the exact name of one of the user's own groups (under <tasks>) when this new task is plainly more of that same subject, not merely the same repo: it is filed there." },
+        group: { type: "string", description: "When the user lists separate parts to do in turn (\"先…然后…最后…\", \"一件做完再做下一件\"): one task per part, one short name on every part, written first. Parts in the same repo or folder run one after another, each from the one before's branch (Ducter holds the later ones): open every part now, in order. Or the exact name of one of the user's own groups (under <tasks>) when this new task is plainly more of its subject, not just the same repo." },
         title: { type: "string", description: "A whole short title in the user's language (about 24 Han characters or 48 letters), naming the work; never a sentence cut off mid-clause" },
         kind: {
           type: "string",

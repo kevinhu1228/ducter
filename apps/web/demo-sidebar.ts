@@ -2,7 +2,7 @@
 // the Mac's authorSidebar fixture): an hourly Auto's rounds (folded into its one row), two waits on
 // mem PRs, one task that needs the person, a group of their own 「Mem 发版」 with one task Ducter
 // filed into it, pins, and a to-do. Never this machine's gh, oo or Mem (the waits look for a file that never comes).
-//   DUCTER_PORT=7966 DUCTER_DATA_DIR=$(mktemp -d) DEMO_LANG=zh bun apps/web/demo-sidebar.ts
+//   DUCTER_PORT=7966 DUCTER_DATA_DIR=$(mktemp -d) DEMO_LANG=zh [DEMO_PAIR=1] bun apps/web/demo-sidebar.ts
 // DEMO_STATE: full (default) | empty (no task yet: the sidebar's first words) | before (no sidebar.json,
 // no group: the parts as they come)
 import { writeFileSync } from "node:fs";
@@ -129,6 +129,11 @@ const core = startCore({ dataDir, persona, push: false, ooSource: noOo, hostname
 core.setRunner(stubRunner(core));
 core.setPartner({ onTrigger() {} });
 console.log(`[demo] sidebar demo (${state}, ${zh ? "zh" : "en"}) at http://127.0.0.1:${core.port}/app#onhand/full (data: ${dataDir})`);
+// DEMO_PAIR=1: the iOS app pairs to this core (xcrun simctl launch booted co.nowledge.ducter.ios -pairLink …).
+if (process.env.DEMO_PAIR) {
+  const pair = await core.devicesView.pairCode();
+  console.log(`[demo] pair: http://127.0.0.1:${core.port}/pair#c=${pair.code}`);
+}
 process.on("SIGINT", async () => {
   await core.stop();
   process.exit(0);

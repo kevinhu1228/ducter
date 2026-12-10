@@ -2275,6 +2275,11 @@ export function TaskMeta({ task, stateLabel, onSwitch }: { task: Task; stateLabe
         {task.card?.source && <SourceChip src={task.card.source} />}
         {/* D542: the shared quiet link. */}
         {onSwitch && <Btn kind="text" size="sm" chev expanded={A.switchFor === task.id} class="st-switch" label={t("who.switch")} onClick={onSwitch} />}
+        {/* D966: 放下 / Put down in sight for any state it can be put down from (at work, waiting, an
+            Auto's round running), never only on 待你处理's cards; undone from the toast. */}
+        {!finished(task) && !["dropped", "superseded", "done"].includes(attention(task)) && (
+          <Btn kind="text" size="sm" class="st-drop" label={t("onhand.quiet.drop")} about={title(task)} onClick={() => A.drop(task.id)} />
+        )}
       </span>
     </div>
     {why && on.why && <div class="where-why small sub">{on.why}</div>}

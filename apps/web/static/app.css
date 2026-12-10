@@ -26758,10 +26758,15 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
   font-size: var(--xs);
   padding: 2px 9px;
 }
-.task-head .standing .st-switch {
+.task-head .standing .st-switch,
+.task-head .standing .st-drop {
   min-height: 0;
   padding: 0;
   font-size: var(--sm);
+}
+/* D966: 放下 / Put down, the quiet link at the end of the facts, in the stopped ink. */
+.task-head .standing .st-drop {
+  color: var(--failed-ink);
 }
 .task-head .headline,
 :root[data-density="compact"] .task-head .headline {
@@ -31364,7 +31369,8 @@ button.sb-name:hover {
   opacity: 1;
 }
 .sb-row:hover .sb-r,
-.sb-row:focus-within .sb-r {
+.sb-row:focus-within .sb-r,
+.sb-row:has(.sb-more [aria-expanded="true"]) .sb-r {
   visibility: hidden;
 }
 @media (hover: none) {

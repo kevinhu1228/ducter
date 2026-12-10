@@ -542,6 +542,15 @@ function RowMenu({ it, close }: { it: SbItem; close: () => void }) {
               </MenuItem>
             ))}
           {inG && <MenuItem onClick={go(() => A.send({ t: "task_group", op: "remove", groupId: inG, member: it.task!.id }))}>{t("group.out")}</MenuItem>}
+          {/* D966: 放下 / Put down from any state it still runs or waits in; the toast undoes it. */}
+          {!finished(it.task) && !["dropped", "superseded", "done"].includes(attention(it.task)) && (
+            <>
+              <MenuSep />
+              <MenuItem danger onClick={go(() => A.drop(it.task!.id))}>
+                {t("onhand.quiet.drop")}
+              </MenuItem>
+            </>
+          )}
         </>
       )}
       {it.todo && (
