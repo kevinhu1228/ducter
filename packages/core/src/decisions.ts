@@ -19,6 +19,8 @@ import { GATED_STEPS, type GatedStep } from "@ducter/protocol/src/untrusted.ts";
 
 /** The Go of a task's question that names none, in the task's language (the card reads "好，继续", never "好，Continue"). */
 const GO_PLAIN = { en: "Continue", zh: "继续", "zh-Hant": "繼續", ja: "続ける", ko: "계속" } as const;
+/** D780: a marked task's pr_open Go opens a draft PR, so its card says that (glossary: 开草稿 PR / Open draft PR), never the task's own "Ready". */
+const GO_DRAFT_PR = { en: "Open draft PR", zh: "开草稿 PR", "zh-Hant": "開草稿 PR" } as const;
 
 export type DecisionHook = (taskId: string, text: string, resolved: Bodies["decision_resolved"]) => void | Promise<void>;
 
@@ -121,7 +123,7 @@ export function plainAsk(d: Bodies["decision"]): boolean {
 
 /** D780: what a marked task hears on the person's Go to a step Ducter takes for it (model-visible). */
 export function untrustedGoText(goLabel: string, step: GatedStep): string {
-  const what = step === "pr_open" ? "pushing your branch and opening its PR" : "pushing your branch";
+  const what = step === "pr_open" ? "pushing your branch and opening its PR as a draft (the user marks it ready)" : "pushing your branch";
   return `Go: ${goLabel}. The user said go. Ducter is ${what} now: this task started from content that isn't the user's own words, so it doesn't push by itself. Don't push or open a PR yourself; the next message says what came of it.`;
 }
 
@@ -392,6 +394,7 @@ export function createDecisions(opts: {
           // D939 (research/304 row 6): the task's own clone the step pushes from, when it named one.
           body.untrusted = { from: mark.from, ...(gated ? { step: q.step as GatedStep } : {}), ...(gated && q.repoDir && q.branch ? { at: { dir: q.repoDir, branch: q.branch } } : {}) };
           body.defaultOption = "hold";
+          if (q.step === "pr_open") body.goLabel = words(GO_DRAFT_PR, langOf(r.taskId, q.text));
         }
         if (q.reversible && hasDefault && !q.deviceSignIn && !body.untrusted) body.defaultAt = new Date(clock.now() + delay()).toISOString();
         // D601: a step a tap may keep: its second choice; one the person already let go: Go for them.
