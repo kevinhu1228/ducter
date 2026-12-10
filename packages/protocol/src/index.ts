@@ -1923,7 +1923,7 @@ export interface TaskLoopBody {
    *  turn, and a loop ending without a turn must never fall back to one). Read when the rounds end
    *  with the work unfinished, so the card says what is true instead of 在做. */
   before?: Attention;
-  /** D-PENDING-TASKWAIT: `wait`: it was never rounds. A task that re-armed its own wait for an
+  /** D970: `wait`: it was never rounds. A task that re-armed its own wait for an
    *  outside thing (a PR to merge) was read as a task in rounds; it is the task's wait again, and
    *  no Auto. */
   endedBy?: "user" | "partner" | "condition" | "wait";

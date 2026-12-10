@@ -580,7 +580,7 @@ export function createKeeps(o: {
   for (const e of log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["keep"] })) {
     const b = e.body as KeepBody;
     if (!b?.keepId || !b.from) continue;
-    // D-PENDING-TASKWAIT: a Keep unmade (a task's wait taken for rounds) is no Keep.
+    // D970: a Keep unmade (a task's wait taken for rounds) is no Keep.
     if (b.unmade) {
       byId.delete(b.keepId);
       if (byFrom.get(keyOf(b.from)) === b.keepId) byFrom.delete(keyOf(b.from));
@@ -716,7 +716,7 @@ export function createKeeps(o: {
   const sources = (): { from: KeepFrom; made: KeepBody["made"]; shape: (kept?: KeepBody) => Shape | undefined }[] => {
     const out: { from: KeepFrom; made: KeepBody["made"]; shape: (kept?: KeepBody) => Shape | undefined }[] = [];
     for (const b of o.loops.ever()) {
-      // D-PENDING-TASKWAIT: a loop that was only a task's wait is never a Keep (unmade below).
+      // D970: a loop that was only a task's wait is never a Keep (unmade below).
       if (b.endedBy === "wait") continue;
       // D645 (private research, 2026-11-27 §3.7, B6): one holder per piece of work. A loop on a task a helper
       // (or another Keep) already holds is the holder's round, never a second Keep.
@@ -759,7 +759,7 @@ export function createKeeps(o: {
   };
 
   /**
-   * D-PENDING-TASKWAIT: a Keep made from a loop that was only a task's wait (loops.ts ends it as
+   * D970: a Keep made from a loop that was only a task's wait (loops.ts ends it as
    * `wait`) is unmade: its open asks close as passed (never forwarded, nobody woken), one record says
    * so on its own stream, and it leaves every list. The task stays the person's task, resting on its
    * own wait; nothing is said to the person (they never made it an Auto).

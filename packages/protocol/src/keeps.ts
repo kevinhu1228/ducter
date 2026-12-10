@@ -104,7 +104,7 @@ export interface KeepBody {
   stall?: { at: string; round: string; n: number };
   /** Carried over on start from `made`'s older record (D511's migration), never changing that record. */
   migratedAt?: string;
-  /** D-PENDING-TASKWAIT: never an Auto: its loop was only a task's wait for something outside, read
+  /** D970: never an Auto: its loop was only a task's wait for something outside, read
    *  as rounds by mistake. The record that ends it; a Keep with this is in no list, ever. */
   unmade?: string;
   /** D533: the last time the person (or the partner) changed it: from then on each round is told its rules as they are now. */

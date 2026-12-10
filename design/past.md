@@ -170,7 +170,7 @@ rebuilt on every start), not the agent's habit of calling `wait_for` again. It i
 person's words in the brief (每 45 分钟, 每天, 一直, every morning, keep checking) when it first
 rests on its own wait, or from its rounds (it rested on its own **timer** again after a wake).
 A wait for something outside (a check, an event, a judge: "#13279 合并或关闭") re-armed after a wake is
-still the task's own wait, never rounds, so it never becomes an Auto (D-PENDING-TASKWAIT,
+still the task's own wait, never rounds, so it never becomes an Auto (D970,
 research/311). A done step while the task still rests on such a wait leaves it 等结果 on that wait, which
 ends it when it holds. Then:
 

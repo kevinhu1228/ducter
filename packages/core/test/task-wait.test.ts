@@ -1,4 +1,4 @@
-// D-PENDING-TASKWAIT (research/311): a task the person started stays a task while it waits for its
+// D970 (research/311): a task the person started stays a task while it waits for its
 // PR. hel, 2026-12-10, e3hcw6by: a Codex task fixing a bug opened #13279, rested on "#13279 的 Bazel
 // 检查完成或自动合并", was woken when Bazel passed and re-armed "#13279 的 Tide 自动合并或 PR 关闭". The
 // keeper read that as rounds, D511 made the loop an Auto ("Ducter 的 Auto", 第 11 轮), its row opened

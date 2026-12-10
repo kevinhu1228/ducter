@@ -230,7 +230,7 @@ export function createDecisions(opts: {
   rests?: (taskId: string) => boolean;
   /** D427: a task in rounds: a round's done or failed report ends the round, never the task. */
   keeps?: (taskId: string) => boolean;
-  /** D-PENDING-TASKWAIT: the reason of the task's own armed wait for something outside (a check,
+  /** D970: the reason of the task's own armed wait for something outside (a check,
    *  an event, a judge; never a timer, a limit or Ducter's own watch), if it rests on one. */
   awaits?: (taskId: string) => string | undefined;
   /**
@@ -449,7 +449,7 @@ export function createDecisions(opts: {
           if (opts.holds?.(r.taskId)) return setAttention(r.taskId, "working");
           // D427: a round of a loop is done, not the loop (hel, round 185: its "done" ended the review loop).
           if (opts.keeps?.(r.taskId)) return setAttention(r.taskId, opts.rests?.(r.taskId) ? "blocked" : "working");
-          // D-PENDING-TASKWAIT: a task that still rests on its own wait for something outside (its PR
+          // D970: a task that still rests on its own wait for something outside (its PR
           // to merge) did a step, not the task: it stays 等结果 on that wait, which ends it when it holds.
           {
             const on = opts.awaits?.(r.taskId);

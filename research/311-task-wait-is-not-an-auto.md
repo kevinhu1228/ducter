@@ -79,7 +79,7 @@ conversation, with End as its default. The task also shows under 一直在跑的
   GitHub hourly and settles anything still holding a merged PR. Nothing needs a question. If the task
   goes quiet the old way, D467/D661's 停下了 says so with 接着做 / 放下, in task words.
 
-## 5. Recommendation (taken in D-PENDING-TASKWAIT)
+## 5. Recommendation (taken in D970)
 
 1. **Rounds come only from a rhythm.** A re-armed wait for something outside (check, event, judge) never
    makes a task in rounds. A re-armed timer still does (D427's net), as do the brief's words and a

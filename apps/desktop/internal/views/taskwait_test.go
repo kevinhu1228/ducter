@@ -15,7 +15,7 @@ import (
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
 )
 
-// D-PENDING-TASKWAIT (research/311): hel's e3hcw6by, a fix task waiting for
+// D970 (research/311): hel's e3hcw6by, a fix task waiting for
 // #13279 to merge. Before, core had made its wait an Auto (kp_602376c267) and
 // its row beside an opened task opened the Auto's page; after, core makes no
 // Auto of it and the same row opens the task. The views are unchanged: this
