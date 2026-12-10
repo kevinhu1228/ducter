@@ -16,7 +16,7 @@ import { A, type Wear } from "./app.ts";
 import { FIGURE_OPTICAL } from "@ducter/protocol/src/figures-gen.ts";
 import { say, Said } from "./set-grid.tsx";
 import { Coin } from "./coin.tsx";
-import { AddRow, Btn, Chev, CountPebble, DangerButton, DragGrip, NewDot, Facts, Field, IconBtn, RowAct, Tag } from "./controls.tsx";
+import { AddRow, Btn, Chev, CountPebble, DangerButton, DragGrip, NewDot, Facts, Field, IconBtn, RowAct, Tag, TextLink } from "./controls.tsx";
 import { phoneNow } from "./wide.ts";
 import { currentSplit } from "./fold.ts";
 import { harnessName, modelName, spoken } from "./format.ts";
@@ -527,13 +527,36 @@ function LookPick({ value, onPick, label, figure }: { value: PartnerLook; onPick
 }
 
 /** D486: the person's words for another partner, passed on by the one they said them to: who passed them (a tap shows that one). */
-export function PassedFrom({ from }: { from: string }) {
+export function PassedFrom({ from, via, link }: { from: string; via?: string; link?: string }) {
   const p = A.partners?.find((x) => x.id === from);
-  return (
+  // Said in a chat app: which one, and a link that opens the person's message there.
+  const app = via ? t(`chats.${via}`) : undefined;
+  const chip = (
     <button type="button" class="user-app-from passed-from" disabled={!p} onClick={() => p && A.switchPartner(p.id)} title={p ? t("partners.switch", p.name) : undefined}>
       {p && <Stone look={p.look} figure={p.figure} size={14} who={p.name} />}
-      <span>{p ? t("partners.passed", p.name) : t("partners.passed.gone")}</span>
+      <span>{p ? (app ? t("partners.passed.via", p.name, app) : t("partners.passed", p.name)) : app ? t("partners.passed.gone.via", app) : t("partners.passed.gone")}</span>
     </button>
+  );
+  if (!app || !link || !/^https:\/\//.test(link)) return chip;
+  return (
+    <div class="passed-row">
+      {chip}
+      <TextLink href={link} label={t("partners.passed.open", app)} class="passed-open" />
+    </div>
+  );
+}
+
+/** The person's words here went to another partner: under them, who has them now (a tap shows it). */
+export function PassedTo({ to }: { to: string }) {
+  const p = A.partners?.find((x) => x.id === to);
+  if (!p) return null;
+  return (
+    <div class="passed-under">
+      <button type="button" class="user-app-from passed-to" onClick={() => A.switchPartner(p.id)} title={t("partners.switch", p.name)}>
+        <Stone look={p.look} figure={p.figure} size={14} who={p.name} />
+        <span>{t("partners.passed.to", p.name)}</span>
+      </button>
+    </div>
   );
 }
 

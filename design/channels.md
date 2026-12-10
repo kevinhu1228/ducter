@@ -359,7 +359,17 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   Messages).
 - **Faces.** With `chat:write.customize` each message carries `username` (the partner's name) and
   `icon_url` (`https://ducter.ai/faces/<look>.png`, one 512 PNG per D497 look, on the site because a
-  home is often unreachable from Slack). The D516 name in front is dropped in Slack then.
+  home is often unreachable from Slack). The D516 name in front is dropped in Slack then. In a
+  channel teammates read (not the person's DM) the name says whose Ducter it is:
+  **小玛（Siwei 的 Ducter）/ Ma (Siwei's Ducter)**, and the default partner named Ducter is
+  **Siwei 的 Ducter / Siwei's Ducter** (the linked account's Slack name; D972). Slack
+  adds its own APP mark, so a teammate never reads a partner's words as the person's.
+- **Heard (D972).** Slack shows a bot no typing, so the person's message the hub takes
+  gets the app's 👀 (`reactions.add`, `reactions:write`, asked for since D933) at once; it comes off
+  when the first answer to it lands in that chat or thread, whichever partner gives it (a switch or
+  pass carries the mark to the partner it went to). Still on means heard and not answered yet: true,
+  never hidden. An app installed before `reactions:write`: no mark (the first refusal turns it off
+  until a restart; Settings already names the scope).
 - **@ in a channel.** Event `app_mention` (scope `app_mentions:read`); its thread then needs no @ (§12). The linked person's mention, the
   bot's own `<@…>` taken out, is logged as their words `via: "slack"`; its answer, ack and status line
   go in a thread under the mention (`thread_ts`: the thread it was in, else the mention); cards,
@@ -390,6 +400,37 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
 - **Not verified:** a real workspace: Slack's importer reading this manifest, `app_redirect` opening
   the Messages tab, `icon_url` fetched from ducter.ai, whether Slack answers `missing_scope` or
   quietly drops a username without the scope, `x-oauth-scopes` on Socket Mode tokens' calls.
+
+## 11b. A thread handed to another partner, end to end (D971, D972)
+
+**Built on the branches, checked against the fake Slack and the clients' view tests; not yet on hel.**
+The moment (hel, 2026-12-10): in a colleague's Slack thread the person @-mentions Ducter:
+「小玛看一下？」. What they should feel: heard at once, 小玛's answer in that same thread, no visit to
+the app; in the app, it is plain what happened.
+
+1. **Arrival.** The mention is taken and gets 👀 (§11). On hel it was taken 62 s after it was posted
+   (posted 04:35:01Z; taken 04:36:03Z) because Ducter had restarted at 04:34:51Z: the socket was up
+   at 04:35:21Z, after the start's 25 s login-shell read, and Slack's `app_mention` came on its next
+   delivery, about a minute after the first. Nothing in the socket's reconnect itself held it
+   (INFERRED from the journal; Slack's retry timing is DOCUMENTED, not measured here).
+2. **The switch.** The default judges it (`partner do=switch`); the other partner's `user_msg` carries
+   the person's words, the thread and the turn (`passed.via`, `seq`, and `link`, which opens the
+   person's message in its thread). It reads that its plain answer is posted back there by Ducter
+   under its name (D971). The default says nothing more unless asked something too.
+3. **The answer.** The hub posts it in that thread under **小玛（Siwei 的 Ducter）** and its face, and
+   takes 👀 off. No Go: the person's own words in that thread are the request, and the answer goes
+   to that thread only, under the partner's name (D571, D649). A connection post would be the person's
+   own Slack account speaking (OOMOL posts as the user), which stays behind a Go (D61): the fix is that
+   it is never needed, not that it is waved through.
+4. **The app.** Under the person's words in the default's conversation, **小玛 接手了 / Ma has it**
+   (the `passed_on` event, a quiet line, never an entry; a tap shows 小玛). In 小玛's conversation the
+   line over the words reads **Ducter 从 Slack 转过来的 / Passed on by Ducter from Slack** with
+   **在 Slack 里看 / Open in Slack**, then its answer. No card, so no count; a quiet new-words dot on
+   its stone (D810) until it is looked at.
+5. **When 小玛 can't answer.** Its agent out (D435): another agent answers, or one line with when it
+   can, which goes to the thread like any answer. A turn that ends with no words: 👀 stays on the
+   person's message in Slack, the app shows the passed words with no answer. A missing connection is
+   no longer in the path. Owed (`todo.md`): a line in the thread when a handed turn ends unanswered.
 
 ## 12. A thread it answers in; switching partner (D571)
 

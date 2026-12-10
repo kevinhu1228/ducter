@@ -871,3 +871,25 @@ func (st *reorderState) previewOrder(ids []string) []string {
 	}
 	return protocol.MovePartnerID(ids, st.id, st.over)
 }
+
+// partnerChip (shared) is a small sunken chip with a partner's stone and a
+// few words, on the right under or over the person's words: who passed them on
+// (D486) or who has them now. With a look it is one action (show that
+// partner) and says whether it was pressed; with none it is only words.
+func (a *App) partnerChip(c *ui.Context, key, look, words string) bool {
+	t := a.T
+	b := ui.Row(c.Key(key)).Gap(6).AlignItems(ui.Center).Padding(2, t.S2).Radius(999).Background(t.Sunken).Label(words)
+	if look != "" {
+		b.Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable()
+		if b.Hovered() {
+			b.Background(t.SurfaceRaised)
+		}
+	}
+	b.Children(func() {
+		if look != "" {
+			a.stone(c, "st", look, 14)
+		}
+		uiText(c, keepWords(autospace(words))).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).SingleLine()
+	})
+	return look != "" && b.Clicked()
+}
