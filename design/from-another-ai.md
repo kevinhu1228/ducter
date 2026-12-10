@@ -1,4 +1,4 @@
-# 从别的 AI 带进来 / Bring your AI along (D869; phases 1 and 2 built 2026-12-07, D873; Claude.ai built 2026-12-08, D-PENDING-CLAUDEAIIN)
+# 从别的 AI 带进来 / Bring your AI along (D869; phases 1 and 2 built 2026-12-07, D873; Claude.ai built 2026-12-08, D959)
 
 > A person moving from ChatGPT or Claude.ai (later Gemini, Grok) brings their partner's side of it:
 > what it knew about them, the instructions they gave it, and the things it did on a schedule.
@@ -38,7 +38,7 @@ with the date") so the person can paste the answer back. A pasted answer is the 
 message, so the partner's grounded save already applies (D490); it never becomes a card
 (D873 (3)). Tasks are said the same way ("每天早上八点给我讲新闻" → routine_propose).
 
-## From Claude.ai (D-PENDING-CLAUDEAIIN)
+## From Claude.ai (D959)
 
 The same path, the same card, Claude.ai named. Claude.ai's export (Settings › Privacy › Export data,
 web or desktop; an emailed link that lasts 24 hours) is a zip of `conversations.json`,
@@ -139,7 +139,7 @@ card comes again under it, answerable once memory is on. The answer wakes nobody
    `packages/core/test/move-in-card.test.ts`, `apps/desktop/internal/views/movein_test.go`.
    **Still owed:** a live check on a real export (research/292 open questions 1, 2); the card on
    another partner's conversation (preview) reads nothing yet.
-3. **Built (D-PENDING-CLAUDEAIIN): Claude.ai's export** on the same path
+3. **Built (D959): Claude.ai's export** on the same path
    (`packages/core/src/imports/move-in-claude.ts`: telling the exports apart, the memory split at
    its headings, projects; `readMoveInExport` is the one entry the card and `ducter import` use).
    Tests: `packages/core/test/import-move-in-claude.test.ts`, the Claude.ai cases in

@@ -5,7 +5,7 @@
 //   DUCTER_PORT=7797 DUCTER_DATA_DIR=/tmp/x DEMO_LANG=zh DEMO_MOVEIN=ready bun apps/web/demo-move-in.ts
 // DEMO_MOVEIN: ready (the card), reading (held mid-read), empty (nothing to bring), nomem (memory
 // off: Go writes nothing and the card comes again), none (no export sent: the Settings row).
-// DEMO_FROM=claude: a Claude.ai export instead (D-PENDING-CLAUDEAIIN).
+// DEMO_FROM=claude: a Claude.ai export instead (D959).
 import { startCore, stubRunner, realClock } from "./demo-core.ts";
 import { noOo } from "./demo-oo.ts";
 import { emptyChatGptConversations, fakeChatGptZip } from "../../packages/core/test/fake-chatgpt-export.ts";

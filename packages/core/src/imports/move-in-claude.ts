@@ -1,4 +1,4 @@
-// D-PENDING-CLAUDEAIIN (design/from-another-ai.md, research/292 §2): 从 Claude.ai 带进来 / Bring in
+// D959 (design/from-another-ai.md, research/292 §2): 从 Claude.ai 带进来 / Bring in
 // from Claude.ai, on the same path as ChatGPT's (D869, D873). Claude.ai's export (Settings › Privacy
 // › Export data) is a zip of `conversations.json`, `memories.json`, `projects.json` and
 // `users.json` (INFERRED: a third-party page checked against a real export, February 2026; the
@@ -187,8 +187,9 @@ export function readClaudeFiles(files: { name: string; json: unknown }[]): Ok {
   for (const [uuid, text] of projectMemory) {
     const p = projects.get(uuid);
     if (p) p.memory = text;
-    // A project's memory whose project isn't in the file (projects.json not sent): kept, unnamed.
-    else projects.set(uuid, { name: "A Claude.ai project", memory: text, docs: [] });
+    // A project's memory whose project isn't in the file (projects.json not sent): kept, unnamed
+    // (the card and the note say so in their own words).
+    else projects.set(uuid, { name: "", memory: text, docs: [] });
   }
 
   // A project with neither instructions nor memory has nothing to bring.

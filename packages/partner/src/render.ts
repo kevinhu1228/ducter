@@ -30,12 +30,7 @@ function clip(s: string, n: number): string {
 }
 
 /**
- * One to-do as the partner reads it. D806: a review request says it is one, and whose pull
- * request it is (hel 2026-12-03: an offer of hawkingrei's PR carried no such word, and the partner
- * said nobody had asked for the person's review).
- */
-/**
- * D869 / D-PENDING-CLAUDEAIIN: whose export the user sent, what its file can't hold, and the one
+ * D869 / D959: whose export the user sent, what its file can't hold, and the one
  * sentence to say to that AI for the rest (research/292 §1, §2). Absent `from` is ChatGPT's.
  */
 function moveInFrom(from: "chatgpt" | "claude" | undefined): { name: string; lacks: string; ask: string } {
@@ -48,6 +43,11 @@ function moveInFrom(from: "chatgpt" | "claude" | undefined): { name: string; lac
   return { name: "ChatGPT", lacks: "ChatGPT's export holds no list of its saved memories and none of its scheduled tasks as such", ask: "List everything you remember about me, one per line, with the date." };
 }
 
+/**
+ * One to-do as the partner reads it. D806: a review request says it is one, and whose pull
+ * request it is (hel 2026-12-03: an offer of hawkingrei's PR carried no such word, and the partner
+ * said nobody had asked for the person's review).
+ */
 function toDoLine(i: import("../../protocol/src/task-sources.ts").SourceItemRef): string {
   const at = i.kind === "github" ? `${i.where ?? ""}${i.label}` : i.ref;
   const review = i.review ? ` (a review request: ${i.author ? `${i.author}'s pull request` : "a pull request"} asks for the user's review; it is not assigned to them)` : "";
@@ -1111,7 +1111,7 @@ export function renderHistoryLine(e: LogEvent, ctx: RenderCtx): string | null {
     case "decision": {
       const d = e.body as Bodies["decision"];
       if (d.findId) return null; // rendered with its note
-      // D869 phase 2: Ducter read a ChatGPT (or, D-PENDING-CLAUDEAIIN, Claude.ai) export the person sent and showed its own card.
+      // D869 phase 2: Ducter read a ChatGPT (or, D959, Claude.ai) export the person sent and showed its own card.
       if (d.moveIn) {
         const kinds = d.moveIn.sections.map((x) => x.line).join(" ");
         const m = moveInFrom(d.moveIn.from);

@@ -1,4 +1,4 @@
-// D-PENDING-CLAUDEAIIN (research/292 §2): reading a Claude.ai export into the same proposal as
+// D959 (research/292 §2): reading a Claude.ai export into the same proposal as
 // ChatGPT's, and the Go. A fake export (fake-claude-export.ts), never real data and never the real
 // Mem: what Claude remembers split at its headings into facts, each project's instructions and
 // memory as one fact (never a preference), the starter and empty projects left out, the account
@@ -7,7 +7,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyMoveIn, moveInProposal, MOVE_IN_TEXT_MAX, type MoveInMemoryAdd } from "../src/imports/move-in.ts";
+import { applyMoveIn, moveInProposal, projectNote, MOVE_IN_TEXT_MAX, type MoveInMemoryAdd } from "../src/imports/move-in.ts";
 import { exportFrom, memorySections, readClaudeFiles, readMoveInExport } from "../src/imports/move-in-claude.ts";
 import { CLAUDE_MEMORY, fakeClaudeConversations, fakeClaudeMemories, fakeClaudeProjects, fakeClaudeUsers, fakeClaudeZip } from "./fake-claude-export.ts";
 import { fakeChatGptZip } from "./fake-chatgpt-export.ts";
@@ -119,8 +119,12 @@ describe("reading a Claude.ai export", () => {
     const c = readMoveInExport(lone, { tz: TZ, name: "memories.json" });
     if (!c.ok) throw new Error(c.why);
     expect(c.memories).toHaveLength(4);
-    // Without projects.json, a project's memory is kept under a plain name.
-    expect(c.projects!.map((p) => p.name)).toEqual(["A Claude.ai project", "A Claude.ai project"]);
+    // Without projects.json, a project's memory is kept unnamed; the card says so in its own language.
+    expect(c.projects!.map((p) => p.name)).toEqual(["", ""]);
+    const zhCard = moveInProposal(c, "zh").sections.find((x) => x.kind === "projects")!;
+    expect(zhCard.examples.every((x) => x.startsWith("一个 Claude.ai 项目"))).toBe(true);
+    expect(moveInProposal(c, "en").sections.find((x) => x.kind === "projects")!.examples[0]).toStartWith("A Claude.ai project");
+    expect(projectNote(c.projects![0]!).title).toBe("A Claude.ai project");
     expect(fakeClaudeUsers()[0]!.email_address).toEndWith(".invalid");
   });
 

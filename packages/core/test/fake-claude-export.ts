@@ -1,4 +1,4 @@
-// D-PENDING-CLAUDEAIIN: a fake Claude.ai export, shaped as research/292 §2 describes a real one
+// D959: a fake Claude.ai export, shaped as research/292 §2 describes a real one
 // (conversations.json, memories.json, projects.json, users.json). Every word is invented for the
 // tests; no one's real data.
 import { storedZip } from "./fake-chatgpt-export.ts";

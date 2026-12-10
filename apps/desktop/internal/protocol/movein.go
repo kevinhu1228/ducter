@@ -31,7 +31,7 @@ type MoveIn struct {
 	MsgSeq     int64  `json:"msgSeq"`
 	Media      string `json:"media"`
 	Name       string `json:"name,omitempty"`
-	From       string `json:"from,omitempty"` // chatgpt (absent) or claude (D-PENDING-CLAUDEAIIN)
+	From       string `json:"from,omitempty"` // chatgpt (absent) or claude (D959)
 	State      string `json:"state"`
 	DecisionID string `json:"decisionId,omitempty"`
 	Line       string `json:"line,omitempty"`

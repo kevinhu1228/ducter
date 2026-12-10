@@ -47,7 +47,7 @@ test("not an export, and a missing zip, say so", async () => {
   d.cleanup();
 });
 
-// D-PENDING-CLAUDEAIIN: a Claude.ai export through the same command.
+// D959: a Claude.ai export through the same command.
 test("a Claude.ai zip: Claude.ai named, its memory and projects, nothing written", async () => {
   const d = tempDir();
   const zip = join(d.dir, "data-2026-12-08.zip");

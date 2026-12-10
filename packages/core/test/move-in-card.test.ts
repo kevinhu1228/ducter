@@ -158,7 +158,7 @@ test("the done line in both languages", () => {
   expect(doneLine(r, "zh")).toBe("已放进你的记忆：它记下的 3 件关于你的事，还有你喜欢的做法。其中 1 件等记忆连上再放进去。1 个定时任务是草稿，各自等你点「好」。");
 });
 
-// D-PENDING-CLAUDEAIIN: Claude.ai's export on the same path, named on its card.
+// D959: Claude.ai's export on the same path, named on its card.
 describe("a Claude.ai export sent in the conversation", () => {
   test("its zip: read into one card naming Claude.ai; Go writes its memory and projects to Mem as facts", async () => {
     const msg = send(fakeClaudeZip(), "data-2026-12-08-01-02-03.zip", "I used Claude until now");

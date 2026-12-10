@@ -10,7 +10,7 @@
 // export can't hold and offers the sentence to ask ChatGPT for (design note, "What the export
 // doesn't hold"). The answer itself wakes nobody: how it went is the card's own line.
 //
-// D-PENDING-CLAUDEAIIN: a Claude.ai export takes the same path (move-in-claude.ts tells the two
+// D959: a Claude.ai export takes the same path (move-in-claude.ts tells the two
 // apart by their files); the card, the reading line and the partner's line name Claude.ai.
 import type { Bodies, LogEvent, MediaRef, MoveInAsk, MoveInBody } from "@ducter/protocol";
 import { MOVE_IN_NAME_RE } from "@ducter/protocol";
@@ -56,7 +56,7 @@ const W = {
   en: {
     tooLarge: "That file is too big to read here. Unzip the export and send its conversations.json on its own.",
     unreadable: "That export couldn't be read: the file looks cut off. Download it again from ChatGPT and send it once more.",
-    // D-PENDING-CLAUDEAIIN: Claude.ai's memory and projects are small files beside a large conversations.json.
+    // D959: Claude.ai's memory and projects are small files beside a large conversations.json.
     tooLargeClaude: "That file is too big to read here. Unzip the export and send its memories.json and projects.json together.",
     unreadableClaude: "That export couldn't be read: the file looks cut off. Download it again from Claude.ai and send it once more.",
     thingsClaude: (n: number) => (n === 1 ? "what it remembered about you" : `${n} parts of what it remembered about you`),

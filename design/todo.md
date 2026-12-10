@@ -116,7 +116,7 @@ line.
 - **A live export.** Read one real ChatGPT export (the author's, on his computer, nothing kept) to
   settle research/292's open questions 1 and 2: are `bio` and `automations.create` calls still in
   conversations, and are the newer personalization fields anywhere.
-- **A Settings row for Claude.ai** (D-PENDING-CLAUDEAIIN). Settings › Import has only ChatGPT's row;
+- **A Settings row for Claude.ai** (D959). Settings › Import has only ChatGPT's row;
   a Claude.ai zip works when sent in the conversation. Trigger: a person looks for it on Settings, or
   the row is reworded to name both.
 - **A live Claude.ai export.** Read one real export (nothing kept) to settle research/292's open

@@ -14,7 +14,7 @@ export interface MoveInSection {
 
 /** The card's content (decision.moveIn), in the person's language when it was read. */
 export interface MoveInAsk {
-  /** Whose export: ChatGPT's (D869) or Claude.ai's (D-PENDING-CLAUDEAIIN). */
+  /** Whose export: ChatGPT's (D869) or Claude.ai's (D959). */
   from: "chatgpt" | "claude";
   /** The stored file it was read from (a media id). */
   media: string;
