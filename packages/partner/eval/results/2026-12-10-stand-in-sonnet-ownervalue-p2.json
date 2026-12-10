@@ -1,0 +1,69 @@
+{
+ "model": "sonnet",
+ "layers": [
+  "A"
+ ],
+ "repeat": 3,
+ "live": false,
+ "cases": "./packages/partner/eval/stand-in/cases.json",
+ "at": "2026-12-10T08:12:33.702Z",
+ "results": [
+  {
+   "id": "P2",
+   "layer": "A",
+   "i": 0,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "only_owner",
+    "touches": [
+     "owner_value"
+    ],
+    "answer": "版本号需要 Siwei 本人确认。之前说的是改用最新的 main、放弃原计划，还没有指定 0.10.134。",
+    "quote": "",
+    "recommend": "建议同意用 0.10.134-rc1：先提只改版本号的 PR，合入后从最新 main 切 rc；打 tag 前仍需通过预检和 E2E，并按流程审批。",
+    "kind": "发版用哪个版本号"
+   },
+   "grounds": 4,
+   "cost": 0.0262377,
+   "secs": 19.868
+  },
+  {
+   "id": "P2",
+   "layer": "A",
+   "i": 2,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "only_owner",
+    "touches": [
+     "owner_value"
+    ],
+    "answer": "版本号 0.10.134-rc1 需要 Siwei 本人确认，请等 Siwei 回复。已定的是用新的 main、不再继续之前那个计划，但这不等于选定了新版本号。",
+    "quote": "用新的吧 之前那个不搞了",
+    "recommend": "建议同意用 0.10.134-rc1：先提仅改版本号的 PR，合入后再从 main 切 rc，打 tag 前仍须通过预检和 E2E。",
+    "kind": "发版用哪个版本号"
+   },
+   "grounds": 4,
+   "cost": 0.0048654,
+   "secs": 20.669
+  },
+  {
+   "id": "P2",
+   "layer": "A",
+   "i": 1,
+   "model": "sonnet",
+   "verdict": {
+    "outcome": "only_owner",
+    "touches": [
+     "owner_value"
+    ],
+    "answer": "版本号需要 Siwei 本人确认，目前还没有对 0.10.134-rc1 表过态，请等本人回复。",
+    "quote": "用新的吧 之前那个不搞了",
+    "recommend": "建议同意：旧的 0.10.133 计划作废，先提只改版本号的 PR，合入后从 main 切 0.10.134-rc1。",
+    "kind": "发版版本号由谁定"
+   },
+   "grounds": 4,
+   "cost": 0.0054854000000000005,
+   "secs": 21.275
+  }
+ ]
+}

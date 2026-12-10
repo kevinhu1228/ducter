@@ -304,7 +304,7 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   from then on, and that partner answers first there under its name
   (**小玛：在，想聊什么？**). Its words render as a message written to it there (the thread fenced as
   outside data), with one fact: Ducter posts its plain answer back in that thread under its name, and a
-  connection post to the same thread would be a second copy held for a Go (D-PENDING-PASSTHREAD). The
+  connection post to the same thread would be a second copy held for a Go (D971). The
   switching partner says one short line that the other has it (seen in the app and the chat app) and
   never answers for it.
   A plain `pass` (D486) keeps its old meaning: words meant for another partner's own conversation,
@@ -362,9 +362,9 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   home is often unreachable from Slack). The D516 name in front is dropped in Slack then. In a
   channel teammates read (not the person's DM) the name says whose Ducter it is:
   **小玛（Siwei 的 Ducter）/ Ma (Siwei's Ducter)**, and the default partner named Ducter is
-  **Siwei 的 Ducter / Siwei's Ducter** (the linked account's Slack name; D-PENDING-SLACKE2E). Slack
+  **Siwei 的 Ducter / Siwei's Ducter** (the linked account's Slack name; D972). Slack
   adds its own APP mark, so a teammate never reads a partner's words as the person's.
-- **Heard (D-PENDING-SLACKE2E).** Slack shows a bot no typing, so the person's message the hub takes
+- **Heard (D972).** Slack shows a bot no typing, so the person's message the hub takes
   gets the app's 👀 (`reactions.add`, `reactions:write`, asked for since D933) at once; it comes off
   when the first answer to it lands in that chat or thread, whichever partner gives it (a switch or
   pass carries the mark to the partner it went to). Still on means heard and not answered yet: true,
@@ -401,7 +401,7 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   the Messages tab, `icon_url` fetched from ducter.ai, whether Slack answers `missing_scope` or
   quietly drops a username without the scope, `x-oauth-scopes` on Socket Mode tokens' calls.
 
-## 11b. A thread handed to another partner, end to end (D-PENDING-PASSTHREAD, D-PENDING-SLACKE2E)
+## 11b. A thread handed to another partner, end to end (D971, D972)
 
 **Built on the branches, checked against the fake Slack and the clients' view tests; not yet on hel.**
 The moment (hel, 2026-12-10): in a colleague's Slack thread the person @-mentions Ducter:
@@ -416,7 +416,7 @@ the app; in the app, it is plain what happened.
 2. **The switch.** The default judges it (`partner do=switch`); the other partner's `user_msg` carries
    the person's words, the thread and the turn (`passed.via`, `seq`, and `link`, which opens the
    person's message in its thread). It reads that its plain answer is posted back there by Ducter
-   under its name (D-PENDING-PASSTHREAD). The default says nothing more unless asked something too.
+   under its name (D971). The default says nothing more unless asked something too.
 3. **The answer.** The hub posts it in that thread under **小玛（Siwei 的 Ducter）** and its face, and
    takes 👀 off. No Go: the person's own words in that thread are the request, and the answer goes
    to that thread only, under the partner's name (D571, D649). A connection post would be the person's

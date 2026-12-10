@@ -69,6 +69,8 @@ export type DecisionState = Bodies["decision"] & {
    * at once (resolved holds a stand-in), until the home's own resolution (asks_get) replaces it.
    */
   elsewhere?: true;
+  /** D965: an answer given for the person, taken back (the same question asked again as theirs). */
+  takenBack?: true;
 };
 
 export interface Send {
@@ -1128,6 +1130,11 @@ export class Store {
 
   private addDecision(ev: Ev<"decision">) {
     if (ev.body.retries) this.retriedBy.set(ev.body.retries, ev.body.decisionId);
+    // D965: asked again after a take-back: the answer it replaces reads as taken back.
+    if (ev.body.again) {
+      const was = this.decisions.get(ev.body.again);
+      if (was) was.takenBack = true;
+    }
     const d = this.decisions.get(ev.body.decisionId);
     if (d) {
       Object.assign(d, ev.body);

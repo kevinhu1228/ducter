@@ -36,7 +36,7 @@ import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE
 import type { PingGroup } from "./store.ts";
 import { keyHint } from "./keys-label.ts";
 import { closingWords, computerApart, computerOf, computers, computerState, manyComputers, whereAsk, watchesBrowser, whereCandReason } from "./where.ts";
-import { ago, behind, cjkPad, clock, colTime, deviceLabel, duration, harnessName, inPlaceTune, keepClauses, modelName, padEnd, phaseLine as phaseWords, receiptWords, sameWords, splitOutcome, spoken, when } from "./format.ts";
+import { ago, behind, cjkPad, clock, colTime, day, deviceLabel, duration, harnessName, inPlaceTune, keepClauses, modelName, padEnd, phaseLine as phaseWords, receiptWords, sameWords, splitOutcome, spoken, when } from "./format.ts";
 import { markdown } from "./markdown.ts";
 import { SetLines, setLinesFor } from "./set-said.tsx";
 import { mermaidRef } from "./mermaid-view.tsx";
@@ -329,6 +329,9 @@ export const tagLabel = (a: Attention) => t(`task.tag.${a === "done_claimed" ? "
 export function defaultInfo(d: DecisionState, now: number): { line: string; frac?: number } {
   if (d.asker) return { line: t("peer.default") }; // silence never answers for the user (D164)
   if (d.saying) return { line: t("decision.saying.default") }; // D379: nothing waits on it; unanswered, it still goes by their words
+  // D967 phase 2: the stand-in's undoable default waits on it (its block above says when and how it's undone).
+  const sd = A.standInReady.get(d.decisionId)?.default;
+  if (sd) return { line: sd.goesAt ? t("standin.default.foot", String(Math.max(1, Math.ceil((Date.parse(sd.goesAt) - now) / 60_000)))) : t("standin.default.foot.here") };
   if (!d.reversible) return { line: t("decision.no_default") };
   const at = d.defaultAt ? Date.parse(d.defaultAt) : NaN;
   if (d.defaultOption !== "go" || Number.isNaN(at)) return { line: t("decision.default.hold") };
@@ -424,6 +427,14 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
     A.laterOpen.delete(id);
     A.changed();
   };
+  // D967: an answer the stand-in has ready (or a default it would go with) is this card's own
+  // choice: 好，就这样 is the primary, 改一下 opens the reply with its words, 晚点再问我 stays.
+  const ready = !lead && !d.asker ? A.standInReady.get(id) : undefined;
+  const sr = ready && !ready.only ? ready : undefined;
+  const change = () => {
+    A.replyDraft.set(id, sr!.answer);
+    toggleReply();
+  };
   return (
     <div class={`dk${replying ? " replying" : ""}`}>
       {/* D601 (D61 GQ4): said go to this kind twice here: the offer leads, in one line. */}
@@ -448,13 +459,15 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
         <div class="dk-acts" role="group" aria-describedby={lineId}>
           {/* D599: a card whose lead is not a Go (Open {service} on a one-time-code sign-in). */}
           {/* #327: a long Go (an agent's own option, a card's action) takes two lines in the card, never past it. */}
-          {lead ?? <Btn kind="primary" size={size} two label={d.asker ? d.goLabel : goLabel(d)} about={about} onClick={() => A.decide(id, "go")} />}
+          {lead ?? (sr ? <Btn kind="primary" size={size} label={t("standin.ready.go")} about={about} onClick={() => A.decide(id, "reply", sr.answer)} /> : <Btn kind="primary" size={size} two label={d.asker ? d.goLabel : goLabel(d)} about={about} onClick={() => A.decide(id, "go")} />)}
           {/* D601: 以后这类直接做 / Always do this: Go now and from now on, beside Go; never the default. */}
-          {(d.always || d.handFrom) && !lead && <Btn kind="secondary" size={size} two label={alwaysLabel(d)} about={about} onClick={() => A.decideAlways(id)} />}
+          {(d.always || d.handFrom) && !lead && !sr && <Btn kind="secondary" size={size} two label={alwaysLabel(d)} about={about} onClick={() => A.decideAlways(id)} />}
           {/* D493: the quiet ways wrap as one group: beside the Go, or under it with the first word's
               letters at the card's edge (never one word alone on a line, indented by its padding). */}
           <span class="dk-quiet">
-            {d.asker?.other ? (
+            {sr ? (
+              <Btn kind="text" size={size} label={t("standin.ready.edit")} about={about} onClick={change} />
+            ) : d.asker?.other ? (
               // X1: its second option, answered in its own words (a reply), never Hold.
               <Btn kind="text" size={size} two label={d.asker.other} about={about} onClick={() => A.decide(id, "reply", d.asker!.other)} />
             ) : (
@@ -464,7 +477,7 @@ export function DecideRow({ d, about, sm, foot, dflt = true, lead }: { d: Decisi
             {d.keep?.ask === "stall" && <Btn kind="text" size={size} label={t("keep.ask.changeEnd")} about={about} onClick={() => openKeep(d.keep!.id, "until")} />}
             {/* A Keep's own ask has its three choices (End, Six more, Change the end) and a budget
                 ask two; no Reply or Ask me later on them (the page is where to say more). */}
-            {!d.keep && !d.budget && (
+            {!d.keep && !d.budget && !sr && (
               <button class={`btn text${sm ? " sm" : ""}`} data-dk-reply={id} aria-expanded={false} aria-label={spoken(A.L, t("decision.reply"), about)} onClick={toggleReply}>
                 <span class="lbl">{t("decision.reply")}</span>
               </button>
@@ -504,6 +517,8 @@ export function answeredWords(d: DecisionState, named?: string): string {
   if (d.resolved?.by === "default") return t("decision.resolved.default");
   // D499: Ducter said Go for them, under what they said.
   if (d.resolved?.by === "said") return t("decision.resolved.said");
+  // D965: answered for them from their own words (its quote and 撤回 under it, Resolved).
+  if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : t(d.resolved.standin?.default ? "standin.default.went" : "standin.resolved", d.resolved.text ?? "");
   // D601: Go, and Always do this.
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
@@ -591,12 +606,90 @@ export function Resolved({ d, named }: { d: DecisionState; named?: string }) {
   // D236: answered by a reply: its words are that bubble, not a line under the question.
   if (d.resolved?.msgSeq) return null;
   const msg = answeredWords(d, named);
+  // D965: answered as they said: the words it stood on, each its own line, and 撤回 / Take back.
+  const st = d.resolved?.by === "standin" && !d.takenBack ? d.resolved.standin : undefined;
   return (
-    <div class="resolved" role="status">
+    <div class={`resolved${st ? " standin" : ""}`} role="status">
       <span class="tick">
         <Check />
       </span>
-      {msg}
+      {st ? (
+        <span class="standin-body">
+          <span>{msg}</span>
+          {st.default ? <small class="standin-undo">{t("standin.default.undo", st.default.undo)}</small> : st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
+          {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
+          <span class="standin-acts">
+            <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
+            <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
+          </span>
+        </span>
+      ) : (
+        msg
+      )}
+    </div>
+  );
+}
+
+/**
+ * D967: why it answered so, one tap away: when and where the person said the words it stood on,
+ * what it read (counted by kind, never shown as ids), and the kind of question. Each fact its own line.
+ */
+function StandInWhy({ st }: { st: NonNullable<NonNullable<DecisionState["resolved"]>["standin"]> }) {
+  const ids = st.why?.grounds ?? [];
+  const n = (re: RegExp) => ids.filter((x) => re.test(x)).length;
+  const read = [
+    [n(/^(log|thread-line):/), "standin.why.n.said"],
+    [n(/^rule:/), "standin.why.n.rule"],
+    [n(/^mem:/), "standin.why.n.mem"],
+    [n(/^thread:/), "standin.why.n.conv"],
+  ].filter(([c]) => (c as number) > 0) as [number, string][];
+  return (
+    <span class="standin-why">
+      {st.at && <small>{t(st.where === "thread" ? "standin.why.when.thread" : "standin.why.when.ducter", day(A.L, st.at))}</small>}
+      {read.length > 0 && (
+        <small class="standin-read">
+          {read.map(([c, k], i) => (
+            <span key={k}>{i === 0 ? t("standin.why.read", t(k, String(c))) : t(k, String(c))}</span>
+          ))}
+        </small>
+      )}
+      {st.kind && <small>{t("standin.why.kind", st.kind)}</small>}
+    </span>
+  );
+}
+
+/** D967: a question its kind has ready (备好 / Prepared): the answer, 就这样 / Go with this and 改一下 / Change it. */
+function StandInReady({ d }: { d: DecisionState }) {
+  const p = A.standInReady.get(d.decisionId);
+  // Changing it: the words are in the reply field now, once.
+  if (!p || A.replyOpen.has(d.decisionId)) return null;
+  return (
+    <div class="standin-ready">
+      <small class="standin-label">{t(p.default ? "standin.default.head" : p.only ? "standin.ready.only" : "standin.ready")}</small>
+      <div class="standin-answer">{p.answer}</div>
+      {p.default && <small class="standin-label">{t("standin.default.how", p.default.undo)}</small>}
+    </div>
+  );
+}
+
+/** D965: under an answer given as the person said: the words it stood on, and 撤回 / Take back. */
+/**
+ * D967: an answer the stand-in gave, on the partner's side under its question (never the person's
+ * side: they didn't say it this time): the answer, their words set apart as a quote, the why, and
+ * 为什么 / 撤回 on the same left edge.
+ */
+function StandInAnswered({ d, children }: { d: DecisionState; children: string }) {
+  const st = d.resolved!.standin!;
+  return (
+    <div class="standin-answered" role="status">
+      <div class="standin-line">{children}</div>
+      {/* D967 phase 2: a default rests on no quote; it says how it is undone. */}
+      {st.default ? <small class="standin-undo">{t("standin.default.undo", st.default.undo)}</small> : st.quote ? <blockquote class="standin-quote">{t("standin.said", st.quote)}</blockquote> : null}
+      {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
+      <span class="standin-acts">
+        <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
+        <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
+      </span>
     </div>
   );
 }
@@ -706,6 +799,7 @@ export function DecisionBody({ d, taskId, inTask }: { d: DecisionState; taskId?:
       {d.src && <SourceCardBody src={d.src} />}
       {/* D157: a where ask says its own lines (what waiting means, what moving does) in place of the default. */}
       {open && wa && wa.lines.map((l, i) => <div key={i} class={`dl${l.widen ? " widen" : ""}`}>{l.text}</div>)}
+      {open && <StandInReady d={d} />}
       {open ? (
         // D482: the one grammar: the action first, the other ways as quiet text, the default once.
         <DecideRow d={d} about={about} dflt={!wa && !d.cal} />
@@ -1629,6 +1723,8 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
               the card; Reply… opens its field in place of the row. */}
           {buttons ? (
             <div class="tray dk-card">
+              {/* D967: its kind is at Prepared: the answer it has ready, first. */}
+              <StandInReady d={d} />
               <DecideRow d={d} about={about} sm dflt={!d.cal} foot={details ? <DetailsToggle k={k} about={about} /> : undefined} lead={d.rulePr ? <Btn kind="primary" size="sm" two label={d.goLabel} about={about} onClick={() => (window.open(d.rulePr!.url, "_blank", "noopener"), A.decide(d.decisionId, "go"))} /> : undefined} />
             </div>
           ) : (
@@ -1653,9 +1749,13 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
         // Answered: one tiny line on the user's side, in their own words (D722: naming its
         // question when another question follows it, so the line stands alone).
         <>
-          <div class="said" role="status">
-            {answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}
-          </div>
+          {d.resolved?.by === "standin" && d.resolved.standin && !d.takenBack ? (
+            <StandInAnswered d={d}>{answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}</StandInAnswered>
+          ) : (
+            <div class="said" role="status">
+              {answeredWords(d, nameQuestion ? subjectNameOf(d.question, task && title(task) ? title(task) : undefined) : undefined)}
+            </div>
+          )}
           {draft.trim() && <LeftDraft d={d} text={draft.trim()} />}
         </>
       )}

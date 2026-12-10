@@ -562,6 +562,8 @@ type Store struct {
 	KeepChanged map[string]*protocol.KeepEditFrame
 	// D893: the last chat_groups answer (the Auto page's picker).
 	ChatGroups *protocol.ChatGroupsFrame
+	// D967 phase 2: the stand-in's undoable defaults waiting, by decision id (how each is undone).
+	StandInDefaults map[string]string
 	// Views (D662) are the person's saved views as the home last said them.
 	Views         []protocol.BoardView
 	KeepProposals map[string]*protocol.KeepEditFrame
@@ -608,6 +610,9 @@ type Store struct {
 	// RetriedBy (#388): a write card whose write failed on Go → the card
 	// that asks again, corrected (it says so). The earlier one folds away.
 	RetriedBy map[string]string
+	// AskedAgain (D965): a card answered for the person and
+	// taken back -> the card that asks it again.
+	AskedAgain map[string]string
 	// KeyCopies (D539): what a copy card's Go did, by decision: the
 	// computers that got the key and those that didn't (why).
 	KeyCopies map[string]*protocol.KeyCopy
@@ -1279,6 +1284,8 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 			delete(s.KeepPages, f.ID)
 		}
 		s.KeepsVersion++
+	case "standin":
+		s.StandInDefaults = f.StandInDefaults
 	case "chat_groups":
 		s.ChatGroups = f.ChatGroups
 		s.KeepsVersion++
@@ -2418,6 +2425,12 @@ func (s *Store) LatestLiving() *Entry {
 // DecisionShownInLiving reports whether a living message carries the
 // decision, so the conversation does not show it twice.
 func (s *Store) noteRetry(d *protocol.Decision) {
+	if d.Again != "" {
+		if s.AskedAgain == nil {
+			s.AskedAgain = map[string]string{}
+		}
+		s.AskedAgain[d.Again] = d.DecisionID
+	}
 	if d.Retries == "" {
 		return
 	}
@@ -2426,6 +2439,10 @@ func (s *Store) noteRetry(d *protocol.Decision) {
 	}
 	s.RetriedBy[d.Retries] = d.DecisionID
 }
+
+// TakenBack (D965) is true for an answer given as the person
+// said that they took back (the question was asked again).
+func (s *Store) TakenBack(id string) bool { return s.AskedAgain[id] != "" }
 
 // Retried (#388) is true for an answered write card whose write failed on Go
 // and was asked again, corrected, by a later card that says so: the same
