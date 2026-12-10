@@ -73,6 +73,9 @@ same path the partner's `keep_make` uses: a routine on a clock or a watch, an in
 skill's name, its channel when the sentence names one). A round's brief is the one rule, then the
 skill's words. A changed version whose wake is the same changes the running Auto's words quietly; a
 changed wake asks again, and Not now keeps the old one and never asks again for that version. The
+changed words reach the round's brief too (D989, issue #579): a file's words are
+code's — the full text is the brief, the Keep's `said` its page's summary (clipped at 2000), and a
+version the words refuse is held with its reason on the card, never counted as running. The
 daily cap is a skipped round (`daily_cap`) in `routines.ts`. A watch runs only reading commands
 (`routines.ts`'s own list). Checked with fakes: `protocol/test/skill-auto.test.ts`,
 `core/test/skill-autos.test.ts`. Not built: a page of its own (it shows as any Auto on Tasks), and a

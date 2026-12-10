@@ -174,6 +174,11 @@ export interface Routines {
   runNow(routineId: string): boolean;
   /** D285: 改时间 / Change when: a new time trigger for a time routine; its next firing follows it. */
   retime(routineId: string, trigger: Extract<RoutineTrigger, { kind: "time" }>): boolean;
+  /**
+   * D989 (#579): a Keep whose words changed gives its routine's next round this brief: one
+   * source for a round's instructions. False: it ended (or dismissed), so nothing changes.
+   */
+  rebrief(routineId: string, brief: string): boolean;
   /** D533: where its runs go and who does them, from its next run ("auto": Ducter picks). False: it ended. */
   relocate(routineId: string, to: { device?: string; harness?: string }): boolean;
   end(routineId: string): boolean;
@@ -1496,6 +1501,15 @@ export function createRoutines(opts: {
       const s = states.get(id);
       if (!s || (s.r.state !== "active" && s.r.state !== "paused")) return false;
       void startRun(s, clock.now());
+      return true;
+    },
+    rebrief(id, brief) {
+      const s = states.get(id);
+      if (!s || s.r.state === "ended" || s.r.state === "dismissed") return false;
+      const text = brief.trim();
+      if (!text) return false;
+      // A snapshot only when it changes: the next run reads it from here.
+      if (text !== s.r.brief) setState(s, { brief: text });
       return true;
     },
     retime(id, trigger) {
