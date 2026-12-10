@@ -1035,8 +1035,28 @@ func (a *App) decideRowIn(c *ui.Context, d *store.DecisionState, about string, h
 	if d.Always != nil && d.Always.Often && !a.replyOpen[id] {
 		uiText(c, a.L.T("always.often")).FontSize(t.SM).FontWeight(700).TextColor(t.NeedsYou.Ink).LineHeight(1.45)
 	}
+	// D967: an answer the stand-in has ready is this card's own choice: its words above, 好，就这样 the
+	// primary, 改一下 opening the reply with them, 晚点再问我 kept (one set of actions, as the web).
+	var sr *protocol.StandInPrepared
+	if lead == nil && d.Key == nil && d.Asker == nil {
+		sr = a.standInReady(id)
+	}
 	if a.replyOpen[id] {
 		a.replyField(c, d, about, height, bg)
+	} else if sr != nil {
+		a.standInReadyBlock(c, sr)
+		ui.Row(c.Key("decide:" + id)).Gap(t.S1).Wrap().AlignItems(ui.Center).Children(func() {
+			if a.buttonFor(c, a.L.T("standin.ready.go"), about, btnPrimary, height, bg) {
+				a.Decide(id, "reply", sr.Answer)
+			}
+			ui.Box(c).Width(t.S2).Shrink(0)
+			if a.buttonFor(c, a.L.T("standin.ready.edit"), about, btnText, height, bg) {
+				a.replyDraft[id] = sr.Answer
+				a.replyOpen[id] = true
+				delete(a.laterOpen, id)
+			}
+			a.laterToggle(c, d, about, height, bg)
+		})
 	} else {
 		ui.Row(c.Key("decide:" + id)).Gap(t.S1).Wrap().AlignItems(ui.Center).Children(func() {
 			if lead != nil {
@@ -1310,16 +1330,16 @@ func (a *App) defaultLine(c *ui.Context, d *store.DecisionState) string {
 	if d.Saying != nil {
 		return a.L.T("decision.saying.default") // D379: nothing waits on it; unanswered, it still goes by their words
 	}
-	if a.S.StandInDefaults == nil && !a.standInAsked {
-		// D967 phase 2: which open cards wait on the stand-in's undoable default; asked once an open
-		// card is drawn, then pushed by the core as it changes.
-		a.standInAsked = true
-		a.send(struct {
-			T string `json:"t"`
-		}{T: "standin_view"})
-	}
+	a.standInAsk() // D967 phase 2: which open cards wait on the stand-in's undoable default
 	if _, ok := a.S.StandInDefaults[d.DecisionID]; ok {
-		return a.L.T("standin.default.foot") // D967 phase 2: the stand-in's undoable default goes unanswered
+		// D967 phase 2: the stand-in's undoable default goes unanswered; when the person is away it
+		// says when (the core sets goesAt only then).
+		if p := a.standInDefaultOf(d.DecisionID); p != nil {
+			if at := store.ParseTime(p.Default.GoesAt); !at.IsZero() {
+				return a.L.T("standin.default.foot.in", strconv.Itoa(max(1, int(math.Ceil(at.Sub(a.Now()).Minutes())))))
+			}
+		}
+		return a.L.T("standin.default.foot")
 	}
 	if !d.Reversible {
 		return a.L.T("decision.no_default") // never claim it can be undone

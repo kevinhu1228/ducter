@@ -1,6 +1,6 @@
 // D965: the stand-in's invariants, as code holds them (the model judges the rest).
 import { expect, test } from "bun:test";
-import { parseStandIn, quoteHolds, standInActs, standInHolds, standInKind, standInNarrowed, standInRung, standInMoves, standInOffers, standInSame, type StandInGround, type StandInRecordEntry } from "../src/stand-in.ts";
+import { parseStandIn, quoteHolds, standInActs, standInHolds, standInKind, standInNarrowed, standInRung, standInMoves, standInOffers, standInSame, standInRevealWords, type StandInGround, type StandInRecordEntry } from "../src/stand-in.ts";
 
 const said: StandInGround[] = [{ source: "said", text: "Siwei（wey-gu 本人） 在 #release：网站 pr 请你直接创建然后合并，别等别人", where: "thread" }];
 const verdict = (o: Record<string, unknown>) => parseStandIn(JSON.stringify({ outcome: "already_answered", touches: [], answer: "直接创建并合并。", quote: "网站 pr 请你直接创建然后合并", ...o }));
@@ -95,4 +95,11 @@ test("D967: a default never sets a value only the person chooses: owner_value, a
   expect(standInHolds(v({ answer: "按 0.10.134 开一个只改版本号的 PR，先不合。" }), [{ source: "said", text: "就发 0.10.134" }], acts).ok).toBe(true);
   expect(standInHolds(v({}), said, acts).ok).toBe(true);
   expect(standInRung({ outcome: "reversible_default", touches: ["owner_value"], record: [{ up: true }, { up: true }, { up: true }] })).toBe(1);
+});
+
+test("D967 the reveal's words: one kind is one sentence; several are a line each, n of m", () => {
+  const two = { kinds: [{ kind: "包管理器", matched: 3, offer: true as const }, { kind: "等不等 Windows", matched: 1 }], missed: [{ kind: "等不等 Windows", n: 1 }] };
+  expect(standInRevealWords(two, "zh")).toBe("这几天你答的，和我想的对一下：  \n「包管理器」：3 次里 3 次一样  \n「等不等 Windows」：2 次里 1 次一样\n\n要把哪类交给我先备好或直接答，点下面就行；不点，我就还是只看着。");
+  expect(standInRevealWords(two, "en")).toContain("“等不等 Windows”: 1 of 2 the same");
+  expect(standInRevealWords({ kinds: [], missed: [{ kind: "合并", n: 2 }] }, "zh")).toBe("这几天你答了 2 次「合并」，一次都没跟我想的一样。");
 });

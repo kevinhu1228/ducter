@@ -22,7 +22,8 @@
 import { createHash } from "node:crypto";
 import type { Bodies, LogEvent, StandInGround, StandInSettings, StandInVerdict, StandingView } from "@ducter/protocol";
 import type { StandInKindView, StandInNever, StandInPrepared, StandInOutcome, StandInRecordEntry, StandInRung } from "@ducter/protocol";
-import { parseStandIn, runThreadWords, STAND_IN_DEFAULT_MIN, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem } from "@ducter/protocol";
+import { inTables } from "@ducter/protocol/src/said-in.ts";
+import { parseStandIn, runThreadWords, STAND_IN_REVEAL, standInRevealWords, type StandInReveal, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem, STAND_IN_DEFAULT_MIN } from "@ducter/protocol";
 import type { LogStore, MemLookPort } from "@ducter/protocol/src/internal.ts";
 import type { Clock } from "./clock.ts";
 import { plainAsk, type Decisions } from "./decisions.ts";
@@ -409,7 +410,7 @@ export function createStandIn(d: StandInDeps): StandIn {
       stream: "channel",
       origin: "system",
       kind: "decision_resolved",
-      body: { decisionId: q.decisionId, option: "reply", text: held.answer, by: "standin", standin: { quote: held.quote, source: held.on.source, ...(held.on.at ? { at: held.on.at } : {}), ...(held.on.where ? { where: held.on.where } : {}), ...(kind ? { kind } : {}), ...(held.on.id ? { ground: held.on.id } : {}), why } },
+      body: { decisionId: q.decisionId, option: "reply", text: held.answer, by: "standin", standin: { ...(firstAnswer() ? { first: true as const } : {}), quote: held.quote, source: held.on.source, ...(held.on.at ? { at: held.on.at } : {}), ...(held.on.where ? { where: held.on.where } : {}), ...(kind ? { kind } : {}), ...(held.on.id ? { ground: held.on.id } : {}), why } },
     });
   }
 
@@ -430,6 +431,38 @@ export function createStandIn(d: StandInDeps): StandIn {
     }
     if (matched === undefined || stopped) return;
     d.log.append({ stream: "standin", origin: "system", kind: "standin_scored", body: { decisionId: r.decisionId, kind: x.kind, matched, rung: x.rung } });
+    reveal();
+  }
+
+  /** D967 (the first meeting): no answer was ever given for them on this home. */
+  function firstAnswer(): boolean {
+    return !d.log.read({ stream: "channel", kinds: ["decision_resolved"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER }).some((e) => (e.body as Bodies["decision_resolved"]).by === "standin");
+  }
+
+  /**
+   * D967 (the shadow reveal): at most once a week, and only with something true to say (enough
+   * verdicts scored since the last one), the partner says what the silent verdicts showed, with an
+   * offer per kind that earned one. Code's words, in every table.
+   */
+  function reveal() {
+    const all = d.log.read({ stream: "standin", kinds: ["standin_scored", "standin_revealed"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER });
+    const lastAt = all.reduce((i, e, j) => (e.kind === "standin_revealed" ? j : i), -1);
+    if (lastAt >= 0 && d.clock.now() - Date.parse(all[lastAt]!.ts) < STAND_IN_REVEAL.everyMs) return;
+    const scored = all.slice(lastAt + 1).map((e) => e.body as Bodies["standin_scored"]);
+    if (scored.length < STAND_IN_REVEAL.scored) return;
+    const view = new Map(api.kinds().map((k) => [k.kind, k]));
+    const count = (m: boolean) => {
+      const c = new Map<string, number>();
+      for (const x of scored) if (x.matched === m && x.kind) c.set(x.kind, (c.get(x.kind) ?? 0) + 1);
+      return [...c].sort((a, b) => b[1] - a[1]);
+    };
+    const r: StandInReveal = {
+      kinds: count(true).map(([kind, matched]) => ({ kind, matched, ...(view.get(kind)?.offer ? { offer: true as const } : {}) })),
+      ...(count(false).length ? { missed: count(false).map(([kind, n]) => ({ kind, n })) } : {}),
+    };
+    const lang = d.lang() || "zh";
+    d.log.append({ stream: "standin", origin: "system", kind: "standin_revealed", body: { scored: scored.length } });
+    d.log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: standInRevealWords(r, lang), inLang: inTables((l) => ({ text: standInRevealWords(r, l) })), standinReveal: r } });
   }
 
   // D967 phase 2: the defaults waiting, by question: the timer that looks again.

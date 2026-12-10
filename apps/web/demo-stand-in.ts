@@ -10,8 +10,9 @@ import { noOo } from "./demo-oo.ts";
 
 const zh = (process.env.DEMO_LANG ?? "zh") === "zh";
 // D967: ready (a kind at Prepared: the card comes with its answer), kinds (Settings' 你交给它的), why (the answer's why open).
+// D967 (e): reveal (the week's silent verdicts said, with the offer under them).
 // D967 phase 2: default (a kind at Answers: an undoable step waiting while they're here), went (it went).
-const stage = (["back", "ready", "kinds", "why", "default", "went"] as const).find((x) => x === process.env.DEMO_STANDIN_STAGE) ?? "answered";
+const stage = (["back", "ready", "kinds", "why", "reveal", "default", "went"] as const).find((x) => x === process.env.DEMO_STANDIN_STAGE) ?? "answered";
 const w = (z: string, e: string) => (zh ? z : e);
 const pkgKind = w("这个仓库用哪个包管理器", "which package manager this repo uses");
 const pkgUndo = w("删掉这次加的 sharp 和 lockfile 改动，就回到原样", "Remove the sharp and lockfile changes this added, and it's back as it was");
@@ -49,7 +50,7 @@ if (stage === "back") {
 if (stage === "why") {
   // Nothing more in the Log: the shot opens 为什么 itself.
 }
-if (stage === "ready" || stage === "kinds" || stage === "default" || stage === "went") {
+if (stage === "ready" || stage === "kinds" || stage === "reveal" || stage === "default" || stage === "went") {
   // Three times the person answered this kind as it would have: the offer, then their tap to Prepared.
   for (let i = 0; i < 3; i++) log.append({ stream: "standin", origin: "system", kind: "standin_shadow", body: { decisionId: `d_past${i}`, kind: pkgKind, outcome: "reversible_default", answer: pkgAnswer, rung: 0, why: { grounds: [], prompt: "0000000000000000" } } });
   for (let i = 0; i < 3; i++) log.append({ stream: "standin", origin: "system", kind: "standin_scored", body: { decisionId: `d_past${i}`, kind: pkgKind, matched: true, rung: 0 } });
@@ -72,6 +73,14 @@ if (stage === "ready" || stage === "default" || stage === "went") {
     const b = log.read({ stream: "standin", kinds: ["standin_default"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER }).at(-1)!.body as { kind: string; answer: string; undo: string; why: never };
     log.append({ stream: "channel", origin: "system", kind: "decision_resolved", body: { decisionId: d2.decisionId, option: "reply", text: b.answer, by: "standin", standin: { quote: "", source: "memory", kind: b.kind, why: b.why, default: { undo: b.undo, waited: 31 * 60_000 } } } });
   }
+}
+if (stage === "reveal") {
+  // What the core says after a week's scored verdicts (its own words, every table), with the offer.
+  const { standInRevealWords } = await import("@ducter/protocol");
+  const { inTables } = await import("@ducter/protocol/src/said-in.ts");
+  const r = { kinds: [{ kind: pkgKind, matched: 3, offer: true as const }], missed: [{ kind: w("要不要先合并到 main", "whether to merge to main first"), n: 1 }] };
+  log.append({ stream: "standin", origin: "system", kind: "standin_revealed", body: { scored: 4 } });
+  log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: standInRevealWords(r, zh ? "zh" : "en"), inLang: inTables((l) => ({ text: standInRevealWords(r, l) })), standinReveal: r } });
 }
 if (process.env.SI_DEBUG) console.log("[demo] prepared", JSON.stringify(core.standIn!.prepared()), JSON.stringify(core.standIn!.kinds().map((k) => [k.kind, k.rung, k.offer])));
 console.log(`[demo] up at http://127.0.0.1:${core.port}/app (stage: ${stage}, data: ${core.dataDir})`);

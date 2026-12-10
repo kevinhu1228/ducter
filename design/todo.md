@@ -5201,10 +5201,10 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 ## 按你说过的答 / Answered as you said, after phase 1 (D965, `stand-in.md`)
 
 - **The stand-in as its own agent (D967):** (a) to (c) merged in #645; (d) phase 2's undoable defaults in #655; (e) the partner's name on the card, the weekly reveal, the first meeting and the Mac views next. Human raters for the form before anything public.
-- **Mac countdown foot:** a card waiting on the stand-in's default says "不回的话，我照默认往下走，之后能撤回。" on the Mac, where the web says when it goes ("30 分钟后我照这个走，能撤回。"): the Mac reads only which cards wait, not `goesAt`. *Trigger:* (e)'s Mac views, which read the whole `standin` frame.
 - **The final name.** The author's call between 按你说过的答 / Answered as you said and 答过的不再问 /
   Not asked twice (research/307 §5); human raters before a public page uses it.
-- **Mac phase 1b:** the card's 撤回 / Take back, Done for you's take-back and the Settings switch.
+- **Mac phase 1b, what is left:** Done for you's take-back and the Settings switch (the card's 撤回 / Take back,
+  Why, the ready answer, the reveal and 你交给它的 are built, PR (e)).
 - **The guard said:** when two of five answers are taken back it stops quietly today; the partner
   says so once.
 - **Defaults out from behind the ladder:** phase 2 is built (#655) but a default acts only for a kind
