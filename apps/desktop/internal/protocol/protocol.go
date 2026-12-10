@@ -2498,6 +2498,60 @@ type PartnerRemove struct {
 	ClientID string `json:"clientId,omitempty"`
 }
 
+// PartnerReorder (D975) is the person's order of partners, the default
+// anywhere in it: kept on the home (partners.json), so every device's list, Settings and
+// ⌥⌘1–⌥⌘8 follow it.
+type PartnerReorder struct {
+	T        string   `json:"t"` // "partner_reorder"
+	IDs      []string `json:"ids"`
+	ClientID string   `json:"clientId,omitempty"`
+}
+
+// NormalizePartnerOrder is the protocol's normalizePartnerOrder: each id of all once, in order's
+// order where order names it (unknown and repeated ids dropped), the rest after in all's order.
+func NormalizePartnerOrder(order, all []string) []string {
+	valid := make(map[string]bool, len(all))
+	for _, id := range all {
+		valid[id] = true
+	}
+	seen := map[string]bool{}
+	out := make([]string, 0, len(all))
+	for _, id := range order {
+		if valid[id] && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	for _, id := range all {
+		if !seen[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// MovePartnerID is the protocol's movePartnerId: ids with id moved to slot to (clamped).
+func MovePartnerID(ids []string, id string, to int) []string {
+	out := append([]string(nil), ids...)
+	from := -1
+	for i, x := range ids {
+		if x == id {
+			from = i
+			break
+		}
+	}
+	if from < 0 || len(ids) < 2 {
+		return out
+	}
+	to = max(0, min(len(ids)-1, to))
+	if from == to {
+		return out
+	}
+	out = append(out[:from], out[from+1:]...)
+	out = append(out[:to], append([]string{id}, out[to:]...)...)
+	return out
+}
+
 // NeedsAcross is the one needs-you count across partners (D309): what this
 // window counts already plus every other partner's own open questions.
 func NeedsAcross(here int, partners []PartnerInfo, shown string) int {

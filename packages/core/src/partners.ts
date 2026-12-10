@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { HARNESSES, isHarnessId, type Bodies, type Brain, type HarnessId, type LogEvent, type PartnerAsk, type TaskAgentId } from "@ducter/protocol";
 import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
-import { DEFAULT_PARTNER, PARTNERS_MAX, channelOf, cleanAbout, cleanPartnerProfile, isCustomFigureSlug, isFigure, isLook, lookForFigure, nextFigure, partnerNameProblem, lastLine, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLast, type PartnerLook, type PartnerProfile } from "@ducter/protocol/src/partners.ts";
+import { DEFAULT_PARTNER, PARTNERS_MAX, channelOf, cleanAbout, cleanPartnerProfile, isCustomFigureSlug, isFigure, isLook, lookForFigure, nextFigure, normalizePartnerOrder, partnerNameProblem, lastLine, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLast, type PartnerLook, type PartnerProfile } from "@ducter/protocol/src/partners.ts";
 import { askOpen } from "@ducter/protocol/src/open-asks.ts";
 
 export const PARTNERS_FILE = "partners.json";
@@ -67,6 +67,8 @@ interface File {
   /** D486: what the default partner looks after (once there are others), in the person's words. */
   defaultAbout?: string;
   others: Kept[];
+  /** Custom display and shortcut order of partner ids (default included); absent: default first, then others. */
+  order?: string[];
   /** D486: ids of removed partners: never given again (their conversations stay in the Log). */
   gone?: string[];
 }
@@ -87,6 +89,8 @@ export interface Partners {
   set(id: string, patch: { name?: string; look?: unknown; /** D565 / #374 */ figure?: unknown; about?: unknown; /** #374: null clears it. */ profile?: unknown; /** D536: null: the default's again. */ brain?: unknown; /** D770: null: New tasks start again. */ taskAgent?: unknown; /** D967: "me" | "other" */ talks?: unknown }): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
   /** D486: removes another partner (never the default). Its conversation stays in the Log; its tasks become the default's. */
   remove(id: string): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
+  /** Reorders partners for display and shortcuts (default included); persists in partners.json. */
+  reorder(ids: readonly string[]): { ok: true; partners: PartnerInfo[] } | { ok: false; error: PartnerError };
   /** D486: a partner by its name (trimmed, case folded), the default included. */
   byName(name: string): PartnerInfo | undefined;
   /** The name to say for an event's partner (push, the menu bar): its conversation's, else the default's. */
@@ -154,11 +158,16 @@ export function openPartners(opts: {
           };
         });
       const gone = (Array.isArray(raw?.gone) ? raw.gone : []).filter((g: unknown): g is string => typeof g === "string" && /^[a-z0-9-]{1,40}$/.test(g));
+      const rawOrder: string[] = (Array.isArray(raw?.order) ? raw.order : []).filter(
+        (id: unknown): id is string => typeof id === "string" && (id === DEFAULT_PARTNER || /^[a-z0-9-]{1,40}$/.test(id)),
+      );
+      const order: string[] | undefined = rawOrder.length ? [...new Set<string>(rawOrder)].slice(0, PARTNERS_MAX) : undefined;
       return {
         ...(isLook(raw?.defaultLook) ? { defaultLook: raw.defaultLook } : {}),
         ...(keepFigure(raw?.defaultFigure) && raw.defaultFigure !== "pebble" ? { defaultFigure: raw.defaultFigure } : {}),
         ...(cleanAbout(raw?.defaultAbout) ? { defaultAbout: cleanAbout(raw.defaultAbout) } : {}),
         others,
+        ...(order ? { order } : {}),
         ...(gone.length ? { gone } : {}),
       };
     } catch (err) {
@@ -242,6 +251,14 @@ export function openPartners(opts: {
 
   const defaultInfo = (): PartnerInfo => ({ id: DEFAULT_PARTNER, name: opts.persona.name, look: file.defaultLook ?? "sand", ...(file.defaultFigure ? { figure: file.defaultFigure } : {}), asks: asks(DEFAULT_PARTNER), ...(file.defaultAbout ? { about: file.defaultAbout } : {}) });
   const info = (p: Kept): PartnerInfo => ({ id: p.id, name: p.name, look: p.look, ...(p.figure ? { figure: p.figure } : {}), asks: asks(p.id), ...(p.about ? { about: p.about } : {}), ...(p.profile ? { profile: p.profile } : {}), ...(p.brain ? { brain: p.brain } : {}), ...(p.taskAgent ? { taskAgent: p.taskAgent } : {}), ...(p.talks ? { talks: p.talks } : {}) });
+  const naturalIds = (others = file.others): string[] => [DEFAULT_PARTNER, ...(on ? others.map((p) => p.id) : [])];
+  const orderedIds = (): string[] => (on && file.others.length ? normalizePartnerOrder(file.order, naturalIds()) : [DEFAULT_PARTNER]);
+  const listOrdered = (): PartnerInfo[] => {
+    if (!on || !file.others.length) return [defaultInfo()];
+    const byId = new Map<string, PartnerInfo>([[DEFAULT_PARTNER, defaultInfo()], ...file.others.map((p): [string, PartnerInfo] => [p.id, info(p)])]);
+    return orderedIds().map((id) => byId.get(id)!).filter(Boolean);
+  };
+  const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
   const names = (except?: string) => [opts.persona.name, ...file.others.map((p) => p.name)].filter((_, i) => (i === 0 ? except !== DEFAULT_PARTNER : file.others[i - 1]!.id !== except));
   const takenLooks = () => [file.defaultLook ?? "sand", ...file.others.map((p) => p.look)];
   const takenFigures = (): PartnerFigure[] =>
@@ -257,7 +274,7 @@ export function openPartners(opts: {
     on: () => on,
     list: () => {
       sync(true);
-      return [defaultInfo(), ...(on ? file.others.map(info) : [])];
+      return listOrdered();
     },
     get(id) {
       sync(true);
@@ -293,7 +310,10 @@ export function openPartners(opts: {
         ...(brain ? { brain } : {}),
         ...(input.talks === "other" ? { talks: "other" as const } : {}),
       };
-      file = { ...file, others: [...file.others, kept] };
+      const others = [...file.others, kept];
+      const nextOrder = file.order ? normalizePartnerOrder([...file.order, kept.id], naturalIds(others)) : undefined;
+      const { order: _wasOrder, ...rest } = file;
+      file = { ...rest, others, ...(nextOrder && !sameIds(nextOrder, naturalIds(others)) ? { order: nextOrder } : {}) };
       save();
       return { ok: true, partner: info(kept) };
     },
@@ -379,9 +399,30 @@ export function openPartners(opts: {
       const at = on && id !== DEFAULT_PARTNER ? file.others.findIndex((p) => p.id === id) : -1;
       if (at < 0) return { ok: false, error: "unknown" };
       const was = file.others[at]!;
-      file = { ...file, others: file.others.filter((_, i) => i !== at), gone: [...new Set([...(file.gone ?? []), id])] };
+      const others = file.others.filter((_, i) => i !== at);
+      const natural = naturalIds(others);
+      const nextOrder = file.order && others.length ? normalizePartnerOrder(file.order.filter((x) => x !== id), natural) : undefined;
+      const { order: _wasOrder, ...rest } = file;
+      file = { ...rest, others, ...(nextOrder && !sameIds(nextOrder, natural) ? { order: nextOrder } : {}), gone: [...new Set([...(file.gone ?? []), id])] };
       save();
       return { ok: true, partner: info(was) };
+    },
+    reorder(ids) {
+      sync(false);
+      if (!on || !file.others.length || !Array.isArray(ids)) return { ok: false, error: "unknown" };
+      const natural = naturalIds();
+      const valid = new Set(natural);
+      let matched = 0;
+      for (const id of ids) if (typeof id === "string" && valid.has(id)) matched++;
+      if (!matched) return { ok: false, error: "unknown" };
+      const nextOrder = normalizePartnerOrder(ids, natural);
+      const currentOrder = orderedIds();
+      if (!sameIds(nextOrder, currentOrder)) {
+        const { order: _wasOrder, ...rest } = file;
+        file = sameIds(nextOrder, natural) ? rest : { ...rest, order: nextOrder };
+        save();
+      }
+      return { ok: true, partners: listOrdered() };
     },
     byName(name) {
       sync(true);
@@ -418,7 +459,7 @@ export function openPartners(opts: {
     },
     questions: () => {
       sync(true);
-      return on && file.others.length ? [DEFAULT_PARTNER, ...file.others.map((p) => p.id)].flatMap(questions) : [];
+      return on && file.others.length ? orderedIds().flatMap(questions) : [];
     },
     onChange(fn) {
       listeners.add(fn);

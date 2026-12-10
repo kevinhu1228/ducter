@@ -42,7 +42,7 @@ import { forgetCompose, keepCompose, keepDraft, keepTaskDrafts, readCompose, rea
 import type { AccountUsage, LogEvent, PartnerAsk, ReplyWant } from "@ducter/protocol";
 import { switchPlace } from "./conv-place.ts";
 import { customFigureRules } from "./custom-figures.ts";
-import { DEFAULT_PARTNER, type CustomFigureInfo, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
+import { DEFAULT_PARTNER, normalizePartnerOrder, type CustomFigureInfo, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
 /** D565 / #374: how a partner's figure is drawn: its figure (absent: the pebble) in its clay (absent: as drawn) plus optional custom tint. */
 export type Wear = { figure?: PartnerFigureId; look?: PartnerLook; tint?: PartnerTint };
 /** D568: who a figure stands for (A.speakerFor). */
@@ -589,8 +589,8 @@ class AppState {
   customFigures = new Map<string, CustomFigureInfo>();
   /** D309: the partner this page shows; the hello asks for it. */
   partnerShown = savedPartner();
-  /** D309: a partner_add or partner_set on its way, and what came back for it. */
-  partnerAsk?: { cid: string; kind: "add" | "set"; name?: string; error?: string };
+  /** D309: a partner_add, partner_set or partner_reorder on its way, and what came back for it. */
+  partnerAsk?: { cid: string; kind: "add" | "set" | "reorder"; name?: string; order?: string[]; error?: string };
   /** D309: when a partner was last added from this page (Settings' form closes). */
   partnerAddedAt = 0;
   /** D151: the live view of Ducter's browser, while the user signs in (never stored). */
@@ -2897,7 +2897,17 @@ class AppState {
     // D513: a home always has at least its default partner. An empty snapshot (a socket answer
     // mid-restart, a page resuming) never blanks a sidebar that already had names: keep the last.
     if (!f.partners.length && this.partners?.length) return;
-    this.partners = f.partners;
+    // D975: an order this page sent and the home has not answered yet stays drawn
+    // through any partners frame that comes first (a count changing, another device's frame).
+    const pendingReorder = this.partnerAsk?.kind === "reorder" && f.clientId !== this.partnerAsk.cid ? this.partnerAsk.order : undefined;
+    if (pendingReorder?.length) {
+      const byId = new Map(f.partners.map((p) => [p.id, p]));
+      this.partners = normalizePartnerOrder(pendingReorder, f.partners.map((p) => p.id))
+        .map((id) => byId.get(id)!)
+        .filter(Boolean);
+    } else {
+      this.partners = f.partners;
+    }
     this.setCustomFigures(f.figures ?? []);
     // D808: the partner drawn and added from its card here walks into its own conversation (D565).
     const drawn = this.drawnAdd && Date.now() - this.drawnAdd.at < 60_000 ? f.partners.find((p) => p.name === this.drawnAdd!.name) : undefined;
@@ -2915,7 +2925,9 @@ class AppState {
     if (!this.manyPartners()) this.partnersOpen = false;
     const ask = this.partnerAsk;
     if (ask && f.clientId === ask.cid) {
-      if (f.error) ask.error = f.error;
+      // D975: a refused order is let go; the home's order (this frame's) stands.
+      if (f.error && ask.kind === "reorder") this.partnerAsk = undefined;
+      else if (f.error) ask.error = f.error;
       else {
         this.partnerAsk = undefined;
         if (ask.kind === "add" && ask.name) {
@@ -3136,6 +3148,21 @@ class AppState {
         return next;
       });
     this.send({ t: "partner_set", id, ...patch, clientId: cid });
+    this.changed();
+  }
+
+  /** D975: the person's order of partners, drawn at once and kept on the home
+   *  (partners.json), so every device and ⌥⌘1–⌥⌘8 follow it. */
+  reorderPartners(ids: readonly string[]) {
+    if (!this.partners || this.partners.length < 2) return;
+    const currentIds = this.partners.map((p) => p.id);
+    const nextIds = normalizePartnerOrder(ids, currentIds);
+    if (nextIds.every((id, i) => id === currentIds[i])) return;
+    const byId = new Map(this.partners.map((p) => [p.id, p]));
+    this.partners = nextIds.map((id) => byId.get(id)!).filter(Boolean);
+    const cid = `po-${Date.now().toString(36)}`;
+    this.partnerAsk = { cid, kind: "reorder", order: nextIds };
+    this.send({ t: "partner_reorder", ids: nextIds, clientId: cid });
     this.changed();
   }
 

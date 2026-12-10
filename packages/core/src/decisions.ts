@@ -244,7 +244,7 @@ export function createDecisions(opts: {
    * card), and the step Ducter takes on the person's own Go (push its branch, or push and open its
    * PR), answering with what the task hears of it.
    */
-  takeStep?: (taskId: string, step: GatedStep, at?: { dir: string; branch: string }) => Promise<string>;
+  takeStep?: (taskId: string, step: GatedStep, at?: { dir: string; branch: string }) => Promise<{ ok: boolean; text: string }>;
   /** D939 (H): a task that is an Auto's run (a bound channel's item): its relayed answers carry AUTO_ANSWER_SCOPE. */
   autoRun?: (taskId: string) => boolean;
 }): Decisions {
@@ -356,6 +356,8 @@ export function createDecisions(opts: {
       const qs: Question[] = blocking.length ? blocking : [{ id: "q", text: r.summary, blocking: true, reversible: false }];
       const made: string[] = [];
       for (const q of qs) {
+        // D973: a gated step the person already said Go to, asked again after it didn't go out.
+        if (q.step && tasks.get(r.taskId)?.untrusted && (GATED_STEPS as readonly string[]).includes(q.step) && onEarlierGo(r.taskId, q.step, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined)) continue;
         // D340: a task's question whose Go would delete or wipe something has no default: it waits.
         const named = !!q.default?.trim();
         const hasDefault = named && !destructiveChoice(q.text, q.default);
@@ -501,14 +503,43 @@ export function createDecisions(opts: {
     }
     // D780: the person's own Go on a marked task's push: Ducter pushes (and opens the PR), then tells the task.
     const step = d.untrusted?.step;
-    if (step && r.option === "go" && r.by === "user" && opts.takeStep) {
-      const take = opts.takeStep;
-      const at = d.untrusted?.at;
-      Promise.resolve()
-        .then(() => take(taskId, step, at))
-        .then((said) => (hook && said ? hook(taskId, said, r) : undefined))
-        .catch((err) => console.error(`[decisions] ${step} for ${taskId} failed:`, err));
+    if (step && r.option === "go" && r.by === "user") take(taskId, step, d.untrusted?.at, r, false);
+  };
+
+  /**
+   * D973: a gated step the person said Go to that didn't go out, per task. Their Go
+   * stands for that step and target (the task's own branch, or the clone it named): the task asking
+   * again is taken on it, once, with no new card. Kept in memory: a restart asks again (the floor).
+   */
+  const owed = new Map<string, { step: GatedStep; at?: { dir: string; branch: string }; ts: number; r: Bodies["decision_resolved"]; retaken: boolean }>();
+  const OWED_MS = 24 * 3600_000;
+  const take = (taskId: string, step: GatedStep, at: { dir: string; branch: string } | undefined, r: Bodies["decision_resolved"], retake: boolean) => {
+    const run = opts.takeStep;
+    if (!run) return;
+    Promise.resolve()
+      .then(() => run(taskId, step, at))
+      .then((res) => {
+        if (res.ok) owed.delete(taskId);
+        else owed.set(taskId, { step, ...(at ? { at } : {}), ts: clock.now(), r, retaken: retake });
+        return hook && res.text ? hook(taskId, res.text, r) : undefined;
+      })
+      .catch((err) => console.error(`[decisions] ${step} for ${taskId} failed:`, err));
+  };
+  /** The task asks a step its person already said Go to and that didn't go: taken on that Go (true), never a second card. */
+  const onEarlierGo = (taskId: string, step: string, at: { dir: string; branch: string } | undefined): boolean => {
+    const o = owed.get(taskId);
+    if (!o || o.step !== step || clock.now() - o.ts > OWED_MS) return false;
+    const p = tasks.get(taskId)?.place;
+    const same = (p?.kind === "repo" && !!p.branch) || (o.at?.dir === at?.dir && o.at?.branch === at?.branch);
+    if (!same) return false;
+    if (o.retaken) {
+      // Taken again once already and still not out: no third try and no card; the task reports it.
+      if (hook) void Promise.resolve(hook(taskId, "Ducter already took this step twice on the user's Go and it still didn't go out. Don't ask again: report blocked with what Ducter tried, and the partner takes it from there.", o.r)).catch(() => {});
+      return true;
     }
+    if (hook) void Promise.resolve(hook(taskId, untrustedGoText("the user's earlier Go", o.step), o.r)).catch(() => {});
+    take(taskId, o.step, at ?? o.at, o.r, true);
+    return true;
   };
 
   // ---------- D382: 晚点再问我 / Ask me later ----------

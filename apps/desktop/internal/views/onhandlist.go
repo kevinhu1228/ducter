@@ -96,6 +96,8 @@ type onHandState struct {
 	projFrom, projOver string
 	// D662: 列表 / List (onhandtable.go).
 	tbl tableState
+	// D966: the sidebar (sidebar.go).
+	sb sidebarState
 }
 
 // latestStep is the task's latest step or words: the newest one this Mac
