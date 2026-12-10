@@ -56,6 +56,9 @@ type railUI struct {
 	lastAt   map[string]string
 	hopAt    map[string]time.Time
 	switched time.Time
+	dragID   string
+	dragDy   float32
+	dragged  bool
 }
 
 // partnerRailW is the column's width: wide with words, slim with names,
@@ -284,6 +287,37 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 	if row.FocusVisible() {
 		row.Border(2, t.Accent) // the keyboard's ring, as every focusable control has
 	}
+	// Dragging a partner row vertically reorders the list in place and persists on the home.
+	_, dragDy, dragHeld := row.Dragged()
+	if dragHeld && a.rail.dragID == "" {
+		a.rail.dragID, a.rail.dragDy, a.rail.dragged = p.ID, 0, false
+	}
+	if dragHeld && a.rail.dragID == p.ID {
+		a.rail.dragDy += dragDy
+		if !a.rail.dragged && (a.rail.dragDy >= 6 || a.rail.dragDy <= -6) {
+			a.rail.dragged = true
+		}
+		step := (rowH + railRowGap) * 0.5
+		switch {
+		case a.rail.dragDy > step:
+			a.reorderPartners(p.ID, 1)
+			a.rail.dragDy -= rowH + railRowGap
+			a.rail.dragged = true
+		case a.rail.dragDy < -step:
+			a.reorderPartners(p.ID, -1)
+			a.rail.dragDy += rowH + railRowGap
+			a.rail.dragged = true
+		}
+		if a.rail.dragged {
+			row.Translate(0, a.rail.dragDy).ZIndex(5).Opacity(0.94).Cursor(ui.CursorGrabbing).
+				Background(t.Surface).Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color)
+		}
+	}
+	wasDragged := false
+	if !dragHeld && a.rail.dragID == p.ID {
+		wasDragged = a.rail.dragged
+		a.rail.dragID, a.rail.dragDy, a.rail.dragged = "", 0, false
+	}
 	nameInk := t.InkSoft
 	if on {
 		nameInk = t.Ink
@@ -310,7 +344,7 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 			uiText(c, a.partnerLastWords(p)).FontSize(t.SM).TextColor(t.InkMuted).SingleLine()
 		})
 	})
-	if row.Clicked() {
+	if row.Clicked() && !wasDragged {
 		// D535: the partner shown, with something waiting: its row is the
 		// door too (the keyboard's way to the pebble's).
 		if door || (on && needs > 0) {
@@ -320,6 +354,31 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 		}
 	}
 	_ = i
+}
+
+// reorderPartners moves a partner one slot in the person's order, updates the
+// local list immediately, and persists the order on the home.
+func (a *App) reorderPartners(id string, by int) {
+	if len(a.S.Partners) < 2 {
+		return
+	}
+	at := -1
+	for i, p := range a.S.Partners {
+		if p.ID == id {
+			at = i
+			break
+		}
+	}
+	to := at + by
+	if at < 0 || to < 0 || to >= len(a.S.Partners) {
+		return
+	}
+	a.S.Partners[at], a.S.Partners[to] = a.S.Partners[to], a.S.Partners[at]
+	ids := make([]string, len(a.S.Partners))
+	for i, p := range a.S.Partners {
+		ids[i] = p.ID
+	}
+	a.send(protocol.PartnerReorder{T: "partner_reorder", IDs: ids, ClientID: fmt.Sprintf("po-%d", time.Now().UnixNano())})
 }
 
 // railFace is a partner's figure in its own clay: it breathes and blinks

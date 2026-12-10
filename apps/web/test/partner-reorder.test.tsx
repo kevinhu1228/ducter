@@ -234,7 +234,7 @@ describe("web partner reorder UI & state", () => {
     }
   });
 
-  test("PartnerList shows grips on mobile home page and stays clean on side rail", () => {
+  test("PartnerList shows grips on mobile home and wide side rail, and hides them on slim/thin rails", () => {
     A.partners = three();
     const homeRoot = new El("div");
     render(<PartnerList at="home" />, homeRoot as unknown as Element);
@@ -243,8 +243,18 @@ describe("web partner reorder UI & state", () => {
 
     const sideRoot = new El("div");
     render(<PartnerList at="side" />, sideRoot as unknown as Element);
-    expect(findAll(sideRoot, (el) => el.className.includes("pl-grip"))).toHaveLength(0);
+    expect(findAll(sideRoot, (el) => el.className.includes("pl-grip"))).toHaveLength(3);
     render(null, sideRoot as unknown as Element);
+
+    const slimRoot = new El("div");
+    render(<PartnerList at="side" slim />, slimRoot as unknown as Element);
+    expect(findAll(slimRoot, (el) => el.className.includes("pl-grip"))).toHaveLength(0);
+    render(null, slimRoot as unknown as Element);
+
+    const thinRoot = new El("div");
+    render(<PartnerList at="side" thin />, thinRoot as unknown as Element);
+    expect(findAll(thinRoot, (el) => el.className.includes("pl-grip"))).toHaveLength(0);
+    render(null, thinRoot as unknown as Element);
   });
 
   test("optimistic reorder survives in-flight broadcast and reconciles on matching clientId error", () => {

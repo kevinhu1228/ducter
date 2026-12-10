@@ -24423,6 +24423,29 @@ html[data-text-size="large"] .brand-mark > svg {
   outline-offset: 2px;
   opacity: 1;
 }
+/* In the conversation's left partner column, keep the grip invisible at rest so the sidebar
+   stays calm; reveal it softly on row hover/focus, and hide it in slim/thin widths. */
+.pane.partners .pl-grip {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 32px;
+  margin: 0;
+  opacity: 0;
+}
+@media (hover: hover) {
+  .pane.partners .pl-item:hover .pl-grip { opacity: 0.55; }
+  .pane.partners .pl-item:hover .pl-grip:hover { opacity: 1; }
+}
+.pane.partners .pl-grip:focus-visible,
+.pane.partners .pl-item.dragging .pl-grip { opacity: 1; }
+@media (max-width: 1359px) {
+  .pane.partners .pl-grip { display: none; }
+}
+.pane.partners.slim .pl-grip,
+.pane.partners.thin .pl-grip { display: none; }
 .pl-row {
   display: flex;
   align-items: center;

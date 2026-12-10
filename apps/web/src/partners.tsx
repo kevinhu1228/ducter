@@ -474,7 +474,7 @@ export function PartnerList({ at, places, slim, thin }: { at: "side" | "home"; p
       id,
       ids,
       measure,
-      thresholdPx: fromGrip ? 4 : 8,
+      thresholdPx: fromGrip ? 4 : 6,
       holdMs: !fromGrip && isTouch ? 350 : 0,
       onUpdate: setDrag,
       onDragged: () => {
@@ -505,7 +505,7 @@ export function PartnerList({ at, places, slim, thin }: { at: "side" | "home"; p
           shown={shown}
           face={at === "home" ? 52 : thin ? 30 : 40}
           inView={at === "home" ? undefined : shown}
-          showGrip={at === "home"}
+          showGrip={at === "home" || (!slim && !thin)}
           drag={drag}
           onStartDrag={onStartDrag}
           onKeyReorder={onKeyReorder}

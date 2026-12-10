@@ -160,3 +160,29 @@ func TestD517RailCorner(t *testing.T) {
 		}
 	}
 }
+
+// TestPartnerRailReorder checks that reordering partners from the conversation
+// sidebar updates the local order immediately and sends a partner_reorder frame.
+func TestPartnerRailReorder(t *testing.T) {
+	app, _ := iaApp(t, i18n.EN)
+	app.Receive(protocol.ServerFrame{T: "partners", Shown: "default", Partners: d513Partners(i18n.EN)})
+	var sent []any
+	app.Send = func(f any) error { sent = append(sent, f); return nil }
+
+	app.reorderPartners("p3", -1)
+	if len(app.S.Partners) != 4 || app.S.Partners[0].ID != "default" || app.S.Partners[1].ID != "p3" || app.S.Partners[2].ID != "p2" || app.S.Partners[3].ID != "p4" {
+		t.Fatalf("unexpected order after moving p3 up: %+v", app.S.Partners)
+	}
+	if len(sent) != 1 {
+		t.Fatalf("expected 1 frame sent, got %d", len(sent))
+	}
+	pr, ok := sent[0].(protocol.PartnerReorder)
+	if !ok || pr.T != "partner_reorder" || len(pr.IDs) != 4 || pr.IDs[1] != "p3" {
+		t.Fatalf("unexpected frame: %#v", sent[0])
+	}
+	// Default partner can also move down out of slot 0.
+	app.reorderPartners("default", 1)
+	if app.S.Partners[0].ID != "p3" || app.S.Partners[1].ID != "default" {
+		t.Fatalf("expected default to move to slot 1, got %+v", app.S.Partners)
+	}
+}
