@@ -16045,6 +16045,56 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   margin-inline-start: auto;
   color: var(--ink-muted);
 }
+.partners-set .partner-row.drag-shift {
+  transition: transform 180ms var(--ease);
+}
+.partners-set .partner-row.dragging {
+  position: relative;
+  z-index: 4;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--floating), var(--base);
+  user-select: none;
+  cursor: grabbing;
+}
+.partners-set .partner-grip {
+  flex: none;
+  width: 32px;
+  height: 44px;
+  margin-inline-end: -6px;
+  margin-inline-start: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm, 8px);
+  background: none;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  opacity: 0.72;
+  transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+@media (hover: hover) {
+  .partners-set .partner-grip:hover {
+    color: var(--ink);
+    background: var(--surface-sunken);
+    opacity: 1;
+  }
+}
+.partners-set .partner-grip:active,
+.partners-set .partner-row.dragging .partner-grip {
+  cursor: grabbing;
+  color: var(--ink);
+  background: var(--surface-sunken);
+  opacity: 1;
+}
+.partners-set .partner-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  opacity: 1;
+}
 /* The trailing state word is the row's, one size smaller than a card's; and the second line's
    facts sit closer, so 默认 / Default stays on that one quiet line at 390. */
 .partners-set .partner-tail .tag { padding: 2px var(--s2); font-size: var(--xs); }
@@ -24316,6 +24366,63 @@ html[data-text-size="large"] .brand-mark > svg {
   pointer-events: none;
 }
 .pl-rows > li:not(.pl-knob) { position: relative; }
+.pl-rows.reordering .pl-knob.drag-shown { opacity: 0.35; }
+.pl-item {
+  display: flex;
+  align-items: center;
+}
+.pl-item > .pl-row {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pl-item.drag-shift {
+  transition: transform 180ms var(--ease);
+}
+.pl-item.dragging {
+  z-index: 4;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--floating), var(--base);
+  user-select: none;
+}
+.pl-item.dragging .pl-row { cursor: grabbing; }
+.pl-grip {
+  flex: none;
+  width: 36px;
+  height: 44px;
+  margin-inline-end: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm, 8px);
+  background: none;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  opacity: 0.72;
+  transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+@media (hover: hover) {
+  .pl-grip:hover {
+    color: var(--ink);
+    background: var(--surface-sunken);
+    opacity: 1;
+  }
+}
+.pl-grip:active,
+.pl-item.dragging .pl-grip {
+  cursor: grabbing;
+  color: var(--ink);
+  background: var(--surface-sunken);
+  opacity: 1;
+}
+.pl-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  opacity: 1;
+}
 .pl-row {
   display: flex;
   align-items: center;
@@ -24403,6 +24510,7 @@ html[data-text-size="large"] .brand-mark > svg {
 @media (prefers-reduced-motion: reduce) {
   .pl-knob, .pl-hop { transition: none; }
   .pl-hop.on, .pl-breathe, .pl-breathe .shut { animation: none; }
+  .partners-set .partner-row.drag-shift, .pl-item.drag-shift { transition: none; }
 }
 .pl-words {
   flex: 1 1 auto;

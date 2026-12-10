@@ -9,8 +9,8 @@
 // adds one (a name, what it looks after and a colour). D486: what each looks after shows under its
 // name and is changed with it; another partner is removed in two taps (its conversation stays).
 // A partner can also be made, renamed or handed the person's words from the conversation.
-import { useState } from "preact/hooks";
-import { DEFAULT_PARTNER, FIGURE_LOOK, type PartnerPose, partnerNewDot, PARTNER_ABOUT_MAX, PARTNER_FIGURES, PARTNER_LOOKS, PARTNER_NAME_MAX, clayFilterCss, isFigure, lookForFigure, nextFigure, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { DEFAULT_PARTNER, FIGURE_LOOK, type PartnerPose, movePartnerId, partnerNewDot, PARTNER_ABOUT_MAX, PARTNER_FIGURES, PARTNER_LOOKS, PARTNER_NAME_MAX, clayFilterCss, isFigure, lookForFigure, nextFigure, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
 import { directOnly, type Brain, type HarnessId, type PartnerAsk } from "@ducter/protocol";
 import { A, type Wear } from "./app.ts";
 import { FIGURE_OPTICAL } from "@ducter/protocol/src/figures-gen.ts";
@@ -23,6 +23,7 @@ import { harnessName, modelName, spoken } from "./format.ts";
 import { Select } from "./menu.tsx";
 import { noBrain, taskAgents } from "./partner-story.tsx";
 import { IS_APPLE } from "./keys-label.ts";
+import { beginPointerDrag, siblingShiftPx, type DragSession } from "./partner-drag.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -342,24 +343,69 @@ function RailFace({ p, i, size, needs, hop, fresh }: { p: PartnerInfo; i: number
   );
 }
 
+/** Quiet six-dot drag handle glyph, in the current ink. */
+function DragGripIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor">
+      <circle cx="4.75" cy="3.25" r="1.15" />
+      <circle cx="9.25" cy="3.25" r="1.15" />
+      <circle cx="4.75" cy="7" r="1.15" />
+      <circle cx="9.25" cy="7" r="1.15" />
+      <circle cx="4.75" cy="10.75" r="1.15" />
+      <circle cx="9.25" cy="10.75" r="1.15" />
+    </svg>
+  );
+}
+
 /** D513: one partner in the list: its face in its own clay, its name, its last line and the number
  *  of what of its own waits on the person. D517: no tooltip (the name is always there to read).
  *  #407: words of its own not read yet put the quiet dot at the row's trailing edge on its name line (on its face when the list
  *  is thin), never for the conversation in view (`inView`; none on a phone's list). */
-function PartnerRowItem({ p, i, shown, face, inView }: { p: PartnerInfo; i: number; shown: string; face: number; inView: string | undefined }) {
+function PartnerRowItem({
+  p,
+  i,
+  shown,
+  face,
+  inView,
+  showGrip,
+  drag,
+  onStartDrag,
+  onKeyReorder,
+  shouldIgnoreClick,
+}: {
+  p: PartnerInfo;
+  i: number;
+  shown: string;
+  face: number;
+  inView: string | undefined;
+  showGrip?: boolean;
+  drag?: DragSession | null;
+  onStartDrag?: (e: PointerEvent, id: string, fromGrip: boolean) => void;
+  onKeyReorder?: (e: KeyboardEvent, id: string, idx: number) => void;
+  shouldIgnoreClick?: () => boolean;
+}) {
   const on = p.id === shown;
   const needs = A.partnerNeeds(p);
   const fresh = partnerNewDot(p, inView);
   const said = on && needs ? t("door.pebble", p.name, needs) : on ? t("partners.here", p.name) : needs ? t("partners.switch.asks", p.name, needs) : t("partners.switch", p.name);
   const label = fresh ? t("partners.new", said) : said;
+  const isDragging = !!drag && drag.id === p.id;
+  const shift = drag ? siblingShiftPx(i, drag.fromIndex, drag.overIndex, drag.stepPx) : 0;
+  const itemStyle = isDragging
+    ? { transform: `translateY(${drag!.dy}px) scale(1.015)` }
+    : shift
+      ? { transform: `translateY(${shift}px)` }
+      : undefined;
   return (
-    <li>
+    <li class={`pl-item${isDragging ? " dragging" : drag ? " drag-shift" : ""}`} data-partner-slot={p.id} style={itemStyle}>
       <button
         class={on ? "pl-row on" : "pl-row"}
         data-look={p.look}
         aria-current={on ? "true" : undefined}
         aria-label={label}
+        onPointerDown={(e) => onStartDrag?.(e as unknown as PointerEvent, p.id, false)}
         onClick={(e) => {
+          if (shouldIgnoreClick?.()) return;
           // D535: the pebble is a door (the next item of this partner's that waits); so is the row
           // of the partner shown while something waits (the keyboard's way to it).
           const pebble = (e.target as HTMLElement | null)?.closest?.(".pl-n");
@@ -376,6 +422,22 @@ function PartnerRowItem({ p, i, shown, face, inView }: { p: PartnerInfo; i: numb
           <span class="pl-last">{lastWords(p)}</span>
         </span>
       </button>
+      {showGrip && (
+        <button
+          type="button"
+          class="pl-grip"
+          data-partner-grip={p.id}
+          aria-label={t("partners.reorder", p.name)}
+          aria-keyshortcuts="ArrowUp ArrowDown"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onStartDrag?.(e as unknown as PointerEvent, p.id, true);
+          }}
+          onKeyDown={(e) => onKeyReorder?.(e as unknown as KeyboardEvent, p.id, i)}
+        >
+          <DragGripIcon />
+        </button>
+      )}
     </li>
   );
 }
@@ -385,15 +447,70 @@ function PartnerRowItem({ p, i, shown, face, inView }: { p: PartnerInfo; i: numb
  *  number; a narrower window keeps the faces and numbers (app.css). On a phone (`home`), the
  *  level above the conversation: the list, a tap in, back with ‹ or the edge swipe. */
 export function PartnerList({ at, places, slim, thin }: { at: "side" | "home"; places?: preact.ComponentChildren; slim?: boolean; thin?: boolean }) {
+  const [drag, setDrag] = useState<DragSession | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const cancelDragRef = useRef<(() => void) | null>(null);
+  const suppressClickRef = useRef(0);
+  useEffect(() => () => cancelDragRef.current?.(), []);
   if (!A.manyPartners()) return null;
+  const ps = A.partners!;
+  const ids = ps.map((p) => p.id);
   const shown = A.shownPartner()?.id ?? DEFAULT_PARTNER;
-  const at_ = Math.max(0, A.partners!.findIndex((p) => p.id === shown));
+  const previewIds = drag ? movePartnerId(ids, drag.id, drag.overIndex) : ids;
+  const at_ = Math.max(0, previewIds.indexOf(shown));
+  const measure = () => {
+    const el = listRef.current;
+    if (!el) return [];
+    return [...el.querySelectorAll<HTMLElement>(":scope > [data-partner-slot]")].map((node) => {
+      const r = node.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    });
+  };
+  const onStartDrag = (e: PointerEvent, id: string, fromGrip: boolean) => {
+    cancelDragRef.current?.();
+    const isTouch = e.pointerType === "touch";
+    cancelDragRef.current = beginPointerDrag({
+      event: e,
+      id,
+      ids,
+      measure,
+      thresholdPx: fromGrip ? 4 : 8,
+      holdMs: !fromGrip && isTouch ? 350 : 0,
+      onUpdate: setDrag,
+      onDragged: () => {
+        suppressClickRef.current = Date.now() + 400;
+      },
+      onCommit: (nextIds) => A.reorderPartners(nextIds),
+    });
+  };
+  const onKeyReorder = (e: KeyboardEvent, id: string, idx: number) => {
+    const dir = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : 0;
+    if (!dir) return;
+    const to = idx + dir;
+    if (to < 0 || to >= ids.length) return;
+    e.preventDefault();
+    A.reorderPartners(movePartnerId(ids, id, to));
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-partner-grip="${id}"]`)?.focus());
+  };
+  const shouldIgnoreClick = () => Date.now() < suppressClickRef.current;
   const rows = (
-    <ul class="pl-rows" style={{ "--at": at_ } as Record<string, number>}>
+    <ul ref={listRef} class={`pl-rows${drag ? " reordering" : ""}`} style={{ "--at": at_ } as Record<string, number>}>
       {/* D517: the chosen pebble glides to the row picked, on a spring; the rows never move. */}
-      <li class="pl-knob" aria-hidden="true" />
-      {A.partners!.map((p, i) => (
-        <PartnerRowItem key={p.id} p={p} i={i} shown={shown} face={at === "home" ? 52 : thin ? 30 : 40} inView={at === "home" ? undefined : shown} />
+      <li class={`pl-knob${drag && drag.id === shown ? " drag-shown" : ""}`} aria-hidden="true" />
+      {ps.map((p, i) => (
+        <PartnerRowItem
+          key={p.id}
+          p={p}
+          i={i}
+          shown={shown}
+          face={at === "home" ? 52 : thin ? 30 : 40}
+          inView={at === "home" ? undefined : shown}
+          showGrip={at === "home"}
+          drag={drag}
+          onStartDrag={onStartDrag}
+          onKeyReorder={onKeyReorder}
+          shouldIgnoreClick={shouldIgnoreClick}
+        />
       ))}
     </ul>
   );
@@ -521,7 +638,25 @@ export function PassedFrom({ from }: { from: string }) {
   );
 }
 
-function PartnerRow({ p }: { p: PartnerInfo }) {
+function PartnerRow({
+  p,
+  index,
+  canDrag,
+  drag,
+  onStartDrag,
+  onKeyReorder,
+  onCancelDrag,
+  shouldIgnoreClick,
+}: {
+  p: PartnerInfo;
+  index: number;
+  canDrag?: boolean;
+  drag?: DragSession | null;
+  onStartDrag?: (e: PointerEvent, id: string, fromGrip: boolean) => void;
+  onKeyReorder?: (e: KeyboardEvent, id: string, idx: number) => void;
+  onCancelDrag?: () => void;
+  shouldIgnoreClick?: () => boolean;
+}) {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [draft, setDraft] = useState("");
@@ -530,6 +665,13 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
   const [looking, setLooking] = useState(false);
   const shown = (A.shownPartner()?.id ?? DEFAULT_PARTNER) === p.id;
   const talking = shown && (A.partners?.length ?? 0) > 1;
+  const isDragging = !!drag && drag.id === p.id;
+  const shift = drag ? siblingShiftPx(index, drag.fromIndex, drag.overIndex, drag.stepPx) : 0;
+  const rowStyle = isDragging
+    ? { transform: `translateY(${drag!.dy}px) scale(1.01)` }
+    : shift
+      ? { transform: `translateY(${shift}px)` }
+      : undefined;
   const save = () => {
     const n = draft.trim();
     const a = aboutDraft.trim();
@@ -549,7 +691,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
   // with 正在聊 and its chevron at the trailing edge. The whole row opens its edit; no 修改 line.
   if (removing)
     return (
-      <div class="set-row partner-row partner-removing" role="group" aria-label={t("partners.remove.ask", p.name)}>
+      <div class={`set-row partner-row partner-removing${drag ? " drag-shift" : ""}`} data-partner-slot={p.id} style={rowStyle} role="group" aria-label={t("partners.remove.ask", p.name)}>
         <span class="partner-top">
           <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
           <span class="grow partner-words">
@@ -564,7 +706,12 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
       </div>
     );
   return (
-    <div class={`set-row partner-row${editing ? " partner-editing" : ""}`}>
+    <div
+      class={`set-row partner-row${editing ? " partner-editing" : ""}${isDragging ? " dragging" : drag ? " drag-shift" : ""}`}
+      data-partner-slot={p.id}
+      style={rowStyle}
+      onPointerDown={!editing && canDrag ? (e) => onStartDrag?.(e as unknown as PointerEvent, p.id, false) : undefined}
+    >
       {/* Batch B: the row is the act — the whole row opens that partner's edit in place. A resting
           row carries no 修改 button on a line of its own, and no blank band under it. */}
       {editing ? (
@@ -590,32 +737,57 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
           </span>
         </span>
       ) : (
-        <RowAct
-          label={spoken(A.L, t("partners.change"), p.name)}
-          open={editing}
-          onClick={() => (setDraft(p.name), setAboutDraft(p.about ?? ""), setLooking(false), setEditing(true))}
-        >
-          <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
-          <span class="grow partner-words">
-            <b>{p.name}</b>
-            {/* Settings P1: under ~360 正在聊 / Talking now stands under the name (app.css); at the
-                trailing edge it squeezed the words to one a line at 320. */}
-            {talking && (
-              <span class="partner-talking-under">
-                <Tag text={t("partners.talking")} tone="on" />
-              </span>
-            )}
-            <ThinksLine p={p} />
-          </span>
-          <span class="partner-tail">
-            {talking && (
-              <span class="partner-talking-tail">
-                <Tag text={t("partners.talking")} tone="on" />
-              </span>
-            )}
-            <Chev />
-          </span>
-        </RowAct>
+        <>
+          <RowAct
+            label={spoken(A.L, t("partners.change"), p.name)}
+            open={editing}
+            onClick={() => {
+              if (shouldIgnoreClick?.()) return;
+              onCancelDrag?.();
+              setDraft(p.name);
+              setAboutDraft(p.about ?? "");
+              setLooking(false);
+              setEditing(true);
+            }}
+          >
+            <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
+            <span class="grow partner-words">
+              <b>{p.name}</b>
+              {/* Settings P1: under ~360 正在聊 / Talking now stands under the name (app.css); at the
+                  trailing edge it squeezed the words to one a line at 320. */}
+              {talking && (
+                <span class="partner-talking-under">
+                  <Tag text={t("partners.talking")} tone="on" />
+                </span>
+              )}
+              <ThinksLine p={p} />
+            </span>
+            <span class="partner-tail">
+              {talking && (
+                <span class="partner-talking-tail">
+                  <Tag text={t("partners.talking")} tone="on" />
+                </span>
+              )}
+              <Chev />
+            </span>
+          </RowAct>
+          {canDrag && (
+            <button
+              type="button"
+              class="partner-grip"
+              data-partner-grip={p.id}
+              aria-label={t("partners.reorder", p.name)}
+              aria-keyshortcuts="ArrowUp ArrowDown"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onStartDrag?.(e as unknown as PointerEvent, p.id, true);
+              }}
+              onKeyDown={(e) => onKeyReorder?.(e as unknown as KeyboardEvent, p.id, index)}
+            >
+              <DragGripIcon />
+            </button>
+          )}
+        </>
       )}
       {/* D582: the six figures and the colours rest behind 改一下 / Change, with the name, what it
           looks after and what it thinks with: the row itself shows the figure it has. Open on every
@@ -729,22 +901,79 @@ function AddForm({ done }: { done: () => void }) {
  *  group, after everything about the one there is (the fresh user meets it last, personas.md). */
 export function PartnersSection({ at }: { at: "top" | "foot" }) {
   const [openedAt, setOpenedAt] = useState(0);
+  const [drag, setDrag] = useState<DragSession | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const cancelDragRef = useRef<(() => void) | null>(null);
+  const suppressClickRef = useRef(0);
+  useEffect(() => () => cancelDragRef.current?.(), []);
   if (!A.partners) return null;
   const ps = A.partners;
+  const ids = ps.map((p) => p.id);
   const full = ps.length >= 4;
   const many = ps.length > 1;
   if ((at === "top") !== many) return null;
   // A partner added since the form opened closes it.
   const open = openedAt > 0 && !(A.partnerAddedAt >= openedAt);
   const setAdding = (on: boolean) => setOpenedAt(on ? Date.now() : 0);
+  const measure = () => {
+    const el = cardRef.current;
+    if (!el) return [];
+    return [...el.querySelectorAll<HTMLElement>(":scope > .partner-row[data-partner-slot]")].map((node) => {
+      const r = node.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    });
+  };
+  const onCancelDrag = () => {
+    cancelDragRef.current?.();
+    cancelDragRef.current = null;
+  };
+  const onStartDrag = (e: PointerEvent, id: string, fromGrip: boolean) => {
+    if (!many) return;
+    if (!fromGrip && e.pointerType === "touch") return;
+    onCancelDrag();
+    cancelDragRef.current = beginPointerDrag({
+      event: e,
+      id,
+      ids,
+      measure,
+      thresholdPx: fromGrip ? 4 : 6,
+      onUpdate: setDrag,
+      onDragged: () => {
+        suppressClickRef.current = Date.now() + 400;
+      },
+      onCommit: (nextIds) => A.reorderPartners(nextIds),
+    });
+  };
+  const onKeyReorder = (e: KeyboardEvent, id: string, idx: number) => {
+    const dir = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : 0;
+    if (!dir) return;
+    const to = idx + dir;
+    if (to < 0 || to >= ids.length) return;
+    e.preventDefault();
+    A.reorderPartners(movePartnerId(ids, id, to));
+    requestAnimationFrame(() => cardRef.current?.querySelector<HTMLElement>(`[data-partner-grip="${id}"]`)?.focus());
+  };
+  const shouldIgnoreClick = () => Date.now() < suppressClickRef.current;
   return (
     <section class="set partners-set">
       <h3>{t("partners.title")}</h3>
       {/* D289: a group's note sits under its heading, never under the card. */}
       <p class="g-note">{many ? t("partners.help") : t("partners.say")}</p>
-      <div class="set-card">
+      <div ref={cardRef} class={`set-card${drag ? " reordering" : ""}`}>
         {/* D568: one partner has its row too, so it can be given its own figure. */}
-        {ps.map((p) => <PartnerRow key={p.id} p={p} />)}
+        {ps.map((p, i) => (
+          <PartnerRow
+            key={p.id}
+            p={p}
+            index={i}
+            canDrag={many}
+            drag={drag}
+            onStartDrag={onStartDrag}
+            onKeyReorder={onKeyReorder}
+            onCancelDrag={onCancelDrag}
+            shouldIgnoreClick={shouldIgnoreClick}
+          />
+        ))}
         {open ? <AddForm done={() => setAdding(false)} /> : !full && <AddRow label={t("partners.add")} help={t("partners.add.help")} onClick={() => ((A.partnerAsk = undefined), setAdding(true))} />}
       </div>
     </section>

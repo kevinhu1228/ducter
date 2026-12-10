@@ -2395,6 +2395,14 @@ type PartnerRemove struct {
 	ClientID string `json:"clientId,omitempty"`
 }
 
+// PartnerReorder changes the order partners appear in (Settings, the list of
+// partners, and keyboard shortcuts).
+type PartnerReorder struct {
+	T        string   `json:"t"` // "partner_reorder"
+	IDs      []string `json:"ids"`
+	ClientID string   `json:"clientId,omitempty"`
+}
+
 // NeedsAcross is the one needs-you count across partners (D309): what this
 // window counts already plus every other partner's own open questions.
 func NeedsAcross(here int, partners []PartnerInfo, shown string) int {
