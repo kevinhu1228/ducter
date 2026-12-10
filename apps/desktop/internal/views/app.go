@@ -65,6 +65,7 @@ type pendingMsg struct {
 
 // App is the window's state.
 type App struct {
+	standInAsked bool // D967 phase 2: the standin frame asked for since the last welcome
 	// saidHere (D866, setsaid.go): the messages this Mac sent and the device
 	// lines it changed by itself, for a device's own setting said in the chat.
 	saidHere saidHere
@@ -1430,10 +1431,7 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	}
 	if f.T == "welcome" {
 		a.dropGoneDrafts(f.HeadSeq) // #378: a kept quote or reply past the Log's head names nothing
-		// D967 phase 2: which cards wait on the stand-in's undoable default (pushed again as it changes).
-		a.send(struct {
-			T string `json:"t"`
-		}{T: "standin_view"})
+		a.standInAsked = false      // D967 phase 2: asked again by the next open card (components.go defaultLine)
 	}
 	if f.T == "agents" {
 		noteAcpAgents(f.Agents) // D760: installed ACP agents wear ACP's coin
