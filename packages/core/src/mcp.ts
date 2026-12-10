@@ -10,13 +10,17 @@ import { CLAUDE_SWITCHES } from "@ducter/protocol/src/harness-facts.ts";
 import { DEFAULT_PARTNER } from "@ducter/protocol/src/partners.ts";
 import { actAs } from "./acting.ts";
 
-type Role = "partner" | "task";
+/** D967: "standin", the person's stand-in agent: read-only tools and its verdict, one question per token. */
+type Role = "partner" | "task" | "standin";
+/** The roles other packages register for (the protocol's McpHub). */
+type OpenRole = "partner" | "task";
+type OpenCtx = Ctx & { role: OpenRole };
 interface Tool {
   description: string;
   inputSchema: object | (() => object);
   handler: ToolHandler;
   /** Listed only when this says so (checked on each tools/list); calls are checked by the handler. */
-  visible?: (ctx: Ctx) => boolean;
+  visible?: (ctx: OpenCtx) => boolean;
 }
 export interface Ctx {
   role: Role;
@@ -34,13 +38,15 @@ export interface Ctx {
    * time the task moves to another agent or computer; a session from before (absent = 0) is refused.
    */
   gen?: number;
+  /** D967: the stand-in's call: the question (decision id) its token was minted for. */
+  questionId?: string;
 }
 
 export interface CoreMcpHub extends McpHub {
   handle(req: Request): Promise<Response>;
   setPort(port: number): void;
   verify(token: string): Ctx | undefined;
-  tools(role: Role): string[];
+  tools(role: OpenRole): string[];
   /** What tools/list answers this caller now (a tool's `visible` decides). */
   listed(ctx: Ctx): string[];
   /**
@@ -49,7 +55,7 @@ export interface CoreMcpHub extends McpHub {
    */
   schemas(): { role: Role; name: string; inputSchema: object }[];
   /** A tool listed only while `visible` holds for the caller (e.g. connection tools for tasks). */
-  registerWhen(role: Role, name: string, description: string, inputSchema: object | (() => object), handler: ToolHandler, visible: (ctx: Ctx) => boolean): void;
+  registerWhen(role: OpenRole, name: string, description: string, inputSchema: object | (() => object), handler: ToolHandler, visible: (ctx: OpenCtx) => boolean): void;
   /** Calls a tool in-process, exactly as an MCP client would (tests, stubs). */
   call(ctx: Ctx, name: string, args: unknown): Promise<unknown>;
   /**
@@ -58,6 +64,10 @@ export interface CoreMcpHub extends McpHub {
    * and its partner role has a token of its own. Core's shared tools serve every partner.
    */
   forPersona(persona: string): McpHub;
+  /** D967: a tool only the stand-in agent sees (its read-only tools and its verdict). */
+  registerStandIn(name: string, description: string, inputSchema: object | (() => object), handler: (args: any, ctx: Ctx) => Promise<unknown>): void;
+  /** D967: the MCP config for one stand-in session, its token bound to the question it decides. */
+  configForStandIn(questionId: string): { name: string; url: string; headers: Record<string, string> };
   /** D312: whose a task is (another partner's id; undefined for the default's). */
   setTaskPersona(fn: (taskId: string) => string | undefined): void;
   /**
@@ -124,12 +134,12 @@ const ALWAYS_LOAD = { [CLAUDE_SWITCHES.alwaysLoadMeta]: true } as const;
 
 export function createMcpHub(opts: { secret: string; port?: number; version?: string }): CoreMcpHub {
   let port = opts.port ?? 7777;
-  const registry: Record<Role, Map<string, Tool>> = { partner: new Map(), task: new Map() };
+  const registry: Record<Role, Map<string, Tool>> = { partner: new Map(), task: new Map(), standin: new Map() };
   // D312: tools another partner registered itself, by its id: they win over the shared ones for it.
   const own = new Map<string, Record<Role, Map<string, Tool>>>();
   const ownOf = (persona: string) => {
     let r = own.get(persona);
-    if (!r) own.set(persona, (r = { partner: new Map(), task: new Map() }));
+    if (!r) own.set(persona, (r = { partner: new Map(), task: new Map(), standin: new Map() }));
     return r;
   };
   let taskPersona: (taskId: string) => string | undefined = () => undefined;
@@ -161,6 +171,7 @@ export function createMcpHub(opts: { secret: string; port?: number; version?: st
     if (want.length !== got.length || !timingSafeEqual(want, got)) return;
     if (payload === "partner") return { role: "partner" };
     if (payload.startsWith("partner:") && payload.length > 8) return { role: "partner", persona: payload.slice(8) };
+    if (payload.startsWith("standin:") && payload.length > 8) return { role: "standin", questionId: payload.slice(8) };
     if (payload.startsWith("task:") && payload.length > 5) {
       const m = /^(.+)@(\d+)$/.exec(payload.slice(5));
       return m ? { role: "task", taskId: m[1]!, gen: Number(m[2]) } : { role: "task", taskId: payload.slice(5) };
@@ -225,7 +236,7 @@ export function createMcpHub(opts: { secret: string; port?: number; version?: st
       const hint = sandboxed ? { annotations: { readOnlyHint: true } } : {};
       return {
         tools: [...toolsFor(ctx)]
-          .filter(([, t]) => !t.visible || t.visible(ctx))
+          .filter(([, t]) => !t.visible || t.visible(ctx as OpenCtx))
           .map(([name, t]) => ({ name, description: t.description, inputSchema: schemaOf(t) as any, _meta: ALWAYS_LOAD, ...hint })),
       };
     });
@@ -262,16 +273,22 @@ export function createMcpHub(opts: { secret: string; port?: number; version?: st
         headers: { Authorization: `Bearer ${tokenFor(payload)}` },
       };
     },
+    registerStandIn(name, description, inputSchema, handler) {
+      registry.standin.set(name, { description, inputSchema, handler: handler as ToolHandler });
+    },
+    configForStandIn(questionId) {
+      return { name: "ducter", url: `http://127.0.0.1:${port}/mcp`, headers: { Authorization: `Bearer ${tokenFor(`standin:${questionId}`)}` } };
+    },
     setPort: (p) => void (port = p),
     verify,
     tools: (role) => [...registry[role].keys()],
     listed: (raw) => {
       const ctx = withPersona(raw);
-      return [...toolsFor(ctx)].filter(([, t]) => !t.visible || t.visible(ctx)).map(([name]) => name);
+      return [...toolsFor(ctx)].filter(([, t]) => !t.visible || t.visible(ctx as OpenCtx)).map(([name]) => name);
     },
     schemas: () => {
       const out: { role: Role; name: string; inputSchema: object }[] = [];
-      for (const reg of [registry, ...own.values()]) for (const role of ["partner", "task"] as const) for (const [name, t] of reg[role]) out.push({ role, name, inputSchema: schemaOf(t) });
+      for (const reg of [registry, ...own.values()]) for (const role of ["partner", "task", "standin"] as const) for (const [name, t] of reg[role]) out.push({ role, name, inputSchema: schemaOf(t) });
       return out;
     },
     call,

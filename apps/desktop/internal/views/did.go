@@ -554,6 +554,8 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 			} else {
 				out = append(out, l.T("did.go.said", g.Words))
 			}
+		case "standin": // D965: answered as they said, in their words
+			out = append(out, l.T("did.go.standin", g.Words))
 		case "words": // D832 (research/271 §4.1): their own words this turn were the Go
 			if it.Undone { // taken back in its window: not sent, only their words
 				out = append(out, l.T("did.go.words.never", g.Words))
