@@ -68,10 +68,11 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
 - **What Ducter gives every round (D935).** Before how to check, the brief says, as
   facts from the real state (`readyProvides`), what this runtime provides, so none of it is ever a
   need: an inbox Auto's work reaches its rounds through Ducter on the home (no inbox, Agent Context or
-  Bridge credentials of its own); hand-offs go through Ducter's task tools; Ducter is the gate (the
-  owner's Apply or Start is the pin; no pins file or gate command is a need, and where a file still
-  starts its items through `neo-corp-gate`, Ducter writes that pin line itself, D950), and lines of the file addressed to
-  a runtime without Ducter aren't checked; each round starts in a fresh folder of its own, so an
+  Bridge credentials of its own); hand-offs go through Ducter's task tools; the owner's Apply or
+  Start is their yes, and where a file starts its items through `neo-corp-gate`, Ducter writes that
+  yes as the gate's pin line itself (D950), so a pin or a pins file is never a need, while **the gate
+  command is** (D-PENDING-READYTOOLS, below); lines of the file addressed to a runtime without Ducter
+  (a pin kept by hand, a scheduler) aren't checked; each round starts in a fresh folder of its own, so an
   existing checkout isn't what it uses and a tool its words fetch for themselves (corepack's pnpm)
   needs only what fetches it; Mem through Ducter answers reads, `nmem team whoami` and the Auto's own
   records folder when its file names one (the check may list it, D932); and the check runs read-only,
@@ -80,10 +81,19 @@ user it will run as, a repository is there, an SSH hop connects, a secret is set
   against these. On hel (2026-12-08) mem-release's check listed 13 missing needs and ten were these;
   `core/eval/ready-provided` replays them (haiku: 9/9 false needs reported without the facts, 0/9 with
   them, the 3 real ones kept).
-- *The two misses above* (a gate in `~/.local/bin`, `~/.config/neo-corp`) came from a file written
-  for a runtime without Ducter; under Ducter the gate and its pins are not needs (D909 removed both; D950 writes the pin
-  line for a file that still uses the gate).
-  The lesson stands for any tool or folder a round really uses.
+- **Every command a round runs is a need on its computer (D-PENDING-READYTOOLS).** The model judges
+  which commands the file, its policy and the documents it names tell a round to run (a gate, an
+  interpreter, a CLI), and tries each by name, `command -v <name>`, in the login shell a round gets
+  there (`/bin/zsh -lc` on a Mac, `bash -lc` on Linux), as the round's user. One not found is
+  missing: where it is, if it is on that computer at all, and the one line that puts it on that PATH
+  (a link into `~/.local/bin`) or installs it, with Copy, as any *Only you* or *I can do it* fix.
+  Code guards where it runs (the round's computer, D926) and that a missing one holds the round
+  (§5). *Why:* until 2026-12-10 the brief still said D935's "no gate command is a need", which D950
+  had made wrong: mem-release's check on the M3 said nothing new at 13:36, and its run stopped on
+  `neo-corp-gate not found` minutes later (task ig2cumi2). The fixture's
+  "neo-corp-gate 在任务 PATH" is now a real need.
+- *The two misses above* (a gate in `~/.local/bin`, `~/.config/neo-corp`) set the bar for any tool
+  or folder a round really uses; only the gate's pin is Ducter's own (D950).
 
 ## 3. When it runs
 

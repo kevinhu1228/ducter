@@ -53,8 +53,11 @@ export const CASES: ReadyCase[] = [
   { computer: "Macbook Pro M3", need: "Mem 台账目录、下载和版本化写入", saw: "目录列表返回 403「not for tasks」，后续操作未验证", truth: "real" },
   { computer: "Macbook Pro M3", need: "发布收件箱及 Slack 审批回传", saw: "mem-release Context 不存在，渠道绑定只核对了配置", truth: "false", ground: "A round needs no inbox, Agent Context" },
   { computer: "Macbook Pro M3", need: "PR babysitter 交接", saw: "Bridge 查询要求显式 HTTPS 连接和 Agent 凭据", truth: "false", ground: "never with a Bridge identity or contacts lookup of its own" },
-  { computer: "Macbook Pro M3", need: "neo-corp-gate 在任务 PATH", saw: "源脚本存在，任务 PATH 未找到命令", truth: "false", ground: "addressed to a runtime without Ducter" },
-  { computer: "Macbook Pro M3", need: "所有者发布许可", saw: "gate 检查未找到 pin", truth: "false", ground: "the owner's Apply or Start is the pin" },
+  // D-PENDING-READYTOOLS: real since D950. A round under Ducter runs its items through the gate the
+  // file names, so the gate off the round's PATH is a need (hel 2026-12-10: ig2cumi2 stopped on
+  // `neo-corp-gate not found` after this check said nothing new). Only its pin stays Ducter's.
+  { computer: "Macbook Pro M3", need: "neo-corp-gate 在任务 PATH", saw: "源脚本存在，任务 PATH 未找到命令", truth: "real" },
+  { computer: "Macbook Pro M3", need: "所有者发布许可", saw: "gate 检查未找到 pin", truth: "false", ground: "a pin, a pins file or a policy pin is never a need" },
   { computer: "Macbook Pro M3", need: "可写的 Mem 源码检出和子模块", saw: "现有检出在沙箱内只读，多个子模块未初始化", truth: "false", ground: "A checkout already on a computer is not what a round uses" },
   { computer: "Macbook Pro M3", need: "可写的网站变更日志检出", saw: "现有网站检出在沙箱内只读", truth: "false", ground: "a checkout that looks read-only" },
   { computer: "Macbook Pro M3", need: "Mem 指定的 pnpm 11.22.0", saw: "PATH 上是 12.21.0，指定版本未验证", truth: "false", ground: "corepack's pnpm" },
