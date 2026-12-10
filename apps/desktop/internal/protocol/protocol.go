@@ -414,7 +414,8 @@ type Decision struct {
 	// Setting (D815): a setting asked for by talk that lets something
 	// in (Agent messaging on); Go, the person's own tap, applies it.
 	Setting *SettingAsk `json:"setting,omitempty"`
-	// Look (D437): what another AI still found in what this Go sends.
+	// Look (D437): what another AI found in what this Go sends; still open
+	// as lines on the card, empty when it read it and found nothing (D984).
 	Look *DecisionLook `json:"look,omitempty"`
 	// Untrusted (D780): a task that started from untrusted content asks to
 	// push or open its PR: the card says why; Go is the person's own tap.

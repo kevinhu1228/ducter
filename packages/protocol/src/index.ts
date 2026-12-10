@@ -95,6 +95,7 @@ export * from "./library.ts";
 export * from "./handover.ts";
 export * from "./hand-group.ts";
 export * from "./standing.ts";
+export * from "./outward-ask.ts";
 export * from "./asks.ts";
 export * from "./usage.ts";
 export * from "./day-after.ts";

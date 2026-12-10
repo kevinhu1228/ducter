@@ -82,9 +82,11 @@ const until = async (fn: () => unknown, label: string, ms = 10_000) => {
 };
 
 const steps = (core: ReturnType<typeof startCore>, taskId: string) => core.log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: 10_000 }) as LogEvent<"task_event">[];
-const GO = "User says Go: Publish the release notes.";
+const GO = "User says Go: Save the notes to NOTES.md.";
 
-/** The reporter's moment: a task that ran, asked a reversible question with Go as its default, and parked. */
+/** The reporter's moment: a task that ran, asked a reversible question with Go as its default, and parked.
+ *  D984: a Go that would reach other people has no default any more ("Publish the release notes?" now waits
+ *  for the person's own tap), so the countdown's question here is an inward one; the delivery path is the same. */
 async function parkedWithAsk(core: ReturnType<typeof startCore>, runner: ReturnType<typeof createRunner>, port: Port) {
   const card = await runner.openTask({ persona: "default", title: "Write the 0.1.137 release notes", brief: "Draft the notes and publish them.", harness: "pi", language: "en" });
   await runner.whenStarted(card.taskId);
@@ -93,7 +95,7 @@ async function parkedWithAsk(core: ReturnType<typeof startCore>, runner: ReturnT
     stream: `task:${card.taskId}`,
     origin: "task",
     kind: "report",
-    body: { taskId: card.taskId, state: "needs_input", summary: "The notes are drafted. Publish them?", questions: [{ id: "q", text: "Publish the release notes?", blocking: true, default: "Publish the release notes", reversible: true }], evidence: [] },
+    body: { taskId: card.taskId, state: "needs_input", summary: "The notes are drafted. Save them to NOTES.md?", questions: [{ id: "q", text: "Save the notes to NOTES.md?", blocking: true, default: "Save the notes to NOTES.md", reversible: true }], evidence: [] },
   });
   core.tasks.setState(card.taskId, "needs_you", "warm");
   // Its process goes away (a restart, the idle park): parked, with its session id to resume.
@@ -134,7 +136,7 @@ test("#363: a Go the agent can't take is never silent, never Working, never lost
   const sc = b.core.log.read({ kinds: ["subject_card"] }).map((e) => (e.body as Bodies["subject_card"]).card).filter((c) => c.taskId === id).at(-1)!;
   expect(sc.state).toBe("failed");
   expect(sc.line).toContain("Couldn't carry on");
-  expect(sc.line).not.toContain("Publish them?");
+  expect(sc.line).not.toContain("Save the notes?");
   // No partner in this core: nobody speaks for the hand-over, so the digest is the word (the fallback).
   await until(() => b.core.log.read({ kinds: ["living_msg"] }).at(-1), "digest");
   expect((b.core.log.read({ kinds: ["living_msg"] }).at(-1)!.body as Bodies["living_msg"]).items.some((i) => i.taskId === id && i.kind === "failed")).toBe(true);

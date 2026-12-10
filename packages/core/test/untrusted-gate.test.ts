@@ -114,13 +114,18 @@ test("a standing go doesn't waive it: the person's kept go for pushes covers the
   expect(pushed).toEqual([]);
 });
 
-test("a person-sourced task's step card is as before: Always do this offered, Go forwarded, Ducter pushes nothing", async () => {
+test("a person-sourced task's step card: Always do this offered, Go forwarded, Ducter pushes nothing; the outward step has no default (D984)", async () => {
   const { core, told, pushed } = boot();
   task(core, "mine");
   const d = ask(core, "mine", "branch_push");
   expect(d.untrusted).toBeUndefined();
   expect(d.always).toEqual({ action: "branch_push", where: ["nowledge-co"] });
-  expect(d.defaultAt).toBeDefined();
+  // D984: a Go that would reach other people has no default, whoever the task came from: it waits for the person's own tap.
+  expect(d.defaultOption).toBe("hold");
+  expect(d.defaultAt).toBeUndefined();
+  await Bun.sleep(120);
+  expect(core.log.read({ kinds: ["decision_resolved"] })).toHaveLength(0);
+  expect(pushed).toEqual([]);
   core.decisions.decide(d.decisionId, "go");
   await until(() => told.length === 1);
   expect(told[0]!.text).toContain("Go: 推送");
