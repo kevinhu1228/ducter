@@ -5,7 +5,7 @@
 // Keep's own page in the board's place (never Settings, never Bridge): its life, 你说的, 在等你,
 // 手上的, 每一轮 (silent rounds folded), a talk box, and 怎么做 with 暂停 and 停下. The receipt
 // card under the partner's words when one is made is here too.
-import { KEEP_SPEC_FIELD_WORDS, cutAtWord, foldRounds, noOrphan, keepBeat, shortSha, type HandoffLine, type KeepCard, type KeepChange, type KeepEdit, type KeepEditLine, type KeepField, type KeepItem, type KeepPage, type KeepProposal, type KeepRound, type KeepSheet, type KeepSpecFact, type KeepSpecField, type ServerFrame } from "@ducter/protocol";
+import { KEEP_SPEC_FIELD_WORDS, cutAtWord, foldRounds, noOrphan, keepBeat, shortSha, type HandoffLine, type KeepCard, type KeepChange, type KeepEdit, type KeepEditLine, type KeepField, type KeepItem, type KeepItemRun, type KeepPage, type KeepProposal, type KeepRound, type KeepSheet, type KeepSpecFact, type KeepSpecField, type ServerFrame } from "@ducter/protocol";
 import { Fragment, type ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
@@ -16,7 +16,7 @@ import { CopyLine } from "./lend.tsx";
 import { ReadyCard } from "./keep-ready.tsx";
 import { clock, colTime, harnessName, receiptWords, spoken, splitFacts, when } from "./format.ts";
 import { prFacts, prPhaseWords } from "./onhand-pr.tsx";
-import { holderFacts, soon } from "./onhand.tsx";
+import { holderFacts, latestOf, soon } from "./onhand.tsx";
 import { healthLine, interval, rhythm } from "./past.tsx";
 import { DecisionCard } from "./views.tsx";
 import { GConfirm } from "./set-grid.tsx";
@@ -343,7 +343,14 @@ export function keepLine(k: KeepSheet): string {
 }
 
 /** At its right edge: when it wakes next, or why it doesn't. */
+/** D988: a held round whose computer doesn't answer, while the Auto is on and no round runs: the
+ *  head follows that round (never 随叫随到 beside a row that says 没响应). */
+export const keepAwayRun = (k: KeepSheet) => (k.life === "on" && !k.running ? k.items.find((x) => x.run?.state === "away")?.run : undefined);
+const awayWords = (r: KeepItemRun) => (r.computer ? t("keep.beat.away", r.computer) : t("keep.beat.awayShort"));
+
 export function keepBeatWords(k: KeepSheet, now = Date.now()): string {
+  const away = keepAwayRun(k);
+  if (away) return awayWords(away);
   switch (keepBeat(k)) {
     case "arrives":
       return t("keep.beat.arrives");
@@ -360,8 +367,27 @@ export function keepBeatWords(k: KeepSheet, now = Date.now()): string {
   }
 }
 
-const itemWords = (x: KeepItem): { text: string; tone: "needs" | "ok" | "work" | "" } =>
-  x.at === "ready" ? { text: t("keep.item.ready"), tone: "ok" } : x.at === "you" ? { text: x.yours || t("keep.item.you"), tone: "needs" } : x.said ? { text: prPhaseWords(x.said), tone: "work" } : { text: t(`keep.item.${x.at}`), tone: x.at === "work" ? "work" : "" };
+/** D988: a round at work in words: moving, resting on its own wait, its computer away. */
+export const runWords = (r: KeepItemRun): { text: string; tone: "work" | "wait" } =>
+  r.state === "resting" ? { text: t("keep.item.waits"), tone: "wait" } : r.state === "away" ? { text: r.computer ? t("keep.item.away", r.computer) : t("keep.item.awayHere"), tone: "wait" } : { text: t("keep.item.work"), tone: "work" };
+
+const itemWords = (x: KeepItem): { text: string; tone: "needs" | "ok" | "work" | "wait" | "" } =>
+  x.at === "ready" ? { text: t("keep.item.ready"), tone: "ok" } : x.at === "you" ? { text: x.yours || t("keep.item.you"), tone: "needs" } : x.said ? { text: prPhaseWords(x.said), tone: "work" } : x.run ? runWords(x.run) : { text: t(`keep.item.${x.at}`), tone: x.at === "work" ? "work" : "" };
+
+/** D988: a held item's mark: a round moving is the pebble at work (D498), beating once
+ *  when a step lands (keyed by its newest step) and dimmed once none has come for a while; resting on
+ *  its own wait the waiting dot; its computer away the quiet dot. */
+function ItemMark({ x }: { x: KeepItem }) {
+  if (x.run?.state !== "moving") return <i class={`kp-dot ${x.run ? (x.run.state === "resting" ? "wait" : "away") : x.at}`} aria-hidden="true" />;
+  const task = A.S.tasks.get(x.taskId);
+  const step = task ? latestOf(task) : undefined;
+  const last = Math.max(step ? Date.parse(step.ts) : 0, x.run.at ? Date.parse(x.run.at) : 0);
+  const still = last > 0 && Date.now() - last >= 10 * 60_000;
+  return <i key={step?.seq ?? 0} class={`kp-peb${still ? " still" : ""}`} aria-hidden="true" />;
+}
+
+/** D988: the round an Auto's row speaks for: its first held item with a live round. */
+export const runOf = (k: KeepSheet) => k.items.find((x) => x.run);
 
 const prNum = (pr?: string) => (pr ? pr.replace(/^.*#/, "#") : "");
 
@@ -384,6 +410,18 @@ function ItemMore({ keepId, x }: { keepId: string; x: KeepItem }) {
           </Menu>,
           document.body,
         )}
+    </span>
+  );
+}
+
+/** The head's wake words; a round away says the computer, and only 这一轮没响应 on a narrow card. */
+function BeatWords({ k, beat }: { k: KeepSheet; beat: string }) {
+  const away = keepAwayRun(k);
+  if (!away?.computer) return <span class="kp-beat">{beat}</span>;
+  return (
+    <span class="kp-beat wait" title={beat}>
+      <span class="lw">{beat}</span>
+      <span class="sw">{t("keep.beat.awayShort")}</span>
     </span>
   );
 }
@@ -428,9 +466,9 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
               </span>
             </span>
           )}
-          {stacked && beat && <span class="kp-beat">{beat}</span>}
+          {stacked && beat && <BeatWords k={k} beat={beat} />}
         </span>
-        {!stacked && beat && <span class="kp-beat">{beat}</span>}
+        {!stacked && beat && <BeatWords k={k} beat={beat} />}
       </button>
       {shown.length > 0 && (
         <div class="kp-held">
@@ -438,13 +476,30 @@ export function KeepSheetCard({ k, stacked }: { k: KeepSheet; stacked: boolean }
             const w = itemWords(x);
             return (
               <div key={x.pr ?? x.taskId} class="kp-hrow">
-                <button class="kp-h" onClick={() => goTask(x.taskId)} title={x.title}>
-                  <i class={`kp-dot ${x.at}`} aria-hidden="true" />
+                <button class={`kp-h${x.run?.now ? " kp-now" : ""}`} onClick={() => goTask(x.taskId)} title={x.title}>
+                  <ItemMark x={x} />
                   <span class="n">
-                    {x.pr && !x.title.includes(prNum(x.pr)) && <b>{prNum(x.pr)}</b>}
-                    <span>{x.title}</span>
+                    <span class="nt">
+                      {x.pr && !x.title.includes(prNum(x.pr)) && <b>{prNum(x.pr)}</b>}
+                      <span>{x.title}</span>
+                    </span>
+                    {/* D988: what the round is doing now, its newest words, and when. */}
+                    {x.run?.now && (
+                      <span class="nw">
+                        <span class="x">{x.run.now}</span>
+                        {x.run.at && <span class="tm">{clock(x.run.at)}</span>}
+                      </span>
+                    )}
                   </span>
-                  <span class={`s ${w.tone}`}>{w.text}</span>
+                  {/* A narrow card names no computer (the row's title is the item's own); its tooltip does. */}
+                  {x.run?.state === "away" && !x.said ? (
+                    <span class={`s ${w.tone}`} title={w.text}>
+                      <span class="lw">{w.text}</span>
+                      <span class="sw">{t("keep.item.awayShort")}</span>
+                    </span>
+                  ) : (
+                    <span class={`s ${w.tone}`}>{w.text}</span>
+                  )}
                 </button>
                 <ItemMore keepId={k.id} x={x} />
               </div>
@@ -1283,19 +1338,42 @@ export function KeepRail() {
     <aside class="kp-rail" aria-label={t("keep.section")}>
       {/* D535: no back link here: the way back is the header's breadcrumb (对话 / 任务 / the Keep). */}
       <SectionHead label={t("keep.section")} />
-      {ks.map((k) => {
-        const facts = keepFacts(k).filter((f) => f.tone === "needs");
-        return (
-          <button key={k.id} class={`k${k.id === K.open ? " on" : ""}`} onClick={() => openKeep(k.id)} aria-current={k.id === K.open ? "page" : undefined} title={k.title}>
-            <KeepMark life={k.life} size={32} />
-            <span class="kp-rtx">
-              <span class="t">{noOrphan(cutAtWord(k.title, RAIL_COLS))}</span>
-              <span class={facts.length ? "l needs" : "l"}>{facts[0]?.text ?? keepBeatWords(k)}</span>
-            </span>
-          </button>
-        );
-      })}
+      {ks.map((k) => (
+        <KeepRow key={k.id} k={k} on={k.id === K.open} />
+      ))}
     </aside>
+  );
+}
+
+/** One Auto as one row: its mark, its title in two lines cut at a word's end, and one line (what
+ *  waits for the person, else its beat). Beside a Keep's page and, D966 (a), in the rail beside an
+ *  opened task, where it stands for all its rounds. */
+//
+// In the rail beside a task it is that rail's own row: the title on one line at the rows' left edge,
+// its line under it only when it has one, the mark at the right where a task row has its face.
+export function KeepRow({ k, on, rail = false }: { k: KeepSheet; on: boolean; rail?: boolean }) {
+  const facts = keepFacts(k).filter((f) => f.tone === "needs");
+  // D988: a round at work says what it is doing now (its newest words), moving or
+  // away, never its beat alone.
+  const live = facts.length ? undefined : runOf(k);
+  const run = live?.run;
+  const runLine = run ? (run.state !== "away" && run.now ? run.now : runWords(run).text) : "";
+  const line = facts[0]?.text ?? (runLine || keepBeatWords(k));
+  const tone = facts.length ? " needs" : run?.state === "away" ? " wait" : "";
+  return (
+    <button class={`k${on ? " on" : ""}`} onClick={() => openKeep(k.id)} aria-current={on ? "page" : undefined} title={k.title}>
+      {!rail && <KeepMark life={k.life} size={32} />}
+      <span class="kp-rtx">
+        <span class="t">{rail ? k.title : noOrphan(cutAtWord(k.title, RAIL_COLS))}</span>
+        {(line || !rail) && (
+          <span class={`l${tone}${run?.state === "moving" ? " moving" : ""}`}>
+            {run?.state === "moving" && live && <ItemMark x={live} />}
+            <span class="lx">{line}</span>
+          </span>
+        )}
+      </span>
+      {rail && <KeepMark life={k.life} size={24} />}
+    </button>
   );
 }
 

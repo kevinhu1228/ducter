@@ -16,6 +16,7 @@ import { listenForCodeCopy } from "./conv-copy.ts";
 import { Avatar, Conversation, OnHand, Places, Sheets, TaskView, Toasts } from "./views.tsx";
 import { LiveView } from "./live.tsx";
 import { Board, Rail } from "./board.tsx";
+import { sidebarBesideTask, sidebarKey } from "./sidebar.tsx";
 import { openKey, ROOMY, ROOMY_BENCH, useRoomy } from "./wide.ts";
 import { PartnerList, clayFilter, partnerKey } from "./partners.tsx";
 import { backOne, escUp, layerUp, phoneNow, syncBack, syncBackSoon, tabTitle, useFill, usePhone, useSplit, useWide } from "./wide.ts";
@@ -124,9 +125,11 @@ function App() {
   const bookFold = split?.kind === "book";
   const book = bookFold && !(split.flat && split.gap === 0);
   const plainWide = !split || (split.kind === "book" && !!split.flat && split.gap === 0);
-  const rail = r.name === "task" && (book ? fill : plainWide && (benched && !multi ? roomyBench : roomy));
+  // D966: beside an opened task the sidebar shows where the window has the room, unless ⌃⌘S folded it;
+  // narrower, ⌃⌘S shows it.
+  const rail = r.name === "task" && (book ? fill : plainWide && sidebarBesideTask(benched && !multi ? roomyBench : roomy));
   // With several columns the rail stays at the left (the workbench is a sheet over one column).
-  const railCols = r.name === "task" && plainWide && roomy;
+  const railCols = r.name === "task" && plainWide && sidebarBesideTask(roomy);
   // D244: a task open on this device is seen, whatever it says now (seen.ts: 新结果 / New result).
   if (benchTask) markSeen(benchTask.id, benchTask.card?.updatedAt);
   // D262: a first open settles on the calm ground (at most 1.5 s) instead of flashing the system's
@@ -461,6 +464,7 @@ function run(me: Me, had: string | undefined, device: string, glance?: Glance) {
   addEventListener("keydown", escUp);
   addEventListener("keydown", openKey);
   addEventListener("keydown", convFindKey); // D838 (#437): ⌘F in the conversation, never the browser's
+  addEventListener("keydown", sidebarKey); // D966: ⌃⌘S, ⌘J, ⇧P ⇧G ⇧T, the sidebar's arrows
   addEventListener("keydown", walkKey);
   addEventListener("keydown", nthKey);
   addEventListener("keydown", partnerKey); // D497, D787: ⌥⌘1–⌥⌘8

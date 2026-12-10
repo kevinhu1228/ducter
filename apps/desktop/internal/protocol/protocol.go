@@ -151,9 +151,24 @@ type UserMsg struct {
 	Quotes []QuoteRef `json:"quotes,omitempty"`
 }
 
-// PassedFrom names the partner that passed the person's words on (D486).
+// PassedFrom names the partner that passed the person's words on (D486); in a
+// chat-app turn (D649), the chat app and a link that opens the person's
+// message there.
 type PassedFrom struct {
 	From string `json:"from"`
+	Via  string `json:"via,omitempty"`
+	Link string `json:"link,omitempty"`
+}
+
+// KindPassedOn: the person's words at AboutSeq went to another partner
+// (switch or pass); one quiet line under them names who has them now.
+const KindPassedOn = "passed_on"
+
+// PassedOn is the passed_on event.
+type PassedOn struct {
+	AboutSeq int64  `json:"aboutSeq"`
+	To       string `json:"to"`
+	How      string `json:"how"`
 }
 
 type AIMsg struct {
@@ -184,6 +199,8 @@ type AIMsg struct {
 	Shelf bool `json:"shelf,omitempty"`
 	// DayAfter (D623): what was set up the day before, each a link under these words.
 	DayAfter *DayAfter `json:"dayAfter,omitempty"`
+	// StandinReveal (D967): the week's silent verdicts, an offer per kind that earned one.
+	StandinReveal *StandInReveal `json:"standinReveal,omitempty"`
 	// Picks (D830): the places a task picked for the person's own visit, under these words.
 	Picks *PicksView `json:"picks,omitempty"`
 	// Settled (D633): the one quiet summary of outside things that just ended.
@@ -288,6 +305,9 @@ type Decision struct {
 	// Retries (#388): the write card this one asks again, corrected, after
 	// its write failed on Go; this card says so, and that one folds away.
 	Retries string `json:"retries,omitempty"`
+	// Again (D965): the card answered for the person and taken
+	// back; this one asks the same question again, now theirs.
+	Again string `json:"again,omitempty"`
 	// Later and BackAt (D382) come on a task card's pendingDecision: put
 	// off until Later (晚点再问我 / Ask me later), or back since BackAt.
 	Later  string `json:"later,omitempty"`
@@ -394,7 +414,8 @@ type Decision struct {
 	// Setting (D815): a setting asked for by talk that lets something
 	// in (Agent messaging on); Go, the person's own tap, applies it.
 	Setting *SettingAsk `json:"setting,omitempty"`
-	// Look (D437): what another AI still found in what this Go sends.
+	// Look (D437): what another AI found in what this Go sends; still open
+	// as lines on the card, empty when it read it and found nothing (D984).
 	Look *DecisionLook `json:"look,omitempty"`
 	// Untrusted (D780): a task that started from untrusted content asks to
 	// push or open its PR: the card says why; Go is the person's own tap.
@@ -571,6 +592,83 @@ type DecisionResolved struct {
 	SignedIn bool `json:"signedIn,omitempty"`
 	// Always (D601): Go given with 以后这类直接做 / Always do this.
 	Always bool `json:"always,omitempty"`
+	// Standin (D965, By "standin"): answered for the person
+	// from their own earlier words; Quote is those words.
+	Standin *StandInAnswer `json:"standin,omitempty"`
+}
+
+// StandInAnswer (D965, packages/protocol/src/stand-in.ts): the
+// words an answer given as the person said stood on.
+type StandInAnswer struct {
+	Quote  string `json:"quote"`
+	Source string `json:"source"`
+	At     string `json:"at,omitempty"`
+	Where  string `json:"where,omitempty"`
+	// D967: the kind of question, the why record's grounds, and the first answer ever (said once).
+	Kind  string      `json:"kind,omitempty"`
+	Why   *StandInWhy `json:"why,omitempty"`
+	First bool        `json:"first,omitempty"`
+	// D967 phase 2: it went as an undoable default (no quote): how it is undone.
+	Default *StandInDefault `json:"default,omitempty"`
+}
+
+// StandInDefault (D967 phase 2): an undoable default that went after waiting.
+type StandInDefault struct {
+	Undo   string `json:"undo"`
+	Waited int64  `json:"waited"`
+}
+
+// StandInFrame (D967, packages/protocol ServerFrame "standin"): each kind of question it met,
+// and the open questions whose kind has an answer ready.
+type StandInFrame struct {
+	Kinds    []StandInKind     `json:"kinds"`
+	Prepared []StandInPrepared `json:"prepared"`
+}
+
+// StandInKind (StandInKindView): a kind, its rung, its record, and whether raising it is offered.
+type StandInKind struct {
+	Kind      string `json:"kind"`
+	Rung      int    `json:"rung"`
+	Answered  int    `json:"answered"`
+	TakenBack int    `json:"takenBack"`
+	Matched   int    `json:"matched"`
+	Differed  int    `json:"differed"`
+	Capped    bool   `json:"capped,omitempty"`
+	Offer     bool   `json:"offer,omitempty"`
+	Examples  []struct {
+		Would   string `json:"would"`
+		Said    string `json:"said"`
+		Matched bool   `json:"matched"`
+	} `json:"examples"`
+}
+
+// StandInPrepared: an open question its kind has ready (备好 / Prepared): the answer, or for one only
+// the person can answer, its recommendation.
+type StandInPrepared struct {
+	DecisionID string `json:"decisionId"`
+	Kind       string `json:"kind"`
+	Answer     string `json:"answer"`
+	Only       bool   `json:"only,omitempty"`
+	// D967 phase 2: an undoable default its kind may go with: how it is undone, and when it goes
+	// (empty while the person is there).
+	Default *struct {
+		Undo   string `json:"undo"`
+		GoesAt string `json:"goesAt,omitempty"`
+	} `json:"default,omitempty"`
+}
+
+// StandInReveal (D967, the shadow reveal): the kinds it would have answered as the person did.
+type StandInReveal struct {
+	Kinds []struct {
+		Kind    string `json:"kind"`
+		Matched int    `json:"matched"`
+		Offer   bool   `json:"offer,omitempty"`
+	} `json:"kinds"`
+}
+
+// StandInWhy (D967): what an answer stood on: the grounds' ids (log:, thread-line:, rule:, mem:, thread:).
+type StandInWhy struct {
+	Grounds []string `json:"grounds"`
 }
 
 // AlwaysAsk (D601, packages/protocol/src/standing.ts): the standing action
@@ -1179,6 +1277,8 @@ func (e LogEvent) Typed() (any, error) {
 		v = &KeyCopy{}
 	case KindMoveIn:
 		v = &MoveIn{}
+	case KindPassedOn:
+		v = &PassedOn{}
 	case KindReadReceipt:
 		v = &ReadReceipt{}
 	case KindTaskOpen:
@@ -1640,6 +1740,9 @@ type OnHand struct {
 	// Keeps (D511): Auto, each Keep on or paused its own
 	// sheet. Present: it takes the place of Helpers and the cards' Rounds.
 	Keeps []KeepSheet `json:"keeps,omitempty"`
+	// Sidebar (D966) is the person's sidebar of Tasks: pins, drag orders,
+	// folds and to-dos, the same on every device.
+	Sidebar *SidebarView `json:"sidebar,omitempty"`
 	// Truth (D661, private research, 2026-11-27 §3.3): the one computed state every
 	// surface reads.
 	Truth *OnHandTruth `json:"truth,omitempty"`
@@ -1760,6 +1863,8 @@ type TaskGroupFrame struct {
 	Member  string   `json:"member,omitempty"`
 	To      *int     `json:"to,omitempty"`
 	Order   string   `json:"order,omitempty"`
+	// Persona is whose group a make with no task is (D966).
+	Persona string `json:"persona,omitempty"`
 }
 
 // PartnerAsk (D312) is one partner's own open question, as On hand lists it.
@@ -2240,6 +2345,8 @@ type PartnerInfo struct {
 	Asks   int    `json:"asks"`
 	// About is what it looks after, in the person's words (D486); "" when not said.
 	About string `json:"about,omitempty"`
+	// Talks (D967, 谁在跟它说话) is "other" when someone else talks to it; "" is the person.
+	Talks string `json:"talks,omitempty"`
 	// Last is the last thing said in its conversation, for the list of
 	// partners (D513); nil with one partner or nothing said yet.
 	Last *PartnerLast `json:"last,omitempty"`
@@ -2354,6 +2461,7 @@ type PartnerAdd struct {
 	Look     string `json:"look,omitempty"`
 	Figure   string `json:"figure,omitempty"` // D565
 	About    string `json:"about,omitempty"`
+	Talks    string `json:"talks,omitempty"` // D967: "other", or "" for the person
 	ClientID string `json:"clientId,omitempty"`
 }
 
@@ -2372,6 +2480,7 @@ type PartnerSet struct {
 	// TaskAgent is D770's 任务交给: an agent id, or SameBrain (JSON
 	// null) for New tasks start again; nil leaves it.
 	TaskAgent any    `json:"taskAgent,omitempty"`
+	Talks     string `json:"talks,omitempty"` // D967: "me" or "other"; "" unchanged
 	ClientID  string `json:"clientId,omitempty"`
 }
 
@@ -2388,6 +2497,60 @@ type PartnerRemove struct {
 	T        string `json:"t"` // "partner_remove"
 	ID       string `json:"id"`
 	ClientID string `json:"clientId,omitempty"`
+}
+
+// PartnerReorder (D975) is the person's order of partners, the default
+// anywhere in it: kept on the home (partners.json), so every device's list, Settings and
+// ⌥⌘1–⌥⌘8 follow it.
+type PartnerReorder struct {
+	T        string   `json:"t"` // "partner_reorder"
+	IDs      []string `json:"ids"`
+	ClientID string   `json:"clientId,omitempty"`
+}
+
+// NormalizePartnerOrder is the protocol's normalizePartnerOrder: each id of all once, in order's
+// order where order names it (unknown and repeated ids dropped), the rest after in all's order.
+func NormalizePartnerOrder(order, all []string) []string {
+	valid := make(map[string]bool, len(all))
+	for _, id := range all {
+		valid[id] = true
+	}
+	seen := map[string]bool{}
+	out := make([]string, 0, len(all))
+	for _, id := range order {
+		if valid[id] && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	for _, id := range all {
+		if !seen[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// MovePartnerID is the protocol's movePartnerId: ids with id moved to slot to (clamped).
+func MovePartnerID(ids []string, id string, to int) []string {
+	out := append([]string(nil), ids...)
+	from := -1
+	for i, x := range ids {
+		if x == id {
+			from = i
+			break
+		}
+	}
+	if from < 0 || len(ids) < 2 {
+		return out
+	}
+	to = max(0, min(len(ids)-1, to))
+	if from == to {
+		return out
+	}
+	out = append(out[:from], out[from+1:]...)
+	out = append(out[:to], append([]string{id}, out[to:]...)...)
+	return out
 }
 
 // NeedsAcross is the one needs-you count across partners (D309): what this
@@ -2475,6 +2638,9 @@ type Settings struct {
 	// MemTalk (D822): 让你别的 AI 也能找到我们聊过的, each closed part's
 	// summary kept in the person's Mem (off by default).
 	MemTalk bool `json:"memTalk,omitempty"`
+	// Decide (D969): 用 Jev 判断 / Decide with Jev, present only
+	// while it is offered or on; the key itself never comes to a client.
+	Decide *DecideSettings `json:"decide,omitempty"`
 	// MemTalkOffer (D822): the 想起了 line (its seq) memTalk's one offer
 	// waits under; 0 when none waits.
 	MemTalkOffer int64 `json:"memTalkOffer,omitempty"`
@@ -2493,6 +2659,8 @@ type Settings struct {
 	// Languages (issue #340) is 我用的语言 / Languages I write in: chosen
 	// by the person, else inferred; nil from a home before it.
 	Languages *YourLanguages `json:"languages,omitempty"`
+	// StandIn (D965): 按你说过的答 / Answered as you said, the person's own switch (absent: on).
+	StandIn *StandInSettings `json:"standIn,omitempty"`
 }
 
 // YourLanguages are the person's languages (issue #340): Tags chosen
@@ -2526,6 +2694,20 @@ type NewTasks struct {
 
 // SettingsPatch is a change to some settings. Quiet is sent as given, so
 // a patch that sets ClearQuiet sends "quiet": null.
+// DecideSettings is 用 Jev 判断 / Decide with Jev: on, whether a key is kept,
+// and whether it is offered at all (D969).
+type DecideSettings struct {
+	Jev     bool `json:"jev"`
+	Key     bool `json:"key"`
+	Offered bool `json:"offered,omitempty"`
+}
+
+// DecidePatch changes only what it carries.
+type DecidePatch struct {
+	Jev *bool   `json:"jev,omitempty"`
+	Key *string `json:"key,omitempty"`
+}
+
 type SettingsPatch struct {
 	Name            *string                `json:"name,omitempty"`
 	Language        string                 `json:"language,omitempty"`
@@ -2547,6 +2729,8 @@ type SettingsPatch struct {
 	MemTalk         *bool  `json:"memTalk,omitempty"`        // D822
 	MemTalkDecline  bool   `json:"memTalkDecline,omitempty"` // D822: 不用了 on the one offer
 	MemToday        *bool  `json:"memToday,omitempty"`       // D905
+	// Decide (D969): the switch, or a pasted key ("" removes it).
+	Decide *DecidePatch `json:"decide,omitempty"`
 	// Met adds first-time lines met here (D451); never removes.
 	Met []string `json:"met,omitempty"`
 	// ChromeSites (D505 rev.) keeps only these sites (移除 / Remove); never adds.
@@ -2558,6 +2742,14 @@ type SettingsPatch struct {
 	// Languages sets 我用的语言 / Languages I write in (issue #340); a
 	// pointer to an empty list goes back to inferring them.
 	Languages *[]string `json:"languages,omitempty"`
+	// StandIn (D965) turns 按你说过的答 on ({}) or off ({off: true}); nil = unchanged.
+	StandIn *StandInSettings `json:"standIn,omitempty"`
+}
+
+// StandInSettings (D965): the stand-in's switch; Since is the home's own.
+type StandInSettings struct {
+	Off   bool   `json:"off,omitempty"`
+	Since string `json:"since,omitempty"`
 }
 
 // Peers is the partner's link with the person's own agents (D332, one
@@ -2678,8 +2870,11 @@ type MemCheckItem struct {
 	Body    string        `json:"body,omitempty"`
 	Suggest string        `json:"suggest,omitempty"`
 	Why     string        `json:"why,omitempty"` // D569: the partner's reason for Suggest
-	Answers []string      `json:"answers"`
-	At      string        `json:"at,omitempty"`
+	// Differs (D961, #631): what differs between the two, one
+	// line the partner wrote after reading both.
+	Differs string   `json:"differs,omitempty"`
+	Answers []string `json:"answers"`
+	At      string   `json:"at,omitempty"`
 }
 
 // MemPairItem is one of two memories that may disagree (D465).
@@ -3856,6 +4051,10 @@ type ServerFrame struct {
 	KeepEdit *KeepEditFrame `json:"-"`
 	// D893: chat_groups, read on its own.
 	ChatGroups *ChatGroupsFrame `json:"-"`
+	// D967: the standin frame (its kinds, and the open cards it has an answer ready for).
+	StandIn *StandInFrame `json:"-"`
+	// D967 phase 2 (the standin frame): decision id to how its waiting default is undone.
+	StandInDefaults map[string]string `json:"-"`
 	// D662: task_bulk_result / task_bulk_undone, and view_saved's views, read on their own.
 	Bulk        *BulkResult `json:"-"`
 	Views       []BoardView `json:"-"`
@@ -4523,6 +4722,22 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		return decodeKeepEdit(data, ServerFrame{T: head.T})
 	case "chat_groups":
 		return decodeChatGroups(data, ServerFrame{T: head.T})
+	case "standin":
+		// D967: the stand-in's kinds and ready answers ("kinds" is a list of strings in the shared
+		// struct, so the frame is read on its own). StandInDefaults keeps, per open card, how its
+		// waiting default is undone, so a card never says it won't go when it will.
+		var sf StandInFrame
+		f := ServerFrame{T: head.T, StandInDefaults: map[string]string{}}
+		if err := json.Unmarshal(data, &sf); err != nil {
+			return f, err
+		}
+		f.StandIn = &sf
+		for _, p := range sf.Prepared {
+			if p.Default != nil {
+				f.StandInDefaults[p.DecisionID] = p.Default.Undo
+			}
+		}
+		return f, nil
 	case "task_bulk_result", "task_bulk_undone":
 		return decodeBulk(data, ServerFrame{T: head.T})
 	case "view_saved":

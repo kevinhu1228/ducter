@@ -29,6 +29,10 @@ const fakeEnd: KeepEndAsk = async (w) => {
   return { none: true };
 };
 
+/** The day after the fixture's last weekly run (Friday 2026-12-04), before its next Monday: every start
+ *  in these tests runs here, so the real date never adds a missed round (or a pause) to 周报. */
+const fixtureClock = () => new FakeClock(Date.parse("2026-12-05T06:00:00Z"));
+
 function boot(dir: string, roundAsk?: KeepRoundAsk, clock?: Clock) {
   const core = startCore({ dataDir: dir, port: 0, batchMs: 5, ...(clock ? { clock } : {}), keeps: { endAsk: fakeEnd, ...(roundAsk ? { roundAsk } : {}) },deviceProbes: { cua: async () => ({ missing: "test" }), harnesses: async () => [{ harness: "claude-code", installed: true, loggedIn: true }], kind: async () => "laptop" } });
   core.setPartner({ onTrigger: () => {} });
@@ -67,7 +71,7 @@ describe("D511: the migration on start", () => {
     // The day after the fixture's last weekly run (Friday 2026-12-04), before its next Monday: on the
     // real clock every day from 2026-12-07 on, the next firing (run late, or recorded as missed) added
     // a round to 周报's history.
-    const core = boot(t.dir, undefined, new FakeClock(Date.parse("2026-12-05T06:00:00Z")));
+    const core = boot(t.dir, undefined, fixtureClock());
     const keeps = core.keeps!;
     const byFrom = (kind: string, id: string) => keeps.all().find((k) => (k.from.kind === "loop" ? k.from.taskId : k.from.kind === "routine" ? k.from.routineId : k.from.helperId) === id && k.from.kind === kind);
 
@@ -137,7 +141,7 @@ describe("D511: the migration on start", () => {
     await core.stop();
 
     // A second start: nothing made twice, nothing written.
-    const again = boot(t.dir);
+    const again = boot(t.dir, undefined, fixtureClock());
     stops.push(() => again.stop());
     const before = keepEvents(again).length;
     expect(again.keeps!.all()).toHaveLength(9);
@@ -152,7 +156,7 @@ describe("D511: the migration on start", () => {
     const t = tempDir();
     stops.push(t.cleanup);
     seedOld(t.dir);
-    const core = boot(t.dir);
+    const core = boot(t.dir, undefined, fixtureClock());
     stops.push(() => core.stop());
     const frames: ServerFrame[] = [];
     const ws = new WebSocket(core.url);

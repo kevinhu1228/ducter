@@ -344,6 +344,38 @@ export function MoreButton(p: { label: string; open: boolean; onClick: () => voi
   );
 }
 
+/**
+ * D975: the grip that reorders a list by dragging (Settings › Partner › Your
+ * partners). Six dots in the muted ink, a full touch target, ↑ and ↓ move its row one place. The
+ * list beside the conversation and a phone's list are dragged by the row itself, as the Mac's are
+ * (`reorderDrag`), with ⌥↑ and ⌥↓ on a row.
+ */
+export function DragGrip(p: { id: string; label: string; onStart: (e: PointerEvent) => void; onKey: (e: KeyboardEvent) => void }) {
+  return (
+    <button
+      type="button"
+      class="drag-grip"
+      data-partner-grip={p.id}
+      aria-label={p.label}
+      aria-keyshortcuts="ArrowUp ArrowDown"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        p.onStart(e as unknown as PointerEvent);
+      }}
+      onKeyDown={(e) => p.onKey(e as unknown as KeyboardEvent)}
+    >
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor">
+        <circle cx="4.75" cy="3.25" r="1.15" />
+        <circle cx="9.25" cy="3.25" r="1.15" />
+        <circle cx="4.75" cy="7" r="1.15" />
+        <circle cx="9.25" cy="7" r="1.15" />
+        <circle cx="4.75" cy="10.75" r="1.15" />
+        <circle cx="9.25" cy="10.75" r="1.15" />
+      </svg>
+    </button>
+  );
+}
+
 /** A name that renames in place: a tap makes it a field; Enter keeps it, Esc puts it back. */
 export function RenameTitle({ id, name, renamable }: { id: string; name: string; renamable: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -1739,6 +1771,135 @@ export function TryBar(p: { mark: ComponentChildren; title: string; note: string
       <span class="try-track" aria-hidden="true">
         <i style={{ animationDuration: `${p.ms}ms` }} />
       </span>
+    </div>
+  );
+}
+
+/** D966: a find field's look that opens a find living elsewhere (the sidebar's 找什么都行 opens Find
+ *  anything): FindField's sunken track and drawn lens, the words in the placeholder ink, its key
+ *  drawn at the right. A button, so the focus never comes back to reopen it. The Mac's `findOpener`. */
+export function FindOpener(p: { label: string; keys?: string; class?: string; onClick: () => void }) {
+  return (
+    <button type="button" class={`find-field find-opener${p.class ? ` ${p.class}` : ""}`} aria-label={p.keys ? `${p.label} (${p.keys})` : p.label} onClick={p.onClick}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <circle cx="7" cy="7" r="4.4" />
+        <path d="M10.3 10.3 13.5 13.5" />
+      </svg>
+      <span class="fo-words">{p.label}</span>
+      {p.keys && (
+        <kbd class="fo-keys" aria-hidden="true">
+          {p.keys}
+        </kbd>
+      )}
+    </button>
+  );
+}
+
+/** D966: the sidebar's part head: a 12 chevron that folds the part (kept on the home), the part's
+ *  name in the small 700 muted type (a button that narrows the board when it is a group's or a
+ *  project's), its own end (a project's ＋, a group's + 待办) and its right-click menu. The Mac's
+ *  `sidebarHead`. */
+export function SidebarHead(p: { name: string; folded: boolean; foldLabel: string; on?: boolean; drop?: boolean; onFold: () => void; onName?: () => void; onMenu?: (e: MouseEvent) => void; end?: ComponentChildren; children?: ComponentChildren }) {
+  return (
+    <div class={`sb-head${p.on ? " on" : ""}${p.drop ? " drop" : ""}`} onContextMenu={p.onMenu && ((e) => (e.preventDefault(), p.onMenu!(e)))}>
+      <button type="button" class="sb-chev" aria-label={`${p.foldLabel} ${p.name}`} aria-expanded={!p.folded} onClick={p.onFold}>
+        <Chev open={!p.folded} />
+      </button>
+      {p.onName ? (
+        <button type="button" class="sb-name" aria-pressed={p.on} title={p.name} onClick={p.onName}>
+          {p.name}
+        </button>
+      ) : (
+        <span class="sb-name" title={p.name}>
+          {p.name}
+        </span>
+      )}
+      {p.children}
+      {p.end && <span class="sb-head-end">{p.end}</span>}
+    </div>
+  );
+}
+
+/** D966: the sidebar's row: its state mark drawn on the ground with no tile, one line of title cut
+ *  with …, the right-hand words never cut; a second line only for what asks (the needs-you ink) or
+ *  why it stopped; the knob for the open one. A task's row is a real link (D578). It drags to
+ *  reorder, onto a row to group, onto 置顶 to pin; its ⋯ and its right-click open its menu. The
+ *  Mac's `sidebarRow`. */
+export function SidebarRow(p: {
+  id: string;
+  href?: string;
+  mark: ComponentChildren;
+  title: string;
+  full?: string;
+  right?: string;
+  /** Whose task it is, once there is more than one partner (D312's stone, before the right-hand words). */
+  who?: ComponentChildren;
+  second?: string;
+  tone?: "needs" | "failed";
+  on?: boolean;
+  faded?: boolean;
+  checked?: boolean;
+  drop?: "ring" | "no" | "";
+  dragging?: boolean;
+  label: string;
+  onOpen: () => void;
+  onMenu?: (e: MouseEvent) => void;
+  onPointerDown?: (e: PointerEvent) => void;
+  onKeyDown?: (e: KeyboardEvent) => void;
+  more?: ComponentChildren;
+  /** The mark is its own button (a to-do's ring checks it). */
+  markAct?: { label: string; onClick: () => void };
+}) {
+  const cls = `sb-row${p.markAct ? " acts" : ""}${p.on ? " on" : ""}${p.faded ? " faded" : ""}${p.checked ? " checked" : ""}${p.drop ? ` drop-${p.drop}` : ""}${p.dragging ? " dragging" : ""}${p.second ? " two" : ""}`;
+  const inner = (
+    <>
+      {!p.markAct && <span class="sb-mark">{p.mark}</span>}
+      <span class="sb-tx">
+        <span class="sb-l1">
+          <span class="sb-t" title={p.full ?? p.title}>
+            {p.title}
+          </span>
+          {p.who}
+          {p.right && <span class="sb-r">{p.right}</span>}
+        </span>
+        {p.second && (
+          <span class={`sb-l2${p.tone ? ` ${p.tone}` : ""}`} title={p.second}>
+            {p.second}
+          </span>
+        )}
+      </span>
+    </>
+  );
+  const menu = p.onMenu && ((e: MouseEvent) => (e.preventDefault(), p.onMenu!(e)));
+  return (
+    <div class={cls} data-sb={p.id} onContextMenu={menu} onPointerDown={p.onPointerDown}>
+      {p.markAct && (
+        <button type="button" class="sb-mark sb-check" aria-label={p.markAct.label} title={p.markAct.label} onClick={p.markAct.onClick}>
+          {p.mark}
+        </button>
+      )}
+      {p.href ? (
+        <a
+          class="sb-main"
+          href={p.href}
+          aria-label={p.label}
+          aria-current={p.on ? "page" : undefined}
+          draggable={false}
+          onClick={(e) => {
+            if (newTabClick(e, inApp())) return;
+            e.preventDefault();
+            p.onOpen();
+          }}
+          onKeyDown={p.onKeyDown}
+        >
+          {inner}
+        </a>
+      ) : (
+        <button type="button" class="sb-main" aria-label={p.label} aria-current={p.on ? "page" : undefined} onClick={p.onOpen} onKeyDown={p.onKeyDown}>
+          {inner}
+        </button>
+      )}
+      {p.more && <span class="sb-more">{p.more}</span>}
     </div>
   );
 }

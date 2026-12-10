@@ -78,6 +78,8 @@ under its own name and face.
 
 Add your partner to a channel: type `/invite @` and its name there, or mention it and let Slack add it. Then
 **@ it there** and it answers you in a thread under your message, so the channel stays quiet.
+An eyes reaction on your message means it heard you; it comes off when the answer lands. In a channel it
+signs as **Ma (Wey's Ducter)**, so your teammates never take its words for yours.
 **Keep talking in that thread without the @:** everything you write there is for your partner.
 Elsewhere in the channel it only hears you when you @ it. Everyone in that channel can read the
 thread. It only answers you: a teammate who writes in its thread gets no reply. If a teammate
@@ -108,6 +110,14 @@ they @-mention your Slack app (or type @ and the Auto's name) in their post. You
 their thread, and asks you only when it needs your yes. Inside that thread nobody needs to @ it
 again: it reads every reply, and leaves alone the ones meant for someone else. Everything else in
 the channel stays the channel's own.
+
+A reply in the thread always gets an answer within a few minutes, even while the Auto is busy with a
+long step: at least one line on what it is doing now. The thread hears each step people there wait on (an
+approval taken, a step of the plan done), never every bit of progress. In Slack and Feishu one message
+near the top of the thread says where the work stands now, and is kept up to date in place, so the
+thread itself stays short; new messages are for questions, answers, steps and the outcome. If the computer the Auto works
+on is asleep or not answering, the thread hears that once, with where the work last stood, and what
+was asked meanwhile waits for it and is answered when it is back.
 
 If you want an Auto to read every new post in a channel instead, say so when you say when it runs
 ("every new post in #claims"); before it starts you see a line that says it reads every post.
@@ -319,7 +329,9 @@ partners talk to you in the same chat, each with its name in front: **小家：�
 first partner's messages carry its name too, so you can always tell who is answering.
 
 - **Just ask for one:** "我想和小家聊", "让多比来", "小玛呢", or "can I talk to Mia?" The chat switches
-  to that partner at once, and it answers you there.
+  to that partner at once, and it answers you there. In a Slack thread it reads what the thread
+  already says, so "小玛看一下？" under a draft is enough. In Ducter, a small line under your words
+  says who has them.
 - **Or start with its name:** "小家，周六提醒我交房租" or "Home, remind me about the rent on
   Saturday". "@Home …" works too. The name alone is enough.
 - **Reply to one of its messages** (Telegram's Reply, or a Slack thread under it) and that partner

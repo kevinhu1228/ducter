@@ -105,6 +105,10 @@ interface Conv {
   /** D934: follow-ups that reopen the item's ended task, held while its Auto isn't
    *  ready (D890); each runs once, in order, on the first flush after it is. */
   held?: { taskId: string; body: Bodies["bridge_msg"] }[];
+  /** D981: each run's one status post in this thread, by its task: the post's id. */
+  status?: Record<string, string>;
+  /** D979: people the Auto mentioned since the last message from a person here. */
+  mentioned?: string[];
 }
 
 interface State {
@@ -126,6 +130,8 @@ interface State {
   last: Record<string, string>;
   /** A row bound by name: the channel id it was found at. */
   chats: Record<string, string>;
+  /** D979: Slack user ids with a role in the repository's people table. */
+  mentionable?: string[];
 }
 
 /** One message on its way to the Auto: the rendered mail, who sent it, and the poster's own words (for the reader). */
@@ -180,7 +186,11 @@ export interface ChannelBindDeps {
    *  one line is the Ready check's own (said once per check); it runs on the next flush once ready. */
   ready?: (helperId: string) => Promise<boolean>;
   /** The hub: a post into the thread under the Auto's name; its ts. `kind`: the chat app (absent: Slack). */
-  post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind) => Promise<string | undefined>;
+  /** `mentions`: user ids the text may mention for real (D979). */
+  post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind, mentions?: string[]) => Promise<string | undefined>;
+  /** D981: the hub: whether the chat app edits a post, and an Auto's post edited in place. */
+  canEdit?: (kind?: ChannelKind) => boolean;
+  edit?: (chat: string, id: string, text: string, as: { name: string }, kind?: ChannelKind) => Promise<boolean>;
   /** The hub: a channel's name without the # (for a row that names it). */
   chatName?: (chat: string, kind?: ChannelKind) => Promise<string | undefined>;
   /** D893: a file kept in the home's media store (what a person's own pictures go through): the ref
@@ -196,7 +206,7 @@ export interface ChannelBindDeps {
 
 export interface ChannelBind {
   /** `ducter auto apply` read the repository: its channels.md (null: none) and the Autos' titles by inbox. */
-  load(a: { repo: string; commit: string; channels: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number; channels: string[] };
+  load(a: { repo: string; commit: string; channels: string | null; autos: { inbox: string; title: string; owner?: string }[]; /** The people table's text (null or absent: none). */ people?: string | null }): { rows: number; channels: string[] };
   /** The repository the binding came from (the 10-minute look reads it again). */
   repo(): string | undefined;
   /** A bound channel's message or reaction (true: it was the binding's). */
@@ -218,6 +228,13 @@ export interface ChannelBind {
   owns(messageId: string): boolean;
   /** The Auto's reply on a conversation, posted into its thread; true when it went. */
   reply(messageId: string, text: string): Promise<boolean>;
+  /**
+   * D981: a run's one status post in the thread, `run` its task: the first call posts
+   * it, every later one edits that same post (kept with the conversation, so a restart edits it too).
+   * "posted" or "edited" when it went; "cant" when the chat app can't edit (nothing posted: the
+   * caller falls back); false when the post or the edit failed. Never a second status post for a run.
+   */
+  status(messageId: string, run: string, text: string): Promise<"posted" | "edited" | "cant" | false>;
   /** Bridge mail that answers what this binding sent to another runtime (its id in our sent mail). */
   answers(inReplyTo: string): boolean;
   /** That answer, posted into the thread. */
@@ -290,6 +307,48 @@ export function parseChannelsMd(text: string): BindRow[] {
       out.push({ id: hash(`${service === "feishu" ? "feishu:" : ""}${channel}|${inbox}`).slice(0, 12), ...(service === "feishu" ? { service } : {}), channel, ...(valid.test(cid) ? { channelId: cid } : {}), inbox, ...(every ? { every: true as const } : {}) });
     }
     return out;
+  }
+  return [];
+}
+
+/**
+ * D979: the Slack user ids a run may mention, from the repository's people table
+ * (flow's `auto/tables/people.md`): the first csv block (fenced) or Markdown table whose header names a
+ * Slack user id and roles; a row counts only with a valid id and at least one role.
+ */
+export function mentionableIn(text: string): string[] {
+  const split = (line: string, sep: string) => {
+    const out: string[] = [];
+    let cur = "", q = false;
+    for (const ch of line) {
+      if (ch === '"') q = !q;
+      else if (ch === sep && !q) out.push(cur.trim()), (cur = "");
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const rowsOf = (lines: string[], sep: string): string[][] => lines.map((l) => (sep === "|" ? split(l.trim().replace(/^\|/, "").replace(/\|$/, ""), "|") : split(l, ",")));
+  const tables: string[][][] = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (/^```csv\b/.test(lines[i]!.trim())) {
+      const body: string[] = [];
+      for (i++; i < lines.length && !lines[i]!.trim().startsWith("```"); i++) if (lines[i]!.trim()) body.push(lines[i]!);
+      tables.push(rowsOf(body, ","));
+    } else if (lines[i]!.trim().startsWith("|") && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] ?? "")) {
+      const body = [lines[i]!];
+      for (i += 2; i < lines.length && lines[i]!.trim().startsWith("|"); i++) body.push(lines[i]!);
+      tables.push(rowsOf(body, "|"));
+    }
+  }
+  for (const t of tables) {
+    const head = (t[0] ?? []).map((h) => h.toLowerCase());
+    const idAt = head.findIndex((h) => /slack/.test(h) && /id/.test(h));
+    const rolesAt = head.findIndex((h) => /^roles?$/.test(h));
+    if (idAt < 0 || rolesAt < 0) continue;
+    const ids = t.slice(1).filter((r) => /^[UW][A-Z0-9]{2,}$/.test(r[idAt] ?? "") && (r[rolesAt] ?? "").trim()).map((r) => r[idAt]!);
+    return [...new Set(ids)];
   }
   return [];
 }
@@ -522,7 +581,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       const listed = a.channels === null ? [] : parseChannelsMd(a.channels);
       const rows = listed.map((r) => ({ ...r, ...(autos.get(r.inbox) ? { title: autos.get(r.inbox)!.title, ...(autos.get(r.inbox)!.owner ? { owner: autos.get(r.inbox)!.owner } : {}) } : {}) }));
       for (const r of rows) if (r.channelId) st.last[r.channelId] ??= nowTs();
-      st = { ...st, repo: a.repo, commit: a.commit, at: iso(), rows, off: st.off.filter((id) => rows.some((r) => r.id === id)) };
+      st = { ...st, repo: a.repo, commit: a.commit, at: iso(), rows, off: st.off.filter((id) => rows.some((r) => r.id === id)), mentionable: a.people ? mentionableIn(a.people) : [] };
       names.clear();
       save();
       d.onChange?.();
@@ -554,6 +613,12 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       const toAuto = e.addressed === "me" || (e.kind === "message" && namedIn(e.text, row));
       const top = e.kind === "message" && (!e.thread || e.thread === e.ts);
       const who = e.from.name || e.from.id;
+      // D969 (research/299 case 9): in a channel whose Auto reads every post, an @ of
+      // the bot is the partner's only from the person themself (their own linked account). A
+      // teammate's @ there is the Auto's, as in any bound channel (D930): it was asked, so it is not
+      // read first. Before, it reached the owner's partner, which could only make the owner a card.
+      const mine = !!e.from.id && d.self?.(service) === e.from.id;
+      const partners = every && e.addressed === "me" && mine;
       const W = wordsOf(d.lang());
       const where = service === "slack" ? fill(W.channel, { name: row.channel.slice(1) }) : fill(W.group, { name: row.channel });
 
@@ -563,8 +628,8 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       const open = (thread: string) =>
         (st.convs[`${e.chat}/${thread}`] ??= { inbox: row.inbox, ...(service === "feishu" ? { service } : {}), chat: e.chat, thread, root: messageId, at: iso(), ids: [], ts: thread === e.ts ? [e.ts] : [thread, e.ts] });
       if (top) {
-        // An Auto that reads every post keeps D883's door, where an @ of the bot at the top is the partner's.
-        if (every && e.addressed === "me") return false;
+        // An Auto that reads every post keeps D883's door, where the person's own @ of the bot at the top is the partner's.
+        if (partners) return false;
         // D914: said to people, not to the bot: theirs, for every Auto.
         if (e.addressed === "others" && !toAuto) return skip("addressed to someone else");
         if (!every && !toAuto) return skip("not addressed to the Auto");
@@ -577,14 +642,14 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           // A reply or a reaction under something the binding never delivered (before it, or the channel's
           // own talk). An @ of the Auto there calls it into that thread: the thread becomes its conversation.
           if (e.kind !== "message" || !toAuto) return skip(`a ${e.kind} outside a conversation it carries`);
-          if (every && e.addressed === "me") return false;
+          if (partners) return false;
           kind = "act";
           c = open(e.thread!);
         } else {
           kind = "follow-up";
           // In a thread it was called into, every reply reaches it; one said only to someone else is context.
           context = e.addressed === "others" && !toAuto;
-          if (e.kind === "message") c.ts.push(e.ts);
+          if (e.kind === "message") c.ts.push(e.ts), (c.mentioned = undefined);
         }
       }
       working.add(messageId);
@@ -722,6 +787,13 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       const c = convOfMsg(messageId);
       return c ? post(c, text) : false;
     },
+    status(messageId, run, text) {
+      // One at a time per run, so two updates at once never post two status posts.
+      const prev = statusLine.get(run) ?? Promise.resolve(false as const);
+      const next = prev.catch(() => false as const).then(() => statusOnce(messageId, run, text));
+      statusLine.set(run, next);
+      return next;
+    },
     answers: (inReplyTo) => inReplyTo in st.sent,
     async relay(inReplyTo, text) {
       const k = st.sent[inReplyTo];
@@ -793,21 +865,45 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     },
   };
 
-  /** The Auto's words into its thread, under its own name. */
-  const post = async (c: Conv, text: string): Promise<boolean> => {
+  /** D981: a run's status post, one update at a time. */
+  const statusLine = new Map<string, Promise<"posted" | "edited" | "cant" | false>>();
+  const statusOnce = async (messageId: string, run: string, text: string): Promise<"posted" | "edited" | "cant" | false> => {
+    const c = convOfMsg(messageId);
+    if (!c) return false;
+    const kind: ChannelKind = svcOf(c) === "feishu" ? "feishu" : "slack";
+    if (!d.edit || !d.canEdit?.(kind)) return "cant";
+    const at = c.status?.[run];
+    if (at) return (await d.edit(c.chat, at, text, { name: asName(c) }, c.service ? kind : undefined).catch(() => false)) ? "edited" : false;
+    const ts = await postTs(c, text);
+    if (!ts) return false;
+    c.status = { ...(c.status ?? {}), [run]: ts };
+    save();
+    return "posted";
+  };
+  /** The name an Auto's posts go under in a conversation's thread. */
+  const asName = (c: Conv) => {
     const row = live().find((r) => r.inbox === c.inbox && (r.channelId === c.chat || st.chats[r.id] === c.chat)) ?? allRows().find((r) => r.inbox === c.inbox) ?? { id: "", channel: "", inbox: c.inbox };
     const a = autoOf(row);
-    const W = wordsOf(d.lang());
-    const name = a.owner ? fill(W.as, { auto: a.title, owner: a.owner }) : a.title;
-    const ts = c.service ? await d.post(c.chat, text, c.thread, { name }, c.service) : await d.post(c.chat, text, c.thread, { name });
-    if (!ts) return false;
+    return a.owner ? fill(wordsOf(d.lang()).as, { auto: a.title, owner: a.owner }) : a.title;
+  };
+  /** The Auto's words into its thread, under its own name: the post's id. */
+  const postTs = async (c: Conv, text: string): Promise<string | undefined> => {
+    const name = asName(c);
+    // D979: an @ of someone with a role in the people table is a real mention, once per
+    // person until a person speaks here again; anyone else's stays written out.
+    const said = [...new Set([...text.matchAll(/<@([UW][A-Z0-9]{2,})>/g)].map((m) => m[1]!))];
+    const mentions = c.service ? [] : said.filter((id) => (st.mentionable ?? []).includes(id) && !(c.mentioned ?? []).includes(id));
+    const ts = c.service ? await d.post(c.chat, text, c.thread, { name }, c.service) : mentions.length ? await d.post(c.chat, text, c.thread, { name }, undefined, mentions) : await d.post(c.chat, text, c.thread, { name });
+    if (!ts) return undefined;
+    if (mentions.length) c.mentioned = [...(c.mentioned ?? []), ...mentions];
     c.ts.push(ts);
     // Its own words by ts, the newest 20: an :ok: later on one is known as on its own plan.
     const mine = { ...(c.mine ?? {}), [ts]: text.trim().split("\n")[0]!.slice(0, 160) };
     c.mine = Object.fromEntries(Object.entries(mine).slice(-20));
     save();
-    return true;
+    return ts;
   };
+  const post = async (c: Conv, text: string): Promise<boolean> => !!(await postTs(c, text));
 
   return api;
 }

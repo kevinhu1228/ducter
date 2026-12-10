@@ -258,6 +258,12 @@ export interface PartnerInfo {
    * task and the person's rules for a kind of work; before New tasks start.
    */
   taskAgent?: import("./harnesses.ts").TaskAgentId;
+  /**
+   * D967: 谁在跟它说话 / Who talks to it: "other" when someone else uses this partner (a family
+   * member's); what is said there is that person's, never quoted to answer for the owner. Absent: the
+   * person themself (我自己 / Me). Never the default partner's.
+   */
+  talks?: "other";
 }
 
 /** D513: one line of a partner's conversation for the list (at most PARTNER_LAST_MAX characters). */
@@ -345,4 +351,37 @@ export function partnerNameProblem(name: string, others: readonly string[]): "em
  */
 export function needsAcross(here: number, partners: readonly PartnerInfo[] | undefined, shown: string): number {
   return here + (partners ?? []).filter((p) => p.id !== shown).reduce((n, p) => n + p.asks, 0);
+}
+
+/**
+ * Canonical partner order: keeps every known partner id in `order` (first occurrence wins,
+ * unknown/removed ids ignored), then appends any remaining ids from `all` in their natural order.
+ * Pure and non-destructive: never drops an existing partner or invents an unknown one.
+ */
+export function normalizePartnerOrder(order: readonly string[] | undefined, all: readonly string[]): string[] {
+  if (!order?.length) return [...all];
+  const valid = new Set(all);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of order) {
+    if (typeof id !== "string" || !valid.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  for (const id of all) {
+    if (!seen.has(id)) out.push(id);
+  }
+  return out;
+}
+
+/** Moves `id` to `toIndex` (clamped to valid bounds), returning a new partner id list. */
+export function movePartnerId(ids: readonly string[], id: string, toIndex: number): string[] {
+  const from = ids.indexOf(id);
+  if (from < 0 || ids.length < 2) return [...ids];
+  const to = Math.max(0, Math.min(ids.length - 1, toIndex));
+  if (from === to) return [...ids];
+  const next = [...ids];
+  next.splice(from, 1);
+  next.splice(to, 0, id);
+  return next;
 }

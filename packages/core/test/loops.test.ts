@@ -519,10 +519,11 @@ test("D483: a look that ran out goes to the task with its facts; the keeper neve
   const pending = JSON.stringify({ total_count: 3, check_runs: [{ name: "ci/mem-bazel", status: "in_progress" }] });
   const b = boot({ core: { work: { exec: async () => ({ exitCode: 0, stdout: pending }), minEveryMs: 1000, restartLookMs: 10 } } });
   const id = "pr10932";
-  open(b, id, "在 hel 上审改 mem 长文案并开 PR，CI 过了再告诉我");
+  // D970: a look re-armed after a wake is rounds only when the person said it repeats.
+  open(b, id, "在 hel 上审改 mem 长文案并开 PR，一直盯着 CI，过了再告诉我");
   const look = { argv: ["gh", "api", "repos/o/r/commits/e2b8b625ff/check-runs"], succeedWhen: { path: "check_runs[].status", equals: "completed" } };
   const call = (until?: string) => b.core.mcp.call({ role: "task", taskId: id } as never, "wait_for", { reason: "PR #10932 最新提交的三项 CI 检查全部完成", check: look, everyMinutes: 3, ...(until ? { untilISO: until } : {}) }) as Promise<{ ok: boolean }>;
-  // Rounds: it rests on its look, is woken once, and arms it again (a loop from its rounds).
+  // Rounds: it rests on its look, is woken once, and arms it again (a loop: its brief repeats).
   expect((await call()).ok).toBe(true);
   turnEnd(b, id);
   await flush();

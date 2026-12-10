@@ -1,7 +1,7 @@
 // (private research, 2026-11-28) phase 1 (D673): the `ducter-plugin/2` loader. v1 (`ducter-plugin/1`,
 // D668/D670's importer) is read forever and mapped in memory to `kind: importer`; a v2 manifest
-// has one `kind` and only that kind's object. It reads `importer`, `theme` and (D830)
-// `source`; `ui` and `connector` are reserved and refused with a clear message.
+// has one `kind` and only that kind's object. It reads `importer`, `theme`, (D830) `source` and
+// (D941) `connector`; `ui`, `channel` and `memory` are reserved and refused with a clear message.
 //
 // An importer has one manifest (D740, research/257 #2): `ducter-plugin/1`, which the sandbox,
 // the run and the consent read unchanged (D668/D670). A v2 manifest of kind importer is refused at
@@ -14,6 +14,7 @@ import {
   PLUGIN_FORMAT_V1,
   PLUGIN_FORMAT_V2,
   RESERVED_KINDS,
+  type ConnectorObject,
   type PluginAuthor,
   type PluginManifestV2,
   type PluginName,
@@ -77,7 +78,7 @@ function relFile(v: unknown, what: string): string {
 }
 
 /** The top-level keys a v2 manifest may carry. A typo is a refusal, never silence. */
-const TOP_KEYS = new Set(["format", "id", "kind", "version", "name", "summary", "icon", "author", "license", "repo", "ducter", "importer", "theme", "ui", "connector", "source", "permissions"]);
+const TOP_KEYS = new Set(["format", "id", "kind", "version", "name", "summary", "icon", "author", "license", "repo", "ducter", "importer", "theme", "ui", "connector", "source", "channel", "memory", "permissions"]);
 const PERM_KEYS = new Set(["files", "exec", "network"]);
 const THEME_KEYS = new Set(["file"]);
 
@@ -103,8 +104,8 @@ function permissions(v: unknown): PluginPermissions {
 
 /** Refuses a reserved kind with a clear message (it is owed a later phase, not ignored). */
 function reservedKind(kind: string): ManifestError {
-  const which = { ui: "a page or panel", connector: "an MCP server" }[kind as "ui" | "connector"];
-  return new ManifestError("reserved_kind", `kind "${kind}" (${which}) is not read yet; only importer, theme and source plugins install in this version`);
+  const which = { ui: "a page or panel", channel: "a chat app", memory: "the memory Ducter carries" }[kind as "ui" | "channel" | "memory"];
+  return new ManifestError("reserved_kind", `kind "${kind}" (${which}) is not read yet; only importer, theme, source and connector plugins install in this version`);
 }
 
 const SOURCE_KEYS = new Set(["host", "perHour", "reads"]);
@@ -166,6 +167,65 @@ function sourceObject(o: Record<string, unknown>, p: PluginPermissions): SourceO
   return { host, ...(perHour ? { perHour } : {}), reads };
 }
 
+const CONNECTOR_KEYS = new Set(["mcp", "auth", "dialect"]);
+const MCP_KEYS = new Set(["url", "command"]);
+const AUTHS = new Set(["none", "token", "oauth"]);
+const DIALECTS = new Set(["openconnector", "oo"]);
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+/**
+ * D941: a connector's object. One MCP server: a `url` (https, or http on this computer only) whose
+ * host is named in `permissions.network` too, so the consent line and the address can't disagree;
+ * no secret in the address. Or (phase 2) a `command`: a server the plugin ships, run on the home over
+ * stdio inside the importer's sandbox (D668/D740): on Ducter's own Bun (`bun …`) or a program inside
+ * the plugin's folder (`./…`), never one from the person's PATH; it reads only `permissions.files.read`
+ * and goes online only when `permissions.network` names a host. What the server can do comes from the
+ * server, so the object says nothing about reads or writes.
+ */
+function connectorObject(o: Record<string, unknown>, p: PluginPermissions): ConnectorObject {
+  checkUnknown(o, CONNECTOR_KEYS, "connector");
+  if (!isObj(o.mcp)) throw new ManifestError("bad_manifest", "connector.mcp is an object: { url } for a server online, or { command } for one the plugin ships");
+  checkUnknown(o.mcp, MCP_KEYS, "connector.mcp");
+  const auth = str(o.auth);
+  if (!AUTHS.has(auth)) throw new ManifestError("bad_manifest", "connector.auth is none, token or oauth");
+  let out: ConnectorObject;
+  if (o.mcp.command !== undefined) {
+    if (o.mcp.url !== undefined) throw new ManifestError("bad_manifest", "connector.mcp has a url or a command, not both");
+    const command = strings(o.mcp.command, "connector.mcp.command", 32);
+    const first = command[0];
+    if (!first) throw new ManifestError("bad_manifest", "connector.mcp.command is the server's command line, like [\"bun\", \"server.ts\"]");
+    if (first !== "bun" && !(first.startsWith("./") && !first.split("/").includes(".."))) {
+      throw new ManifestError("bad_manifest", "connector.mcp.command runs on Ducter's own Bun (\"bun\") or a program inside the plugin (\"./…\"), never one from PATH");
+    }
+    if ((p.exec ?? []).length) throw new ManifestError("bad_manifest", "a local connector starts no other program: leave permissions.exec out");
+    // A local server has no sign-in page of its own to discover: a key the person gives, or none.
+    if (auth === "oauth") throw new ManifestError("bad_manifest", "a local connector signs in with none or token; oauth is for a server online");
+    out = { mcp: { command }, auth: auth as ConnectorObject["auth"] };
+  } else {
+    const raw = str(o.mcp.url);
+    let u: URL;
+    try {
+      u = new URL(raw);
+    } catch {
+      throw new ManifestError("bad_manifest", "connector.mcp.url is the server's address (https://…)");
+    }
+    const host = u.hostname.toLowerCase();
+    if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK.has(host))) throw new ManifestError("bad_manifest", "connector.mcp.url must be https (http only on this computer)");
+    if (u.username || u.password || u.search || u.hash) throw new ManifestError("bad_manifest", "connector.mcp.url carries no user, key, query or fragment (a key is pasted when it is added, never written here)");
+    const net = (p.network ?? []).map((h) => h.toLowerCase());
+    if (!net.includes(host)) throw new ManifestError("bad_manifest", `permissions.network must name connector.mcp.url's host (${host})`);
+    if ((p.files?.read ?? []).length || (p.exec ?? []).length) throw new ManifestError("bad_manifest", "a connector online may not read files or run programs");
+    out = { mcp: { url: u.toString() }, auth: auth as ConnectorObject["auth"] };
+  }
+  if (o.dialect !== undefined) {
+    const d = str(o.dialect);
+    if (!DIALECTS.has(d)) throw new ManifestError("bad_manifest", "connector.dialect is openconnector or oo, or absent");
+    if ("command" in out.mcp) throw new ManifestError("bad_manifest", "connector.dialect is for a server online");
+    out.dialect = d as NonNullable<ConnectorObject["dialect"]>;
+  }
+  return out;
+}
+
 /** Checks one `ducter-plugin/2` manifest and returns only the fields Ducter keeps. */
 export function parseManifestV2(raw: unknown): PluginManifestV2 {
   if (!isObj(raw)) throw new ManifestError("bad_manifest", "the manifest must be a JSON object");
@@ -211,7 +271,7 @@ export function parseManifestV2(raw: unknown): PluginManifestV2 {
   if (repo) m.repo = repo;
 
   // Exactly one kind object, named for the kind.
-  const others = (["importer", "theme", "ui", "connector", "source"] as const).filter((k) => k !== kind && raw[k] !== undefined);
+  const others = (["importer", "theme", "ui", "connector", "source", "channel", "memory"] as const).filter((k) => k !== kind && raw[k] !== undefined);
   if (others.length) throw new ManifestError("bad_manifest", `a ${kind} plugin may not carry a ${others.join(" / ")} object`);
 
   if (kind === "theme") {
@@ -229,6 +289,12 @@ export function parseManifestV2(raw: unknown): PluginManifestV2 {
   if (kind === "source") {
     if (!isObj(raw.source)) throw new ManifestError("bad_manifest", "a source plugin has a source object");
     m.source = sourceObject(raw.source, m.permissions);
+    return m;
+  }
+
+  if (kind === "connector") {
+    if (!isObj(raw.connector)) throw new ManifestError("bad_manifest", "a connector plugin has a connector object");
+    m.connector = connectorObject(raw.connector, m.permissions);
     return m;
   }
 

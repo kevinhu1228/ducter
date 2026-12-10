@@ -295,6 +295,10 @@ test("the check is told what Ducter gives every round: each false need of hel's 
   // Writability is never a need; a folder that isn't there still is.
   expect(brief).toContain("whether something can be written can't be tried here and is never a need");
   expect(brief).toContain("A missing folder is missing");
+  // D986: the gate a file runs its items through is never waved away; only its pin is.
+  expect(provided).toContain("The gate command itself is a need like any tool");
+  expect(provided).not.toContain("start each item through a gate command");
+  expect(brief).toContain("`command -v <name>` in the shell a round gets there");
 });
 
 test("an Auto that takes no work at an inbox, with no records folder, is told neither", async () => {
@@ -394,4 +398,36 @@ test("after is cut, and dropped when it names the need itself or is on a need th
   expect(a.needs[0]!.after!.length).toBe(160);
   expect(a.needs[1]!.after).toBeUndefined();
   expect(a.needs[2]!.after).toBeUndefined();
+});
+
+// D986 (hel 2026-12-10, task ig2cumi2): mem-release's file starts each item through
+// `neo-corp-gate run auto/mem-release.md -- <agent>`; its check said nothing new, then the run stopped
+// on `neo-corp-gate not found` on the Mac. The model names the commands; code guards where the check
+// runs (the round's computer) and that a command it found missing holds the round.
+test("a gate command missing from the round's PATH is a not-ready line, and the round is held", async () => {
+  const GATE = [
+    "```ready",
+    JSON.stringify({
+      needs: [
+        { computer: "haswell", need: "gh signed in", ok: true },
+        { computer: "haswell", need: "neo-corp-gate on the round's PATH", ok: false, saw: "zsh -lc: command -v neo-corp-gate: not found; it is in ~/dev/neo-corp/bin", fix: "you", line: "ln -s ~/dev/neo-corp/bin/neo-corp-gate ~/.local/bin/neo-corp-gate", where: "haswell" },
+      ],
+      elsewhere: [],
+    }),
+    "```",
+  ].join("\n");
+  const w = world({ answer: GATE, keep: { said: MEM_RELEASE_FILE, spec: { ...KEEP.spec!, where: "haswell", agent: "codex" } } });
+  await w.ready.check("keep_rel", "applied");
+  // Where a round runs: the file's computer, never the home.
+  expect(w.opened[0]).toMatchObject({ place: { kind: "none", device: "w1" } });
+  expect(String(w.opened[0]!.brief)).toContain("The gate command itself is a need like any tool");
+  await w.answers("t1");
+  const now = w.ready.of("keep_rel")!;
+  expect(now.state).toBe("missing");
+  expect(now.needs.find((n) => !n.ok)).toMatchObject({ computer: "haswell", fix: { by: "you", line: "ln -s ~/dev/neo-corp/bin/neo-corp-gate ~/.local/bin/neo-corp-gate" } });
+  expect(await w.ready.gate("keep_rel")!()).toEqual({ go: false });
+  // The partner hears it once, as new; never "nothing new to tell".
+  const notes = w.log.read({ stream: "channel", kinds: ["job_status"], limit: 50 }).map((e) => String((e.body as { text?: string }).text ?? ""));
+  expect(notes.some((t) => t.includes("neo-corp-gate on the round's PATH on haswell (only the user)"))).toBe(true);
+  expect(notes.some((t) => t.includes("found nothing new to tell"))).toBe(false);
 });

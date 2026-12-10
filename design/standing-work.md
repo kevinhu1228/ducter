@@ -220,7 +220,10 @@
 - **`keep_make`** makes one at once for times on the clock (a routine, `run: fresh`) or an address
   (a helper, `run: perItem`); a first look now is the model's call (a fare has a value today, a weekly
   report doesn't). Rounds that would act outward unasked still go through `routine_propose`'s Go.
-  A Keep in rounds on one task (`run: same`) is still made by a task that rests on its own wait.
+  A Keep in rounds on one task (`run: same`) is still made by a task in rounds (D427): its brief says it
+  repeats, its hand-over said it keeps going, or it re-armed its own timer after a wake. A task that
+  re-arms a wait for something outside (its PR to merge) is a task waiting, 等结果, and never an Auto
+  (D970, research/311); one made that way before is unmade on start, without a word.
   Its owner is the partner whose conversation made it (D631, #243): its receipt card, `[keeps]`
   line and `keep_list` are that partner's, and `keep_change` refuses another's in words. A start
   repairs an old Keep whose routine carries another partner, once, as `keep_owner_repaired`.
@@ -421,7 +424,14 @@ Sections by attention, as D467: **待你处理, 在做, 在等, 看守中, 今�
   ¥120**); health when it isn't on time (D427's words) takes the line's place;
 - at the right, **when it wakes next**: **随叫随到**, **下一轮 10:52**, **明早 8:00**, or **暂停了**;
 - items that are tasks at work nest under it, set in by the mark's width (D507's shape): up to three, then
-  **还有 {n} 个 ›**.
+  **还有 {n} 个 ›**. A held item whose round is at work says what it is doing now (D988): its mark is
+  the pebble at work (D498: a beat when a step lands, dim after 10 quiet minutes), the waiting dot while it
+  rests on its own wait, or a quiet dot while its computer doesn't answer; under its title the newest of
+  its checkpoint, report and wait reason, with the time; at the right **正在做 / 在等 / {computer} 没响应**
+  (**Working / Waiting / {computer} isn't answering**; a narrow card says **没响应 / Not answering**). A
+  report older than its latest checkpoint is never shown as now. While a held round moves or rests, the
+  wake words say **这一轮正在做**; while it is away they say **这一轮在 {computer} 上，它没响应** (**这一轮没响应** on a
+  narrow card), never **随叫随到** beside a row that says it isn't answering.
 
 **What waits for the person is in 待你处理, once.** A Keep's ask is a row in 待你处理 with the Keep's name among its
 where-facts; the Keep's sheet stays in its own section and says **1 个在等你**. It never jumps between sections
@@ -511,6 +521,9 @@ asking (a standing go, D413) still asks once, with the act named.
 A task that rests on its own wait after a wake (D427's rule) **is** a Keep from that moment: no offer, no
 question. The first time, the conversation's one line says where it went. Its task stays its round's body
 (`run: same`).
+Its timer rounds stay quiet while the task waits on a person (a card open, an Auto run's unanswered ask
+in its thread): the answer wakes it, and a safety round comes after 30, 60, then every 120 min
+(D982, `past.md`). Rounds that wait on a machine keep their rhythm.
 
 ### Made from a helper (H)
 

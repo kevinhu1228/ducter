@@ -55,6 +55,23 @@ type DidUndoWrite struct {
 	CallID string `json:"callId"`
 }
 
+// DidTakeBack (D965) names the decision an answer given for the person was on.
+type DidTakeBack struct {
+	DecisionID string `json:"decisionId"`
+}
+
+// DidUndoMem (D961) is Undo on two memories the partner
+// settled itself: mem_undo with the mem_settled event's Seq (both kept).
+type DidUndoMem struct {
+	Seq int64 `json:"seq"`
+}
+
+// MemUndo asks the home to keep both memories the partner settled.
+type MemUndo struct {
+	T   string `json:"t"` // "mem_undo"
+	Seq int64  `json:"seq"`
+}
+
 // DidUndo is Undo where one truly exists: a folder task's copy until Until.
 type DidUndo struct {
 	Kind   string `json:"kind"` // folder
@@ -97,8 +114,11 @@ type DidItem struct {
 	// whose inverse exists: Undo sends write_undo with its CallID. NoUndo:
 	// done without asking and nothing takes it back here. Undone: its Undo ran.
 	UndoWrite *DidUndoWrite `json:"undoWrite,omitempty"`
-	NoUndo    bool          `json:"noUndo,omitempty"`
-	Undone    bool          `json:"undone,omitempty"`
+	UndoMem   *DidUndoMem   `json:"undoMem,omitempty"`
+	// TakeBack (D965): an answer given as the person said: 撤回 makes the question theirs again.
+	TakeBack *DidTakeBack `json:"takeBack,omitempty"`
+	NoUndo   bool         `json:"noUndo,omitempty"`
+	Undone   bool         `json:"undone,omitempty"`
 }
 
 // DidQuery narrows the list; every field optional.

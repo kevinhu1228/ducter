@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Bodies, ConnectionReason, ConnectionSource, ConnectionView, OoApp, OoDetect } from "@ducter/protocol";
 import { appsOf, changesByName, findOo, ooCli, ooEnv, ooExec, ooLinker, ooOp, knownService, serviceTitle, type OoCli, type OoService } from "./oo-link.ts";
 import type { ConnectionCaller, ConnectionInfo, ConnectionOutcome, ConnectionsApi, LogStore, WriteFacts } from "@ducter/protocol/src/internal.ts";
@@ -144,8 +145,12 @@ export function opFor(t: LinkTool | undefined, readOnlyServer = false): "read" |
 /** The real link: one MCP client over Streamable HTTP, Bearer token in a header only. */
 export const httpLinker: Linker = async (url, token) => {
   const headers: Record<string, string> = { "User-Agent": USER_AGENT, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  return transportLink(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
+};
+
+/** One MCP client over any transport (Streamable HTTP, or D941's stdio to a plugin's own server). */
+export async function transportLink(transport: Transport): Promise<Link> {
   const client = new Client({ name: "ducter", version: DUCTER_VERSION });
-  const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } });
   try {
     await client.connect(transport);
   } catch (err) {
@@ -184,7 +189,7 @@ export const httpLinker: Linker = async (url, token) => {
     },
     close: () => client.close().catch(() => {}),
   };
-};
+}
 
 // ---------- addresses ----------
 
@@ -217,6 +222,8 @@ export const OOMOL_HOSTED_MCP = "https://connector.oomol.com/v1/mcp";
  * in the clear). No credentials, query or fragment in the address.
  */
 export function normalizeUrl(raw: string): string | undefined {
+  const local = /^ducter-plugin:\/\/([a-z0-9][a-z0-9-]{1,63})\/?$/.exec(raw.trim());
+  if (local) return localConnectorUrl(local[1]!);
   let u: URL;
   try {
     u = new URL(raw.trim());
@@ -234,6 +241,13 @@ export function normalizeUrl(raw: string): string | undefined {
   u.pathname = /\/mcp$/.test(path) ? path : `${path}/mcp`;
   return u.toString();
 }
+
+/**
+ * D941 phase 2: the address of an MCP server a connector plugin ships, which the home runs over
+ * stdio in the plugin sandbox. Only that plugin's own install adds a connection to it.
+ */
+export const localConnectorUrl = (id: string) => `ducter-plugin://${id}`;
+export const localConnectorId = (url: string): string | undefined => (url.startsWith("ducter-plugin://") ? url.slice("ducter-plugin://".length) : undefined);
 
 /** Whether an endpoint is OOMOL Hosted, which never answers without a key. */
 export const isOomolHosted = (url: string) => normalizeUrl(url) === OOMOL_HOSTED_MCP;
@@ -432,7 +446,9 @@ interface Record_ {
   url: string;
   source: ConnectionSource;
   addedAt: string;
-  via: "manual" | "oo";
+  via: "manual" | "oo" | "plugin";
+  /** D941: the connector plugin that added it (removing the plugin removes it). */
+  plugin?: string;
   /** Optional, hand-edited: action or tool patterns ("gmail.*", "*.send_*"); deny wins. */
   policy?: { allow?: string[]; deny?: string[] };
   /**
@@ -663,7 +679,7 @@ export interface ConnectionsStore extends ConnectionsApi {
   /** Settings: checks the address and token, then saves. */
   /** apps: the accounts connected there, when it is an OpenConnector that said ([] = none yet). */
   /** callbackBase (D955): the address the person's client reached Ducter at, for a browser sign-in. */
-  add(input: { url: string; token?: string; name?: string; via?: "manual" | "oo"; callbackBase?: string }): Promise<{ ok: true; id: string; apps?: OoApp[] } | { ok: false; reason: ConnectionReason }>;
+  add(input: { url: string; token?: string; name?: string; via?: "manual" | "oo" | "plugin"; plugin?: string; callbackBase?: string }): Promise<{ ok: true; id: string; apps?: OoApp[] } | { ok: false; reason: ConnectionReason }>;
   remove(id: string): boolean;
   oo(): OoDetect;
   /** The one tap: the self-hosted OpenConnector oo is set up with (read only now). */
@@ -1077,7 +1093,7 @@ export function openConnections(opts: {
   }
 
   /** Saves a connection that answered its tool list (a pasted key, none, or a finished sign-in). */
-  async function saveNew(url: string, ts: LinkTool[], token: string | OAuthToken | undefined, input: { name?: string; via?: "manual" | "oo" }, readOnly?: boolean): Promise<{ ok: true; id: string; apps?: OoApp[] }> {
+  async function saveNew(url: string, ts: LinkTool[], token: string | OAuthToken | undefined, input: { name?: string; via?: "manual" | "oo" | "plugin"; plugin?: string }, readOnly?: boolean): Promise<{ ok: true; id: string; apps?: OoApp[] }> {
     const oc = isOpenConnector(ts);
     // OOMOL Hosted is OOMOL's by its address, whatever its tool list looks like (research/44).
     const source: ConnectionSource = url === OOMOL_HOSTED_MCP || (oc && isOomol(url)) ? "oomol" : oc ? "self" : "mcp";
@@ -1086,7 +1102,7 @@ export function openConnections(opts: {
     // What it can read now: the accounts connected there (OpenConnector's /v1/apps).
     const apps = source === "mcp" ? undefined : await appsAt(url, typeof token === "string" ? token : undefined);
     const id = `conn_${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`;
-    records = [...records, { id, name: records.some((r) => r.name === name) ? `${name} ${records.length + 1}` : name, url, source, addedAt: new Date(now()).toISOString(), via: input.via ?? "manual" }];
+    records = [...records, { id, name: records.some((r) => r.name === name) ? `${name} ${records.length + 1}` : name, url, source, addedAt: new Date(now()).toISOString(), via: input.via ?? "manual", ...(input.plugin ? { plugin: input.plugin } : {}) }];
     if (token) tokens = { ...tokens, [id]: token };
     save();
     health.set(id, { state: "ok", at: now() });
@@ -1097,7 +1113,7 @@ export function openConnections(opts: {
   }
 
   // ---------- D193: the sign-in, one at a time: by device code (RFC 8628), or in the browser (D955) ----------
-  type SignInInput = { name?: string; via?: "manual" | "oo"; reconnect?: string; callbackBase?: string };
+  type SignInInput = { name?: string; via?: "manual" | "oo" | "plugin"; plugin?: string; reconnect?: string; callbackBase?: string };
   type SignInState = { view: SignInView; server: OAuthServer; start?: DeviceStart; browser?: BrowserStart; timer?: ReturnType<typeof setTimeout>; input: SignInInput };
   let signIn: SignInState | undefined;
   const signInListeners = new Set<(v: SignInView) => void>();
@@ -1128,7 +1144,7 @@ export function openConnections(opts: {
       link = undefined;
       if (records.some((x) => x.url === url)) return { ...cur.view, state: "failed" };
       // A browser sign-in keeps the name its card showed (the server's own resource_name), not the bare host.
-      const saved = await saveNew(url, ts, token, { name: input.name ?? (cur.browser ? cur.view.name : undefined), via: input.via }, ro);
+      const saved = await saveNew(url, ts, token, { name: input.name ?? (cur.browser ? cur.view.name : undefined), via: input.via, plugin: input.plugin }, ro);
       return { ...cur.view, state: "done", id: saved.id };
     } catch {
       await link?.close();
@@ -1719,6 +1735,7 @@ export function openConnections(opts: {
           source: r.source,
           addedAt: r.addedAt,
           via: r.via,
+          ...(r.plugin ? { plugin: r.plugin } : {}),
           state: h?.state ?? "unknown",
           ...(h ? { checkedAt: new Date(h.at).toISOString() } : {}),
           ...(apps ? { apps } : {}),
@@ -1732,6 +1749,9 @@ export function openConnections(opts: {
     async add(input) {
       const url = normalizeUrl(input.url);
       if (!url) return { ok: false, reason: "bad_url" };
+      // A plugin's own server is reached only through that plugin (never typed into Accounts).
+      const local = localConnectorId(url);
+      if (local && !(input.via === "plugin" && input.plugin === local)) return { ok: false, reason: "bad_url" };
       if (records.some((r) => r.url === url)) return { ok: false, reason: "duplicate" };
       // D193: an OAuth token the owner already holds (JSON: a bridge's credentials or a token
       // answer), imported instead of a new device sign-in. Refreshed first when it has run out.
@@ -1778,9 +1798,9 @@ export function openConnections(opts: {
         const le = linkErrorOf(e);
         const reason = le.reason;
         // D193: no key, and the server signs in on its own page (OAuth device code): start that.
-        if (reason === "unauthorized" && !token) {
+        if (reason === "unauthorized" && !token && !local) {
           const s = await discover(url, oauthFetch).catch(() => undefined);
-          if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via, ...(input.callbackBase ? { callbackBase: input.callbackBase } : {}) })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
+          if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via, ...(input.plugin ? { plugin: input.plugin } : {}), ...(input.callbackBase ? { callbackBase: input.callbackBase } : {}) })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
         }
         console.warn(`[connections] add ${originOf(url)}: ${reason}: ${le.message.slice(0, 300)}`);
         return { ok: false, reason };

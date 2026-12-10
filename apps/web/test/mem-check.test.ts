@@ -75,3 +75,23 @@ describe("Nowledge Mem would like to check (D465)", () => {
     }
   });
 });
+
+// D961 (#631): only a real disagreement reaches the person, and its card says what differs;
+// a pair the partner settled itself is in Done for you, with Undo.
+describe("read before asked (D961)", () => {
+  test("the card's heading says they disagree, what differs under it; Done for you's words and Undo", async () => {
+    const src = readFileSync(new URL("../src/memory.tsx", import.meta.url), "utf8");
+    const contra = src.slice(src.indexOf("function CheckContra"), src.indexOf("function CheckRule"));
+    expect(contra.indexOf("it.differs")).toBeGreaterThan(contra.indexOf('t("mem.check.contra")'));
+    expect(contra.indexOf("it.differs")).toBeLessThan(contra.indexOf('class="mem-pair"'));
+    expect(memoryWords.zh["mem.check.contra"]).toBe("这两条说得不一样");
+    expect(memoryWords.en["mem.check.contra"]).toBe("These two disagree");
+    const { didWords } = await import("../src/i18n-did.ts");
+    for (const k of ["did.l.changed.memory", "did.who.partner", "did.mem.refused"]) {
+      expect(didWords.zh[k]).toBeTruthy();
+      expect(didWords.en[k]).toBeTruthy();
+    }
+    const did = readFileSync(new URL("../src/did.tsx", import.meta.url), "utf8");
+    expect(did).toContain('A.send({ t: "mem_undo", seq: it.undoMem.seq })');
+  });
+});

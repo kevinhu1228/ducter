@@ -405,12 +405,14 @@ function CheckAnswers({ it }: { it: MemCheckItem }) {
   );
 }
 
-/** D465: two memories Mem found may disagree: both titles, earlier first. */
+/** D465: two memories that disagree: both titles, earlier first. D961 (#631): the partner
+ *  read both first, so the card says what differs, under its heading. */
 function CheckContra({ it }: { it: MemCheckItem }) {
   const pair = it.pair ?? [];
   return (
     <GBlock>
       <b class="mem-check-q">{t("mem.check.contra")}</b>
+      {it.differs && <small class="mem-check-body" dir="auto">{it.differs}</small>}
       <ol class="mem-pair">
         {pair.map((p, i) => (
           <li key={i}>

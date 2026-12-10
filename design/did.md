@@ -45,6 +45,14 @@ tool call) is not the record.
 | 删除 / Deleted | a calendar event cancelled, anything deleted through an account or tapped in an app | `decision.cal` cancel; connection writes whose action deletes; effect delete |
 | 看过的 / Looked at | each account it read from, counted per day and per task. **Never what it read** | `connection_call` (read, done) |
 
+**Only what came back (D973; research/312).** An item is a fact only with what the
+far side gave back: a merge's commit, a PR's or a comment's link, the service's answer to a write, a
+call's snapshot. A merge or a PR whose `job_status` has no such ref isn't listed. A step a task
+took itself on a Go (D499's said steps, a payment with a saved card, a tap on a phone or a
+computer) is something Ducter didn't read back: it carries **结果不确定 / Outcome unclear** until the
+task reported done after that Go. A Go'd step that failed is never an item: the person hears one
+honest line from the partner instead.
+
 Not in it: the partner's own replies to the person, tasks' work inside their own place (a repo
 branch before merge), anything that failed before it went out (a held card, a refused send), and
 the values of anything saved (principle 18; `autofill.md`). A send whose answer never came back is
@@ -81,6 +89,11 @@ its own element (D291: never joined with " · "):
    (**你说过不用问：「…」**, or **你点过「…」 / You tapped “…”** for a tap) and **撤销 / Undo** only when
    an inverse exists (the service names it, or the person did when allowing; `write_undo` runs it
    once, then **撤回了 / Undone**); with none it says **这里撤不回 / Can't be undone here**.
+   D961: two memories the partner settled itself (one plainly replaced the other,
+   as Mem suggested; `memory.md` "Read before asked") carry what differs as their line, the fact
+   **我读过两条，按 Nowledge Mem 的建议理的 / I read both and went with Nowledge Mem's suggestion** in
+   place of a Go, and **撤销 / Undo** (`mem_undo`: both memories current again, linked), then
+   **撤回了 / Undone**.
 7. **A send in the person's own words** (D832, research/271 §4.1; built: the go, the whole text,
    撤回了 / Undone when taken back in its window; the correction below is D834's, built): its
    go is **按你的原话发的：「…」 / Sent in your words: "…"** (their quote), and the item carries the
@@ -113,6 +126,7 @@ its own element (D291: never joined with " · "):
 | changed · install | 在{via}里装了东西 | Installed something in {via} |
 | changed · write | 在{via}里改了东西 | Changed something in {via} |
 | changed · auto (D850) | the act itself, e.g. 把 {person} 的报销 {claim} 记为同意 | Marked {person}'s claim {claim} agreed |
+| changed · memory (D961) | 理顺了两条记忆 | Settled two memories |
 | deleted · calendar | 取消了日程 | Cancelled an event |
 | deleted · item | 在{via}里删了东西 | Deleted something in {via} |
 | read · account | 看了 {via} | Looked at {via} |

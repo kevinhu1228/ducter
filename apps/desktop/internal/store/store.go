@@ -7,6 +7,7 @@ package store
 
 import (
 	"encoding/json"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -562,6 +563,10 @@ type Store struct {
 	KeepChanged map[string]*protocol.KeepEditFrame
 	// D893: the last chat_groups answer (the Auto page's picker).
 	ChatGroups *protocol.ChatGroupsFrame
+	// D967: the last standin frame (nil until asked for).
+	StandIn *protocol.StandInFrame
+	// D967 phase 2: the stand-in's undoable defaults waiting, by decision id (how each is undone).
+	StandInDefaults map[string]string
 	// Views (D662) are the person's saved views as the home last said them.
 	Views         []protocol.BoardView
 	KeepProposals map[string]*protocol.KeepEditFrame
@@ -608,6 +613,9 @@ type Store struct {
 	// RetriedBy (#388): a write card whose write failed on Go → the card
 	// that asks again, corrected (it says so). The earlier one folds away.
 	RetriedBy map[string]string
+	// AskedAgain (D965): a card answered for the person and
+	// taken back -> the card that asks it again.
+	AskedAgain map[string]string
 	// KeyCopies (D539): what a copy card's Go did, by decision: the
 	// computers that got the key and those that didn't (why).
 	KeyCopies map[string]*protocol.KeyCopy
@@ -616,6 +624,9 @@ type Store struct {
 	// and nothing-found lines, under it).
 	MoveIns      map[string]*protocol.MoveIn
 	MoveInsByMsg map[int64]*protocol.MoveIn
+	// PassedOn is the partner the person's words at a seq went to (switch or
+	// pass), by that message's seq: one line under them.
+	PassedOn map[int64]*protocol.PassedOn
 	// KeptKeys (D539): the keys Ducter keeps on each computer, by device,
 	// as it last answered (names only).
 	KeptKeys map[string]*protocol.ServerFrame
@@ -1276,6 +1287,9 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 			delete(s.KeepPages, f.ID)
 		}
 		s.KeepsVersion++
+	case "standin":
+		s.StandIn = f.StandIn
+		s.StandInDefaults = f.StandInDefaults
 	case "chat_groups":
 		s.ChatGroups = f.ChatGroups
 		s.KeepsVersion++
@@ -1869,6 +1883,15 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 			s.Recalled[b.AboutSeq] = &Recalled{Seq: ev.Seq, MemoryRecalled: *b}
 		}
 		s.bySeq[ev.Seq] = nil
+	case *protocol.PassedOn:
+		// Not an entry: one quiet line under the words it names.
+		if s.PassedOn == nil {
+			s.PassedOn = map[int64]*protocol.PassedOn{}
+		}
+		if _, had := s.PassedOn[b.AboutSeq]; !had {
+			s.PassedOn[b.AboutSeq] = b
+		}
+		s.bySeq[ev.Seq] = nil
 	case *protocol.MemoryListed:
 		// D689: not an entry: one quiet line under the message it names.
 		if s.Listed == nil {
@@ -2093,17 +2116,63 @@ func (s *Store) addDecision(ev protocol.LogEvent, d *protocol.Decision) {
 	s.Decisions[d.DecisionID] = &DecisionState{Decision: *d, Seq: ev.Seq, AskedAt: ev.TS}
 }
 
+// outwardAsk (D984): the words of a question, or of its Go button, whose Go would reach other
+// people (a push, a PR, a post, a comment, a reply, a merge, an e-mail). The same list as
+// OUTWARD_ASK in packages/protocol/src/outward-ask.ts; the shared fixture proves both agree.
+var outwardAsk = regexp.MustCompile(`(?i)发出去|发到|发布|发送|发给|提交|贴到|贴上|回复|回帖|留言|评论|推送|推上去|推到|开(一个|个)?\s*(draft\s*)?PR|提(一个|个)?\s*PR|合并|合进|发邮件|\b(post|send|publish|submit|reply|comment|push|merge|e-?mail|open (a |the )?(draft )?(PR|pull request))\b`)
+
+// outwardSteps (D601, D984): the steps a task may name for its Go, each reaching other people. The
+// same list as TASK_STEP_ACTIONS in packages/protocol/src/standing.ts.
+var outwardSteps = map[string]bool{"ci_rerun": true, "pr_comment": true, "branch_push": true, "issue_comment": true, "pr_open": true}
+
+// outwardCard (D984): a card's Go reaches other people by its words, or by the step the task named
+// (carried as Always.Action), so a card whose words say nothing outward is still known by its step.
+// The TypeScript side is outwardCard in packages/protocol/src/outward-ask.ts.
+func outwardCard(d *protocol.Decision) bool {
+	if d.Always != nil && outwardSteps[d.Always.Action] {
+		return true
+	}
+	return outwardAsk.MatchString(d.Question + "\n" + d.GoLabel)
+}
+
+// SettlesByDefault (D608, D984): whether the home applies this card's default at its time. A Hold
+// default always may (the morning's picks); a Go default only on a reversible card with no findings
+// still open on it, and not when it reaches other people unless a look read it (a card with no look
+// record was read by no one, one with an empty list was read and found clean). The TypeScript side
+// is settlesByDefault in packages/protocol/src/open-asks.ts.
+func SettlesByDefault(d *DecisionState) bool {
+	if d.DefaultAt == "" {
+		return false
+	}
+	if d.DefaultOption == "hold" {
+		return true
+	}
+	if !d.Reversible {
+		return false
+	}
+	if d.Look != nil && len(d.Look.Left) > 0 {
+		return false
+	}
+	if d.Look == nil && outwardCard(&d.Decision) {
+		return false
+	}
+	return true
+}
+
 // OpenAsk is the one predicate behind the needs-you count and every list
 // (D608): an offer (D453) never needs the person, a question put off with
 // 晚点再问我 (D382) is not open now, and neither is one whose default has come
 // due. A Go default applies only on a reversible card; a Hold default applies
-// even when it is not reversible (the morning's picks). The TypeScript side is
-// packages/protocol/src/open-asks.ts; both read fixtures/open-asks.json.
+// even when it is not reversible (the morning's picks). D984: a Go default
+// with findings still open, or one that reaches other people unread, never
+// applies itself, so such a card stays counted however long it has waited. The
+// TypeScript side is packages/protocol/src/open-asks.ts; both read
+// fixtures/open-asks.json.
 func OpenAsk(d *DecisionState, now time.Time) bool {
 	if d == nil || d.Resolved != nil || d.Pending != "" || d.Later != "" || d.Question == "" || d.Offer {
 		return false
 	}
-	if d.DefaultAt != "" && (d.Reversible || d.DefaultOption == "hold") {
+	if SettlesByDefault(d) {
 		if at, err := time.Parse(time.RFC3339, d.DefaultAt); err == nil && !at.After(now) {
 			return false
 		}
@@ -2406,6 +2475,12 @@ func (s *Store) LatestLiving() *Entry {
 // DecisionShownInLiving reports whether a living message carries the
 // decision, so the conversation does not show it twice.
 func (s *Store) noteRetry(d *protocol.Decision) {
+	if d.Again != "" {
+		if s.AskedAgain == nil {
+			s.AskedAgain = map[string]string{}
+		}
+		s.AskedAgain[d.Again] = d.DecisionID
+	}
 	if d.Retries == "" {
 		return
 	}
@@ -2414,6 +2489,10 @@ func (s *Store) noteRetry(d *protocol.Decision) {
 	}
 	s.RetriedBy[d.Retries] = d.DecisionID
 }
+
+// TakenBack (D965) is true for an answer given as the person
+// said that they took back (the question was asked again).
+func (s *Store) TakenBack(id string) bool { return s.AskedAgain[id] != "" }
 
 // Retried (#388) is true for an answered write card whose write failed on Go
 // and was asked again, corrected, by a later card that says so: the same

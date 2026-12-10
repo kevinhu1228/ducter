@@ -90,6 +90,8 @@ export interface SpineAttempt {
 export interface SpineStore {
   list(): SpineRecord[]; // by fromSeq, an epoch before the segments it covers
   freeze(r: Omit<SpineRecord, "createdAt">): SpineRecord; // throws on a duplicate id
+  /** D948 (#541): whether the raw table already holds `id` (a filtered view may not list it). */
+  has?(id: string): boolean;
   attempt(a: SpineAttempt): void;
   attempts(limit?: number): SpineAttempt[];
   /** Automatic recall offered to the model (model-visible means logged). */
@@ -308,6 +310,8 @@ export interface CoreApi {
    * D499: a task's open ask answered Go for the person under a kept permission (code checks the ask
    * is a task's plain question, not the floor, and that a kept permission covers the step there).
    */
+  /** D965: the stand-in (代你答): take back an answer it gave; whether its guard stopped it; settle what is in flight (tests). */
+  standIn?: { undo(decisionId: string): { ok: true; again: string } | { ok: false; error: string }; narrowed(): boolean; kinds(): import("./stand-in.ts").StandInKindView[]; prepared(): import("./stand-in.ts").StandInPrepared[]; move(kind: string, dir: "up" | "down"): { ok: true } | { ok: false; error: string }; idle(): Promise<void>; stop(): void };
   answerFor?(decisionId: string, action: import("./standing.ts").StandingAction): { ok: true; standing: import("./standing.ts").StandingView; question: string } | { ok: false; error: string };
   /**
    * D601: 以后这类直接做 / Always do this on a card that offers it: keeps the standing permission
@@ -1041,6 +1045,12 @@ export interface SessionSpec {
   // Tasks (D130): under the clean setup, Codex keeps its own browser and Computer Use plugins.
   // The partner and the judge leave it unset (their clean setup turns them off).
   keepNativeTools?: boolean;
+  /**
+   * D985: a task's session never runs without Ducter's own MCP server ("ducter"): where
+   * the agent can require a server at its start (Codex `required = true`), it is required, so a
+   * server that didn't come up fails the start instead of leaving the task blind.
+   */
+  requireOwnTools?: boolean;
   /** D168: the user's plugins to turn off by id in this session only (their Mem plugin, when memory is off in Ducter). */
   disablePlugins?: string[];
   /** D393: plugins this session loads for itself only, by URL (Claude Code `--plugin-url`): Mem's plugin the home carries where the computer has none. */
@@ -1233,7 +1243,7 @@ export interface Runner {
   // lost: the task holds it and it goes first with the next words that reach it, its card says
   // why it couldn't carry on (failed + cant.resume), and a computer that is away gets it when it
   // is back. logged: the seq of the answer already logged as input (a restart's re-send).
-  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number }): Promise<{ delivered: Delivery }>;
+  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number; /** D974: held (never thrown) when the session can't start; goes first with the next one. */ keep?: boolean }): Promise<{ delivered: Delivery }>;
   // D325: the person's held words (TaskCard.held): change one, take it back, or say it now.
   // Throws when that id is no longer held (it already went).
   held?(taskId: string, id: string, op: "edit" | "drop" | "now", text?: string): Promise<{ delivered?: Delivery }>;
@@ -1254,7 +1264,7 @@ export interface Runner {
   /** D596: pr: the title, body and ready-for-review of a PR opened under the person's standing go. */
   openPr?(taskId: string, pr?: { title?: string; body?: string; ready?: boolean }): Promise<{ ok: boolean; message: string; ref?: string }>;
   /** D780: push the task's own branch to origin (never the base, never --force), as Ducter, in its own environment. D939: `clone`, the task's own clone in its scratch folder its question named (and, with pr, a draft PR too). */
-  pushBranch?(taskId: string, clone?: { at: { dir: string; branch: string }; pr?: boolean }): Promise<{ ok: boolean; message: string; ref?: string }>;
+  pushBranch?(taskId: string, clone?: { at: { dir: string; branch: string }; pr?: boolean; fromClone?: boolean }): Promise<{ ok: boolean; message: string; ref?: string; sha?: string }>;
   // Optional (D89): move a task to another AI agent. A running task is handed off: its session
   // closes and the new one starts from the brief, the saved progress and the task's own history
   // condensed (D282), or resumes that agent's own earlier session on the task. The same agent

@@ -18,6 +18,8 @@ export interface ActionResult {
   ok: boolean;
   message: string;
   ref?: string; // merge commit or PR URL
+  /** A push: the commit the remote holds for the branch now, read back from it (ls-remote), never assumed. */
+  sha?: string;
   /**
    * #371: a push for a move that didn't go: what the computer holding the branch said of it, so the
    * move can tell whether origin already has all of it. head: the branch's commit there;
@@ -150,7 +152,18 @@ export async function pushForMove(place: Place): Promise<ActionResult> {
   const pushed = await git(p.worktree!, ["push", "-u", "origin", p.branch!]);
   if (!pushed.ok) return { ok: false, message: `Pushing ${p.branch} failed: ${pushed.err.split("\n")[0]}`, branch: at, origin };
   const host = /github\.com/i.test(remote.out) ? "GitHub" : /gitlab/i.test(remote.out) ? "GitLab" : "origin";
-  return { ok: true, message: `Pushed ${p.branch} to ${host}.`, ref: p.branch, origin };
+  // Pushed means the remote holds the task's commit now, read back from it (D973).
+  const sha = await remoteSha(p.worktree!, "origin", p.branch!);
+  if (!sha || (at.head && sha !== at.head)) return { ok: false, message: `${p.branch} went to ${host}, but ${host} doesn't show it at the task's commit${sha ? ` (it has ${sha.slice(0, 7)})` : ""}.`, branch: at, origin };
+  return { ok: true, message: `Pushed ${p.branch} to ${host}.`, ref: p.branch, sha, origin };
+}
+
+/** The commit a remote holds for a branch, read from the remote itself (ls-remote); undefined when it can't be read or has none. */
+export async function remoteSha(cwd: string, remote: string, branch: string): Promise<string | undefined> {
+  const ref = `refs/heads/${branch}`;
+  const r = await git(cwd, ["ls-remote", remote, ref]);
+  if (!r.ok) return undefined;
+  return r.out.split("\n").map((l) => l.trim().split(/\s+/)).find((x) => x[1] === ref)?.[0];
 }
 
 /**
@@ -208,9 +221,21 @@ export async function openDraftPr(place: Place, opts: { gh?: string } & PrOption
   const args = [gh, "pr", "create", ...(opts.ready ? [] : ["--draft"]), ...(title ? ["--title", title, "--body", opts.body?.trim().slice(0, 8000) || title] : ["--fill"]), "--head", p.branch!]; // else title/body from the commits
   if (p.baseBranch) args.push("--base", p.baseBranch);
   const pr = await run(args, p.worktree!);
-  if (!pr.ok) return { ok: false, message: `The branch is pushed, but gh couldn't open the PR: ${pr.err.split("\n")[0]}` };
-  const url = pr.out.split("\n").find((l) => /^https?:\/\//.test(l.trim()))?.trim() ?? pr.out;
+  // Only a PR link read back from GitHub says a PR is there: never the branch, never gh's other words.
+  if (!pr.ok) {
+    // One PR a head: the one already open for this branch is the PR asked for.
+    const open = /already exists/i.test(pr.err) ? (prUrlOf(pr.err) ?? prUrlOf((await run([gh, "pr", "view", p.branch!, "--json", "url", "--jq", ".url"], p.worktree!)).out)) : undefined;
+    if (open) return { ok: true, message: `Pushed ${p.branch}; its PR is open already.`, ref: open };
+    return { ok: false, message: `Pushed ${p.branch}, but the PR didn't open: gh said ${pr.err.split("\n")[0] || "nothing"}` };
+  }
+  const url = prUrlOf(pr.out);
+  if (!url) return { ok: false, message: `Pushed ${p.branch}, but the PR didn't open: gh gave back no PR link.` };
   return { ok: true, message: `Opened a ${opts.ready ? "" : "draft "}PR for ${p.branch}.`, ref: url };
+}
+
+/** A GitHub PR's link in gh's words (`https://…/pull/<n>`), else undefined. */
+export function prUrlOf(text: string): string | undefined {
+  return text.split("\n").map((l) => l.trim()).find((l) => /^https?:\/\/\S+\/pull\/\d+$/.test(l));
 }
 
 /**

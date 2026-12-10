@@ -1,0 +1,6 @@
+{
+  "_note": "Shaped from the documented response: a noul answer is one number, P(yes), with no confidence field.",
+  "model": "jev-1.14.0",
+  "answers": { "work": { "type": "noul", "noul": 0.98 } },
+  "usage": { "input_tokens": 180, "output_tokens": 0 }
+}

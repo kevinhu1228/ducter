@@ -104,6 +104,9 @@ export interface KeepBody {
   stall?: { at: string; round: string; n: number };
   /** Carried over on start from `made`'s older record (D511's migration), never changing that record. */
   migratedAt?: string;
+  /** D970: never an Auto: its loop was only a task's wait for something outside, read
+   *  as rounds by mistake. The record that ends it; a Keep with this is in no list, ever. */
+  unmade?: string;
   /** D533: the last time the person (or the partner) changed it: from then on each round is told its rules as they are now. */
   editedAt?: string;
   /** D540: a one-off ask for its next round only, in the person's words ("这一轮先审 #551"): the
@@ -169,6 +172,22 @@ export interface KeepItem {
   pr?: string;
   /** D508: where that PR stands. */
   said?: PrSaid;
+  /** D988: the round at work on it, as it stands now (absent when it isn't at work). */
+  run?: KeepItemRun;
+}
+
+/**
+ * D988: a round at work, live: moving (a turn runs), resting (its session waits on its
+ * own wait), away (its computer isn't answering). `now` is its newest words about where it stands
+ * (its latest checkpoint, the reason it waits on, or its last report, whichever is newest; never a
+ * report older than a checkpoint), first sentence only; `at` when they were written.
+ */
+export interface KeepItemRun {
+  state: "moving" | "resting" | "away";
+  now?: string;
+  at?: string;
+  /** away: the computer by its name. */
+  computer?: string;
 }
 
 /** One round: one wake, what it did, and whether it spoke. Facts only; `did` is the round's own line. */
@@ -592,7 +611,7 @@ export interface KeepsApi {
   /** `already`: a Keep stood on the same `pr` and is returned (extended), not a second (D676). */
   make(input: KeepMakeInput): Promise<{ ok: true; keep: KeepBody; card: KeepCard; already?: true } | { ok: false; error: string }>;
   /** One path for the partner's keep_change and the person's edit on the page (D533): checked in code, recorded as a line among its rounds. */
-  change(id: string, c: KeepChange, o?: { by?: "you" | "partner" | "file"; undo?: boolean; /** by file: the commit it came from. */ commit?: string; /** D831: a partner turn that answers the person's own message. */ personSaid?: boolean; /** Experiment (research/277): the keeper heard which examples it breaks and keeps the change anyway. */ keepAnyway?: boolean }): Promise<KeepChanged>;
+  change(id: string, c: KeepChange, o?: { by?: "you" | "partner" | "file"; undo?: boolean; /** by file: the commit it came from. */ commit?: string; /** D831: a partner turn that answers the person's own message. */ personSaid?: boolean; /** Experiment (research/277): the keeper heard which examples it breaks and keeps the change anyway. */ keepAnyway?: boolean; /** D837: a hand that came from a teammate in a chat-app thread (the partner's keep_change, or the mention read's pick, D969). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string } }): Promise<KeepChanged>;
   /**
    * D620: a ring from outside, by its secret token (a hash in the home's 0600 doorbells
    * file). It never reads a body: at most `label`, the caller's declared "about", is kept on the

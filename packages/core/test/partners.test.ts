@@ -8,6 +8,7 @@ import { channelOf, isOtherChannel, needsAcross, nextLook, partnerNameProblem, p
 import { startCore, type Core } from "../src/core.ts";
 import { openLog } from "../src/log.ts";
 import { openPartners, PARTNERS_FILE } from "../src/partners.ts";
+import { PASS_MAX } from "../src/partner-tool.ts";
 import { decisionMessage, doneMessage } from "../src/push.ts";
 import { tempDir } from "./helpers.ts";
 
@@ -470,6 +471,42 @@ test("D649: the partner tool switches a chat-app thread, and only from a chat ap
 
   // Already here: an answer, not a move.
   expect(await call({ do: "switch", to: "小家" }, "p2")).toMatchObject({ ok: true, with: "小家" });
+});
+
+// hel, 2026-12-10: a switch in a Slack thread reached 小玛 without the thread, so it fetched the
+// thread itself and tried to post through a connection. The thread goes along with the words.
+test("a switch or pass made in a chat-app thread carries the thread and the turn to the other partner", async () => {
+  const t = tempDir();
+  stops.push(t.cleanup);
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5, partners: true });
+  stops.push(() => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  core.setPartnerFactory(() => ({ onTrigger: () => {} }));
+  core.partners.add({ name: "小玛", about: "GTM" });
+  const call = (args: object) => core.mcp.call({ role: "partner" }, "partner", args) as Promise<Record<string, unknown>>;
+  const thread = { app: "slack" as const, said: [{ who: "other" as const, name: "Steam.yang", text: "FAQ 第二版" }, { who: "ducter" as const, name: "小玛", text: "第一版的意见" }] };
+
+  const u = core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "小玛看一下？", via: "slack", thread } });
+  expect(await call({ do: "switch", to: "小玛" })).toMatchObject({ ok: true, with: "小玛" });
+  expect(core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 5 }).at(-1)!.body).toEqual({ text: "小玛看一下？", thread, passed: { from: "default", via: "slack", seq: u.seq } });
+  // Under the person's words here, a line says 小玛 has them.
+  expect(core.log.read({ stream: "channel", kinds: ["passed_on"], limit: 1 })[0]!.body).toEqual({ aboutSeq: u.seq, to: "p2", how: "switch" });
+
+  // A pass in the same turn: the person's words for it, with the turn and the thread too.
+  const v = core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "也让小玛记一下", via: "slack", thread } });
+  expect(await call({ do: "pass", to: "小玛", text: "记一下 FAQ 第二版要上线" })).toMatchObject({ ok: true });
+  expect(core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 5 }).at(-1)!.body).toEqual({ text: "记一下 FAQ 第二版要上线", thread, passed: { from: "default", via: "slack", seq: v.seq } });
+  expect(core.log.read({ stream: "channel", kinds: ["passed_on"], limit: 1 })[0]!.body).toEqual({ aboutSeq: v.seq, to: "p2", how: "pass" });
+
+  // 小玛, answering in that thread, can hand it back the same way: the turn and the thread go along.
+  const back = core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 1 })[0]!;
+  expect(await core.mcp.call({ role: "partner", persona: "p2" }, "partner", { do: "switch", to: "Ducter" })).toMatchObject({ ok: true, with: "Ducter" });
+  expect(core.log.read({ stream: "channel", kinds: ["user_msg"], limit: 1 })[0]!.body).toEqual({ text: "记一下 FAQ 第二版要上线", thread, passed: { from: "p2", via: "slack", seq: back.seq } });
+
+  // The passed text stays bounded.
+  core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "x".repeat(5_000), via: "slack", thread } });
+  expect(await call({ do: "switch", to: "小玛" })).toMatchObject({ ok: true });
+  expect((core.log.read({ stream: "channel:p2", kinds: ["user_msg"], limit: 5 }).at(-1)!.body as Bodies["user_msg"]).text.length).toBe(PASS_MAX);
 });
 
 test("push: with more than one partner a notification says whose; with one it reads as before", () => {

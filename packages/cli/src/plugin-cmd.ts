@@ -21,6 +21,7 @@ import { checkPlugin } from "./plugin-check.ts";
 import type { ReaderRunOptions } from "@ducter/core/src/imports/plugins.ts";
 import type { ThemeEntry } from "@ducter/core/src/plugins/theme.ts";
 import { cmdPluginDev } from "./plugin-dev.ts";
+import { addConnector, isConnector, removeConnector } from "./plugin-connector.ts";
 import type { T } from "./i18n.ts";
 
 export interface PluginCmdCtx {
@@ -45,6 +46,9 @@ export interface PluginCmdCtx {
   port?: number;
   stop?: boolean;
   interrupt?: Promise<void>;
+  /** D941: `--with-token`, a connector's key read from stdin (tests inject stdin). */
+  withToken?: boolean;
+  stdin?: () => Promise<string>;
 }
 
 const short = (s: string | undefined, n = 8) => (s ? s.slice(0, n) : "");
@@ -114,6 +118,16 @@ function hideImported(dataDir: string, app: string, account: string): number {
     return n;
   } finally {
     log.close();
+  }
+}
+
+/** The kind a folder's manifest names, read raw (for a manifest the parser refused). */
+function rawKind(dir: string): string | undefined {
+  try {
+    const k = (JSON.parse(readFileSync(join(dir, "ducter-plugin.json"), "utf8")) as { kind?: unknown })?.kind;
+    return typeof k === "string" ? k : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -278,12 +292,18 @@ export async function cmdPlugin(c: PluginCmdCtx): Promise<number> {
         m = readManifest(dir);
       } catch (err) {
         // One importer manifest (ducter-plugin/1): a v2 importer is refused with that sentence.
+        // D941: so is a connector's own error (a local server, a host not in network, …).
         const msg = (err as Error).message;
-        if (msg.startsWith("format: an importer")) {
+        if (msg.startsWith("format: an importer") || rawKind(dir) === "connector") {
           print(c.json ? JSON.stringify({ ok: false, error: "bad_manifest", detail: msg }, null, 2) : t("plugin.error", { code: "bad_manifest", detail: msg }));
           return 1;
         }
         m = undefined;
+      }
+      // D941: a connector is a connection the running home adds through its broker.
+      if (m && m.v2 && m.v2.kind === "connector") {
+        const raw = JSON.parse(readFileSync(join(dir, "ducter-plugin.json"), "utf8")) as unknown;
+        return await addConnector({ t, json: c.json, port: c.port ?? Number(process.env.DUCTER_PORT || 7777), print, ...(c.withToken ? { withToken: true } : {}), ...(c.stdin ? { stdin: c.stdin } : {}) }, m.v2, raw, resolve(dir));
       }
       if (m && m.v2 && m.v2.kind === "theme") {
         const a = await themes.install(raw);
@@ -324,6 +344,8 @@ export async function cmdPlugin(c: PluginCmdCtx): Promise<number> {
       return 2;
     }
     const e = runtime.get(value);
+    // D941: a connector's connection is the home's; the home removes it and revokes its token.
+    if (!e && isConnector(c.dataDir, value)) return removeConnector({ t, json: c.json, port: c.port ?? Number(process.env.DUCTER_PORT || 7777), print }, value);
     if (!e && makeAgents(c).get(value)) {
       const r = makeAgents(c).remove(value);
       if (c.json) print(JSON.stringify(r, null, 2));
