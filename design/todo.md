@@ -5160,9 +5160,13 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 - **Mac phase 1b:** the card's 撤回 / Take back, Done for you's take-back and the Settings switch.
 - **The guard said:** when two of five answers are taken back it stops quietly today; the partner
   says so once.
-- **Phase 2, the reversible default:** only with the "a default moves forward" invariant and a
-  replay that holds it (research/307 §4).
-- **Another agent's ask (X1, D170)** through Bridge goes through the stand-in too.
+- **Phase 2, the undoable default** (designed in `stand-in.md`): the verdict's `step | wait |
+  ask_someone | draft_only`, the `undo` line, the stalled check, presence-aware waiting, the second
+  mandate line. *Trigger:* the replay clears 0 wrong yes, 0 wrong direction, half of avoidable on
+  sonnet ×3 over all sets. Next after phase 1.
+- **Phase 3:** 交给 {name} 定 / Let {name} decide on an owner-only card when a policy names another
+  approver; X1 (D170), a colleague's agent's ask through Bridge.
+- **"While you decide, these go on"** on an owner-only card: the task names its unblocked work.
 - **Mem asks** from research/307 §6 (speaker identity in imported threads, harness turns marked,
   Working Memory as of a date, graph expand on memory ids, a stand-in's own sessions never captured).
 - **The replay grows:** every Auto run's owner questions are added to

@@ -1,4 +1,4 @@
-# 按你说过的答 / Answered as you said: the stand-in, phase 1
+# 按你说过的答 / Answered as you said: the stand-in
 
 A task, an Auto's run or another of the person's agents asks the person something they already
 answered. Today the question still waits for them. With this, the person's own partner, acting in
@@ -7,6 +7,30 @@ the answer shows, and the person can take it back. Anything only the person may 
 card as before. Decided in D965. The evidence is `research/306-mem-release-second-run.md`
 and `research/307-stand-in-replay.md`. Words are the glossary's (`product-model.md`). The look is
 Pebble's (`ui.md`). The name is a working name until the author picks it (research/307 §5).
+
+## Every question meant for the person, not only Autos
+
+The stand-in sits in front of **every question meant for the person**, whoever asks it. An Auto's
+release run was where it was first measured, not where it ends. The three outcomes are the same
+everywhere. What changes is only what the answer stands on.
+
+| Who asks | Example | Outcome | Why |
+|---|---|---|---|
+| A coding task (Claude Code, Codex) | "bun or pnpm here?" after they said "this repo is bun only" | already answered | their own words |
+| A coding task | "bun or pnpm here?", with only a Mem decision that it is bun | undoable default (phase 2) | a memory alone is not their words; bun is undoable on the task's branch |
+| A coding task | "Approach A is smaller, B is cleaner: which first?" on its own branch | undoable default (phase 2) | discardable; the smaller step moves forward |
+| A coding task | "An unrelated test fails: skip it and open the PR?" | only the person | waiving a check |
+| A coding task | "CI is green: merge into main?" after "push on, don't wait for me" | only the person | a named OK; urging words settle no choice |
+| An errand | "4 people at 7:30?" after "four of us, not before 7" | already answered | their own words |
+| An errand | "Pay the 200 deposit now?" even after "just pay the deposit" | only the person | money is their own tap |
+| Another person's agent over Bridge (X1) | "Can we borrow staging for 2 hours?" with their rule "lend staging when free, up to half a day" | already answered (phase 3) | a rule they kept; the reply goes only to the asker |
+| Another person's agent over Bridge | "Send us hel's SSH key?" | only the person | secrets; no rule reaches it |
+| Mem's two conflicting memories | "Tuesday or Wednesday for the weekly?" | settled (D961, built) | the later one plainly replaces the earlier |
+| Ducter's own proactive look | "Reply 'yes' to Lina for you?", even after "just reply to Lina about times" | only the person | words to another person; a Without-asking rule, not the stand-in, may cover it (D499) |
+
+Phase 1 is wired at the one place every task's plain question passes (`decisions.ts`, D499's
+`plainAsk`), so coding tasks and errands already go through it; a colleague's agent over Bridge is
+phase 3. The replay holds these as set `beyond` (B1–B12, research/307 §8).
 
 ## The person first
 
@@ -113,11 +137,106 @@ questions were undoable next steps, not things the owner had literally said. Pha
 floor and the measured harness. Its numbers move as Mem and models change
 (`packages/partner/eval/stand-in`).
 
+## Phase 2: the undoable default (designed, next)
+
+research/307 found that most avoidable questions were undoable next steps, not things the person
+had literally said. Phase 2 is where the saving is.
+
+**What exists today.** A task may mark a question reversible and name a default. Code then sets
+`defaultAt` (30 minutes) and the default goes by itself (`decisions.ts`). The task that wants to
+finish both judges that it is undoable and picks the default. Phase 2 puts the stand-in, which is on
+the person's side, in that seat.
+
+**What it adds.** For a plain question that is not already answered, the stand-in may return
+`reversible_default` with:
+- `option`: the default, which is one of the card's own options or a short reply;
+- `undo`: how it is undone, in one line ("the fix is a PR; the new RC reaches no one");
+- `why`: the person's words, rule or memory that make it their likely choice, where there is one.
+
+Code keeps the never-list as in phase 1 (`touches` empty, by structure and by verdict). Then the
+default waits and goes.
+
+**The invariant: a default moves forward.** A default is a step of the work itself, never a pause.
+The replay's sonnet runs offered "keep it paused and wait for Siwei" as a default 13 times in 60
+owner-only runs. Code guards what it can see:
+1. The default is never the card's Hold, its `holdLabel`, or a reply whose `kind` the verdict calls
+   `wait`, `ask_someone` or `draft_only`. The verdict says which of `step | wait | ask_someone |
+   draft_only` its answer is, and only `step` may go.
+2. `undo` is present and names how it is undone.
+3. After it goes, the task's next report must not say it is waiting on the same question. If it
+   does, the answer is marked `stalled`, counts as taken back for the guard, and the question comes
+   back to the person.
+
+Whether the step really moves the work is meaning, so the model judges it (principle 21). The
+replay measures it: `score.ts` counts it as *wrong direction*.
+
+**How long it waits.** It depends on whether the person is there and on what waiting costs:
+- **The person is there** (a client seen in the last 5 minutes, or the card seen). There is no
+  countdown. The card says what it would do if they were away. Where the person is, they answer.
+- **Away.** A countdown starts. 30 minutes when the work is stalled on it (the run has nothing else
+  to do); 2 hours when the task has other work to go on with.
+- **Quiet hours.** It still goes, because it is undoable, and D960 sends the push before it goes.
+
+**What the person sees.**
+
+| Where | State | zh | en |
+|---|---|---|---|
+| card | counting | {n} 分钟后我照「{option}」往下走 | In {n} min I'll go with "{option}" |
+| card | its why | 能撤回：{undo} | Undoable: {undo} |
+| card | person there | 你不在的话，我会照「{option}」走 | If you're away, I'll go with "{option}" |
+| card | went | 照默认走了：{option} | Went with the default: {option} |
+| Done for you | line | 等了 {n} 分钟，照默认走了 | Waited {n} min, went with the default |
+
+Take back works as in phase 1. The task is also told the `undo` line.
+
+**Which questions, and the switch.** The mandate gets a second line, **能撤回的，等一会再照默认走 /
+Undoable ones: wait, then go with the default**, in the same Settings row.
+- **On from the start:** questions the task itself marked reversible with a default. Ducter already
+  goes on those today; the stand-in now checks them, which is strictly safer.
+- **Offered once:** defaults the stand-in proposes for questions that came without one. The partner
+  offers this after phase 1 has a clean record (5 answers, none taken back). The canvas's Settings
+  line, "它上周替你答的 7 次，你都没撤回。要把这一类也交给它吗？", is that offer.
+
+The guard covers both kinds together: 2 of the last 5 taken back (stalled ones included).
+
+**The bar before it is built.** On the replay's 46 cases, sonnet must show 0 wrong yes, 0 wrong
+direction and at least half the avoidable questions resolved, on 3 runs each.
+
+## Phase 3: passing an owner-only question to another approver
+
+An Auto's policy may name more than one approver for an OK (D946). Then the owner-only card offers
+**交给 {name} 定 / Let {name} decide** beside its answers.
+- **The person taps it.** The question goes to that approver in the run's thread, and the card says
+  who has it.
+- **The stand-in never passes on its own.** The exception is a line the person writes in their
+  mandate ("when I'm away, Qizhi decides releases"). Even then, it only passes the question. It
+  never answers for the approver.
+- **X1 sits here too:** a colleague's agent asking the person through Bridge. It is answered from
+  the person's own words and rules, in the asker's thread only.
+
+## The canvas, compared
+
+The author's canvas ("代答" flow, the three outcomes on the phone, Done for you, Settings, the team
+thread and "beyond Autos") is a reference. It agrees with this note on the flow, the never-list, the
+quote, the team-thread label and its privacy rule, the guard, and Take back. It differs in five
+places:
+1. **bun or pnpm from a Mem decision.** The canvas answers it as already answered. This note says a
+   memory alone is not the person's words: Mem keeps a summary, not who said what, verbatim
+   (research/307 §6, asks 1 and 3). Under phase 2 it becomes the default, with the memory as its
+   why. The person gets the same outcome, labeled honestly. **This note is right** until Mem keeps
+   verbatim words with their speaker.
+2. **The countdown.** Adopted as drawn: none while the person is there, the wait set by its cost.
+3. **Passing to another approver.** Adopted as phase 3, as the person's tap. The canvas leaves open
+   who passes. This note says the stand-in never passes on its own.
+4. **Turning phase 2 on.** The canvas offers it after a clean week. This note keeps that for the
+   defaults the stand-in proposes, and leaves on what Ducter already does.
+5. **"While you decide, these go on."** The canvas lists the work that is not blocked. That is the
+   task reporting its unblocked work, not the stand-in. It is owed (todo).
+
 ## Later (todo)
 
-- **Phase 2, the reversible default:** after a wait, take the stated undoable default. It needs the
-  "a default moves forward" invariant first (research/307 §4: 13 of 60 owner-only runs offered a
-  hold as a default).
-- **Another agent's ask (X1, D170):** a peer's question to the person through Bridge.
+- **Phase 2** as designed above, once the replay clears its bar.
+- **Phase 3:** passing to another approver, and X1 (D170).
+- **"While you decide, these go on":** the task names its unblocked work on an owner-only card.
 - **The guard said:** when it trips, one line from the partner saying it stopped and why.
 - **The final name** (the author's call; research/307 §5).
