@@ -29,7 +29,7 @@ func TestCustomFigurePicker(t *testing.T) {
 	app.openTab(TabPartner)
 	tt := ui.NewTesterWith(app.View, 1150, 2400, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
-	app.partners.editing = "p2"
+	app.partners.editing, app.partners.looking = "p2", true
 	d513Frames(tt)
 	ownLabel := app.L.T("partners.figure.label", "Hoot", app.L.T("partners.figure.yours"))
 	bunLabel := app.L.T("partners.figure.label", app.L.T("partners.figure.bun"), app.L.T("partners.figure.air.bun"))

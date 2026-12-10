@@ -22,7 +22,7 @@ import { noBrain } from "./partner-story.tsx";
 import { activeThemeName, pluginsSay } from "./plugins.tsx";
 import { importsFrame } from "./imports.tsx";
 import { savedPaper } from "./settings-more.tsx";
-import { TS } from "./todos.tsx";
+import { TS, seeTodos } from "./todos.tsx";
 import { Avatar } from "./views.tsx";
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -126,6 +126,9 @@ function notifySay(): string {
   if (!s.notify) return t("say.notify.off");
   return s.quiet ? t("say.notify.quiet") : t("say.notify.on");
 }
+
+/** The PRs waiting for the person's review, across the sources read. */
+const reviewsWaiting = () => (TS.frame?.sources ?? []).reduce((n, s) => n + (s.state === "ok" && s.checkedAt ? (s.review ?? 0) : 0), 0);
 
 function todosSay(): string {
   // Batch E: the head says what is asked, never the open count the card already says once.
@@ -241,6 +244,11 @@ export function PaneSays({ page }: { page: SettingsPage }) {
       <Avatar size={36} state={needs.length || blind ? "needsyou" : "idle"} />
       <div class="ps-words">
         {say && <p class="ps-say">{keepClauses(say)}</p>}
+        {/* Settings 3: the PRs the head names are one tap away (Tasks' review list); the head never
+            names something the pane can't show. */}
+        {page === "todos" && reviewsWaiting() > 0 && (
+          <Btn kind="text" size="sm" flush chev label={t(reviewsWaiting() === 1 ? "say.todos.asked.see.one" : "say.todos.asked.see")} onClick={() => seeTodos({ review: true })} />
+        )}
         {blind && (
           <div class="ps-blind">
             <p class="ps-need">{t("need.brain")}</p>

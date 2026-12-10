@@ -38,6 +38,12 @@ test("a spoken send is kept spoken on the user message; anything but true is dro
   await until(echo("s2"));
   ws.send(JSON.stringify({ t: "send", text: "odd", clientId: "s3", spoken: "yes" }));
   await until(echo("s3"));
-  const marks = core.log.read({ kinds: ["user_msg"] }).map((e) => (e.body as Bodies["user_msg"]).spoken);
-  expect(marks).toEqual([true, undefined, undefined]);
+  // Hold-to-talk dictation: kept as dictated (never both: spoken wins).
+  ws.send(JSON.stringify({ t: "send", text: "把 Mem release 发了", clientId: "s4", dictated: true }));
+  await until(echo("s4"));
+  ws.send(JSON.stringify({ t: "send", text: "both", clientId: "s5", spoken: true, dictated: true }));
+  await until(echo("s5"));
+  const bodies = core.log.read({ kinds: ["user_msg"] }).map((e) => e.body as Bodies["user_msg"]);
+  expect(bodies.map((b) => b.spoken)).toEqual([true, undefined, undefined, undefined, true]);
+  expect(bodies.map((b) => b.dictated)).toEqual([undefined, undefined, undefined, true, undefined]);
 });

@@ -25,6 +25,7 @@ export interface Args {
   repo?: string; // task --repo <dir> (or "none": no particular place); auto --repo <owner/name>
   dir?: string; // auto --dir <dir>: where the Auto files live
   prune?: boolean; // auto apply --prune: end the Autos whose files were deleted
+  force?: boolean; // auto import --force: import from a path with changes that aren't committed
   agent?: string; // task --agent <name>: who does it (pinned for this task)
   effort?: string; // task --effort <level>: how hard it thinks (D202; one of the model's own levels)
   base?: string; // task --base <branch>: what it starts from
@@ -177,6 +178,9 @@ export function parseArgs(argv: string[]): ParseResult {
         args.dir = v.trim();
         continue;
       }
+      case "--force":
+        args.force = true;
+        continue;
       case "--prune":
         args.prune = true;
         continue;

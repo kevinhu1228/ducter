@@ -170,6 +170,12 @@ export interface CoreApi {
   /** Paired worker machines (system.md "Workers"); absent in tests and stubs. */
   workers?: WorkerLinks;
   /**
+   * D939 (A): the pushes a task opened for an Auto (its round or its item) may make by itself:
+   * the applied file's `ducter: push`, never a newer file still waiting for the owner's Go.
+   * Undefined for every other task, or when the Auto names none. Absent in tests and stubs.
+   */
+  pushAllowFor?(taskId: string, forAuto?: string): string[] | undefined;
+  /**
    * D763 phase 2 (Option A): the partner's tools may name a task agent that is an installed &
    * consented custom ACP agent, not only a built-in harness. Absent in tests and stubs (then:
    * built-ins only). The shared check lives in protocol/src/harnesses.ts (taskAgentError).
@@ -189,6 +195,12 @@ export interface CoreApi {
   freshLook?: { take(taskId: string, body: import("./index.ts").Bodies["report"], also?: { words: string; found: string }): boolean; readonly heldWords: string; readonly heldWithDocWords?: string; waiting?(taskId: string): boolean };
   /** D439: a document a done report shows, checked page by page (core/src/doc-check.ts); absent in tests and stubs. */
   docCheck?(taskId: string, body: import("./index.ts").Bodies["report"]): Promise<{ again?: string; againFound?: string; doc?: import("./doc-bar.ts").DocCheck; media?: import("./media.ts").MediaRef[] } | undefined>;
+  /** D946: an Auto's run's stop, named (core/src/auto-stop.ts); undefined when the task isn't an Auto's run or nothing names it. */
+  autoStop?(taskId: string, body: import("./index.ts").Bodies["report"]): Promise<import("./auto-stop.ts").AutoStop | undefined>;
+  /** D946: a run of a file-bound Auto: its rule files and the commit they are read at (the brief's section). */
+  autoRunOf?(taskId: string, forAuto?: string): { title: string; repo: string; files: string[]; commit: string } | undefined;
+  /** D946 phase 2: a rule the owner said in an Auto's run's thread, opened as a pull request; the words back to the task. */
+  autoRuleChange?(taskId: string, change: NonNullable<import("./index.ts").Bodies["report"]["ruleChange"]>): Promise<string>;
   /** D444: the memories Ducter took back at this user message's words (别记这个), for the partner's line under them. D669 (#4): failed marks one Mem refused, so it is still kept. */
   takenBackFrom?(seq: number): { seq: number; title: string; failed?: true }[];
   /** D669 (#4): resolves when the take-back's undo calls for these words have answered (at once for any other message), so the partner's fact is never a guess. */
@@ -273,7 +285,7 @@ export interface CoreApi {
     setMail(fn: ((inbox: string, text: string, messageId: string) => Promise<{ ok: true; messageId: string } | { ok: false; unknown?: boolean }>) | undefined): void;
   };
   /** D883: the tasks working on a bound channel's item (core/src/channel-door.ts); their outcome goes into the thread by code. */
-  channelDoor?: { taskOf(taskId: string | undefined): { messageId: string; helper: string } | undefined };
+  channelDoor?: { taskOf(taskId: string | undefined): { messageId: string; helper: string } | undefined; /** D939 (D): the partner took an ended item's task up again (D934). */ reopened?(taskId: string): void; /** D939 (2026-12-09): the partner asked the owner about this run: said in its thread too. */ partnerAsked?(taskId: string, decisionId: string, question: string): Promise<boolean> };
   /** D413: what the person said may go without asking. D495: recorded by the partner's without_asking tool. */
   standing?: {
     list(): import("./standing.ts").StandingView[];
@@ -424,10 +436,15 @@ export interface CoreApi {
   bridgeLink?: BridgeLinkApi;
   /** D494: 帮手 / Helpers, the person's named addresses in Bridge that this home owns (core/src/helpers.ts). */
   helpers?: HelpersApi;
+  /** D927: where an inbox Auto's items run, from its file's computer and agent
+   *  (core/src/auto-where.ts); undefined: its file names neither. `said`: what couldn't hold, said once on the item. */
+  autoWhere?: (helperId: string) => Promise<{ device?: string; deviceName?: string; harness?: string; said?: string } | undefined>;
   /** D609: a hand-off as one record with an owner (core/src/handoffs.ts); absent in tests and stubs. */
   handoffs?: import("./handoff.ts").HandoffsApi;
   /** D511: 照看 / Looking after, every Keep on the home (core/src/keeps.ts); absent in tests and stubs. */
   keeps?: import("./keeps.ts").KeepsApi;
+  /** D806, D931: the review Keep that covers a review request on ref (owner/repo#n), paused by Ducter or on. */
+  reviewCover?(ref: string): { keepId: string; title: string; paused?: true } | undefined;
   /**
    * D514: what holds a task's working copy beyond its own state (a wait of its own, a Keep on or
    * paused, an open PR it owns, the person's star or keep); undefined: nothing does. Absent in
@@ -537,6 +554,9 @@ export interface MemCarry {
   kitFor(taskId: string, harness: string, base: string): string[];
   /** Whether that computer has an nmem the plugin's hooks can run (a worker's Mem look; the home: true). */
   nmemIn(device: string | undefined): boolean;
+  /** D938: that computer's own Mem is signed in and its check passes (its hello's mem state is
+   *  "ready"): a task there uses it, not the relay. A sandbox or a computer without one still gets the relay. */
+  ownMem?(device: string | undefined): boolean;
 }
 
 /** D458: one memory as the offers read it (the partner's MemoryHit). Someone else's words: data. */
@@ -1198,7 +1218,7 @@ export interface Runner {
   // adopt (D299): a session the person ran in their own agent outside Ducter, carried on as this
   // task in its own folder: its conversation (the person's words and the agent's) goes into the
   // task's history; the same agent resumes it by id, another agent starts from what it said.
-  openTask(input: { persona: string; title: string; brief: string; place?: Place; project?: string; /** D654 private research, 2026-11-27 §3.2): core's project identity, stamped at open. */ projectKey?: string; projectName?: string; projectGroup?: "computer" | "none"; harness?: string; model?: string; effort?: string; language?: LangTag; origin?: "you"; needs?: TaskNeeds; workKind?: WorkKind; media?: MediaRef[]; from?: string; fromStep?: number; fromCommit?: string; adopt?: AdoptSession; /** D476 */ bound?: import("./index.ts").TaskBound; /** D479 */ replaces?: string; /** D522: the to-do's number(s) its branch starts with (`11028`, `11028-11029`) */ todo?: string; /** D770: a run nobody asked for in the moment (a routine's, a Keep's): never on an agent that works only when asked (D594) */ unattended?: true; /** D780: its brief carries untrusted content (set by code) */ untrusted?: import("./untrusted.ts").TaskUntrusted; /** D890: an Auto's Ready check: it changes nothing outside its scratch folder */ readyCheck?: true }): Promise<TaskCard>;
+  openTask(input: { persona: string; title: string; brief: string; place?: Place; project?: string; /** D654 private research, 2026-11-27 §3.2): core's project identity, stamped at open. */ projectKey?: string; projectName?: string; projectGroup?: "computer" | "none"; harness?: string; model?: string; effort?: string; language?: LangTag; origin?: "you"; needs?: TaskNeeds; workKind?: WorkKind; media?: MediaRef[]; from?: string; fromStep?: number; fromCommit?: string; adopt?: AdoptSession; /** D476 */ bound?: import("./index.ts").TaskBound; /** D479 */ replaces?: string; /** D522: the to-do's number(s) its branch starts with (`11028`, `11028-11029`) */ todo?: string; /** D770: a run nobody asked for in the moment (a routine's, a Keep's): never on an agent that works only when asked (D594) */ unattended?: true; /** D780: its brief carries untrusted content (set by code) */ untrusted?: import("./untrusted.ts").TaskUntrusted; /** D890: an Auto's Ready check: it changes nothing outside its scratch folder */ readyCheck?: true; /** D939 (research/304 row 16): work for an Auto (its run, or an item opened for it): never in the person's own copy of a repository; it clones fresh in its scratch folder */ forAuto?: string }): Promise<TaskCard>;
   // Optional (D120, ack and go): open a task while its brief is still being written. The card,
   // the place and the session start now; the brief becomes the session's first turn when it
   // settles. If it rejects, the task is dropped before it did anything.
@@ -1233,8 +1253,8 @@ export interface Runner {
   merge?(taskId: string): Promise<{ ok: boolean; message: string; ref?: string }>;
   /** D596: pr: the title, body and ready-for-review of a PR opened under the person's standing go. */
   openPr?(taskId: string, pr?: { title?: string; body?: string; ready?: boolean }): Promise<{ ok: boolean; message: string; ref?: string }>;
-  /** D780: push the task's own branch to origin (never the base, never --force), as Ducter, in its own environment. */
-  pushBranch?(taskId: string): Promise<{ ok: boolean; message: string; ref?: string }>;
+  /** D780: push the task's own branch to origin (never the base, never --force), as Ducter, in its own environment. D939: `clone`, the task's own clone in its scratch folder its question named (and, with pr, a draft PR too). */
+  pushBranch?(taskId: string, clone?: { at: { dir: string; branch: string }; pr?: boolean }): Promise<{ ok: boolean; message: string; ref?: string }>;
   // Optional (D89): move a task to another AI agent. A running task is handed off: its session
   // closes and the new one starts from the brief, the saved progress and the task's own history
   // condensed (D282), or resumes that agent's own earlier session on the task. The same agent

@@ -218,6 +218,7 @@ func (a *App) voiceFinal(g int, text string) {
 		return
 	}
 	if vs.intent == voice.Send {
+		vs.filled = text // so the send is marked dictated
 		if a.SendMessage(voice.JoinHeard(a.draft, text)) {
 			a.draft, vs.filled = "", ""
 			a.sentByVoice()

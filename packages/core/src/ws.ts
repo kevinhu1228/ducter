@@ -30,7 +30,7 @@ import { firstWords, forgetFirstWordsIn, lookWords } from "./first-words.ts";
 import { addKey } from "./api-key.ts";
 import { keyWords, normalizeTag } from "@ducter/protocol";
 import type { FirstFolder } from "./first-words.ts";
-import type { FirstScreen } from "@ducter/protocol";
+import type { FirstScreen, OnHand } from "@ducter/protocol";
 import type { DucterBrowser } from "./browser/index.ts";
 import type { LiveSink } from "./browser/live.ts";
 import { profileName } from "@ducter/protocol/src/browser-profile.ts";
@@ -92,6 +92,12 @@ export interface WsData {
   imessageOn?: string;
   /** D293: how this socket reached the home (core reads it off the upgrade request). */
   via?: import("@ducter/protocol").DeviceVia & { url?: string };
+  /**
+   * D955: the address this socket's client reached the home at (its upgrade's Origin: the
+   * page's own for a browser, the address dialed for the Mac app), so a browser on that device can
+   * come back to it from a server's sign-in page. Absent: a client that sent none.
+   */
+  origin?: string;
   /** D651 (private research, 2026-11-28): an import's stream while its chunks arrive. */
   importBuf?: string;
 }
@@ -227,6 +233,8 @@ export interface WsDeps {
   week?: (weeks?: number) => import("@ducter/protocol").WeekReport;
   /** D829 (research/266): a Keep declared in a file: export, and adopt behind the person's Go. */
   keepSpecs?: () => import("./keep-specs.ts").KeepSpecs | undefined;
+  /** D928: Autos as skills, imported and exported by `ducter auto import|export`. */
+  skillAutos?: () => import("./skill-autos.ts").SkillAutos | undefined;
   /** D473: `ducter repairs`: failures and self-repairs counted from the Log. */
   repairs?: (weeks?: number) => import("@ducter/protocol").RepairReport;
   /** D588: `ducter usage`: what the tasks used over the last days, counted from the Log. */
@@ -302,6 +310,8 @@ export interface WorkFrames {
   waiter(waiterId: string, action: "look" | "cancel" | "rearm" | "handoff"): Promise<boolean>;
   routine(routineId: string, action: "pause" | "resume" | "end"): boolean;
   until(taskId: string, action: "stop"): boolean;
+  /** D931: the person opened an Auto's page (keepId) or a task (one of its rounds): what it reported is read. */
+  seen?(of: { keepId?: string; taskId?: string }): void;
   /** D633: the person's end (结束任务, 不用跟了, keep_change stop): finished → done, at work → put down. */
   end?(taskId: string): Promise<import("./end-task.ts").EndTaskOutcome>;
 }
@@ -375,12 +385,15 @@ export function createWsHandler(deps: WsDeps) {
 
   const flush = () => {
     flushTimer = undefined;
+    // D952: one On hand per flush for every window that needs it (it is the same for
+    // all of them), never one per window.
+    let onHand: OnHand | undefined;
     for (const ws of sockets) {
       if (!ws.data.live) continue;
       if (ws.data.buf.length) send(ws, { t: "events", events: ws.data.buf.splice(0) });
       if (ws.data.onHandDirty) {
         ws.data.onHandDirty = false;
-        send(ws, { t: "on_hand", onHand: tasks.onHand() });
+        send(ws, { t: "on_hand", onHand: (onHand ??= tasks.onHand()) });
       }
     }
   };
@@ -1084,20 +1097,25 @@ export function createWsHandler(deps: WsDeps) {
         // D652: the id the person's 这条不对 tap named, for the partner's correction; shaped here.
         const corrects = typeof f.corrects === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(f.corrects) ? { corrects: f.corrects } : {};
         // D876: said aloud in a hands-free talk, so the partner answers to be heard.
-        const spoken = f.spoken === true ? { spoken: true as const } : {};
+        const spoken = f.spoken === true ? { spoken: true as const } : f.dictated === true ? { dictated: true as const } : {};
+        // D943: words through the CLI (`ducter say`) may be another program's, relayed for the
+        // person: marked, so a standing go never rests on them as theirs.
+        const relayed = ws.data.client === "cli" ? { relayed: "cli" as const } : {};
         // D309: words to a second partner go into its own conversation; D312: a reply quotes within it.
         if (targetPartner) {
           // D516: iMessage on a Mac showing it: the bridge marks the turn by its via and answers there.
-          logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...refs, ...points, ...quotes, ...corrects, ...spoken, stream: targetStream });
+          logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...refs, ...points, ...quotes, ...corrects, ...spoken, ...relayed, stream: targetStream });
           return;
         }
         // D405: typed in an app's sheet: about that app.
         const about = typeof f.app === "string" ? deps.apps?.get(f.app) : undefined;
         const app = about && about.persona === appsPersona() ? { app: { id: about.id, name: about.name } } : {};
         // D511: typed on a Keep's page: about that Keep (the partner changes it with keep_change).
-        const kp = typeof f.keep === "string" ? deps.past?.keeps?.get(f.keep) : undefined;
-        const keep = kp ? { keep: { id: kp.keepId, title: kp.title } } : {};
-        logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...app, ...keep, ...points, ...quotes, ...refs, ...corrects, ...spoken });
+        // D946: 改这条规则 / Change this rule on an Auto's stop card: about that Auto, with the rule that stopped it.
+        const ruleStop = typeof f.ruleOf === "string" ? (log.read({ stream: "channel", kinds: ["decision"], limit: 5000 }).find((e) => (e.body as Bodies["decision"]).decisionId === f.ruleOf)?.body as Bodies["decision"] | undefined)?.stop : undefined;
+        const kp = typeof f.keep === "string" ? deps.past?.keeps?.get(f.keep) : ruleStop ? deps.past?.keeps?.get(ruleStop.keepId) : undefined;
+        const keep = kp ? { keep: { id: kp.keepId, title: kp.title, ...(ruleStop && ruleStop.keepId === kp.keepId ? { rule: ruleStop } : {}) } } : {};
+        logUserMessage(log, decisions, { text: f.text ?? "", clientId: f.clientId, media, ...(f.reply ? { reply: f.reply } : {}), ...(via ? { via } : {}), ...app, ...keep, ...points, ...quotes, ...refs, ...corrects, ...spoken, ...relayed });
         return; // the partner is triggered by core's user_msg subscription
       }
       case "partners": {
@@ -1182,7 +1200,7 @@ export function createWsHandler(deps: WsDeps) {
           if (!r.ok) throw new Error(r.error);
           return;
         }
-        decisions.decide(f.decisionId, f.option, f.text);
+        decisions.decide(f.decisionId, f.option, f.text, ws.data.client === "cli" ? { relayed: "cli" } : undefined);
         return;
       }
       case "later": {
@@ -2031,7 +2049,7 @@ export function createWsHandler(deps: WsDeps) {
       case "connection_reauth": {
         if (!deps.connections) throw new Error("connections are not available");
         ws.data.connections = true;
-        const r = await deps.connections.reauth(String(f.id ?? ""));
+        const r = await deps.connections.reauth(String(f.id ?? ""), ws.data.origin);
         if (!r.ok) send(ws, { t: "connection_result", ok: false, reason: r.reason });
         return;
       }
@@ -2101,7 +2119,7 @@ export function createWsHandler(deps: WsDeps) {
       case "connection_oo": {
         if (!deps.connections) throw new Error("connections are not available");
         ws.data.connections = true;
-        const r = f.t === "connection_add" ? await deps.connections.add({ url: String(f.url ?? ""), token: f.token, name: f.name }) : await deps.connections.addFromOo();
+        const r = f.t === "connection_add" ? await deps.connections.add({ url: String(f.url ?? ""), token: f.token, name: f.name, ...(ws.data.origin ? { callbackBase: ws.data.origin } : {}) }) : await deps.connections.addFromOo();
         // D158: what it can read now goes with the answer (the oo kind's from the connections view).
         const apps: OoApp[] | undefined = r.ok ? (("apps" in r ? (r.apps as OoApp[] | undefined) : undefined) ?? deps.connections.view().find((c) => c.id === r.id)?.apps) : undefined;
         send(ws, r.ok ? { t: "connection_result", ok: true, id: r.id, ...(apps ? { readable: apps } : {}) } : { t: "connection_result", ok: false, reason: r.reason });
@@ -2269,6 +2287,31 @@ export function createWsHandler(deps: WsDeps) {
         if (!s) return send(ws, { t: "auto_whoami_result", reason: "signed_out" });
         const r = await s.whoami().catch(() => ({ reason: "signed_out" as const }));
         send(ws, { t: "auto_whoami_result", ...r });
+        return;
+      }
+      case "auto_skill_export": {
+        // D928: Autos as their SKILL.md; the CLI writes them where it was told.
+        const s = deps.skillAutos?.();
+        if (!s) return send(ws, { t: "auto_skill_export_result", files: [], error: "not available" });
+        try {
+          const names = f.all ? undefined : (f.names ?? []).map((x) => String(x ?? "").slice(0, 200)).filter(Boolean);
+          const r = await s.exportFiles(names);
+          send(ws, { t: "auto_skill_export_result", files: r.files, ...(r.missing.length ? { missing: r.missing } : {}) });
+        } catch (err) {
+          send(ws, { t: "auto_skill_export_result", files: [], error: (err as Error).message.slice(0, 200) });
+        }
+        return;
+      }
+      case "auto_import": {
+        // D928: SKILL.md files taken in; what does more only ever becomes its owner's ask.
+        const s = deps.skillAutos?.();
+        if (!s) return send(ws, { t: "auto_import_result", rows: [], error: "not available" });
+        try {
+          const files = (f.files ?? []).slice(0, 200).map((x) => ({ path: String(x.path ?? "").slice(0, 400), text: String(x.text ?? "").slice(0, 64 * 1024) }));
+          send(ws, { t: "auto_import_result", rows: await s.importFiles(files, f.plan === true) });
+        } catch (err) {
+          send(ws, { t: "auto_import_result", rows: [], error: (err as Error).message.slice(0, 200) });
+        }
         return;
       }
       case "worktrees_plan": {
@@ -3057,6 +3100,8 @@ export function createWsHandler(deps: WsDeps) {
         if (!k) throw new Error("Auto is not available");
         const id = String(f.id ?? "").slice(0, 64);
         const page = k.page(id);
+        // D931: the person opened its page: what its rounds reported is read.
+        if (page && ws.data.client !== "cli") deps.work?.seen?.({ keepId: id });
         // D620: a URL a partner turned on is revealed to the page once (the plaintext is not
         // in the Log or the sheet); a later open says it is on and offers a new one.
         const bell = k.takeBell(id);
@@ -3358,6 +3403,8 @@ export function createWsHandler(deps: WsDeps) {
         const page = log.read({ stream, beforeSeq: f.beforeSeq, limit: limit + 1 });
         const more = page.length > limit;
         const events = more ? page.slice(1) : page;
+        // D931: the person opened the task (its newest window): a routine's round read there is read.
+        if (f.beforeSeq == null && ws.data.client !== "cli") deps.work?.seen?.({ taskId: f.taskId });
         send(ws, { t: "task_history", taskId: f.taskId, events, more, ...(f.beforeSeq != null ? { beforeSeq: f.beforeSeq } : {}) });
         return;
       }

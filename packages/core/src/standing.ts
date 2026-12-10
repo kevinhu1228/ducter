@@ -70,6 +70,11 @@ export interface StandingStore {
   tapWrite(conn: ConnGo, at: string, label: string): StandingView | undefined;
   /** 收回 / Take back, by id. */
   revoke(id: string): boolean;
+  /**
+   * D931: goes kept before this for one routine round (they died with it) are the
+   * routine's: dropped where a go for the action already holds there, else lifted. How many changed.
+   */
+  liftRounds(): number;
   /** The first use of this permission: true once (the one line in the conversation), then false. */
   firstUse(id: string): boolean;
   /** D596: true the first time this key is asked on this home, then false (kept in the file). */
@@ -98,6 +103,14 @@ export function openStanding(o: {
   alive?: (taskId: string) => boolean;
   /** D596: the GitHub owners the person's tasks work in now: where a pr_open go holds when none were named. */
   taskOwners?: () => string[];
+  /**
+   * D931: the routine whose round this task is (one of a Keep's own clock's runs).
+   * A go said on a round is about the routine's work, never that one round: it binds where the
+   * routine works (named owners, else its own), and outlives the round.
+   */
+  roundOf?: (taskId: string) => string | undefined;
+  /** D931: a go said on a routine's round was lifted to the routine's work. */
+  lifted?: (routineId: string, action: StandingAction) => void;
 }): StandingStore {
   const now = o.now ?? (() => new Date());
   const path = join(o.dataDir, STANDING_FILE);
@@ -178,9 +191,20 @@ export function openStanding(o: {
       if (!opts?.quiet) for (const fn of grants) fn(kept);
       return kept;
     },
-    hear(key, s, at, seq) {
+    hear(key, s0, at, seq) {
       if (st.heard[key]) return undefined;
-      if (!STANDING_ACTIONS.includes(s.action)) return undefined;
+      if (!STANDING_ACTIONS.includes(s0.action)) return undefined;
+      // D931: said on one of a routine's rounds: about the routine's work, never
+      // that one round (a round ends within the hour; what they said is for every round).
+      const round = s0.taskId && s0.action !== "connection_write" ? o.roundOf?.(s0.taskId) : undefined;
+      let s: StandingSaying = s0;
+      if (round) {
+        const lifted = { ...s0 } as StandingSaying & { taskTitle?: string };
+        delete lifted.taskId;
+        delete lifted.taskTitle;
+        s = lifted;
+      }
+      if (round && s.kind === "grant") o.lifted?.(round, s.action);
       // D774 (#353): a connection write: one go per connection, action and account; taken back by the same bound.
       if (s.action === "connection_write") {
         if (!s.conn?.connectionId || !s.conn.action) return undefined;
@@ -243,6 +267,30 @@ export function openStanding(o: {
       changed();
       for (const fn of grants) fn(kept);
       return { kept };
+    },
+    liftRounds() {
+      if (!o.roundOf) return 0;
+      let n = 0;
+      for (const x of [...st.items]) {
+        if (!x.taskId || x.action === "connection_write") continue;
+        const routine = o.roundOf(x.taskId);
+        if (!routine) continue;
+        n++;
+        o.lifted?.(routine, x.action);
+        const fallback = x.action === "pr_review" ? (o.reviewOrgs?.() ?? []) : x.action === "pr_open" ? (o.taskOwners?.() ?? []) : [];
+        const orgs = [...new Set(fallback.map((y) => y.toLowerCase()))];
+        const wide = st.items.find((y) => y.action === x.action && !y.taskId);
+        // One go per action: a wider one already there holds for these rounds too; else this one is
+        // the action's go, bounded by where the routine's reviews are (or unbounded when unknown).
+        if (wide) {
+          st.items = st.items.filter((y) => y !== x);
+          continue;
+        }
+        const { taskId: _t, taskTitle: _tt, ...rest } = x;
+        st.items = st.items.map((y) => (y === x ? { ...rest, ...(orgs.length ? { orgs } : {}) } : y));
+      }
+      if (n) changed();
+      return n;
     },
     revoke(id) {
       const n = st.items.length;

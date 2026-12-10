@@ -151,8 +151,10 @@ Start**.
 
 Your routines sit at the bottom of **Tasks**, each with a little desk calendar showing when it
 runs next. **Pause** stops one;
-only you can **Resume** it. Ducter pauses a routine by itself if three runs in a row don't work
-or you haven't read its last three reports, and after 30 days it asks whether to keep it.
+only you can **Resume** it. Ducter pauses a routine by itself if three runs in a row don't work,
+or if three things it told or asked you have gone unread for three days (runs that found nothing
+new don't count). That pause ends by itself, with one line, as soon as you read them, here or in
+your chat app. After 30 days it asks whether to keep it.
 
 A run that goes fine stays quiet in the conversation: Ducter tells you only what the run found that
 you asked to hear about. A routine you asked to report every time, like the weekly report, still

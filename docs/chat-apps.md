@@ -103,17 +103,22 @@ earlier messages there and asks you for the link.
 
 ### Let people in a channel hand work to an Auto
 
-Colleagues can post requests straight to one of your Autos in a Slack channel, without an @ and
-without Ducter of their own. Your Auto takes what is work, answers in their thread, and asks
-you only when it needs your yes.
+Colleagues can hand work to one of your Autos in a Slack channel, without Ducter of their own:
+they @-mention your Slack app (or type @ and the Auto's name) in their post. Your Auto answers in
+their thread, and asks you only when it needs your yes. Inside that thread nobody needs to @ it
+again: it reads every reply, and leaves alone the ones meant for someone else. Everything else in
+the channel stays the channel's own.
+
+If you want an Auto to read every new post in a channel instead, say so when you say when it runs
+("every new post in #claims"); before it starts you see a line that says it reads every post.
 
 1. Open the Auto's page (**Tasks › Auto ›** the Auto). Under **How it runs**, open **Chat groups**
    and choose **Take requests from a group…**.
 2. Find the channel and pick it. If it says **Ducter isn't in this channel yet**, type
    `/invite @` and your Slack app's name in that channel first (**Open #channel in Slack** takes you
    there), then pick it again.
-3. Press **Connect**. Your Slack app posts one line in the channel: **Posts in this channel go to
-   {Auto} ({you}'s Auto).**
+3. Press **Connect**. Your Slack app posts one line in the channel: **@-mention me or @{Auto} in
+   this channel and it goes to {Auto} ({you}'s Auto).**
 
 The row then reads **People in #channel can hand it work**, with how many they handed in under it.
 You can also just tell your partner: "connect #claims to Expense check".
@@ -134,6 +139,25 @@ Auto's **Chat groups**) says **Your Slack app needs an update**. Press **Copy th
 with what you copied, choose **Save Changes**, then **Reinstall** when Slack asks. Your partner
 keeps working in the meantime; until then a reply in its thread only reaches it with an @, and it
 can't read the thread you @ it in.
+
+When a channel is connected to an Auto and your app is missing a permission it needs, Settings
+names exactly which ones, and your partner tells you once in your conversation. You can add them
+by hand instead of replacing the manifest:
+
+1. Open your app at [api.slack.com/apps](https://api.slack.com/apps).
+2. Under **OAuth & Permissions**, in **Bot Token Scopes**, add each permission it names.
+3. Under **Event Subscriptions**, in **Subscribe to bot events**, add each event it names.
+4. **Reinstall** the app when Slack asks.
+
+What an app made from today's manifest has:
+
+| Kind | Names |
+|---|---|
+| Bot Token Scopes | `app_mentions:read`, `channels:history`, `channels:read`, `chat:write`, `chat:write.customize`, `groups:history`, `groups:read`, `im:history`, `im:read`, `im:write`, `reactions:read`, `reactions:write`, `users:read`, `files:read`, `files:write` |
+| Bot events | `app_mention`, `message.channels`, `message.groups`, `message.im`, `reaction_added`, `reaction_removed` |
+
+Slack doesn't tell Ducter which events an app listens to, so check **Event Subscriptions** too
+when a reaction in a connected channel never reaches its Auto.
 
 ## Connect Feishu / Lark
 

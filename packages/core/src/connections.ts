@@ -22,12 +22,14 @@ import { writeKind } from "./did.ts";
 import type { SignInView } from "@ducter/protocol";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { qrRows } from "./devices.ts";
-import { discover, importedToken, pollDevice, refresh as refreshToken, revoke as revokeToken, stale, startDevice, type DeviceStart, type OAuthServer, type OAuthToken } from "./mcp-oauth.ts";
+import { discover, finishBrowser, importedToken, pollDevice, refresh as refreshToken, revoke as revokeToken, stale, startBrowser, startDevice, type BrowserStart, type DeviceStart, type OAuthServer, type OAuthToken } from "./mcp-oauth.ts";
 import { partnerOfStream } from "@ducter/protocol/src/partners.ts";
 import { whichNow } from "@ducter/protocol/src/which.ts";
 
 export const CONNECTIONS_FILE = "connections.json";
 export const CONNECTION_TOKENS_FILE = "connection-tokens.json";
+/** D955: where a server's sign-in page sends the person back (core.ts serves it before the gate). */
+export const OAUTH_CALLBACK_PATH = "/oauth/callback";
 const RESULT_MAX = 24_000; // characters of a result handed to a model
 const SUMMARY_MAX = 200;
 const RECHECK_MS = 5 * 60_000;
@@ -660,7 +662,8 @@ export interface ConnectionsStore extends ConnectionsApi {
   view(): ConnectionView[];
   /** Settings: checks the address and token, then saves. */
   /** apps: the accounts connected there, when it is an OpenConnector that said ([] = none yet). */
-  add(input: { url: string; token?: string; name?: string; via?: "manual" | "oo" }): Promise<{ ok: true; id: string; apps?: OoApp[] } | { ok: false; reason: ConnectionReason }>;
+  /** callbackBase (D955): the address the person's client reached Ducter at, for a browser sign-in. */
+  add(input: { url: string; token?: string; name?: string; via?: "manual" | "oo"; callbackBase?: string }): Promise<{ ok: true; id: string; apps?: OoApp[] } | { ok: false; reason: ConnectionReason }>;
   remove(id: string): boolean;
   oo(): OoDetect;
   /** The one tap: the self-hosted OpenConnector oo is set up with (read only now). */
@@ -697,8 +700,13 @@ export interface ConnectionsStore extends ConnectionsApi {
   signInView(): SignInView | undefined;
   onSignIn(fn: (v: SignInView) => void): () => void;
   cancelSignIn(): void;
+  /**
+   * D955: the server's sign-in page sent the person back with `state` and a `code` (or an
+   * `error`). Undefined: no browser sign-in waits for that state (a stale or forged link).
+   */
+  finishSignIn(params: { state: string; code?: string; error?: string }): Promise<SignInView | undefined>;
   /** D193: sign in again to a connection that was signed out (its refresh token is gone). */
-  reauth(id: string): Promise<{ ok: true } | { ok: false; reason: ConnectionReason }>;
+  reauth(id: string, callbackBase?: string): Promise<{ ok: true } | { ok: false; reason: ConnectionReason }>;
   /** D774 (#353): the writes set to Never (exact policy.deny entries), for Settings. */
   nevers(): ConnNever[];
   /**
@@ -1088,22 +1096,80 @@ export function openConnections(opts: {
     return { ok: true, id, ...(apps ? { apps } : {}) };
   }
 
-  // ---------- D193: the device sign-in (RFC 8628), one at a time ----------
-  let signIn: { view: SignInView; server: OAuthServer; start: DeviceStart; timer?: ReturnType<typeof setTimeout>; input: { name?: string; via?: "manual" | "oo"; reconnect?: string } } | undefined;
+  // ---------- D193: the sign-in, one at a time: by device code (RFC 8628), or in the browser (D955) ----------
+  type SignInInput = { name?: string; via?: "manual" | "oo"; reconnect?: string; callbackBase?: string };
+  type SignInState = { view: SignInView; server: OAuthServer; start?: DeviceStart; browser?: BrowserStart; timer?: ReturnType<typeof setTimeout>; input: SignInInput };
+  let signIn: SignInState | undefined;
   const signInListeners = new Set<(v: SignInView) => void>();
   const emitSignIn = (v: SignInView) => {
     for (const f of signInListeners) f(v);
   };
   const msPerSec = opts.signInMsPerSec ?? 1000;
   const shortName = (s: OAuthServer, url: string) => (s.name ? s.name.split(/\s+/)[0]! : new URL(url).hostname.replace(/^(api|mcp)\./, "").split(".")[0]!).replace(/^./, (c) => c.toUpperCase());
-  async function beginSignIn(url: string, server: OAuthServer, input: { name?: string; via?: "manual" | "oo"; reconnect?: string }): Promise<boolean> {
+  /** Signed in (either way): the token for a reconnect, or a new connection once its tools answer. */
+  async function signedIn(cur: SignInState, url: string, token: OAuthToken): Promise<SignInView> {
+    const input = cur.input;
+    if (input.reconnect) {
+      if (!records.some((x) => x.id === input.reconnect)) return { ...cur.view, state: "failed" };
+      tokens = { ...tokens, [input.reconnect]: token };
+      save();
+      health.set(input.reconnect, { state: "ok", at: now() });
+      toolCache.delete(input.reconnect);
+      changed();
+      return { ...cur.view, state: "done", id: input.reconnect };
+    }
+    // Signed in: the server must now answer its tool list with the token, like any add.
+    let link: Link | undefined;
+    try {
+      link = await linker(url, token.access);
+      const ts = await link.tools();
+      const ro = link.readOnly === true;
+      await link.close();
+      link = undefined;
+      if (records.some((x) => x.url === url)) return { ...cur.view, state: "failed" };
+      // A browser sign-in keeps the name its card showed (the server's own resource_name), not the bare host.
+      const saved = await saveNew(url, ts, token, { name: input.name ?? (cur.browser ? cur.view.name : undefined), via: input.via }, ro);
+      return { ...cur.view, state: "done", id: saved.id };
+    } catch {
+      await link?.close();
+      return { ...cur.view, state: "failed" };
+    }
+  }
+  /**
+   * Starts a sign-in. Device code when the server has it (the person may approve on their phone);
+   * else in the browser, when the client said the address it reached Ducter at (`callbackBase`):
+   * the server's page sends the person back there, to `/oauth/callback`.
+   */
+  async function beginSignIn(url: string, server: OAuthServer, input: SignInInput): Promise<boolean> {
     if (signIn?.timer) clearTimeout(signIn.timer);
     signIn = undefined;
+    const name = input.name?.trim() || shortName(server, url);
+    if (!server.deviceEndpoint) {
+      if (!server.authorizationEndpoint || !input.callbackBase) return false;
+      const redirect = `${input.callbackBase.replace(/\/+$/, "")}${OAUTH_CALLBACK_PATH}`;
+      const b = await startBrowser(server, opts.clientName ?? "Ducter", redirect, oauthFetch, now());
+      if ("error" in b) {
+        console.warn(`[connections] sign-in ${originOf(url)}: ${b.error}`);
+        return false;
+      }
+      const view: SignInView = { url, name, kind: "browser", state: "waiting", verifyUrl: b.authorizeUrl, expiresAt: new Date(b.expiresAt).toISOString(), ...(input.reconnect ? { reconnect: true, id: input.reconnect } : {}) };
+      const cur: SignInState = { view, server, browser: b, input };
+      signIn = cur;
+      // Not finished in time: the state stops counting, and the card says so.
+      cur.timer = setTimeout(() => {
+        if (signIn !== cur) return;
+        signIn = undefined;
+        emitSignIn({ ...cur.view, state: "expired" });
+      }, b.expiresAt - now());
+      emitSignIn(view);
+      return true;
+    }
     const start = await startDevice(server, opts.clientName ?? "Ducter", oauthFetch, now());
     if ("error" in start) return false;
     const view: SignInView = {
       url,
-      name: input.name?.trim() || shortName(server, url),
+      name,
+      kind: "device",
       state: "waiting",
       userCode: start.userCode,
       verifyUrl: start.verifyUrl,
@@ -1116,7 +1182,7 @@ export function openConnections(opts: {
     emitSignIn(view);
     const cur = signIn;
     const tick = async (interval: number) => {
-      if (signIn !== cur) return;
+      if (signIn !== cur || !cur.start) return;
       const r = await pollDevice(server, cur.start, oauthFetch, now());
       if (signIn !== cur) return;
       if (r.state === "pending") {
@@ -1126,30 +1192,7 @@ export function openConnections(opts: {
       }
       signIn = undefined;
       if (r.state !== "done") return emitSignIn({ ...cur.view, state: r.state });
-      if (input.reconnect) {
-        if (!records.some((x) => x.id === input.reconnect)) return emitSignIn({ ...cur.view, state: "failed" });
-        tokens = { ...tokens, [input.reconnect]: r.token };
-        save();
-        health.set(input.reconnect, { state: "ok", at: now() });
-        toolCache.delete(input.reconnect);
-        changed();
-        return emitSignIn({ ...cur.view, state: "done", id: input.reconnect });
-      }
-      // Signed in: the server must now answer its tool list with the token, like any add.
-      let link: Link | undefined;
-      try {
-        link = await linker(url, r.token.access);
-        const ts = await link.tools();
-        const ro = link.readOnly === true;
-        await link.close();
-        link = undefined;
-        if (records.some((x) => x.url === url)) return emitSignIn({ ...cur.view, state: "failed" });
-        const saved = await saveNew(url, ts, r.token, { name: input.name, via: input.via }, ro);
-        emitSignIn({ ...cur.view, state: "done", id: saved.id });
-      } catch {
-        await link?.close();
-        emitSignIn({ ...cur.view, state: "failed" });
-      }
+      emitSignIn(await signedIn(cur, url, r.token));
     };
     cur.timer = setTimeout(() => void tick(start.interval), start.interval * msPerSec);
     return true;
@@ -1737,7 +1780,7 @@ export function openConnections(opts: {
         // D193: no key, and the server signs in on its own page (OAuth device code): start that.
         if (reason === "unauthorized" && !token) {
           const s = await discover(url, oauthFetch).catch(() => undefined);
-          if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
+          if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via, ...(input.callbackBase ? { callbackBase: input.callbackBase } : {}) })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
         }
         console.warn(`[connections] add ${originOf(url)}: ${reason}: ${le.message.slice(0, 300)}`);
         return { ok: false, reason };
@@ -1802,12 +1845,31 @@ export function openConnections(opts: {
       if (s.timer) clearTimeout(s.timer);
       emitSignIn({ ...s.view, state: "failed" });
     },
-    async reauth(id) {
+    async reauth(id, callbackBase) {
       const r = find(id);
       if (!r) return { ok: false, reason: "unknown_connection" };
       const s = await discover(r.url, oauthFetch).catch(() => undefined);
       if (!s) return { ok: false, reason: "sign_in_failed" };
-      return (await beginSignIn(r.url, s, { reconnect: r.id })) ? { ok: true } : { ok: false, reason: "sign_in_failed" };
+      return (await beginSignIn(r.url, s, { reconnect: r.id, ...(callbackBase ? { callbackBase } : {}) })) ? { ok: true } : { ok: false, reason: "sign_in_failed" };
+    },
+    async finishSignIn({ state, code, error }) {
+      const cur = signIn;
+      // Only the one waiting browser sign-in, by its own random state; used once.
+      if (!cur?.browser || !state || state !== cur.browser.state) return;
+      signIn = undefined;
+      if (cur.timer) clearTimeout(cur.timer);
+      let v: SignInView;
+      if (!code) v = { ...cur.view, state: error === "access_denied" ? "denied" : "failed" };
+      else {
+        const r = await finishBrowser(cur.server, cur.browser, code, oauthFetch, now());
+        if (r.state === "done") v = await signedIn(cur, cur.view.url, r.token);
+        else {
+          if (r.state === "failed") console.warn(`[connections] sign-in ${originOf(cur.view.url)}: ${r.error ?? "failed"}`);
+          v = { ...cur.view, state: r.state === "pending" ? "failed" : r.state };
+        }
+      }
+      emitSignIn(v);
+      return v;
     },
 
     apps(id) {

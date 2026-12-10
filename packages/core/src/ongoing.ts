@@ -22,6 +22,8 @@ import { endTaskByPerson } from "./end-task.ts";
 
 const RUNS = 12;
 const ACTIVE = new Set(["queued", "working", "done_claimed"]);
+/** D947: a task that is over this way never comes back to its paused waits. */
+const FINISHED = new Set(["done", "failed", "dropped", "superseded"]);
 
 interface Paused {
   waiters: Bodies["waiter"][];
@@ -77,6 +79,25 @@ export function createOngoing(o: {
     writeFileSync(`${file}.tmp`, JSON.stringify({ version: 1, tasks: paused, routines: routineUntil }, null, 2));
     renameSync(`${file}.tmp`, file);
   };
+  /**
+   * D947: paused.json follows the Log. A task missing or finished (done, failed,
+   * dropped, superseded), a task whose loop has ended, and a routine missing, ended or dismissed
+   * keep no paused wait: nothing is re-armed for work that is over. Returns whether anything went.
+   */
+  function prune(): boolean {
+    let dropped = false;
+    for (const id of Object.keys(paused)) {
+      const c = o.tasks.get(id);
+      if (!c || FINISHED.has(c.attention) || o.loops?.get(id)?.state === "ended") delete paused[id], (dropped = true);
+    }
+    for (const id of Object.keys(routineUntil)) {
+      const r = o.routines.get(id);
+      if (!r || r.state === "ended" || r.state === "dismissed") delete routineUntil[id], (dropped = true);
+    }
+    return dropped;
+  }
+  // At start too: a home that was down while its task ended opens with the stale entry already gone.
+  if (prune()) save();
 
   const iso = (ms: number) => new Date(ms).toISOString();
   const firstLine = (s?: string) => (s ?? "").split("\n").find((l) => l.trim())?.trim().slice(0, 140);
@@ -241,6 +262,13 @@ export function createOngoing(o: {
   function resumeTask(id: string): boolean {
     const p = paused[id];
     if (!p) return false;
+    // D947: never re-arm a wait for a finished (or missing) task; its entry goes.
+    const c = o.tasks.get(id);
+    if (!c || FINISHED.has(c.attention)) {
+      delete paused[id];
+      save();
+      return false;
+    }
     delete paused[id];
     save();
     o.loops?.resume(id);
@@ -344,6 +372,7 @@ export function createOngoing(o: {
   function sweep() {
     const now = clock.now();
     let any = false;
+    const dropped = prune();
     for (const [id, p] of Object.entries(paused)) if (p.until && Date.parse(p.until) <= now) any = resumeTask(id) || any;
     for (const [id, at] of Object.entries(routineUntil)) {
       if (Date.parse(at) > now) continue;
@@ -351,6 +380,7 @@ export function createOngoing(o: {
       save();
       any = o.routines.resume(id) || any;
     }
+    if (dropped) save();
     if (any) o.onChange?.();
   }
   const timer = setInterval(sweep, 30_000);

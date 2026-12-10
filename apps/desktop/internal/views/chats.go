@@ -3,6 +3,7 @@ package views
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -601,7 +602,7 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 			return
 		}
 		if v.Reinstall {
-			a.chatReinstall(c, manifest)
+			a.chatReinstall(c, manifest, v.Scopes)
 		}
 		switch {
 		case v.State == "unlinked":
@@ -640,10 +641,15 @@ func (a *App) chatCard(c *ui.Context, v protocol.ChannelView, manifest string) {
 		// D856: each channel the team's channels.md binds to an Auto, one plain line.
 		for _, b := range v.Bound {
 			b := b
-			line := a.L.T("chats.sl.bound", b.Channel, b.Auto)
+			// D930: only what is addressed to Ducter reaches the Auto, unless its wake reads every post.
+			key := "chats.sl.bound"
 			if v.Kind == "feishu" {
-				line = a.L.T("chats.fs.bound", b.Channel, b.Auto) // a group, by its name: its messages, not posts
+				key = "chats.fs.bound" // a group, by its name: its messages, not posts
 			}
+			if b.Every {
+				key += ".every"
+			}
+			line := a.L.T(key, b.Channel, b.Auto)
 			a.chatRow(c, "bound:"+b.ID, line, "", func() {
 				// D857: 解除 is a quiet destructive action as the foot's 断开 Slack is (D289:
 				// the failed ink only under the pointer), and its words end on the card's one right
@@ -1036,9 +1042,21 @@ func (a *App) slackFaceURL() string {
 
 // chatReinstall is D531's one plain line for a Slack app made before the
 // current manifest: what to do, and the new manifest one press away.
-func (a *App) chatReinstall(c *ui.Context, manifest string) {
+//
+// D933: with what Slack said is missing, the line names the
+// scopes, the events and the steps.
+func (a *App) chatReinstall(c *ui.Context, manifest string, scopes *protocol.ChannelScopes) {
 	t := a.T
-	a.chatRow(c, "reinstall:slack", a.L.T("chats.sl.re.title"), a.L.T("chats.sl.re.how"), func() {
+	how := a.L.T("chats.sl.re.how")
+	if scopes != nil && len(scopes.Missing) > 0 {
+		sep := a.L.T("chats.sl.re.sep")
+		if len(scopes.Events) > 0 {
+			how = a.L.T("chats.sl.re.scopes", strings.Join(scopes.Missing, sep), strings.Join(scopes.Events, sep))
+		} else {
+			how = a.L.T("chats.sl.re.scopes.noev", strings.Join(scopes.Missing, sep))
+		}
+	}
+	a.chatRow(c, "reinstall:slack", a.L.T("chats.sl.re.title"), how, func() {
 		label := a.L.T("chats.sl.copy")
 		if a.chats.reCopied {
 			label = a.L.T("chats.sl.copied")

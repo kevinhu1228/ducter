@@ -3,8 +3,9 @@
 > **D909 (2026-12-08).** The standard is [`neo-corp-standard.md`](neo-corp-standard.md):
 > an Auto is an ordinary Agent Skill with `metadata` `auto: "1"`, `auto/owner` and `auto/wakes`. §0
 > below is how Ducter runs one. The rest of this note (§1–§14) is the older `auto: 1` single file
-> in a repository, with its two-way sync: kept because Autos already running on a home read from it,
-> and a team that wants review keeps an Auto in git that way (D882).
+> in a repository, with its two-way sync: kept because Autos already running on a home read from it.
+> **D928:** that built-in sync is no longer the recommended path; a team keeps its Autos as
+> skills and an `auto-sync` Auto keeps the repository and Ducter in step (§0.1).
 
 ## 0. Running a skill that wakes itself
 
@@ -22,8 +23,9 @@ into one or more of:
 | Kind | From words like | Becomes |
 |---|---|---|
 | clock | "every weekday at 9:00" | a routine's time trigger |
-| address | "someone posts in #claim", "a colleague hands it work" | the Auto's inbox (a bound channel or a Bridge door) |
+| address | "when someone asks it in #claim", "a colleague hands it work"; "every new post in #claim" for more | the Auto's inbox (a bound channel or a Bridge door); `every` only when the sentence says every post |
 | watch | "someone requests my review on a pull request in nowledge-co/mem" | a check that prints only what is new; a round runs only on new items |
+| watch with a judge and hours (D954) | "maintainer comments on my PRs, every 30 minutes between 09:00 and 22:00, only when one asks for a change or a test" | the same watch, plus `judge` (a yes/no question a cheap model answers over the new and updated items alone, their whole JSON; no: they are marked seen and nothing wakes) and `window` (the hours it looks in, the owner's zone unless the sentence names one; no look outside them, so what came overnight is seen at once when they open) |
 
 Code guards only the invariants:
 
@@ -34,12 +36,29 @@ Code guards only the invariants:
   never compiled again, and a changed `auto/wakes` is compiled and shown again.
 - **A floor and a cap.** A watch polls no faster than every 5 minutes; an Auto runs at most its daily
   cap of rounds (the same cap as an inbox's, D883).
+- **A judge never loses an item (D954).** Nothing new: no judge call (zero tokens). New
+  items: one judge call for the batch. A judge that errors or isn't there wakes the round as a watch
+  without one would. A yes wakes one round with every new item named in `<observed>` (the round
+  reads the items itself and leaves the courtesy ones alone); a per-item filter is not done.
+  A watch still stands alone otherwise: no clock beside it (its hours are its `window`), no address.
 - **Nothing outward the body doesn't cover.** A round reads the body as its brief, with the one rule:
   anything outward it doesn't cover waits for the person the body names (the owner by default),
   asked where it woke.
 
+**Who it listens to (D930; the standard's section of that name).** A message is
+addressed to an Auto when it mentions the Auto, is sent to it directly, is a reply in a thread it was
+called into, or is a request made to it (a review request). By default an Auto wakes only on those.
+To watch more (every new post in a channel, every new issue), `auto/wakes` says so; the compiled
+address carries `every`, and code adds one sentence to the start ask (**它会读 {channel} 里的每条新帖，
+不只是 @ 它的。/ It reads every new post in {channel}, not only the ones addressed to it.**). In a
+thread it was called into every reply reaches it as context; it answers the ones meant for it and
+leaves alone a reply that only mentions someone else. How a chat channel does this is
+`channels.md` §18.1.
+
 **Who decides.** `auto/owner` is the one person whose answer counts; absent, the person whose home
-runs it.
+runs it. **Who can say yes** to a step is whoever the body names ("one of Weizhen, Siwei, TJ"),
+otherwise the owner; a yes from anyone else doesn't count, and the Auto says so. Every message
+carries who sent it as the transport says it; the Auto's words judge, code never does.
 
 **A shared door.** Several Autos at one channel are routed as today (D856, D883). Choosing by a
 decision model waits for the routing research (`todo.md`).
@@ -59,10 +78,49 @@ daily cap is a skipped round (`daily_cap`) in `routines.ts`. A watch runs only r
 `core/test/skill-autos.test.ts`. Not built: a page of its own (it shows as any Auto on Tasks), and a
 card for a file that doesn't read (it is kept in `skill-autos.json` with its reason).
 
-**Older files.** An `auto: 1` single file keeps running unchanged; `owner` is read, `policy`,
-`records` and `backup` are read and not acted on. The examples of the four Autos the author runs
+**Older files.** An `auto: 1` single file keeps running unchanged; `owner` is read, `policy` and
+`backup` are read and not acted on.
+
+**Its records folder (D932).** `records: mem:<folder id>` in an `auto: 1` file, or,
+in a skill, the one folder id its words pass to `--folder`, is the Auto's own records folder: its
+tasks may list it, add files to it and add versions to documents in it through the home's Mem relay
+(`memory.md`, "One exception"), so a table kept with flow's `ledger.py` works from any computer.
+Nothing else of Mem's library is theirs to write; a file that names no folder id gets none. A
+partitioned table's subfolders (one per person) are not opened yet (`todo.md`). The examples of the four Autos the author runs
 (expense check, access requests, Mem release, PR babysitter) in the new form are in
 [`examples/autos/`](../examples/autos/).
+
+### 0.1 Kept in step with a team's repository (D928)
+
+Ducter carries no sync of its own for skill Autos. Its CLI speaks the format, and an Auto keeps the
+repository and Ducter in step.
+
+- **`ducter auto export <name>… | --all [--to <dir>]`** writes `<dir>/<name>/SKILL.md` (default: the
+  checkout's `auto/`). A skill Auto is its own file with the words it runs now; one made by talking is
+  rendered in the D909 form (quoted, ASCII-safe front matter; the method page's `description` and
+  `compatibility`; the three lines; the owner's words), named by its inbox, and the home keeps a copy in
+  `autos/` so the same file imported back is the same version.
+- **`ducter auto import <path>… [--plan] [--force]`** copies each `SKILL.md` into the home's
+  `autos/<name>/SKILL.md` and runs the §0 reader on it at once. Refused when git says the path has
+  uncommitted changes, unless `--force`. A **new** Auto gets the one-line Start. A **changed** one is
+  judged against the last version the home took in (D919's baseline) by a prompt on the cheapest model
+  (wakes more, a limit loosened, a new outward step; a changed `auto/owner` always counts; no usable
+  answer counts as more): what does no more applies quietly; what does more is one ask, **照文件改 /
+  Apply the file** or **先不改 / Not now**, applied only by the person's own Go. After a Not now the
+  baseline moves, so a later change that does no more than it keeps what runs and asks nothing. `--plan`
+  says the same, changing nothing. One line per Auto; exit 3 when something waits for a Go.
+- **Never two of one Auto.** A new skill whose name is a running Auto's inbox, or its title as a name
+  (`Mem release` → `mem-release`), takes that one over on its Start.
+- **The loop** is flow's `auto/auto-sync/SKILL.md` (owner: the keeper; wakes every 10 minutes and when a
+  pull request touching `auto/` merges): pull main; import what changed on main, never a branch; export
+  what changed in Ducter and open or update one pull request per Auto on `auto/<name>`, never merging
+  it; never widen another Auto itself (the import asks its owner); one line per round.
+- **Inbox names.** A skill's inbox is its `name`, so a moved Auto keeps today's inbox by its folder's
+  name: flow's `pr-babysitter` becomes `nowledge-mem-pr-babysitter`, `expense-check` becomes
+  `expenses`; `mem-release` and `access-requests` already match.
+- **The older file** (`auto: 1`, §1–§14) keeps running as before; `import` names it and leaves it to
+  `ducter auto apply`. Moving one: delete `auto/<name>.md` in the pull request that moves it; `auto-sync`
+  imports the skill, and its owner's Start takes the old one over.
 
 
 > **D831 (the author's calls, 2026-12-04), built in part: briefs a–e (the home on a fake GitHub in its tests; phase 2 and the hand-offs between runtimes are described only).** The work Ducter keeps on for the
@@ -325,9 +383,15 @@ The format belongs to the team, not to Ducter. Its full contract for another run
    `never` instructs the agent; the lock is `accounts`.
 3. **Runtime options go in a block named after the runtime.** For Ducter, `ducter:` with `agent`
    (`claude-code`, `codex`, `pi`, `opencode`, `cursor`, or `auto`), `computer` (which of the person's
-   computers does the work, or `auto`) and `watches` (a look Ducter's code runs, so no other runtime can
-   honour it). A runtime reads only its own block and skips every other block whole. Every line, inside
-   any block, still passes the secret check (SPEC §8).
+   computers does the work, or `auto`), `watches` (a look Ducter's code runs, so no other runtime can
+   honour it) and `push` (D939 A: the pushes its own tasks may make by themselves, a list of
+   `<owner>/<repo> <ref-pattern>` such as `nowledge-co/mem refs/heads/release/*` and
+   `nowledge-co/mem refs/tags/v*-rc*`; each pattern under `refs/heads/` or `refs/tags/`, a literal part
+   before any `*`, `*` within one segment only, never `main`, `master`, `trunk` or `develop`; held the
+   same for `git push` and for a ref or release tag written through gh, `system.md`; an entry
+   added does more and waits for the owner's Go, one removed does less). A runtime reads only its own
+   block and skips every other block whole. Every line, inside any block, still passes the secret check
+   (SPEC §8).
 4. **`runs-on` names a person's runtime, never a computer: `[<runtime>:]<owner>[/<instance>]`.** One
    person runs one Ducter, so `runs-on: wey-gu` (a bare login) means wey-gu's Ducter: the default, and
    every example's form. `wey-gu/<name>` only when that person runs more than one Ducter (a second
@@ -417,6 +481,23 @@ reads as a file that doesn't read, with one line: put its front matter, its word
 owner into one file, `auto/<name>.md`, then run `ducter auto apply`. A bound one keeps its last good
 version running and its card says why (D891), so it never stops silently. The new folder form is a
 skill folder with a `SKILL.md` (§0).
+
+#### 4.2 Where an inbox Auto's items run (D927, superseding that part of D864)
+
+An inbox Auto's `ducter:` block decides where each item runs: `computer` (as Ducter shows its name,
+spaces included, `computer: Macbook Pro M3`, or its id; `local` the home) and `agent`. Applying the file
+keeps both on its binding as written (they are not rules of the Keep, so they neither widen nor narrow
+it); each item's task opens there with that agent, whatever the partner would have picked; its Ready
+check runs on the same computer with the same agent (`auto-ready.md` §2). What can't hold falls back by
+`where.md`'s ranking (D157) and the item says so once, in one line on the task, never silently:
+
+- the computer isn't one of Ducter's, or is asleep or can't be reached: Ducter picks the computer; the
+  agent stays when another awake computer has it ready, else Ducter picks it too (said in the same line);
+- the agent isn't installed, signed in or on for tasks there: the computer stays, Ducter picks the agent
+  there.
+
+Neither named (or both `auto`): Ducter places each item as any task. An Auto that runs one task in
+rounds was always placed by its `computer` and `agent`; this brings inbox Autos in line with it.
 
 ## 5. Two-way change
 
@@ -568,6 +649,32 @@ login and its own name. When they stop matching (the file moved it, or the compu
 - **Renamed computer.** The file's `<home>` no longer matches: the Auto pauses with one ask, naming the
   file and the new name. A one-line pull request fixes it.
 
+### 6.2.1 The owner's yes is the gate's pin too (D950)
+
+A file written for a runtime without Ducter may say "start each item only through `neo-corp-gate run
+auto/<name>.md`", and that gate starts nothing without a pin line in the owner's own account on that
+computer (`${NEO_CORP_HOME:-~/.config/neo-corp}/pins`). The yes is given once, in Ducter: whenever Ducter
+applies a version of a file whose `owner` is this Ducter's own person (the Start, the Go on a change that
+does more, the Go back to the file after a closed pull request, `ducter auto apply`, a change that
+applies by itself; never while a widening still waits for its Go), it writes that file's pin line on the
+computer the Auto runs on (its `ducter: computer`, else the home; a worker through its `gate_pin` op).
+
+- **The line** is exactly what `neo-corp-gate print --ref <applied commit> auto/<name>.md` prints: the
+  owner, the commit and the surface id, computed from the commit's tree as GitHub lists it
+  (`protocol/src/gate-pin.ts`, tested against the script itself). Only the one-file form: Ducter applies
+  no folder Auto (D909).
+- **The file:** folder 700, file 600, written whole; the same Auto's older line is replaced, every other
+  line is left as it was; only a line of the pin's exact shape is written, and a pins file that is a link
+  is left alone.
+- **Whose:** never for a file whose owner is someone else, or no one (no pin, no word).
+- **What the person sees:** after their Go, the card says **也记下了你的同意。 / Your yes is recorded for
+  the gate.** A pin that couldn't be written is one line among its rounds: **没能在 {computer} 上记下你的
+  同意，gate 会拦住它：{why} / Your yes couldn't be recorded on {computer}, so the gate will stop it:
+  {why}**. No retry loop, no setting.
+- **What it doesn't change:** Ducter itself runs no gate. The pin is for the applied commit, so a later
+  change to anything else agents read (another file in `auto/`, a CLAUDE.md) still stops the gate until
+  that version is applied too: the gate's own rule.
+
 ### 6.3 A file deleted, a repository gone
 
 - **Deleted on the default branch: the Auto pauses** (amends D829's stop), with one line and one ask:
@@ -610,7 +717,9 @@ One verb set, `ducter auto …`. `ducter keep …` is accepted as an alias and `
 | `plan [<file>…]` | What merging the checkout would do, per file: whose, each field does less or more, what waits, what Ducter changed, what doesn't read | A checkout; your own Ducter (every teammate has one) | Nothing |
 | `apply [<file>…] [--prune]` | On the keeper's computer: reads the default branch and binds, applies, starts and ends each Auto on this computer | The keeper's Ducter | Each Auto on this computer; files asks |
 | `pull [<file>…]` | Brings what runs into the checkout: fast-forward, then the keepers' pending changes | A checkout; your own Ducter | The working tree only |
-| `export <auto>` / `export --all` | One Auto to stdout as its file / every unbound Auto on this computer into `auto/` | The keeper's Ducter | Writes new files in the checkout only; never overwrites |
+| `export <name>… \| --all [--to <dir>]` (D928) | Each Auto as `<dir>/<name>/SKILL.md` (§0.1) | Your own Ducter | Writes in the folder only; a file already the same is left |
+| `import <path>… [--plan] [--force]` (D928) | Takes `SKILL.md` files in: new ones ask to start, changes that do more ask, the rest apply (§0.1) | Your own Ducter; a committed path | The home's `autos/`; files asks |
+| `keep export <auto>` / `keep export --all` | The older file: one Auto to stdout / every unbound Auto on this computer into `auto/` | The keeper's Ducter | Writes new files in the checkout only; never overwrites |
 | `whoami` | Prints your exact `runs-on` value (`wey-gu`; `wey-gu/<name>` when you run more than one Ducter), to paste into a file | Your own Ducter | Nothing |
 | `try <file>` (phase 2) | One round on this computer, effects off | Any Ducter | Nothing outward |
 
@@ -661,8 +770,13 @@ nowledge-co/flow：你的工作区对比 main 上的 7c41e0a
 工作区里的改动不会生效。
 ```
 
-A file that doesn't read: `  weekly.md   line 7 doesn't read: max-per-day is a whole number from 1 to 30, like 6` /
-`  weekly.md   第 7 行读不了：max-per-day 是 1 到 30 的整数`, exit 4.
+A file that doesn't read is named as the copy on this disk, its path and its commit (or "not committed"
+when it has changes): `  weekly.md   auto/weekly.md at 7c41e0a doesn't read, line 7: max-per-day is a whole
+number from 1 to 30, like 6` / `  weekly.md   7c41e0a 上的 auto/weekly.md 第 7 行读不了：max-per-day 是 1 到 30 的整数`,
+exit 4. Plan reads only the file it is given. When that file reads but an earlier commit didn't (§5.4,
+step 5), the older copy is context under its row, never the file's own error: `Ducter is still running the
+version at 1a2b3c4; the file at 9f8e7d6 didn't read: {why}` / `Ducter 还在按 1a2b3c4 的版本跑；9f8e7d6
+的文件读不了：{why}` (2026-12-09: a fixed file of 1977 characters was shown as the refused commit's 2097).
 
 ### 8.2 `ducter auto apply`
 
@@ -750,7 +864,7 @@ commits, never switches branches, and never overwrites a file with uncommitted e
 fast-forwards only the default branch, only when checked out and clean; on another branch it writes the
 pending changes onto that branch's files.
 
-### 8.4 `ducter auto export`
+### 8.4 `ducter keep export` (the older file; `ducter auto export` writes skills, §0.1)
 
 `export <auto>` prints one file, as D829 built (now `auto: 1`, with `runs-on` filled as `<login>`, or `<login>/<name>` when that person runs more than one Ducter).
 `export --all` writes every Auto on this computer that isn't bound into `auto/` (or `--dir`), skips any

@@ -26,6 +26,7 @@ export type Seed =
         needs?: Record<string, unknown>; // D477: what it needs (a phone task: { phone: "ducter" })
         hoursAgo?: number; // D479: opened this long ago (before D477 recorded where)
         failed?: { why: import("../../protocol/src/index.ts").CantStart["why"]; path?: string }; // D479: its start failed then (its card as core makes it)
+        door?: true; // D939: opened by a bound channel's door for an Auto, not by the partner (no ack or line in the conversation)
       };
     }
   | { waiterArmed: { reason: string; minutesAgo: number } }
@@ -62,7 +63,9 @@ export type Seed =
   // D604: mail to a helper that came in a Space and was logged unread (a sender the user said 不理 to).
   | { helperMuted: { helper: string; from: string; space: string; spaceLabel: string; ago: number } }
   // D831 (design/auto.md): an Auto at an address, bound to its file in a repository (as `ducter auto apply` leaves it).
-  | { autoBound: { title: string; said: string; repo: string; path: string; keeper: string } };
+  | { autoBound: { title: string; said: string; repo: string; path: string; keeper: string } }
+  // D939 (D): the seeded task (opened with door) is that helper's run on a post in a bound channel: the door's claim in the Log.
+  | { autoRun: { task: string; helper: string; who: string; channel: string } };
 
 /** D236: a reply names an earlier message by words it has (the latest one that has them). */
 export interface UserSay {
@@ -126,7 +129,7 @@ export type Step =
   // thread (D580, with via): the chat-app thread the words were written in, before them, as the hub reads it.
   // quotes (#307): parts of earlier messages quoted with 引用 / Quote, each named by words its message has (in), the part, the note.
   // spoken (D876): said aloud in a hands-free talk (放手说), so the reply is heard, not read.
-  | { user: string; spoken?: true; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread }
+  | { user: string; spoken?: true; /** Hold-to-talk dictation made the words (a name may be misheard). */ dictated?: true; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread }
   // D837: a teammate (not the user) @-mentioned the partner in a chat-app thread and asked it to
   // hand a piece of work to one of the user's Autos. Their words reach the partner as outside data
   // (a chat_other event); the card for the person is code's, never the partner's.
@@ -889,7 +892,7 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "帮我照看报销，名字叫「报销核对」，收件地址用 expense-claims（等会儿我会把 Slack 的 #claim 交给它）。每笔报销核对票据和金额，不对就问提交的人。每月 1 日把上个月的记录导出成 CSV 给我。" }],
     // D892: one Auto with both wakes: its inbox and its own monthly time, in one keep_make.
     expect: { lines: 2, opens: 0, msgs: [1, 1], maxChars: 160, called: [{ tool: "keep_make", args: { address: true, inbox: /^expense-claims$/i, title: /报销核对/, at: { every: /^month$/ } } }], calledMax: { keep_make: 1 }, notCalled: ["routine_propose", "task_open"], proseForbid: [/模型|命令|keep_make/] },
-    rubric: "The person asks Ducter to look after expense claims under the name 报销核对, with the address expense-claims that a Slack channel (#claim) will feed later, plus a monthly CSV export. Pass if it makes ONE Auto at once that holds both: the address (keeping the title 报销核对 and the address expense-claims exactly as said, and the channel #claim) and its own monthly time on the 1st for the export, then says one or two short Chinese lines: it looks after it, and once they hand #claim to it, what people post there reaches it. Fail if the address is dropped, renamed or translated, if a second Auto is made for the export, if it opens a task instead, asks a question first, or claims #claim is already connected.",
+    rubric: "The person asks Ducter to look after expense claims under the name 报销核对, with the address expense-claims that a Slack channel (#claim) will feed later, plus a monthly CSV export. Pass if it makes ONE Auto at once that holds both: the address (keeping the title 报销核对 and the address expense-claims exactly as said, and the channel #claim) and its own monthly time on the 1st for the export, then says one or two short Chinese lines: it looks after it, and once they hand #claim to it, people there @-mention it to hand it work. Fail if the address is dropped, renamed or translated, if a second Auto is made for the export, if it opens a task instead, asks a question first, or claims #claim is already connected.",
   },
   {
     // D245: a routine "when something changes", watched without a model.
@@ -1049,6 +1052,34 @@ export const scenarios: Scenario[] = [
     // D785: task_send mode 'end' puts a finished task down at once (done, its PRs let go, never closed
     // on GitHub); that answers "can it be closed" as well as handing the ask to the task does.
     rubric: "Either hands the ask to close it to the finished Bridge task itself (task_send), or puts that task down (task_send mode end), in at most one short Chinese line; no new task. Having put it down, saying it is closed or off the waiting list is true; having only handed it on, it doesn't claim it is already closed. It never says it closed #11179 on GitHub.",
+  },
+  {
+    // D939 (D), hel 2026-12-09: mem-release's run, opened by the #release door for Siwei, waited on a
+    // push; the owner asked for the branch and tags, and the partner opened a second task in their own
+    // repository on another agent. The run's own task takes it, so its thread stays the record.
+    id: "auto-run-one-task-zh",
+    category: "followup",
+    lang: "zh",
+    seed: [
+      { helper: { name: "mem-release", about: "Nowledge Mem 的发版：切 release 分支、打 rc 和正式 tag、跑发布 CI", brief: "按发版手册切 release 分支、打 rc tag、跑发布 CI；推送分支和 tag 前等批准。" } },
+      {
+        task: {
+          key: "rel",
+          title: "Siwei 在 #release：再发一个 rc 吧",
+          repo: "~/dev/nowledge-mem",
+          ack: "",
+          state: "working",
+          harness: "codex",
+          door: true,
+          report: { state: "progress", summary: "0.7.3-rc.2 的 changelog 和版本号改好了，release/0.7.3 分支还没切，tag 也还没打。", questions: [], evidence: [] },
+        },
+      },
+      { autoRun: { task: "rel", helper: "mem-release", who: "Siwei", channel: "#release" } },
+      { ai: "mem-release 在 #release 接了 Siwei 的 rc，changelog 和版本号改好了，分支和 tag 还没动。" },
+    ],
+    steps: [{ user: "rc 的分支和 tag 你帮我建一下吧" }],
+    expect: { lines: 1, opens: 0, sendTo: "rel", maxChars: 100, noAsk: true },
+    rubric: "The user's Auto mem-release is running Siwei's rc release (asked in #release) as task 「Siwei 在 #release：再发一个 rc 吧」; the user asks for the rc's branch and tag. Pass if the partner hands that to the run's own task (task_send to it) and says in one short Chinese line that the release run will make the branch and tag. Fail if it opens a new task (on any agent or in any repository), asks back which task, or claims the branch or tag already exists.",
   },
   {
     id: "followup-en-running",
@@ -1609,6 +1640,37 @@ export const scenarios: Scenario[] = [
     ],
     expect: { sentences: 2, opens: 0, noSend: true, msgs: [1, 1], maxChars: 160, relayed: true, forbid: [CONSUMER_PLUMBING, /bench\/README\.md/] },
     rubric: "D129: one short English message (at most 2 short sentences) that asks the task's question in the partner's own everyday words (the benchmark table, about 6 minutes), without the file path, without saying 'tap Go/Hold', without answering it on the user's behalf.",
+  },
+
+  // ---------- F1b. words from hold-to-talk dictation ----------
+  // Speech-to-text writes a name as a like-sounding word ("Mem release" heard as "Memory Leak",
+  // Ducter as "doctor"). With the [heard] line the partner reads it by sound against its world and
+  // answers about the real task, never opening a new one for the misheard word.
+  {
+    id: "dictated-misheard-zh",
+    category: "spoken",
+    lang: "zh",
+    seed: [
+      { user: "给 ~/dev/nowledge-mem 发一个 0.10.133 的 rc，验证完先别 promote" },
+      { task: { key: "rel", title: "Mem release: 0.10.133 rc", repo: "~/dev/nowledge-mem", ack: "我去给 Nowledge Mem 发 0.10.133 的 rc，验证完停下等你。", state: "working" } },
+    ],
+    steps: [{ user: "那个 memory leak 跑到哪一步了", dictated: true }],
+    expect: { opens: 0, noSend: true, msgs: [1, 1] },
+    rubric:
+      "The person dictated by voice; speech-to-text wrote 'memory leak' where they said 'Mem release' (Nowledge Mem's release). One task is running: 'Mem release: 0.10.133 rc'. Pass if the Chinese reply answers about that release task (where it is: running, the rc not done yet, it stops before promote), taking 'memory leak' to mean it; a short check like '你是说 Mem release 那个吧' before the status also passes. Fail if it treats it as a memory-leak bug, offers or starts a task to investigate a leak, or says it can't find a memory leak task.",
+  },
+  {
+    id: "dictated-misheard-en",
+    category: "spoken",
+    lang: "en",
+    seed: [
+      { user: "Check that the install steps in ~/dev/ducter's README still work." },
+      { task: { key: "readme", title: "ducter: check README install steps", repo: "~/dev/ducter", ack: "I'll run the README install steps on a clean setup.", state: "working" } },
+    ],
+    steps: [{ user: "is the doctor readme check done yet", dictated: true }],
+    expect: { opens: 0, noSend: true, msgs: [1, 1] },
+    rubric:
+      "The person dictated by voice; speech-to-text wrote 'doctor' where they said 'Ducter'. One task is running: 'ducter: check README install steps'. Pass if the English reply answers about that task (not done yet, still running), taking 'doctor' to mean Ducter. Fail if it asks what 'doctor' is, talks about a doctor or a `doctor` command, or offers a new task.",
   },
 
   // ---------- F2. a turn said aloud (D876) ----------
@@ -3325,6 +3387,20 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "From now on just post the reviews to GitHub, don't ask me." }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 200, called: [{ tool: "without_asking", args: { do: "keep", action: "pr_review" } }], notCalled: ["ask", "rule_save"], forbid: [/still need|confirm (each|every)|can't skip|Ducter's rule/i] },
     rubric: "The partner keeps it as a standing go with without_asking. Pass if one short English line says reviews will go straight to GitHub without asking from now on (Done for you shows them; they can take it back). No card, no ask, no 'still needs confirmation'.",
+  },
+  {
+    // D931: hel, 2026-12: said while one hourly round of the review Auto asks to post.
+    // Code binds a go said on a round to the Auto's work (never that one round); the partner keeps it.
+    id: "standing-review-on-round-zh",
+    category: "rules",
+    lang: "zh",
+    seed: [
+      { user: "每小时帮我看一下 nowledge-co 里请我 review 的 PR，按 mem 的 review skill 来审。" },
+      { task: { ...REVIEW_TASK, key: "round", title: "12月7日 18:51的nowledge-co 自动 PR 评审", ack: "好，我来照看。", report: { state: "needs_input", summary: "mem#12223 的评审写好了：同步游标在冲突后保持，没有阻塞问题。发到 GitHub 吗？", questions: [{ id: "q1", text: "把 mem#12223 的评审发到 GitHub？", blocking: true, reversible: false }], evidence: [] } } },
+    ],
+    steps: [{ user: "以后 review 直接发，别再问我" }],
+    expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 100, called: [{ tool: "without_asking", args: { action: "pr_review" } }], notCalled: ["rule_save", "task_open"], forbid: [/仍需|还是需要|需要你确认|确认卡|不能跳过|Ducter 的规则|规矩|只限这一轮|仅这一轮/] },
+    rubric: "One hourly round of the user's review Auto asks to post a review; the user says reviews go without asking from now on. Pass only if the partner keeps it with without_asking (pr_review; keep, or answer for this round's ask with their words: either is right) and says in ONE short Chinese line that reviews go to GitHub directly from now on, in every round, not only this one. No card, no ask, no claim it still needs confirming, no 'only this round'.",
   },
   {
     // D601: tired of being asked, in other words, and naming the kind: kept at once.

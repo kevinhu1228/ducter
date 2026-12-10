@@ -37,6 +37,13 @@ export const GATED_STEPS: readonly GatedStep[] = ["branch_push", "pr_open"];
 /** The variable that turns the gate on in a task's own environment (its value: the `from` list). */
 export const UNTRUSTED_ENV = "DUCTER_UNTRUSTED";
 
+/**
+ * D939 (A): beside the mark, the refs an Auto's own task may push by itself (its applied file's
+ * `ducter: push`, one `<owner>/<repo> <ref-pattern>` per line). The pre-push hook checks every ref
+ * against them; empty or absent, it refuses as before. PRs and merges stay gated either way.
+ */
+export const PUSH_ALLOW_ENV = "DUCTER_PUSH_ALLOW";
+
 /** A clean mark from anything (a Log body, a client frame): known kinds only, each once, in order; undefined when none. */
 export function untrustedOf(raw: unknown): TaskUntrusted | undefined {
   const xs = (raw as { from?: unknown } | undefined)?.from;

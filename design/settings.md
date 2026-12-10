@@ -1079,16 +1079,17 @@ Left as before: D589's rail timing and the web's 800-tall sheet on a computer. T
 ## 记忆 › Nowledge Mem: files (D566)
 
 One row in the Nowledge Mem group, after how much Mem holds: **做好的文件也存进 Nowledge Mem / Also
-keep files I make in Nowledge Mem**, a switch, off by default; its line says what goes (a done
+keep files I make in Nowledge Mem**, a switch, on by default (D918; on only by default
+it keeps only in the person's own Space and never asks); its line says what goes (a done
 task's reports and documents, to the 「Ducter」 folder) and what never does (logs, code,
 screenshots, a file with a key). The partner's word after a change (D296): **好，以后做好的报告和文档我都存一份到
 Nowledge Mem。/ Got it: from now on I'll keep a copy of the reports and documents I make in Nowledge
 Mem.** When the last one it should have kept didn't go, the line says so in the failed ink,
 **上次「{name}」没存进去：{why}**, until the next one goes. Who: the developer who wants every report
-where their agents look; the consumer who never opens it (off is right for them); the fresh user
-without Mem never sees the group.
+where their agents look; the consumer who never opens it (their own Space only, so on is right for
+them too, D918); the fresh user without Mem never sees the group.
 
-Under it, once a file is in play (one kept, the switch on, D575's question met), **文件存到哪 /
+Under it, once a file is in play (one kept, the switch turned on by the person, D575's question met), **文件存到哪 /
 Where files are kept** (D803): where future files go by Mem's own name and who reads it; where
 Mem's target is shared and the person has their own Space, **换个地方 / Switch place** opens D575's own
 question under the row (the current answer pressed in), before the first answer the row is that
@@ -3050,7 +3051,7 @@ light and dark (`apps/web/shot-settings-pass1207.ts` with `SHOT_TOPIC=settings-p
   is drawn by the shared set, not a raw switch.
 - **Accounts:** an address in a row's title breaks after its **@** at 320; the line under 再连一个账号服务
   says **或别的账号服务** (no MCP).
-- **To-do sources:** with exactly one waiting the head asks **要我接手吗？ / Want me to take it?**
+- **To-do sources:** with exactly one waiting the head asks **要我接手吗？ / Want me to take it?** (Settings 3 replaced the question: it says how to hand it over, with a way to see it.)
 - **Import:** **还没有导出 / No export yet?** is the note under the group heading **ChatGPT**, before its card.
 - **Chat apps:** a resting app's button is **连上 / Connect**.
 - **Passwords & cards:** the group is **代理的密码 / Proxy passwords** (word change; 出口 stays the computer
@@ -3091,3 +3092,29 @@ break at 390; To-do sources' 「要我接手吗？」 has no answer on the pane;
 one act. Proposed for an information-architecture pass: Agent messaging as its own row under Memory once
 Nowledge Mem is connected; one name per device pane across the two clients (the web's 这台电脑 / 你的设备,
 the Mac's 外观和声音 / 在哪儿运行 / 关于).
+
+## Settings 3: words that keep their clause, a question with its door, one verb for one act (D925, 2026-12-08)
+
+Every web Settings pane, Partner's 更多 and a fresh home's Overview, walked as H, C and F at 390, 1000 and
+1400, zh and en, light and dark (`apps/web/shot-settings3.ts`; `.shots/settings3/{before,after}/web`), starting
+from D906's leftovers. Web and phone only; the Mac's twins are owed (D925). No new object,
+state or glossary word.
+
+- **What Nowledge Mem is** (Memory, Agent messaging) takes the row's width; its way out is a quiet link under
+  the words, **去它的网站看看 › / Visit its site ›**, as the sign-in step's 去注册 › (`MemWhat`). Beside a button
+  it was a column of four or five lines on a phone.
+- **A clause's short opening word keeps what follows** (`keepClauses`): after ，。；：？！、」） up to three
+  Chinese characters stay with the name or number after them, so a line ends at the punctuation, never on a
+  lone 在 or 还有 (Memory's foot, Plugins' head).
+- **A long last line takes the line on a phone** (`.chat-foot`): its actions stand under it at the right edge,
+  as Telegram's two did; WeChat's 「也不替你 / 给别人发消息」 no longer breaks beside 断开微信. A short note keeps
+  its action beside it (D870).
+- **To-do sources' head has its door:** **GitHub 有 PR 等你 review；想交给我，跟我说一声。** and under it **看看是哪个 ›**
+  (several: **看看是哪些 ›**), opening Tasks' review list. The question 要我接手吗？ had nothing on the pane to
+  answer it.
+- **Accounts says one verb for one act:** **加一个笔记文件夹… / Add a notes folder…**, **加一个文件夹… / Add a folder…**.
+- **Plugins:** the repositories stand `S5` after Sites, as every shelf; a look's card reads as one block.
+
+Checked and left: the Mem icon waits for #561; Overview at 1400 (its column is already about 40rem wide). Left, noted: Partner's 做事的 title breaks inside 「额度最够」 at
+390 zh; a look's 试试 before 安装 (the same on the Mac; primary-first would move both); the repository URL's
+break at 390.

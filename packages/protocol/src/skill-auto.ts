@@ -36,7 +36,12 @@ const unquote = (v: string): string => {
   const s = v.trim();
   if (s.length >= 2 && ((s[0] === '"' && s.endsWith('"')) || (s[0] === "'" && s.endsWith("'")))) {
     const inner = s.slice(1, -1);
-    return s[0] === '"' ? inner.replace(/\\"/g, '"').replace(/\\\\/g, "\\") : inner.replace(/''/g, "'");
+    if (s[0] === "'") return inner.replace(/''/g, "'");
+    // YAML's double-quoted escapes, the ones renderSkillAuto writes and a person types.
+    return inner.replace(/\\(u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|x[0-9a-fA-F]{2}|.)/g, (_, e: string) => {
+      if (e.length > 1) return String.fromCodePoint(parseInt(e.slice(1), 16));
+      return ({ n: "\n", t: "\t", r: "\r", "0": "\0", '"': '"', "\\": "\\", "/": "/", " ": " " } as Record<string, string>)[e] ?? e;
+    });
   }
   // An unquoted value ends where a comment starts.
   return s.replace(/\s+#.*$/, "");
@@ -107,13 +112,73 @@ export function parseSkillAuto(text: string): SkillAutoRead {
   };
 }
 
+/** The three self-explaining lines every Auto's body starts with (D909). */
+export const SKILL_AUTO_LINES = [
+  "> This skill is an Auto (neo-corp auto/1). It wakes by itself when auto/wakes says, for auto/owner.",
+  `> To set it up, run one round, or make another, follow ${SKILL_AUTO_METHOD_URL}. The words below always win over that page.`,
+  "> Without that page: when asked, do what is below; before anything outward it doesn't cover, ask the owner where you were asked. To watch for something, poll with a script and start a round only when it finds something new.",
+].join("\n");
+
+/** A skill's name as its folder's name: lower-case letters, digits and dashes (the Agent Skills rule). */
+export const SKILL_NAME = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+
+/**
+ * One YAML value, double-quoted and ASCII-safe (D928): `"` and `\` escaped, every
+ * character outside printable ASCII written as `\uXXXX`, so a `#`, a `:` or a full-width mark never
+ * changes what the line means, and any YAML reader gives back the same string.
+ */
+export function yamlQuote(v: string): string {
+  let out = "";
+  for (const ch of v) {
+    const c = ch.codePointAt(0)!;
+    if (ch === '"' || ch === "\\") out += `\\${ch}`;
+    else if (c >= 0x20 && c < 0x7f) out += ch;
+    else if (c <= 0xffff) out += `\\u${c.toString(16).padStart(4, "0")}`;
+    else out += `\\U${c.toString(16).padStart(8, "0")}`;
+  }
+  return `"${out}"`;
+}
+
+/**
+ * An Auto as its `SKILL.md` (D909): the skill's name and description, the three metadata keys, the
+ * three lines, then the owner's words. Every front-matter value is quoted and ASCII-safe; the body is
+ * written as it is. `parseSkillAuto` reads it back to the same Auto.
+ */
+export function renderSkillAuto(a: { name: string; description?: string; compatibility?: string; owner?: string; wakes?: string; body: string }): string {
+  const one = (s: string) => s.replace(/\s+/g, " ").trim();
+  const head = [
+    "---",
+    `name: ${yamlQuote(a.name)}`,
+    `description: ${yamlQuote(one(a.description ?? a.name))}`,
+    ...(a.compatibility?.trim() ? [`compatibility: ${yamlQuote(one(a.compatibility))}`] : []),
+    "metadata:",
+    `  auto: "${SKILL_AUTO_VERSION}"`,
+    ...(a.owner?.trim() ? [`  auto/owner: ${yamlQuote(one(a.owner))}`] : []),
+    ...(a.wakes?.trim() ? [`  auto/wakes: ${yamlQuote(one(a.wakes))}`] : []),
+    "---",
+  ];
+  const words = a.body.replace(/\r\n/g, "\n").trim();
+  const body = words.startsWith(SKILL_AUTO_LINES.split("\n")[0]!) ? words : `${SKILL_AUTO_LINES}\n\n${words}`;
+  return `${head.join("\n")}\n${body}\n`;
+}
+
 /** What `auto/wakes` became: a clock, an address, a watch, or several. `line` is the one plain line the owner sees first. */
 export interface CompiledWake {
   clock?: Extract<RoutineTrigger, { kind: "time" }>;
   /** Other people and agents hand it work: its inbox (a Bridge door), and the chat channel feeding it when the sentence names one. */
-  address?: { channel?: string };
-  /** A check that prints only what is new: its rounds run only on new items. */
-  watch?: { condition: string; argv: string[]; key?: string[]; everyMs: number };
+  address?: {
+    channel?: string;
+    /** D930: the sentence says to read every new post there; absent: only what is
+     *  addressed to it (an @ of it, a thread it was called into, a request made to it). */
+    every?: true;
+  };
+  /**
+   * A check that prints only what is new: its rounds run only on new items. D954: `judge`,
+   * a yes/no question a cheap model answers over the new items before a round opens (no: they are
+   * marked seen, nothing wakes); `window`, the hours it looks in on the owner's clock (`tz` filled
+   * by the runtime from the owner's zone when the sentence names none).
+   */
+  watch?: { condition: string; argv: string[]; key?: string[]; everyMs: number; judge?: string; window?: { from: string; to: string; tz?: string } };
   line: string;
 }
 
@@ -164,7 +229,7 @@ export function compiledWakeOf(raw: unknown): { wake: CompiledWake } | { error: 
     out.clock = t;
   }
   const a = r.address as Record<string, unknown> | undefined;
-  if (a && typeof a === "object") out.address = typeof a.channel === "string" && a.channel.trim() ? { channel: a.channel.trim().slice(0, 80) } : {};
+  if (a && typeof a === "object") out.address = { ...(typeof a.channel === "string" && a.channel.trim() ? { channel: a.channel.trim().slice(0, 80) } : {}), ...(a.every === true ? { every: true as const } : {}) };
   const w = r.watch as Record<string, unknown> | undefined;
   if (w && typeof w === "object") {
     const argv = Array.isArray(w.argv) ? (w.argv as unknown[]).filter((x): x is string => typeof x === "string") : [];
@@ -172,7 +237,15 @@ export function compiledWakeOf(raw: unknown): { wake: CompiledWake } | { error: 
     const condition = typeof w.condition === "string" && w.condition.trim() ? w.condition.trim().slice(0, 240) : line;
     const asked = typeof w.everyMinutes === "number" && Number.isFinite(w.everyMinutes) ? w.everyMinutes * 60_000 : AUTO_WATCH_FLOOR_MS;
     const key = Array.isArray(w.key) ? (w.key as unknown[]).filter((x): x is string => typeof x === "string" && !!x) : [];
-    out.watch = { condition, argv, ...(key.length ? { key } : {}), everyMs: Math.max(AUTO_WATCH_FLOOR_MS, Math.round(asked)) };
+    const judge = typeof w.judge === "string" && w.judge.trim() ? w.judge.trim().slice(0, 300) : undefined;
+    const win = w.window as Record<string, unknown> | undefined;
+    const hhmm = (s: unknown, end = false) => typeof s === "string" && (/^([01]\d|2[0-3]):[0-5]\d$/.test(s) || (end && s === "24:00"));
+    let window: { from: string; to: string; tz?: string } | undefined;
+    if (win && typeof win === "object") {
+      if (!hhmm(win.from) || !hhmm(win.to, true) || String(win.from) >= String(win.to).replace("24:00", "24:01")) return { error: "a watch's window is HH:MM to a later HH:MM" };
+      window = { from: win.from as string, to: win.to as string, ...(typeof win.tz === "string" && win.tz ? { tz: win.tz } : {}) };
+    }
+    out.watch = { condition, argv, ...(key.length ? { key } : {}), everyMs: Math.max(AUTO_WATCH_FLOOR_MS, Math.round(asked)), ...(judge ? { judge } : {}), ...(window ? { window } : {}) };
   }
   if (!out.clock && !out.address && !out.watch) return { error: "the sentence named no time, no address and nothing to watch" };
   if (out.watch && out.address) return { error: "a watch stands alone; an address may have its own times" };

@@ -142,6 +142,8 @@ export async function main(mods: BootModules = {}) {
   let runner: Runner | undefined;
   const runnerMod = mods.runner ?? (await loadModule("@ducter/runner", "../../runner/src/index.ts", "createRunner"));
   if (runnerMod) {
+    // D940: the person's login-shell environment for every task here, read once now (never waited on).
+    if (typeof runnerMod.startLoginEnv === "function") void runnerMod.startLoginEnv();
     try {
       // Task-role tools (report_to_main, checkpoint) are the runner's; register them once.
       // The branch check reads the runner, created just below; reports only come after it is.
@@ -158,6 +160,9 @@ export async function main(mods: BootModules = {}) {
           ...(core.freshLook ? { freshLook: core.freshLook } : {}),
           // D439: a document to send is checked page by page first.
           ...(core.docCheck ? { docCheck: core.docCheck } : {}),
+          // D946: an Auto's run's stop named, and a rule its owner said in the thread opened as a PR.
+          ...(core.autoStop ? { autoStop: core.autoStop } : {}),
+          ...(core.autoRuleChange ? { ruleChange: core.autoRuleChange } : {}),
         });
       else console.warn("[ducter] runner has no registerTaskTools: tasks cannot report_to_main");
       runner = await runnerMod.createRunner(core, { agents: (core as { pluginAgents?: import("./plugins/agent.ts").AgentPluginRuntime }).pluginAgents });

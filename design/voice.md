@@ -217,6 +217,12 @@ about fifteen seconds (a Han character weighs 1, another word 1.5, 60 in all), t
 whole; cut short, **其余的写在屏幕上了。/ The rest is on the screen.** A card's own message is said as
 the card. Only what comes after the talk began is said.
 
+**Words read as heard (D937).** Hold-to-talk words go marked `dictated` (the web and phone's `voiceDraft`, the
+Mac's `vox.filled`), and a talk's turn is `spoken`; for either the partner gets one **[heard]** line: a word that
+matches nothing it knows but sounds like something in the person's world (「Memory Leak」 for Mem release) means
+that thing, answered as if typed right, never "found nothing by that name". Checked with real models: the en
+scenario passes on haiku, the zh one passes on sonnet and still fails on haiku.
+
 **A partner that knows it is heard (D876).** Every turn the talk sends is marked
 `spoken` (the `send` frame and the `user_msg`; the web talk and the Mac's), and on such a turn the
 partner reads one more context line, `[said aloud]` (`spokenTurn` in `packages/partner/src/partner.ts`):

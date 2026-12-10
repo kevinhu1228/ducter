@@ -1,5 +1,165 @@
 # Changelog
 
+## 0.1.205 - 2026-12-10
+
+<!-- whats-new
+zh: 大的家也不卡了，手机一直连得上
+zh: Auto 给允许的分支自己开 PR，不再来问你
+en: A big home stays quick, and your phone stays connected
+en: An Auto opens its own PR on a branch its file allows
+-->
+
+**Speed**
+- A home with many Autos and a busy channel answered slowly, up to many seconds a request. Ducter no longer re-reads a channel's history for each item an Auto got, builds the Tasks view once for every open window, and checks your languages only when you say something.
+
+**Phone and web**
+- On a slow connection or a busy home, the app waits for the answer instead of reconnecting again and again.
+
+**Autos**
+- An Auto opens the pull request for a branch its file lets it push, by itself; merging stays with you.
+- Opening a PR for a branch that is already on GitHub no longer pushes it again, on any computer, a worker Mac included.
+- Your yes to an Auto file's change also lets its gate run it: one yes, not two.
+
+## 0.1.204 - 2026-12-09
+
+<!-- whats-new
+zh: Auto 停下时说清卡在哪条规则，点一下就能改
+zh: 规则改了，正在跑的 Auto 接着用新的
+en: When an Auto stops, it names the rule and lets you change it
+en: A rule you change reaches the Auto's run already going
+-->
+
+**Autos**
+- When an Auto's run stops, its card and thread say what stopped it in one line, with See the rule and Change this rule.
+- Say "from now on…" in the thread, or tap Change this rule: Ducter opens a pull request on the Auto's file with your words; you merge it.
+- Once a rule change is merged, the run already going is told and carries on with the new rule. A run reads its rules at the version Ducter applied, never a copy someone is editing.
+
+## 0.1.203 - 2026-12-09
+
+<!-- whats-new
+zh: 在频道线程里说一句 ok，就算 Auto 主人点了头
+zh: Slack 里发的截图，任务能直接看到
+en: The Auto's owner can say ok right in the channel thread
+en: A screenshot posted in Slack reaches the task as a picture
+-->
+
+**Autos**
+- The owner's ok said in the Auto's thread counts as the owner's Go; a card never asks for less than the Auto file allows.
+- A picture or file posted in the thread reaches the task itself; one it can't read is named with the reason, never dropped.
+- A task can no longer move a branch or tag through the GitHub API past the Auto's push list.
+- A run that reaches its per-run spending cap stops as spend, not as a failure, and its round keeps its slot.
+- A finished run is closed even when the thread was the last to speak.
+- When your partner needs you for an Auto's run, it asks in the run's thread too, and takes what the owner already said there instead of asking again.
+
+**Tasks**
+- The opened task reads calmer: one kind of row with times in a column, no empty gaps, short commit ids, and a quiet background line.
+- Tasks keep their hands off Ducter's own folder.
+
+## 0.1.202 - 2026-12-09
+
+<!-- whats-new
+zh: 频道里的 Auto 有问题、停下来，都会在原来的线程里说
+zh: Auto 文件可以事先写好能推哪些分支和标签，审批人点 ok 就能走
+en: An Auto from a channel asks and says it stopped in the thread it was asked in
+en: An Auto's file can name what it pushes, so an approver's ok is enough
+-->
+
+**Autos**
+- A question an Auto's task asks, and a stop it makes, are said in the channel thread it was asked in, not only in your Ducter.
+- What you write in the thread from your own linked account counts as you, the Auto's owner.
+- An Auto's file can name the branches and tags its tasks push themselves; nothing else, and never a delete or a rewritten tag.
+- Your partner sends help with an Auto's run to that run's own task instead of opening another one.
+- One Ready check now finds everything that's missing, and says what waits on what.
+- Your partner no longer keeps reminding you about an Auto's thread replies.
+
+**Tasks**
+- Tasks get what your login shell sets up (like keys your MCP servers need), even when Ducter started from the Dock.
+
+## 0.1.201 - 2026-12-09
+
+<!-- whats-new
+zh: 自己登录了 Mem 的电脑上，任务直接用那台电脑的 Mem
+zh: 频道里对 Auto 自己消息点的 ok，它自己就认得出来
+en: On a computer signed in to Mem, tasks use that computer's own Mem
+en: An Auto knows an ok in its channel is on its own message
+-->
+
+**Nowledge Mem**
+- On a computer that is signed in to Mem itself, tasks use its own Mem client; the home only carries Mem to computers without one.
+
+**Autos**
+- A reaction on an Auto's own message in a channel thread reaches its task with that message's words, so it never asks which one it was.
+- While an Auto waits on someone in a channel, its line names who and where.
+
+## 0.1.200 - 2026-12-09
+
+<!-- whats-new
+zh: 按住说话的话会被当作听到的，叫错的名字也能对上
+zh: Auto 的任务能读回自己记录目录里的文件
+en: Words you hold to say are read as heard, so a misheard name still lands
+en: An Auto's tasks can read back the files in their records folder
+-->
+
+**Conversation**
+- Words you dictate by holding the key are read as heard: a name the recogniser got wrong is matched to the one in your work.
+
+**Autos**
+- An Auto's tasks can download the files in Mem they may read, such as the records folder its file names.
+- Settings says which messages in a bound channel reach its Auto: only the ones sent to Ducter, unless the Auto reads every post.
+
+**Nowledge Mem**
+- The Mem plugins for Codex and pi show Update when a newer one is out, from Mem's own list.
+
+## 0.1.199 - 2026-12-09
+
+<!-- whats-new
+zh: 频道里的 Auto 在文件写的电脑和 agent 上干活，你的 ok 不会再丢
+zh: PR 评审的 Auto 不再自己停下，你说过的规则一直算数
+en: An Auto from a channel runs on its file's computer; your ok is never lost
+en: The PR review Auto stays on, and what you told it keeps counting
+-->
+
+**Autos**
+- Work an Auto takes from a Slack or Feishu channel runs on the computer and agent its file names, like work from its inbox.
+- A follow-up in an Auto's thread, a reply or a reaction, reopens the same task if it had ended; while the Auto isn't ready it waits and runs once it is.
+- A task is ended by a merged pull request only if it opened, declared or was handed that pull request; one it only cited never ends it.
+- The Ready check knows what Ducter itself provides (the inbox, the gate, a fresh folder, Mem's records folder) and asks only for what a person must do.
+- An Auto's tasks can read and write the records folder its file names in Mem, and nothing else in the library.
+- ducter auto export and ducter auto import read and write an Auto as a skill file; a change that does more waits for its owner.
+- The PR review Auto pauses only after reports you haven't seen, resumes once you read them, and can post the reviews you allowed.
+
+**Chat apps**
+- When your Slack app is missing a permission an Auto needs, Settings names it and the steps to add it, and your partner says so once.
+
+**Mac**
+- The task composer's controls sit on one line, and an Auto's card shows one line of what it holds.
+
+## 0.1.198 - 2026-12-08
+
+<!-- whats-new
+zh: 频道里的 Auto 只听叫到它的，在你指定的电脑上用指定的 agent 干活
+zh: 照看 PR 的 Auto 不再自己停下，手上的 PR 一个个看到底
+en: An Auto in a channel answers only when called, on the computer its file names
+en: The PR babysitter keeps each PR it holds until that PR ends
+-->
+
+**Autos**
+- In a shared Slack or Feishu channel, an Auto now wakes only when someone @-mentions it; the thread that starts becomes its conversation, and every reply there reaches it. A reply that mentions only someone else is left alone.
+- An Auto's file can name the computer and the agent its work runs on, and they are used; if that computer is away, Ducter says so once and picks another.
+- What a task holds (its PRs and hand-offs) stays held until each one ends, so a babysitter no longer lets go after the first PR merges.
+- The Ready check counts every computer's answer, and checks an inbox Auto where its file says it runs.
+- Changing an Auto's file no longer asks for your yes when nothing in it does more.
+
+**Tasks and memory**
+- What every agent makes lands in one place, Mem's library, and a task looks there before making a file again.
+- A task shows how full its context is.
+- The needs-you list counts and shows the same things on every device.
+- An HTML file opens faster.
+
+**Settings and look**
+- Another pass over every settings pane on the web and phone.
+- Nowledge Mem's new icon everywhere.
+
 ## 0.1.197 - 2026-12-08
 
 <!-- whats-new

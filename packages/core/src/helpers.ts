@@ -64,26 +64,31 @@ const SAID = {
   en: {
     ready: "{title} is ready: your agents find it in Nowledge Mem by this name and hand it work. Each piece they hand it shows up in Tasks, under its name.",
     readyAs: "{title} is ready: your agents find it in Nowledge Mem as {name} and hand it work. Each piece they hand it shows up in Tasks, under its name.",
-    readyChannel: "{title} is ready. Once you hand {channel} to it, what people post there reaches it. Each piece of work shows up in Tasks, under its name.",
-    readyBound: "{title} is ready: posts in {channel} go to it. Each piece of work shows up in Tasks, under its name.",
+    readyChannel: "{title} is ready. Once you hand {channel} to it, people there @-mention it to hand it work. Each piece of work shows up in Tasks, under its name.",
+    readyBound: "{title} is ready: in {channel}, people @-mention it to hand it work. Each piece of work shows up in Tasks, under its name.",
+    readyChannelEvery: "{title} is ready. Once you hand {channel} to it, what people post there reaches it. Each piece of work shows up in Tasks, under its name.",
+    readyBoundEvery: "{title} is ready: posts in {channel} go to it. Each piece of work shows up in Tasks, under its name.",
     refused: "Nowledge Mem didn't take the name “{name}”, so your agents can't find it yet. Tell me another name and I'll make it again; this one can be stopped in {pane}.",
   },
   zh: {
     ready: "{title} 好了：你的 agent 在 Nowledge Mem 里按这个名字找到它，就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。",
     readyAs: "{title} 好了：你的 agent 在 Nowledge Mem 里按 {name} 找到它，就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。",
-    readyChannel: "{title} 好了。等你把 {channel} 交给它，大家在那里发的就会到它这里。交给它的每件活都会出现在任务里，挂在它名下。",
-    readyBound: "{title} 好了：{channel} 里的帖子会交给它。交给它的每件活都会出现在任务里，挂在它名下。",
+    readyChannel: "{title} 好了。等你把 {channel} 交给它，大家在那里 @ 它就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。",
+    readyBound: "{title} 好了：在 {channel} 里 @ 它，就能把活交给它。交给它的每件活都会出现在任务里，挂在它名下。",
+    readyChannelEvery: "{title} 好了。等你把 {channel} 交给它，大家在那里发的就会到它这里。交给它的每件活都会出现在任务里，挂在它名下。",
+    readyBoundEvery: "{title} 好了：{channel} 里的帖子会交给它。交给它的每件活都会出现在任务里，挂在它名下。",
     refused: "Nowledge Mem 没让登记「{name}」这个名字，你的 agent 现在还找不到它。换个名字跟我说一声，我重新开一个；这个可以在 {pane} 里停下。",
   },
 };
 
 /** D507: the line the partner says once when a helper's address is ready, or Mem refused its name.
  *  `title`: its Auto's title (absent: its name); `channel`: a chat channel the person said will feed
- *  it; `bound`: a channel that already hands its posts to it. */
-export function helperSaidWords(lang: LangTag, h: { name: string; title?: string; channel?: string; bound?: string }, how: "ready" | "refused"): string {
+ *  it; `bound`: a channel that already hands its posts to it. D930: what reaches it
+ *  there is what people address to it, unless `every` (its wake reads every new post). */
+export function helperSaidWords(lang: LangTag, h: { name: string; title?: string; channel?: string; bound?: string; every?: boolean }, how: "ready" | "refused"): string {
   const w = words(SAID, lang);
   const title = h.title?.trim() || h.name;
-  const line = how === "refused" ? w.refused : h.bound ? w.readyBound : h.channel ? w.readyChannel : title !== h.name ? w.readyAs : w.ready;
+  const line = how === "refused" ? w.refused : h.bound ? (h.every ? w.readyBoundEvery : w.readyBound) : h.channel ? (h.every ? w.readyChannelEvery : w.readyChannel) : title !== h.name ? w.readyAs : w.ready;
   return fill(line, { name: h.name, title, channel: h.bound ?? h.channel ?? "", pane: paneName("peers", lang) });
 }
 
@@ -101,8 +106,8 @@ export interface Helpers {
   /** The person asked for one: kept at once; its address is made in the background. */
   /** `inbox`: the name the person gave its address (a slug); it is then its name in Bridge, the one other
    *  agents and a bound channel hand work to, while the Keep keeps their title. `channel`: a chat channel
-   *  they said will feed it, in their words. */
-  make(a: { name: string; about: string; brief: string; persona?: string; inbox?: string; channel?: string }): { ok: true; helper: Helper } | { ok: false; error: "empty" | "taken" | "full" | "inbox" };
+   *  they said will feed it, in their words; `every`: its wake reads every new post there. */
+  make(a: { name: string; about: string; brief: string; persona?: string; inbox?: string; channel?: string; every?: boolean }):{ ok: true; helper: Helper } | { ok: false; error: "empty" | "taken" | "full" | "inbox" };
   set(id: string, a: { about?: string; brief?: string; daily?: number }): Helper | undefined;
   /** D533: a new name other agents find it by: its Mem identity stays, its address is brought up to date. */
   rename(id: string, name: string): { ok: true; helper: Helper } | { ok: false; error: "empty" | "taken" | "gone" };
@@ -224,6 +229,7 @@ export function createHelpers(o: {
         createdAt: new Date(now()).toISOString(),
         mem: "connecting",
         ...(channel ? { channel } : {}),
+        ...(a.every ? { every: true as const } : {}),
       };
       write([...hs, helper]);
       void api.tick();

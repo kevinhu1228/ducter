@@ -95,6 +95,10 @@ export const partnersWords: { zh: Record<string, string>; en: Record<string, str
     "said.figure": "好，我现在是%s了，还是我。",
     "partners.figure.label": "%s，%s",
     "partners.figure.yours": "你加的样子",
+    // D956 (#588): the open row's look rests behind 换个样子; with figures of the person's own, two groups.
+    "partners.figure.change": "换个样子",
+    "partners.figs.yours": "你加的样子",
+    "partners.figs.builtin": "自带的样子",
     // D808 (#374): a partner drawn by another, on its one card.
     "pdraft.q": "%s 做好了，要加进来吗？",
     "pdraft.go": "加进来",
@@ -207,6 +211,10 @@ export const partnersWords: { zh: Record<string, string>; en: Record<string, str
     "said.figure": "There: I'm %s now. Still me.",
     "partners.figure.label": "%s, %s",
     "partners.figure.yours": "one of your figures",
+    // D956 (#588): the open row's look rests behind Change look; with figures of the person's own, two groups.
+    "partners.figure.change": "Change look",
+    "partners.figs.yours": "Your figures",
+    "partners.figs.builtin": "Built-in figures",
     // D808 (#374): a partner drawn by another, on its one card.
     "pdraft.q": "%s is ready. Add it?",
     "pdraft.go": "Add it",

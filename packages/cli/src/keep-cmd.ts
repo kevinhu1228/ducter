@@ -43,7 +43,10 @@ export async function cmdKeep(o: Opts): Promise<number> {
   const [verb, ...args] = o.rest;
   // D831: `ducter keep …` stays an alias of `ducter auto …`; `keep export <name>` and
   // `keep adopt` keep the code D829 built.
-  if (verb === "plan" || verb === "apply" || verb === "pull" || (verb === "export" && (o.all || args[0] === "--all"))) return cmdAuto(o);
+  // D928: `auto export` writes SKILL.md files now; `keep export --all` keeps writing
+  // the older `auto/<name>.md` files.
+  if (verb === "plan" || verb === "apply" || verb === "pull") return cmdAuto(o);
+  if (verb === "export" && (o.all || args[0] === "--all")) return cmdAuto({ ...o, all: true, legacy: true, rest: ["export"] });
   const exporting = verb === "export" && args.length >= 1;
   const adopting = verb === "adopt" && args.length >= 2 && args.length <= 3;
   if (!exporting && !adopting) {

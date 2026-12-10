@@ -19,7 +19,7 @@ function setup() {
   const fr = fakeRunner(ok);
   fr.bindCards(base.cards);
   const partner = createPartner(base.core, fr.runner, { now: clock.now, persistState: false, onError: () => {}, settleMs: 0 });
-  const say = (text: string, spoken?: true) => partner.onTrigger(base.core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text, ...(spoken ? { spoken } : {}) } }));
+  const say = (text: string, spoken?: true, dictated?: true) => partner.onTrigger(base.core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text, ...(spoken ? { spoken } : {}), ...(dictated ? { dictated } : {}) } }));
   const last = () => fr.sessions.at(-1)!.inputs.at(-1)!;
   return { partner, say, last };
 }
@@ -43,4 +43,19 @@ test("the line names each open question, so a yes said aloud is asked about, not
   expect(line).toContain("Tasks' questions open now (2)");
   expect(line).toContain('"foo: 修不稳定的 TTL 测试" asks "要不要把 lru 的测试也改成 fake clock？"');
   expect(line).toContain("act on none and ask which");
+});
+
+test("words from speech (dictated or said in a talk) carry the heard line; typed words don't", async () => {
+  const { partner, say, last } = setup();
+  say("把 Memory Leak 发一个 rc", undefined, true);
+  await partner.idle();
+  expect(last()).toContain("[heard]");
+  expect(last()).not.toContain("[said aloud]");
+  say("我那几个任务怎么样了", true);
+  await partner.idle();
+  expect(last()).toContain("[heard]");
+  expect(last()).toContain("[said aloud]");
+  say("typed");
+  await partner.idle();
+  expect(last()).not.toContain("[heard]");
 });

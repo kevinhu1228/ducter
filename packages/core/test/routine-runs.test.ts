@@ -99,8 +99,9 @@ test("#407: reading partner A's conversation never counts as reading partner B's
   };
   // Day 1 is read in B's own conversation: the count starts from nothing.
   await day(1, "channel:b");
-  // Days 2–4: the person reads only partner A's conversation; B's reports stay unread.
-  for (const i of [2, 3, 4]) await day(i, "channel");
+  // Days 2–5: the person reads only partner A's conversation; B's reports stay unread (D931:
+  // the pause waits until three of them have sat unseen for 72 hours, so day 5 still runs).
+  for (const i of [2, 3, 4, 5]) await day(i, "channel");
   s.clock.advance(24 * 60 * MIN);
   await flush();
   expect(s.runs().at(-1)).toMatchObject({ state: "skipped", reason: "unread" });
@@ -301,12 +302,13 @@ test("D308: a run reported done closes on the turn's usage that follows, so the 
   await flush();
   expect(s.runs().at(-1)).toMatchObject({ state: "done", tokens: 76_233 });
   expect(s.work.routines.get(v.routineId)!.budget.perRunTokens).toBe(152_466);
-  // The next run goes past the per-run budget before it reports: stopped, said as the budget.
+  // The next run goes past the effective per-run cap (a tenth of 20M) before it reports:
+  // stopped, said as the budget.
   s.clock.advance(24 * 60 * MIN);
   await flush();
-  turnEnd(s.log, s.task(2), { inputTokens: 150_000, outputTokens: 5_000 });
+  turnEnd(s.log, s.task(2), { inputTokens: 2_100_000, outputTokens: 5_000 });
   await flush();
-  expect(s.runs().at(-1)).toMatchObject({ state: "failed", reason: "budget", tokens: 155_000 });
+  expect(s.runs().at(-1)).toMatchObject({ state: "failed", reason: "budget", tokens: 2_105_000 });
   // The month's count is the runs' tokens: rebuilt the same after a restart.
   s.work.stop();
   const back = setup({ dir: s.dir, log: s.log, start: s.clock.now() });

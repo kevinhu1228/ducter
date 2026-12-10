@@ -10,12 +10,14 @@ import { channelRig, waitFor } from "./channels-rig.ts";
 
 const CLAIM = "C0CLAIM01";
 const RELEASE = "C0RELEASE";
+// D930: these rows say to read every post (`Reads`), so D856's delivery is
+// checked as it was; what is addressed to an Auto by default is channel-door.test.ts's.
 const CHANNELS_MD = `# Channels
 
-| Channel | Channel id | Feeds inbox | Auto |
-|---|---|---|---|
-| #claim | | \`expenses\` | [\`auto/expense-check.md\`](auto/expense-check.md) |
-| #release | \`${RELEASE}\` | \`mem-release\` | [\`auto/mem-release.md\`](auto/mem-release.md) |
+| Channel | Channel id | Feeds inbox | Auto | Reads |
+|---|---|---|---|---|
+| #claim | | \`expenses\` | [\`auto/expense-check.md\`](auto/expense-check.md) | every post |
+| #release | \`${RELEASE}\` | \`mem-release\` | [\`auto/mem-release.md\`](auto/mem-release.md) | every post |
 `;
 
 const helper: Helper = { id: "h_exp", name: "expenses", about: "", brief: "", persona: "default", agentId: "a1", state: "on", createdAt: "2026-12-05T00:00:00Z", mem: "ready" };
@@ -26,12 +28,14 @@ afterEach(() => {
   rig = undefined;
 });
 
-function setup(o: { local?: boolean } = {}) {
-  rig = channelRig({ slackChannels: { [CLAIM]: "claim", C1: "general" } });
+function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: boolean } = {}) {
+  rig = channelRig({ slackChannels: { [CLAIM]: "claim", C1: "general" }, ...(o.slackScopes ? { slackScopes: o.slackScopes } : {}), ...(o.slackHideScopes ? { slackHideScopes: true } : {}) });
   const told: { taskId: string; text: string }[] = [];
   const handoffs: Handoffs = createHandoffs({ log: rig.log, helper: (id) => (id === helper.id ? helper : undefined), now: () => rig!.clock.now() });
   const make = () =>
     createChannelBind({
+      // D939 (G): the person's own Slack account (the one they linked).
+      self: (svc) => (svc === "slack" ? "UOWNER001" : undefined),
       dataDir: rig!.dir,
       log: rig!.log,
       // Slack's own clock: the fake's ts start at 1700000000, so a read-back starts there too.
@@ -60,10 +64,14 @@ test("channels.md reads as the flow repository writes it", () => {
     ["#claim", undefined, "expenses"],
     ["#release", RELEASE, "mem-release"],
   ]);
+  expect(rows.map((r) => r.every)).toEqual([true, true]);
+  // No Reads column, or one that doesn't say every post: only what is addressed to the Auto.
+  expect(parseChannelsMd("| Channel | Feeds inbox |\n|---|---|\n| #claim | expenses |\n")[0]!.every).toBeUndefined();
+  expect(parseChannelsMd("| Channel | Feeds inbox | Reads |\n|---|---|---|\n| #claim | expenses | addressed |\n| #pay | expenses | 每条 |\n").map((r) => r.every)).toEqual([undefined, true]);
   // The manifest asks for what a binding needs: reactions as they happen, and a channel's name.
   const m = JSON.parse(slackManifest("Ducter"));
-  expect(m.oauth_config.scopes.bot).toEqual(expect.arrayContaining(["reactions:read", "channels:read", "chat:write.customize"]));
-  expect(m.settings.event_subscriptions.bot_events).toContain("reaction_added");
+  expect(m.oauth_config.scopes.bot).toEqual(expect.arrayContaining(["reactions:read", "reactions:write", "channels:read", "chat:write.customize"]));
+  expect(m.settings.event_subscriptions.bot_events).toEqual(expect.arrayContaining(["reaction_added", "reaction_removed"]));
 });
 
 test("a thread's first message in a bound channel is an act to the Auto's inbox, as Bridge mail; never the partner's words", async () => {
@@ -136,6 +144,10 @@ test("the Auto's reply goes into the thread as 「{Auto}（{owner} 的 Auto）�
   rig.sl.reacts("UKAI00001", CLAIM, rig.sl.lastTs(), "ok");
   await waitFor(() => told.length === 1);
   expect(envOf({ text: told[0]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", reaction: "ok", conversation: `slack:${CLAIM}/${root}` });
+  // It is said as on the Auto's own words, so its task never asks which message it was
+  // (hel 2026-12-09: mem-release asked the approver for the plan's link).
+  expect(envOf({ text: told[0]!.text } as Bodies["bridge_msg"])).toMatchObject({ slack: { on_your_message: "核对好了：打车 86 元，等你的 :ok:" } });
+  expect(told[0]!.text.split("\n")[0]).toContain("你发的「核对好了：打车 86 元，等你的 :ok:」上点了 :ok:");
 });
 
 test("who wrote is the chat app's id and name, never guessed from their words (no people table, D909)", async () => {
@@ -189,8 +201,8 @@ test("an unbound channel is unchanged; unbinding in Settings gives the channel b
   const { rig, bind } = setup();
   await rig.linked("slack");
   expect(rig.hub.view().find((v) => v.kind === "slack")!.bound).toEqual([
-    { id: expect.any(String), channel: "#claim", auto: "报销核对" },
-    { id: expect.any(String), channel: "#release", auto: "Mem release" },
+    { id: expect.any(String), channel: "#claim", auto: "报销核对", every: true },
+    { id: expect.any(String), channel: "#release", auto: "Mem release", every: true },
   ]);
   rig.sl.inChannel("UKAI00001", "今天谁值班？", {}, "C1");
   await new Promise((r) => setTimeout(r, 100));
@@ -252,4 +264,104 @@ test("what a bound channel said while Ducter was down is read back on reconnect,
   await new Promise((r) => setTimeout(r, 400));
   expect(told).toHaveLength(3);
   expect(boundMsgs().filter((b) => b.binding!.kind === "act")).toHaveLength(2);
+});
+
+// D933: hel, 2026-12-08: an app made before D856 had no reactions:read, so every
+// :ok: on an Auto's plan was lost with only a journal line. Now the missing scopes are named once.
+const ALL_SCOPES = JSON.parse(slackManifest("Ducter")).oauth_config.scopes.bot as string[];
+const without = (...xs: string[]) => ALL_SCOPES.filter((x) => !xs.includes(x));
+const partnerLines = () => rig!.log.read({ stream: "channel", kinds: ["ai_msg"], limit: 50 }).map((e) => (e.body as Bodies["ai_msg"]).text);
+
+test("an app without reactions:read, with a channel bound: Settings and the partner name the scopes, the events and the steps, once until they change", async () => {
+  const { rig, bind } = setup({ slackScopes: without("reactions:read", "reactions:write") });
+  await rig.linked("slack");
+  const view = () => rig.hub.view().find((v) => v.kind === "slack")!;
+  expect(view()).toMatchObject({ reinstall: true, scopes: { missing: ["reactions:read", "reactions:write"], events: ["reaction_added", "reaction_removed"] } });
+  const said = await waitFor(() => (partnerLines().length ? partnerLines() : undefined));
+  expect(said).toHaveLength(1);
+  expect(said[0]).toContain("reactions:read、reactions:write");
+  expect(said[0]).toContain("OAuth & Permissions");
+  expect(said[0]).toContain("Event Subscriptions 加上 reaction_added、reaction_removed");
+  expect(said[0]).toContain("Reinstall");
+  // A restart: Slack lists the same scopes; nothing is said again.
+  rig.hub.stop();
+  const again = rig.make(rig.dir);
+  again.setBinding(bind);
+  await again.start();
+  rig.hub = again;
+  await waitFor(() => rig.hub.view().find((v) => v.kind === "slack")?.scopes);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(partnerLines()).toHaveLength(1);
+  // The scopes change (another one missing): said once more, naming the new set.
+  rig.sl.setScopes(without("reactions:read", "reactions:write", "channels:read"));
+  await rig.hub.chats("slack");
+  const two = await waitFor(() => (partnerLines().length === 2 ? partnerLines() : undefined));
+  expect(two[1]).toContain("channels:read、reactions:read、reactions:write");
+  // Reinstalled with everything: the line goes from Settings, and nothing more is said.
+  rig.sl.setScopes(ALL_SCOPES);
+  await rig.hub.chats("slack");
+  await waitFor(() => !rig.hub.view().find((v) => v.kind === "slack")!.reinstall);
+  expect(rig.hub.view().find((v) => v.kind === "slack")!.scopes).toBeUndefined();
+  expect(partnerLines()).toHaveLength(2);
+});
+
+test("an app with every scope it needs but no binding: nothing is said", async () => {
+  rig = channelRig({ slackScopes: without("reactions:read", "reactions:write") });
+  await rig.linked("slack");
+  await new Promise((r) => setTimeout(r, 100));
+  expect(partnerLines()).toEqual([]);
+});
+
+test("Slack lists no scopes: a read-back refused for missing_scope names what it needed, once", async () => {
+  const { rig, handoffs } = setup({ slackScopes: without("reactions:read", "reactions:write"), slackHideScopes: true });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("UKAI00001", "发版 0.10.130", {}, CLAIM);
+  const act = await waitFor(() => boundMsgs()[0]);
+  handoffs.claim(act.messageId, "t_exp");
+  expect(partnerLines()).toEqual([]);
+  rig.sl.reactedQuietly("ULIN00001", CLAIM, root, "ok");
+  const opened = rig.sl.opened();
+  rig.sl.refresh();
+  await waitFor(() => rig!.sl.opened() > opened);
+  const said = await waitFor(() => (partnerLines().length ? partnerLines() : undefined), 6000);
+  expect(said[0]).toContain("reactions:read");
+  expect(rig.hub.view().find((v) => v.kind === "slack")).toMatchObject({ reinstall: true, scopes: { missing: expect.arrayContaining(["reactions:read"]), events: ["reaction_added", "reaction_removed"] } });
+  // Refused again on the next reconnect: still once.
+  rig.sl.refresh();
+  await new Promise((r) => setTimeout(r, 400));
+  expect(partnerLines()).toHaveLength(1);
+});
+
+test("a reaction taken back is a follow-up marked removed; added again, it is delivered again", async () => {
+  const { rig, handoffs, told } = setup();
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("UKAI00001", "计划：先打 tag", {}, CLAIM);
+  const act = await waitFor(() => boundMsgs()[0]);
+  handoffs.claim(act.messageId, "t_exp");
+  rig.sl.reacts("ULIN00001", CLAIM, root, "ok");
+  await waitFor(() => told.length === 1);
+  rig.sl.unreacts("ULIN00001", CLAIM, root, "ok");
+  await waitFor(() => told.length === 2);
+  expect(told[1]!.text.split("\n")[0]).toBe("Wey 在 #claim 撤回了 :ok:");
+  expect(envOf({ text: told[1]!.text } as Bodies["bridge_msg"])).toMatchObject({ kind: "follow-up", reaction: "ok", removed: true, slack: { on: root } });
+  rig.sl.reacts("ULIN00001", CLAIM, root, "ok");
+  await waitFor(() => told.length === 3);
+  expect(envOf({ text: told[2]!.text } as Bodies["bridge_msg"]).removed).toBeUndefined();
+});
+
+
+// D939 (G): hel 2026-12-09, Siwei in #release was the Auto's owner (wey-gu), yet the task asked
+// wey-gu in Ducter whether to go on, as if a colleague had asked. The person's own linked account is
+// said as the owner, so their words in the thread are the owner's own.
+test("the person's own linked account in a bound thread is said as the Auto's owner; a colleague isn't", async () => {
+  const { rig } = setup();
+  await rig.linked("slack");
+  rig.sl.inChannel("UOWNER001", "@报销核对 帮我报一下打车 86 元", {}, CLAIM);
+  const mine = await waitFor(() => boundMsgs()[0]);
+  expect(envOf(mine).from).toMatchObject({ slack_user_id: "UOWNER001", is_owner: true });
+  expect(mine.text.split("\n")[0]).toContain("（wey-gu 本人）");
+  rig.sl.inChannel("USTRANGE1", "@报销核对 也帮我报一下", {}, CLAIM);
+  const theirs = await waitFor(() => boundMsgs()[1]);
+  expect(envOf(theirs).from.is_owner).toBeUndefined();
+  expect(theirs.text.split("\n")[0]).not.toContain("本人");
 });
