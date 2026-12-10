@@ -189,7 +189,8 @@ export interface Channels {
    *  and reactions go to, and the lines Settings shows. */
   setBinding(d: ChannelBinding | undefined): void;
   /** D856: an Auto's reply into the thread it answers, under its own name; the message's ts. */
-  postAs(kind: ChannelKind, chat: string, text: string, thread: string, as: { name: string; icon?: string }): Promise<string | undefined>;
+  /** `mentions`: user ids the text may mention for real (D-PENDING-RUNMENTION); others stay escaped. */
+  postAs(kind: ChannelKind, chat: string, text: string, thread: string, as: { name: string; icon?: string }, mentions?: string[]): Promise<string | undefined>;
   /** D856: a channel's name without the #, when the chat app says. */
   chatName(kind: ChannelKind, chat: string): Promise<string | undefined>;
   /** D856: Settings' 解除 / Unbind on one bound channel's line. */
@@ -1696,7 +1697,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       binding = d;
       changed();
     },
-    async postAs(kind, chat, text, thread, as) {
+    async postAs(kind, chat, text, thread, as, mentions) {
       const l = live.get(kind);
       if (!l?.up) return undefined;
       text = redact(text);
@@ -1707,7 +1708,7 @@ export function createChannels(deps: ChannelDeps): Channels {
       // One line per chat (Slack's Retry-After is the outbox's); the Auto's name on each part.
       for (const [s0, e0] of cutPoints(text, max)) {
         try {
-          const id = await outbox.run(`${kind}:${chat}`, () => l.ch.send(chat, { text: text.slice(s0, e0), replyTo: thread, ...(l.ch.caps.as ? { as: { name: as.name.slice(0, 80), icon: as.icon ?? "" } } : {}) }));
+          const id = await outbox.run(`${kind}:${chat}`, () => l.ch.send(chat, { text: text.slice(s0, e0), replyTo: thread, ...(l.ch.caps.as ? { as: { name: as.name.slice(0, 80), icon: as.icon ?? "" } } : {}), ...(mentions?.length ? { mentions } : {}) }));
           first ??= id;
         } catch (err) {
           troubled(kind, err);

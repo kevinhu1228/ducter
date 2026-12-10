@@ -105,6 +105,8 @@ interface Conv {
   /** D934: follow-ups that reopen the item's ended task, held while its Auto isn't
    *  ready (D890); each runs once, in order, on the first flush after it is. */
   held?: { taskId: string; body: Bodies["bridge_msg"] }[];
+  /** D-PENDING-RUNMENTION: people the Auto mentioned since the last message from a person here. */
+  mentioned?: string[];
 }
 
 interface State {
@@ -126,6 +128,8 @@ interface State {
   last: Record<string, string>;
   /** A row bound by name: the channel id it was found at. */
   chats: Record<string, string>;
+  /** D-PENDING-RUNMENTION: Slack user ids with a role in the repository's people table. */
+  mentionable?: string[];
 }
 
 /** One message on its way to the Auto: the rendered mail, who sent it, and the poster's own words (for the reader). */
@@ -180,7 +184,8 @@ export interface ChannelBindDeps {
    *  one line is the Ready check's own (said once per check); it runs on the next flush once ready. */
   ready?: (helperId: string) => Promise<boolean>;
   /** The hub: a post into the thread under the Auto's name; its ts. `kind`: the chat app (absent: Slack). */
-  post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind) => Promise<string | undefined>;
+  /** `mentions`: user ids the text may mention for real (D-PENDING-RUNMENTION). */
+  post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind, mentions?: string[]) => Promise<string | undefined>;
   /** The hub: a channel's name without the # (for a row that names it). */
   chatName?: (chat: string, kind?: ChannelKind) => Promise<string | undefined>;
   /** D893: a file kept in the home's media store (what a person's own pictures go through): the ref
@@ -196,7 +201,7 @@ export interface ChannelBindDeps {
 
 export interface ChannelBind {
   /** `ducter auto apply` read the repository: its channels.md (null: none) and the Autos' titles by inbox. */
-  load(a: { repo: string; commit: string; channels: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number; channels: string[] };
+  load(a: { repo: string; commit: string; channels: string | null; autos: { inbox: string; title: string; owner?: string }[]; /** The people table's text (null or absent: none). */ people?: string | null }): { rows: number; channels: string[] };
   /** The repository the binding came from (the 10-minute look reads it again). */
   repo(): string | undefined;
   /** A bound channel's message or reaction (true: it was the binding's). */
@@ -290,6 +295,48 @@ export function parseChannelsMd(text: string): BindRow[] {
       out.push({ id: hash(`${service === "feishu" ? "feishu:" : ""}${channel}|${inbox}`).slice(0, 12), ...(service === "feishu" ? { service } : {}), channel, ...(valid.test(cid) ? { channelId: cid } : {}), inbox, ...(every ? { every: true as const } : {}) });
     }
     return out;
+  }
+  return [];
+}
+
+/**
+ * D-PENDING-RUNMENTION: the Slack user ids a run may mention, from the repository's people table
+ * (flow's `auto/tables/people.md`): the first csv block (fenced) or Markdown table whose header names a
+ * Slack user id and roles; a row counts only with a valid id and at least one role.
+ */
+export function mentionableIn(text: string): string[] {
+  const split = (line: string, sep: string) => {
+    const out: string[] = [];
+    let cur = "", q = false;
+    for (const ch of line) {
+      if (ch === '"') q = !q;
+      else if (ch === sep && !q) out.push(cur.trim()), (cur = "");
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const rowsOf = (lines: string[], sep: string): string[][] => lines.map((l) => (sep === "|" ? split(l.trim().replace(/^\|/, "").replace(/\|$/, ""), "|") : split(l, ",")));
+  const tables: string[][][] = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (/^```csv\b/.test(lines[i]!.trim())) {
+      const body: string[] = [];
+      for (i++; i < lines.length && !lines[i]!.trim().startsWith("```"); i++) if (lines[i]!.trim()) body.push(lines[i]!);
+      tables.push(rowsOf(body, ","));
+    } else if (lines[i]!.trim().startsWith("|") && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] ?? "")) {
+      const body = [lines[i]!];
+      for (i += 2; i < lines.length && lines[i]!.trim().startsWith("|"); i++) body.push(lines[i]!);
+      tables.push(rowsOf(body, "|"));
+    }
+  }
+  for (const t of tables) {
+    const head = (t[0] ?? []).map((h) => h.toLowerCase());
+    const idAt = head.findIndex((h) => /slack/.test(h) && /id/.test(h));
+    const rolesAt = head.findIndex((h) => /^roles?$/.test(h));
+    if (idAt < 0 || rolesAt < 0) continue;
+    const ids = t.slice(1).filter((r) => /^[UW][A-Z0-9]{2,}$/.test(r[idAt] ?? "") && (r[rolesAt] ?? "").trim()).map((r) => r[idAt]!);
+    return [...new Set(ids)];
   }
   return [];
 }
@@ -522,7 +569,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       const listed = a.channels === null ? [] : parseChannelsMd(a.channels);
       const rows = listed.map((r) => ({ ...r, ...(autos.get(r.inbox) ? { title: autos.get(r.inbox)!.title, ...(autos.get(r.inbox)!.owner ? { owner: autos.get(r.inbox)!.owner } : {}) } : {}) }));
       for (const r of rows) if (r.channelId) st.last[r.channelId] ??= nowTs();
-      st = { ...st, repo: a.repo, commit: a.commit, at: iso(), rows, off: st.off.filter((id) => rows.some((r) => r.id === id)) };
+      st = { ...st, repo: a.repo, commit: a.commit, at: iso(), rows, off: st.off.filter((id) => rows.some((r) => r.id === id)), mentionable: a.people ? mentionableIn(a.people) : [] };
       names.clear();
       save();
       d.onChange?.();
@@ -590,7 +637,7 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
           kind = "follow-up";
           // In a thread it was called into, every reply reaches it; one said only to someone else is context.
           context = e.addressed === "others" && !toAuto;
-          if (e.kind === "message") c.ts.push(e.ts);
+          if (e.kind === "message") c.ts.push(e.ts), (c.mentioned = undefined);
         }
       }
       working.add(messageId);
@@ -805,8 +852,13 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     const a = autoOf(row);
     const W = wordsOf(d.lang());
     const name = a.owner ? fill(W.as, { auto: a.title, owner: a.owner }) : a.title;
-    const ts = c.service ? await d.post(c.chat, text, c.thread, { name }, c.service) : await d.post(c.chat, text, c.thread, { name });
+    // D-PENDING-RUNMENTION: an @ of someone with a role in the people table is a real mention, once per
+    // person until a person speaks here again; anyone else's stays written out.
+    const said = [...new Set([...text.matchAll(/<@([UW][A-Z0-9]{2,})>/g)].map((m) => m[1]!))];
+    const mentions = c.service ? [] : said.filter((id) => (st.mentionable ?? []).includes(id) && !(c.mentioned ?? []).includes(id));
+    const ts = c.service ? await d.post(c.chat, text, c.thread, { name }, c.service) : mentions.length ? await d.post(c.chat, text, c.thread, { name }, undefined, mentions) : await d.post(c.chat, text, c.thread, { name });
     if (!ts) return false;
+    if (mentions.length) c.mentioned = [...(c.mentioned ?? []), ...mentions];
     c.ts.push(ts);
     // Its own words by ts, the newest 20: an :ok: later on one is known as on its own plan.
     const mine = { ...(c.mine ?? {}), [ts]: text.trim().split("\n")[0]!.slice(0, 160) };
