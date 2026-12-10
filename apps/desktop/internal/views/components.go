@@ -1568,6 +1568,24 @@ func (a *App) findBox(c *ui.Context, key, label string, v *string, submit func()
 	return in
 }
 
+// findOpener wears findBox's look (the sunken track, the drawn lens, the words in the placeholder
+// ink, 40 tall, a hairline at rest) with its key at the right, and opens a find that lives
+// elsewhere: the sidebar's 找什么都行 opens Find anything (⌘K; D966). It reports a press.
+func (a *App) findOpener(c *ui.Context, key, label, keys string) bool {
+	t := a.T
+	track := ui.Row(c.Key("findopen:"+key)).Height(40).Gap(t.S2).Padding(0, t.S2, 0, t.S3+2+lensInset(16)).AlignItems(ui.Center).
+		Radius(t.RadiusSM).Background(t.Sunken).Border(1, t.Line).Cursor(ui.CursorText).Role(ui.RoleButton).Label(label + " (" + keys + ")").Focusable()
+	if track.Hovered() {
+		track.Border(1, t.Line2)
+	}
+	track.Children(func() {
+		leadMark(c, 16, lensInset(16), drawLens(t.InkMuted))
+		uiText(c, label).FontSize(t.MD).TextColor(t.InkMuted).SingleLine().Grow(1).MinWidth(0).AccessHidden(true)
+		ui.Box(c.Key("keys")).Shrink(0).AccessHidden(true).Children(func() { a.keycap(c, "fo:"+key, keys) })
+	})
+	return track.Clicked()
+}
+
 // setupStep is one live step of a setup checklist (D664: Nowledge Mem's setup; the web's
 // SetupStep). Its mark on the step number's sunken disc says how it stands: the number while it is
 // next (ringed in the accent) or later (muted), a drawn check on the done tint, the shared spinner

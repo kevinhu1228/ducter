@@ -86,7 +86,7 @@ func TestRailPanes(t *testing.T) {
 			t.Errorf("at %v (workbench %v): rail %v workbench %v", c.w, c.bench, r, b)
 		}
 	}
-	if railWidth(1100) != 300 || railWidth(1400) != 308 || railWidth(1900) != 340 {
+	if railWidth(1100) != 256 || railWidth(1400) != 288 || railWidth(1900) != 300 { // D966: the sidebar's widths
 		t.Errorf("rail widths %v %v %v", railWidth(1100), railWidth(1400), railWidth(1900))
 	}
 }
@@ -112,15 +112,16 @@ func TestRailStatusAndNewResults(t *testing.T) {
 	if st != stNeeds || of.ID != "t_iter" || words != "1 needs you, 1 working, 1 new result" {
 		t.Errorf("fold mark %q %v %q", st, of.ID, words)
 	}
-	// ⌘⇧] walks in the rail's order: needs you, working, waiting, done.
-	app.OpenTask("t_iter")
+	// ⌘⇧] walks in the sidebar's order (D966), stopping at its ends.
+	o := app.railOrder()
+	app.OpenTask(o[0])
 	app.WalkTask(1)
-	if app.TaskID != "t_keys" {
-		t.Errorf("next after the ask is %q", app.TaskID)
+	if app.TaskID != o[1] {
+		t.Errorf("next after the first is %q, want %q", app.TaskID, o[1])
 	}
 	app.WalkTask(-1)
 	app.WalkTask(-1)
-	if app.TaskID != "t_iter" {
+	if app.TaskID != o[0] {
 		t.Errorf("previous stops at the first: %q", app.TaskID)
 	}
 }

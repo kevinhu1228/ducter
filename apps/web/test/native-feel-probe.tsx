@@ -6,7 +6,7 @@ import { render } from "preact";
 import {
   AddRow, AppTile, AskText, BackRow, BackstoryLine, BackstoryStep, Btn, CalLeaf, Chev, Chip, ChipButton, Choice, ChoiceMark, CodeChip, CodeToCopy,
   CoinButton, CountDoor, CountPebble, CrumbStep, DangerButton, EditRow, FactPill, Facts, Field, FileChip, FindField, Fold, How, IconBtn, KeyCaps,
-  KeyHint, KindMark, LinkBtn, ListRow, MenuRow, MoreButton, NavBtn, NeedsDoor, Notice, NumberField, OpenRow, OptionRow, RowAct, Pill, PlaceSeg, PlacesMenu,
+  DragGrip, KeyHint, KindMark, LinkBtn, ListRow, MenuRow, MoreButton, NavBtn, NeedsDoor, Notice, NumberField, OpenRow, OptionRow, RowAct, Pill, PlaceSeg, PlacesMenu,
   PluginCard, RailTab, RenameTitle, SectionHead, Seg, SelectionBar, SelectRow, SetupStep, SocketButton, StepNumber, StepRow, Switch, TableRow, Tag, TaskLink, TextBox,
   TextLink, TimeCol, Toggle, TrayRow, TryBar, WorkHead, LookTiles,
 } from "../src/controls.tsx";
@@ -35,6 +35,7 @@ const controls = (
     {C("How", <How about="Mem" detail="一份记忆，所有电脑共用。" />)}
     {C("DangerButton", <DangerButton label="忘掉这台 Forget this one" onClick={no} />)}
     {C("MoreButton", <MoreButton label="更多 More" open={false} onClick={no} />)}
+    {C("DragGrip", <DragGrip id="p2" label="拖动调整小家的顺序 Drag to reorder Home" onStart={no} onKey={no} />)}
     {C("CoinButton", <CoinButton harness="claude" name="Claude Code" label="Claude Code" off={false} dot={false} running={false} pop={false} sel={false} onClick={no} />)}
     {C("SocketButton", <SocketButton label="Codex" sel={false} onClick={no} />)}
     {C("Chip", <Chip label="日历 Calendar" look="on" onClick={no} />)}

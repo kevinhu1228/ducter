@@ -145,8 +145,15 @@ A family that needs privacy from each other needs separate homes.
 - **The bar speaks for the shown partner only**: its figure leads (on a phone, the others tuck
   behind it as the way to them), its name and counts line; no other partner's face stands beside
   its name.
-- **Keys and words.** ⌥⌘1–⌥⌘8 show the first to eighth partner in Settings' order (the default
-  first), on the Mac and the web; 键盘 / Keyboard lists them (**第 1 到第 4 个伙伴 / The first to
+- **The person's order (D975).** The list is in the order the person gives it,
+  the default anywhere in it: in Settings › Partner › 伙伴们 / Your partners each row has a grip at
+  its end (↑ ↓ on it move the row); in the list beside the conversation and on a phone the row
+  itself is dragged (a finger holds it first, so a swipe still scrolls; ⌥↑ ⌥↓ on a row). The row
+  held lifts, the others part, the chosen pebble glides to where it will land. The order is the
+  home's (`partners.json`), so every device follows it; one partner has nothing to order and shows
+  no grip.
+- **Keys and words.** ⌥⌘1–⌥⌘8 show the first to eighth partner in the person's order (the order
+  they were made in until they change it), on the Mac and the web; 键盘 / Keyboard lists them (**第 1 到第 4 个伙伴 / The first to
   fourth partner**). ⌘K 找什么都行 / Find anything lists each other partner as a place to go,
   **换到{name} / Switch to {name}**, found by its name.
 - **Mostly you still never switch.** Words meant for another partner are passed on (D486); On hand lists

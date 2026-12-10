@@ -101,16 +101,25 @@ func TestRailFootLeftEdge(t *testing.T) {
 	app.setBoardList(true)
 	tt.Frame()
 	tt.Frame()
-	all, ok := tt.Find(app.L.T("onhand.lens.all"))
+	// D966: the find field and the rows share the rail's outer edge; the
+	// foot's words start where the heads' chevrons do.
+	find, ok := tt.AccessByRole(ui.RoleButton, app.L.T("pal.label")+" (⌘K)")
 	if !ok {
-		t.Fatal("no All row in the rail")
+		t.Fatal("no Find anything at the sidebar's top")
 	}
-	foot, ok := tt.Find(app.L.T("past.link"))
+	head, ok := tt.AccessByRole(ui.RoleButton, app.L.T("onhand.fold.close")+" "+app.L.T("sidebar.recent"))
+	if !ok {
+		t.Fatal("no 最近 head's chevron")
+	}
+	foot, ok := tt.AccessByRole(ui.RoleButton, app.L.T("past.link"))
 	if !ok {
 		t.Fatal("no Past tasks at the rail's foot")
 	}
-	if d := all.X - foot.X; d > 1 || d < -1 {
-		t.Fatalf("the rail's All starts at %.1f, its foot at %.1f", all.X, foot.X)
+	if find.Bounds.X > 9 {
+		t.Fatalf("the find field starts at %.1f, past the rail's edge", find.Bounds.X)
+	}
+	if d := head.Bounds.X - foot.Bounds.X; d > 1 || d < -1 {
+		t.Fatalf("the heads' chevrons start at %.1f, the foot at %.1f", head.Bounds.X, foot.Bounds.X)
 	}
 }
 
