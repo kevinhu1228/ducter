@@ -64,6 +64,10 @@ var zhDid = Table{
 	"did.who.task":    "任务「%s」",
 	"did.who.routine": "例行「%s」",
 	"did.who.auto":    "Auto「%s」",
+	// D961: two memories the partner settled itself, as Mem suggested.
+	"did.l.changed.memory": "理顺了两条记忆",
+	"did.who.partner":      "我读过两条，按 Nowledge Mem 的建议理的",
+	"did.mem.refused":      "Nowledge Mem 没接受，可以去 Nowledge Mem 里改。",
 	// The Go.
 	"did.go.you":         "你点了好 %s",
 	"did.go.default":     "没人回，按默认做了",
@@ -181,6 +185,9 @@ var enDid = Table{
 	"did.who.task":                   "Task “%s”",
 	"did.who.routine":                "Routine “%s”",
 	"did.who.auto":                   "Auto “%s”",
+	"did.l.changed.memory":           "Settled two memories",
+	"did.who.partner":                "I read both and went with Nowledge Mem's suggestion",
+	"did.mem.refused":                "Nowledge Mem didn't take it. You can change it in Nowledge Mem.",
 	"did.go.you":                     "You said Go at %s",
 	"did.go.default":                 "No answer; went by the default",
 	"did.go.before":                  "Allowed before",

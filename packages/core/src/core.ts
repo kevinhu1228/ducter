@@ -87,7 +87,7 @@ import { registerPartnerTool } from "./partner-tool.ts";
 import { createPartnerDrafts, type DraftRunner, type PartnerDrafts } from "./partner-draft.ts";
 import { createSettingTalk, type SettingTalk } from "./setting-talk.ts";
 import { DEFAULT_PARTNER, channelOf, isOtherChannel } from "@ducter/protocol/src/partners.ts";
-import { asSeenBy, createWhose, partnerView } from "./partner-view.ts";
+import { asSeenBy, createWhose, defaultSpine, partnerView } from "./partner-view.ts";
 import { createGate, openDeviceAuth, type DeviceAuth } from "./auth.ts";
 import { handleDoorbell } from "./doorbell.ts";
 import { createWorkers, deviceRoutes, splitSockets, type Workers, type WorkerSocketData } from "./workers.ts";
@@ -151,7 +151,7 @@ import { createMender } from "./mend.ts";
 import { hostAlias } from "./bound.ts";
 import { readRepairEvents, repairReport, repairSince, REPAIR_WEEKS_DEFAULT, REPAIR_WEEKS_MAX } from "./mend-week.ts";
 import { usageDays } from "./usage-days.ts";
-import { openConnections, type ConnectionsStore, type Linker, type OoSource } from "./connections.ts";
+import { httpLinker, openConnections, type ConnectionsStore, type Linker, type OoSource } from "./connections.ts";
 import { connectionContactsSource, createContacts, isContactsService, macContactsSource, MAC_CONTACTS_FILE, type Contacts, type ContactsSource } from "./contacts.ts";
 import { createNotes, type Notes } from "./notes.ts";
 import { createFolders, type Folders } from "./folders.ts";
@@ -976,9 +976,12 @@ export function startCore(opts: CoreOptions = {}): Core {
   }
   // D830: installed source plugins reach the partner and tasks through the same connection tools.
   const sources = openSources({ dataDir, ...(opts.sourceFetch ? { fetch: opts.sourceFetch } : {}) });
-  const connections = withSources(openConnections({ dataDir, log, linker: opts.connectionLinker, oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name, clock, ...(opts.wordsUndoMs !== undefined ? { undoMs: opts.wordsUndoMs } : {}) }), sources, log);
-  // D941: a connector plugin is a connection the broker adds with the plugin's id on it.
+  let connectorsRef: ConnectorsStore | undefined;
+  const connections = withSources(openConnections({ dataDir, log, linker: (url, token) => connectorsRef?.link(url, token) ?? (opts.connectionLinker ?? httpLinker)(url, token), oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name, clock, ...(opts.wordsUndoMs !== undefined ? { undoMs: opts.wordsUndoMs } : {}) }), sources, log);
+  // D941: a connector plugin is a connection the broker adds with the plugin's id on it; a local
+  // one's server (phase 2) is linked by the store itself, over stdio in the plugin sandbox.
   const connectors = openConnectors({ dataDir, connections, now: () => clock.now() });
+  connectorsRef = connectors;
   // D659 (#257): a staged connection write is Ducter's to run, for every connection and every
   // partner. The answer only starts it; the written connection_call (done/failed/held, in the
   // conversation that staged it) is both the record and the partner's wake. A process restart never
@@ -2110,8 +2113,24 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D569: the partner's suggestion for each ask, on its cheap model, judged from Mem's own facts.
     advise: opts.memAdvise ?? (process.env.NODE_ENV === "test" ? undefined : async (prompt) => (await createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: "judge", timeoutMs: 60_000, system: "You answer with one line of JSON and nothing else. You never use tools." })(prompt)).text),
     lang: () => langNow(),
+    // D961: a pair the partner settled itself goes to the Log, for Done for you (with Undo).
+    settled: (s) => void log.append({ stream: "memory", origin: "partner", kind: "mem_settled", body: s }),
   });
-  settings.setCheck(() => memCheck.get(), (id, answer) => memCheck.answer(id, answer));
+  settings.setCheck(
+    () => memCheck.get(),
+    (id, answer) => memCheck.answer(id, answer),
+    // D961: Undo on a pair it settled: both kept in Mem, then the Log says so (撤回了 / Undone).
+    async (seq) => {
+      const e = log.read({ fromSeq: seq, limit: 1, kinds: ["mem_settled"] })[0];
+      if (!e || e.seq !== seq) return false;
+      const b = e.body as Bodies["mem_settled"];
+      if (b.undoOf !== undefined || !b.ids) return false;
+      if (log.read({ fromSeq: seq + 1, limit: Number.MAX_SAFE_INTEGER, kinds: ["mem_settled"] }).some((x) => (x.body as Bodies["mem_settled"]).undoOf === seq)) return true;
+      if (!(await memCheck.undo(b.ids))) return false;
+      log.append({ stream: "memory", origin: "user", kind: "mem_settled", body: { ...b, undoOf: seq } });
+      return true;
+    },
+  );
   // D375: Mem's own health on the home (its doctor) for the same page's Nowledge Mem head, gated like the glance.
   const memHealth = createMemHealth({
     run: opts.bridgeLink?.run ?? nmemCall({ env: opts.bridgeLink?.env }),
@@ -2258,7 +2277,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     const push = id ? keepsRef?.get(id)?.spec?.push : undefined;
     return push?.length ? [...push] : undefined;
   };
-  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
+  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: defaultSpine(log.spine), bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
   api.channelDoor = channelDoor; // D883: a bound item's outcome is the door's to say, never the partner's
   api.taskAgentCheck = taskAgentCheck; // D763 phase 2: partner tools name installed & consented ACP agents
@@ -2334,6 +2353,8 @@ export function startCore(opts: CoreOptions = {}): Core {
         name: () => partners.nameOf(id),
         identity: () => identityOf(id),
         mem: () => otherMem(id),
+        // D948 (#541): its own digests live under `<id>/` in the raw table, never in core.spine's view.
+        spine: log.spine,
         activity: { set: (a) => ws.setActivity(a, id) },
         setTaskMemory: (p) => (p ? taskMemOf.set(id, p) : taskMemOf.delete(id)),
         // D536: what it thinks with, when the person gave it its own.

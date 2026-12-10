@@ -1418,6 +1418,8 @@ class AppState {
     }
     // D325: a held message that already went (another window said it, or the turn ended first).
     if (f.t === "error" && f.message.startsWith("task_held:")) this.toast(this.L.t("held.gone"));
+    // D961: Mem didn't take an Undo on two memories the partner settled.
+    if (f.t === "error" && f.message.startsWith("mem_undo:")) this.toast(this.L.t("did.mem.refused"));
     if (f.t === "error" && f.message.startsWith("lend_code:")) (this.lend = lendError(this.lend, f.message)), this.changed();
     if (f.t === "welcome" && switched) {
       // D541: a switch on a socket that stayed up: what it asked for it still hears; only this

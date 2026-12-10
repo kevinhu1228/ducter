@@ -304,6 +304,33 @@ with the ones that only read, and puts every one that writes behind the person's
 - Say what your server can do in its tools and their annotations (`readOnlyHint`), not in the
   manifest. A tool that doesn't say it only reads is treated as a write and asks first.
 
+### A server your plugin ships
+
+When there is no MCP server to point at, or the account needs code on the person's side, your plugin
+can carry the server itself. Instead of `url`, give the command that starts it over standard input
+and output:
+
+```json
+"connector": {
+  "mcp": { "command": ["bun", "server.ts"] },
+  "auth": "token"
+},
+"permissions": { "network": ["api.acme.example"] }
+```
+
+- The command runs on **Ducter's own Bun** (`"bun"`) or is **a program inside your folder**
+  (`"./bin/server"`). A program from the person's `PATH` is refused, and the plugin starts no other
+  program.
+- It runs in the same sandbox as an importer: it reads its own folder and the paths in
+  `permissions.files.read`, writes only a temporary folder (also its `HOME`), and goes online only if
+  `permissions.network` names a host.
+- `auth` is `none` or `token`. The key the person gives arrives as the `DUCTER_KEY` environment
+  variable; nothing else of the person's environment does.
+- Ducter starts it for each call it makes and stops it after, so keep its start quick and its state
+  in its folder's temporary space or on your own service.
+- Ducter copies your folder when it is added and pins it by its contents. If a file changes after
+  that, it won't start; add it again to take the change.
+
 ### Add it and try it
 
 Check the folder, then add it to the Ducter running on this computer:
@@ -318,6 +345,9 @@ For `auth: "token"`, give the key on standard input so it never sits in your she
 ```sh
 pbpaste | ducter plugin add ~/src/acme-notes --with-token
 ```
+
+A plugin that ships its own server is added this way only, from its folder on the computer
+Ducter runs on.
 
 For `auth: "oauth"`, the command prints the sign-in page (and a code, when the server uses one)
 and waits until the person has signed in. The account then shows in **Settings › 账号 / Accounts**
@@ -448,9 +478,11 @@ One manifest format for both kinds is coming soon.
 | `id` | yes | As for a look. |
 | `kind` | yes | `"connector"` |
 | `version`, `name`, `author`, `ducter` | yes | As for a look. `name.en` is what the account is called in Settings. |
-| `connector.mcp.url` | yes | The MCP server's address: `https`, or `http` on this computer only; no user, key, query or fragment. A server your plugin ships and runs itself is coming soon. |
-| `connector.auth` | yes | `"none"`, `"token"` (a key the person gives) or `"oauth"` (the server's sign-in page). |
-| `permissions.network` | yes | Must name the host of `connector.mcp.url`. A connector may not read files or run programs. |
+| `connector.mcp.url` | one of these | The MCP server's address: `https`, or `http` on this computer only; no user, key, query or fragment. |
+| `connector.mcp.command` | one of these | A server your plugin ships: `["bun", "server.ts"]` or `["./bin/server", …]`, up to 32 parts. |
+| `connector.auth` | yes | `"none"`, `"token"` (a key the person gives) or `"oauth"` (the server's sign-in page; not for a server your plugin ships). |
+| `permissions.network` | for `url` | Must name the host of `connector.mcp.url`. For a server your plugin ships, the hosts it may reach; leave it out and it never goes online. |
+| `permissions.files.read` | no | Only for a server your plugin ships: the paths it may read besides its folder. A connector at a `url` reads no files. |
 
 ## Publish your plugin
 
@@ -569,7 +601,9 @@ Going back to the version before an update (`ducter plugin rollback <id>`) is co
 | `kind "ui" is reserved …` (or `channel`, `memory`) | Those kinds are coming soon. |
 | `permissions.network must name connector.mcp.url's host` | Add the server's host to `permissions.network`. |
 | `connector.mcp.url must be https` | Use the server's `https` address; `http` works only for a server on the same computer. |
-| `connector.mcp.command: local connectors come in phase 2` | A server your plugin runs itself isn't read yet. Point `mcp.url` at a server that is already running. |
+| `connector.mcp.command runs on Ducter's own Bun … never one from PATH` | Start your server with `"bun"` or a program inside your folder (`"./…"`). |
+| `connector.mcp.command: … isn't in the plugin's folder` | The script or program the command names must be a file in the folder. |
+| `blocked` when you add it | Ducter couldn't start your server in its sandbox: on Linux, install bubblewrap (`bwrap`); or a file changed after it was added. |
 | `kind must be importer or theme (others are reserved)` | Use `"theme"` for a look. |
 | `unknown manifest key "…"` | A typo, or a field Ducter doesn't read. Check the name against [The look's manifest](#the-looks-manifest). |
 | `unknown theme key "…"` | `theme` holds only `file`. |

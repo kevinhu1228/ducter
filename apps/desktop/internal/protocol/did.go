@@ -55,6 +55,18 @@ type DidUndoWrite struct {
 	CallID string `json:"callId"`
 }
 
+// DidUndoMem (D961) is Undo on two memories the partner
+// settled itself: mem_undo with the mem_settled event's Seq (both kept).
+type DidUndoMem struct {
+	Seq int64 `json:"seq"`
+}
+
+// MemUndo asks the home to keep both memories the partner settled.
+type MemUndo struct {
+	T   string `json:"t"` // "mem_undo"
+	Seq int64  `json:"seq"`
+}
+
 // DidUndo is Undo where one truly exists: a folder task's copy until Until.
 type DidUndo struct {
 	Kind   string `json:"kind"` // folder
@@ -97,6 +109,7 @@ type DidItem struct {
 	// whose inverse exists: Undo sends write_undo with its CallID. NoUndo:
 	// done without asking and nothing takes it back here. Undone: its Undo ran.
 	UndoWrite *DidUndoWrite `json:"undoWrite,omitempty"`
+	UndoMem   *DidUndoMem   `json:"undoMem,omitempty"`
 	NoUndo    bool          `json:"noUndo,omitempty"`
 	Undone    bool          `json:"undone,omitempty"`
 }

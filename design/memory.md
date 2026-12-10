@@ -11,6 +11,16 @@
 The spine is rendered as a few large blocks (principle 2). The ledger is recomputed only
 at cut points, and changes between cuts arrive as L4 deltas.
 
+**The spine is per partner (D948, #541).** The default partner's digests are the unprefixed
+ids; another partner's are under `<id>/S0001` and it reads only those. The default's view
+(`defaultSpine`, `core/src/partner-view.ts`) hides every prefixed row, and an epoch whose
+`segments` do not exactly name the default's own segments inside its range (each once, the
+count equal) is not active: its own segments are active again, so the next roll-up writes a
+clean epoch. The frozen rows stay untouched, and a sub-partner always wraps the raw table,
+never the default's view. History the default skipped before this fix is not rewritten: its
+frozen digests stay as they are, and those messages are still in the Log for recall and
+`log_search`.
+
 ## Segment digest schema (~1–3K tokens, fixed order)
 
 1. **TOC**: one row per topic, giving its gist, fact-style keywords, and Log range `[seg:msg–msg]`.
@@ -94,7 +104,9 @@ is written again.
   never touches it. **Epochs**: past 16 standalone segments, the oldest 8 roll up by
   concatenation: TOC rows one per segment (gists joined, keys unioned, ≤ 24), decisions in force
   copied, Superseded carried, anchors the newest two per segment, open obligations and every
-  task's last state carried, narratives dropped. Level-2 epochs are not built.
+  task's last state carried, narratives dropped. Level-2 epochs are not built. The next `S`/`E`
+  id is the highest number this partner can see + 1, then skips any id the raw table still holds
+  (D948), so a filtered view never reuses a frozen id.
 - **Projection** (`render.ts`), for a fresh session: `<earlier_conversation>` (epochs, then
   segments) · `<your_words>` (D733: every user line before the window, verbatim, oldest
   first) · `<open_items>` (the ledger) · `<conversation_so_far>` (the window, each line with
@@ -719,8 +731,9 @@ Settings › 记忆 now carries the few that change what the partner and every o
   after a month: they never count on the Overview, in 待你处理 or in a pane's head.
 - **What is shown**, after 我知道的关于你 / What I know about you: one quiet row, **Nowledge Mem 有 n 处拿不定 /
   Nowledge Mem isn't sure about n things**, **不急，不回它也会照原样留着。/ No rush: left alone, it keeps them as
-  they are.**, and **看看 / Look**. Open, at most 3 contradictions (newest first: the two titles, earlier first)
-  and 2 learned draft rules (title and words), each with the suggestion said (**我的建议：后记的对 / I'd say: The
+  they are.**, and **看看 / Look**. Open, at most 3 contradictions the partner found truly disagree (newest
+  first: **这两条说得不一样 / These two disagree**, the line of what differs, the two titles, earlier first; see
+  "Read before asked" below) and 2 learned draft rules (title and words), each with the suggestion said (**我的建议：后记的对 / I'd say: The
   later one holds**, its reason under it) and its answers: the suggested one the secondary clay, first, the
   others quiet; over them the group's one primary, **按建议都处理 / Take the suggestions**. Nothing waiting and
   nothing more: no section. More waiting (skills, upkeep): one line pointing to Mem, never a count.
@@ -729,10 +742,31 @@ Settings › 记忆 now carries the few that change what the partner and every o
   words (Mem's `content_snippets`), their days and sources, Mem's reason and confidence, Mem's own
   recommendation as one more fact; a rule's words and day. Code guards only the answer (one the ask allows,
   with a reason, clipped). Judged once per ask and language, in the background after a read, asked again at
-  most twice; until it answers, or with no agent, Mem's own suggestion stands, named as Mem's (**Nowledge Mem
-  的建议：… / Nowledge Mem suggests: …**). The words go to the partner's own model, never to a client. On the
+  most twice; for a rule, until it answers or with no agent, Mem's own suggestion stands, named as Mem's
+  (**Nowledge Mem 的建议：… / Nowledge Mem suggests: …**). A contradiction it hasn't read is not shown (below). The words go to the partner's own model, never to a client. On the
   author's four (research/232) haiku overruled Mem's cautious "both" where a later note is a correction, and
   kept the earlier note where it was the final number.
+- **Read before asked (D961, #631).** Two titles and three answers are not enough to
+  decide, so a pair becomes the person's question only after the partner read both. Its judgement per pair
+  adds a kind and **what differs** (one line, the person's language, ≤ 16 words or 30 Chinese characters) to
+  the answer and its reason: `replaces` (one is the newer word on the same thing), `adds` (both hold:
+  different scopes, a cause and its remedy) or `disagree`. Code routes on it and guards only the shape:
+  - `replaces`, with newer or older that is also Mem's own suggestion: Ducter settles it as a tap would
+    (`feed resolve`, the plan by its exact id), logs `mem_settled` (event id, answer, both titles, what
+    differs, both memory ids, never their words) and says nothing; it shows in Done for you (below).
+  - `adds`: left in Mem, never resolved (keeping both is no decision; Mem's Feed keeps it and the line to
+    Mem says more waits there).
+  - `disagree`, or `replaces` where the partner and Mem's suggestion differ: the person's, with what
+    differs under the heading.
+  - Not read yet (judging, no agent to ask, two failed tries): not shown; it waits in Mem.
+- **Settled by the partner, in Done for you.** 改动 / Changed, **理顺了两条记忆 / Settled two memories**, what
+  differs as its line, **我读过两条，按 Nowledge Mem 的建议理的 / I read both and went with Nowledge Mem's
+  suggestion**, and **撤销 / Undo** (`mem_undo`): `nmem memories evolves revise <earlier> <later> --decision
+  keep-both-linked --reason …` previews, then `--apply-plan <id>` applies that exact plan; both memories are
+  current again and linked, the flag stays answered in Mem, the item says **撤回了 / Undone** (a second
+  `mem_settled` with `undoOf`). Mem refusing: the item stays, with **Nowledge Mem 没接受，可以去 Nowledge Mem
+  里改。/ Nowledge Mem didn't take it. You can change it in Nowledge Mem.** The undo path is DOCUMENTED by
+  Mem's help, not yet run live (`todo.md`).
 - **Answering** (`mem_answer` → `mem_answered`): the ask leaves at once and the partner says one word under
   the section. A contradiction runs `feed resolve <id> --action <a>`; a graph action comes back as a
   preview and is confirmed by its exact `--plan-id` (never a fresh preview); a preview without a plan is a
@@ -742,6 +776,10 @@ Settings › 记忆 now carries the few that change what the partner and every o
 - **The rules on**: **你的 AI 都照着做的 / What all your AI tools follow**, at most 8, each with **停用 / Turn
   off** (asked first). Mem's context bundle carries them to every connected tool at a new conversation; the
   partner reads the same `rule_stack` (`core/src/persona.ts`), so a rule turned on reaches it too.
+  The stack is an array in older bundles and an object of `agent`, `space`, `owner`, `global` arrays in
+  Mem 0.10.x (`{title, body, status, priority}`). `identityFromBundle` reads both: scopes most specific
+  first, `priority` descending inside each, only `status: "active"` (no status counts as active), text
+  `body ?? text ?? content`; `IDENTITY_RULE_MAX`, `IDENTITY_RULES_MAX` and `IDENTITY_MAX` still cut it.
 - **Not taken:** skill suggestions (92 % of the queue; activating one writes into the person's tools),
   `skills match` for briefs (404 on the cloud backend), the queue in the morning's offers (the page is pull;
   an offer would be a second place for the same question). In `todo.md`.

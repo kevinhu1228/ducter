@@ -481,7 +481,7 @@ func (a *App) didLine(it *protocol.DidItem) string {
 	switch {
 	case k == "changed" && s == "calendar":
 		return l.T("did.l.changed.calendar." + firstNonEmpty(it.Cal, "create"))
-	case k == "deleted" && s == "calendar", k == "sent" && s == "post", k == "changed" && s == "pr":
+	case k == "deleted" && s == "calendar", k == "sent" && s == "post", k == "changed" && s == "pr", k == "changed" && s == "memory":
 		return l.T("did.l." + k + "." + s)
 	case k == "changed" && s == "files":
 		n := it.Count
@@ -533,6 +533,8 @@ func (a *App) didFacts(it *protocol.DidItem) []string {
 		}
 	case "you":
 		out = append(out, l.T("did.who.you"))
+	case "partner": // D961: two memories it read and settled, as Mem suggested
+		out = append(out, l.T("did.who.partner"))
 	}
 	if g := it.Go; g != nil {
 		switch g.By {
@@ -675,7 +677,12 @@ func (a *App) didActs(c *ui.Context, it *protocol.DidItem) {
 	about := a.didLine(it)
 	// Pulled out by the text buttons' padding: their words end on the card's
 	// text edge, under the time, and they add no height to the row.
-	ui.Row(c.Key("acts")).Margin(-t.S1, -a.textPad(t.ControlSM), -t.S1, 0).Gap(t.S1).AlignItems(ui.Center).Shrink(0).Children(func() {
+	// D961: a clay Undo that ends the row alone (a settled memory has no task) keeps the card's inset.
+	pull := a.textPad(t.ControlSM)
+	if task == "" && it.Link == "" && it.Correct == nil {
+		pull = 0
+	}
+	ui.Row(c.Key("acts")).Margin(-t.S1, -pull, -t.S1, 0).Gap(t.S1).AlignItems(ui.Center).Shrink(0).Children(func() {
 		// Undo first: the clay button sits inside the row, the text ones end it.
 		if undo {
 			if _, busy := a.did.undoing[it.ID]; busy {
@@ -713,6 +720,9 @@ func (a *App) didUndoable(it *protocol.DidItem) bool {
 	if it.UndoWrite != nil && it.UndoWrite.CallID != "" {
 		return true
 	}
+	if it.UndoMem != nil && it.UndoMem.Seq > 0 {
+		return true
+	}
 	return it.Undo != nil && it.Undo.TaskID != "" && store.ParseTime(it.Undo.Until).After(a.Now())
 }
 
@@ -747,6 +757,10 @@ func (a *App) didUndo(it *protocol.DidItem) {
 	ds.undoing[it.ID] = time.Time{} // the view's clock starts the wait (didUndoTick)
 	if it.UndoWrite != nil {
 		a.send(protocol.WriteUndo{T: "write_undo", CallID: it.UndoWrite.CallID})
+		return
+	}
+	if it.UndoMem != nil { // D961: both memories kept in Mem
+		a.send(protocol.MemUndo{T: "mem_undo", Seq: it.UndoMem.Seq})
 		return
 	}
 	if task := a.S.Task(it.Undo.TaskID); task != nil {

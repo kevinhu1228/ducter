@@ -22,7 +22,7 @@ export type DidKind = (typeof DID_KINDS)[number];
  *     account (a sign-in tap in an app);
  *   changed: calendar, merge (merged into its base), pr (a draft PR opened), files (a folder
  *     task's changes), setting (a setting in an app or on a phone), install, write (any other
- *     write to an account);
+ *     write to an account), memory (two memories the partner settled, D961);
  *   deleted: calendar (an event cancelled), item (anything else deleted);
  *   read: account (one account looked at, counted per day).
  */
@@ -31,12 +31,13 @@ export type DidSub =
   | "card" | "buy" | "checkout"
   | "call"
   | "signin" | "detail" | "key" | "account"
-  | "calendar" | "merge" | "pr" | "files" | "setting" | "install" | "write" | "auto"
+  | "calendar" | "merge" | "pr" | "files" | "setting" | "install" | "write" | "auto" | "memory"
   | "item";
 
 /** Who asked for it. you: the person, in the conversation (or their own tap); task; routine. */
 export interface DidWho {
-  by: "you" | "task" | "routine" | "auto";
+  /** partner (D961): the partner itself, after reading both memories, as Mem suggested. */
+  by: "you" | "task" | "routine" | "auto" | "partner";
   taskId?: string;
   /** The task's title (the person's own name for it when they gave one). */
   title?: string;
@@ -121,6 +122,8 @@ export interface DidItem {
    * it, or the person did when allowing): Undo runs it once (`write_undo` with this callId).
    */
   undoWrite?: { callId: string };
+  /** D961: two memories the partner settled: Undo keeps both (`mem_undo` with this seq). */
+  undoMem?: { seq: number };
   /** D774 (#353): done without asking and nothing takes it back here: said plainly. */
   noUndo?: true;
   /** D774 (#353): its Undo ran (撤回了 / Undone). */

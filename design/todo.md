@@ -987,6 +987,19 @@ line.
   answers on the cloud backend (404 on 0.10.122).
 - [ ] **A contradiction the partner itself meets** (a recalled memory with a pending review): say so in the
   answer instead of picking one. Trigger: the page's answers show people settle them (≥ 1 a week).
+- [ ] **D961 live** (#631): on the author's Mem, one pair the partner settled itself and its
+  Undo: read `memories evolves revise --decision keep-both-linked`'s preview JSON (where the plan id sits;
+  `resolvedOf` reads it tolerantly, INFERRED) and that both memories are current again after `--apply-plan`.
+  Trigger: the author's go to write to his Mem.
+- [ ] **Ask Mem for an undo of `feed resolve` and a specific flag reason** (#631's Mem half): today Undo goes
+  around the review (both memories relinked; the flag stays answered) and `metadata.reason` is often a generic
+  "may conflict". Trigger: the author's go to file it on nowledge-co/mem.
+- [ ] **交给 {partner} 看看 / Ask {partner} to check** a pair, and a group of complementary pairs with one Keep
+  both (#631 parts 2 and 3). Not built: the partner already reads every pair before it is shown, and
+  complementary pairs no longer reach the person. Trigger: a person asks to hand one pair to a partner, or
+  says pairs left in Mem should be visible.
+- [ ] **The judge's kinds measured** on a real Mem's pairs (how many replace, add, disagree; any settled pair
+  the person undid). Trigger: two weeks of `mem_settled` on hel, or the first Undo.
 
 ## A free key's day (D449, research/195)
 
@@ -2190,9 +2203,9 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       `DUCTER_LOCAL_TRUST` is retired, and an SSH-tunnel client connects once with a code.
       Until then, doctor warns when `who` / `/etc/passwd` shows other human users. Trigger:
       before recommending a shared host, or the first user on one.
-- [ ] **Push never holds a decision past its default (D59):** coalescing (15 min) must let a
+- [x] **Push never holds a decision past its default (D59):** coalescing (15 min) must let a
       decision out at once when its default would fire before the window ends
-      (`packages/core/src/push.ts`, `tick`). Trigger: now; it is a correctness gap.
+      (`packages/core/src/push.ts`, `tick`). Built (D960).
 - [x] **Relayed harness logins (D52 Q17):** built for workers and the home by D363 (a device
       card's 登录, the lend sheet): Codex's device code and Claude's link with the pasted code.
 - [ ] **D363, the rest** (research/132): (a) one real sign-in end to end through the card (Codex's
@@ -4077,10 +4090,10 @@ Codex first, once OAR is near 1.0. See `research/17`.
       reads as can't connect"** failed once in a full local run while e2e and other suites ran
       (19 ms, not a timeout); it passed 14/14 alone three times and in three loaded reruns of
       core + web. Capture its error the next time it fails and fix the race. Trigger: the next failure.
-- [ ] **`channels-wechat.test.ts` "their words come into the one conversation…"** fails alone, not only under
+- [x] **`channels-wechat.test.ts` "their words come into the one conversation…"** fails alone, not only under
       load, on 2026-11-17 at 03:50 UTC: `wechat().openUntil` reads 03:00:00.000Z, already past `Date.now()`
       (a whole hour, so the window may be computed from a rounded or fixed time). Seen while checking D324,
-      unrelated to it. Trigger: now (it fails every run at this hour).
+      unrelated to it. Fixed: the test reads the rig's clock, not the real one.
 
 - [ ] **D325 follow-ups (steer and held words).** (1) Done 2026-11-17 (research/116): live on
       Claude Code, Codex and pi the echo comes at the step the model reads the words, and the
@@ -4098,7 +4111,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
       last report, marked as theirs. Needs a Dn and the partner eval (D175). Trigger: now.
 - [x] **D332 (3)'s unasked connect from a second home** (F2): done in D340 (only the person's own home connects by itself). a home with its own data folder on a Mac
       whose Mem has no Ducter connection connects itself. Proposed: unasked only for the default home;
-      others on the switch or **Receive here instead**. Needs a Dn. Trigger: now.
+      others on the switch or **Receive here instead**. Built (D324 (2): a second home never connects beside the first on its own).
 - [ ] **The partner's `wait_for` description** still gives its examples as 「中文 / English」 pairs, which
       a task copied as both (F7; the task tool is fixed). Trigger: the next partner-tool change (D175's eval).
 - [ ] **D348 walked live** (F8's small things, closed against the demo cores): a real wait with a long
@@ -4945,7 +4958,7 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 ## Personal-agent jobs, after research/271 (D832–D836 of 2026-12-04)
 
 - [ ] **Wire the pack's world** (brief gap-0): a fake life connection (mail, chats, calendar, notes, contacts, files) in the partner eval, `life` steps, `expect.life` graded on state. *Trigger:* before any gap below is called done.
-- [ ] **Your own words are the Go** (brief gap-2): `core/src/own-words.ts`, the partner's `connection_call` claim, Done for you's `by: "words"` with the exact text; D175 eval. *Trigger:* now (wave A).
+- [x] **Your own words are the Go** (brief gap-2): `core/src/own-words.ts`, the partner's `connection_call` claim, Done for you's `by: "words"` with the exact text; D175 eval. Built (D832, `core/src/own-words.ts`).
 - [x] **What changed since I acted** (brief gap-1): `acted` facts and the cheapest-model check over them; the find kind 我替你做的有变. Built on fakes (`core/src/proactive/acted.ts`).
 - [ ] **What changed since I acted: the live check.** A real sent mail and a real calendar event Ducter made, a later mail moving the plan, the find said once, its move and correction cards run on Go; the tokens a pass costs on a real inbox. *Trigger:* gap-1 merged and a home with mail and calendar connected.
 - [ ] **What changed since I acted: moving an all-day event.** The calendar tool's move needs a time, so today the card says to move it in the calendar; a date-only move in `calendar.ts` `propose`. *Trigger:* with gap-3 (it owns calendar.ts), or the first time an all-day event Ducter made goes stale.
@@ -5121,6 +5134,11 @@ rule pull request's edit; the Mac app's card shows only the question. *Trigger:*
 debugs an Auto from the Mac app. Also owed: a blocked report's own card (its stop is said in the
 thread and by the partner today), an eval scenario for `keep_change rule` with a fake bound Auto,
 and the live check on hel with mem-release.
+
+## Each partner's digests are its own (issue #541, D948)
+
+- [ ] **History the default skipped before this fix stays out of its digests.** Frozen digests never change, so the messages in a gap are still in the Log for recall and `log_search` (and may cross a re-cut in `<your_words>`), but no digest covers them. *Trigger:* a person asks about something from a gap and recall or `log_search` is not enough; then a later digest can name the gap or a backfill pass can read it without rewriting a frozen row.
+- [ ] **The rest of #541's part 2: the cold-start budget, not the leak.** `<earlier_conversation>` has no cap, anchors repeat across epochs, pi's tool payload and window facts are large, and pi's digest writer gets no cheap model. *Trigger:* after this fix, the default's `rebuildTokens` median is above `recutAt / 2`, read from `partner_session` in `ducter.db`; then cap the block, say each anchor once, trim pi's facts and give pi's writer the cheap model.
 
 ## Superseded
 

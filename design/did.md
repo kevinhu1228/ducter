@@ -81,6 +81,11 @@ its own element (D291: never joined with " · "):
    (**你说过不用问：「…」**, or **你点过「…」 / You tapped “…”** for a tap) and **撤销 / Undo** only when
    an inverse exists (the service names it, or the person did when allowing; `write_undo` runs it
    once, then **撤回了 / Undone**); with none it says **这里撤不回 / Can't be undone here**.
+   D961: two memories the partner settled itself (one plainly replaced the other,
+   as Mem suggested; `memory.md` "Read before asked") carry what differs as their line, the fact
+   **我读过两条，按 Nowledge Mem 的建议理的 / I read both and went with Nowledge Mem's suggestion** in
+   place of a Go, and **撤销 / Undo** (`mem_undo`: both memories current again, linked), then
+   **撤回了 / Undone**.
 7. **A send in the person's own words** (D832, research/271 §4.1; built: the go, the whole text,
    撤回了 / Undone when taken back in its window; the correction below is D834's, built): its
    go is **按你的原话发的：「…」 / Sent in your words: "…"** (their quote), and the item carries the
@@ -113,6 +118,7 @@ its own element (D291: never joined with " · "):
 | changed · install | 在{via}里装了东西 | Installed something in {via} |
 | changed · write | 在{via}里改了东西 | Changed something in {via} |
 | changed · auto (D850) | the act itself, e.g. 把 {person} 的报销 {claim} 记为同意 | Marked {person}'s claim {claim} agreed |
+| changed · memory (D961) | 理顺了两条记忆 | Settled two memories |
 | deleted · calendar | 取消了日程 | Cancelled an event |
 | deleted · item | 在{via}里删了东西 | Deleted something in {via} |
 | read · account | 看了 {via} | Looked at {via} |

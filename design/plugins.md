@@ -1,8 +1,8 @@
 # Plugins: what Ducter connects to (D941)
 
 > Design note · 2026-12-09 · Decided: D941 (extends D673's `ducter-plugin/2`, D830's sources) ·
-> Phase 1 built (the `connector` kind on the home and the command line; bundled ones next); phases 2
-> and 3 are owed.
+> Phase 1 built (the `connector` kind on the home and the command line; bundled ones next); phase 2a
+> (a connector that ships its own server) built; 2b (X Chat) and 3 are owed.
 
 The author's call (2026-12-09): OpenConnector, oo, Tuwa and Nowledge Mem, and any new one (X DMs for a
 GTM Auto), are plugins, not code paths each its own. One manifest, one place (Settings › 插件 /
@@ -51,7 +51,9 @@ never read as something else.
 ```
 
 - `mcp`: either `{ "url" }` (a remote server; its host must be in `permissions.network`) or
-  `{ "command": [...] }` (a local server the plugin ships, run on the home under `exec` and `network`).
+  `{ "command": [...] }` (a local server the plugin ships, phase 2a: on Ducter's own Bun or a program in
+  its folder, run on the home over stdio in the importer's sandbox; it reads `permissions.files.read`
+  and goes online only when `permissions.network` names a host).
 - `auth`: `none`, `token` (the person pastes a key; it lives in `connection-tokens.json`, 0600, never in
   the manifest), or `oauth` (D193's device code when the server has it, else D955's sign-in in the browser, back to
   the address the client reached the home at: the socket's Origin, which `ducter plugin add` sets to
@@ -85,7 +87,16 @@ shelf as 随 Ducter 带的 / Comes with Ducter; a connection the person added by
    remove <id>`. **Bundled ones next:** OpenConnector hosted, oo and Tuwa aren't shipped as manifests
    yet, because their flows (OOMOL's key steps, oo's own CLI, Tuwa's phone card) aren't faithfully a
    manifest yet. The Plugins shelf's card for a connector comes with its shots (the UI bar).
-2. **X Chat (the GTM Auto):** a connector plugin with a local MCP server around X's Chat API
+2a. **A local connector: built (D-PENDING-LOCALCONN).** `mcp.command` runs on Ducter's own Bun (`bun …`)
+   or a program inside the folder (`./…`), never from PATH, and starts nothing else (no `exec`); sign-in
+   `none` or `token`. `ducter plugin add <folder>` on the home's computer is the only way in: the home
+   reads the manifest from the folder, copies it under `plugins/<id>`, pins it by content hash, and adds
+   the connection `ducter-plugin://<id>` (only that plugin may). Each link starts the server over stdio
+   inside the importer's sandbox (D668/D740): its folder and declared reads, a temp folder as HOME, the
+   network only if it named a host, the person's key as `DUCTER_KEY` and nothing of the home's
+   environment. A file changed after the pin, or no sandbox here: not started. Removing takes the folder.
+   Owed: a server that stays up (each call starts one today), which X Chat's live events need.
+2b. **X Chat (the GTM Auto):** a connector plugin with a local MCP server around X's Chat API
    (`/2/chat/*`, OAuth with the person's own X developer app, X's SDK for the encryption; the old DM
    endpoints end 2026-12-31). Read first (the partner sorts and drafts), then sends behind a Go card per
    message. X forbids automated cold and bulk DMs even through the API: a GTM Auto works replies, warm
