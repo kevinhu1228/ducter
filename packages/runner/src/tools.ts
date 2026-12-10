@@ -75,7 +75,7 @@ export const reportToMainSchema = {
     },
     asks: {
       type: "array",
-      description: "Only when your brief lists the things asked: each one's state, in that order, with a short note of what came of it.",
+      description: "Only when your brief lists the asks: each one's state, in that order, with a short note of what came of it.",
       items: {
         type: "object",
         properties: { state: { type: "string", enum: STATES }, note: { type: "string" } },
@@ -86,13 +86,13 @@ export const reportToMainSchema = {
       type: "array",
       maxItems: MEDIA_LIMITS.perReport,
       description:
-        "Files the user should see with this report, as paths: a screenshot that shows the result, a picture you generated or drew, a file you made for them. They appear in the conversation. Only what shows the outcome or what they asked to see, never everything you read or tried. Paths in your working folder, the evidence folder your brief names, or where your image tool saved a picture. A file outside those is not sent: copy it into the evidence folder and report again.",
+        "Files the user should see with this report, as paths, shown in the conversation: a screenshot of the result, a picture or file you made for them. Only what shows the outcome or what they asked for, never everything you tried. Paths in your working folder, the evidence folder your brief names, or where your image tool saved it; any other file is not sent, so copy it into the evidence folder first.",
       items: { type: "string" },
     },
     picks: {
       type: "array",
       maxItems: PICK_LIMITS.offered,
-      description: "Only when your brief asks you to find places for the user to visit themselves: each a link, what is asked there, why it fits them, fit 3 (strong) to 1, heat, post time (ISO), and an optional short reply they could post (never sent).",
+      description: "Only when your brief asks for places the user visits themselves: each a link, what is asked there, why it fits them, fit 3 (strong) to 1, heat, post time (ISO), and an optional short reply they could post (never sent).",
       items: {
         type: "object",
         properties: { url: { type: "string" }, asked: { type: "string" }, why: { type: "string" }, fit: { type: "number" }, points: { type: "number" }, replies: { type: "number" }, at: { type: "string" }, draft: { type: "string" } },
@@ -110,13 +110,13 @@ export const reportToMainSchema = {
     check: { type: "object", description: "Auto run: an outside check that refused", properties: { name: { type: "string" }, url: { type: "string" } }, required: ["name"] },
     rule_change: {
       type: "object",
-      description: "Auto run: a rule its owner set in the thread; also: more {file, find, replace}",
+      description: "Auto run: a rule its owner set; also: its other edits",
       properties: {
         said: { type: "string", description: "verbatim" },
         file: { type: "string" },
         find: { type: "string" },
         replace: { type: "string" },
-        also: { type: "array" },
+        also: { type: "array", items: { type: "object", properties: { file: { type: "string" }, find: { type: "string" }, replace: { type: "string" } } } },
       },
       required: ["said", "file", "find", "replace"],
     },
