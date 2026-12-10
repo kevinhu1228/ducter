@@ -97,7 +97,7 @@ export function createSpine(o: SpineOptions): Spine {
   /** D948 (#541): count this view's highest id of the kind, then skip any id the raw table still holds. */
   const nextId = (ds: AnyDigest[], kind: "segment" | "epoch"): string => {
     const pre = kind === "segment" ? "S" : "E";
-    const highest = ds.reduce((m, d) => (d.kind === kind ? Math.max(m, Number(d.id.slice(2)) || 0) : m), 0);
+    const highest = ds.reduce((m, d) => (d.kind === kind ? Math.max(m, Number(d.id.slice(1)) || 0) : m), 0);
     let n = highest + 1;
     while (o.store.has?.(`${pre}${pad(n)}`)) n++;
     return `${pre}${pad(n)}`;

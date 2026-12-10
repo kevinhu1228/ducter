@@ -94,3 +94,19 @@ test("the next S/E ids are the highest visible number + 1, skipping a hidden fro
   expect(raw.records.some((r) => r.id === "E0003")).toBe(false);
   expect(defaultSpine(raw).list().map((r) => r.id)).not.toContain("E0001");
 });
+
+test("a four-digit id counts in full: after S1234 comes S1235", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ducter-spine-ids-"));
+  dirs.push(dir);
+  const clock = new FakeClock();
+  const fc = fakeCore(clock, dir);
+  fc.core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "old question" } });
+  const raw = memorySpineStore();
+  raw.freeze({ id: "S1234", kind: "segment", fromSeq: 1, toSeq: 1, body: segment("S1234", 1, 1) });
+  fc.core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "new question" } });
+  fc.core.log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: "new answer" } });
+  const w = writer();
+  const spine = createSpine({ log: fc.core.log, store: defaultSpine(raw), writer: w, line, now: clock.now, cut: { hiTokens: 1, loTokens: 0, minTokens: 1, quietMs: 0, gapMs: 0 }, epochAfter: 99, epochSize: 2 });
+  await spine.poke();
+  expect(w.calls.map((c) => c.id)).toEqual(["S1235"]);
+});
