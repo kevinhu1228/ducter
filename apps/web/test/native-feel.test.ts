@@ -26,6 +26,8 @@ const CHROME = [
   "SelectRow", "MenuRow", "OpenRow", "Switch", "CrumbStep", "OptionRow", "SectionHead", "Tag", "ChipButton", "BackstoryLine", "BackstoryStep",
   "EditRow", "IconBtn", "TrayRow", "WorkHead", "FileChip", "KeyHint", "FactPill", "TaskLink", "TableRow", "SelectionBar", "KeyCaps", "TryBar",
   "TimeCol", "StepNumber", "CountPebble", "CalLeaf", "RailTab", "RowAct", "LookTiles",
+  // D966: the sidebar's find opener, part head and row (a row is a link to its task, chrome like ListRow).
+  "FindOpener", "SidebarHead", "SidebarRow",
 ];
 /** Quiet words around content (facts, a card's notice, a setup step's state, a plugin card): not selectable on a touch screen,
  *  where a long press must never start a selection; a mouse may still drag across them with the content beside them. */

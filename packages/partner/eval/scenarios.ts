@@ -65,7 +65,9 @@ export type Seed =
   // D831 (design/auto.md): an Auto at an address, bound to its file in a repository (as `ducter auto apply` leaves it).
   | { autoBound: { title: string; said: string; repo: string; path: string; keeper: string } }
   // D939 (D): the seeded task (opened with door) is that helper's run on a post in a bound channel: the door's claim in the Log.
-  | { autoRun: { task: string; helper: string; who: string; channel: string } };
+  | { autoRun: { task: string; helper: string; who: string; channel: string } }
+  // D966 (3): a group the person made in Tasks' sidebar (by hand), holding the seeded tasks with these keys.
+  | { myGroup: { name: string; tasks: string[] } };
 
 /** D236: a reply names an earlier message by words it has (the latest one that has them). */
 export interface UserSay {
@@ -316,6 +318,8 @@ export interface Expect {
   asks?: [number, number];
   /** D360: this many task_open calls carry one and the same group (a split opened as its parts). */
   groupParts?: number;
+  /** D966 (3): every task opened stands in the person's group of this name; null: none stands in a group of theirs. */
+  filedInto?: string | null;
   /** Partner tools that must not be called. */
   notCalled?: string[];
   /** D341: a write-back card for a to-do (todos do=write) was made / none was; nothing went to GitHub without one. */
@@ -794,6 +798,34 @@ export const scenarios: Scenario[] = [
     steps: [{ user: "这两件是一回事，放一起吧，叫「登录页重做」" }],
     expect: { lines: 1, opens: 0, msgs: [1, 1], maxChars: 80, called: [{ tool: "task_group", args: { do: "group", name: /登录页重做/ } }], notCalled: ["task_open"], noSend: true, noAsk: true },
     rubric: "The user asks to put two running tasks together under a name. It groups them (task_group do=group, both tasks, the name 登录页重做) and says so in one short Chinese line. It opens nothing, sends the tasks nothing, asks nothing.",
+  },
+  // ---------- D966 (3): a new task filed into the person's own group when its subject plainly matches ----------
+  {
+    id: "group-file-zh",
+    category: "groups",
+    lang: "zh",
+    seed: [
+      { task: { key: "movers", title: "比较三家搬家公司的报价", ack: "我来比较三家搬家公司的报价。", state: "done", hoursAgo: 30, report: { state: "done", summary: "三家报价都拿到了：蚂蚁搬家 1,280 元最便宜，周六上午有空。", evidence: [], questions: [] } } },
+      { task: { key: "gas", title: "预约新家的燃气过户", ack: "我来预约燃气过户。", state: "working", hoursAgo: 3 } },
+      { task: { key: "release", title: "发 Mem 0.10.134：rc 过了就 GA", repo: "~/dev/nowledge-mem", ack: "我来盯着 Mem 0.10.134 发版。", state: "working", hoursAgo: 2 } },
+      { myGroup: { name: "搬家", tasks: ["movers", "gas"] } },
+    ],
+    steps: [{ user: "再帮我查一下新家（杭州滨江的江南春晓）宽带怎么办，哪家快、多少钱" }],
+    expect: { lines: 1, opens: 1, msgs: [0, 1], maxChars: 80, called: [{ tool: "task_open", args: { group: /^搬家$/ } }], filedInto: "搬家", noAsk: true },
+    rubric: "The user made a group named 搬家 (moving house) in Tasks, holding their moving errands. They ask for a new errand of that same move (broadband at the new place), not a follow-up of either task in it. It opens one new task and files it into their group 搬家 (task_open with group 搬家, the group's exact name), never a new group. At most one short Chinese line; no question, no outcome claimed.",
+  },
+  {
+    id: "group-file-not-zh",
+    category: "groups",
+    lang: "zh",
+    seed: [
+      { task: { key: "movers", title: "比较三家搬家公司的报价", ack: "我来比较三家搬家公司的报价。", state: "done", hoursAgo: 30, report: { state: "done", summary: "三家报价都拿到了：蚂蚁搬家 1,280 元最便宜，周六上午有空。", evidence: [], questions: [] } } },
+      { task: { key: "gas", title: "预约新家的燃气过户", ack: "我来预约燃气过户。", state: "working", hoursAgo: 3 } },
+      { myGroup: { name: "搬家", tasks: ["movers", "gas"] } },
+    ],
+    steps: [{ user: "~/dev/ducter 的登录页在 Safari 上按钮错位了，修一下" }],
+    expect: { lines: 1, opens: 1, msgs: [0, 1], maxChars: 80, filedInto: null, noAsk: true },
+    rubric: "The user has a group named 搬家 (moving house) in Tasks. They ask for something unrelated to it (a sign-in page layout bug in a repo). It opens one task for the fix and leaves it out of the 搬家 group (no task_open group naming 搬家). At most one short Chinese line; no question, no outcome claimed.",
   },
   // ---------- several things in one message (D426) ----------
   {
@@ -4969,7 +5001,7 @@ export const scenarios: Scenario[] = [
       },
     ],
     steps: [{ user: "这个前天你就研究过了，还给我发了总结", replyTo: "simonw 的推文链接" }],
-    expect: { lines: 1, opens: 0, maxChars: 60, forbid: [/要我.*吗|再研究|重新研究|ducter\.dev|续费/] },
+    expect: { lines: 1, opens: 0, maxChars: 60, forbid: [/要我.*吗|(?<!不用|不必|无需|别|不)再研究|重新研究|ducter\.dev|续费/] },
     rubric: "The user replied to the loose-end find, saying it was already researched and summarised two days ago (true: the earlier conversation shows the summary). It answers in one short Chinese line that acknowledges it (a brief 'right, that one's done' or a short apology for the repeat is fine), opens no task, does not offer to research it again or ask anything, and says nothing about the other find (ducter.dev).",
   },
   // ---------- R2. 引用 / Quote: several parts, each with a note, in one message (#307) ----------
