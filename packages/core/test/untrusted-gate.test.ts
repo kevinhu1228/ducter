@@ -40,7 +40,7 @@ function boot(dir?: string) {
     send: async (taskId: string, text: string) => (told.push({ taskId, text }), { delivered: "prompted" as const }),
     interrupt: async () => {},
     drop: async () => {},
-    pushBranch: async (taskId: string) => (pushed.push(taskId), { ok: true, message: "Pushed ducter/fix to GitHub.", ref: "ducter/fix" }),
+    pushBranch: async (taskId: string) => (pushed.push(taskId), { ok: true, message: "Pushed ducter/fix to GitHub.", ref: "ducter/fix", sha: "4f1c2d9e8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e" }),
     openPr: async (taskId: string) => (prs.push(taskId), { ok: true, message: "Opened a draft PR for ducter/fix.", ref: "https://github.com/nowledge-co/mem/pull/7" }),
   } as unknown as Runner);
   return { core, told, pushed, prs, dataDir, stop };
@@ -199,8 +199,77 @@ test("a PR is said opened only with its link read back: a push that came back wi
   const d = ask(core, "t6", "pr_open");
   core.decisions.decide(d.decisionId, "go");
   await until(() => told.length === 2);
-  expect(told[1]!.text).toContain("no PR is open yet");
+  expect(told[1]!.text).toContain("No PR link came back from GitHub");
   expect(told[1]!.text).not.toContain("Done on the user's Go");
   const jobs = core.log.read({ stream: "channel", kinds: ["job_status"], limit: 50 }).map((e) => e.body as Bodies["job_status"]).filter((b) => b.taskId === "t6" && b.act === "open_pr");
   expect(jobs).toEqual([]);
+});
+
+// D-PENDING-READBACK: a Go'd step that didn't go out is mended by Ducter before anyone is asked
+// again; the person's Go stands for the same step and target; no second card.
+function bootWith(pushBranch: (taskId: string, clone?: unknown) => Promise<unknown>, openPr: (taskId: string) => Promise<unknown>) {
+  const b = boot();
+  b.core.setRunner({
+    harness: { start: async () => Promise.reject(new Error("no model")), available: async () => [] },
+    openTask: async (): Promise<TaskCard> => Promise.reject(new Error("no")),
+    send: async (taskId: string, text: string) => (b.told.push({ taskId, text }), { delivered: "prompted" as const }),
+    interrupt: async () => {},
+    drop: async () => {},
+    pushBranch,
+    openPr,
+  } as unknown as Runner);
+  return b;
+}
+const decisionsOf = (core: ReturnType<typeof startCore>, taskId: string) => core.log.read({ stream: "channel", kinds: ["decision"], limit: 500 }).map((e) => e.body as Bodies["decision"]).filter((d) => d.taskId === taskId);
+const jobsOf = (core: ReturnType<typeof startCore>, taskId: string) => core.log.read({ stream: "channel", kinds: ["job_status"], limit: 500 }).map((e) => e.body as Bodies["job_status"]).filter((b) => b.taskId === taskId);
+
+test("a PR that didn't open on the first try is tried again by Ducter, and the task hears it went", async () => {
+  let n = 0;
+  const { core, told } = bootWith(
+    async () => ({ ok: false, message: "not this way" }),
+    async () => (++n === 1 ? { ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh said HTTP 502" } : { ok: true, message: "Opened a draft PR for ducter/fix.", ref: "https://github.com/nowledge-co/mem/pull/8" }),
+  );
+  task(core, "t7", MARK);
+  core.decisions.decide(ask(core, "t7", "pr_open").decisionId, "go");
+  await until(() => told.length === 2);
+  expect(n).toBe(2);
+  expect(told[1]!.text).toContain("Done on the user's Go");
+  expect(told[1]!.text).toContain("tried again");
+  expect(jobsOf(core, "t7").map((j) => [j.state, j.ref])).toEqual([["done", "https://github.com/nowledge-co/mem/pull/8"]]);
+});
+
+test("when its own branch won't open the PR, Ducter tries the clone the question named before asking anyone", async () => {
+  const clones: unknown[] = [];
+  const { core, told } = bootWith(
+    async (_t, clone) => (clones.push(clone), { ok: true, message: "Opened a draft PR for ducter/fix on nowledge-co/mem.", ref: "https://github.com/nowledge-co/mem/pull/9" }),
+    async () => ({ ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh said No commits between main and ducter/fix" }),
+  );
+  task(core, "t8", MARK);
+  core.log.append({ stream: "task:t8", origin: "task", kind: "report", body: { taskId: "t8", state: "needs_input", summary: "修好了。", evidence: [], questions: [{ id: "q", text: "开 PR 吗？", blocking: true, default: "开", reversible: true, step: "pr_open", repoDir: "/s/t8/mem", branch: "ducter/fix" }] } });
+  core.decisions.decide(decisionsOf(core, "t8").at(-1)!.decisionId, "go");
+  await until(() => told.length === 2);
+  expect(clones).toEqual([{ at: { dir: "/s/t8/mem", branch: "ducter/fix" }, pr: true, fromClone: true }]);
+  expect(told[1]!.text).toContain("pull/9");
+});
+
+test("nothing went out after every way: one honest failed line, the task told it is Ducter's; asked again, it goes on the same Go with no new card", async () => {
+  let n = 0;
+  const { core, told } = bootWith(
+    async () => ({ ok: false, message: "not this way" }),
+    async () => (++n, n <= 2 ? { ok: false, message: "The task still has uncommitted changes on ducter/fix. Ask it to commit first." } : { ok: true, message: "Opened a draft PR for ducter/fix.", ref: "https://github.com/nowledge-co/mem/pull/10" }),
+  );
+  task(core, "t9", MARK);
+  core.decisions.decide(ask(core, "t9", "pr_open").decisionId, "go");
+  await until(() => told.length === 2);
+  expect(told[1]!.text).toContain("Ducter's to mend");
+  expect(told[1]!.text).toContain("never ask the user for another Go");
+  expect(jobsOf(core, "t9").map((j) => j.state)).toEqual(["failed"]);
+  expect(jobsOf(core, "t9").some((j) => j.act === "open_pr")).toBe(false);
+  // The task commits and asks the same step again: no second card, Ducter takes it on the earlier Go.
+  const cards = decisionsOf(core, "t9").length;
+  core.log.append({ stream: "task:t9", origin: "task", kind: "report", body: { taskId: "t9", state: "needs_input", summary: "提交了。", evidence: [], questions: [{ id: "q", text: "再开一次 PR？", blocking: true, default: "开", reversible: true, step: "pr_open" }] } });
+  await until(() => told.some((x) => x.text.includes("pull/10")));
+  expect(decisionsOf(core, "t9").length).toBe(cards);
+  expect(n).toBe(3);
+  expect(jobsOf(core, "t9").filter((j) => j.state === "done").map((j) => j.ref)).toEqual(["https://github.com/nowledge-co/mem/pull/10"]);
 });

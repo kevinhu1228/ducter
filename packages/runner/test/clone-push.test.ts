@@ -153,7 +153,8 @@ test("a branch already on GitHub at the clone's commit isn't pushed again: its P
   expect(gh.args()).toBe("pr create --repo acme/widget --draft --head release/1.2 --fill");
   expect(r.message).not.toContain("nothing was pushed");
   // A push alone: nothing more to do, said as done.
-  expect(await pushFromClone({ dir: clone, branch: "release/1.2" }, { scratch })).toEqual({ ok: true, message: "release/1.2 is already on acme/widget at the task's commit; there was nothing more to push.", ref: "release/1.2" });
+  // D-PENDING-READBACK: done with the commit GitHub holds, read back from it.
+  expect(await pushFromClone({ dir: clone, branch: "release/1.2" }, { scratch })).toMatchObject({ ok: true, message: "release/1.2 is already on acme/widget at the task's commit; there was nothing more to push.", ref: "release/1.2", sha: expect.stringMatching(/^[0-9a-f]{40}$/) });
   // The task opened the PR itself already: that PR is the answer.
   const open = fakeGh({ code: 1, stderr: 'a pull request for branch "release/1.2" into branch "main" already exists:\nhttps://github.com/acme/widget/pull/41' });
   expect(await pushFromClone({ dir: clone, branch: "release/1.2" }, { scratch, pr: {}, gh: open.bin })).toEqual({ ok: true, message: "release/1.2 is already on acme/widget at the task's commit, and its PR is open already.", ref: "https://github.com/acme/widget/pull/41" });

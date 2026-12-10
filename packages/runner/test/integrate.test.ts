@@ -177,6 +177,22 @@ test("a PR is opened only with its link read back: no link is a failure that say
   expect(await openDraftPr(p, { gh })).toEqual({ ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh said GraphQL: Head sha can't be blank" });
 });
 
+test("D-PENDING-READBACK: a push is done only with the commit the remote holds, read back from it", async () => {
+  const p = repoWithTaskBranch();
+  const remote = join(dir, "remote.git");
+  Bun.spawnSync(["git", "init", "-q", "--bare", remote]);
+  sh(p.repoPath, "remote", "add", "origin", remote);
+  const gh = join(dir, "gh");
+  writeFileSync(gh, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const { core, runner, taskId } = await bootWithTask(p, { gh });
+  const r = await runner.pushBranch(taskId);
+  const head = (await git(remote, ["rev-parse", "ducter/fix"])).out;
+  expect(r).toMatchObject({ ok: true, ref: "ducter/fix", sha: head });
+  const ev = core.log.read({ stream: `task:${taskId}`, kinds: ["task_event"] }).at(-1)!;
+  expect(ev.body).toMatchObject({ raw: { effect: "outside", what: "push", readBack: head } });
+  await runner.dispose();
+});
+
 test("D201: a branch in Chinese is pushed and handed to gh as one argument, never through a shell", async () => {
   const p = repoWithTaskBranch();
   const branch = "ducter/修复登录页-闪退";

@@ -245,3 +245,26 @@ test("two memories the partner settled: Changed, its line, Undo; undone after th
   expect(it!.undoMem).toBeUndefined();
   expect(mem().length).toBe(1);
 });
+
+// D-PENDING-READBACK: Done for you lists a merge or PR only with what came back, and a step the task
+// took itself on a Go as 结果不确定 / Outcome unclear until the task reported done after it.
+test("only what came back: a PR logged with a branch name isn't listed; a said step is unclear until the task reports done", () => {
+  const t = tempDir();
+  const core = startCore({ dataDir: t.dir, port: 0, batchMs: 5 });
+  stops.push(t.cleanup, () => core.stop());
+  core.setPartner({ onTrigger: () => {} });
+  const place = { kind: "repo" as const, device: "local", repoPath: "/r/mem", branch: "ducter/fix" };
+  core.log.append({ stream: "task:tp", origin: "system", kind: "task_open", body: { taskId: "tp", title: "fix", project: "", place, harness: "codex", brief: "fix" } });
+  core.log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: "pr_tp", taskId: "tp", state: "done", text: "opened", act: "open_pr", ref: "ducter/task-e3hcw6by" } });
+  core.log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: "pr_tp2", taskId: "tp", state: "done", text: "opened", act: "open_pr", ref: "https://github.com/nowledge-co/mem/pull/13279" } });
+  core.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "dq", taskId: "tp", question: "Rerun CI?", goLabel: "Rerun", defaultOption: "go", reversible: true } });
+  core.log.append({ stream: "channel", origin: "system", kind: "decision_resolved", body: { decisionId: "dq", option: "go", by: "said", said: "rerun flaky CI without asking", action: "ci_rerun" } });
+  const did = createDid({ log: core.log, tasks: core.tasks, uses: () => [], now: () => Date.now() + 1000 });
+  const items = did.query({ since: new Date(Date.now() - 60_000).toISOString() }).items;
+  expect(items.filter((i) => i.sub === "pr" && i.link).map((i) => i.link)).toEqual(["https://github.com/nowledge-co/mem/pull/13279"]);
+  expect(items.filter((i) => i.go?.by === "said").map((i) => i.unsure)).toEqual(["uncertain"]);
+  core.log.append({ stream: "task:tp", origin: "task", kind: "report", body: { taskId: "tp", state: "done", summary: "CI is green after the rerun.", evidence: [], questions: [] } });
+  const after = did.query({ since: new Date(Date.now() - 60_000).toISOString() }).items;
+  expect(after.filter((i) => i.go?.by === "said").map((i) => i.unsure)).toEqual([undefined]);
+  expect(after.filter((i) => i.kind === "changed" && i.sub === "pr" && !i.go?.by.startsWith("said")).length).toBe(1);
+});

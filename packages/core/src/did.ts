@@ -7,7 +7,7 @@
 // message's whole text (DID_LINE characters of its start), except a send in the person's own words
 // (D832, research/271 §4.1): its whole text, so they can see what went in their name.
 import type { Bodies, CalChange, EventKind, DidGo, DidItem, DidKind, DidQuery, DidSub, DidWhere, DidWho, DetailKey, FolderSummary, LogEvent, SavedUse } from "@ducter/protocol";
-import { DETAIL_KEYS, DID_KINDS, DID_LINE, OWN_PHONE, wordsRecipient } from "@ducter/protocol";
+import { DETAIL_KEYS, DID_KINDS, DID_LINE, OWN_PHONE, readBack, wordsRecipient } from "@ducter/protocol";
 import type { LogStore, TaskRegistry } from "@ducter/protocol/src/internal.ts";
 
 const isDetailKey = (k: string): k is DetailKey => (DETAIL_KEYS as string[]).includes(k);
@@ -143,6 +143,16 @@ export function createDid(d: DidDeps): Did {
       const answers = new Map<string, LogEvent<"decision_resolved">>();
       // D774 (#353): writes done without asking that their Undo took back.
       const undone = new Set<string>();
+      const doneAt = new Map<string, string>();
+      /**
+       * D-PENDING-READBACK: a step the task itself took on a Go (D499's said steps, a payment with a
+       * saved card, a tap on a phone or a computer) is something Ducter didn't read back; until the task reported done after it,
+       * the item says so (结果不确定 / Outcome unclear) rather than claiming it.
+       */
+      const unread = (taskId: string | undefined, goAt: string): { unsure?: "uncertain" } => {
+        const d = taskId ? doneAt.get(taskId) : undefined;
+        return d && Date.parse(d) >= Date.parse(goAt) ? {} : { unsure: "uncertain" };
+      };
       for (const e of events) {
         if (e.kind === "connection_call") {
           const b = e.body as Bodies["connection_call"];
@@ -152,6 +162,11 @@ export function createDid(d: DidDeps): Did {
         if (e.kind === "mem_settled") {
           const b = e.body as Bodies["mem_settled"];
           if (b.undoOf !== undefined) undone.add(`m${b.undoOf}`);
+        }
+        // A task's done report: what its own Go'd step came to (D-PENDING-READBACK).
+        if (e.kind === "report") {
+          const b = e.body as Bodies["report"];
+          if (b.state === "done") doneAt.set(b.taskId, e.ts);
         }
         if (e.kind === "decision") decisions.set((e.body as Bodies["decision"]).decisionId, e as LogEvent<"decision">);
         else if (e.kind === "decision_resolved") {
@@ -229,7 +244,7 @@ export function createDid(d: DidDeps): Did {
             const go = goOf(b.decisionId);
             if (!go || !inRange(go.at!)) break;
             if (b.pay) {
-              items.push({ id: `e${e.seq}`, kind: "paid", sub: "card", at: go.at!, to: b.pay.site, amount: `${b.pay.currency} ${b.pay.amount}`, via: b.pay.card, ...(b.pay.what ? { line: clip(b.pay.what) } : {}), who: who(b.taskId), go, where: { kind: "browser", ...(deviceOf(b.taskId)?.name ? { name: deviceOf(b.taskId)!.name } : {}) }, ...(b.taskId ? { taskId: b.taskId } : {}) });
+              items.push({ id: `e${e.seq}`, kind: "paid", sub: "card", at: go.at!, to: b.pay.site, amount: `${b.pay.currency} ${b.pay.amount}`, via: b.pay.card, ...(b.pay.what ? { line: clip(b.pay.what) } : {}), ...unread(b.taskId, go.at!), who: who(b.taskId), go, where: { kind: "browser", ...(deviceOf(b.taskId)?.name ? { name: deviceOf(b.taskId)!.name } : {}) }, ...(b.taskId ? { taskId: b.taskId } : {}) });
             } else if (b.checkout) {
               // D436: the errand stopped at the checkout and the person paid there themselves (付好了).
               const c = b.checkout;
@@ -241,7 +256,7 @@ export function createDid(d: DidDeps): Did {
               const k: { kind: DidKind; sub: DidSub } = r.action === "branch_push" ? { kind: "changed", sub: "pr" } : { kind: "sent", sub: "post" };
               const c = d.tasks.get(b.taskId);
               const branch = r.action === "branch_push" && c?.place.kind === "repo" ? c.place.branch : undefined;
-              items.push({ id: `e${e.seq}`, ...k, at: go.at!, ...(branch ? { to: branch } : {}), via: "GitHub", ...(clip(b.question) ? { line: clip(b.question) } : {}), who: who(b.taskId), go, ...(deviceOf(b.taskId) ? { where: deviceOf(b.taskId)! } : {}), taskId: b.taskId });
+              items.push({ id: `e${e.seq}`, ...k, at: go.at!, ...(branch ? { to: branch } : {}), via: "GitHub", ...(clip(b.question) ? { line: clip(b.question) } : {}), ...unread(b.taskId, go.at!), who: who(b.taskId), go, ...(deviceOf(b.taskId) ? { where: deviceOf(b.taskId)! } : {}), taskId: b.taskId });
             } else if (b.phone?.kind === "go" || b.computer?.kind === "go") {
 
               const ask = (b.phone ?? b.computer) as { app: string; name?: string; label: string; effect: string };
@@ -249,7 +264,7 @@ export function createDid(d: DidDeps): Did {
               if (!k) break;
               const via = (b.phone ? ask.name : ask.app) || undefined;
               const where: DidWhere | undefined = b.phone ? (b.phone.on ? { kind: "phone", name: b.phone.on.name } : { kind: "ducter_phone" }) : deviceOf(b.taskId);
-              items.push({ id: `e${e.seq}`, ...k, at: go.at!, ...(via ? { via } : {}), ...(clip(b.question) ? { line: clip(b.question) } : {}), who: who(b.taskId), go, ...(where ? { where } : {}), ...(b.taskId ? { taskId: b.taskId } : {}) });
+              items.push({ id: `e${e.seq}`, ...k, at: go.at!, ...(via ? { via } : {}), ...(clip(b.question) ? { line: clip(b.question) } : {}), ...unread(b.taskId, go.at!), who: who(b.taskId), go, ...(where ? { where } : {}), ...(b.taskId ? { taskId: b.taskId } : {}) });
             }
             break;
           }
@@ -279,7 +294,8 @@ export function createDid(d: DidDeps): Did {
           }
           case "job_status": {
             const b = e.body as Bodies["job_status"];
-            if (!b.act || b.state !== "done" || !inRange(e.ts)) break;
+            // D-PENDING-READBACK: a merge or a PR is listed only with what came back (the commit, the PR's link).
+            if (!b.act || b.state !== "done" || !inRange(e.ts) || !readBack(b.ref)) break;
             const c = b.taskId ? d.tasks.get(b.taskId) : undefined;
             const branch = c && c.place.kind === "repo" ? c.place.branch : undefined;
             // D596: a PR Ducter opened under the person's standing go: the task did it, on their words.
