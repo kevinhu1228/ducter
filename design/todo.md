@@ -5116,6 +5116,11 @@ debugs an Auto from the Mac app. Also owed: a blocked report's own card (its sto
 thread and by the partner today), an eval scenario for `keep_change rule` with a fake bound Auto,
 and the live check on hel with mem-release.
 
+## Each partner's digests are its own (issue #541, D948)
+
+- [ ] **History the default skipped before this fix stays out of its digests.** Frozen digests never change, so the messages in a gap are still in the Log for recall and `log_search` (and may cross a re-cut in `<your_words>`), but no digest covers them. *Trigger:* a person asks about something from a gap and recall or `log_search` is not enough; then a later digest can name the gap or a backfill pass can read it without rewriting a frozen row.
+- [ ] **The rest of #541's part 2: the cold-start budget, not the leak.** `<earlier_conversation>` has no cap, anchors repeat across epochs, pi's tool payload and window facts are large, and pi's digest writer gets no cheap model. *Trigger:* after this fix, the default's `rebuildTokens` median is above `recutAt / 2`, read from `partner_session` in `ducter.db`; then cap the block, say each anchor once, trim pi's facts and give pi's writer the cheap model.
+
 ## Superseded
 
 Kept out of the live list (the change loop's rule). Each names what replaced it.
