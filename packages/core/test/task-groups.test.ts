@@ -173,14 +173,17 @@ test("dissolving a group opens what was still held, on its own", async () => {
   expect(r.opened[1]!.brief).toBe("do b"); // no group line: it is on its own now
 });
 
-test("made by hand from two tasks; one alone is not a group; rename and remove", async () => {
+test("made by hand (D966): from two tasks, one, or a name alone; it stays until taken apart; rename and remove", async () => {
   const r = rig();
   const a = await r.g.open("p", "solo", r.input("a"));
-  expect(r.g.list()).toEqual([]); // one member: not shown
+  expect(r.g.list()).toEqual([]); // the partner's one-member group: not shown
   const b = (await r.make().open("p", "other", r.input("b"))) as { card: TaskCard };
   void b;
-  const made = await r.g.frame({ t: "task_group", op: "make", taskIds: ["t1"] });
-  expect(made.ok).toBe(false);
+  expect((await r.g.frame({ t: "task_group", op: "make" })).ok).toBe(false); // no task, no name
+  const one = await r.g.frame({ t: "task_group", op: "make", taskIds: ["t1"], name: "Wrapped" });
+  expect(one.ok && one.group?.members.length).toBe(1); // 新建分组… from one row
+  const named = await r.g.frame({ t: "task_group", op: "make", name: "读书", persona: "p" });
+  expect(named.ok && named.group?.members.length).toBe(0); // a name alone, filled later
   const ok = await r.g.frame({ t: "task_group", op: "make", taskIds: ["t1", "t2"], name: "  周末  出行 " });
   expect(ok.ok && ok.group?.name).toBe("周末 出行");
   expect(ok.ok && ok.group?.by).toBe("you");
@@ -188,7 +191,9 @@ test("made by hand from two tasks; one alone is not a group; rename and remove",
   await r.g.frame({ t: "task_group", op: "rename", groupId: id, name: "周末" });
   expect(r.g.of("t2")?.name).toBe("周末");
   await r.g.frame({ t: "task_group", op: "remove", groupId: id, member: "t2" });
-  expect(r.g.list()).toEqual([]); // one left: no longer a group
+  expect(r.g.list().some((g) => g.id === id)).toBe(true); // the person's: it stays with one task
+  await r.g.frame({ t: "task_group", op: "dissolve", groupId: id });
+  expect(r.g.list().some((g) => g.id === id)).toBe(false); // 取消分组: gone, its tasks stay
   void a;
 });
 
