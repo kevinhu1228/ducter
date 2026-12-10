@@ -580,6 +580,12 @@ export function createKeeps(o: {
   for (const e of log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["keep"] })) {
     const b = e.body as KeepBody;
     if (!b?.keepId || !b.from) continue;
+    // D970: a Keep unmade (a task's wait taken for rounds) is no Keep.
+    if (b.unmade) {
+      byId.delete(b.keepId);
+      if (byFrom.get(keyOf(b.from)) === b.keepId) byFrom.delete(keyOf(b.from));
+      continue;
+    }
     byId.set(b.keepId, b);
     byFrom.set(keyOf(b.from), b.keepId);
     if (b.clock) byClock.set(b.clock.routineId, b.keepId);
@@ -710,6 +716,8 @@ export function createKeeps(o: {
   const sources = (): { from: KeepFrom; made: KeepBody["made"]; shape: (kept?: KeepBody) => Shape | undefined }[] => {
     const out: { from: KeepFrom; made: KeepBody["made"]; shape: (kept?: KeepBody) => Shape | undefined }[] = [];
     for (const b of o.loops.ever()) {
+      // D970: a loop that was only a task's wait is never a Keep (unmade below).
+      if (b.endedBy === "wait") continue;
       // D645 (private research, 2026-11-27 §3.7, B6): one holder per piece of work. A loop on a task a helper
       // (or another Keep) already holds is the holder's round, never a second Keep.
       const own = byFrom.get(keyOf({ kind: "loop", taskId: b.taskId }));
@@ -750,6 +758,28 @@ export function createKeeps(o: {
     }
   };
 
+  /**
+   * D970: a Keep made from a loop that was only a task's wait (loops.ts ends it as
+   * `wait`) is unmade: its open asks close as passed (never forwarded, nobody woken), one record says
+   * so on its own stream, and it leaves every list. The task stays the person's task, resting on its
+   * own wait; nothing is said to the person (they never made it an Auto).
+   */
+  const unmakeWaits = (now: number) => {
+    const waits = new Set(o.loops.ever().filter((b) => b.endedBy === "wait").map((b) => b.taskId));
+    if (!waits.size) return;
+    for (const k of [...byId.values()]) {
+      if (k.from.kind !== "loop" || !waits.has(k.from.taskId)) continue;
+      closeKeepAsks(k.keepId);
+      const gone: KeepBody = { ...k, life: "stopped", endedAt: k.endedAt ?? iso(now), unmade: iso(now), bell: undefined };
+      for (const f of Object.keys(gone) as (keyof KeepBody)[]) if (gone[f] === undefined) delete gone[f];
+      log.append({ stream: `keep:${k.keepId}`, origin: "system", kind: "keep", body: gone, ...(k.persona ? { persona: k.persona } : {}) } as never);
+      if (k.bell) (delete bells[k.keepId], saveBells());
+      byId.delete(k.keepId);
+      byFrom.delete(keyOf(k.from));
+      o.onChange?.();
+    }
+  };
+
   let booted = false;
   function sync(): { made: number; changed: number } {
     if (quiet) return { made: 0, changed: 0 };
@@ -757,6 +787,7 @@ export function createKeeps(o: {
     let changed = 0;
     const now = clock.now();
     retireHeldLoops(now);
+    unmakeWaits(now);
     for (const s of sources()) {
       const id = byFrom.get(keyOf(s.from));
       const kept0 = id ? byId.get(id) : undefined;

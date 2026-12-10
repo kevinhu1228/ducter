@@ -48,6 +48,10 @@ import { openChannelStore, THREADS_KEPT, type ChannelRec, type ChannelStore, typ
 import { createTelegram, isTelegramToken } from "./telegram.ts";
 import { createWechat, wechatLogin, WECHAT_API, type WechatLogin } from "./wechat.ts";
 import { qrRows } from "../devices.ts";
+import type { MentionRead } from "../mention-read.ts";
+
+/** The chat apps' own names, for the mention read's prompt. */
+const APP_LABEL: Partial<Record<ChannelKind, string>> = { slack: "Slack", feishu: "Feishu", telegram: "Telegram", dingtalk: "DingTalk", wecom: "WeCom", wechat: "WeChat" };
 
 /** A turn started in a chat app is "now" for this long: its answers, asks and status go there at once. */
 export const TURN_MS = 15 * 60_000;
@@ -89,6 +93,8 @@ const HUB_WORDS = {
     reply: "回「好」就{label}，回「先等等」就先放着。",
     openAt: "在 Ducter 里看看：{url}",
     as: "{name}：{text}",
+    onBehalf: "{name}（{who} 的 Ducter）",
+    onBehalfOwn: "{who} 的 Ducter",
     hint: "这里能跟 {names} 聊。想跟谁说，开头写它的名字，比如「{one}，…」，或者说「切到{one}」。",
     listSep: "、",
     always: "以后这类直接做",
@@ -117,6 +123,8 @@ const HUB_WORDS = {
     reply: "Reply “ok” to {label}, or “wait” to hold it.",
     openAt: "Open in Ducter: {url}",
     as: "{name}: {text}",
+    onBehalf: "{name} ({who}'s Ducter)",
+    onBehalfOwn: "{who}'s Ducter",
     hint: "You can talk to {names} here. To talk to one, start with its name (“{one}, …”) or just say “switch to {one}”.",
     listSep: ", ",
     always: "Always do this",
@@ -150,6 +158,9 @@ export interface ChannelDeps {
   openUrl?: () => string | undefined;
   /** D601: 以后这类直接做 / Always do this tapped in a chat app (core's always.tap). */
   always?: (decisionId: string) => { ok: boolean; error?: string };
+  /** D969: a teammate's @, read through the decision port before a partner turn
+   *  (core's mention-read.ts). Absent: every teammate's @ is the partner's to judge (D837). */
+  teammate?: MentionRead;
   /** Tests: the adapters against fakes. */
   make?: (kind: ChannelKind, rec: ChannelRec, store: ChannelStore) => Channel;
   sleep?: (ms: number) => Promise<void>;
@@ -165,6 +176,8 @@ export interface ChannelDeps {
 }
 
 export interface Channels {
+  /** A link that opens the person's chat-app message at this seq (in its thread), where the app has one. */
+  linkOf(seq: number): string | undefined;
   view(): ChannelView[];
   frame(): Extract<ServerFrame, { t: "channels" }>;
   connect(kind: ChannelKind, t: { token?: string; botToken?: string; appToken?: string; appId?: string; appSecret?: string; domain?: FeishuDomain; verifyCode?: string }): Promise<{ ok: boolean; reason?: "token" | "network" | "setup" }>;
@@ -390,6 +403,8 @@ export function createChannels(deps: ChannelDeps): Channels {
     often: () => w().often,
     alwaysSaid: (label: string) => fill(w().alwaysSaid, { label }),
     takeFrom: (name: string) => fill(w().takeFrom, { name }),
+    /** A partner's name where others read it: whose Ducter it is, never the person themselves. */
+    onBehalf: (name: string, who: string) => (name.trim().toLowerCase() === "ducter" ? fill(w().onBehalfOwn, { who }) : fill(w().onBehalf, { name, who })),
   };
 
   // ---------- D516: several partners in one thread ----------
@@ -733,7 +748,10 @@ export function createChannels(deps: ChannelDeps): Channels {
     const chat = o.chat ?? acc.chat;
     // D531: the partner's own name and face, where the app shows a sender per message.
     const face = l.ch.caps.as ? deps.face?.(o.who ?? DEFAULT_PARTNER) : undefined;
-    const as = face ? { name: face.name, icon: faceUrl(face.look) } : undefined;
+    // In a channel others read (not the person's DM), the name says whose Ducter it is: a teammate
+    // never takes a partner's words for the person's own (D531's face, the stand-in's label).
+    const shared = chat !== acc.chat && !!acc.name.trim();
+    const as = face ? { name: shared ? W.onBehalf(face.name, acc.name.trim()) : face.name, icon: faceUrl(face.look) } : undefined;
     const run = async () => {
       for (let i = 0; i < parts.length; i++) {
         const last = i === parts.length - 1;
@@ -793,6 +811,26 @@ export function createChannels(deps: ChannelDeps): Channels {
           .catch((err) => (troubled(kind, err), console.warn(`[channels] ${kind}: a file wasn't sent: ${(err as Error).message}`)));
       }
     });
+  };
+
+  // Where an app shows no typing (Slack), a quiet 👀 on the person's message says it was heard; it
+  // comes off when the answer is there. Still on means heard and not answered: true, never hidden.
+  const heardOn = new Map<number, { kind: ChannelKind; chat: string; id: string }>();
+  /** The person's message each taken seq was, this run (where a link to it opens). */
+  const tookAt = new Map<number, { kind: ChannelKind; chat: string; id: string; thread?: string }>();
+  const markHeard = (kind: ChannelKind, seq: number, chat: string, id: string) => {
+    const l = live.get(kind);
+    if (!l?.ch.heard) return;
+    const h = { kind, chat, id };
+    heardOn.set(seq, h);
+    if (heardOn.size > 200) heardOn.delete(heardOn.keys().next().value!);
+    void l.ch.heard(chat, id, true).catch((err) => console.warn(`[channels] ${kind}: no heard mark: ${(err as Error).message}`));
+  };
+  const clearHeard = (seq: number) => {
+    const h = heardOn.get(seq);
+    if (!h) return;
+    for (const [k, v] of heardOn) if (v === h) heardOn.delete(k);
+    void live.get(h.kind)?.ch.heard?.(h.chat, h.id, false).catch(() => {});
   };
 
   // Telegram's typing, while a turn started there waits for its first words.
@@ -1147,6 +1185,9 @@ export function createChannels(deps: ChannelDeps): Channels {
               const id = whoseOf(e.stream);
               if (at) mentionOf.set(e.seq, at), keepThread(via, at.chat, at.thread, id, { caught: true });
               else setThread(via, id);
+              // The heard mark on the person's message waits for the answer of the partner it went to.
+              const h = turnSeq !== undefined ? heardOn.get(turnSeq) : undefined;
+              if (h) heardOn.set(e.seq, h);
             }
             return;
           }
@@ -1178,6 +1219,7 @@ export function createChannels(deps: ChannelDeps): Channels {
               const who = whoseOf(e.stream);
               const options = { seq: e.seq, who, ...(r.chat ? { chat: r.chat, ...(r.thread ? { replyTo: r.thread } : {}) } : quoted && quoted.kind === r.kind ? { replyTo: quoted.id } : {}) };
               textSent = deferSay(e.seq, r.kind, b.replyTo, who, to, voiced(r.kind, who, b.text, !r.thread), options);
+              if (r.mode === "turn" && b.replyTo !== undefined) void textSent.then(() => clearHeard(b.replyTo!));
             }
             sendMedia(r.kind, b.media, e.seq, textSent);
           };
@@ -1291,13 +1333,30 @@ export function createChannels(deps: ChannelDeps): Channels {
       // card) — never a Go, and nothing is said back to the teammate. Other asks get nothing.
       if (!acc) return note(kind, "ignored: a mention before an account is linked");
       const t = m.replyTo ?? m.id; // Slack's own thread for the answer (D531: the thread it was in, else the mention)
-      const known = threadOf(kind, m.chat, t);
-      // The partner is reading these words now, so the person's next words there need not bring them again (D580).
-      if (known) keepThread(kind, m.chat, t, known.with, { caught: true });
       const text = m.text.trim();
       if (!text && !(m.files ?? []).length) return note(kind, "ignored: a mention from a teammate with no words");
-      log.append({ stream: "channel", origin: "peer", kind: "chat_other", body: { kind, chat: m.chat, thread: t, who: m.from.name || m.from.id, whoId: m.from.id, text, messageId: m.id } });
-      note(kind, "taken: a mention from a teammate, for the partner to judge");
+      const body: Bodies["chat_other"] = { kind, chat: m.chat, thread: t, who: m.from.name || m.from.id, whoId: m.from.id, text, messageId: m.id };
+      const toPartner = () => {
+        const known = threadOf(kind, m.chat, t);
+        // The partner is reading these words now, so the person's next words there need not bring them again (D580).
+        if (known) keepThread(kind, m.chat, t, known.with, { caught: true });
+        log.append({ stream: "channel", origin: "peer", kind: "chat_other", body });
+        note(kind, "taken: a mention from a teammate, for the partner to judge");
+      };
+      if (!deps.teammate) return toPartner();
+      // D969: read once before it costs a partner turn (mention-read.ts), off the
+      // inbound path so the person's own words never wait behind it. Anything but a confident
+      // "nothing for an Auto" or one Auto's name is the partner's turn, as before.
+      const files = (m.files ?? []).map((f) => f.name).filter((n): n is string => !!n);
+      void deps
+        .teammate({ ...body, app: APP_LABEL[kind] ?? kind, partner: deps.personaName(), ...(files.length ? { files } : {}) })
+        .catch(() => "partner" as const)
+        .then((r) => {
+          if (r === "partner") return toPartner();
+          // Not read by the partner: a thread it answers in notes it missed something (D580).
+          missedIn(kind, m.chat, t, m.id);
+          note(kind, r === "handed" ? "taken: a mention from a teammate, handed to an Auto's ask (read)" : "ignored: a mention from a teammate with nothing for an Auto");
+        });
       return;
     }
     if (!acc) {
@@ -1387,6 +1446,10 @@ export function createChannels(deps: ChannelDeps): Channels {
       // D531: its answer goes in a thread under the mention (or in the thread it was made in).
       // D571: and the thread is one it answers in from now on: the person's replies there need no @.
       if (threadTs) mentionOf.set(e.seq, { chat: m.chat, thread: threadTs }), keepThread(kind, m.chat, threadTs, to, { caught: !m.forwarded });
+      const said = m.id.replace(/#\d+$/, "");
+      tookAt.set(e.seq, { kind, chat: m.chat, id: said, ...(threadTs ? { thread: threadTs } : {}) });
+      if (tookAt.size > 500) tookAt.delete(tookAt.keys().next().value!);
+      markHeard(kind, e.seq, m.chat, said);
       note(kind, m.mention ? "taken: a mention from the linked person" : thread ? "taken: a thread reply from the linked person" : "taken: a message from the linked person");
     } finally {
       fromChat--;
@@ -1504,6 +1567,10 @@ export function createChannels(deps: ChannelDeps): Channels {
   }
 
   return {
+    linkOf(seq) {
+      const t = tookAt.get(seq);
+      return t ? live.get(t.kind)?.ch.linkOf?.(t.chat, t.id, t.thread) : undefined;
+    },
     view,
     frame: () => ({ t: "channels", channels: view(), slackManifest: slackManifest(deps.personaName()) }),
     async connect(kind, t) {

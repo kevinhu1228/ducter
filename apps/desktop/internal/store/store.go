@@ -562,6 +562,8 @@ type Store struct {
 	KeepChanged map[string]*protocol.KeepEditFrame
 	// D893: the last chat_groups answer (the Auto page's picker).
 	ChatGroups *protocol.ChatGroupsFrame
+	// D967 phase 2: the stand-in's undoable defaults waiting, by decision id (how each is undone).
+	StandInDefaults map[string]string
 	// Views (D662) are the person's saved views as the home last said them.
 	Views         []protocol.BoardView
 	KeepProposals map[string]*protocol.KeepEditFrame
@@ -619,6 +621,9 @@ type Store struct {
 	// and nothing-found lines, under it).
 	MoveIns      map[string]*protocol.MoveIn
 	MoveInsByMsg map[int64]*protocol.MoveIn
+	// PassedOn is the partner the person's words at a seq went to (switch or
+	// pass), by that message's seq: one line under them.
+	PassedOn map[int64]*protocol.PassedOn
 	// KeptKeys (D539): the keys Ducter keeps on each computer, by device,
 	// as it last answered (names only).
 	KeptKeys map[string]*protocol.ServerFrame
@@ -1279,6 +1284,8 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 			delete(s.KeepPages, f.ID)
 		}
 		s.KeepsVersion++
+	case "standin":
+		s.StandInDefaults = f.StandInDefaults
 	case "chat_groups":
 		s.ChatGroups = f.ChatGroups
 		s.KeepsVersion++
@@ -1870,6 +1877,15 @@ func (s *Store) ApplyEvent(ev protocol.LogEvent) {
 		}
 		if _, had := s.Recalled[b.AboutSeq]; !had && b.MemoryID != "" && strings.TrimSpace(b.Title) != "" {
 			s.Recalled[b.AboutSeq] = &Recalled{Seq: ev.Seq, MemoryRecalled: *b}
+		}
+		s.bySeq[ev.Seq] = nil
+	case *protocol.PassedOn:
+		// Not an entry: one quiet line under the words it names.
+		if s.PassedOn == nil {
+			s.PassedOn = map[int64]*protocol.PassedOn{}
+		}
+		if _, had := s.PassedOn[b.AboutSeq]; !had {
+			s.PassedOn[b.AboutSeq] = b
 		}
 		s.bySeq[ev.Seq] = nil
 	case *protocol.MemoryListed:

@@ -151,9 +151,24 @@ type UserMsg struct {
 	Quotes []QuoteRef `json:"quotes,omitempty"`
 }
 
-// PassedFrom names the partner that passed the person's words on (D486).
+// PassedFrom names the partner that passed the person's words on (D486); in a
+// chat-app turn (D649), the chat app and a link that opens the person's
+// message there.
 type PassedFrom struct {
 	From string `json:"from"`
+	Via  string `json:"via,omitempty"`
+	Link string `json:"link,omitempty"`
+}
+
+// KindPassedOn: the person's words at AboutSeq went to another partner
+// (switch or pass); one quiet line under them names who has them now.
+const KindPassedOn = "passed_on"
+
+// PassedOn is the passed_on event.
+type PassedOn struct {
+	AboutSeq int64  `json:"aboutSeq"`
+	To       string `json:"to"`
+	How      string `json:"how"`
 }
 
 type AIMsg struct {
@@ -586,6 +601,14 @@ type StandInAnswer struct {
 	Source string `json:"source"`
 	At     string `json:"at,omitempty"`
 	Where  string `json:"where,omitempty"`
+	// D967 phase 2: it went as an undoable default (no quote): how it is undone.
+	Default *StandInDefault `json:"default,omitempty"`
+}
+
+// StandInDefault (D967 phase 2): an undoable default that went after waiting.
+type StandInDefault struct {
+	Undo   string `json:"undo"`
+	Waited int64  `json:"waited"`
 }
 
 // AlwaysAsk (D601, packages/protocol/src/standing.ts): the standing action
@@ -1194,6 +1217,8 @@ func (e LogEvent) Typed() (any, error) {
 		v = &KeyCopy{}
 	case KindMoveIn:
 		v = &MoveIn{}
+	case KindPassedOn:
+		v = &PassedOn{}
 	case KindReadReceipt:
 		v = &ReadReceipt{}
 	case KindTaskOpen:
@@ -2495,6 +2520,9 @@ type Settings struct {
 	// MemTalk (D822): 让你别的 AI 也能找到我们聊过的, each closed part's
 	// summary kept in the person's Mem (off by default).
 	MemTalk bool `json:"memTalk,omitempty"`
+	// Decide (D969): 用 Jev 判断 / Decide with Jev, present only
+	// while it is offered or on; the key itself never comes to a client.
+	Decide *DecideSettings `json:"decide,omitempty"`
 	// MemTalkOffer (D822): the 想起了 line (its seq) memTalk's one offer
 	// waits under; 0 when none waits.
 	MemTalkOffer int64 `json:"memTalkOffer,omitempty"`
@@ -2546,6 +2574,20 @@ type NewTasks struct {
 
 // SettingsPatch is a change to some settings. Quiet is sent as given, so
 // a patch that sets ClearQuiet sends "quiet": null.
+// DecideSettings is 用 Jev 判断 / Decide with Jev: on, whether a key is kept,
+// and whether it is offered at all (D969).
+type DecideSettings struct {
+	Jev     bool `json:"jev"`
+	Key     bool `json:"key"`
+	Offered bool `json:"offered,omitempty"`
+}
+
+// DecidePatch changes only what it carries.
+type DecidePatch struct {
+	Jev *bool   `json:"jev,omitempty"`
+	Key *string `json:"key,omitempty"`
+}
+
 type SettingsPatch struct {
 	Name            *string                `json:"name,omitempty"`
 	Language        string                 `json:"language,omitempty"`
@@ -2567,6 +2609,8 @@ type SettingsPatch struct {
 	MemTalk         *bool  `json:"memTalk,omitempty"`        // D822
 	MemTalkDecline  bool   `json:"memTalkDecline,omitempty"` // D822: 不用了 on the one offer
 	MemToday        *bool  `json:"memToday,omitempty"`       // D905
+	// Decide (D969): the switch, or a pasted key ("" removes it).
+	Decide *DecidePatch `json:"decide,omitempty"`
 	// Met adds first-time lines met here (D451); never removes.
 	Met []string `json:"met,omitempty"`
 	// ChromeSites (D505 rev.) keeps only these sites (移除 / Remove); never adds.
@@ -3879,6 +3923,8 @@ type ServerFrame struct {
 	KeepEdit *KeepEditFrame `json:"-"`
 	// D893: chat_groups, read on its own.
 	ChatGroups *ChatGroupsFrame `json:"-"`
+	// D967 phase 2 (the standin frame): decision id to how its waiting default is undone.
+	StandInDefaults map[string]string `json:"-"`
 	// D662: task_bulk_result / task_bulk_undone, and view_saved's views, read on their own.
 	Bulk        *BulkResult `json:"-"`
 	Views       []BoardView `json:"-"`
@@ -4547,9 +4593,27 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 	case "chat_groups":
 		return decodeChatGroups(data, ServerFrame{T: head.T})
 	case "standin":
-		// D967: the stand-in's kinds and ready answers. The Mac doesn't show them yet; read and set
-		// aside, never dropped as unknown ("kinds" is a list of strings in the shared struct).
-		return ServerFrame{T: head.T}, nil
+		// D967: the stand-in's kinds and ready answers. The Mac reads only the undoable defaults
+		// waiting (phase 2), so a card never says it won't go when it will ("kinds" is a list of
+		// strings in the shared struct, so the frame is read on its own).
+		var sf struct {
+			Prepared []struct {
+				DecisionID string `json:"decisionId"`
+				Default    *struct {
+					Undo string `json:"undo"`
+				} `json:"default"`
+			} `json:"prepared"`
+		}
+		f := ServerFrame{T: head.T, StandInDefaults: map[string]string{}}
+		if err := json.Unmarshal(data, &sf); err != nil {
+			return f, err
+		}
+		for _, p := range sf.Prepared {
+			if p.Default != nil {
+				f.StandInDefaults[p.DecisionID] = p.Default.Undo
+			}
+		}
+		return f, nil
 	case "task_bulk_result", "task_bulk_undone":
 		return decodeBulk(data, ServerFrame{T: head.T})
 	case "view_saved":

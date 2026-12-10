@@ -358,32 +358,74 @@ func (a *App) otherAskRow(c *ui.Context, x protocol.PartnerAsk) {
 }
 
 // passedLine is the small line over the person's words that another
-// partner passed on (D486): who passed them; a click shows that partner.
-func (a *App) passedLine(c *ui.Context, key, from string) {
+// partner passed on (D486): who passed them; a click shows that partner. In
+// a chat-app turn it names the chat app, with a link that opens the
+// person's message there.
+func (a *App) passedLine(c *ui.Context, key string, passed *protocol.PassedFrom) {
 	t := a.T
+	from := passed.From
 	var p *protocol.PartnerInfo
 	for i := range a.S.Partners {
 		if a.S.Partners[i].ID == from {
 			p = &a.S.Partners[i]
 		}
 	}
-	words := a.L.T("partners.passed.gone")
-	if p != nil {
-		words = a.L.T("partners.passed", p.Name)
+	app := ""
+	if passed.Via != "" {
+		app = a.L.T("chats." + passed.Via)
 	}
-	ui.Row(c.Key("passed:" + key)).Children(func() {
+	words := a.L.T("partners.passed.gone")
+	switch {
+	case p != nil && app != "":
+		words = a.L.T("partners.passed.via", p.Name, app)
+	case p != nil:
+		words = a.L.T("partners.passed", p.Name)
+	case app != "":
+		words = a.L.T("partners.passed.gone.via", app)
+	}
+	link := ""
+	if app != "" && strings.HasPrefix(passed.Link, "https://") {
+		link = passed.Link
+	}
+	ui.Row(c.Key("passed:" + key)).Gap(t.S2).AlignItems(ui.Center).Children(func() {
 		ui.Spacer(c)
-		b := ui.Row(c.Key("b")).Gap(6).AlignItems(ui.Center).Padding(2, t.S2).Radius(999).Background(t.Sunken).Label(words)
+		look := ""
 		if p != nil {
-			b.Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable()
+			look = a.wearOf(p)
 		}
-		b.Children(func() {
-			if p != nil {
-				a.stone(c, "passed-"+key, a.wearOf(p), 14)
+		if a.partnerChip(c, "b", look, words) && p != nil {
+			a.SwitchPartner(p.ID)
+		}
+		if link != "" {
+			open := a.L.T("partners.passed.open", app)
+			if a.quietLink(c, "passed-open:"+key, keepWords(autospace(open)), open) {
+				a.openLink(link)
 			}
-			uiText(c, keepWords(autospace(words))).FontSize(t.XS).FontWeight(700).TextColor(t.InkSoft).SingleLine()
-		})
-		if p != nil && b.Clicked() {
+		}
+	})
+}
+
+// passedToLine is under the person's words that went to another partner
+// (switch or pass): who has them now; a click shows that partner.
+func (a *App) passedToLine(c *ui.Context, seq int64) {
+	po := a.S.PassedOn[seq]
+	if po == nil {
+		return
+	}
+	var p *protocol.PartnerInfo
+	for i := range a.S.Partners {
+		if a.S.Partners[i].ID == po.To {
+			p = &a.S.Partners[i]
+		}
+	}
+	if p == nil {
+		return
+	}
+	t := a.T
+	words := a.L.T("partners.passed.to", p.Name)
+	ui.Row(c.Key(fmt.Sprint("passedto:", seq))).Padding(t.S1, t.S1, 0, 0).Children(func() {
+		ui.Spacer(c)
+		if a.partnerChip(c, "b", a.wearOf(p), words) {
 			a.SwitchPartner(p.ID)
 		}
 	})
