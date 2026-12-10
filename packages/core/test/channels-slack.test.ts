@@ -302,7 +302,8 @@ test("D571: switching to another partner in a thread: passed on, it says hello i
   log.append({ stream: "channel:p4", origin: "partner", kind: "ai_msg", persona: "p4", body: { text: "嗨，我是小玛。想聊增长还是投放？", replyTo: passed.seq } });
   const hello = await waitFor(() => sl.sent("chat.postMessage").find((m) => String(m.text).includes("我是小玛")));
   // In that thread, under 小玛's own name and face.
-  expect(hello).toMatchObject({ channel: "C0TIME", thread_ts: t, username: "小玛", icon_url: faceUrl("sage") });
+  // In a channel teammates read, the name says whose Ducter it is (never the person themselves).
+  expect(hello).toMatchObject({ channel: "C0TIME", thread_ts: t, username: "小玛（Wey 的 Ducter）", icon_url: faceUrl("sage") });
   // The person's next words in that thread are 小玛's, with no name in front.
   sl.inChannel("UWEY", "下周的投放怎么排？", { thread_ts: t }, "C0TIME");
   const next = await waitFor(() => log.read({ stream: "channel:p4", kinds: ["user_msg"], limit: 5 }).find((e) => (e.body as { text: string }).text === "下周的投放怎么排？"));
@@ -313,6 +314,57 @@ test("D571: switching to another partner in a thread: passed on, it says hello i
   // And "Ducter，…" in the thread brings it back there.
   sl.inChannel("UWEY", "Ducter，你回来", { thread_ts: t }, "C0TIME");
   await waitFor(() => rig!.userMsgs().find((m) => m.text === "Ducter，你回来"));
+});
+
+// hel, 2026-12-10: the person @-mentioned Ducter in a colleague's thread (「小玛看一下？」) and the
+// default switched it to 小玛. 小玛's plain answer is what goes into that thread, under its name: no
+// connection post and no Go.
+test("switched in a colleague's thread: the other partner's plain answer lands in that thread, under its name", async () => {
+  rig = channelRig({ slackScopes: SCOPES, slackNames: { USTEAM: "Steam.yang" }, partners: [{ id: "default", name: "Ducter" }, { id: "p4", name: "小玛" }], looks: { default: "sand", p4: "sage" } });
+  const { sl, log } = rig;
+  await rig.linked("slack");
+  const top = sl.inChannel("USTEAM", "FAQ 第二版，@Siwei 看一眼", {}, "C0FAQ");
+  sl.mentions("UWEY", "C0FAQ", "小玛看一下？", { thread_ts: top });
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  expect(u.thread?.said?.[0]).toMatchObject({ who: "other", name: "Steam.yang" });
+  // The partner tool's switch, as it writes it now: the person's words, the thread, the turn.
+  const passed = log.append({ stream: "channel:p4", origin: "user", kind: "user_msg", persona: "p4", body: { text: "小玛看一下？", thread: u.thread!, passed: { from: "default", via: "slack", seq: u.seq } } });
+  log.append({ stream: "channel:p4", origin: "partner", kind: "ai_msg", persona: "p4", body: { text: "第二版看完了，可以上；还剩 3 处建议。", replyTo: passed.seq } });
+  const said = await waitFor(() => sl.sent("chat.postMessage").find((m) => String(m.text).includes("第二版看完了")));
+  expect(said).toMatchObject({ channel: "C0FAQ", thread_ts: top, username: "小玛（Wey 的 Ducter）", icon_url: faceUrl("sage") });
+  expect(log.read({ stream: "channel:p4", kinds: ["decision"], limit: 5 })).toEqual([]);
+});
+
+// The person's @ in a thread is heard at once: the app's 👀 on it (Slack shows no typing to a bot),
+// off when the answer is in the thread, the partner it was switched to answering. A link opens it.
+test("heard in a thread: 👀 on the person's message until the answer lands; a link opens the message in its thread", async () => {
+  rig = channelRig({ slackScopes: [...SCOPES, "reactions:write"], slackNames: { USTEAM: "Steam.yang" }, partners: [{ id: "default", name: "Ducter" }, { id: "p4", name: "小玛" }], looks: { default: "sand", p4: "sage" } });
+  const { sl, log, hub } = rig;
+  await rig.linked("slack");
+  const top = sl.inChannel("USTEAM", "FAQ 第二版", {}, "C0FAQ");
+  const at = sl.mentions("UWEY", "C0FAQ", "小玛看一下？", { thread_ts: top });
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  await waitFor(() => sl.botReactions("C0FAQ", at).includes("eyes") || undefined);
+  expect(hub.linkOf(u.seq)).toBe(`https://acme.slack.com/archives/C0FAQ/p${at.replace(".", "")}?thread_ts=${top}&cid=C0FAQ`);
+  // Switched to 小玛: still 👀 while she works; her answer takes it off.
+  const passed = log.append({ stream: "channel:p4", origin: "user", kind: "user_msg", persona: "p4", body: { text: "小玛看一下？", passed: { from: "default", via: "slack", seq: u.seq } } });
+  await rig.hub.idle();
+  expect(sl.botReactions("C0FAQ", at)).toEqual(["eyes"]);
+  log.append({ stream: "channel:p4", origin: "partner", kind: "ai_msg", persona: "p4", body: { text: "第二版可以上。", replyTo: passed.seq } });
+  await waitFor(() => sl.sent("chat.postMessage").find((m) => String(m.text).includes("第二版可以上")));
+  await waitFor(() => (sl.botReactions("C0FAQ", at).length === 0 ? true : undefined));
+});
+
+test("an app installed before reactions:write: no mark, no trouble, the answer still lands", async () => {
+  rig = channelRig({ slackScopes: SCOPES });
+  const { sl } = rig;
+  await rig.linked("slack");
+  const at = sl.mentions("UWEY", "C0FAQ", "看下");
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  rig.say("在看。", u.seq);
+  expect(await waitFor(() => sl.sent("chat.postMessage").find((m) => String(m.text).includes("在看")))).toMatchObject({ channel: "C0FAQ", thread_ts: at });
+  expect(sl.botReactions("C0FAQ", at)).toEqual([]);
+  expect(rig.hub.view().find((v) => v.kind === "slack")?.state).toBe("linked");
 });
 
 // D580: live on hel (0.1.74), a colleague's post with a PR link and 「@Ducter …帮我合下」; the author's

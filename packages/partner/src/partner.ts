@@ -2474,7 +2474,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     // D486: the person's other partners, while there are any (one partner: no line).
     // D536: with what each thinks (its own setting, else the first partner's, the default).
     // D571: the chat app this turn's words came from, so "can you switch?" gets the way that works there.
-    const chatVia = (lastUser?.body as Bodies["user_msg"] | undefined)?.via;
+    // Words another partner passed on during a chat-app turn came from that chat app too (D649).
+    const lastBody = lastUser?.body as Bodies["user_msg"] | undefined;
+    const chatVia = lastBody?.via ?? lastBody?.passed?.via;
     const partnerChat = chatVia === "telegram" || chatVia === "slack" || chatVia === "wechat" || chatVia === "feishu" || chatVia === "dingtalk" || chatVia === "wecom" ? chatVia : undefined;
     status.push(["partners", renderPartners(core.partnersNow?.(), partnerRun(), partnerChat)]);
     // D478: what is running where, and what each live task waits on, beside the computers.
