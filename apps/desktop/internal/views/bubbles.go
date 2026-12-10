@@ -196,6 +196,9 @@ func (a *App) answeredWordsAbout(d *store.DecisionState, named string) string {
 		if a.S.TakenBack(d.DecisionID) {
 			return a.L.T("standin.back")
 		}
+		if d.Resolved != nil && d.Resolved.Standin != nil && d.Resolved.Standin.Default != nil {
+			return a.L.T("standin.default.went", text) // D967 phase 2
+		}
 		return a.L.T("standin.resolved", text)
 	case opt == "go" && d.Resolved != nil && d.Resolved.Always: // D601: Go, and Always do this
 		return a.L.T("always.resolved", a.goLabel(d))

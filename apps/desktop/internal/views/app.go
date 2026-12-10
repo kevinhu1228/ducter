@@ -1430,6 +1430,10 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	}
 	if f.T == "welcome" {
 		a.dropGoneDrafts(f.HeadSeq) // #378: a kept quote or reply past the Log's head names nothing
+		// D967 phase 2: which cards wait on the stand-in's undoable default (pushed again as it changes).
+		a.send(struct {
+			T string `json:"t"`
+		}{T: "standin_view"})
 	}
 	if f.T == "agents" {
 		noteAcpAgents(f.Agents) // D760: installed ACP agents wear ACP's coin

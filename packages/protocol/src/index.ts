@@ -1245,6 +1245,12 @@ export interface Bodies {
   standin_scored: { decisionId: string; kind: string; matched: boolean; rung: import("./stand-in.ts").StandInRung };
   // D967: the person moved a kind of question a rung (only their tap raises one; `down` is their own lowering).
   standin_rung: { kind: string; up?: true; down?: true };
+  // D967 phase 2: an undoable default its kind may go with, waiting: how it is undone, and when it
+  // goes (absent while the person is there: no countdown). Logged again when its time changes.
+  standin_default: { decisionId: string; kind: string; answer: string; undo: string; goesAt?: string; why: import("./stand-in.ts").StandInWhy };
+  // D967 phase 2: a default that went, but the task's next report asked the same question again: it
+  // didn't move the work; it counts as taken back and the question is the person's.
+  standin_stalled: { decisionId: string };
   look_used: {
     harness: string;
     model?: string;

@@ -1310,6 +1310,9 @@ func (a *App) defaultLine(c *ui.Context, d *store.DecisionState) string {
 	if d.Saying != nil {
 		return a.L.T("decision.saying.default") // D379: nothing waits on it; unanswered, it still goes by their words
 	}
+	if _, ok := a.S.StandInDefaults[d.DecisionID]; ok {
+		return a.L.T("standin.default.foot") // D967 phase 2: the stand-in's undoable default goes unanswered
+	}
 	if !d.Reversible {
 		return a.L.T("decision.no_default") // never claim it can be undone
 	}

@@ -329,6 +329,8 @@ export const tagLabel = (a: Attention) => t(`task.tag.${a === "done_claimed" ? "
 export function defaultInfo(d: DecisionState, now: number): { line: string; frac?: number } {
   if (d.asker) return { line: t("peer.default") }; // silence never answers for the user (D164)
   if (d.saying) return { line: t("decision.saying.default") }; // D379: nothing waits on it; unanswered, it still goes by their words
+  // D967 phase 2: the stand-in's undoable default waits on it (its block above says when and how it's undone).
+  if (A.standInReady.get(d.decisionId)?.default) return { line: t("standin.default.foot") };
   if (!d.reversible) return { line: t("decision.no_default") };
   const at = d.defaultAt ? Date.parse(d.defaultAt) : NaN;
   if (d.defaultOption !== "go" || Number.isNaN(at)) return { line: t("decision.default.hold") };
@@ -505,7 +507,7 @@ export function answeredWords(d: DecisionState, named?: string): string {
   // D499: Ducter said Go for them, under what they said.
   if (d.resolved?.by === "said") return t("decision.resolved.said");
   // D965: answered for them from their own words (its quote and 撤回 under it, Resolved).
-  if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : t("standin.resolved", d.resolved.text ?? "");
+  if (d.resolved?.by === "standin") return d.takenBack ? t("standin.back") : t(d.resolved.standin?.default ? "standin.default.went" : "standin.resolved", d.resolved.text ?? "");
   // D601: Go, and Always do this.
   if (opt === "go" && d.resolved?.always) return t("always.resolved", goLabel(d));
   // The answer alone, for a line that names its question.
@@ -603,7 +605,7 @@ export function Resolved({ d, named }: { d: DecisionState; named?: string }) {
       {st ? (
         <span class="standin-body">
           <span>{msg}</span>
-          <small class="standin-said">{t("standin.said", st.quote)}</small>
+          <small class="standin-said">{st.default ? t("standin.default.undo", st.default.undo) : t("standin.said", st.quote)}</small>
           {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
           <span class="standin-acts">
             <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
@@ -657,8 +659,9 @@ function StandInReady({ d }: { d: DecisionState }) {
   };
   return (
     <div class="standin-ready">
-      <small class="standin-label">{t(p.only ? "standin.ready.only" : "standin.ready")}</small>
+      <small class="standin-label">{p.default ? (p.default.goesAt ? t("standin.default.in", String(Math.max(1, Math.ceil((Date.parse(p.default.goesAt) - Date.now()) / 60_000)))) : t("standin.default.away")) : t(p.only ? "standin.ready.only" : "standin.ready")}</small>
       <div class="standin-answer">{p.answer}</div>
+      {p.default && <small class="standin-label">{t("standin.default.undo", p.default.undo)}</small>}
       {!p.only && (
         <span class="standin-acts">
           <Btn kind="secondary" size="sm" label={t("standin.ready.go")} about={d.question} onClick={() => A.decide(d.decisionId, "reply", p.answer)} />
@@ -675,7 +678,7 @@ function StandInFoot({ d }: { d: DecisionState }) {
   if (!st) return null;
   return (
     <div class="said standin-foot">
-      <small class="standin-said">{t("standin.said", st.quote)}</small>
+      <small class="standin-said">{st.default ? t("standin.default.undo", st.default.undo) : t("standin.said", st.quote)}</small>
       {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
       <span class="standin-acts">
         <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />

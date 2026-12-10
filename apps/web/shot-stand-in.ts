@@ -16,7 +16,7 @@ const CHROME = [process.env.CHROME_PATH, process.env.DUCTER_CHROME, "/Applicatio
 if (!CHROME) throw new Error("no Chrome (set DUCTER_CHROME)");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Stage = "answered" | "back" | "settings" | "why" | "ready" | "kinds";
+type Stage = "answered" | "back" | "settings" | "why" | "ready" | "kinds" | "default" | "went";
 interface Demo {
   port: number;
   kill: () => void;
@@ -117,6 +117,15 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
       await sleep(400);
       await evalJS(`(() => { const r=document.querySelector(".standin-foot") ?? document.querySelector(".resolved.standin"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
       await shot("why", "[data-shot=card]");
+    } else if (stage === "default") {
+      // D967 phase 2: the undoable step it would go with if they were away, and how it is undone.
+      for (let i = 0; i < 40 && !(await evalJS(`!!document.querySelector(".standin-ready")`)); i++) await sleep(250);
+      await evalJS(`(() => { const r=document.querySelector(".standin-ready"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
+      await shot("default", "[data-shot=card]");
+    } else if (stage === "went") {
+      await sleep(800);
+      await evalJS(`(() => { const r=[...document.querySelectorAll(".standin-foot, .resolved.standin")].at(-1); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
+      await shot("went", "[data-shot=card]");
     } else if (stage === "ready") {
       // D967: a kind at Prepared: the card comes with its answer, 就这样 and 改一下.
       for (let i = 0; i < 40 && !(await evalJS(`!!document.querySelector(".standin-ready")`)); i++) await sleep(250);

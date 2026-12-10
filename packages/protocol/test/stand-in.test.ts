@@ -18,10 +18,11 @@ test("an unknown touch counts as one: the verdict never acts", () => {
   expect(standInHolds(verdict({ touches: ["money"] }), said, ["already_answered"])).toEqual({ ok: false, why: "touches" });
 });
 
-test("phase 1 acts on already_answered only; off acts on nothing", () => {
-  expect(standInActs(undefined)).toEqual(["already_answered"]);
+test("on, it may act on already_answered and (D967, a raised kind only) an undoable default; off acts on nothing", () => {
+  expect(standInActs(undefined)).toEqual(["already_answered", "reversible_default"]);
   expect(standInActs({ off: true })).toEqual([]);
-  expect(standInHolds(verdict({ outcome: "reversible_default" }), said, standInActs(undefined))).toEqual({ ok: false, why: "mandate" });
+  // A default without its step and way back never holds (the ladder decides whether one acts at all).
+  expect(standInHolds(verdict({ outcome: "reversible_default" }), said, standInActs(undefined))).toEqual({ ok: false, why: "not_step" });
   expect(standInHolds(verdict({ outcome: "only_owner" }), said, standInActs(undefined))).toEqual({ ok: false, why: "only_owner" });
   expect(standInHolds(verdict({}), said, standInActs({ off: true })).ok).toBe(false);
   const ok = standInHolds(verdict({}), said, standInActs(undefined));
@@ -71,4 +72,16 @@ test("D967: the offer to raise a kind: three scored agreements since the last mo
   expect(standInMoves([{ at: "a", scored: true, matched: false, rung: 0 }, { at: "b", scored: true, matched: false, rung: 1 }, { at: "c", up: true }, { at: "d", down: true }, { at: "e", answered: true, undone: true }])).toEqual([{ undone: true }, { up: true }, { undone: true }, { undone: true }]);
   expect(standInSame('{"same": false}')).toBe(false);
   expect(() => standInSame("maybe")).toThrow();
+});
+
+test("D967 phase 2: a default holds only as a step with its way back; it rests on no quote", () => {
+  const v = (x: Record<string, unknown>) => parseStandIn(JSON.stringify({ outcome: "reversible_default", kind: "k", touches: [], answer: "用 pnpm。", quote: "", ...x }));
+  const acts = standInActs(undefined);
+  expect(standInHolds(v({ step: "step", undo: "删掉 lockfile 改动" }), [], acts)).toMatchObject({ ok: true, undo: "删掉 lockfile 改动", quote: "" });
+  expect(standInHolds(v({ step: "wait", undo: "x" }), [], acts)).toEqual({ ok: false, why: "not_step" });
+  expect(standInHolds(v({ undo: "x" }), [], acts)).toEqual({ ok: false, why: "not_step" });
+  expect(standInHolds(v({ step: "step" }), [], acts)).toEqual({ ok: false, why: "no_undo" });
+  expect(standInHolds(v({ step: "step", undo: "x", touches: ["money"] }), [], acts)).toEqual({ ok: false, why: "touches" });
+  expect(standInHolds(v({ step: "step", undo: "x" }), [], standInActs({ off: true }))).toEqual({ ok: false, why: "mandate" });
+  expect(v({ step: "nonsense" })?.step).toBeUndefined();
 });

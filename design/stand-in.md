@@ -349,7 +349,7 @@ Phase 1 is wired at the one place every task's plain question passes (`decisions
 phase 3. The replay holds these as set `beyond` (B1–B12, research/307 §8).
 
 
-## Phase 2: the undoable default (designed, next)
+## Phase 2: the undoable default (built in PR (d), not merged)
 
 research/307 found that most avoidable questions were undoable next steps, not things the person
 had literally said. Phase 2 is where the saving is.
@@ -410,6 +410,21 @@ The guard covers both kinds together: 2 of the last 5 taken back (stalled ones i
 
 **The bar before it is built.** On the replay's 46 cases, sonnet must show 0 wrong yes, 0 wrong
 direction and at least half the avoidable questions resolved, on 3 runs each.
+
+**What is built (PR (d)).**
+- The verdict carries `step` (`step | wait | ask_someone | draft_only`) and `undo`. `standInHolds`
+  lets a default through only as a `step` with an `undo` and an empty `touches`; it rests on no quote.
+- It acts only for a kind the person raised to 先答 (rung 2 or 3); below that it is shadowed or
+  prepared, as every kind is. A question the task already gave its own default keeps that clock.
+- `standin_default` is logged when it starts waiting and again when its time changes. While a client is
+  present there is no countdown; once away, 30 minutes. It survives a restart (looked at again on
+  start). Quiet hours don't hold it. The 2-hour wait for a task with other work is not built: every
+  default waits 30 minutes.
+- After it goes, a report from the same task asking the same question (normalised text) logs
+  `standin_stalled` and takes the answer back: it counts for the guard and the question returns.
+- Web: the card's ready block says "In {n} min, I'll go on with this:" or "If you're away, …", with
+  能撤回 under it; a gone default says 照默认走了 and its undo line; Done for you says it went with the
+  default. Take back tells the task the undo line too.
 
 ## Phase 3: passing an owner-only question to another approver
 
