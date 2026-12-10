@@ -17,7 +17,7 @@ import { thisComputer } from "./this-computer.ts";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { describeTrigger } from "./schedule.ts";
 import { randomBytes } from "node:crypto";
-import { githubRepoOfUrl, pushLineNeeded, runThreadWords } from "@ducter/protocol";
+import { githubRepoOfUrl, prLink, pushLineNeeded, readBack, runThreadWords } from "@ducter/protocol";
 import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type KeepBody, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type StandingAction, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
@@ -790,12 +790,6 @@ export function wsOrigin(req: Request): string | undefined {
   }
 }
 
-/** A PR's link as GitHub gave it back (`https://…/pull/<n>`), else undefined: a branch name is never a PR. */
-export function prLink(ref: string | undefined): string | undefined {
-  const r = ref?.trim();
-  return r && /^https?:\/\/\S+\/pull\/\d+\/?$/.test(r) ? r : undefined;
-}
-
 function loadSecret(dataDir: string): string {
   const p = join(dataDir, "mcp.secret");
   if (existsSync(p)) return readFileSync(p, "utf8").trim();
@@ -917,24 +911,38 @@ export function startCore(opts: CoreOptions = {}): Core {
     // branch (and opens a draft PR) through its own git, never the task's gated environment.
     // D939 (research/304 row 6): from the task's own clone in its scratch folder, when its question named one.
     takeStep: async (taskId, step, at) => {
-      if (!runner?.pushBranch || !runner.openPr) return "Ducter couldn't push from here right now: nothing went out. Say so in your report.";
+      if (!runner?.pushBranch || !runner.openPr) return { ok: false, text: "Ducter couldn't push from here right now: nothing went out. Say so in your report." };
+      const rn = runner as Required<Pick<Runner, "pushBranch" | "openPr">>;
       // A PR on the Go always goes through openPr when the task has its own branch (whatever clone its
       // question also named); only a task with no branch of Ducter's pushes and opens it from its clone.
       const place = tasks.get(taskId)?.place;
       const own = place?.kind === "repo" && !!place.branch;
-      const r =
-        step === "pr_open"
-          ? own || !at
-            ? await runner.openPr(taskId, { ready: false })
-            : await runner.pushBranch(taskId, { at, pr: true })
-          : at
-            ? await runner.pushBranch(taskId, { at })
-            : await runner.pushBranch(taskId);
-      // A PR is said opened only with its link read back from GitHub, never a branch name.
-      const pr = step === "pr_open" && r.ok ? prLink(r.ref) : undefined;
-      if (pr) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${pr}`, act: "open_pr", ref: pr } });
-      if (step === "pr_open" && r.ok && !pr) return `It didn't all go out: ${r.message} No PR link came back from GitHub, so no PR is open yet. This is Ducter's, not yours: say so in your report.`;
-      return r.ok ? `Done on the user's Go: ${r.message}${pr ? ` ${pr}` : ""} Carry on; anything else that goes out still asks the same way.` : `It didn't go out: ${r.message} Say so in your report, or fix it and ask again.`;
+      type Way = { what: string; run: () => Promise<{ ok: boolean; message: string; ref?: string; sha?: string }> };
+      const branchWay: Way | undefined = own || !at ? (step === "pr_open" ? { what: "opening the PR from the task's own branch", run: () => rn.openPr(taskId, { ready: false }) } : { what: "pushing the task's own branch", run: () => rn.pushBranch(taskId) }) : undefined;
+      const cloneWay: Way | undefined = at ? { what: step === "pr_open" ? "pushing the clone the question named and opening its PR" : "pushing the clone the question named", run: () => rn.pushBranch(taskId, { at, ...(step === "pr_open" ? { pr: true } : {}), ...(own ? { fromClone: true } : {}) }) } : undefined;
+      // D973: done only with what came back (the PR's link, the commit the remote holds).
+      const back = (r: { ok: boolean; ref?: string; sha?: string }) => (r.ok ? (step === "pr_open" ? prLink(r.ref) : readBack(r.sha)) : undefined);
+      // The ladder before anyone is asked again (self-repair.md, D473): the way once more (an open PR
+      // for the head is found, a branch already there isn't pushed twice), then the other way.
+      const ladder = [branchWay, branchWay, cloneWay].filter((w): w is Way => !!w);
+      const tried: { what: string; said: string }[] = [];
+      for (const way of ladder) {
+        const r = await way.run().catch((err: Error) => ({ ok: false, message: err.message }) as { ok: boolean; message: string; ref?: string; sha?: string });
+        const got = back(r);
+        if (got) {
+          if (step === "pr_open") log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${got}`, act: "open_pr", ref: got } });
+          const again = tried.length ? ` (Ducter's first try didn't go: ${tried[tried.length - 1]!.said} It tried again by itself.)` : "";
+          return { ok: true, text: `Done on the user's Go: ${r.message}${step === "pr_open" ? ` ${got}` : ""}${again} Carry on; anything else that goes out still asks the same way.` };
+        }
+        tried.push({ what: way.what, said: r.ok ? `${r.message} No ${step === "pr_open" ? "PR link" : "commit"} came back from GitHub.` : r.message });
+      }
+      // Nothing went out after every way: one honest line, Ducter's own, never a success.
+      const list = tried.map((t) => `${t.what}: ${t.said}`).join(" Then ");
+      log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `${step === "pr_open" ? "pr" : "push"}_${taskId}`, taskId, state: "failed", text: `On the user's Go, Ducter couldn't ${step === "pr_open" ? "open this task's PR" : "push this task's branch"}. It tried ${list}` } });
+      return {
+        ok: false,
+        text: `It didn't go out, and that is Ducter's to mend, not a new question for the user. Ducter tried ${list} The user's Go still stands for this step: if you can fix the cause (commit, rebase), do, then ask with the same step once more and Ducter takes it on that Go without a new card. If you can't, report blocked with what Ducter tried; never ask the user for another Go on it.`,
+      };
     },
     // D939 (H): an Auto's run (a bound channel's item) hears that a card's answer never narrows its file.
     autoRun: (taskId) => !!channelDoorRef?.taskOf(taskId),
@@ -965,7 +973,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     lang: langNow,
     now: () => clock.now(),
   });
-  if (partners.on()) registerPartnerTool(mcp, { log, partners, now: () => clock.now(), settings, drafts: partnerDrafts });
+  // The chat-app hub starts below; a switch made later reads its link through it.
+  if (partners.on()) registerPartnerTool(mcp, { log, partners, now: () => clock.now(), settings, drafts: partnerDrafts, link: (seq) => channels.linkOf(seq) });
   mcp.registerWhen(
     "task",
     "partner_draft_check",
@@ -2063,6 +2072,16 @@ export function startCore(opts: CoreOptions = {}): Core {
       const repo = url ? githubRepoOfUrl(url) : undefined;
       return repo ? pushLineNeeded(pushAllowFor(taskId) ?? [], repo, `refs/heads/${at.branch}`) : undefined;
     },
+    // D974: the run's computer by the name its owner gave it, for the one line when it isn't answering.
+    computer: (taskId) => {
+      const p = tasks.get(taskId)?.place;
+      const dev = p && "device" in p ? p.device : undefined;
+      if (!dev || dev === "local") return undefined;
+      return devices.list().find((x) => x.id === dev || x.name === dev)?.name ?? dev;
+    },
+    zone: () => settings.get().quiet?.tz ?? opts.work?.defaultZone,
+    setTimer: (fn, ms) => clock.setTimeout(fn, ms),
+    clearTimer: (h) => clock.clearTimeout(h),
   }));
   mcp.registerWhen(
     "task",
@@ -2096,7 +2115,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D893: a post's files go with its words, as a person's own pictures and files do.
     tellTask: async (taskId, text, media) => {
       if (!runner) return false;
-      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined);
+      // D974: a word in the thread is never lost: when the run's session can't start
+      // it is held and goes first with the next session (hel 2026-12-10, 「在 GA 流程了么？」).
+      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined, { keep: true });
       return true;
     },
     atWork: (taskId) => {

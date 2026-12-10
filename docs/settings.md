@@ -273,7 +273,7 @@ that partner's shape and colour, and an opened task says which partner gave it t
   more than one, **Your partners** lists them the way a messaging app lists its chats: each with
   its figure, its name, the last thing said, and a number when something of theirs waits on you.
   On a computer the list sits at the left of the conversation (a narrower window keeps each
-  figure with its name under it); click one, or press ⌥⌘1 to ⌥⌘4, or find it with ⌘K. On a phone, tap
+  figure with its name under it); click one, or press ⌥⌘1 to ⌥⌘4 (in the order you give them), or find it with ⌘K. On a phone, tap
   the little faces of your other partners at the top left of the conversation (or swipe in from the
   left edge) to see them all; the number on them is what waits on you with the others. Tap one to
   talk to it. Switching is instant: each conversation comes back where you left it, with what you
@@ -283,6 +283,10 @@ that partner's shape and colour, and an opened task says which partner gave it t
   A notification about another partner's question opens that partner. Each device remembers which
   partner it shows. The first time you open a new partner, it tells you who it is and what it looks
   after.
+- **Put them in your order.** Drag a partner by the dots at the end of its row in **Your
+  partners**, or drag a row in the list beside the conversation (on a phone, hold it a moment
+  first). Your first partner can go anywhere. The order is the same on all your devices, and
+  ⌥⌘1 to ⌥⌘4 follow it. With the keyboard, hold Option (Alt) and press the up or down arrow to move the row you're on.
 - **Pass something on.** Say it to the partner you're talking to ("tell Home to remind me about the
   vaccine on Saturday"). It goes into that partner's conversation as your words, with **Passed on
   by …** over them, and that partner answers there. Nothing else of the conversation goes along.

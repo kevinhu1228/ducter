@@ -528,6 +528,7 @@ func TestOnHandByProject(t *testing.T) {
 		}
 		app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &on})
 		app.Route = RouteOnHand
+		app.oh.sb.hidden = true // D966: the lens's row of names, where the sidebar is folded
 		tt.Frame()
 		newTaskShot(t, tt, "onhand-by-state-"+string(lang))
 		// D261: projects are the lens beside the board, every one of them,

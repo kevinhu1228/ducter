@@ -299,9 +299,14 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   `TURN_MS` window that makes a turn "now"; a turn woken by a timer is refused). The tool passes the
   person's own words into that partner's conversation as theirs (`user_msg.passed.from`, with the
   chat app and the person's message it came from: `via`, `seq`), so a later message in another chat
-  app can't move the wrong thread. The chat (in Slack, the thread) is with it from then on, and that
-  partner answers first there under its name
-  (**小玛：在，想聊什么？**). The switching partner says at most one short line and never answers for it.
+  app can't move the wrong thread. The thread the words were written in (D580's `thread`) goes along
+  too, so the partner reads what the person is about there. The chat (in Slack, the thread) is with it
+  from then on, and that partner answers first there under its name
+  (**小玛：在，想聊什么？**). Its words render as a message written to it there (the thread fenced as
+  outside data), with one fact: Ducter posts its plain answer back in that thread under its name, and a
+  connection post to the same thread would be a second copy held for a Go (D971). The
+  switching partner says one short line that the other has it (seen in the app and the chat app) and
+  never answers for it.
   A plain `pass` (D486) keeps its old meaning: words meant for another partner's own conversation,
   not a switch. **Back to the default the same way** (「回到 Ducter」, or its name): the tool switches
   to it, and it answers under its name.
@@ -316,8 +321,9 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
 - **Everything reaches the one place.** Every partner's acks, answers, late results, asks and
   notes follow §3 (whose it is is the event's conversation, `partnerOfStream`); cards keep §4's
   policy with the name in front, and the end-state edit keeps it. A tap or a typed 好 answers
-  that partner's question. Words passed on (D486) during a chat app's turn are answered in that
-  chat app by the partner they went to, and the thread is then with it.
+  that partner's question. Words passed on (D486) during a chat app's turn carry that turn (`via`,
+  `seq`) and its thread, as a switch's do; they are answered in that chat app by the partner they went
+  to, and the thread is then with it.
 - **Counts.** None in a chat app; the needs-you count stays the person's (D497, D513). Push skips
   what a chat app carried, per item, for every partner; it reads the person's place from every
   partner's conversation (never from passed words).
@@ -353,7 +359,17 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   Messages).
 - **Faces.** With `chat:write.customize` each message carries `username` (the partner's name) and
   `icon_url` (`https://ducter.ai/faces/<look>.png`, one 512 PNG per D497 look, on the site because a
-  home is often unreachable from Slack). The D516 name in front is dropped in Slack then.
+  home is often unreachable from Slack). The D516 name in front is dropped in Slack then. In a
+  channel teammates read (not the person's DM) the name says whose Ducter it is:
+  **小玛（Siwei 的 Ducter）/ Ma (Siwei's Ducter)**, and the default partner named Ducter is
+  **Siwei 的 Ducter / Siwei's Ducter** (the linked account's Slack name; D972). Slack
+  adds its own APP mark, so a teammate never reads a partner's words as the person's.
+- **Heard (D972).** Slack shows a bot no typing, so the person's message the hub takes
+  gets the app's 👀 (`reactions.add`, `reactions:write`, asked for since D933) at once; it comes off
+  when the first answer to it lands in that chat or thread, whichever partner gives it (a switch or
+  pass carries the mark to the partner it went to). Still on means heard and not answered yet: true,
+  never hidden. An app installed before `reactions:write`: no mark (the first refusal turns it off
+  until a restart; Settings already names the scope).
 - **@ in a channel.** Event `app_mention` (scope `app_mentions:read`); its thread then needs no @ (§12). The linked person's mention, the
   bot's own `<@…>` taken out, is logged as their words `via: "slack"`; its answer, ack and status line
   go in a thread under the mention (`thread_ts`: the thread it was in, else the mention); cards,
@@ -384,6 +400,37 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
 - **Not verified:** a real workspace: Slack's importer reading this manifest, `app_redirect` opening
   the Messages tab, `icon_url` fetched from ducter.ai, whether Slack answers `missing_scope` or
   quietly drops a username without the scope, `x-oauth-scopes` on Socket Mode tokens' calls.
+
+## 11b. A thread handed to another partner, end to end (D971, D972)
+
+**Built on the branches, checked against the fake Slack and the clients' view tests; not yet on hel.**
+The moment (hel, 2026-12-10): in a colleague's Slack thread the person @-mentions Ducter:
+「小玛看一下？」. What they should feel: heard at once, 小玛's answer in that same thread, no visit to
+the app; in the app, it is plain what happened.
+
+1. **Arrival.** The mention is taken and gets 👀 (§11). On hel it was taken 62 s after it was posted
+   (posted 04:35:01Z; taken 04:36:03Z) because Ducter had restarted at 04:34:51Z: the socket was up
+   at 04:35:21Z, after the start's 25 s login-shell read, and Slack's `app_mention` came on its next
+   delivery, about a minute after the first. Nothing in the socket's reconnect itself held it
+   (INFERRED from the journal; Slack's retry timing is DOCUMENTED, not measured here).
+2. **The switch.** The default judges it (`partner do=switch`); the other partner's `user_msg` carries
+   the person's words, the thread and the turn (`passed.via`, `seq`, and `link`, which opens the
+   person's message in its thread). It reads that its plain answer is posted back there by Ducter
+   under its name (D971). The default says nothing more unless asked something too.
+3. **The answer.** The hub posts it in that thread under **小玛（Siwei 的 Ducter）** and its face, and
+   takes 👀 off. No Go: the person's own words in that thread are the request, and the answer goes
+   to that thread only, under the partner's name (D571, D649). A connection post would be the person's
+   own Slack account speaking (OOMOL posts as the user), which stays behind a Go (D61): the fix is that
+   it is never needed, not that it is waved through.
+4. **The app.** Under the person's words in the default's conversation, **小玛 接手了 / Ma has it**
+   (the `passed_on` event, a quiet line, never an entry; a tap shows 小玛). In 小玛's conversation the
+   line over the words reads **Ducter 从 Slack 转过来的 / Passed on by Ducter from Slack** with
+   **在 Slack 里看 / Open in Slack**, then its answer. No card, so no count; a quiet new-words dot on
+   its stone (D810) until it is looked at.
+5. **When 小玛 can't answer.** Its agent out (D435): another agent answers, or one line with when it
+   can, which goes to the thread like any answer. A turn that ends with no words: 👀 stays on the
+   person's message in Slack, the app shows the passed words with no answer. A missing connection is
+   no longer in the path. Owed (`todo.md`): a line in the thread when a handed turn ends unanswered.
 
 ## 12. A thread it answers in; switching partner (D571)
 
@@ -753,6 +800,17 @@ yes there, the partner tells the run to go on and asks nothing (the model judges
 cover the step). A step in another repository is still the run's (it works in fresh clones); a push
 its file doesn't list is said with the one line the file would need under `push:`. The second reader
 (另一个 AI 看过) reads a run against those same latest words, not only the first ask.
+
+**Every word in the thread gets an answer, and the thread hears each step (D974).**
+The run's first report after a word that reached it is said in the thread, unless the task answered
+there itself; a report the task marks `milestone` (an approval it took, a step of its plan done) is
+said there once. Both are the run's own words; other progress stays with the owner. A word in the
+thread is never lost: when the run's session can't start it is held and goes first in its next turn,
+and words that arrive while a start is under way join it (one session, never two). While the run's
+computer doesn't answer, the thread hears it once per outage, about a minute after a word found no
+session up or when a start fails: 「我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。」
+with the last report and its time as the answer (「{report}（上次 15:49）」); a later word in the same
+outage hears the last report alone. Moving the run elsewhere is the partner's (D473), never Ducter's alone.
 
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.

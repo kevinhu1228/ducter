@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -174,6 +175,7 @@ func v2App(t *testing.T, lang i18n.Lang, few bool) *App {
 func TestOnHandLensAndStrip(t *testing.T) {
 	app := v2App(t, i18n.EN, false)
 	app.Route = RouteOnHand
+	app.oh.sb.hidden = true // D966: the lens's row of names, where the sidebar is folded
 	tt := ui.NewTesterWith(app.View, 1400, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
 	tt.Frame()
@@ -227,13 +229,12 @@ func TestOnHandLensAndStrip(t *testing.T) {
 	if strings.Contains(strings.Join(tt.Texts(), " "), app.L.T("onhand.strip")) {
 		t.Fatal("the count strip is back")
 	}
-	// Opening a task: the rail follows the lens.
+	// Opening a task: D966 the sidebar beside it is the person's whole map, never
+	// narrowed by the board's lens; ⌘⇧] walks it.
 	app.OpenTask("t_compact")
 	tt.Frame()
-	for _, id := range app.railOrder() {
-		if lensOf(app.S.Task(id)) != "hawdb" {
-			t.Errorf("the rail walks %s outside the lens", id)
-		}
+	if o := app.railOrder(); !slices.Contains(o, "t_compact") || !slices.ContainsFunc(o, func(id string) bool { return lensOf(app.S.Task(id)) != "hawdb" }) {
+		t.Errorf("the walk beside a task: %v", o)
 	}
 }
 

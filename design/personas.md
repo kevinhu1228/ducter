@@ -145,8 +145,15 @@ A family that needs privacy from each other needs separate homes.
 - **The bar speaks for the shown partner only**: its figure leads (on a phone, the others tuck
   behind it as the way to them), its name and counts line; no other partner's face stands beside
   its name.
-- **Keys and words.** ⌥⌘1–⌥⌘8 show the first to eighth partner in Settings' order (the default
-  first), on the Mac and the web; 键盘 / Keyboard lists them (**第 1 到第 4 个伙伴 / The first to
+- **The person's order (D975).** The list is in the order the person gives it,
+  the default anywhere in it: in Settings › Partner › 伙伴们 / Your partners each row has a grip at
+  its end (↑ ↓ on it move the row); in the list beside the conversation and on a phone the row
+  itself is dragged (a finger holds it first, so a swipe still scrolls; ⌥↑ ⌥↓ on a row). The row
+  held lifts, the others part, the chosen pebble glides to where it will land. The order is the
+  home's (`partners.json`), so every device follows it; one partner has nothing to order and shows
+  no grip.
+- **Keys and words.** ⌥⌘1–⌥⌘8 show the first to eighth partner in the person's order (the order
+  they were made in until they change it), on the Mac and the web; 键盘 / Keyboard lists them (**第 1 到第 4 个伙伴 / The first to
   fourth partner**). ⌘K 找什么都行 / Find anything lists each other partner as a place to go,
   **换到{name} / Switch to {name}**, found by its name.
 - **Mostly you still never switch.** Words meant for another partner are passed on (D486); On hand lists
@@ -470,7 +477,8 @@ every partner's words there lead with its name, **小家：… / Home: …**, th
 words go to the partner whose message they reply to, else the one named at their start (**小家，…**),
 else the one the thread is with, else the default. **Asking for someone is switching** — 「我想和小玛
 聊」「切到小玛」「小玛呢」, or the name alone: the model judges it and the partner tool
-(`do=switch`) hands the thread over, so that partner answers there first under its name. **The thread
+(`do=switch`) hands the thread over with the person's words and what the thread held, so that
+partner answers there first under its name, in plain words that Ducter posts there. **The thread
 stays with the person's choice until they change it**; there is no quiet 15-minute fall-back, and
 back to the default is the same way (「回到 Ducter」). Switching in the Mac or web app never moves a
 chat-app thread. The first time the person writes with several partners, one line lists them and

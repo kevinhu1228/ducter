@@ -18,6 +18,7 @@
 //   4. the guard: when the person takes back too many of its answers, it stops answering by itself.
 //
 // Types, words for the model and pure checks only; core/src/stand-in.ts runs it.
+import { words, type LangTag } from "./lang.ts";
 
 /** The three outcomes, never more. */
 export type StandInOutcome = "already_answered" | "reversible_default" | "only_owner";
@@ -105,6 +106,52 @@ export interface StandInAnswer {
   why?: StandInWhy;
   /** D967 phase 2: it went as an undoable default after waiting `waited` ms: how it is undone. */
   default?: { undo: string; waited: number };
+  /** D967 (the first meeting): its first answer ever on this home; the card says once how it works. */
+  first?: true;
+}
+
+/**
+ * D967 (the shadow reveal): what the week's silent verdicts showed, said only when it is true: the
+ * kinds it would have answered as the person did (with the offer where the kind earned one), and the
+ * ones it would have got wrong. Rides on the partner's ai_msg; the words are code's, in every table.
+ */
+export interface StandInReveal {
+  kinds: { kind: string; matched: number; offer?: true }[];
+  missed?: { kind: string; n: number }[];
+}
+/** D967: a reveal waits this long after the last one, and needs this many scored verdicts to say anything. */
+export const STAND_IN_REVEAL = { everyMs: 7 * 24 * 3600_000, scored: 3 } as const;
+
+/** D967: the reveal's words in one language. One kind is one sentence; several are a line each. */
+const REVEAL_WORDS = {
+  zh: {
+    one: (kind: string, n: number, m: number) => `这几天你答了 ${n}\u00a0次「${kind}」，${m === n ? `${n}\u00a0次都跟我想的一样` : m ? `有 ${m}\u00a0次跟我想的一样` : "一次都没跟我想的一样"}。`,
+    lead: "这几天你答的，和我想的对一下：",
+    row: (kind: string, n: number, m: number) => `「${kind}」：${n}\u00a0次里 ${m}\u00a0次一样`,
+    offer: "要把哪类交给我先备好或直接答，点下面就行；不点，我就还是只看着。",
+  },
+  en: {
+    one: (kind: string, n: number, m: number) => `You answered “${kind}” ${n} ${n === 1 ? "time" : "times"} lately${m === n ? (n === 1 ? ", and it matched what I had in mind." : `, and all ${n} matched what I had in mind.`) : m ? `; ${m} matched what I had in mind.` : "; none matched what I had in mind."}`,
+    lead: "How your answers lately compare with what I had in mind:",
+    row: (kind: string, n: number, m: number) => `“${kind}”: ${m} of ${n} the same`,
+    offer: "Tap a kind below to hand it to me; otherwise I'll keep just watching.",
+  },
+};
+
+/** The reveal in the person's language: per kind, how many they answered and how many it had right; the offer. */
+export function standInRevealWords(r: StandInReveal, lang: LangTag): string {
+  const w = words(REVEAL_WORDS, lang);
+  const rows: { kind: string; n: number; m: number }[] = [];
+  const row = (kind: string) => rows.find((x) => x.kind === kind) ?? (rows.push({ kind, n: 0, m: 0 }), rows.at(-1)!);
+  for (const k of r.kinds) { const x = row(k.kind); x.n += k.matched; x.m += k.matched; }
+  for (const k of r.missed ?? []) row(k.kind).n += k.n;
+  const live = rows.filter((x) => x.n > 0);
+  const lines: string[] = [];
+  if (live.length === 1) lines.push(w.one(live[0]!.kind, live[0]!.n, live[0]!.m));
+  // A line each: two trailing spaces are Markdown's hard break, so every client keeps the lines.
+  else if (live.length) lines.push([w.lead, ...live.map((x) => w.row(x.kind, x.n, x.m))].join("  \n"));
+  if (r.kinds.some((k) => k.offer)) lines.push(w.offer);
+  return lines.join("\n\n");
 }
 
 /** The person's own document: what the stand-in may answer (Settings, D965). */
