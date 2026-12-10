@@ -426,7 +426,7 @@ the containment is that the way out needs the person.
 - **On the person's own Go Ducter takes the step**: `pushBranch` (its own branch, never the base,
   never `--force`) or `openPr` as a draft, through Ducter's own git, never the task's gated
   environment; the task hears that it is under way and then what came of it.
-- **A `pr_open` Go opens the PR, and says so only from GitHub (D-PENDING-PROPEN).** A task with its
+- **A `pr_open` Go opens the PR, and says so only from GitHub (D968).** A task with its
   own branch gets `openPr` even when its question also named a clone; only a task with no branch of
   Ducter's goes through its clone. The PR is a draft: the card's Go says **开草稿 PR / Open draft
   PR** whatever the task wrote, and marking it ready stays the person's. One already open for the
