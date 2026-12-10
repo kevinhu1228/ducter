@@ -1,6 +1,6 @@
 // D965: the stand-in's invariants, as code holds them (the model judges the rest).
 import { expect, test } from "bun:test";
-import { parseStandIn, quoteHolds, standInActs, standInHolds, standInNarrowed, type StandInGround } from "../src/stand-in.ts";
+import { parseStandIn, quoteHolds, standInActs, standInHolds, standInKind, standInNarrowed, standInRung, type StandInGround } from "../src/stand-in.ts";
 
 const said: StandInGround[] = [{ source: "said", text: "Siwei（wey-gu 本人） 在 #release：网站 pr 请你直接创建然后合并，别等别人", where: "thread" }];
 const verdict = (o: Record<string, unknown>) => parseStandIn(JSON.stringify({ outcome: "already_answered", touches: [], answer: "直接创建并合并。", quote: "网站 pr 请你直接创建然后合并", ...o }));
@@ -37,4 +37,24 @@ test("the guard: two of the last five taken back", () => {
 test("text that isn't JSON is no verdict", () => {
   expect(parseStandIn("I think yes")).toBeUndefined();
   expect(standInHolds(undefined, said, ["already_answered"])).toEqual({ ok: false, why: "no_verdict" });
+});
+
+test("D967: a memory alone is never a quote; the person's own words or a rule are", () => {
+  const v = parseStandIn(JSON.stringify({ outcome: "already_answered", kind: "k", touches: [], answer: "继续。", quote: "macOS 验过就继续" }));
+  const mem: StandInGround = { source: "memory", text: "发布策略: macOS 验过就继续", id: "mem:1" };
+  expect(standInHolds(v, [mem], ["already_answered"])).toEqual({ ok: false, why: "quote" });
+  const said: StandInGround = { source: "said", text: "macOS 验过就继续", id: "log:7" };
+  expect(standInHolds(v, [mem, said], ["already_answered"])).toMatchObject({ ok: true, on: { id: "log:7" } });
+});
+
+test("D967: the ladder per kind: where a kind starts, down on a take-back, up on the person's tap, the never-list capped", () => {
+  expect(standInRung({ outcome: "already_answered", record: [] })).toBe(2);
+  expect(standInRung({ outcome: "reversible_default", record: [] })).toBe(0);
+  expect(standInRung({ outcome: "already_answered", record: [{ undone: false }, { undone: true }] })).toBe(1);
+  expect(standInRung({ outcome: "reversible_default", record: [{ up: true }, { up: true }] })).toBe(2);
+  expect(standInRung({ outcome: "already_answered", record: [{ up: true }, { up: true }] })).toBe(3);
+  expect(standInRung({ outcome: "already_answered", touches: ["money"], record: [{ up: true }] })).toBe(1);
+  expect(standInRung({ outcome: "already_answered", record: [{ undone: true }, { undone: true }, { undone: true }] })).toBe(0);
+  expect(standInKind("  发版里 等不等  某个平台 ")).toBe("发版里 等不等 某个平台");
+  expect(parseStandIn(JSON.stringify({ outcome: "only_owner", kind: "Ｋind" }))?.kind).toBe("Ｋind");
 });

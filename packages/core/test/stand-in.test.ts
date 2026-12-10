@@ -12,7 +12,8 @@ import { createDecisions, forwardText } from "../src/decisions.ts";
 import { createDid } from "../src/did.ts";
 import { openLog } from "../src/log.ts";
 import { createRegistry } from "../src/registry.ts";
-import { createStandIn, STAND_IN_TOLD_UNDO } from "../src/stand-in.ts";
+import { createMcpHub, type CoreMcpHub } from "../src/mcp.ts";
+import { createStandIn, STAND_IN_TOLD_UNDO, type StandInAsk } from "../src/stand-in.ts";
 import { openTask, report, tempDir, tick } from "./helpers.ts";
 
 let cleanup = () => {};
@@ -21,7 +22,7 @@ afterEach(() => cleanup());
 const SAID = "这个 rc 别再等 Windows 了，macOS 验过就继续";
 const QUESTION = "rc2 的 Windows 安装包还在排队，要等 Windows 验证完再继续，还是 macOS 验过就继续？";
 
-function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string> } = {}) {
+function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk } = {}) {
   const t = tempDir();
   cleanup = t.cleanup;
   const clock = new FakeClock(Date.parse("2026-12-09T14:00:00Z"));
@@ -35,11 +36,14 @@ function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => st
   const verdict =
     o.verdict ??
     (() => JSON.stringify({ outcome: "already_answered", touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID, source: "said", recommend: "", confidence: "high" }));
+  const mcp = createMcpHub({ secret: "test-not-a-secret" });
+  const agent = o.agent?.(mcp);
   const standIn = createStandIn({
     log,
     decisions,
     clock,
-    ask: () => async (_system, prompt) => (prompts.push(prompt), await verdict(prompt)),
+    mcp,
+    ask: () => async (system, prompt, call) => (prompts.push(prompt), agent ? await agent(system, prompt, call) : await verdict(prompt)),
     settings: () => settings,
     name: () => "the user",
     lang: () => "zh",
@@ -47,7 +51,7 @@ function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => st
     tell: (id, text) => void told.push([id, text]),
     needsYou: (id) => tasks.setState(id, "needs_you", "hot"),
   });
-  return { clock, log, tasks, decisions, standIn, forwarded, told, prompts, set: (s: StandInSettings | undefined) => (settings = s) };
+  return { clock, log, tasks, decisions, standIn, forwarded, told, prompts, mcp, set: (s: StandInSettings | undefined) => (settings = s) };
 }
 
 function say(s: ReturnType<typeof setup>, text: string) {
@@ -173,7 +177,9 @@ test("an answer the person gave themselves can't be taken back here", async () =
 });
 
 test("the guard: two of its last five answers taken back and it stops by itself, until the person turns it on again", async () => {
-  const s = setup();
+  // Each answer a different kind, so it is the guard that stops it, not one kind's rung (D967).
+  let n = 0;
+  const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", kind: `kind ${n++}`, touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID }) });
   say(s, SAID);
   for (let i = 0; i < 2; i++) {
     const d = await ask(s, `t_${i}`);
@@ -204,4 +210,76 @@ test("Done for you lists the answer with the person's words, and Take back while
   const after = did.query({}).items.find((x) => x.sub === "answer")!;
   expect(after.undone).toBe(true);
   expect(after.takeBack).toBeUndefined();
+});
+
+// D967: the stand-in as its own agent.
+
+test("its own agent pulls an older line of the person's with its tools, and the answer keeps a why record", async () => {
+  const OLD = "Windows 安装包以后都不用等，macOS 验过就继续";
+  const s = setup({
+    agent: (hub) => async (_system, _prompt, call) => {
+      const ctx = { role: "standin" as const, questionId: call!.questionId };
+      const found = (await hub.call(ctx, "said_find", { query: "Windows 安装包 等" })) as { lines: { text: string; id: string }[] };
+      expect(found.lines.map((l) => l.text)).toContain(OLD);
+      await hub.call(ctx, "verdict", { outcome: "already_answered", kind: "发版里等不等某个平台", touches: [], answer: "不等 Windows，macOS 验过就继续。", quote: OLD });
+      return { text: "done", model: "sonnet", harness: "claude-code" };
+    },
+  });
+  say(s, OLD);
+  // Older than what is pushed (14 days), inside what said_find reads (90).
+  s.clock.advance(30 * 86_400_000);
+  say(s, "今天先看 PR");
+  const d = await ask(s);
+  const r = answerOf(s, d.decisionId)!;
+  expect(r.by).toBe("standin");
+  expect(s.prompts[0]).not.toContain(OLD);
+  const why = r.standin!.why!;
+  expect(r.standin).toMatchObject({ quote: OLD, kind: "发版里等不等某个平台" });
+  expect(r.standin!.ground).toMatch(/^log:\d+$/);
+  expect(why.grounds).toContain(r.standin!.ground!);
+  expect(why).toMatchObject({ model: "sonnet", harness: "claude-code", calls: ["said_find", "verdict"] });
+  expect(why.prompt).toMatch(/^[0-9a-f]{16}$/);
+});
+
+test("its tools serve only the stand-in's token, and only for the question being decided", async () => {
+  const hub = createMcpHub({ secret: "test-not-a-secret" });
+  const token = hub.configForStandIn("d_x").headers.Authorization!.slice(7);
+  expect(hub.verify(token)).toEqual({ role: "standin", questionId: "d_x" });
+  const s = setup();
+  expect(s.mcp.listed({ role: "standin" }).sort()).toEqual(["mem_search", "mem_threads", "own_record", "rules_list", "said_find", "task_trail", "thread_read", "verdict"]);
+  expect(s.mcp.listed({ role: "partner" })).not.toContain("verdict");
+  expect(s.mcp.listed({ role: "task", taskId: "t" })).not.toContain("said_find");
+  expect(await s.mcp.call({ role: "standin", questionId: "d_none" }, "said_find", { query: "x" })).toEqual({ ok: false, error: "This question is no longer being decided." });
+});
+
+test("it may look at most six times; then it decides from what it has", async () => {
+  const outs: unknown[] = [];
+  const s = setup({
+    agent: (hub) => async (_s, _p, call) => {
+      const ctx = { role: "standin" as const, questionId: call!.questionId };
+      for (let i = 0; i < 7; i++) outs.push(await hub.call(ctx, "rules_list", {}));
+      await hub.call(ctx, "verdict", { outcome: "already_answered", kind: "k", touches: [], answer: "macOS 验过就继续。", quote: SAID });
+      return "";
+    },
+  });
+  say(s, SAID);
+  const d = await ask(s);
+  expect((outs[6] as { ok: boolean }).ok).toBe(false);
+  expect(answerOf(s, d.decisionId)?.standin?.why?.calls?.length).toBe(7);
+});
+
+test("a take-back drops that kind of question a rung: that kind waits for the person, other kinds are still answered", async () => {
+  let kind = "发版里等不等某个平台";
+  const s = setup({ verdict: () => JSON.stringify({ outcome: "already_answered", kind, touches: [], answer: "macOS 验过就继续，不等 Windows。", quote: SAID }) });
+  say(s, SAID);
+  const d1 = await ask(s, "t_1");
+  expect(s.standIn.undo(d1.decisionId).ok).toBe(true);
+  await tick();
+  const d2 = await ask(s, "t_2");
+  expect(answerOf(s, d2.decisionId)).toBeUndefined();
+  expect(s.decisions.isPending(d2.decisionId)).toBe(true);
+  kind = "用哪个包管理器";
+  const d3 = await ask(s, "t_3");
+  expect(answerOf(s, d3.decisionId)?.by).toBe("standin");
+  expect(s.standIn.narrowed()).toBe(false);
 });

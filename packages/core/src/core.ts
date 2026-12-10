@@ -29,6 +29,7 @@ import { migrateKeys, readKeys, scrubKeysFromEnv } from "@ducter/protocol/src/ke
 import { HeldClock, realClock, type Clock } from "./clock.ts";
 import { createDecisions, forwardFrom, plainAsk, type Decisions } from "./decisions.ts";
 import { createStandIn } from "./stand-in.ts";
+import { createStandInAgent } from "./stand-in-agent.ts";
 import { createLiving, type Living } from "./living.ts";
 import { openLog, type SqliteLog } from "./log.ts";
 import { createMcpHub, type CoreMcpHub } from "./mcp.ts";
@@ -2577,18 +2578,17 @@ export function startCore(opts: CoreOptions = {}): Core {
     decisions.goOnTheirWord(decisionId, { said: s.text, action, standing: s.id });
     return { ok: true, standing: s, question: d.question };
   };
-  // D965: 代你答 / Answers for you, phase 1: a task's plain question goes first to the
-  // stand-in, which answers only what the person already answered (research/307: the partner's own
-  // model, not the cheap one; its session isolated so nothing of it reaches Mem).
+  // D965, D967: 按你说过的答 / Answered as you said: a task's plain question goes first to the
+  // stand-in, the person's own agent (stand-in-agent.ts: the partner's model, a fresh isolated session
+  // per question with only Ducter's read-only stand-in tools), which answers only what the person
+  // already answered.
+  const standInAgent = createStandInAgent({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), mcp, dataDir, timeoutMs: 90_000 });
   const standIn = createStandIn({
     log,
     decisions,
     clock,
-    ask: () =>
-      opts.standInAsk ??
-      (process.env.NODE_ENV === "test" || !runner?.harness
-        ? undefined
-        : async (system, prompt) => (await createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: false, dir: "stand-in", timeoutMs: 90_000, system })(prompt)).text),
+    mcp,
+    ask: () => opts.standInAsk ?? (process.env.NODE_ENV === "test" || !runner?.harness ? undefined : standInAgent),
     settings: () => settings.get().standIn,
     name: () => "the user",
     lang: () => langNow(),

@@ -424,17 +424,29 @@ An Auto's policy may name more than one approver for an OK (D946). Then the owne
   the person's own words and rules, in the asker's thread only.
 
 
-## What the phase 1 branch keeps (PR #645, not merged)
+## What is built (PR #645, not merged)
 
-Phase 1 was built as one model turn (`createHarnessAsk`). It is kept as the engine's first form and its
-guards:
-- `protocol/src/stand-in.ts`: the verdict, `standInHolds` and the quote check;
-- `core/src/stand-in.ts`: grounds, the race and take-back;
+Phase 1 was first built as one model turn. Its guards stay; the engine is now the agent (build step 1):
+- `protocol/src/stand-in.ts`: the verdict (with its `kind`), `standInHolds` (a memory alone is never a
+  quote), the quote check, the rungs (`standInRung`: where a kind starts, up on a tap, down on a
+  take-back, the never-list capped at 1) and the guard;
+- `core/src/mcp.ts`: the hub's third role, `standin`, its token bound to one question (`standin:<id>`);
+  partners and tasks never see its tools;
+- `core/src/stand-in.ts`: the pushed grounds (each with an id), the read-only tools (`said_find` over 90
+  days, `thread_read`, `task_trail`, `rules_list`, `mem_search`, `mem_threads`, `own_record`, at most 6
+  looks) and `verdict`; what a tool pulls joins what the quote is checked against; the kind's rung
+  before acting; the why record on the answer (`standin.why`: ground ids, the prompt's hash, the model,
+  the harness, the tools called); the race and take-back;
+- `core/src/stand-in-agent.ts`: one fresh session per question on the partner's harness and model,
+  `isolateUserConfig`, `readOnly`, `noWeb`, the harness's own tools denied, and only the standin MCP
+  server;
 - the words, the web UI, Done for you, the thread label and setting-by-talk;
 - the replay.
 
-The agent replaces the engine inside `createStandIn`. Its `ask` becomes the agent's call, and the rest
-stays. The words change in one place: the actor on the card becomes the partner's name.
+Checked live (2026-12-10, Claude Code, a scratch folder, no session kept): a line of the person's 30
+days old, outside what is pushed, was found with `said_find` and quoted; 3 of 4 sessions (sonnet 1/1,
+haiku 2/3) answered, each with its why record. Not yet built: `mem_graph`, `ask_task`, `prepare`, the
+partner's name on the card (step 2), the per-kind tap up (step 4).
 
 ## The canvas
 
