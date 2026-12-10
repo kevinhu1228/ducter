@@ -2,7 +2,7 @@
 // when the lend sheet shows it; the words in both languages.
 import { expect, test } from "bun:test";
 import type { DeviceHarness } from "@ducter/protocol";
-import { lendShowsMem, memKeepsPaste, memRowHealth, memRowLook, memRowTheirs, theirUpdateCommand, unconnected } from "../src/worker-mem-view.ts";
+import { lendShowsMem, memKeepsPaste, memRowHealth, memRowLook, memRowTheirs, memToolsLeft, theirUpdateCommand, unconnected } from "../src/worker-mem-view.ts";
 import { workerMemWords } from "../src/i18n-workermem.ts";
 
 const h = (harness: string, installed: boolean, loggedIn = installed): DeviceHarness => ({ harness, installed, loggedIn, canBePartner: false });
@@ -22,6 +22,15 @@ test("an agent installed after the sign-in is left to connect; pi is never asked
   expect(unconnected({ harnesses, mem: { state: "sign_in" } })).toEqual([]);
 });
 
+test("D366: a sign-in that worked and only a tool that didn't offers 接上, and nowhere else", () => {
+  expect(memToolsLeft({ state: "ready", step: { phase: "failed", reason: "tools" } })).toBe(true);
+  expect(memToolsLeft({ state: "sign_in", step: { phase: "failed", reason: "tools" } })).toBe(false); // nothing signed in
+  expect(memToolsLeft({ state: "absent", step: { phase: "failed", reason: "tools" } })).toBe(false);
+  expect(memToolsLeft({ state: "ready", step: { phase: "failed", reason: "used" } })).toBe(false);
+  expect(memToolsLeft({ state: "ready", step: { phase: "connecting" } })).toBe(false);
+  expect(memToolsLeft({ state: "ready" })).toBe(false);
+});
+
 test("the lend sheet shows it once an agent is signed in there", () => {
   expect(lendShowsMem({ harnesses: [h("codex", true, false)], mem: { state: "absent" } })).toBe(false);
   expect(lendShowsMem({ harnesses: [h("codex", true)], mem: { state: "absent" } })).toBe(true);
@@ -34,7 +43,7 @@ test("never Mem's plumbing words (D295): no CLI, Space, identity, key", () => {
 
 test("D370: the sign-in says what Mem really gives (its button, the whole thing) and every reason has words", () => {
   for (const L of [workerMemWords.zh, workerMemWords.en]) {
-    for (const r of ["network", "space", "unsupported", "bad_link", "used", "unreachable", "refused", "old", "failed"]) expect(L[`wmem.failed.${r}`]).toBeTruthy();
+    for (const r of ["network", "space", "unsupported", "bad_link", "used", "unreachable", "refused", "old", "tools", "failed"]) expect(L[`wmem.failed.${r}`]).toBeTruthy();
     expect(L["wmem.signin.ph"]).toBeTruthy();
     expect(L["wmem.signin.ph"]).not.toContain("nmem_connect");
     expect(L["wmem.failed.bad_link"]).not.toMatch(/https:\/\/|nmem_connect/);
@@ -58,6 +67,17 @@ test("D386: the person's own nmem too old: its own row, never the paste; Ducter'
 
 test("D386: a paste stays after a failure only when it wasn't spent", () => {
   for (const r of ["bad_link", "old", "network", "space", "unsupported", "unreachable"] as const) expect(memKeepsPaste(r)).toBe(true);
-  for (const r of ["used", "refused", "failed", undefined] as const) expect(memKeepsPaste(r)).toBe(false);
+  for (const r of ["used", "refused", "tools", "failed", undefined] as const) expect(memKeepsPaste(r)).toBe(false);
   for (const L of [workerMemWords.zh, workerMemWords.en]) for (const k of ["wmem.theirs.old", "wmem.theirs.why", "wmem.theirs.install", "wmem.theirs.using", "wmem.theirs.cmd", "wmem.theirs.guide"]) expect(L[k]).toBeTruthy();
+});
+
+test("D983: signed in with an agent left names it in the reader's words, with no English in the Chinese row", () => {
+  for (const k of ["wmem.failed.tools", "wmem.failed.tools.any"]) {
+    const zh = workerMemWords.zh[k]!;
+    expect(zh.replace("%s", "").replace(/\bAI\b/g, "")).not.toMatch(/[A-Za-z{}]/); // AI is the glossary's word in Chinese too
+    expect(zh.split("%s").length).toBe(2);
+    expect(workerMemWords.en[k]!.split("%s").length).toBe(2);
+  }
+  // Never "That didn't work" for a sign-in that worked: the same words as a ready row with an agent left.
+  for (const l of ["zh", "en"] as const) expect(workerMemWords[l]["wmem.failed.tools"]).toBe(workerMemWords[l]["wmem.ready.left"]!);
 });

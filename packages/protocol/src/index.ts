@@ -3584,7 +3584,7 @@ export interface MoveRefused {
   from: string;
 }
 
-export type DeviceMemReason = "network" | "space" | "unsupported" | "bad_link" | "used" | "unreachable" | "refused" | "old" | "failed"; // old: D386, the nmem there can't sign in (nothing was sent)
+export type DeviceMemReason = "network" | "space" | "unsupported" | "bad_link" | "used" | "unreachable" | "refused" | "old" | "tools" | "failed"; // old: D386, the nmem there can't sign in (nothing was sent); tools: D366, signed in but an AI tool's plugin didn't register there
 /**
  * D366: absent: no Mem command line there; sign_in: it's there, not signed in to a Mem it can
  * reach (Mem's own `nmem doctor`); ready: signed in, its check passes. `agents`: the AI agents
