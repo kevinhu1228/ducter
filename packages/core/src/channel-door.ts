@@ -209,7 +209,7 @@ export function doorBrief(h: Helper, b: Bodies["bridge_msg"], owner?: string): s
     `Answering them: use inbox_reply to write into their thread, in their language and short: one question when something you need is missing (their answer comes back here as a new message), and the outcome when you are done. The user is not in that thread.`,
     `Ask the user (report_to_main with state needs_input) only for a yes the Auto's rules or Ducter's floor need before a step (marking something paid, anything that can't be undone); never for what the person in the thread can answer.`,
     // D930: who is speaking is the transport's (the "from" fields below); whose yes counts is the Auto's words.
-    `Who can say yes is whoever the Auto's words name; if they name no one, ${owner ?? "its owner"}. A yes from anyone else in the thread doesn't count: say so in the thread. Every reply in this thread reaches you; one marked "addressed": "others" was said to someone else: read it as context and don't answer it.`,
+    `Who can say yes is whoever the Auto's words name; if they name no one, ${owner ?? "its owner"}. A yes from anyone else in the thread doesn't count: say so in the thread. When they let this one piece of work past one named step, that is an exception for this one: say it back and keep going; change a rule only when they say it is from now on. To bring in someone the Auto's people table gives a role, write <@their chat id> once. Every reply in this thread reaches you; one marked "addressed": "others" was said to someone else: read it as context and don't answer it.`,
     `If this is outside what ${h.name} takes, or it can't be done, report_to_main with state "blocked" and handoff {back: "declined" or "returned", why: "..."}: your reason goes back into their thread.`,
     `When it is done, report done with a one-line summary for them; it is posted into their thread if you haven't answered there since their last message.`,
     // D974: the model says which progress the thread waits on; code posts it.
@@ -353,10 +353,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
    * answers a card of an Auto's run in Ducter (Go, Hold, or a reply), the thread hears one line,
    * 「{owner} 在 Ducter 里回了：{answer}」: the option's label, or the reply's first line. Once per
    * answer; an answer Ducter gave for them (a standing go, a default, the task ending) says nothing.
+   * A reply the partner sent the run on the owner's words is said as their Ducter's, never as theirs.
    */
   const answeredSaid = new Set<string>();
   const ANSWER_MAX = 120;
-  const answerInThread = async (r: Bodies["decision_resolved"]) => {
+  const answerInThread = async (r: Bodies["decision_resolved"], origin?: string) => {
     if ((r.by !== "user" && r.by !== "standin") || answeredSaid.has(r.decisionId)) return;
     const q = d.log.read({ kinds: ["decision"], limit: 5000 }).find((e) => (e.body as Bodies["decision"]).decisionId === r.decisionId)?.body as Bodies["decision"] | undefined;
     // The partner's own card about a run carries no taskId (its Go answers the partner): the run it was said in.
@@ -372,7 +373,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     // D965: an answer the owner's Ducter gave for them is labeled as such, with their words, where it is posted.
     const quote = r.standin?.quote ? ([...r.standin.quote].length > ANSWER_MAX ? `${[...r.standin.quote].slice(0, ANSWER_MAX - 1).join("")}…` : r.standin.quote) : "";
     // Words said to Ducter stay private: only words said in this thread are quoted here.
-    const line = r.by === "standin" && r.standin?.where !== "thread" ? W.standinPrivate.replaceAll("{owner}", who).replace("{answer}", answer.trim()) : r.by === "standin" ? W.standin.replaceAll("{owner}", who).replace("{answer}", answer.trim()).replace("{quote}", quote) : W.answered.replace("{owner}", who).replace("{answer}", answer.trim());
+    // A card the partner answered with a message to the run (decisions' answeredByMessage: `by` user,
+    // origin partner) carries the partner's words, not the owner's: never "{owner} answered in Ducter".
+    // Said as the owner's Ducter going by what they said (it answered from their words in the thread).
+    const byPartner = origin === "partner" && r.by === "user";
+    const line = byPartner ? W.standinPrivate.replaceAll("{owner}", who).replace("{answer}", answer.trim()) : r.by === "standin" && r.standin?.where !== "thread" ? W.standinPrivate.replaceAll("{owner}", who).replace("{answer}", answer.trim()) : r.by === "standin" ? W.standin.replaceAll("{owner}", who).replace("{answer}", answer.trim()).replace("{quote}", quote) : W.answered.replace("{owner}", who).replace("{answer}", answer.trim());
     // Not the task's own words (no `by`): a later question or stop of the task is still said.
     logOut({ ...t, taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
   };
@@ -501,7 +506,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     learn(e);
     if (e.kind === "task_state") return onState(e.body as Bodies["task_state"]);
     if (e.kind === "bridge_msg") return onWordIn(e.body as Bodies["bridge_msg"]);
-    if (e.kind === "decision_resolved") return void answerInThread(e.body as Bodies["decision_resolved"]).catch((err) => console.warn(`[channel-door] the owner's answer didn't go into the thread: ${(err as Error).message}`));
+    if (e.kind === "decision_resolved") return void answerInThread(e.body as Bodies["decision_resolved"], e.origin).catch((err) => console.warn(`[channel-door] the owner's answer didn't go into the thread: ${(err as Error).message}`));
     if (e.kind !== "report") return;
     const r = e.body as Bodies["report"];
     if (!tasks.has(r.taskId)) return;

@@ -2136,7 +2136,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       const gate = k ? autoReadyRef?.gate(k.keepId) : undefined;
       return gate ? (await gate()).go : true;
     },
-    post: (chat, text, thread, as, kind) => channels.postAs(kind ?? "slack", chat, text, thread, as),
+    post: (chat, text, thread, as, kind, mentions) => channels.postAs(kind ?? "slack", chat, text, thread, as, mentions),
     chatName: (chat, kind) => channels.chatName(kind ?? "slack", chat),
     // D893: a post's file is kept in the home's media store, as any file a person sends (D259), and
     // reaches the Auto's task the way theirs do. Mem's copy (D566's path) is an extra, and the only
