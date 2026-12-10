@@ -258,6 +258,12 @@ export interface PartnerInfo {
    * task and the person's rules for a kind of work; before New tasks start.
    */
   taskAgent?: import("./harnesses.ts").TaskAgentId;
+  /**
+   * D967: 谁在跟它说话 / Who talks to it: "other" when someone else uses this partner (a family
+   * member's); what is said there is that person's, never quoted to answer for the owner. Absent: the
+   * person themself (我自己 / Me). Never the default partner's.
+   */
+  talks?: "other";
 }
 
 /** D513: one line of a partner's conversation for the list (at most PARTNER_LAST_MAX characters). */

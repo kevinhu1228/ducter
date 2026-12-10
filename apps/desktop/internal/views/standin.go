@@ -254,3 +254,76 @@ func (a *App) standInReadyBlock(c *ui.Context, p *protocol.StandInPrepared) {
 		uiText(c, autospace(p.Answer)).FontSize(t.MD).TextColor(t.Ink).LineHeight(1.45)
 	})
 }
+
+// standInSwitch is 按你说过的答 / Answered as you said: the person's own switch (on unless they
+// turned it off), with what it does and never does under it; the partner says the change once.
+func (a *App) standInSwitch(c *ui.Context) {
+	st := a.S.Settings
+	if st == nil {
+		return
+	}
+	on := st.StandIn == nil || !st.StandIn.Off
+	ui.Column(c.Key("standin-switch")).Padding(0, a.T.S5).Children(func() {
+		if v, ch := a.switchRow(c, "standin", a.L.T("standin.row"), a.L.T("standin.row.line"), on); ch {
+			a.send(protocol.SettingsSet{T: "settings_set", Patch: protocol.SettingsPatch{StandIn: &protocol.StandInSettings{Off: !v}}})
+			key := "said.standin.off"
+			if v {
+				key = "said.standin.on"
+			}
+			a.sayAfter("trust", a.L.T(key), func(s *protocol.Settings) bool { return (s.StandIn == nil || !s.StandIn.Off) == v })
+		}
+	})
+}
+
+// standInStory is the morning story (D967): one sentence of what was answered for them; under it
+// each task on its own line (one line, cut short) with its answer beneath in body ink, the mark by
+// the name; then one line that opens what still waits.
+func (a *App) standInStory(c *ui.Context, seq int64, items []protocol.LivingItem, waiting []protocol.LivingItem) {
+	t := a.T
+	n := a.L.T("living.standin.n", len(items))
+	if len(items) == 1 {
+		n = a.L.T("living.standin.n1")
+	}
+	head := a.L.T("living.standin", n)
+	title := func(it protocol.LivingItem) string { return firstNonEmpty(it.Title, a.L.T("living.it")) }
+	row := func(key, icon string, it protocol.LivingItem, body func(hover bool)) {
+		draw := drawCheck
+		if icon == "clock" {
+			draw = drawClock
+		}
+		line := ui.Row(c.Key(key)).Gap(t.S3).AlignItems(ui.Start).Cursor(ui.CursorPointer)
+		line.Children(func() {
+			ui.Box(c).Height(t.MD * 1.45).AlignItems(ui.Center).Children(func() { a.glyph(c, 18, draw(t.InkMuted)) })
+			ui.Column(c).Grow(1).MinWidth(0).Children(func() { body(line.Hovered()) })
+		})
+		if line.Clicked() && it.TaskID != "" {
+			a.OpenTask(it.TaskID)
+		}
+	}
+	ui.Column(c.Key("standin-story")).Gap(t.S2).Children(func() {
+		a.rp.next = &replyTo{seq: seq, from: "partner", quote: head}
+		a.partnerWords(c, head)
+		a.rp.next = nil
+		ui.Column(c).Gap(t.S2).Padding(t.S1, 0, t.S1, t.S4).Children(func() {
+			for _, it := range items {
+				row("a:"+it.DecisionID, "check", it, func(hover bool) {
+					uiText(c, title(it)).FontSize(t.MD).FontWeight(700).TextColor(t.InkSoft).SingleLine().MinWidth(0).LineHeight(1.45)
+					uiText(c, a.L.T("living.standin.answer", it.Text)).FontSize(t.MD).TextColor(t.Ink).MinWidth(0).LineHeight(1.45)
+				})
+			}
+			if len(waiting) > 0 {
+				next := waiting[0]
+				words := a.L.T("living.standin.left1", title(next))
+				if len(waiting) > 1 {
+					words = a.L.T("living.standin.left", len(waiting), title(next))
+				}
+				row("waits", "clock", next, func(hover bool) {
+					tx := uiText(c, words).FontSize(t.MD).TextColor(t.InkSoft).MinWidth(0).LineHeight(1.45)
+					if hover {
+						tx.TextColor(t.Ink)
+					}
+				})
+			}
+		})
+	})
+}

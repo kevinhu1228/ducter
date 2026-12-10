@@ -2344,6 +2344,8 @@ type PartnerInfo struct {
 	Asks   int    `json:"asks"`
 	// About is what it looks after, in the person's words (D486); "" when not said.
 	About string `json:"about,omitempty"`
+	// Talks (D967, 谁在跟它说话) is "other" when someone else talks to it; "" is the person.
+	Talks string `json:"talks,omitempty"`
 	// Last is the last thing said in its conversation, for the list of
 	// partners (D513); nil with one partner or nothing said yet.
 	Last *PartnerLast `json:"last,omitempty"`
@@ -2458,6 +2460,7 @@ type PartnerAdd struct {
 	Look     string `json:"look,omitempty"`
 	Figure   string `json:"figure,omitempty"` // D565
 	About    string `json:"about,omitempty"`
+	Talks    string `json:"talks,omitempty"` // D967: "other", or "" for the person
 	ClientID string `json:"clientId,omitempty"`
 }
 
@@ -2476,6 +2479,7 @@ type PartnerSet struct {
 	// TaskAgent is D770's 任务交给: an agent id, or SameBrain (JSON
 	// null) for New tasks start again; nil leaves it.
 	TaskAgent any    `json:"taskAgent,omitempty"`
+	Talks     string `json:"talks,omitempty"` // D967: "me" or "other"; "" unchanged
 	ClientID  string `json:"clientId,omitempty"`
 }
 
@@ -2654,6 +2658,8 @@ type Settings struct {
 	// Languages (issue #340) is 我用的语言 / Languages I write in: chosen
 	// by the person, else inferred; nil from a home before it.
 	Languages *YourLanguages `json:"languages,omitempty"`
+	// StandIn (D965): 按你说过的答 / Answered as you said, the person's own switch (absent: on).
+	StandIn *StandInSettings `json:"standIn,omitempty"`
 }
 
 // YourLanguages are the person's languages (issue #340): Tags chosen
@@ -2735,6 +2741,14 @@ type SettingsPatch struct {
 	// Languages sets 我用的语言 / Languages I write in (issue #340); a
 	// pointer to an empty list goes back to inferring them.
 	Languages *[]string `json:"languages,omitempty"`
+	// StandIn (D965) turns 按你说过的答 on ({}) or off ({off: true}); nil = unchanged.
+	StandIn *StandInSettings `json:"standIn,omitempty"`
+}
+
+// StandInSettings (D965): the stand-in's switch; Since is the home's own.
+type StandInSettings struct {
+	Off   bool   `json:"off,omitempty"`
+	Since string `json:"since,omitempty"`
 }
 
 // Peers is the partner's link with the person's own agents (D332, one

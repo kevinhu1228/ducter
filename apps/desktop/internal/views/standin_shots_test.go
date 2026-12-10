@@ -129,6 +129,39 @@ func TestD967Shots(t *testing.T) {
 			save(name("conv"), h.tt.Image())
 			tall(w)
 			around(name("card-2x"), w, []string{map[i18n.Lang]string{i18n.ZH: "这几天你答", i18n.EN: "How your answers lately"}[lang]}, []string{L.T("standin.kinds.offer.0"), L.T("standin.kinds.offer")})
+		case "morning":
+			// D967 (f): back after a night away: the story, each answer under it.
+			tall(w)
+			save(name("conv"), h.tt.Image())
+			around(name("story-2x"), w, []string{L.T("living.away")}, []string{map[i18n.Lang]string{i18n.ZH: "链接放在最后一行", i18n.EN: "link it on the last line"}[lang], map[i18n.Lang]string{i18n.ZH: "还有 1 个等你", i18n.EN: "One more waits for you"}[lang]})
+		case "task":
+			// D967 (f): the answer in the task's 经过 as a told line, never the person's bubble.
+			h.app.OpenTask("t1")
+			tall(w)
+			save(name("page"), h.tt.Image())
+			told := map[i18n.Lang]string{i18n.ZH: "按你说过的答了", i18n.EN: "answered as you said"}[lang]
+			around(name("told-2x"), w, []string{told}, []string{told})
+		case "did":
+			// D967 (f): Done for you's row for the answer, with 撤回 / Take back.
+			h.app.OpenDid()
+			h.wait = 40 * time.Second
+			h.until("did", func() bool { return h.app.S.Did.Result != nil })
+			h.wait = 0
+			settle()
+			save(name("page"), h.tt.Image())
+			around(name("row-2x"), w, []string{map[i18n.Lang]string{i18n.ZH: "macOS 验过就继续", i18n.EN: "Carry on once macOS"}[lang]}, []string{L.T("standin.undo")})
+		case "talks":
+			h.app.openTab(TabPartner)
+			h.wait = 90 * time.Second
+			h.until("partners", func() bool { return len(h.app.S.Partners) > 1 })
+			h.until("settings", func() bool { return h.app.S.Settings != nil })
+			h.wait = 0
+			p := h.app.S.Partners[1]
+			h.app.partners.editing, h.app.partners.editName, h.app.partners.editAbout = p.ID, p.Name, p.About
+			h.tt.SetSize(w, 2400)
+			settle()
+			save(name("pane"), h.tt.Image())
+			around(name("talks-2x"), w, []string{L.T("partners.talks.title")}, []string{L.T("partners.rename.save")})
 		case "kinds":
 			h.app.openTab(TabPartner)
 			h.wait = 40 * time.Second // a fresh home's first settings frame can be slow
@@ -142,6 +175,7 @@ func TestD967Shots(t *testing.T) {
 			h.app.open["more:trust"] = true
 			settle()
 			save(name("pane"), h.tt.Image())
+			around(name("switch-2x"), w, []string{L.T("standin.row")}, []string{L.T("standin.row.line")})
 			around(name("kinds-2x"), w, []string{L.T("standin.kinds.title")}, []string{L.T("standin.kinds.down"), L.T("standin.kinds.offer.0")})
 		}
 	}

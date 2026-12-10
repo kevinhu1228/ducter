@@ -34,6 +34,8 @@ interface Kept {
   brain?: Brain;
   /** D770: the agent its tasks go to, when the person gave it its own (absent: New tasks start). */
   taskAgent?: TaskAgentId;
+  /** D967: someone else talks to it (absent: the person themself). */
+  talks?: "other";
 }
 
 /** D770: an agent another partner's tasks may go to: a built-in task harness, or a consented custom ACP agent when allowed. */
@@ -82,9 +84,9 @@ export interface Partners {
   get(id: string): PartnerInfo | undefined;
   /** Whether a client may show this partner's conversation. */
   has(id: string): boolean;
-  add(input: { name: string; look?: unknown; /** D565 / #374 */ figure?: unknown; about?: unknown; /** #374 */ profile?: unknown; /** D536 */ brain?: unknown }): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
+  add(input: { name: string; look?: unknown; /** D565 / #374 */ figure?: unknown; about?: unknown; /** #374 */ profile?: unknown; /** D536 */ brain?: unknown; /** D967 */ talks?: unknown }): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
   /** A rename, a new look, what it looks after, or custom persona profile. The default's rename goes through settings (persona.json), not here. */
-  set(id: string, patch: { name?: string; look?: unknown; /** D565 / #374 */ figure?: unknown; about?: unknown; /** #374: null clears it. */ profile?: unknown; /** D536: null: the default's again. */ brain?: unknown; /** D770: null: New tasks start again. */ taskAgent?: unknown }): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
+  set(id: string, patch: { name?: string; look?: unknown; /** D565 / #374 */ figure?: unknown; about?: unknown; /** #374: null clears it. */ profile?: unknown; /** D536: null: the default's again. */ brain?: unknown; /** D770: null: New tasks start again. */ taskAgent?: unknown; /** D967: "me" | "other" */ talks?: unknown }): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
   /** D486: removes another partner (never the default). Its conversation stays in the Log; its tasks become the default's. */
   remove(id: string): { ok: true; partner: PartnerInfo } | { ok: false; error: PartnerError };
   /** Reorders partners for display and shortcuts (default included); persists in partners.json. */
@@ -152,6 +154,7 @@ export function openPartners(opts: {
             ...(profile ? { profile } : {}),
             ...(cleanBrain(p.brain) ? { brain: cleanBrain(p.brain) } : {}),
             ...(cleanTaskAgent(p.taskAgent, agentIdOk) ? { taskAgent: cleanTaskAgent(p.taskAgent, agentIdOk) } : {}),
+            ...(p.talks === "other" ? { talks: "other" as const } : {}),
           };
         });
       const gone = (Array.isArray(raw?.gone) ? raw.gone : []).filter((g: unknown): g is string => typeof g === "string" && /^[a-z0-9-]{1,40}$/.test(g));
@@ -247,7 +250,7 @@ export function openPartners(opts: {
   const asks = (id: string): number => questions(id).length;
 
   const defaultInfo = (): PartnerInfo => ({ id: DEFAULT_PARTNER, name: opts.persona.name, look: file.defaultLook ?? "sand", ...(file.defaultFigure ? { figure: file.defaultFigure } : {}), asks: asks(DEFAULT_PARTNER), ...(file.defaultAbout ? { about: file.defaultAbout } : {}) });
-  const info = (p: Kept): PartnerInfo => ({ id: p.id, name: p.name, look: p.look, ...(p.figure ? { figure: p.figure } : {}), asks: asks(p.id), ...(p.about ? { about: p.about } : {}), ...(p.profile ? { profile: p.profile } : {}), ...(p.brain ? { brain: p.brain } : {}), ...(p.taskAgent ? { taskAgent: p.taskAgent } : {}) });
+  const info = (p: Kept): PartnerInfo => ({ id: p.id, name: p.name, look: p.look, ...(p.figure ? { figure: p.figure } : {}), asks: asks(p.id), ...(p.about ? { about: p.about } : {}), ...(p.profile ? { profile: p.profile } : {}), ...(p.brain ? { brain: p.brain } : {}), ...(p.taskAgent ? { taskAgent: p.taskAgent } : {}), ...(p.talks ? { talks: p.talks } : {}) });
   const naturalIds = (others = file.others): string[] => [DEFAULT_PARTNER, ...(on ? others.map((p) => p.id) : [])];
   const orderedIds = (): string[] => (on && file.others.length ? normalizePartnerOrder(file.order, naturalIds()) : [DEFAULT_PARTNER]);
   const listOrdered = (): PartnerInfo[] => {
@@ -305,6 +308,7 @@ export function openPartners(opts: {
         ...(about ? { about } : {}),
         ...(profile ? { profile } : {}),
         ...(brain ? { brain } : {}),
+        ...(input.talks === "other" ? { talks: "other" as const } : {}),
       };
       const others = [...file.others, kept];
       const nextOrder = file.order ? normalizePartnerOrder([...file.order, kept.id], naturalIds(others)) : undefined;
@@ -319,6 +323,7 @@ export function openPartners(opts: {
         if (patch.name !== undefined) return { ok: false, error: "unknown" }; // settings_set renames the default
         if (patch.brain !== undefined) return { ok: false, error: "unknown" }; // D536: the default's is Settings.brain
         if (patch.taskAgent !== undefined) return { ok: false, error: "unknown" }; // D770: the default's is New tasks start
+        if (patch.talks !== undefined) return { ok: false, error: "unknown" }; // D967: the default partner is the person's own
         // D791 (f): the default's character is its Mem identity and Settings, never a profile.
         if (patch.profile !== undefined) return { ok: false, error: "unknown" };
         if (patch.look === undefined && patch.about === undefined && patch.figure === undefined) return { ok: false, error: "unknown" };
@@ -378,6 +383,12 @@ export function openPartners(opts: {
         if (patch.taskAgent !== null && !taskAgent) return { ok: false, error: "unknown" };
         const { taskAgent: _was, ...rest } = next;
         next = taskAgent ? { ...rest, taskAgent } : rest;
+      }
+      if (patch.talks !== undefined) {
+        // D967: 谁在跟它说话: someone else's words are never quoted for the owner.
+        if (patch.talks !== "me" && patch.talks !== "other") return { ok: false, error: "unknown" };
+        const { talks: _was, ...rest } = next;
+        next = patch.talks === "other" ? { ...rest, talks: "other" } : rest;
       }
       file = { ...file, others: file.others.map((p, i) => (i === at ? next : p)) };
       save();

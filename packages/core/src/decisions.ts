@@ -81,7 +81,8 @@ export const DEFAULT_DELAY_MS = 30 * 60 * 1000;
  * task's page draws as a quiet chip, never as the person's bubble.
  */
 export function forwardFrom(r: Bodies["decision_resolved"]): "user" | "ducter" {
-  return r.option === "reply" ? "user" : "ducter";
+  // D967: the stand-in's answer is Ducter's word to the task, never the person's own.
+  return r.option === "reply" && r.by !== "standin" ? "user" : "ducter";
 }
 
 /**
