@@ -19,6 +19,7 @@ import { fill, normalizeTag, words } from "@ducter/protocol";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { isOtherChannel, partnerOfStream } from "@ducter/protocol/src/partners.ts";
 import { redactDeep } from "@ducter/protocol/src/redact.ts";
+import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { realClock, type Clock } from "./clock.ts";
 import { APNS_PREFIX, type ApnsSender } from "./apns.ts";
 import { conversationOf, createReadPositions } from "./read-positions.ts";
@@ -356,6 +357,9 @@ function inWords(ms: number, c: (typeof COPY)["zh"]) {
 export function defaultLine(d: Bodies["decision"], locale: LangTag, now: number, shown?: string): string {
   const c = copy(locale);
   if (!d.reversible) return c.noDefault;
+  // D984: a Go default the home will never apply (findings open, or outward and unread, on a card an
+  // older home wrote) says it waits for the person, in a chat app and a notification as on the cards.
+  if (d.defaultOption === "go" && d.defaultAt && !settlesByDefault(d)) return c.defaultHold;
   const at = d.defaultAt ? Date.parse(d.defaultAt) : NaN;
   if (d.defaultOption !== "go" || Number.isNaN(at)) return c.defaultHold;
   const label = (shown ?? d.goLabel ?? "").trim().replace(/[。．.！!；;，,]+$/u, "");
@@ -585,6 +589,13 @@ export function createPusher(opts: {
   let running: Promise<void> = Promise.resolve();
 
   const seen = (it: Item) => reads.seen(it.conv, it.seq);
+  /** D59: when a question's default would go by itself (Infinity: it waits for the person). */
+  const defaultGoesAt = (it: Item): number => {
+    const d = it.kind === "decision" ? it.decision : undefined;
+    // D984: one the home holds at the door never goes by itself: it waits for the person.
+    const at = d?.defaultOption === "go" && d.defaultAt && settlesByDefault(d) ? Date.parse(d.defaultAt) : NaN;
+    return Number.isNaN(at) ? Infinity : at;
+  };
   /** #407: the conversation an event is seen in: its own stream when it is one, else its owner's (the default's when unknown). */
   const convOf = (e: LogEvent): string => conversationOf(e.stream, opts.conversationOf?.(e));
 
@@ -671,7 +682,10 @@ export function createPusher(opts: {
     const wakes: number[] = [];
     const asks = ready.filter((it) => !batched(it));
     if (asks.length) {
-      if (now - lastPushAt < coalesce) wakes.push(lastPushAt + coalesce);
+      // D59: coalescing never holds a question past its own default. One whose default would go
+      // before the window ends goes now, and the others waiting ride with it in the one push.
+      const windowEnds = lastPushAt + coalesce;
+      if (now - lastPushAt < coalesce && !asks.some((it) => defaultGoesAt(it) < windowEnds)) wakes.push(windowEnds);
       else await deliver(asks);
     }
     // D872: finished tasks wait for one push an hour; the first after a quiet hour

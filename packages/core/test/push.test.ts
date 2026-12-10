@@ -168,6 +168,11 @@ describe("push copy", () => {
     expect(defaultLine(d, "zh", now)).toBe("30 分钟后你没回，我就按「rebase」办，之后还能改回来。");
     expect(defaultLine(d, "en", now)).toBe("If you don't answer, in 30 min I'll go with “rebase”. It can be undone.");
     expect(defaultLine({ ...d, reversible: false }, "zh", now)).toBe("你说好，我再做。");
+    // D984: an older home's outward Go no look read, or one with findings open, never counts down.
+    const pr = { ...d, question: "现在把分支推上去并开 PR 吗？", goLabel: "推上去并开 PR" };
+    expect(defaultLine(pr, "zh", now)).toBe(defaultLine({ ...d, defaultOption: "hold" }, "zh", now));
+    expect(defaultLine({ ...d, look: { by: "codex", left: ["还漏了一处"] } }, "en", now)).toBe(defaultLine({ ...d, defaultOption: "hold" }, "en", now));
+    expect(defaultLine({ ...pr, look: { by: "codex", left: [] } }, "zh", now)).toBe("30 分钟后你没回，我就按「推上去并开 PR」办，之后还能改回来。");
     const m = decisionMessage(d, { persona: "Ducter", task: "修 fix-ci", locale: "zh", platform: "android", now });
     expect(m.title).toBe("修 fix-ci");
     // D493: the default quotes the Go button as the push shows it (iOS shows none: the option itself).
@@ -290,6 +295,34 @@ describe("the pusher", () => {
     s.clock.advance(60 * 60_000);
     await s.pusher.idle();
     expect(s.sent.length).toBe(1);
+  });
+
+  test("D59: coalescing never holds a question past its own default; one that waits for the person still waits", async () => {
+    const s = await setup();
+    s.store.subscribe(s.sub);
+    decision(s.log, "d1");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    // Inside the 15-minute window: a question with no default of its own waits for the window.
+    decision(s.log, "d2");
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(1);
+    // One whose default goes in 5 minutes goes now, and d2 rides with it (a Go that stays at home:
+    // an outward one no look read never goes by itself, D984).
+    const at = new Date(s.clock.now() + 5 * 60_000).toISOString();
+    s.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d3", taskId: "t1", question: "要再跑一轮测试吗？", goLabel: "再跑一轮", defaultOption: "go", defaultAt: at, reversible: true } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
+    expect(JSON.parse(await decrypt(s.sent[1]!.body, s.r)).body).toContain("2");
+    // A default past the window's end changes nothing: it waits like any other.
+    const later = new Date(s.clock.now() + 60 * 60_000).toISOString();
+    s.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: "d4", taskId: "t1", question: "要发布吗？", goLabel: "发布", defaultOption: "go", defaultAt: later, reversible: true } });
+    s.clock.advance(31_000);
+    await s.pusher.idle();
+    expect(s.sent.length).toBe(2);
   });
 
   test("#407: reading one partner's conversation never marks another's unseen question seen", async () => {

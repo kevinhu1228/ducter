@@ -10,7 +10,7 @@ import type { ComponentChildren } from "preact";
 import { memo } from "preact/compat";
 import { useDwell, useResting } from "./alive.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { KeepPageView, KeepSheetCard, K, keepOfTask, openKeep } from "./keep.tsx";
+import { KeepPageView, KeepRow, KeepSheetCard, K, keepOfTask, openKeep } from "./keep.tsx";
 import { still } from "./nav.ts";
 import { wideNow } from "./fold.ts";
 import { bgRunning, callEnded, helperGlance, looseMatch, type Bodies, type HelperWork, type LogEvent, type Place, type ProjectChange, type TruthAttr, type TruthItem } from "@ducter/protocol";
@@ -20,6 +20,7 @@ import { A, type Wear } from "./app.ts";
 import type { TableLang } from "./i18n.ts";
 import { Btn, Chev, Facts, Field, IconBtn, MoreButton, PlusMark, Seg, TaskLink } from "./controls.tsx";
 import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
+import { currentParts, SB, SidebarTree } from "./sidebar.tsx";
 import { openPast } from "./past.tsx";
 import { openDid } from "./did.tsx";
 import { ago, clock, day, harnessName, spoken, when } from "./format.ts";
@@ -761,10 +762,15 @@ export function currentLens(groups: LensGroup[]): string {
   return k && lensOn(groups) && groups.some((g) => g.key === k) ? k : "";
 }
 /** The lanes narrowed to the lens, before 来自 / From: the count says "1 of 9" against this. */
-export const lensLanesAll = (lens: string): Task[][] =>
-  A.S.board()
+export const lensLanesAll = (lens: string): Task[][] => {
+  // D966: a group's head in the sidebar narrows the board to its tasks, as a project's does.
+  const g = L.group ? A.S.onHand?.groups?.find((x) => x.id === L.group) : undefined;
+  if (L.group && !g) L.group = "";
+  const inG = g ? new Set(g.members.flatMap((m) => ("taskId" in m ? [m.taskId] : []))) : undefined;
+  return A.S.board()
     .lanes.slice(0, 4)
-    .map((l) => l.filter((x) => !lens || lensOf(x) === lens));
+    .map((l) => l.filter((x) => (inG ? inG.has(x.id) : !lens || lensOf(x) === lens)));
+};
 /** The lanes narrowed to the lens and the 来自 / From filter (a source is a filter, never a lens). */
 export const lensLanes = (lens: string): Task[][] =>
   lensLanesAll(lens).map((l) => l.filter((x) => !L.source || `src:${x.card?.source?.source ?? ""}` === L.source));
@@ -1345,7 +1351,7 @@ export function matches(task: Task, q: string): boolean {
 // ---------- the keys, the focus and the selection ----------
 
 /** The list's state that outlives a render: the row the keys are on, what is selected, Find. */
-export const L = { walked: false, focus: "", sel: new Set<string>(), anchor: "", find: "", order: [] as string[], dropAsk: false, filter: 0, quietOn: false, showProj: false, usual: "", groupAsk: null as string | null, source: "", /** D662 (private research, 2026-11-27 §3.5): the view this device chose, its filter and sort. */ mode: readMode() as "overview" | "list", tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's List is picking (Select, or a held row): a tap picks. */ picking: false };
+export const L = { /** D966: a group's head narrows the board to its tasks ("" none). */ group: "", walked: false, focus: "", sel: new Set<string>(), anchor: "", find: "", order: [] as string[], dropAsk: false, filter: 0, quietOn: false, showProj: false, usual: "", groupAsk: null as string | null, source: "", /** D662 (private research, 2026-11-27 §3.5): the view this device chose, its filter and sort. */ mode: readMode() as "overview" | "list", tfilter: {} as import("@ducter/protocol").TaskFilter, sort: "urgency" as import("@ducter/protocol").TaskSort, pickOp: "" as "" | import("@ducter/protocol").BulkOp, gPending: 0, /** D702: the keyboard has been used in this list, so its one quiet hint shows. */ keysUsed: false, /** D676 (research/247 §5.4): the phone's List is picking (Select, or a held row): a tap picks. */ picking: false };
 
 /** D661 (private research, 2026-11-27 §3.3 rule 5): who else holds the outside thing, in words: a task's
  *  agent on its computer ("Mac 上的 Antigravity" / "Antigravity on Mac"), a Keep by its name, a
@@ -1536,6 +1542,8 @@ function useKeys(room: Room) {
       if (A.sheet || A.live || e.defaultPrevented) return;
       // D325: the locator's card has its own keys (the arrows move its choice).
       if ((e.target as Element | null)?.closest?.(".locator")) return;
+      // D966: the sidebar walks its own rows.
+      if ((e.target as Element | null)?.closest?.(".sb")) return;
       const rail = room === "rail";
       const list = !!A.listMode && room === "full" && !rail;
       const mod = e.metaKey || e.ctrlKey;
@@ -2320,8 +2328,7 @@ export function OnHandList({ room }: { room: Room }) {
     };
     return (
       <div class={`onhand-list room-${room} list-mode${entering ? " entering" : ""}`}>
-        {room !== "full" && <LensTabs />}
-        {room === "full" && <LensTabs inBoard />}
+        {/* D966: on the board the sidebar narrows; the phone's tree follows its cards. */}
         <BoardTop lens={lens} groups={groups} findable={all.length >= FIND_FROM} room={room} mode={L.mode} onMode={setMode} showMode={full.length >= LIST_FROM} full={full} listOn={listOn} shown={rows} />
         <FilterLine all={full} shown={rows.length} filter={L.tfilter} source={L.source} listMode={listOn} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={(name) => A.viewSave({ id: `v_${Date.now().toString(36)}`, name, filter: { ...L.tfilter, ...(L.source ? { source: L.source.replace(/^src:/, "") } : {}) }, sort: L.sort, mode: L.mode })} />
         <ListBoard
@@ -2374,7 +2381,7 @@ export function OnHandList({ room }: { room: Room }) {
           pick={L.pickOp}
           onPicked={() => (L.pickOp = "")}
         />
-        {!(room === "full" && lensOn(groups)) && !q && <PastLinks />}
+        {room !== "full" && !q && <PastLinks />}
       </div>
     );
   }
@@ -2396,7 +2403,11 @@ export function OnHandList({ room }: { room: Room }) {
   // or 在等; one that waits for the person stays in 等你 once, its row naming the Keep.
   const keepsOn = A.S.onHand?.keeps;
   const ks = rail || q || filtered || (lens && lens !== OTHER) ? [] : (keepsOn ?? []);
-  const byKeep = ks.flatMap((k) => k.taskIds).filter((id) => !A.S.tasks.has(id) || !waitsForYou(A.S.tasks.get(id)!));
+  // D966 (a): beside an opened task an Auto is one row too, never its rounds: its tasks leave the
+  // rail's lanes (one that waits for the person stays; the round opened from its page stays while open).
+  const railKs = rail && !q ? (keepsOn ?? []) : [];
+  const openedId = A.route.name === "task" ? A.route.id : "";
+  const byKeep = [...ks, ...railKs].flatMap((k) => k.taskIds).filter((id) => id !== (rail ? openedId : "") && (!A.S.tasks.has(id) || !waitsForYou(A.S.tasks.get(id)!)));
   const hws = keepsOn || rail || q || filtered || (lens && lens !== OTHER) ? [] : (A.S.onHand?.helpers ?? []);
   const kept = new Set([...hws.flatMap((h) => h.items.map((x) => x.taskId)), ...byKeep]);
   NESTED = kept;
@@ -2455,13 +2466,14 @@ export function OnHandList({ room }: { room: Room }) {
   });
   for (const id of [...L.sel]) if (!all.some((x) => x.id === id)) L.sel.delete(id);
   const openN = A.defaultable().length;
+  // D966 (8): on a phone (and in the pane beside the conversation) 待你处理's cards, then the sidebar's
+  // tree, each needs-you item said once; Find and a filter keep the state sections.
+  const tree = (room === "phone" || room === "side") && !q && !filtered && !f;
   const shown = needs.length + stoppedTs.length + readyTs.length + failedTs.length + working.length + waiting.length + ongoing.length + done.length + earlier.length + inGroup.size + kept.size;
   return (
     <div class={`onhand-list room-${room}${entering && room !== "rail" ? " entering" : ""}`}>
       {!rail && (
         <>
-          {room !== "full" && <LensTabs />}
-          {room === "full" && <LensTabs inBoard />}
           <BoardTop lens={lens} groups={groups} findable={all.length >= FIND_FROM} room={room} mode={full.length >= LIST_FROM ? "overview" : undefined} showMode={full.length >= LIST_FROM} full={full} listOn={false} shown={all} onMode={(m) => { L.mode = m; writeMode(m); A.changed(); }} />
           <FilterLine all={full} shown={all.length} filter={L.tfilter} source={L.source} listMode={false} onFilter={(f) => ((L.tfilter = f), A.changed())} onSource={(x) => ((L.source = x), A.changed())} onSave={() => {}} />
         </>
@@ -2501,6 +2513,14 @@ export function OnHandList({ room }: { room: Room }) {
           )}
         </Section>
       )}
+      {tree && (
+        <div class="sb sb-tree">
+          <SidebarTree parts={currentParts()} skip={new Set(all.filter((x) => waitsForYou(x)).map((x) => x.id))} />
+          <Btn kind="text" size="sm" class="sb-todo" label={t("sidebar.todo.add")} onClick={() => ((SB.todoAdd = "recent"), (SB.todoDraft = ""), A.changed())} />
+        </div>
+      )}
+      {!tree && (
+        <>
       {working.length + liveCalls.length + groupsIn(1).length > 0 && show(2) && (
         <Section name={t("lane.working")} n={(bgs.length ? nIn(LANE.working) : working.length) + liveCalls.length}>
           {groupsIn(1).map((b) => (
@@ -2523,6 +2543,16 @@ export function OnHandList({ room }: { room: Room }) {
           {quietFolds && f !== 3 && !q && <FoldLine words={t("onhand.wait.quiet", quiet.length)} open={quietOpen} onToggle={() => ((L.quietOn = !L.quietOn), A.changed())} />}
           {quiet.length > 0 && !quietFolds && !rail && fresh.length + looseWs.length > 0 && <p class="sub-h">{t("onhand.wait.quiet.head")}</p>}
           {quiet.length > 0 && quietOpen && <Rows tasks={quiet} room={room} compact="quiet" />}
+        </Section>
+      )}
+      {/* D966 (a): beside an opened task, each Auto one row, after the waits. */}
+      {railKs.length > 0 && (
+        <Section name={t("keep.section")} n={railKs.length}>
+          <div class="kp-rows">
+            {railKs.map((k) => (
+              <KeepRow key={k.id} k={k} on={false} rail />
+            ))}
+          </div>
         </Section>
       )}
       {/* D511: Auto: what Ducter keeps on for the person, each its own sheet, after the waits. */}
@@ -2592,12 +2622,14 @@ export function OnHandList({ room }: { room: Room }) {
           {earlier.length > 0 && earlierOpen && <Rows tasks={earlier} room={room} compact="seen" />}
         </Section>
       )}
+        </>
+      )}
       {/* D357: the person's to-dos in their own apps: a few, the rest folded. */}
       {!rail && !q && !f && !filtered && <TodoGroup lens={lens} />}
       {/* D285: 做过的事 / Past tasks: what you have seen, and everything before it.
           D702: with the project column they live in the rail's foot; a phone keeps one
           quiet line. */}
-      {!(room === "full" && lensOn(groups)) && !rail && !q && <PastLinks />}
+      {room !== "full" && !rail && !q && <PastLinks />}
       {room === "full" && L.sel.size > 0 && <BulkBar />}
     </div>
   );
@@ -3012,7 +3044,7 @@ function SourceSummary({ pile, kind, review }: { pile: PileView; kind: string; r
 
 /** D285: On hand's one quiet way to 做过的事 / Past tasks. */
 /** D285: what keeps going on its own: routines that are on or paused, and tasks resting on their own wait. */
-function ongoingCount(): number {
+export function ongoingCount(): number {
   const o = A.S.onHand;
   const routines = (o?.routines ?? []).filter((r) => r.state !== "ended" && r.state !== "dismissed").length;
   // D498: a task in rounds counts while a round runs too (its wait is re-armed only after it).

@@ -257,6 +257,81 @@ export function checkReports(events: LogEvent[]): Finding[] {
   return out;
 }
 
+const HR_RE = /^[-*_]{3,}$/;
+
+function splitParas(text: string): { text: string; fenced: boolean }[] {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const out: { text: string; fenced: boolean }[] = [];
+  let buf: string[] = [];
+  let fence: { ch: string; len: number } | null = null;
+  let hasFence = false;
+  const flush = () => {
+    const joined = buf.join("\n").trim();
+    if (joined) out.push({ text: joined, fenced: hasFence });
+    buf = [];
+    hasFence = false;
+  };
+  for (const line of lines) {
+    const m = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fence) {
+      buf.push(line);
+      if (m && m[1]![0] === fence.ch && m[1]!.length >= fence.len && line.trim().length === m[1]!.length) fence = null;
+      continue;
+    }
+    if (m) {
+      fence = { ch: m[1]![0]!, len: m[1]!.length };
+      hasFence = true;
+      buf.push(line);
+      continue;
+    }
+    if (!line.trim()) {
+      flush();
+      continue;
+    }
+    buf.push(line);
+  }
+  flush();
+  return out;
+}
+
+/** 10. Partner utterances for the same replyTo never repeat the same text or adjacent paragraphs. */
+export function checkUtterances(events: LogEvent[]): Finding[] {
+  const out: Finding[] = [];
+  const seenByReply = new Map<string, Set<string>>();
+  for (const e of events) {
+    if (e.stream !== "channel" || e.origin !== "partner") continue;
+    if (e.kind !== "ack" && e.kind !== "ai_msg") continue;
+    const b = e.body as Bodies["ack"] | Bodies["ai_msg"];
+    if (e.kind === "ai_msg" && (b as Bodies["ai_msg"]).decisionId) continue;
+    const raw = (b.text ?? "").replace(/\r\n/g, "\n").trim();
+    if (!raw) continue;
+    const paras = splitParas(raw);
+    let prev: string | undefined;
+    for (const p of paras) {
+      if (p.fenced || HR_RE.test(p.text)) {
+        prev = undefined;
+        continue;
+      }
+      if (p.text === prev) {
+        out.push({ check: "utterance.repeat_para", detail: `#${e.seq} (${e.kind}) repeats paragraph "${p.text.slice(0, 60)}"` });
+        break;
+      }
+      prev = p.text;
+    }
+    if (b.replyTo === undefined) continue;
+    const key = `${e.persona}:${b.replyTo}`;
+    const seen = seenByReply.get(key) ?? new Set<string>();
+    seenByReply.set(key, seen);
+    const dupPara = paras.find((p) => !p.fenced && !HR_RE.test(p.text) && seen.has(p.text));
+    if (seen.has(raw) || dupPara) {
+      out.push({ check: "utterance.dup", detail: `#${e.seq} (${e.kind}) repeats replyTo #${b.replyTo} "${(dupPara?.text ?? raw).slice(0, 60)}"` });
+    }
+    seen.add(raw);
+    for (const p of paras) if (!p.fenced && !HR_RE.test(p.text)) seen.add(p.text);
+  }
+  return out;
+}
+
 export function checkAll(events: LogEvent[], cards: TaskCard[], d: DriverRecord, now: number, opts: { offlineDevices?: Set<string> } = {}): Finding[] {
   return [
     ...checkSeqs(events),
@@ -268,5 +343,6 @@ export function checkAll(events: LogEvent[], cards: TaskCard[], d: DriverRecord,
     ...checkResting(cards, { ...opts, stalled: stalledTasks(events) }),
     ...checkLiving(events, cards),
     ...checkReports(events),
+    ...checkUtterances(events),
   ];
 }

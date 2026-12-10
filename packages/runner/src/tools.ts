@@ -52,7 +52,7 @@ export const reportToMainSchema = {
           text: { type: "string" },
           blocking: { type: "boolean" },
           default: { type: "string", description: "What you will do if nobody answers, as a short verb in the user's language (at most 6 Chinese characters or 3 English words, no full stop): it is the label of the user's Go button, e.g. 继续 / Continue, 先填描述 / Fill in the text." },
-          reversible: { type: "boolean", description: "Whether the default can be undone." },
+          reversible: { type: "boolean", description: "Whether the default can be undone. Ducter drops a Go default that sends anything out (push, PR, post, comment, merge) until a look has read it with nothing open." },
           step: { type: "string", enum: [...TASK_STEP_ACTIONS], description: "Only when Go does just one: ci_rerun reruns your PR's checks, pr_comment comments on your PR, branch_push pushes your branch, issue_comment comments on your issue, pr_open pushes your branch and opens your PR" },
           // D939 (research/304 row 6): the brief says when (untrustedBrief); the task tools' budget is tight.
           repo_dir: { type: "string" },
@@ -107,6 +107,8 @@ export const reportToMainSchema = {
       properties: { file: { type: "string" }, section: { type: "string" }, line: { type: "number" }, quote: { type: "string" } },
       required: ["file", "quote"],
     },
+    // D974: only in an Auto's run (its brief says when); posted into its thread by code.
+    milestone: { type: "boolean", description: "Auto run: a step its thread waits on" },
     check: { type: "object", description: "Auto run: an outside check that refused", properties: { name: { type: "string" }, url: { type: "string" } }, required: ["name"] },
     rule_change: {
       type: "object",
@@ -268,9 +270,11 @@ export function normalizeReport(taskId: string, raw: any, o: { seenPicks?: Reado
 }
 
 /** D946: an Auto's run's own word on what stopped it (a rule, a check) and a rule its owner said in the thread, bounded; never a `stop` (Ducter's). */
-export function normalizeAutoNamed(args: any): Pick<Bodies["report"], "rule" | "check" | "ruleChange"> {
+export function normalizeAutoNamed(args: any): Pick<Bodies["report"], "rule" | "check" | "ruleChange" | "milestone"> {
   const s = (x: unknown, n: number) => (typeof x === "string" ? cut(x.replace(/\s+/g, " ").trim(), n) : "");
-  const out: Pick<Bodies["report"], "rule" | "check" | "ruleChange"> = {};
+  const out: Pick<Bodies["report"], "rule" | "check" | "ruleChange" | "milestone"> = {};
+  // D974: a progress the run's thread waits on (an approval taken, a step of its plan done).
+  if (args?.milestone === true && args?.state === "progress") out.milestone = true;
   const r = args?.rule;
   if (r && typeof r === "object" && s(r.file, 300) && s(r.quote, RULE_QUOTE_MAX)) {
     const line = Number(r.line);

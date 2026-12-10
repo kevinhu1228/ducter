@@ -23,6 +23,7 @@ import { createLoops, type Loops } from "./loops.ts";
 import { createOwned, type Owned } from "./owned.ts";
 import { endTaskByPerson } from "./end-task.ts";
 import { restAttention } from "./attention.ts";
+import { createQuietWait } from "./quiet-wait.ts";
 import { createWaiters, kindOf, type Judge, type WaiterDeps, type Waiters } from "./waiters.ts";
 import type { WorkFrames } from "./ws.ts";
 
@@ -86,6 +87,8 @@ export interface WorkOptions {
   /** D593: the Keep a task in rounds is, as it stands now (the person's words verbatim, its end, the round's own ask): the first thing every round hears. */
   standing?: (taskId: string, lang: import("@ducter/protocol").LangTag) => { title: string; text: string } | undefined;
   /** D854: a task in rounds' Auto's `when.check`, run by code before its timed round (no model). */
+  /** D982: whether a task waits on a person now (its own plain timers are held, quiet-wait.ts). */
+  waitsOnPerson?: (taskId: string) => boolean;
   checkGate?: (taskId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
   /** D854: the same for an each-wake Auto's run (its routine). */
   routineGate?: (routineId: string) => (() => Promise<{ go: false } | { go: true; input: string }>) | undefined;
@@ -394,12 +397,23 @@ export function createWork(o: WorkOptions): Work {
     return r.ok ? { ok: true, data: r.result } : { ok: false, error: r.error };
   };
 
-  const waiters = createWaiters({ log, clock: o.clock, check, readEvent, fetchWatch, minEveryMs: o.minEveryMs, judgeMinMs: o.judgeMinMs, restartLookMs: o.restartLookMs });
+  // D982: a task's own timer is held while the task waits on a person (never a round someone asked for).
+  const quiet = o.waitsOnPerson ? createQuietWait({ waitsOnPerson: o.waitsOnPerson, forced: (id) => loops.isForced(id) }) : undefined;
+  const waiters = createWaiters({ log, clock: o.clock, check, readEvent, fetchWatch, minEveryMs: o.minEveryMs, judgeMinMs: o.judgeMinMs, restartLookMs: o.restartLookMs, ...(quiet ? { hold: (w: Bodies["waiter"]) => quiet.hold(w) } : {}) });
   const untils = createUntils({ log, tasks, runner: o.runner, check });
   let keepRules: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined;
   let appNote: ((taskId: string) => string | undefined) | undefined;
   let settledNote: ((taskId: string, lang: import("@ducter/protocol").LangTag) => string | undefined) | undefined;
-  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}), ...(o.routineGoes ? { goes: o.routineGoes } : {}) });
+  /** D963: share again with a routine's new round each connection the round before it was let read. */
+  const carryReads = (from: string, to: string) => {
+    const ids = new Set<string>();
+    for (const e of log.read({ stream: `task:${from}`, kinds: ["connection_call"], limit: 5000 })) {
+      const b = e.body as Bodies["connection_call"];
+      if (b.action === "grant" && b.state === "done" && b.taskId === from) ids.add(b.connectionId);
+    }
+    for (const id of ids) o.connections?.grant(to, id);
+  };
+  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}), ...(o.routineGoes ? { goes: o.routineGoes } : {}), ...(o.connections ? { carryReads: (from, to) => carryReads(from, to) } : {}) });
   const owned = createOwned({ log, tasks, runner: o.runner, check, clock: o.clock, ...(o.ownedEveryMs ? { everyMs: o.ownedEveryMs } : {}) });
   // D528: a time as the person reads it, in their zone ("15:13"; another day: "2026-11-25 15:13", with the zone named).
   const localTime = (ms: number, from?: number): string => {

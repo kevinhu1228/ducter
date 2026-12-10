@@ -36,6 +36,8 @@ export const MOVE_IN_BYTES_MAX = 1024 * 1024 * 1024;
 
 export interface MoveInMemory {
   text: string;
+  /** Its own title in Mem, when the export gives one (a Claude.ai memory's section heading). */
+  title?: string;
   /** When it was noted (ISO), from the message's own time. */
   at?: string;
   /** The conversation it was noted in. */
@@ -58,6 +60,18 @@ export interface MoveInTask {
   trigger?: TimeTrigger;
   at?: string;
 }
+/** D959: one Claude.ai project, what it was told and what it remembered there. */
+export interface MoveInProject {
+  name: string;
+  description?: string;
+  /** The project's instructions (`prompt_template`). */
+  instructions?: string;
+  /** What Claude remembered inside the project (`memories.json` › `project_memories`). */
+  memory?: string;
+  /** Its knowledge files' names: counted and named, never brought (their words stay on this computer). */
+  docs: string[];
+  at?: string;
+}
 export interface MoveInConversations {
   count: number;
   messages: number;
@@ -67,11 +81,13 @@ export interface MoveInConversations {
 export type MoveInRead =
   | {
       ok: true;
-      from: "chatgpt";
+      from: "chatgpt" | "claude";
       conversations: MoveInConversations;
       memories: MoveInMemory[];
       instructions?: MoveInInstructions;
       tasks: MoveInTask[];
+      /** Claude.ai's projects (D959); ChatGPT's export has none. */
+      projects?: MoveInProject[];
       /** Kept out: pictures and files (never read), and lines that held a secret. */
       skipped: { attachments: number; secrets: number; overLimit: number };
       /** The export's own files that were read (names only). */
@@ -81,8 +97,8 @@ export type MoveInRead =
 
 const iso = (sec: unknown): string | undefined => (typeof sec === "number" && Number.isFinite(sec) && sec > 0 ? new Date(sec * 1000).toISOString() : undefined);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
-const clean = (s: string) => s.replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").trim();
-const norm = (s: string) => s.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
+export const clean = (s: string) => s.replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").trim();
+export const norm = (s: string) => s.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
 
 /** One message's words: its text parts (a picture or file part is counted, never read). */
 function partsText(content: any): { text: string; attachments: number } {
@@ -119,7 +135,7 @@ function messagesOf(conv: any): any[] {
 }
 
 /** A string that held a secret is kept out whole, never stored with a hole in it. */
-function safe(s: string): string | undefined {
+export function safe(s: string): string | undefined {
   return redact(s) === s ? s : undefined;
 }
 
@@ -314,7 +330,7 @@ export function readChatGptConversations(lists: unknown[][], o: { tz: string; fi
 }
 
 /** `conversations.json`, or the numbered parts a large export is split into (`conversations-000.json`, …). */
-const CONVERSATIONS_RE = /(^|\/)conversations(-\d+)?\.json$/;
+export const CONVERSATIONS_RE = /(^|\/)conversations(-\d+)?\.json$/;
 
 /**
  * Reads a ChatGPT export the person gave: its zip, the folder it unpacks to, or its conversations
@@ -371,8 +387,8 @@ export function readChatGptExport(path: string, o: { tz: string; /** The file's 
 export interface MoveInProposal {
   /** The card's head line. */
   head: string;
-  /** One section per kind that has something, in this order: memories, instructions, tasks, conversations. */
-  sections: { kind: "memories" | "instructions" | "tasks" | "conversations"; line: string; examples: string[] }[];
+  /** One section per kind that has something, in this order: memories, instructions, projects, tasks, conversations. */
+  sections: { kind: "memories" | "instructions" | "projects" | "tasks" | "conversations"; line: string; examples: string[] }[];
   /** Said once under the sections: where it goes and what never leaves. */
   note: string;
   go: string;
@@ -414,6 +430,28 @@ const W = {
   },
 } as const;
 
+/**
+ * D959: Claude.ai's own words where they differ. Its export holds what Claude
+ * remembers as written sections (not one note per fact) and projects with their instructions; it
+ * holds no scheduled tasks and no personal preferences.
+ */
+const CLAUDE = {
+  en: {
+    head: "From Claude.ai",
+    memories: (n: number) => (n === 1 ? "What it remembered about you: it goes to your memory, as written then." : `${n} parts of what it remembered about you: they go to your memory, as written then.`),
+    projects: (n: number) => `${n === 1 ? "1 project" : `${n} projects`}: what you asked it to do there and what it remembered there go to your memory, one note per project.`,
+    empty: "That export holds no memory or project instructions to bring in.",
+    unnamed: "A Claude.ai project",
+  },
+  zh: {
+    head: "从 Claude.ai 带进来",
+    memories: (n: number) => (n === 1 ? "它记得的关于你的事：放进你的记忆，照当时写下的样子。" : `它记得的关于你的 ${n} 段：放进你的记忆，照当时写下的样子。`),
+    projects: (n: number) => `${n} 个项目：你让它在里面怎么做、它在里面记得的，放进你的记忆，每个项目一条。`,
+    empty: "这份导出里没有可以带进来的记忆或项目说明。",
+    unnamed: "一个 Claude.ai 项目",
+  },
+} as const;
+
 const day = (s: string | undefined, lang: "zh" | "en") => {
   if (!s) return undefined;
   const d = new Date(s);
@@ -421,19 +459,42 @@ const day = (s: string | undefined, lang: "zh" | "en") => {
 };
 const short = (s: string, n = 90) => {
   const one = s.replace(/\s+/g, " ").trim();
-  return [...one].length > n ? `${[...one].slice(0, n - 1).join("")}…` : one;
+  if ([...one].length <= n) return one;
+  const cut = [...one].slice(0, n - 1).join("");
+  // At a word end when the words are spaced (never mid-word); CJK text cuts anywhere.
+  const space = cut.lastIndexOf(" ");
+  return `${(space > cut.length * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:，；：]+$/, "")}…`;
 };
+/** Claude's memory is Markdown: a heading or a bold line on its own reads as a label on the card, list marks and bold dropped. */
+const unmark = (s: string) =>
+  s
+    .replace(/^#{1,6}\s+(.+?)\s*#*\s*$/gm, "$1:")
+    .replace(/^\*\*([^*\n]+?)\*\*:?\s*$/gm, "$1:")
+    .replace(/^\s*(?:[-*\u2022]|\d+[.)])\s+/gm, "")
+    .replace(/\*\*/g, "");
 
 /** The proposal the partner shows: counts, a few examples of each, Go and Hold, in the person's language. */
 export function moveInProposal(r: Extract<MoveInRead, { ok: true }>, lang: "zh" | "en", describe?: (t: TimeTrigger) => string): MoveInProposal {
   const w = W[lang];
+  const c = r.from === "claude" ? CLAUDE[lang] : undefined;
   const sections: MoveInProposal["sections"] = [];
-  if (r.memories.length) sections.push({ kind: "memories", line: w.memories(r.memories.length), examples: r.memories.slice(0, MOVE_IN_EXAMPLES).map((m) => short(m.text)) });
+  if (r.memories.length) sections.push({ kind: "memories", line: (c ?? w).memories(r.memories.length), examples: r.memories.slice(0, MOVE_IN_EXAMPLES).map((m) => short(m.title ? `${m.title}${w.colon}${unmark(m.text.replace(/^.*\n/, ""))}` : unmark(m.text))) });
   if (r.instructions)
     sections.push({
       kind: "instructions",
       line: w.instructions,
       examples: [r.instructions.aboutYou && `${w.aboutYou}${w.colon}${short(r.instructions.aboutYou)}`, r.instructions.howToRespond && `${w.howToRespond}${w.colon}${short(r.instructions.howToRespond)}`].filter((x): x is string => !!x),
+    });
+  if (c && r.projects?.length)
+    sections.push({
+      kind: "projects",
+      line: c.projects(r.projects.length),
+      examples: r.projects.slice(0, MOVE_IN_EXAMPLES).map((p) => {
+        // A project's memory opens with its own label (Purpose): the words after it say more.
+        const what = p.instructions ?? (p.memory && unmark(p.memory).replace(/^[^:\n]{1,40}:\s*/, "")) ?? p.description;
+        const name = p.name || c.unnamed;
+        return what ? `${short(name, 40)}${w.colon}${short(unmark(what), 80)}` : short(name, 60);
+      }),
     });
   if (r.tasks.length)
     sections.push({
@@ -441,8 +502,8 @@ export function moveInProposal(r: Extract<MoveInRead, { ok: true }>, lang: "zh" 
       line: w.tasks(r.tasks.length, r.tasks.filter((t) => !t.trigger).length),
       examples: r.tasks.slice(0, MOVE_IN_EXAMPLES).map((t) => (t.trigger && describe ? `${short(t.title, 60)}${w.colon}${describe(t.trigger)}` : short(t.title, 60))),
     });
-  const base = { head: w.head, note: w.note, go: w.go, hold: w.hold };
-  if (!sections.length) return { ...base, sections, empty: w.empty };
+  const base = { head: (c ?? w).head, note: w.note, go: w.go, hold: w.hold };
+  if (!sections.length) return { ...base, sections, empty: (c ?? w).empty };
   if (r.conversations.count) sections.push({ kind: "conversations", line: w.conversations(r.conversations.count, day(r.conversations.first, lang), day(r.conversations.last, lang)), examples: [] });
   return { ...base, sections };
 }
@@ -476,11 +537,21 @@ export interface MoveInResult {
   noMemWhy?: "off" | "missing" | "signed_out" | "unreachable";
   /** Tasks already here as routines from an earlier Go: not proposed again. */
   already: number;
+  /** Claude.ai's projects, one note each (D959). */
+  projects?: { saved: number; waiting: number; failed: number };
 }
 
-const LABEL = "from-chatgpt";
-const keyOf = (kind: string, text: string) => `chatgpt-${kind}-${createHash("sha256").update(norm(text)).digest("hex").slice(0, 16)}`;
+const keyOf = (from: string, kind: string, text: string) => `${from}-${kind}-${createHash("sha256").update(norm(text)).digest("hex").slice(0, 16)}`;
 const titleOf = (text: string) => short(text, 60);
+
+/** A Claude.ai project as the one note the person's Mem keeps of it, in English (Mem's own words are the person's). */
+export function projectNote(p: MoveInProject): { title: string; content: string } {
+  const lines = [p.name ? `My Claude.ai project "${p.name}"${p.description ? `: ${p.description}` : ""}.` : "A Claude.ai project of mine (its name wasn't in the export)."];
+  if (p.instructions) lines.push(`What I asked Claude to do in it:\n${p.instructions}`);
+  if (p.memory) lines.push(`What Claude remembered there:\n${p.memory}`);
+  if (p.docs.length) lines.push(`Its knowledge files (not brought over): ${p.docs.join(", ")}`);
+  return { title: short(p.name ? `Claude.ai project: ${p.name}` : "A Claude.ai project", 80), content: lines.join("\n\n") };
+}
 
 /**
  * The Go: each memory as a fact in the person's own Mem (an upsert key, so bringing the same export
@@ -495,14 +566,15 @@ export async function applyMoveIn(r: Extract<MoveInRead, { ok: true }>, deps: Mo
     return out;
   };
   const provenance = { persona: deps.persona };
+  const LABEL = r.from === "claude" ? "from-claude" : "from-chatgpt";
   for (const m of r.memories) {
     const a = await deps.memory.add({
-      title: titleOf(m.text),
+      title: m.title ?? titleOf(m.text),
       content: m.text,
       importance: 0.5,
       unitType: "fact",
       labels: [LABEL],
-      id: keyOf("m", m.text),
+      id: keyOf(r.from, "m", m.text),
       plain: true,
       provenance,
     });
@@ -514,17 +586,30 @@ export async function applyMoveIn(r: Extract<MoveInRead, { ok: true }>, deps: Mo
   if (r.instructions) {
     const parts = [r.instructions.aboutYou && `About me: ${r.instructions.aboutYou}`, r.instructions.howToRespond && `How I like answers: ${r.instructions.howToRespond}`].filter(Boolean).join("\n\n");
     const a = await deps.memory.add({
-      title: "How I like my AI to work (from ChatGPT)",
+      title: `How I like my AI to work (from ${r.from === "claude" ? "Claude.ai" : "ChatGPT"})`,
       content: parts,
       importance: 0.8,
       unitType: "preference",
       labels: [LABEL, "custom-instructions"],
-      id: keyOf("i", parts),
+      id: keyOf(r.from, "i", parts),
       plain: true,
       provenance,
     });
     if (!a.ok && (a.reason === "not_configured" || a.why)) return stop(a);
     out.instructions = !a.ok ? "failed" : a.waiting ? "waiting" : "saved";
+  }
+  // A project's instructions are that project's, not the person's everyday way of working: a fact
+  // the partner recalls when the project comes up, never a preference read every session.
+  if (r.projects?.length) {
+    out.projects = { saved: 0, waiting: 0, failed: 0 };
+    for (const p of r.projects) {
+      const n = projectNote(p);
+      const a = await deps.memory.add({ ...n, importance: 0.6, unitType: "fact", labels: [LABEL, "claude-project"], id: keyOf(r.from, "p", n.content), plain: true, provenance });
+      if (!a.ok && (a.reason === "not_configured" || a.why)) return stop(a);
+      if (!a.ok) out.projects.failed++;
+      else if (a.waiting) out.projects.waiting++;
+      else out.projects.saved++;
+    }
   }
   for (const t of r.tasks) {
     if (!t.trigger || !deps.propose) {

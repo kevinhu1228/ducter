@@ -8,7 +8,8 @@ import type { Decisions } from "./decisions.ts";
 import type { CoreRegistry } from "./registry.ts";
 
 const RENDER_KINDS = new Set(["mend", "report", "decision", "decision_resolved", "decision_later", "decision_back", "task_state", "task_open"]);
-const KIND_ORDER: LivingItem["kind"][] = ["decision", "blocked", "failed", "progress", "done"];
+// D967: the morning story leads: what was answered for them, then what waits.
+const KIND_ORDER: LivingItem["kind"][] = ["answered", "decision", "blocked", "failed", "progress", "done"];
 const WINDOW_MS = 24 * 3600 * 1000;
 
 // D382: a question back from Ask me later is new again, even where it was read before it went.
@@ -116,7 +117,34 @@ export function createLiving(opts: { log: LogStore; tasks: CoreRegistry; decisio
       if (!pending.length && now - Date.parse(c.updatedAt) > WINDOW_MS) continue;
       for (const i of itemsFor(c, decisions, pending)) if (!seen.has(sig(i))) items.push(i);
     }
+    items.push(...answeredIn(stream, now));
     return items.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+  };
+
+  /**
+   * D967 (the morning story): each question the stand-in answered as the person said, in the last
+   * day and not yet read in a message, so coming back says "I answered 3 as you said; 2 wait for
+   * you" with each one under it. One taken back is the person's question again (its own ask).
+   */
+  const answeredIn = (stream: string, now: number): LivingItem[] => {
+    const res = log.read({ stream: "channel", kinds: ["decision_resolved"], beforeSeq: log.head() + 1, limit: 200 });
+    const mine = res.filter((e) => (e.body as Bodies["decision_resolved"]).by === "standin" && now - Date.parse(e.ts) <= WINDOW_MS);
+    if (!mine.length) return [];
+    const back = new Set<string>();
+    for (const e of log.read({ stream: "channel", kinds: ["decision"], fromSeq: mine[0]!.seq, limit: 2000 })) {
+      const again = (e.body as Bodies["decision"]).again;
+      if (again) back.add(again);
+    }
+    const out: LivingItem[] = [];
+    for (const e of mine) {
+      const b = e.body as Bodies["decision_resolved"];
+      const q = decisions.get(b.decisionId);
+      const c = q?.taskId ? tasks.get(q.taskId) : undefined;
+      if (!c || streamOf(c) !== stream || back.has(b.decisionId) || !b.text?.trim()) continue;
+      const it: LivingItem = { taskId: c.taskId, kind: "answered", title: c.title, text: b.text.trim(), decisionId: b.decisionId };
+      if (!seen.has(sig(it))) out.push(it);
+    }
+    return out;
   };
 
   const renderIn = (stream: string) => {

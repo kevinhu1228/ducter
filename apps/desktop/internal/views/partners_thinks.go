@@ -287,3 +287,29 @@ func (a *App) partnersTaskingAgent(harness string) string {
 	}
 	return a.L.T("partners.tasks.acct", strings.Join(names, a.L.T("partners.thinks.and")))
 }
+
+// talksPick is 改一下's 谁在跟它说话 / Who talks to it (D967), for another partner: 我自己 / Me or
+// 别人 / Someone else. Someone else's words there are theirs, never quoted to answer for the owner.
+func (a *App) talksPick(c *ui.Context, p protocol.PartnerInfo) {
+	if p.ID == protocol.DefaultPartner {
+		return
+	}
+	t := a.T
+	sel := 0
+	if p.Talks == "other" {
+		sel = 1
+	}
+	title := a.L.T("partners.talks.title")
+	ui.Row(c.Key("talks-picks:"+p.ID)).Gap(t.S4).Wrap().AlignItems(ui.Start).Padding(0, 0, 0, 52).Children(func() {
+		ui.Column(c.Key("talks-pick:" + p.ID)).Gap(t.S1).MinWidth(0).Children(func() {
+			uiText(c, title).FontSize(t.SM).TextColor(t.InkMuted)
+			i := a.pickPill(c, "talks:"+p.ID, title, []string{a.L.T("partners.talks.me"), a.L.T("partners.talks.other")}, sel, true)
+			if i < 0 || i == sel {
+				return
+			}
+			talks := []string{"me", "other"}[i]
+			a.send(protocol.PartnerSet{T: "partner_set", ID: p.ID, Talks: talks})
+			a.say("tasks:"+p.ID, a.L.T("said.partner.talks."+talks, p.Name))
+		})
+	})
+}

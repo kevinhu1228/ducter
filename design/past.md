@@ -168,7 +168,11 @@ A task that rests on its own wait between rounds ("每 45 分钟 review 一轮",
 is a **loop**: Ducter keeps it (`core/src/loops.ts`, a `task_loop` record on the task's stream,
 rebuilt on every start), not the agent's habit of calling `wait_for` again. It is known from the
 person's words in the brief (每 45 分钟, 每天, 一直, every morning, keep checking) when it first
-rests on its own wait, or from its rounds (it rested again after a wake). Then:
+rests on its own wait, or from its rounds (it rested on its own **timer** again after a wake).
+A wait for something outside (a check, an event, a judge: "#13279 合并或关闭") re-armed after a wake is
+still the task's own wait, never rounds, so it never becomes an Auto (D970,
+research/311). A done step while the task still rests on such a wait leaves it 等结果 on that wait, which
+ends it when it holds. Then:
 
 - **Only the person ends it**: dropping the task, **结束 / End** on its card, "别跑了" through the
   partner (`routine_change end`), or a stop said to the task itself; or the end condition they
@@ -185,6 +189,14 @@ rests on its own wait, or from its rounds (it rested again after a wake). Then:
   "asleep" card). The card closes by itself (不用回了 / No answer needed now) once that is no longer
   so: the round started, a round worked, the loop or its task ended (D481). An agent out of
   allowance says nothing more: D297's wait carries on at the reset.
+- **Waiting on a person, its own clock stays quiet (D982).** When the task's own plain
+  timer comes due while the task waits on a person (a card of it open in Ducter, or, for an Auto's
+  run, an ask in its thread that no word has answered), the timer is held and the person's answer
+  wakes it. A safety wake stays: the held timer fires after 30 min, the next one held after 60, then
+  120, and every 120 after that, until the wait on the person ends. State, never words: a wait on a
+  machine (a check, an event, a judge: CI, a build, a merge), **现在跑一次 / Run it now** and a wait
+  for an agent's allowance are never held. (hel 2026-12-09: mem-release's 5-minute timer woke the
+  model 48 times overnight while the author slept, research/314 D4.)
 - **A round that only runs long is never said from the time alone (D481, principle 21).** Past
   three rhythms (at least two hours) the keeper hands the partner the round's facts (a `mend` of
   class `round`: when it began, its rhythm, how long its earlier rounds took, its latest steps,

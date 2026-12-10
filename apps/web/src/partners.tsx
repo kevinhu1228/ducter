@@ -10,19 +10,20 @@
 // name and is changed with it; another partner is removed in two taps (its conversation stays).
 // A partner can also be made, renamed or handed the person's words from the conversation.
 import { useState } from "preact/hooks";
-import { DEFAULT_PARTNER, FIGURE_LOOK, type PartnerPose, partnerNewDot, PARTNER_ABOUT_MAX, PARTNER_FIGURES, PARTNER_LOOKS, PARTNER_NAME_MAX, clayFilterCss, isFigure, lookForFigure, nextFigure, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
+import { DEFAULT_PARTNER, FIGURE_LOOK, type PartnerPose, movePartnerId, partnerNewDot, PARTNER_ABOUT_MAX, PARTNER_FIGURES, PARTNER_LOOKS, PARTNER_NAME_MAX, clayFilterCss, isFigure, lookForFigure, nextFigure, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
 import { directOnly, type Brain, type HarnessId, type PartnerAsk } from "@ducter/protocol";
 import { A, type Wear } from "./app.ts";
 import { FIGURE_OPTICAL } from "@ducter/protocol/src/figures-gen.ts";
 import { say, Said } from "./set-grid.tsx";
 import { Coin } from "./coin.tsx";
-import { AddRow, Btn, Chev, CountPebble, DangerButton, NewDot, Facts, Field, IconBtn, RowAct, Tag } from "./controls.tsx";
+import { AddRow, Btn, Chev, CountPebble, DangerButton, DragGrip, NewDot, Facts, Field, IconBtn, RowAct, Tag, TextLink } from "./controls.tsx";
 import { phoneNow } from "./wide.ts";
 import { currentSplit } from "./fold.ts";
 import { harnessName, modelName, spoken } from "./format.ts";
 import { Select } from "./menu.tsx";
 import { noBrain, taskAgents } from "./partner-story.tsx";
 import { IS_APPLE } from "./keys-label.ts";
+import { useReorder } from "./partner-drag.ts";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
@@ -151,6 +152,29 @@ function TasksPick({ p }: { p: PartnerInfo }) {
       <span class="pick">
         <span class="small">{t("partners.tasks.title")}</span>
         <Select label={t("partners.tasks.title")} value={own ?? SAME} options={opts} onPick={pick} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * D967: 改一下's 谁在跟它说话 / Who talks to it, for another partner: 我自己 / Me (the default) or 别人 /
+ * Someone else. Someone else's words there are theirs: the stand-in never quotes them for the owner.
+ */
+function TalksPick({ p }: { p: PartnerInfo }) {
+  if (p.id === DEFAULT_PARTNER) return null;
+  const now = p.talks ?? "me";
+  const pick = (v: string) => {
+    if (v === now) return;
+    const talks = v === "other" ? "other" : "me";
+    A.setPartner(p.id, { talks });
+    A.sayAfter(`tasks:${p.id}`, t(`said.partner.talks.${talks}`, p.name), () => (A.partners?.find((x) => x.id === p.id)?.talks ?? "me") === talks);
+  };
+  return (
+    <span class="partner-thinks-pick">
+      <span class="pick">
+        <span class="small">{t("partners.talks.title")}</span>
+        <Select label={t("partners.talks.title")} value={now} options={[{ v: "me", label: t("partners.talks.me") }, { v: "other", label: t("partners.talks.other") }]} onPick={pick} />
       </span>
     </span>
   );
@@ -345,21 +369,28 @@ function RailFace({ p, i, size, needs, hop, fresh }: { p: PartnerInfo; i: number
 /** D513: one partner in the list: its face in its own clay, its name, its last line and the number
  *  of what of its own waits on the person. D517: no tooltip (the name is always there to read).
  *  #407: words of its own not read yet put the quiet dot at the row's trailing edge on its name line (on its face when the list
- *  is thin), never for the conversation in view (`inView`; none on a phone's list). */
-function PartnerRowItem({ p, i, shown, face, inView }: { p: PartnerInfo; i: number; shown: string; face: number; inView: string | undefined }) {
+ *  is thin), never for the conversation in view (`inView`; none on a phone's list).
+ *  D975: the row itself is dragged to reorder (a finger holds it first; ⌥↑ ⌥↓ on
+ *  it), as on the Mac: no grip on a list that is read far more often than it is ordered. */
+function PartnerRowItem({ p, i, shown, face, inView, order }: { p: PartnerInfo; i: number; shown: string; face: number; inView: string | undefined; order: Reorder }) {
   const on = p.id === shown;
   const needs = A.partnerNeeds(p);
   const fresh = partnerNewDot(p, inView);
   const said = on && needs ? t("door.pebble", p.name, needs) : on ? t("partners.here", p.name) : needs ? t("partners.switch.asks", p.name, needs) : t("partners.switch", p.name);
   const label = fresh ? t("partners.new", said) : said;
+  const lifted = order.drag?.id === p.id;
   return (
-    <li>
+    <li class={`pl-item${lifted ? " dragging" : order.drag ? " drag-shift" : ""}`} data-partner-slot={p.id} style={order.styleAt(i, p.id, 1.015)}>
       <button
         class={on ? "pl-row on" : "pl-row"}
         data-look={p.look}
+        data-partner-row
         aria-current={on ? "true" : undefined}
         aria-label={label}
+        onPointerDown={(e) => order.start(e as unknown as PointerEvent, p.id, "row")}
+        onKeyDown={(e) => order.key(e as unknown as KeyboardEvent, p.id, "row")}
         onClick={(e) => {
+          if (order.dragging()) return;
           // D535: the pebble is a door (the next item of this partner's that waits); so is the row
           // of the partner shown while something waits (the keyboard's way to it).
           const pebble = (e.target as HTMLElement | null)?.closest?.(".pl-n");
@@ -380,20 +411,28 @@ function PartnerRowItem({ p, i, shown, face, inView }: { p: PartnerInfo; i: numb
   );
 }
 
+type Reorder = ReturnType<typeof useReorder>;
+
 /** D513: 伙伴们 / Your partners as a messaging app lists its chats, once there is more than one.
  *  Wide (`side`), a column at the conversation's left: each row its face, name, last line and
  *  number; a narrower window keeps the faces and numbers (app.css). On a phone (`home`), the
  *  level above the conversation: the list, a tap in, back with ‹ or the edge swipe. */
 export function PartnerList({ at, places, slim, thin }: { at: "side" | "home"; places?: preact.ComponentChildren; slim?: boolean; thin?: boolean }) {
+  const ids = (A.partners ?? []).map((p) => p.id);
+  const order = useReorder<HTMLUListElement>(ids, ":scope > [data-partner-slot]", (next) => A.reorderPartners(next));
   if (!A.manyPartners()) return null;
+  const ps = A.partners!;
+  const drag = order.drag;
   const shown = A.shownPartner()?.id ?? DEFAULT_PARTNER;
-  const at_ = Math.max(0, A.partners!.findIndex((p) => p.id === shown));
+  // The chosen pebble glides to where the row held will land.
+  const at_ = Math.max(0, (drag ? movePartnerId(ids, drag.id, drag.overIndex) : ids).indexOf(shown));
   const rows = (
-    <ul class="pl-rows" style={{ "--at": at_ } as Record<string, number>}>
-      {/* D517: the chosen pebble glides to the row picked, on a spring; the rows never move. */}
+    <ul ref={order.ref} class={`pl-rows${drag ? " reordering" : ""}`} style={{ "--at": at_ } as Record<string, number>}>
+      {/* D517: the chosen pebble glides to the row picked, on a spring; the rows never move
+          (D975: except the one the person drags, and those it passes). */}
       <li class="pl-knob" aria-hidden="true" />
-      {A.partners!.map((p, i) => (
-        <PartnerRowItem key={p.id} p={p} i={i} shown={shown} face={at === "home" ? 52 : thin ? 30 : 40} inView={at === "home" ? undefined : shown} />
+      {ps.map((p, i) => (
+        <PartnerRowItem key={p.id} p={p} i={i} shown={shown} face={at === "home" ? 52 : thin ? 30 : 40} inView={at === "home" ? undefined : shown} order={order} />
       ))}
     </ul>
   );
@@ -511,17 +550,42 @@ function LookPick({ value, onPick, label, figure }: { value: PartnerLook; onPick
 }
 
 /** D486: the person's words for another partner, passed on by the one they said them to: who passed them (a tap shows that one). */
-export function PassedFrom({ from }: { from: string }) {
+export function PassedFrom({ from, via, link }: { from: string; via?: string; link?: string }) {
   const p = A.partners?.find((x) => x.id === from);
-  return (
+  // Said in a chat app: which one, and a link that opens the person's message there.
+  const app = via ? t(`chats.${via}`) : undefined;
+  const chip = (
     <button type="button" class="user-app-from passed-from" disabled={!p} onClick={() => p && A.switchPartner(p.id)} title={p ? t("partners.switch", p.name) : undefined}>
       {p && <Stone look={p.look} figure={p.figure} size={14} who={p.name} />}
-      <span>{p ? t("partners.passed", p.name) : t("partners.passed.gone")}</span>
+      <span>{p ? (app ? t("partners.passed.via", p.name, app) : t("partners.passed", p.name)) : app ? t("partners.passed.gone.via", app) : t("partners.passed.gone")}</span>
     </button>
+  );
+  if (!app || !link || !/^https:\/\//.test(link)) return chip;
+  return (
+    <div class="passed-row">
+      {chip}
+      <TextLink href={link} label={t("partners.passed.open", app)} class="passed-open" />
+    </div>
   );
 }
 
-function PartnerRow({ p }: { p: PartnerInfo }) {
+/** The person's words here went to another partner: under them, who has them now (a tap shows it). */
+export function PassedTo({ to }: { to: string }) {
+  const p = A.partners?.find((x) => x.id === to);
+  if (!p) return null;
+  return (
+    <div class="passed-under">
+      <button type="button" class="user-app-from passed-to" onClick={() => A.switchPartner(p.id)} title={t("partners.switch", p.name)}>
+        <Stone look={p.look} figure={p.figure} size={14} who={p.name} />
+        <span>{t("partners.passed.to", p.name)}</span>
+      </button>
+    </div>
+  );
+}
+
+/** D975: `order` once there are two or more: the grip at the row's end, and a
+ *  mouse can drag the row itself (a finger uses the grip, so the page still scrolls). */
+function PartnerRow({ p, index, order }: { p: PartnerInfo; index: number; order?: Reorder }) {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [draft, setDraft] = useState("");
@@ -530,6 +594,9 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
   const [looking, setLooking] = useState(false);
   const shown = (A.shownPartner()?.id ?? DEFAULT_PARTNER) === p.id;
   const talking = shown && (A.partners?.length ?? 0) > 1;
+  const drag = order?.drag;
+  const lifted = drag?.id === p.id;
+  const rowStyle = order?.styleAt(index, p.id, 1.01);
   const save = () => {
     const n = draft.trim();
     const a = aboutDraft.trim();
@@ -549,7 +616,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
   // with 正在聊 and its chevron at the trailing edge. The whole row opens its edit; no 修改 line.
   if (removing)
     return (
-      <div class="set-row partner-row partner-removing" role="group" aria-label={t("partners.remove.ask", p.name)}>
+      <div class={`set-row partner-row partner-removing${drag ? " drag-shift" : ""}`} data-partner-slot={p.id} style={rowStyle} role="group" aria-label={t("partners.remove.ask", p.name)}>
         <span class="partner-top">
           <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
           <span class="grow partner-words">
@@ -564,7 +631,12 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
       </div>
     );
   return (
-    <div class={`set-row partner-row${editing ? " partner-editing" : ""}`}>
+    <div
+      class={`set-row partner-row${editing ? " partner-editing" : ""}${lifted ? " dragging" : drag ? " drag-shift" : ""}`}
+      data-partner-slot={p.id}
+      style={rowStyle}
+      onPointerDown={!editing && order ? (e) => (e as unknown as PointerEvent).pointerType === "mouse" && order.start(e as unknown as PointerEvent, p.id, "row") : undefined}
+    >
       {/* Batch B: the row is the act — the whole row opens that partner's edit in place. A resting
           row carries no 修改 button on a line of its own, and no blank band under it. */}
       {editing ? (
@@ -590,32 +662,42 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
           </span>
         </span>
       ) : (
-        <RowAct
-          label={spoken(A.L, t("partners.change"), p.name)}
-          open={editing}
-          onClick={() => (setDraft(p.name), setAboutDraft(p.about ?? ""), setLooking(false), setEditing(true))}
-        >
-          <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
-          <span class="grow partner-words">
-            <b>{p.name}</b>
-            {/* Settings P1: under ~360 正在聊 / Talking now stands under the name (app.css); at the
-                trailing edge it squeezed the words to one a line at 320. */}
-            {talking && (
-              <span class="partner-talking-under">
-                <Tag text={t("partners.talking")} tone="on" />
-              </span>
-            )}
-            <ThinksLine p={p} />
-          </span>
-          <span class="partner-tail">
-            {talking && (
-              <span class="partner-talking-tail">
-                <Tag text={t("partners.talking")} tone="on" />
-              </span>
-            )}
-            <Chev />
-          </span>
-        </RowAct>
+        <>
+          <RowAct
+            label={spoken(A.L, t("partners.change"), p.name)}
+            open={editing}
+            onClick={() => {
+              if (order?.dragging()) return;
+              order?.stop();
+              setDraft(p.name);
+              setAboutDraft(p.about ?? "");
+              setLooking(false);
+              setEditing(true);
+            }}
+          >
+            <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
+            <span class="grow partner-words">
+              <b>{p.name}</b>
+              {/* Settings P1: under ~360 正在聊 / Talking now stands under the name (app.css); at the
+                  trailing edge it squeezed the words to one a line at 320. */}
+              {talking && (
+                <span class="partner-talking-under">
+                  <Tag text={t("partners.talking")} tone="on" />
+                </span>
+              )}
+              <ThinksLine p={p} />
+            </span>
+            <span class="partner-tail">
+              {talking && (
+                <span class="partner-talking-tail">
+                  <Tag text={t("partners.talking")} tone="on" />
+                </span>
+              )}
+              <Chev />
+            </span>
+          </RowAct>
+          {order && <DragGrip id={p.id} label={t("partners.reorder", p.name)} onStart={(e) => order.start(e, p.id, "grip")} onKey={(e) => order.key(e, p.id, "grip")} />}
+        </>
       )}
       {/* D582: the six figures and the colours rest behind 改一下 / Change, with the name, what it
           looks after and what it thinks with: the row itself shows the figure it has. Open on every
@@ -653,6 +735,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
       )}
       {editing && <ThinksPick p={p} />}
       {editing && <TasksPick p={p} />}
+      {editing && <TalksPick p={p} />}
       {/* D583: 移除 rests with the rest of 改一下, the shared quiet destructive action (D289) at
           the far end, asking in place; a resting row has no actions line of its own (Batch B). */}
       {editing && (
@@ -676,6 +759,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
 function AddForm({ done }: { done: () => void }) {
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
+  const [talks, setTalks] = useState<"me" | "other">("me"); // D967: 谁在跟它说话, 我自己 by default
   // D565: the first figure nobody has, in its own clay unless taken; a picked figure brings its own
   // clay along until the person picks a colour themselves.
   const taken = A.partners ?? [];
@@ -688,7 +772,7 @@ function AddForm({ done }: { done: () => void }) {
   };
   const ask = A.partnerAsk?.kind === "add" ? A.partnerAsk : undefined;
   const go = () => {
-    A.addPartner(name, look, about, figure);
+    A.addPartner(name, look, about, figure, talks === "other" ? "other" : undefined);
     setName("");
     setAbout("");
   };
@@ -711,6 +795,10 @@ function AddForm({ done }: { done: () => void }) {
       </label>
       <span class="small">{t("partners.look")}</span>
       <LookPick value={look} figure={figure} label={t("partners.look")} onPick={(l) => (setLook(l), setOwnLook(true))} />
+      <span class="pick">
+        <span class="small">{t("partners.talks.title")}</span>
+        <Select label={t("partners.talks.title")} value={talks} options={[{ v: "me", label: t("partners.talks.me") }, { v: "other", label: t("partners.talks.other") }]} onPick={(v) => setTalks(v === "other" ? "other" : "me")} />
+      </span>
       {ask?.error && (
         <p class="small partner-error" role="alert">
           {errorWord(ask.error)}
@@ -729,6 +817,8 @@ function AddForm({ done }: { done: () => void }) {
  *  group, after everything about the one there is (the fresh user meets it last, personas.md). */
 export function PartnersSection({ at }: { at: "top" | "foot" }) {
   const [openedAt, setOpenedAt] = useState(0);
+  const ids = (A.partners ?? []).map((p) => p.id);
+  const order = useReorder<HTMLDivElement>(ids, ":scope > .partner-row[data-partner-slot]", (next) => A.reorderPartners(next));
   if (!A.partners) return null;
   const ps = A.partners;
   const full = ps.length >= 4;
@@ -742,9 +832,11 @@ export function PartnersSection({ at }: { at: "top" | "foot" }) {
       <h3>{t("partners.title")}</h3>
       {/* D289: a group's note sits under its heading, never under the card. */}
       <p class="g-note">{many ? t("partners.help") : t("partners.say")}</p>
-      <div class="set-card">
+      <div ref={order.ref} class={`set-card${order.drag ? " reordering" : ""}`}>
         {/* D568: one partner has its row too, so it can be given its own figure. */}
-        {ps.map((p) => <PartnerRow key={p.id} p={p} />)}
+        {ps.map((p, i) => (
+          <PartnerRow key={p.id} p={p} index={i} order={many ? order : undefined} />
+        ))}
         {open ? <AddForm done={() => setAdding(false)} /> : !full && <AddRow label={t("partners.add")} help={t("partners.add.help")} onClick={() => ((A.partnerAsk = undefined), setAdding(true))} />}
       </div>
     </section>

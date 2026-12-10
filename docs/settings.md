@@ -245,6 +245,12 @@ own behind **More** — shown only once an AI agent is signed in.
   time, one line says so with the links; after that every one is in Done for you. Work that isn't
   verified yet gets no pull request: it says what is left. Merging, and anything on your default
   branch, still stays yours.
+- **Answered as you said.** When a task asks something you already answered (in the conversation,
+  in its thread, or in a rule you kept), your partner answers it in your own words. The question
+  reads **Answered as you said** with your words under it and **Take back**. Take it back and the
+  question comes back to you, and the task is told. It never answers a payment, a deletion, skipping
+  a check, or an OK that has to be yours, and it is listed in **Done for you**. It is on from the
+  start; turn it off under **On my own, or ask you first** (on the web and the phone for now).
 
 ### More than one partner
 
@@ -267,7 +273,7 @@ that partner's shape and colour, and an opened task says which partner gave it t
   more than one, **Your partners** lists them the way a messaging app lists its chats: each with
   its figure, its name, the last thing said, and a number when something of theirs waits on you.
   On a computer the list sits at the left of the conversation (a narrower window keeps each
-  figure with its name under it); click one, or press ⌥⌘1 to ⌥⌘4, or find it with ⌘K. On a phone, tap
+  figure with its name under it); click one, or press ⌥⌘1 to ⌥⌘4 (in the order you give them), or find it with ⌘K. On a phone, tap
   the little faces of your other partners at the top left of the conversation (or swipe in from the
   left edge) to see them all; the number on them is what waits on you with the others. Tap one to
   talk to it. Switching is instant: each conversation comes back where you left it, with what you
@@ -277,6 +283,10 @@ that partner's shape and colour, and an opened task says which partner gave it t
   A notification about another partner's question opens that partner. Each device remembers which
   partner it shows. The first time you open a new partner, it tells you who it is and what it looks
   after.
+- **Put them in your order.** Drag a partner by the dots at the end of its row in **Your
+  partners**, or drag a row in the list beside the conversation (on a phone, hold it a moment
+  first). Your first partner can go anywhere. The order is the same on all your devices, and
+  ⌥⌘1 to ⌥⌘4 follow it. With the keyboard, hold Option (Alt) and press the up or down arrow to move the row you're on.
 - **Pass something on.** Say it to the partner you're talking to ("tell Home to remind me about the
   vaccine on Saturday"). It goes into that partner's conversation as your words, with **Passed on
   by …** over them, and that partner answers there. Nothing else of the conversation goes along.
@@ -371,10 +381,12 @@ computer.
   you corrected says **Fixed Nov 28** there too; tap it to see what it said before, who wrote the
   original and when.
 - **Nowledge Mem isn't sure about n things** is one quiet row for what Nowledge Mem couldn't settle while
-  tidying your memories. It never asks for your attention; **Look** opens it. Each is two memories that
-  **seem to disagree** (**The later one holds**, **The earlier one holds** or **Both hold**) or a rule it
-  **learned from how you work** (**Use it** or **Not this**), with your partner's suggestion and why, read
-  from what the two memories say. **Take the suggestions** answers them all; any one can be answered
+  tidying your memories. It never asks for your attention; **Look** opens it. Your partner reads every
+  pair first: when one memory simply replaces the other (a newer number, a corrected detail), it settles it
+  the way Nowledge Mem suggested and lists it in **Done for you**, with **Undo**; when both hold, it leaves
+  them to Nowledge Mem. What reaches you is two memories that **disagree**, with one line on what differs
+  (**The later one holds**, **The earlier one holds** or **Both hold**), or a rule it **learned from how you
+  work** (**Use it** or **Not this**), with your partner's suggestion and why. **Take the suggestions** answers them all; any one can be answered
   differently. No answer is fine too: after a while Nowledge Mem leaves them as they are. Other
   suggestions, like ways of working worth keeping as a skill, stay in Nowledge Mem. When nothing is
   waiting, the row isn't there.

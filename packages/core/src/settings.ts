@@ -10,6 +10,7 @@ import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore, MemIdentity, SettingsApi } from "@ducter/protocol/src/internal.ts";
 import { resolveWindows, type WindowsInput } from "@ducter/protocol/src/harness-facts.ts";
 import type { PushStore } from "./push.ts";
+import { jevKeyStore } from "./jev.ts";
 
 export const SETTINGS_FILE = "settings.json";
 export const PERSONA_FILE = "persona.json";
@@ -75,6 +76,10 @@ interface SettingsFile {
   memTalkOffer?: number | "no" | "done";
   /** D905: Ducter's few lines in the person's Working Memory (off by default). */
   memToday?: boolean;
+  /** D969: Jev decides at the chat-app doors (off by default; the key is in its own file). */
+  decide?: { jev?: boolean };
+  /** D965: 代你答 (absent: on). off: the person turned it off; since: when they last turned it on (the guard counts from there). */
+  standIn?: { off?: true; since?: string };
   /** D298: false after 别再看了 / Stop looking: the first words never read the person's own agents' records. */
   localAgents?: boolean;
   /** D451: the first-time lines already met, on any device. */
@@ -161,7 +166,9 @@ export interface SettingsStore extends SettingsApi {
   /** D375: Mem's own health on the home (memory on and Mem connected), cached by its reader. */
   setHealth(fn: () => MemView["health"]): void;
   /** D465: what Nowledge Mem would like settled, and the rules on (mem-check.ts), read on each view. */
-  setCheck(fn: () => MemView["check"], answer: (id: string, answer: MemCheckAnswer) => Promise<boolean>): void;
+  setCheck(fn: () => MemView["check"], answer: (id: string, answer: MemCheckAnswer) => Promise<boolean>, undo?: (seq: number) => Promise<boolean>): void;
+  /** D961: Undo on two memories the partner settled (the mem_settled event's seq); true when Mem took it. */
+  undoMem(seq: number): Promise<boolean>;
   /** D465: settle one of Mem's asks; true when Mem took it. */
   answerMem(id: string, answer: MemCheckAnswer): Promise<boolean>;
   /** D321: Settings › 记忆's own rows, by Mem's id: forget one in Mem; fix its words in Mem. True when Mem did. */
@@ -208,6 +215,9 @@ export interface SettingsStore extends SettingsApi {
   bridgeTrouble(): { code: string } | undefined;
   /** A reversible decision's wait, from the setting. */
   defaultAfterMs(): number;
+  /** D969: the decision port's backend: Jev only when offered, switched on and keyed; its key. */
+  decideJev(): boolean;
+  jevKey(): string | undefined;
   /** The user (or DUCTER_PARTNER_HARNESS) chose what the partner thinks with; else it's the default. */
   brainChosen(): boolean;
   /** D505 (rev.): 换过去 / Move it there on a site's first sign-in card: its sign-ins go straight to the person's Chrome from now on. */
@@ -229,6 +239,10 @@ export function openSettings(opts: {
   allowAgent?: (id: string) => boolean;
 }): SettingsStore {
   const path = join(opts.dataDir, SETTINGS_FILE);
+  // D969: the person's own Jev key, apart from settings.json; the row is offered only
+  // after the E3 test (DUCTER_DECIDE_JEV=1 shows it for that test).
+  const jevKeys = jevKeyStore(opts.dataDir);
+  const jevOffered = () => (opts.env ?? process.env).DUCTER_DECIDE_JEV === "1";
   let data: SettingsFile = {};
   if (existsSync(path)) {
     try {
@@ -256,6 +270,7 @@ export function openSettings(opts: {
   let files: (() => Pick<MemView, "files" | "fileTrouble" | "filesPlace">) | undefined;
   let today: (() => MemView["today"]) | undefined;
   let checkAnswer: ((id: string, answer: MemCheckAnswer) => Promise<boolean>) | undefined;
+  let checkUndo: ((seq: number) => Promise<boolean>) | undefined;
   let memSeen: "connected" | "missing" | undefined;
   let bridgeTrouble: { code: string } | undefined; // D369: the partner's word, never saved
   // D135: checked once at start (env + file); a value out of range is said once, then its default runs.
@@ -314,6 +329,8 @@ export function openSettings(opts: {
       ...(data.memFiles !== false ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
       ...(data.memToday ? { memToday: true } : {}),
+      ...(jevOffered() || data.decide?.jev ? { decide: { jev: data.decide?.jev === true && jevKeys.has(), key: jevKeys.has(), ...(jevOffered() ? { offered: true as const } : {}) } } : {}),
+      ...(data.standIn?.off || data.standIn?.since ? { standIn: { ...(data.standIn.off ? { off: true as const } : {}), ...(data.standIn.since ? { since: data.standIn.since } : {}) } } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
       ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
       ...((nt) => (nt.where || nt.agent ? { newTasks: nt } : {}))(cleanNewTasks(data.newTasks, opts.allowAgent)),
@@ -461,9 +478,14 @@ export function openSettings(opts: {
     setHealth(fn) {
       health = fn;
     },
-    setCheck(fn, answer) {
+    setCheck(fn, answer, undo) {
       check = fn;
       checkAnswer = answer;
+      checkUndo = undo;
+    },
+    async undoMem(seq) {
+      if (!checkUndo || !Number.isSafeInteger(seq) || seq < 1) return false;
+      return checkUndo(seq).catch((err) => (console.warn("[settings] undoing a Mem settle failed:", (err as Error).message), false));
     },
     async answerMem(id, answer) {
       if (!checkAnswer || !/^(rule:)?[A-Za-z0-9_.:-]{1,130}$/.test(id) || !["newer", "older", "both", "use", "not"].includes(answer)) return false;
@@ -572,6 +594,8 @@ export function openSettings(opts: {
       changed();
     },
     defaultAfterMs: () => get().defaultAfterMin * 60_000,
+    decideJev: () => jevOffered() && data.decide?.jev === true && jevKeys.has(),
+    jevKey: () => jevKeys.get(),
     rememberChrome(site) {
       const s = site.trim().toLowerCase().slice(0, 200);
       const had = data.chromeSites ?? [];
@@ -719,6 +743,25 @@ export function openSettings(opts: {
         if (patch.memToday) data.memToday = true;
         else delete data.memToday;
         did.push("memToday");
+      }
+      // D969: the key goes to its own file (never data, never the Log); "" clears it and
+      // turns Jev off. The switch turns on only with a key there.
+      if (patch.decide && typeof patch.decide === "object") {
+        if (typeof patch.decide.key === "string") {
+          const k = patch.decide.key.trim().slice(0, 400);
+          jevKeys.set(k || undefined);
+          did.push("decideKey");
+          if (!k && data.decide?.jev) (data.decide = { jev: false }), did.push("decide");
+        }
+        if (typeof patch.decide.jev === "boolean" && (data.decide?.jev === true) !== patch.decide.jev && (!patch.decide.jev || jevKeys.has())) {
+          data.decide = { jev: patch.decide.jev };
+          did.push("decide");
+        }
+      }
+      // D965: the person's own switch; turning it on again starts the guard's count afresh.
+      if (patch.standIn && typeof patch.standIn === "object" && !!data.standIn?.off !== !!patch.standIn.off) {
+        data.standIn = patch.standIn.off ? { off: true } : { since: new Date().toISOString() };
+        did.push("standIn");
       }
       if (patch.memTalkDecline === true && data.memTalkOffer !== "no" && !data.memTalk) (data.memTalkOffer = "no"), did.push("memTalkOffer");
       // D510: New tasks start: the whole object as sent ({} clears it); junk fields are dropped.

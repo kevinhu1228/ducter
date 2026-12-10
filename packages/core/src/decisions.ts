@@ -1,13 +1,14 @@
 // Reports -> attention + decisions (D10). Reversible defaults auto-resolve; resolutions are
 // forwarded to the task through the onDecision hook (main.ts wires it to runner.send).
 import type { AlwaysAsk, Attention, Bodies, EvidenceRef, LogEvent, Question, StandingAction, StandingView } from "@ducter/protocol";
-import { STEP_WORDS } from "@ducter/protocol/src/standing.ts";
+import { STEP_WORDS, TASK_STEP_ACTIONS } from "@ducter/protocol/src/standing.ts";
 import { hideMemSecrets } from "@ducter/protocol/src/mem-plugins.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import type { CoreRegistry } from "./registry.ts";
 import { keyReadyText, keyRefusedText } from "./saved/key-words.ts";
 import { destructiveChoice } from "@ducter/protocol/src/destructive.ts";
+import { outwardCard, outwardChoice } from "@ducter/protocol/src/outward-ask.ts";
 import { laterable, laterRefusal } from "@ducter/protocol/src/later.ts";
 import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { conversationOf, createReadPositions } from "./read-positions.ts";
@@ -19,6 +20,8 @@ import { GATED_STEPS, type GatedStep } from "@ducter/protocol/src/untrusted.ts";
 
 /** The Go of a task's question that names none, in the task's language (the card reads "好，继续", never "好，Continue"). */
 const GO_PLAIN = { en: "Continue", zh: "继续", "zh-Hant": "繼續", ja: "続ける", ko: "계속" } as const;
+/** D780: a marked task's pr_open Go opens a draft PR, so its card says that (glossary: 开草稿 PR / Open draft PR), never the task's own "Ready". */
+const GO_DRAFT_PR = { en: "Open draft PR", zh: "开草稿 PR", "zh-Hant": "開草稿 PR" } as const;
 
 export type DecisionHook = (taskId: string, text: string, resolved: Bodies["decision_resolved"]) => void | Promise<void>;
 
@@ -79,7 +82,8 @@ export const DEFAULT_DELAY_MS = 30 * 60 * 1000;
  * task's page draws as a quiet chip, never as the person's bubble.
  */
 export function forwardFrom(r: Bodies["decision_resolved"]): "user" | "ducter" {
-  return r.option === "reply" ? "user" : "ducter";
+  // D967: the stand-in's answer is Ducter's word to the task, never the person's own.
+  return r.option === "reply" && r.by !== "standin" ? "user" : "ducter";
 }
 
 /**
@@ -121,7 +125,7 @@ export function plainAsk(d: Bodies["decision"]): boolean {
 
 /** D780: what a marked task hears on the person's Go to a step Ducter takes for it (model-visible). */
 export function untrustedGoText(goLabel: string, step: GatedStep): string {
-  const what = step === "pr_open" ? "pushing your branch and opening its PR" : "pushing your branch";
+  const what = step === "pr_open" ? "pushing your branch and opening its PR as a draft (the user marks it ready)" : "pushing your branch";
   return `Go: ${goLabel}. The user said go. Ducter is ${what} now: this task started from content that isn't the user's own words, so it doesn't push by itself. Don't push or open a PR yourself; the next message says what came of it.`;
 }
 
@@ -139,6 +143,11 @@ export function scopedForAuto(text: string): string {
   return text ? `${text}\n\n${AUTO_ANSWER_SCOPE}` : text;
 }
 
+/** D965: what a task hears of an answer the stand-in gave (model-visible). */
+export function standInForward(answer: string, quote: string): string {
+  return `Ducter answered this for the user from what they already said ("${quote.slice(0, 300)}"): ${answer}\nIt is labeled as answered for them where it shows, and they can take it back; if they do, you'll be told. Go on with it.`;
+}
+
 export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"]): string {
   // D780: Ducter takes the step itself on this Go (takeStep); the task hears that now, and what came of it next.
   if (r.option === "go" && d.untrusted?.step) return untrustedGoText(d.goLabel, d.untrusted.step);
@@ -147,6 +156,8 @@ export function forwardText(d: Bodies["decision"], r: Bodies["decision_resolved"
   // D499: answered for the person by their own word: the task goes, and learns not to ask about it again.
   if (r.option === "go" && r.by === "said" && r.action)
     return `Go: ${d.goLabel}. Ducter answered this for the user: they already allowed ${STEP_WORDS[r.action]} ("${(r.said ?? "").slice(0, 200)}"). From now on in this task, do that without asking and say it in your report; anything else that reaches other people still asks.`;
+  // D965: answered for the person by the stand-in, from their own earlier words.
+  if (r.by === "standin" && r.text) return standInForward(r.text, r.standin?.quote ?? "");
   // D151: the user signed in themselves in the live view; the task checks the page again.
   // D157: where it runs is the runner's to change (it re-places the task); the task hears nothing.
   if (d.where) return "";
@@ -207,6 +218,19 @@ export function evidenceConfirmable(evidence: EvidenceRef[]): boolean {
   return !evidence.some((e) => e.check === "missing");
 }
 
+/**
+ * D984: whether this card's Go may ever apply itself. Never while another AI's findings are still
+ * on it (D437), never when it deletes something (D340), and never when it would reach other people
+ * without a look that read it: a card with no look record was read by no one, one whose record is
+ * empty was read and found clean. Checked again when a default comes due, so a card made before
+ * this rule (or by a client) is held too.
+ */
+export function goMayApplyItself(d: Pick<Bodies["decision"], "question" | "goLabel" | "look" | "always">): boolean {
+  if (d.look?.left.length) return false;
+  if (destructiveChoice(d.question, d.goLabel)) return false;
+  return !outwardCard(d) || !!d.look;
+}
+
 export function createDecisions(opts: {
   log: LogStore;
   tasks: CoreRegistry;
@@ -221,6 +245,9 @@ export function createDecisions(opts: {
   rests?: (taskId: string) => boolean;
   /** D427: a task in rounds: a round's done or failed report ends the round, never the task. */
   keeps?: (taskId: string) => boolean;
+  /** D970: the reason of the task's own armed wait for something outside (a check,
+   *  an event, a judge; never a timer, a limit or Ducter's own watch), if it rests on one. */
+  awaits?: (taskId: string) => string | undefined;
   /**
    * D601: what a task's card carries for Always do this (always.ts dress): its second choice, or
    * the standing permission that covers its step already (then Ducter says Go for them, D499).
@@ -231,7 +258,7 @@ export function createDecisions(opts: {
    * card), and the step Ducter takes on the person's own Go (push its branch, or push and open its
    * PR), answering with what the task hears of it.
    */
-  takeStep?: (taskId: string, step: GatedStep, at?: { dir: string; branch: string }) => Promise<string>;
+  takeStep?: (taskId: string, step: GatedStep, at?: { dir: string; branch: string }) => Promise<{ ok: boolean; text: string }>;
   /** D939 (H): a task that is an Auto's run (a bound channel's item): its relayed answers carry AUTO_ANSWER_SCOPE. */
   autoRun?: (taskId: string) => boolean;
 }): Decisions {
@@ -302,7 +329,8 @@ export function createDecisions(opts: {
     if (laterAt.has(d.decisionId)) return; // D382: put off: its countdown waits until it is back
     if (unseen.has(d.decisionId)) return; // D382: back but not seen yet: no default on a card nobody saw
     // D340: a card whose Go deletes something never goes by itself, whoever made it.
-    if (d.defaultOption === "go" && destructiveChoice(d.question, d.goLabel)) return;
+    // D984: nor one with findings still open, nor one that reaches other people unread.
+    if (d.defaultOption === "go" && !goMayApplyItself(d)) return;
     const ms = Date.parse(d.defaultAt!) - clock.now();
     const fire = () => {
       timers.delete(d.decisionId);
@@ -319,7 +347,7 @@ export function createDecisions(opts: {
   const settleDefault = (d: Bodies["decision"]): boolean => {
     if (resolved.has(d.decisionId)) return false;
     if (dropped(d.taskId)) return false; // no default for a dropped task; it waits for Undo
-    if (d.defaultOption === "go" && destructiveChoice(d.question, d.goLabel)) return false;
+    if (d.defaultOption === "go" && !goMayApplyItself(d)) return false;
     log.append({
       stream: "channel",
       origin: "system",
@@ -343,9 +371,18 @@ export function createDecisions(opts: {
       const qs: Question[] = blocking.length ? blocking : [{ id: "q", text: r.summary, blocking: true, reversible: false }];
       const made: string[] = [];
       for (const q of qs) {
+        // D973: a gated step the person already said Go to, asked again after it didn't go out.
+        if (q.step && tasks.get(r.taskId)?.untrusted && (GATED_STEPS as readonly string[]).includes(q.step) && onEarlierGo(r.taskId, q.step, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined)) continue;
         // D340: a task's question whose Go would delete or wipe something has no default: it waits.
         const named = !!q.default?.trim();
-        const hasDefault = named && !destructiveChoice(q.text, q.default);
+        // D984: a Go that would reach other people (its words, or the step the task named) has no
+        // default either until a look has read what it sends and left nothing open. The card waits
+        // for the person, however long they take, and keeps its buttons (the action is still what
+        // the task said it was); their own standing permission is untouched (D499 answers a plain
+        // card for them, never one with findings on it).
+        const outward = (!!q.step && TASK_STEP_ACTIONS.includes(q.step)) || outwardChoice(q.text, q.default);
+        const goAlone = !r.look?.left.length && (!outward || !!r.look);
+        const hasDefault = named && !destructiveChoice(q.text, q.default) && goAlone;
         const body: Bodies["decision"] = {
           decisionId: newId(),
           taskId: r.taskId,
@@ -377,8 +414,9 @@ export function createDecisions(opts: {
           ...(q.signInWhere ? { signInWhere: { site: q.signInWhere.site, url: q.signInWhere.url, to: q.signInWhere.to }, goLabel: q.default?.trim() || "Move it there", defaultOption: "hold" as const, reversible: true, ...(q.signInWhere.hold ? { holdLabel: q.signInWhere.hold } : {}) } : {}),
           // D238: may it use the person's own phone now: no default ever (silence never lends a phone).
           ...(q.handset ? { handset: q.handset, goLabel: "Go", defaultOption: "hold" as const } : {}),
-          // D437: what another AI still found in what this Go sends: said on the card, plainly.
-          ...(r.look?.left.length ? { look: { by: r.look.by, left: r.look.left } } : {}),
+          // D437: what another AI found in what this Go sends: still open, said on the card plainly;
+          // nothing open, recorded so the default knows it was read (D984; nothing is drawn for it).
+          ...(r.look ? { look: { by: r.look.by, left: r.look.left } } : {}),
           // D587: a direct done's own ask: nobody relays it, its card says it.
           ...(r.direct && r.state === "done" ? { direct: true as const } : {}),
           // D946: an Auto's run: which gate or rule stopped it, on its card (Change this rule beside it).
@@ -392,6 +430,7 @@ export function createDecisions(opts: {
           // D939 (research/304 row 6): the task's own clone the step pushes from, when it named one.
           body.untrusted = { from: mark.from, ...(gated ? { step: q.step as GatedStep } : {}), ...(gated && q.repoDir && q.branch ? { at: { dir: q.repoDir, branch: q.branch } } : {}) };
           body.defaultOption = "hold";
+          if (q.step === "pr_open") body.goLabel = words(GO_DRAFT_PR, langOf(r.taskId, q.text));
         }
         if (q.reversible && hasDefault && !q.deviceSignIn && !body.untrusted) body.defaultAt = new Date(clock.now() + delay()).toISOString();
         // D601: a step a tap may keep: its second choice; one the person already let go: Go for them.
@@ -436,6 +475,12 @@ export function createDecisions(opts: {
           if (opts.holds?.(r.taskId)) return setAttention(r.taskId, "working");
           // D427: a round of a loop is done, not the loop (hel, round 185: its "done" ended the review loop).
           if (opts.keeps?.(r.taskId)) return setAttention(r.taskId, opts.rests?.(r.taskId) ? "blocked" : "working");
+          // D970: a task that still rests on its own wait for something outside (its PR
+          // to merge) did a step, not the task: it stays 等结果 on that wait, which ends it when it holds.
+          {
+            const on = opts.awaits?.(r.taskId);
+            if (on) return setAttention(r.taskId, "blocked", on.slice(0, 120));
+          }
           // C checks evidence mechanically (the runner set each ref's `check` before the report
           // was logged): a ref verified and none missing -> done. Otherwise it stays "Done ·
           // checking" until the partner confirms it in its result (evidenceConfirmable).
@@ -481,14 +526,43 @@ export function createDecisions(opts: {
     }
     // D780: the person's own Go on a marked task's push: Ducter pushes (and opens the PR), then tells the task.
     const step = d.untrusted?.step;
-    if (step && r.option === "go" && r.by === "user" && opts.takeStep) {
-      const take = opts.takeStep;
-      const at = d.untrusted?.at;
-      Promise.resolve()
-        .then(() => take(taskId, step, at))
-        .then((said) => (hook && said ? hook(taskId, said, r) : undefined))
-        .catch((err) => console.error(`[decisions] ${step} for ${taskId} failed:`, err));
+    if (step && r.option === "go" && r.by === "user") take(taskId, step, d.untrusted?.at, r, false);
+  };
+
+  /**
+   * D973: a gated step the person said Go to that didn't go out, per task. Their Go
+   * stands for that step and target (the task's own branch, or the clone it named): the task asking
+   * again is taken on it, once, with no new card. Kept in memory: a restart asks again (the floor).
+   */
+  const owed = new Map<string, { step: GatedStep; at?: { dir: string; branch: string }; ts: number; r: Bodies["decision_resolved"]; retaken: boolean }>();
+  const OWED_MS = 24 * 3600_000;
+  const take = (taskId: string, step: GatedStep, at: { dir: string; branch: string } | undefined, r: Bodies["decision_resolved"], retake: boolean) => {
+    const run = opts.takeStep;
+    if (!run) return;
+    Promise.resolve()
+      .then(() => run(taskId, step, at))
+      .then((res) => {
+        if (res.ok) owed.delete(taskId);
+        else owed.set(taskId, { step, ...(at ? { at } : {}), ts: clock.now(), r, retaken: retake });
+        return hook && res.text ? hook(taskId, res.text, r) : undefined;
+      })
+      .catch((err) => console.error(`[decisions] ${step} for ${taskId} failed:`, err));
+  };
+  /** The task asks a step its person already said Go to and that didn't go: taken on that Go (true), never a second card. */
+  const onEarlierGo = (taskId: string, step: string, at: { dir: string; branch: string } | undefined): boolean => {
+    const o = owed.get(taskId);
+    if (!o || o.step !== step || clock.now() - o.ts > OWED_MS) return false;
+    const p = tasks.get(taskId)?.place;
+    const same = (p?.kind === "repo" && !!p.branch) || (o.at?.dir === at?.dir && o.at?.branch === at?.branch);
+    if (!same) return false;
+    if (o.retaken) {
+      // Taken again once already and still not out: no third try and no card; the task reports it.
+      if (hook) void Promise.resolve(hook(taskId, "Ducter already took this step twice on the user's Go and it still didn't go out. Don't ask again: report blocked with what Ducter tried, and the partner takes it from there.", o.r)).catch(() => {});
+      return true;
     }
+    if (hook) void Promise.resolve(hook(taskId, untrustedGoText("the user's earlier Go", o.step), o.r)).catch(() => {});
+    take(taskId, o.step, at ?? o.at, o.r, true);
+    return true;
   };
 
   // ---------- D382: 晚点再问我 / Ask me later ----------
@@ -515,6 +589,7 @@ export function createDecisions(opts: {
   const restartAt = (id: string): string | undefined => {
     const d = all.get(id);
     if (!d?.reversible || !d.defaultAt) return undefined;
+    if (d.defaultOption === "go" && !goMayApplyItself(d)) return undefined;
     const asked = askedTs.get(id);
     const len = asked !== undefined && Number.isFinite(asked) ? Math.max(60_000, Date.parse(d.defaultAt) - asked) : delay();
     return new Date(clock.now() + len).toISOString();
@@ -528,7 +603,7 @@ export function createDecisions(opts: {
   /** Its countdown, once it needs one, from the first read past its return. */
   const counts = (id: string) => {
     const d = all.get(id);
-    return !!d?.reversible && !!d.defaultAt;
+    return !!d?.reversible && !!d.defaultAt && (d.defaultOption !== "go" || goMayApplyItself(d));
   };
   const seen = () => {
     for (const [id, seq] of [...unseen]) {

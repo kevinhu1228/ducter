@@ -1,0 +1,305 @@
+// D966 (a): beside an opened task an Auto is one row, never its rounds. The author on 2026-12-10:
+// an hourly Auto's 22 finished rounds stood as 22 rows of 今天做完 in the rail (research/308), because
+// the board's Auto fold (D511) was switched off there. Drawn by the real list (Preact into a small DOM,
+// the harness of keep-ask-379).
+import { afterAll, expect, test } from "bun:test";
+
+class Node_ {
+  childNodes: Node_[] = [];
+  parentNode: Node_ | null = null;
+  constructor(public nodeType: number) {}
+  get firstChild() {
+    return this.childNodes[0] ?? null;
+  }
+  get lastChild() {
+    return this.childNodes[this.childNodes.length - 1] ?? null;
+  }
+  get nextSibling(): Node_ | null {
+    const p = this.parentNode;
+    if (!p) return null;
+    return p.childNodes[p.childNodes.indexOf(this) + 1] ?? null;
+  }
+  get previousSibling(): Node_ | null {
+    const p = this.parentNode;
+    if (!p) return null;
+    return p.childNodes[p.childNodes.indexOf(this) - 1] ?? null;
+  }
+  appendChild(n: Node_) {
+    return this.insertBefore(n, null);
+  }
+  append(...ns: Node_[]) {
+    for (const n of ns) this.appendChild(n);
+  }
+  insertBefore(n: Node_, ref: Node_ | null) {
+    if (n.parentNode) n.parentNode.removeChild(n);
+    const i = ref ? this.childNodes.indexOf(ref) : -1;
+    if (i < 0) this.childNodes.push(n);
+    else this.childNodes.splice(i, 0, n);
+    n.parentNode = this;
+    return n;
+  }
+  removeChild(n: Node_) {
+    const i = this.childNodes.indexOf(n);
+    if (i >= 0) this.childNodes.splice(i, 1);
+    n.parentNode = null;
+    return n;
+  }
+  remove() {
+    this.parentNode?.removeChild(this);
+  }
+  contains(n: Node_ | null): boolean {
+    for (let x = n; x; x = x.parentNode) if (x === this) return true;
+    return false;
+  }
+  addEventListener() {}
+  removeEventListener() {}
+  get textContent(): string {
+    return this.childNodes.map((c) => c.textContent).join("");
+  }
+  set textContent(v: string) {
+    this.childNodes = [];
+    if (v) this.appendChild(new Text_(v));
+  }
+}
+class Text_ extends Node_ {
+  constructor(public data: string) {
+    super(3);
+  }
+  override get textContent() {
+    return this.data;
+  }
+  get nodeValue() {
+    return this.data;
+  }
+  set nodeValue(v: string) {
+    this.data = v;
+  }
+}
+class El extends Node_ {
+  attrs: Record<string, string> = {};
+  style: Record<string, unknown> & { setProperty: (k: string, v: string) => void; removeProperty: (k: string) => void };
+  dataset: Record<string, string> = {};
+  constructor(public localName: string) {
+    super(1);
+    const st: Record<string, unknown> = {};
+    st.setProperty = (k: string, v: string) => void (st[k] = v);
+    st.removeProperty = (k: string) => void delete st[k];
+    this.style = st as never;
+  }
+  get nodeName() {
+    return this.localName.toUpperCase();
+  }
+  get children(): El[] {
+    return this.childNodes.filter((c): c is El => c instanceof El);
+  }
+  scrollWidth = 0;
+  clientWidth = 0;
+  scrollHeight = 0;
+  clientHeight = 0;
+  offsetWidth = 0;
+  offsetHeight = 0;
+  scrollTop = 0;
+  scrollLeft = 0;
+  get tagName() {
+    return this.nodeName;
+  }
+  setAttribute(k: string, v: string) {
+    this.attrs[k] = String(v);
+  }
+  getAttribute(k: string) {
+    return this.attrs[k] ?? null;
+  }
+  removeAttribute(k: string) {
+    delete this.attrs[k];
+  }
+  hasAttribute(k: string) {
+    return k in this.attrs;
+  }
+  getBoundingClientRect() {
+    return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  }
+  querySelector() {
+    return null;
+  }
+  querySelectorAll() {
+    return [];
+  }
+  getContext() {
+    return { measureText: () => ({ width: 0 }), font: "" } as never;
+  }
+  focus() {}
+  blur() {}
+  scrollTo() {}
+  scrollIntoView() {}
+  animate() {
+    return { finished: Promise.resolve(), cancel() {}, onfinish: null };
+  }
+  closest() {
+    return null;
+  }
+  matches() {
+    return false;
+  }
+  get classList() {
+    return { add() {}, remove() {}, toggle() {}, contains: () => false };
+  }
+  /** Every element under this one, depth first. */
+  all(): El[] {
+    const out: El[] = [];
+    const go = (n: Node_) => {
+      for (const c of n.childNodes)
+        if (c instanceof El) {
+          out.push(c);
+          go(c);
+        }
+    };
+    go(this);
+    return out;
+  }
+}
+const doc = {
+  createElement: (n: string) => new El(n),
+  createElementNS: (_: string, n: string) => new El(n),
+  createTextNode: (s: string) => new Text_(s),
+  documentElement: new El("html"),
+  body: new El("body"),
+  head: new El("head"),
+  addEventListener() {},
+  removeEventListener() {},
+  activeElement: null,
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  getElementById: () => null,
+  visibilityState: "visible",
+  hasFocus: () => true,
+};
+const g = globalThis as Record<string, unknown>;
+const had = { document: g.document, matchMedia: g.matchMedia, requestAnimationFrame: g.requestAnimationFrame, addEventListener: g.addEventListener, removeEventListener: g.removeEventListener, location: g.location, history: g.history, localStorage: g.localStorage };
+let viewportWidth = 1180;
+const media = (q: string) => {
+  const min = /min-width:\s*(\d+)px/.exec(q);
+  const max = /max-width:\s*(\d+)px/.exec(q);
+  return min ? viewportWidth >= Number(min[1]) : max ? viewportWidth <= Number(max[1]) : false;
+};
+g.document ??= doc;
+g.matchMedia = (q: string) => ({ matches: media(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+g.requestAnimationFrame ??= (f: () => void) => setTimeout(f, 0);
+g.cancelAnimationFrame ??= (h: number) => clearTimeout(h);
+g.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+g.IntersectionObserver ??= g.ResizeObserver;
+g.addEventListener ??= () => {};
+g.removeEventListener ??= () => {};
+g.getComputedStyle ??= () => ({ getPropertyValue: () => "", fontSize: "16px", lineHeight: "24px", paddingTop: "0px", paddingBottom: "0px", display: "flex", visibility: "visible" });
+g.scrollTo ??= () => {};
+g.location = { hash: "", pathname: "/app", href: "http://127.0.0.1/app", search: "" };
+g.history = { length: 2, state: null, replaceState() {}, pushState() {}, back() {} };
+const mem = new Map<string, string>();
+g.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, String(v)), removeItem: (k: string) => void mem.delete(k), key: (i: number) => [...mem.keys()][i] ?? null, get length() { return mem.size; } };
+
+
+afterAll(async () => {
+  const { A } = await import("../src/app.ts");
+  const { Store } = await import("../src/store.ts");
+  A.S = new Store();
+  A.conn = undefined;
+  A.onRepaint = undefined;
+  A.route = { name: "conv" };
+  mem.clear();
+  Object.assign(g, had);
+});
+
+
+const now = new Date().toISOString();
+const card = (id: string, title: string, attention: string) => ({ taskId: id, persona: "default", title, project: "", place: { kind: "none" }, harness: "claude-code", attention, residency: "warm", openedAt: now, updatedAt: now });
+
+test("D966 (a): the rail beside an opened task shows an Auto once, not its rounds", async () => {
+  const { A } = await import("../src/app.ts");
+  const { Store } = await import("../src/store.ts");
+  const { strings } = await import("../src/i18n.ts");
+  A.S = new Store();
+  A.L = strings("zh");
+  A.send = (() => true) as never;
+  A.S.welcomed = true;
+  const rounds = Array.from({ length: 22 }, (_, i) => card(`r${i}`, `12 月 10 日 ${String(11 - (i % 12)).padStart(2, "0")}:51 的 nowledge-co 自动 PR 评审 第 ${i} 轮`, "done"));
+  A.receive({
+    t: "on_hand",
+    onHand: {
+      tasks: [card("t_rel", "发 Mem 0.10.134：rc 过了就 GA", "blocked"), card("t_conn", "Connect every local AI tool", "working"), ...rounds],
+      counts: { needs_you: 0, working: 1, waiting: 1, done_today: 22 },
+      waiters: [],
+      keeps: [{ id: "kp_rev", title: "nowledge-co 自动 PR 评审", run: "fresh", life: "on", taskIds: rounds.map((r) => r.taskId), items: [], wakes: [], roundsRun: 179, asks: 0, week: 168, since: now }],
+    },
+  } as never);
+  A.route = { name: "task", id: "t_rel", full: true };
+  const { OnHandList, L } = await import("../src/onhand.tsx");
+  const { render, h } = await import("preact");
+  const root = new El("div");
+  render(h(OnHandList, { room: "rail" }), root as never);
+  const text = root.textContent;
+  expect(text).toContain("nowledge-co 自动 PR"); // its title, the last two characters held together (noOrphan)
+  expect(text).not.toContain("第 3 轮");
+  expect(text).toContain("Connect every local AI tool");
+  expect(L.order.some((id) => id.startsWith("r"))).toBe(false); // ⌘⇧] never walks a round
+  render(null, root as never);
+});
+
+// D988: an Auto's row and card show its round's live state, never its last report alone.
+// hel 2026-12-10 (mem-release, 732hkw6y): the card said 正在做 beside the raw Slack title and the row
+// 随叫随到 while the run wrote checkpoints and its Mac dropped.
+test("an Auto's row and card say what its round is doing now, moving or away", async () => {
+  const { A } = await import("../src/app.ts");
+  const { Store } = await import("../src/store.ts");
+  const { strings } = await import("../src/i18n.ts");
+  A.S = new Store();
+  A.L = strings("zh");
+  A.send = (() => true) as never;
+  A.S.welcomed = true;
+  const TITLE = "Siwei（wey-gu 本人） 在 #release：发一个 rc 然后 尽快 promote 到 GA";
+  const OLD = "0.10.136 的版本升级已合入。";
+  const NOW = "M3 恢复后继续；未推 release branch/tag，仍准备 RC。";
+  const sheet = (run: Record<string, unknown>) => ({ id: "kp_rel", title: "mem-release", run: "perItem", life: "on", taskIds: ["t_run"], items: [{ taskId: "t_run", title: TITLE, at: "work", run }], wakes: [{ kind: "arrives" }], roundsRun: 3, asks: 0, week: 3, since: now });
+  const { KeepRow, KeepSheetCard } = await import("../src/keep.tsx");
+  const { render, h } = await import("preact");
+  const draw = (el: unknown) => {
+    const root = new El("div");
+    render(el as never, root as never);
+    const text = root.textContent;
+    const classes = root.all().map((e) => e.attrs.class ?? "");
+    render(null, root as never);
+    return { text, classes };
+  };
+  const moving = sheet({ state: "moving", now: NOW, at: "2026-12-10T15:56:30.940Z" });
+  A.receive({ t: "on_hand", onHand: { tasks: [{ ...card("t_run", TITLE, "working"), residency: "hot" }], counts: { needs_you: 0, working: 1, waiting: 0, done_today: 0 }, waiters: [], keeps: [moving] } } as never);
+  const row = draw(h(KeepRow, { k: moving as never, on: false, rail: true }));
+  expect(row.text).toContain(NOW);
+  expect(row.text).not.toContain("随叫随到");
+  expect(row.classes.some((c) => c.startsWith("kp-peb"))).toBe(true);
+  const cardM = draw(h(KeepSheetCard, { k: moving as never, stacked: false }));
+  expect(cardM.text).toContain(NOW);
+  expect(cardM.text).toContain("正在做");
+  expect(cardM.text).not.toContain(OLD);
+  expect(cardM.classes.some((c) => c.startsWith("kp-peb"))).toBe(true);
+
+  const away = sheet({ state: "away", computer: "Macbook Pro M3", now: NOW, at: "2026-12-10T15:56:30.940Z" });
+  const rowA = draw(h(KeepRow, { k: away as never, on: false, rail: true }));
+  expect(rowA.text).toContain("Macbook Pro M3 没响应");
+  expect(rowA.classes.some((c) => c.startsWith("kp-peb"))).toBe(false);
+  const cardA = draw(h(KeepSheetCard, { k: away as never, stacked: false }));
+  expect(cardA.text).toContain("Macbook Pro M3 没响应");
+  expect(cardA.text).toContain(NOW);
+  // D988: its head follows the round away, never 随叫随到 beside a row that says 没响应.
+  expect(cardA.text).toContain("这一轮在 Macbook Pro M3 上，它没响应");
+  expect(cardA.text).not.toContain("随叫随到");
+  // In the sidebar (the phone's Tasks), the short words, and what it last did on its second line.
+  const { rowWords } = await import("../src/sidebar.tsx");
+  expect(rowWords({ keep: away } as never)).toMatchObject({ right: "这一轮没响应", second: NOW });
+
+  const resting = sheet({ state: "resting", now: "检查 RC 预检所需的子模块是否下载完成", at: "2026-12-10T15:56:31Z" });
+  const cardR = draw(h(KeepSheetCard, { k: resting as never, stacked: false }));
+  expect(cardR.text).toContain("在等");
+  expect(cardR.text).toContain("检查 RC 预检所需的子模块是否下载完成");
+});

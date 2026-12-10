@@ -45,6 +45,7 @@ func TestGroupCardOnTheBoard(t *testing.T) {
 	app.Status = client.Connected
 	app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: groupFixture(false)})
 	app.Route = RouteOnHand
+	app.oh.sb.hidden = true // D966: the board alone (the sidebar names the task again)
 	// Under 1280, where no peek sits in on the part at work (D467).
 	tt := ui.NewTesterWith(app.View, 1200, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()

@@ -2,7 +2,7 @@
 import { importerInstalledLine, lookInstalledLine } from "./plugins/said.ts";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { brainNow, brainOptions } from "./brain.ts";
-import { CLIENT_SHAPES, HARNESSES, harnessName, isHarnessId, isProactiveYesNo, PILE_GROUPS, shapeOfModel, TRY_LIVE, WATCH_LIVE } from "@ducter/protocol";
+import { CLIENT_SHAPES, HARNESSES, harnessName, isHarnessId, isProactiveYesNo, PILE_GROUPS, prLink, readBack, shapeOfModel, TRY_LIVE, WATCH_LIVE } from "@ducter/protocol";
 import type { ServerWebSocket } from "bun";
 import type { Bodies, ClientFrame, KeepChange, ClientKind, Delivery, FileOpenError, LogEvent, MediaRef, MemCheckAnswer, MemItem, MoveRefused, OoApp, PartnerActivity, Place, ServerFrame, UndoConfirm } from "@ducter/protocol";
 import type { NewTaskInput, NewTaskResult } from "./newtask.ts";
@@ -102,7 +102,8 @@ export interface WsData {
   importBuf?: string;
 }
 
-const ON_HAND_KINDS = new Set<string>([...PROJECTED_KINDS, "phone_call"]);
+// D988: a checkpoint changes what an Auto's round at work says it is doing now.
+const ON_HAND_KINDS = new Set<string>([...PROJECTED_KINDS, "phone_call", "checkpoint"]);
 /** D284: frames longer than this go gzipped to a client that asked (hello.gzip). */
 const GZIP_MIN = 16 * 1024;
 const REDACTED = new Set<string>(["events", "channel_history", "task_history", "task_index", "on_hand", "task_new_result", "action_result"]);
@@ -140,6 +141,8 @@ export interface WsDeps {
   themes?: () => import("./plugins/theme.ts").ThemeRuntime | undefined;
   /** D830: Settings › Plugins › Sites, public places Ducter reads (source plugins). */
   sources?: import("./plugins/source.ts").SourcesStore;
+  /** D941: connector plugins (added and removed through the connections broker). */
+  connectors?: import("./plugins/connector.ts").ConnectorsStore;
   /** issue #343: the person's own local ACP agents (plugin kind `agent`). */
   agentPlugins?: () => import("./plugins/agent.ts").AgentPluginRuntime | undefined;
   /** D769: a command on this home's agent PATH (Plugins' Add sheet finds agents with it; never runs one). Tests inject it. */
@@ -160,6 +163,8 @@ export interface WsDeps {
   rules?: RulesStore;
   /** D413: 不用问我的 / Without asking, listed with the rules; absent in tests that don't need it. */
   standing?: import("./standing.ts").StandingStore;
+  /** D965: take back an answer the stand-in gave. */
+  standIn?: { undo(decisionId: string): { ok: true; again: string } | { ok: false; error: string }; kinds?(): import("@ducter/protocol").StandInKindView[]; prepared?(): import("@ducter/protocol").StandInPrepared[]; move?(kind: string, dir: "up" | "down"): { ok: true } | { ok: false; error: string } };
   /** D381: 置顶 / Pinned (pins.ts); absent in tests that don't need it. */
   pins?: import("./pins.ts").PinsStore;
   /** D405: 小应用 / Apps (apps.ts); absent in tests that don't need them. */
@@ -247,6 +252,8 @@ export interface WsDeps {
   library?: () => import("@ducter/protocol/src/library.ts").LibraryView | undefined;
   /** D360: groups of tasks that are one piece of work (task-groups.ts). */
   taskGroups?: () => import("./task-groups.ts").TaskGroups | undefined;
+  /** D966: the person's sidebar of Tasks. */
+  sidebar?: import("./sidebar.ts").Sidebar;
   /** D454: 移走 / Remove, finished cards taken off On hand. */
   onHandAway?: import("./onhand-away.ts").OnHandAway;
   /** D285: 做过的事 / Past tasks (past.ts); absent in tests that don't need it. */
@@ -693,6 +700,15 @@ export function createWsHandler(deps: WsDeps) {
       });
   };
   // Memory_noted lines change the noted list: subscribers hear about it too.
+  // D967: the stand-in's kinds and ready answers, pushed when it keeps or scores a verdict or a kind moves.
+  const standInFrame = (): ServerFrame => ({ t: "standin", kinds: deps.standIn?.kinds?.() ?? [], prepared: deps.standIn?.prepared?.() ?? [] });
+  const offStandIn = log.subscribe((e) => {
+    if (e.stream !== "standin" && !(e.kind === "decision_resolved" || e.kind === "decision")) return;
+    if (!deps.standIn?.kinds || stopped) return;
+    if (e.stream !== "standin" && !deps.standIn.prepared?.().length) return;
+    const f = standInFrame();
+    for (const ws of sockets) if (ws.data.live && !ws.data.partner) send(ws, f);
+  });
   const offNoted = log.subscribe((e) => {
     if (e.kind !== "memory_noted" || !deps.settings) return;
     const subs = [...sockets].filter((ws) => ws.data.settings);
@@ -1124,13 +1140,13 @@ export function createWsHandler(deps: WsDeps) {
       }
       case "partner_add": {
         if (!deps.partners) throw new Error("partners unavailable");
-        const r = deps.partners.add({ name: String(f.name ?? ""), look: f.look, ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}) });
+        const r = deps.partners.add({ name: String(f.name ?? ""), look: f.look, ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}), ...(f.talks !== undefined ? { talks: f.talks } : {}) });
         // A made one: every socket hears it (onChange); this one also gets its clientId back.
         return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
       }
       case "partner_set": {
         if (!deps.partners) throw new Error("partners unavailable");
-        const r = deps.partners.set(String(f.id ?? ""), { ...(f.name !== undefined ? { name: String(f.name) } : {}), ...(f.look !== undefined ? { look: f.look } : {}), ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}), ...(f.brain !== undefined ? { brain: f.brain } : {}), ...(f.taskAgent !== undefined ? { taskAgent: f.taskAgent } : {}) });
+        const r = deps.partners.set(String(f.id ?? ""), { ...(f.name !== undefined ? { name: String(f.name) } : {}), ...(f.look !== undefined ? { look: f.look } : {}), ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}), ...(f.brain !== undefined ? { brain: f.brain } : {}), ...(f.taskAgent !== undefined ? { taskAgent: f.taskAgent } : {}), ...(f.talks !== undefined ? { talks: f.talks } : {}) });
         return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
       }
       case "partner_remove": {
@@ -1138,6 +1154,12 @@ export function createWsHandler(deps: WsDeps) {
         const id = String(f.id ?? "");
         const r = deps.removePartner ? deps.removePartner(id) : deps.partners.remove(id);
         if (ws.data.partner === id && r.ok) delete ws.data.partner;
+        return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
+      }
+      case "partner_reorder": {
+        if (!deps.partners) throw new Error("partners unavailable");
+        const ids = Array.isArray(f.ids) ? f.ids.filter((id): id is string => typeof id === "string") : [];
+        const r = deps.partners.reorder(ids);
         return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
       }
       case "channel_status": {
@@ -1454,13 +1476,17 @@ export function createWsHandler(deps: WsDeps) {
             case "merge": {
               if (!r?.merge) return result(false, "Merging isn't available.");
               const m = await r.merge(f.taskId);
-              if (m.ok) noteUserAction(f.taskId, `the user merged this task's branch into its base branch${m.ref ? ` (${m.ref.slice(0, 7)})` : ""}`, { act: "merge", ref: m.ref });
+              // D973: merged only with the merge commit git gave back.
+              const merged = m.ok ? readBack(m.ref) : undefined;
+              if (merged) noteUserAction(f.taskId, `the user merged this task's branch into its base branch (${merged.slice(0, 7)})`, { act: "merge", ref: merged });
               return result(m.ok, m.message, m.ref);
             }
             case "open_pr": {
               if (!r?.openPr) return result(false, "Opening a PR isn't available.");
               const o = await r.openPr(f.taskId);
-              if (o.ok) noteUserAction(f.taskId, `the user opened a draft PR for this task${o.ref ? `: ${o.ref}` : ""}`, { act: "open_pr", ref: o.ref });
+              // D973: opened only with the PR's link GitHub gave back.
+              const opened = o.ok ? prLink(o.ref) : undefined;
+              if (opened) noteUserAction(f.taskId, `the user opened a draft PR for this task: ${opened}`, { act: "open_pr", ref: opened });
               return result(o.ok, o.message, o.ref);
             }
             // D142: a folder that isn't a repo. 改回去 / Undo all changes (or one entry, path), and
@@ -1811,6 +1837,14 @@ export function createWsHandler(deps: WsDeps) {
         if (!ok) send(ws, await settingsFrame());
         return;
       }
+      case "mem_undo": {
+        // D961: 撤销 / Undo on two memories the partner settled. Mem took it: the Log says so
+        // and Done for you reads it again (撤回了); it didn't: this socket hears one line, the item stays.
+        if (!deps.settings) throw new Error("settings are not available");
+        const ok = await deps.settings.undoMem(Number(f.seq));
+        if (!ok) send(ws, { t: "error", message: "mem_undo:refused" });
+        return;
+      }
       case "mem_find": {
         if (!deps.settings) throw new Error("settings are not available");
         const q = String(f.q ?? "").slice(0, 120);
@@ -1946,6 +1980,23 @@ export function createWsHandler(deps: WsDeps) {
       case "pin_tick": {
         if (!deps.pins) throw new Error("pins are not available");
         if (!deps.pins.tick(String(f.id ?? ""), String(f.item ?? ""), f.on === true)) send(ws, pinsFrame("gone"));
+        return;
+      }
+      case "standin_undo": {
+        if (!deps.standIn) throw new Error("answers for you are not available");
+        const r = deps.standIn.undo(String(f.decisionId ?? ""));
+        if (!r.ok) throw new Error(r.error);
+        return;
+      }
+      case "standin_view": {
+        send(ws, standInFrame());
+        return;
+      }
+      case "standin_rung": {
+        if (!deps.standIn?.move) throw new Error("answers for you are not available");
+        const r = deps.standIn.move(String(f.kind ?? ""), f.dir === "down" ? "down" : "up");
+        if (!r.ok) throw new Error(r.error);
+        send(ws, standInFrame());
         return;
       }
       case "standing_revoke": {
@@ -2644,11 +2695,38 @@ export function createWsHandler(deps: WsDeps) {
         return send(ws, { t: "source_result", op: "set", ok, id: sid });
       }
       // D360: a group of tasks (task-groups.ts): made, renamed, reordered, taken apart, its line moved on.
+      case "sidebar": {
+        // D966: the person's sidebar: pins, drag orders, folds and to-dos, kept on the home.
+        const sb = deps.sidebar;
+        if (!sb) throw new Error("the sidebar isn't kept here");
+        const cid = typeof f.clientId === "string" && f.clientId ? { clientId: f.clientId } : {};
+        if (f.op === "todo_hand") {
+          // 交给{name}去做 / Have {name} do it: the line becomes the task's ask, in the same place.
+          const todo = sb.todo(String(f.todoId ?? ""));
+          if (!todo) return send(ws, { t: "sidebar_result", ok: false, ...cid, error: "That to-do isn't there any more." });
+          if (!deps.newTask) throw new Error("new tasks are not available");
+          const r = await actAs(ws.data.partner, () => deps.newTask!.open({ words: todo.text }));
+          if (!r.ok) return send(ws, { t: "sidebar_result", ok: false, ...cid, todoId: todo.id, error: r.message });
+          if ("routine" in r) {
+            // The line read as something to do every so often: it became a routine, so it lets go too.
+            sb.change({ t: "sidebar", op: "todo_remove", todoId: todo.id });
+            return send(ws, { t: "sidebar_result", ok: true, ...cid, todoId: todo.id });
+          }
+          const taskId = r.card.taskId;
+          if (todo.groupId) deps.taskGroups?.()?.attach(todo.groupId, taskId, false);
+          sb.handed(todo.id, taskId);
+          return send(ws, { t: "sidebar_result", ok: true, ...cid, todoId: todo.id, taskId });
+        }
+        const r = sb.change(f);
+        return send(ws, { t: "sidebar_result", ok: r.ok, ...cid, ...(r.ok && r.todoId ? { todoId: r.todoId } : {}), ...(!r.ok ? { error: r.error } : {}) });
+      }
       case "task_group": {
         const g = deps.taskGroups?.();
         if (!g) throw new Error("groups aren't available here");
         const r = await g.frame(f);
         if (!r.ok) return send(ws, { t: "error", message: r.error });
+        // D966: a group taken apart lets go of its pin and its place; its to-dos go back to 最近.
+        if (f.op === "dissolve" && f.groupId) deps.sidebar?.forget({ kind: "group", id: f.groupId });
         return;
       }
       // D454: 移走 / Remove a finished card or group from Tasks (back: 撤销 / Undo).
@@ -2975,6 +3053,24 @@ export function createWsHandler(deps: WsDeps) {
         const r = op === "install" ? src.install(id) : src.remove(id);
         return send(ws, { t: "source_plugin_answer", id, op, ok: r.ok, ...(r.ok ? {} : { error: r.error }) });
       }
+      // D941: a connector plugin: its manifest adds one connection through the broker, with the
+      // plugin's id on it; removing it removes that connection (its token revoked). The same rights
+      // as connection_add (any connection the person may add, they may add as a plugin). Phase 1's
+      // caller is `ducter plugin add <folder>`; the shelf's card comes with its shots.
+      case "connector_plugins":
+      case "connector_install":
+      case "connector_remove": {
+        const cs = deps.connectors;
+        if (!cs) throw new Error("connector plugins aren't available here");
+        if (f.t === "connector_plugins") return send(ws, { t: "connector_plugins", rows: cs.rows() });
+        // Phase 2: a folder is read on the home's computer and its server runs there, so only the
+        // command line on that computer may name one (as `plugin dev`; the shelf's card comes later).
+        if (f.t === "connector_install" && f.dir !== undefined && (ws.data.client !== "cli" || !ws.data.local || ws.data.device))
+          return send(ws, { t: "connector_answer", id: "", op: "install", ok: false, error: "not_allowed", detail: "a connector's folder is added with `ducter plugin add` on the home's own computer" });
+        const r = f.t === "connector_install" ? await cs.install(f.manifest, { ...(typeof f.token === "string" ? { token: f.token } : {}), ...(ws.data.origin ? { callbackBase: ws.data.origin } : {}), ...(typeof f.dir === "string" ? { dir: f.dir } : {}) }) : cs.remove(typeof f.id === "string" ? f.id : "");
+        const op = f.t === "connector_install" ? "install" : "remove";
+        return send(ws, r.ok ? { t: "connector_answer", id: r.id, op, ok: true, ...(r.connectionId ? { connectionId: r.connectionId } : {}), ...(r.signingIn ? { signingIn: true as const } : {}) } : { t: "connector_answer", id: r.id, op, ok: false, error: r.error, ...(r.detail ? { detail: r.detail } : {}) });
+      }
       case "themes":
       case "theme_set":
       case "theme_consent":
@@ -3078,6 +3174,8 @@ export function createWsHandler(deps: WsDeps) {
         const routine = !card && deps.past.ongoing?.list(deps.past.persona()).some((i) => i.kind === "routine" && i.id === f.taskId);
         if (!card && !routine) throw new Error("I can't find that task.");
         const mark = deps.past.marks.set(card?.persona ?? deps.past.persona(), f.taskId, f.patch && typeof f.patch === "object" ? f.patch : {});
+        // D966: the star is the sidebar's pin (one fact): starring pins it, unstarring unpins it.
+        if (card && f.patch && typeof f.patch.starred === "boolean") deps.sidebar?.change({ t: "sidebar", op: f.patch.starred ? "pin" : "unpin", ref: { kind: "task", id: f.taskId } });
         // Every window: the card here, the same task's title in On hand and the task's head.
         for (const s of sockets) if (s.data.live && s.data.client !== "cli") send(s, { t: "past_marked", taskId: f.taskId, mark: mark ?? null });
         if (!sockets.has(ws)) send(ws, { t: "past_marked", taskId: f.taskId, mark: mark ?? null });
@@ -3882,6 +3980,7 @@ export function createWsHandler(deps: WsDeps) {
       offLook?.();
       if (lookTimer) clearTimeout(lookTimer);
       offNoted();
+      offStandIn();
       indexes.close();
       unsubscribe();
       offPartners?.();

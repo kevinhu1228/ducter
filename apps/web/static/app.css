@@ -1990,6 +1990,126 @@ textarea,
   color: var(--ink-soft);
   animation: settle 320ms var(--spring);
 }
+/* D965: answered as they said: the answer, their words under it, 撤回 / Take back after. */
+.resolved.standin {
+  align-items: flex-start;
+}
+.resolved.standin .tick {
+  margin-top: 2px;
+}
+.standin-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+/* D967: the first answer's one line: the partner speaking, after the actions, in body ink. */
+.standin-first {
+  margin: var(--s2) 0 0;
+  font-size: var(--md);
+  line-height: 1.55;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+/* D967 (the shadow reveal): one row per kind that earned an offer, under the partner's words. */
+.standin-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  max-width: min(88%, var(--bubble-measure));
+}
+.standin-reveal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+}
+.standin-reveal-kind {
+  font-size: var(--sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.standin-reveal-now {
+  font-size: var(--sm);
+  color: var(--ink-muted);
+}
+.standin-undo {
+  font-size: var(--sm);
+  font-weight: 500;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+/* Their words, set apart as a quote (the document viewer's quiet bar). */
+.standin-quote {
+  margin: 0;
+  padding: 1px 0 1px var(--s3);
+  font-size: var(--sm);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  box-shadow: inset 3px 0 0 var(--line-2);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.standin-acts {
+  display: flex;
+  margin-top: 2px;
+  margin-left: -8px;
+}
+/* D967: why it answered so (one tap away): each fact its own quiet line. */
+.standin-why {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink-muted);
+  text-wrap: pretty;
+}
+.standin-read {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s2);
+}
+/* D967: the answer its kind has ready (备好 / Prepared), above the card's own choices. */
+.standin-ready {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0 0 var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+.standin-ready .standin-label {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.standin-answer {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.standin-ready .standin-acts {
+  gap: var(--s2);
+  margin-left: 0;
+}
+/* D967: 你交给它的 / What you've handed it: one row per kind of question. */
+.standin-kinds li .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.standin-kinds li + li {
+  margin-top: var(--s3);
+}
+.standin-kinds .kind-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+
 .tick {
   width: 16px;
   height: 16px;
@@ -5251,6 +5371,35 @@ a.btn {
 .det.lines {
   gap: 4px;
 }
+/* D967 (the morning story): what was answered for them, one line each under the sentence. */
+.standin-story > .lines {
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 0 2px 14px;
+  max-width: min(88%, var(--bubble-measure));
+  box-shadow: inset 1.5px 0 0 var(--line);
+}
+/* The task's name on its own line (one line, cut short), its answer under it in body ink; the mark
+   stays by the name. */
+.standin-story .line {
+  align-items: flex-start;
+}
+.standin-story .line .ic {
+  height: 1lh;
+}
+.standin-story .story-line .tx {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.standin-story .story-line .lead {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.standin-story .story-line .answer {
+  color: var(--ink);
+}
 /* An ask (D129): the question in the partner's bubble, one compact tray under it (Reply… · Hold
    as quiet text, Go last and named by the action), the default as one small grey line; once
    answered, a tiny line on the user's side in their own words. */
@@ -5320,6 +5469,30 @@ a.btn {
   line-height: 1.4;
   color: var(--ink-muted);
   text-align: right;
+}
+/* D967: an answer the stand-in gave sits on the partner's side, under its question, at the partner
+   side's 14px step in: the answer, their words as a quote, the why, then 为什么 / 撤回 on that edge. */
+.askq > .standin-answered {
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: calc(min(88%, var(--bubble-measure)) - 14px);
+  margin-left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  font-size: var(--sm);
+  line-height: 1.45;
+  text-wrap: pretty;
+  animation: settle 320ms var(--spring);
+}
+/* The small text buttons' 10px side padding, so their words keep this one left edge. */
+.standin-answered .standin-acts {
+  margin-top: 0;
+  margin-left: -10px;
+}
+.standin-answered .standin-line {
+  font-weight: 700;
+  color: var(--ink-soft);
 }
 .det .its {
   font-size: var(--sm);
@@ -7108,6 +7281,31 @@ button.dev-name {
 .dc-via { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: var(--sm); color: var(--ink-muted); }
 .more-btn { height: max(24px, 1.5rem); padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--ink-muted); font: inherit; font-weight: 800; letter-spacing: 1px; cursor: pointer; }
 .more-btn:hover, .more-btn.open { background: var(--sunken); color: var(--ink); }
+/* D975: the shared grip (controls.tsx DragGrip): six dots in the muted ink on a
+   full touch target, the sunken tint under the pointer and while its row is held. */
+.drag-grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--s6);
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-muted);
+  cursor: grab;
+  touch-action: none;
+  opacity: 0.72;
+  transition: color var(--t-hover) var(--ease), background-color var(--t-hover) var(--ease), opacity var(--t-hover) var(--ease);
+}
+@media (hover: hover) {
+  .drag-grip:hover { color: var(--ink); background: var(--surface-sunken); opacity: 1; }
+}
+.drag-grip:active,
+.dragging .drag-grip { cursor: grabbing; color: var(--ink); background: var(--surface-sunken); opacity: 1; }
+.drag-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; opacity: 1; }
 .dc-conns { margin-top: 8px; border-radius: 12px; background: var(--bg); overflow: hidden; animation: dc-enter 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .dc-conn { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: var(--sm); }
 .dc-conn + .dc-conn { border-top: 1px solid var(--line-soft); }
@@ -16045,6 +16243,19 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   margin-inline-start: auto;
   color: var(--ink-muted);
 }
+/* D975: a row the person drags lifts onto the floating clay; the rows it
+   passes part on Snappy. The grip is the shared .drag-grip. */
+.partners-set .partner-row.drag-shift { transition: transform var(--t-fast) var(--ease); }
+.partners-set .partner-row.dragging {
+  position: relative;
+  z-index: 4;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--floating), var(--base);
+  user-select: none;
+  cursor: grabbing;
+}
+.partners-set .partner-row .drag-grip { margin-inline: var(--s1) calc(-1 * var(--s2)); }
 /* The trailing state word is the row's, one size smaller than a card's; and the second line's
    facts sit closer, so 默认 / Default stays on that one quiet line at 390. */
 .partners-set .partner-tail .tag { padding: 2px var(--s2); font-size: var(--xs); }
@@ -24124,6 +24335,14 @@ html[data-text-size="large"] .brand-mark > svg {
 .partners-set .partner-removing b { font-weight: 700; }
 .passed-from:disabled { cursor: default; }
 .passed-from .stone { flex: none; }
+/* Words said in a chat app and passed on: the chip, then the link that opens them there. */
+.passed-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px var(--s2); }
+/* The person's words went to another partner: who has them now, under the bubble, at its end. */
+.passed-under { display: flex; justify-content: flex-end; }
+/* It hangs from the person's words, like the asked list: closer to them than to the next message. */
+.scroll > .user + .passed-under,
+.scroll > .user-m + .passed-under { margin-top: -6px; }
+.passed-to .stone { flex: none; }
 /* D494: 你的帮手 / Your helpers: each fact its own line; the counts side by side, never joined into one string. */
 .helper-row .helper-about { color: var(--ink-soft); overflow-wrap: anywhere; }
 .helper-row .helper-state.refused { color: var(--ink-soft); }
@@ -24316,6 +24535,21 @@ html[data-text-size="large"] .brand-mark > svg {
   pointer-events: none;
 }
 .pl-rows > li:not(.pl-knob) { position: relative; }
+/* D975: the list of partners ordered by dragging a row (a finger holds it
+   first). The row held lifts onto the floating clay; the rows it passes part on Snappy; the
+   chosen pebble glides to where it will land. */
+.pl-item { display: flex; align-items: center; }
+.pl-item > .pl-row { flex: 1 1 auto; min-width: 0; }
+.pl-item.drag-shift { transition: transform var(--t-fast) var(--ease); }
+.pl-item.dragging {
+  z-index: 4;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--floating), var(--base);
+  user-select: none;
+}
+.pl-item.dragging .pl-row { cursor: grabbing; }
+.pl-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .pl-row {
   display: flex;
   align-items: center;
@@ -24403,6 +24637,7 @@ html[data-text-size="large"] .brand-mark > svg {
 @media (prefers-reduced-motion: reduce) {
   .pl-knob, .pl-hop { transition: none; }
   .pl-hop.on, .pl-breathe, .pl-breathe .shut { animation: none; }
+  .partners-set .partner-row.drag-shift, .pl-item.drag-shift { transition: none; }
 }
 .pl-words {
   flex: 1 1 auto;
@@ -24839,6 +25074,100 @@ html[data-text-size="large"] .brand-mark > svg {
   width: 12px;
   height: 12px;
   margin: 6px 0 0 10px;
+}
+/* D988: a round at work on an Auto's card. Resting on its own wait: the waiting dot.
+   Moving: D498's pebble at work, beating once when a step lands (keyed by its newest step) and
+   dimmed once none has come for a while; nothing else moves. Its newest words under its title, one
+   line, with when they were written. */
+.kp-dot.wait {
+  background: var(--waiting-dot);
+}
+.kp-peb {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--working-dot);
+  transform: translateY(0.5px);
+  animation: oh-beat 0.9s var(--ease) 1 both;
+}
+.kp-peb.still {
+  opacity: 0.45;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kp-peb {
+    animation: none;
+  }
+}
+.kp-h .n {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kp-h .nt,
+.kp-h .nw .x {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kp-h .nw {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+  min-width: 0;
+  font-size: var(--xs);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+.kp-h .nw .tm {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.kp-h .s.wait,
+.kp-item .st.wait {
+  color: var(--waiting-ink);
+}
+.kp-dot.away {
+  background: var(--ink-muted);
+  opacity: 0.5;
+}
+.kp-h .s .sw,
+.kp-beat .sw {
+  display: none;
+}
+.kp-beat.wait {
+  color: var(--waiting-ink);
+}
+@media (max-width: 600px) {
+  .kp-h .s .lw,
+  .kp-beat .lw {
+    display: none;
+  }
+  .kp-h .s .sw,
+  .kp-beat .sw {
+    display: inline;
+  }
+}
+:is(.kp-rail, .kp-rows) .l.wait {
+  color: var(--waiting-ink);
+}
+:is(.kp-rail, .kp-rows) .l.moving {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+:is(.kp-rail, .kp-rows) .l.moving .kp-peb {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  transform: none;
+}
+:is(.kp-rail, .kp-rows) .l .lx {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kp-more {
   display: block;
@@ -25606,7 +25935,8 @@ a.edit-row.er-btn {
   padding: 0 12px;
 }
 /* D519: every row the same height (two title lines and its line), the open one the knob. */
-.kp-rail .k {
+:is(.kp-rail, .kp-rows) .k {
+  width: 100%;
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   gap: 10px;
@@ -25621,20 +25951,20 @@ a.edit-row.er-btn {
   text-align: left;
   cursor: pointer;
 }
-.kp-rail .k.on {
+:is(.kp-rail, .kp-rows) .k.on {
   background: var(--surface);
   box-shadow: var(--knob);
 }
-.kp-rail .kp-rtx {
+:is(.kp-rail, .kp-rows) .kp-rtx {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
-.kp-rail .k:not(.on):hover {
+:is(.kp-rail, .kp-rows) .k:not(.on):hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
-.kp-rail .t {
+:is(.kp-rail, .kp-rows) .t {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -25645,7 +25975,7 @@ a.edit-row.er-btn {
   color: var(--ink);
   overflow-wrap: break-word;
 }
-.kp-rail .l {
+:is(.kp-rail, .kp-rows) .l {
   font-size: var(--xs);
   line-height: 1.4;
   color: var(--ink-muted);
@@ -25653,9 +25983,29 @@ a.edit-row.er-btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.kp-rail .l.needs {
+:is(.kp-rail, .kp-rows) .l.needs {
   color: var(--needs-ink);
   font-weight: 600;
+}
+/* D966 (a): an Auto in the rail beside a task is the rail's own row: the task rows' padding, rhythm
+   and title, its mark where a row has its face. */
+.kp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kp-rows .k {
+  grid-template-columns: minmax(0, 1fr) 24px;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 12px;
+}
+.kp-rows .t {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 @media (max-width: 1119px) {
   .kp-rail {
@@ -26616,10 +26966,15 @@ button.ref-chip:focus-visible { outline: 2px solid currentColor; outline-offset:
   font-size: var(--xs);
   padding: 2px 9px;
 }
-.task-head .standing .st-switch {
+.task-head .standing .st-switch,
+.task-head .standing .st-drop {
   min-height: 0;
   padding: 0;
   font-size: var(--sm);
+}
+/* D966: 放下 / Put down, the quiet link at the end of the facts, in the stopped ink. */
+.task-head .standing .st-drop {
+  color: var(--failed-ink);
 }
 .task-head .headline,
 :root[data-density="compact"] .task-head .headline {
@@ -30871,3 +31226,497 @@ button.bk-step:hover, button.bk-step:focus-visible { background: var(--row-hover
 .plug-name-row { min-height: 28px; }
 .plug-foot { min-height: 48px; padding-top: var(--s1); }
 .set.market > .import-repos { margin-top: var(--s5); }
+
+/* ---------- D966 (d): the sidebar the person owns (sidebar.tsx; the Mac's sidebar.go) ---------- */
+/* One column, 288 at 1400 (256 to 300), on the deeper ground, the same beside the board and beside an
+   opened task: Find and + 待办, the needs line, the parts, the foot. */
+:root {
+  --sb-w: clamp(256px, 20.6vw, 300px);
+}
+.sb-board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--sb-w) minmax(0, 1fr);
+}
+.sb-board > .board {
+  min-width: 0;
+}
+.sb-board.folded {
+  grid-template-columns: minmax(0, 1fr);
+}
+.with-rail,
+.task-cols.with-rail {
+  grid-template-columns: var(--sb-w) minmax(0, 1fr);
+}
+.sb-rail {
+  display: flex;
+  flex-direction: column;
+}
+.sb-rail > .sb {
+  flex: 1;
+}
+.sb {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-deep);
+}
+.sb-top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 8px 4px;
+}
+.sb-find {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* The find field's look on a button: the shared track, a hairline at rest, its key at the right. */
+.find-opener {
+  flex: 1;
+  border: 1px solid var(--line);
+  font: inherit;
+  text-align: left;
+  cursor: text;
+  padding-right: 8px;
+}
+.find-opener:hover {
+  border-color: color-mix(in srgb, var(--ink-muted) 45%, var(--line));
+}
+.find-opener:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.find-opener .fo-words {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--md);
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.find-opener .fo-keys {
+  flex: none;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--line);
+  font: 600 var(--xs) / 1 inherit;
+  font-family: inherit;
+  color: var(--ink-muted);
+}
+.sb-find .sb-todo {
+  flex: none;
+  color: var(--ink-soft);
+}
+.sb-needs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 4px 0 12px;
+  border-radius: var(--r-md);
+  background: var(--needs-surface);
+  color: var(--needs-ink);
+  font-size: var(--sm);
+  font-weight: 600;
+}
+.sb-needs > span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-needs .btn.text {
+  color: var(--needs-ink);
+}
+.sb-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* Room under the last row, so it scrolls fully clear of the fade and the foot. */
+.sb-in {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 8px 48px;
+}
+.sb-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 24px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg-deep) 0%, transparent), var(--bg-deep));
+}
+.sb-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 12px calc(var(--safe-bottom) + 16px);
+  border-top: 1px solid var(--line);
+}
+.sb-foot .btn.text.sm {
+  justify-content: flex-start;
+  padding-left: 0;
+  color: var(--ink-muted);
+}
+.sb-part {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sb-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 8px 2px 4px;
+  border-radius: var(--r-sm);
+}
+.sb-head.drop {
+  background: var(--surface-sunken);
+}
+.sb-chev {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  padding: 0;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.sb-chev .chev-g {
+  margin: 0;
+}
+.sb-chev:hover {
+  color: var(--ink-soft);
+  background: var(--sunken);
+}
+.sb-name {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--xs);
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.sb-name {
+  cursor: pointer;
+}
+button.sb-name:hover {
+  color: var(--ink-soft);
+}
+.sb-head.on .sb-name {
+  color: var(--ink);
+}
+.sb-head-end {
+  flex: none;
+  display: flex;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.sb-head:hover .sb-head-end,
+.sb-head:focus-within .sb-head-end {
+  opacity: 1;
+}
+.sb-head .icon-btn.sb-plus {
+  width: 24px;
+  height: 24px;
+}
+.sb-row {
+  position: relative;
+  display: flex;
+  border-radius: var(--r-md);
+}
+.sb-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 12px 7px 10px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sb-row:hover .sb-main {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.sb-row.on .sb-main {
+  background: var(--surface);
+  box-shadow: var(--knob);
+}
+.sb-main:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.sb-mark {
+  flex: none;
+  width: 20px;
+  height: 19px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-muted);
+}
+/* A to-do's ring is its own button: it checks it. */
+.sb-row.acts .sb-main {
+  padding-left: 40px;
+}
+.sb-check {
+  position: absolute;
+  z-index: 1;
+  left: 10px;
+  top: 7px;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.sb-check:hover {
+  color: var(--ink-soft);
+}
+.sb-tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sb-l1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sb-t {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--sm);
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-r {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--xs);
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sb-l2 {
+  font-size: var(--xs);
+  line-height: 1.4;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-l2.needs {
+  color: var(--needs-ink);
+}
+.sb-l2.failed {
+  color: var(--failed-ink);
+}
+.sb-row.faded .sb-t {
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+  font-weight: 400;
+}
+.sb-row.checked .sb-t {
+  color: var(--ink-muted);
+}
+/* ⋯ on hover (always on a touch screen), over the right-hand words. */
+.sb-more {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  opacity: 0;
+}
+.sb-more .more-btn {
+  width: 28px;
+  height: 28px;
+}
+.sb-row:hover .sb-more,
+.sb-row:focus-within .sb-more,
+.sb-more:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+.sb-row:hover .sb-r,
+.sb-row:focus-within .sb-r,
+.sb-row:has(.sb-more [aria-expanded="true"]) .sb-r {
+  visibility: hidden;
+}
+@media (hover: none) {
+  .sb-more {
+    opacity: 1;
+  }
+  .sb-main {
+    padding-right: 40px;
+  }
+  .sb-head-end {
+    opacity: 1;
+  }
+}
+.sb-row.drop-ring .sb-main {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.sb-row.drop-no {
+  opacity: 0.5;
+}
+.sb-slot {
+  position: relative;
+}
+.sb-slot:has(> .sb-row.dragging) {
+  z-index: 5;
+  opacity: 0.92;
+}
+.sb-row.dragging .sb-main {
+  background: var(--surface);
+  box-shadow: var(--floating);
+}
+.sb.dragging .sb-main {
+  cursor: grabbing;
+}
+.sb-peb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--working-dot);
+  animation: oh-beat 2.4s ease-in-out infinite;
+}
+.sb-peb.still {
+  opacity: 0.45;
+  animation: none;
+}
+:root[data-theme="dark"] .sb-peb {
+  background: var(--working-ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sb-peb {
+    background: var(--working-ink);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-peb {
+    animation: none;
+  }
+}
+.sb-glyph {
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+}
+.sb-glyph svg {
+  width: 18px;
+  height: 18px;
+}
+.sb-filed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px 2px 30px;
+  font-size: var(--xs);
+  color: var(--ink-muted);
+}
+.sb-filed .btn.text.sm {
+  min-height: 24px;
+  padding: 0 4px;
+  font-size: var(--xs);
+}
+.sb-filed > span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-more-done {
+  align-self: flex-start;
+  margin-left: 30px;
+  color: var(--ink-muted);
+}
+.sb-field {
+  padding: 2px 4px;
+}
+.sb-field .field {
+  width: 100%;
+}
+.sb-empty {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: var(--sm);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.sb-add-folder {
+  align-self: flex-start;
+  color: var(--ink-muted);
+}
+/* The phone (and the pane beside the conversation): the same tree under 待你处理's cards. */
+.sb.sb-tree {
+  background: none;
+  gap: 16px;
+}
+.sb.sb-tree .sb-main {
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.sb.sb-tree > .sb-todo {
+  align-self: flex-start;
+  color: var(--ink-muted);
+}
+/* The board beside the sidebar keeps its one reading column; the peek comes from 1560. */
+.sb-board .peek-col {
+  display: none;
+}
+@media (min-width: 1560px) {
+  .sb-board .peek-col {
+    display: block;
+  }
+}
+/* The sidebar's menus stand at the pointer, as wide as their words. */
+.pmenu.sb-menu {
+  z-index: 80;
+  width: max-content;
+  max-width: 300px;
+  right: auto;
+  bottom: auto;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}

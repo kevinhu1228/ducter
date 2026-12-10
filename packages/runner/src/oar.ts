@@ -274,7 +274,7 @@ export function codexLeftoverServers(command: string, args: string[], overlay: R
  * entries land inside it. A header's value rides in the session's env (`env_http_headers`), a
  * stdio server's env through `env_vars`: no secret in the process's arguments.
  */
-export function codexOwnServers(servers: McpServer[]): { args: string[]; env: Record<string, string> } {
+export function codexOwnServers(servers: McpServer[], required: readonly string[] = []): { args: string[]; env: Record<string, string> } {
   const env: Record<string, string> = {};
   const key = (k: string) => (/^[A-Za-z0-9_-]+$/.test(k) ? k : JSON.stringify(k));
   const str = (v: string) => JSON.stringify(v); // a JSON string is a TOML basic string
@@ -300,9 +300,27 @@ export function codexOwnServers(servers: McpServer[]): { args: string[]; env: Re
       }
     }
     fields.push("enabled = true");
+    // D985: as OAR requires a host's own server (`required`, a 30 s start).
+    if (required.includes(m.name)) fields.push("required = true", `startup_timeout_sec = ${CODEX_OWN_STARTUP_S}`);
     return `${key(m.name)} = { ${fields.join(", ")} }`;
   });
   return { args: tables.length ? ["-c", `mcp_servers={ ${tables.join(", ")} }`] : [], env };
+}
+
+/**
+ * D985: Ducter's own MCP server (core/src/mcp.ts configFor), by the name every session gets it under. A task
+ * whose session came up without it can't report, ask or answer its thread (hel 2026-12-10, task
+ * ig2cumi2: the first Codex session after its Mac's worker updated itself ran blind and ended
+ * silently). Codex starts a thread even when a server fails (`mcpServer/startupStatus/updated`
+ * "failed"), unless the server is `required`: then thread/start fails, "required MCP servers failed
+ * to initialize: ducter: …" (VERIFIED, codex-cli 0.175.0, scratch CODEX_HOME, a dead URL: about 2 s).
+ */
+export const DUCTER_MCP_NAME = "ducter";
+/** How long Codex gives a required server of Ducter's to start (OAR's own for a host's server). */
+export const CODEX_OWN_STARTUP_S = 30;
+/** Codex's own refusal of a start whose required server didn't come up (its words, 0.175). */
+export function toolsDown(message: string): boolean {
+  return /required MCP servers? failed to initiali[sz]e/i.test(message);
 }
 
 /**
@@ -1034,11 +1052,16 @@ export function adaptSpec(spec: SessionSpec, ctx0: { env?: Record<string, string
   // D512: a clean Codex session takes Ducter's own servers as one launch override placed before
   // the person's servers are turned off, never as OAR's thread config (codexOwnServers).
   if (h === "codex" && launchArgs && (clean || spec.userConfiguration === "exclude") && mcpServers.length) {
-    const own = codexOwnServers(mcpServers);
+    const own = codexOwnServers(mcpServers, spec.requireOwnTools ? [DUCTER_MCP_NAME] : []);
     launchArgs = [...own.args, ...launchArgs];
     env = { ...env, ...own.env };
     mcpServers = [];
   }
+
+  // D985: through OAR's thread config, Ducter's own server is the host's: OAR marks it
+  // `required` for Codex (its `origin: "serveMcpTools"`, codex/open.js), so it is up or the start fails.
+  if (h === "codex" && spec.requireOwnTools)
+    mcpServers = mcpServers.map((m) => (m.name === DUCTER_MCP_NAME && "url" in m && m.url ? { ...m, origin: "serveMcpTools" as const } : m));
 
   // What the runtime says it cannot honor is never sent (OAR refuses by presence).
   if (refused.systemPrompt && systemPrompt) (preamble = [systemPrompt, preamble].filter(Boolean).join("\n\n")), (systemPrompt = undefined);

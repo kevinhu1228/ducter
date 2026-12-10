@@ -1,5 +1,84 @@
 # Changelog
 
+## 0.1.209 - 2026-12-11
+
+<!-- whats-new
+zh: 网页和手机上也有新的任务侧栏，任何时候都能放下一个任务
+zh: 会发给别人的事，你本人点过才去做
+en: The new task sidebar on the web and phone; drop any task at any time
+en: Anything that would reach other people waits for your own tap
+-->
+
+**Tasks**
+- The web and the phone get the new task sidebar: find anything, to-dos, pinned, recent, your groups and projects, one row per Auto with its rounds tucked away.
+- When you tell your partner about something that belongs in one of your groups, it files the new task there and says so, with Undo.
+- Drop a task at any time, running or not: from the opened task's header or its row's menu.
+
+**Answered as you said**
+- When you come back, the first line tells you what was answered for you while you were away, one task per line, and which question still waits.
+- An opened task shows each answer given for you as your partner's line, never as yours, with Take back.
+- On the Mac, the switch for answering for you and Take back on each answer; and a partner can be marked as one someone else talks to, so their words are never used to answer for you.
+
+**Trust**
+- A Go that would push, open a PR, post, reply, merge or send mail no longer goes by itself after a wait unless another AI has read what goes out and found nothing to fix. Otherwise it waits for your own tap, in the app, in chat apps and in notifications. Thanks to HamsteRider-m.
+
+**Autos**
+- A task never runs without Ducter's tools: if they don't connect at the start, it tries once more, then says so in the thread instead of working silently.
+- Ready check looks for every command an Auto's file says to use on the computer it will run on, and tells you before the run if one is missing.
+
+## 0.1.208 - 2026-12-10
+
+<!-- whats-new
+zh: 你说过的问题，伙伴照你的原话替你答，能撤回
+zh: 任务侧栏重做：置顶、分组、待办都在一处
+en: Questions you answered before are answered in your own words, undoable
+en: A new task sidebar: pinned, grouped and to-dos in one place
+-->
+
+**Answered as you said**
+- When a task asks something you already answered, your partner answers with your own words, quoted, and says so on the card. Take it back with one tap while the task is open; each one is listed in Done for you.
+- It never answers about money, secrets, deleting, or a named OK. Settings › Partner has the switch, and What you've handed it shows each kind of question and how far it goes.
+- When you come back, the first line tells you what was answered while you were away and what still waits for you.
+
+**Tasks**
+- The Mac's sidebar is new: find anything at the top, pinned tasks, recent ones, your projects, and Past tasks and Done for you at the foot.
+- A task waiting for its pull request stays a task: opening it no longer lands on an Auto's page, and it isn't asked to end before the PR merges.
+- Drag your partners into the order you want; every device keeps it. Thanks to HamsteRider-m.
+
+**Chat apps and Autos**
+- In a Slack thread, a message is acknowledged at once, says whose Ducter is answering, and a word passed to another partner is answered in the same thread.
+- An Auto's run keeps one status message in its thread and edits it as it goes; new messages are only for a question, an answer, a milestone or the end.
+- A question asked while the run's computer is asleep is kept and answered when it wakes, and the thread is told so.
+- An Auto can @ the people its people table gives a role, once each.
+- A task waiting on a person is no longer woken every few minutes by its own timer.
+
+**Fixes**
+- Opening a pull request, pushing, commenting or closing an issue counts as done only once GitHub shows it.
+- On Windows, connecting Nowledge Mem wires up the AI tools itself, and the row says which one is left instead of a stray character. Thanks to HamsteRider-m.
+
+## 0.1.207 - 2026-12-10
+
+<!-- whats-new
+zh: 打开交给同一个助手两次的任务，Mac 应用不再崩溃
+zh: 从 Claude.ai 也能把记得的东西带进来
+en: Opening a task handed off twice no longer crashes the Mac app
+en: Bring what Claude.ai remembers into your memory
+-->
+
+**Fixes**
+- On the Mac, opening a task that was handed to the same helper twice no longer quits the app.
+
+**Memory**
+- A Claude.ai export comes in the same way a ChatGPT one does: what it remembered about you, and each project's notes, go to your memory.
+- When Nowledge Mem flags two memories, your partner reads them first. One that plainly replaces the other is settled for you, in Done for you with Undo; only two that truly disagree reach you, saying what differs.
+- Each partner's digests of the conversation are its own.
+
+**Asking you**
+- A question whose default would come before the next batched notification is sent to you at once.
+
+**Plugins**
+- A plugin can add an account Ducter connects to, from a server address or a server it ships; one it ships runs sandboxed, with only its own folder and the hosts it names.
+
 ## 0.1.206 - 2026-12-10
 
 <!-- whats-new

@@ -374,3 +374,21 @@ func TestTruthHeadLineNamesFailed(t *testing.T) {
 		}
 	}
 }
+
+// 2026-12-10: the mem-release task was handed to the same helper twice. Its two 交给 facts drawn with one
+// key shared one state, and opening the task crashed the app in the exit animation. A fact is said once.
+func TestWhereMetaSaysAFactOnce(t *testing.T) {
+	card := decorate(snapshotCard("twice", protocol.Working, "proj-a"), protocol.TruthWorking, "")
+	card.Holders = []protocol.TruthAttr{
+		{Role: "handoff", To: "Nowledge Mem PR Babysitter"},
+		{Role: "handoff", To: "Nowledge Mem PR Babysitter"},
+		{Role: "review", Keep: "hel"},
+	}
+	truth := &protocol.OnHandTruth{Working: []protocol.TruthItem{{TaskTruth: protocol.TaskTruth{State: protocol.TruthWorking}, TaskID: "twice", ProjectKey: "proj-a"}}}
+	zh := snapshotApp(t, i18n.ZH, []protocol.TaskCard{card}, truth)
+	got := zh.whereMeta(zh.S.Task("twice"))
+	want := []string{"交给：Nowledge Mem PR Babysitter", "复审：hel"}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("facts %v, want %v", got, want)
+	}
+}

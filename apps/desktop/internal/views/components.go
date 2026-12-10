@@ -1035,8 +1035,28 @@ func (a *App) decideRowIn(c *ui.Context, d *store.DecisionState, about string, h
 	if d.Always != nil && d.Always.Often && !a.replyOpen[id] {
 		uiText(c, a.L.T("always.often")).FontSize(t.SM).FontWeight(700).TextColor(t.NeedsYou.Ink).LineHeight(1.45)
 	}
+	// D967: an answer the stand-in has ready is this card's own choice: its words above, 好，就这样 the
+	// primary, 改一下 opening the reply with them, 晚点再问我 kept (one set of actions, as the web).
+	var sr *protocol.StandInPrepared
+	if lead == nil && d.Key == nil && d.Asker == nil {
+		sr = a.standInReady(id)
+	}
 	if a.replyOpen[id] {
 		a.replyField(c, d, about, height, bg)
+	} else if sr != nil {
+		a.standInReadyBlock(c, sr)
+		ui.Row(c.Key("decide:" + id)).Gap(t.S1).Wrap().AlignItems(ui.Center).Children(func() {
+			if a.buttonFor(c, a.L.T("standin.ready.go"), about, btnPrimary, height, bg) {
+				a.Decide(id, "reply", sr.Answer)
+			}
+			ui.Box(c).Width(t.S2).Shrink(0)
+			if a.buttonFor(c, a.L.T("standin.ready.edit"), about, btnText, height, bg) {
+				a.replyDraft[id] = sr.Answer
+				a.replyOpen[id] = true
+				delete(a.laterOpen, id)
+			}
+			a.laterToggle(c, d, about, height, bg)
+		})
 	} else {
 		ui.Row(c.Key("decide:" + id)).Gap(t.S1).Wrap().AlignItems(ui.Center).Children(func() {
 			if lead != nil {
@@ -1165,7 +1185,7 @@ func (a *App) defaultUnder(c *ui.Context, d *store.DecisionState, ink ui.Color, 
 	// D493: at the column's edge (under the Go's own edge), the ring centred
 	// on the sentence's first line, so a sentence that wraps hangs under itself.
 	ui.Row(c.Key("dflt:" + d.DecisionID)).Gap(t.S2).Wrap().AlignItems(ui.Start).Children(func() {
-		if left, ok := a.defaultIn(d); ok && d.DefaultOption == "go" && d.Reversible && d.Where == nil {
+		if left, ok := a.defaultIn(d); ok && d.DefaultOption == "go" && d.Reversible && d.Where == nil && store.SettlesByDefault(d) {
 			frac := float32(1)
 			if total := store.ParseTime(d.DefaultAt).Sub(a.decisionTime(d)); total > 0 {
 				frac = max(0, float32(left)/float32(total))
@@ -1310,10 +1330,27 @@ func (a *App) defaultLine(c *ui.Context, d *store.DecisionState) string {
 	if d.Saying != nil {
 		return a.L.T("decision.saying.default") // D379: nothing waits on it; unanswered, it still goes by their words
 	}
+	a.standInAsk() // D967 phase 2: which open cards wait on the stand-in's undoable default
+	if _, ok := a.S.StandInDefaults[d.DecisionID]; ok {
+		// D967 phase 2: the stand-in's undoable default goes unanswered; when the person is away it
+		// says when (the core sets goesAt only then).
+		if p := a.standInDefaultOf(d.DecisionID); p != nil {
+			if at := store.ParseTime(p.Default.GoesAt); !at.IsZero() {
+				return a.L.T("standin.default.foot.in", strconv.Itoa(max(1, int(math.Ceil(at.Sub(a.Now()).Minutes())))))
+			}
+		}
+		return a.L.T("standin.default.foot")
+	}
 	if !d.Reversible {
 		return a.L.T("decision.no_default") // never claim it can be undone
 	}
 	if d.DefaultOption != "go" {
+		return a.L.T("decision.default.hold")
+	}
+	// D984: findings still open, or a Go that reaches other people unread: the home never applies
+	// it, so the card says it waits for the person (the words a new home's held card has) rather
+	// than count down to nothing.
+	if !store.SettlesByDefault(d) {
 		return a.L.T("decision.default.hold")
 	}
 	left, ok := a.defaultIn(d)
@@ -1555,6 +1592,24 @@ func (a *App) findBox(c *ui.Context, key, label string, v *string, submit func()
 		track.Border(1, t.Line)
 	}
 	return in
+}
+
+// findOpener wears findBox's look (the sunken track, the drawn lens, the words in the placeholder
+// ink, 40 tall, a hairline at rest) with its key at the right, and opens a find that lives
+// elsewhere: the sidebar's 找什么都行 opens Find anything (⌘K; D966). It reports a press.
+func (a *App) findOpener(c *ui.Context, key, label, keys string) bool {
+	t := a.T
+	track := ui.Row(c.Key("findopen:"+key)).Height(40).Gap(t.S2).Padding(0, t.S2, 0, t.S3+2+lensInset(16)).AlignItems(ui.Center).
+		Radius(t.RadiusSM).Background(t.Sunken).Border(1, t.Line).Cursor(ui.CursorText).Role(ui.RoleButton).Label(label + " (" + keys + ")").Focusable()
+	if track.Hovered() {
+		track.Border(1, t.Line2)
+	}
+	track.Children(func() {
+		leadMark(c, 16, lensInset(16), drawLens(t.InkMuted))
+		uiText(c, label).FontSize(t.MD).TextColor(t.InkMuted).SingleLine().Grow(1).MinWidth(0).AccessHidden(true)
+		ui.Box(c.Key("keys")).Shrink(0).AccessHidden(true).Children(func() { a.keycap(c, "fo:"+key, keys) })
+	})
+	return track.Clicked()
 }
 
 // setupStep is one live step of a setup checklist (D664: Nowledge Mem's setup; the web's

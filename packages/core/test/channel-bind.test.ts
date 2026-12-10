@@ -3,7 +3,7 @@
 // channels.md and auto/tables/people.md; what arrives is Bridge mail to the Auto's inbox; its reply goes into the thread.
 import { afterEach, expect, test } from "bun:test";
 import type { Bodies, Helper } from "@ducter/protocol";
-import { createChannelBind, parseChannelsMd, type ChannelBind } from "../src/channel-bind.ts";
+import { createChannelBind, mentionableIn, parseChannelsMd, type ChannelBind } from "../src/channel-bind.ts";
 import { createHandoffs, type Handoffs } from "../src/handoffs.ts";
 import { slackManifest } from "../src/channels/index.ts";
 import { channelRig, waitFor } from "./channels-rig.ts";
@@ -28,14 +28,14 @@ afterEach(() => {
   rig = undefined;
 });
 
-function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: boolean } = {}) {
+function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: boolean; /** The person's own Slack account (default UOWNER001). */ self?: string } = {}) {
   rig = channelRig({ slackChannels: { [CLAIM]: "claim", C1: "general" }, ...(o.slackScopes ? { slackScopes: o.slackScopes } : {}), ...(o.slackHideScopes ? { slackHideScopes: true } : {}) });
   const told: { taskId: string; text: string }[] = [];
   const handoffs: Handoffs = createHandoffs({ log: rig.log, helper: (id) => (id === helper.id ? helper : undefined), now: () => rig!.clock.now() });
   const make = () =>
     createChannelBind({
       // D939 (G): the person's own Slack account (the one they linked).
-      self: (svc) => (svc === "slack" ? "UOWNER001" : undefined),
+      self: (svc) => (svc === "slack" ? (o.self ?? "UOWNER001") : undefined),
       dataDir: rig!.dir,
       log: rig!.log,
       // Slack's own clock: the fake's ts start at 1700000000, so a read-back starts there too.
@@ -45,7 +45,7 @@ function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: b
       local: (inbox) => (o.local !== false && inbox === "expenses" ? { helper: helper.id, title: "报销核对", owner: "wey-gu" } : undefined),
       tellTask: async (taskId, text) => (told.push({ taskId, text }), true),
       atWork: () => true,
-      post: (chat, text, thread, as) => rig!.hub.postAs("slack", chat, text, thread, as),
+      post: (chat, text, thread, as, _kind, mentions) => rig!.hub.postAs("slack", chat, text, thread, as, mentions),
       chatName: (chat) => rig!.hub.chatName("slack", chat),
       saveFile: async (_b, name) => `nowledgemem://artifact/${name}`,
     });
@@ -171,8 +171,9 @@ test("an attachment arrives as a Mem reference", async () => {
   expect(envOf(b).attachments).toEqual([{ name: "didi.jpg", unread: "no_access" }]);
 });
 
-test("an @-mention of the partner in a bound channel still goes to the partner", async () => {
-  const { rig } = setup();
+test("the person's own @-mention of the partner in a bound channel still goes to the partner", async () => {
+  // D969 (research/299 case 9): only the person themself (the account they linked); a teammate's @ there is the Auto's.
+  const { rig } = setup({ self: "UWEY" });
   await rig.linked("slack");
   // Slack sends the mention twice: as app_mention, and as the channel's own message with the @ in it.
   rig.sl.inChannel("UWEY", "<@UBOT> 这周报销了多少？", {}, CLAIM);
@@ -364,4 +365,43 @@ test("the person's own linked account in a bound thread is said as the Auto's ow
   const theirs = await waitFor(() => boundMsgs()[1]);
   expect(envOf(theirs).from.is_owner).toBeUndefined();
   expect(theirs.text.split("\n")[0]).not.toContain("本人");
+});
+
+// D979 (research/314 D6): mem-release's 0.10.135 run wrote <@U0C3N46H05P> to ask a
+// colleague for help, and Slack showed it as text: every < was escaped. A run may @ someone with a
+// role in the repository's people table, once until a person speaks in the thread again.
+const PEOPLE_MD = `# People
+
+\`\`\`csv
+name,slack_user_id,mem_member_id,roles
+TJ (Thaddeus Jiang),U0TJ00001,da75,release-approver
+"Wang, Weizhen",U0WZ00001,6827,release-approver access-approver
+No role,U0NONE001,,
+TODO(author): who marks expenses paid,,,expense-finance
+\`\`\`
+`;
+
+test("the people table says whom a run may @: a valid Slack id with a role", () => {
+  expect(mentionableIn(PEOPLE_MD)).toEqual(["U0TJ00001", "U0WZ00001"]);
+  expect(mentionableIn("| Name | Slack user id | Roles |\n|---|---|---|\n| TJ | U0TJ00001 | release-approver |\n| X | U0X000001 | |")).toEqual(["U0TJ00001"]);
+  expect(mentionableIn("# nothing here")).toEqual([]);
+});
+
+test("a run's @ of someone with a role is a real mention, once per person until a person speaks again; anyone else's stays text", async () => {
+  const { rig, bind } = setup();
+  bind.load({ repo: "acme/flow", commit: "abc124", channels: CHANNELS_MD, autos: [{ inbox: "mem-release", title: "Mem release", owner: "wey-gu" }], people: PEOPLE_MD });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("UKAI00001", "报销：打车 86 元", {}, CLAIM);
+  const act = await waitFor(() => boundMsgs()[0]);
+  const text = () => rig!.sl.sent("chat.postMessage").at(-1)!.text as string;
+  expect(await bind.reply(act.messageId, "<@U0TJ00001> 能帮忙看下吗？<@U0NONE001> <!here> `<@U0TJ00001>`")).toBe(true);
+  expect(text()).toBe("<@U0TJ00001> 能帮忙看下吗？&lt;@U0NONE001&gt; &lt;!here&gt; `&lt;@U0TJ00001&gt;`");
+  // The same person again before anyone answers: written out, no second ping.
+  expect(await bind.reply(act.messageId, "<@U0TJ00001> 还在等你")).toBe(true);
+  expect(text()).toBe("&lt;@U0TJ00001&gt; 还在等你");
+  // A person speaks in the thread: a new round, one mention again.
+  rig.sl.inChannel("UKAI00001", "他在开会", { thread_ts: root }, CLAIM);
+  await new Promise((r) => setTimeout(r, 150));
+  expect(await bind.reply(act.messageId, "<@U0TJ00001> 会后看下")).toBe(true);
+  expect(text()).toBe("<@U0TJ00001> 会后看下");
 });

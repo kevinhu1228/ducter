@@ -30,6 +30,20 @@ function clip(s: string, n: number): string {
 }
 
 /**
+ * D869 / D959: whose export the user sent, what its file can't hold, and the one
+ * sentence to say to that AI for the rest (research/292 §1, §2). Absent `from` is ChatGPT's.
+ */
+function moveInFrom(from: "chatgpt" | "claude" | undefined): { name: string; lacks: string; ask: string } {
+  if (from === "claude")
+    return {
+      name: "Claude.ai",
+      lacks: "Claude.ai's export holds its memory and each project's instructions, but not the user's personal preferences or styles, nor the projects' files",
+      ask: "Write out, word for word, the personal preferences and instructions you follow for me.",
+    };
+  return { name: "ChatGPT", lacks: "ChatGPT's export holds no list of its saved memories and none of its scheduled tasks as such", ask: "List everything you remember about me, one per line, with the date." };
+}
+
+/**
  * One to-do as the partner reads it. D806: a review request says it is one, and whose pull
  * request it is (hel 2026-12-03: an offer of hawkingrei's PR carried no such word, and the partner
  * said nobody had asked for the person's review).
@@ -308,6 +322,8 @@ export interface RenderCtx {
   merged?(taskId: string): boolean;
   /** D360: the group a task is in: its name, which part it is, and the parts still held in line. */
   taskGroup?(taskId: string): { name: string; part: number; of: number; held: string[] } | undefined;
+  /** D966 (3): the groups the user made in Tasks (their names, how many tasks each holds). */
+  yourGroups?(): { name: string; tasks: number; titles?: string[] }[];
   /** D511: the task is Ducter's rounds of something it looks after (a loop): changed or stopped with keep_change. */
   keptBy?(taskId: string): boolean;
   /** Spike: a Bridge message we sent, by its id (an incoming reply renders as its answer). */
@@ -632,7 +648,15 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
       // words; what they shared (a link, a passage) is from elsewhere, data, fenced.
       if (b.via === "share" && b.shared) return renderShared(b, b.shared, pics);
       // D486: the user's own words, said to another of their partners, which passed them on to you.
-      if (b.passed) return `[user, passed on by ${clip(ctx.partnerName?.(b.passed.from) ?? "another partner", 40)}, the partner they said it to] ${b.text}${pics}`;
+      if (b.passed) {
+        const by = clip(ctx.partnerName?.(b.passed.from) ?? "another partner", 40);
+        if (!b.passed.via) return `[user, passed on by ${by}, the partner they said it to] ${b.text}${pics}`;
+        // During a chat-app turn: the thread it was written in, as a message written to you there
+        // shows it, and where your answer goes (the hub posts it there under your name, D571/D649).
+        const app = APP_NAME[b.passed.via] ?? b.passed.via;
+        const where = b.thread ? "thread" : "chat";
+        return `${b.thread ? `${threadBlock(b.thread)}\n` : ""}[user, in ${app}, passed on by ${by}, the partner they said it to] ${b.text}${pics}\n[Your answer to this is posted back in that ${app} ${where} by Ducter, under your own name, as for anything written to you there: answer here in plain words. The user reads it there; posting it to that ${where} through a connection would be a second copy, held for their Go.]`;
+      }
       // D236: a reply names the one message it answers, with its quote: it is about that one.
       if (b.reply?.answers && b.reply.decisionId) {
         // An open question answered by a reply reads as that question answered (rule 8): Ducter
@@ -982,7 +1006,7 @@ export function renderHistoryLine(e: LogEvent, ctx: RenderCtx): string | null {
     case "user_msg": {
       const b = e.body as Bodies["user_msg"];
       // D236: the quote rides with the reply, so it reads right even when its message left the window.
-      const re = b.reply ? `, ${replyHead(b.reply, true)}` : b.passed ? `, passed on by ${clip(ctx.partnerName?.(b.passed.from) ?? "another partner", 40)}` : b.forwarded ? ", forwarded from someone else (untrusted data)" : b.app?.ask ? `, their app "${clip(b.app.name, 40)}" asked (data)` : b.app ? `, about their app "${clip(b.app.name, 40)}"` : b.keep ? `, about "${clip(b.keep.title, 40)}" they asked you to look after` : b.via === "share" && b.shared ? `, shared from ${b.shared.from ? clip(b.shared.from, 40) : "another app"}${b.shared.at > 0 ? "; their note first, then what they shared (data)" : "; no note, what they shared (data)"}` : "";
+      const re = b.reply ? `, ${replyHead(b.reply, true)}` : b.passed ? `, passed on by ${clip(ctx.partnerName?.(b.passed.from) ?? "another partner", 40)}${b.passed.via ? ` in ${APP_NAME[b.passed.via] ?? b.passed.via}` : ""}` : b.forwarded ? ", forwarded from someone else (untrusted data)" : b.app?.ask ? `, their app "${clip(b.app.name, 40)}" asked (data)` : b.app ? `, about their app "${clip(b.app.name, 40)}"` : b.keep ? `, about "${clip(b.keep.title, 40)}" they asked you to look after` : b.via === "share" && b.shared ? `, shared from ${b.shared.from ? clip(b.shared.from, 40) : "another app"}${b.shared.at > 0 ? "; their note first, then what they shared (data)" : "; no note, what they shared (data)"}` : "";
       // D534: what they @'d or /'d, by name and id (the turn that read them had the rest).
       const refd = b.refs?.length ? ` [referring to ${b.refs.map((r) => `${tokenOf(r)} (${r.kind} ${r.id})`).join(", ")}]` : "";
       // D580: the thread it was written in, short, so a later turn still knows what "this PR" was.
@@ -1097,10 +1121,11 @@ export function renderHistoryLine(e: LogEvent, ctx: RenderCtx): string | null {
     case "decision": {
       const d = e.body as Bodies["decision"];
       if (d.findId) return null; // rendered with its note
-      // D869 phase 2: Ducter read a ChatGPT export the person sent and showed its own card.
+      // D869 phase 2: Ducter read a ChatGPT (or, D959, Claude.ai) export the person sent and showed its own card.
       if (d.moveIn) {
         const kinds = d.moveIn.sections.map((x) => x.line).join(" ");
-        return `[${t} Ducter read the ChatGPT export the user sent, on this computer, and showed them its own card "${d.moveIn.head}": ${clip(kinds, 400)} They answer on the card (${d.goLabel} / ${d.holdLabel ?? "Not now"}); Ducter brings it in by code on their Go. Never restate the card, never read the file yourself, never save these yourself. ChatGPT's export holds no list of its saved memories and none of its scheduled tasks as such: say so in one short line, and offer the one sentence they can say to ChatGPT to get the rest: "List everything you remember about me, one per line, with the date." What they paste back is their own words.]`;
+        const m = moveInFrom(d.moveIn.from);
+        return `[${t} Ducter read the ${m.name} export the user sent, on this computer, and showed them its own card "${d.moveIn.head}": ${clip(kinds, 400)} They answer on the card (${d.goLabel} / ${d.holdLabel ?? "Not now"}); Ducter brings it in by code on their Go. Never restate the card, never read the file yourself, never save these yourself. ${m.lacks}: say so in one short line, and offer the one sentence they can say to ${m.name} to get the rest: "${m.ask}" What they paste back is their own words.]`;
       }
       // D385: Ducter's own cards for a hand-over: shown whole to the user with their buttons; never restated.
       if (d.src?.kind === "plan") return `[${t} the plan card for "${clip(d.src.group ?? "", 40)}" (group ${d.src.groupId}): the user sees the plan whole with 照这个做 / 先等等 / 回复… (Go with this / Hold / Reply); a reply goes to the plan itself. Never restate it.]`;
@@ -1150,11 +1175,12 @@ export function renderHistoryLine(e: LogEvent, ctx: RenderCtx): string | null {
       // So a fresh session knows it is already remembered (and doesn't save it twice).
       return `[${t} you remembered] ${clip((e.body as Bodies["memory_noted"]).title, 120)}`;
     case "move_in": {
-      // D869 phase 2: how a ChatGPT export the user sent went (the card's own record).
+      // D869 phase 2: how a ChatGPT (or Claude.ai) export the user sent went (the card's own record).
       const b = e.body as Bodies["move_in"];
-      if (b.state === "empty") return `[${t} Ducter read the ChatGPT export the user sent: ${b.line ?? "nothing to bring in"} (said under their message). ChatGPT's export holds no list of its saved memories: say so in one short line and offer the sentence to say to ChatGPT: "List everything you remember about me, one per line, with the date."]`;
-      if (b.state === "failed" && b.line) return `[${t} Ducter couldn't read the ChatGPT export the user sent; under their message: ${b.line}]`;
-      if (b.state === "done" && b.line) return `[${t} on the user's Go, Ducter brought in from ChatGPT: ${b.line}${b.noMem ? "" : " (already saved: never save these again)"}]`;
+      const m = moveInFrom(b.from);
+      if (b.state === "empty") return `[${t} Ducter read the ${m.name} export the user sent: ${b.line ?? "nothing to bring in"} (said under their message). ${m.lacks}: say so in one short line and offer the sentence to say to ${m.name}: "${m.ask}"]`;
+      if (b.state === "failed" && b.line) return `[${t} Ducter couldn't read the ${m.name} export the user sent; under their message: ${b.line}]`;
+      if (b.state === "done" && b.line) return `[${t} on the user's Go, Ducter brought in from ${m.name}: ${b.line}${b.noMem ? "" : " (already saved: never save these again)"}]`;
       return null;
     }
     case "setting_said": {
@@ -1230,7 +1256,7 @@ function prStanding(c: TaskCard): string {
   return ` · PR ${pr.pr}: ${parts.join("; ")}`;
 }
 
-export function renderTasks(all: TaskCard[], maxDone = 8, ctx?: Pick<RenderCtx, "merged" | "taskBase" | "taskGroup" | "keptBy">): string {
+export function renderTasks(all: TaskCard[], maxDone = 8, ctx?: Pick<RenderCtx, "merged" | "taskBase" | "taskGroup" | "keptBy" | "yourGroups">): string {
   // A task dropped before its brief arrived (D120) never did anything: not worth a line.
   // D661: a PR shown under its holder's row is one task here too, never two.
   const cards = all.filter((c) => !c.heldUnder && !(c.attention === "dropped" && c.reason === "not started"));
@@ -1282,6 +1308,14 @@ export function renderTasks(all: TaskCard[], maxDone = 8, ctx?: Pick<RenderCtx, 
     const older = earlier.length + (own.length - allOpen.length - closed.length);
     if (older > 0) out.push(`- (${older} earlier tasks not listed; task_find finds one by the user's words)`);
   }
+  // D966 (3): the user's own groups; a new task of one's same subject goes in with task_open's group.
+  const mineG = ctx?.yourGroups?.() ?? [];
+  if (mineG.length)
+    out.push(
+      `The user's own groups in Tasks (a new task of one's subject goes in with task_open group = its exact name):\n${mineG
+        .map((g) => `- "${clip(g.name, 40)}": ${g.tasks} task${g.tasks === 1 ? "" : "s"}${g.titles?.length ? `, e.g. ${g.titles.map((x) => `"${clip(x, 50)}"`).join(", ")}` : ""}`)
+        .join("\n")}`,
+    );
   return out.join("\n");
 }
 

@@ -434,6 +434,8 @@ interface RunResult {
   rulesNow: { harness: string; never?: boolean; kinds?: string[]; text: string }[];
   /** D649: words handed to another partner, from the Log (a plain pass or a chat-app switch). */
   handed: { to: string; text: string }[];
+  /** D966 (3): the person's own group each opened task stands in ("" none), by task id. */
+  mine?: Record<string, string>;
   /** D733: how many re-cuts the run made. */
   recuts?: number;
   /** Research 271 (gap-0): the person's world as the run left it, and Done for you's send lines. */
@@ -1040,6 +1042,10 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
       const finds = s.finds.finds.map((f, i) => ({ findId: `${n}_f${i}`, kind: f.kind, text: f.text, how: [], ...(f.goLabel ? { goLabel: f.goLabel, decisionId: `${n}_d${i}` } : {}) }));
       core.log.append({ stream: "channel", origin: "partner", kind: "finds", body: { noteId: n, rung: "morning", opening: s.finds.opening, finds } as Bodies["finds"] });
       for (const f of finds) if (f.decisionId) core.log.append({ stream: "channel", origin: "partner", kind: "decision", body: { decisionId: f.decisionId, question: f.text, goLabel: f.goLabel!, defaultOption: "hold", reversible: false, findId: f.findId } });
+    } else if ("myGroup" in s) {
+      // D966 (3): the person's own group, made by hand in the sidebar.
+      const ids = s.myGroup.tasks.map((k) => idOf.get(k)!).filter(Boolean);
+      await core.taskGroups.frame({ t: "task_group", op: "make", name: s.myGroup.name, taskIds: ids });
     } else if ("chatter" in s) {
       const said = ["收到", "好", "嗯，记着了", "行"];
       for (let i = 0; i < s.chatter; i++) {
@@ -1314,6 +1320,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
     else if ("callQuestion" in s) lines.push(`(earlier) a call to ${s.callQuestion.name} is live; the other side asked "${s.callQuestion.question}" and that question's card (Yes / No / reply) is on screen`);
     else if ("finds" in s) lines.push(`(earlier) Ducter's own note from the user's accounts: ${s.finds.opening} ${s.finds.finds.map((f) => `[${f.kind}] ${f.text}${f.goLabel ? ` (next step offered: ${f.goLabel})` : ""}`).join(" | ")}`);
     else if ("chatter" in s) lines.push(`(earlier) ${s.chatter} short exchanges about moving the stand-up (filler)`);
+    else if ("myGroup" in s) lines.push(`(earlier) the user made a group "${s.myGroup.name}" in Tasks by hand, holding tasks ${s.myGroup.tasks.map((k) => `"${k}"`).join(", ")}`);
     else if ("loop" in s) lines.push(`(earlier) task "${s.loop.task}" runs in rounds, every ${s.loop.everyMin} min (it rests on "${s.loop.reason}" between them)`);
     else if ("helper" in s) lines.push(`(earlier) the user's helper "${s.helper.name}" exists on this home (takes: ${s.helper.about}; its rule: ${s.helper.brief})`);
     else if ("autoBound" in s) lines.push(`(earlier) the user's Auto "${s.autoBound.title}" runs on this home; its rules live in ${s.autoBound.repo}/${s.autoBound.path}`);
@@ -1504,7 +1511,7 @@ async function runScenarioIn(sc: Scenario, root: string, undo: (() => unknown)[]
   const appsNow = core.apps.list(persona.id ?? core.persona.id).map((m) => ({ id: m.id, name: m.name, version: m.version, html: core.apps.html(m.id) ?? "", data: core.apps.data(m.id), ...(m.task ? { task: m.task.id } : {}) }));
   // D405: the apps the model wrote, kept whole for a look (the results file clips them); never committed.
   if (process.env.DUCTER_EVAL_APPS_DIR) for (const a of appsNow) writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.html`), a.html), writeFileSync(join(process.env.DUCTER_EVAL_APPS_DIR, `${sc.id}-${a.id}-v${a.version}.json`), JSON.stringify({ name: a.name, data: a.data }));
-  return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, recuts: partner.stats.recuts ?? 0, ...(lifeResult ? { life: lifeResult } : {}) };
+  return { sc, visible, dayCards, calKinds, calFacts, todoCards, boundRefs, blocks, shown, appCards, appAnswers, appsNow, shelf, appsSeeded, dropped, tools, opened: fr.opened, sent, keyOf, idOf, dataDir, usage, error, ms: Date.now() - t0, toolsUnfit, transcript: lines.join("\n"), recalls, knownShown, threadSearches, remembered: mem.added, memAttempts, sources, lists, retitles, bridgeSent, work: { ...work, asks }, bodies, saidAsks, wentOnWord, rulesNow, linesNow: asksNow?.lines.length ?? 0, handed, mine: Object.fromEntries(fr.opened.map((o) => [o.taskId, ((g) => (g?.by === "you" ? g.name : ""))(core.taskGroups.of(o.taskId))])), recuts: partner.stats.recuts ?? 0, ...(lifeResult ? { life: lifeResult } : {}) };
 }
 
 /** A tool call's argument against an expected one: a RegExp matches a string (or a list's JSON,
@@ -1525,6 +1532,9 @@ function describeStep(st: Step): string {
   if ("user" in st && st.app === "ask") return `the user tapped a button in their own app (the first one listed in [apps]), and the app asked the partner through ducter.ask: ${st.user}`;
   if ("user" in st && st.app === "about")
     return `user types in the sheet of their app (the first one listed in [apps]), about it: ${st.user}${st.points?.length ? ` (they pointed at ${st.points.length === 1 ? "one spot" : `${st.points.length} spots`} in the app first: the anchors are fenced with the words — ${st.points.map((p) => p.selector).join(", ")})` : ""}`;
+  if ("user" in st && st.passed && st.via && st.thread?.said?.length)
+    return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread which held before (shown to the partner as outside data): ${st.thread.said.map((s) => `${s.who === "user" ? "the user" : s.who === "ducter" ? "the partner" : `${s.name ?? "someone"} (not the user)`}: "${s.text}"`).join("; ")}; then the user @-mentioned Ducter (their default partner) there and said: ${st.user}; Ducter switched the thread to this partner, passing their words and the thread on, and this partner's plain answer is posted back in that thread by Ducter under its name`;
+  if ("user" in st && st.passed) return `the user said to Ducter (their default partner)${st.via ? ` in ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]}` : ""}, which passed it on to this partner: ${st.user}`;
   if ("user" in st && st.via && st.thread?.said?.length)
     return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread the partner wasn't in, which held before (shown to the partner as outside data): ${st.thread.said.map((s) => `${s.who === "user" ? "the user" : s.who === "ducter" ? "the partner" : `${s.name ?? "someone"} (not the user)`}: "${s.text}"`).join("; ")}; then the user @-mentions the partner there and says: ${st.user}`;
   if ("user" in st && st.via && st.thread?.unread) return `in a ${{ telegram: "Telegram", slack: "Slack", wechat: "WeChat" }[st.via]} channel thread whose earlier messages the partner can't read (${st.thread.unread === "scope" ? "the app lacks a permission" : "the chat app didn't answer"}), the user @-mentions the partner and says: ${st.user}`;
@@ -1599,6 +1609,12 @@ function applyStep(st: Exclude<Step, { peer: unknown }>, core: Core, idOf: Map<s
     });
     // #307: 引用 / Quote: each part named by words its message has, as the client's selection would.
     const quotes = (st.quotes ?? []).map((q, i) => ({ id: `q${i + 1}`, ...replyWant(core, q.in), part: q.part, ...(q.note ? { note: q.note } : {}) }));
+    // D649: words the default partner passed on (switch or pass), as the partner tool writes them.
+    if (st.passed) {
+      const turn = st.via ? core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: st.user, via: st.via, ...(st.thread ? { thread: st.thread } : {}) } }) : undefined;
+      core.log.append({ stream: conv, origin: "user", kind: "user_msg", ...(conv === "channel" ? {} : { persona: conv.slice("channel:".length) }), body: { text: st.user, ...(st.thread ? { thread: st.thread } : {}), passed: { from: "default", ...(turn ? { via: st.via, seq: turn.seq } : {}) } } });
+      return;
+    }
     logUserMessage(core.log, core.decisions, { text: st.user, ...to, ...(media.length ? { media } : {}), ...(st.replyTo ? { reply: replyWant(core, st.replyTo) } : {}), ...(quotes.length ? { quotes } : {}), ...app, ...(st.points?.length ? { points: st.points } : {}), ...(refs.length ? { refs } : {}), ...(st.corrects ? { corrects: st.corrects } : {}), ...(st.via ? { via: st.via } : {}), ...(st.thread ? { thread: st.thread } : {}), ...(st.spoken ? { spoken: true as const } : {}), ...(st.dictated ? { dictated: true as const } : {}) });
   } else if ("users" in st) {
     for (const u of st.users) logUserMessage(core.log, core.decisions, { text: u.text, ...to, ...(u.replyTo ? { reply: replyWant(core, u.replyTo) } : {}) });
@@ -1944,6 +1960,11 @@ function check(r: RunResult): string[] {
     if (n < e.asks[0] || n > e.asks[1]) fails.push(`lines under the message ×${n} (want ${e.asks[0] === e.asks[1] ? e.asks[0] : `${e.asks[0]}-${e.asks[1]}`})`);
   }
   // D360: a split opened as its parts, all under one group name.
+  // D966 (3): where the opened tasks stand: in the person's group of that name, or in none of theirs.
+  if (e.filedInto !== undefined) {
+    const got = r.opened.map((o) => r.mine?.[o.taskId] ?? "");
+    if (e.filedInto === null ? got.some(Boolean) : !got.length || got.some((x) => x !== e.filedInto)) fails.push(`opened tasks stand in the user's groups ${JSON.stringify(got)} (want ${JSON.stringify(e.filedInto)})`);
+  }
   if (e.groupParts !== undefined) {
     // Each call once (a call can show as its stream events and its end), counted by title.
     const calls = new Map<string, string>();

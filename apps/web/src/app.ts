@@ -10,7 +10,7 @@ import { onAppsFrame, openApp } from "./apps.tsx";
 import { onDidFrame, openDid } from "./did.tsx";
 import { onUsageFrame } from "./usage-week.tsx";
 import { say } from "./set-grid.tsx";
-import type { AgentModels, AgentReason, MemPluginReason, BrainNow, BrainOption, Brain, BridgeView, HarnessId, Candidate, ModelChoice, ClientFrame, Place, PlaceChoice, ConnectionReason, ConnectionView, DeviceHarness, DeviceView, DucterFolderView, GhInstallPlan, GitLoginState, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemView, OoDetect, Reach, KindDefault, RuleView, ServerFrame, StandingView, ConnNever, Settings, SettingsPatch, UpdateAllView, UpdateReason } from "@ducter/protocol";
+import type { AgentModels, AgentReason, MemPluginReason, BrainNow, BrainOption, Brain, BridgeView, HarnessId, Candidate, ModelChoice, ClientFrame, Place, PlaceChoice, ConnectionReason, ConnectionView, DeviceHarness, DeviceView, DucterFolderView, GhInstallPlan, GitLoginState, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemView, OoDetect, Reach, KindDefault, RuleView, ServerFrame, StandingView, ConnNever, Settings, StandInKindView, StandInPrepared, SettingsPatch, UpdateAllView, UpdateReason } from "@ducter/protocol";
 import { APP_POINTS_MAX, MEDIA_LIMITS, QUOTES_MAX, TUWA_MCP, WATCH_LIVE, liveRefs, type MediaRef, type FileOpenError, type QuoteWant } from "@ducter/protocol";
 import { PINS_MAX, type PinView } from "@ducter/protocol/src/pins.ts";
 import { keepLocal, noteFlights, prepare, tooBigWords, upload, type Pic, type ViewerState } from "./media-up.ts";
@@ -42,7 +42,7 @@ import { forgetCompose, keepCompose, keepDraft, keepTaskDrafts, readCompose, rea
 import type { AccountUsage, LogEvent, PartnerAsk, ReplyWant } from "@ducter/protocol";
 import { switchPlace } from "./conv-place.ts";
 import { customFigureRules } from "./custom-figures.ts";
-import { DEFAULT_PARTNER, type CustomFigureInfo, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
+import { DEFAULT_PARTNER, normalizePartnerOrder, type CustomFigureInfo, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
 /** D565 / #374: how a partner's figure is drawn: its figure (absent: the pebble) in its clay (absent: as drawn) plus optional custom tint. */
 export type Wear = { figure?: PartnerFigureId; look?: PartnerLook; tint?: PartnerTint };
 /** D568: who a figure stands for (A.speakerFor). */
@@ -486,6 +486,11 @@ class AppState {
   standing: StandingView[] = [];
   /** D774 (#353): connection writes set to Never (Settings lists them beside the goes). */
   nevers: ConnNever[] = [];
+  /** D967: the stand-in's kinds of question (你交给它的 / What you've handed it), and the answers it has ready by question. */
+  standInKinds: StandInKindView[] = [];
+  standInReady = new Map<string, StandInPrepared>();
+  /** Answers whose why is open. */
+  standInWhy = new Set<string>();
   /** D381: 置顶 / Pinned, newest first, from the home (the default conversation only). */
   pins: PinView[] = [];
   /** D372: the built-in default per kind of work, from the rules frame. */
@@ -584,8 +589,8 @@ class AppState {
   customFigures = new Map<string, CustomFigureInfo>();
   /** D309: the partner this page shows; the hello asks for it. */
   partnerShown = savedPartner();
-  /** D309: a partner_add or partner_set on its way, and what came back for it. */
-  partnerAsk?: { cid: string; kind: "add" | "set"; name?: string; error?: string };
+  /** D309: a partner_add, partner_set or partner_reorder on its way, and what came back for it. */
+  partnerAsk?: { cid: string; kind: "add" | "set" | "reorder"; name?: string; order?: string[]; error?: string };
   /** D309: when a partner was last added from this page (Settings' form closes). */
   partnerAddedAt = 0;
   /** D151: the live view of Ducter's browser, while the user signs in (never stored). */
@@ -1252,6 +1257,11 @@ class AppState {
       this.flushSaidAfter(); // D296: a rule's removal is said once the home's rules no longer have it
       return void this.changed();
     }
+    if (f.t === "standin") {
+      this.standInKinds = f.kinds;
+      this.standInReady = new Map((f.prepared ?? []).map((p) => [p.decisionId, p]));
+      return void this.changed();
+    }
     if (f.t === "pins") {
       this.pins = f.pins;
       if (f.refused) this.toast(this.L.t(`pin.refused.${f.refused}`, PINS_MAX));
@@ -1418,6 +1428,8 @@ class AppState {
     }
     // D325: a held message that already went (another window said it, or the turn ended first).
     if (f.t === "error" && f.message.startsWith("task_held:")) this.toast(this.L.t("held.gone"));
+    // D961: Mem didn't take an Undo on two memories the partner settled.
+    if (f.t === "error" && f.message.startsWith("mem_undo:")) this.toast(this.L.t("did.mem.refused"));
     if (f.t === "error" && f.message.startsWith("lend_code:")) (this.lend = lendError(this.lend, f.message)), this.changed();
     if (f.t === "welcome" && switched) {
       // D541: a switch on a socket that stayed up: what it asked for it still hears; only this
@@ -1482,6 +1494,8 @@ class AppState {
       const gt = this.ghTodo;
       if (gt && (gt.installing || gt.code)) this.ghSend(gt, gt.installing ? "install" : "start");
       if (this.route.name === "task") this.history(this.route.id, true);
+      // D967: the answers the stand-in has ready ride on the cards: know them on every socket.
+      this.send({ t: "standin_view" });
       // Settings are pushed only to sockets that asked: ask again on a new one.
       if (this.settings || this.sheet?.kind === "settings") this.askLoadout();
       // D157: every task says which computer it runs on once there are two: know them. D435: and the
@@ -1627,6 +1641,7 @@ class AppState {
     this.send({ t: "settings" });
     this.send({ t: "rules" });
     this.send({ t: "devices" });
+    this.send({ t: "standin_view" });
   }
 
   /** 换谁来做 / Switch who does it: opens (or closes) the list for a task, asking who could. */
@@ -2882,7 +2897,17 @@ class AppState {
     // D513: a home always has at least its default partner. An empty snapshot (a socket answer
     // mid-restart, a page resuming) never blanks a sidebar that already had names: keep the last.
     if (!f.partners.length && this.partners?.length) return;
-    this.partners = f.partners;
+    // D975: an order this page sent and the home has not answered yet stays drawn
+    // through any partners frame that comes first (a count changing, another device's frame).
+    const pendingReorder = this.partnerAsk?.kind === "reorder" && f.clientId !== this.partnerAsk.cid ? this.partnerAsk.order : undefined;
+    if (pendingReorder?.length) {
+      const byId = new Map(f.partners.map((p) => [p.id, p]));
+      this.partners = normalizePartnerOrder(pendingReorder, f.partners.map((p) => p.id))
+        .map((id) => byId.get(id)!)
+        .filter(Boolean);
+    } else {
+      this.partners = f.partners;
+    }
     this.setCustomFigures(f.figures ?? []);
     // D808: the partner drawn and added from its card here walks into its own conversation (D565).
     const drawn = this.drawnAdd && Date.now() - this.drawnAdd.at < 60_000 ? f.partners.find((p) => p.name === this.drawnAdd!.name) : undefined;
@@ -2900,7 +2925,9 @@ class AppState {
     if (!this.manyPartners()) this.partnersOpen = false;
     const ask = this.partnerAsk;
     if (ask && f.clientId === ask.cid) {
-      if (f.error) ask.error = f.error;
+      // D975: a refused order is let go; the home's order (this frame's) stands.
+      if (f.error && ask.kind === "reorder") this.partnerAsk = undefined;
+      else if (f.error) ask.error = f.error;
       else {
         this.partnerAsk = undefined;
         if (ask.kind === "add" && ask.name) {
@@ -3081,10 +3108,10 @@ class AppState {
   }
 
   /** D309: 再加一个伙伴 / Add a partner; D486: with what it looks after. */
-  addPartner(name: string, look: PartnerLook, about = "", figure?: PartnerFigureId) {
+  addPartner(name: string, look: PartnerLook, about = "", figure?: PartnerFigureId, talks?: "other") {
     const cid = `pa-${Date.now().toString(36)}`;
     this.partnerAsk = { cid, kind: "add", name: name.trim() };
-    this.send({ t: "partner_add", name, look, ...(figure ? { figure } : {}), ...(about.trim() ? { about: about.trim() } : {}), clientId: cid });
+    this.send({ t: "partner_add", name, look, ...(figure ? { figure } : {}), ...(about.trim() ? { about: about.trim() } : {}), ...(talks ? { talks } : {}), clientId: cid });
     this.changed();
   }
 
@@ -3098,7 +3125,7 @@ class AppState {
   }
 
   /** D309: a partner's new name or look (the default's name is setSettings'). */
-  setPartner(id: string, patch: { name?: string; look?: PartnerLook; /** D565 / #374 */ figure?: PartnerFigureId; about?: string; /** D536: null: the same as the default partner's. */ brain?: Brain | null; /** D770: null: the same as New tasks start. */ taskAgent?: HarnessId | null }) {
+  setPartner(id: string, patch: { name?: string; look?: PartnerLook; /** D565 / #374 */ figure?: PartnerFigureId; about?: string; /** D536: null: the same as the default partner's. */ brain?: Brain | null; /** D770: null: the same as New tasks start. */ taskAgent?: HarnessId | null; /** D967: 谁在跟它说话 */ talks?: "me" | "other" }) {
     if (id === DEFAULT_PARTNER && patch.name) {
       this.setSettings({ name: patch.name });
       const { name: _n, ...rest } = patch;
@@ -3107,11 +3134,13 @@ class AppState {
     }
     const cid = `ps-${Date.now().toString(36)}`;
     this.partnerAsk = { cid, kind: "set" };
-    const { brain, taskAgent, ...words } = patch;
+    const { brain, taskAgent, talks, ...words } = patch;
     if (this.partners)
       this.partners = this.partners.map((p) => {
         if (p.id !== id) return p;
         const next = { ...p, ...words };
+        if (talks === "me") delete next.talks;
+        else if (talks) next.talks = talks;
         if (brain === null) delete next.brain;
         else if (brain) next.brain = brain;
         if (taskAgent === null) delete next.taskAgent;
@@ -3122,11 +3151,27 @@ class AppState {
     this.changed();
   }
 
+  /** D975: the person's order of partners, drawn at once and kept on the home
+   *  (partners.json), so every device and ⌥⌘1–⌥⌘8 follow it. */
+  reorderPartners(ids: readonly string[]) {
+    if (!this.partners || this.partners.length < 2) return;
+    const currentIds = this.partners.map((p) => p.id);
+    const nextIds = normalizePartnerOrder(ids, currentIds);
+    if (nextIds.every((id, i) => id === currentIds[i])) return;
+    const byId = new Map(this.partners.map((p) => [p.id, p]));
+    this.partners = nextIds.map((id) => byId.get(id)!).filter(Boolean);
+    const cid = `po-${Date.now().toString(36)}`;
+    this.partnerAsk = { cid, kind: "reorder", order: nextIds };
+    this.send({ t: "partner_reorder", ids: nextIds, clientId: cid });
+    this.changed();
+  }
+
   /** Changes partner settings: shown at once, then confirmed by the server's frame. */
   setSettings(patch: SettingsPatch) {
     if (this.settings) {
       // Issue #340: languages go as a list and come back as the person's (chosen, else inferred again).
-      const { languages, taskAccounts, ...rest } = patch;
+      // D969: the key is never kept here; only the switch shows at once.
+      const { languages, taskAccounts, decide, ...rest } = patch;
       const mergedTa = taskAccounts
         ? Object.entries(taskAccounts).reduce(
             (acc, [k, v]) => {
@@ -3145,6 +3190,7 @@ class AppState {
         ...rest,
         ...(mergedTa ? { taskAccounts: mergedTa } : {}),
         ...(languages?.length ? { languages: { tags: languages, by: "chosen" as const } } : {}),
+        ...(decide && this.settings.decide ? { decide: { ...this.settings.decide, ...(typeof decide.jev === "boolean" ? { jev: decide.jev } : {}), ...(typeof decide.key === "string" ? { key: !!decide.key, ...(decide.key ? {} : { jev: false }) } : {}) } } : {}),
       };
     }
     if (patch.name && this.showsDefault()) this.S.personaName = patch.name;
@@ -5149,6 +5195,20 @@ class AppState {
 
   /** D142, a folder task: 改回去 / Undo all changes (path: one entry; force: after confirming),
    *  or 就这样 / Keep the changes. The list comes back fresh after either. */
+  /** D965: 撤回 / Take back an answer given as the person said; the question comes back to them. */
+  /** D967: the person's tap on a kind: up (以后这类我直接答) or down (降一级). */
+  standInMove(kind: string, dir: "up" | "down") {
+    this.send({ t: "standin_rung", kind, dir });
+  }
+
+  standInUndo(decisionId: string) {
+    const d = this.S.decisions.get(decisionId);
+    if (d) d.takenBack = true;
+    this.send({ t: "standin_undo", decisionId });
+    this.toast(this.L.t("standin.undo.sent"));
+    this.changed();
+  }
+
   folderAction(id: string, action: "undo" | "keep", o: { path?: string; force?: boolean } = {}) {
     const t = this.S.tasks.get(id);
     if (t) (t.confirm = undefined), (t.acting = o.path ? undefined : action);

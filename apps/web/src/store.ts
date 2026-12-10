@@ -69,6 +69,8 @@ export type DecisionState = Bodies["decision"] & {
    * at once (resolved holds a stand-in), until the home's own resolution (asks_get) replaces it.
    */
   elsewhere?: true;
+  /** D965: an answer given for the person, taken back (the same question asked again as theirs). */
+  takenBack?: true;
 };
 
 export interface Send {
@@ -391,6 +393,8 @@ export class Store {
   /** D869 phase 2: how a sent ChatGPT export went: the latest per message (its reading and nothing-found
    *  lines stand under it) and per card (its bringing and done lines). */
   moveInsByMsg = new Map<number, Bodies["move_in"]>();
+  /** The partner the person's words at a seq went to (switch or pass), by that message's seq. */
+  passedOn = new Map<number, Bodies["passed_on"]>();
   moveIns = new Map<string, Bodies["move_in"]>();
 
   /** A welcome from a Log that no longer holds what we've seen (its data was reset). */
@@ -662,6 +666,14 @@ export class Store {
       for (const e of this.channel) if (b.decisionId && e.decision?.decisionId === b.decisionId) e.revision++;
       if (ev.stream === "channel") this.bySeq.set(ev.seq, null);
       return;
+    }
+    // The person's words went to another partner: one line under them names who has them now.
+    if (ev.kind === "passed_on") {
+      const b = ev.body as Bodies["passed_on"];
+      if (!this.passedOn.has(b.aboutSeq)) this.passedOn.set(b.aboutSeq, b);
+      const at = this.bySeq.get(b.aboutSeq);
+      if (at) at.revision++;
+      return void this.bySeq.set(ev.seq, null);
     }
     if (ev.kind === "key_copy") {
       const b = ev.body as Bodies["key_copy"];
@@ -1025,6 +1037,7 @@ export class Store {
     fill(this.calRuns, sc.calRuns);
     fill(this.notes, sc.notes, (e) => added.has(e));
     fill(this.recalled, sc.recalled);
+    fill(this.passedOn, sc.passedOn);
     fill(this.listed, sc.listed);
     fill(this.outOps, sc.outOps);
     for (const [k, v] of sc.receipts) if (!this.receipts.has(k)) this.receipts.set(k, v);
@@ -1117,6 +1130,11 @@ export class Store {
 
   private addDecision(ev: Ev<"decision">) {
     if (ev.body.retries) this.retriedBy.set(ev.body.retries, ev.body.decisionId);
+    // D965: asked again after a take-back: the answer it replaces reads as taken back.
+    if (ev.body.again) {
+      const was = this.decisions.get(ev.body.again);
+      if (was) was.takenBack = true;
+    }
     const d = this.decisions.get(ev.body.decisionId);
     if (d) {
       Object.assign(d, ev.body);
