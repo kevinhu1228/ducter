@@ -1,6 +1,6 @@
 # 308 · The Tasks sidebar and the opened task, for someone who lives in them
 
-> 2026-12-10. Public. Evidence for D-PENDING-TASKSIDEBAR. The author, on the Mac app at about
+> 2026-12-10. Public. Evidence for D966. The author, on the Mac app at about
 > 1400: 「我们的任务栏左边能做到非常好用，允许 pin/todo 还能创建 section 么？我发现我现在这项目机制很乱，
 > 用不起来，你能好好反思一下我们这里深入 tasks/sessions 时候的 ux/ui 设计么需要大大优化」.
 > Reference products are described as concepts only (their notes stay in `research/private/`, 61

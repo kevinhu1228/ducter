@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## The Tasks sidebar, after the author's yes on D-PENDING-TASKSIDEBAR (research/308)
+## The Tasks sidebar, after the author's yes on D966 (research/308)
 
 - Build the sidebar on the Mac and the web from one model in core (`OnHand.sidebar`: parts, rows, order, pins, groups, to-dos), so the two clients cannot disagree; the Auto fold first (it alone ends the flood).
 - A gist for every report, so no row falls back to 它说 (cost: one cheap-model call per report; hel has 1,119 gists for 2,267 reports).

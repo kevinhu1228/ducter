@@ -11,11 +11,12 @@ progress line, a turn's own time, rounds as Ongoing, steps in sentences, the per
 in the to-do source; research/216).
 Words are the glossary's (`product-model.md`); the visuals are Pebble's (`ui.md`).
 
-## Proposed: one sidebar the person owns (D-PENDING-TASKSIDEBAR, awaiting the author)
+## One sidebar the person owns (D966)
 
-Not built. The author reviews the canvas (https://claude.ai/artifact/TghTWKN7wbMLeoEJX1oQ2N) first;
-the evidence is research/308. On a yes, this section replaces "The project column" and "A row (the
-rail beside an opened task)" below, and those move to the decisions log.
+Decided by the author on 2026-12-10, every call at its default; built in five pieces: (a) an Auto
+is one row beside an opened task (Mac and web); (b) the sidebar's model and protocol; (c) the Mac's
+views; (d) the web and the phone; (e) the opened task's story. The look is the canvas
+(https://claude.ai/artifact/TghTWKN7wbMLeoEJX1oQ2N); the evidence is research/308.
 
 **Who, what they feel, how it starts.** The heavy developer (36 on hand, 29 in no project, an hourly
 Auto's rounds as 22 rows beside an opened task): before, the left changed shape between the overview
@@ -83,78 +84,12 @@ never projects. A task of no folder stands under **不在项目里 / Not in a pr
 (D186) are still rows, before their first task. What belongs to no task (the partner's own asks,
 task-less waits, calls) shows under All and 不在项目里.
 
-## The project column
+## The project column (superseded by D966)
 
-`全部 / All`, each project in the order that matters now: pinned first, then the person's drag
-order, else a project with something that needs the person, then the most recent activity; then
-不在项目里 and 电脑上的事. Core sends that order (`OnHand.projectList`), and both clients draw it.
-A row (D679, D677: each project row, and the chosen lens tab, carries a **＋** in its count's
-place on hover and focus, always on touch at 44: **在 {project} 开一个任务 / New task in {project}** opens
-the new-task card with the project's latest working place, its repository's default branch and the
-agent that worked there last, focused and ⌘⏎-ready):
-
-- the name: the repository's short name (`mem`, `mem-backbone`, `nowledge-labs-website`), or
-  `owner/repo` when two repositories share one; the person's rename wins. It is one line, cut in
-  the middle when too long (`nowledge-…-website`, the start and the end kept), the whole in the
-  row's tooltip and the ⋯ menu's head. **其他 / Other** is now **不在项目里 / Not in a project**,
-  in muted ink; a person's asks and task-less waits stay there;
-- D455: with two or more computers, under it every computer the project lives on (where its tasks
-  ran, its routines start and it was added; one origin on any number of computers is one project),
-  home first, on one line, each its own small word (never joined), read aloud **在 {computers} 上 /
-  on {computers}**; what does not fit is **+N**, and the whole list is in the row's tooltip;
-- D471: no line counts (a sum of branches says nothing about a project) and no faces;
-- its count, in the needs-you ink where something there needs you (a question, a wait that
-  stopped, a task that didn't work out); in the narrow row of names, the name itself in that ink.
-
-D471 (amended): the name is never two ragged lines at a hyphen; one line with a middle ellipsis
-keeps its start and end. Middle ellipsis is for project names only: the fixed words
-**不在项目里 / Not in a project** and **电脑上的事 / On your computers** (and 全部 / All) never
-truncate mid-word — they wrap, or the column gives them room, at any width. A project whose every
-task never started there (its folder missing on that computer, D395) is no project yet: no row; its
-tasks stand under All, where their fix is. All counts every task.
-
-**Managing a project, with zero setup.** Everything is on the row's ⋯ (D421's one menu), and every
-one is reversible from the same menu: **改名 / Rename** (kept per project key on the home, so every
-device sees it; **恢复原名 / Undo rename**), **合并到… / Merge into…** (for two remotes the person
-counts as one, a fork; it records an alias, **取消合并 / Undo merge**), **隐藏 / Hide** (its tasks
-still count under 全部 and in needs-you; a hidden project with something needing the person shows
-again), **置顶 / Pin** (pinned rows first, then by urgency). A drag on a project row keeps the
-person's order on the Mac and the wide web; the order is kept on the home too. The partner can do
-the same in words through one `project_change` tool (D175's eval owed).
-
-**The tab row never wraps.** On the phone and the narrow web, one row of names; what does not fit
-goes into one **更多 / More** menu. The column and the row keep the same order and the same names.
-
-**Origin is a filter, not a project.** 来自 GitHub, Obsidian and Linear are **来自 / From** chips
-over any project lens ("mem, from GitHub issues"), never a row in the project column. The D341
-summary card stays on the board. No project lens is made from a to-do source.
-
-The chosen row is the knob (D270: the card's white on its clay ledge). Opening a task turns the board into the rail (D244), narrowed by the
-same lens, whose head names it and goes back. With one project there is no lens to name, but the head stays: **‹ 任务 / Tasks** goes back
-to the board, so the sidebar always has its bar and rule. The column never stands beside the rail.
-
-At its foot, **＋ 添加文件夹 / Add a folder** (on the phone and the narrow web, a **＋** at the end
-of the lens row) opens D455's sheet: **在哪台电脑上 / On which computer** first (chips; the
-computer of the newest task with a folder already chosen), then **选已有的文件夹 / Choose a
-folder** (that computer's folders, looked through by that computer: **最近 / Recent** first, a
-field **输入名字筛选，或输入路径 / Type to filter, or type a path**, each repo with its origin,
-**添加 {name} / Add {name}**), **从 Git 地址克隆 / Clone from a Git address** or **新建文件夹 /
-New folder** (D272's panels), **取消 / Cancel**. Added, the sheet closes on that project's lens.
-Never this Mac's picker for another computer; on the Mac, **用访达选… / Pick in Finder…** for this
-Mac's own folders. Details: `new-task.md` (Adding a folder anywhere, D272, D455).
-
-D457 brings the sheet to the clay bar: each computer a small clay tile (its drawn device, its name,
-one state word: **{name} 在这台上 / {name} runs here** for the home, else **醒着 / Awake** or
-**睡着了 / Asleep**), home first, the chosen one on an ink ledge; the ways one segmented track; the
-browser an instrument: the breadcrumb (`~ / code / hawdb`, each part a step back), ↑↓ ⏎ ⌘↑ ⌘⏎
-said once at the foot in drawn caps, rows with a repo's mark in the accent's tint, its origin, a
-recent one's last use and **已添加 / Added**; an empty, missing or away folder each says the way
-on (**回到 {where} / Back to {where}**, **换到 {home} / Use {home} instead**); the button reads
-**添加 {name}（{computer} 上）/ Add {name} on {computer}**, and at the home folder, where nothing
-can be added, **进到一个文件夹里，再添加它 / Go into a folder to add it** in place of a greyed
-button. Added, the project's row rises into the column with an accent ring that fades (1.8 s;
-none under Reduce Motion), and a project with nothing yet says **在 {name} 里开个任务 / Start a
-task in {name}** where the bare ＋ stood.
+Replaced by the sidebar above: a project is an automatic group in it, **+ 添加文件夹 / Add folder**
+is the sidebar's ＋, and there is no **不在项目里 / Not in a project** row. Until phase (c) (Mac) and
+(d) (web, phone) land, the clients still draw the old column; its text is in the decisions log
+under D966's Superseded.
 
 ## The board
 
@@ -471,33 +406,14 @@ The × is quiet ink, never the failed red: removing isn't a loss. *Why:* the aut
 group card (通用设置, Macbook Pro M3, **1 ✕ 通用设置 没成**) in 今天做完 that stayed, with no way to clear it; a card the
 person can't clear is noise that never ends (D36 好用, 放心).
 
-## A row (the rail beside an opened task)
+## A row (the rail beside an opened task) (superseded by D966)
 
-Two lines (one line cut the news to half a width). D315: beside an opened task a row says only its
-title and its face; a wait's small cloud of a bubble is not drawn there (two signs read as one
-unknown icon).
-
-- **Line one:** the title (short form, full on hover); then **+a −d**, 草稿 PR / 已合并, a new
-  result's face, the time (how long it has worked; else when it changed, in days past 36 h).
-- **Line two:** what it is on now, in words:
-
-| State | Source, in order (deterministic; never a model) |
-|---|---|
-| Needs you | the decision's question, the report's question, the report |
-| Working | a keep-going loop's line; the latest step in D210's words (with its mark), or the agent's latest words |
-| Waiting | the waiter's reason (as 等 …); the state's reason; the first line of the last report; **停下了，没说在等什么** |
-| Done, didn't work | the result's first line |
-
-  A wait adds when it comes back with a 12-pt ring of the interval gone by (**11:39 回来 / back at
-  11:39**, D279),
-  or, once quiet, **上次有动静是 2 天前**. The right end says where: the project (under All, from
-  two groups) and the computer (with two or more). The branch and the agent are in the task.
-
-D542: a row opens what it names. A Keep in rounds stands in the rail as its round's task; its row
-opens the Keep's page (the other Keeps at its left from 1120, the page on the right), never the
-round's task; a Keep's item (one PR it babysits) opens its own task. A task opens at its
-conversation, never at another task's workbench page (`workbench.md`). On a touch screen a tap
-anywhere on a row opens the row: what a row reveals on hover takes no tap while faded.
+Beside an opened task the left is the same sidebar as on the overview, and a row is one line (see
+the sidebar above); an Auto is one row there, never its rounds (built first, phase (a)). A row
+still opens what it names (D542): an Auto's row opens its page; a task opens at its conversation,
+never at another task's workbench page (`workbench.md`); on a touch screen a tap anywhere on a row
+opens the row. The old two-line row and its line-two sources are in the decisions log under D966's
+Superseded.
 
 ## Navigation: where things live and how you move (D535)
 
