@@ -334,33 +334,38 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 	col.Children(func() {
 		// Find, ＋ 待办 and what needs the person stay put; the parts scroll under them.
 		ui.Column(c.Key("sb-head")).Shrink(0).Gap(t.S3).Padding(t.S4, t.S2, t.S2, t.S2).Children(func() { a.sidebarTop(c, b) })
-		ui.Scroll(c.Key("sb-scroll")).Grow(1).MinHeight(0).Children(func() {
-			ui.Column(c.Key("sb-in")).Gap(t.S4).Padding(t.S2, t.S2, t.S6, t.S2).Children(func() {
-				if len(parts) == 0 && beside {
-					ui.Column(c.Key("sb-empty")).Padding(t.S2, t.S3).Gap(t.S3).Children(func() {
-						uiText(c, a.L.T("onhand.empty", a.S.PersonaName)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft)
-					})
-				}
-				heads := sbHeads(parts)
-				for i := range parts {
-					a.sidebarPart(c, &parts[i], heads)
-				}
-				if a.oh.sb.todoAdd == "recent" && !slices.ContainsFunc(parts, func(p sbPart) bool { return p.key == "recent" }) {
-					a.todoField(c, "recent")
-				}
-				if !beside {
-					// D455: ＋ 添加文件夹 on any computer of the home.
-					if ok, _ := a.afComputers(); len(ok) > 0 {
-						ui.Row(c.Key("add")).Padding(0, t.S2).Children(func() {
-							if a.quietButton(c, "onhand-add-folder", "＋ "+a.L.T("onhand.addfolder"), a.L.T("addfolder.about"), false, 0) {
-								a.OpenAddFolder()
-							}
+		ui.Box(c.Key("sb-list")).Grow(1).MinHeight(0).Children(func() {
+			ui.Scroll(c.Key("sb-scroll")).Grow(1).MinHeight(0).Children(func() {
+				ui.Column(c.Key("sb-in")).Gap(t.S4).Padding(t.S2, t.S2, t.S7, t.S2).Children(func() {
+					if len(parts) == 0 && beside {
+						ui.Column(c.Key("sb-empty")).Padding(t.S2, t.S3).Gap(t.S3).Children(func() {
+							uiText(c, a.L.T("onhand.empty", a.S.PersonaName)).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(t.InkSoft)
 						})
 					}
-				}
+					heads := sbHeads(parts)
+					for i := range parts {
+						a.sidebarPart(c, &parts[i], heads)
+					}
+					if a.oh.sb.todoAdd == "recent" && !slices.ContainsFunc(parts, func(p sbPart) bool { return p.key == "recent" }) {
+						a.todoField(c, "recent")
+					}
+					if !beside {
+						// D455: ＋ 添加文件夹 on any computer of the home.
+						if ok, _ := a.afComputers(); len(ok) > 0 {
+							ui.Row(c.Key("add")).Padding(0, t.S2).Children(func() {
+								if a.quietButton(c, "onhand-add-folder", "＋ "+a.L.T("onhand.addfolder"), a.L.T("addfolder.about"), false, 0) {
+									a.OpenAddFolder()
+								}
+							})
+						}
+					}
+				})
 			})
+			// The list fades into the foot, so a row going under it reads as scrolled, never cut.
+			ui.Box(c.Key("sb-fade")).Absolute().Left(0).Right(0).Bottom(0).Height(t.S5).AccessHidden(true).
+				LinearGradient(ui.LinearGradient{From: t.BgDeep.Alpha(0), To: t.BgDeep, Angle: 180})
 		})
-		ui.Column(c.Key("sb-foot")).Shrink(0).BorderWidth(1, 0, 0, 0).BorderColor(t.LineSoft).
+		ui.Column(c.Key("sb-foot")).Shrink(0).BorderWidth(1, 0, 0, 0).BorderColor(t.Line).
 			Padding(t.S2, t.S3, t.S4, t.S4).Gap(1).Children(func() {
 			if n := a.ongoingCount(); n > 0 {
 				if a.quietButton(c, "rail-og", a.L.T("og.link", n), "", false, 1) {
@@ -387,11 +392,13 @@ func (a *App) sidebarToggle(c *ui.Context) {
 // sidebarTop is Find and ＋ 待办, then {n} 个待你处理 with 下一个 while anything needs the person.
 func (a *App) sidebarTop(c *ui.Context, b store.Board) {
 	t := a.T
-	ui.Row(c.Key("sb-top")).Gap(t.S2).AlignItems(ui.Center).Padding(0, t.S1, 0, t.S2).Children(func() {
-		if a.quietButton(c, "sb-find", a.L.T("pal.label"), a.L.T("pal.label")+" (⌘K)", false, 0) {
-			a.OpenSwitcher()
-		}
-		ui.Spacer(c)
+	ui.Row(c.Key("sb-top")).Gap(t.S2).AlignItems(ui.Center).Children(func() {
+		// D966: Find wears the shared find field (找设置's) and opens 找什么都行 (⌘K).
+		ui.Box(c.Key("sb-find-box")).Grow(1).MinWidth(0).Children(func() {
+			if a.findOpener(c, "sb-find", a.L.T("pal.label"), "⌘K") {
+				a.OpenSwitcher()
+			}
+		})
 		if a.quietButton(c, "sb-todo", a.L.T("sidebar.todo.add"), a.L.T("sidebar.todo")+" (⇧T)", false, 0) {
 			a.oh.sb.todoAdd, a.oh.sb.todoDraft = "recent", ""
 		}

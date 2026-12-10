@@ -359,3 +359,72 @@ func (a *App) focusOut(tt *ui.Tester) {
 	tt.ClickAt(900, 500)
 	sbSettle(tt)
 }
+
+// D966: the sidebar's Find is the shared find field; a click opens 找什么都行, and Esc
+// closes it for good (the field never takes the keyboard back and reopens it).
+func TestSidebarFindOpensSwitcher(t *testing.T) {
+	app, tt := authorSidebar(t, 1400, false)
+	app.Route = RouteOnHand
+	sbSettle(tt)
+	f, ok := tt.Find("⌘K")
+	if !ok {
+		t.Fatalf("no ⌘K in the find field: %q", tt.Texts())
+	}
+	tt.ClickAt(f.X-80, f.Y+f.H/2)
+	sbSettle(tt)
+	if !app.oh.sw {
+		t.Fatal("a click on Find did not open 找什么都行")
+	}
+	tt.Key(0, ui.KeyEscape)
+	sbSettle(tt)
+	sbSettle(tt)
+	if app.oh.sw {
+		t.Fatal("找什么都行 opened again after Esc")
+	}
+}
+
+// DUCTER_SIDEBAR_SHOTS=<dir> go test ./internal/views -run SidebarPolishShots: the review's retake.
+func TestSidebarPolishShots(t *testing.T) {
+	dir := os.Getenv("DUCTER_SIDEBAR_SHOTS")
+	if dir == "" {
+		t.Skip("DUCTER_SIDEBAR_SHOTS=<dir> to write the shots")
+	}
+	dir = filepath.Join(dir, "polish")
+	_ = os.MkdirAll(dir, 0o755)
+	write := func(tt *ui.Tester, name string, crop image.Rectangle) {
+		f, err := os.Create(filepath.Join(dir, name+".png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		img := tt.Image()
+		if crop.Empty() {
+			_ = png.Encode(f, img)
+			return
+		}
+		_ = png.Encode(f, img.SubImage(crop))
+	}
+	for _, s := range []struct {
+		lang i18n.Lang
+		w    int
+		dark bool
+	}{{i18n.ZH, 1400, false}, {i18n.ZH, 1400, true}, {i18n.EN, 1000, false}} {
+		tag := fmt.Sprintf("%s-%d-%s", s.lang, s.w, map[bool]string{false: "light", true: "dark"}[s.dark])
+		app, tt := authorSidebar(t, s.w, s.dark)
+		app.L = i18n.New(s.lang)
+		for _, route := range []string{"overview", "opened"} {
+			if route == "overview" {
+				app.Route = RouteOnHand
+			} else {
+				app.OpenTask("m1")
+			}
+			sbSettle(tt)
+			write(tt, route+"-"+tag, image.Rectangle{})
+			tt.SetScale(2)
+			sbSettle(tt)
+			write(tt, route+"-top-"+tag+"-2x", image.Rect(0, 60*2, 300*2, 200*2))
+			write(tt, route+"-foot-"+tag+"-2x", image.Rect(0, 720*2, 300*2, 900*2))
+			tt.SetScale(1)
+		}
+	}
+}
