@@ -10,7 +10,7 @@ import type { ComponentChildren } from "preact";
 import { memo } from "preact/compat";
 import { useDwell, useResting } from "./alive.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { KeepPageView, KeepSheetCard, K, keepOfTask, openKeep } from "./keep.tsx";
+import { KeepPageView, KeepRow, KeepSheetCard, K, keepOfTask, openKeep } from "./keep.tsx";
 import { still } from "./nav.ts";
 import { wideNow } from "./fold.ts";
 import { bgRunning, callEnded, helperGlance, looseMatch, type Bodies, type HelperWork, type LogEvent, type Place, type ProjectChange, type TruthAttr, type TruthItem } from "@ducter/protocol";
@@ -2396,7 +2396,11 @@ export function OnHandList({ room }: { room: Room }) {
   // or 在等; one that waits for the person stays in 等你 once, its row naming the Keep.
   const keepsOn = A.S.onHand?.keeps;
   const ks = rail || q || filtered || (lens && lens !== OTHER) ? [] : (keepsOn ?? []);
-  const byKeep = ks.flatMap((k) => k.taskIds).filter((id) => !A.S.tasks.has(id) || !waitsForYou(A.S.tasks.get(id)!));
+  // D966 (a): beside an opened task an Auto is one row too, never its rounds: its tasks leave the
+  // rail's lanes (one that waits for the person stays; the round opened from its page stays while open).
+  const railKs = rail && !q ? (keepsOn ?? []) : [];
+  const openedId = A.route.name === "task" ? A.route.id : "";
+  const byKeep = [...ks, ...railKs].flatMap((k) => k.taskIds).filter((id) => id !== (rail ? openedId : "") && (!A.S.tasks.has(id) || !waitsForYou(A.S.tasks.get(id)!)));
   const hws = keepsOn || rail || q || filtered || (lens && lens !== OTHER) ? [] : (A.S.onHand?.helpers ?? []);
   const kept = new Set([...hws.flatMap((h) => h.items.map((x) => x.taskId)), ...byKeep]);
   NESTED = kept;
@@ -2523,6 +2527,16 @@ export function OnHandList({ room }: { room: Room }) {
           {quietFolds && f !== 3 && !q && <FoldLine words={t("onhand.wait.quiet", quiet.length)} open={quietOpen} onToggle={() => ((L.quietOn = !L.quietOn), A.changed())} />}
           {quiet.length > 0 && !quietFolds && !rail && fresh.length + looseWs.length > 0 && <p class="sub-h">{t("onhand.wait.quiet.head")}</p>}
           {quiet.length > 0 && quietOpen && <Rows tasks={quiet} room={room} compact="quiet" />}
+        </Section>
+      )}
+      {/* D966 (a): beside an opened task, each Auto one row, after the waits. */}
+      {railKs.length > 0 && (
+        <Section name={t("keep.section")} n={railKs.length}>
+          <div class="kp-rows">
+            {railKs.map((k) => (
+              <KeepRow key={k.id} k={k} on={false} rail />
+            ))}
+          </div>
         </Section>
       )}
       {/* D511: Auto: what Ducter keeps on for the person, each its own sheet, after the waits. */}
