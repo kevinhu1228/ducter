@@ -25606,7 +25606,8 @@ a.edit-row.er-btn {
   padding: 0 12px;
 }
 /* D519: every row the same height (two title lines and its line), the open one the knob. */
-.kp-rail .k {
+:is(.kp-rail, .kp-rows) .k {
+  width: 100%;
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   gap: 10px;
@@ -25621,20 +25622,20 @@ a.edit-row.er-btn {
   text-align: left;
   cursor: pointer;
 }
-.kp-rail .k.on {
+:is(.kp-rail, .kp-rows) .k.on {
   background: var(--surface);
   box-shadow: var(--knob);
 }
-.kp-rail .kp-rtx {
+:is(.kp-rail, .kp-rows) .kp-rtx {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
-.kp-rail .k:not(.on):hover {
+:is(.kp-rail, .kp-rows) .k:not(.on):hover {
   background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
-.kp-rail .t {
+:is(.kp-rail, .kp-rows) .t {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -25645,7 +25646,7 @@ a.edit-row.er-btn {
   color: var(--ink);
   overflow-wrap: break-word;
 }
-.kp-rail .l {
+:is(.kp-rail, .kp-rows) .l {
   font-size: var(--xs);
   line-height: 1.4;
   color: var(--ink-muted);
@@ -25653,9 +25654,29 @@ a.edit-row.er-btn {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.kp-rail .l.needs {
+:is(.kp-rail, .kp-rows) .l.needs {
   color: var(--needs-ink);
   font-weight: 600;
+}
+/* D966 (a): an Auto in the rail beside a task is the rail's own row: the task rows' padding, rhythm
+   and title, its mark where a row has its face. */
+.kp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kp-rows .k {
+  grid-template-columns: minmax(0, 1fr) 24px;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 12px;
+}
+.kp-rows .t {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 @media (max-width: 1119px) {
   .kp-rail {
