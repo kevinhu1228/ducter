@@ -17,7 +17,8 @@ import { thisComputer } from "./this-computer.ts";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { describeTrigger } from "./schedule.ts";
 import { randomBytes } from "node:crypto";
-import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type StandingAction, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
+import { githubRepoOfUrl, pushLineNeeded, runThreadWords } from "@ducter/protocol";
+import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type KeepBody, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type StandingAction, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
 import { jsonArg } from "@ducter/protocol/src/tool-schema.ts";
@@ -115,6 +116,8 @@ import { helperQuestions } from "@ducter/protocol/src/handoff.ts";
 import { createKeeps, keepEndAsk, keepRoundAsk, keepRulesAsk, nextRoundLine, registerKeepTools, type Keeps } from "./keeps.ts";
 import { keepExampleJudge, keepExamplePicker } from "./keep-examples.ts";
 import { createKeepSpecs, ghSpecReader } from "./keep-specs.ts";
+import { createAutoStops, ownerSaidInThread } from "./auto-stop.ts";
+import { rulePathCandidates } from "@ducter/protocol/src/auto-stop.ts";
 import { createAutoChecks, fileCheckMemory, gitCheckExec } from "./auto-check.ts";
 import { createAutoReadies, bothGates } from "./auto-ready.ts";
 import { createAutoGhWrite, createAutoGit } from "./auto-git.ts";
@@ -140,6 +143,8 @@ import { openApps, type AppsStore } from "./apps.ts";
 import { appIconResponse } from "./app-icon.ts";
 import { APP_DATA_SCHEMA, createAppFill } from "./app-fill.ts";
 import { autoWhere } from "./auto-where.ts";
+import { computerBy } from "@ducter/protocol/src/where.ts";
+import { writeGatePin } from "@ducter/protocol/src/gate-pin.ts";
 import { createLoadout, isRuleHint, registerRuleTools, registerSwitchTool, registerBrainSwitchTool, registerNewTasksTool, type Loadout } from "./loadout.ts";
 import { createKindRetry, type KindRetry } from "./kind-retry.ts";
 import { createMender } from "./mend.ts";
@@ -153,6 +158,7 @@ import { createFolders, type Folders } from "./folders.ts";
 import { openSources, type SourcesStore } from "./plugins/source.ts";
 import { openConnectors, type ConnectorsStore } from "./plugins/connector.ts";
 import { withSources } from "./plugins/source-broker.ts";
+import { handleOAuthCallback } from "./oauth-callback.ts";
 import { callWakes, neverCall, openPhone, type Phone } from "./phone.ts";
 import { openOwnPhone } from "./phone-own/index.ts";
 import { providerOf } from "./phone-provider.ts";
@@ -452,7 +458,7 @@ export interface CoreOptions {
   channelDoor?: { judge?: DoorJudge };
   /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
   skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number };
-  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean };
+  keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean; /** D950: how the home writes a gate pin line here (a fake in tests; under test without one, nothing is written). */ pinWrite?: (line: string) => { ok: true } | { ok: false; error: string } };
   /** D661 (private research, 2026-11-27 §3.3 rule 4): the cheap model's one line per report (tests and demos pass a fake). */
   gists?: { ask?: import("./gists.ts").TaskGistAsk };
   /** D661 demo/test seam: false leaves the old board (no derived truth, no gists), for a before shot. */
@@ -755,6 +761,22 @@ export function sameOriginWs(req: Request): boolean {
   }
 }
 
+/**
+ * D955: the address a socket's client reached the home at, from its upgrade's Origin (a
+ * browser's page origin; the Mac app sends the address it dialed). Only a bare http(s) origin.
+ */
+export function wsOrigin(req: Request): string | undefined {
+  const o = req.headers.get("origin");
+  if (!o) return;
+  try {
+    const u = new URL(o);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return;
+    return u.origin;
+  } catch {
+    return;
+  }
+}
+
 function loadSecret(dataDir: string): string {
   const p = join(dataDir, "mcp.secret");
   if (existsSync(p)) return readFileSync(p, "utf8").trim();
@@ -842,6 +864,7 @@ export function startCore(opts: CoreOptions = {}): Core {
   /** D292: the conversation's language now (the setting, else what the person writes in, else English). */
   const langNow = (): LangTag => talkLang(settings, log) ?? "en";
   let workRef: Work | undefined; // set below: until loops hold their tries' done reports (D113)
+  let channelDoorRef: ChannelDoor | undefined; // D883: set once the door is made (below); decisions asks it (D939 H)
   let alwaysRef: Always | undefined; // D601: set below, once the standing store and the tasks' owners are
   const decisions = createDecisions({
     log,
@@ -856,12 +879,15 @@ export function startCore(opts: CoreOptions = {}): Core {
     dress: (d, step) => alwaysRef?.dress(d, step) ?? {},
     // D780: a task that started from untrusted content: on the person's own Go, Ducter pushes its
     // branch (and opens a draft PR) through its own git, never the task's gated environment.
-    takeStep: async (taskId, step) => {
+    // D939 (research/304 row 6): from the task's own clone in its scratch folder, when its question named one.
+    takeStep: async (taskId, step, at) => {
       if (!runner?.pushBranch || !runner.openPr) return "Ducter couldn't push from here right now: nothing went out. Say so in your report.";
-      const r = step === "pr_open" ? await runner.openPr(taskId, { ready: false }) : await runner.pushBranch(taskId);
+      const r = at ? await runner.pushBranch(taskId, { at, pr: step === "pr_open" }) : step === "pr_open" ? await runner.openPr(taskId, { ready: false }) : await runner.pushBranch(taskId);
       if (r.ok && step === "pr_open" && r.ref) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${r.ref}`, act: "open_pr", ref: r.ref } });
       return r.ok ? `Done on the user's Go: ${r.message}${r.ref && step === "pr_open" ? ` ${r.ref}` : ""} Carry on; anything else that goes out still asks the same way.` : `It didn't go out: ${r.message} Say so in your report, or fix it and ask again.`;
     },
+    // D939 (H): an Auto's run (a bound channel's item) hears that a card's answer never narrows its file.
+    autoRun: (taskId) => !!channelDoorRef?.taskOf(taskId),
     onDecision: async (taskId, text, r) => {
       if (!runner) return console.warn(`[core] no runner: decision for ${taskId} not forwarded`);
       // D284: a Go relayed is Ducter's words, a reply the person's. #363: an answer: nobody hears a
@@ -990,7 +1016,6 @@ export function startCore(opts: CoreOptions = {}): Core {
   // (D711: one owner of the cadence; a routine's run task is never a loop of its own).
   let keepsRef: Keeps | undefined;
   let channelBindRef: ChannelBind | undefined;
-  let channelDoorRef: ChannelDoor | undefined;
   let doorJudge: DoorJudge | undefined = opts.channelDoor?.judge;
   let bindingMemFiles: MemFiles | undefined; // D856: a bound channel's attachments, once memFiles exists
   let keepSpecsRef: import("./keep-specs.ts").KeepSpecs | undefined;
@@ -1318,10 +1343,6 @@ export function startCore(opts: CoreOptions = {}): Core {
   log.subscribe(indexBridgeWait);
   /** D507: what each helper keeps now (the one model: On hand's sheet reads it, a helper's app will too). */
   const helperItemsOf = (id: string) => helperItems(id, { tasksOf: () => helperIndex.tasks, card: (t) => tasks.get(t) });
-  const helperHolds = (taskId: string): boolean => {
-    const id = helperIndex.tasks.get(taskId);
-    return !!id && helperItemsOf(id).some((x) => x.taskId === taskId);
-  };
   const helperWorks = (): HelperWork[] => (helpersRef?.views(helperCount) ?? []).filter((h) => h.state === "on").map((h) => ({ ...h, items: helperItemsOf(h.id) }));
   const helpersDecorate = (o: OnHand): OnHand => {
     const hs = helpersRef?.list() ?? [];
@@ -1947,6 +1968,18 @@ export function startCore(opts: CoreOptions = {}): Core {
     owner: ownerOfHelper,
     // D935: the same placement task_open gives Bridge mail (api.autoWhere, D927, set below).
     where: (helperId) => api.autoWhere?.(helperId) ?? Promise.resolve(undefined),
+    // D939 (2026-12-09): the push line the run's file would need, read from the clone's own git
+    // config (never git itself: everything in that folder was written by the task), on this computer only.
+    pushNeed: async (taskId, at) => {
+      const p = tasks.get(taskId)?.place;
+      if (p && "device" in p && p.device && p.device !== "local") return undefined;
+      const dir = resolve(join(dataDir, "scratch", taskId), at.dir);
+      const git = join(dir, ".git");
+      if (!existsSync(git) || !lstatSync(git).isDirectory()) return undefined;
+      const url = /\[remote "origin"\][^[]*?^\s*url\s*=\s*(\S+)/m.exec(readFileSync(join(git, "config"), "utf8"))?.[1];
+      const repo = url ? githubRepoOfUrl(url) : undefined;
+      return repo ? pushLineNeeded(pushAllowFor(taskId) ?? [], repo, `refs/heads/${at.branch}`) : undefined;
+    },
   }));
   mcp.registerWhen(
     "task",
@@ -1962,6 +1995,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     (ctx) => !!channelDoor.taskOf(ctx.taskId),
   );
   const channelBind = (channelBindRef = createChannelBind({
+    self: (service) => channels.linkedId(service),
     dataDir,
     log,
     now: () => clock.now(),
@@ -1976,9 +2010,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     judge: (q) => (doorJudge ? doorJudge(q) : Promise.resolve(undefined)),
     door: channelDoor,
-    tellTask: async (taskId, text) => {
+    // D893: a post's files go with its words, as a person's own pictures and files do.
+    tellTask: async (taskId, text, media) => {
       if (!runner) return false;
-      await runner.send(taskId, text, undefined, "partner");
+      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined);
       return true;
     },
     atWork: (taskId) => {
@@ -1999,7 +2034,10 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     post: (chat, text, thread, as, kind) => channels.postAs(kind ?? "slack", chat, text, thread, as),
     chatName: (chat, kind) => channels.chatName(kind ?? "slack", chat),
-    // Attachments are kept in Nowledge Mem (D566's path) and passed as its references.
+    // D893: a post's file is kept in the home's media store, as any file a person sends (D259), and
+    // reaches the Auto's task the way theirs do. Mem's copy (D566's path) is an extra, and the only
+    // way for an Auto on another runtime.
+    keep: (bytes, name) => media.put(bytes, { name, sent: true }),
     saveFile: async (bytes, name) => {
       const mf = bindingMemFiles;
       if (!mf) return undefined;
@@ -2050,7 +2088,8 @@ export function startCore(opts: CoreOptions = {}): Core {
   const helperCount = (id: string) => {
     const since = Date.now() - 7 * 86_400_000;
     const week = helperIndex.ins.filter((x) => x.helper === id && x.at >= since).length;
-    const open = [...helperIndex.tasks].filter(([t, h]) => h === id && helperHolds(t)).length;
+    // D952: its items once (each a task it holds), never once per task it was handed.
+    const open = new Set(helperItemsOf(id).map((x) => x.taskId)).size;
     return { open, week };
   };
   (helperTimer as { unref?: () => void }).unref?.();
@@ -2170,6 +2209,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D449: on a free key a result's look is skipped; an outward Go's still gets one until the day runs low.
     frugal: (by, what) => freeBudget.frugal(by.harness) && (what === "code" || freeBudget.low()),
     onFrugal: () => void freeBudget.lookSkipped(),
+    // D939 (2026-12-09): an Auto's run is read against its thread's latest words too (who, and whether the owner's).
+    thread: (id) => (channelDoorRef?.taskOf(id) ? runThreadWords(log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }), id) : undefined),
   });
   // D439: a document to send is checked page by page before it reaches the person; the pages are
   // drawn into the task's own evidence folder when it works on this computer.
@@ -2210,7 +2251,14 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.importsOfficialUrl ? { officialUrl: opts.importsOfficialUrl } : {}),
     ...(opts.importsGit ? { git: opts.importsGit } : {}),
   });
-  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
+  // D939 (A): an Auto's own task's pre-authorized pushes, from its applied file only.
+  const pushAllowFor = (taskId: string, forAuto?: string): string[] | undefined => {
+    // The task's own Auto, or (before the door has logged its claim) the Auto it was opened for.
+    const id = keepsRef?.ofTask(taskId)?.id ?? (forAuto ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === forAuto && x.life !== "stopped")?.keepId : undefined);
+    const push = id ? keepsRef?.get(id)?.spec?.push : undefined;
+    return push?.length ? [...push] : undefined;
+  };
+  const api = { log, tasks, mcp, persona, dataDir, frozen: () => frozen, pushAllowFor, importSources: opts.importsOffer ? () => opts.importsOffer! : () => importSources, settings, connections, phone, bodies: loadout, said, standing, spine: log.spine, bridgeLink, helpers, handoffs, media, limits: accountUsage, workingMemory, pins, apps, noticedSources, brainHold, freeBudget, freshLook, takenBackFrom: (seq: number) => takeBack.heardFrom(seq), takenBackSettled: (seq: number) => takeBack.settled(seq), docCheck: (id: string, body: Bodies["report"]) => docCheck.check(id, body), ...(opts.branchAsk ? { branchAsk: opts.branchAsk } : {}), ...(browser ? { browser: browser.port } : {}) } as CoreApi;
   api.channelBind = channelBind; // D856: the partner's way into a bound channel's thread
   api.channelDoor = channelDoor; // D883: a bound item's outcome is the door's to say, never the partner's
   api.taskAgentCheck = taskAgentCheck; // D763 phase 2: partner tools name installed & consented ACP agents
@@ -2738,6 +2786,21 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
   });
   const specGit = opts.keeps?.specGit ?? createAutoGit({ gh: ghLook, write: ghWrite, clock });
+  /** D950: one pin line written where the Auto runs (see keep-specs recordYes). */
+  async function pinGate({ where, line }: { where?: string; line: string }): Promise<{ ok: true; computer: string } | { ok: false; computer: string; error: string }> {
+    const devs = (await devicesView?.frame().catch(() => undefined))?.devices ?? [];
+    const c = where ? computerBy(devs, where) : devs.find((d) => d.home);
+    const name = c?.name ?? where ?? (savedHomeName(dataDir) ?? osHostname());
+    if (where && !c) return { ok: false, computer: name, error: "it isn't one of Ducter's computers" };
+    if (!c || c.home) {
+      const r = (opts.keeps?.pinWrite ?? ((l: string) => writeGatePin(l)))(line);
+      return r.ok ? { ok: true, computer: name } : { ok: false, computer: name, error: r.error };
+    }
+    const link = workers.link(c.id);
+    if (!link?.online()) return { ok: false, computer: name, error: "it isn't connected now" };
+    const r = await link.call<{ ok: boolean; error?: string } | null>("gate_pin", { line }, 30_000).catch((err: Error) => ({ ok: false, error: /unknown op/.test(err.message) ? "its Ducter is too old to record it; update it" : err.message }));
+    return r?.ok ? { ok: true, computer: name } : { ok: false, computer: name, error: r?.error ?? "it didn't answer" };
+  }
   const keepSpecs = (keepSpecsRef = createKeepSpecs({
     keeps,
     log,
@@ -2777,7 +2840,72 @@ export function startCore(opts: CoreOptions = {}): Core {
         return { ok: false, error: (err as Error).message };
       }
     },
+    // D946 phase 4: the Auto's rules changed while its runs may be live: each is told once.
+    onRulesChanged: (keepId, c) => rulesChangedForRuns(keepId, c),
+    // D950: the owner's yes as the gate's pin, on the computer the Auto runs on (its file's
+    // `computer`, else the home): the home's own account here, a worker's through its gate_pin op.
+    // Under test, only with the test's own writer: a test never writes a real account's pins.
+    ...(opts.keeps?.pinWrite || process.env.NODE_ENV !== "test" ? { pinGate } : {}),
   }));
+
+  // ---------- D946 (design/auto-debug.md): debug an Auto from where it stopped ----------
+  /** The Auto a task is a run of: its round or its inbox item, or (before the door logged its claim) the Auto it was opened for. */
+  const autoOfTask = (taskId: string, forAuto?: string) => {
+    const id = keepsRef?.ofTask(taskId)?.id;
+    if (id) return keepsRef?.get(id);
+    const open = forAuto ? undefined : (log.read({ stream: `task:${taskId}`, fromSeq: 0, limit: 1, kinds: ["task_open"] })[0]?.body as Bodies["task_open"] | undefined);
+    const helper = forAuto ?? open?.forAuto;
+    return helper ? keepsRef?.all().find((x) => x.from.kind === "helper" && x.from.helperId === helper && x.life !== "stopped") : undefined;
+  };
+  /** The Auto's rule files from the repository's root: its file, then each policy document (where it was last seen, else beside the file). */
+  const ruleFilesOf = (b: NonNullable<KeepBody["spec"]>) => [b.path, ...(b.neo?.policy ?? []).map((p) => rulePathCandidates(b.path, p).find((c) => b.policyBlobs?.[c]) ?? rulePathCandidates(b.path, p)[0]).filter((x): x is string => !!x)];
+  api.autoRunOf = (taskId, forAuto) => {
+    const k = autoOfTask(taskId, forAuto);
+    const b = k?.spec;
+    return k && b?.commit ? { title: k.title, repo: b.repo, files: ruleFilesOf(b), commit: b.commit } : undefined;
+  };
+  const autoOwner = (k: KeepBody) => k.spec?.neo?.owner ?? (k.spec?.keeper ? k.spec.keeper.split("/")[0] : undefined);
+  const autoStops = createAutoStops({
+    keepOf: autoOfTask,
+    branchOf: (taskId) => {
+      const p = tasks.get(taskId)?.place;
+      return p?.kind === "repo" ? p.branch : undefined;
+    },
+    readFile: (repo, path, ref) => specGit.readFile(repo, path, ref),
+    ownerOf: autoOwner,
+  });
+  api.autoStop = (taskId, body) => autoStops.name(taskId, body);
+  // Phase 2, the thread's door: the owner's own words in the run's thread become a pull request.
+  api.autoRuleChange = async (taskId, change) => {
+    const k = autoOfTask(taskId);
+    if (!k?.spec) return "Not opened: this run's Auto has no rules file in a repository.";
+    const door = channelDoor.taskOf(taskId);
+    const said = ownerSaidInThread(log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }), taskId, change.said, door?.messageId);
+    if (!said) return "Not opened: those words aren't the owner's own message in this thread (only a post the chat app marks as theirs counts). Quote their message exactly, or leave the rule as it is.";
+    const by = autoOwner(k);
+    const r = await keepSpecs.proposeRule(k.keepId, { ...change, ...(by ? { by } : {}) });
+    if (!r.ok) return `Not opened: ${r.error}`;
+    void channelDoor.say(taskId, { kind: "rulePr", url: r.url, owner: by }).catch(() => undefined);
+    return `Opened as pull request #${r.pr} (${r.url}) for the owner to merge; Ducter said so in the thread. Until it merges the rule stays as it is: keep following the file as it stands. If it merges while you run, you are told.`;
+  };
+  /** Phase 4: each live run of the Auto hears once, before its next step, that its rules changed and where; its thread hears one line. */
+  const rulesTold = new Set<string>();
+  function rulesChangedForRuns(keepId: string, c: { commit?: string; what: string[] }) {
+    const k = keepsRef?.get(keepId);
+    if (!k || !runner) return;
+    const live = tasks.list().filter((t) => !["done", "done_claimed", "failed", "dropped", "superseded"].includes(t.attention) && keepsRef?.ofTask(t.taskId)?.id === keepId);
+    const at = c.commit ? c.commit.slice(0, 7) : "";
+    const where = k.spec ? ` (${k.spec.repo}: ${[k.spec.path, ...(k.spec.neo?.policy ?? [])].join(", ")})` : "";
+    for (const t of live) {
+      const key = `${t.taskId}\n${c.commit ?? c.what.join(",")}`;
+      if (rulesTold.has(key)) continue;
+      rulesTold.add(key);
+      const read = k.spec && c.commit ? ` at commit ${c.commit} (gh api "repos/${k.spec.repo}/contents/<path>?ref=${c.commit}" --jq .content | base64 --decode)${where}` : where;
+      const text = `Your Auto's rules changed${at ? ` at ${at}` : ""}: ${c.what.join(", ")}. Read them again${read} before your next step, and go on by them from here.`;
+      void runner.send(t.taskId, text, "steer", "ducter").catch(() => undefined);
+      void channelDoor.say(t.taskId, { kind: "rulesChanged", what: c.what }).catch(() => undefined);
+    }
+  }
 
   // D910: an Auto is a skill that wakes itself. Where skills live (each agent's own
   // skills, as the home lists them, and this home's autos/ folder), a SKILL.md with metadata
@@ -3049,6 +3177,15 @@ export function startCore(opts: CoreOptions = {}): Core {
     examples: settings.get().autos?.examples === true,
     // D890: 准备好了吗 / Is it ready, by their words.
     ready: { check: (id, why) => autoReadyRef?.check(id, why) ?? Promise.resolve({ started: false, error: "Ready check isn't available yet." }) },
+    // D946 phase 2: a rule change the partner drafted opens as a pull request through Ducter's own writer,
+    // quoting words checked as the person's own (their latest messages, never relayed ones, D943).
+    proposeRule: (id, c) => keepSpecsRef?.proposeRule(id, c) ?? Promise.resolve({ ok: false as const, error: "Auto files aren't available yet." }),
+    ownWords: () =>
+      log
+        .read({ kinds: ["user_msg"], limit: 200 })
+        .filter((e) => e.origin === "user" && (e.stream === "channel" || e.stream.startsWith("channel:")) && !(e.body as Bodies["user_msg"]).relayed)
+        .slice(-10)
+        .map((e) => String((e.body as { text?: unknown }).text ?? "")),
     // The person's own latest messages, the words an example's want is checked against.
     userTexts: () =>
       log
@@ -4418,6 +4555,10 @@ export function startCore(opts: CoreOptions = {}): Core {
       // a picture's bytes: the caller is a CI job or a script with no device token.
       const bell = await handleDoorbell(req, keeps);
       if (bell) return bell;
+      // D955: a server's sign-in page sending the person back (no device token; the
+      // random single-use state is the secret, and the code needs the verifier only the home holds).
+      const back = await handleOAuthCallback(req, connections.finishSignIn);
+      if (back) return back;
       // Off-machine callers need a paired device token (auth.ts); /pair is answered here.
       const g = await gate.check(req, srv.requestIP(req)?.address);
       if (!g.pass) return g.response;
@@ -4438,7 +4579,8 @@ export function startCore(opts: CoreOptions = {}): Core {
         // D238: a paired app that dials in over loopback (an SSH tunnel) is still that device when
         // it offers its token: its phone's 用这台手机 is spoken for by it alone.
         const own = g.via === "device" ? g.device : gate.deviceOf(req);
-        const data = { ...ws.newData(), ...(own ? { device: own } : {}), via: via(), ...(g.via === "local" ? { local: true } : {}) };
+        const back = wsOrigin(req);
+        const data = { ...ws.newData(), ...(own ? { device: own } : {}), via: via(), ...(g.via === "local" ? { local: true } : {}), ...(back ? { origin: back } : {}) };
         // A browser that offered ["ducter", <token>] gets "ducter" back: Bun echoes the first
         // offered subprotocol by itself (adding the header again would send it twice).
         return srv.upgrade(req, { data }) ? undefined : new Response("upgrade failed", { status: 400 });

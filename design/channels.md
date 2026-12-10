@@ -736,6 +736,24 @@ Cloud's creation guide, and the `@wecom/aibot-node-sdk` README (read only).
 
 ## 18. A channel bound to an Auto's inbox (D856)
 
+**The run lives in its thread (D939).** Whatever a run needs is said in the thread it was asked in: a
+task's question goes there too (once), a step only the owner can allow is said there as waiting on
+them, and the person's own linked account is said as the owner (「Siwei（wey-gu 本人）」). The owner's
+Ducter mirrors it and can still answer. An Auto's file may name the pushes its run makes by itself (`ducter: push`, D939 A,
+`design/auto.md` §4 item 3): those refs go without the owner's Go even from a thread; anything else,
+and every PR and merge, still waits on them.
+The run keeps one task: when the owner asks their partner about the run's work or to help with it
+(its branch, tags, a push), the partner tells the run's own task (task_send, which takes an ended one
+up again and puts its next outcome in the thread), never a second task. task_open refuses work that
+names the run or answers it, and weighs the first open once while a run is on hand (D939 D).
+The partner's own questions about a run are the thread's too: a card it asks the owner is said there
+as waiting on them, and the owner's answer in Ducter follows it there (C). Before it asks, the latest
+words of the thread are in front of it, the owner's own marked as theirs; if the owner already said
+yes there, the partner tells the run to go on and asks nothing (the model judges whether the words
+cover the step). A step in another repository is still the run's (it works in fresh clones); a push
+its file doesn't list is said with the one line the file would need under `push:`. The second reader
+(另一个 AI 看过) reads a run against those same latest words, not only the first ask.
+
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
 
@@ -766,7 +784,9 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
     (§18.1), and an @ of the bot at the top is still the partner's;
   - who said it is the chat app's own id and display name (D909 retired the people
     table), never guessed from the words;
-  - attachments are kept in Nowledge Mem (D566's path) and passed as its references;
+  - attachments are kept in the home's media store and reach the Auto's task as a person's own
+    pictures and files do (D206: image input; D259's files line); Nowledge Mem's reference (D566's
+    path) is an extra, and the only way to an Auto on another runtime (D893, §18.2);
   - bot posts, edits, deletions and its own posts reach nobody; a reply or reaction outside a
     conversation it carries, with no @ of the Auto, is dropped.
 - **Delivery.** To an Auto this home runs, it is a `bridge_msg` in at the Auto's helper, recorded by
@@ -846,10 +866,11 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   reply in a thread it was called into. An addressed post is never read first: it was asked. A post
   nobody addressed to it is ignored in silence. Who is addressed is the chat app's mention, so code
   decides it; what it asks is the Auto's to judge.
-- **Context in its thread.** A reply in its thread that @-mentions only someone else reaches it as
-  context, never answered: into the task at work, marked `"addressed": "others"` and **（说给别人的，供参考，不用回）
-  / (said to someone else: context, not for you to answer)**; after the task ended it opens nothing and
-  rides along with the next word that reopens it (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
+- **Context in its thread (D953).** While the thread's item is open, every reply in it reaches its task,
+  at work or between rounds; one that @-mentions only someone else is marked `"addressed": "others"`
+  and **（这句 @ 的是别人，不是你；是不是要你做，你来判断） / (this @-mentions someone else, not you; judge
+  whether it is yours to do)**: code says who was mentioned, the task judges what it asks. After the
+  item ended it opens nothing and rides along with the next word that reopens it (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
   thread (context):**).
 - **Who can say yes.** Every envelope says who spoke as the chat app says it; the task's brief says
   that whoever the Auto's words name can say yes, else its owner, and that a yes from anyone else
@@ -945,6 +966,15 @@ workspace yet. This is D882's default home for §18's binding: the owner's own r
   never get the token, over 20 MB) reaches the Auto as `{name, unread: no_access | external |
   too_large}` with one clause in its line, so it can ask in the thread; never dropped in silence. Copy
   on arrival (20 MB) stays; copy on keep is owed (`todo.md`).
+  **Built (2026-12-09, a colleague's screenshot in the mem-release thread reached its task as a bare
+  name):** a file it read is kept in the home's media store (`media.put`, `sent`) and travels with the
+  words as `media` on the `bridge_msg`: the opened task gets it with its brief, a follow-up with its
+  turn, so a picture is image input (a worker's session gets the bytes) and a file is the runner's
+  files line with its path where the task runs. The envelope's attachment names it (`{name, media:
+  <id12>, type}`, plus Mem's `ref` when Mem kept a copy) and the line says it plainly: **(a picture is
+  attached: {name}, picture {id}; it comes with this message: look at it)**. One kept nowhere (the
+  fetch failed, no store, Mem's save failed or absent for an Auto on another runtime) is `unread:
+  "not_saved"` with the same unread clause; never a bare name.
 - **Not verified:** a real workspace (`conversations.list` paging and `is_member`, `files.info` on a
   real Slack Connect file, the notice in a real channel), the Mac picker driven by hand.
 

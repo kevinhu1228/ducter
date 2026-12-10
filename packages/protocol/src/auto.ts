@@ -46,7 +46,7 @@ export type AutoStanding =
   | { kind: "foreign"; pr: number }
   | { kind: "fileNewer"; waits: "look" | "go" | "notNow"; commit: string }
   | { kind: "bothChanged"; pr?: number; fields: KeepSpecField[] }
-  | { kind: "unreadable"; commit: string; line?: number; error: string; /** The words are too long (D891). */ long?: { n: number; max: number } }
+  | { kind: "unreadable"; commit: string; line?: number; error: string; /** The words are too long (D891). */ long?: { n: number; max: number }; /** The commit of the version Ducter still runs (the last that read), when known. */ running?: string }
   | { kind: "paused"; why: "fileDeleted" | "repoUnread" | "renamedHome" | "person"; commit?: string }
   | { kind: "moving"; to: string }
   | { kind: "quiet"; days: number }
@@ -183,3 +183,35 @@ export type AutoServerFrame =
   | { t: "auto_whoami_result"; runsOn?: string; reason?: "no_gh" | "signed_out" }
   | { t: "auto_skill_export_result"; files: AutoSkillFile[]; missing?: string[]; error?: string }
   | { t: "auto_import_result"; rows: AutoImportRow[]; error?: string };
+
+/** D939: one later word in an Auto run's thread: who said it, whether it is the owner's own (their linked account), the words. */
+export interface RunThreadWord {
+  who: string;
+  owner: boolean;
+  text: string;
+  at: string;
+}
+
+/**
+ * D939 (2026-12-09): the latest words in an Auto run's thread after its first ask, oldest first:
+ * the follow-ups its binding delivered to that task (`bridge_msg` in, with its taskId and binding).
+ * Who and whether it is the owner come from the binding's own fields (`from.is_owner`), never from
+ * the words. What the owner's partner and the second reader weigh a step against.
+ */
+export function runThreadWords(events: readonly { ts: string; body: unknown }[], taskId: string, max = 6): RunThreadWord[] {
+  const out: RunThreadWord[] = [];
+  for (const e of events) {
+    const b = e.body as { direction?: string; taskId?: string; text?: string; binding?: { who?: string } };
+    if (b.direction !== "in" || b.taskId !== taskId || !b.binding || typeof b.text !== "string") continue;
+    let env: { text?: unknown; reaction?: unknown; removed?: unknown; from?: { is_owner?: unknown } } = {};
+    const m = /```json\n([\s\S]*)\n```\s*$/.exec(b.text);
+    try {
+      if (m) env = JSON.parse(m[1]!);
+    } catch {}
+    if (env.removed) continue;
+    const said = typeof env.text === "string" && env.text.trim() ? env.text.trim() : typeof env.reaction === "string" ? `:${env.reaction}:` : (b.text.split("\n")[0] ?? "").trim();
+    if (!said) continue;
+    out.push({ who: b.binding.who?.trim() || "someone", owner: env.from?.is_owner === true, text: said.slice(0, 600), at: e.ts });
+  }
+  return out.slice(-max);
+}

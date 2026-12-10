@@ -150,6 +150,23 @@ func (a *App) bgTray(c *ui.Context, task *store.Task) {
 	if len(running) == 0 {
 		open = doneOpen
 	}
+	// Only finished ones, folded: nothing is running, so nothing here is a
+	// tray: one quiet row of the transcript's grammar (the check, the words,
+	// the chevron at the trailing edge), never a slab as loud as the composer.
+	if len(running) == 0 && !open {
+		ui.Column(c.Key("bgtray:" + task.ID)).MinWidth(0).Label(head).Children(func() {
+			if a.stepLine(c, spoken(a.L, head, a.L.T("bg.show")), true, false, func(ui.Element) {
+				a.glyph(c, 16, drawCheck(t.Done.Ink.Alpha(0.7)))
+				uiText(c, head).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
+			}) {
+				if a.open == nil {
+					a.open = map[string]bool{}
+				}
+				a.open[doneKey] = true
+			}
+		})
+		return
+	}
 	tray := ui.Column(c.Key("bgtray:"+task.ID)).Padding(t.S1, 0).Radius(t.RadiusMD).Background(t.SurfaceSunken).
 		Border(1, t.LineSoft).MinWidth(0).Label(head)
 	a.enter(c, tray)

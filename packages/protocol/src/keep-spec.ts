@@ -119,6 +119,10 @@ export interface KeepSpec {
   where?: string;
   /** The sign-ins and keys it uses, by name only (a value is never in the file). */
   needs?: string[];
+  /** D939 (A): `ducter: push`, the pushes its own tasks may make by themselves, each
+   *  `<owner>/<repo> <ref-pattern>` (`nowledge-co/mem refs/heads/release/*`). Code guards which
+   *  refs (the task's pre-push hook, push-gate.ts); the Auto's own rule guards when. Open format only. */
+  push?: string[];
   /** The other runtimes' top-level blocks this file holds, skipped whole (for the plan). */
   others?: string[];
   /** Experiment (research/277): the keeper's corrections kept as examples, the optional
@@ -176,6 +180,9 @@ export interface KeepSpecBinding {
   /** The file's version as applied: "keep/1", "auto/1" or auto/1 (absent). */
   version?: "keep/1" | "auto/1";
   needs?: string[];
+  /** D939 (A): the file's `ducter: push` as applied: what its tasks may push by themselves
+   *  (a widening waits for the owner's Go, so this is never ahead of the Go). */
+  push?: string[];
   /** D926, D927: an inbox Auto's `computer` as its file wrote it:
    *  its items run there (core/src/auto-where.ts) and its Ready check tries there first (design/auto-ready.md §2). */
   where?: string;
@@ -207,10 +214,13 @@ export interface KeepSpecBinding {
   /** D846: the file's owner, documents and records as applied, so a later look compares the file
    *  with what runs rather than with nothing (read for older files; D909). */
   neo?: { owner?: string; policy?: string[]; records?: string; backup?: string };
+  /** D946 phase 4: each policy document's blob as last seen (its path from the repository's root):
+   *  a new blob tells the Auto's live runs to read its rules again. */
+  policyBlobs?: Record<string, string>;
 }
 
 /** The fields a file holds, by their names in the file. */
-export type KeepSpecField = "ducter" | "title" | "run" | "keeper" | "every" | "at" | "check" | "watches" | "address" | "a-day" | "until" | "speaks" | "limits" | "agent" | "where" | "needs" | "said" | "owner" | "policy";
+export type KeepSpecField = "ducter" | "title" | "run" | "keeper" | "every" | "at" | "check" | "watches" | "address" | "a-day" | "until" | "speaks" | "limits" | "agent" | "where" | "needs" | "said" | "owner" | "policy" | "push";
 
 const RUN_IN: Record<string, KeepRun> = { same: "same", fresh: "fresh", "per-item": "perItem" };
 const RUN_OUT: Record<KeepRun, string> = { same: "same", fresh: "fresh", perItem: "per-item" };
@@ -228,7 +238,7 @@ const COMMON: KeepSpecField[] = ["ducter", "title", "run", "keeper", "until", "s
 const ORDER: KeepSpecField[] = ["ducter", "title", "run", "keeper", "every", "at", "watches", "address", "a-day", "until", "speaks", "limits", "agent", "where", "needs"];
 const AT_KEYS = ["every", "days", "day-of-month", "hours", "time", "zone", "tz"] as const;
 const WHEN_KEYS = ["every", "on", "day", "time", "between", "zone", "check", "check-timeout"] as const;
-const DUCTER_KEYS = ["agent", "computer", "where", "watches"] as const;
+const DUCTER_KEYS = ["agent", "computer", "where", "watches", "push"] as const;
 const AGENT = /^[a-z][a-z0-9-]{1,39}$/;
 /** D846: the open format's fields above the runtime's own (owner, the documents, the ledger, the stand-in). */
 const NEO_KEYS = ["spec", "owner", "policy", "records", "backup"] as const;
@@ -242,6 +252,46 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const BLOCK_NAME = /^[a-z][a-z0-9-]{1,31}$/;
 const DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+
+/** D939 (A): at most this many entries under `ducter: push`. */
+export const KEEP_PUSH_MAX = 12;
+/** A GitHub repository as `owner/repo` in a push entry. */
+const PUSH_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+/** One segment of a ref pattern: git-safe characters, `*` the only wildcard. */
+const PUSH_SEG = /^[A-Za-z0-9._*+-]+$/;
+/** Branches an Auto's file never lets a task push by itself, even named literally. */
+const PUSH_NEVER_HEADS = ["main", "master", "trunk", "develop"];
+
+/** D939 (A): a ref pattern's glob against a ref, `*` within one segment only (the hook's rule). */
+export function pushRefMatches(pattern: string, ref: string): boolean {
+  const ps = pattern.split("/");
+  const rs = ref.split("/");
+  if (ps.length !== rs.length) return false;
+  const lit = (x: string) => x.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
+  return ps.every((p, i) => new RegExp("^" + p.split("*").map(lit).join("[^/]*") + "$").test(rs[i]!));
+}
+
+/**
+ * D939 (A): why one `ducter: push` entry is refused, or undefined when it reads. `<owner>/<repo>
+ * <ref-pattern>`: the pattern is under refs/heads/ or refs/tags/, has a literal part before any
+ * `*` (refs/heads/* and refs/tags/* are refused), uses `*` only within a segment (it never crosses
+ * `/`), and never names or matches main, master, trunk or develop.
+ */
+export function pushEntryError(entry: string): string | undefined {
+  const parts = entry.trim().split(/\s+/);
+  if (parts.length !== 2) return "each push entry is <owner>/<repo> <ref-pattern>, like nowledge-co/mem refs/heads/release/*";
+  const [repo, ref] = parts as [string, string];
+  const name = repo.split("/")[1];
+  if (!PUSH_REPO.test(repo) || name === "." || name === "..") return `${repo} isn't a GitHub repository: push names <owner>/<repo> first`;
+  const m = /^refs\/(heads|tags)\/(.+)$/.exec(ref);
+  if (!m) return `${ref} isn't a branch or a tag: a push pattern starts with refs/heads/ or refs/tags/`;
+  const segs = m[2]!.split("/");
+  if (segs.some((x) => x.includes("**"))) return `${ref}: ** isn't a pattern here; * matches within one segment`;
+  if (segs.some((x) => !x || x === "." || x === ".." || !PUSH_SEG.test(x) || x.endsWith(".lock") || x.startsWith("."))) return `${ref} isn't a ref pattern: segments of letters, digits, . _ + - and *`;
+  if (segs[0]!.startsWith("*")) return `${ref} is too wide: name a literal part first, like refs/${m[1]}/release/*`;
+  if (m[1] === "heads" && PUSH_NEVER_HEADS.some((b) => pushRefMatches(m[2]!, b))) return `${ref}: an Auto never pushes main, master, trunk or develop by itself`;
+  return undefined;
+}
 
 export type KeepSpecRead = { ok: true; spec: KeepSpec } | { ok: false; error: string; line?: number; /** D891: the words are too long: how long, and the most. */ long?: { n: number; max: number } };
 
@@ -376,6 +426,7 @@ function valueOf(raw: string, line: number): { scalar?: Scalar; list?: Scalar[] 
 function readFront(lines: string[], first: number): Map<string, Value> {
   const out = new Map<string, Value>();
   let open: { key: string; v: Value; sub?: { key: string } } | undefined;
+  let openSub: { line: number; list?: Scalar[] } | undefined;
   for (let i = 0; i < lines.length; i++) {
     const n = first + i;
     const raw = lines[i]!;
@@ -393,9 +444,18 @@ function readFront(lines: string[], first: number): Map<string, Value> {
       const v: Value = { line: n, ...(rest ? valueOf(rest, n) : {}) };
       out.set(key, v);
       open = rest ? undefined : { key, v };
+      openSub = undefined;
       continue;
     }
     if (!open) throw new Bad("this line is indented under nothing", n);
+    // D939 (A): a block list under a nested key (`ducter:` → `push:` → `    - …`), four spaces in.
+    if (indent === 4 && openSub && (body.startsWith("- ") || body === "-")) {
+      const item = body.slice(1).trim();
+      if (!item) throw new Bad("an empty list item", n);
+      if (/^[A-Za-z][A-Za-z0-9-]*:(\s|$)/.test(item)) throw new Bad("a list item is one value, not a map", n);
+      (openSub.list ??= []).push(scalar(item, n));
+      continue;
+    }
     if (body.startsWith("- ") || body === "-") {
       if (open.v.map) throw new Bad("a list item inside a map", n);
       const item = body.slice(1).trim();
@@ -405,14 +465,24 @@ function readFront(lines: string[], first: number): Map<string, Value> {
       (open.v.list ??= []).push(scalar(item, n));
       continue;
     }
+    if (indent !== 2 && openSub) throw new Bad("a nested field holds one value or a list of - items, never a map", openSub.line);
     if (indent !== 2) throw new Bad("a nested line is indented two spaces", n);
     if (open.v.list) throw new Bad("a map line inside a list", n);
-    const m = /^([A-Za-z][A-Za-z0-9-]*):\s+(.+)$/.exec(body);
+    const m = /^([A-Za-z][A-Za-z0-9-]*):(?:\s+(.+))?$/.exec(body);
     if (!m) throw new Bad("each nested line is `name: value`", n);
     const map = (open.v.map ??= new Map());
     if (map.has(m[1]!)) throw new Bad(`${m[1]} is said twice`, n);
+    if (m[2] === undefined) {
+      // A nested key with nothing after it holds a block list on the lines below (D939 (A)).
+      const v: { line: number; list?: Scalar[] } = { line: n };
+      map.set(m[1]!, v);
+      openSub = v;
+      continue;
+    }
     map.set(m[1]!, { line: n, ...valueOf(m[2]!, n) });
+    openSub = undefined;
   }
+  for (const v of out.values()) for (const [k, x] of v.map ?? []) if (!x.scalar && !x.list) throw new Bad(`${k} is empty: leave it out to have none`, x.line);
   return out;
 }
 
@@ -540,13 +610,13 @@ function specFrom(f: Map<string, Value>, said: string, examples: KeepSpecExample
   if (atAndWhen) throw new Bad(`when and at are the same field: keep one`, f.get("at")!.line);
   if (f.get("at") && f.get("every")) throw new Bad(`when and at are the same field: keep one`, f.get("every")!.line);
   const whereName = oneName(f, "computer", "where", "computer");
-  if (newFormat && (f.has("agent") || f.has("computer") || f.has("where") || f.has("watches"))) {
-    const k = f.has("agent") ? "agent" : f.has("computer") ? "computer" : f.has("where") ? "where" : "watches";
+  if (newFormat && (f.has("agent") || f.has("computer") || f.has("where") || f.has("watches") || f.has("push"))) {
+    const k = f.has("agent") ? "agent" : f.has("computer") ? "computer" : f.has("where") ? "where" : f.has("watches") ? "watches" : "push";
     throw new Bad(`${k} goes under ducter:`, f.get(k)!.line);
   }
   // Ducter's own block, and every other runtime's block skipped whole.
   const ducterBlock = newFormat ? f.get("ducter") : undefined;
-  if (ducterBlock && (ducterBlock.scalar || ducterBlock.list)) throw new Bad("ducter is a block: agent, computer and watches go under it", ducterBlock.line);
+  if (ducterBlock && (ducterBlock.scalar || ducterBlock.list)) throw new Bad("ducter is a block: agent, computer, watches and push go under it", ducterBlock.line);
   const ducterSub = ducterBlock?.map;
   if (ducterSub) for (const [k, v] of ducterSub) if (!(DUCTER_KEYS as readonly string[]).includes(k)) throw new Bad(`${k} isn't part of ducter`, v.line);
 
@@ -706,6 +776,20 @@ function specFrom(f: Map<string, Value>, said: string, examples: KeepSpecExample
   if (limitsV) spec.limits = limitsV;
   const watchesV = watchesValue ? str(watchesValue, "watches", watchesKey, KEEP_RULE_MAX) : undefined;
   if (watchesV) spec.watches = watchesV;
+  // D939 (A): the pushes its tasks may make by themselves, each entry checked strictly.
+  const pushValue = newFormat ? sub("push") : undefined;
+  if (pushValue) {
+    const list = pushValue.list ?? (pushValue.scalar ? [pushValue.scalar] : []);
+    const entries = list.map((x) => x.s.trim().split(/\s+/).join(" "));
+    if (!entries.length) throw new Bad("push is a list of <owner>/<repo> <ref-pattern>: leave it out to have none", pushValue.line);
+    if (entries.length > KEEP_PUSH_MAX) throw new Bad(`push names at most ${KEEP_PUSH_MAX} refs`, pushValue.line);
+    for (const e of entries) {
+      const why = pushEntryError(e);
+      if (why) throw new Bad(why, pushValue.line);
+    }
+    if (new Set(entries).size !== entries.length) throw new Bad("push names one entry twice", pushValue.line);
+    spec.push = entries;
+  }
 
   // Its wake: `when:` (new), the earlier top-level `every`, or `at:`.
   let at: KeepSpecAt | undefined;
@@ -1022,6 +1106,7 @@ function oldFieldLines(s: KeepSpec, k: KeepSpecField): string[] {
     case "owner": // D846's fields exist only in the open format
     case "policy":
     case "check":
+    case "push": // D939 (A): only in the open format's ducter: block
       return [];
   }
 }
@@ -1063,12 +1148,16 @@ function checkLines(s: KeepSpec): string[] {
   return [`  check: ${show(s.check.path)}`, ...(t !== undefined ? [`  check-timeout: ${t % 60 === 0 && t >= 60 ? `${t / 60}m` : `${t}s`}`] : [])];
 }
 
+/** D939 (A): `ducter: push` as one line in the block (a flow list; entries hold no comma). */
+const pushLine = (push: string[]) => `  push: [${push.map(show).join(", ")}]`;
+
 /** Ducter's own block: the options only this runtime can honour. */
 function ducterLines(s: KeepSpec): string[] {
   const out: string[] = [];
   if (s.agent) out.push(`  agent: ${show(s.agent)}`);
   if (s.where) out.push(`  computer: ${show(s.where)}`);
   if (s.watches) out.push(`  watches: ${show(s.watches)}`);
+  if (s.push?.length) out.push(pushLine(s.push));
   return out.length ? ["ducter:", ...out] : [];
 }
 
@@ -1203,6 +1292,7 @@ function newFieldLines(s: KeepSpec, f: KeepSpecField): string[] {
     case "agent":
     case "where":
     case "watches":
+    case "push":
     case "ducter":
     case "said":
       return [];
@@ -1253,7 +1343,7 @@ export function patchSpecText(text: string, want: KeepSpec, fields: KeepSpecFiel
       continue;
     }
     done.add(f);
-    if (newFormat && (f === "agent" || f === "where" || f === "watches")) {
+    if (newFormat && (f === "agent" || f === "where" || f === "watches" || f === "push")) {
       lines = patchDucter(lines, want, f, closeOf);
       continue;
     }
@@ -1303,13 +1393,13 @@ function insertTop(lines: string[], _fields: KeepSpecField[], f: KeepSpecField, 
 
 /** Change one option inside the open format's `ducter:` block, creating it or dropping it when empty. */
 function patchDucter(lines: string[], want: KeepSpec, f: KeepSpecField, closeOf: () => number): string[] {
-  const subKey = f === "agent" ? "agent" : f === "where" ? "computer" : "watches";
+  const subKey = f === "agent" ? "agent" : f === "where" ? "computer" : f === "push" ? "push" : "watches";
   // In the open format `where` was renamed `computer`; a file that still says `where` is patched
   // to the new name (a changed line is always written under the new name).
   const subKeys = f === "where" ? ["computer", "where"] : [subKey];
-  const value = f === "agent" ? want.agent : f === "where" ? want.where : want.watches;
+  const value = f === "agent" ? want.agent : f === "where" ? want.where : f === "push" ? (want.push?.length ? "push" : undefined) : want.watches;
   const block = fieldAt(lines.slice(0, closeOf()), "ducter");
-  const canonical = value ? `  ${subKey}: ${show(value)}` : undefined;
+  const canonical = value ? (f === "push" ? pushLine(want.push!) : `  ${subKey}: ${show(value)}`) : undefined;
   if (!block) {
     if (!canonical) return lines;
     const tail = closeOf();
@@ -1323,12 +1413,15 @@ function patchDucter(lines: string[], want: KeepSpec, f: KeepSpecField, closeOf:
     const m = /^\s+([A-Za-z][A-Za-z0-9-]*):/.exec(blockLines[i]!);
     if (!m?.[1] || !subKeys.includes(m[1])) continue;
     found = true;
-    if (canonical) blockLines[i] = rekeyed([canonical.trim()], blockLines[i]!)[0]!;
-    else blockLines.splice(i, 1);
+    // Its own block list's lines (D939 (A): `push:` then `    - …`) go with it.
+    let n = 1;
+    while (i + n < blockLines.length && /^\s{3,}\S/.test(blockLines[i + n]!) && !/^\s*#/.test(blockLines[i + n]!)) n++;
+    if (canonical) blockLines.splice(i, n, rekeyed([canonical.trim()], blockLines[i]!)[0]!);
+    else blockLines.splice(i, n);
     break;
   }
   if (!found && canonical) {
-    const order = ["agent", "computer", "watches"];
+    const order = ["agent", "computer", "watches", "push"];
     let at = blockLines.length;
     for (let i = order.indexOf(subKey) - 1; i >= 0; i--) {
       const j = blockLines.findIndex((l) => new RegExp(`^\\s+${order[i]}:`).test(l));
@@ -1580,13 +1673,16 @@ export function diffKeepSpec(now: KeepSpec, want: KeepSpec): KeepSpecDiff {
   // or swapped can rule more, so any change to policy waits for the owner's Go; one dropped is less.
   if ((now.owner ?? "") !== (want.owner ?? "") && (now.owner || ownerOf(now) !== want.owner)) mark("owner", "cant");
   if (!sameList(now.policy, want.policy)) mark("policy", (want.policy ?? []).some((x) => !(now.policy ?? []).includes(x)) ? "widens" : "narrows");
+  // D939 (A): a push entry added lets its tasks push more by themselves: the owner's Go first.
+  // Only removals do less, at once.
+  if (!sameList(now.push, want.push)) mark("push", (want.push ?? []).some((x) => !(now.push ?? []).includes(x)) ? "widens" : "narrows");
   return { change, fields, ...(want.keeper ? { keeper: want.keeper } : {}), ...(want.needs ? { needs: want.needs } : {}) };
 }
 
 /** Each field of a file as a person says it, where a change to it is named (an ask, the CLI's plan). */
 export const KEEP_SPEC_FIELD_WORDS: { zh: Record<KeepSpecField, string>; en: Record<KeepSpecField, string> } = {
-  zh: { said: "要做的事", until: "until（做到什么时候）", speaks: "tells-you（什么时候告诉你）", limits: "never（绝不做）", "a-day": "max-per-day（每天最多）", every: "when（什么时候醒）", check: "when: check（先查什么）", address: "inbox（收件名）", agent: "ducter: agent（谁来做）", where: "ducter: computer（哪台电脑）", needs: "accounts（用到的账号）", title: "title（名字）", at: "when（什么时候醒）", keeper: "runs-on（在谁那儿跑）", watches: "ducter: watches（看什么）", run: "task（怎么开任务）", ducter: "auto（格式）", owner: "owner（归谁）", policy: "policy（依据）" },
-  en: { said: "instructions", until: "until", speaks: "tells-you", limits: "never", "a-day": "max-per-day", every: "when", check: "when: check", address: "inbox", agent: "ducter: agent", where: "ducter: computer", needs: "accounts", title: "title", at: "when", keeper: "runs-on", watches: "ducter: watches", run: "task", ducter: "auto", owner: "owner", policy: "policy" },
+  zh: { said: "要做的事", until: "until（做到什么时候）", speaks: "tells-you（什么时候告诉你）", limits: "never（绝不做）", "a-day": "max-per-day（每天最多）", every: "when（什么时候醒）", check: "when: check（先查什么）", address: "inbox（收件名）", agent: "ducter: agent（谁来做）", where: "ducter: computer（哪台电脑）", needs: "accounts（用到的账号）", title: "title（名字）", at: "when（什么时候醒）", keeper: "runs-on（在谁那儿跑）", watches: "ducter: watches（看什么）", run: "task（怎么开任务）", ducter: "auto（格式）", owner: "owner（归谁）", policy: "policy（依据）", push: "ducter: push（能自己推什么）" },
+  en: { said: "instructions", until: "until", speaks: "tells-you", limits: "never", "a-day": "max-per-day", every: "when", check: "when: check", address: "inbox", agent: "ducter: agent", where: "ducter: computer", needs: "accounts", title: "title", at: "when", keeper: "runs-on", watches: "ducter: watches", run: "task", ducter: "auto", owner: "owner", policy: "policy", push: "ducter: push" },
 };
 
 /** A repository as `owner/repo` (or its GitHub URL), or undefined. */
@@ -1627,4 +1723,32 @@ export interface KeepAdoptPlan {
   fields: KeepSpecDiff["fields"];
   /** Already bound to this file (adopting again changes nothing). */
   already?: true;
+}
+
+/** D939: a GitHub `owner/repo` from a clone's origin URL (https, scp-like or ssh); undefined for anything else. */
+export function githubRepoOfUrl(url: string): string | undefined {
+  const u = url.trim();
+  const m =
+    u.match(/^https:\/\/(?:[^@/]*@)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i) ??
+    u.match(/^git@github\.com:([\w.-]+)\/([\w.-]+?)(?:\.git)?$/i) ??
+    u.match(/^ssh:\/\/git@github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i);
+  return m ? `${m[1]}/${m[2]}` : undefined;
+}
+
+/**
+ * D939 (2026-12-09, the website patch): the `ducter: push` line an Auto's file would need for a
+ * task to push this ref of this repository by itself, or undefined when the list already covers it
+ * (or no entry could: main and the like). A branch under a folder is named by its folder
+ * (`release/0.10.133` → `refs/heads/release/*`), a plain one as itself.
+ */
+export function pushLineNeeded(allow: readonly string[], repo: string, ref: string): string | undefined {
+  const covered = allow.some((e) => {
+    const [r, p] = e.trim().split(/\s+/);
+    return !!r && !!p && r.toLowerCase() === repo.toLowerCase() && pushRefMatches(p, ref);
+  });
+  if (covered) return undefined;
+  const segs = ref.split("/");
+  const wide = segs.length > 3 ? `${repo} ${segs.slice(0, -1).join("/")}/*` : undefined;
+  for (const line of [wide, `${repo} ${ref}`]) if (line && !pushEntryError(line)) return line;
+  return undefined;
 }

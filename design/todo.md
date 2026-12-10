@@ -9,6 +9,27 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A partner's look, after D956 (issue #588)
+
+- [ ] **A cast view**: every partner together at a generous size, and every figure folder on the
+  home (earlier looks kept after a redraw too), each opening its six states. Needs its place
+  decided (a new place to learn, or a fold of 伙伴们) before it is built. Trigger: a second person
+  who keeps more figure folders than partners, or asks again for the whole cast at once.
+- [ ] **Save a pose from the viewer**: the frame as a PNG for a figure the person made (never a
+  draft's). A Save in D867's viewer is a new action on a picture-like layer; decide it with the
+  picture viewer's own Save. Trigger: a second ask to keep or share a figure's frames.
+
+## The event loop on a big home, after D952
+
+- [ ] **Check on hel** after the release: the main thread's CPU back near its old ~10% a day, and a
+  request answered in well under a second. Trigger: the first release with D952.
+- [ ] **A sampler that needs no restart**: with `DUCTER_PROFILE=1` the home writes a `.cpuprofile`
+  of the next 30 s on SIGUSR2 (`<home>/profiles/`), so a hot loop on a real home is profiled where it
+  happens. Trigger: the next time a home runs hot and the synthetic home does not reproduce it.
+- [ ] **On hand's other per-build walks**: the first On hand after a start reads each listed task's
+  latest step and background work (seconds on a big home, once); `routineRounds` and `ongoing.list`
+  read a routine's runs on every build. Trigger: a profile that shows them.
+
 ## Held work, after D924 (`handoff.md` §One ref ending settles only that ref)
 
 - [ ] **Watch hel's next multi-PR hand-off end to end.** Trigger: the next Bridge mail that links
@@ -130,6 +151,11 @@ line.
   Not built: a computer that is asleep falls back at once instead of waiting a while for it to wake;
   a wake path (A3) for an Auto's computer. Trigger: an item that ran elsewhere while its computer slept
   and the owner says it should have waited.
+- **Strict "this computer only" for Autos** (after D927's fallback and D157's ranking): an inbox
+  Auto whose file names a `computer:` runs only there; while that computer is away its item waits
+  instead of opening on another computer by the ranking. *Trigger:* a second report of an Auto's
+  work run where its files aren't (the first was the mem-release request that ran on the home,
+  D935 (B)); then as the person's own choice on the Auto, not a new default.
 - haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
   tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
 - After D935 (what Ducter gives every round; a bound channel's item placed
@@ -236,7 +262,8 @@ line.
 ## Untrusted-sourced tasks, after D780 (`system.md` "A task that started from untrusted content")
 
 - **gh comments, issues and API writes from a marked task** (`pr comment|review`, `issue
-  create|comment`, `gh api` with a method or fields) are not refused: each needs a Go path where
+  create|comment`, `gh api` with a method or fields; ref and branch writes are held since D939 A)
+  are not refused: each needs a Go path where
   Ducter posts it on the person's Go, as it pushes. *Trigger:* the next change to the gh shim, or a
   marked task seen posting.
 - **Any network call** (curl, an MCP tool, the agent's own web tools) can still carry data out. Only
@@ -5083,3 +5110,35 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **The live check on hel**: after the release, `kp_16a8a15d65` resumes on the author's first read, its next round opens with `needs.reviews`, posts under `st_800f641b6a` (in Done for you), and the sixteen round goes are gone from Settings › Partner. *Trigger:* the release that carries it.
 - [ ] **The Auto page's held line** (暂停中，N 个在等 / Paused, N waiting) for requests held for a Keep Ducter paused; today only the partner says it. *Trigger:* the lead's review of the page, or a person asking where a request went.
 - [ ] **The unread list survives a restart** (it lives in memory; a restart starts it afresh and any read lifts an unread pause). *Trigger:* an Auto paused for unread right after a restart.
+
+## Mem release, the first live run (research/304)
+
+- [x] D939 H: a one-off Go card's words never narrow the Auto file's yes rule; a narrowing is said in the thread. Built: every answer relayed into an Auto's run carries `AUTO_ANSWER_SCOPE`.
+- [x] D939 C: an owner's Go given in Ducter is said in the run's thread. Built: 「{owner} 在 Ducter 里回了：{answer}」, once per answer.
+- [x] Words relayed through `ducter say` are marked as relayed and never match a standing go (D943).
+- [ ] Push-for-the-task (D780's Go) works for a fresh clone in a task's scratch folder ("no branch of its own").
+- [ ] The `~/.ducter` boundary: tasks never read Ducter's own files (brief line; harness deny where it can) and a "what I sent" tool.
+- [ ] An Auto's repository work is always a fresh clone, never the person's own working copy (with D939 D).
+- [ ] D940 open call: an untrusted task gets a secret-shaped login-shell variable only when the person's harness config names it (e.g. Codex `bearer_token_env_var`).
+- [ ] The Mac app refreshes the Ready check after 再查一次.
+- [ ] Fold a forwarded follow-up's JSON behind its one line (UI, shots).
+- [ ] The Auto page lists Autos only (a task's wait on its own card), card words in plain language, 「+ 新 Auto」 (UI, shots).
+- [ ] D939 F: a short-lived read-only link to the run's task page, filtered to what the thread may see (UI, shots).
+- [ ] Write mem-release's local `releases.csv` rows for 0.10.133 back to the shared ledger once D938 is on hel.
+- [ ] mem-release: `ducter: push` entries once D939 A ships; people.md rows by Mem member id.
+- [ ] An Auto proposes a policy change from a lasting suggestion in its thread (neo-corp's new rule; Ducter's half: `auto/learn/*` branch + PR behind the gate).
+- [ ] The closure test's `test.todo`s (`packages/core/test/auto-run-closure.test.ts`) each become a step of its walk: D939 A (the door's task starts with `DUCTER_PUSH_ALLOW`; the approver's ok as their Go), B (a done or question after the door's own relay still said; no standing card for a question the thread answers), C, D (#607), E (a stop the thread holds wakes the owner only as a mirror), F, H. Trigger: each fix lands with its step turned from todo to test.
+
+## A round stopped at its per-run cap (issue #581)
+
+- [ ] **A Keep woken only from outside, with no clock** (a doorbell-only Keep): today `ring` holds a Keep's wakes unless it is on, and `keep_make` requires a clock, a watch or an address, so a Keep woken only from outside does not exist. A new kind of wake changes `keep_make` (a partner tool, D175 eval) and the Auto page. *Trigger:* a second person who wakes an Auto only from outside.
+- [ ] **Unread for a person who only acts on notifications** (D931 stands): a pause needs three reports that told or asked them something unseen for 72 h, so a person who never opens Ducter for three days while acting only on notifications can still get an unread pause. *Trigger:* a person who acts only on notifications reports a pause.
+- [ ] The web client's opened task in the one row grammar (D949, Mac built): `transcript.tsx` step rows at 13 regular with the trailing time and kept chevron room, `task-result.tsx` RelayLine and AgainLine, saved progress as a row, the work head's quiet pill, `bg-tray.tsx`'s folded finished ones as a row, the composer's progressive hint, zero-height folded turns. Trigger: next web change to the opened task.
+
+## The Mac card for an Auto's stop and a rule's pull request (D946, `auto-debug.md`)
+
+The web and phone card shows the 卡在 … / Stopped at … line with See the rule and Change this rule, and a
+rule pull request's edit; the Mac app's card shows only the question. *Trigger:* the first owner who
+debugs an Auto from the Mac app. Also owed: a blocked report's own card (its stop is said in the
+thread and by the partner today), an eval scenario for `keep_change rule` with a fake bound Auto,
+and the live check on hel with mem-release.

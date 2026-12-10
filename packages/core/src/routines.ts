@@ -33,11 +33,13 @@ import { intlLocale, langOfText } from "./lang.ts";
 import type { LogStore, Runner } from "@ducter/protocol/src/internal.ts";
 import { realClock, type Clock } from "./clock.ts";
 import { isActive, type CoreRegistry } from "./registry.ts";
-import { describeTrigger, nextFirings, periodMs, validateTimeTrigger } from "./schedule.ts";
+import { describeTrigger, nextFirings, periodMs, validateTimeTrigger, validateWindow } from "./schedule.ts";
 import { kindOf, type ArmInput, type Waiters } from "./waiters.ts";
 import { BODY_NOTE_PREFIX } from "./loadout.ts";
 import { actingPersona } from "./acting.ts";
 import { conversationOf as conversationOfStream, createReadPositions } from "./read-positions.ts";
+import { lookAfterOf, LOOK_AGAIN_MS } from "./loops.ts";
+import { roundFacts } from "./round-facts.ts";
 
 /** D312: a routine made while another partner acts (its tool call, its New task) is that partner's. */
 const personaNow = (): { persona?: string } => {
@@ -206,12 +208,16 @@ interface Running {
   taskId: string;
   runId: string;
   scheduledFor: string;
+  /** When the run's task opened (D947: its look budget counts from here). */
+  startedAt?: number;
   tokens: number;
   attempt: number;
   acted: boolean;
   coalesced: number;
   observed?: string;
   detail?: string;
+  /** D947: when this run was last handed to the partner to look at (once a run, then every LOOK_AGAIN_MS). */
+  lookedAt?: number;
   /** D308: the run has reported; its result is set, it closes at its turn's end (with the turn's usage). */
   reported?: { state: "done" | "failed"; seq: number; reason?: string; timer: unknown };
   /** D931: it asked the person something (a card of its own, a question or a block in a report). */
@@ -229,7 +235,7 @@ interface State {
   day?: { key: string; n: number };
   timer?: unknown;
   review?: unknown;
-  lastRun?: Bodies["routine_run"] & { at: string };
+  lastRun?: Bodies["routine_run"] & { at: string; seq: number };
   lastScheduled?: number;
   running?: Running;
   pending?: Pending;
@@ -266,6 +272,14 @@ export function cleanTokensUp(n: number): number {
   const step = 10 ** (Math.floor(Math.log10(v)) - 1);
   return Math.ceil(v / step) * step;
 }
+/**
+ * #581: the cap a round is really checked against. The stored value is twice the first round's
+ * cost once known; the floor is a tenth of the month, so a quiet first round cannot make every
+ * real repair round a "failure", and the month stays the money guard.
+ */
+export function perRunCap(budget: { perRunTokens?: number; monthTokens: number }): number {
+  return Math.min(budget.monthTokens, Math.max(budget.perRunTokens ?? 0, Math.floor(budget.monthTokens / 10)));
+}
 
 // The routine's own cards (D292: in its language, through the fallback chain; ko → en).
 const W = {
@@ -281,7 +295,8 @@ const W = {
     budgetAsk: "「{name}」这个月的用量到了上限（{n}）。要放宽到 {to} 吗？",
     budgetGo: "放宽到 {to}",
     budgetHold: "先这样",
-    budgetFirst: "「{name}」第一次跑了 {n} 个 token。这个月默认 {month}，一轮最多 {cap}；可以在它的页面上改。",
+    budgetFirst: "「{name}」第一次跑了 {n} 个 token。这个月默认 {month}，一轮最多 {cap}；这个月可以在它的页面上改。",
+    budgetStop: "「{name}」这一轮用到了单轮上限（{cap}），先停在这里；下一轮照常。",
   },
   en: {
     propose: "Start the routine “{name}”?",
@@ -294,7 +309,8 @@ const W = {
     budgetAsk: "“{name}” has used this month's limit ({n}). Raise it to {to}?",
     budgetGo: "Raise it to {to}",
     budgetHold: "Leave it",
-    budgetFirst: "“{name}” cost {n} tokens its first run. This month starts at {month}, and a run stops at {cap}; both can be changed on its page.",
+    budgetFirst: "“{name}” cost {n} tokens its first run. This month starts at {month}, and a run stops at {cap}; the month can be changed on its page.",
+    budgetStop: "“{name}” reached its per-round limit ({cap}) and stopped here; its next round runs as usual.",
   },
 };
 
@@ -367,7 +383,7 @@ export function createRoutines(opts: {
   const run = (b: Bodies["routine_run"]) => {
     const e = log.append({ stream: `routine:${b.routineId}`, origin: "schedule", kind: "routine_run", body: b });
     const s = states.get(b.routineId);
-    if (s && b.state !== "skipped") s.lastRun = { ...b, at: e.ts };
+    if (s && b.state !== "skipped") s.lastRun = { ...b, at: e.ts, seq: e.seq };
     return e;
   };
   /** How late a missed firing may still run (D114): half its period, at most 12 h. */
@@ -461,8 +477,47 @@ export function createRoutines(opts: {
     // closes as a silent done round: a fresh firing starts a fresh round, never a skipped one.
     if (s.running && (!tasks.get(s.running.taskId) || !isActive(tasks.get(s.running.taskId)!.attention))) finishRun(s, "done", 0);
     if (s.running && tasks.get(s.running.taskId) && isActive(tasks.get(s.running.taskId)!.attention)) {
+      const cur = s.running;
+      const card = tasks.get(cur.taskId)!;
+      // D947 (D481 for routines): a round that runs long is handed to the partner,
+      // never failed or interrupted by time alone. A run waiting on the person (needs_you, or it
+      // asked) is theirs to answer. Once a run, then at most every LOOK_AGAIN_MS; the skip is said.
+      const atWork = card.attention === "working" || card.attention === "queued" || card.attention === "blocked";
+      if (atWork && !cur.asked) {
+        const everyMs = r.trigger.kind === "time" ? periodMs(r.trigger) : r.trigger.everyMs;
+        const began = cur.startedAt ?? Date.parse(cur.scheduledFor);
+        if (clock.now() - began > lookAfterOf(everyMs) && (!cur.lookedAt || clock.now() - cur.lookedAt >= LOOK_AGAIN_MS)) {
+          cur.lookedAt = clock.now();
+          const looked = log.read({ stream: `task:${cur.taskId}`, kinds: ["mend"], limit: 200 }).length + 1;
+          log.append({ stream: `task:${cur.taskId}`, origin: "system", kind: "mend", body: { taskId: cur.taskId, cls: "round", rung: "rethink", attempt: looked, tried: [], state: "ok", round: roundFacts(log, waiters, cur.taskId, began, everyMs) } });
+        }
+      }
       run({ routineId: r.routineId, runId, scheduledFor: at, state: "skipped", reason: "previous_running" });
       return;
+    }
+    // D947: one slot, one run. A safe retry replaces the try before it; if that try
+    // is at work again it is the run (never a second task), and if it already finished the slot
+    // ran once and is done. Only a try that is really gone opens a fresh task.
+    if (attempt > 0 && extra.replaces) {
+      const prev = tasks.get(extra.replaces);
+      // Active again means a state event after the failure that queued this retry, never the card
+      // a reported failure left at work: a try whose own report said failed is not adopted.
+      const lastState = log.read({ stream: `task:${extra.replaces}`, kinds: ["task_state"], limit: 1 }).at(-1);
+      const again = prev && isActive(prev.attention) && prev.attention !== "done_claimed" && !!lastState && lastState.seq > (s.lastRun?.seq ?? 0);
+      if (prev && again) {
+        s.pending = undefined;
+        s.running = { taskId: prev.taskId, runId, scheduledFor: at, startedAt: clock.now(), tokens: 0, attempt, acted: false, coalesced, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) };
+        byTask.set(prev.taskId, r.routineId);
+        run({ routineId: r.routineId, runId, scheduledFor: at, state: "skipped", reason: "recovered" });
+        return;
+      }
+      if (prev && (prev.attention === "done" || prev.attention === "done_claimed")) {
+        s.pending = undefined;
+        run({ routineId: r.routineId, runId, scheduledFor: at, state: "done", taskId: prev.taskId, ...(attempt ? { attempt } : {}) });
+        const patch = noteDone(s, prev.taskId, 0);
+        if (Object.keys(patch).length) setState(s, patch);
+        return;
+      }
     }
     const runner = opts.runner();
     if (!runner) {
@@ -510,8 +565,17 @@ export function createRoutines(opts: {
     // D747 (#338): a safe retry (opened only because the try before it did nothing) records that
     // it carries that try's work, so core sets the failed one aside. A new round never does.
     const replaces = attempt && extra.replaces ? { replaces: extra.replaces } : {};
+    // D947: a retry of a routine whose own place names no computer opens on the
+    // computer of the try it repeats (its folder is there); the runner's own rules still apply.
+    const place = (() => {
+      if (attempt > 0 && extra.replaces && !r.place?.device) {
+        const device = tasks.get(extra.replaces)?.place.device;
+        if (device) return { ...(r.place ?? { kind: "none" as const }), device };
+      }
+      return r.place;
+    })();
     const started = (taskId: string) => {
-      s.running = { taskId, runId, scheduledFor: at, tokens: 0, attempt, acted: false, coalesced, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) };
+      s.running = { taskId, runId, scheduledFor: at, startedAt: clock.now(), tokens: 0, attempt, acted: false, coalesced, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) };
       byTask.set(taskId, r.routineId);
       run({ routineId: r.routineId, runId, scheduledFor: at, state: "started", taskId, ...(extra.catchUp ? { catchUp: true } : {}), ...(coalesced ? { coalesced } : {}), ...(lateMin ? { lateMin } : {}), ...(attempt ? { attempt } : {}) });
     };
@@ -525,7 +589,7 @@ export function createRoutines(opts: {
           persona: r.persona ?? opts.persona,
           title: once ? r.name : runTitle,
           brief: yourBrief,
-          ...(r.place ? { place: r.place } : {}),
+          ...(place ? { place } : {}),
           project: r.project ?? "",
           ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}),
           ...(r.harness ? { harness: r.harness, ...(r.model ? { model: r.model } : {}), ...(r.effort ? { effort: r.effort } : {}) } : {}),
@@ -578,7 +642,7 @@ export function createRoutines(opts: {
     try {
       // D533: the agent the person picked on its Keep's page, when they did.
       // D931: a routine whose rounds review PRs opens each as a review task (D612's one flag).
-      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(r.place ? { place: r.place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, ...replaces });
+      const card = await runner.openTask({ persona: r.persona ?? opts.persona, title: runTitle, brief, ...(place ? { place } : {}), project: r.project ?? "", ...(r.projectKey ? { projectKey: r.projectKey, ...(r.projectName ? { projectName: r.projectName } : {}) } : {}), ...(r.harness ? { harness: r.harness } : {}), ...(r.reviews ? { needs: { reviews: true } } : {}), unattended: true, ...replaces });
       started(card.taskId);
     } catch (err) {
       afterFailure(s, { runId, scheduledFor: at, attempt, acted: false, coalesced, tokens: 0, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) }, (err as Error).message);
@@ -602,7 +666,7 @@ export function createRoutines(opts: {
    * again while it is still worth running, if the run had done nothing); any other error gets the
    * one safe retry under the same condition. Only what isn't retried counts toward "3 in a row".
    */
-  function afterFailure(s: State, cur: Omit<Running, "taskId"> & { taskId?: string }, reason: string, opt: { noRetry?: boolean } = {}) {
+  function afterFailure(s: State, cur: Omit<Running, "taskId"> & { taskId?: string }, reason: string, opt: { noRetry?: boolean; counts?: boolean } = {}) {
     const now = clock.now();
     const trouble = opt.noRetry ? undefined : troubleOf(reason);
     const active = s.r.state === "active";
@@ -643,7 +707,7 @@ export function createRoutines(opts: {
       // The second account error in a row is said once; a single blip stays quiet.
       setState(s, { backoff: { trouble, reason: clip(reason, 200), since: b?.since ?? iso(now), nextTryAt: iso(now + stepMs), stepMs, failures }, ...(failures === 2 ? { news: "stuck" as const } : {}) });
     }
-    if (counts) failed(s);
+    if (counts && opt.counts !== false) failed(s);
     if (retryAt !== undefined) arm(s); // the try again goes first
   }
 
@@ -667,35 +731,45 @@ export function createRoutines(opts: {
     finishRun(s, rep.state, rep.seq, rep.reason);
   }
 
-  function finishRun(s: State, state: "done" | "failed", reportSeq: number, reason?: string, opt: { noRetry?: boolean } = {}) {
+  /**
+   * D308/D931: the done bookkeeping, whichever way the task of a slot finished (D947:
+   * a done report from the try a retry replaced too). Its failures reset, its report waits to be
+   * seen, and the account spacing is over. Returns the routine patch to write.
+   */
+  function noteDone(s: State, taskId: string, reportSeq: number, asked?: boolean): Partial<RoutineBody> {
+    s.fails = 0;
+    s.lastDoneSeq = reportSeq;
+    s.lastDoneConv = opts.conversationOf?.(taskId) ?? "channel";
+    // D931: a round that told or asked the person something waits to be seen; a
+    // quiet one becomes a telling one only if the partner says something after it.
+    if (reportSeq > 0) {
+      const mark = { seq: reportSeq, conv: s.lastDoneConv, at: clock.now() };
+      if (asked || s.r.reports === "every") s.unseen.push(mark), (s.quiet = undefined);
+      else s.quiet = mark;
+    }
+    // It works again: the spacing is over; said only if the person was told it was stuck.
+    return s.r.backoff ? { backoff: undefined, ...(s.r.backoff.failures >= 2 ? { news: "works_again" as const } : {}) } : {};
+  }
+
+  function finishRun(s: State, state: "done" | "failed", reportSeq: number, reason?: string, opt: { noRetry?: boolean; counts?: boolean } = {}) {
     const cur = s.running;
     if (!cur) return;
     s.running = undefined;
     if (cur.reported) clock.clearTimeout(cur.reported.timer);
     if (state === "failed") return afterFailure(s, cur, reason ?? "failed", opt);
     run({ routineId: s.r.routineId, runId: cur.runId, scheduledFor: cur.scheduledFor, state, taskId: cur.taskId, tokens: cur.tokens, ...(cur.attempt ? { attempt: cur.attempt } : {}) });
-    s.fails = 0;
-    s.lastDoneSeq = reportSeq;
-    s.lastDoneConv = opts.conversationOf?.(cur.taskId) ?? "channel";
-    // D931: a round that told or asked the person something waits to be seen; a
-    // quiet one becomes a telling one only if the partner says something after it.
-    if (reportSeq > 0) {
-      const mark = { seq: reportSeq, conv: s.lastDoneConv, at: clock.now() };
-      if (cur.asked || s.r.reports === "every") s.unseen.push(mark), (s.quiet = undefined);
-      else s.quiet = mark;
-    }
-    const patch: Partial<RoutineBody> = {};
-    // It works again: the spacing is over; said only if the person was told it was stuck.
-    if (s.r.backoff) Object.assign(patch, { backoff: undefined }, s.r.backoff.failures >= 2 ? { news: "works_again" as const } : {});
-    // Per-run budget: 2x what the first run actually cost (D29), shown and editable.
-    // D650 (B12): the per-run cap is at most the month, never above it.
+    const patch: Partial<RoutineBody> = noteDone(s, cur.taskId, reportSeq, cur.asked);
+    // Per-run budget: 2x what the first run actually cost (D29), stored so its numbers stay
+    // stable; #581 checks it with perRunCap's tenth-of-the-month floor.
+    // D650 (B12): the stored per-run cap is at most the month, never above it.
     if (s.r.budget.perRunTokens === undefined && cur.tokens > 0) patch.budget = { ...s.r.budget, perRunTokens: Math.min(cur.tokens * 2, s.r.budget.monthTokens) };
-    // D650 (B12): its first run's real cost is said once, with the default month and the run's cap.
+    // D650 (B12), #581: its first run's real cost is said once, with the default month and the
+    // effective cap the check uses.
     if (!s.r.budgetSaid && cur.tokens > 0) {
       patch.budgetSaid = iso(clock.now());
       const w = words(W, langOfText(s.r.name));
       const month = (patch.budget ?? s.r.budget).monthTokens;
-      const cap = (patch.budget ?? s.r.budget).perRunTokens ?? Math.min(cur.tokens * 2, month);
+      const cap = perRunCap(patch.budget ?? s.r.budget);
       log.append({ stream: `task:${cur.taskId}`, origin: "system", kind: "subject_info", body: { taskId: cur.taskId, text: fill(w.budgetFirst, { name: s.r.name, n: tokensWords(cur.tokens), month: tokensWords(month), cap: tokensWords(cap) }) } });
     }
     if (Object.keys(patch).length) setState(s, patch);
@@ -771,6 +845,7 @@ export function createRoutines(opts: {
       ...(t.check ? { check: t.check } : {}),
       ...(t.event ? { event: t.event } : {}),
       ...(t.judge ? { judge: t.judge } : {}),
+      ...(t.window && t.watch ? { window: t.window } : {}),
     };
     try {
       s.waiterId = waiters.arm({ ...input, ...(t.watch ? {} : { held: Boolean(s.lastRun && s.lastRun.state !== "skipped") }) }).waiterId;
@@ -1017,7 +1092,20 @@ export function createRoutines(opts: {
       const r = e.body as Bodies["report"];
       const rid = byTask.get(r.taskId);
       const s = rid ? states.get(rid) : undefined;
-      if (!s || s.running?.taskId !== r.taskId) return;
+      if (!s || s.running?.taskId !== r.taskId) {
+        // D947: the try a safe retry replaced came back and reported done (a lost
+        // worker, not lost work). One slot, one run: the retry is cancelled, its slot is recorded
+        // done with this task, and this report does the done bookkeeping. Never a second task.
+        if (s && r.state === "done" && s.pending?.replaces === r.taskId) {
+          const slot = s.pending;
+          s.pending = undefined;
+          run({ routineId: s.r.routineId, runId: newId("run"), scheduledFor: iso(slot.scheduledFor), state: "done", taskId: r.taskId, ...(slot.attempt ? { attempt: slot.attempt } : {}) });
+          const patch = noteDone(s, r.taskId, e.seq);
+          if (Object.keys(patch).length) setState(s, patch);
+          arm(s);
+        }
+        return;
+      }
       if (r.state === "done") noteReport(s, "done", e.seq);
       else if (r.state === "failed") noteReport(s, "failed", e.seq, r.summary.slice(0, 200));
       else if (s.running.selfClock && r.state !== "needs_input") {
@@ -1057,11 +1145,13 @@ export function createRoutines(opts: {
       // D308: the turn's usage after its report: the run closes now, its result as reported.
       if (s.running.reported) return closeReported(s);
       if (turnEnd && s.running.selfClock) return void finishRun(s, "done", 0);
-      const cap = s.r.budget.perRunTokens;
-      if (cap && s.running.tokens > Math.min(cap, s.r.budget.monthTokens)) {
+      const cap = perRunCap(s.r.budget);
+      if (s.running.tokens > cap) {
         const { taskId } = s.running;
+        const w = words(W, langOfText(s.r.name));
+        log.append({ stream: `task:${taskId}`, origin: "system", kind: "subject_info", body: { taskId, text: fill(w.budgetStop, { name: s.r.name, cap: tokensWords(cap) }) } });
         void opts.runner()?.interrupt(taskId).catch(() => {});
-        finishRun(s, "failed", e.seq, "budget", { noRetry: true });
+        finishRun(s, "failed", e.seq, "budget", { noRetry: true, counts: false });
       }
     } else if (e.kind === "read_receipt") {
       reads.note(e);
@@ -1091,17 +1181,18 @@ export function createRoutines(opts: {
       const s = states.get(b.routineId);
       if (!s) continue;
       s.lastScheduled = Math.max(s.lastScheduled ?? 0, Date.parse(b.scheduledFor));
-      if (b.state !== "skipped") s.lastRun = { ...b, at: e.ts };
+      if (b.state !== "skipped") s.lastRun = { ...b, at: e.ts, seq: e.seq };
       if (b.taskId) byTask.set(b.taskId, b.routineId);
       if (b.state === "started" && b.taskId) {
         s.pending = undefined;
-        s.running = { taskId: b.taskId, runId: b.runId, scheduledFor: b.scheduledFor, tokens: 0, attempt: b.attempt ?? 0, acted: false, coalesced: b.coalesced ?? 0 };
+        s.running = { taskId: b.taskId, runId: b.runId, scheduledFor: b.scheduledFor, startedAt: Date.parse(e.ts), tokens: 0, attempt: b.attempt ?? 0, acted: false, coalesced: b.coalesced ?? 0 };
       } else if (b.state === "done" || b.state === "failed") {
         s.running = undefined;
         s.pending = b.retryAt ? { scheduledFor: Date.parse(b.scheduledFor), at: Date.parse(b.retryAt), attempt: (b.attempt ?? 0) + 1, coalesced: 0, ...(b.taskId ? { replaces: b.taskId } : {}) } : undefined;
         // What counted toward "3 in a row" when it happened (D245): not a retried one, not an account error before the spacing was spent.
         if (b.state === "done") s.fails = 0;
-        else if (!b.retryAt && (!b.trouble || b.spent)) s.fails++;
+        // #581: a stop at the per-run cap is spend, not a reliability failure.
+        else if (b.reason !== "budget" && !b.retryAt && (!b.trouble || b.spent)) s.fails++;
         if (b.tokens && monthOf(Date.parse(e.ts)) === s.month) s.monthTokens += b.tokens;
       }
     } else if (reads.note(e)) continue;
@@ -1219,7 +1310,9 @@ export function createRoutines(opts: {
         const bad = validateTimeTrigger(t);
         if (bad) throw new Error(bad);
       } else if (!t.check && !t.event && !t.watch) throw new Error("a condition needs a check, an event or a watch to look at");
-      else if (t.watch && (t.check || t.event || t.judge)) throw new Error("a watch stands alone: no check, event or judge with it");
+      else if (t.watch && (t.check || t.event)) throw new Error("a watch stands alone: no check or event with it (a judge and a window may come with it)");
+      else if (t.window && !t.watch) throw new Error("a window of hours is for a watch only");
+      else if (t.window && validateWindow(t.window)) throw new Error(validateWindow(t.window)!);
       const lang = input.language ?? langOfText(name, input.brief);
       const now = clock.now();
       const pid = input.place && projectOf ? await projectOf(input.place).catch(() => undefined) : undefined;
@@ -1261,7 +1354,9 @@ export function createRoutines(opts: {
         const bad = validateTimeTrigger(t);
         if (bad) throw new Error(bad);
       } else if (!t.check && !t.event && !t.watch) throw new Error("a condition routine needs a check, an event or a watch to look at");
-      else if (t.watch && (t.check || t.event || t.judge)) throw new Error("a watch stands alone: no check, event or judge with it");
+      else if (t.watch && (t.check || t.event)) throw new Error("a watch stands alone: no check or event with it (a judge and a window may come with it)");
+      else if (t.window && !t.watch) throw new Error("a window of hours is for a watch only");
+      else if (t.window && validateWindow(t.window)) throw new Error(validateWindow(t.window)!);
       const lang = input.language ?? langOfText(name, input.brief);
       const now = clock.now();
       const pid = input.place && projectOf ? await projectOf(input.place).catch(() => undefined) : undefined;

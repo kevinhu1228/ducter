@@ -130,8 +130,10 @@
   这一轮：… (最近一轮：… for a stall), and 详情 / Details holds the report, the evidence and the
   round's task. It has no Reply: its three answers are the whole question, and words about the Keep
   go to its page (words said in reply to the card still reach the partner and count as 再看 6 轮). Stop (别看了 /
-  别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A system pause (the month's
-  budget) is an ask in words with its number, never a reason code. A review standing belongs only to
+  别跑了 / 结束看守) ends it, never pauses it; pause is only 暂停到…. A round stopped at the per-run
+  cap is spend, never a failure and never a pause: one plain line on its task says it stopped at the
+  cap and its next round runs as usual. A system pause (the month's budget) is an ask in words with
+  its number, never a reason code. A review standing belongs only to
   a review Keep and only to its current round; a PR a task only reviewed is never its `owned` PR.
   D924: a review never lets go of a PR the task holds (its latest checkpoint `owns`,
   or a hand-off it took), and a later checkpoint that lists a PR in `owns` takes a review's let-go
@@ -168,6 +170,16 @@
   a plain wake, its next report ends the round, and the next firing is fresh. Tests with the fake
   clock: `core/test/keep-round-cadence.test.ts`; the fold and the 等你 line on both clients
   (`apps/web/test/d550.test.ts`, `apps/desktop/internal/views/keepcadence_test.go`).
+- **D947, a round that runs long goes to the partner (D481 for routines).** A
+  routine's run that stays at work is never skipped in silence: at a firing that would skip as
+  上一轮还在跑, once its run has gone past its look budget (three rhythms, at least two hours; a
+  condition routine's own `everyMs`), and then at most every six hours, its facts (when it began,
+  its rhythm, its steps, what it waits on, its latest report) go to the partner as a `mend` of class
+  `"round"` on the run's task stream, the same hand-over a long round of a task in rounds gets
+  (`core/src/round-facts.ts`, shared by both). The skip is still said, and code never interrupts or
+  fails the run by time: the partner judges (a nudge, a stop, a line to the person). A run waiting
+  on the person (等你, or it asked) is theirs to answer and is never handed over.
+  `core/test/routine-long-round.test.ts`.
 - **Code reads facts only**: what woke a round, what it reported, whether it asked. A round is
   `told` only where a rule says so (a routine that reports every run). Goals and news are phase 4.
 - **D519, the page polished to the bar.** The talk box is the conversation's composer (`ComposerBox` / `composerBox`,

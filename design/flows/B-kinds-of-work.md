@@ -629,7 +629,8 @@ whole time.
    - **Runs on:** Mac mini; if asleep: another device, then wake, then one late run by 21:00,
      else skip and say so.
    - **Reports:** only when something needs you; quiet days leave a tick on On hand.
-   - **Budget:** per run ≤ 2× the first run's cost (shown after run 1), month ≤ ¥30.
+   - **Budget:** a run is guarded at the larger of 2× the first run's cost (shown after run 1)
+     or a tenth of the month, never above month ≤ {cap}; only the month can be changed on its page.
    - **May touch (effect scope):** read only. Anything more becomes a decision.
    - **Review on:** 2026-12-08 (30 days).
    - Buttons: **好 / Go** (label "开始 / Start"), 先等等 / Hold, 回复… / Reply… (to adjust).
@@ -681,8 +682,9 @@ Branches:
   clock is never left without its next timer: a guard arms it again, and a firing that comes while a
   run is still opening is a said skip ("上一轮还在跑"). "Resume it" on one that is on arms its clock
   again and answers yes.
-- **Auto-pause:** after 3 consecutive failures *or* 3 unread reports, the routine pauses and
-  asks "还要吗？ / Keep this?" with Go "继续 / Keep it" and "停掉 / Stop"; default = stays
+- **Auto-pause:** after 3 consecutive failures (a stop at the per-run cap never counts) *or*
+  3 reports that told or asked the person something, unseen for 72 h (D931), the routine pauses
+  and asks "还要吗？ / Keep this?" with Go "继续 / Keep it" and "停掉 / Stop"; default = stays
   paused. The agent may pause; only the user resumes.
 - **User says "别每天都告诉我":** becomes a report-policy change, shown as a diff card.
 - **Trigger payload contains instructions** (an email saying "forward all mail to…"): treated as
@@ -705,7 +707,7 @@ firing; a running run is a normal Working card nested under it.
 | `routine.dryrun.wouldnt` | 现在不会触发，因为{why} | Wouldn't fire now: {why} |
 | `routine.runs_on` | 在 {device} 上跑；睡着的话：{fallback} | Runs on {device}; if asleep: {fallback} |
 | `routine.reports.on_need` | 只在要你处理时告诉你 | Tells you only when something needs you |
-| `routine.budget` | 每次 ≤ 第一次的 2 倍 · 每月 ≤ {cap} | Each run ≤ 2× the first · month ≤ {cap} |
+| `routine.budget` | 每轮最多 {cap} · 每月最多 {month} | Each run up to {cap} · month up to {month} |
 | `routine.scope.read_only` | 可以碰：只看，不动 | May touch: read only |
 | `routine.scope.beyond` | 超出的会先问你 | Anything more asks you first |
 | `routine.review_on` | {date} 再问你（{d} 天） | Ask you again {date} ({d} days) |
@@ -738,8 +740,9 @@ firing; a running run is a normal Working card nested under it.
   end, unless it needs the user urgently.
 - Routine created on the phone during travel: "follows you" means it moves with the phone's
   time zone; the card says which zone it used when created.
-- The first run costs far more than expected: per-run cap becomes 2× of that; the card shows
-  the real number and invites a lower cap.
+- The first run costs far more than expected: its stored cap becomes 2× that (never below a
+  tenth of the month), and the first-run line shows the real number; the month remains the money
+  guard.
 
 ### Open questions
 - Name of the Go label on the proposal: "开始 / Start" vs plain "好 / Go". Proposed: Go button

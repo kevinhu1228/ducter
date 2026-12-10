@@ -538,3 +538,76 @@ describe("when.check: a script the runtime runs before a wake", () => {
     expect((parseKeepSpec(out) as { spec: KeepSpec }).spec.check).toEqual({ path: "auto/checks/my-prs.sh" });
   });
 });
+
+// D939 (A): `ducter: push`, the pushes an Auto's own tasks may make by themselves.
+describe("ducter: push", () => {
+  const head = "auto: 1\ntitle: Mem release\ntask: each-item\nruns-on: wey-gu\ninbox: mem-release";
+  const RC = ["nowledge-co/mem refs/heads/release/*", "nowledge-co/mem refs/tags/v*-rc*"];
+  const one = (entry: string) => file(`${head}\nducter:\n  push: [${entry}]`);
+
+  test("a list reads, as a block list or a flow list, and prints back in its place under ducter:", () => {
+    const block = parseKeepSpec(file(`${head}\nducter:\n  agent: codex\n  push:\n    - ${RC[0]}\n    - ${RC[1]}`));
+    expect(block.ok && block.spec.push).toEqual(RC);
+    expect(block.ok && block.spec.agent).toBe("codex");
+    const flowList = parseKeepSpec(file(`${head}\nducter:\n  push: [${RC.join(", ")}]`));
+    expect(flowList.ok && flowList.spec.push).toEqual(RC);
+    const printed = renderKeepSpec((block as { spec: KeepSpec }).spec);
+    expect(printed).toContain(`ducter:\n  agent: codex\n  push: [${RC.join(", ")}]`);
+    const again = parseKeepSpec(printed);
+    expect(again.ok && again.spec.push).toEqual(RC);
+  });
+
+  test("each too-wide or malformed entry is refused with the push line", () => {
+    for (const bad of [
+      "nowledge-co/mem refs/heads/*",
+      "nowledge-co/mem refs/tags/*",
+      "nowledge-co/mem refs/heads/main",
+      "nowledge-co/mem refs/heads/master",
+      "nowledge-co/mem refs/heads/trunk",
+      "nowledge-co/mem refs/heads/develop",
+      "nowledge-co/mem refs/heads/ma*",
+      "nowledge-co/mem refs/heads/release/**",
+      "nowledge-co/mem refs/heads/**",
+      "refs/heads/release/*",
+      "mem refs/heads/release/*",
+      "nowledge-co/mem release/*",
+      "nowledge-co/mem refs/notes/release",
+      "nowledge-co/mem refs/heads/release/?",
+      "nowledge-co/mem refs/heads/release//x",
+    ]) {
+      const r = refused(one(bad));
+      expect({ bad, line: r.line }).toEqual({ bad, line: 8 });
+    }
+  });
+
+  test("main named literally is refused in a block list too, with its line", () => {
+    expect(refused(file(`${head}\nducter:\n  push:\n    - ${RC[0]}\n    - nowledge-co/mem refs/heads/main`))).toMatchObject({ line: 8 });
+  });
+
+  test("push belongs to the open format's ducter: block only", () => {
+    expect(refused(file(`${head}\npush: [${RC[0]}]`))).toMatchObject({ error: "push goes under ducter:", line: 7 });
+    const old = refused(file(`ducter: auto/1\ntitle: B\nrun: per-item\nkeeper: wey-gu/hel\naddress: B\npush: [${RC[0]}]`));
+    expect(old.error).toContain("push");
+    expect(old.line).toBe(7);
+  });
+
+  test("an entry added widens (it waits for the owner's Go); only removals narrow", () => {
+    const now: KeepSpec = { title: "Mem release", run: "perItem", said: "w", address: "mem-release", push: [RC[0]!] };
+    expect(diffKeepSpec(now, { ...now, push: RC }).fields).toContainEqual({ field: "push", move: "widens" });
+    expect(diffKeepSpec({ ...now, push: undefined }, now).fields).toContainEqual({ field: "push", move: "widens" });
+    expect(diffKeepSpec({ ...now, push: RC }, now).fields).toContainEqual({ field: "push", move: "narrows" });
+    expect(diffKeepSpec(now, { ...now, push: undefined }).fields).toContainEqual({ field: "push", move: "narrows" });
+    expect(diffKeepSpec(now, now).fields.find((f) => f.field === "push")).toBeUndefined();
+    expect(KEEP_SPEC_FIELD_WORDS.zh.push).toBe("ducter: push（能自己推什么）");
+    expect(KEEP_SPEC_FIELD_WORDS.en.push).toBe("ducter: push");
+  });
+
+  test("patching push changes only its line in the ducter: block, a block list taken with it", () => {
+    const text = file(`${head}\nducter:\n  agent: codex  # ours\n  push:\n    - ${RC[0]}\n  watches: x`);
+    const want = { ...(parseKeepSpec(text) as { spec: KeepSpec }).spec, push: RC };
+    const out = patchSpecText(text, want, ["push"]);
+    expect(out).toContain(`ducter:\n  agent: codex  # ours\n  push: [${RC.join(", ")}]\n  watches: x`);
+    const gone = patchSpecText(text, { ...want, push: undefined }, ["push"]);
+    expect(gone).toContain("ducter:\n  agent: codex  # ours\n  watches: x");
+  });
+});

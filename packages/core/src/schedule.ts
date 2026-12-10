@@ -28,6 +28,30 @@ export function zoned(y: number, m: number, d: number, hh: number, mm: number, t
   return t;
 }
 
+/**
+ * D954: 0 when `ms` is inside the window's hours in its zone, else how long until it next
+ * opens (today's `from` if it is still ahead, else tomorrow's).
+ */
+export function windowOpensIn(w: { from: string; to: string; tz: string }, ms: number): number {
+  const at = wall(ms, w.tz);
+  const now = at.hh * 60 + at.mm;
+  const from = windowMinutes(w.from);
+  const to = windowMinutes(w.to);
+  if (now >= from && now < to) return 0;
+  const f = parseTime(w.from);
+  const day = now < from ? at.d : at.d + 1;
+  const opens = zoned(at.y, at.m, day, f.hh, f.mm, w.tz);
+  return Math.max(0, opens - ms);
+}
+
+/** D954: a watch's window, checked: HH:MM before HH:MM (or 24:00), a zone that exists. */
+export function validateWindow(w: unknown): string | undefined {
+  const x = w as { from?: unknown; to?: unknown; tz?: unknown } | undefined;
+  if (!x || typeof x !== "object" || typeof x.from !== "string" || typeof x.to !== "string" || typeof x.tz !== "string") return "a window needs from, to (HH:MM) and its time zone";
+  if (!(/^([01]\d|2[0-3]):[0-5]\d$/.test(x.from) && /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(x.to) && windowMinutes(x.from) < windowMinutes(x.to))) return "a window is HH:MM-HH:MM, starting before it ends";
+  if (!validZone(x.tz)) return `unknown time zone ${x.tz}`;
+}
+
 export function validZone(tz: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz });

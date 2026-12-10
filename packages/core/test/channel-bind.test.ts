@@ -34,6 +34,8 @@ function setup(o: { local?: boolean; slackScopes?: string[]; slackHideScopes?: b
   const handoffs: Handoffs = createHandoffs({ log: rig.log, helper: (id) => (id === helper.id ? helper : undefined), now: () => rig!.clock.now() });
   const make = () =>
     createChannelBind({
+      // D939 (G): the person's own Slack account (the one they linked).
+      self: (svc) => (svc === "slack" ? "UOWNER001" : undefined),
       dataDir: rig!.dir,
       log: rig!.log,
       // Slack's own clock: the fake's ts start at 1700000000, so a read-back starts there too.
@@ -345,4 +347,21 @@ test("a reaction taken back is a follow-up marked removed; added again, it is de
   rig.sl.reacts("ULIN00001", CLAIM, root, "ok");
   await waitFor(() => told.length === 3);
   expect(envOf({ text: told[2]!.text } as Bodies["bridge_msg"]).removed).toBeUndefined();
+});
+
+
+// D939 (G): hel 2026-12-09, Siwei in #release was the Auto's owner (wey-gu), yet the task asked
+// wey-gu in Ducter whether to go on, as if a colleague had asked. The person's own linked account is
+// said as the owner, so their words in the thread are the owner's own.
+test("the person's own linked account in a bound thread is said as the Auto's owner; a colleague isn't", async () => {
+  const { rig } = setup();
+  await rig.linked("slack");
+  rig.sl.inChannel("UOWNER001", "@报销核对 帮我报一下打车 86 元", {}, CLAIM);
+  const mine = await waitFor(() => boundMsgs()[0]);
+  expect(envOf(mine).from).toMatchObject({ slack_user_id: "UOWNER001", is_owner: true });
+  expect(mine.text.split("\n")[0]).toContain("（wey-gu 本人）");
+  rig.sl.inChannel("USTRANGE1", "@报销核对 也帮我报一下", {}, CLAIM);
+  const theirs = await waitFor(() => boundMsgs()[1]);
+  expect(envOf(theirs).from.is_owner).toBeUndefined();
+  expect(theirs.text.split("\n")[0]).not.toContain("本人");
 });

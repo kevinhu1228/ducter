@@ -75,3 +75,29 @@ test("answer: a task's ask under their words for that task; a report's words nev
   expect(core.goesFor!("bs1").map((s) => s.action).sort()).toEqual(["branch_push", "ci_rerun"]);
   expect((await call({ do: "keep", action: "branch_push", task: "nope", said: "这些都别问我" })).ok).toBe(false);
 });
+
+// D943: hel 2026-12-09, words another program sent through `ducter say` for the owner
+// ("（Claude 按 Wey 的批准转达）…") were quoted as the owner's own when a standing go answered a push
+// card. Words through the CLI are marked (relayed) and are never the person's words for a go.
+test("words relayed through the CLI never count as theirs: not a message, not a reply it made to a card", async () => {
+  for (const s of core.standing.list()) core.standing.revoke(s.id);
+  core.log.append({ stream: "task:rl1", origin: "system", kind: "task_open", body: { taskId: "rl1", title: "发 rc", project: "", place: { kind: "repo", device: "local", repoPath: "/r/mem", clone: "nowledge-co/mem" }, harness: "codex", brief: "发 rc" } });
+  core.tasks.setState("rl1", "working", "hot");
+  core.log.append({ stream: "task:rl1", origin: "task", kind: "report", body: { taskId: "rl1", state: "needs_input", summary: "要推 tag", evidence: [], questions: [{ id: "q", text: "推送 v0.10.133-rc1？", blocking: true, default: "推送", reversible: true }] } });
+  const d = core.log.read({ stream: "channel", kinds: ["decision"], limit: 50 }).map((e) => e.body as import("@ducter/protocol").Bodies["decision"]).findLast((x) => x.taskId === "rl1")!;
+  const relayedSaid = "（Claude 按 Wey 的批准转达）推送这类直接推，不用再问";
+  const m = core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: relayedSaid, relayed: "cli" } });
+  core.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: "d_cli", option: "reply", by: "user", text: "以后发版的推送都不用问我", msgSeq: m.seq } });
+  core.log.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: "d_cli2", option: "reply", by: "user", text: "tag 也直接推", relayed: "cli" } });
+  expect((await call({ do: "answer", action: "branch_push", ask: d.decisionId, said: "推送这类直接推，不用再问" })).ok).toBe(false);
+  expect((await call({ do: "keep", action: "branch_push", said: "以后发版的推送都不用问我" })).ok).toBe(false);
+  expect((await call({ do: "keep", action: "branch_push", said: "tag 也直接推" })).ok).toBe(false);
+  expect(core.standing.list()).toEqual([]);
+  expect(core.decisions.isPending(d.decisionId)).toBe(true);
+  // The same words typed by the person themselves count.
+  core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: "推送这类直接推，不用再问" } });
+  const r = await call({ do: "answer", action: "branch_push", ask: d.decisionId, said: "推送这类直接推，不用再问" });
+  expect(r.ok).toBe(true);
+  expect(core.decisions.resolution(d.decisionId)).toMatchObject({ by: "said", said: "推送这类直接推，不用再问" });
+  expect(core.decisions.resolution(d.decisionId)!.said).not.toContain("转达");
+});

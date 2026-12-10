@@ -10,7 +10,7 @@
 // name and is changed with it; another partner is removed in two taps (its conversation stays).
 // A partner can also be made, renamed or handed the person's words from the conversation.
 import { useState } from "preact/hooks";
-import { DEFAULT_PARTNER, FIGURE_LOOK, partnerNewDot, PARTNER_ABOUT_MAX, PARTNER_FIGURES, PARTNER_LOOKS, PARTNER_NAME_MAX, clayFilterCss, isFigure, lookForFigure, nextFigure, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
+import { DEFAULT_PARTNER, FIGURE_LOOK, type PartnerPose, partnerNewDot, PARTNER_ABOUT_MAX, PARTNER_FIGURES, PARTNER_LOOKS, PARTNER_NAME_MAX, clayFilterCss, isFigure, lookForFigure, nextFigure, type PartnerFigure, type PartnerFigureId, type PartnerInfo, type PartnerLook, type PartnerTint } from "@ducter/protocol/src/partners.ts";
 import { directOnly, type Brain, type HarnessId, type PartnerAsk } from "@ducter/protocol";
 import { A, type Wear } from "./app.ts";
 import { FIGURE_OPTICAL } from "@ducter/protocol/src/figures-gen.ts";
@@ -23,7 +23,12 @@ import { harnessName, modelName, spoken } from "./format.ts";
 import { Select } from "./menu.tsx";
 import { noBrain, taskAgents } from "./partner-story.tsx";
 import { IS_APPLE } from "./keys-label.ts";
+
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
+
+/** The six states in the order a partner lives them: resting, at work, needs you, waiting, done, asleep
+ *  (a figure card's stage and the pose viewer's steps, D808, D867). */
+export const POSE_STAGE: PartnerPose[] = ["idle", "working", "needsyou", "waiting", "done", "napping"];
 
 // D565: each figure's optical size (tools/art/figures.py's one table): every figure is fitted into the
 // same square and stands on its feet (app.css .stone, .avatar, .sface), then is scaled by this about its
@@ -195,23 +200,36 @@ export const figureName = (f: PartnerFigureId) => (isFigure(f) ? t(`partners.fig
 /** D565: the six figures as a 3 × 2 grid (as on the Mac), each figure standing in
  *  the clay given (a partner's own, so the person sees what they'd get) or in its own suggested clay
  *  (`own`, when a partner is being made); the chosen one ringed and a touch taller. In a partner's row
- *  (not `own`) the figure folders the person added come first (#374, D800), each a chip like the
- *  six, named by its folder and drawn from its idle frame: the one it wears is chosen, and every
- *  installed folder stays there, so a figure picked away can be picked back. */
+ *  (not `own`) the figure folders the person added come too (#374, D800), each a chip named by its
+ *  folder and drawn from its idle frame: the one it wears is chosen, and every installed folder stays
+ *  there, so a figure picked away can be picked back. D956 (#588): with folders there are two
+ *  groups, 你加的样子 / Your figures first and 自带的样子 / Built-in figures under it, the folders'
+ *  chips wider so their names take two lines before they are cut. */
 export function FigurePick({ value, look, onPick, own }: { value: PartnerFigureId; look?: PartnerLook; onPick: (f: PartnerFigureId) => void; own?: boolean }) {
-  const chips: { id: PartnerFigureId; name: string; air: string; clay: PartnerLook }[] = [
-    ...(own ? [] : [...A.customFigures.values()].map((fig) => ({ id: fig.slug, name: fig.name || fig.slug, air: fig.air || t("partners.figure.yours"), clay: look ?? "sand" }))),
-    ...PARTNER_FIGURES.map((f) => ({ id: f, name: t(`partners.figure.${f}`), air: t(`partners.figure.air.${f}`), clay: own ? FIGURE_LOOK[f] : (look ?? "sand") })),
-  ];
-  // Seven or eight chips stand in two rows of four, never a lone chip on a third row.
+  type C = { id: PartnerFigureId; name: string; air: string; clay: PartnerLook };
+  const yours: C[] = own ? [] : [...A.customFigures.values()].map((fig) => ({ id: fig.slug, name: fig.name || fig.slug, air: fig.air || t("partners.figure.yours"), clay: look ?? "sand" }));
+  const six: C[] = PARTNER_FIGURES.map((f) => ({ id: f, name: t(`partners.figure.${f}`), air: t(`partners.figure.air.${f}`), clay: own ? FIGURE_LOOK[f] : (look ?? "sand") }));
+  const chip = (c: C) => (
+    <button key={c.id} type="button" class={`fig-chip${c.id === value ? " on" : ""}`} role="radio" aria-checked={c.id === value} aria-label={t("partners.figure.label", c.name, c.air)} data-figure={c.id} onClick={() => onPick(c.id)}>
+      <Stone look={c.clay} figure={c.id} size={40} />
+      <span class="fig-name">{c.name}</span>
+    </button>
+  );
+  if (!yours.length)
+    return (
+      <span class="fig-pick" role="radiogroup" aria-label={t("partners.figure")}>
+        {six.map(chip)}
+      </span>
+    );
+  // Up to four of the person's own a row (three on a phone, app.css), never one wall of every figure.
   return (
-    <span class={`fig-pick${chips.length > 6 ? " four" : ""}`} role="radiogroup" aria-label={t("partners.figure")}>
-      {chips.map((c) => (
-        <button key={c.id} type="button" class={`fig-chip${c.id === value ? " on" : ""}`} role="radio" aria-checked={c.id === value} aria-label={t("partners.figure.label", c.name, c.air)} data-figure={c.id} onClick={() => onPick(c.id)}>
-          <Stone look={c.clay} figure={c.id} size={40} />
-          <span class="fig-name">{c.name}</span>
-        </button>
-      ))}
+    <span class="fig-groups" role="radiogroup" aria-label={t("partners.figure")}>
+      <span class="small fig-group">{t("partners.figs.yours")}</span>
+      <span class="fig-pick yours" style={{ "--n": Math.min(4, yours.length), "--n-narrow": Math.min(3, yours.length) } as Record<string, number>}>
+        {yours.map(chip)}
+      </span>
+      <span class="small fig-group">{t("partners.figs.builtin")}</span>
+      <span class="fig-pick">{six.map(chip)}</span>
     </span>
   );
 }
@@ -508,6 +526,8 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
   const [removing, setRemoving] = useState(false);
   const [draft, setDraft] = useState("");
   const [aboutDraft, setAboutDraft] = useState("");
+  // D956 (#588): the figures and colours rest behind 换个样子 / Change look in the open row.
+  const [looking, setLooking] = useState(false);
   const shown = (A.shownPartner()?.id ?? DEFAULT_PARTNER) === p.id;
   const talking = shown && (A.partners?.length ?? 0) > 1;
   const save = () => {
@@ -521,6 +541,10 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
     if (e.key === "Enter" && !e.isComposing) save();
     if (e.key === "Escape") e.stopPropagation(), setEditing(false);
   };
+  const wear: Wear = { figure: p.figure ?? "pebble", look: p.look };
+  // D956: the face the viewer grows out of and goes back into, whichever pose it shows.
+  const card = `partner:${p.id}`;
+  const viewing = A.viewer?.poses?.card === card ? A.viewer.poses.list[A.viewer.index] : undefined;
   // Batch B: a resting row is one normal row — its stone, its name, one quiet second line —
   // with 正在聊 and its chevron at the trailing edge. The whole row opens its edit; no 修改 line.
   if (removing)
@@ -545,7 +569,13 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
           row carries no 修改 button on a line of its own, and no blank band under it. */}
       {editing ? (
         <span class="partner-top">
-          <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
+          {/* D956 (#588): the figure it wears opens large, its six states on a light and a
+              dark ground (D867's viewer, which never changes anything). */}
+          <span class="partner-face pd-pose" data-pose-tile={`${card}:${viewing ?? "idle"}`}>
+            <IconBtn label={t("pdraft.pose.open")} about={p.name} cls="pd-pose-btn" onClick={() => A.openPoses?.({ card, name: p.name, wear, list: POSE_STAGE }, "idle")}>
+              <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
+            </IconBtn>
+          </span>
           <span class="grow partner-words">
             {/* Settings pass 9: each field says what it is, as in 添加一个伙伴 (the about field was only a placeholder). */}
             <label class="acct-field">
@@ -563,7 +593,7 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
         <RowAct
           label={spoken(A.L, t("partners.change"), p.name)}
           open={editing}
-          onClick={() => (setDraft(p.name), setAboutDraft(p.about ?? ""), setEditing(true))}
+          onClick={() => (setDraft(p.name), setAboutDraft(p.about ?? ""), setLooking(false), setEditing(true))}
         >
           <Stone look={p.look} figure={p.figure} size={40} who={p.name} />
           <span class="grow partner-words">
@@ -593,6 +623,14 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
       {editing && (
         <div class="partner-edit">
           <span class="small">{t("partners.figure")}</span>
+          {/* D956 (#588): the look it has in words, and 换个样子 / Change look, which opens
+              the figures and the colours in place; the open row is about its name until asked. */}
+          <span class="partner-look-line">
+            <span class="partner-look-now">{figureName(p.figure ?? "pebble")}</span>
+            <Btn kind="text" size="sm" label={t("partners.figure.change")} about={p.name} chev expanded={looking} onClick={() => setLooking(!looking)} />
+          </span>
+          {looking && (
+            <div class="partner-looks">
           <FigurePick
             value={p.figure ?? "pebble"}
             look={p.look}
@@ -608,6 +646,8 @@ function PartnerRow({ p }: { p: PartnerInfo }) {
               <span class="small">{t("partners.look")}</span>
               <LookPick value={p.look} figure={p.figure} label={t("partners.look")} onPick={(look) => A.setPartner(p.id, { look })} />
             </>
+          )}
+            </div>
           )}
         </div>
       )}
