@@ -126,7 +126,7 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
       await shot("default", "[data-shot=card]");
     } else if (stage === "went") {
       await sleep(800);
-      await evalJS(`(() => { const r=[...document.querySelectorAll(".standin-foot, .resolved.standin")].at(-1); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
+      await evalJS(`(() => { const r=[...document.querySelectorAll(".standin-answered, .resolved.standin")].at(-1); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
       await shot("went", "[data-shot=card]");
     } else if (stage === "ready") {
       // D967: a kind at Prepared: the card comes with its answer, 就这样 and 改一下.
