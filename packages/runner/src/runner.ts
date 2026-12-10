@@ -3022,6 +3022,18 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     return r;
   }
 
+  /** Push the task's own branch and open its PR (or find the one open for that head), here or on its worker. */
+  async function openPrNow(taskId: string, pr?: PrOptions): Promise<ActionResult> {
+    const t = get(taskId);
+    const card = core.tasks.get(taskId) ?? t.card;
+    const r = await t.ops.openPr(card.place, pr);
+    // Pushing and opening a PR leave the user's machines: an outside effect (I-results "Outside").
+    if (r.ok) logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "outside", what: pr?.ready ? "pr" : "draft_pr", ref: r.ref } });
+    // A failure stays on the task, not only in a toast that fades (fresh-user QA: no origin).
+    else logEvent(t, { role: "system", from: "runner", text: r.message, raw: { failed: "draft_pr" } });
+    return r;
+  }
+
   // D148: what a restart mustn't cut short (a merge, an undo, a keep), and the hold an update
   // sets while it restarts Ducter.
   const inCritical = new Map<string, number>();
@@ -3668,19 +3680,15 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     },
 
     async openPr(taskId, pr) {
-      const t = get(taskId);
-      const card = core.tasks.get(taskId) ?? t.card;
-      const r = await t.ops.openPr(card.place, pr);
-      // Pushing and opening a PR leave the user's machines: an outside effect (I-results "Outside").
-      if (r.ok) logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "outside", what: pr?.ready ? "pr" : "draft_pr", ref: r.ref } });
-      // A failure stays on the task, not only in a toast that fades (fresh-user QA: no origin).
-      else logEvent(t, { role: "system", from: "runner", text: r.message, raw: { failed: "draft_pr" } });
-      return r;
+      return openPrNow(taskId, pr);
     },
 
     async pushBranch(taskId, clone) {
       const t = get(taskId);
       const card = core.tasks.get(taskId) ?? t.card;
+      // A PR asked for on a task with its own branch opens through openPr, whatever clone the
+      // question also named (hel 2026-12-10, e3hcw6by: a plain push here was logged as the PR).
+      if (clone?.pr && card.place.kind === "repo" && card.place.branch) return openPrNow(taskId, { ready: false });
       // D939 (research/304 row 6): no branch of Ducter's (a fresh clone in its scratch folder, as an
       // Auto's work is): the clone its question named, checked and pushed by Ducter's own git.
       if (clone && (card.place.kind !== "repo" || !card.place.branch)) {

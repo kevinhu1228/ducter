@@ -778,6 +778,12 @@ export function wsOrigin(req: Request): string | undefined {
   }
 }
 
+/** A PR's link as GitHub gave it back (`https://…/pull/<n>`), else undefined: a branch name is never a PR. */
+export function prLink(ref: string | undefined): string | undefined {
+  const r = ref?.trim();
+  return r && /^https?:\/\/\S+\/pull\/\d+\/?$/.test(r) ? r : undefined;
+}
+
 function loadSecret(dataDir: string): string {
   const p = join(dataDir, "mcp.secret");
   if (existsSync(p)) return readFileSync(p, "utf8").trim();
@@ -883,9 +889,23 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D939 (research/304 row 6): from the task's own clone in its scratch folder, when its question named one.
     takeStep: async (taskId, step, at) => {
       if (!runner?.pushBranch || !runner.openPr) return "Ducter couldn't push from here right now: nothing went out. Say so in your report.";
-      const r = at ? await runner.pushBranch(taskId, { at, pr: step === "pr_open" }) : step === "pr_open" ? await runner.openPr(taskId, { ready: false }) : await runner.pushBranch(taskId);
-      if (r.ok && step === "pr_open" && r.ref) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${r.ref}`, act: "open_pr", ref: r.ref } });
-      return r.ok ? `Done on the user's Go: ${r.message}${r.ref && step === "pr_open" ? ` ${r.ref}` : ""} Carry on; anything else that goes out still asks the same way.` : `It didn't go out: ${r.message} Say so in your report, or fix it and ask again.`;
+      // A PR on the Go always goes through openPr when the task has its own branch (whatever clone its
+      // question also named); only a task with no branch of Ducter's pushes and opens it from its clone.
+      const place = tasks.get(taskId)?.place;
+      const own = place?.kind === "repo" && !!place.branch;
+      const r =
+        step === "pr_open"
+          ? own || !at
+            ? await runner.openPr(taskId, { ready: false })
+            : await runner.pushBranch(taskId, { at, pr: true })
+          : at
+            ? await runner.pushBranch(taskId, { at })
+            : await runner.pushBranch(taskId);
+      // A PR is said opened only with its link read back from GitHub, never a branch name.
+      const pr = step === "pr_open" && r.ok ? prLink(r.ref) : undefined;
+      if (pr) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${pr}`, act: "open_pr", ref: pr } });
+      if (step === "pr_open" && r.ok && !pr) return `It didn't all go out: ${r.message} No PR link came back from GitHub, so no PR is open yet. This is Ducter's, not yours: say so in your report.`;
+      return r.ok ? `Done on the user's Go: ${r.message}${pr ? ` ${pr}` : ""} Carry on; anything else that goes out still asks the same way.` : `It didn't go out: ${r.message} Say so in your report, or fix it and ask again.`;
     },
     // D939 (H): an Auto's run (a bound channel's item) hears that a card's answer never narrows its file.
     autoRun: (taskId) => !!channelDoorRef?.taskOf(taskId),
@@ -4314,22 +4334,24 @@ export function startCore(opts: CoreOptions = {}): Core {
       if (!title) return { ok: false, error: "open_pr needs a title." };
       const body = typeof args?.body === "string" ? args.body : "";
       const r = await runner.openPr(taskId, { title, body, ready: true });
-      if (!r.ok || !r.ref) return { ok: false, error: `${r.message} Nothing more was done; say it in your report.` };
+      // Opened only with the PR's link read back from GitHub (never a branch name or gh's other words).
+      const prRef = r.ok ? prLink(r.ref) : undefined;
+      if (!prRef) return { ok: false, error: `${r.message} Nothing more was done; say it in your report.` };
       const handTo = typeof args?.hand_to === "string" ? args.hand_to.trim().slice(0, 80) : "";
-      log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's PR under the user's word: ${r.ref}`, act: "open_pr", ref: r.ref, by: "rule", standing: s.id, said: s.text, checks } });
+      log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's PR under the user's word: ${prRef}`, act: "open_pr", ref: prRef, by: "rule", standing: s.id, said: s.text, checks } });
       const keep = handTo ? keepNamed(card.persona ?? persona.id, handTo) : undefined;
-      const hand = keep ? handToKeep(keep.id, { taskId, pr: r.ref, said: s.text }) : { taken: false, handed: false };
+      const hand = keep ? handToKeep(keep.id, { taskId, pr: prRef, said: s.text }) : { taken: false, handed: false };
       const handed = hand.taken;
       if (standing.firstUse(s.id)) {
-        const n = r.ref.match(/\/pull\/(\d+)/)?.[1];
+        const n = prRef.match(/\/pull\/(\d+)/)?.[1];
         // D667 (research/247 Brief A): the first-use fact joins the task's own card, never a
         // line of the partner's; the markdown link is the card's own plain words.
-        const text = prFirstLine(langNow(), { title: card.title, link: `[${n ? `#${n}` : r.ref}](${r.ref})`, ...(handTo ? { who: handTo } : {}) }).replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+        const text = prFirstLine(langNow(), { title: card.title, link: `[${n ? `#${n}` : prRef}](${prRef})`, ...(handTo ? { who: handTo } : {}) }).replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
         log.append({ stream: `task:${taskId}`, origin: "system", kind: "subject_info", body: { taskId, text } });
       }
       return {
         ok: true,
-        pr: r.ref,
+        pr: prRef,
         note: handed
           ? `${r.message} It is in Done for you with the user's words, and ${keep!.title} has taken it. Report done with the PR in evidence. Never merge it.`
           : hand.handed
