@@ -177,7 +177,7 @@ test("a PR is opened only with its link read back: no link is a failure that say
   expect(await openDraftPr(p, { gh })).toEqual({ ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh said GraphQL: Head sha can't be blank" });
 });
 
-test("D-PENDING-READBACK: a push is done only with the commit the remote holds, read back from it", async () => {
+test("D973: a push is done only with the commit the remote holds, read back from it", async () => {
   const p = repoWithTaskBranch();
   const remote = join(dir, "remote.git");
   Bun.spawnSync(["git", "init", "-q", "--bare", remote]);

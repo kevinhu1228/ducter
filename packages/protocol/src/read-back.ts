@@ -1,4 +1,4 @@
-// An outward effect is said done only with what the outside system gave back (D-PENDING-READBACK).
+// An outward effect is said done only with what the outside system gave back (D973).
 //
 // Ducter pushes, opens PRs, posts reviews and comments, closes issues, sends through accounts and
 // chat apps. Each of those is logged done, told to a task or to the partner, and listed in Done for

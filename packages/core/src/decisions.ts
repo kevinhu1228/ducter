@@ -352,7 +352,7 @@ export function createDecisions(opts: {
       const qs: Question[] = blocking.length ? blocking : [{ id: "q", text: r.summary, blocking: true, reversible: false }];
       const made: string[] = [];
       for (const q of qs) {
-        // D-PENDING-READBACK: a gated step the person already said Go to, asked again after it didn't go out.
+        // D973: a gated step the person already said Go to, asked again after it didn't go out.
         if (q.step && tasks.get(r.taskId)?.untrusted && (GATED_STEPS as readonly string[]).includes(q.step) && onEarlierGo(r.taskId, q.step, q.repoDir && q.branch ? { dir: q.repoDir, branch: q.branch } : undefined)) continue;
         // D340: a task's question whose Go would delete or wipe something has no default: it waits.
         const named = !!q.default?.trim();
@@ -497,7 +497,7 @@ export function createDecisions(opts: {
   };
 
   /**
-   * D-PENDING-READBACK: a gated step the person said Go to that didn't go out, per task. Their Go
+   * D973: a gated step the person said Go to that didn't go out, per task. Their Go
    * stands for that step and target (the task's own branch, or the clone it named): the task asking
    * again is taken on it, once, with no new card. Kept in memory: a restart asks again (the floor).
    */

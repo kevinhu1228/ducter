@@ -120,7 +120,7 @@ export async function pushFromClone(at: CloneAt, o: { scratch: string; pr?: { ti
   }
   const on = already ? `${branch} is already on ${gh0.repo} at the task's commit` : `${branch} is pushed to ${gh0.repo}`;
   if (!o.pr) {
-    // Pushed means GitHub holds the clone's commit now, read back from it (D-PENDING-READBACK).
+    // Pushed means GitHub holds the clone's commit now, read back from it (D973).
     const now = already ? sha : await remoteSha(topReal, gh0.address, branch);
     if (now !== sha) return { ok: false, message: `${branch} went to ${gh0.repo}, but GitHub doesn't show it at the task's commit${now ? ` (it has ${now.slice(0, 7)})` : ""}.` };
     return { ok: true, message: already ? `${on}; there was nothing more to push.` : `Pushed ${branch} to ${gh0.repo} on GitHub.`, ref: branch, sha };

@@ -1469,7 +1469,7 @@ export function createWsHandler(deps: WsDeps) {
             case "merge": {
               if (!r?.merge) return result(false, "Merging isn't available.");
               const m = await r.merge(f.taskId);
-              // D-PENDING-READBACK: merged only with the merge commit git gave back.
+              // D973: merged only with the merge commit git gave back.
               const merged = m.ok ? readBack(m.ref) : undefined;
               if (merged) noteUserAction(f.taskId, `the user merged this task's branch into its base branch (${merged.slice(0, 7)})`, { act: "merge", ref: merged });
               return result(m.ok, m.message, m.ref);
@@ -1477,7 +1477,7 @@ export function createWsHandler(deps: WsDeps) {
             case "open_pr": {
               if (!r?.openPr) return result(false, "Opening a PR isn't available.");
               const o = await r.openPr(f.taskId);
-              // D-PENDING-READBACK: opened only with the PR's link GitHub gave back.
+              // D973: opened only with the PR's link GitHub gave back.
               const opened = o.ok ? prLink(o.ref) : undefined;
               if (opened) noteUserAction(f.taskId, `the user opened a draft PR for this task: ${opened}`, { act: "open_pr", ref: opened });
               return result(o.ok, o.message, o.ref);

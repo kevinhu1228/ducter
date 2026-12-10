@@ -293,7 +293,7 @@ export function createGitHub(o: GitHubOpts): SourceAdapter & { login(): string |
         const reason = text === "not_planned" ? "not_planned" : "completed";
         const r = await gh(["api", "-X", "PATCH", `/repos/${m[1]}/issues/${m[2]}`, "--input", "-"], JSON.stringify({ state: "closed", state_reason: reason }));
         if (r.code !== 0) return { ok: false, error: (r.err || r.out).trim().slice(0, 200) || `gh exited ${r.code}` };
-        // Closed only when GitHub's own answer says so (D-PENDING-READBACK).
+        // Closed only when GitHub's own answer says so (D973).
         let got: { state?: string; html_url?: string } = {};
         try {
           got = JSON.parse(r.out) as typeof got;
@@ -404,7 +404,7 @@ export function createGitHub(o: GitHubOpts): SourceAdapter & { login(): string |
   };
 }
 
-/** A comment or review is posted only when GitHub's answer gives its link back (D-PENDING-READBACK). */
+/** A comment or review is posted only when GitHub's answer gives its link back (D973). */
 function posted(out: string): WriteResult {
   let url: string | undefined;
   try {

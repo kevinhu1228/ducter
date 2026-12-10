@@ -152,7 +152,7 @@ export async function pushForMove(place: Place): Promise<ActionResult> {
   const pushed = await git(p.worktree!, ["push", "-u", "origin", p.branch!]);
   if (!pushed.ok) return { ok: false, message: `Pushing ${p.branch} failed: ${pushed.err.split("\n")[0]}`, branch: at, origin };
   const host = /github\.com/i.test(remote.out) ? "GitHub" : /gitlab/i.test(remote.out) ? "GitLab" : "origin";
-  // Pushed means the remote holds the task's commit now, read back from it (D-PENDING-READBACK).
+  // Pushed means the remote holds the task's commit now, read back from it (D973).
   const sha = await remoteSha(p.worktree!, "origin", p.branch!);
   if (!sha || (at.head && sha !== at.head)) return { ok: false, message: `${p.branch} went to ${host}, but ${host} doesn't show it at the task's commit${sha ? ` (it has ${sha.slice(0, 7)})` : ""}.`, branch: at, origin };
   return { ok: true, message: `Pushed ${p.branch} to ${host}.`, ref: p.branch, sha, origin };

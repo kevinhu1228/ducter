@@ -898,7 +898,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       type Way = { what: string; run: () => Promise<{ ok: boolean; message: string; ref?: string; sha?: string }> };
       const branchWay: Way | undefined = own || !at ? (step === "pr_open" ? { what: "opening the PR from the task's own branch", run: () => rn.openPr(taskId, { ready: false }) } : { what: "pushing the task's own branch", run: () => rn.pushBranch(taskId) }) : undefined;
       const cloneWay: Way | undefined = at ? { what: step === "pr_open" ? "pushing the clone the question named and opening its PR" : "pushing the clone the question named", run: () => rn.pushBranch(taskId, { at, ...(step === "pr_open" ? { pr: true } : {}), ...(own ? { fromClone: true } : {}) }) } : undefined;
-      // D-PENDING-READBACK: done only with what came back (the PR's link, the commit the remote holds).
+      // D973: done only with what came back (the PR's link, the commit the remote holds).
       const back = (r: { ok: boolean; ref?: string; sha?: string }) => (r.ok ? (step === "pr_open" ? prLink(r.ref) : readBack(r.sha)) : undefined);
       // The ladder before anyone is asked again (self-repair.md, D473): the way once more (an open PR
       // for the head is found, a branch already there isn't pushed twice), then the other way.

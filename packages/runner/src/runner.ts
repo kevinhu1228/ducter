@@ -124,7 +124,7 @@ export interface RunnerExt extends Runner {
   merge(taskId: string): Promise<ActionResult>;
   openPr(taskId: string, pr?: PrOptions): Promise<ActionResult>;
   /** D780: push the task's own branch (never the base, never --force), as Ducter. */
-  /** fromClone: the clone even when the task has its own branch (core's other way, D-PENDING-READBACK). */
+  /** fromClone: the clone even when the task has its own branch (core's other way, D973). */
   pushBranch(taskId: string, clone?: { at: CloneAt; pr?: boolean; fromClone?: boolean }): Promise<ActionResult>;
   /** What the task's branch holds that its base doesn't; undefined when not a repo task or unknown. */
   branchChanges(taskId: string): Promise<BranchChanges | undefined>;
@@ -3033,7 +3033,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   /**
    * An outside effect (I-results "Outside": pushing and opening a PR leave the user's machines) is
    * logged done only with what the remote gave back: the PR's link, the commit it holds now
-   * (D-PENDING-READBACK). An ok without it (an older worker, gh's words without a link) is not done:
+   * (D973). An ok without it (an older worker, gh's words without a link) is not done:
    * it says so. A failure stays on the task, not only in a toast that fades (fresh-user QA: no origin).
    */
   function outside(t: TaskRt, r: ActionResult, what: "push" | "draft_pr" | "pr"): ActionResult {

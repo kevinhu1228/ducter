@@ -205,7 +205,7 @@ test("a PR is said opened only with its link read back: a push that came back wi
   expect(jobs).toEqual([]);
 });
 
-// D-PENDING-READBACK: a Go'd step that didn't go out is mended by Ducter before anyone is asked
+// D973: a Go'd step that didn't go out is mended by Ducter before anyone is asked
 // again; the person's Go stands for the same step and target; no second card.
 function bootWith(pushBranch: (taskId: string, clone?: unknown) => Promise<unknown>, openPr: (taskId: string) => Promise<unknown>) {
   const b = boot();

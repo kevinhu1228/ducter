@@ -145,7 +145,7 @@ export function createDid(d: DidDeps): Did {
       const undone = new Set<string>();
       const doneAt = new Map<string, string>();
       /**
-       * D-PENDING-READBACK: a step the task itself took on a Go (D499's said steps, a payment with a
+       * D973: a step the task itself took on a Go (D499's said steps, a payment with a
        * saved card, a tap on a phone or a computer) is something Ducter didn't read back; until the task reported done after it,
        * the item says so (结果不确定 / Outcome unclear) rather than claiming it.
        */
@@ -163,7 +163,7 @@ export function createDid(d: DidDeps): Did {
           const b = e.body as Bodies["mem_settled"];
           if (b.undoOf !== undefined) undone.add(`m${b.undoOf}`);
         }
-        // A task's done report: what its own Go'd step came to (D-PENDING-READBACK).
+        // A task's done report: what its own Go'd step came to (D973).
         if (e.kind === "report") {
           const b = e.body as Bodies["report"];
           if (b.state === "done") doneAt.set(b.taskId, e.ts);
@@ -294,7 +294,7 @@ export function createDid(d: DidDeps): Did {
           }
           case "job_status": {
             const b = e.body as Bodies["job_status"];
-            // D-PENDING-READBACK: a merge or a PR is listed only with what came back (the commit, the PR's link).
+            // D973: a merge or a PR is listed only with what came back (the commit, the PR's link).
             if (!b.act || b.state !== "done" || !inRange(e.ts) || !readBack(b.ref)) break;
             const c = b.taskId ? d.tasks.get(b.taskId) : undefined;
             const branch = c && c.place.kind === "repo" ? c.place.branch : undefined;

@@ -1,4 +1,4 @@
-// D-PENDING-READBACK: an outward effect is logged done only with what the outside system gave back
+// D973: an outward effect is logged done only with what the outside system gave back
 // (a link, an id, the commit the remote holds). Deny by default: every place in the source that
 // logs an outward effect as done is listed here with its read-back; a new one fails this test until
 // it is added, with the guard on its own line. hel 2026-12-10 (task e3hcw6by): a pushed branch's

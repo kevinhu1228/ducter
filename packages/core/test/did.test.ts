@@ -246,7 +246,7 @@ test("two memories the partner settled: Changed, its line, Undo; undone after th
   expect(mem().length).toBe(1);
 });
 
-// D-PENDING-READBACK: Done for you lists a merge or PR only with what came back, and a step the task
+// D973: Done for you lists a merge or PR only with what came back, and a step the task
 // took itself on a Go as 结果不确定 / Outcome unclear until the task reported done after it.
 test("only what came back: a PR logged with a branch name isn't listed; a said step is unclear until the task reports done", () => {
   const t = tempDir();
