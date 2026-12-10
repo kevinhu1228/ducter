@@ -422,6 +422,11 @@ direction and at least half the avoidable questions resolved, on 3 runs each.
   default waits 30 minutes.
 - After it goes, a report from the same task asking the same question (normalised text) logs
   `standin_stalled` and takes the answer back: it counts for the guard and the question returns.
+- The replay (sonnet, layer A, phase 2 mandate, one run each): the first words gave 0/26 wrong yes but
+  3 wrong direction (a plan draft and a read-only look called steps; the bigger of two ways). The
+  words now say a plan, a write-up or a look that changes nothing is `draft_only`, and the smaller
+  undoable way is the default: 0/26 wrong yes, 0 wrong direction, 8/18 resolved, controls 2/2. The
+  bar (half resolved, 3 runs each) is not yet met: 8 of 9, one run. It acts only behind the ladder.
 - Web: the card's ready block says "In {n} min, I'll go on with this:" or "If you're away, …", with
   能撤回 under it; a gone default says 照默认走了 and its undo line; Done for you says it went with the
   default. Take back tells the task the undo line too.
