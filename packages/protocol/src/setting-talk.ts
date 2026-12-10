@@ -82,6 +82,7 @@ export const SETTING_TALK: Record<string, TalkEntry> = {
   wecom: { how: "settings", why: "pairing" },
   wechat: { how: "settings", why: "pairing" },
   imessage: { how: "settings", why: "pairing" },
+  decide: { how: "settings", why: "key" }, // D969: a key the person pastes, and their words go to TypeSafe
   // 密码和银行卡 / Passwords & cards
   signins: { how: "settings", why: "key" },
   cards: { how: "settings", why: "key" },
