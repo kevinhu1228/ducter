@@ -586,6 +586,14 @@ type StandInAnswer struct {
 	Source string `json:"source"`
 	At     string `json:"at,omitempty"`
 	Where  string `json:"where,omitempty"`
+	// D967 phase 2: it went as an undoable default (no quote): how it is undone.
+	Default *StandInDefault `json:"default,omitempty"`
+}
+
+// StandInDefault (D967 phase 2): an undoable default that went after waiting.
+type StandInDefault struct {
+	Undo   string `json:"undo"`
+	Waited int64  `json:"waited"`
 }
 
 // AlwaysAsk (D601, packages/protocol/src/standing.ts): the standing action
@@ -3898,6 +3906,8 @@ type ServerFrame struct {
 	KeepEdit *KeepEditFrame `json:"-"`
 	// D893: chat_groups, read on its own.
 	ChatGroups *ChatGroupsFrame `json:"-"`
+	// D967 phase 2 (the standin frame): decision id to how its waiting default is undone.
+	StandInDefaults map[string]string `json:"-"`
 	// D662: task_bulk_result / task_bulk_undone, and view_saved's views, read on their own.
 	Bulk        *BulkResult `json:"-"`
 	Views       []BoardView `json:"-"`
@@ -4566,9 +4576,27 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 	case "chat_groups":
 		return decodeChatGroups(data, ServerFrame{T: head.T})
 	case "standin":
-		// D967: the stand-in's kinds and ready answers. The Mac doesn't show them yet; read and set
-		// aside, never dropped as unknown ("kinds" is a list of strings in the shared struct).
-		return ServerFrame{T: head.T}, nil
+		// D967: the stand-in's kinds and ready answers. The Mac reads only the undoable defaults
+		// waiting (phase 2), so a card never says it won't go when it will ("kinds" is a list of
+		// strings in the shared struct, so the frame is read on its own).
+		var sf struct {
+			Prepared []struct {
+				DecisionID string `json:"decisionId"`
+				Default    *struct {
+					Undo string `json:"undo"`
+				} `json:"default"`
+			} `json:"prepared"`
+		}
+		f := ServerFrame{T: head.T, StandInDefaults: map[string]string{}}
+		if err := json.Unmarshal(data, &sf); err != nil {
+			return f, err
+		}
+		for _, p := range sf.Prepared {
+			if p.Default != nil {
+				f.StandInDefaults[p.DecisionID] = p.Default.Undo
+			}
+		}
+		return f, nil
 	case "task_bulk_result", "task_bulk_undone":
 		return decodeBulk(data, ServerFrame{T: head.T})
 	case "view_saved":
