@@ -315,6 +315,25 @@ test("D571: switching to another partner in a thread: passed on, it says hello i
   await waitFor(() => rig!.userMsgs().find((m) => m.text === "Ducter，你回来"));
 });
 
+// hel, 2026-12-10: the person @-mentioned Ducter in a colleague's thread (「小玛看一下？」) and the
+// default switched it to 小玛. 小玛's plain answer is what goes into that thread, under its name: no
+// connection post and no Go.
+test("switched in a colleague's thread: the other partner's plain answer lands in that thread, under its name", async () => {
+  rig = channelRig({ slackScopes: SCOPES, slackNames: { USTEAM: "Steam.yang" }, partners: [{ id: "default", name: "Ducter" }, { id: "p4", name: "小玛" }], looks: { default: "sand", p4: "sage" } });
+  const { sl, log } = rig;
+  await rig.linked("slack");
+  const top = sl.inChannel("USTEAM", "FAQ 第二版，@Siwei 看一眼", {}, "C0FAQ");
+  sl.mentions("UWEY", "C0FAQ", "小玛看一下？", { thread_ts: top });
+  const u = await waitFor(() => rig!.userMsgs()[0]);
+  expect(u.thread?.said?.[0]).toMatchObject({ who: "other", name: "Steam.yang" });
+  // The partner tool's switch, as it writes it now: the person's words, the thread, the turn.
+  const passed = log.append({ stream: "channel:p4", origin: "user", kind: "user_msg", persona: "p4", body: { text: "小玛看一下？", thread: u.thread!, passed: { from: "default", via: "slack", seq: u.seq } } });
+  log.append({ stream: "channel:p4", origin: "partner", kind: "ai_msg", persona: "p4", body: { text: "第二版看完了，可以上；还剩 3 处建议。", replyTo: passed.seq } });
+  const said = await waitFor(() => sl.sent("chat.postMessage").find((m) => String(m.text).includes("第二版看完了")));
+  expect(said).toMatchObject({ channel: "C0FAQ", thread_ts: top, username: "小玛", icon_url: faceUrl("sage") });
+  expect(log.read({ stream: "channel:p4", kinds: ["decision"], limit: 5 })).toEqual([]);
+});
+
 // D580: live on hel (0.1.74), a colleague's post with a PR link and 「@Ducter …帮我合下」; the author's
 // 「@Ducter 你帮忙交给我的 review loop 看下…」 in its thread. Ducter saw none of the thread and asked which PR.
 const PR = "https://github.com/nowledge-co/nowledge-labs-website/pull/562";
