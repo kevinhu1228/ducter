@@ -8,7 +8,10 @@
 //   - It is its own record: `task_loop` on the task's stream (the rhythm or the wait it re-arms,
 //     its state, who ended it), rebuilt on every start; the one source of truth for "it repeats".
 //   - Known from the person's words in the brief (每 45 分钟, every morning, 一直, keep checking)
-//     when the task first rests on its own wait, or from its rounds (it re-armed after a wake).
+//     when the task first rests on its own wait, or from its rounds (it re-armed its timer after
+//     one woke it). D-PENDING-TASKWAIT: a wait for something outside (a check, an event, a judge:
+//     "#13279 合并或关闭") re-armed after a wake is still the task's wait, never rounds: the person
+//     started a task, and waiting for its PR is 等结果 inside it, never an Auto.
 //   - A round's done or failed report is that round's end, never the loop's (decisions.ts asks
 //     keeps()). The task's attention stays with the rounds; its wait is never cancelled for it.
 //   - Anything else that would end it (the harness crashed, a finished card, a lost wait, a turn
@@ -368,13 +371,18 @@ export function createLoops(o: {
       }
       let s = loops.get(taskId);
       if (s && kindOf(w) !== "timer") s.spent = false; // the task armed a look of its own again
-      if (!s || s.b.state === "ended") {
+      // D-PENDING-TASKWAIT: a loop that was only a task's wait (ended `wait`) is no loop at all.
+      const was = s?.b.endedBy === "wait" ? undefined : s;
+      if (!was || was.b.state === "ended") {
         // Ended: it starts again only when someone asked the task to go on since (接着跑).
-        if (s?.b.state === "ended" && !(s.endedAt !== undefined && askedSince(taskId, s.endedAt))) return;
-        // A task that rests on its own wait again after one woke it, or whose brief says it repeats.
-        if (!s && !firedSeen.has(taskId) && !repeatsIn(briefOf(taskId)) && !keepsGoing(taskId)) return;
-        s = start(taskId, w, at, s ? s.b.by : firedSeen.has(taskId) ? "rounds" : "brief");
-      } else if (s.b.state === "on") {
+        if (was?.b.state === "ended" && !(was.endedAt !== undefined && askedSince(taskId, was.endedAt))) return;
+        // A task that rests on its own timer again after one woke it, or whose brief says it repeats.
+        // D-PENDING-TASKWAIT: a re-armed wait for something outside is the task's wait, never rounds.
+        const rounds = firedSeen.has(taskId) && kindOf(w) === "timer";
+        if (!was && !rounds && !repeatsIn(briefOf(taskId)) && !keepsGoing(taskId)) return;
+        s = start(taskId, w, at, was ? was.b.by : rounds ? "rounds" : "brief");
+      } else if (was.b.state === "on") {
+        s = was;
         // D831 brief f: a file-driven schedule loop's `when` is the promise; the task's own waits
         // never re-pace it (an extra wake of its own is its doing, never a new rhythm).
         if (!s.b.at) {
@@ -386,7 +394,7 @@ export function createLoops(o: {
         }
       }
       // It rests on its next round: a card that a round's report ended comes back to it (hel, 06:01).
-      if (s.b.state === "on") queueMicrotask(() => rest(taskId, w.reason));
+      if (s?.b.state === "on") queueMicrotask(() => rest(taskId, w.reason));
       return;
     }
     if (e.kind === "task_state") {
@@ -627,6 +635,8 @@ export function createLoops(o: {
     if (!a || GONE.has(a)) continue;
     // Its rhythm from its last own wait as it was armed (at minus when).
     const arm = lastArmed.get(taskId) ?? { ts: last.ts, w: last.w };
+    // D-PENDING-TASKWAIT: waits for something outside, woken more than once, are a task waiting.
+    if (kindOf(arm.w) !== "timer" && !repeatsIn(briefOf(taskId)) && !keepsGoing(taskId)) continue;
     const s = start(taskId, arm.w, Date.parse(arm.ts), "rounds");
     s.lastFire = firedAt.get(taskId);
     s.lastHot = hotAt.get(taskId);
@@ -634,6 +644,17 @@ export function createLoops(o: {
     // Stopped by the task's card ending (its wait cancelled with no one's word), not by the person.
     const byFinish = last.state === "cancelled" && !last.w.replacedBy && last.origin === "waiter" && !last.w.unmet;
     if (FINISHED.has(a) && byFinish && clock.now() - Date.parse(last.ts) <= REVIVE_WITHIN_MS) revived.push({ s, stoppedAt: last.ts });
+  }
+  // D-PENDING-TASKWAIT: a loop read from rounds that were only a task's wait for something outside
+  // (hel, 2026-12-10, e3hcw6by: "#13279 的 Tide 自动合并或 PR 关闭", by "rounds", a look and no rhythm,
+  // a brief that never said it repeats) was never the person's promise. It ends as `wait`, quietly:
+  // the task's own wait stays armed and wakes it as any wait does; its Keep goes (keeps.ts).
+  for (const [taskId, s] of loops) {
+    const b = s.b;
+    if (b.state === "ended" || b.by !== "rounds" || b.at || !b.look || b.everyMs) continue;
+    if (repeatsIn(briefOf(taskId)) || keepsGoing(taskId)) continue;
+    write(s, { state: "ended", endedBy: "wait" });
+    s.endedAt = clock.now();
   }
   const unsubscribe = log.subscribe(onEvent);
 

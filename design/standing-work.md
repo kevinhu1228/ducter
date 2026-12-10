@@ -220,7 +220,10 @@
 - **`keep_make`** makes one at once for times on the clock (a routine, `run: fresh`) or an address
   (a helper, `run: perItem`); a first look now is the model's call (a fare has a value today, a weekly
   report doesn't). Rounds that would act outward unasked still go through `routine_propose`'s Go.
-  A Keep in rounds on one task (`run: same`) is still made by a task that rests on its own wait.
+  A Keep in rounds on one task (`run: same`) is still made by a task in rounds (D427): its brief says it
+  repeats, its hand-over said it keeps going, or it re-armed its own timer after a wake. A task that
+  re-arms a wait for something outside (its PR to merge) is a task waiting, 等结果, and never an Auto
+  (D-PENDING-TASKWAIT, research/311); one made that way before is unmade on start, without a word.
   Its owner is the partner whose conversation made it (D631, #243): its receipt card, `[keeps]`
   line and `keep_list` are that partner's, and `keep_change` refuses another's in words. A start
   repairs an old Keep whose routine carries another partner, once, as `keep_owner_repaired`.
