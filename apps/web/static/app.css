@@ -2013,6 +2013,59 @@ textarea,
   margin-top: 2px;
   margin-left: -8px;
 }
+/* D967: why it answered so (one tap away): each fact its own quiet line. */
+.standin-why {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--s1);
+  color: var(--ink-muted);
+}
+.standin-read {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s2);
+}
+/* D967: the answer its kind has ready (备好 / Prepared), above the card's own choices. */
+.standin-ready {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0 0 var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+.standin-ready .standin-label {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.standin-answer {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.standin-ready .standin-acts {
+  gap: var(--s2);
+  margin-left: 0;
+}
+/* D967: 你交给它的 / What you've handed it: one row per kind of question. */
+.standin-kinds li .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.standin-kinds li + li {
+  margin-top: var(--s3);
+}
+.standin-kinds .kind-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+
 .tick {
   width: 16px;
   height: 16px;

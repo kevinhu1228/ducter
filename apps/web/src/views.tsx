@@ -36,7 +36,7 @@ import { HARNESSES, isHarnessId, ownAgentSelf, SEND_UNDO_MS, splitRefs, TRY_LIVE
 import type { PingGroup } from "./store.ts";
 import { keyHint } from "./keys-label.ts";
 import { closingWords, computerApart, computerOf, computers, computerState, manyComputers, whereAsk, watchesBrowser, whereCandReason } from "./where.ts";
-import { ago, behind, cjkPad, clock, colTime, deviceLabel, duration, harnessName, inPlaceTune, keepClauses, modelName, padEnd, phaseLine as phaseWords, receiptWords, sameWords, splitOutcome, spoken, when } from "./format.ts";
+import { ago, behind, cjkPad, clock, colTime, day, deviceLabel, duration, harnessName, inPlaceTune, keepClauses, modelName, padEnd, phaseLine as phaseWords, receiptWords, sameWords, splitOutcome, spoken, when } from "./format.ts";
 import { markdown } from "./markdown.ts";
 import { SetLines, setLinesFor } from "./set-said.tsx";
 import { mermaidRef } from "./mermaid-view.tsx";
@@ -604,12 +604,66 @@ export function Resolved({ d, named }: { d: DecisionState; named?: string }) {
         <span class="standin-body">
           <span>{msg}</span>
           <small class="standin-said">{t("standin.said", st.quote)}</small>
+          {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
           <span class="standin-acts">
+            <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
             <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
           </span>
         </span>
       ) : (
         msg
+      )}
+    </div>
+  );
+}
+
+/**
+ * D967: why it answered so, one tap away: when and where the person said the words it stood on,
+ * what it read (counted by kind, never shown as ids), and the kind of question. Each fact its own line.
+ */
+function StandInWhy({ st }: { st: NonNullable<NonNullable<DecisionState["resolved"]>["standin"]> }) {
+  const ids = st.why?.grounds ?? [];
+  const n = (re: RegExp) => ids.filter((x) => re.test(x)).length;
+  const read = [
+    [n(/^(log|thread-line):/), "standin.why.n.said"],
+    [n(/^rule:/), "standin.why.n.rule"],
+    [n(/^mem:/), "standin.why.n.mem"],
+    [n(/^thread:/), "standin.why.n.conv"],
+  ].filter(([c]) => (c as number) > 0) as [number, string][];
+  return (
+    <span class="standin-why">
+      {st.at && <small>{t(st.where === "thread" ? "standin.why.when.thread" : "standin.why.when.ducter", day(A.L, st.at))}</small>}
+      {read.length > 0 && (
+        <small class="standin-read">
+          {read.map(([c, k], i) => (
+            <span key={k}>{i === 0 ? t("standin.why.read", t(k, String(c))) : t(k, String(c))}</span>
+          ))}
+        </small>
+      )}
+      {st.kind && <small>{t("standin.why.kind", st.kind)}</small>}
+    </span>
+  );
+}
+
+/** D967: a question its kind has ready (备好 / Prepared): the answer, 就这样 / Go with this and 改一下 / Change it. */
+function StandInReady({ d }: { d: DecisionState }) {
+  const p = A.standInReady.get(d.decisionId);
+  // Changing it: the words are in the reply field now, once.
+  if (!p || A.replyOpen.has(d.decisionId)) return null;
+  const change = () => {
+    A.replyDraft.set(d.decisionId, p.answer);
+    A.replyOpen.add(d.decisionId);
+    A.changed();
+  };
+  return (
+    <div class="standin-ready">
+      <small class="standin-label">{t(p.only ? "standin.ready.only" : "standin.ready")}</small>
+      <div class="standin-answer">{p.answer}</div>
+      {!p.only && (
+        <span class="standin-acts">
+          <Btn kind="secondary" size="sm" label={t("standin.ready.go")} about={d.question} onClick={() => A.decide(d.decisionId, "reply", p.answer)} />
+          <Btn kind="text" size="sm" label={t("standin.ready.edit")} about={d.question} onClick={change} />
+        </span>
       )}
     </div>
   );
@@ -622,7 +676,11 @@ function StandInFoot({ d }: { d: DecisionState }) {
   return (
     <div class="said standin-foot">
       <small class="standin-said">{t("standin.said", st.quote)}</small>
-      <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
+      {A.standInWhy.has(d.decisionId) && <StandInWhy st={st} />}
+      <span class="standin-acts">
+        <Btn kind="text" size="sm" label={t("standin.why")} about={d.question} pressed={A.standInWhy.has(d.decisionId)} onClick={() => (A.standInWhy.has(d.decisionId) ? A.standInWhy.delete(d.decisionId) : A.standInWhy.add(d.decisionId), A.changed())} />
+        <Btn kind="text" size="sm" label={t("standin.undo")} about={d.question} onClick={() => A.standInUndo(d.decisionId)} />
+      </span>
     </div>
   );
 }
@@ -732,6 +790,7 @@ export function DecisionBody({ d, taskId, inTask }: { d: DecisionState; taskId?:
       {d.src && <SourceCardBody src={d.src} />}
       {/* D157: a where ask says its own lines (what waiting means, what moving does) in place of the default. */}
       {open && wa && wa.lines.map((l, i) => <div key={i} class={`dl${l.widen ? " widen" : ""}`}>{l.text}</div>)}
+      {open && <StandInReady d={d} />}
       {open ? (
         // D482: the one grammar: the action first, the other ways as quiet text, the default once.
         <DecideRow d={d} about={about} dflt={!wa && !d.cal} />
@@ -1655,6 +1714,8 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
               the card; Reply… opens its field in place of the row. */}
           {buttons ? (
             <div class="tray dk-card">
+              {/* D967: its kind is at Prepared: the answer it has ready, first. */}
+              <StandInReady d={d} />
               <DecideRow d={d} about={about} sm dflt={!d.cal} foot={details ? <DetailsToggle k={k} about={about} /> : undefined} lead={d.rulePr ? <Btn kind="primary" size="sm" two label={d.goLabel} about={about} onClick={() => (window.open(d.rulePr!.url, "_blank", "noopener"), A.decide(d.decisionId, "go"))} /> : undefined} />
             </div>
           ) : (

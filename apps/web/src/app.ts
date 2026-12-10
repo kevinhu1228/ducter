@@ -10,7 +10,7 @@ import { onAppsFrame, openApp } from "./apps.tsx";
 import { onDidFrame, openDid } from "./did.tsx";
 import { onUsageFrame } from "./usage-week.tsx";
 import { say } from "./set-grid.tsx";
-import type { AgentModels, AgentReason, MemPluginReason, BrainNow, BrainOption, Brain, BridgeView, HarnessId, Candidate, ModelChoice, ClientFrame, Place, PlaceChoice, ConnectionReason, ConnectionView, DeviceHarness, DeviceView, DucterFolderView, GhInstallPlan, GitLoginState, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemView, OoDetect, Reach, KindDefault, RuleView, ServerFrame, StandingView, ConnNever, Settings, SettingsPatch, UpdateAllView, UpdateReason } from "@ducter/protocol";
+import type { AgentModels, AgentReason, MemPluginReason, BrainNow, BrainOption, Brain, BridgeView, HarnessId, Candidate, ModelChoice, ClientFrame, Place, PlaceChoice, ConnectionReason, ConnectionView, DeviceHarness, DeviceView, DucterFolderView, GhInstallPlan, GitLoginState, MemCheckAnswer, MemDoneOp, MemDoneWhy, MemItem, MemView, OoDetect, Reach, KindDefault, RuleView, ServerFrame, StandingView, ConnNever, Settings, StandInKindView, StandInPrepared, SettingsPatch, UpdateAllView, UpdateReason } from "@ducter/protocol";
 import { APP_POINTS_MAX, MEDIA_LIMITS, QUOTES_MAX, TUWA_MCP, WATCH_LIVE, liveRefs, type MediaRef, type FileOpenError, type QuoteWant } from "@ducter/protocol";
 import { PINS_MAX, type PinView } from "@ducter/protocol/src/pins.ts";
 import { keepLocal, noteFlights, prepare, tooBigWords, upload, type Pic, type ViewerState } from "./media-up.ts";
@@ -486,6 +486,11 @@ class AppState {
   standing: StandingView[] = [];
   /** D774 (#353): connection writes set to Never (Settings lists them beside the goes). */
   nevers: ConnNever[] = [];
+  /** D967: the stand-in's kinds of question (你交给它的 / What you've handed it), and the answers it has ready by question. */
+  standInKinds: StandInKindView[] = [];
+  standInReady = new Map<string, StandInPrepared>();
+  /** Answers whose why is open. */
+  standInWhy = new Set<string>();
   /** D381: 置顶 / Pinned, newest first, from the home (the default conversation only). */
   pins: PinView[] = [];
   /** D372: the built-in default per kind of work, from the rules frame. */
@@ -1252,6 +1257,11 @@ class AppState {
       this.flushSaidAfter(); // D296: a rule's removal is said once the home's rules no longer have it
       return void this.changed();
     }
+    if (f.t === "standin") {
+      this.standInKinds = f.kinds;
+      this.standInReady = new Map((f.prepared ?? []).map((p) => [p.decisionId, p]));
+      return void this.changed();
+    }
     if (f.t === "pins") {
       this.pins = f.pins;
       if (f.refused) this.toast(this.L.t(`pin.refused.${f.refused}`, PINS_MAX));
@@ -1484,6 +1494,8 @@ class AppState {
       const gt = this.ghTodo;
       if (gt && (gt.installing || gt.code)) this.ghSend(gt, gt.installing ? "install" : "start");
       if (this.route.name === "task") this.history(this.route.id, true);
+      // D967: the answers the stand-in has ready ride on the cards: know them on every socket.
+      this.send({ t: "standin_view" });
       // Settings are pushed only to sockets that asked: ask again on a new one.
       if (this.settings || this.sheet?.kind === "settings") this.askLoadout();
       // D157: every task says which computer it runs on once there are two: know them. D435: and the
@@ -1629,6 +1641,7 @@ class AppState {
     this.send({ t: "settings" });
     this.send({ t: "rules" });
     this.send({ t: "devices" });
+    this.send({ t: "standin_view" });
   }
 
   /** 换谁来做 / Switch who does it: opens (or closes) the list for a task, asking who could. */
@@ -5152,6 +5165,11 @@ class AppState {
   /** D142, a folder task: 改回去 / Undo all changes (path: one entry; force: after confirming),
    *  or 就这样 / Keep the changes. The list comes back fresh after either. */
   /** D965: 撤回 / Take back an answer given as the person said; the question comes back to them. */
+  /** D967: the person's tap on a kind: up (以后这类我直接答) or down (降一级). */
+  standInMove(kind: string, dir: "up" | "down") {
+    this.send({ t: "standin_rung", kind, dir });
+  }
+
   standInUndo(decisionId: string) {
     const d = this.S.decisions.get(decisionId);
     if (d) d.takenBack = true;

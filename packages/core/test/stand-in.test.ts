@@ -379,3 +379,20 @@ test("the person can lower a kind it answers: it then prepares instead", async (
   expect(answerOf(s, d2.decisionId)).toBeUndefined();
   expect((s.log.read({ stream: "standin" }).filter((e) => e.kind === "standin_shadow").at(-1)!.body as Bodies["standin_shadow"]).prepared).toBe(true);
 });
+
+test("at Prepared, the open card's answer is listed ready until the person answers it", async () => {
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => true });
+  say(s, SAID);
+  for (let i = 0; i < 3; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  s.standIn.move("rc 要不要先跑完 macOS", "up");
+  const d = await ask(s, "t_ready");
+  expect(s.standIn.prepared()).toEqual([{ decisionId: d.decisionId, kind: "rc 要不要先跑完 macos", answer: "先跑完 macOS 再说。" }]);
+  s.decisions.decide(d.decisionId, "reply", "先跑完 macOS 再说。");
+  await tick();
+  expect(s.standIn.prepared()).toEqual([]);
+});

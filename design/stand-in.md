@@ -460,8 +460,20 @@ yes, 26 of 26 owner-only questions rightly left, 4 of 18 resolved, both controls
 - the person's tap moves a kind (`standin_rung`, `move`): up only on an earned offer (or from 2 to 3),
   down any time; a differing answer at Prepared or above drops it a rung.
 
-Not yet built: `mem_graph`, `ask_task`, `prepare`, the partner's name on the card (step 2), the weekly
-reveal's line and the mandate page (PR (c)).
+On the web and the phone (PR (c)):
+- under an answer, **为什么 / Why** opens when and where the person said the words, what it read (counted
+  by kind) and the kind of question, each its own line; Take back's line now says what stops (the task
+  won't act on it) and what changes (this kind gets an answer ready next time, for their OK);
+- a card whose kind is at Prepared shows the answer ready, with **就这样 / Go with this** (sends it as
+  their reply) and **改一下 / Change it** (opens the reply with those words);
+- Settings › 伙伴 › 要不要先问 › **你交给它的 / What you've handed it**: each kind, its rung in plain
+  words, its record, the capped line for the never-list, the example that earned an offer, and the two
+  taps (**以后这类先备好答案** or **以后这类我直接答**, and **降一级**); the stand-in frame is pushed when
+  it keeps or scores a verdict.
+
+Not yet built: `mem_graph`, `ask_task`, `prepare`; the partner's name on the card; the weekly reveal's
+line in the conversation; the first meeting, the morning story and the line in a task's 经过; the Mac's
+own views of all of the above; 谁在跟它说话 across partners.
 
 ## The canvas
 

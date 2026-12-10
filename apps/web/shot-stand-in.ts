@@ -16,7 +16,7 @@ const CHROME = [process.env.CHROME_PATH, process.env.DUCTER_CHROME, "/Applicatio
 if (!CHROME) throw new Error("no Chrome (set DUCTER_CHROME)");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Stage = "answered" | "back" | "settings";
+type Stage = "answered" | "back" | "settings" | "why" | "ready" | "kinds";
 interface Demo {
   port: number;
   kill: () => void;
@@ -24,9 +24,9 @@ interface Demo {
 async function startDemo(lang: "zh" | "en", stage: Stage, port: number): Promise<Demo> {
   const dataDir = mkdtempSync(join(tmpdir(), `stand-in-${lang}-`));
   // Settings: the heavy home (an agent signed in, so 更多 / More is there; the stand-in needs one).
-  const proc = spawn("bun", [stage === "settings" ? "apps/web/demo-settings-real.ts" : "apps/web/demo-stand-in.ts"], {
+  const proc = spawn("bun", [stage === "settings" || stage === "kinds" ? "apps/web/demo-settings-real.ts" : "apps/web/demo-stand-in.ts"], {
     cwd: ROOT,
-    env: { ...process.env, DUCTER_PORT: String(port), DUCTER_DATA_DIR: dataDir, DEMO_LANG: lang, DEMO_STANDIN_STAGE: stage, DEMO_PARTNERS: "1" },
+    env: { ...process.env, DUCTER_PORT: String(port), DUCTER_DATA_DIR: dataDir, DEMO_LANG: lang, DEMO_STANDIN_STAGE: stage, DEMO_PARTNERS: "1", ...(stage === "kinds" ? { DEMO_STANDIN_KINDS: "1" } : {}) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   proc.stdout?.on("data", (d: Buffer) => process.env.SI_DEBUG && process.stdout.write(d));
@@ -111,7 +111,21 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
       await shot("did", ".pcard.did");
       await evalJS(`globalThis.ducterCommand("did")`);
 
-    } else if (stage === "settings") {
+    } else if (stage === "why") {
+      // D967: 为什么 / Why opened under the answer: when they said it, what it read, the kind.
+      await evalJS(`(() => { const b=[...document.querySelectorAll(".standin-foot button, .resolved.standin button")].find((x)=>x.textContent.trim()===${JSON.stringify(lang === "zh" ? "为什么" : "Why")}); b && b.click(); })()`);
+      await sleep(400);
+      await evalJS(`(() => { const r=document.querySelector(".standin-foot") ?? document.querySelector(".resolved.standin"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
+      await shot("why", "[data-shot=card]");
+    } else if (stage === "ready") {
+      // D967: a kind at Prepared: the card comes with its answer, 就这样 and 改一下.
+      for (let i = 0; i < 40 && !(await evalJS(`!!document.querySelector(".standin-ready")`)); i++) await sleep(250);
+      await evalJS(`(() => { const r=document.querySelector(".standin-ready"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
+      await shot("ready", "[data-shot=card]");
+      await evalJS(`(() => { const b=[...document.querySelectorAll(".standin-ready button")].find((x)=>x.textContent.trim()===${JSON.stringify(lang === "zh" ? "改一下" : "Change it")}); b && b.click(); })()`);
+      await sleep(500);
+      await shot("ready-change", "[data-shot=card]");
+    } else if (stage === "settings" || stage === "kinds") {
       // Settings › 伙伴 › 更多 › 要不要先问: the switch with its line, under the lists it sits by.
       await sleep(1500);
       await evalJS(`window.ducterCommand && ducterCommand("partner")`);
@@ -120,9 +134,9 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
         await evalJS(`(() => { const e=[...document.querySelectorAll("button, [role=button]")].find((x)=>x.textContent.trim().startsWith(${JSON.stringify(want)}) && x.getBoundingClientRect().height>0); e && e.click(); })()`);
         await sleep(800);
       }
-      await evalJS(`(() => { const e=document.querySelector(".standin-row"); if(e) e.setAttribute("data-shot","row"); })()`);
+      await evalJS(`(() => { const e=document.querySelector(${JSON.stringify(stage === "kinds" ? ".standin-kinds" : ".standin-row")}); if(e) e.setAttribute("data-shot","row"); })()`);
       if (process.env.SI_DOM) console.log(await evalJS(`(() => { const out=[]; let e=document.querySelector("[data-shot=row]"); for(let i=0;i<6&&e;i++,e=e.parentElement){ const c=getComputedStyle(e); out.push(e.tagName+"."+e.className+" shadow="+c.boxShadow.slice(0,60)+" bg="+c.backgroundColor+" r="+c.borderRadius); } const n=document.querySelector("[data-shot=row]").nextElementSibling; out.push("next: "+(n&&n.outerHTML.slice(0,200))); return out.join("\\n"); })()`));
-      await shot("settings", "[data-shot=row]");
+      await shot(stage, "[data-shot=row]");
     } else {
       await sleep(800);
       await evalJS(`(() => { const r=[...document.querySelectorAll(".askq")].at(-2)?.querySelector(".said") ?? [...document.querySelectorAll(".resolved")].at(-1); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
@@ -138,7 +152,7 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
 }
 
 let n = 0;
-for (const stage of (process.env.SI_STAGE ? [process.env.SI_STAGE as Stage] : (["answered", "back", "settings"] as const))) {
+for (const stage of (process.env.SI_STAGE ? [process.env.SI_STAGE as Stage] : (["answered", "back", "settings", "why", "ready", "kinds"] as const))) {
   for (const lang of ["zh", "en"] as const) {
     for (const w of [390, 1180]) {
       for (const dark of [false, true]) {
