@@ -10,7 +10,7 @@ computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item 
 line.
 
 
-## Outward effects read back, after D-PENDING-READBACK (research/311)
+## Outward effects read back, after D973 (research/312)
 
 - Read back what a task did on a Go Ducter gave for the person (D499's said steps: the comment's
   link, the rerun's run id), so its Done for you item drops **结果不确定 / Outcome unclear**.

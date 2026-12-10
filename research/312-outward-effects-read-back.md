@@ -1,4 +1,4 @@
-# 311: Outward effects: what Ducter reads back before it says "done"
+# 312: Outward effects: what Ducter reads back before it says "done"
 
 **Question.** On 2026-12-10, a marked Codex task on haswell (e3hcw6by, seen in hel's Log, read only)
 asked `pr_open`. The person pressed Go twice. Each time, Ducter only pushed the branch, then logged
@@ -24,7 +24,7 @@ For each one, the table records what it reads back, what it logs and what the ta
 
 ## The table
 
-"Before" is main at a95671764. "Now" is this change (D-PENDING-READBACK).
+"Before" is main at a95671764. "Now" is this change (D973).
 
 | # | Action | Path | Reads back (before → now) | Logs | The task / partner hears |
 |---|---|---|---|---|---|

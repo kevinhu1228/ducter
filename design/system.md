@@ -432,7 +432,7 @@ the containment is that the way out needs the person.
   PR** whatever the task wrote, and marking it ready stays the person's. One already open for the
   head is the answer. It is logged opened, and the task told so, only with the PR's link read back
   from gh; a push with no link is told as "pushed, but the PR didn't open", with gh's words.
-- **Mended before anyone is asked again (D-PENDING-READBACK, research/311).** A Go'd push or PR
+- **Mended before anyone is asked again (D973, research/312).** A Go'd push or PR
   that didn't go out (no PR link, the remote not at the task's commit) is tried once more the same
   way, then the other way (the task's own branch ↔ the clone its question named). Only then does
   the task hear it is Ducter's to mend and what was tried, and the partner sees one `job_status`
