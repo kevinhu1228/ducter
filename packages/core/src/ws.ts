@@ -1813,6 +1813,14 @@ export function createWsHandler(deps: WsDeps) {
         if (!ok) send(ws, await settingsFrame());
         return;
       }
+      case "mem_undo": {
+        // D961: 撤销 / Undo on two memories the partner settled. Mem took it: the Log says so
+        // and Done for you reads it again (撤回了); it didn't: this socket hears one line, the item stays.
+        if (!deps.settings) throw new Error("settings are not available");
+        const ok = await deps.settings.undoMem(Number(f.seq));
+        if (!ok) send(ws, { t: "error", message: "mem_undo:refused" });
+        return;
+      }
       case "mem_find": {
         if (!deps.settings) throw new Error("settings are not available");
         const q = String(f.q ?? "").slice(0, 120);

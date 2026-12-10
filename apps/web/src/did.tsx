@@ -132,6 +132,7 @@ export function lineOf(it: DidItem): string {
 function whoOf(it: DidItem): string {
   if (it.who.by === "routine") return t("did.who.routine", it.who.routine ?? it.who.title ?? "");
   if (it.who.by === "auto") return t("did.who.auto", it.who.auto ?? "");
+  if (it.who.by === "partner") return t("did.who.partner");
   if (it.who.by === "task" && it.who.title) return t("did.who.task", it.who.title);
   return t("did.who.you");
 }
@@ -168,8 +169,15 @@ function dayLabel(dayStart: number): { name: string; date?: string } {
 // ---------- pieces ----------
 
 function undo(it: DidItem) {
-  if (!it.undo && !it.undoWrite) return;
+  if (!it.undo && !it.undoWrite && !it.undoMem) return;
   D.undoing.add(it.id);
+  // D961: two memories the partner settled: both kept in Mem, then the list is read again.
+  if (it.undoMem) {
+    A.send({ t: "mem_undo", seq: it.undoMem.seq });
+    setTimeout(() => ask(true), 800);
+    A.toast(t("did.undo.sent"));
+    return;
+  }
   // D774 (#353): a connection write done without asking: its inverse runs once, then the list is read again.
   if (it.undoWrite) A.send({ t: "write_undo", callId: it.undoWrite.callId }), setTimeout(() => ask(true), 600);
   else A.folderAction(it.undo!.taskId, "undo");
@@ -189,7 +197,7 @@ function correct(it: DidItem) {
 function Card({ it }: { it: DidItem }) {
   const openTask = it.taskId && A.S.tasks.get(it.taskId) ? it.taskId : undefined;
   const folderUndo = !!it.undo && Date.parse(it.undo.until) > Date.now() && !D.undoing.has(it.id);
-  const undoable = folderUndo || (!!it.undoWrite && !D.undoing.has(it.id));
+  const undoable = folderUndo || ((!!it.undoWrite || !!it.undoMem) && !D.undoing.has(it.id));
   const tint = TINT[it.kind];
   return (
     <div class={`pcard did ${it.kind}${it.undone && it.text !== undefined ? " never" : ""}`} data-id={it.id}>

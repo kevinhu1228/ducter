@@ -2678,8 +2678,11 @@ type MemCheckItem struct {
 	Body    string        `json:"body,omitempty"`
 	Suggest string        `json:"suggest,omitempty"`
 	Why     string        `json:"why,omitempty"` // D569: the partner's reason for Suggest
-	Answers []string      `json:"answers"`
-	At      string        `json:"at,omitempty"`
+	// Differs (D961, #631): what differs between the two, one
+	// line the partner wrote after reading both.
+	Differs string   `json:"differs,omitempty"`
+	Answers []string `json:"answers"`
+	At      string   `json:"at,omitempty"`
 }
 
 // MemPairItem is one of two memories that may disagree (D465).

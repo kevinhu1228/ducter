@@ -874,6 +874,11 @@ export interface Bodies {
   // D345: a tool Ducter put on the home because the person tapped for it (gh, for GitHub's sign-in):
   // how, where, the version, and how it went. Done for you lists a done one (changed, install).
   tool_install: { device: string; tool: "gh"; how: "brew" | "release"; where: string; version?: string; phase: "started" | "done" | "failed"; detail?: string; by: "user" };
+  // D961 (#631): two memories Mem flagged that the partner settled itself (one plainly
+  // replaced the other, as Mem suggested): Mem's review id, the answer, both titles (earlier first), what
+  // differs in the person's language, and both memory ids for Undo (never the memories' words). undoOf: the
+  // seq of the settling this Undo took back (both memories current again, linked). Done for you lists it.
+  mem_settled: { id: string; answer: "newer" | "older"; earlier: string; later: string; differs: string; ids?: [string, string]; undoOf?: number };
   // D385: a set of to-dos found in the conversation (todos do=find), drawn as a tickable card under
   // the partner's line; logged again with groupId once it was handed over (clients keep the latest per setId).
   todo_set: import("./handover.ts").TodoSet;
@@ -2269,6 +2274,8 @@ export type ClientFrame =
   | { t: "mem_find"; q: string }
   // D465: settle one of Mem's asks (or turn an on rule off: answer "not"); answered with mem_answered.
   | { t: "mem_answer"; id: string; answer: MemCheckAnswer }
+  // D961: 撤销 / Undo on two memories the partner settled (the mem_settled event's seq).
+  | { t: "mem_undo"; seq: number }
   // Who does the tasks (D89): "rules" answers with a rules frame and keeps the socket subscribed;
   // rule_remove (不要这条 / Remove) drops one, then every subscriber gets a fresh rules frame.
   // Rules are added only by saying them in the conversation (the partner's rule_save tool).
@@ -4226,6 +4233,8 @@ export interface MemCheckItem {
   suggest?: MemCheckAnswer;
   /** D569: why the partner suggests it, one short line in the person's language (absent: Mem's own suggestion, or none). */
   why?: string;
+  /** D961 (#631): contradiction: what differs between the two, one line the partner wrote after reading both. */
+  differs?: string;
   answers: MemCheckAnswer[];
   at?: string;
 }

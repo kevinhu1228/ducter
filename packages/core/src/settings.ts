@@ -161,7 +161,9 @@ export interface SettingsStore extends SettingsApi {
   /** D375: Mem's own health on the home (memory on and Mem connected), cached by its reader. */
   setHealth(fn: () => MemView["health"]): void;
   /** D465: what Nowledge Mem would like settled, and the rules on (mem-check.ts), read on each view. */
-  setCheck(fn: () => MemView["check"], answer: (id: string, answer: MemCheckAnswer) => Promise<boolean>): void;
+  setCheck(fn: () => MemView["check"], answer: (id: string, answer: MemCheckAnswer) => Promise<boolean>, undo?: (seq: number) => Promise<boolean>): void;
+  /** D961: Undo on two memories the partner settled (the mem_settled event's seq); true when Mem took it. */
+  undoMem(seq: number): Promise<boolean>;
   /** D465: settle one of Mem's asks; true when Mem took it. */
   answerMem(id: string, answer: MemCheckAnswer): Promise<boolean>;
   /** D321: Settings › 记忆's own rows, by Mem's id: forget one in Mem; fix its words in Mem. True when Mem did. */
@@ -256,6 +258,7 @@ export function openSettings(opts: {
   let files: (() => Pick<MemView, "files" | "fileTrouble" | "filesPlace">) | undefined;
   let today: (() => MemView["today"]) | undefined;
   let checkAnswer: ((id: string, answer: MemCheckAnswer) => Promise<boolean>) | undefined;
+  let checkUndo: ((seq: number) => Promise<boolean>) | undefined;
   let memSeen: "connected" | "missing" | undefined;
   let bridgeTrouble: { code: string } | undefined; // D369: the partner's word, never saved
   // D135: checked once at start (env + file); a value out of range is said once, then its default runs.
@@ -461,9 +464,14 @@ export function openSettings(opts: {
     setHealth(fn) {
       health = fn;
     },
-    setCheck(fn, answer) {
+    setCheck(fn, answer, undo) {
       check = fn;
       checkAnswer = answer;
+      checkUndo = undo;
+    },
+    async undoMem(seq) {
+      if (!checkUndo || !Number.isSafeInteger(seq) || seq < 1) return false;
+      return checkUndo(seq).catch((err) => (console.warn("[settings] undoing a Mem settle failed:", (err as Error).message), false));
     },
     async answerMem(id, answer) {
       if (!checkAnswer || !/^(rule:)?[A-Za-z0-9_.:-]{1,130}$/.test(id) || !["newer", "older", "both", "use", "not"].includes(answer)) return false;
