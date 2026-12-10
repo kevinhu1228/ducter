@@ -3,7 +3,7 @@
 > Design note · 2026-12-09 · Decided: D941 (extends D673's `ducter-plugin/2`, D830's sources) ·
 > Phase 1 built (the `connector` kind on the home and the command line; bundled ones next); phase 2a
 > (a connector that ships its own server) built; 2b (a server that stays, and X Chat on it) built as a
-> preview, not yet run against X (D-PENDING-XCHAT, research/315); 3 is owed.
+> preview, not yet run against X (D991, research/315); 3 is owed.
 
 The author's call (2026-12-09): OpenConnector, oo, Tuwa and Nowledge Mem, and any new one (X DMs for a
 GTM Auto), are plugins, not code paths each its own. One manifest, one place (Settings › 插件 /
@@ -97,7 +97,7 @@ shelf as 随 Ducter 带的 / Comes with Ducter; a connection the person added by
    inside the importer's sandbox (D668/D740): its folder and declared reads, a temp folder as HOME, the
    network only if it named a host, the person's key as `DUCTER_KEY` and nothing of the home's
    environment. A file changed after the pin, or no sandbox here: not started. Removing takes the folder.
-2b. **A server that stays, and X Chat on it: built as a preview (D-PENDING-XCHAT, research/315).**
+2b. **A server that stays, and X Chat on it: built as a preview (D991, research/315).**
    *The ground.* `mcp.stays: true` (with `command` only): the store
    (`packages/core/src/plugins/connector.ts`) starts the server once, when it is added and, through the
    broker's `warm`, when the home starts, and every link shares that one MCP client (a caller's close

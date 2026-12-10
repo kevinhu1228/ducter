@@ -1,4 +1,4 @@
-// D-PENDING-XCHAT (D941 phase 2b): a local connector server that stays. Started once and shared by
+// D991 (D941 phase 2b): a local connector server that stays. Started once and shared by
 // every call (a caller's close leaves it running), restarted after a crash with a backoff, its own
 // state folder kept across restarts and removed with the plugin, stopped when the plugin is removed or
 // its connection is, and its "something new" notice turning into a look by the armed event waits on

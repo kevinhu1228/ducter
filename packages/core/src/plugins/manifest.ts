@@ -180,7 +180,7 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
  * stdio inside the importer's sandbox (D668/D740): on Ducter's own Bun (`bun …`) or a program inside
  * the plugin's folder (`./…`), never one from the person's PATH; it reads only `permissions.files.read`
  * and goes online only when `permissions.network` names a host. What the server can do comes from the
- * server, so the object says nothing about reads or writes. D-PENDING-XCHAT (phase 2b): `stays: true`
+ * server, so the object says nothing about reads or writes. D991 (phase 2b): `stays: true`
  * on a local server keeps it running between calls (a live connection, such as X Chat's event stream).
  */
 function connectorObject(o: Record<string, unknown>, p: PluginPermissions): ConnectorObject {

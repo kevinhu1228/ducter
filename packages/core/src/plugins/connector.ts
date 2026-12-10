@@ -20,7 +20,7 @@
 // token) as DUCTER_KEY in its environment, never on its command line. Files changed after the pin:
 // it isn't started. No sandbox on this computer: it isn't started either.
 //
-// Phase 2b (D-PENDING-XCHAT): a local server that `stays` (`mcp.stays: true`) is started once and
+// Phase 2b (D991): a local server that `stays` (`mcp.stays: true`) is started once and
 // kept: every link shares its one MCP client (a caller's close leaves it running), a crash restarts it
 // after a backoff (1 s doubling to 5 min; a run that lasted a minute starts the count again), a changed
 // pin or no sandbox stops the restarts, and removing the plugin (or the home stopping) stops it. It has
@@ -469,7 +469,7 @@ export function openConnectors(o: {
 }
 
 /**
- * D-PENDING-XCHAT (phase 2b): a server that stays says one of its triggers has something new; every
+ * D991 (phase 2b): a server that stays says one of its triggers has something new; every
  * armed event wait on that connection (by id or name) and trigger looks now. The look reads through
  * the broker (`readTrigger`); the notice carries nothing. Without a notice a wait still looks on its
  * own rhythm (D112), so a notice lost is late, never missed.

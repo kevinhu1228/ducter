@@ -9,7 +9,7 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
-## X Chat and servers that stay, after D-PENDING-XCHAT (`plugins.md` 2b, research/315)
+## X Chat and servers that stay, after D991 (`plugins.md` 2b, research/315)
 - **The first live run against X.** The author's or a test X account: a developer app with
   pay-per-use credits, `setup.ts` (OAuth PKCE, a connected app owner's fresh keys), `bun install` in
   the folder, `ducter plugin add`; then read a conversation, a stream DM waking a wait, one reply on

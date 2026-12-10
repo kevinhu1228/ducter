@@ -1181,7 +1181,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     console.warn("[standing] couldn't lift round goes:", (err as Error).message);
   }
   const waiters = work.waiters;
-  // D-PENDING-XCHAT (phase 2b): a plugin's server that stays says one of its triggers has something
+  // D991 (phase 2b): a plugin's server that stays says one of its triggers has something
   // new; every armed event wait on that connection and trigger looks now (its read goes through the
   // broker; the notice carries nothing). Then the installed servers that stay are started.
   lookOnEvents(connectors, connections, waiters);
@@ -4996,7 +4996,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     },
     async stop() {
       handovers.stop(); // D809: the look at handed-over conversations here
-      await connectors.stop().catch(() => {}); // D-PENDING-XCHAT: plugin servers that stay
+      await connectors.stop().catch(() => {}); // D991: plugin servers that stay
       wmSection.stop(); // D905: its morning look and debounce
       moveIn.stop(); // D869 phase 2: the card's Go listener
       api.standIn?.stop(); // D965: nothing answered after the home stops

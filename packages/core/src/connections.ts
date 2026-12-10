@@ -150,7 +150,7 @@ export const httpLinker: Linker = async (url, token) => {
 
 /**
  * One MCP client over any transport (Streamable HTTP, or D941's stdio to a plugin's own server).
- * D-PENDING-XCHAT (phase 2b): a server that stays may say something new happened (`onNotice`, any
+ * D991 (phase 2b): a server that stays may say something new happened (`onNotice`, any
  * notification the client has no handler for) and is watched for its end (`onClose`).
  */
 export async function transportLink(transport: Transport, o: { onNotice?: (method: string, params: unknown) => void; onClose?: () => void } = {}): Promise<Link> {
@@ -256,7 +256,7 @@ export function normalizeUrl(raw: string): string | undefined {
  * stdio in the plugin sandbox. Only that plugin's own install adds a connection to it.
  */
 export const localConnectorUrl = (id: string) => `ducter-plugin://${id}`;
-/** D-PENDING-XCHAT: the read a plugin's own server answers Ducter's event waits with. */
+/** D991: the read a plugin's own server answers Ducter's event waits with. */
 export const EVENTS_TOOL = "events_read";
 export const localConnectorId = (url: string): string | undefined => (url.startsWith("ducter-plugin://") ? url.slice("ducter-plugin://".length) : undefined);
 
@@ -697,7 +697,7 @@ export interface ConnectionsStore extends ConnectionsApi {
   addFromOo(): Promise<{ ok: true; id: string } | { ok: false; reason: ConnectionReason }>;
   /** Re-checks stale connections in the background (for the Settings frame). */
   recheck(): Promise<void>;
-  /** D-PENDING-XCHAT: links one connection now (its tools, read again): a plugin's server that stays starts. */
+  /** D991: links one connection now (its tools, read again): a plugin's server that stays starts. */
   warm(key: string): Promise<boolean>;
   onChange(fn: () => void): () => void;
   /**
@@ -942,7 +942,7 @@ export function openConnections(opts: {
   }
 
   /**
-   * D-PENDING-XCHAT (phase 2b): new items from a plugin's own server, through its `events_read` tool
+   * D991 (phase 2b): new items from a plugin's own server, through its `events_read` tool
    * (a read: `{ trigger, config, checkpoint }` in, `{ items: [{ id, text }], checkpoint }` out). The
    * server's notice only says something is new; what is new is always read here, through the broker.
    */
@@ -2034,7 +2034,7 @@ export function openConnections(opts: {
     watchable(key) {
       const r = find(key);
       if (!r) return { ok: false, error: NOT_FOUND };
-      // D-PENDING-XCHAT: a plugin's own server that stays feeds its events through its events_read tool.
+      // D991: a plugin's own server that stays feeds its events through its events_read tool.
       if (localConnectorId(r.url) !== undefined) return { ok: true };
       if (r.source === "mcp") return { ok: false, error: `${r.name} is not an OpenConnector: it has no triggers to watch` };
       if (r.source === "oo" || r.url.startsWith("oo:")) return { ok: false, error: OO_NOT_WATCHABLE };

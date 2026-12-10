@@ -58,7 +58,7 @@ export interface PluginRun {
   /** The one folder the reader may write. */
   tempDir: string;
   /**
-   * D-PENDING-XCHAT: `tempDir` is a connector server's own state folder, kept across its runs: on
+   * D991: `tempDir` is a connector server's own state folder, kept across its runs: on
    * Linux it is bound read-write and is its HOME (instead of the throwaway /tmp).
    */
   keepsTemp?: boolean;
