@@ -118,16 +118,16 @@ export interface ChannelDoorDeps {
   /** D939 (2026-12-09): the `ducter: push` line the run's Auto file would need for a push its
    *  question names (its clone and branch), or undefined when the file covers it or it can't be read. */
   pushNeed?: (taskId: string, at: { dir: string; branch: string }) => Promise<string | undefined>;
-  /** D-PENDING-AUTOTHREAD: the computer the run's task works on, by its name; undefined for this home. */
+  /** D974: the computer the run's task works on, by its name; undefined for this home. */
   computer?: (taskId: string) => string | undefined;
-  /** D-PENDING-AUTOTHREAD: the person's time zone, for the time of the last report said in the thread. */
+  /** D974: the person's time zone, for the time of the last report said in the thread. */
   zone?: () => string | undefined;
-  /** D-PENDING-AUTOTHREAD: timers (the fake clock in tests). */
+  /** D974: timers (the fake clock in tests). */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (h: unknown) => void;
 }
 
-/** D-PENDING-AUTOTHREAD: how long a word in a run's thread waits for a session before the thread hears the computer isn't answering. */
+/** D974: how long a word in a run's thread waits for a session before the thread hears the computer isn't answering. */
 export const DOWN_AFTER_MS = 60_000;
 
 export interface ChannelDoor {
@@ -204,7 +204,7 @@ export function doorBrief(h: Helper, b: Bodies["bridge_msg"], owner?: string): s
     `Who can say yes is whoever the Auto's words name; if they name no one, ${owner ?? "its owner"}. A yes from anyone else in the thread doesn't count: say so in the thread. Every reply in this thread reaches you; one marked "addressed": "others" was said to someone else: read it as context and don't answer it.`,
     `If this is outside what ${h.name} takes, or it can't be done, report_to_main with state "blocked" and handoff {back: "declined" or "returned", why: "..."}: your reason goes back into their thread.`,
     `When it is done, report done with a one-line summary for them; it is posted into their thread if you haven't answered there since their last message.`,
-    // D-PENDING-AUTOTHREAD: the model says which progress the thread waits on; code posts it.
+    // D974: the model says which progress the thread waits on; code posts it.
     `While it runs, report progress with milestone: true when you reach a step the people in this thread wait on (an approval you took, each step of the plan done); its summary is posted there, so write it for them. Your first report after a message in the thread is posted there too, unless you answered it with inbox_reply. Other progress stays with the user.`,
     "",
     "<channel-message>",
@@ -372,7 +372,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   /** D939 (2026-12-09): the partner's cards about a run, by decision: their run's task. */
   const partnerCards = new Map<string, string>();
 
-  // ---------- D-PENDING-AUTOTHREAD: the thread hears the run's state, and every word gets an answer ----------
+  // ---------- D974: the thread hears the run's state, and every word gets an answer ----------
   // hel 2026-12-10 (mem-release, task dvi3a8f4): the approver's :ok: on the GA plan was taken and
   // publishing began, yet every report after it went only to the owner's Ducter; then the run's Mac
   // stopped answering, the approver's 「在 GA 流程了么？」 was lost, and the thread heard nothing.

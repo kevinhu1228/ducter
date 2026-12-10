@@ -107,7 +107,7 @@ export const reportToMainSchema = {
       properties: { file: { type: "string" }, section: { type: "string" }, line: { type: "number" }, quote: { type: "string" } },
       required: ["file", "quote"],
     },
-    // D-PENDING-AUTOTHREAD: only in an Auto's run (its brief says when); posted into its thread by code.
+    // D974: only in an Auto's run (its brief says when); posted into its thread by code.
     milestone: { type: "boolean", description: "Auto run: a step its thread waits on" },
     check: { type: "object", description: "Auto run: an outside check that refused", properties: { name: { type: "string" }, url: { type: "string" } }, required: ["name"] },
     rule_change: {
@@ -273,7 +273,7 @@ export function normalizeReport(taskId: string, raw: any, o: { seenPicks?: Reado
 export function normalizeAutoNamed(args: any): Pick<Bodies["report"], "rule" | "check" | "ruleChange" | "milestone"> {
   const s = (x: unknown, n: number) => (typeof x === "string" ? cut(x.replace(/\s+/g, " ").trim(), n) : "");
   const out: Pick<Bodies["report"], "rule" | "check" | "ruleChange" | "milestone"> = {};
-  // D-PENDING-AUTOTHREAD: a progress the run's thread waits on (an approval taken, a step of its plan done).
+  // D974: a progress the run's thread waits on (an approval taken, a step of its plan done).
   if (args?.milestone === true && args?.state === "progress") out.milestone = true;
   const r = args?.rule;
   if (r && typeof r === "object" && s(r.file, 300) && s(r.quote, RULE_QUOTE_MAX)) {

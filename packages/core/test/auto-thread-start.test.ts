@@ -1,4 +1,4 @@
-// D-PENDING-AUTOTHREAD: a word in an Auto's thread is never lost when the run's computer can't start
+// D974: a word in an Auto's thread is never lost when the run's computer can't start
 // its session, and words that arrive while a start is under way join it (one start, never several).
 //
 // hel, 2026-12-10, mem-release (task dvi3a8f4, Codex on the worker Mac "Macbook Pro M3"):

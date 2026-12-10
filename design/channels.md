@@ -754,7 +754,7 @@ cover the step). A step in another repository is still the run's (it works in fr
 its file doesn't list is said with the one line the file would need under `push:`. The second reader
 (另一个 AI 看过) reads a run against those same latest words, not only the first ask.
 
-**Every word in the thread gets an answer, and the thread hears each step (D-PENDING-AUTOTHREAD).**
+**Every word in the thread gets an answer, and the thread hears each step (D974).**
 The run's first report after a word that reached it is said in the thread, unless the task answered
 there itself; a report the task marks `milestone` (an approval it took, a step of its plan done) is
 said there once. Both are the run's own words; other progress stays with the owner. A word in the

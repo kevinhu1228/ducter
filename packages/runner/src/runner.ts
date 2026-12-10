@@ -293,7 +293,7 @@ interface TaskRt {
    */
   owed: { text: string; seq: number }[];
   /**
-   * D-PENDING-AUTOTHREAD: the one session start in flight (a resume or a fresh seed). Words that
+   * D974: the one session start in flight (a resume or a fresh seed). Words that
    * arrive while it runs join it (they go into the session it brings up), never a second start:
    * on hel 2026-12-10 five wakes and a thread's question each started their own session on a Mac
    * that didn't answer, two sessions came up, and the question's own start failed last and was lost.
@@ -915,7 +915,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   // conversation: the partner's own words in the conversation (task_send), the one partner input
   // that may answer the person's open decision; a wake, a watcher's news and Ducter's notes do not.
   /** answer (#363): the person's answer Ducter carries (a Go, a reply on the card): not the person at work in the task. */
-  /** kept (D-PENDING-AUTOTHREAD): words nobody hears a throw for (a word in an Auto's thread): held, never lost. */
+  /** kept (D974): words nobody hears a throw for (a word in an Auto's thread): held, never lost. */
   const logInput = (t: TaskRt, text: string, from: From, mode: string, clientId?: string, media?: MediaRef[], conversation = false, answer = false, kept = false) =>
     logEvent(t, { role: "user", from, text: preview(text, 16 * 1024), ...(clientId ? { clientId } : {}), ...(media?.length ? { media } : {}), ...(conversation ? { conversation: true as const } : {}), raw: { delivered: mode, ...(answer ? { answer: true } : {}), ...(kept ? { kept: true } : {}) } });
 
@@ -3157,7 +3157,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       }
       if (!t.session) {
         const answer = opts?.answer === true;
-        // D-PENDING-AUTOTHREAD: words nobody hears a throw for (a word in an Auto's thread) are held
+        // D974: words nobody hears a throw for (a word in an Auto's thread) are held
         // like an answer (#363) when the session can't come: they go first with the next session.
         const kept = !answer && opts?.keep === true;
         const keep = answer || kept;
@@ -3178,7 +3178,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         // transcript shows it at once; a resumed session is idle, so it becomes the next turn.
         // D325: what the person held goes first.
         if (t.waking) {
-          // D-PENDING-AUTOTHREAD: a start is already under way: these words join it, logged now (the
+          // D974: a start is already under way: these words join it, logged now (the
           // transcript shows them at once) and said in the session it brings up; never a second start.
           const logged = keep ? logAnswer() : logInput(t, text, from, "turn", clientId, media, conversation).seq;
           await t.waking;
@@ -3233,7 +3233,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
             // (failed, cant.resume: out of 在做, the ladder's and the push's own path), never a
             // silent park; the one who sent them also hears the throw.
             await cantCarryOn(t, err, logged);
-            // D-PENDING-AUTOTHREAD: held for the next session; nobody is there to hear a throw.
+            // D974: held for the next session; nobody is there to hear a throw.
             if (kept) return { delivered: "queued" };
             throw err;
           }
@@ -3301,7 +3301,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // the Log (after a /compact: with the next words, so the command stays a command).
       // D325: what the person held goes first, in order.
       const before = compacting ? { text: "" } : withHeld(t, "");
-      // D-PENDING-AUTOTHREAD: words held when a start failed go first in the next turn, even when a
+      // D974: words held when a start failed go first in the next turn, even when a
       // session came up some other way meanwhile (a round's own start).
       const owedNow = compacting ? [] : [...t.owed];
       const said = [...owedNow.map((o) => o.text), before.text, text].filter(Boolean).join("\n\n");

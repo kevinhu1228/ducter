@@ -1,4 +1,4 @@
-// D-PENDING-AUTOTHREAD: an Auto's run says its state in its thread, and every word there gets an answer.
+// D974: an Auto's run says its state in its thread, and every word there gets an answer.
 //
 // hel, 2026-12-10, mem-release (task dvi3a8f4 on the worker Mac "Macbook Pro M3", #release thread
 // 1796824006.942249), replayed with the fake Slack and the fake clock:
