@@ -399,7 +399,16 @@ export function createWork(o: WorkOptions): Work {
   let keepRules: ((of: { taskId: string } | { routineId: string }) => string | undefined) | undefined;
   let appNote: ((taskId: string) => string | undefined) | undefined;
   let settledNote: ((taskId: string, lang: import("@ducter/protocol").LangTag) => string | undefined) | undefined;
-  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}), ...(o.routineGoes ? { goes: o.routineGoes } : {}) });
+  /** D962: share again with a routine's new round each connection the round before it was let read. */
+  const carryReads = (from: string, to: string) => {
+    const ids = new Set<string>();
+    for (const e of log.read({ stream: `task:${from}`, kinds: ["connection_call"], limit: 5000 })) {
+      const b = e.body as Bodies["connection_call"];
+      if (b.action === "grant" && b.state === "done" && b.taskId === from) ids.add(b.connectionId);
+    }
+    for (const id of ids) o.connections?.grant(to, id);
+  };
+  const routines = createRoutines({ log, tasks, waiters, runner: o.runner, clock: o.clock, persona: o.persona, defaultZone: o.defaultZone, ...(o.zone ? { zone: o.zone } : {}), rules: (routineId) => keepRules?.({ routineId }), ...(o.conversationOf ? { conversationOf: o.conversationOf } : {}), ...(o.routineGate ? { gate: o.routineGate } : {}), ...(o.routineCap ? { dailyCap: o.routineCap } : {}), ...(o.routineGoes ? { goes: o.routineGoes } : {}), ...(o.connections ? { carryReads: (from, to) => carryReads(from, to) } : {}) });
   const owned = createOwned({ log, tasks, runner: o.runner, check, clock: o.clock, ...(o.ownedEveryMs ? { everyMs: o.ownedEveryMs } : {}) });
   // D528: a time as the person reads it, in their zone ("15:13"; another day: "2026-11-25 15:13", with the zone named).
   const localTime = (ms: number, from?: number): string => {
