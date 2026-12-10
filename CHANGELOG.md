@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.207 - 2026-12-10
+
+<!-- whats-new
+zh: 打开交给同一个助手两次的任务，Mac 应用不再崩溃
+zh: 从 Claude.ai 也能把记得的东西带进来
+en: Opening a task handed off twice no longer crashes the Mac app
+en: Bring what Claude.ai remembers into your memory
+-->
+
+**Fixes**
+- On the Mac, opening a task that was handed to the same helper twice no longer quits the app.
+
+**Memory**
+- A Claude.ai export comes in the same way a ChatGPT one does: what it remembered about you, and each project's notes, go to your memory.
+- When Nowledge Mem flags two memories, your partner reads them first. One that plainly replaces the other is settled for you, in Done for you with Undo; only two that truly disagree reach you, saying what differs.
+- Each partner's digests of the conversation are its own.
+
+**Asking you**
+- A question whose default would come before the next batched notification is sent to you at once.
+
+**Plugins**
+- A plugin can add an account Ducter connects to, from a server address or a server it ships; one it ships runs sandboxed, with only its own folder and the hosts it names.
+
 ## 0.1.206 - 2026-12-10
 
 <!-- whats-new
