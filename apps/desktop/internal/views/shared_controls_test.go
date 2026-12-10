@@ -46,6 +46,10 @@ var sharedControls = map[string]bool{
 	"sheetFold": true, "extraStep": true,
 	// D518: a step's number in a short numbered sequence
 	"stepNumber": true,
+	// D966: the sidebar's part head (its fold and its name) and its one-line row (sidebar.go)
+	"sidebarHead": true, "sidebarRow": true,
+	// D966: a find field's look that opens a find elsewhere (components.go)
+	"findOpener": true,
 	// D530: the opened task's steps: the work's head, a step's row, its object chip and its file chip
 	"workHead": true, "stepLine": true, "stepLineEnd": true, "stepChip": true, "fileChip": true,
 	// D677: the work's head with its counts; what Ducter told a task as one line; a restatement folded (taskresult.go)

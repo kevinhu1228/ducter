@@ -29,6 +29,7 @@ func TestD517OneCountDrawnAndClearable(t *testing.T) {
 		oh.Groups = []protocol.TaskGroup{{ID: "g1", Name: "官网", Order: "side_by_side", By: "user", Persona: "default", CreatedAt: iso,
 			Members: []protocol.GroupMember{{TaskID: "t_site"}, {TaskID: "t_phone"}}}}
 		app.Receive(protocol.ServerFrame{T: "on_hand", OnHand: &oh})
+		app.oh.sb.hidden = true // D966: the board alone (the sidebar names each task again)
 		b := app.S.Board()
 
 		n := app.stateCounts(b, "")

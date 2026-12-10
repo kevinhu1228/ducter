@@ -75,6 +75,7 @@ export * from "./made.ts";
 export * from "./apps.ts";
 export * from "./app-point.ts";
 export * from "./mend.ts";
+export * from "./read-back.ts";
 export * from "./app-lift.ts";
 export * from "./app-glyphs.ts";
 export * from "./reach.ts";
@@ -866,6 +867,8 @@ export interface Bodies {
     stop?: import("./auto-stop.ts").AutoStop;
     /** D946: the owner said a rule for from now on in the run's thread; the run relays it (their words verbatim) for Ducter to open as a pull request. */
     ruleChange?: { said: string; file: string; find: string; replace: string; also?: import("./auto-stop.ts").RuleEdit[] };
+    /** D974: an Auto's run's own word that this progress is a step its thread waits on (an approval taken, a step of its plan done): code posts it there. */
+    milestone?: true;
   };
   /** D483: owns: what the task declared it owns outside ("owner/repo#123"), so news about it wakes it (core/src/owned.ts). */
   checkpoint: { taskId: string; text: string; gitRef?: string; owns?: string[] };
@@ -2304,6 +2307,8 @@ export type ClientFrame =
   // D486: removes another partner (never the default): its conversation stays in the Log, unread;
   // its tasks and routines become the default's; a device showing it shows the default's.
   | { t: "partner_remove"; id: string; clientId?: string }
+  // Changes the display and shortcut order of partners (default included).
+  | { t: "partner_reorder"; ids: string[]; clientId?: string }
   | { t: "settings_set"; patch: SettingsPatch }
   | { t: "memory_forget"; seq: number }
   // D329: 撤销 / Undo on a fresh 记下了 / Noted line: the save is taken back at once (archived in Mem,

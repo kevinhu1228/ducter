@@ -344,6 +344,38 @@ export function MoreButton(p: { label: string; open: boolean; onClick: () => voi
   );
 }
 
+/**
+ * D975: the grip that reorders a list by dragging (Settings › Partner › Your
+ * partners). Six dots in the muted ink, a full touch target, ↑ and ↓ move its row one place. The
+ * list beside the conversation and a phone's list are dragged by the row itself, as the Mac's are
+ * (`reorderDrag`), with ⌥↑ and ⌥↓ on a row.
+ */
+export function DragGrip(p: { id: string; label: string; onStart: (e: PointerEvent) => void; onKey: (e: KeyboardEvent) => void }) {
+  return (
+    <button
+      type="button"
+      class="drag-grip"
+      data-partner-grip={p.id}
+      aria-label={p.label}
+      aria-keyshortcuts="ArrowUp ArrowDown"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        p.onStart(e as unknown as PointerEvent);
+      }}
+      onKeyDown={(e) => p.onKey(e as unknown as KeyboardEvent)}
+    >
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor">
+        <circle cx="4.75" cy="3.25" r="1.15" />
+        <circle cx="9.25" cy="3.25" r="1.15" />
+        <circle cx="4.75" cy="7" r="1.15" />
+        <circle cx="9.25" cy="7" r="1.15" />
+        <circle cx="4.75" cy="10.75" r="1.15" />
+        <circle cx="9.25" cy="10.75" r="1.15" />
+      </svg>
+    </button>
+  );
+}
+
 /** A name that renames in place: a tap makes it a field; Enter keeps it, Esc puts it back. */
 export function RenameTitle({ id, name, renamable }: { id: string; name: string; renamable: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
