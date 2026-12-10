@@ -284,6 +284,10 @@ Nowledge Mem's own setup guide. It changes only that agent's own settings, nothi
 Ducter's, and asks you for a connect link if Nowledge Mem isn't connected there yet. Start the
 agent again afterwards to use it. Nothing is ever installed without your tap.
 
+On a computer for tasks, signing it in to Nowledge Mem also connects its AI agents. If the
+sign-in works but an agent there doesn't connect (it can happen on a Windows PC), the row says
+**Not connected yet:** and names the agent, with **Connect** to try again.
+
 When an AI agent on one of your computers doesn't have it, your partner recommends it once, with
 **Install** and **Not now**, and waits for your answer. It never asks again for that computer and
 agent. With **Remember things** off, or without Nowledge Mem, none of this shows: Ducter and its

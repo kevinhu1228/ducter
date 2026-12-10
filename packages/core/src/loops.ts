@@ -146,6 +146,8 @@ export interface Loops {
   skipped(taskId: string): void;
   /** D854: a wake someone asked for (a round now, a retry of one that couldn't start): no check before it. */
   forced(waiterId: string): boolean;
+  /** D982: the same, without using it up (a wake someone asked for is never held). */
+  isForced(waiterId: string): boolean;
   /** Tests: one pass of the keeper and the watchdog now. */
   sweep(): void;
   stop(): void;
@@ -815,6 +817,7 @@ export function createLoops(o: {
       if (!ownWaits(taskId).length) armNext(s);
     },
     forced: (waiterId) => forcedWakes.delete(waiterId),
+    isForced: (waiterId) => forcedWakes.has(waiterId),
     sweep,
     stop() {
       stopped = true;
