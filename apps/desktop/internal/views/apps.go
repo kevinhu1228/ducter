@@ -56,6 +56,10 @@ func (a *App) appCard(c *ui.Context, key string, card *protocol.AppCard) {
 			}
 			// D562: the name takes two lines before it is cut; the line under it keeps its clauses whole.
 			uiText(c, keepWords(autospace(name))).FontSize(t.MD).FontWeight(800).TextColor(ink).MaxLines(2).Shrink(1).MinWidth(0).Tooltip(name)
+			// D990: the app's own line, live (what its tile says): the glance where the person already is.
+			if !gone && now != nil && now.Summary != "" {
+				uiText(c, keepClauses(autospace(now.Summary))).FontSize(t.MD).FontWeight(700).TextColor(t.InkSoft).MaxLines(2).Shrink(1).MinWidth(0)
+			}
 			uiText(c, keepClauses(autospace(what))).FontSize(t.SM).TextColor(t.InkMuted).MinWidth(0)
 		})
 		switch {

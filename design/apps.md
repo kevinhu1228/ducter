@@ -12,7 +12,9 @@ closed its follow-ups: an empty app opens on a designed first state, an app's th
 never in its file, and the loop was walked through a real client. D562 (`research/229-apps-as-real-apps.md`)
 lets a kept app open like the rest of the person's apps (the Dock, the Home Screen) and polished the loop.
 D603 gave the app its whole window: nothing stands under it at rest, and the composer to change it is one
-gesture away (修改, ⌘L, /), below in "Changing one: by talking".
+gesture away (修改, ⌘L, /), below in "Changing one: by talking". D990 (`research/315-apps-bar-blocks.md`) set
+**the bar an app clears before it's called ready**, checked by code where code can check (below, "The bar"), grew
+the kit where models kept inventing (a tick, a week of days), and put the app's own line on its card.
 
 ## Who and how it starts
 
@@ -81,15 +83,17 @@ words as data.
    it opens on its **first state** (D431, below), never invented numbers.
 4. The home keeps it and **lints** it (a CDN script, `fetch`, `localStorage`, `alert`, `window.open`;
    D410: a native `<select>` (D421: `select.k-select` passes), `type=number`, no `k-app`; D422: a date or
-   time picker, no mark, no shelf line; D431: two or more rows written into the markup); anything found goes back to the partner as "fix these", said
-   as what to use instead, before it says it's ready.
+   time picker, no mark, no shelf line; D431: two or more rows written into the markup; D990: the kit's own classes
+   redrawn, facts joined with ·), then **checks it as a device opens it** (D990, "The bar"); anything found goes back
+   to the partner as "fix these", said as what to use instead, before it says it's ready.
    **D422, answer first:** the `k-sum` on top holds the one thing they'd open it for (the total, what's
    left, the streak, how long since the last feed), `k-sum-next` the next thing; then their items;
    adding last and folded (`details.k-add`); one empty line for the whole app; each fact its own
    element (D291); no delete on every row. What the person just said goes into its data too (「今天
    6:10 喝了 120ml」 opens with today's 210ml).
 5. One short line that says what it filled in (「做好了，就叫「北京出差 11/20–21」。高铁和两晚酒店已经从你的
-   预订里填进去了。」), then the card: the app's clay tile, its name, **{name}给你做的小应用，放在「你的小
+   预订里填进去了。」), then the card: the app's clay tile, its name, D990: **its own line, live** (the one its
+   tile shows, 「2 笔，合计 ¥1,698」, when it has one), **{name}给你做的小应用，放在「你的小
    应用」里，随时再打开。 / An app {name} made for you. It stays in Your apps; open it any time.**,
    **打开 / Open**. Never the code, never a feature list.
 6. **The first time it opens**, a line over it: **{name}先填好了 / {name} filled in** and the note
@@ -121,6 +125,51 @@ so a small model draws a finished app without inventing a design, and never the 
 | `k-sum-next` | D422: the next thing, under the total |
 | (a floor) | D422: any input, select, textarea or bare button the app left unstyled is drawn in clay (`:where()`, below anything the app says), so even an app from before the kit stops showing the system's grey |
 | `k-bar` > `i` | a bar |
+| `button.k-check[aria-pressed][aria-label]` | D990: a tick at a row's end (a to-do, a habit, a PR that landed): a 44 px target round a clay well; pressed, the well fills good and a drawn tick springs in; the row's words go muted |
+| `k-days` > `button.k-day[aria-pressed]` | D990: a week of days to tick, seven that always fit (a 320 phone too); a day's word over its number in `<b>`; today `aria-current="date"`; pressed, the soft good clay |
+| `button.k-row` | D990: a row that is a button stays a row, never a clay button; a `p.k-from` or `div.k-from` wraps as a line |
+
+## The bar: before it's called ready (D990)
+
+**Who:** all three, the moment the partner says 「做好了」. **Felt before:** the person was the tester. Twelve
+apps two real models made from one sentence (research/315) all passed the lint, and still: a tick drawn as an
+empty pill, a habit tracker in another product's look because it redrew the kit, the last day of the week cut on a
+320 phone, a hint cut mid-sentence, a shelf line 「4 PRs waiting · 0 landed」 or 「0 笔，合计 ¥0.00」. **After:** 放心:
+what opens has been opened once already, on a phone's width and a wide one; 赏心悦目: it looks like Ducter because
+the kit draws it. **First time:** nothing to see; the partner just says 「做好了」 a few seconds later.
+
+**An app ships when** (code guards what it can, the model judges the rest):
+
+| | The bar | Who checks |
+|---|---|---|
+| 1 | **It runs.** Every inline script parses; it opens with no error, with its data and with none | code: compiled, never run (`appScriptIssues`); opened headless (`appCheck`) |
+| 2 | **It fits.** Nothing runs past a 390 phone's edge; it reads at 1400 | code: opened at 390 and 1400 |
+| 3 | **It shows what it was filled with.** The words in its data (names, not ids, keys, dates or numbers) are on the page | code: at least half of up to 12 such words drawn |
+| 4 | **It looks like Ducter.** It is drawn with the kit and doesn't redraw the kit's classes; the kit's controls, never the system's | code: the lint (D410–D431, D990's redrawn classes) |
+| 5 | **Each fact is its own element**, in the app and in its shelf line (D291); the shelf line never shows a 0 while it keeps nothing (D431) | code: the lint's `·`; the line the page says as it opens |
+| 6 | **Answer first, the first state, adding last** (D422, D431) | the model (the tool's rules); the kit draws the first state |
+| 7 | **Useful for this person**: named for what Ducter knows, filled with it, the one thing they'd open it for on top; a mistake typed in is said, not swallowed | the model |
+
+- **Where it runs.** The home opens the page as a client does (the same `appDocument`, its policy, its data) in a
+  headless Chrome, a fresh profile each time, at 390 (light) and 1400 (dark), about a second each, bounded at
+  12 s and never blocking the make (a check that can't run finds nothing). The Chrome is Ducter's own, then
+  `DUCTER_CHROME`, then the system's; with none (a bare server), the parse alone, and the person's own open still
+  says a page that throws (D422's "broke"). `DUCTER_APP_CHECK=0` turns it off; the test runner has it off unless a
+  test asks.
+- **When.** Each make, each change of its file, and each fill the person asked for. What it finds goes back in the
+  same call as `fix` (with the lint's), so the partner fixes it before its line; nothing found, nothing said. It
+  never changes the file itself.
+- **The shelf line's comma.** A Chinese line keeps its full-width comma (「2 笔,合计」 → 「2 笔，合计」); a number's own comma
+  stays; a dot between facts becomes a comma, even in a line an app said before. That is code, at the line's one door (`appSummary`).
+
+**Inside the conversation, as a block? (the Notion lesson, decided).** Notion places an agent-made tool where the
+work is (a block on a page, a view of a database, a whole page); ChatGPT keeps an app inline to a glance with at
+most two actions. In Ducter the conversation is a messaging app: no live frames scrolling past, and one place where
+an app lives (the shelf), so "where is it" has one answer. What the person gets where they already are is the
+glance: **the card carries the app's own line, live** (what its tile says), with **打开 / Open** one tap from the
+whole app. A live frame in the conversation or in a task's page is not built: it serves nobody the card doesn't,
+costs a frame per message, and splits where the app lives in two. An app given to a Keep or a task already opens
+from its card in Ongoing (D407).
 
 ## 你的小应用 / Your apps: the shelf (D410)
 
@@ -483,7 +532,8 @@ harness is signed in, the drawn mark until then; people as raters.
 Sharing an app with someone (a link, their own data or a shared copy, viewer-pays, a first-use
 consent); an app calling a connected account or the web by itself (only through the partner, behind
 Go); an app made by a coding task (several files, a build);
-offline on the phone (the frame needs the home); an app's own notification, menu-bar item or schedule
+offline on the phone (the frame needs the home); D990: a live app inside the conversation or a task's page (the
+card carries its line instead); a check that taps through the app's own flows (adding, editing) by itself; an app's own notification, menu-bar item or schedule
 (a routine filling it is the way, D407; D562's todo); reordering the shelf by hand, folders; a list of deleted apps to bring
 back after the toast or card is gone (the home keeps them 30 days); ideas from the calendar and
 routines on the empty shelf (only noted bookings so far); the Android and iPhone shells' native

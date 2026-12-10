@@ -323,7 +323,7 @@ export function StateLine({ m }: { m: AppMeta }) {
   );
 }
 
-/** The card under the partner's words: the app's mark, its name, what happened, 打开 / Open. */
+/** The card under the partner's words: the app's mark, its name, its own line (D990), what happened, 打开 / Open. */
 export function AppCardView({ c }: { c: AppCard }) {
   const now = AP.list.find((a) => a.id === c.id);
   // D410: deleted on the person's word: the card says so, with 撤销 / Undo while it can come back.
@@ -354,6 +354,8 @@ export function AppCardView({ c }: { c: AppCard }) {
       <AppFace m={now ?? { id: c.id }} gone={gone} />
       <span class="app-body">
         <span class="app-name">{now?.name ?? c.name}</span>
+        {/* D990: the app's own line, live (what its shelf tile says): a glance where the person already is. */}
+        {!gone && now?.summary && <span class="app-card-line">{now.summary}</span>}
         <span class="app-what">{gone ? t("app.gone") : c.change === "made" ? t("app.made", A.defaultName() || "Ducter") : c.change === "data" ? t("app.filled") : t("app.changed")}</span>
       </span>
       {!gone && (

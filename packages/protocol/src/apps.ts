@@ -64,7 +64,11 @@ export function appIconFor(words: string): AppIcon | undefined {
 }
 /** D410: an app's own line, cleaned: one line, clipped. */
 export function appSummary(s: unknown): string {
-  const cs = [...String(s ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim()];
+  // D990: a Chinese line keeps its full-width comma ("2 笔,合计" → "2 笔，合计"); a number's own comma stays.
+  const one = String(s ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim();
+  // D291: never facts joined with a dot, even in a line an app said before the check ("4 waiting · 1 landed" → "4 waiting, 1 landed").
+  const han = /\p{Script=Han}/u.test(one);
+  const cs = [...(han ? one.replace(/\s*(?<!\d),\s*|(?<=\d),\s+|(?<=\d),(?=\p{Script=Han})|\s*[·•]\s*/gu, "，") : one.replace(/\s+[·•]\s+/g, ", "))];
   return cs.length > APP_SUMMARY_MAX ? cs.slice(0, APP_SUMMARY_MAX - 1).join("") + "…" : cs.join("");
 }
 
@@ -290,7 +294,19 @@ export function appLint(html: string): string[] {
   if (/\blocalStorage\b|\bsessionStorage\b|indexedDB/.test(html)) out.push("uses browser storage: it throws in the sandbox; keep data with ducter.get/ducter.set");
   if (/(^|[^.\w])(alert|confirm|prompt)\s*\(/.test(html)) out.push("uses alert/confirm/prompt: blocked in the sandbox; draw the question in the page");
   if (/\bwindow\.open\s*\(|target\s*=\s*["']_blank/.test(html)) out.push("opens windows or links: blocked; show the address as text");
+  // D990: the kit is Ducter's look; an app that redraws its classes stops looking like Ducter.
+  const redrawn = appKitRedrawn(html);
+  if (redrawn.length >= 3) out.push(`redraws the kit's own classes (${redrawn.slice(0, 4).map((c) => "." + c).join(", ")}) in its <style>: the kit already draws them in Ducter's look and theme; take those rules out and style only classes of your own`);
+  // D291: each fact its own element, in the file as on the screen.
+  if (/\s[·•]\s/.test(html.replace(/<style\b[\s\S]*?<\/style>/gi, "").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ""))) out.push("joins facts with · : give each fact its own element (a k-row-sub, a span of its own), and say a shelf line in words");
   return out;
+}
+
+/** D990: the kit's own classes an app's <style> draws again (a rule that starts with one). */
+export function appKitRedrawn(html: string): string[] {
+  const css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1] ?? "").join("\n");
+  const kit = /(?:^|[}\s,;])\.(k-(?:app|sum|sum-label|sum-value|sum-sub|sum-next|card|h|list|row|row-main|row-sub|row-value|chips|chip|num|input|field|btn|add|empty|from|check|days|day|none))\s*(?=[{,])/g;
+  return [...new Set([...css.matchAll(kit)].map((m) => m[1]!))];
 }
 
 /** Pebble's tokens an app draws with (light, then dark), so it looks like Ducter and follows the theme. */
@@ -306,7 +322,8 @@ export const APP_TOKENS = {
  * first: the total or the state at the top, big. The partner's tool lists the class names.
  *   k-app (the page) · k-sum > k-sum-label, k-sum-value, k-sum-sub · k-card · k-h · k-list > k-row >
  *   k-row-main, k-row-sub, k-row-value · k-chips > button.k-chip[aria-pressed] · input.k-num ·
- *   k-field > label + input.k-input · select.k-select (D421) · k-btn, k-btn.primary, k-btn.quiet · k-from · k-empty · k-bar > i
+ *   k-field > label + input.k-input · select.k-select (D421) · k-btn, k-btn.primary, k-btn.quiet · k-from · k-empty · k-bar > i ·
+ *   button.k-check[aria-pressed] (D990: a tick) · k-days > button.k-day[aria-pressed] (D990: a week of days)
  */
 export const APP_KIT_CSS = [
   `*,*::before,*::after{box-sizing:border-box}`,
@@ -358,6 +375,24 @@ export const APP_KIT_CSS = [
   `.k-add[data-first]{padding:16px 16px 18px;border-radius:20px;background:var(--d-card);box-shadow:inset 0 1.5px 0 var(--d-hi),0 4px 0 var(--d-line)}`,
   `.k-add[data-first]>summary{min-height:0;justify-content:flex-start;padding:0 2px;background:none;box-shadow:none;color:var(--d-ink);font-size:16px;pointer-events:none}`,
   `.k-row>.k-row-sub{flex:0 1 42%;min-width:0;text-align:right}[hidden]{display:none!important}.k-list:empty,.k-sum-sub:empty,.k-sum-next:empty{display:none}.k-card:has(>.k-list:only-child:empty){display:none}`,
+  // D990: a tick, the control every list of things to do needs: <button class="k-check" aria-pressed="false" aria-label="…">.
+  // A 44 px target round a clay well; pressed, the well fills good and a drawn tick springs in (still under reduced motion).
+  `.k-check{flex:none;position:relative;width:44px;height:44px;margin:-6px -8px -6px 0;padding:0;border:0;border-radius:999px;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}`,
+  `.k-check::before{content:"";position:absolute;inset:9px;border-radius:999px;background:var(--d-sunken);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--d-muted) 45%,transparent),inset 0 2px 0 rgba(43,33,24,.06);transition:background .14s,box-shadow .14s}`,
+  `.k-check::after{content:"";position:absolute;left:17px;top:16px;width:10px;height:5.5px;border:solid var(--d-card);border-width:0 0 2.5px 2.5px;border-radius:1px;transform:rotate(-45deg) scale(.3);opacity:0;transition:transform .22s cubic-bezier(.3,1.6,.5,1),opacity .1s}`,
+  `.k-check[aria-pressed=true]::before{background:var(--d-good);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.28),0 2px 0 var(--d-line)}.k-check[aria-pressed=true]::after{opacity:1;transform:rotate(-45deg) scale(1)}`,
+  `.k-check:focus-visible{outline:none}.k-check:focus-visible::before{box-shadow:inset 0 0 0 2px var(--d-accent)}`,
+  `.k-row:has(.k-check[aria-pressed=true]) .k-row-main{color:var(--d-muted)}`,
+  // D990: a week of days to tick: <div class="k-days"><button class="k-day" aria-pressed="true">四<b>10</b></button>…</div>;
+  // seven always fit, down to a 320 phone; today carries aria-current="date".
+  `.k-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.k-days>*{min-width:0}`,
+  `.k-day{min-height:46px;padding:4px 0;border:0;border-radius:12px;background:var(--d-sunken);color:var(--d-muted);font-size:11px;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:inset 0 0 0 1px var(--d-line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;-webkit-tap-highlight-color:transparent}`,
+  `.k-day b{font-size:15px;font-weight:800;color:var(--d-ink);font-variant-numeric:tabular-nums}`,
+  `.k-day[aria-pressed=true]{background:var(--d-good-bg);color:var(--d-good);box-shadow:inset 0 1.5px 0 var(--d-hi),inset 0 0 0 1px color-mix(in srgb,var(--d-good) 22%,transparent),0 2px 0 var(--d-line)}.k-day[aria-pressed=true] b{color:var(--d-good)}`,
+  `.k-day[aria-current=date]{box-shadow:inset 0 0 0 2px var(--d-accent)}.k-day[aria-current=date][aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--d-accent),0 2px 0 var(--d-line)}`,
+  `.k-day:focus-visible{outline:2px solid var(--d-accent);outline-offset:2px}.k-day:disabled{opacity:.45;cursor:default}`,
+  // D990: a row that is a button stays a row (never a clay button), and a k-from used as a line wraps.
+  `button.k-row{width:100%;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}p.k-from,div.k-from{white-space:normal}`,
   `.k-bar{height:8px;border-radius:999px;background:var(--d-sunken);overflow:hidden}`,
   `.k-bar>i{display:block;height:100%;border-radius:999px;background:var(--d-accent)}`,
   `.k-good{color:var(--d-good)}.k-bad{color:var(--d-bad)}.k-muted{color:var(--d-muted)}`,

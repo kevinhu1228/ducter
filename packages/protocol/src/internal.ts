@@ -521,6 +521,8 @@ export interface CoreApi {
     give?(id: string, task: import("./apps.ts").AppTask | undefined): boolean;
     /** D422: a new mark for an app the partner changes. */
     set?(id: string, c: { icon?: import("./apps.ts").AppIcon }): { ok: boolean };
+    /** D990: the bar, checked as the person's device would open it: findings for the partner to fix. */
+    check?(id: string, o?: { lang?: string }): Promise<string[]>;
   };
 }
 

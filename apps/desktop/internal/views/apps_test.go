@@ -43,7 +43,7 @@ func appsApp(t *testing.T, lang i18n.Lang) (*App, *[]any) {
 	}
 	app.Receive(protocol.ServerFrame{T: "welcome", Persona: "default", PersonaName: "Ducter", HeadSeq: 6})
 	app.Receive(protocol.ServerFrame{T: "events", Events: evs})
-	f, err := protocol.DecodeServerFrame([]byte(fmt.Sprintf(`{"t":"apps","apps":[{"id":"a1b2c3","name":%q,"persona":"default","made":"2026-11-20T00:45:00Z","updated":"2026-11-20T00:47:00Z","version":2,"size":5200,"back":true}]}`, name)))
+	f, err := protocol.DecodeServerFrame([]byte(fmt.Sprintf(`{"t":"apps","apps":[{"id":"a1b2c3","name":%q,"persona":"default","made":"2026-11-20T00:45:00Z","updated":"2026-11-20T00:47:00Z","version":2,"size":5200,"back":true,"summary":%q}]}`, name, w("2 笔，合计 ¥1,698", "2 costs, ¥1,698 in all"))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,8 @@ func TestAppsCardLineAndOpen(t *testing.T) {
 	app.OpenAppWindow = func(id, name string) { opened = append(opened, id+" "+name) }
 	tt := ui.NewTesterWith(app.View, 1280, 1400, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Frame()
-	for _, want := range []string{"北京出差花销", "改好了", unjoin(keepWords(autospace("关于「北京出差花销」"))), unjoin(keepWords(autospace("「北京出差花销」问"))), "打开"} {
+	// D990: the card carries the app's own line, live (what its tile says).
+	for _, want := range []string{"北京出差花销", unjoin(keepClauses(autospace("2 笔，合计 ¥1,698"))), "改好了", unjoin(keepWords(autospace("关于「北京出差花销」"))), unjoin(keepWords(autospace("「北京出差花销」问"))), "打开"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
