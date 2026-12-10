@@ -2202,9 +2202,9 @@ SSH-tunnel paths, desktop connect card, worker enrollment, presence and task pla
       `DUCTER_LOCAL_TRUST` is retired, and an SSH-tunnel client connects once with a code.
       Until then, doctor warns when `who` / `/etc/passwd` shows other human users. Trigger:
       before recommending a shared host, or the first user on one.
-- [ ] **Push never holds a decision past its default (D59):** coalescing (15 min) must let a
+- [x] **Push never holds a decision past its default (D59):** coalescing (15 min) must let a
       decision out at once when its default would fire before the window ends
-      (`packages/core/src/push.ts`, `tick`). Trigger: now; it is a correctness gap.
+      (`packages/core/src/push.ts`, `tick`). Built (D960).
 - [x] **Relayed harness logins (D52 Q17):** built for workers and the home by D363 (a device
       card's 登录, the lend sheet): Codex's device code and Claude's link with the pasted code.
 - [ ] **D363, the rest** (research/132): (a) one real sign-in end to end through the card (Codex's
