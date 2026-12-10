@@ -340,6 +340,11 @@ export function createRoutines(opts: {
    * goes), as one line for the run's brief in its language; absent or empty: nothing.
    */
   goes?: (r: RoutineBody, lang: LangTag) => string | undefined;
+  /**
+   * D963: a new round reads what the round before it was let read: the connections shared
+   * with the previous run's task are shared with this one as it opens (read only, as before).
+   */
+  carryReads?: (fromTaskId: string, toTaskId: string) => void;
 }): Routines {
   const { log, tasks, waiters } = opts;
   const clock = opts.clock ?? realClock;
@@ -574,7 +579,18 @@ export function createRoutines(opts: {
       }
       return r.place;
     })();
+    // D963: the task of the round before this one (read before this one's "started" replaces it).
+    const prevTask = s.lastRun?.taskId;
+    const carry = (taskId: string) => {
+      if (!prevTask || prevTask === taskId || !opts.carryReads) return;
+      try {
+        opts.carryReads(prevTask, taskId);
+      } catch {
+        // Never in the way of the round: without them it asks, as before.
+      }
+    };
     const started = (taskId: string) => {
+      carry(taskId);
       s.running = { taskId, runId, scheduledFor: at, startedAt: clock.now(), tokens: 0, attempt, acted: false, coalesced, ...(extra.observed ? { observed: extra.observed } : {}), ...(extra.detail ? { detail: extra.detail } : {}) };
       byTask.set(taskId, r.routineId);
       run({ routineId: r.routineId, runId, scheduledFor: at, state: "started", taskId, ...(extra.catchUp ? { catchUp: true } : {}), ...(coalesced ? { coalesced } : {}), ...(lateMin ? { lateMin } : {}), ...(attempt ? { attempt } : {}) });
