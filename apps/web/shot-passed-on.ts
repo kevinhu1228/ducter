@@ -113,6 +113,11 @@ async function shot(w: number, lang: "zh" | "en", dark: boolean, side: "from" | 
     const ok = await evalJS(`!!document.querySelector(".subject-card") || !!document.querySelector(".conv") || document.body.innerText.length > 0`);
     if (!ok) throw new Error(`the app drew nothing at ${w} ${lang}`);
     await evalJS(`new Promise((ok)=>setTimeout(ok,300))`, true);
+    if (side === "from") {
+      // The line sits close under the person's words: report the gap so a change that loosens it shows.
+      const gap = await evalJS(`(() => { const u = document.querySelector(".passed-under"); const m = u && u.previousElementSibling; if (!u || !m) return "none"; const b = [...m.querySelectorAll(".user")].pop() || m; return Math.round(u.getBoundingClientRect().top - b.getBoundingClientRect().bottom) + "px"; })()`);
+      console.log(`gap ${w} ${lang}: ${gap}`);
+    }
     const png = await send("Page.captureScreenshot", { format: "png", fromSurface: true });
     const name = `web-${side}-${w}-${lang}-${dark ? "dark" : "light"}.png`;
     writeFileSync(join(OUT, name), Buffer.from(png.data, "base64"));
@@ -136,7 +141,7 @@ async function demoFor(lang: "zh" | "en") {
   return d;
 }
 try {
-  for (const w of [320, 390, 1000, 1400]) {
+  for (const w of (process.env.PASSED_ON_WIDTHS ?? "320,390,1000,1400").split(",").map(Number)) {
     for (const lang of ["zh", "en"] as const) {
       for (const dark of [false, true]) {
         for (const side of ["from", "to"] as const) await shot(w, lang, dark, side, await demoFor(lang));

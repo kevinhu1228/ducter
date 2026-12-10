@@ -23,16 +23,27 @@ func passedApp(t *testing.T, lang i18n.Lang, side string) *App {
 	t.Helper()
 	app, _ := iaApp(t, lang)
 	app.LocaleFixed = true
-	app.Receive(protocol.ServerFrame{T: "partners", Partners: []protocol.PartnerInfo{
-		{ID: "default", Name: "Ducter", Look: "sand"},
-		{ID: "p4", Name: "小玛", Look: "sage"},
-	}, Shown: "default"})
-	ask := "小玛看一下？"
+	ma, ask := "小玛", "小玛看一下？"
 	if lang == i18n.EN {
-		ask = "Mia, can you take a look?"
+		ma, ask = "Ma", "Ma, can you take a look?"
 	}
-	evs := []protocol.LogEvent{
-		mev(1, 20*time.Minute, "channel", protocol.OriginPartner, protocol.KindAIMsg, protocol.AIMsg{Text: appWords(lang, "community #1185 的两处修复已经复审通过，CI 还在跑。", "The two fixes on community #1185 passed review; CI is still running.")}),
+	review := appWords(lang, "第二版 P1 和 P3 可以了。P2 还写着 SAVE20，上一版就建议去掉：常驻的码会让原价失去意义。", "Version 2's P1 and P3 are good. P2 still names SAVE20, which I asked to drop last time: a standing code makes the list price meaningless.")
+	ci := appWords(lang, "community #1185 的两处修复已经复审通过，CI 还在跑。", "The two fixes on community #1185 passed review; CI is still running.")
+	at := time.Now().Add(-2 * time.Minute).UTC().Format(time.RFC3339)
+	// Each row reads true: the default's last words are the person's ask (passed on), 小玛's its review.
+	shown := "default"
+	if side == "to" {
+		shown = "p4"
+		app.Receive(protocol.ServerFrame{T: "welcome", Persona: "p4", PersonaName: ma})
+		app.Local.SetPartner("p4")
+	}
+	app.Receive(protocol.ServerFrame{T: "partners", Partners: []protocol.PartnerInfo{
+		{ID: "default", Name: "Ducter", Look: "sand", Last: &protocol.PartnerLast{Text: ask, At: at, You: true}},
+		{ID: "p4", Name: ma, Look: "sage", Last: &protocol.PartnerLast{Text: review, At: at}},
+	}, Shown: shown})
+	evs := []protocol.LogEvent{}
+	if side == "from" {
+		evs = append(evs, mev(1, 20*time.Minute, "channel", protocol.OriginPartner, protocol.KindAIMsg, protocol.AIMsg{Text: ci}))
 	}
 	switch side {
 	case "from":
@@ -42,8 +53,8 @@ func passedApp(t *testing.T, lang i18n.Lang, side string) *App {
 		)
 	case "to":
 		evs = append(evs,
-			mev(2, 3*time.Minute, "channel", protocol.OriginUser, protocol.KindUserMsg, protocol.UserMsg{Text: ask, Passed: &protocol.PassedFrom{From: "default", Via: "slack", Link: passedLink}}),
-			mev(3, 2*time.Minute, "channel", protocol.OriginPartner, protocol.KindAIMsg, protocol.AIMsg{ReplyTo: 2, Text: appWords(lang, "第二版 P1 和 P3 可以了。P2 还写着 SAVE20，上一版就建议去掉：常驻的码会让原价失去意义。", "Version 2's P1 and P3 are good. P2 still names SAVE20, which I asked to drop last time: a standing code makes the list price meaningless.")}),
+			mev(1, 3*time.Minute, "channel", protocol.OriginUser, protocol.KindUserMsg, protocol.UserMsg{Text: ask, Passed: &protocol.PassedFrom{From: "default", Via: "slack", Link: passedLink}}),
+			mev(2, 2*time.Minute, "channel", protocol.OriginPartner, protocol.KindAIMsg, protocol.AIMsg{ReplyTo: 1, Text: review}),
 		)
 	}
 	app.Receive(protocol.ServerFrame{T: "events", Events: evs})
@@ -66,7 +77,7 @@ func TestPassedOnLine(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
 		app := passedApp(t, lang, "from")
 		tt := passedTester(app, 1150, 900, false)
-		want := app.L.T("partners.passed.to", "小玛")
+		want := app.L.T("partners.passed.to", map[i18n.Lang]string{i18n.ZH: "小玛", i18n.EN: "Ma"}[lang])
 		if !hasText(tt, autospace(want)) && !hasText(tt, want) {
 			t.Fatalf("%s: no %q in %q", lang, want, tt.Texts())
 		}
