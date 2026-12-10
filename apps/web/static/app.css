@@ -25075,6 +25075,100 @@ html[data-text-size="large"] .brand-mark > svg {
   height: 12px;
   margin: 6px 0 0 10px;
 }
+/* D988: a round at work on an Auto's card. Resting on its own wait: the waiting dot.
+   Moving: D498's pebble at work, beating once when a step lands (keyed by its newest step) and
+   dimmed once none has come for a while; nothing else moves. Its newest words under its title, one
+   line, with when they were written. */
+.kp-dot.wait {
+  background: var(--waiting-dot);
+}
+.kp-peb {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--working-dot);
+  transform: translateY(0.5px);
+  animation: oh-beat 0.9s var(--ease) 1 both;
+}
+.kp-peb.still {
+  opacity: 0.45;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kp-peb {
+    animation: none;
+  }
+}
+.kp-h .n {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kp-h .nt,
+.kp-h .nw .x {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kp-h .nw {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+  min-width: 0;
+  font-size: var(--xs);
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+.kp-h .nw .tm {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.kp-h .s.wait,
+.kp-item .st.wait {
+  color: var(--waiting-ink);
+}
+.kp-dot.away {
+  background: var(--ink-muted);
+  opacity: 0.5;
+}
+.kp-h .s .sw,
+.kp-beat .sw {
+  display: none;
+}
+.kp-beat.wait {
+  color: var(--waiting-ink);
+}
+@media (max-width: 600px) {
+  .kp-h .s .lw,
+  .kp-beat .lw {
+    display: none;
+  }
+  .kp-h .s .sw,
+  .kp-beat .sw {
+    display: inline;
+  }
+}
+:is(.kp-rail, .kp-rows) .l.wait {
+  color: var(--waiting-ink);
+}
+:is(.kp-rail, .kp-rows) .l.moving {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+:is(.kp-rail, .kp-rows) .l.moving .kp-peb {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  transform: none;
+}
+:is(.kp-rail, .kp-rows) .l .lx {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .kp-more {
   display: block;
   width: 100%;

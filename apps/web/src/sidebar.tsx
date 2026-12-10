@@ -14,7 +14,7 @@ import { Menu, MenuHead, MenuItem, MenuSep } from "./menu.tsx";
 import { ago, clock } from "./format.ts";
 import { attention, finished, title, type Task } from "./store.ts";
 import { shortTitle } from "./transcript.tsx";
-import { K, KeepMark, keepBeatWords, keepOfTask, openKeep } from "./keep.tsx";
+import { K, KeepMark, keepBeatWords, keepOfTask, openKeep, runOf, runWords } from "./keep.tsx";
 import { COMPUTERS, doorItems, L, lensGroups, lensOf, mendingOf, ongoingCount, OTHER, projectStart, readLens, setLens, storyOf, waitNext, waitsForYou } from "./onhand.tsx";
 import { lastStepAt, QUIET_STEP_MS, turnStart } from "./onhand-brief.tsx";
 import { statusOf } from "./seen.ts";
@@ -140,7 +140,11 @@ export function rowWords(it: SbItem): { title: string; full: string; right: stri
   }
   if (it.keep) {
     const k = it.keep;
-    return { title: k.title, full: k.title, right: keepBeatWords(k), second: k.asks ? t("keep.asks", k.asks) : "", tone: k.asks ? "needs" : undefined };
+    // D988 (amends D966 (5) for an Auto, as the Mac's row): a round at work says where it stands on
+    // the right (正在做, 在等, 这一轮没响应) and what it is doing now on its second line; an ask wins.
+    const run = runOf(k)?.run;
+    const right = run ? (run.state === "away" ? t("keep.beat.awayShort") : runWords(run).text) : keepBeatWords(k);
+    return { title: k.title, full: k.title, right, second: k.asks ? t("keep.asks", k.asks) : (run?.now ?? ""), tone: k.asks ? "needs" : undefined };
   }
   if (it.todo) return { title: it.todo.text, full: it.todo.text, right: "", second: "" };
   if (it.group) {

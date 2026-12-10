@@ -836,6 +836,19 @@ a time) and turns an "answer" that answers no one (nothing said there since its 
 status. A chat app that can't edit keeps the posts it had before: what used to be posted still is, and
 plain progress isn't.
 
+**A word is answered within minutes; the status post says what the round is doing now
+(D988).** A word that reaches a run whose session is up is owed an answer: the run's own
+(`inbox_reply` `kind: "answer"`, or its first report after the word). After 2 minutes without one,
+Ducter tells the run once that someone is waiting and to answer with one line on what it is doing
+now, never repeating their words (the word is not quoted into Ducter's message). After 3 more
+minutes, or when that can't reach the session, the door says one line itself, once per word:
+「还在做，你的消息看到了。现在：{newest words}（15:56）」 / "Still on it; I've seen your message. Now: {…} (as of
+15:56)", the newest of the run's checkpoint, report and wait reason, never the person's words. The
+run's next report is still said. A session that is down keeps D974's line instead, once per outage,
+so a word never gets two acks. A `status` reply while a word waits is posted as the answer. The
+status post follows the run between reports: a checkpoint's first sentence becomes 现在 / Now, and
+when the session is back the outage line leaves 在等 / Waiting on.
+
 **Waiting on a person, a run's own timer stays quiet (D982).** While the run has asked
 someone in its thread and no word there (nor the owner's answer in Ducter) has come, it waits on a
 person: its own plain timer doesn't wake the model; the answer does. `past.md` (A task resting on its

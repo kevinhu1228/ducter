@@ -51,7 +51,7 @@ only when it has rows, and no heads at all while there is one kind of thing:
 | **最近 / Recent** | loose tasks and to-dos (in no group, no project) | drag once dragged; else newest come-back first |
 | each **分组 / Group** | the person's (made by name, by a drag of one row onto another, or ⇧G; side by side) and the partner's (D360, in order) | as above |
 | each project | its repository's tasks (D654), headed by its short name, a drawn repository mark and its computers | as above |
-| **Auto** | one row per Auto: its lantern, its name, its next round or what it holds; never its rounds | the person's drag, else newest change |
+| **Auto** | one row per Auto: its lantern, its name, its next round or what it holds; never its rounds. With a round at work, its state at the right (**正在做 / 在等 / 这一轮没响应**) and a second line: what the round is doing now, with the pebble at work on the Mac (D988) | the person's drag, else newest change |
 
 A row is one line: the state mark (flag, pebble, ring, tick, cross; a dashed ring for a to-do; the
 Auto's lantern), drawn on the ground with no tile behind it, the title (the partner's short subject, cut at a word's end) and the right-hand words

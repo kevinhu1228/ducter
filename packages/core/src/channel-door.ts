@@ -31,6 +31,7 @@ import { HELPER_DAILY, type Helper } from "@ducter/protocol/src/helpers.ts";
 import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import { detect } from "@ducter/protocol/src/lang.ts";
 import type { Decide, DecideQuestion } from "./decide.ts";
+import { firstSentence, newestWords } from "./round-now.ts";
 
 /** A message id a bound channel delivered (any chat app's binding names its messages with this). */
 export const BOUND_PREFIX = "bound-";
@@ -136,10 +137,17 @@ export interface ChannelDoorDeps {
   /** D974: timers (the fake clock in tests). */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (h: unknown) => void;
+  /** D988: Ducter's own word to the run's session (steered into its turn): it owes
+   *  someone in its thread an answer. False when it couldn't be said. */
+  nudge?: (taskId: string, text: string) => Promise<boolean>;
 }
 
 /** D974: how long a word in a run's thread waits for a session before the thread hears the computer isn't answering. */
 export const DOWN_AFTER_MS = 60_000;
+/** D988: a word that reached a run whose session is up and heard nothing this long: the run is asked to answer it. */
+export const ANSWER_ASK_MS = 2 * 60_000;
+/** D988: still nothing this long after the run was asked: the door says one line itself. */
+export const ANSWER_SAY_MS = 3 * 60_000;
 
 export interface ChannelDoor {
   /** Whether the home takes a new item for this helper now (on, a runner, under its daily cap). */
@@ -181,8 +189,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", standin: "{owner} 的 Ducter 按 {owner} 说过的回：{answer}（{owner} 说过：「{quote}」）", standinPrivate: "{owner} 的 Ducter 按 {owner} 之前说过的回：{answer}", ownerless: "负责人", hold: "先不用", down: "我在 {computer} 上跑，它现在没响应；它一醒我就接着。", downHeld: "我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。", downHere: "跑这件事的会话现在起不来；一起来我就接着，你刚问的我记着。", toolsDown: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经告诉 {owner} 了。", toolsDownNoOwner: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经报上去了。", lastSaid: "{summary}（上次 {time}）", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、", stStep: "阶段：{x}", stNow: "现在：{x}", stWait: "在等：{x}", stLinks: "链接：", stDone: "做完了：{x}", stAt: "（{time} 更新）", waitOwner: "{owner} 在 Ducter 里确认", waitReply: "回复：{q}" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", standin: "{owner}'s Ducter, going by what {owner} said: {answer} ({owner} said: “{quote}”)", standinPrivate: "{owner}'s Ducter, going by what {owner} said before: {answer}", ownerless: "The owner", hold: "Not now", down: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back.", downHeld: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back, and I've kept what you just asked.", downHere: "The session doing this can't start right now; I'll carry on as soon as it does, and I've kept what you just asked.", toolsDown: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and {owner} has been told.", toolsDownNoOwner: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and it has been reported.", lastSaid: "{summary} (as of {time})", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", ", stStep: "Step: {x}", stNow: "Now: {x}", stWait: "Waiting on: {x}", stLinks: "Links:", stDone: "Done: {x}", stAt: "(updated {time})", waitOwner: "{owner} to confirm in Ducter", waitReply: "a reply: {q}" },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", standin: "{owner} 的 Ducter 按 {owner} 说过的回：{answer}（{owner} 说过：「{quote}」）", standinPrivate: "{owner} 的 Ducter 按 {owner} 之前说过的回：{answer}", ownerless: "负责人", hold: "先不用", down: "我在 {computer} 上跑，它现在没响应；它一醒我就接着。", downHeld: "我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。", downHere: "跑这件事的会话现在起不来；一起来我就接着，你刚问的我记着。", toolsDown: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经告诉 {owner} 了。", toolsDownNoOwner: "我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经报上去了。", lastSaid: "{summary}（上次 {time}）", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、", stStep: "阶段：{x}", stNow: "现在：{x}", stWait: "在等：{x}", stLinks: "链接：", stDone: "做完了：{x}", stAt: "（{time} 更新）", waitOwner: "{owner} 在 Ducter 里确认", waitReply: "回复：{q}", busy: "还在做，你的消息看到了。", busyNow: "还在做，你的消息看到了。现在：{now}（{time}）" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", standin: "{owner}'s Ducter, going by what {owner} said: {answer} ({owner} said: “{quote}”)", standinPrivate: "{owner}'s Ducter, going by what {owner} said before: {answer}", ownerless: "The owner", hold: "Not now", down: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back.", downHeld: "I run on {computer}, and it isn't answering right now; I'll carry on as soon as it's back, and I've kept what you just asked.", downHere: "The session doing this can't start right now; I'll carry on as soon as it does, and I've kept what you just asked.", toolsDown: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and {owner} has been told.", toolsDownNoOwner: "My session on {computer} came up without its link to Ducter, so it couldn't report or answer here; I haven't started, and it has been reported.", lastSaid: "{summary} (as of {time})", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", ", stStep: "Step: {x}", stNow: "Now: {x}", stWait: "Waiting on: {x}", stLinks: "Links:", stDone: "Done: {x}", stAt: "(updated {time})", waitOwner: "{owner} to confirm in Ducter", waitReply: "a reply: {q}", busy: "Still on it; I've seen your message.", busyNow: "Still on it; I've seen your message. Now: {now} (as of {time})" },
 };
 /** The first line of some words, short: what a status line says of a question. */
 const firstLine = (x: string) => {
@@ -229,6 +237,8 @@ export function doorBrief(h: Helper, b: Bodies["bridge_msg"], owner?: string): s
     `When it is done, report done with a one-line summary for them; it is posted into their thread if you haven't answered there since their last message.`,
     // D974: the model says which progress the thread waits on; code posts it.
     `While it runs, report progress with milestone: true when you reach a step the people in this thread wait on (an approval you took, each step of the plan done); its summary is posted there, so write it for them. Your first report after a message in the thread is posted there too, unless you answered it with inbox_reply. Other progress only updates the run's status post there.`,
+    // D988: a checkpoint's first sentence is the status post's "now"; the model knows it is read there.
+    `The first sentence of each checkpoint you write also becomes the status post's "now" line there: start it with where the work stands, for them. When someone there writes to you, answer them with inbox_reply (kind "answer") within a few minutes, even mid-step: one line on what you are doing now.`,
     "",
     "<channel-message>",
     fence(b.text),
@@ -423,7 +433,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   const milestoneSaid = new Map<string, string>();
   /** Where each run's session stands (from its task_state), and whether this outage was said. */
   const residency = new Map<string, string>();
-  const down = new Map<string, { said: boolean; timers: unknown[] }>();
+  const down = new Map<string, { said: boolean; timers: unknown[]; /** The status post's 在等 this outage set (cleared when it ends). */ wait?: string }>();
   /** A word to the run said to someone else (D953's "others" in the binding's fields) asks it nothing. */
   const toOthers = (text: string) => /"addressed":\s*"others"/.test(text);
   /** The seq of the last word in the thread that reached the run and no line of it answered yet. */
@@ -498,6 +508,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     } else line = o.word ? last : undefined;
     if (!line) return;
     // D981: with no word waiting it is where the run stands: the status post.
+    st.wait = held ? line.split("\n")[0] : line;
     if (!held) return void (await runStatus(taskId, { wait: line }, line));
     void runStatus(taskId, { wait: line.split("\n")[0] });
     // Ducter's own line, not the task's (no `by`): the word stays the task's to answer, so its next
@@ -511,6 +522,10 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       const st = down.get(b.taskId);
       if (st) for (const h of st.timers) clearT(h);
       down.delete(b.taskId);
+      // D988: the outage is over: the status post stops saying its computer is away
+      // (hel 15:37–16:01 it said 没响应 while the run worked), and a word still owed is answered.
+      if (st?.wait && statuses.get(b.taskId)?.wait === clip(st.wait)) void runStatus(b.taskId, { wait: undefined });
+      armAnswer(b.taskId);
       return;
     }
     // Its start failed (#363's cant.resume), or its computer went away past D293's grace with work in flight.
@@ -522,7 +537,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   };
   const onWordIn = (b: Bodies["bridge_msg"]) => {
     if (b.direction !== "in" || b.state !== "task" || !b.taskId || !tasks.has(b.taskId) || toOthers(b.text)) return;
-    if (sessionUp(b.taskId)) return;
+    if (sessionUp(b.taskId)) return armAnswer(b.taskId);
     const taskId = b.taskId;
     const st = down.get(taskId) ?? { said: false, timers: [] };
     down.set(taskId, st);
@@ -531,6 +546,53 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       if (!sessionUp(taskId) && wordWaiting(taskId) !== undefined) void downInThread(taskId, { word: true }).catch((err) => console.warn(`[channel-door] the run's state didn't go into the thread: ${(err as Error).message}`));
     }, DOWN_AFTER_MS);
     st.timers.push(h);
+  };
+
+  // ---------- D988: a person's word in the thread always gets an answer there ----------
+  // hel 2026-12-10 (mem-release, task 732hkw6y): at 15:45:35 the owner wrote 「继续吧 m3 恢复了」 in the
+  // thread to a run whose session was up. The run went on working (checkpoints at 15:50 and 15:56, a
+  // wait of its own at 15:56) but wrote no report and no inbox_reply until 16:01:12, so for 16 minutes
+  // the thread heard nothing and the owner thought it was stuck. D974 only guaranteed a line while
+  // the session was down. The model words the answer; code guards that one goes out: a word heard
+  // nothing for ANSWER_ASK_MS, the run is asked once (steered into its turn) to answer it; nothing
+  // ANSWER_SAY_MS after that, the door says one line itself (the computer away: D974's own line).
+  // One ask and one line per word at most; the person's words are never echoed.
+  const owed = new Map<string, { timer?: unknown; asked?: number; said?: number }>();
+  const armAnswer = (taskId: string, ms = ANSWER_ASK_MS) => {
+    if (!tasks.has(taskId) || wordWaiting(taskId) === undefined) return;
+    const o = owed.get(taskId) ?? {};
+    owed.set(taskId, o);
+    if (o.timer) return;
+    o.timer = setT(() => {
+      o.timer = undefined;
+      void answerDue(taskId).catch((err) => console.warn(`[channel-door] the answer owed in the thread didn't go: ${(err as Error).message}`));
+    }, ms);
+  };
+  const answerDue = async (taskId: string) => {
+    const t = tasks.get(taskId);
+    const w = wordWaiting(taskId);
+    const o = owed.get(taskId);
+    if (!t || !o || w === undefined) return void owed.delete(taskId);
+    // Its computer isn't answering: D974's honest line (once per outage); the run answers once it is back.
+    if (!sessionUp(taskId)) return void (down.get(taskId)?.said ? undefined : await downInThread(taskId, { word: true }));
+    if (o.said !== undefined && o.said >= w) return;
+    const at = d.log.read({ fromSeq: w, limit: 1 })[0];
+    if (o.asked === undefined || o.asked < w) {
+      o.asked = w;
+      const when = at ? timeOf(Date.parse(at.ts)) : "";
+      const mins = at ? Math.max(1, Math.round((d.now() - Date.parse(at.ts)) / 60_000)) : 2;
+      // The person's words are not repeated here: they reached the run already, fenced as theirs.
+      const asked = await (d.nudge?.(taskId, `Someone in the run's chat thread wrote to you${when ? ` at ${when}` : ""} and has heard nothing back for ${mins} minutes. Answer them there now with inbox_reply (kind "answer"): one short line, in their language, on what you are doing right now. Don't repeat their words back. Then carry on with the work.`) ?? Promise.resolve(false)).catch(() => false);
+      if (asked) return armAnswer(taskId, ANSWER_SAY_MS);
+    }
+    // Asked and still nothing (or it couldn't be asked): one line of the door's own, with the run's newest words.
+    o.said = w;
+    const lang = langOf(t.messageId);
+    const W = wordsFor(lang);
+    const now = newestWords(d.log, taskId);
+    const line = now ? W.busyNow.replace("{now}", now.text).replace("{time}", timeOf(Date.parse(now.at))) : W.busy;
+    // Ducter's own line (no `by`): the word stays the run's to answer, so its next report still goes there.
+    logOut({ ...t, taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
   };
 
   // ---------- D981: one status post per run, edited in place ----------
@@ -598,6 +660,14 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   const off = d.log.subscribe((e) => {
     learn(e);
     if (e.kind === "task_state") return onState(e.body as Bodies["task_state"]);
+    // D988: the status post follows the round's newest words, a checkpoint's first
+    // sentence included (the brief tells the run it is read there), edited in place.
+    if (e.kind === "checkpoint") {
+      const c = e.body as Bodies["checkpoint"];
+      const now = tasks.has(c.taskId) ? firstSentence(c.text ?? "", STATUS_FIELD_MAX) : "";
+      if (now && statuses.get(c.taskId)?.now !== clip(now)) void runStatus(c.taskId, { now });
+      return;
+    }
     if (e.kind === "bridge_msg") return onWordIn(e.body as Bodies["bridge_msg"]);
     if (e.kind === "decision_resolved") return void answerInThread(e.body as Bodies["decision_resolved"], e.origin).catch((err) => console.warn(`[channel-door] the owner's answer didn't go into the thread: ${(err as Error).message}`));
     if (e.kind !== "report") return;
@@ -680,11 +750,15 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       // stands edits the status post. An "answer" when nobody said anything since its last post
       // answers no one: where it stands too. A question or an OK asked of someone is a post.
       const claimSeq = d.log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 }).find((e) => (e.body as Bodies["bridge_msg"]).taskId === taskId && (e.body as Bodies["bridge_msg"]).direction === "out")?.seq ?? 0;
-      if (kind === "status" || (kind === "answer" && answered(taskId, claimSeq))) {
+      // D988: "status" while someone there waits on an answer is that answer: a post,
+      // so the person sees it (an edit pings nobody, and the post is one scroll up).
+      const someoneWaits = wordWaiting(taskId) !== undefined;
+      if ((kind === "status" && !someoneWaits) || (kind === "answer" && answered(taskId, claimSeq))) {
         if ((await runStatus(taskId, { now: words, wait: undefined })) === "went") return true;
         // The chat app can't edit (or the edit failed): posted, as before.
       }
       if (kind === "ask") void runStatus(taskId, { wait: wordsFor(langOf(t.messageId)).waitReply.replace("{q}", firstLine(words)) });
+      else if (kind === "status") void runStatus(taskId, { now: words, wait: undefined });
       const ok = await d.post(t.messageId, words).catch(() => false);
       logOut({ taskId, helper: t.helper, inReplyTo: t.messageId, text: words, by: "task", ...(kind === "ask" ? { ask: true as const } : {}) }, ok);
       return ok;
@@ -759,6 +833,8 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
       off();
       for (const st of down.values()) for (const h of st.timers) clearT(h);
       down.clear();
+      for (const o of owed.values()) if (o.timer) clearT(o.timer);
+      owed.clear();
     },
   };
 }

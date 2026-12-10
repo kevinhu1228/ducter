@@ -9,6 +9,14 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A run's thread and its card, after D988
+- **Live check in #release:** a colleague's word while a run works is answered within 5 minutes,
+  and the status post's 现在 follows checkpoints. Trigger: the next mem-release run.
+- **The 2 + 3 minute windows:** read how often the door's own line is said; if a run's long tool
+  steps keep it from answering, let a step in flight extend the window. Trigger: the line said
+  more than once a day.
+- **The phone's Auto rows** (D966 (d) on the phone) carry the same second line when they land.
+
 ## A task's own tools, after D985
 - **Agents that can't require a server at their start** (Claude Code, the ACP agents): read their
   own startup report (Claude Code's `system/init` `mcp_servers[].status`) and refuse the start the

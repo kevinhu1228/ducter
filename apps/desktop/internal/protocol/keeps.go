@@ -27,6 +27,19 @@ type KeepItem struct {
 	Yours  string  `json:"yours,omitempty"`
 	PR     string  `json:"pr,omitempty"`
 	Said   *PRSaid `json:"said,omitempty"`
+	// Run is the round at work on it, live (D988): absent when it isn't at work.
+	Run *KeepItemRun `json:"run,omitempty"`
+}
+
+// KeepItemRun is a round at work as it stands now (D988): moving (a
+// turn runs), resting (its session waits on its own wait) or away (its computer
+// isn't answering); Now is its newest words (a checkpoint, the reason it waits
+// on, or its last report, whichever is newest), At when they were written.
+type KeepItemRun struct {
+	State    string `json:"state"`
+	Now      string `json:"now,omitempty"`
+	At       string `json:"at,omitempty"`
+	Computer string `json:"computer,omitempty"`
 }
 
 // PrWake is what changed on one pull request (D560): its number ("#11093") and

@@ -424,7 +424,14 @@ Sections by attention, as D467: **待你处理, 在做, 在等, 看守中, 今�
   ¥120**); health when it isn't on time (D427's words) takes the line's place;
 - at the right, **when it wakes next**: **随叫随到**, **下一轮 10:52**, **明早 8:00**, or **暂停了**;
 - items that are tasks at work nest under it, set in by the mark's width (D507's shape): up to three, then
-  **还有 {n} 个 ›**.
+  **还有 {n} 个 ›**. A held item whose round is at work says what it is doing now (D988): its mark is
+  the pebble at work (D498: a beat when a step lands, dim after 10 quiet minutes), the waiting dot while it
+  rests on its own wait, or a quiet dot while its computer doesn't answer; under its title the newest of
+  its checkpoint, report and wait reason, with the time; at the right **正在做 / 在等 / {computer} 没响应**
+  (**Working / Waiting / {computer} isn't answering**; a narrow card says **没响应 / Not answering**). A
+  report older than its latest checkpoint is never shown as now. While a held round moves or rests, the
+  wake words say **这一轮正在做**; while it is away they say **这一轮在 {computer} 上，它没响应** (**这一轮没响应** on a
+  narrow card), never **随叫随到** beside a row that says it isn't answering.
 
 **What waits for the person is in 待你处理, once.** A Keep's ask is a row in 待你处理 with the Keep's name among its
 where-facts; the Keep's sheet stays in its own section and says **1 个在等你**. It never jumps between sections
