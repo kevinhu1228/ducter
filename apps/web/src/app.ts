@@ -3141,7 +3141,8 @@ class AppState {
   setSettings(patch: SettingsPatch) {
     if (this.settings) {
       // Issue #340: languages go as a list and come back as the person's (chosen, else inferred again).
-      const { languages, taskAccounts, ...rest } = patch;
+      // D969: the key is never kept here; only the switch shows at once.
+      const { languages, taskAccounts, decide, ...rest } = patch;
       const mergedTa = taskAccounts
         ? Object.entries(taskAccounts).reduce(
             (acc, [k, v]) => {
@@ -3160,6 +3161,7 @@ class AppState {
         ...rest,
         ...(mergedTa ? { taskAccounts: mergedTa } : {}),
         ...(languages?.length ? { languages: { tags: languages, by: "chosen" as const } } : {}),
+        ...(decide && this.settings.decide ? { decide: { ...this.settings.decide, ...(typeof decide.jev === "boolean" ? { jev: decide.jev } : {}), ...(typeof decide.key === "string" ? { key: !!decide.key, ...(decide.key ? {} : { jev: false }) } : {}) } } : {}),
       };
     }
     if (patch.name && this.showsDefault()) this.S.personaName = patch.name;

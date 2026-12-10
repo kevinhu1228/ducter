@@ -880,7 +880,7 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   every new post in {channel}, not only the ones addressed to it.**), a post that would make a new item
   (a thread's first post; a post in a thread whose task ended, or whose earlier posts weren't work) and
   that nobody addressed to it is read once by the cheapest model against the Auto's title and what it
-  takes. Not work (thanks, greetings, people talking to each other, an emoji alone): no item, no
+  takes, through the decision port (§20). Not work (thanks, greetings, people talking to each other, an emoji alone): no item, no
   reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work; the Auto's task can
   still decline it. A reply into a task at work goes in unread. The same read decides, for any Auto,
   whether a reply without @ after its item finished reopens that item's task (D934);
@@ -906,11 +906,12 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **Anyone who posts** is the Auto's work: the task is told only what the chat app says (its user id
   and name), and the Auto's own words decide. Code never admits or refuses a poster by name.
 - **The owner's own post** there is a claim like anyone's, never a rule change or a Go (rules change in
-  their own conversation or the file). An @ of the bot there is the Auto's (D930),
-  except at the top for an Auto that reads every post, where it stays the partner's.
+  their own conversation or the file). An @ of the bot there is the Auto's (D930); in an Auto
+  that reads every post, a top-level @ is the partner's only when the linked person wrote it, and a
+  teammate's @ is the Auto's (D969).
 - **Any chat app.** The door reads the binding's message (`binding.via`), never Slack's shape.
-- **Not verified:** a real workspace; the reader's prompt on a real cheapest model (no eval of it yet);
-  a real task using `inbox_reply`.
+- **Not verified:** a real workspace; a real task using `inbox_reply`. The reader's prompt on haiku
+  is research/299's E1 (0 dropped work posts in 324).
 
 ### 18.2 Connected from inside Ducter (D893)
 
@@ -1045,3 +1046,32 @@ or group. Evidence: `research/235` §5.
   resources download for a large file. **Not built (owed):** reactions
   (`im.message.reaction.created_v1`), pictures and files out, buttons, the partner reading a group
   thread when @-mentioned in it (§13's `thread` for Feishu). See `todo.md`.
+
+## 20. The decision port at the doors (D969)
+
+**Built 2026-12-10 in the home, the web and the Mac; checked with fakes** (`decide.test.ts`,
+`mention-read.test.ts`, `channel-door.test.ts`) **and research/299's corpus through the port on haiku.**
+Jev is built and tested against recorded shapes only, and not offered.
+
+- **The moment.** Kai, on the lead's team, writes 「@Ducter 这张发票帮我报一下」 in #general. The lead has
+  an expense Auto on. *Felt before:* the lead's partner woke, read the thread, and handed it on; most
+  such turns ended in silence. *After:* one cheap read picks the expense Auto; the lead sees D837's card,
+  as when the partner handed it, and no partner turn ran. A 「@Ducter 谢谢」 is silence.
+- **One question, a pick, a confidence.** The port (`decide.ts`) takes a question with its options and
+  the option that is today's behaviour. It gives that option back on a timeout, an error, a pick that is
+  not an option, a confidence under the floor (0.7; 0.8 for the door's `not`) or a spent daily budget
+  (200 door reads, 50 mention reads). It never throws.
+- **Two doors use it.** The Auto's door (§18.1's read): `work` or `not`, falling back to `work`. A
+  teammate's @ in a group (D837), when the person has Autos on: each Auto, `none` or `partner`, falling
+  back to `partner`. `none` is silence with a `missed` line; an Auto gets the D837 hand (a card, never a
+  Go); `partner` is today's turn. No Autos on: silence, no read.
+- **What stays with rules.** Who wrote it, who was addressed, which partner (a reply, a name, the
+  thread's partner, the default), whose thread it is and whose yes counts. A model reads only what a
+  message asks.
+- **Backends.** The person's own cheapest model by default. **用 Jev 判断 / Decide with Jev** (TypeSafe's
+  Jev, one `choice` question) is opt-in: the last group of Settings › 聊天软件, one switch held off until
+  the person pastes a TypeSafe key, its line saying the messages go to TypeSafe. The key stays on the
+  home. The group shows only once E3 passed (today only with `DUCTER_DECIDE_JEV=1`).
+- **Seen afterwards.** Every read is a `decide_read` in the Log (`looks`): door, backend, question id,
+  options, pick, confidence, latency, why it fell back. The words are not in it.
+- **Not verified:** Jev live (E3, in zh and en), a real workspace, the budgets' reach on a busy team.

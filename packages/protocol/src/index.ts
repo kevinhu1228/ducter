@@ -1258,6 +1258,26 @@ export interface Bodies {
     turn: TurnTokens;
     what: string;
   };
+  // D969: one read through the decision port at a chat-app door (core/src/decide.ts):
+  // which door asked, which backend answered, the pick and its confidence, how long it took, and
+  // whether it fell back to today's behaviour (and why). Never the words read. On the "looks"
+  // stream, never shown; the replay and `ducter usage` read it.
+  decide_read: {
+    door: "door" | "mention";
+    backend: "model" | "jev" | "none";
+    model?: string;
+    /** The question's id (its wording's version), so a change of wording splits the measurements. */
+    question: string;
+    options: string[];
+    pick: string;
+    /** The backend's own answer before any fall-back (absent: none came). */
+    said?: string;
+    /** The probability of the pick, when the backend gives one (Jev); the cheapest model gives none. */
+    p?: number;
+    ms: number;
+    fell?: "timeout" | "error" | "low" | "other" | "budget" | "off";
+    chat?: string;
+  };
   // A call into one of the user's connections (D96, design/connectors.md): their OpenConnector or
   // another MCP server, reached only through Ducter's broker. Reads run and are recorded here;
   // a write is recorded "needs_go" with its input, waits for the user's Go on a decision card,
@@ -4020,6 +4040,20 @@ export interface Settings {
    * DUCTER_FOLDER still wins there. Absent: the system's own name (~/Ducter on a Mac, ~/ducter elsewhere).
    */
   folderPaths?: Record<string, string>;
+  /**
+   * D969: 用 Jev 判断 / Decide with Jev, the decision port's opt-in backend at the
+   * chat-app doors. jev: the switch (off: the person's own cheapest model decides); key: whether
+   * the person's own TypeSafe key is set (the key itself never leaves the home); offered: the home
+   * shows the row (absent until the E3 test passes: DUCTER_DECIDE_JEV=1 shows it for that test).
+   */
+  decide?: DecideSettings;
+}
+
+/** D969: the decision port's backend at the chat-app doors. */
+export interface DecideSettings {
+  jev: boolean;
+  key: boolean;
+  offered?: true;
 }
 
 /**
@@ -4151,7 +4185,10 @@ export interface TaskAccount {
   web?: boolean;
 }
 
-export type SettingsPatch = Omit<Partial<Settings>, "languages" | "memTalkOffer" | "taskAccounts"> & {
+export type SettingsPatch = Omit<Partial<Settings>, "languages" | "memTalkOffer" | "taskAccounts" | "decide"> & {
+  /** D969: the Jev switch, and the person's pasted key ("" clears it). The key is
+   *  written to its own file on the home, never into settings.json, the Log or a frame. */
+  decide?: { jev?: boolean; key?: string };
   taskAccounts?: Partial<Record<HarnessId, Partial<TaskAccount>>>;
   /** D750: the person's languages as they chose them; [] goes back to inferring them. */
   languages?: LangTag[];
