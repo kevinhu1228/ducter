@@ -27,3 +27,7 @@ apps/desktop/bin/
 
 # D670: the plugin repository is its own repo, created by the lead; never part of Ducter.
 /.plugins-repo/
+
+# D941 phase 2b: a plugin folder's own install (bun install in plugins/<id>)
+plugins/*/node_modules/
+plugins/*/bun.lock

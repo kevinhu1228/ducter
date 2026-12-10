@@ -54,10 +54,16 @@ worth building (INFERRED).
 | A "Reset Chat" or forgotten-PIN recovery rotates `public_key_version`; a stored blob then stops matching. | VERIFIED | handling-private-keys |
 | X's OAuth 2.0 access tokens last about two hours and a refresh hands back a new refresh token (the old one stops working). | DOCUMENTED (X's OAuth 2.0 docs as commonly described; not re-read tonight) | — |
 
-**For one person on their own account (INFERRED from the above):** their own X developer app (for the
-app-only bearer the stream needs, and the OAuth client), their own user token from that app, and their
-own exported key blob (one PIN unlock, on their own computer). Connected apps would need a second X
-account to own the app; not the default.
+| Unlocking an account's existing keys needs Juicebox realm auth tokens; the SDK takes a `getAuthToken(realmId)` hook, and X's getting-started example has it call "your backend". Which X endpoint issues realm tokens is not documented. | VERIFIED (the example and the package's types); the endpoint is a DOCUMENTED gap | xchat/getting-started; `chat.d.ts` `CreateChatOptions` |
+| First-time setup for a server is documented: `generateKeypairs()`, POST the payload to `/2/users/{id}/public_keys`, then `exportKeys()` and keep the blob. | VERIFIED | xchat/getting-started; the package README |
+
+**For one person on their own account (INFERRED from the above):** their own X developer app (the
+app-only bearer the stream needs, and the OAuth client) and a user token for their own account from
+that app. For the keys, the documented paths are: **connected apps**, where the app is owned by a
+second account that has never used X Chat (fresh keys are generated, registered and exported for it)
+and the person authorizes the app with their own account; or **fresh keys** for an account that has
+never used X Chat. Unlocking the keys of an account that already uses X Chat (most people's main
+account) needs a realm token X doesn't document for programs, so it is not offered.
 
 ## 4. Live events
 
@@ -91,8 +97,9 @@ rates (INFERRED, as research/private/303).
 ## 6. What a self-hosted person can and cannot do today
 
 **Can (INFERRED from the verified facts):**
-- Read their own encrypted DMs and their history through `/2/chat/*` with their own developer app,
-  user token and exported key blob, decrypting on their own computer with X's MIT-licensed XDK.
+- Read their own encrypted DMs and their history through `/2/chat/*` with their own developer app and
+  user token, decrypting on their own computer with X's MIT-licensed XDK, using a connected app whose
+  owner account (a second account of theirs) holds fresh keys.
 - Get new DMs live over the activity stream, outbound only, no public address.
 - Send a reply in a conversation the other person started, encrypted on their computer, at
   pay-per-use prices, one message at a time with their own approval.
@@ -102,6 +109,10 @@ rates (INFERRED, as research/private/303).
 - Count on `/2/chat/*` access before 2027-01-01 without asking X (DOCUMENTED gap); during the cutover
   an account with an active legacy DM connection can get a misleading `403` on `…/keys` (VERIFIED).
 - Read conversations encrypted under keys they lost (a Reset Chat, a forgotten PIN) (VERIFIED).
+- Take their main account's existing X Chat keys into a program by PIN: the realm-token step isn't
+  documented (DOCUMENTED gap); a connected app is the way instead.
+- Know from the docs whether conversations that predate the app's connection decrypt for a connected
+  app (not said; research/private/303 read an earlier version as "cannot") (DOCUMENTED gap).
 - Use group key changes through connected apps (VERIFIED); with their own keys they can.
 - Automate cold or bulk outreach at all, by X's rules, through any interface (VERIFIED).
 - Rely on the stream after more than five minutes away (VERIFIED limit; the catch-up is ours).
@@ -121,8 +132,8 @@ rates (INFERRED, as research/private/303).
    through the waiter's `event` path (D112) with a checkpoint; the server only says "something new"
    (the wake carries no content: the read goes through Ducter's own call, as Hachi's wake-by-id).
 5. **The key is the person's, set up once on their own computer.** Their developer app, their token
-   and their exported key blob go in as one pasted key (D962's `token`), never into the manifest. The
-   PIN is used once by the person's own setup step and never kept.
+   and the exported keys (a connected app owner's, usually) go in as one pasted key (D962's `token`),
+   never into the manifest. No PIN is asked for: the documented paths don't need one.
 6. **Sends are one Go card each, replies first.** X forbids automated first DMs; the plugin's send is a
    write (the broker's Go) and it refuses a first message to someone who never wrote (a message
    request), saying why.
@@ -133,8 +144,9 @@ rates (INFERRED, as research/private/303).
 
 X's legacy DM endpoints end on 2026-12-31; from 2027-01-01 `/2/chat/*` (X Chat) is the only DM API.
 Messages are end-to-end encrypted on the client with X's Chat XDK (the Node server package is MIT, no
-dependencies, a WASM engine); a person on their own account holds their own exported key blob (one PIN
-unlock) and uses a user-context OAuth 2.0 token from their own developer app. New DMs arrive as
+dependencies, a WASM engine); a person uses a user-context OAuth 2.0 token from their own developer app,
+and keys either of a connected app's owner account or of an account that never used X Chat (how a
+program unlocks an existing account's keys by PIN is not documented). New DMs arrive as
 ciphertext `chat.received` events through a webhook or the app-only activity stream (5 minutes of
 backfill, one consumer per app). Pay-per-use: about $0.01 a read or received event and $0.015 a send.
 Enterprise is required for message requests, and X's rules forbid automated cold and bulk DMs. So a

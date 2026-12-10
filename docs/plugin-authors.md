@@ -327,9 +327,43 @@ and output:
 - `auth` is `none` or `token`. The key the person gives arrives as the `DUCTER_KEY` environment
   variable; nothing else of the person's environment does.
 - Ducter starts it for each call it makes and stops it after, so keep its start quick and its state
-  in its folder's temporary space or on your own service.
+  in its folder's temporary space or on your own service. A server that holds a live connection can
+  stay running instead (below).
 - Ducter copies your folder when it is added and pins it by its contents. If a file changes after
   that, it won't start; add it again to take the change.
+
+### A server that stays running
+
+A server that listens for something (new messages on a stream, say) can ask to stay up:
+
+```json
+"mcp": { "command": ["bun", "server.ts"], "stays": true }
+```
+
+- Ducter starts it once, when it is added and whenever Ducter starts, and every call goes to that
+  one process. It runs in the same sandbox, with the same key in `DUCTER_KEY`.
+- Its `HOME` is a folder of its own that is kept while the plugin is installed: the one place it may
+  write, so a token it refreshed or a mark of what it already did survives a restart. Removing the
+  plugin deletes it.
+- If it exits or crashes, Ducter starts it again after a short wait that doubles each time, up to
+  five minutes. If your files changed after they were added, it stays stopped.
+- It stops when your plugin is removed, when its account is removed in **Settings › 账号 /
+  Accounts**, and when Ducter stops. It also stops when its standard input closes, so end your
+  process then.
+
+**New things, for the person's waits.** When something new arrives, tell Ducter, and give it a read
+it can ask:
+
+- Send the notification `notifications/ducter/events` with `{ "trigger": "<name>" }`, the name of
+  what happened (`"chat.received"`). It carries nothing else: never put what arrived in it.
+- Offer a tool named `events_read`, marked `readOnlyHint: true`. Ducter calls it with
+  `{ "trigger", "config", "checkpoint" }` and expects `{ "items": [{ "id", "text" }], "checkpoint" }`:
+  the items after that checkpoint, one line of text each, and where the next read starts. A `null`
+  checkpoint means "from now": answer no items and the checkpoint to start from.
+
+When the person (or their partner) asks to hear when something happens on your account, Ducter
+reads `events_read` as soon as your notification comes, and on its own every few minutes as well, so
+a notification lost is late but never missed.
 
 ### Add it and try it
 
@@ -480,6 +514,7 @@ One manifest format for both kinds is coming soon.
 | `version`, `name`, `author`, `ducter` | yes | As for a look. `name.en` is what the account is called in Settings. |
 | `connector.mcp.url` | one of these | The MCP server's address: `https`, or `http` on this computer only; no user, key, query or fragment. |
 | `connector.mcp.command` | one of these | A server your plugin ships: `["bun", "server.ts"]` or `["./bin/server", …]`, up to 32 parts. |
+| `connector.mcp.stays` | no | `true`: the server your plugin ships is started once and kept running, with a folder of its own. Not for a `url`. |
 | `connector.auth` | yes | `"none"`, `"token"` (a key the person gives) or `"oauth"` (the server's sign-in page; not for a server your plugin ships). |
 | `permissions.network` | for `url` | Must name the host of `connector.mcp.url`. For a server your plugin ships, the hosts it may reach; leave it out and it never goes online. |
 | `permissions.files.read` | no | Only for a server your plugin ships: the paths it may read besides its folder. A connector at a `url` reads no files. |
@@ -603,6 +638,8 @@ Going back to the version before an update (`ducter plugin rollback <id>`) is co
 | `connector.mcp.url must be https` | Use the server's `https` address; `http` works only for a server on the same computer. |
 | `connector.mcp.command runs on Ducter's own Bun … never one from PATH` | Start your server with `"bun"` or a program inside your folder (`"./…"`). |
 | `connector.mcp.command: … isn't in the plugin's folder` | The script or program the command names must be a file in the folder. |
+| `connector.mcp.stays is for a server the plugin ships` | Only a `command` can stay running; a server at a `url` is reached as it is. |
+| `connector.mcp.stays is true or false` | Write `true` or `false`, not text. |
 | `blocked` when you add it | Ducter couldn't start your server in its sandbox: on Linux, install bubblewrap (`bwrap`); or a file changed after it was added. |
 | `kind must be importer or theme (others are reserved)` | Use `"theme"` for a look. |
 | `unknown manifest key "…"` | A typo, or a field Ducter doesn't read. Check the name against [The look's manifest](#the-looks-manifest). |

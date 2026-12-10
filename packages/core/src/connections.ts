@@ -1788,7 +1788,8 @@ export function openConnections(opts: {
       if (records.some((r) => r.url === url)) return { ok: false, reason: "duplicate" };
       // D193: an OAuth token the owner already holds (JSON: a bridge's credentials or a token
       // answer), imported instead of a new device sign-in. Refreshed first when it has run out.
-      if (input.token?.trim().startsWith("{")) {
+      // A plugin's own server signs in with a key and never OAuth (D962): its key may be JSON too.
+      if (!local && input.token?.trim().startsWith("{")) {
         // Each refusal says its cause on the console (the reason alone can't tell a server that
         // never answered its sign-in metadata from a key it refused).
         const t0 = Date.now();

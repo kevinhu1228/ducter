@@ -1,0 +1,9 @@
+{
+  "name": "ducter-plugin-x-chat",
+  "private": true,
+  "type": "module",
+  "description": "X Chat for Ducter: a connector plugin with its own MCP server (D941 phase 2b)",
+  "dependencies": {
+    "@xdevplatform/chat-xdk-server": "0.8.2"
+  }
+}

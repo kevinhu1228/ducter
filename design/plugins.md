@@ -2,7 +2,8 @@
 
 > Design note · 2026-12-09 · Decided: D941 (extends D673's `ducter-plugin/2`, D830's sources) ·
 > Phase 1 built (the `connector` kind on the home and the command line; bundled ones next); phase 2a
-> (a connector that ships its own server) built; 2b (X Chat) and 3 are owed.
+> (a connector that ships its own server) built; 2b (a server that stays, and X Chat on it) built as a
+> preview, not yet run against X (D-PENDING-XCHAT, research/315); 3 is owed.
 
 The author's call (2026-12-09): OpenConnector, oo, Tuwa and Nowledge Mem, and any new one (X DMs for a
 GTM Auto), are plugins, not code paths each its own. One manifest, one place (Settings › 插件 /
@@ -53,7 +54,8 @@ never read as something else.
 - `mcp`: either `{ "url" }` (a remote server; its host must be in `permissions.network`) or
   `{ "command": [...] }` (a local server the plugin ships, phase 2a: on Ducter's own Bun or a program in
   its folder, run on the home over stdio in the importer's sandbox; it reads `permissions.files.read`
-  and goes online only when `permissions.network` names a host).
+  and goes online only when `permissions.network` names a host). With `"stays": true` (phase 2b) that
+  local server is started once and kept running.
 - `auth`: `none`, `token` (the person pastes a key; it lives in `connection-tokens.json`, 0600, never in
   the manifest), or `oauth` (D193's device code when the server has it, else D955's sign-in in the browser, back to
   the address the client reached the home at: the socket's Origin, which `ducter plugin add` sets to
@@ -95,16 +97,41 @@ shelf as 随 Ducter 带的 / Comes with Ducter; a connection the person added by
    inside the importer's sandbox (D668/D740): its folder and declared reads, a temp folder as HOME, the
    network only if it named a host, the person's key as `DUCTER_KEY` and nothing of the home's
    environment. A file changed after the pin, or no sandbox here: not started. Removing takes the folder.
-   Owed: a server that stays up (each call starts one today), which X Chat's live events need.
-2b. **X Chat (the GTM Auto):** a connector plugin with a local MCP server around X's Chat API
-   (`/2/chat/*`, OAuth with the person's own X developer app, X's SDK for the encryption; the old DM
-   endpoints end 2026-12-31). Read first (the partner sorts and drafts), then sends behind a Go card per
-   message. X forbids automated cold and bulk DMs even through the API: a GTM Auto works replies, warm
-   follow-ups and threads, one card per message (research/private/303).
-   Cost, pay per use (research/private/303, to be read again from X's pricing page): about $0.01 a DM
-   read or incoming event and $0.015 a send, so a person's own GTM use is roughly $10–30 a month
-   (20–60 in, 10–30 out a day). Events, never polling; history read once; the account card says the
-   day's spend, as D828's X reads do (`PAY_PER_USE`).
+2b. **A server that stays, and X Chat on it: built as a preview (D-PENDING-XCHAT, research/315).**
+   *The ground.* `mcp.stays: true` (with `command` only): the store
+   (`packages/core/src/plugins/connector.ts`) starts the server once, when it is added and, through the
+   broker's `warm`, when the home starts, and every link shares that one MCP client (a caller's close
+   leaves it running). It exits or crashes: started again after 1 s, doubling to 5 min, the count reset
+   after a minute up; a changed pin or no sandbox leaves it stopped. Removing the plugin, removing its
+   connection in Accounts, or the home stopping stops it; it also ends itself when its stdin closes.
+   Same sandbox, pin and key as 2a; its HOME and only writable folder is `plugin-state/<id>`, kept across
+   restarts (X rotates its refresh tokens on use) and removed with the plugin.
+   *Its events, through what exists.* The server sends `notifications/ducter/events { trigger }`, which
+   carries nothing else, and every armed event wait (D112) on that connection and trigger looks at once
+   (`lookOnEvents`). The look reads the server's `events_read` tool (a read:
+   `{ trigger, config, checkpoint }` in, `{ items: [{ id, text }], checkpoint }` out; a null checkpoint
+   is "from now") through the broker's `readTrigger`. The wait's own rhythm stays the backstop, so a
+   notice lost is late, never missed. No new bus and no `channel` kind: X DMs are other people writing to
+   the person, the connector/wait shape.
+   *X Chat* (`plugins/x-chat/`): X's Chat API (`/2/chat/*`; the legacy DM endpoints end 2026-12-31),
+   with X's `@xdevplatform/chat-xdk-server` installed in the plugin's folder for the encryption; the
+   server itself depends on nothing else. Reads: `conversations_list`, `conversation_read` (decrypted
+   on the person's computer), `spend_today`, `events_read`. One write, `message_send`: a Go card per
+   message, refused where the other side never wrote (X allows an app's DM only after they write first,
+   forbids bulk and welcome DMs, and keeps message requests for Enterprise), and done only on X's own
+   answer. New DMs come on the app's activity stream (outbound, no public address; a subscription made
+   once; deduplicated; five minutes of backfill on a reconnect) and are held in memory only. The key is
+   one JSON line made by `setup.ts` in the person's own terminal (OAuth 2.0 PKCE on loopback with their
+   own developer app; X Chat keys of a connected app's owner account, or an account's own fresh ones:
+   never new keys on an account that already uses X Chat, and no PIN unlock, which X doesn't document
+   for a program). A GTM Auto on it works replies, warm follow-ups and threads, one card per message.
+   Cost, pay per use (research/315): about $0.01 a DM read or received and $0.015 a send, roughly
+   $10–30 a month for one person's GTM use.
+   *Owed:* the first live run against X (setup, the keys, X's SDK under Bun in the sandbox, the
+   stream's framing, the events API's field names); catching up after more than five minutes away (the
+   conversations' history, once); the account card's day spend (D828's `PAY_PER_USE`); the shelf's card
+   and consent sheet with shots; shipping the plugin's folder with the app; the GTM Auto that sorts new
+   DMs by default.
 3. **`memory` kind, Nowledge Mem:** bundled and on by default (Mem is first-class); the manifest names
    what Ducter carries (the plugin in tasks, the relay, Bridge, Working Memory, artifacts) so each is a
    switch with one owner, and the code stays in core. Its depth is not cut by being a plugin.

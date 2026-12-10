@@ -1,0 +1,19 @@
+{
+  "format": "ducter-plugin/2",
+  "id": "x-chat",
+  "kind": "connector",
+  "version": "0.1.0",
+  "name": { "en": "X Chat", "zh": "X 私信" },
+  "summary": {
+    "en": "Your own X direct messages: read on your computer, each reply sent only after you say Go.",
+    "zh": "你自己的 X 私信：在你的电脑上读，每条回复都等你点「好」才发。"
+  },
+  "author": { "name": "Ducter" },
+  "license": "MIT",
+  "ducter": ">=0.1.209",
+  "connector": {
+    "mcp": { "command": ["bun", "server.ts"], "stays": true },
+    "auth": "token"
+  },
+  "permissions": { "network": ["api.x.com"] }
+}
