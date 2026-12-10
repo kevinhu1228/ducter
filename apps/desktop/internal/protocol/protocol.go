@@ -4541,6 +4541,10 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 		return decodeKeepEdit(data, ServerFrame{T: head.T})
 	case "chat_groups":
 		return decodeChatGroups(data, ServerFrame{T: head.T})
+	case "standin":
+		// D967: the stand-in's kinds and ready answers. The Mac doesn't show them yet; read and set
+		// aside, never dropped as unknown ("kinds" is a list of strings in the shared struct).
+		return ServerFrame{T: head.T}, nil
 	case "task_bulk_result", "task_bulk_undone":
 		return decodeBulk(data, ServerFrame{T: head.T})
 	case "view_saved":
