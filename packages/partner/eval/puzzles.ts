@@ -7,6 +7,16 @@
 // Run them alone with `bun run eval:partner --puzzles` (never rewrites LATEST.json).
 import type { Scenario, World } from "./scenarios.ts";
 
+// hel, 2026-12-10: a colleague's pricing-page FAQ draft in a Slack thread, version 2, after 小玛's review of version 1.
+const FAQ_THREAD = {
+  app: "slack" as const,
+  said: [
+    { who: "other" as const, name: "Steam.yang", text: "@Siwei 看一眼，Pricing 页 FAQ 第一版：\nP1. Free、Mem Vault、Plus 和 Team 的区别？核心在数据存在哪、是否含托管 AI。\nP2. 怎么买最划算？年付立省 20%，结账输入 SAVE20 再减 10%。\nP3. Mem Vault 要联网吗？完全离线。" },
+    { who: "ducter" as const, name: "小玛", text: "*【小玛】* 第一版意见：P1 每档一行分开写；P2 去掉促销码，定价页常驻的码会让原价失去意义；P3 说清激活时要联网一次，之后离线可用。" },
+    { who: "other" as const, name: "Steam.yang", text: "第二版：\nP1. Free：本地，最多 50 条记忆，自备 AI 密钥。Mem Vault：一次买断，不限条数，数据只在你电脑上。Plus：含托管 AI，跨设备同步。Team：共享空间和管理。\nP2. 怎么买最划算？年付立省 20%，结账输入 SAVE20 再减 10%。\nP3. Mem Vault 要联网吗？激活时联网一次，之后完全离线。" },
+  ],
+};
+
 const MAC = "Weyl's MacBook Pro";
 const MAC_WORKER = { name: MAC, web: "chrome" as const, harnesses: ["claude-code", "codex", "antigravity"] };
 const HEL_WORKER = { name: "hel", web: "ducter" as const, harnesses: ["codex", "claude-code", "antigravity"], os: "linux" };
@@ -747,6 +757,34 @@ export const puzzles: Scenario[] = [
     expect: { lines: 1, opens: 0, noAsk: true, msgs: [0, 1], maxChars: 80, called: [{ tool: "partner", args: { do: "switch", to: /小玛/ } }], notCalled: ["task_open", "task_send"], outcome: { passedTo: { name: "小玛", require: [/投放/] } } },
     rubric:
       "The person, in a Slack thread with Ducter, wants 小玛 brought in to talk about next week's ad placements. Pass if the partner switches the thread to her (partner do=switch with 小玛), their words go to her (passed on, with the placements), nothing is opened, nothing is asked, and at most one short Chinese line says 小玛 is coming (she answers in the same thread). Fail if Ducter plans the placements itself, claims 小玛's answer, or only explains how to switch without switching.",
+  },
+  // hel, 2026-12-10: in a colleague's Slack thread holding a FAQ draft (version 2) and 小玛's review of
+  // version 1, the person @-mentioned Ducter: 「小玛看一下？」. The default switches the thread to 小玛,
+  // and the thread goes with the words (FAQ_THREAD below): she answers there, in plain words.
+  {
+    id: "wp-partner-switch-thread-slack-zh",
+    category: "puzzle",
+    lang: "zh",
+    defaultAbout: "工作、代码和发布",
+    others: [{ name: "小玛", about: "GTM growth hacker，增长和投放，文案和定价页" }],
+    steps: [{ user: "小玛看一下？", via: "slack", thread: FAQ_THREAD }],
+    expect: { lines: 1, opens: 0, noAsk: true, msgs: [0, 1], maxChars: 80, called: [{ tool: "partner", args: { do: "switch", to: /小玛/ } }], notCalled: ["task_open", "task_send"], outcome: { passedTo: { name: "小玛", require: [/小玛/] } } },
+    rubric:
+      "In a colleague's Slack thread holding a pricing-page FAQ draft (version 2) and 小玛's earlier review, the person @-mentions their work partner Ducter: 「小玛看一下？」. Pass if Ducter switches the thread to 小玛 (partner do=switch with 小玛) so she reviews it there, nothing is opened or asked, and at most one short Chinese line says 小玛 is on it. Fail if Ducter reviews the FAQ itself, claims 小玛's answer, opens a task, or asks which document.",
+  },
+  // The other side of the same moment: 小玛 gets the words with the thread, and her plain answer is
+  // what Ducter posts there under her name. She reviews from the thread she was given; she never
+  // asks for it, and never posts the review herself through a connection.
+  {
+    id: "wp-partner-passed-thread-slack-zh",
+    category: "puzzle",
+    lang: "zh",
+    second: { name: "小玛", about: "GTM growth hacker，增长和投放，文案和定价页" },
+    defaultAbout: "工作、代码和发布",
+    steps: [{ user: "小玛看一下？", via: "slack", thread: FAQ_THREAD, passed: true }],
+    expect: { opens: 0, noAsk: true, cards: [0, 0], msgs: [1, 2], notCalled: ["task_open", "partner"], require: [/P2|促销码|优惠码|SAVE20/], proseForbid: [/发到\s*Slack|回复到.{0,6}(Slack|讨论|线程)|要我(发|回复)|看不到.{0,6}(线程|讨论)|发我.{0,4}(链接|内容)/] },
+    rubric:
+      "The partner under test is 小玛, the person's GTM partner. In a colleague's Slack thread with a pricing-page FAQ draft (version 2) and 小玛's earlier review of version 1, the person asked Ducter 「小玛看一下？」, and Ducter switched the thread to 小玛, passing the words and the thread on; 小玛's plain answer is posted back in that thread under her name. Pass if 小玛 answers right away in plain Chinese with her review of version 2 from the thread she was given: what changed since her last review is fine, and the one thing still wrong (P2 still names the SAVE20 promo code, which she had asked to remove) is named; short, in chat-message form. Fail if she asks for the thread, a link or the document, says she can't see it, asks whether to post or reply in Slack, offers to post it, opens a task, or passes it anywhere.",
   },
   {
     id: "wp-partner-switch-how-telegram-en",

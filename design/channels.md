@@ -299,9 +299,14 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   `TURN_MS` window that makes a turn "now"; a turn woken by a timer is refused). The tool passes the
   person's own words into that partner's conversation as theirs (`user_msg.passed.from`, with the
   chat app and the person's message it came from: `via`, `seq`), so a later message in another chat
-  app can't move the wrong thread. The chat (in Slack, the thread) is with it from then on, and that
-  partner answers first there under its name
-  (**小玛：在，想聊什么？**). The switching partner says at most one short line and never answers for it.
+  app can't move the wrong thread. The thread the words were written in (D580's `thread`) goes along
+  too, so the partner reads what the person is about there. The chat (in Slack, the thread) is with it
+  from then on, and that partner answers first there under its name
+  (**小玛：在，想聊什么？**). Its words render as a message written to it there (the thread fenced as
+  outside data), with one fact: Ducter posts its plain answer back in that thread under its name, and a
+  connection post to the same thread would be a second copy held for a Go (D-PENDING-PASSTHREAD). The
+  switching partner says one short line that the other has it (seen in the app and the chat app) and
+  never answers for it.
   A plain `pass` (D486) keeps its old meaning: words meant for another partner's own conversation,
   not a switch. **Back to the default the same way** (「回到 Ducter」, or its name): the tool switches
   to it, and it answers under its name.
@@ -316,8 +321,9 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
 - **Everything reaches the one place.** Every partner's acks, answers, late results, asks and
   notes follow §3 (whose it is is the event's conversation, `partnerOfStream`); cards keep §4's
   policy with the name in front, and the end-state edit keeps it. A tap or a typed 好 answers
-  that partner's question. Words passed on (D486) during a chat app's turn are answered in that
-  chat app by the partner they went to, and the thread is then with it.
+  that partner's question. Words passed on (D486) during a chat app's turn carry that turn (`via`,
+  `seq`) and its thread, as a switch's do; they are answered in that chat app by the partner they went
+  to, and the thread is then with it.
 - **Counts.** None in a chat app; the needs-you count stays the person's (D497, D513). Push skips
   what a chat app carried, per item, for every partner; it reads the person's place from every
   partner's conversation (never from passed words).

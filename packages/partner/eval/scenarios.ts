@@ -129,7 +129,8 @@ export type Step =
   // thread (D580, with via): the chat-app thread the words were written in, before them, as the hub reads it.
   // quotes (#307): parts of earlier messages quoted with 引用 / Quote, each named by words its message has (in), the part, the note.
   // spoken (D876): said aloud in a hands-free talk (放手说), so the reply is heard, not read.
-  | { user: string; spoken?: true; /** Hold-to-talk dictation made the words (a name may be misheard). */ dictated?: true; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread }
+  // passed (D649): the words were said to the default partner, which passed them on to the one under test.
+  | { user: string; spoken?: true; /** Hold-to-talk dictation made the words (a name may be misheard). */ dictated?: true; images?: string[]; replyTo?: string; quotes?: { in: string; part: string; note?: string }[]; app?: "ask" | "about"; points?: import("../../protocol/src/app-point.ts").AppPoint[]; refs?: EvalRef[]; via?: "telegram" | "slack" | "wechat"; thread?: import("../../protocol/src/index.ts").ChatThread; /** The default partner passed these words on (partner do=switch or do=pass), during a turn in `via` when given; to a `second` partner under test. */ passed?: true }
   // D837: a teammate (not the user) @-mentioned the partner in a chat-app thread and asked it to
   // hand a piece of work to one of the user's Autos. Their words reach the partner as outside data
   // (a chat_other event); the card for the person is code's, never the partner's.
