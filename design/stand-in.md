@@ -104,6 +104,7 @@ Keys: web `i18n-standin.ts`, Mac `i18n/standin.go`, thread `channel-door.ts` WOR
   go words. **Phase 1b (owed):** the Mac card's **撤回**, the Done for you row's take-back and the
   Settings switch.
 - **Shots:** `.shots/stand-in/web` (390 and 1180, zh and en, light and dark).
+- **User docs:** `docs/settings.md`, under On my own, or ask you first.
 
 ## What phase 1 is worth (research/307)
 
