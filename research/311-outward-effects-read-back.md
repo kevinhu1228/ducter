@@ -1,4 +1,4 @@
-# 310: Outward effects: what Ducter reads back before it says "done"
+# 311: Outward effects: what Ducter reads back before it says "done"
 
 **Question.** On 2026-12-10, a marked Codex task on haswell (e3hcw6by, seen in hel's Log, read only)
 asked `pr_open`. The person pressed Go twice. Each time, Ducter only pushed the branch, then logged

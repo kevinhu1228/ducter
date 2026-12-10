@@ -416,6 +416,31 @@ export function createDid(d: DidDeps): Did {
 
       items.push(...reads.values());
 
+      // D965: an answer the stand-in gave for the person (代你答): sent to the task that
+      // asked, from their own words; 撤回 while its task is open, 已撤回 once taken back.
+      const takenBack = new Set<string>();
+      for (const x of decisions.values()) if ((x.body as Bodies["decision"]).again) takenBack.add((x.body as Bodies["decision"]).again!);
+      for (const a of answers.values()) {
+        const b = a.body as Bodies["decision_resolved"];
+        if (b.by !== "standin" || !inRange(a.ts)) continue;
+        const q = decisions.get(b.decisionId)?.body as Bodies["decision"] | undefined;
+        const c = q?.taskId ? d.tasks.get(q.taskId) : undefined;
+        const open = !!c && !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention);
+        items.push({
+          id: `e${a.seq}`,
+          kind: "sent",
+          sub: "answer",
+          at: a.ts,
+          ...(c?.title ? { to: clip(c.title, 80) } : {}),
+          ...(b.text ? { line: clip(b.text) } : {}),
+          ...(q?.question ? { asked: clip(q.question) } : {}),
+          who: who(q?.taskId),
+          go: { by: "standin", at: a.ts, ...(b.standin?.quote ? { words: b.standin.quote } : {}), ...(b.standin?.at ? { saidAt: b.standin.at } : {}) },
+          ...(q?.taskId ? { taskId: q.taskId } : {}),
+          ...(takenBack.has(b.decisionId) ? { undone: true as const } : open ? { takeBack: { decisionId: b.decisionId } } : { noUndo: true as const }),
+        });
+      }
+
       const counts: Partial<Record<DidKind, number>> = {};
       // D832 (research/271 §4.1): a send in their words taken back in its window never went: not counted.
       for (const it of items) if (!(it.undone && it.text !== undefined)) counts[it.kind] = (counts[it.kind] ?? 0) + 1;
