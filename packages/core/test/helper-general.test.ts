@@ -71,7 +71,7 @@ describe("a helper for one kind of work that is not PRs", () => {
     });
     expect(core.handoffs.get(handoff.handoffId)).toMatchObject({ state: "taken", taskId: ISSUE_TASK });
     const taken = core.keeps.page(keep.keepId)!;
-    expect(taken.items).toEqual([{ taskId: ISSUE_TASK, title: ISSUE_TASK_TITLE, at: "work" }]);
+    expect(taken.items).toEqual([{ taskId: ISSUE_TASK, title: ISSUE_TASK_TITLE, at: "work", run: { state: "moving" } }]); // D-PENDING-RUNLIVE: its round at work, no words yet
     expect(taken.items[0]).not.toHaveProperty("pr");
     expect(taken.handoffs).toMatchObject([{ state: "taken", taskId: ISSUE_TASK }]);
 
