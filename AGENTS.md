@@ -156,6 +156,13 @@ Design notes:
   directory. Never modify the user's config or existing sessions. Afterwards, delete only the
   `~/.claude/projects/*` folders your experiment created. Never paste secrets, emails, or
   env dumps into reports.
+- **An experiment's sessions never reach the author's Mem.** The Mem plugin saves every Claude
+  Code session it sees when it stops (its Stop and SessionEnd hooks read the transcript), and Mem
+  then distills it into memories written as the author's own. research/306's plain `claude -p`
+  runs left 27 threads and 88 memories that way. Run every experiment call with
+  `--no-session-persistence --setting-sources "" --strict-mcp-config` (no transcript is written and
+  no plugin or hook loads), as Ducter's own cheap calls do (`isolateUserConfig`). For other
+  harnesses, use their clean setup (`harness-facts.ts`) and check `nmem t list` afterwards.
 - **Public vs private.** Public `research/` holds facts Ducter depends on: harness/model behaviour,
   protocols, platform APIs, our own measurements and experiments, and user research about Ducter.
   Research mainly about another product or company goes in `research/private/` (gitignored), concepts only.

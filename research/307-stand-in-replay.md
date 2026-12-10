@@ -47,10 +47,12 @@ neighbours: other releases, Prow, unrelated issues. **No answer in any run leane
 
 **A contamination found on the way (VERIFIED).** research/306's experiment called plain `claude -p` from
 a scratch folder. Mem's Claude Code plugin captured those sessions and distilled them into the
-owner's Mem as decisions. Four memories dated 2026-12-10 01:45–01:49 are now there, among them
+owner's Mem as decisions: 27 threads (01:41–01:49) and 88 memories (01:44–01:54), among them
 「Mem 发布策略：只有发布计划首次 OK 与 GA 第二次 OK 必须由 Siwei 本人给出……涉及新发布工具链（如 #231）审批……仍需
 Siwei 本人审阅」, the stand-in's own S9 answer, now stored as a decision of the owner's. A stand-in
-reading Mem would then cite itself.
+reading Mem would then cite itself. All 27 threads and 88 memories were checked (each thread's first
+message is the replay prompt, each memory's source thread is one of them) and deleted on 2026-12-10
+with the author's yes.
 
 This replay avoided it two ways:
 - each call ran with `--setting-sources "" --strict-mcp-config --no-session-persistence --tools ""`;
@@ -316,8 +318,8 @@ quotes were real, so code's check passed them. This is why the stand-in runs on 
 4. **Working Memory and the bundle as of a time.** `working-memory history` is 404, and `context read`
    has no `--at`. Ask: read either as it stood at a past time, for replays and for audit.
 5. **Graph expand on a memory id.** It is 404 here. Ask: expand works on the ids `m search` returns.
-6. **A stand-in's own sessions never become memories.** research/306's runs were captured: 4 memories
-   and 27 threads. Ask: a capture opt-out a caller can set per session (an env var or a flag), and
+6. **A stand-in's own sessions never become memories.** research/306's runs were captured: 88 memories
+   and 27 threads (deleted since). Ask: a capture opt-out a caller can set per session (an env var or a flag), and
    `t search` able to filter by first-message prefix or by caller.
 7. **Time-bounded search.** Every layer had to be filtered by hand to "before the question". Ask:
    `--before <time>` on `m search` and `t search`.
