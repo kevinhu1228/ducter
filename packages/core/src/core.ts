@@ -17,7 +17,7 @@ import { thisComputer } from "./this-computer.ts";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { describeTrigger } from "./schedule.ts";
 import { randomBytes } from "node:crypto";
-import { githubRepoOfUrl, pushLineNeeded, runThreadWords } from "@ducter/protocol";
+import { githubRepoOfUrl, prLink, pushLineNeeded, readBack, runThreadWords } from "@ducter/protocol";
 import { APP_SANDBOX, accountKey, accountOfKey, moreAccounts, appCsp, appTasks, HARNESSES, HARNESS_IDS, TASK_STEP_ACTIONS, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL,MEM_CONNECT_TOOLS, agentBack, fill, harnessName, normalizeTag, sameComputer, pickTag, taskAgentError, words, type Bodies, type KeepBody, type HarnessId, type LangTag, type HelperWork, type LogEvent, type OnHand, type PartnerAsk, type Place, type StandingAction, type TaskCard, type TaskNeeds, type MoveControl, type MoveState } from "@ducter/protocol";
 import { intlLocale, talkLang } from "./lang.ts";
 import type { CoreApi, ListedModel, MemIdentity, MemLookPort, NativeEntry, Partner, Runner, TaskMemoryPort } from "@ducter/protocol/src/internal.ts";
@@ -64,7 +64,7 @@ import { createOngoing } from "./ongoing.ts";
 import { registerCoreTools } from "./tools.ts";
 import type { Waiters } from "./waiters.ts";
 import { createWork, type Work } from "./work.ts";
-import { createHarnessAsk, createHarnessJudge, type LookUsed } from "./judge.ts";
+import { createHarnessAsk, createHarnessJudge, judgeModel, type LookUsed } from "./judge.ts";
 import { createSkillAutos } from "./skill-autos.ts";
 import { createWebLook } from "./web-look.ts";
 import { createProactive, type Proactive } from "./proactive/engine.ts";
@@ -111,7 +111,10 @@ import { createHandoffs } from "./handoffs.ts";
 import { createTeamHands, type TeamHands } from "./team-hands.ts";
 import { createChannelBind, type ChannelBind } from "./channel-bind.ts";
 import { createChatGroups, type ChatGroups } from "./chat-groups.ts";
-import { createChannelDoor, DOOR_SYSTEM, doorReader, type ChannelDoor, type DoorJudge } from "./channel-door.ts";
+import { createChannelDoor, doorReader, type ChannelDoor, type DoorJudge } from "./channel-door.ts";
+import { createDecide, DECIDE_TIMEOUT_MS, jevBackend, modelBackend, type DecideBackend } from "./decide.ts";
+import { createJev, JEV_TIMEOUT_MS } from "./jev.ts";
+import { createMentionRead } from "./mention-read.ts";
 import { createHoldings, HOLDINGS_EVERY_MS, type Holdings } from "./holdings.ts";
 import { createCloseLoopRepair } from "./close-loop-repair.ts";
 import { isHelperWork } from "@ducter/protocol/src/helpers.ts";
@@ -464,6 +467,8 @@ export interface CoreOptions {
   /** D511: the cheap model's reading of a Keep's end (tests and demos pass a fake; else the partner's agent's). */
   /** D883: the reader of a bound channel's posts (tests pass a fake; else the cheapest model once the runner is set). */
   channelDoor?: { judge?: DoorJudge };
+  /** D969: the decision port's backend (tests pass a fake; absent under test: no read, every door falls back). */
+  decide?: { backend: () => DecideBackend | undefined };
   /** D910: Autos written as skills: where they are, the wake prompt's model, how often to look (fakes in tests; off under test without them). */
   skillAutos?: { list?: () => Promise<string[]>; compile?: (prompt: string) => Promise<string | undefined>; everyMs?: number };
   keeps?: { endAsk?: import("./keeps.ts").KeepEndAsk; roundAsk?: import("./keeps.ts").KeepRoundAsk; rulesAsk?: import("./keeps.ts").KeepRulesAsk; /** Experiment (research/277): the examples judge (a fake in tests). */ exampleJudge?: import("./keep-examples.ts").ExampleJudge; /** D650: the read a testable end runs (a fake in tests). */ endLook?: (ref: string, kind: "pr" | "issue") => Promise<"open" | "merged" | "closed" | undefined>; /** D829 (research/266): how a Keep's file is read (a fake in tests; the home's gh otherwise). */ specRead?: import("./keep-specs.ts").SpecReader; specEveryMs?: number; /** D831: the writes (pull requests, statuses); a fake in tests. */ specGit?: import("./auto-git.ts").AutoGit; /** D831: this computer's keeper login (tests pass one; absent: `gh api user`). */ specLogin?: () => Promise<string | undefined>; /** D831 (brief e §3): other Ducters this home knows of (a bare `runs-on` login is then ambiguous). */ specOtherDucters?: () => string[]; /** D854: how an Auto's check runs (a fake in tests; a checkout under the data folder otherwise). */ checkExec?: import("./auto-check.ts").CheckExec; /** D890: sweep bound Autos for a Ready check (default: on, off under test). */ readySweep?: boolean; /** D950: how the home writes a gate pin line here (a fake in tests; under test without one, nothing is written). */ pinWrite?: (line: string) => { ok: true } | { ok: false; error: string } };
@@ -785,12 +790,6 @@ export function wsOrigin(req: Request): string | undefined {
   }
 }
 
-/** A PR's link as GitHub gave it back (`https://…/pull/<n>`), else undefined: a branch name is never a PR. */
-export function prLink(ref: string | undefined): string | undefined {
-  const r = ref?.trim();
-  return r && /^https?:\/\/\S+\/pull\/\d+\/?$/.test(r) ? r : undefined;
-}
-
 function loadSecret(dataDir: string): string {
   const p = join(dataDir, "mcp.secret");
   if (existsSync(p)) return readFileSync(p, "utf8").trim();
@@ -853,6 +852,22 @@ export function startCore(opts: CoreOptions = {}): Core {
   };
   const allowTaskAgent = (id: string) => !taskAgentError(id, taskAgentCheck);
   const settings = openSettings({ dataDir, log, push, persona, memoryPinnedOff: process.env.DUCTER_MEMORY === "off", allowAgent: allowTaskAgent });
+  // D969 (research/299): the decision port at the chat-app doors. The person's own
+  // agent on its cheapest model by default (tool-less, its own folder, once the runner is up); Jev
+  // only when offered, switched on and given the person's own key. Every read is logged
+  // (`decide_read`, the looks stream), never with the words. Under test only a passed backend reads.
+  const decideModel = modelBackend(
+    (door, system) => createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: door === "door" ? "channel-door" : "mention-read", timeoutMs: DECIDE_TIMEOUT_MS, system }),
+    () => judgeModel(brainInUse().harness, brainInUse().model),
+  );
+  const decideJev = jevBackend(createJev({ key: () => settings.jevKey(), ...(process.env.DUCTER_JEV_MODEL ? { model: process.env.DUCTER_JEV_MODEL } : {}) }));
+  const decide = createDecide({
+    backend: () => (opts.decide ? opts.decide.backend() : process.env.NODE_ENV === "test" || !runner ? undefined : settings.decideJev() ? decideJev : decideModel),
+    now: () => clock.now(),
+    log: (b) => void log.append({ stream: "looks", origin: "system", kind: "decide_read", body: b }),
+    // Jev answers in well under a second; the cheapest model through a fresh harness in ~6 s (research/299 E1/E2).
+    timeoutMs: (b) => (b === "jev" ? JEV_TIMEOUT_MS : DECIDE_TIMEOUT_MS),
+  });
   // D309: the partners on this home (the default is persona; more only in the preview).
   const customFigures = openCustomFigures({ dataDir });
   const partners = openPartners({ dataDir, log, persona, customFigures, allowAgent: allowTaskAgent, ...(opts.partners !== undefined ? { on: opts.partners } : {}) });
@@ -890,29 +905,44 @@ export function startCore(opts: CoreOptions = {}): Core {
     holds: (taskId) => Boolean(workRef?.untils.active(taskId)),
     rests: (taskId) => Boolean(workRef?.waiters.views().some((w) => w.taskId === taskId && w.state === "armed" && (w.check || w.event || w.watch || w.judge || w.wakes === "task"))),
     keeps: (taskId) => Boolean(workRef?.loops.keeps(taskId)),
+    awaits: (taskId) => workRef?.waiters.views().find((w) => w.taskId === taskId && w.state === "armed" && !w.limit && !w.watch && (w.check || w.event || w.judge))?.reason,
     dress: (d, step) => alwaysRef?.dress(d, step) ?? {},
     // D780: a task that started from untrusted content: on the person's own Go, Ducter pushes its
     // branch (and opens a draft PR) through its own git, never the task's gated environment.
     // D939 (research/304 row 6): from the task's own clone in its scratch folder, when its question named one.
     takeStep: async (taskId, step, at) => {
-      if (!runner?.pushBranch || !runner.openPr) return "Ducter couldn't push from here right now: nothing went out. Say so in your report.";
+      if (!runner?.pushBranch || !runner.openPr) return { ok: false, text: "Ducter couldn't push from here right now: nothing went out. Say so in your report." };
+      const rn = runner as Required<Pick<Runner, "pushBranch" | "openPr">>;
       // A PR on the Go always goes through openPr when the task has its own branch (whatever clone its
       // question also named); only a task with no branch of Ducter's pushes and opens it from its clone.
       const place = tasks.get(taskId)?.place;
       const own = place?.kind === "repo" && !!place.branch;
-      const r =
-        step === "pr_open"
-          ? own || !at
-            ? await runner.openPr(taskId, { ready: false })
-            : await runner.pushBranch(taskId, { at, pr: true })
-          : at
-            ? await runner.pushBranch(taskId, { at })
-            : await runner.pushBranch(taskId);
-      // A PR is said opened only with its link read back from GitHub, never a branch name.
-      const pr = step === "pr_open" && r.ok ? prLink(r.ref) : undefined;
-      if (pr) log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${pr}`, act: "open_pr", ref: pr } });
-      if (step === "pr_open" && r.ok && !pr) return `It didn't all go out: ${r.message} No PR link came back from GitHub, so no PR is open yet. This is Ducter's, not yours: say so in your report.`;
-      return r.ok ? `Done on the user's Go: ${r.message}${pr ? ` ${pr}` : ""} Carry on; anything else that goes out still asks the same way.` : `It didn't go out: ${r.message} Say so in your report, or fix it and ask again.`;
+      type Way = { what: string; run: () => Promise<{ ok: boolean; message: string; ref?: string; sha?: string }> };
+      const branchWay: Way | undefined = own || !at ? (step === "pr_open" ? { what: "opening the PR from the task's own branch", run: () => rn.openPr(taskId, { ready: false }) } : { what: "pushing the task's own branch", run: () => rn.pushBranch(taskId) }) : undefined;
+      const cloneWay: Way | undefined = at ? { what: step === "pr_open" ? "pushing the clone the question named and opening its PR" : "pushing the clone the question named", run: () => rn.pushBranch(taskId, { at, ...(step === "pr_open" ? { pr: true } : {}), ...(own ? { fromClone: true } : {}) }) } : undefined;
+      // D973: done only with what came back (the PR's link, the commit the remote holds).
+      const back = (r: { ok: boolean; ref?: string; sha?: string }) => (r.ok ? (step === "pr_open" ? prLink(r.ref) : readBack(r.sha)) : undefined);
+      // The ladder before anyone is asked again (self-repair.md, D473): the way once more (an open PR
+      // for the head is found, a branch already there isn't pushed twice), then the other way.
+      const ladder = [branchWay, branchWay, cloneWay].filter((w): w is Way => !!w);
+      const tried: { what: string; said: string }[] = [];
+      for (const way of ladder) {
+        const r = await way.run().catch((err: Error) => ({ ok: false, message: err.message }) as { ok: boolean; message: string; ref?: string; sha?: string });
+        const got = back(r);
+        if (got) {
+          if (step === "pr_open") log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `pr_${taskId}`, taskId, state: "done", text: `Ducter opened this task's draft PR on the user's Go: ${got}`, act: "open_pr", ref: got } });
+          const again = tried.length ? ` (Ducter's first try didn't go: ${tried[tried.length - 1]!.said} It tried again by itself.)` : "";
+          return { ok: true, text: `Done on the user's Go: ${r.message}${step === "pr_open" ? ` ${got}` : ""}${again} Carry on; anything else that goes out still asks the same way.` };
+        }
+        tried.push({ what: way.what, said: r.ok ? `${r.message} No ${step === "pr_open" ? "PR link" : "commit"} came back from GitHub.` : r.message });
+      }
+      // Nothing went out after every way: one honest line, Ducter's own, never a success.
+      const list = tried.map((t) => `${t.what}: ${t.said}`).join(" Then ");
+      log.append({ stream: "channel", origin: "system", kind: "job_status", body: { jobId: `${step === "pr_open" ? "pr" : "push"}_${taskId}`, taskId, state: "failed", text: `On the user's Go, Ducter couldn't ${step === "pr_open" ? "open this task's PR" : "push this task's branch"}. It tried ${list}` } });
+      return {
+        ok: false,
+        text: `It didn't go out, and that is Ducter's to mend, not a new question for the user. Ducter tried ${list} The user's Go still stands for this step: if you can fix the cause (commit, rebase), do, then ask with the same step once more and Ducter takes it on that Go without a new card. If you can't, report blocked with what Ducter tried; never ask the user for another Go on it.`,
+      };
     },
     // D939 (H): an Auto's run (a bound channel's item) hears that a card's answer never narrows its file.
     autoRun: (taskId) => !!channelDoorRef?.taskOf(taskId),
@@ -943,7 +973,8 @@ export function startCore(opts: CoreOptions = {}): Core {
     lang: langNow,
     now: () => clock.now(),
   });
-  if (partners.on()) registerPartnerTool(mcp, { log, partners, now: () => clock.now(), settings, drafts: partnerDrafts });
+  // The chat-app hub starts below; a switch made later reads its link through it.
+  if (partners.on()) registerPartnerTool(mcp, { log, partners, now: () => clock.now(), settings, drafts: partnerDrafts, link: (seq) => channels.linkOf(seq) });
   mcp.registerWhen(
     "task",
     "partner_draft_check",
@@ -1612,6 +1643,29 @@ export function startCore(opts: CoreOptions = {}): Core {
     ...(opts.channels?.wechat ? { wechat: opts.channels.wechat } : {}),
     ...(opts.channels?.dingtalk ? { dingtalk: opts.channels.dingtalk } : {}),
     ...(opts.channels?.wecom ? { wecom: opts.channels.wecom } : {}),
+    // D969 (research/299 case 6): a teammate's @ is read once before it costs a
+    // partner turn: none ends in silence, one Auto's name becomes the hand-off ask code makes, and
+    // anything else is the partner's turn as before. Under test only with a passed backend.
+    ...(process.env.NODE_ENV !== "test" || opts.decide
+      ? {
+          teammate: createMentionRead({
+            decide,
+            // The default partner's Autos that take work as it comes (D837: a teammate's @ reaches the default's bot).
+            autos: () =>
+              (keepsRef?.all() ?? [])
+                .filter((k) => k.from.kind === "helper" && k.life === "on" && (!k.persona || k.persona === DEFAULT_PARTNER))
+                .flatMap((k) => {
+                  const h = k.from.kind === "helper" ? helpersRef?.get(k.from.helperId) : undefined;
+                  return h && h.state === "on" ? [{ id: k.keepId, title: k.title, about: [h.about, h.brief].filter((x) => x?.trim()).join(" ") }] : [];
+                }),
+            hand: async (keepId, m) => {
+              if (!keepsRef || !teamHandsRef) return false;
+              const r = await keepsRef.change(keepId, { hand: m.text }, { by: "partner", from: { chat: m.kind, who: m.who, ...(m.thread ? { thread: m.thread } : {}), messageId: m.messageId } });
+              return r.ok;
+            },
+          }),
+        }
+      : {}),
   });
   const early: LogEvent[] = []; // triggers that arrive before the partner is wired
   const trigger = (e: LogEvent) => {
@@ -4817,9 +4871,8 @@ export function startCore(opts: CoreOptions = {}): Core {
         const ask = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "keep-examples", timeoutMs: 60_000, system: "You answer with one JSON object and nothing else. You never use tools." });
         keepsRef?.setExampleJudge(keepExampleJudge(ask), keepExamplePicker(ask));
       }
-      // D883: a bound channel's post read once (work for the Auto, or not), on the cheapest model.
-      if (!opts.channelDoor?.judge && process.env.NODE_ENV !== "test")
-        doorJudge = doorReader(createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: brainInUse, dataDir, cheap: true, dir: "channel-door", timeoutMs: 30_000, system: DOOR_SYSTEM }));
+      // D883: a bound channel's post read once (work for the Auto, or not), through the decision port.
+      if (!opts.channelDoor?.judge && (process.env.NODE_ENV !== "test" || opts.decide)) doorJudge = doorReader(decide);
       // D522: a new task's branch words, once per task, on the cheapest model (tool-less, its own folder).
       // Not in tests (a fake agent would take it for a task's session): they pass a fake or get the fallback.
       if (!opts.branchAsk && process.env.NODE_ENV !== "test") {

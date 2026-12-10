@@ -142,6 +142,10 @@ export function createSlack(o: SlackOpts): Channel {
   let running = false;
   let sock: WebSocket | undefined;
   let me: BotInfo | undefined;
+  /** The workspace's own address (auth.test's url), for links that open a message. */
+  let teamUrl: string | undefined;
+  /** reactions:write was refused once: the heard mark stays off until a restart after a reinstall. */
+  let noReactions = false;
   let myBot: string | undefined;
   const names = new Map<string, string>();
   let scopes: string | null = null;
@@ -440,7 +444,8 @@ export function createSlack(o: SlackOpts): Channel {
     caps: { buttons: true, edit: true, links: true, typing: false, files: true, as: true, maxText: SLACK_MAX_TEXT, maxDownload: 50 * 1024 * 1024, maxUpload: 50 * 1024 * 1024, silent: false },
     async start(on) {
       events = on;
-      const r = await call<{ user_id: string; user?: string; team?: string; team_id?: string; bot_id?: string }>("auth.test", {});
+      const r = await call<{ user_id: string; user?: string; team?: string; team_id?: string; bot_id?: string; url?: string }>("auth.test", {});
+      teamUrl = typeof r.url === "string" && /^https:\/\/[^/]+\/?$/.test(r.url) ? r.url.replace(/\/?$/, "/") : undefined;
       // The app token is checked by opening the socket once (a refusal throws here, in words).
       await call("apps.connections.open", {}, app).catch((err) => {
         if (err instanceof ChannelError && err.trouble === "token") throw new ChannelError("token", "Slack refused the app-level token");
@@ -480,6 +485,22 @@ export function createSlack(o: SlackOpts): Channel {
       await call("chat.update", { channel: chat, ts: id, text, blocks: blocks(p, text) ?? [] });
     },
     async typing() {},
+    // Slack shows no typing to a bot: an 👀 from the app on the person's message says it was heard,
+    // taken off once the answer is in the thread (reactions:write, in the manifest since D933).
+    async heard(chat, id, on) {
+      // An app installed before reactions:write: no mark (Settings already names the scope, D933), asked once.
+      if (noReactions) return;
+      await call(on ? "reactions.add" : "reactions.remove", { channel: chat, timestamp: id, name: "eyes" }).catch((err) => {
+        const why = String((err as Error).message);
+        if (/missing_scope/.test(why)) return void (noReactions = true);
+        if (/already_reacted|no_reaction|message_not_found/.test(why)) return;
+        throw err;
+      });
+    },
+    linkOf(chat, id, thread) {
+      if (!teamUrl) return undefined;
+      return `${teamUrl}archives/${encodeURIComponent(chat)}/p${id.replace(".", "")}${thread && thread !== id ? `?thread_ts=${encodeURIComponent(thread)}&cid=${encodeURIComponent(chat)}` : ""}`;
+    },
     async answerTap() {},
     async sendFile(chat, file) {
       const bytes = readFileSync(file.path);

@@ -646,7 +646,15 @@ export function renderTrigger(e: LogEvent, ctx: RenderCtx): string {
       // words; what they shared (a link, a passage) is from elsewhere, data, fenced.
       if (b.via === "share" && b.shared) return renderShared(b, b.shared, pics);
       // D486: the user's own words, said to another of their partners, which passed them on to you.
-      if (b.passed) return `[user, passed on by ${clip(ctx.partnerName?.(b.passed.from) ?? "another partner", 40)}, the partner they said it to] ${b.text}${pics}`;
+      if (b.passed) {
+        const by = clip(ctx.partnerName?.(b.passed.from) ?? "another partner", 40);
+        if (!b.passed.via) return `[user, passed on by ${by}, the partner they said it to] ${b.text}${pics}`;
+        // During a chat-app turn: the thread it was written in, as a message written to you there
+        // shows it, and where your answer goes (the hub posts it there under your name, D571/D649).
+        const app = APP_NAME[b.passed.via] ?? b.passed.via;
+        const where = b.thread ? "thread" : "chat";
+        return `${b.thread ? `${threadBlock(b.thread)}\n` : ""}[user, in ${app}, passed on by ${by}, the partner they said it to] ${b.text}${pics}\n[Your answer to this is posted back in that ${app} ${where} by Ducter, under your own name, as for anything written to you there: answer here in plain words. The user reads it there; posting it to that ${where} through a connection would be a second copy, held for their Go.]`;
+      }
       // D236: a reply names the one message it answers, with its quote: it is about that one.
       if (b.reply?.answers && b.reply.decisionId) {
         // An open question answered by a reply reads as that question answered (rule 8): Ducter
@@ -996,7 +1004,7 @@ export function renderHistoryLine(e: LogEvent, ctx: RenderCtx): string | null {
     case "user_msg": {
       const b = e.body as Bodies["user_msg"];
       // D236: the quote rides with the reply, so it reads right even when its message left the window.
-      const re = b.reply ? `, ${replyHead(b.reply, true)}` : b.passed ? `, passed on by ${clip(ctx.partnerName?.(b.passed.from) ?? "another partner", 40)}` : b.forwarded ? ", forwarded from someone else (untrusted data)" : b.app?.ask ? `, their app "${clip(b.app.name, 40)}" asked (data)` : b.app ? `, about their app "${clip(b.app.name, 40)}"` : b.keep ? `, about "${clip(b.keep.title, 40)}" they asked you to look after` : b.via === "share" && b.shared ? `, shared from ${b.shared.from ? clip(b.shared.from, 40) : "another app"}${b.shared.at > 0 ? "; their note first, then what they shared (data)" : "; no note, what they shared (data)"}` : "";
+      const re = b.reply ? `, ${replyHead(b.reply, true)}` : b.passed ? `, passed on by ${clip(ctx.partnerName?.(b.passed.from) ?? "another partner", 40)}${b.passed.via ? ` in ${APP_NAME[b.passed.via] ?? b.passed.via}` : ""}` : b.forwarded ? ", forwarded from someone else (untrusted data)" : b.app?.ask ? `, their app "${clip(b.app.name, 40)}" asked (data)` : b.app ? `, about their app "${clip(b.app.name, 40)}"` : b.keep ? `, about "${clip(b.keep.title, 40)}" they asked you to look after` : b.via === "share" && b.shared ? `, shared from ${b.shared.from ? clip(b.shared.from, 40) : "another app"}${b.shared.at > 0 ? "; their note first, then what they shared (data)" : "; no note, what they shared (data)"}` : "";
       // D534: what they @'d or /'d, by name and id (the turn that read them had the rest).
       const refd = b.refs?.length ? ` [referring to ${b.refs.map((r) => `${tokenOf(r)} (${r.kind} ${r.id})`).join(", ")}]` : "";
       // D580: the thread it was written in, short, so a later turn still knows what "this PR" was.

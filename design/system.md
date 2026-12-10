@@ -263,6 +263,22 @@ One table (`packages/protocol/src/harnesses.ts`), one adapter (`packages/runner/
   Codex task outside a browser place gets the Computer Use rules in its brief
   (`codexComputerBrief`) and the tripwire below, armed once it reaches for Chrome.
 
+## The decision port (D969, research/299)
+
+A read where a cheap answer replaces a whole turn goes through one port (`packages/core/src/decide.ts`):
+one typed question, its options, and the option that is today's behaviour. The backend answers a pick
+and, when it can, a confidence. The port gives today's behaviour back on a timeout (30 s for a model,
+3 s for Jev), an error, a pick outside the options, a confidence under the floor (0.7 by default) or a
+spent daily budget, and never throws. Every read is a `decide_read` in the Log (`looks` stream) without
+the message's words.
+
+- **Backends.** The person's cheapest model through the harness (`judgeModel`, `createHarnessAsk`) by
+  default. Jev (TypeSafe's `systemone`, `packages/core/src/jev.ts`) is opt-in with the person's own key,
+  kept at `<home>/decide/jev.key` (0600); it is offered only once E3 passes.
+- **What it may decide.** What a message asks: work or not, which Auto, or nothing. Never who wrote it,
+  who was addressed, which partner, whose thread or whose yes: those stay rules (§Safety).
+- **Users today:** the Auto's door read and a teammate's @ in a group (`channels.md` §20).
+
 ## Waits (principle 16)
 
 Waiters live in a table, multiplexed onto one alarm per Durable Object. Handlers are
@@ -432,6 +448,13 @@ the containment is that the way out needs the person.
   PR** whatever the task wrote, and marking it ready stays the person's. One already open for the
   head is the answer. It is logged opened, and the task told so, only with the PR's link read back
   from gh; a push with no link is told as "pushed, but the PR didn't open", with gh's words.
+- **Mended before anyone is asked again (D973, research/312).** A Go'd push or PR
+  that didn't go out (no PR link, the remote not at the task's commit) is tried once more the same
+  way, then the other way (the task's own branch ↔ the clone its question named). Only then does
+  the task hear it is Ducter's to mend and what was tried, and the partner sees one `job_status`
+  failed line. The person's Go stands for that step and target for 24 h: the task asking again
+  (after a commit, say) is taken on it with no new card, once; a second failure is reported
+  blocked, never asked again. In memory only: a restart asks again (the floor).
 - **From the task's own clone** (D939, research/304 row 6). A task with no branch of Ducter's (a
   fresh clone in its scratch folder, as an Auto's repository work always is) names the clone with
   its push question (`repo_dir`, `branch`); on the Go `clone-push.ts` checks the folder, the
