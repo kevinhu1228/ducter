@@ -53,7 +53,9 @@ never read as something else.
 - `mcp`: either `{ "url" }` (a remote server; its host must be in `permissions.network`) or
   `{ "command": [...] }` (a local server the plugin ships, run on the home under `exec` and `network`).
 - `auth`: `none`, `token` (the person pastes a key; it lives in `connection-tokens.json`, 0600, never in
-  the manifest), or `oauth` (D193's device-code sign-in).
+  the manifest), or `oauth` (D193's device code when the server has it, else D955's sign-in in the browser, back to
+  the address the client reached the home at: the socket's Origin, which `ducter plugin add` sets to
+  the loopback address it dialed).
 - `dialect` (optional): `openconnector` or `oo`, for the two providers whose apps list and accounts the
   broker already reads its own way (`ocDialect`, `ooSource`). New connectors need none.
 
