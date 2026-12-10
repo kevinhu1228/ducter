@@ -107,6 +107,6 @@ if (stage === "morning" || stage === "task") {
     await core.standIn!.idle();
   }
 }
-if (stage === "talks") console.log("[demo] partner", JSON.stringify(core.partners.add({ name: w("家里", "Home"), about: w("家里的事", "Things at home"), talks: "other" })));
+if (stage === "talks") core.partners.add({ name: w("家里", "Home"), about: w("家里的事", "Things at home"), talks: "other" });
 if (process.env.SI_DEBUG) console.log("[demo] prepared", JSON.stringify(core.standIn!.prepared()), JSON.stringify(core.standIn!.kinds().map((k) => [k.kind, k.rung, k.offer])));
 console.log(`[demo] up at http://127.0.0.1:${core.port}/app (stage: ${stage}, data: ${core.dataDir})`);

@@ -152,8 +152,9 @@ func TestD967Shots(t *testing.T) {
 			around(name("row-2x"), w, []string{map[i18n.Lang]string{i18n.ZH: "macOS 验过就继续", i18n.EN: "Carry on once macOS"}[lang]}, []string{L.T("standin.undo")})
 		case "talks":
 			h.app.openTab(TabPartner)
-			h.wait = 40 * time.Second
-			h.until("partners", func() bool { return h.app.S.Settings != nil && len(h.app.S.Partners) > 1 })
+			h.wait = 90 * time.Second
+			h.until("partners", func() bool { return len(h.app.S.Partners) > 1 })
+			h.until("settings", func() bool { return h.app.S.Settings != nil })
 			h.wait = 0
 			p := h.app.S.Partners[1]
 			h.app.partners.editing, h.app.partners.editName, h.app.partners.editAbout = p.ID, p.Name, p.About

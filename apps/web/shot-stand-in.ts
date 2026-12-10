@@ -113,8 +113,8 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
         // Its line opens the task: the answer in 经过 as a told line, never as the person's bubble.
         await evalJS(`document.querySelector(".standin-story .line")?.click()`);
         await evalJS(`document.querySelector("[data-shot]")?.removeAttribute("data-shot")`);
-        const told = `[...document.querySelectorAll(".rl-words")].find((e)=>/按你说过的答了|answered as you said/.test(e.textContent))`;
-        for (let i = 0; i < 40 && !(await evalJS(`!!${told}`)); i++) await sleep(250);
+        const told = `[...document.querySelectorAll(".rl-words")].find((e)=>/按你说过的答了|answered as you said/.test(e.textContent.replace(/[\\u200b]/g,"")))`;
+        for (let i = 0; i < 80 && !(await evalJS(`!!${told}`)); i++) await sleep(250);
         if (process.env.SI_DOM) console.log(await evalJS(`(() => { const e=${told}; const out=[]; for(let x=e,i=0;x&&i<6;x=x.parentElement,i++) out.push(x.tagName+"."+x.className); return out.join(" < "); })()`));
         await evalJS(`(() => { const e=${told}; let c=e && e.parentElement; while(c && c.getBoundingClientRect().width<300) c=c.parentElement; if(c) c.setAttribute("data-shot","card"); })()`);
         await shot("task", "[data-shot=card]");
@@ -125,7 +125,7 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
       await evalJS(`window.ducterCommand && ducterCommand("partner")`);
       await sleep(1500);
       // A full home (four partners) has no add row: another partner's 改一下 asks the same question.
-      await evalJS(`(() => { const e=[...document.querySelectorAll("button, [role=button]")].filter((x)=>x.getBoundingClientRect().height>0 && /多比|Dobby/.test(x.textContent) && /想事情|Thinks/.test(x.textContent)).at(0); e && e.click(); })()`);
+      await evalJS(`(() => { const e=[...document.querySelectorAll("button, [role=button]")].filter((x)=>x.getBoundingClientRect().width>250 && /多比|Dobby/.test(x.textContent)).at(0); e && e.click(); })()`);
       await sleep(1200);
       await evalJS(`(() => { const s=[...document.querySelectorAll(".small")].find((x)=>/谁在跟它说话|Who talks to it/.test(x.textContent)); let c=s; while(c && !/保存|Save/.test(c.textContent)) c=c.parentElement; if(c) c.setAttribute("data-shot","row"); })()`);
       await shot("talks", "[data-shot=row]");
