@@ -28,6 +28,9 @@ import { outwardOf } from "@ducter/protocol/src/outward.ts";
 import { migrateKeys, readKeys, scrubKeysFromEnv } from "@ducter/protocol/src/keys.ts";
 import { HeldClock, realClock, type Clock } from "./clock.ts";
 import { createDecisions, forwardFrom, plainAsk, type Decisions } from "./decisions.ts";
+import { createStandIn } from "./stand-in.ts";
+import { createStandInAgent } from "./stand-in-agent.ts";
+import { standInSame, standInSamePrompt } from "@ducter/protocol";
 import { createLiving, type Living } from "./living.ts";
 import { openLog, type SqliteLog } from "./log.ts";
 import { createMcpHub, type CoreMcpHub } from "./mcp.ts";
@@ -430,6 +433,10 @@ export interface CoreOptions {
   workingMemory?: { run?: NmemCall; ttlMs?: number };
   /** D569: the partner's judge for Nowledge Mem's asks (tests and demos: a fake; else the cheap model, never in a test). */
   memAdvise?: (prompt: string) => Promise<string>;
+  /** D965: the stand-in's model turn (tests and demos: a fake; else the partner's own model, never in a test). */
+  standInAsk?: import("./stand-in.ts").StandInAsk;
+  /** D967: tests: whether a silent verdict and the person's own answer agree. */
+  standInAgree?: (o: { question: string; would: string; said: string }) => Promise<boolean>;
   /** D380: the quick web look (tests, the eval and demos: a fake; else one on the agent the partner thinks with). */
   webLook?: import("@ducter/protocol/src/internal.ts").WebLookPort;
   /** D218: seams for the own-number phone (tests and demos: a fake phone, a loopback cable, a fake voice engine). */
@@ -2646,6 +2653,31 @@ export function startCore(opts: CoreOptions = {}): Core {
     decisions.goOnTheirWord(decisionId, { said: s.text, action, standing: s.id });
     return { ok: true, standing: s, question: d.question };
   };
+  // D965, D967: 按你说过的答 / Answered as you said: a task's plain question goes first to the
+  // stand-in, the person's own agent (stand-in-agent.ts: the partner's model, a fresh isolated session
+  // per question with only Ducter's read-only stand-in tools), which answers only what the person
+  // already answered.
+  const agreeAsk = createHarnessAsk({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), dataDir, cheap: true, dir: "stand-in-score", timeoutMs: 60_000, system: "You answer with one line of JSON and nothing else. You never use tools." });
+  const standInAgree = async (o: { question: string; would: string; said: string }) => standInSame((await agreeAsk(standInSamePrompt(o))).text);
+  const standInAgent = createStandInAgent({ onUsed: lookUsed, harness: () => runner?.harness, pick: () => brainInUse(), mcp, dataDir, timeoutMs: 90_000 });
+  const standIn = createStandIn({
+    log,
+    decisions,
+    clock,
+    mcp,
+    ask: () => opts.standInAsk ?? (process.env.NODE_ENV === "test" || !runner?.harness ? undefined : standInAgent),
+    // D967: a silent verdict scored against the person's own answer (the cheap model judges the words).
+    agree: () => opts.standInAgree ?? (process.env.NODE_ENV === "test" || !runner?.harness ? undefined : standInAgree),
+    settings: () => settings.get().standIn,
+    name: () => "the user",
+    lang: () => langNow(),
+    task: (taskId) => ((c) => (c ? { title: c.title, open: !["done", "done_claimed", "failed", "dropped", "superseded"].includes(c.attention) } : undefined))(tasks.get(taskId)),
+    standing: (taskId) => standing.list().filter((v) => !v.taskId || v.taskId === taskId),
+    mem: () => (memLookRef && settings.get().memory ? memLookRef : undefined),
+    tell: async (taskId, text) => void (await runner?.send(taskId, text, undefined, "ducter")),
+    needsYou: (taskId) => ((c) => c && tasks.setState(taskId, "needs_you", c.residency))(tasks.get(taskId)),
+  });
+  api.standIn = standIn;
   // D478, D479, D747 (#338): a task_open that records `replaces` retires that task (replaces.ts):
   // by its id, never by title, whatever the open's origin (the runner's real opens are origin system).
   retireOnOpen({ log, tasks, away: onHandAway });
@@ -3455,6 +3487,7 @@ export function startCore(opts: CoreOptions = {}): Core {
     flushUpdate();
   };
   const ws = createWsHandler({
+    standIn: { undo: (id) => api.standIn?.undo(id) ?? { ok: false as const, error: "answers for you are not available" }, kinds: () => api.standIn?.kinds() ?? [], prepared: () => api.standIn?.prepared() ?? [], move: (kind, dir) => api.standIn?.move(kind, dir) ?? { ok: false as const, error: "answers for you are not available" } },
     home: {
       fp: identity.fp,
       ways: waysFrame,
@@ -4883,6 +4916,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       handovers.stop(); // D809: the look at handed-over conversations here
       wmSection.stop(); // D905: its morning look and debounce
       moveIn.stop(); // D869 phase 2: the card's Go listener
+      api.standIn?.stop(); // D965: nothing answered after the home stops
       keepsRef?.stop(); // D519: its rounds' reading stops with the home
       keepSpecsRef?.stop();
       skillAutosRef?.stop();

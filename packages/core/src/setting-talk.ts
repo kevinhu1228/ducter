@@ -143,6 +143,13 @@ export const SETTABLE: Record<string, Settable> = {
     card: { zh: ["夜里让我替你问同事的伙伴？只问问题，不请他们做事。", "打开"], en: ["Let me ask colleagues' partners for you at night? Questions only, never asks to act.", "Turn it on"] },
     undo: (s) => ({ peers: { knowledgeAsks: !!s.peers?.knowledgeAsks } as PeersSettings }),
   },
+  standin: {
+    what: "when a task asks something they already answered (their own words in the conversation, the run's thread, or a rule they kept), Ducter answers it in their words, labeled, with Take back; never payments, deleting, skipping checks or OKs that must be theirs",
+    now: (s) => onOff(!s.standIn?.off),
+    values: "on | off",
+    patch: (v) => (bool(v) === undefined ? undefined : { standIn: bool(v) ? {} : { off: true as const } }),
+    undo: (s) => ({ standIn: s.standIn?.off ? { off: true as const } : {} }),
+  },
 };
 
 /** D866: what each device's own setting is, for the model (it picks by meaning). */

@@ -550,6 +550,28 @@ test("a task's own stop is said in its thread, once per reason", async () => {
   expect(posts()).toHaveLength(2);
 });
 
+// D965: an answer the owner's Ducter gave from their own words is labeled as theirs in the thread,
+// quoting them only when the words were said in that thread; words said to Ducter stay private.
+test("an answer given as the owner said is labeled in the thread, their private words kept private", async () => {
+  const { rig, opened } = setup({ every: true });
+  await rig.linked("slack");
+  const root = rig.sl.inChannel("USTRANGE1", "上周出差的打车费，发票在附件", {}, CLAIM);
+  await waitFor(() => opened.length === 1);
+  await waitFor(() => posts().length === 1); // the ack
+  const card = (decisionId: string) => rig!.log.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId, taskId: "t_exp1", question: "按合同价报销吗？", goLabel: "报销", defaultOption: "hold" } } as never);
+  const answer = (decisionId: string, where: "thread" | "ducter", quote: string) =>
+    rig!.log.append({ stream: "channel", origin: "system", kind: "decision_resolved", body: { decisionId, option: "reply", by: "standin", text: "按合同价报销。", standin: { quote, source: "said", where } } } as never);
+  card("d_thread");
+  answer("d_thread", "thread", "打车费按合同价报就行");
+  await waitFor(() => posts().length === 2);
+  expect(posts().at(-1)).toMatchObject({ thread_ts: root, text: "wey-gu 的 Ducter 按 wey-gu 说过的回：按合同价报销。（wey-gu 说过：「打车费按合同价报就行」）" });
+  card("d_private");
+  answer("d_private", "ducter", "我私下跟你说过，按合同价");
+  await waitFor(() => posts().length === 3);
+  expect(posts().at(-1)!.text).toBe("wey-gu 的 Ducter 按 wey-gu 之前说过的回：按合同价报销。");
+  expect(posts().at(-1)!.text).not.toContain("私下");
+});
+
 // D939 (C): hel 2026-12-09, the owner's Go on a card in Ducter carried the release on, and the
 // thread never heard it. An answer the owner gives in Ducter is said there, once per answer: the
 // option's label, or the reply's first line; an answer Ducter gave for them says nothing.

@@ -161,8 +161,8 @@ export interface DoorAck {
 }
 
 const WORDS = {
-  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", ownerless: "负责人", hold: "先不用", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、" },
-  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", ownerless: "The owner", hold: "Not now", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", " },
+  zh: { got: "我是 {owner} 的{auto}，这件我接了：「{gist}」", gotNoOwner: "我是{auto}，这件我接了：「{gist}」", failed: "这件没能办完，交回给 {owner} 了。", failedNoOwner: "这件没能办完。", ownerGo: "在等 {owner} 在 Ducter 里确认：{q}", stopped: "先停在这儿：{why}", answered: "{owner} 在 Ducter 里回了：{answer}", standin: "{owner} 的 Ducter 按 {owner} 说过的回：{answer}（{owner} 说过：「{quote}」）", standinPrivate: "{owner} 的 Ducter 按 {owner} 之前说过的回：{answer}", ownerless: "负责人", hold: "先不用", pushNeed: "要它自己推，Auto 文件的 push 里需要这一行：`{line}`", rulePr: "提了一个改规则的 PR：{url}，{owner} 合并之后才照新的来。", rulesChanged: "规则改了：{what}，这次运行接着用新的。", sep: "、" },
+  en: { got: "{auto} ({owner}'s Auto) here. I've taken this: “{gist}”", gotNoOwner: "{auto} here. I've taken this: “{gist}”", failed: "This one couldn't be finished; it's back with {owner}.", failedNoOwner: "This one couldn't be finished.", ownerGo: "Waiting for {owner} to confirm in Ducter: {q}", stopped: "Stopped here for now: {why}", answered: "{owner} answered in Ducter: {answer}", standin: "{owner}'s Ducter, going by what {owner} said: {answer} ({owner} said: “{quote}”)", standinPrivate: "{owner}'s Ducter, going by what {owner} said before: {answer}", ownerless: "The owner", hold: "Not now", pushNeed: "For it to push this by itself, the Auto's file needs this line under push: `{line}`", rulePr: "I opened a pull request that changes the rule: {url}. It applies once {owner} merges it.", rulesChanged: "The rules changed: {what}. This run carries on with the new ones.", sep: ", " },
 };
 const wordsFor = (l: string) => (l.toLowerCase().startsWith("zh") ? WORDS.zh : WORDS.en);
 const GIST_MAX = 60;
@@ -345,7 +345,7 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
   const answeredSaid = new Set<string>();
   const ANSWER_MAX = 120;
   const answerInThread = async (r: Bodies["decision_resolved"]) => {
-    if (r.by !== "user" || answeredSaid.has(r.decisionId)) return;
+    if ((r.by !== "user" && r.by !== "standin") || answeredSaid.has(r.decisionId)) return;
     const q = d.log.read({ kinds: ["decision"], limit: 5000 }).find((e) => (e.body as Bodies["decision"]).decisionId === r.decisionId)?.body as Bodies["decision"] | undefined;
     // The partner's own card about a run carries no taskId (its Go answers the partner): the run it was said in.
     const taskId = q?.taskId ?? partnerCards.get(r.decisionId);
@@ -356,7 +356,11 @@ export function createChannelDoor(d: ChannelDoorDeps): ChannelDoor {
     const first = r.option === "reply" ? ((r.text ?? "").split("\n").map((l) => l.trim()).find(Boolean) ?? "") : "";
     const answer = r.option === "go" ? q.goLabel : r.option === "hold" ? (q.holdLabel ?? W.hold) : [...first].length > ANSWER_MAX ? `${[...first].slice(0, ANSWER_MAX - 1).join("")}…` : first;
     if (!answer?.trim()) return;
-    const line = W.answered.replace("{owner}", d.owner?.(t.helper) ?? W.ownerless).replace("{answer}", answer.trim());
+    const who = d.owner?.(t.helper) ?? W.ownerless;
+    // D965: an answer the owner's Ducter gave for them is labeled as such, with their words, where it is posted.
+    const quote = r.standin?.quote ? ([...r.standin.quote].length > ANSWER_MAX ? `${[...r.standin.quote].slice(0, ANSWER_MAX - 1).join("")}…` : r.standin.quote) : "";
+    // Words said to Ducter stay private: only words said in this thread are quoted here.
+    const line = r.by === "standin" && r.standin?.where !== "thread" ? W.standinPrivate.replaceAll("{owner}", who).replace("{answer}", answer.trim()) : r.by === "standin" ? W.standin.replaceAll("{owner}", who).replace("{answer}", answer.trim()).replace("{quote}", quote) : W.answered.replace("{owner}", who).replace("{answer}", answer.trim());
     // Not the task's own words (no `by`): a later question or stop of the task is still said.
     logOut({ ...t, taskId, inReplyTo: t.messageId, text: line }, await d.post(t.messageId, line).catch(() => false));
   };
