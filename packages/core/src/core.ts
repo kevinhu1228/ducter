@@ -151,7 +151,7 @@ import { createMender } from "./mend.ts";
 import { hostAlias } from "./bound.ts";
 import { readRepairEvents, repairReport, repairSince, REPAIR_WEEKS_DEFAULT, REPAIR_WEEKS_MAX } from "./mend-week.ts";
 import { usageDays } from "./usage-days.ts";
-import { openConnections, type ConnectionsStore, type Linker, type OoSource } from "./connections.ts";
+import { httpLinker, openConnections, type ConnectionsStore, type Linker, type OoSource } from "./connections.ts";
 import { connectionContactsSource, createContacts, isContactsService, macContactsSource, MAC_CONTACTS_FILE, type Contacts, type ContactsSource } from "./contacts.ts";
 import { createNotes, type Notes } from "./notes.ts";
 import { createFolders, type Folders } from "./folders.ts";
@@ -976,9 +976,12 @@ export function startCore(opts: CoreOptions = {}): Core {
   }
   // D830: installed source plugins reach the partner and tasks through the same connection tools.
   const sources = openSources({ dataDir, ...(opts.sourceFetch ? { fetch: opts.sourceFetch } : {}) });
-  const connections = withSources(openConnections({ dataDir, log, linker: opts.connectionLinker, oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name, clock, ...(opts.wordsUndoMs !== undefined ? { undoMs: opts.wordsUndoMs } : {}) }), sources, log);
-  // D941: a connector plugin is a connection the broker adds with the plugin's id on it.
+  let connectorsRef: ConnectorsStore | undefined;
+  const connections = withSources(openConnections({ dataDir, log, linker: (url, token) => connectorsRef?.link(url, token) ?? (opts.connectionLinker ?? httpLinker)(url, token), oo: opts.ooSource, fetcher: opts.work?.connectionFetch, oauthFetch: opts.oauthFetch, signInMsPerSec: opts.signInMsPerSec, clientName: "Ducter", knownName: (ts) => providerOf(ts)?.name, clock, ...(opts.wordsUndoMs !== undefined ? { undoMs: opts.wordsUndoMs } : {}) }), sources, log);
+  // D941: a connector plugin is a connection the broker adds with the plugin's id on it; a local
+  // one's server (phase 2) is linked by the store itself, over stdio in the plugin sandbox.
   const connectors = openConnectors({ dataDir, connections, now: () => clock.now() });
+  connectorsRef = connectors;
   // D659 (#257): a staged connection write is Ducter's to run, for every connection and every
   // partner. The answer only starts it; the written connection_call (done/failed/held, in the
   // conversation that staged it) is both the record and the partner's wake. A process restart never

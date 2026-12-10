@@ -303,7 +303,7 @@ export async function cmdPlugin(c: PluginCmdCtx): Promise<number> {
       // D941: a connector is a connection the running home adds through its broker.
       if (m && m.v2 && m.v2.kind === "connector") {
         const raw = JSON.parse(readFileSync(join(dir, "ducter-plugin.json"), "utf8")) as unknown;
-        return await addConnector({ t, json: c.json, port: c.port ?? Number(process.env.DUCTER_PORT || 7777), print, ...(c.withToken ? { withToken: true } : {}), ...(c.stdin ? { stdin: c.stdin } : {}) }, m.v2, raw);
+        return await addConnector({ t, json: c.json, port: c.port ?? Number(process.env.DUCTER_PORT || 7777), print, ...(c.withToken ? { withToken: true } : {}), ...(c.stdin ? { stdin: c.stdin } : {}) }, m.v2, raw, resolve(dir));
       }
       if (m && m.v2 && m.v2.kind === "theme") {
         const a = await themes.install(raw);

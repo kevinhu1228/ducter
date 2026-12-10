@@ -157,7 +157,7 @@ export async function checkPlugin(dir: string, o: CheckOptions = {}): Promise<Ch
   if (format === PLUGIN_FORMAT_V1) return checkImporter(dir, o);
   try {
     const r = readManifest(dir);
-    if (r.v2?.kind === "connector") return checkConnector(r.v2);
+    if (r.v2?.kind === "connector") return checkConnector(r.v2, dir);
   } catch (err) {
     // A manifest error names its field: `format` for a v2 importer (importers are ducter-plugin/1).
     const msg = (err as Error).message;
@@ -171,17 +171,32 @@ export async function checkPlugin(dir: string, o: CheckOptions = {}): Promise<Ch
 
 /**
  * D941: a connector plugin. The host's own gates: the manifest (the server's address, its host named
- * in permissions.network, the sign-in kind; a local server is phase 2's and refused there) and the
- * Ducter range. What the server can do is the server's to say, so nothing more is checked offline.
+ * in permissions.network, the sign-in kind; or, phase 2, the server it ships: its program in the
+ * folder) and the Ducter range. What the server can do is the server's to say, so nothing more is
+ * checked offline.
  */
-export function checkConnector(m: PluginManifestV2): CheckResult {
+export function checkConnector(m: PluginManifestV2, dir?: string): CheckResult {
   const c = m.connector!;
   const plugin = { id: m.id, kind: "connector", version: m.version, format: PLUGIN_FORMAT_V2 };
-  const url = "url" in c.mcp ? c.mcp.url : "";
-  const checks: CheckItem[] = [
-    { id: "manifest", ok: true, detail: `${PLUGIN_FORMAT_V2} ${m.id} ${m.version} connector` },
-    { id: "connector", ok: true, detail: `${url}, sign-in ${c.auth}${c.dialect ? `, ${c.dialect}` : ""}; it reaches only ${(m.permissions.network ?? []).join(", ")}` },
-  ];
+  const checks: CheckItem[] = [{ id: "manifest", ok: true, detail: `${PLUGIN_FORMAT_V2} ${m.id} ${m.version} connector` }];
+  if ("url" in c.mcp) {
+    checks.push({ id: "connector", ok: true, detail: `${c.mcp.url}, sign-in ${c.auth}${c.dialect ? `, ${c.dialect}` : ""}; it reaches only ${(m.permissions.network ?? []).join(", ")}` });
+  } else {
+    const [first, second] = c.mcp.command;
+    // The program it starts: a file in the folder (`./server`), or the script Ducter's Bun runs.
+    const file = first === "bun" ? second : first;
+    const inFolder = !!dir && !!file && !file.startsWith("-") && existsSync(resolve(dir, file)) && !relative(resolve(dir), resolve(dir, file)).startsWith("..");
+    const reads = m.permissions.files?.read ?? [];
+    const hosts = m.permissions.network ?? [];
+    checks.push({
+      id: "connector",
+      ok: inFolder,
+      ...(inFolder ? {} : { field: "connector.mcp.command" }),
+      detail: inFolder
+        ? `runs \`${c.mcp.command.join(" ")}\` on this computer in its sandbox, sign-in ${c.auth}; reads ${reads.length ? reads.join(", ") : "only its own folder"}; ${hosts.length ? `goes online to ${hosts.join(", ")}` : "never goes online"}`
+        : `connector.mcp.command: ${file ?? "(nothing)"} isn't in the plugin's folder`,
+    });
+  }
   if (hostRangeOk(m.ducter)) checks.push({ id: "ducter", ok: true, detail: `${m.ducter} covers ${DUCTER_VERSION}` });
   else checks.push({ id: "ducter", ok: false, field: "ducter", detail: `ducter: ${m.ducter} doesn't cover this Ducter (${DUCTER_VERSION})` });
   const failed = checks.filter((x) => !x.ok).length;

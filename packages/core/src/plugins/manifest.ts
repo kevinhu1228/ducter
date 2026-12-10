@@ -176,35 +176,51 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 /**
  * D941: a connector's object. One MCP server: a `url` (https, or http on this computer only) whose
  * host is named in `permissions.network` too, so the consent line and the address can't disagree;
- * no secret in the address. A `command` (a local server the plugin ships) is phase 2's. What the
- * server can do comes from the server, so the object says nothing about reads or writes.
+ * no secret in the address. Or (phase 2) a `command`: a server the plugin ships, run on the home over
+ * stdio inside the importer's sandbox (D668/D740): on Ducter's own Bun (`bun …`) or a program inside
+ * the plugin's folder (`./…`), never one from the person's PATH; it reads only `permissions.files.read`
+ * and goes online only when `permissions.network` names a host. What the server can do comes from the
+ * server, so the object says nothing about reads or writes.
  */
 function connectorObject(o: Record<string, unknown>, p: PluginPermissions): ConnectorObject {
   checkUnknown(o, CONNECTOR_KEYS, "connector");
-  if (!isObj(o.mcp)) throw new ManifestError("bad_manifest", "connector.mcp is an object: { url } for a server online");
+  if (!isObj(o.mcp)) throw new ManifestError("bad_manifest", "connector.mcp is an object: { url } for a server online, or { command } for one the plugin ships");
   checkUnknown(o.mcp, MCP_KEYS, "connector.mcp");
-  if (o.mcp.command !== undefined) {
-    throw new ManifestError("bad_manifest", "connector.mcp.command: local connectors come in phase 2; this version reaches a server by its url");
-  }
-  const raw = str(o.mcp.url);
-  let u: URL;
-  try {
-    u = new URL(raw);
-  } catch {
-    throw new ManifestError("bad_manifest", "connector.mcp.url is the server's address (https://…)");
-  }
-  const host = u.hostname.toLowerCase();
-  if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK.has(host))) throw new ManifestError("bad_manifest", "connector.mcp.url must be https (http only on this computer)");
-  if (u.username || u.password || u.search || u.hash) throw new ManifestError("bad_manifest", "connector.mcp.url carries no user, key, query or fragment (a key is pasted when it is added, never written here)");
-  const net = (p.network ?? []).map((h) => h.toLowerCase());
-  if (!net.includes(host)) throw new ManifestError("bad_manifest", `permissions.network must name connector.mcp.url's host (${host})`);
-  if ((p.files?.read ?? []).length || (p.exec ?? []).length) throw new ManifestError("bad_manifest", "a connector online may not read files or run programs");
   const auth = str(o.auth);
   if (!AUTHS.has(auth)) throw new ManifestError("bad_manifest", "connector.auth is none, token or oauth");
-  const out: ConnectorObject = { mcp: { url: u.toString() }, auth: auth as ConnectorObject["auth"] };
+  let out: ConnectorObject;
+  if (o.mcp.command !== undefined) {
+    if (o.mcp.url !== undefined) throw new ManifestError("bad_manifest", "connector.mcp has a url or a command, not both");
+    const command = strings(o.mcp.command, "connector.mcp.command", 32);
+    const first = command[0];
+    if (!first) throw new ManifestError("bad_manifest", "connector.mcp.command is the server's command line, like [\"bun\", \"server.ts\"]");
+    if (first !== "bun" && !(first.startsWith("./") && !first.split("/").includes(".."))) {
+      throw new ManifestError("bad_manifest", "connector.mcp.command runs on Ducter's own Bun (\"bun\") or a program inside the plugin (\"./…\"), never one from PATH");
+    }
+    if ((p.exec ?? []).length) throw new ManifestError("bad_manifest", "a local connector starts no other program: leave permissions.exec out");
+    // A local server has no sign-in page of its own to discover: a key the person gives, or none.
+    if (auth === "oauth") throw new ManifestError("bad_manifest", "a local connector signs in with none or token; oauth is for a server online");
+    out = { mcp: { command }, auth: auth as ConnectorObject["auth"] };
+  } else {
+    const raw = str(o.mcp.url);
+    let u: URL;
+    try {
+      u = new URL(raw);
+    } catch {
+      throw new ManifestError("bad_manifest", "connector.mcp.url is the server's address (https://…)");
+    }
+    const host = u.hostname.toLowerCase();
+    if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK.has(host))) throw new ManifestError("bad_manifest", "connector.mcp.url must be https (http only on this computer)");
+    if (u.username || u.password || u.search || u.hash) throw new ManifestError("bad_manifest", "connector.mcp.url carries no user, key, query or fragment (a key is pasted when it is added, never written here)");
+    const net = (p.network ?? []).map((h) => h.toLowerCase());
+    if (!net.includes(host)) throw new ManifestError("bad_manifest", `permissions.network must name connector.mcp.url's host (${host})`);
+    if ((p.files?.read ?? []).length || (p.exec ?? []).length) throw new ManifestError("bad_manifest", "a connector online may not read files or run programs");
+    out = { mcp: { url: u.toString() }, auth: auth as ConnectorObject["auth"] };
+  }
   if (o.dialect !== undefined) {
     const d = str(o.dialect);
     if (!DIALECTS.has(d)) throw new ManifestError("bad_manifest", "connector.dialect is openconnector or oo, or absent");
+    if ("command" in out.mcp) throw new ManifestError("bad_manifest", "connector.dialect is for a server online");
     out.dialect = d as NonNullable<ConnectorObject["dialect"]>;
   }
   return out;

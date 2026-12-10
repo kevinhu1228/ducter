@@ -79,8 +79,9 @@ test("a connector's host must be in permissions.network, and only https leaves t
   expect(() => parseManifestV2(manifest({ permissions: { network: ["mcp.tuwa.example"], exec: ["sh"] } }))).toThrow(/may not read files or run programs/);
 });
 
-test("a local connector (mcp.command) is refused in phase 1 with a clear message", () => {
-  expect(() => parseManifestV2(manifest({}, { mcp: { command: ["bun", "server.ts"] }, auth: "none" }))).toThrow(/local connectors come in phase 2/);
+test("a local connector (mcp.command) parses; a program from PATH is refused with a clear message (connector-local.test.ts has the rest)", () => {
+  expect(parseManifestV2(manifest({ permissions: {} }, { mcp: { command: ["bun", "server.ts"] }, auth: "none" })).connector?.mcp).toEqual({ command: ["bun", "server.ts"] });
+  expect(() => parseManifestV2(manifest({}, { mcp: { command: ["node", "server.ts"] }, auth: "none" }))).toThrow(/never one from PATH/);
 });
 
 test("unknown keys, a bad auth, a bad dialect and a missing object are refused", () => {
@@ -180,7 +181,8 @@ test("an OAuth connector opens the sign-in and records the plugin; the connectio
 test("install refuses what isn't a connector, a range this build doesn't cover, and an id another kind holds", async () => {
   const d = dir();
   const cs = openConnectors({ dataDir: d, connections: { add: async () => ({ ok: false, reason: "unreachable" }), remove: () => false, view: () => [] } });
-  expect(await cs.install({ ...manifest(), connector: { mcp: { command: ["x"] }, auth: "none" } })).toMatchObject({ ok: false, id: "tuwa", error: "bad_manifest", detail: expect.stringContaining("phase 2") });
+  expect(await cs.install({ ...manifest(), connector: { mcp: { command: ["x"] }, auth: "none" } })).toMatchObject({ ok: false, id: "tuwa", error: "bad_manifest", detail: expect.stringContaining("never one from PATH") });
+  expect(await cs.install({ ...manifest(), permissions: {}, connector: { mcp: { command: ["bun", "s.ts"] }, auth: "none" } })).toMatchObject({ ok: false, id: "tuwa", error: "needs_folder" });
   expect(await cs.install(manifest({ ducter: ">=99.0.0" }))).toMatchObject({ ok: false, error: "needs_newer" });
   expect(await cs.install(manifest())).toMatchObject({ ok: false, error: "unreachable" });
   expect(readInstalledLedger(d).tuwa).toBeUndefined();

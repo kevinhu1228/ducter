@@ -2987,7 +2987,11 @@ export function createWsHandler(deps: WsDeps) {
         const cs = deps.connectors;
         if (!cs) throw new Error("connector plugins aren't available here");
         if (f.t === "connector_plugins") return send(ws, { t: "connector_plugins", rows: cs.rows() });
-        const r = f.t === "connector_install" ? await cs.install(f.manifest, { ...(typeof f.token === "string" ? { token: f.token } : {}), ...(ws.data.origin ? { callbackBase: ws.data.origin } : {}) }) : cs.remove(typeof f.id === "string" ? f.id : "");
+        // Phase 2: a folder is read on the home's computer and its server runs there, so only the
+        // command line on that computer may name one (as `plugin dev`; the shelf's card comes later).
+        if (f.t === "connector_install" && f.dir !== undefined && (ws.data.client !== "cli" || !ws.data.local || ws.data.device))
+          return send(ws, { t: "connector_answer", id: "", op: "install", ok: false, error: "not_allowed", detail: "a connector's folder is added with `ducter plugin add` on the home's own computer" });
+        const r = f.t === "connector_install" ? await cs.install(f.manifest, { ...(typeof f.token === "string" ? { token: f.token } : {}), ...(ws.data.origin ? { callbackBase: ws.data.origin } : {}), ...(typeof f.dir === "string" ? { dir: f.dir } : {}) }) : cs.remove(typeof f.id === "string" ? f.id : "");
         const op = f.t === "connector_install" ? "install" : "remove";
         return send(ws, r.ok ? { t: "connector_answer", id: r.id, op, ok: true, ...(r.connectionId ? { connectionId: r.connectionId } : {}), ...(r.signingIn ? { signingIn: true as const } : {}) } : { t: "connector_answer", id: r.id, op, ok: false, error: r.error, ...(r.detail ? { detail: r.detail } : {}) });
       }
