@@ -105,6 +105,8 @@ interface Conv {
   /** D934: follow-ups that reopen the item's ended task, held while its Auto isn't
    *  ready (D890); each runs once, in order, on the first flush after it is. */
   held?: { taskId: string; body: Bodies["bridge_msg"] }[];
+  /** D981: each run's one status post in this thread, by its task: the post's id. */
+  status?: Record<string, string>;
   /** D979: people the Auto mentioned since the last message from a person here. */
   mentioned?: string[];
 }
@@ -186,6 +188,9 @@ export interface ChannelBindDeps {
   /** The hub: a post into the thread under the Auto's name; its ts. `kind`: the chat app (absent: Slack). */
   /** `mentions`: user ids the text may mention for real (D979). */
   post: (chat: string, text: string, thread: string, as: { name: string; icon?: string }, kind?: ChannelKind, mentions?: string[]) => Promise<string | undefined>;
+  /** D981: the hub: whether the chat app edits a post, and an Auto's post edited in place. */
+  canEdit?: (kind?: ChannelKind) => boolean;
+  edit?: (chat: string, id: string, text: string, as: { name: string }, kind?: ChannelKind) => Promise<boolean>;
   /** The hub: a channel's name without the # (for a row that names it). */
   chatName?: (chat: string, kind?: ChannelKind) => Promise<string | undefined>;
   /** D893: a file kept in the home's media store (what a person's own pictures go through): the ref
@@ -223,6 +228,13 @@ export interface ChannelBind {
   owns(messageId: string): boolean;
   /** The Auto's reply on a conversation, posted into its thread; true when it went. */
   reply(messageId: string, text: string): Promise<boolean>;
+  /**
+   * D981: a run's one status post in the thread, `run` its task: the first call posts
+   * it, every later one edits that same post (kept with the conversation, so a restart edits it too).
+   * "posted" or "edited" when it went; "cant" when the chat app can't edit (nothing posted: the
+   * caller falls back); false when the post or the edit failed. Never a second status post for a run.
+   */
+  status(messageId: string, run: string, text: string): Promise<"posted" | "edited" | "cant" | false>;
   /** Bridge mail that answers what this binding sent to another runtime (its id in our sent mail). */
   answers(inReplyTo: string): boolean;
   /** That answer, posted into the thread. */
@@ -775,6 +787,13 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
       const c = convOfMsg(messageId);
       return c ? post(c, text) : false;
     },
+    status(messageId, run, text) {
+      // One at a time per run, so two updates at once never post two status posts.
+      const prev = statusLine.get(run) ?? Promise.resolve(false as const);
+      const next = prev.catch(() => false as const).then(() => statusOnce(messageId, run, text));
+      statusLine.set(run, next);
+      return next;
+    },
     answers: (inReplyTo) => inReplyTo in st.sent,
     async relay(inReplyTo, text) {
       const k = st.sent[inReplyTo];
@@ -846,26 +865,45 @@ export function createChannelBind(d: ChannelBindDeps): ChannelBind {
     },
   };
 
-  /** The Auto's words into its thread, under its own name. */
-  const post = async (c: Conv, text: string): Promise<boolean> => {
+  /** D981: a run's status post, one update at a time. */
+  const statusLine = new Map<string, Promise<"posted" | "edited" | "cant" | false>>();
+  const statusOnce = async (messageId: string, run: string, text: string): Promise<"posted" | "edited" | "cant" | false> => {
+    const c = convOfMsg(messageId);
+    if (!c) return false;
+    const kind: ChannelKind = svcOf(c) === "feishu" ? "feishu" : "slack";
+    if (!d.edit || !d.canEdit?.(kind)) return "cant";
+    const at = c.status?.[run];
+    if (at) return (await d.edit(c.chat, at, text, { name: asName(c) }, c.service ? kind : undefined).catch(() => false)) ? "edited" : false;
+    const ts = await postTs(c, text);
+    if (!ts) return false;
+    c.status = { ...(c.status ?? {}), [run]: ts };
+    save();
+    return "posted";
+  };
+  /** The name an Auto's posts go under in a conversation's thread. */
+  const asName = (c: Conv) => {
     const row = live().find((r) => r.inbox === c.inbox && (r.channelId === c.chat || st.chats[r.id] === c.chat)) ?? allRows().find((r) => r.inbox === c.inbox) ?? { id: "", channel: "", inbox: c.inbox };
     const a = autoOf(row);
-    const W = wordsOf(d.lang());
-    const name = a.owner ? fill(W.as, { auto: a.title, owner: a.owner }) : a.title;
+    return a.owner ? fill(wordsOf(d.lang()).as, { auto: a.title, owner: a.owner }) : a.title;
+  };
+  /** The Auto's words into its thread, under its own name: the post's id. */
+  const postTs = async (c: Conv, text: string): Promise<string | undefined> => {
+    const name = asName(c);
     // D979: an @ of someone with a role in the people table is a real mention, once per
     // person until a person speaks here again; anyone else's stays written out.
     const said = [...new Set([...text.matchAll(/<@([UW][A-Z0-9]{2,})>/g)].map((m) => m[1]!))];
     const mentions = c.service ? [] : said.filter((id) => (st.mentionable ?? []).includes(id) && !(c.mentioned ?? []).includes(id));
     const ts = c.service ? await d.post(c.chat, text, c.thread, { name }, c.service) : mentions.length ? await d.post(c.chat, text, c.thread, { name }, undefined, mentions) : await d.post(c.chat, text, c.thread, { name });
-    if (!ts) return false;
+    if (!ts) return undefined;
     if (mentions.length) c.mentioned = [...(c.mentioned ?? []), ...mentions];
     c.ts.push(ts);
     // Its own words by ts, the newest 20: an :ok: later on one is known as on its own plan.
     const mine = { ...(c.mine ?? {}), [ts]: text.trim().split("\n")[0]!.slice(0, 160) };
     c.mine = Object.fromEntries(Object.entries(mine).slice(-20));
     save();
-    return true;
+    return ts;
   };
+  const post = async (c: Conv, text: string): Promise<boolean> => !!(await postTs(c, text));
 
   return api;
 }
