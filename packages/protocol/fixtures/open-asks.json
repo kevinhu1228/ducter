@@ -1,5 +1,5 @@
 {
-  "about": "D608: the one predicate behind the needs-you count and every list. Read by packages/protocol/test/open-asks.test.ts, apps/web/test/open-asks.test.ts and apps/desktop/internal/store/open_asks_test.go, so the three agree.",
+  "about": "D608: the one predicate behind the needs-you count and every list. Read by packages/protocol/test/open-asks.test.ts, apps/web/test/open-asks.test.ts and apps/desktop/internal/store/open_asks_test.go, so the three agree. D746 adds the cases a Go default must never settle by itself.",
   "now": "2026-11-23T10:00:00.000Z",
   "cases": [
     {
@@ -92,6 +92,82 @@
         "reversible": false
       },
       "open": true
+    },
+    {
+      "name": "a Go with another AI's findings still open never applies itself, however long it has waited",
+      "decision": {
+        "decisionId": "d_go_left",
+        "question": "现在把分支推上去并开 PR 吗？",
+        "goLabel": "推上去并开 PR",
+        "defaultOption": "go",
+        "defaultAt": "2026-11-23T09:00:00.000Z",
+        "reversible": true,
+        "look": {
+          "by": "codex",
+          "left": [
+            "packages/core：Windows 下 the assistant 无法运行的根因未修复"
+          ]
+        }
+      },
+      "open": true
+    },
+    {
+      "name": "the same Go, after a look read it and left nothing open, goes at its time",
+      "decision": {
+        "decisionId": "d_go_looked",
+        "question": "现在把分支推上去并开 PR 吗？",
+        "goLabel": "推上去并开 PR",
+        "defaultOption": "go",
+        "defaultAt": "2026-11-23T09:00:00.000Z",
+        "reversible": true,
+        "look": {
+          "by": "codex",
+          "left": []
+        }
+      },
+      "open": false
+    },
+    {
+      "name": "a Go that reaches other people, which no look has read, never applies itself",
+      "decision": {
+        "decisionId": "d_go_unlooked",
+        "question": "现在把分支推上去并开 PR 吗？",
+        "goLabel": "推上去并开 PR",
+        "defaultOption": "go",
+        "defaultAt": "2026-11-23T09:00:00.000Z",
+        "reversible": true
+      },
+      "open": true
+    },
+    {
+      "name": "a Go that stays at home still applies itself unread",
+      "decision": {
+        "decisionId": "d_go_quiet",
+        "question": "要现在再跑一轮吗？",
+        "goLabel": "现在跑",
+        "defaultOption": "go",
+        "defaultAt": "2026-11-23T09:00:00.000Z",
+        "reversible": true
+      },
+      "open": false
+    },
+    {
+      "name": "a Hold default applies with findings still open: it only keeps things as they are",
+      "decision": {
+        "decisionId": "d_hold_left",
+        "question": "要现在再跑一轮吗？",
+        "goLabel": "现在跑",
+        "defaultOption": "hold",
+        "defaultAt": "2026-11-23T09:00:00.000Z",
+        "reversible": true,
+        "look": {
+          "by": "codex",
+          "left": [
+            "还漏了一处"
+          ]
+        }
+      },
+      "open": false
     },
     {
       "name": "an answered question is not open",
