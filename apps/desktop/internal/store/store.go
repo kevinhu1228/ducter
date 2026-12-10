@@ -562,6 +562,8 @@ type Store struct {
 	KeepChanged map[string]*protocol.KeepEditFrame
 	// D893: the last chat_groups answer (the Auto page's picker).
 	ChatGroups *protocol.ChatGroupsFrame
+	// D967 phase 2: the stand-in's undoable defaults waiting, by decision id (how each is undone).
+	StandInDefaults map[string]string
 	// Views (D662) are the person's saved views as the home last said them.
 	Views         []protocol.BoardView
 	KeepProposals map[string]*protocol.KeepEditFrame
@@ -1279,6 +1281,8 @@ func (s *Store) Apply(f protocol.ServerFrame) {
 			delete(s.KeepPages, f.ID)
 		}
 		s.KeepsVersion++
+	case "standin":
+		s.StandInDefaults = f.StandInDefaults
 	case "chat_groups":
 		s.ChatGroups = f.ChatGroups
 		s.KeepsVersion++
