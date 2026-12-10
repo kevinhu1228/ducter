@@ -81,9 +81,11 @@ export interface SourceObject {
  * (`command`). `auth`: none, a key the person pastes (kept in connection-tokens.json, never in the
  * manifest), or MCP OAuth (D193). `dialect` names the two providers the broker already reads its own
  * way. What the server can do comes from the server, never from the manifest.
+ * D-PENDING-XCHAT (phase 2b): `stays` on a local server: Ducter starts it once and keeps it running
+ * (restarted after a crash, stopped when the plugin is removed), for one that holds a live connection.
  */
 export interface ConnectorObject {
-  mcp: { url: string } | { command: string[] };
+  mcp: { url: string } | { command: string[]; stays?: boolean };
   auth: "none" | "token" | "oauth";
   dialect?: "openconnector" | "oo";
 }
