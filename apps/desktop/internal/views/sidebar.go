@@ -348,6 +348,16 @@ func (a *App) sidebar(c *ui.Context, w float32, beside bool) {
 				if a.oh.sb.todoAdd == "recent" && !slices.ContainsFunc(parts, func(p sbPart) bool { return p.key == "recent" }) {
 					a.todoField(c, "recent")
 				}
+				if !beside {
+					// D455: ＋ 添加文件夹 on any computer of the home.
+					if ok, _ := a.afComputers(); len(ok) > 0 {
+						ui.Row(c.Key("add")).Padding(0, t.S2).Children(func() {
+							if a.quietButton(c, "onhand-add-folder", "＋ "+a.L.T("onhand.addfolder"), a.L.T("addfolder.about"), false, 0) {
+								a.OpenAddFolder()
+							}
+						})
+					}
+				}
 			})
 		})
 		ui.Column(c.Key("sb-foot")).Shrink(0).BorderWidth(1, 0, 0, 0).BorderColor(t.LineSoft).

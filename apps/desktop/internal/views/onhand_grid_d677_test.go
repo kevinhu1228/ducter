@@ -131,6 +131,7 @@ func TestD677OverviewOneRowGrid(t *testing.T) {
 	for _, lang := range []i18n.Lang{i18n.EN, i18n.ZH} {
 		for _, w := range []int{1000, 1400} {
 			app := gridApp(t, lang)
+			app.oh.sb.hidden = true // D966: the board alone (the sidebar names each task again)
 			tt := ui.NewTesterWith(app.View, w, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 			tt.Frame()
 			tt.Frame()
