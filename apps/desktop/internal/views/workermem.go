@@ -265,6 +265,11 @@ func (a *App) memOnDevice(c *ui.Context, dv *protocol.DeviceView) {
 				if awake && a.buttonFor(c, a.L.T("wmem.retry"), "Nowledge Mem", btnSecondary, t.ControlSM, t.Surface) {
 					a.memSetupReq(dv, "install", "")
 				}
+			case look == "failed" && m.Step.Reason == "tools" && m.State == "ready":
+				// D366: the sign-in went through and a tool's plugin didn't: Mem's own 接上 runs that step again.
+				if awake && a.buttonFor(c, a.L.T("wmem.connect"), "Nowledge Mem", btnSecondary, t.ControlSM, t.Surface) {
+					a.memSetupReq(dv, "connect", "")
+				}
 			case look == "failed" && m.State == "absent":
 				if awake && a.buttonFor(c, a.L.T("wmem.retry"), "Nowledge Mem", btnSecondary, t.ControlSM, t.Surface) {
 					a.memSetupReq(dv, "install", "")

@@ -8,7 +8,7 @@ import { A } from "./app.ts";
 import { BrandMark } from "./brand.tsx";
 import { Btn } from "./controls.tsx";
 import { harnessName } from "./format.ts";
-import { memKeepsPaste, memRowHealth, memRowLook, memRowTheirs, theirUpdateCommand, unconnected } from "./worker-mem-view.ts";
+import { memKeepsPaste, memRowHealth, memRowLook, memRowTheirs, memToolsLeft, theirUpdateCommand, unconnected } from "./worker-mem-view.ts";
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
 
 /** The agents as words: "Codex 和 Claude Code" / "Codex and Claude Code". */
@@ -81,6 +81,9 @@ export function MemOnDevice({ dv }: { dv: DeviceView }) {
           <Btn kind={carried ? "secondary" : "primary"} size="sm" label={t("wmem.install")} about="Nowledge Mem" disabled={!awake} onClick={() => A.memSetup(dv.id, "install")} />
         ) : theirs === "old" && (look === "sign_in" || look === "failed") && m.installable ? (
           <Btn kind={look === "failed" ? "secondary" : "primary"} size="sm" label={t(look === "failed" ? "wmem.retry" : "wmem.theirs.install")} about="Nowledge Mem" disabled={!awake} onClick={() => A.memSetup(dv.id, "install")} />
+        ) : look === "failed" && memToolsLeft(m) ? (
+          // D366: the sign-in went through and a tool's plugin didn't: Mem's own 接上 runs that step again.
+          <Btn kind="secondary" size="sm" label={t("wmem.connect")} about="Nowledge Mem" disabled={!awake} onClick={() => A.memSetup(dv.id, "connect")} />
         ) : look === "failed" && m.state === "absent" ? (
           <Btn kind="secondary" size="sm" label={t("wmem.retry")} about="Nowledge Mem" disabled={!awake} onClick={() => A.memSetup(dv.id, "install")} />
         ) : health === "unreachable" ? (

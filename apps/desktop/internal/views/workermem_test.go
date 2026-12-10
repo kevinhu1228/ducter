@@ -112,7 +112,7 @@ func TestMemFailedWordsClean(t *testing.T) {
 		app.Now = func() time.Time { return lendNow }
 		app.Route = RouteDevices
 		tt := ui.NewTesterWith(app.View, 1440, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
-		for _, r := range []string{"network", "space", "unsupported", "bad_link", "used", "unreachable", "refused", "old", "failed"} {
+		for _, r := range []string{"network", "space", "unsupported", "bad_link", "used", "unreachable", "refused", "old", "tools", "failed"} {
 			w := app.memFailedWords(r, "haswell")
 			if strings.Contains(w, "%!") || w == "wmem.failed."+r {
 				t.Errorf("%s %s: %q", lang, r, w)
@@ -181,6 +181,41 @@ func TestMemTheirsOld(t *testing.T) {
 		show(&protocol.DeviceMemView{State: "sign_in", Ours: true, Step: &protocol.DeviceMemStep{Phase: "failed", Reason: "used"}})
 		if app.wm.link["hw1"] != "" {
 			t.Errorf("%s: a spent paste stayed", lang)
+		}
+	}
+}
+
+// D366: Mem's connect saved the sign-in and then a tool's plugin didn't register (on Windows
+// `claude` is a .cmd, which nmem can't run): the row says that, shows Mem's own reason, and 接上
+// runs that step again — never 没弄好 for a sign-in that worked.
+func TestMemToolsFailed(t *testing.T) {
+	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		app, sent := iaApp(t, lang)
+		app.Now = func() time.Time { return lendNow }
+		app.Route = RouteDevices
+		tt := ui.NewTesterWith(app.View, 1440, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+		app.Receive(protocol.ServerFrame{T: "devices", Devices: []protocol.DeviceView{entryHome(), haswellMem(&protocol.DeviceMemView{
+			State:  "ready",
+			Agents: []string{"codex", "claude-code"},
+			Step:   &protocol.DeviceMemStep{Phase: "failed", Reason: "tools", Detail: "claude-code: could not run claude: program not found"},
+		})}})
+		app.devState().sel = "hw1"
+		tt.Frame()
+		tt.Frame()
+		for _, w := range []string{app.L.TFamily("wmem.failed.tools", "haswell"), "claude-code: could not run claude: program not found"} {
+			if _, ok := tt.Find(w); !ok {
+				t.Errorf("%s: %q not drawn", lang, w)
+			}
+		}
+		if _, ok := tt.Find(app.L.TFamily("wmem.failed.failed", "haswell")); ok {
+			t.Errorf("%s: 没弄好 for a sign-in that worked", lang)
+		}
+		if err := tt.Click(app.L.T("wmem.connect")); err != nil {
+			t.Fatal(err)
+		}
+		// The sign-in is in: 接上 sends no link, so it wires the tools rather than signing in again.
+		if got := memSent(*sent); len(got) != 1 || got[0].Action != "connect" || got[0].Device != "hw1" || got[0].Link != "" {
+			t.Fatalf("%s: sent %+v", lang, got)
 		}
 	}
 }
