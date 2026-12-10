@@ -196,7 +196,7 @@ func (a *App) answeredWordsAbout(d *store.DecisionState, named string) string {
 		if a.S.TakenBack(d.DecisionID) {
 			return a.L.T("standin.back")
 		}
-		return a.L.T("standin.resolved", text)
+		return a.L.T("standin.resolved.by", firstNonEmpty(a.S.PersonaName, "Ducter"), text) // D967: who answered
 	case opt == "go" && d.Resolved != nil && d.Resolved.Always: // D601: Go, and Always do this
 		return a.L.T("always.resolved", a.goLabel(d))
 	}
@@ -226,6 +226,10 @@ func (a *App) answeredLineAbout(c *ui.Context, d *store.DecisionState, named str
 	t := a.T
 	if d.Resolved != nil && d.Resolved.MsgSeq != 0 {
 		return // D236: answered by a reply: its words show as that bubble, not here
+	}
+	if d.Resolved != nil && d.Resolved.By == "standin" && d.Resolved.Standin != nil && !a.S.TakenBack(d.DecisionID) {
+		a.standInAnswered(c, d, named) // D967: the partner's side, under its question
+		return
 	}
 	ui.Row(c.Key("said:"+d.DecisionID)).Padding(0, t.S2, 0, 0).Children(func() {
 		ui.Spacer(c)

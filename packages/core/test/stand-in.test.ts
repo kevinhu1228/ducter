@@ -396,3 +396,64 @@ test("at Prepared, the open card's answer is listed ready until the person answe
   await tick();
   expect(s.standIn.prepared()).toEqual([]);
 });
+
+// D967 (e): the first meeting and the shadow reveal.
+
+test("its first answer ever says so once; later ones don't", async () => {
+  const s = setup();
+  say(s, SAID);
+  const d1 = await ask(s, "t_a");
+  const d2 = await ask(s, "t_b");
+  expect(answerOf(s, d1.decisionId)!.standin!.first).toBe(true);
+  expect(answerOf(s, d2.decisionId)!.standin!.first).toBeUndefined();
+});
+
+test("the reveal: after three scored, the partner says what matched with an offer per kind; not again within the week", async () => {
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => true });
+  say(s, SAID);
+  const reveals = () => s.log.read({ stream: "channel", kinds: ["ai_msg"] }).filter((e) => (e.body as Bodies["ai_msg"]).standinReveal);
+  for (let i = 0; i < 2; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  expect(reveals().length).toBe(0); // nothing true enough to say yet
+  const d = await ask(s, "t_2");
+  s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+  await tick();
+  await s.standIn.idle();
+  expect(reveals().length).toBe(1);
+  const b = reveals()[0]!.body as Bodies["ai_msg"];
+  expect(b.standinReveal).toEqual({ kinds: [{ kind: "rc 要不要先跑完 macos", matched: 3, offer: true }] });
+  expect(b.text).toContain("3 次");
+  expect(b.inLang?.en?.text).toContain("3 times");
+  for (let i = 3; i < 6; i++) {
+    const x = await ask(s, `t_${i}`);
+    s.decisions.decide(x.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  expect(reveals().length).toBe(1); // once a week at most
+  s.clock.advance(8 * 24 * 3600_000);
+  const y = await ask(s, "t_6");
+  s.decisions.decide(y.decisionId, "reply", "先跑 macOS");
+  await tick();
+  await s.standIn.idle();
+  expect(reveals().length).toBe(2);
+});
+
+test("a reveal says the misses too", async () => {
+  let n = 0;
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => n++ !== 1 });
+  say(s, SAID);
+  for (let i = 0; i < 3; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  const b = s.log.read({ stream: "channel", kinds: ["ai_msg"] }).map((e) => e.body as Bodies["ai_msg"]).find((x) => x.standinReveal)!;
+  expect(b.standinReveal).toEqual({ kinds: [{ kind: "rc 要不要先跑完 macos", matched: 2 }], missed: [{ kind: "rc 要不要先跑完 macos", n: 1 }] });
+  expect(b.text).toContain("有 1 次我会答错");
+});

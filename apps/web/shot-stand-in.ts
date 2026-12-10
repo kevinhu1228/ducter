@@ -16,7 +16,7 @@ const CHROME = [process.env.CHROME_PATH, process.env.DUCTER_CHROME, "/Applicatio
 if (!CHROME) throw new Error("no Chrome (set DUCTER_CHROME)");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Stage = "answered" | "back" | "settings" | "why" | "ready" | "kinds";
+type Stage = "answered" | "back" | "settings" | "why" | "ready" | "kinds" | "reveal";
 interface Demo {
   port: number;
   kill: () => void;
@@ -119,6 +119,11 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
       await sleep(400);
       await evalJS(`(() => { const r=document.querySelector(".standin-answered") ?? document.querySelector(".resolved.standin"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
       await shot("why", "[data-shot=card]");
+    } else if (stage === "reveal") {
+      // D967: the week's reveal under the partner's words, its offer per kind.
+      for (let i = 0; i < 40 && !(await evalJS(`!!document.querySelector(".standin-reveal")`)); i++) await sleep(250);
+      await evalJS(`(() => { const r=document.querySelector(".standin-reveal"); const c=r && (r.closest(".msg") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
+      await shot("reveal", "[data-shot=card]");
     } else if (stage === "ready") {
       // D967: a kind at Prepared: the card comes with its answer, 就这样 and 改一下.
       for (let i = 0; i < 40 && !(await evalJS(`!!document.querySelector(".standin-ready")`)); i++) await sleep(250);
@@ -154,7 +159,7 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
 }
 
 let n = 0;
-for (const stage of (process.env.SI_STAGE ? [process.env.SI_STAGE as Stage] : (["answered", "back", "settings", "why", "ready", "kinds"] as const))) {
+for (const stage of (process.env.SI_STAGE ? [process.env.SI_STAGE as Stage] : (["answered", "back", "settings", "why", "ready", "kinds", "reveal"] as const))) {
   for (const lang of ["zh", "en"] as const) {
     for (const w of [390, 1180]) {
       for (const dark of [false, true]) {

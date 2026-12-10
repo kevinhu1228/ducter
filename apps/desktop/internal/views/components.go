@@ -1035,8 +1035,28 @@ func (a *App) decideRowIn(c *ui.Context, d *store.DecisionState, about string, h
 	if d.Always != nil && d.Always.Often && !a.replyOpen[id] {
 		uiText(c, a.L.T("always.often")).FontSize(t.SM).FontWeight(700).TextColor(t.NeedsYou.Ink).LineHeight(1.45)
 	}
+	// D967: an answer the stand-in has ready is this card's own choice: its words above, 好，就这样 the
+	// primary, 改一下 opening the reply with them, 晚点再问我 kept (one set of actions, as the web).
+	var sr *protocol.StandInPrepared
+	if lead == nil && d.Key == nil && d.Asker == nil {
+		sr = a.standInReady(id)
+	}
 	if a.replyOpen[id] {
 		a.replyField(c, d, about, height, bg)
+	} else if sr != nil {
+		a.standInReadyBlock(c, sr)
+		ui.Row(c.Key("decide:" + id)).Gap(t.S1).Wrap().AlignItems(ui.Center).Children(func() {
+			if a.buttonFor(c, a.L.T("standin.ready.go"), about, btnPrimary, height, bg) {
+				a.Decide(id, "reply", sr.Answer)
+			}
+			ui.Box(c).Width(t.S2).Shrink(0)
+			if a.buttonFor(c, a.L.T("standin.ready.edit"), about, btnText, height, bg) {
+				a.replyDraft[id] = sr.Answer
+				a.replyOpen[id] = true
+				delete(a.laterOpen, id)
+			}
+			a.laterToggle(c, d, about, height, bg)
+		})
 	} else {
 		ui.Row(c.Key("decide:" + id)).Gap(t.S1).Wrap().AlignItems(ui.Center).Children(func() {
 			if lead != nil {

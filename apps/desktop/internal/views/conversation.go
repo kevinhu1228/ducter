@@ -845,6 +845,7 @@ func (a *App) entry(c *ui.Context, e *store.Entry) {
 			a.picksRows(c, e.FirstSeq, e.AI.Picks)
 			// D623: the day after the first run: what was set up yesterday, each a link.
 			a.dayAfterRows(c, e.FirstSeq, e.AI.DayAfter)
+			a.standInRevealRows(c, e.FirstSeq, e.AI.StandinReveal) // D967: the week's offers
 			if e.AI.First != nil {
 				a.firstWordsAfter(c, e) // D298: what they offer, where they were read, a key
 			}

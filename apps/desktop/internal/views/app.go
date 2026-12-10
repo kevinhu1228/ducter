@@ -65,6 +65,8 @@ type pendingMsg struct {
 
 // App is the window's state.
 type App struct {
+	standInAsked   bool            // D967: the standin frame asked for since the last welcome
+	standInWhyOpen map[string]bool // D967: 为什么 opened under an answer given for them, by decision
 	// saidHere (D866, setsaid.go): the messages this Mac sent and the device
 	// lines it changed by itself, for a device's own setting said in the chat.
 	saidHere saidHere
@@ -1430,6 +1432,7 @@ func (a *App) Receive(f protocol.ServerFrame) {
 	}
 	if f.T == "welcome" {
 		a.dropGoneDrafts(f.HeadSeq) // #378: a kept quote or reply past the Log's head names nothing
+		a.standInAsked = false      // D967: asked again by the next view that reads it
 	}
 	if f.T == "agents" {
 		noteAcpAgents(f.Agents) // D760: installed ACP agents wear ACP's coin

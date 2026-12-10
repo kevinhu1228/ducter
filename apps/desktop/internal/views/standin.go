@@ -1,0 +1,242 @@
+package views
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
+	"github.com/wey-gu/ducter/apps/desktop/internal/store"
+)
+
+// D967: an answer the stand-in gave, on the partner's side under its question (never the person's
+// side: they didn't say it this time), at the partner side's 14pt step in: the answer with the
+// partner's name, their words as a quote with a quiet bar, the first answer's one line, the why, then
+// 为什么 / 撤回 on the same left edge. The web's StandInAnswered.
+func (a *App) standInAnswered(c *ui.Context, d *store.DecisionState, named string) {
+	t := a.T
+	st := d.Resolved.Standin
+	ui.Column(c.Key("standin:"+d.DecisionID)).Gap(t.S1).Padding(0, 0, 0, 14).MaxWidth(t.BubbleMeasure).MaxWidthPercent(84).Children(func() {
+		uiText(c, autospace(a.answeredWordsAbout(d, named))).FontSize(t.SM).FontWeight(700).TextColor(t.InkSoft).LineHeight(1.45)
+		if st.Quote != "" {
+			ui.Row(c).Gap(t.S3).Children(func() {
+				ui.Box(c).Width(3).Radius(1.5).AlignSelf(ui.Stretch).Background(t.Line2).Shrink(0).AccessHidden(true)
+				uiText(c, autospace(a.L.T("standin.said", st.Quote))).FontSize(t.SM).FontWeight(500).TextColor(t.InkMuted).LineHeight(1.45).Grow(1)
+			})
+		}
+		if st.First {
+			uiText(c, a.L.T("standin.first")).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(1.45)
+		}
+		open := a.standInWhyOpen[d.DecisionID]
+		if open {
+			a.standInWhy(c, st)
+		}
+		ui.Row(c.Key("standin-acts:"+d.DecisionID)).Gap(t.S1).AlignItems(ui.Center).Margin(0, 0, 0, -10).Children(func() {
+			kind := btnText
+			if open {
+				kind = btnTextPressed
+			}
+			if a.buttonFor(c, a.L.T("standin.why"), d.Question, kind, 36, t.Bg) {
+				if a.standInWhyOpen == nil {
+					a.standInWhyOpen = map[string]bool{}
+				}
+				a.standInWhyOpen[d.DecisionID] = !open
+			}
+			if a.buttonFor(c, a.L.T("standin.undo"), d.Question, btnText, 36, t.Bg) {
+				a.send(struct {
+					T          string `json:"t"`
+					DecisionID string `json:"decisionId"`
+				}{T: "standin_undo", DecisionID: d.DecisionID})
+				a.toast(a.L.T("standin.undo.sent"))
+			}
+		})
+	})
+}
+
+var standInGround = regexp.MustCompile(`^(log|thread-line|rule|mem|thread):`)
+
+// standInWhy is 为什么 opened: when and where they said it, what it read (counted by kind), the kind.
+func (a *App) standInWhy(c *ui.Context, st *protocol.StandInAnswer) {
+	t := a.T
+	line := func(s string) { uiText(c, s).FontSize(t.XS).TextColor(t.InkMuted).LineHeight(1.45) }
+	if st.At != "" {
+		key := "standin.why.when.ducter"
+		if st.Where == "thread" {
+			key = "standin.why.when.thread"
+		}
+		line(a.L.T(key, a.whenOf(st.At)))
+	}
+	if st.Why != nil {
+		n := map[string]int{}
+		for _, g := range st.Why.Grounds {
+			if m := standInGround.FindStringSubmatch(g); m != nil {
+				k := m[1]
+				if k == "thread-line" {
+					k = "log"
+				}
+				n[k]++
+			}
+		}
+		var parts []string
+		for _, k := range [][2]string{{"log", "standin.why.n.said"}, {"rule", "standin.why.n.rule"}, {"mem", "standin.why.n.mem"}, {"thread", "standin.why.n.conv"}} {
+			if n[k[0]] > 0 {
+				parts = append(parts, a.L.T(k[1], strconv.Itoa(n[k[0]])))
+			}
+		}
+		if len(parts) > 0 {
+			ui.Row(c).Gap(t.S2).Wrap().Children(func() {
+				for i, p := range parts {
+					if i == 0 {
+						p = a.L.T("standin.why.read", p)
+					}
+					line(p)
+				}
+			})
+		}
+	}
+	if st.Kind != "" {
+		line(a.L.T("standin.why.kind", st.Kind))
+	}
+}
+
+// standInAsk asks for the standin frame once, when a view that reads it is drawn; the core pushes it
+// again as verdicts are kept or scored.
+func (a *App) standInAsk() {
+	if a.S.StandIn != nil || a.standInAsked {
+		return
+	}
+	a.standInAsked = true
+	a.send(struct {
+		T string `json:"t"`
+	}{T: "standin_view"})
+}
+
+// standInMove is the person's tap on a kind: one rung up (only where offered) or down.
+func (a *App) standInMove(kind, dir string) {
+	a.send(struct {
+		T    string `json:"t"`
+		Kind string `json:"kind"`
+		Dir  string `json:"dir"`
+	}{T: "standin_rung", Kind: kind, Dir: dir})
+}
+
+func (a *App) standInKind(kind string) *protocol.StandInKind {
+	if a.S.StandIn == nil {
+		return nil
+	}
+	for i := range a.S.StandIn.Kinds {
+		if a.S.StandIn.Kinds[i].Kind == kind {
+			return &a.S.StandIn.Kinds[i]
+		}
+	}
+	return nil
+}
+
+// standInOfferLabel is the offer's words for a kind's next rung (Watching to Prepared, else to Answers).
+func (a *App) standInOfferLabel(k *protocol.StandInKind) string {
+	if k.Rung == 0 {
+		return a.L.T("standin.kinds.offer.0")
+	}
+	return a.L.T("standin.kinds.offer")
+}
+
+// standInRevealRows: under the reveal's words, each kind that earned an offer, its offer while it
+// stands, else the rung it is at now (the web's StandInRevealBlock).
+func (a *App) standInRevealRows(c *ui.Context, seq int64, r *protocol.StandInReveal) {
+	if r == nil {
+		return
+	}
+	a.standInAsk()
+	t := a.T
+	ui.Column(c.Key(fmt.Sprintf("standin-reveal:%d", seq))).Gap(t.S2).Padding(t.S2, 0, 0, 14).MaxWidth(t.BubbleMeasure).Children(func() {
+		for _, k := range r.Kinds {
+			if !k.Offer {
+				continue
+			}
+			now := a.standInKind(k.Kind)
+			ui.Row(c.Key(fmt.Sprintf("standin-reveal:%d:%s", seq, k.Kind))).Gap(t.S3).AlignItems(ui.Center).Wrap().Children(func() {
+				uiText(c, k.Kind).FontSize(t.SM).FontWeight(600).TextColor(t.InkSoft)
+				if now != nil && now.Offer {
+					if a.buttonFor(c, a.standInOfferLabel(now), k.Kind, btnSecondary, 36, t.Bg) {
+						a.standInMove(k.Kind, "up")
+					}
+				} else if now != nil {
+					uiText(c, a.L.T(fmt.Sprintf("standin.rung.%d", now.Rung))).FontSize(t.SM).TextColor(t.InkMuted)
+				}
+			})
+		}
+	})
+}
+
+// standInKinds is 你交给它的 / What you've handed it (the web's StandInKinds): each kind it met, its
+// rung in plain words, its record, the capped line, the example behind an offer, and the person's taps.
+func (a *App) standInKinds(c *ui.Context) {
+	a.standInAsk()
+	t := a.T
+	if a.S.StandIn == nil || len(a.S.StandIn.Kinds) == 0 {
+		return
+	}
+	ui.Column(c.Key("standin-kinds")).Gap(t.S4).Padding(t.S5).Children(func() {
+		uiText(c, a.L.T("standin.kinds.title")).FontSize(t.SM).FontWeight(800).TextColor(t.InkMuted)
+		for i := range a.S.StandIn.Kinds {
+			k := &a.S.StandIn.Kinds[i]
+			ui.Column(c.Key("standin-kind:" + k.Kind)).Gap(t.S1).Children(func() {
+				uiText(c, k.Kind).FontSize(t.MD).FontWeight(600).TextColor(t.Ink)
+				line := func(s string) { uiText(c, s).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(1.45) }
+				line(a.L.T(fmt.Sprintf("standin.rung.%d", k.Rung)))
+				if k.Answered > 0 {
+					line(a.L.T("standin.kinds.answered", itoa(int64(k.Answered)), itoa(int64(k.TakenBack))))
+				}
+				if n := k.Matched + k.Differed; n > 0 {
+					line(a.L.T("standin.kinds.matched", itoa(int64(n)), itoa(int64(k.Matched))))
+				}
+				if k.Capped {
+					line(a.L.T("standin.kinds.capped"))
+				}
+				if k.Offer && len(k.Examples) > 0 {
+					line(a.L.T("standin.kinds.example", k.Examples[0].Would, k.Examples[0].Said))
+				}
+				if k.Offer || k.Rung > 0 {
+					// A lone 降一级 (a text button) starts at the text's edge, past its own side padding.
+					lead := float32(0)
+					if !k.Offer {
+						lead = -8
+					}
+					ui.Row(c).Gap(t.S2).AlignItems(ui.Center).Margin(t.S1, 0, 0, lead).Children(func() {
+						if k.Offer && a.buttonFor(c, a.standInOfferLabel(k), k.Kind, btnSecondary, 36, t.Surface) {
+							a.standInMove(k.Kind, "up")
+						}
+						if k.Rung > 0 && a.buttonFor(c, a.L.T("standin.kinds.down"), k.Kind, btnText, 36, t.Surface) {
+							a.standInMove(k.Kind, "down")
+						}
+					})
+				}
+			})
+		}
+	})
+}
+
+// standInReady is the answer the stand-in has ready for an open card (its kind at Prepared), unless
+// only the person can answer it (then it is a recommendation, and the card keeps its own choices).
+func (a *App) standInReady(id string) *protocol.StandInPrepared {
+	a.standInAsk()
+	if a.S.StandIn == nil {
+		return nil
+	}
+	for i := range a.S.StandIn.Prepared {
+		if p := &a.S.StandIn.Prepared[i]; p.DecisionID == id && !p.Only {
+			return p
+		}
+	}
+	return nil
+}
+
+// standInReadyBlock is the ready answer above the card's actions: what it has ready, quiet.
+func (a *App) standInReadyBlock(c *ui.Context, p *protocol.StandInPrepared) {
+	t := a.T
+	ui.Column(c.Key("standin-ready:"+p.DecisionID)).Gap(t.S1).Padding(t.S2, t.S3).Radius(t.RadiusMD).Background(t.Sunken).Children(func() {
+		uiText(c, a.L.T("standin.ready")).FontSize(t.SM).TextColor(t.InkMuted)
+		uiText(c, autospace(p.Answer)).FontSize(t.MD).TextColor(t.Ink).LineHeight(1.45)
+	})
+}

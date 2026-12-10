@@ -5167,7 +5167,8 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 - **The stand-in as its own agent (D967):** being built as a PR stack (`stand-in.md` "Build order"): (a) the agent, its adapter, the why record, the never-list and the guard; (b) the ladder, shadow and the weekly reveal; (c) the surfaces on web, phone and Mac; (d) phase 2's undoable defaults. PR #645 (the one-turn phase 1) is reworked into (a). Human raters for the form before anything public.
 - **The final name.** The author's call between 按你说过的答 / Answered as you said and 答过的不再问 /
   Not asked twice (research/307 §5); human raters before a public page uses it.
-- **Mac phase 1b:** the card's 撤回 / Take back, Done for you's take-back and the Settings switch.
+- **Mac phase 1b, what is left:** Done for you's take-back and the Settings switch (the card's 撤回 / Take back,
+  Why, the ready answer, the reveal and 你交给它的 are built, PR (e)).
 - **The guard said:** when two of five answers are taken back it stops quietly today; the partner
   says so once.
 - **Phase 2, the undoable default** (designed in `stand-in.md`): the verdict's `step | wait |

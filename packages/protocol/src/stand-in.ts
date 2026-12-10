@@ -18,6 +18,7 @@
 //   4. the guard: when the person takes back too many of its answers, it stops answering by itself.
 //
 // Types, words for the model and pure checks only; core/src/stand-in.ts runs it.
+import { words, type LangTag } from "./lang.ts";
 
 /** The three outcomes, never more. */
 export type StandInOutcome = "already_answered" | "reversible_default" | "only_owner";
@@ -89,6 +90,50 @@ export interface StandInAnswer {
   ground?: string;
   /** D967: the why record. */
   why?: StandInWhy;
+  /** D967 (the first meeting): its first answer ever on this home; the card says once how it works. */
+  first?: true;
+}
+
+/**
+ * D967 (the shadow reveal): what the week's silent verdicts showed, said only when it is true: the
+ * kinds it would have answered as the person did (with the offer where the kind earned one), and the
+ * ones it would have got wrong. Rides on the partner's ai_msg; the words are code's, in every table.
+ */
+export interface StandInReveal {
+  kinds: { kind: string; matched: number; offer?: true }[];
+  missed?: { kind: string; n: number }[];
+}
+/** D967: a reveal waits this long after the last one, and needs this many scored verdicts to say anything. */
+export const STAND_IN_REVEAL = { everyMs: 7 * 24 * 3600_000, scored: 3 } as const;
+
+/** D967: the reveal's words in one language: the count and kinds that matched, then the misses. */
+const REVEAL_WORDS = {
+  zh: {
+    each: (kind: string, n: number) => `${kind} ${n}\u00a0次`,
+    sep: "，",
+    matched: (n: number, each: string) => `这几天有 ${n} 次，我心里想的答案和你实际答的一样：${each}。`,
+    missed: (n: number, kinds: string) => `有 ${n} 次我会答错：${kinds}。`,
+    offer: "要把哪类交给我先备好或直接答，点下面就行；不点就还是我只看着。",
+  },
+  en: {
+    each: (kind: string, n: number) => `${kind} (${n})`,
+    sep: "; ",
+    matched: (n: number, each: string) => `${n} times lately, the answer I had in mind was the one you gave: ${each}.`,
+    missed: (n: number, kinds: string) => `${n} ${n === 1 ? "time" : "times"} I'd have got it wrong: ${kinds}.`,
+    offer: "Tap a kind below to hand it to me; otherwise I keep just watching.",
+  },
+};
+
+/** The reveal in the person's language: what matched, what it would have missed, the offer. */
+export function standInRevealWords(r: StandInReveal, lang: LangTag): string {
+  const w = words(REVEAL_WORDS, lang);
+  const n = r.kinds.reduce((a, k) => a + k.matched, 0);
+  const miss = r.missed?.reduce((a, k) => a + k.n, 0) ?? 0;
+  const lines: string[] = [];
+  if (n) lines.push(w.matched(n, r.kinds.map((k) => w.each(k.kind, k.matched)).join(w.sep)));
+  if (miss) lines.push(w.missed(miss, r.missed!.map((k) => k.kind).join(w.sep)));
+  if (r.kinds.some((k) => k.offer)) lines.push(w.offer);
+  return lines.join("\n\n");
 }
 
 /** The person's own document: what the stand-in may answer (Settings, D965). */

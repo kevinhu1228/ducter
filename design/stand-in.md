@@ -471,9 +471,22 @@ On the web and the phone (PR (c)):
   taps (**以后这类先备好答案** or **以后这类我直接答**, and **降一级**); the stand-in frame is pushed when
   it keeps or scores a verdict.
 
-Not yet built: `mem_graph`, `ask_task`, `prepare`; the partner's name on the card; the weekly reveal's
-line in the conversation; the first meeting, the morning story and the line in a task's 经过; the Mac's
-own views of all of the above; 谁在跟它说话 across partners.
+The partner's name, the first meeting, the weekly reveal and the Mac (PR (e)):
+- the answered line names the partner: **{name}按你说过的答了 / {name} answered as you said**, on the
+  partner's side under the question;
+- the first meeting: the first answer the stand-in ever gives is marked `first` (once per home), and
+  under it the partner says the one line from "Trust built through experience";
+- the shadow reveal: after scoring, when at least 3 shadows have been scored since the last reveal
+  and 7 days have passed, the partner says what matched (per kind, with counts) and what it would have
+  got wrong, as its own message with `standinReveal` (each language's words from `inTables`); under
+  it, a kind that earned an offer shows its one tap. A `standin_revealed` marker on the "standin"
+  stream holds the week; nothing matched and nothing missed says nothing;
+- the Mac: the answered line with its quote, **为什么** and **撤回**, the ready answer's one set of
+  actions, the reveal's rows in the conversation and **你交给它的** on the trust page, from the
+  `standin` frame (asked when a view first needs it).
+
+Not yet built: `mem_graph`, `ask_task`, `prepare`; the morning story and the line in a task's 经过; the
+Mac's Settings switch and Done for you's take-back; 谁在跟它说话 across partners.
 
 ## The canvas
 
