@@ -337,8 +337,9 @@ export function defaultInfo(d: DecisionState, now: number): { line: string; frac
   const at = d.defaultAt ? Date.parse(d.defaultAt) : NaN;
   if (d.defaultOption !== "go" || Number.isNaN(at)) return { line: t("decision.default.hold") };
   // D984: findings still open, or a Go that reaches other people unread: the home never applies it,
-  // so the card says it has no default rather than count down to nothing.
-  if (!settlesByDefault(d)) return { line: t("decision.no_default") };
+  // so the card says it waits for the person (the words a new home's held card has) rather than
+  // count down to nothing.
+  if (!settlesByDefault(d)) return { line: t("decision.default.hold") };
   const left = at - now;
   if (left <= 0) return { line: t("decision.default.due"), frac: 0 };
   // D493: the sentence quotes the Go button exactly as it reads (按「好，30 分钟后再试」办 / go with "Try

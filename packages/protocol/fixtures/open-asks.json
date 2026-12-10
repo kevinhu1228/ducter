@@ -210,6 +210,46 @@
         "pending": "go"
       },
       "open": false
+    },
+    {
+      "name": "D984: an older home's card a task made from a push step, in words that say nothing outward, waits however its time passed",
+      "decision": {
+        "decisionId": "d_step_old",
+        "question": "要接着往下做吗？",
+        "goLabel": "继续",
+        "defaultOption": "go",
+        "reversible": true,
+        "defaultAt": "2026-11-23T09:00:00.000Z",
+        "always": {
+          "action": "branch_push",
+          "where": [
+            "wey-gu/ducter"
+          ]
+        }
+      },
+      "open": true
+    },
+    {
+      "name": "D984: the same step card a look read and found clean goes at its time",
+      "decision": {
+        "decisionId": "d_step_clean",
+        "question": "要接着往下做吗？",
+        "goLabel": "继续",
+        "defaultOption": "go",
+        "reversible": true,
+        "defaultAt": "2026-11-23T09:00:00.000Z",
+        "always": {
+          "action": "branch_push",
+          "where": [
+            "wey-gu/ducter"
+          ]
+        },
+        "look": {
+          "by": "codex",
+          "left": []
+        }
+      },
+      "open": false
     }
   ]
 }

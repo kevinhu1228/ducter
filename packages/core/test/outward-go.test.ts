@@ -122,9 +122,12 @@ test("a card that slipped through with a Go default (a partner's, a replayed one
   card("d_left", { look: { by: "codex", left: [LEFT] } });
   card("d_looked", { look: { by: "codex", left: [] } });
   card("d_quiet", { question: "要现在再跑一轮吗？", goLabel: "再跑一轮" });
+  // A card made from a push step in words that say nothing outward: known by its step at the door.
+  card("d_step", { question: "要接着往下做吗？", goLabel: "继续", always: { action: "branch_push", where: ["wey-gu/ducter"] } });
   clock.advance(TEN_MIN * 2);
   expect(resolved().map((r) => r.decisionId).sort()).toEqual(["d_looked", "d_quiet"]);
   expect(core.decisions.isPending("d_unlooked")).toBe(true);
   expect(core.decisions.isPending("d_left")).toBe(true);
-  expect(core.decisions.openIds().sort()).toEqual(["d_left", "d_unlooked"]);
+  expect(core.decisions.isPending("d_step")).toBe(true);
+  expect(core.decisions.openIds().sort()).toEqual(["d_left", "d_step", "d_unlooked"]);
 });

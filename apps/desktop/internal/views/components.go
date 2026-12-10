@@ -1348,9 +1348,10 @@ func (a *App) defaultLine(c *ui.Context, d *store.DecisionState) string {
 		return a.L.T("decision.default.hold")
 	}
 	// D984: findings still open, or a Go that reaches other people unread: the home never applies
-	// it, so the card says it has no default rather than count down to nothing.
+	// it, so the card says it waits for the person (the words a new home's held card has) rather
+	// than count down to nothing.
 	if !store.SettlesByDefault(d) {
-		return a.L.T("decision.no_default")
+		return a.L.T("decision.default.hold")
 	}
 	left, ok := a.defaultIn(d)
 	if !ok {

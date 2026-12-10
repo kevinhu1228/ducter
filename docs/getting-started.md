@@ -218,9 +218,10 @@ In our own runs, a small "fix the failing tests" task came back done in under a 
   pick a time (tonight, tomorrow morning, Monday, or your own): the question goes away, nothing
   happens meanwhile, and it comes back once at that time. When several things are waiting, it
   asks one at a time; *"1 more waiting on you"* shows the rest, and **Go on all defaults** takes
-  every suggested answer at once. A card whose Go would send something to other people (push a branch,
-  open a PR, post, comment, reply, merge, send an e-mail) has no default until another AI has read
-  what goes out and found nothing left; while something is still open it waits for your own **Go**.
+  every suggested answer at once. A question whose Go sends something to other people (pushing a
+  branch, opening a PR, posting, commenting, replying, merging, an e-mail) keeps its default only
+  when another AI has read what goes out and found nothing to fix. Otherwise it waits for your own
+  **Go**, however long that takes.
 - **Reply to one message.** When several things came back, answer the one you mean: on the phone,
   swipe its bubble to the left or right (or press and hold it, then **Reply**); on a computer, point
   at it and press the reply button beside it, or right-click it. The work shown under your message

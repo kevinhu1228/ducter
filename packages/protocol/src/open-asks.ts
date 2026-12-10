@@ -12,7 +12,7 @@
 // read what it sends and left nothing open, and a Go default never applies while another AI's
 // findings are still on the card (D437). Such a card waits for the person, however its time passed.
 
-import { outwardChoice } from "./outward-ask.ts";
+import { outwardCard } from "./outward-ask.ts";
 
 /** What `askOpen` reads of a decision (a structural subset of Bodies["decision"]). */
 export interface OpenAskDecision {
@@ -25,6 +25,8 @@ export interface OpenAskDecision {
   defaultAt?: string;
   /** D437: what another AI still found in what this Go sends; absent when nothing read it. */
   look?: { left?: string[] };
+  /** D601: the step the task named for its Go (a push, a PR, a comment): outward whatever its words (D984). */
+  always?: { action?: string };
   /** The to-do sources' picks (D359): a morning offer, never a card of its own. */
   src?: { kind?: string };
 }
@@ -53,7 +55,7 @@ export function settlesByDefault(d: OpenAskDecision): boolean {
   if (d.defaultOption === "hold") return true;
   if (d.reversible !== true) return false;
   if (d.look?.left?.length) return false;
-  if (!d.look && outwardChoice(d.question, d.goLabel)) return false;
+  if (!d.look && outwardCard(d)) return false;
   return true;
 }
 

@@ -8,7 +8,7 @@ import { realClock, type Clock } from "./clock.ts";
 import type { CoreRegistry } from "./registry.ts";
 import { keyReadyText, keyRefusedText } from "./saved/key-words.ts";
 import { destructiveChoice } from "@ducter/protocol/src/destructive.ts";
-import { outwardChoice } from "@ducter/protocol/src/outward-ask.ts";
+import { outwardCard, outwardChoice } from "@ducter/protocol/src/outward-ask.ts";
 import { laterable, laterRefusal } from "@ducter/protocol/src/later.ts";
 import { settlesByDefault } from "@ducter/protocol/src/open-asks.ts";
 import { conversationOf, createReadPositions } from "./read-positions.ts";
@@ -225,10 +225,10 @@ export function evidenceConfirmable(evidence: EvidenceRef[]): boolean {
  * empty was read and found clean. Checked again when a default comes due, so a card made before
  * this rule (or by a client) is held too.
  */
-export function goMayApplyItself(d: Pick<Bodies["decision"], "question" | "goLabel" | "look">): boolean {
+export function goMayApplyItself(d: Pick<Bodies["decision"], "question" | "goLabel" | "look" | "always">): boolean {
   if (d.look?.left.length) return false;
   if (destructiveChoice(d.question, d.goLabel)) return false;
-  return !outwardChoice(d.question, d.goLabel) || !!d.look;
+  return !outwardCard(d) || !!d.look;
 }
 
 export function createDecisions(opts: {

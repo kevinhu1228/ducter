@@ -2121,6 +2121,20 @@ func (s *Store) addDecision(ev protocol.LogEvent, d *protocol.Decision) {
 // OUTWARD_ASK in packages/protocol/src/outward-ask.ts; the shared fixture proves both agree.
 var outwardAsk = regexp.MustCompile(`(?i)发出去|发到|发布|发送|发给|提交|贴到|贴上|回复|回帖|留言|评论|推送|推上去|推到|开(一个|个)?\s*(draft\s*)?PR|提(一个|个)?\s*PR|合并|合进|发邮件|\b(post|send|publish|submit|reply|comment|push|merge|e-?mail|open (a |the )?(draft )?(PR|pull request))\b`)
 
+// outwardSteps (D601, D984): the steps a task may name for its Go, each reaching other people. The
+// same list as TASK_STEP_ACTIONS in packages/protocol/src/standing.ts.
+var outwardSteps = map[string]bool{"ci_rerun": true, "pr_comment": true, "branch_push": true, "issue_comment": true, "pr_open": true}
+
+// outwardCard (D984): a card's Go reaches other people by its words, or by the step the task named
+// (carried as Always.Action), so a card whose words say nothing outward is still known by its step.
+// The TypeScript side is outwardCard in packages/protocol/src/outward-ask.ts.
+func outwardCard(d *protocol.Decision) bool {
+	if d.Always != nil && outwardSteps[d.Always.Action] {
+		return true
+	}
+	return outwardAsk.MatchString(d.Question + "\n" + d.GoLabel)
+}
+
 // SettlesByDefault (D608, D984): whether the home applies this card's default at its time. A Hold
 // default always may (the morning's picks); a Go default only on a reversible card with no findings
 // still open on it, and not when it reaches other people unless a look read it (a card with no look
@@ -2139,7 +2153,7 @@ func SettlesByDefault(d *DecisionState) bool {
 	if d.Look != nil && len(d.Look.Left) > 0 {
 		return false
 	}
-	if d.Look == nil && outwardAsk.MatchString(d.Question+"\n"+d.GoLabel) {
+	if d.Look == nil && outwardCard(&d.Decision) {
 		return false
 	}
 	return true

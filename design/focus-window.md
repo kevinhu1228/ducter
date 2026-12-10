@@ -176,7 +176,7 @@ read the whole Log.
   home keeps the task's `reversible`, but drops a Go default (the card holds, with no time, D984)
   while another AI's look still has findings open on the result, and for a Go that would reach
   other people (its words, or a step among `branch_push`, `pr_open`, `pr_comment`,
-  `issue_comment`, `ci_rerun`) until a look has read what it sends and left nothing open
+  `issue_comment`, `ci_rerun`) unless a look read what it sends and left nothing open
 - `evidence[]`: refs such as CI run, artifact, diff, URL
 
 Ducter adds two fields when a done or failed report is logged, never the task: `branch` (what

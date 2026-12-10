@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/wey-gu/ducter/apps/desktop/internal/protocol"
@@ -61,5 +62,30 @@ func TestSettlesByDefaultHoldsAnOutwardGo(t *testing.T) {
 	hold := &DecisionState{Decision: protocol.Decision{Question: "要现在再跑一轮吗？", DefaultOption: "hold", DefaultAt: past}}
 	if !SettlesByDefault(hold) {
 		t.Error("a Hold default always applies")
+	}
+}
+
+// TestOutwardStepsMatchTheTaskSteps: the Mac's list of outward steps is the TypeScript
+// TASK_STEP_ACTIONS (packages/protocol/src/standing.ts), word for word.
+func TestOutwardStepsMatchTheTaskSteps(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "packages", "protocol", "src", "standing.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`TASK_STEP_ACTIONS[^=]*=\s*\[([^\]]*)\]`).FindSubmatch(raw)
+	if m == nil {
+		t.Fatal("TASK_STEP_ACTIONS not found")
+	}
+	want := map[string]bool{}
+	for _, w := range regexp.MustCompile(`"([a-z_]+)"`).FindAllSubmatch(m[1], -1) {
+		want[string(w[1])] = true
+	}
+	if len(want) != len(outwardSteps) {
+		t.Fatalf("outwardSteps %v, TASK_STEP_ACTIONS %v", outwardSteps, want)
+	}
+	for k := range want {
+		if !outwardSteps[k] {
+			t.Errorf("outwardSteps lacks %q", k)
+		}
 	}
 }
