@@ -1,4 +1,4 @@
-# 309: Why mem-release's thread went silent after the OK, and how a question was lost (2026-12-10)
+# 311: Why mem-release's thread went silent after the OK, and how a question was lost (2026-12-10)
 
 Source: hel's Log (read-only, `events` table) and the `ducter` user journal on hel, 2026-12-10
 07:43–08:15 UTC. Task `dvi3a8f4` (the mem-release Auto's run for Nowledge Mem 0.10.135), Codex on the

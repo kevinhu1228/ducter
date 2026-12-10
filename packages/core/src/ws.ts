@@ -162,6 +162,8 @@ export interface WsDeps {
   rules?: RulesStore;
   /** D413: 不用问我的 / Without asking, listed with the rules; absent in tests that don't need it. */
   standing?: import("./standing.ts").StandingStore;
+  /** D965: take back an answer the stand-in gave. */
+  standIn?: { undo(decisionId: string): { ok: true; again: string } | { ok: false; error: string }; kinds?(): import("@ducter/protocol").StandInKindView[]; prepared?(): import("@ducter/protocol").StandInPrepared[]; move?(kind: string, dir: "up" | "down"): { ok: true } | { ok: false; error: string } };
   /** D381: 置顶 / Pinned (pins.ts); absent in tests that don't need it. */
   pins?: import("./pins.ts").PinsStore;
   /** D405: 小应用 / Apps (apps.ts); absent in tests that don't need them. */
@@ -697,6 +699,15 @@ export function createWsHandler(deps: WsDeps) {
       });
   };
   // Memory_noted lines change the noted list: subscribers hear about it too.
+  // D967: the stand-in's kinds and ready answers, pushed when it keeps or scores a verdict or a kind moves.
+  const standInFrame = (): ServerFrame => ({ t: "standin", kinds: deps.standIn?.kinds?.() ?? [], prepared: deps.standIn?.prepared?.() ?? [] });
+  const offStandIn = log.subscribe((e) => {
+    if (e.stream !== "standin" && !(e.kind === "decision_resolved" || e.kind === "decision")) return;
+    if (!deps.standIn?.kinds || stopped) return;
+    if (e.stream !== "standin" && !deps.standIn.prepared?.().length) return;
+    const f = standInFrame();
+    for (const ws of sockets) if (ws.data.live && !ws.data.partner) send(ws, f);
+  });
   const offNoted = log.subscribe((e) => {
     if (e.kind !== "memory_noted" || !deps.settings) return;
     const subs = [...sockets].filter((ws) => ws.data.settings);
@@ -1958,6 +1969,23 @@ export function createWsHandler(deps: WsDeps) {
       case "pin_tick": {
         if (!deps.pins) throw new Error("pins are not available");
         if (!deps.pins.tick(String(f.id ?? ""), String(f.item ?? ""), f.on === true)) send(ws, pinsFrame("gone"));
+        return;
+      }
+      case "standin_undo": {
+        if (!deps.standIn) throw new Error("answers for you are not available");
+        const r = deps.standIn.undo(String(f.decisionId ?? ""));
+        if (!r.ok) throw new Error(r.error);
+        return;
+      }
+      case "standin_view": {
+        send(ws, standInFrame());
+        return;
+      }
+      case "standin_rung": {
+        if (!deps.standIn?.move) throw new Error("answers for you are not available");
+        const r = deps.standIn.move(String(f.kind ?? ""), f.dir === "down" ? "down" : "up");
+        if (!r.ok) throw new Error(r.error);
+        send(ws, standInFrame());
         return;
       }
       case "standing_revoke": {
@@ -3941,6 +3969,7 @@ export function createWsHandler(deps: WsDeps) {
       offLook?.();
       if (lookTimer) clearTimeout(lookTimer);
       offNoted();
+      offStandIn();
       indexes.close();
       unsubscribe();
       offPartners?.();

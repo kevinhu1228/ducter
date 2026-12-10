@@ -14,7 +14,8 @@ export type DidKind = (typeof DID_KINDS)[number];
 /**
  * The finer shape, which picks the clients' words for the line:
  *   sent: mail (a mail account's send), message (an app on a phone or computer, a chat
- *     connection), agent (Nowledge Bridge to another agent), post (a public post);
+ *     connection), agent (Nowledge Bridge to another agent), post (a public post), answer (a task's
+ *     question answered for the person from their own words, D965);
  *   paid: card (a saved card after Pay), buy (a tap that buys or pays in an app), checkout (an
  *     errand stopped at the checkout and the person paid there themselves, D436);
  *   called: call (a call Ducter placed, from a line or the person's own number);
@@ -27,7 +28,7 @@ export type DidKind = (typeof DID_KINDS)[number];
  *   read: account (one account looked at, counted per day).
  */
 export type DidSub =
-  | "mail" | "message" | "agent" | "post"
+  | "mail" | "message" | "agent" | "post" | "answer"
   | "card" | "buy" | "checkout"
   | "call"
   | "signin" | "detail" | "key" | "account"
@@ -57,12 +58,14 @@ export interface DidGo {
   /** D413: said = under a standing permission the person said (不用问我的), with their words.
    *  words (D832, research/271 §4.1): the person said what to send and to whom in this turn,
    *  so those words were the Go for one send; `words` is their quote. */
-  by: "you" | "default" | "before" | "said" | "paid" | "words"; // paid (D436): the person paid it themselves and said so at `at`
+  by: "you" | "default" | "before" | "said" | "paid" | "words" | "standin"; // paid (D436): the person paid it themselves and said so at `at`; standin: 代你答 answered from their earlier words (`words`, said at `saidAt`)
   at?: string;
   /** said: the person's own words that allowed it. words: the quote they grounded the send on. */
   words?: string;
   /** D774 (#353): said, but the go was a tap on Always do this: `words` is the button's label (你点过「…」). */
   tapped?: true;
+  /** D965: when the person said the words the stand-in stood on. */
+  saidAt?: string;
 }
 
 /** Where it happened: the computer or phone, a phone line, or the home itself (an account's API). */
@@ -128,6 +131,10 @@ export interface DidItem {
   noUndo?: true;
   /** D774 (#353): its Undo ran (撤回了 / Undone). */
   undone?: true;
+  /** D965: an answer the stand-in gave: 撤回 / Take back while its task is open (`standin_undo`). */
+  takeBack?: { decisionId: string };
+  /** D965: the question it answered (sent · answer). */
+  asked?: string;
 }
 
 export const DID_LINE = 140;

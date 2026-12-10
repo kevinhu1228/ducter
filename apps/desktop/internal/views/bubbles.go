@@ -192,6 +192,14 @@ func (a *App) answeredWordsAbout(d *store.DecisionState, named string) string {
 		return a.L.T("decision.resolved.default")
 	case by == "said": // D499: Ducter said Go for them, under what they said
 		return a.L.T("decision.resolved.said")
+	case by == "standin": // D965: answered as they said (taken back: theirs again)
+		if a.S.TakenBack(d.DecisionID) {
+			return a.L.T("standin.back")
+		}
+		if d.Resolved != nil && d.Resolved.Standin != nil && d.Resolved.Standin.Default != nil {
+			return a.L.T("standin.default.went", text) // D967 phase 2
+		}
+		return a.L.T("standin.resolved", text)
 	case opt == "go" && d.Resolved != nil && d.Resolved.Always: // D601: Go, and Always do this
 		return a.L.T("always.resolved", a.goLabel(d))
 	}
