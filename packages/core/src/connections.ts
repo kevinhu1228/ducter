@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Bodies, ConnectionReason, ConnectionSource, ConnectionView, OoApp, OoDetect } from "@ducter/protocol";
 import { appsOf, changesByName, findOo, ooCli, ooEnv, ooExec, ooLinker, ooOp, knownService, serviceTitle, type OoCli, type OoService } from "./oo-link.ts";
 import type { ConnectionCaller, ConnectionInfo, ConnectionOutcome, ConnectionsApi, LogStore, WriteFacts } from "@ducter/protocol/src/internal.ts";
@@ -144,8 +145,12 @@ export function opFor(t: LinkTool | undefined, readOnlyServer = false): "read" |
 /** The real link: one MCP client over Streamable HTTP, Bearer token in a header only. */
 export const httpLinker: Linker = async (url, token) => {
   const headers: Record<string, string> = { "User-Agent": USER_AGENT, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+  return transportLink(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
+};
+
+/** One MCP client over any transport (Streamable HTTP, or D941's stdio to a plugin's own server). */
+export async function transportLink(transport: Transport): Promise<Link> {
   const client = new Client({ name: "ducter", version: DUCTER_VERSION });
-  const transport = new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } });
   try {
     await client.connect(transport);
   } catch (err) {
@@ -184,7 +189,7 @@ export const httpLinker: Linker = async (url, token) => {
     },
     close: () => client.close().catch(() => {}),
   };
-};
+}
 
 // ---------- addresses ----------
 
@@ -217,6 +222,8 @@ export const OOMOL_HOSTED_MCP = "https://connector.oomol.com/v1/mcp";
  * in the clear). No credentials, query or fragment in the address.
  */
 export function normalizeUrl(raw: string): string | undefined {
+  const local = /^ducter-plugin:\/\/([a-z0-9][a-z0-9-]{1,63})\/?$/.exec(raw.trim());
+  if (local) return localConnectorUrl(local[1]!);
   let u: URL;
   try {
     u = new URL(raw.trim());
@@ -234,6 +241,13 @@ export function normalizeUrl(raw: string): string | undefined {
   u.pathname = /\/mcp$/.test(path) ? path : `${path}/mcp`;
   return u.toString();
 }
+
+/**
+ * D941 phase 2: the address of an MCP server a connector plugin ships, which the home runs over
+ * stdio in the plugin sandbox. Only that plugin's own install adds a connection to it.
+ */
+export const localConnectorUrl = (id: string) => `ducter-plugin://${id}`;
+export const localConnectorId = (url: string): string | undefined => (url.startsWith("ducter-plugin://") ? url.slice("ducter-plugin://".length) : undefined);
 
 /** Whether an endpoint is OOMOL Hosted, which never answers without a key. */
 export const isOomolHosted = (url: string) => normalizeUrl(url) === OOMOL_HOSTED_MCP;
@@ -1735,6 +1749,9 @@ export function openConnections(opts: {
     async add(input) {
       const url = normalizeUrl(input.url);
       if (!url) return { ok: false, reason: "bad_url" };
+      // A plugin's own server is reached only through that plugin (never typed into Accounts).
+      const local = localConnectorId(url);
+      if (local && !(input.via === "plugin" && input.plugin === local)) return { ok: false, reason: "bad_url" };
       if (records.some((r) => r.url === url)) return { ok: false, reason: "duplicate" };
       // D193: an OAuth token the owner already holds (JSON: a bridge's credentials or a token
       // answer), imported instead of a new device sign-in. Refreshed first when it has run out.
@@ -1781,7 +1798,7 @@ export function openConnections(opts: {
         const le = linkErrorOf(e);
         const reason = le.reason;
         // D193: no key, and the server signs in on its own page (OAuth device code): start that.
-        if (reason === "unauthorized" && !token) {
+        if (reason === "unauthorized" && !token && !local) {
           const s = await discover(url, oauthFetch).catch(() => undefined);
           if (s) return (await beginSignIn(url, s, { name: input.name, via: input.via, ...(input.plugin ? { plugin: input.plugin } : {}), ...(input.callbackBase ? { callbackBase: input.callbackBase } : {}) })) ? { ok: false, reason: "signing_in" } : { ok: false, reason: "sign_in_failed" };
         }

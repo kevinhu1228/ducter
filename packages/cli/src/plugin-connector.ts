@@ -44,7 +44,8 @@ function say(c: ConnectorCmdCtx, a: Answer | undefined, name: string): number {
 }
 
 /** Installs a connector plugin from its manifest (already read and checked by the caller). */
-export async function addConnector(c: ConnectorCmdCtx, manifest: { id: string; name: { en: string }; connector?: { auth: string } }, raw: unknown): Promise<number> {
+/** `dir` (phase 2): the folder of a connector that ships its own server; the home reads and copies it. */
+export async function addConnector(c: ConnectorCmdCtx, manifest: { id: string; name: { en: string }; connector?: { auth: string; mcp: { url: string } | { command: string[] } } }, raw: unknown, dir?: string): Promise<number> {
   let token: string | undefined;
   if (manifest.connector?.auth === "token") {
     if (!c.withToken) {
@@ -64,7 +65,8 @@ export async function addConnector(c: ConnectorCmdCtx, manifest: { id: string; n
     conn.send({ t: "connections" });
     const signIns: SignIn["signIn"][] = [];
     const off = conn.on((f) => void (isSignIn(f) && signIns.push(f.signIn)));
-    conn.send({ t: "connector_install", manifest: raw, ...(token ? { token } : {}) });
+    const local = !!manifest.connector && "command" in manifest.connector.mcp;
+    conn.send({ t: "connector_install", ...(local && dir ? { dir } : { manifest: raw }), ...(token ? { token } : {}) });
     const a = await conn.next(isAnswer, 60_000);
     if (!a?.ok || !a.signingIn) {
       off();

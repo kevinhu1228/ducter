@@ -22,12 +22,18 @@ export interface ConnectorPluginRow {
 /** Why an install or a removal didn't happen. `duplicate`: a connection to that server is already
  *  there (one the person added by hand is left as it is); `needs_token`: auth token, and no key was
  *  given; the rest are the connection's own reasons (`unauthorized`, `unreachable`, …). */
-export type ConnectorPluginError = "bad_manifest" | "needs_newer" | "taken" | "needs_token" | "duplicate" | "not_installed" | string;
+export type ConnectorPluginError = "bad_manifest" | "needs_newer" | "taken" | "needs_token" | "needs_folder" | "bad_dir" | "symlink" | "not_allowed" | "duplicate" | "not_installed" | string;
 
 export type ConnectorPluginsClientFrame =
   | { t: "connector_plugins" }
   /** The manifest as JSON; `token` only for `auth: token` (it goes to connection-tokens.json, never the ledger). */
-  | { t: "connector_install"; manifest: unknown; token?: string }
+  | {
+      t: "connector_install";
+      manifest?: unknown;
+      token?: string;
+      /** Phase 2: a local connector's folder on the home's computer (the CLI there only); its manifest is read from it. */
+      dir?: string;
+    }
   | { t: "connector_remove"; id: string };
 
 export type ConnectorPluginsServerFrame =
