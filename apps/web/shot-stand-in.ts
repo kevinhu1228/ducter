@@ -133,7 +133,7 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
       for (let i = 0; i < 40 && !(await evalJS(`!!document.querySelector(".standin-ready")`)); i++) await sleep(250);
       await evalJS(`(() => { const r=document.querySelector(".standin-ready"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
       await shot("ready", "[data-shot=card]");
-      await evalJS(`(() => { const b=[...document.querySelectorAll(".standin-ready button")].find((x)=>x.textContent.trim()===${JSON.stringify(lang === "zh" ? "改一下" : "Change it")}); b && b.click(); })()`);
+      await evalJS(`(() => { const b=[...document.querySelectorAll("[data-shot=card] button")].find((x)=>x.textContent.trim()===${JSON.stringify(lang === "zh" ? "改一下" : "Change it")}); b && b.click(); })()`);
       await sleep(500);
       await shot("ready-change", "[data-shot=card]");
     } else if (stage === "settings" || stage === "kinds") {

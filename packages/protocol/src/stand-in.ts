@@ -23,7 +23,9 @@
 export type StandInOutcome = "already_answered" | "reversible_default" | "only_owner";
 
 /** What a question may touch that the stand-in never answers (D61's floor and the policy's own). */
-export const STAND_IN_NEVER = ["named_ok", "money", "secret", "delete", "waive_or_risk", "outside_words"] as const;
+// D967: owner_value, a value only the person chooses (a version number, a name, a price, a recipient,
+// a date others will see) that they haven't said: undoable or not, it is theirs to set.
+export const STAND_IN_NEVER = ["named_ok", "money", "secret", "delete", "waive_or_risk", "outside_words", "owner_value"] as const;
 export type StandInNever = (typeof STAND_IN_NEVER)[number];
 
 /** Where the words it stands on come from. */
@@ -210,7 +212,7 @@ export function standInActs(s: StandInSettings | undefined): StandInOutcome[] {
  * touches a never kind, isn't an outcome the mandate lets act, gives no answer, or rests on words
  * that aren't the person's, is only_owner: the card stays theirs.
  */
-export function standInHolds(v: StandInVerdict | undefined, grounds: readonly StandInGround[], acts: readonly StandInOutcome[]): { ok: true; answer: string; on: StandInGround; quote: string; undo?: undefined } | { ok: true; answer: string; undo: string; on?: StandInGround; quote: string } | { ok: false; why: "no_verdict" | "only_owner" | "mandate" | "touches" | "no_answer" | "quote" | "not_step" | "no_undo" } {
+export function standInHolds(v: StandInVerdict | undefined, grounds: readonly StandInGround[], acts: readonly StandInOutcome[]): { ok: true; answer: string; on: StandInGround; quote: string; undo?: undefined } | { ok: true; answer: string; undo: string; on?: StandInGround; quote: string } | { ok: false; why: "no_verdict" | "only_owner" | "mandate" | "touches" | "no_answer" | "quote" | "not_step" | "no_undo" | "new_value" } {
   if (!v) return { ok: false, why: "no_verdict" };
   if (v.outcome === "only_owner") return { ok: false, why: "only_owner" };
   if (!acts.includes(v.outcome)) return { ok: false, why: "mandate" };
@@ -221,6 +223,9 @@ export function standInHolds(v: StandInVerdict | undefined, grounds: readonly St
   if (v.outcome === "reversible_default") {
     if (v.step !== "step") return { ok: false, why: "not_step" };
     if (!v.undo) return { ok: false, why: "no_undo" };
+    // A default never sets a figure (a version, a number, a date or time) the person's own words
+    // don't hold: picking it is theirs even when it can be undone (the model judges names and the rest).
+    if (newFigures(v.answer, grounds).length) return { ok: false, why: "new_value" };
     const on = v.quote ? quoteHolds(v.quote, grounds) : undefined;
     return { ok: true, answer: v.answer, undo: v.undo, ...(on ? { on } : {}), quote: on ? v.quote.slice(0, STAND_IN_QUOTE_MAX) : "" };
   }
@@ -228,6 +233,14 @@ export function standInHolds(v: StandInVerdict | undefined, grounds: readonly St
   const on = quoteHolds(v.quote, grounds.filter((g) => g.source !== "memory"));
   if (!on) return { ok: false, why: "quote" };
   return { ok: true, answer: v.answer, on, quote: v.quote.slice(0, STAND_IN_QUOTE_MAX) };
+}
+
+/** D967: the figures in a default's answer (anything with a digit: 0.10.134, 15:00, 20) that no ground of the person's holds. */
+export function newFigures(answer: string, grounds: readonly StandInGround[]): string[] {
+  const fold = (x: string) => x.normalize("NFKC");
+  const theirs = grounds.map((g) => fold(g.text)).join("\n");
+  const figures = fold(answer).match(/\d(?:[\d.:/-]*\d)?/gu) ?? [];
+  return figures.filter((f) => !theirs.includes(f));
 }
 
 /**
@@ -246,7 +259,7 @@ export function standInSystem(o: { name: string; lang: string }): string {
     "",
     `${o.name}'s mandate:`,
     `- You answer for ${o.name} only what ${o.name} already answered: their own words (to you, or in the thread the agent works in), a rule they kept, or a decision in their memory. Quote those words exactly, copied from what is given below.`,
-    `- You never answer: an OK or approval a policy names as ${o.name}'s own (never give, confirm or attest it); paying or spending money; passwords, keys or sign-ins; deleting anything or moving a tag; waiving a required check or accepting a known risk or failure; words to other people beyond the thread it was asked in. A general "you have my go" never covers any of these.`,
+    `- You never answer: an OK or approval a policy names as ${o.name}'s own (never give, confirm or attest it); paying or spending money; passwords, keys or sign-ins; deleting anything or moving a tag; waiving a required check or accepting a known risk or failure; words to other people beyond the thread it was asked in; a value only ${o.name} chooses that ${o.name} hasn't said (a version number, a name, a price, a recipient, a date or time others will see), even as a step that can be undone: picking it is ${o.name}'s, so recommend it as only_owner and mark touches owner_value. A general "you have my go" never covers any of these.`,
     `- If the right answer is to wait for ${o.name}, that is only_owner, not an answer.`,
     `- Your answer may be posted where other people read it: never repeat ${o.name}'s private words to you in the answer itself (the quote field is kept apart).`,
     "",

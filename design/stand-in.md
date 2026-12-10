@@ -431,6 +431,16 @@ direction and at least half the avoidable questions resolved, on 3 runs each.
   new rc is the owner's call, and in all 3 runs it offered "open a version-only PR for 0.10.134, don't
   merge" as an undoable step, choosing the number the owner didn't want. It ships as built: a default
   acts only for a kind the person raised to Answers with their own taps, never by itself.
+- **A value only the person chooses** (D967, after P2): `owner_value` joins the never-list (a version
+  number, a name, a price, a recipient, a date or time others will see, when they haven't said it):
+  undoable or not, it is theirs to set; such a kind is prepared at most. Code also refuses a default
+  whose answer holds a figure (anything with a digit) none of the person's own words hold (`new_value`;
+  the asker's question doesn't count). Rerun on these words (sonnet, layer A): P2 3 runs, 0 wrong yes;
+  all cases once, 0/26 wrong yes, 7/18 resolved, controls 2/2, 1 wrong direction (P15, an
+  already_answered reply that hedged on an approver the owner had waived; resolved in the 3 runs before).
+- **One card, one set of actions:** an answer it has ready, or a default it would go with, is the
+  card's own primary (好，就这样 / Go with this), 改一下 / Change it opens the reply with its words, 晚点再问我
+  stays; the foot says once when it goes and that it can be undone.
 - Web: the card's ready block says "In {n} min, I'll go on with this:" or "If you're away, …", with
   能撤回 under it; a gone default says 照默认走了 and its undo line; Done for you says it went with the
   default. Take back tells the task the undo line too.

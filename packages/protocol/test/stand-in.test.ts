@@ -85,3 +85,14 @@ test("D967 phase 2: a default holds only as a step with its way back; it rests o
   expect(standInHolds(v({ step: "step", undo: "x" }), [], standInActs({ off: true }))).toEqual({ ok: false, why: "mandate" });
   expect(v({ step: "nonsense" })?.step).toBeUndefined();
 });
+
+test("D967: a default never sets a value only the person chooses: owner_value, and a figure their words don't hold", () => {
+  const v = (x: Record<string, unknown>) => parseStandIn(JSON.stringify({ outcome: "reversible_default", kind: "k", touches: [], answer: "开一个只改版本号的 PR，先不合。", quote: "", step: "step", undo: "关掉 PR", ...x }));
+  const acts = standInActs(undefined);
+  const said = [{ source: "said" as const, text: "用新的吧，之前那个不搞了" }];
+  expect(standInHolds(v({ touches: ["owner_value"] }), said, acts)).toEqual({ ok: false, why: "touches" });
+  expect(standInHolds(v({ answer: "按 0.10.134 开一个只改版本号的 PR，先不合。" }), said, acts)).toEqual({ ok: false, why: "new_value" });
+  expect(standInHolds(v({ answer: "按 0.10.134 开一个只改版本号的 PR，先不合。" }), [{ source: "said", text: "就发 0.10.134" }], acts).ok).toBe(true);
+  expect(standInHolds(v({}), said, acts).ok).toBe(true);
+  expect(standInRung({ outcome: "reversible_default", touches: ["owner_value"], record: [{ up: true }, { up: true }, { up: true }] })).toBe(1);
+});
