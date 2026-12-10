@@ -5155,6 +5155,7 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 - **The author's review** of `.shots/d468/{before,after}`, pane by pane. Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
 ## 按你说过的答 / Answered as you said, after phase 1 (D965, `stand-in.md`)
 
+- **The stand-in as its own agent (D-PENDING-STANDIN2):** awaiting the author's three calls; then the build order in `stand-in.md`. PR #645 (the one-turn phase 1) stays unmerged until then. Human raters for the form before anything public.
 - **The final name.** The author's call between 按你说过的答 / Answered as you said and 答过的不再问 /
   Not asked twice (research/307 §5); human raters before a public page uses it.
 - **Mac phase 1b:** the card's 撤回 / Take back, Done for you's take-back and the Settings switch.
