@@ -24,6 +24,9 @@ where the window has the room (1120, ⌃⌘S folds or shows it); its head narrow
 project. On a phone, and in the pane beside the conversation, 待你处理 / Needs you keeps its cards and
 the same parts follow them as the tree, each needs-you task said once; Find and a filter keep the
 state sections. Drag is by pointer on a desktop; a touch screen moves a row with its ⋯ menu.
+**放下 / Put down** is in sight wherever a task can still be put down, whatever its state (at work,
+waiting, an Auto's round running): the opened task's facts end with it, and a task row's ⋯ menu has
+it; the toast undoes it. Before, only 待你处理's cards showed it.
 
 **Filed by the partner.** When a new task plainly is more of one of the person's own groups (the model
 judges from the groups' names and a few of their tasks in its world state, never the same repository
