@@ -24,8 +24,13 @@ exact bytes, and shows it on the shelf in **Settings › 插件 / Plugins**.
   task runs on it through Ducter's own ACP client, and before it may run the person sees exactly
   what it runs and gets and taps 打开 / Turn on.
 
-Pages, connectors and to-do sources as plugins are coming soon. A manifest that names one of
-those kinds is refused with a message that says so.
+- **A connector** (`kind: "connector"`): an account Ducter reaches through one MCP server. The
+  manifest only says where the server is and how the person signs in; what the account can do
+  comes from the server itself, and anything it would send, pay or delete asks the person first.
+  Connectors are added from the command line today; their card on the shelf is coming soon.
+
+Pages and to-do sources as plugins are coming soon. A manifest that names one of those kinds is
+refused with a message that says so.
 
 ## A look in five minutes
 
@@ -267,6 +272,59 @@ Write a small fake agent in your tests that speaks the JSON-RPC lines your real 
 drive it through a real task. The first install should be a folder you control, so the hash
 matches and the sheet shows exactly your manifest.
 
+## A connector
+
+A connector is an account behind an MCP server: your own service, or one you run for your team.
+No code of yours runs inside Ducter. Ducter connects to the server itself, lists its tools, reads
+with the ones that only read, and puts every one that writes behind the person's Go.
+
+```json
+{
+  "format": "ducter-plugin/2",
+  "id": "acme-notes",
+  "kind": "connector",
+  "version": "1.0.0",
+  "name": { "en": "Acme Notes", "zh": "Acme Notes" },
+  "author": { "name": "Your name" },
+  "ducter": ">=0.1.207",
+  "connector": {
+    "mcp": { "url": "https://mcp.acme.example/mcp" },
+    "auth": "oauth"
+  },
+  "permissions": { "network": ["mcp.acme.example"] }
+}
+```
+
+- `mcp.url` is the server's address: `https`, or `http` only on the person's own computer. It
+  carries no user, key or query. Its host must also be in `permissions.network`, so what the
+  person is told and where Ducter goes are the same.
+- `auth` is how the person signs in: `none`; `token`, a key the person gives when they add it
+  (it is kept in Ducter's key store, never in your manifest); or `oauth`, the server's own
+  sign-in page.
+- Say what your server can do in its tools and their annotations (`readOnlyHint`), not in the
+  manifest. A tool that doesn't say it only reads is treated as a write and asks first.
+
+### Add it and try it
+
+Check the folder, then add it to the Ducter running on this computer:
+
+```sh
+ducter plugin check ~/src/acme-notes
+ducter plugin add ~/src/acme-notes
+```
+
+For `auth: "token"`, give the key on standard input so it never sits in your shell's history:
+
+```sh
+pbpaste | ducter plugin add ~/src/acme-notes --with-token
+```
+
+For `auth: "oauth"`, the command prints the sign-in page (and a code, when the server uses one)
+and waits until the person has signed in. The account then shows in **Settings › 账号 / Accounts**
+like any other. `ducter plugin remove acme-notes` removes it and signs it out. An account the
+person added by hand to the same server is never touched: adding your plugin then says it is
+already there.
+
 ## Manifest reference
 
 These are every field Ducter reads, and the rules it checks. A look's manifest refuses any field
@@ -379,6 +437,20 @@ One manifest format for both kinds is coming soon.
 | `agent.secrets` | no | A subset of `env`: the variables whose values are secrets, marked on the sheet. Values always come from Ducter's key store. |
 | `agent.mcp` | no | Up to 8 MCP server names Ducter offers, granted by name on the sheet. |
 | `agent.acp` | yes | `{ "prefer": "v2" | "v1", "fallback": true | false }`. `fallback` defaults to false; when true, the other version is offered on a fresh start. |
+
+### The connector's manifest
+
+`ducter-plugin.json`, format `ducter-plugin/2`:
+
+| Field | Needed | What it is |
+|---|---|---|
+| `format` | yes | `"ducter-plugin/2"` |
+| `id` | yes | As for a look. |
+| `kind` | yes | `"connector"` |
+| `version`, `name`, `author`, `ducter` | yes | As for a look. `name.en` is what the account is called in Settings. |
+| `connector.mcp.url` | yes | The MCP server's address: `https`, or `http` on this computer only; no user, key, query or fragment. A server your plugin ships and runs itself is coming soon. |
+| `connector.auth` | yes | `"none"`, `"token"` (a key the person gives) or `"oauth"` (the server's sign-in page). |
+| `permissions.network` | yes | Must name the host of `connector.mcp.url`. A connector may not read files or run programs. |
 
 ## Publish your plugin
 
@@ -494,7 +566,10 @@ Going back to the version before an update (`ducter plugin rollback <id>`) is co
 | `a v1 manifest is an importer, not a theme` | `check` reads looks only today. Test an importer as in [Test it](#test-it). |
 | `kind "importer" is not a theme` | The same, for an importer written in the newer format. |
 | `kind names what the plugin is` | Add `"kind": "theme"`. |
-| `kind "ui" is reserved …` (or `connector`, `source`) | Those kinds are coming soon; only looks and importers install today. |
+| `kind "ui" is reserved …` (or `channel`, `memory`) | Those kinds are coming soon. |
+| `permissions.network must name connector.mcp.url's host` | Add the server's host to `permissions.network`. |
+| `connector.mcp.url must be https` | Use the server's `https` address; `http` works only for a server on the same computer. |
+| `connector.mcp.command: local connectors come in phase 2` | A server your plugin runs itself isn't read yet. Point `mcp.url` at a server that is already running. |
 | `kind must be importer or theme (others are reserved)` | Use `"theme"` for a look. |
 | `unknown manifest key "…"` | A typo, or a field Ducter doesn't read. Check the name against [The look's manifest](#the-looks-manifest). |
 | `unknown theme key "…"` | `theme` holds only `file`. |

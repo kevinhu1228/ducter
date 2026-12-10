@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { PLUGIN_FILE, PLUGIN_FORMAT_V1, PLUGIN_FORMAT_V2, RESERVED_KINDS } from "@ducter/protocol/src/plugins.ts";
+import { PLUGIN_FILE, PLUGIN_FORMAT_V1, PLUGIN_FORMAT_V2, RESERVED_KINDS, type PluginManifestV2 } from "@ducter/protocol/src/plugins.ts";
 import { contrast, contrastPairs, MOTION_ENTER, MOTION_PRESS, THEME_FORMAT } from "@ducter/protocol/src/theme.ts";
 import type { ThemeContrastPair, ThemeManifest } from "@ducter/protocol/src/theme.ts";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
@@ -146,7 +146,7 @@ export interface CheckOptions {
   platform?: NodeJS.Platform;
 }
 
-/** Checks any plugin folder: a look (ducter-plugin/2 theme) or an importer (ducter-plugin/1). */
+/** Checks any plugin folder: a look (ducter-plugin/2 theme), a connector (D941) or an importer (ducter-plugin/1). */
 export async function checkPlugin(dir: string, o: CheckOptions = {}): Promise<CheckResult> {
   let format: unknown;
   try {
@@ -156,16 +156,36 @@ export async function checkPlugin(dir: string, o: CheckOptions = {}): Promise<Ch
   }
   if (format === PLUGIN_FORMAT_V1) return checkImporter(dir, o);
   try {
-    readManifest(dir);
+    const r = readManifest(dir);
+    if (r.v2?.kind === "connector") return checkConnector(r.v2);
   } catch (err) {
     // A manifest error names its field: `format` for a v2 importer (importers are ducter-plugin/1).
     const msg = (err as Error).message;
-    const field = fieldOf(msg);
+    const field = fieldOf(msg) ?? (/^(connector|permissions\.network)/.test(msg) ? msg.split(/[ :]/)[0] : undefined);
     if (field) return { ok: false, exit: 2, checks: [{ id: "manifest", ok: false, field, detail: msg }], summary: "nothing was checked: the manifest can't be read" };
   }
   const r = checkTheme(dir);
   if (r.ok && o.stream) r.checks.push({ id: "stream", ok: true, detail: "a look runs nothing; there is no stream to check" });
   return r;
+}
+
+/**
+ * D941: a connector plugin. The host's own gates: the manifest (the server's address, its host named
+ * in permissions.network, the sign-in kind; a local server is phase 2's and refused there) and the
+ * Ducter range. What the server can do is the server's to say, so nothing more is checked offline.
+ */
+export function checkConnector(m: PluginManifestV2): CheckResult {
+  const c = m.connector!;
+  const plugin = { id: m.id, kind: "connector", version: m.version, format: PLUGIN_FORMAT_V2 };
+  const url = "url" in c.mcp ? c.mcp.url : "";
+  const checks: CheckItem[] = [
+    { id: "manifest", ok: true, detail: `${PLUGIN_FORMAT_V2} ${m.id} ${m.version} connector` },
+    { id: "connector", ok: true, detail: `${url}, sign-in ${c.auth}${c.dialect ? `, ${c.dialect}` : ""}; it reaches only ${(m.permissions.network ?? []).join(", ")}` },
+  ];
+  if (hostRangeOk(m.ducter)) checks.push({ id: "ducter", ok: true, detail: `${m.ducter} covers ${DUCTER_VERSION}` });
+  else checks.push({ id: "ducter", ok: false, field: "ducter", detail: `ducter: ${m.ducter} doesn't cover this Ducter (${DUCTER_VERSION})` });
+  const failed = checks.filter((x) => !x.ok).length;
+  return { ok: failed === 0, exit: failed ? 1 : 0, plugin, checks, summary: `${failed} thing${failed === 1 ? "" : "s"} to fix` };
 }
 
 /** Checks one importer folder; with `stream`, runs it in the sandbox and reads what it printed. */
