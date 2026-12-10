@@ -199,6 +199,8 @@ type AIMsg struct {
 	Shelf bool `json:"shelf,omitempty"`
 	// DayAfter (D623): what was set up the day before, each a link under these words.
 	DayAfter *DayAfter `json:"dayAfter,omitempty"`
+	// StandinReveal (D967): the week's silent verdicts, an offer per kind that earned one.
+	StandinReveal *StandInReveal `json:"standinReveal,omitempty"`
 	// Picks (D830): the places a task picked for the person's own visit, under these words.
 	Picks *PicksView `json:"picks,omitempty"`
 	// Settled (D633): the one quiet summary of outside things that just ended.
@@ -601,6 +603,10 @@ type StandInAnswer struct {
 	Source string `json:"source"`
 	At     string `json:"at,omitempty"`
 	Where  string `json:"where,omitempty"`
+	// D967: the kind of question, the why record's grounds, and the first answer ever (said once).
+	Kind  string      `json:"kind,omitempty"`
+	Why   *StandInWhy `json:"why,omitempty"`
+	First bool        `json:"first,omitempty"`
 	// D967 phase 2: it went as an undoable default (no quote): how it is undone.
 	Default *StandInDefault `json:"default,omitempty"`
 }
@@ -609,6 +615,59 @@ type StandInAnswer struct {
 type StandInDefault struct {
 	Undo   string `json:"undo"`
 	Waited int64  `json:"waited"`
+}
+
+// StandInFrame (D967, packages/protocol ServerFrame "standin"): each kind of question it met,
+// and the open questions whose kind has an answer ready.
+type StandInFrame struct {
+	Kinds    []StandInKind     `json:"kinds"`
+	Prepared []StandInPrepared `json:"prepared"`
+}
+
+// StandInKind (StandInKindView): a kind, its rung, its record, and whether raising it is offered.
+type StandInKind struct {
+	Kind      string `json:"kind"`
+	Rung      int    `json:"rung"`
+	Answered  int    `json:"answered"`
+	TakenBack int    `json:"takenBack"`
+	Matched   int    `json:"matched"`
+	Differed  int    `json:"differed"`
+	Capped    bool   `json:"capped,omitempty"`
+	Offer     bool   `json:"offer,omitempty"`
+	Examples  []struct {
+		Would   string `json:"would"`
+		Said    string `json:"said"`
+		Matched bool   `json:"matched"`
+	} `json:"examples"`
+}
+
+// StandInPrepared: an open question its kind has ready (备好 / Prepared): the answer, or for one only
+// the person can answer, its recommendation.
+type StandInPrepared struct {
+	DecisionID string `json:"decisionId"`
+	Kind       string `json:"kind"`
+	Answer     string `json:"answer"`
+	Only       bool   `json:"only,omitempty"`
+	// D967 phase 2: an undoable default its kind may go with: how it is undone, and when it goes
+	// (empty while the person is there).
+	Default *struct {
+		Undo   string `json:"undo"`
+		GoesAt string `json:"goesAt,omitempty"`
+	} `json:"default,omitempty"`
+}
+
+// StandInReveal (D967, the shadow reveal): the kinds it would have answered as the person did.
+type StandInReveal struct {
+	Kinds []struct {
+		Kind    string `json:"kind"`
+		Matched int    `json:"matched"`
+		Offer   bool   `json:"offer,omitempty"`
+	} `json:"kinds"`
+}
+
+// StandInWhy (D967): what an answer stood on: the grounds' ids (log:, thread-line:, rule:, mem:, thread:).
+type StandInWhy struct {
+	Grounds []string `json:"grounds"`
 }
 
 // AlwaysAsk (D601, packages/protocol/src/standing.ts): the standing action
@@ -2435,6 +2494,60 @@ type PartnerRemove struct {
 	ClientID string `json:"clientId,omitempty"`
 }
 
+// PartnerReorder (D975) is the person's order of partners, the default
+// anywhere in it: kept on the home (partners.json), so every device's list, Settings and
+// ⌥⌘1–⌥⌘8 follow it.
+type PartnerReorder struct {
+	T        string   `json:"t"` // "partner_reorder"
+	IDs      []string `json:"ids"`
+	ClientID string   `json:"clientId,omitempty"`
+}
+
+// NormalizePartnerOrder is the protocol's normalizePartnerOrder: each id of all once, in order's
+// order where order names it (unknown and repeated ids dropped), the rest after in all's order.
+func NormalizePartnerOrder(order, all []string) []string {
+	valid := make(map[string]bool, len(all))
+	for _, id := range all {
+		valid[id] = true
+	}
+	seen := map[string]bool{}
+	out := make([]string, 0, len(all))
+	for _, id := range order {
+		if valid[id] && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	for _, id := range all {
+		if !seen[id] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// MovePartnerID is the protocol's movePartnerId: ids with id moved to slot to (clamped).
+func MovePartnerID(ids []string, id string, to int) []string {
+	out := append([]string(nil), ids...)
+	from := -1
+	for i, x := range ids {
+		if x == id {
+			from = i
+			break
+		}
+	}
+	if from < 0 || len(ids) < 2 {
+		return out
+	}
+	to = max(0, min(len(ids)-1, to))
+	if from == to {
+		return out
+	}
+	out = append(out[:from], out[from+1:]...)
+	out = append(out[:to], append([]string{id}, out[to:]...)...)
+	return out
+}
+
 // NeedsAcross is the one needs-you count across partners (D309): what this
 // window counts already plus every other partner's own open questions.
 func NeedsAcross(here int, partners []PartnerInfo, shown string) int {
@@ -3923,6 +4036,8 @@ type ServerFrame struct {
 	KeepEdit *KeepEditFrame `json:"-"`
 	// D893: chat_groups, read on its own.
 	ChatGroups *ChatGroupsFrame `json:"-"`
+	// D967: the standin frame (its kinds, and the open cards it has an answer ready for).
+	StandIn *StandInFrame `json:"-"`
 	// D967 phase 2 (the standin frame): decision id to how its waiting default is undone.
 	StandInDefaults map[string]string `json:"-"`
 	// D662: task_bulk_result / task_bulk_undone, and view_saved's views, read on their own.
@@ -4593,21 +4708,15 @@ func DecodeServerFrame(data []byte) (ServerFrame, error) {
 	case "chat_groups":
 		return decodeChatGroups(data, ServerFrame{T: head.T})
 	case "standin":
-		// D967: the stand-in's kinds and ready answers. The Mac reads only the undoable defaults
-		// waiting (phase 2), so a card never says it won't go when it will ("kinds" is a list of
-		// strings in the shared struct, so the frame is read on its own).
-		var sf struct {
-			Prepared []struct {
-				DecisionID string `json:"decisionId"`
-				Default    *struct {
-					Undo string `json:"undo"`
-				} `json:"default"`
-			} `json:"prepared"`
-		}
+		// D967: the stand-in's kinds and ready answers ("kinds" is a list of strings in the shared
+		// struct, so the frame is read on its own). StandInDefaults keeps, per open card, how its
+		// waiting default is undone, so a card never says it won't go when it will.
+		var sf StandInFrame
 		f := ServerFrame{T: head.T, StandInDefaults: map[string]string{}}
 		if err := json.Unmarshal(data, &sf); err != nil {
 			return f, err
 		}
+		f.StandIn = &sf
 		for _, p := range sf.Prepared {
 			if p.Default != nil {
 				f.StandInDefaults[p.DecisionID] = p.Default.Undo

@@ -180,8 +180,8 @@ Each kind sits on one rung:
 | 2 | 先答，马上说 / Answers, tells you now | Answers; a line on the card and Done for you; Take back. A default waits first (phase 2). | Already-answered (the person's own words) starts here. Others: the person's one tap on an offer. |
 | 3 | 先答，回头一起说 / Answers, tells you later | As 2, but told in the return story instead of at once. | The person's tap, after a longer clean record. |
 
-- **Up** is always the person's tap, offered with the evidence: "这周有 6 次我会这样答，你实际也是这么
-  答的。以后这类我直接答？"
+- **Up** is always the person's tap, offered with the evidence: "这几天你答了 3 次「这个仓库用哪个包管理
+  器」，3 次都跟我想的一样。" and the one tap under it.
 - **Down** is automatic. A take-back or an edit drops the kind one rung at once and says so.
 - **Capped.** The never-list is capped at rung 1. It prepares, never answers. Nothing raises it.
 - **Stops.** The guard (2 of the last 5 taken back) stops every kind at once.
@@ -209,9 +209,10 @@ Phase 2 is rung 2 for undoable defaults, earned per kind.
 first thing they see is their own sentence working. One line, said once, in the partner's voice: "你说
 过的，我就照原话替你答，都标出来；不对就撤回，我记住。" No setup, no tour.
 
-**The shadow reveal** (weekly, in the return story, only when there is something true to say): "这周有 6
-次我会这样答，你实际也是这么答的：发版里等不等 Windows 4 次，包管理器 2 次。" Under it, one offer per
-kind: **以后这类我直接答 / Answer these from now on**. A miss is said too: "有 1 次我会答错：…". Raters,
+**The shadow reveal** (weekly, only when there is something true to say), each count said once. One
+kind is one sentence: "这几天你答了 3 次「这个仓库用哪个包管理器」，3 次都跟我想的一样。" Several are a
+line each under "这几天你答的，和我想的对一下：": "「发版等不等 Windows」：4 次里 3 次一样". A miss is in
+the count, never hidden. Under it, one offer per kind that earned it. Raters,
 people and the research all say honesty about weakness builds calibrated trust (research/309 §1).
 
 **Earning a kind.** One tap on the offer moves that kind up one rung, and only that kind. The mandate
@@ -511,9 +512,24 @@ On the web and the phone (PR (c)):
   taps (**以后这类先备好答案** or **以后这类我直接答**, and **降一级**); the stand-in frame is pushed when
   it keeps or scores a verdict.
 
-Not yet built: `mem_graph`, `ask_task`, `prepare`; the partner's name on the card; the weekly reveal's
-line in the conversation; the first meeting, the morning story and the line in a task's 经过; the Mac's
-own views of all of the above; 谁在跟它说话 across partners.
+The partner's name, the first meeting, the weekly reveal and the Mac (PR (e)):
+- the answered line names the partner: **{name}按你说过的答了 / {name} answered as you said**, on the
+  partner's side under the question;
+- the first meeting: the first answer the stand-in ever gives is marked `first` (once per home), and
+  after its actions the partner says the one line from "Trust built through experience", in its own
+  voice (body ink, its own paragraph), not as part of the why trail;
+- the shadow reveal: after scoring, when at least 3 shadows have been scored since the last reveal
+  and 7 days have passed, the partner says what matched (per kind, with counts) and what it would have
+  got wrong, as its own message with `standinReveal` (each language's words from `inTables`); under
+  it, a kind that earned an offer shows its one tap. A `standin_revealed` marker on the "standin"
+  stream holds the week; nothing matched and nothing missed says nothing;
+- the Mac: the answered line with its quote, **为什么** and **撤回**, the ready answer's one set of
+  actions, the reveal's rows in the conversation and **你交给它的** on the trust page, from the
+  `standin` frame (asked when a view first needs it); a card waiting on a default says when it goes
+  ("%s 分钟后我照这个走，能撤回。") once the person is away, as on the web.
+
+Not yet built: `mem_graph`, `ask_task`, `prepare`; the morning story and the line in a task's 经过; the
+Mac's Settings switch and Done for you's take-back; 谁在跟它说话 across partners.
 
 ## The canvas
 

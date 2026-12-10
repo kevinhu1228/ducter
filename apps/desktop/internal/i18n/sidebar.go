@@ -1,0 +1,75 @@
+package i18n
+
+// D966: 任务栏 / Sidebar, the person's own: pinned, recent, groups,
+// projects, one row per Auto, to-dos. The words are the glossary's
+// (design/product-model.md, the sidebar row); the web client keeps the same
+// keys (apps/web/src/i18n-sidebar.ts).
+
+var zhSidebar = Table{
+	"sidebar":              "任务栏",
+	"sidebar.keys":         "在任务栏里",
+	"sidebar.pinned":       "置顶",
+	"sidebar.recent":       "最近",
+	"sidebar.needs":        "%d 个待你处理",
+	"sidebar.next":         "下一个",
+	"sidebar.more":         "还有 %d 个今天做完的",
+	"sidebar.pin":          "置顶",
+	"sidebar.unpin":        "取消置顶",
+	"sidebar.pin.first":    "置顶了。你的每台设备上都在最上面。",
+	"sidebar.group.new":    "新建分组…",
+	"sidebar.group.put":    "放进分组…",
+	"sidebar.todo":         "待办",
+	"sidebar.todo.add":     "+ 待办",
+	"sidebar.todo.hand":    "交给%s去做",
+	"sidebar.todo.check":   "勾掉",
+	"sidebar.todo.uncheck": "取消勾掉",
+	"sidebar.undo":         "撤销",
+	"keys.sb.next":         "去下一个待你处理的",
+	"keys.sb.pin":          "置顶或取消置顶",
+	"keys.sb.group":        "放进一个新分组",
+	"keys.sb.todo":         "记一条待办",
+	"keys.sb.move":         "上移或下移",
+	"keys.sb.toggle":       "显示或收起任务栏",
+	"sidebar.paused":       "已暂停",
+	"sidebar.ended":        "已结束",
+	"sidebar.next.round":   "下一轮 %s",
+}
+
+var enSidebar = Table{
+	"sidebar":              "Sidebar",
+	"sidebar.keys":         "In the sidebar",
+	"sidebar.pinned":       "Pinned",
+	"sidebar.recent":       "Recent",
+	"sidebar.needs":        "%d need you",
+	"sidebar.next":         "Next",
+	"sidebar.more":         "%d more done today",
+	"sidebar.pin":          "Pin",
+	"sidebar.unpin":        "Unpin",
+	"sidebar.pin.first":    "Pinned. It's at the top on all your devices.",
+	"sidebar.group.new":    "New group…",
+	"sidebar.group.put":    "Put in a group…",
+	"sidebar.todo":         "To-do",
+	"sidebar.todo.add":     "+ To-do",
+	"sidebar.todo.hand":    "Have %s do it",
+	"sidebar.todo.check":   "Check off",
+	"sidebar.todo.uncheck": "Uncheck",
+	"sidebar.undo":         "Undo",
+	"keys.sb.next":         "Go to the next that needs you",
+	"keys.sb.pin":          "Pin or unpin",
+	"keys.sb.group":        "Put in a new group",
+	"keys.sb.todo":         "Jot a to-do",
+	"keys.sb.move":         "Move up or down",
+	"keys.sb.toggle":       "Show or hide the sidebar",
+	"sidebar.paused":       "Paused",
+	"sidebar.ended":        "Ended",
+	"sidebar.next.round":   "Next %s",
+}
+
+func init() {
+	for k, v := range zhSidebar {
+		zh[k] = v
+	}
+	for k, v := range enSidebar {
+		en[k] = v
+	}
+}

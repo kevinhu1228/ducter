@@ -2142,7 +2142,7 @@ export function startCore(opts: CoreOptions = {}): Core {
       const gate = k ? autoReadyRef?.gate(k.keepId) : undefined;
       return gate ? (await gate()).go : true;
     },
-    post: (chat, text, thread, as, kind) => channels.postAs(kind ?? "slack", chat, text, thread, as),
+    post: (chat, text, thread, as, kind, mentions) => channels.postAs(kind ?? "slack", chat, text, thread, as, mentions),
     canEdit: (kind) => channels.canEdit(kind ?? "slack"),
     edit: (chat, id, text, as, kind) => channels.editAs(kind ?? "slack", chat, id, text, as),
     chatName: (chat, kind) => channels.chatName(kind ?? "slack", chat),
