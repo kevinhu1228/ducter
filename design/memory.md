@@ -1080,6 +1080,11 @@ share the one memory there. Evidence and the live install: `research/136`.
   registered in those agents (DOCUMENTED). nmem redeems the token itself, so the API key never
   passes through Ducter. The link reaches only that computer's nmem; shown lines are scrubbed. Mem's
   410: expired (15 minutes) or used, with the box still there; 401/403: **refused**. **接上 / Connect** runs the same without a link for an agent added later.
+- **Windows (D983):** nmem can't start an npm `.cmd` shim (`claude.cmd`), so its connect
+  saves the sign-in and reports the tool failed with the commands it would have run. Ducter runs
+  those itself as argv (`cmd /d /c`, plain words only, only an agent CLI first, only for a tool Mem
+  couldn't start), reads the doctor again and ends ready; if they fail, the step is **tools**: signed
+  in, the agents left named in the row's words, **接上** to try again, Mem's own line not shown.
 - **Then:** Mem turning ready makes the home read Mem's plugin check there at once; tasks there run
   with the plugin as the persona (D168), and the home's `NMEM_CLI_PATH` is never passed to them.
 - **The person's own `nmem` too old (D386):** one with no `doctor` (haswell's: the old Python CLI,

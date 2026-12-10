@@ -801,6 +801,46 @@ cover the step). A step in another repository is still the run's (it works in fr
 its file doesn't list is said with the one line the file would need under `push:`. The second reader
 (另一个 AI 看过) reads a run against those same latest words, not only the first ask.
 
+**Every word in the thread gets an answer, and the thread hears each step (D974).**
+The run's first report after a word that reached it is said in the thread, unless the task answered
+there itself; a report the task marks `milestone` (an approval it took, a step of its plan done) is
+said there once. Both are the run's own words; other progress goes only into the run's status post
+(below). A word in the
+thread is never lost: when the run's session can't start it is held and goes first in its next turn,
+and words that arrive while a start is under way join it (one session, never two). While the run's
+computer doesn't answer, the thread hears it once per outage, about a minute after a word found no
+session up or when a start fails: 「我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。」
+with the last report and its time as the answer (「{report}（上次 15:49）」); a later word in the same
+outage hears the last report alone. Moving the run elsewhere is the partner's (D473), never Ducter's alone.
+When the run's session came up without its link to Ducter twice (D985: it could
+neither report nor answer there, so it never started), the line says that instead, once:
+「我在 {computer} 上起的会话没连上 Ducter，没法汇报，也没法在这里回话，所以还没动手；已经告诉 {owner} 了。」
+
+**One status post per run, edited in place (D981).** mem-release's 0.10.135 run put
+88 posts in #release, 71 of them its own and most of those progress; a colleague: 「你的 ducter 太可怕了，
+消息一串」 (research/314 D7). Now a run keeps one post in its thread, its first word (「我是 wey-gu 的
+mem-release，这件我接了：「…」」), and edits it as it goes (Slack `chat.update`, Feishu's edit). Under
+the first word, each on its own line: 阶段 / Step (its last milestone), 现在 / Now (its latest
+progress or status words), 在等 / Waiting on (the question it asked, the owner's confirmation, what
+stopped it), 链接 / Links (the last five links in its words), and （15:49 更新） / (updated 15:49).
+At the end it says 做完了：{outcome} / Done: {outcome}, or that it couldn't be finished. An edit
+pings nobody. **A new post is only:** a question or an OK asked of someone there (the task's
+`inbox_reply` with `kind: "ask"`, a relayed question, a step waiting on the owner, a rule's pull
+request to merge, D946's named stop); the answer to someone's word there (`kind: "answer"`, or the
+first report after the word); a milestone; the owner's answer in Ducter (D939 C, D976); and the
+outcome. Everything else is the status post: `kind: "status"`, plain progress, a stop that asks
+nobody, 「规则改了」, a computer away with no word waiting. **The model judges, code guards:** the
+model says what its words are (`inbox_reply` `kind`, `milestone`); code keeps one status post per run
+per thread (its id is kept with the conversation, so a restart edits the same post; updates go one at
+a time) and turns an "answer" that answers no one (nothing said there since its last post) into
+status. A chat app that can't edit keeps the posts it had before: what used to be posted still is, and
+plain progress isn't.
+
+**Waiting on a person, a run's own timer stays quiet (D982).** While the run has asked
+someone in its thread and no word there (nor the owner's answer in Ducter) has come, it waits on a
+person: its own plain timer doesn't wake the model; the answer does. `past.md` (A task resting on its
+own wait) has the rule for every task.
+
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
 

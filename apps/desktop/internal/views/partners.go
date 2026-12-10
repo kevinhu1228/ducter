@@ -28,6 +28,7 @@ type partnersUI struct {
 	adding  bool
 	name    string
 	about   string
+	talks   string // D967: 谁在跟它说话 in the add form ("other", or "" for 我自己)
 	look    string
 	focused bool
 	cid     string
@@ -617,6 +618,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 							})
 							a.thinksPick(c, p)
 							a.tasksPick(c, p)
+							a.talksPick(c, p)
 							// A quiet 改一下 / Change that starts the line starts its words, not its tap
 							// padding, on the text edge under the name (the web's --end-pad pull).
 							ui.Row(c).Gap(t.S2).Wrap().AlignItems(ui.Center).Padding(0, 0, 0, 52).Children(func() {
@@ -674,7 +676,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 		if !ps.adding {
 			// D500: the shared add row (a ＋, the title, one line of what for), as on the web.
 			if a.addRow(c, "partner-add", a.L.T("partners.add"), a.L.T("partners.add.help")) {
-				ps.adding, ps.name, ps.focused, ps.cid = true, "", false, ""
+				ps.adding, ps.name, ps.focused, ps.cid, ps.talks = true, "", false, "", ""
 				// D565: the first figure nobody has, in its own clay unless taken.
 				figs := map[string]bool{}
 				for _, p := range a.S.Partners {
@@ -696,7 +698,7 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 				return
 			}
 			ps.cid = fmt.Sprintf("pa-%d", time.Now().UnixNano())
-			a.send(protocol.PartnerAdd{T: "partner_add", Name: ps.name, Look: ps.look, Figure: ps.figure, About: strings.TrimSpace(ps.about), ClientID: ps.cid})
+			a.send(protocol.PartnerAdd{T: "partner_add", Name: ps.name, Look: ps.look, Figure: ps.figure, About: strings.TrimSpace(ps.about), Talks: ps.talks, ClientID: ps.cid})
 		}
 		a.sep(c)
 		ui.Column(c.Key("partner-add")).Gap(t.S3).Padding(t.S4, t.S5).Children(func() {
@@ -716,6 +718,16 @@ func (a *App) partnersGroup(c *ui.Context, top bool) {
 			uiText(c, a.L.T("partners.look")).FontSize(t.SM).TextColor(t.InkMuted)
 			if l := a.lookPick(c, "add", ps.look, ps.figure); l != "" {
 				ps.look, ps.ownLook = l, true
+			}
+			// D967: 谁在跟它说话 / Who talks to it, 我自己 / Me by default.
+			talksTitle := a.L.T("partners.talks.title")
+			uiText(c, talksTitle).FontSize(t.SM).TextColor(t.InkMuted)
+			was := 0
+			if ps.talks == "other" {
+				was = 1
+			}
+			if i := a.pickPill(c, "add-talks", talksTitle, []string{a.L.T("partners.talks.me"), a.L.T("partners.talks.other")}, was, true); i >= 0 {
+				ps.talks = map[int]string{0: "", 1: "other"}[i]
 			}
 			if ans := a.S.PartnerAnswer; ans != nil && ans.ClientID == ps.cid && ans.WbError != "" {
 				uiText(c, a.L.T("partners.error."+ans.WbError)).FontSize(t.SM).TextColor(t.Failed.Ink).Role(ui.RoleAlert)

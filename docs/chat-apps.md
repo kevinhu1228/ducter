@@ -111,6 +111,13 @@ their thread, and asks you only when it needs your yes. Inside that thread nobod
 again: it reads every reply, and leaves alone the ones meant for someone else. Everything else in
 the channel stays the channel's own.
 
+A reply in the thread always gets an answer, and the thread hears each step people there wait on (an
+approval taken, a step of the plan done), never every bit of progress. In Slack and Feishu one message
+near the top of the thread says where the work stands now, and is kept up to date in place, so the
+thread itself stays short; new messages are for questions, answers, steps and the outcome. If the computer the Auto works
+on is asleep or not answering, the thread hears that once, with where the work last stood, and what
+was asked meanwhile waits for it and is answered when it is back.
+
 If you want an Auto to read every new post in a channel instead, say so when you say when it runs
 ("every new post in #claims"); before it starts you see a line that says it reads every post.
 

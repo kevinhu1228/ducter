@@ -9,12 +9,33 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A task's own tools, after D985
+- **Agents that can't require a server at their start** (Claude Code, the ACP agents): read their
+  own startup report (Claude Code's `system/init` `mcp_servers[].status`) and refuse the start the
+  same way. Trigger: a task on one of them seen without its tools.
+- **A server that drops mid-session:** a tool call that answers "connection refused" from Ducter's
+  own server is said to the runner, not only to the model. Trigger: one seen live.
+- **Why ig2cumi2's handshake failed:** read the Mac worker's log for 2026-12-10 13:37–13:40Z on
+  the next restart there (a live check owed: update a worker while a run waits on it).
+
 ## A task's wait, after D970 (research/311)
 
 - A real Auto (its brief repeats) whose loop look is a terminal state check (`gh pr view … state` ∈ MERGED/CLOSED) still reads its end from the brief alone, so D650's done-round ask can reach it before the merge. Read the end from the look as well (structured, no words). Trigger: one seen live.
 - `repeatsIn` is a regex over the brief (INFERRED); a person's 一直盯着 in a later message, not the brief, makes no rounds. Trigger: a person who said it later and lost the rounds.
 - Watch hel's next start: kp_602376c267 unmade, its loop ended `wait`, e3hcw6by still 等结果 until #13279 merges. Check: read-only on hel's Log.
 
+
+## Outward effects read back, after D973 (research/312)
+
+- Read back what a task did on a Go Ducter gave for the person (D499's said steps: the comment's
+  link, the rerun's run id), so its Done for you item drops **结果不确定 / Outcome unclear**.
+  Trigger: the first such item the person asks about.
+- A Go'd branch push as its own Done for you item (today only the PR has a `job_status` act).
+  Trigger: next change to `did.ts`.
+- The Go'd-step rungs as `mend` events (a `MendClass` for them, words on both clients), so the
+  task's steps say them quietly and `ducter repairs` counts them. Trigger: a client pass on mend.
+- The standing Go for a failed step across a restart (it is in memory today). Trigger: a restart
+  seen between a failed Go'd step and its re-ask.
 ## The Tasks sidebar, after the author's yes on D966 (research/308)
 
 - Build the sidebar on the Mac and the web from one model in core (`OnHand.sidebar`: parts, rows, order, pins, groups, to-dos), so the two clients cannot disagree; the Auto fold first (it alone ends the flood).
@@ -5133,23 +5154,41 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **The Auto page's held line** (暂停中，N 个在等 / Paused, N waiting) for requests held for a Keep Ducter paused; today only the partner says it. *Trigger:* the lead's review of the page, or a person asking where a request went.
 - [ ] **The unread list survives a restart** (it lives in memory; a restart starts it afresh and any read lifts an unread pause). *Trigger:* an Auto paused for unread right after a restart.
 
+## Mem release, the second live run (research/314)
+
+- [x] A card the partner answered with a message to an Auto's run is said in its thread as the owner's Ducter going by their words, never 「{owner} 在 Ducter 里回了」 (D976, `channel-door.ts`).
+- [ ] **A task's own timer pauses while it waits on a person.** mem-release's run re-armed a 5-minute round with no check while its last word was a question in the thread: 48 model wakes overnight and 22 more at noon, each a progress report in the owner's Ducter (research/314 D4). A task's own timer with no `look`, while its last report asks a person, waits for the thread's reply or the card's answer instead; a timer with a check keeps running. *Trigger:* the next Auto run that stops on a question, or a lead's call to build it now.
+- [x] **A run's post may mention a person** (D979): only someone with a role in the repository's people table, once per person until a person speaks in the thread again; `<!here>`/`<!channel>` and anyone else stay written out (`channel-bind.ts` `mentionableIn`, `toSlack`'s `mentions`). Still owed: the live check in #release.
+- [ ] **One status post per run, edited in place.** The 0.10.135 thread had 85 posts from the run; a colleague called it overwhelming (research/314 D7). Progress and milestones (#662) edit one post (Slack `chat.update`, Feishu edit); new posts only for asks, stops, answers and the outcome. *Trigger:* design pass on D939's thread lines, with shots of the thread.
+- [ ] **The Ready check names the file it reads.** flow holds mem-release twice (`auto/mem-release.md`, which Ducter reads, and `auto/mem-release/SKILL.md`, with different words) (research/314 D8). The Ready check says which one governs and when a second copy differs. *Trigger:* the next Ready check of an Auto with both forms.
+- [x] **A one-run exception in the run's brief** (D977): the door's brief says a one-off let-through is said back and kept going, and only "from now on" changes a rule; the brief also says how to @ someone with a role.
+- [ ] **The Ready check reads the named procedure.** An Auto that names a runbook by path@commit gets its decision points listed against the policy's who-table, so a decision with no answerer is found before a run (research/314 Implications 2). *Trigger:* now due: nowledge-co/mem#13313 and nowledge-co/flow#33 adopt the split (D980).
+
 ## Mem release, the first live run (research/304)
 
 - [x] D939 H: a one-off Go card's words never narrow the Auto file's yes rule; a narrowing is said in the thread. Built: every answer relayed into an Auto's run carries `AUTO_ANSWER_SCOPE`.
 - [x] D939 C: an owner's Go given in Ducter is said in the run's thread. Built: 「{owner} 在 Ducter 里回了：{answer}」, once per answer.
 - [x] Words relayed through `ducter say` are marked as relayed and never match a standing go (D943).
-- [ ] Push-for-the-task (D780's Go) works for a fresh clone in a task's scratch folder ("no branch of its own").
+- [x] Push-for-the-task (D780's Go) works for a fresh clone in a task's scratch folder ("no branch of its own"). Built (D939 rows 6 and 16, #656); 0.10.135's run pushed from its scratch clone (research/314).
 - [ ] The `~/.ducter` boundary: tasks never read Ducter's own files (brief line; harness deny where it can) and a "what I sent" tool.
-- [ ] An Auto's repository work is always a fresh clone, never the person's own working copy (with D939 D).
+- [x] An Auto's repository work is always a fresh clone, never the person's own working copy (with D939 D). Built (D939 row 16); seen in 0.10.135's run (research/314).
 - [ ] D940 open call: an untrusted task gets a secret-shaped login-shell variable only when the person's harness config names it (e.g. Codex `bearer_token_env_var`).
 - [ ] The Mac app refreshes the Ready check after 再查一次.
 - [ ] Fold a forwarded follow-up's JSON behind its one line (UI, shots).
 - [ ] The Auto page lists Autos only (a task's wait on its own card), card words in plain language, 「+ 新 Auto」 (UI, shots).
 - [ ] D939 F: a short-lived read-only link to the run's task page, filtered to what the thread may see (UI, shots).
 - [ ] Write mem-release's local `releases.csv` rows for 0.10.133 back to the shared ledger once D938 is on hel.
-- [ ] mem-release: `ducter: push` entries once D939 A ships; people.md rows by Mem member id.
+- [x] mem-release: `ducter: push` entries once D939 A ships; people.md rows by Mem member id. Both in flow at `d08f36d` (research/314).
 - [ ] An Auto proposes a policy change from a lasting suggestion in its thread (neo-corp's new rule; Ducter's half: `auto/learn/*` branch + PR behind the gate).
 - [ ] The closure test's `test.todo`s (`packages/core/test/auto-run-closure.test.ts`) each become a step of its walk: D939 A (the door's task starts with `DUCTER_PUSH_ALLOW`; the approver's ok as their Go), B (a done or question after the door's own relay still said; no standing card for a question the thread answers), C, D (#607), E (a stop the thread holds wakes the owner only as a mirror), F, H. Trigger: each fix lands with its step turned from todo to test.
+
+- [ ] D974: an Auto's run whose computer stays away moves to another computer its Auto's file allows (D935's `where`), by code, with one line in the thread. Today the partner hears `cant.resume` and may `task_switch` it (D473); Ducter never moves it alone (D477). *Trigger:* a second run stalled on an away computer for more than 15 minutes, or the author's call.
+- [ ] D974: a worker that keeps its socket but doesn't answer `start` (hel 2026-12-10: 300 s per try on "Macbook Pro M3") is treated as away (D293), not as a start that failed. *Trigger:* the same on another worker, or the worker's own heartbeat check landing.
+- [ ] D974: words held for a run (`kept`) survive a restart of the home, as a card's answer does (`takeUnforwarded`); today they live in the runner's memory. *Trigger:* a restart while a run's computer is away with a word held.
+- [ ] D974: the live check on hel: an approver's OK on the next mem-release plan is answered in the thread by the run's next report, its milestones are said, and a question while the Mac sleeps hears the one line. *Trigger:* the next mem-release run after this ships.
+- [ ] D981: the live check on hel: the next mem-release run's thread has one status post kept current (Slack `chat.update` under the Auto's name), and new posts only for asks, answers, milestones and the outcome; a Feishu-bound Auto's edit checked once too. When #665 lands, tick its "One status post per run" line. *Trigger:* the next run after this ships.
+- [ ] D982: the live check on hel: a run that asks in its thread overnight wakes at the safety steps only. When #665 lands, tick its "A task's own timer pauses while it waits on a person" line. *Trigger:* the next run that stops on a question.
+- [ ] D982: a held timer is in memory only: a restart fires it at once and holds it again from 30 min. Keep the step across a restart if a run restarts often while waiting. *Trigger:* a safety wake seen right after a restart on hel.
 
 ## A round stopped at its per-run cap (issue #581)
 
@@ -5185,11 +5224,13 @@ Kept out of the live list (the change loop's rule). Each names what replaced it.
 - **The author's review** of `.shots/d468/{before,after}`, pane by pane. Superseded by D817 (every Settings pane rebuilt and re-shot; D818, D826, D902 after it): the review is of screens that no longer exist; the live review is under Settings pass 3's leftovers.
 ## 按你说过的答 / Answered as you said, after phase 1 (D965, `stand-in.md`)
 
-- **The stand-in as its own agent (D967):** (a) to (c) merged in #645; (d) phase 2's undoable defaults in #655; (e) the partner's name on the card, the weekly reveal, the first meeting and the Mac views next. Human raters for the form before anything public.
-- **Mac countdown foot:** a card waiting on the stand-in's default says "不回的话，我照默认往下走，之后能撤回。" on the Mac, where the web says when it goes ("30 分钟后我照这个走，能撤回。"): the Mac reads only which cards wait, not `goesAt`. *Trigger:* (e)'s Mac views, which read the whole `standin` frame.
+- **The stand-in as its own agent (D967):** (a) to (c) merged in #645; (d) phase 2's undoable defaults in #655; (e) the partner's name on the card, the weekly reveal, the first meeting and the Mac views in #663; (f) the morning story, the line in 经过, the Mac switch and take-back, 谁在跟它说话. Human raters for the form before anything public.
 - **The final name.** The author's call between 按你说过的答 / Answered as you said and 答过的不再问 /
   Not asked twice (research/307 §5); human raters before a public page uses it.
-- **Mac phase 1b:** the card's 撤回 / Take back, Done for you's take-back and the Settings switch.
+- **The stand-in on the phone, in the iOS Simulator:** the card answered, the morning story, 经过's line and 撤回
+  in iPhone Safari. *Trigger:* a session where the Simulator window may open (a headless boot won't open Safari).
+- **Quoting across partners says where:** a quote from another partner's conversation says "你对家里那位说过"
+  on the person's own screen. *Trigger:* a second partner in daily use answering from the first's words.
 - **The guard said:** when two of five answers are taken back it stops quietly today; the partner
   says so once.
 - **Defaults out from behind the ladder:** phase 2 is built (#655) but a default acts only for a kind

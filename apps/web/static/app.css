@@ -2003,6 +2003,37 @@ textarea,
   gap: 2px;
   min-width: 0;
 }
+/* D967: the first answer's one line: the partner speaking, after the actions, in body ink. */
+.standin-first {
+  margin: var(--s2) 0 0;
+  font-size: var(--md);
+  line-height: 1.55;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+/* D967 (the shadow reveal): one row per kind that earned an offer, under the partner's words. */
+.standin-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-top: var(--s2);
+  max-width: min(88%, var(--bubble-measure));
+}
+.standin-reveal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+}
+.standin-reveal-kind {
+  font-size: var(--sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.standin-reveal-now {
+  font-size: var(--sm);
+  color: var(--ink-muted);
+}
 .standin-undo {
   font-size: var(--sm);
   font-weight: 500;
@@ -5340,6 +5371,35 @@ a.btn {
 .det.lines {
   gap: 4px;
 }
+/* D967 (the morning story): what was answered for them, one line each under the sentence. */
+.standin-story > .lines {
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 0 2px 14px;
+  max-width: min(88%, var(--bubble-measure));
+  box-shadow: inset 1.5px 0 0 var(--line);
+}
+/* The task's name on its own line (one line, cut short), its answer under it in body ink; the mark
+   stays by the name. */
+.standin-story .line {
+  align-items: flex-start;
+}
+.standin-story .line .ic {
+  height: 1lh;
+}
+.standin-story .story-line .tx {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.standin-story .story-line .lead {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.standin-story .story-line .answer {
+  color: var(--ink);
+}
 /* An ask (D129): the question in the partner's bubble, one compact tray under it (Reply… · Hold
    as quiet text, Go last and named by the action), the default as one small grey line; once
    answered, a tiny line on the user's side in their own words. */
@@ -7221,6 +7281,31 @@ button.dev-name {
 .dc-via { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: var(--sm); color: var(--ink-muted); }
 .more-btn { height: max(24px, 1.5rem); padding: 0 6px; border: 0; border-radius: 8px; background: none; color: var(--ink-muted); font: inherit; font-weight: 800; letter-spacing: 1px; cursor: pointer; }
 .more-btn:hover, .more-btn.open { background: var(--sunken); color: var(--ink); }
+/* D975: the shared grip (controls.tsx DragGrip): six dots in the muted ink on a
+   full touch target, the sunken tint under the pointer and while its row is held. */
+.drag-grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--s6);
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ink-muted);
+  cursor: grab;
+  touch-action: none;
+  opacity: 0.72;
+  transition: color var(--t-hover) var(--ease), background-color var(--t-hover) var(--ease), opacity var(--t-hover) var(--ease);
+}
+@media (hover: hover) {
+  .drag-grip:hover { color: var(--ink); background: var(--surface-sunken); opacity: 1; }
+}
+.drag-grip:active,
+.dragging .drag-grip { cursor: grabbing; color: var(--ink); background: var(--surface-sunken); opacity: 1; }
+.drag-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; opacity: 1; }
 .dc-conns { margin-top: 8px; border-radius: 12px; background: var(--bg); overflow: hidden; animation: dc-enter 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .dc-conn { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: var(--sm); }
 .dc-conn + .dc-conn { border-top: 1px solid var(--line-soft); }
@@ -16158,6 +16243,19 @@ img[src$="art/done.webp"], img[src$="art/napping.webp"], img[src$="art/waiting.w
   margin-inline-start: auto;
   color: var(--ink-muted);
 }
+/* D975: a row the person drags lifts onto the floating clay; the rows it
+   passes part on Snappy. The grip is the shared .drag-grip. */
+.partners-set .partner-row.drag-shift { transition: transform var(--t-fast) var(--ease); }
+.partners-set .partner-row.dragging {
+  position: relative;
+  z-index: 4;
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--floating), var(--base);
+  user-select: none;
+  cursor: grabbing;
+}
+.partners-set .partner-row .drag-grip { margin-inline: var(--s1) calc(-1 * var(--s2)); }
 /* The trailing state word is the row's, one size smaller than a card's; and the second line's
    facts sit closer, so 默认 / Default stays on that one quiet line at 390. */
 .partners-set .partner-tail .tag { padding: 2px var(--s2); font-size: var(--xs); }
@@ -24437,6 +24535,21 @@ html[data-text-size="large"] .brand-mark > svg {
   pointer-events: none;
 }
 .pl-rows > li:not(.pl-knob) { position: relative; }
+/* D975: the list of partners ordered by dragging a row (a finger holds it
+   first). The row held lifts onto the floating clay; the rows it passes part on Snappy; the
+   chosen pebble glides to where it will land. */
+.pl-item { display: flex; align-items: center; }
+.pl-item > .pl-row { flex: 1 1 auto; min-width: 0; }
+.pl-item.drag-shift { transition: transform var(--t-fast) var(--ease); }
+.pl-item.dragging {
+  z-index: 4;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--floating), var(--base);
+  user-select: none;
+}
+.pl-item.dragging .pl-row { cursor: grabbing; }
+.pl-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .pl-row {
   display: flex;
   align-items: center;
@@ -24524,6 +24637,7 @@ html[data-text-size="large"] .brand-mark > svg {
 @media (prefers-reduced-motion: reduce) {
   .pl-knob, .pl-hop { transition: none; }
   .pl-hop.on, .pl-breathe, .pl-breathe .shut { animation: none; }
+  .partners-set .partner-row.drag-shift, .pl-item.drag-shift { transition: none; }
 }
 .pl-words {
   flex: 1 1 auto;

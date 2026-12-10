@@ -7,13 +7,16 @@
 import { afterEach, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { Bodies, StandInSettings } from "@ducter/protocol";
+import { promptOf, toldOf } from "@ducter/protocol/src/transcript.ts";
 import { FakeClock } from "../src/clock.ts";
-import { createDecisions, forwardText } from "../src/decisions.ts";
+import { createDecisions, forwardText, standInForward } from "../src/decisions.ts";
 import { createDid } from "../src/did.ts";
 import { openLog } from "../src/log.ts";
 import { createRegistry } from "../src/registry.ts";
 import { createMcpHub, type CoreMcpHub } from "../src/mcp.ts";
 import { createStandIn, STAND_IN_TOLD_UNDO, type StandInAsk } from "../src/stand-in.ts";
+import { openPartners } from "../src/partners.ts";
+import { createLiving } from "../src/living.ts";
 import { openTask, report, tempDir, tick } from "./helpers.ts";
 
 let cleanup = () => {};
@@ -22,7 +25,7 @@ afterEach(() => cleanup());
 const SAID = "这个 rc 别再等 Windows 了，macOS 验过就继续";
 const QUESTION = "rc2 的 Windows 安装包还在排队，要等 Windows 验证完再继续，还是 macOS 验过就继续？";
 
-function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean>; present?: () => boolean } = {}) {
+function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => string | Promise<string>; agent?: (hub: CoreMcpHub) => StandInAsk; agree?: (o: { question: string; would: string; said: string }) => Promise<boolean>; present?: () => boolean; someoneElse?: (persona: string | undefined) => boolean } = {}) {
   const t = tempDir();
   cleanup = t.cleanup;
   const clock = new FakeClock(Date.parse("2026-12-09T14:00:00Z"));
@@ -45,6 +48,7 @@ function setup(o: { settings?: StandInSettings; verdict?: (prompt: string) => st
     mcp,
     agree: () => o.agree,
     ...(o.present ? { present: o.present } : {}),
+    ...(o.someoneElse ? { someoneElse: o.someoneElse } : {}),
     ask: () => async (system, prompt, call) => (prompts.push(prompt), agent ? await agent(system, prompt, call) : await verdict(prompt)),
     settings: () => settings,
     name: () => "the user",
@@ -398,6 +402,68 @@ test("at Prepared, the open card's answer is listed ready until the person answe
   expect(s.standIn.prepared()).toEqual([]);
 });
 
+// D967 (e): the first meeting and the shadow reveal.
+
+test("its first answer ever says so once; later ones don't", async () => {
+  const s = setup();
+  say(s, SAID);
+  const d1 = await ask(s, "t_a");
+  const d2 = await ask(s, "t_b");
+  expect(answerOf(s, d1.decisionId)!.standin!.first).toBe(true);
+  expect(answerOf(s, d2.decisionId)!.standin!.first).toBeUndefined();
+});
+
+test("the reveal: after three scored, the partner says what matched with an offer per kind; not again within the week", async () => {
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => true });
+  say(s, SAID);
+  const reveals = () => s.log.read({ stream: "channel", kinds: ["ai_msg"] }).filter((e) => (e.body as Bodies["ai_msg"]).standinReveal);
+  for (let i = 0; i < 2; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  expect(reveals().length).toBe(0); // nothing true enough to say yet
+  const d = await ask(s, "t_2");
+  s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+  await tick();
+  await s.standIn.idle();
+  expect(reveals().length).toBe(1);
+  const b = reveals()[0]!.body as Bodies["ai_msg"];
+  expect(b.standinReveal).toEqual({ kinds: [{ kind: "rc 要不要先跑完 macos", matched: 3, offer: true }] });
+  expect(b.text).toContain("这几天你答了 3\u00a0次「rc 要不要先跑完 macos」，3\u00a0次都跟我想的一样。");
+  expect(b.inLang?.en?.text).toContain("You answered “rc 要不要先跑完 macos” 3 times lately, and all 3 matched what I had in mind.");
+  for (let i = 3; i < 6; i++) {
+    const x = await ask(s, `t_${i}`);
+    s.decisions.decide(x.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  expect(reveals().length).toBe(1); // once a week at most
+  s.clock.advance(8 * 24 * 3600_000);
+  const y = await ask(s, "t_6");
+  s.decisions.decide(y.decisionId, "reply", "先跑 macOS");
+  await tick();
+  await s.standIn.idle();
+  expect(reveals().length).toBe(2);
+});
+
+test("a reveal says the misses too", async () => {
+  let n = 0;
+  const s = setup({ verdict: WOULD("rc 要不要先跑完 macOS"), agree: async () => n++ !== 1 });
+  say(s, SAID);
+  for (let i = 0; i < 3; i++) {
+    const d = await ask(s, `t_${i}`);
+    s.decisions.decide(d.decisionId, "reply", "先跑 macOS");
+    await tick();
+    await s.standIn.idle();
+  }
+  const b = s.log.read({ stream: "channel", kinds: ["ai_msg"] }).map((e) => e.body as Bodies["ai_msg"]).find((x) => x.standinReveal)!;
+  expect(b.standinReveal).toEqual({ kinds: [{ kind: "rc 要不要先跑完 macos", matched: 2 }], missed: [{ kind: "rc 要不要先跑完 macos", n: 1 }] });
+  expect(b.text).toContain("这几天你答了 3\u00a0次「rc 要不要先跑完 macos」，有 2\u00a0次跟我想的一样。"); // said once, not counted twice
+  expect(b.inLang?.en?.text).toContain("; 2 matched what I had in mind.");
+});
+
 // D967 phase 2: an undoable default, only for a kind the person raised to Answers; a default moves forward.
 
 const STEP = (extra: Record<string, unknown> = {}) => () => JSON.stringify({ outcome: "reversible_default", kind: "装依赖用哪个包管理器", touches: [], answer: "用 pnpm 装。", quote: "", step: "step", undo: "删掉新加的 lockfile 改动就回到原样", ...extra });
@@ -471,4 +537,58 @@ test("a default that didn't move the work (the task asks the same again) counts 
   expect(s.log.read({ stream: "standin" }).some((e) => e.kind === "standin_stalled")).toBe(true);
   const again = s.log.read({}).filter((e) => e.kind === "decision" && (e.body as Bodies["decision"]).again === d.decisionId);
   expect(again.length).toBe(1);
+});
+
+test("D967 the line in a task's 经过: the stand-in's answer and its take-back are Ducter's words, said as what happened", () => {
+  const fwd = standInForward("Carry on once macOS checks out.", "don't wait for Windows");
+  expect(toldOf(fwd, "ducter")).toEqual({ say: "standin", name: "Carry on once macOS checks out." });
+  expect(toldOf(fwd, "user")).toEqual({ say: "standin", name: "Carry on once macOS checks out." }); // logged before it carried from ducter
+  expect(toldOf(standInForward("用 pnpm 装。", ""), "ducter")).toEqual({ say: "standin_default", name: "用 pnpm 装。" });
+  expect(toldOf(STAND_IN_TOLD_UNDO("Carry on once macOS checks out."), "ducter")).toEqual({ say: "standin_back", name: "Carry on once macOS checks out." });
+  expect(promptOf({ seq: 9, ts: "2026-12-10T10:00:00Z", stream: "task:t", origin: "system", kind: "task_event", body: { taskId: "t", role: "user", from: "ducter", text: fwd } } as never, true)).toMatchObject({ k: "told", say: "standin" });
+});
+
+test("D967 谁在跟它说话: words said to a partner someone else talks to are never the owner's, so never quoted for them", async () => {
+  const s = setup({ someoneElse: (p) => p === "home" });
+  s.log.append({ persona: "home", stream: "channel", origin: "user", kind: "user_msg", body: { text: SAID } });
+  const d = await ask(s);
+  expect(answerOf(s, d.decisionId)).toBeUndefined(); // the quote isn't in the owner's own words
+  expect(s.prompts[0] ?? "").not.toContain(SAID);
+  const s2 = setup({ someoneElse: (p) => p === "home" });
+  s2.log.append({ persona: "work", stream: "channel", origin: "user", kind: "user_msg", body: { text: SAID } });
+  const d2 = await ask(s2);
+  expect(answerOf(s2, d2.decisionId)?.by).toBe("standin"); // the person's own other partner: theirs
+});
+
+test("D967 谁在跟它说话 is kept per partner, across a restart; the default partner is always the person's own", () => {
+  const t = tempDir();
+  try {
+    const log = { read: () => [], append: () => ({}) } as never;
+    const ps = openPartners({ dataDir: t.dir, log, persona: { id: "default", name: "Ducter" }, on: true });
+    const r = ps.add({ name: "家里", talks: "other" });
+    const id = r.ok ? r.partner.id : "";
+    expect(r.ok && r.partner.talks).toBe("other");
+    const again = openPartners({ dataDir: t.dir, log, persona: { id: "default", name: "Ducter" }, on: true });
+    expect(again.get(id)?.talks).toBe("other");
+    expect(again.set(id, { talks: "me" }).ok).toBe(true);
+    expect(again.get(id)?.talks).toBeUndefined();
+    expect(again.set(id, { talks: "kids" })).toEqual({ ok: false, error: "unknown" });
+    expect(again.set("default", { talks: "other" })).toEqual({ ok: false, error: "unknown" });
+  } finally {
+    t.cleanup();
+  }
+});
+
+test("D967 the morning story: what was answered for them leads the living message, and a take-back leaves it", async () => {
+  const s = setup();
+  const living = createLiving({ log: s.log, tasks: s.tasks, decisions: s.decisions, clock: s.clock });
+  say(s, SAID);
+  const d = await ask(s);
+  const latest = () => (living.render(), (s.log.read({ kinds: ["living_msg"] }).at(-1)?.body as Bodies["living_msg"] | undefined)?.items ?? []);
+  const items = latest();
+  expect(items[0]).toMatchObject({ kind: "answered", taskId: "t_rel", decisionId: d.decisionId, text: "macOS 验过就继续，不等 Windows。" });
+  expect(s.standIn.undo(d.decisionId).ok).toBe(true);
+  await tick();
+  expect(latest().some((i) => i.kind === "answered")).toBe(false);
+  living.stop();
 });

@@ -695,7 +695,7 @@ func (a *App) didActs(c *ui.Context, it *protocol.DidItem) {
 				ui.Box(c.Key("undo-wait")).Size(t.ControlSM, t.ControlSM).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
 					ui.Spinner(c).Size(14, 14)
 				})
-			} else if a.buttonFor(c, a.L.T("did.undo"), about, btnSecondary, t.ControlSM, t.Surface) {
+			} else if a.buttonFor(c, a.L.T(map[bool]string{true: "standin.undo", false: "did.undo"}[it.TakeBack != nil]), about, btnSecondary, t.ControlSM, t.Surface) {
 				a.didUndo(it)
 			}
 		}
@@ -728,6 +728,9 @@ func (a *App) didUndoable(it *protocol.DidItem) bool {
 	}
 	if it.UndoMem != nil && it.UndoMem.Seq > 0 {
 		return true
+	}
+	if it.TakeBack != nil && it.TakeBack.DecisionID != "" {
+		return true // D965: an answer given as they said
 	}
 	return it.Undo != nil && it.Undo.TaskID != "" && store.ParseTime(it.Undo.Until).After(a.Now())
 }
@@ -767,6 +770,14 @@ func (a *App) didUndo(it *protocol.DidItem) {
 	}
 	if it.UndoMem != nil { // D961: both memories kept in Mem
 		a.send(protocol.MemUndo{T: "mem_undo", Seq: it.UndoMem.Seq})
+		return
+	}
+	if it.TakeBack != nil { // D965: taken back, the question is theirs again
+		a.send(struct {
+			T          string `json:"t"`
+			DecisionID string `json:"decisionId"`
+		}{T: "standin_undo", DecisionID: it.TakeBack.DecisionID})
+		a.toast(a.L.T("standin.undo.sent"))
 		return
 	}
 	if task := a.S.Task(it.Undo.TaskID); task != nil {

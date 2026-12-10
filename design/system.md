@@ -26,6 +26,13 @@
   thread), and config isolation.
 - **The Ducter tool server** goes into every harness. It is small (well under 20 tools) and
   fixed at session start.
+  **A task's session never runs without it (D985).** A task asks for it as required
+  (`SessionSpec.requireOwnTools`). On Codex, Ducter's server is `required = true` with a 30 s
+  start, so a server that didn't come up fails `thread/start` instead of leaving a session blind
+  (Codex otherwise starts the thread and only reports the server's startup "failed"; VERIFIED on
+  0.175). The runner starts it once more after 5 s; a second refusal is the start's failure
+  (`cant.tools`, self-repair.md), never a turn sent to a session without its tools. Agents with no
+  way to require a server at their start are listed in `todo.md`.
 - **Practices to adopt from Raft:**
   - pure-function recycle decisions;
   - an outbox with sequence numbers for lifecycle frames;
@@ -448,6 +455,13 @@ the containment is that the way out needs the person.
   PR** whatever the task wrote, and marking it ready stays the person's. One already open for the
   head is the answer. It is logged opened, and the task told so, only with the PR's link read back
   from gh; a push with no link is told as "pushed, but the PR didn't open", with gh's words.
+- **Mended before anyone is asked again (D973, research/312).** A Go'd push or PR
+  that didn't go out (no PR link, the remote not at the task's commit) is tried once more the same
+  way, then the other way (the task's own branch ↔ the clone its question named). Only then does
+  the task hear it is Ducter's to mend and what was tried, and the partner sees one `job_status`
+  failed line. The person's Go stands for that step and target for 24 h: the task asking again
+  (after a commit, say) is taken on it with no new card, once; a second failure is reported
+  blocked, never asked again. In memory only: a restart asks again (the floor).
 - **From the task's own clone** (D939, research/304 row 6). A task with no branch of Ducter's (a
   fresh clone in its scratch folder, as an Auto's repository work always is) names the clone with
   its push question (`repo_dir`, `branch`); on the Go `clone-push.ts` checks the folder, the

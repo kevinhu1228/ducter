@@ -16,7 +16,7 @@ const CHROME = [process.env.CHROME_PATH, process.env.DUCTER_CHROME, "/Applicatio
 if (!CHROME) throw new Error("no Chrome (set DUCTER_CHROME)");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Stage = "answered" | "back" | "settings" | "why" | "ready" | "kinds" | "default" | "went";
+type Stage = "answered" | "back" | "settings" | "why" | "ready" | "kinds" | "reveal" | "default" | "went" | "morning" | "task" | "talks";
 interface Demo {
   port: number;
   kill: () => void;
@@ -24,7 +24,7 @@ interface Demo {
 async function startDemo(lang: "zh" | "en", stage: Stage, port: number): Promise<Demo> {
   const dataDir = mkdtempSync(join(tmpdir(), `stand-in-${lang}-`));
   // Settings: the heavy home (an agent signed in, so 更多 / More is there; the stand-in needs one).
-  const proc = spawn("bun", [stage === "settings" || stage === "kinds" ? "apps/web/demo-settings-real.ts" : "apps/web/demo-stand-in.ts"], {
+  const proc = spawn("bun", [stage === "settings" || stage === "kinds" || stage === "talks" ? "apps/web/demo-settings-real.ts" : "apps/web/demo-stand-in.ts"], {
     cwd: ROOT,
     env: { ...process.env, DUCTER_PORT: String(port), DUCTER_DATA_DIR: dataDir, DEMO_LANG: lang, DEMO_STANDIN_STAGE: stage, DEMO_PARTNERS: "1", ...(stage === "kinds" ? { DEMO_STANDIN_KINDS: "1" } : {}) },
     stdio: ["ignore", "pipe", "pipe"],
@@ -98,12 +98,38 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
       }
       console.log(`web-${name}-${tag}.png`);
     };
-    await send("Page.navigate", { url: `http://127.0.0.1:${demo.port}/app` });
-    await sleep(800);
+    // The language is set on the origin before the app first opens (an opened conversation reads what it shows).
+    await send("Page.navigate", { url: `http://127.0.0.1:${demo.port}/health` });
+    await sleep(500);
     await evalJS(`localStorage.setItem("ducter.lang", ${JSON.stringify(lang)})`);
     await send("Page.navigate", { url: `http://127.0.0.1:${demo.port}/app` });
-    for (let i = 0; i < 60 && stage !== "settings" && !(await evalJS(`!!document.querySelector(".askq")`)); i++) await sleep(250);
-    if (stage === "answered") {
+    for (let i = 0; i < 60 && stage !== "settings" && stage !== "talks" && !(await evalJS(`!!document.querySelector(".askq")`)); i++) await sleep(250);
+    if (stage === "morning" || stage === "task") {
+      // D967 (f): back after a night away: the story, each answer under it, the one left waiting.
+      for (let i = 0; i < 40 && !(await evalJS(`!!document.querySelector(".standin-story")`)); i++) await sleep(250);
+      await evalJS(`(() => { const r=document.querySelector(".standin-story"); const c=r && r.closest(".living"); if(c) c.setAttribute("data-shot","card"); })()`);
+      if (stage === "morning") await shot("morning", "[data-shot=card]");
+      else {
+        // Its line opens the task: the answer in 经过 as a told line, never as the person's bubble.
+        await evalJS(`document.querySelector(".standin-story .line")?.click()`);
+        await evalJS(`document.querySelector("[data-shot]")?.removeAttribute("data-shot")`);
+        const told = `[...document.querySelectorAll(".rl-words")].find((e)=>/按你说过的答了|answered as you said/.test(e.textContent.replace(/[\\u200b]/g,"")))`;
+        for (let i = 0; i < 80 && !(await evalJS(`!!${told}`)); i++) await sleep(250);
+        if (process.env.SI_DOM) console.log(await evalJS(`(() => { const e=${told}; const out=[]; for(let x=e,i=0;x&&i<6;x=x.parentElement,i++) out.push(x.tagName+"."+x.className); return out.join(" < "); })()`));
+        await evalJS(`(() => { const e=${told}; let c=e && e.parentElement; while(c && c.getBoundingClientRect().width<300) c=c.parentElement; if(c) c.setAttribute("data-shot","card"); })()`);
+        await shot("task", "[data-shot=card]");
+      }
+    } else if (stage === "talks") {
+      // D967 (f): 谁在跟它说话 in the add form, 我自己 / Me by default.
+      await sleep(1500);
+      await evalJS(`window.ducterCommand && ducterCommand("partner")`);
+      await sleep(1500);
+      // A full home (four partners) has no add row: another partner's 改一下 asks the same question.
+      await evalJS(`(() => { const e=[...document.querySelectorAll("button, [role=button]")].filter((x)=>x.getBoundingClientRect().width>250 && /多比|Dobby/.test(x.textContent)).at(0); e && e.click(); })()`);
+      await sleep(1200);
+      await evalJS(`(() => { const s=[...document.querySelectorAll(".small")].find((x)=>/谁在跟它说话|Who talks to it/.test(x.textContent)); let c=s; while(c && !/保存|Save/.test(c.textContent)) c=c.parentElement; if(c) c.setAttribute("data-shot","row"); })()`);
+      await shot("talks", "[data-shot=row]");
+    } else if (stage === "answered") {
       // The card answered as they said: the whole conversation, then the card's foot.
       const card = (await evalJS(`(() => { const r=document.querySelector(".standin-answered") ?? document.querySelector(".resolved.standin"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); return !!c; })()`)) as boolean;
       await shot("answered", card ? "[data-shot=card]" : ".resolved");
@@ -119,6 +145,11 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
       await sleep(400);
       await evalJS(`(() => { const r=document.querySelector(".standin-answered") ?? document.querySelector(".resolved.standin"); const c=r && (r.closest(".askq") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
       await shot("why", "[data-shot=card]");
+    } else if (stage === "reveal") {
+      // D967: the week's reveal under the partner's words, its offer per kind.
+      for (let i = 0; i < 40 && !(await evalJS(`!!document.querySelector(".standin-reveal")`)); i++) await sleep(250);
+      await evalJS(`(() => { const r=document.querySelector(".standin-reveal"); const c=r && (r.closest(".msg") || r.parentElement); if(c) c.setAttribute("data-shot","card"); })()`);
+      await shot("reveal", "[data-shot=card]");
     } else if (stage === "default") {
       // D967 phase 2: the undoable step it would go with if they were away, and how it is undone.
       for (let i = 0; i < 40 && !(await evalJS(`!!document.querySelector(".standin-ready")`)); i++) await sleep(250);
@@ -163,7 +194,7 @@ async function shoot(w: number, lang: "zh" | "en", dark: boolean, demo: Demo, st
 }
 
 let n = 0;
-for (const stage of (process.env.SI_STAGE ? [process.env.SI_STAGE as Stage] : (["answered", "back", "settings", "why", "ready", "kinds"] as const))) {
+for (const stage of (process.env.SI_STAGE ? [process.env.SI_STAGE as Stage] : (["answered", "back", "settings", "why", "ready", "kinds", "reveal"] as const))) {
   for (const lang of ["zh", "en"] as const) {
     for (const w of [390, 1180]) {
       for (const dark of [false, true]) {

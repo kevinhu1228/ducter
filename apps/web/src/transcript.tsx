@@ -1659,6 +1659,9 @@ function promptLine(p: Extract<Block, { k: "wake" } | { k: "told" }>, who: strin
   if (p.say === "taken_back" || p.say === "given_back" || p.say === "loan_lost") return t(`told.${p.say}`, shownDeviceName(p.name ?? ""));
   if (p.say === "returned") return p.name ? t("told.returned.name", p.name) : t("told.returned");
   if (p.say === "other") return t("told.other", who); // D546: the task's own partner
+  // D967: the stand-in answered the task's question for the person, or they took it back.
+  if (p.say === "standin" || p.say === "standin_default") return t(`told.${p.say}`, who, p.name ?? "");
+  if (p.say === "standin_back") return t("told.standin_back", p.name ?? "");
   // D437: the name is the AI that looked (Claude Code, Codex).
   if (p.say === "looked") return t("told.looked", p.name ?? "");
   return t(`told.${p.say}`);

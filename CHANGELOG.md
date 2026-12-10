@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.208 - 2026-12-10
+
+<!-- whats-new
+zh: 你说过的问题，伙伴照你的原话替你答，能撤回
+zh: 任务侧栏重做：置顶、分组、待办都在一处
+en: Questions you answered before are answered in your own words, undoable
+en: A new task sidebar: pinned, grouped and to-dos in one place
+-->
+
+**Answered as you said**
+- When a task asks something you already answered, your partner answers with your own words, quoted, and says so on the card. Take it back with one tap while the task is open; each one is listed in Done for you.
+- It never answers about money, secrets, deleting, or a named OK. Settings › Partner has the switch, and What you've handed it shows each kind of question and how far it goes.
+- When you come back, the first line tells you what was answered while you were away and what still waits for you.
+
+**Tasks**
+- The Mac's sidebar is new: find anything at the top, pinned tasks, recent ones, your projects, and Past tasks and Done for you at the foot.
+- A task waiting for its pull request stays a task: opening it no longer lands on an Auto's page, and it isn't asked to end before the PR merges.
+- Drag your partners into the order you want; every device keeps it. Thanks to HamsteRider-m.
+
+**Chat apps and Autos**
+- In a Slack thread, a message is acknowledged at once, says whose Ducter is answering, and a word passed to another partner is answered in the same thread.
+- An Auto's run keeps one status message in its thread and edits it as it goes; new messages are only for a question, an answer, a milestone or the end.
+- A question asked while the run's computer is asleep is kept and answered when it wakes, and the thread is told so.
+- An Auto can @ the people its people table gives a role, once each.
+- A task waiting on a person is no longer woken every few minutes by its own timer.
+
+**Fixes**
+- Opening a pull request, pushing, commenting or closing an issue counts as done only once GitHub shows it.
+- On Windows, connecting Nowledge Mem wires up the AI tools itself, and the row says which one is left instead of a stray character. Thanks to HamsteRider-m.
+
 ## 0.1.207 - 2026-12-10
 
 <!-- whats-new

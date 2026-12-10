@@ -511,7 +511,7 @@ export function createKeepSpecs(o: {
   onChange?: () => void;
   everyMs?: number;
   /** D856: the channel bindings, given the repository's channels.md and people.md on apply. */
-  binding?: () => { load(a: { repo: string; commit: string; channels: string | null; autos: { inbox: string; title: string; owner?: string }[] }): { rows: number; channels?: string[] }; repo(): string | undefined } | undefined;
+  binding?: () => { load(a: { repo: string; commit: string; channels: string | null; autos: { inbox: string; title: string; owner?: string }[]; people?: string | null }): { rows: number; channels?: string[] }; repo(): string | undefined } | undefined;
   /** D831 brief f: open a file's `task: one` as a task in rounds on its `when` (core wires the runner and the loop). */
   startRounds?: (input: { title: string; brief: string; at?: Extract<RoutineTrigger, { kind: "time" }>; atWords?: string; everyMs?: number }) => Promise<{ ok: true; keepId: string } | { ok: false; error: string }>;
   /** D891: open one task with this title and brief (the owner's Go on a broken file's card). */
@@ -1770,8 +1770,9 @@ export function createKeepSpecs(o: {
   /**
    * D856: the repository's channels.md (a table of Slack channel → Auto inbox; also read at
    * doors/channels.md and doors/slack.md, its earlier name), with the Autos' titles and owners by
-   * inbox from the files read with them. D909: no people table; who wrote is what the
-   * chat app says, and the Auto's own words say whom it serves.
+   * inbox from the files read with them. D909: who wrote is what the chat app says, and the
+   * Auto's own words say whom it serves; the people table (when the repository keeps one) only
+   * says whom a run may @ in its thread (D979).
    */
   async function readBinding(repo: string, sha: string, files: PlanFile[]): Promise<{ rows: number; channels?: string[] } | undefined> {
     const binding = o.binding?.();
@@ -1785,6 +1786,8 @@ export function createKeepSpecs(o: {
       return null;
     };
     const channels = await first(["channels.md", "doors/channels.md", "doors/slack.md"]);
+    // D979: the people table, for whom a run may @ in its thread (a role there).
+    const people = await first(["auto/tables/people.md", "tables/people.md", "people.md"]).catch(() => null);
     const autos: { inbox: string; title: string; owner?: string }[] = [];
     for (const f of files) {
       const p = f.text ? parseAt(f.path, { text: f.text }) : undefined;
@@ -1792,7 +1795,7 @@ export function createKeepSpecs(o: {
       const owner = (p.spec.owner ?? p.spec.keeper)?.split("/")[0];
       autos.push({ inbox: p.spec.address, title: p.spec.title, ...(owner ? { owner } : {}) });
     }
-    return binding.load({ repo, commit: sha, channels, autos });
+    return binding.load({ repo, commit: sha, channels, autos, people });
   }
 
   // ---------- apply / plan / pull / export ----------

@@ -22,7 +22,8 @@
 import { createHash } from "node:crypto";
 import type { Bodies, LogEvent, StandInGround, StandInSettings, StandInVerdict, StandingView } from "@ducter/protocol";
 import type { StandInKindView, StandInNever, StandInPrepared, StandInOutcome, StandInRecordEntry, StandInRung } from "@ducter/protocol";
-import { parseStandIn, runThreadWords, STAND_IN_DEFAULT_MIN, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem } from "@ducter/protocol";
+import { inTables } from "@ducter/protocol/src/said-in.ts";
+import { parseStandIn, runThreadWords, STAND_IN_REVEAL, standInRevealWords, type StandInReveal, STAND_IN_TOOL_CALLS, standInActs, standInHolds, standInKind, standInMoves, standInNarrowed, standInOffers, standInPrompt, standInRung, standInSystem, STAND_IN_DEFAULT_MIN } from "@ducter/protocol";
 import type { LogStore, MemLookPort } from "@ducter/protocol/src/internal.ts";
 import type { Clock } from "./clock.ts";
 import { plainAsk, type Decisions } from "./decisions.ts";
@@ -74,6 +75,11 @@ export interface StandInDeps {
   needsYou: (taskId: string) => void;
   /** Questions a task asks that never reach the stand-in, by structure (an Auto's gate, a marked task). */
   skip?: (d: Bodies["decision"]) => boolean;
+  /**
+   * D967 (谁在跟它说话): this conversation belongs to a partner someone else talks to: what was said
+   * there is that person's, never the owner's words (absent: every conversation is the person's).
+   */
+  someoneElse?: (persona: string | undefined) => boolean;
   /** D967 phase 2: whether the person is here now (a client seen lately): a default doesn't count down then. */
   present?: () => boolean;
   /** D967: the hub its read-only tools are served on (absent: it judges from what it is given). */
@@ -192,7 +198,7 @@ export function createStandIn(d: StandInDeps): StandIn {
     // Their own messages to Ducter (never a report's, never another agent's; D499 (4)), and their replies on cards.
     const said: StandInGround[] = [];
     for (const e of d.log.read({ stream: "channel", kinds: ["user_msg", "decision_resolved"], limit: 4000 })) {
-      if (Date.parse(e.ts) < from) continue;
+      if (Date.parse(e.ts) < from || d.someoneElse?.(e.persona)) continue;
       if (e.kind === "user_msg") {
         const b = e.body as Bodies["user_msg"];
         // D943: words through the CLI are never the person's own words for this.
@@ -266,7 +272,7 @@ export function createStandIn(d: StandInDeps): StandIn {
       const from = d.clock.now() - FIND_DAYS * 86_400_000;
       const hits: { g: StandInGround; n: number }[] = [];
       for (const e of d.log.read({ stream: "channel", kinds: ["user_msg", "decision_resolved"], limit: 20_000 })) {
-        if (Date.parse(e.ts) < from) continue;
+        if (Date.parse(e.ts) < from || d.someoneElse?.(e.persona)) continue;
         const b = e.body as { text?: string; relayed?: unknown; by?: string; option?: string };
         if (b.relayed || !b.text?.trim()) continue;
         if (e.kind === "decision_resolved" && !(b.by === "user" && b.option === "reply")) continue;
@@ -409,7 +415,7 @@ export function createStandIn(d: StandInDeps): StandIn {
       stream: "channel",
       origin: "system",
       kind: "decision_resolved",
-      body: { decisionId: q.decisionId, option: "reply", text: held.answer, by: "standin", standin: { quote: held.quote, source: held.on.source, ...(held.on.at ? { at: held.on.at } : {}), ...(held.on.where ? { where: held.on.where } : {}), ...(kind ? { kind } : {}), ...(held.on.id ? { ground: held.on.id } : {}), why } },
+      body: { decisionId: q.decisionId, option: "reply", text: held.answer, by: "standin", standin: { ...(firstAnswer() ? { first: true as const } : {}), quote: held.quote, source: held.on.source, ...(held.on.at ? { at: held.on.at } : {}), ...(held.on.where ? { where: held.on.where } : {}), ...(kind ? { kind } : {}), ...(held.on.id ? { ground: held.on.id } : {}), why } },
     });
   }
 
@@ -430,6 +436,38 @@ export function createStandIn(d: StandInDeps): StandIn {
     }
     if (matched === undefined || stopped) return;
     d.log.append({ stream: "standin", origin: "system", kind: "standin_scored", body: { decisionId: r.decisionId, kind: x.kind, matched, rung: x.rung } });
+    reveal();
+  }
+
+  /** D967 (the first meeting): no answer was ever given for them on this home. */
+  function firstAnswer(): boolean {
+    return !d.log.read({ stream: "channel", kinds: ["decision_resolved"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER }).some((e) => (e.body as Bodies["decision_resolved"]).by === "standin");
+  }
+
+  /**
+   * D967 (the shadow reveal): at most once a week, and only with something true to say (enough
+   * verdicts scored since the last one), the partner says what the silent verdicts showed, with an
+   * offer per kind that earned one. Code's words, in every table.
+   */
+  function reveal() {
+    const all = d.log.read({ stream: "standin", kinds: ["standin_scored", "standin_revealed"], fromSeq: 0, limit: Number.MAX_SAFE_INTEGER });
+    const lastAt = all.reduce((i, e, j) => (e.kind === "standin_revealed" ? j : i), -1);
+    if (lastAt >= 0 && d.clock.now() - Date.parse(all[lastAt]!.ts) < STAND_IN_REVEAL.everyMs) return;
+    const scored = all.slice(lastAt + 1).map((e) => e.body as Bodies["standin_scored"]);
+    if (scored.length < STAND_IN_REVEAL.scored) return;
+    const view = new Map(api.kinds().map((k) => [k.kind, k]));
+    const count = (m: boolean) => {
+      const c = new Map<string, number>();
+      for (const x of scored) if (x.matched === m && x.kind) c.set(x.kind, (c.get(x.kind) ?? 0) + 1);
+      return [...c].sort((a, b) => b[1] - a[1]);
+    };
+    const r: StandInReveal = {
+      kinds: count(true).map(([kind, matched]) => ({ kind, matched, ...(view.get(kind)?.offer ? { offer: true as const } : {}) })),
+      ...(count(false).length ? { missed: count(false).map(([kind, n]) => ({ kind, n })) } : {}),
+    };
+    const lang = d.lang() || "zh";
+    d.log.append({ stream: "standin", origin: "system", kind: "standin_revealed", body: { scored: scored.length } });
+    d.log.append({ stream: "channel", origin: "partner", kind: "ai_msg", body: { text: standInRevealWords(r, lang), inLang: inTables((l) => ({ text: standInRevealWords(r, l) })), standinReveal: r } });
   }
 
   // D967 phase 2: the defaults waiting, by question: the timer that looks again.

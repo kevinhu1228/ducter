@@ -75,6 +75,7 @@ export * from "./made.ts";
 export * from "./apps.ts";
 export * from "./app-point.ts";
 export * from "./mend.ts";
+export * from "./read-back.ts";
 export * from "./app-lift.ts";
 export * from "./app-glyphs.ts";
 export * from "./reach.ts";
@@ -94,6 +95,7 @@ export * from "./library.ts";
 export * from "./handover.ts";
 export * from "./hand-group.ts";
 export * from "./standing.ts";
+export * from "./outward-ask.ts";
 export * from "./asks.ts";
 export * from "./usage.ts";
 export * from "./day-after.ts";
@@ -510,7 +512,7 @@ export interface Bodies {
   // shelf (D410): the person asked where their apps are: a card that opens 小应用 / Apps under these words.
   // D418 `pings`: the own agent's contact tests (message ids) this line tells about; clients show
   // this line in place of their folded quiet line, so it is said once.
-  ai_msg: { text: string; replyTo?: number; decisionId?: string; media?: MediaRef[]; cal?: CalGlance; /** D830: a task's picks under the words about its report; `text` ends with their plain form. */ picks?: import("./picks.ts").PicksView; first?: FirstWords; ui?: RichUi[]; uiDropped?: number; app?: AppCard; appAnswer?: AppAnswer; shelf?: true; pings?: string[]; /** D511: the Keep this turn made: its receipt card under these words. */ keep?: import("./keeps.ts").KeepCard; /** D598: the hand-off (its message id) no task of the helper took in time: said once. */ stalled?: string; /** D623: the day after the first run: the true facts, each a link, under these words. */ dayAfter?: DayAfter; /** D628: a wait that re-armed with nothing new: this line is said once per task and reason. */ waitSlow?: { taskId: string; reason: string }; /** D824 (research/264 finding 5): the partner's line the first time the home can think: said once, ever. */ canThink?: true; /** D825 (the hello in the viewer's language): words the home's code wrote, rendered in every language with a table; a client shows its interface's (`shownIn`), else `text`. */ inLang?: Record<string, import("./said-in.ts").SaidIn>; /** D633: the one quiet summary of outside things that just ended (counts, for tests and clients that want the facts). */ settled?: { prs: number; issues: number; refs: string[]; /** research/244 rule 4: each one named in words, by its title when Ducter holds one. */ names?: { ref: string; title?: string }[] } };
+  ai_msg: { text: string; replyTo?: number; decisionId?: string; media?: MediaRef[]; cal?: CalGlance; /** D830: a task's picks under the words about its report; `text` ends with their plain form. */ picks?: import("./picks.ts").PicksView; first?: FirstWords; ui?: RichUi[]; uiDropped?: number; app?: AppCard; appAnswer?: AppAnswer; shelf?: true; pings?: string[]; /** D511: the Keep this turn made: its receipt card under these words. */ keep?: import("./keeps.ts").KeepCard; /** D598: the hand-off (its message id) no task of the helper took in time: said once. */ stalled?: string; /** D623: the day after the first run: the true facts, each a link, under these words. */ dayAfter?: DayAfter; /** D628: a wait that re-armed with nothing new: this line is said once per task and reason. */ waitSlow?: { taskId: string; reason: string }; /** D824 (research/264 finding 5): the partner's line the first time the home can think: said once, ever. */ canThink?: true; /** D825 (the hello in the viewer's language): words the home's code wrote, rendered in every language with a table; a client shows its interface's (`shownIn`), else `text`. */ inLang?: Record<string, import("./said-in.ts").SaidIn>; /** D967 (the shadow reveal): the week's silent verdicts, with an offer per kind that earned one. */ standinReveal?: import("./stand-in.ts").StandInReveal; /** D633: the one quiet summary of outside things that just ended (counts, for tests and clients that want the facts). */ settled?: { prs: number; issues: number; refs: string[]; /** research/244 rule 4: each one named in words, by its title when Ducter holds one. */ names?: { ref: string; title?: string }[] } };
   // D623: the day after the first run. Code logs the true facts it found; the partner is
   // woken by it and says one short recap in its own words, carrying the same items as links. A
   // separate `finds` note then asks the one offer (two chips, no card). Logged once in a home's life.
@@ -866,6 +868,8 @@ export interface Bodies {
     stop?: import("./auto-stop.ts").AutoStop;
     /** D946: the owner said a rule for from now on in the run's thread; the run relays it (their words verbatim) for Ducter to open as a pull request. */
     ruleChange?: { said: string; file: string; find: string; replace: string; also?: import("./auto-stop.ts").RuleEdit[] };
+    /** D974: an Auto's run's own word that this progress is a step its thread waits on (an approval taken, a step of its plan done): code posts it there. */
+    milestone?: true;
   };
   /** D483: owns: what the task declared it owns outside ("owner/repo#123"), so news about it wakes it (core/src/owned.ts). */
   checkpoint: { taskId: string; text: string; gitRef?: string; owns?: string[] };
@@ -1140,6 +1144,9 @@ export interface Bodies {
     // own) and Ducter carried it, under the partner's identity with the task named. Never a claim or
     // a result: never owed, never followed through with the person.
     by?: "task";
+    // D982, out: words into an Auto's thread that ask someone there (a question or an
+    // OK): until a word there answers them, the run waits on a person and its own timer is held.
+    ask?: true;
     // D448, out: the line Ducter put before the task's words (`text`) as it went: who writes
     // ("Ducter 的任务「修 Linux CI」："). What went out is head, a newline, then text.
     head?: string;
@@ -1249,6 +1256,8 @@ export interface Bodies {
   standin_scored: { decisionId: string; kind: string; matched: boolean; rung: import("./stand-in.ts").StandInRung };
   // D967: the person moved a kind of question a rung (only their tap raises one; `down` is their own lowering).
   standin_rung: { kind: string; up?: true; down?: true };
+  // D967: the shadow reveal was said (its ai_msg carries the words): the next one counts from here.
+  standin_revealed: { scored: number };
   // D967 phase 2: an undoable default its kind may go with, waiting: how it is undone, and when it
   // goes (absent while the person is there: no countdown). Logged again when its time changes.
   standin_default: { decisionId: string; kind: string; answer: string; undo: string; goesAt?: string; why: import("./stand-in.ts").StandInWhy };
@@ -1463,7 +1472,8 @@ export interface LogEvent<K extends EventKind = EventKind> {
 
 export interface LivingItem {
   taskId: string;
-  kind: "decision" | "blocked" | "done" | "progress" | "failed";
+  /** D967 "answered": the stand-in answered this task's question as the person said, while they were away (the morning story). */
+  kind: "answered" | "decision" | "blocked" | "done" | "progress" | "failed";
   title: string;
   text: string;
   decisionId?: string;
@@ -1671,6 +1681,11 @@ export interface CantStart {
    * is 换谁来做 / the partner's task_switch, which keeps its progress and the answer it holds.
    */
   resume?: boolean;
+  /**
+   * D985: its agent came up without Ducter's own tools (report_to_main, the thread's
+   * reply), twice: the session was refused rather than run blind. An Auto's thread hears it once.
+   */
+  tools?: boolean;
 }
 
 /**
@@ -2296,12 +2311,14 @@ export type ClientFrame =
   // (name, look); partner_set renames one or changes its look (the default's name is settings_set's).
   // Switching is a new hello with persona: the socket then shows that partner's conversation.
   | { t: "partners" }
-  | { t: "partner_add"; name: string; look?: import("./partners.ts").PartnerLook; /** D565 */ figure?: import("./partners.ts").PartnerFigureId; about?: string; /** #374 */ profile?: import("./partners.ts").PartnerProfile; clientId?: string }
+  | { t: "partner_add"; name: string; look?: import("./partners.ts").PartnerLook; /** D565 */ figure?: import("./partners.ts").PartnerFigureId; about?: string; /** #374 */ profile?: import("./partners.ts").PartnerProfile; /** D967: 谁在跟它说话 (absent: me) */ talks?: "me" | "other"; clientId?: string }
   // D536: brain, what another partner thinks with (null: the same as the default partner's, Settings.brain).
-  | { t: "partner_set"; id: string; name?: string; look?: import("./partners.ts").PartnerLook; /** D565 / #374 */ figure?: import("./partners.ts").PartnerFigureId; about?: string; /** #374 */ profile?: import("./partners.ts").PartnerProfile | null; brain?: Brain | null; /** D770: the agent its tasks go to (null: the same as New tasks start) */ taskAgent?: import("./harnesses.ts").HarnessId | null; clientId?: string }
+  | { t: "partner_set"; id: string; name?: string; look?: import("./partners.ts").PartnerLook; /** D565 / #374 */ figure?: import("./partners.ts").PartnerFigureId; about?: string; /** #374 */ profile?: import("./partners.ts").PartnerProfile | null; brain?: Brain | null; /** D770: the agent its tasks go to (null: the same as New tasks start) */ taskAgent?: import("./harnesses.ts").HarnessId | null; /** D967: 谁在跟它说话 */ talks?: "me" | "other"; clientId?: string }
   // D486: removes another partner (never the default): its conversation stays in the Log, unread;
   // its tasks and routines become the default's; a device showing it shows the default's.
   | { t: "partner_remove"; id: string; clientId?: string }
+  // Changes the display and shortcut order of partners (default included).
+  | { t: "partner_reorder"; ids: string[]; clientId?: string }
   | { t: "settings_set"; patch: SettingsPatch }
   | { t: "memory_forget"; seq: number }
   // D329: 撤销 / Undo on a fresh 记下了 / Noted line: the save is taken back at once (archived in Mem,
@@ -3574,7 +3591,7 @@ export interface MoveRefused {
   from: string;
 }
 
-export type DeviceMemReason = "network" | "space" | "unsupported" | "bad_link" | "used" | "unreachable" | "refused" | "old" | "failed"; // old: D386, the nmem there can't sign in (nothing was sent)
+export type DeviceMemReason = "network" | "space" | "unsupported" | "bad_link" | "used" | "unreachable" | "refused" | "old" | "tools" | "failed"; // old: D386, the nmem there can't sign in (nothing was sent); tools: D366, signed in but an AI tool's plugin didn't register there
 /**
  * D366: absent: no Mem command line there; sign_in: it's there, not signed in to a Mem it can
  * reach (Mem's own `nmem doctor`); ready: signed in, its check passes. `agents`: the AI agents

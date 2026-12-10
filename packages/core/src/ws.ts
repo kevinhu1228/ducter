@@ -2,7 +2,7 @@
 import { importerInstalledLine, lookInstalledLine } from "./plugins/said.ts";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { brainNow, brainOptions } from "./brain.ts";
-import { CLIENT_SHAPES, HARNESSES, harnessName, isHarnessId, isProactiveYesNo, PILE_GROUPS, shapeOfModel, TRY_LIVE, WATCH_LIVE } from "@ducter/protocol";
+import { CLIENT_SHAPES, HARNESSES, harnessName, isHarnessId, isProactiveYesNo, PILE_GROUPS, prLink, readBack, shapeOfModel, TRY_LIVE, WATCH_LIVE } from "@ducter/protocol";
 import type { ServerWebSocket } from "bun";
 import type { Bodies, ClientFrame, KeepChange, ClientKind, Delivery, FileOpenError, LogEvent, MediaRef, MemCheckAnswer, MemItem, MoveRefused, OoApp, PartnerActivity, Place, ServerFrame, UndoConfirm } from "@ducter/protocol";
 import type { NewTaskInput, NewTaskResult } from "./newtask.ts";
@@ -1139,13 +1139,13 @@ export function createWsHandler(deps: WsDeps) {
       }
       case "partner_add": {
         if (!deps.partners) throw new Error("partners unavailable");
-        const r = deps.partners.add({ name: String(f.name ?? ""), look: f.look, ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}) });
+        const r = deps.partners.add({ name: String(f.name ?? ""), look: f.look, ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}), ...(f.talks !== undefined ? { talks: f.talks } : {}) });
         // A made one: every socket hears it (onChange); this one also gets its clientId back.
         return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
       }
       case "partner_set": {
         if (!deps.partners) throw new Error("partners unavailable");
-        const r = deps.partners.set(String(f.id ?? ""), { ...(f.name !== undefined ? { name: String(f.name) } : {}), ...(f.look !== undefined ? { look: f.look } : {}), ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}), ...(f.brain !== undefined ? { brain: f.brain } : {}), ...(f.taskAgent !== undefined ? { taskAgent: f.taskAgent } : {}) });
+        const r = deps.partners.set(String(f.id ?? ""), { ...(f.name !== undefined ? { name: String(f.name) } : {}), ...(f.look !== undefined ? { look: f.look } : {}), ...(f.figure !== undefined ? { figure: f.figure } : {}), ...(f.about !== undefined ? { about: f.about } : {}), ...(f.profile !== undefined ? { profile: f.profile } : {}), ...(f.brain !== undefined ? { brain: f.brain } : {}), ...(f.taskAgent !== undefined ? { taskAgent: f.taskAgent } : {}), ...(f.talks !== undefined ? { talks: f.talks } : {}) });
         return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
       }
       case "partner_remove": {
@@ -1153,6 +1153,12 @@ export function createWsHandler(deps: WsDeps) {
         const id = String(f.id ?? "");
         const r = deps.removePartner ? deps.removePartner(id) : deps.partners.remove(id);
         if (ws.data.partner === id && r.ok) delete ws.data.partner;
+        return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
+      }
+      case "partner_reorder": {
+        if (!deps.partners) throw new Error("partners unavailable");
+        const ids = Array.isArray(f.ids) ? f.ids.filter((id): id is string => typeof id === "string") : [];
+        const r = deps.partners.reorder(ids);
         return send(ws, { ...partnersFrame(ws), ...(typeof f.clientId === "string" ? { clientId: f.clientId.slice(0, 64) } : {}), ...(r.ok ? {} : { error: r.error }) });
       }
       case "channel_status": {
@@ -1469,13 +1475,17 @@ export function createWsHandler(deps: WsDeps) {
             case "merge": {
               if (!r?.merge) return result(false, "Merging isn't available.");
               const m = await r.merge(f.taskId);
-              if (m.ok) noteUserAction(f.taskId, `the user merged this task's branch into its base branch${m.ref ? ` (${m.ref.slice(0, 7)})` : ""}`, { act: "merge", ref: m.ref });
+              // D973: merged only with the merge commit git gave back.
+              const merged = m.ok ? readBack(m.ref) : undefined;
+              if (merged) noteUserAction(f.taskId, `the user merged this task's branch into its base branch (${merged.slice(0, 7)})`, { act: "merge", ref: merged });
               return result(m.ok, m.message, m.ref);
             }
             case "open_pr": {
               if (!r?.openPr) return result(false, "Opening a PR isn't available.");
               const o = await r.openPr(f.taskId);
-              if (o.ok) noteUserAction(f.taskId, `the user opened a draft PR for this task${o.ref ? `: ${o.ref}` : ""}`, { act: "open_pr", ref: o.ref });
+              // D973: opened only with the PR's link GitHub gave back.
+              const opened = o.ok ? prLink(o.ref) : undefined;
+              if (opened) noteUserAction(f.taskId, `the user opened a draft PR for this task: ${opened}`, { act: "open_pr", ref: opened });
               return result(o.ok, o.message, o.ref);
             }
             // D142: a folder that isn't a repo. 改回去 / Undo all changes (or one entry, path), and
