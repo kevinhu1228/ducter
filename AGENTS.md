@@ -89,6 +89,7 @@ Design notes:
 - `sessions.md`: every task open: ⌘K 找什么都行 / Find anything, where a task stopped, its steps, a new task from any step, and the partner's task_find / task_fork (D391).
 - `imessage.md`: the partner in iMessage through the Mac app: chat.db, AppleScript, identity, pairing (D277).
 - `task-sources.md`: 待办来源 / To-do sources, the person's GitHub issues and Obsidian Tasks bound to tasks: who owns which field, offered never started, writing back behind a Go (D341).
+- `plugins.md`: what Ducter connects to, as plugins: one manifest, plugins declare and Ducter acts; a `connector` is one MCP server the broker reaches, Mem a bundled `memory` plugin later, X Chat for a GTM Auto (D941).
 - `settings.md`: Settings pane by pane: who is in each, the flows walked, the shared pieces and the partner's word after a change (D296).
 - `voice.md`: hold to talk and read aloud, each platform's own speech, the app bridge (D305).
 - `channels.md`: 聊天软件 / Chat apps, the partner in the person's own Telegram bot, Slack app and WeChat ClawBot as more windows on the one conversation (D276, D301).
