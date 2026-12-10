@@ -35,7 +35,7 @@ var olderViews = map[string]int{
 	"chrome.go": 2, "composertune.go": 4, "contextmeter.go": 1, "conversation.go": 2, "copy_d492.go": 1, "did.go": 2, "filecard.go": 1,
 	"fileview.go": 4, "firstrun.go": 1, "firstwords.go": 1, "float.go": 2, "follow.go": 1, "handover.go": 10, "handover_cards.go": 1,
 	"held.go": 2, "isles.go": 4, "keymap.go": 1, "lend.go": 2, "made.go": 2, "media.go": 5, "newtaskfind.go": 2,
-	"ongoing.go": 4, "onhandboard.go": 3, "palette.go": 1, "partners.go": 3, "partners_list.go": 1, "past.go": 9,
+	"ongoing.go": 4, "onhandboard.go": 3, "palette.go": 1, "partners.go": 2, "partners_list.go": 1, "past.go": 9,
 	"past_where.go": 2, "pastoutside.go": 1, "peers_d470.go": 1, "pile.go": 1, "pins.go": 2, "reply.go": 2, "rich.go": 1,
 	"settings_home.go": 1, "showall.go": 1, "subjects.go": 1, "task.go": 2, "taskinfo.go": 2, "taskpage.go": 3, "taskturns.go": 2,
 	"todos.go": 1, "todos_onhand.go": 1, "voice.go": 2, "workbench.go": 4,
