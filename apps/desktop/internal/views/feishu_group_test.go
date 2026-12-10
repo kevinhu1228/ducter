@@ -93,7 +93,7 @@ func TestFeishuGroupStepsAndBoundLine(t *testing.T) {
 		if !hasText(tt, line) {
 			t.Errorf("%s: no bound line %q", lang, line)
 		}
-		if hasText(tt, L.T("chats.sl.bound", "报销群", "报销核对")) {
+		if hasText(tt, L.T("chats.sl.bound.every", "报销群", "报销核对")) {
 			t.Errorf("%s: a Feishu group said in Slack's words", lang)
 		}
 		if err := tt.Click(L.T("chats.sl.unbind")); err != nil {

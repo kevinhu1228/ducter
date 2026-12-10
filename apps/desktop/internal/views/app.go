@@ -107,9 +107,11 @@ type App struct {
 	OpenAppWindow func(id, name string)
 	// PageView (#395) makes the web view an HTML file is read in, as the
 	// page it is (pagewindow.go: someone else's page on its own scheme,
-	// sandboxed, its links opened in the browser), and the func that lets
-	// it go; nil, or no web view made, shows its source.
-	PageView func(html []byte) (ui.NativeWebView, func())
+	// sandboxed, its links opened in the browser), the func that hands it
+	// the file's bytes when they come (D920: the web view
+	// starts while they are fetched; nil: none came), and the func that
+	// lets it go; nil, or no web view made, shows its source.
+	PageView func() (ui.NativeWebView, func(html []byte), func())
 	// Dock (D562) is this Mac's apps kept in the Dock (main.go); docked the
 	// ids kept there, read again after a change.
 	Dock   AppDock
@@ -1075,6 +1077,8 @@ func (a *App) SendSpoken(text string) bool {
 func (a *App) sendMessage(text string) { a.sendTurn(text, false) }
 
 func (a *App) sendTurn(text string, spoken bool) {
+	// Hold-to-talk put (some of) these words in: the partner reads them as heard.
+	dictated := !spoken && a.vox.filled != "" && strings.Contains(text, a.vox.filled)
 	a.nextClient++
 	id := fmt.Sprintf("c%d-%d", a.Now().UnixMilli(), a.nextClient)
 	// D206: the pictures in the tray go with it; until they're all up it waits, shown.
@@ -1095,7 +1099,7 @@ func (a *App) sendTurn(text string, spoken bool) {
 	a.thinkingSince = a.Now()
 	a.markRead()
 	if ready {
-		a.send(protocol.Send{T: "send", Text: text, ClientID: id, Media: idsOf(atts), Reply: reply.want(), Refs: refs, Quotes: quoteWants(quotes), Spoken: spoken})
+		a.send(protocol.Send{T: "send", Text: text, ClientID: id, Media: idsOf(atts), Reply: reply.want(), Refs: refs, Quotes: quoteWants(quotes), Spoken: spoken, Dictated: dictated})
 	}
 	a.list.ScrollToEnd()
 }

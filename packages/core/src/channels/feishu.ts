@@ -467,14 +467,18 @@ export function createFeishu(o: FeishuOpts): Channel {
   };
   const mentionsMe = (ms: FeishuMention[] | undefined) => !!me && (ms ?? []).some((x) => mentionId(x) === me!.id);
 
-  /** A group message as a channel binding reads it: people's own words, never an @ of the bot (that one is the partner's). */
+  /** A group message as a channel binding reads it: people's own words. D930: an @
+   *  of the bot comes too, marked `addressed: "me"`; the binding says whether it is the Auto's or,
+   *  for an Auto that watches every post, still the partner's. */
   const boundOf = (m: { id: string; chat: string; root?: string; at?: string; from: string; alt: string[]; type?: string; content?: string; mentions?: FeishuMention[] }): BoundEvent | undefined => {
-    if (mentionsMe(m.mentions)) return undefined;
+    const toMe = mentionsMe(m.mentions);
     const text = textOf({ ...(m.type ? { message_type: m.type } : {}), ...(m.content ? { content: m.content } : {}), ...(m.mentions ? { mentions: m.mentions } : {}) }) ?? "";
     const files = filesOf(m.id, m.type, m.content);
     if (!text.trim() && !files.length) return undefined;
     const thread = m.root && m.root !== m.id ? m.root : undefined;
-    return { kind: "message", chat: m.chat, ts: m.id, ...(m.at ? { at: m.at } : {}), ...(thread ? { thread } : {}), from: { id: m.from, ...(m.alt.length ? { alt: m.alt } : {}) }, ...(text.trim() ? { text } : {}), ...(files.length ? { files } : {}) };
+    // D914: an @ of someone (or @所有人) and not of the bot: said to them, never the Auto's.
+    const others = !toMe && ((m.mentions?.length ?? 0) > 0 || /@_all\b/.test(m.content ?? ""));
+    return { kind: "message", chat: m.chat, ts: m.id, ...(m.at ? { at: m.at } : {}), ...(thread ? { thread } : {}), from: { id: m.from, ...(m.alt.length ? { alt: m.alt } : {}) }, ...(text.trim() ? { text } : {}), ...(files.length ? { files } : {}), ...(toMe ? { addressed: "me" as const } : others ? { addressed: "others" as const } : {}) };
   };
 
   const onEvent = async (j: FeishuEvent, on: ChannelEvents) => {

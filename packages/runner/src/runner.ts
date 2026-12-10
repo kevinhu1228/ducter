@@ -1,19 +1,20 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { docAsk, pathUnder, tailLines, lookStepOf, HARNESS_IDS, HARNESSES as HARNESS_INFO, isHarnessId, accountKey, moreAccounts, harnessName, isImage, kindWords, sizeWords, type MediaRef, type FileOpenError, type Attention, type Bodies, type BranchChanges, type CantStart, type Delivery, type EvidenceRef, type FolderChanges, type FolderSummary, type FreshBase, type HeldMsg, type UndoConfirm, type LogEvent, type MoveRefused, type MoveWhy, type Place, type Question, type Residency, type TaskCard, type TaskNeeds, type WhereAsk } from "@ducter/protocol";
-import { UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
+import { PUSH_ALLOW_ENV, UNTRUSTED_ENV, untrustedEnvValue, untrustedOf } from "@ducter/protocol/src/untrusted.ts";
 import type { CoreApi, HarnessEvent, HarnessPort, HarnessSession, MoveBehind, Runner, SendFile, SendImage, SessionSpec } from "@ducter/protocol/src/internal.ts";
 import { ADOPTED, APPS_HEADING, handedNote, outsideOver, NUDGE, backgroundEnded, type BackgroundEnd, PRECOMPACT_NOTE, REOPENED, RESUME_AFTER_RESTART, resumeAfterRestart, ON_ANOTHER_ACCOUNT, SAVE_BEFORE_COMPACT, afterCompaction, briefTurn, knownTurn, recalledFacts, othersTurn, OTHERS_MAX, handedBack, handedOver, kickoff, movedOver, noCopyAnswer, seedThen, startedAfresh, freshRound, freshRoundAfter, freshBaseNote, taskBrief, type CarryOver } from "./brief.ts";
 import { HARNESS_FACTS, resolveModel, resolveWindows, saveBeforeAt } from "@ducter/protocol/src/harness-facts.ts";
 import { createOarHarnessPort, INVENTORY_MS } from "./oar.ts";
 import { compositeHarnessPort, type AcpAgentsPort } from "./acp-harness.ts";
 import type { AcpPermission } from "@ducter/protocol/src/acp.ts";
-import { cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, type ResolvedPlace } from "./places.ts";
+import { autoFreshClone, cwdOf, expandHome, moveProblem, planMove, planPlace, provisionPlace, startProblem, type ResolvedPlace } from "./places.ts";
 import { RESUME_OPEN_MS, slowOpen } from "./open-wait.ts";
 import { TIDY_DROPPED_MS, TIDY_FINISHED_MS, copyVerdict, taskVerdict, type CopyFacts, type TaskTidyFacts, type TidyPlan, type TidyRow, type TidyVerdict, type TidyWhy, type TidyWindows } from "@ducter/protocol/src/tidy.ts";
 import { browserSidecar, codexComputerBrief, computerUseGuard, type BrowserGuardHit, type BrowserOptions, type BrowserSidecar, type BrowserTool, type SidecarInput } from "./browser.ts";
 import { checkEvidence } from "./evidence.ts";
 import { PREVIEW_MAX, preview } from "./normalize.ts";
 import { archiveWorktree, copyFacts, branchChanges, mergeTaskBranch, openDraftPr, pushForMove, remoteBranchAt, type ActionResult, type PrOptions } from "./integrate.ts";
+import { pushFromClone, type CloneAt } from "./clone-push.ts";
 import { branchRules, nameBranch } from "./branch-name.ts";
 import { DEVICE_BACK, DeviceOfflineError, deviceOf, isOffline, localFolderOps, remoteOps, type PlaceOps } from "./remote.ts";
 import { createFolderStore, type CantKeep } from "./folder.ts";
@@ -26,6 +27,7 @@ import { carrySession } from "./account-carry.ts";
 import { accountHome } from "@ducter/protocol/src/accounts.ts";
 import { wbHost, WbFail } from "./workbench.ts";
 import { userEditsNote } from "./brief.ts";
+import { ducterDenyRules } from "./ducter-boundary.ts";
 import { MEM_PLUGIN_IDS } from "@ducter/protocol/src/mem-plugins.ts";
 import { fill, words, type LangTag } from "@ducter/protocol/src/lang.ts";
 import { directTurn, withDirectNote } from "./direct.ts";
@@ -122,7 +124,7 @@ export interface RunnerExt extends Runner {
   merge(taskId: string): Promise<ActionResult>;
   openPr(taskId: string, pr?: PrOptions): Promise<ActionResult>;
   /** D780: push the task's own branch (never the base, never --force), as Ducter. */
-  pushBranch(taskId: string): Promise<ActionResult>;
+  pushBranch(taskId: string, clone?: { at: CloneAt; pr?: boolean }): Promise<ActionResult>;
   /** What the task's branch holds that its base doesn't; undefined when not a repo task or unknown. */
   branchChanges(taskId: string): Promise<BranchChanges | undefined>;
   /** A done report's evidence with `check` set where it can be checked here (evidence.ts); a worker's task: unchecked. */
@@ -2097,6 +2099,8 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         noReportTool: !agentHasMcp(open.harness, id),
         // #309: absolute paths, so a refused `show` names the one folder that would work.
         ...(dataDir ? { folders: { scratch: join(dataDir, "scratch", id), evidence: join(dataDir, "evidence", id) } } : {}),
+        // D944: Ducter's own folder is its data, not the task's (research/304 row 10).
+        ...(dataDir ? { ducterDir: dataDir } : {}),
         ...(open.language ? { language: open.language } : {}),
         // D528: the person's zone: the times they read are written in it, never UTC.
         ...((z) => (z ? { zone: z } : {}))(core.zone?.()),
@@ -2119,7 +2123,9 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
         // D499: what the user already allowed this task to do without asking (kept for it, or for its repo's owner).
         // D780: none for a task that started from untrusted content: its pushes and PRs ask each time.
         ...((g) => (g.length ? { goes: g.map((s) => ({ action: s.action, words: s.text, ...(s.orgs?.length ? { where: s.orgs } : {}) })) } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted) ? [] : (core.goesFor?.(id) ?? [])),
-        ...((u) => (u ? { untrusted: u } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted)),
+        ...((u) => (u ? { untrusted: u, ...((a) => (a?.length ? { pushAllow: a } : {}))(core.pushAllowFor?.(id, open.forAuto)) } : {}))(untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted)),
+        // D946: a run of a file-bound Auto reads its rules at the applied commit and names what stops it.
+        ...((a) => (a ? { autoRun: a } : {}))(core.autoRunOf?.(id, open.forAuto)),
       }),
       mcp: [mcp],
       permissionMode: "bypass",
@@ -2160,7 +2166,10 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       // so nothing there needs a Mem sign-in and no Mem secret reaches it. A worker rewrites the
       // loopback address to the home's (worker-host.ts), and a sandbox there inherits the env.
       const carry = core.memCarry;
-      if (carry && elsewhere && open.place.kind !== "browser") {
+      // D938: a long-lived computer signed in to Mem itself keeps its own client: the relay is
+      // only for one that has none (a sandbox, a fresh worker), so its allow-list never stands
+      // between a task and the person's own Mem there.
+      if (carry && elsewhere && open.place.kind !== "browser" && !carry.ownMem?.(open.place.device)) {
         const base = new URL(mcp.url).origin;
         const env = carry.envFor(id, base);
         if (env) spec.env = { ...(spec.env ?? {}), ...env };
@@ -2178,6 +2187,13 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     }
     // D142: a folder task writes only inside its folder where the harness can hold it there (Codex's sandbox).
     if (open.place.kind === "folder") spec.confineWrites = true;
+    // D944: and Ducter's private files are denied to its file tools where the harness takes path
+    // rules (Claude Code); elsewhere the brief's line is what holds (ducter-boundary.ts says why).
+    // A worker's task: its own data folder, the path on that computer (a Windows path gets no rule).
+    if (open.harness === "claude-code") {
+      const deny = ducterDenyRules(dataDir);
+      if (deny.length) spec.disallowedTools = [...new Set([...(spec.disallowedTools ?? []), ...deny])];
+    }
     // D890: a Ready check tries what a round needs and changes nothing: writes only in its
     // scratch folder where the harness holds it (Codex's workspace sandbox, network on, so `ssh host
     // exit` and `gh auth status` still answer), and Claude Code and pi without their file-writing tools.
@@ -2189,7 +2205,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     // D780: a task that started from untrusted content: its own git push and gh pr create /
     // merge / ready meet the gate (push-gate.ts, set up where the harness starts, a worker too).
     const marked = untrustedOf(core.tasks.get(id)?.untrusted ?? open.untrusted);
-    if (marked) spec.env = { ...(spec.env ?? {}), [UNTRUSTED_ENV]: untrustedEnvValue(marked) };
+    if (marked) {
+      spec.env = { ...(spec.env ?? {}), [UNTRUSTED_ENV]: untrustedEnvValue(marked) };
+      // D939 (A): an Auto's own task may push the refs its applied file names by itself (the
+      // pre-push hook checks each ref); PRs and merges stay gated. Only for a marked task: an
+      // unmarked one isn't gated at all.
+      const allow = core.pushAllowFor?.(id, open.forAuto);
+      if (allow?.length) spec.env[PUSH_ALLOW_ENV] = allow.join("\n");
+    }
     return spec;
   }
 
@@ -2399,6 +2422,14 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
   const withBranch = (place: Place | undefined, branch: string | undefined): Place | undefined => (branch && place?.kind === "repo" && !place.branch && !place.worktree ? { ...place, branch } : place);
 
   async function open(input: Parameters<Runner["openTask"]>[0], briefIn: string | Promise<string>, mediaIn?: Promise<MediaRef[]>): Promise<TaskCard> {
+    // D939 (research/304 row 16): an Auto's work never runs in the person's own copy of a
+    // repository: it clones fresh in its scratch folder, and its brief's first line says so.
+    if (input.forAuto && input.place?.kind === "repo") {
+      const fresh = await autoFreshClone(input.place);
+      const line = fresh.line;
+      input = { ...input, place: fresh.place };
+      if (line) briefIn = typeof briefIn === "string" ? `${line}\n\n${briefIn}` : briefIn.then((b) => `${line}\n\n${b}`);
+    }
     const id = newId();
     // D522: the branch's words are written while who does it is chosen (a repo stays where it is).
     const naming = nameFor(input.place, opsFor(input.place), id, input.title.trim() || "Untitled task", input.todo);
@@ -2484,6 +2515,7 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
     const body: Bodies["task_open"] = { taskId: id, title, project, place: resolved.place, harness: h, model, ...(effort ? { effort } : {}), ...(account && h === pick?.harness ? { account } : {}), ...(projectKey ? { projectKey, ...(projectName ? { projectName } : {}) } : {}), ...(projectGroup ? { projectGroup } : {}), brief: typeof briefIn === "string" ? briefIn : "", ...(!later && input.media?.length ? { media: input.media } : {}), ...(input.language ? { language: input.language } : {}), ...(you ? { origin: "you" as const } : {}), ...(input.from ? { from: input.from } : {}), ...(input.from && input.fromStep ? { fromStep: input.fromStep, ...(input.fromCommit ? { fromCommit: input.fromCommit } : {}) } : {}), ...(input.needs && Object.keys(input.needs).length ? { needs: input.needs } : {}), ...(workKind ? { workKind } : {}), ...(input.bound ? { bound: input.bound } : {}), ...(input.replaces ? { replaces: input.replaces } : {}), ...(input.adopt ? { outside: { agent: input.adopt.agent, sessionId: input.adopt.sessionId, startedAt: input.adopt.startedAt, ...(input.adopt.note !== undefined || input.adopt.fresh ? { handed: true as const } : {}), ...(input.adopt.ongoing ? { ongoing: true as const } : {}) } } : {}), ...((u) => (u ? { untrusted: u } : {}))(untrustedOf(input.untrusted)) };
     // D890: an Auto's Ready check opens read-only to its computer (specFor), and stays so on every resume.
     if (input.readyCheck) body.readyCheck = true;
+    if (input.forAuto) body.forAuto = input.forAuto;
     const opened = core.log.append({ persona, stream: stream(id), origin: "system", kind: "task_open", body });
     core.log.append({ persona, stream: stream(id), origin: "system", kind: "body_selected", body: { taskId: id, harness: h, ...(agentNameOf(h) ? { name: agentNameOf(h) } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), why: pick?.why ?? { kind: input.harness ? (you ? "you" : "partner") : "default" } } });
     const card: TaskCard = {
@@ -3646,10 +3678,24 @@ export function createRunner(core: CoreApi, opts: RunnerOptions = {}): RunnerExt
       return r;
     },
 
-    async pushBranch(taskId) {
+    async pushBranch(taskId, clone) {
       const t = get(taskId);
       const card = core.tasks.get(taskId) ?? t.card;
-      if (card.place.kind !== "repo" || !card.place.branch) return { ok: false, message: "This task has no branch of its own to push." };
+      // D939 (research/304 row 6): no branch of Ducter's (a fresh clone in its scratch folder, as an
+      // Auto's work is): the clone its question named, checked and pushed by Ducter's own git.
+      if (clone && (card.place.kind !== "repo" || !card.place.branch)) {
+        // On a worker the clone is checked and pushed there; a branch already on GitHub at the
+        // clone's commit (the task pushed an allowed ref itself) is only given its PR (clone-push.ts).
+        const r: ActionResult = t.ops.device
+          ? t.ops.clonePush
+            ? await t.ops.clonePush(taskId, clone.at, !!clone.pr)
+            : { ok: false, message: `The Ducter on ${t.ops.device.name} can't push from a task's own clone: nothing was pushed.` }
+          : await pushFromClone(clone.at, { scratch: join(t.dataDir ?? core.dataDir, "scratch", taskId), ...(clone.pr ? { pr: {} } : {}), ...(opts.gh ? { gh: opts.gh } : {}) });
+        if (r.ok) logEvent(t, { role: "system", from: "runner", text: r.message, raw: { effect: "outside", what: clone.pr ? "draft_pr" : "push", ref: r.ref } });
+        else logEvent(t, { role: "system", from: "runner", text: r.message, raw: { failed: clone.pr ? "draft_pr" : "push" } });
+        return r;
+      }
+      if (card.place.kind !== "repo" || !card.place.branch) return { ok: false, message: "This task has no branch of its own to push. If you work in a clone in your scratch folder, ask again with its repo_dir and branch." };
       if (card.place.baseBranch && card.place.branch === card.place.baseBranch) return { ok: false, message: `${card.place.branch} is the repository's own branch, not this task's: nothing was pushed.` };
       const r = await t.ops.push(card.place);
       // Pushing leaves the user's machines: an outside effect (I-results "Outside").

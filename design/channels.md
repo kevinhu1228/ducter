@@ -365,6 +365,19 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   **Slack 里的 App 要更新一下 / Your Slack app needs an update** with the steps and 拷贝 App 配置.
   Without the header, a `missing_scope` on the first post with a face does the same (never a refused
   token); posts go plainly meanwhile. A reinstall is seen on the next answer.
+- **Naming what is missing (D933).** The adapter keeps the token's missing scopes by
+  name (`BotInfo.missing`): the manifest's scopes absent from `x-oauth-scopes` (read at `auth.test` on
+  every start and on every answer), then any scope a call was refused for (`missing_scope` carries
+  `needed` and `provided`; `provided` stands in for the header when Slack sends none). The view's
+  `scopes {missing, events}` makes the update line name them, the events each brings
+  (`reactions:read` → `reaction_added`, `reaction_removed`; `channels:history` → `message.channels`;
+  `groups:history` → `message.groups`; `app_mentions:read` → `app_mention`; `im:history` →
+  `message.im`), and the steps: add the scopes under OAuth & Permissions, the events under Event
+  Subscriptions, Reinstall (or replace the manifest). While a Slack channel is bound and a binding's
+  scope is missing, the partner also says it once in the conversation (`ai_msg`, the same names and
+  steps); `channels.json` keeps the set it named (`scopesSaid`), so a restart or the next refusal says
+  nothing until the set changes, and a full set forgets it. Slack never says which events an app is
+  subscribed to: a missing event with its scope present can't be seen.
 - **The log.** Every Slack event and the hub's decision about it at info level, never the words or
   who: `[slack] received: a mention`, `[slack] ignored: a message (channel) of subtype …`,
   `[channels] slack: ignored: not the linked person`, `taken: a mention from the linked person`.
@@ -723,6 +736,24 @@ Cloud's creation guide, and the `@wecom/aibot-node-sdk` README (read only).
 
 ## 18. A channel bound to an Auto's inbox (D856)
 
+**The run lives in its thread (D939).** Whatever a run needs is said in the thread it was asked in: a
+task's question goes there too (once), a step only the owner can allow is said there as waiting on
+them, and the person's own linked account is said as the owner (「Siwei（wey-gu 本人）」). The owner's
+Ducter mirrors it and can still answer. An Auto's file may name the pushes its run makes by itself (`ducter: push`, D939 A,
+`design/auto.md` §4 item 3): those refs go without the owner's Go even from a thread; anything else,
+and every PR and merge, still waits on them.
+The run keeps one task: when the owner asks their partner about the run's work or to help with it
+(its branch, tags, a push), the partner tells the run's own task (task_send, which takes an ended one
+up again and puts its next outcome in the thread), never a second task. task_open refuses work that
+names the run or answers it, and weighs the first open once while a run is on hand (D939 D).
+The partner's own questions about a run are the thread's too: a card it asks the owner is said there
+as waiting on them, and the owner's answer in Ducter follows it there (C). Before it asks, the latest
+words of the thread are in front of it, the owner's own marked as theirs; if the owner already said
+yes there, the partner tells the run to go on and asks nothing (the model judges whether the words
+cover the step). A step in another repository is still the run's (it works in fresh clones); a push
+its file doesn't list is said with the one line the file would need under `push:`. The second reader
+(另一个 AI 看过) reads a run against those same latest words, not only the first ask.
+
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
 
@@ -742,24 +773,34 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   `#name` is found by its name (`conversations.info`, `channels:read`). `ducter auto apply` (the
   keeper's own, from a terminal) reads it, with every Auto file's title and owner by its `inbox`; the 10-minute look
   reads them again, so a row removed from the file unbinds within it.
-- **What arrives.** A message in a bound channel is not the partner's:
-  - a thread's first message is an `act` to the Auto's inbox; a reply or a reaction (`reaction_added`)
-    in that thread is a follow-up on the same conversation (`slack:<channel>/<thread ts>`): one thread,
-    one conversation;
+- **What arrives.** By default only what is addressed to the Auto (D930, §18.1):
+  - a post at the top that @-mentions Ducter's bot, or names the Auto typed as **@{title}** /
+    **@{inbox}**, is an `act` to the Auto's inbox; an @ of the bot inside any other thread calls the
+    Auto into that thread; a reply or a reaction (`reaction_added`) in a thread it was called into is a
+    follow-up on the same conversation (`slack:<channel>/<thread ts>`): one thread, one conversation;
+  - everything else in the channel is ignored in silence (no Log line, no mail, one journal line);
+  - an Auto whose `auto/wakes` says to read every new post there (or whose `channels.md` row says
+    `every post` in a `Reads` column) keeps the older door: every post at the top is read first
+    (§18.1), and an @ of the bot at the top is still the partner's;
   - who said it is the chat app's own id and display name (D909 retired the people
     table), never guessed from the words;
-  - attachments are kept in Nowledge Mem (D566's path) and passed as its references;
-  - an @-mention of the partner in a bound channel is still the partner's (§11–§13); bot posts, edits,
-    deletions and its own posts reach nobody; a reply or reaction outside a conversation it carries is
-    dropped.
+  - attachments are kept in the home's media store and reach the Auto's task as a person's own
+    pictures and files do (D206: image input; D259's files line); Nowledge Mem's reference (D566's
+    path) is an extra, and the only way to an Auto on another runtime (D893, §18.2);
+  - bot posts, edits, deletions and its own posts reach nobody; a reply or reaction outside a
+    conversation it carries, with no @ of the Auto, is dropped.
 - **Delivery.** To an Auto this home runs, it is a `bridge_msg` in at the Auto's helper, recorded by
   the one hand-off store (D609) exactly as Bridge mail to its inbox is, so the Auto can't tell the
   difference; its text is one readable line, then the fields `expenses/slack.md` names
   (`conversation`, `kind`, `to`, `from {member, name, slack_user_id, unknown}`, `slack {channel, ts,
-  thread_ts, on}`, `text`, `reaction`, `attachments`), and the message carries `binding {conversation,
+  thread_ts, on}`, `addressed` (`auto`, or `others` for context), `text`, `reaction`, `attachments`),
+  and the message carries `binding {conversation,
   kind, via {kind: "slack", channel, thread}, who, whoId, member, unknown}`. A follow-up goes into the
   task on that conversation; before a task takes it, it waits and goes in on the claim; after the task
-  ended, it opens the conversation's next round as new mail. To an Auto on another runtime, the
+  ended, it reopens that same task as its next turn (D934: one thread is one item;
+  unread while the item is still open, read first once it finished; held while the Auto isn't ready,
+  D890, and run once it is); only a task the person dropped makes it the conversation's next round as
+  new mail. To an Auto on another runtime, the
   partner's Bridge client sends real Bridge mail to the contact Mem lists by that exact inbox name;
   that Auto's answer is posted into the thread and wakes nobody.
 - **The reply.** The Auto's reply on that conversation (the partner's `bridge_reply`, a hand-off's
@@ -777,7 +818,9 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   down has no event to read back), paged, waiting Slack's `Retry-After`, and delivers what it missed
   through the same keys, so each is delivered once. A reaction's key is its message, person and name.
 - **Settings.** Settings › 聊天软件 › Slack shows each bound channel in one plain line,
-  **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}**, with **解除 / Unbind** (that
+  **{#channel} 里发给 Ducter 的消息交给「{Auto}」/ In {#channel}, messages to Ducter go to {Auto}** (D930:
+  an @-mention, a reply in a thread it was called into; a row whose Auto reads every post keeps
+  **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}**), with **解除 / Unbind** (that
   channel goes back to being the channel's own; the file can bind it again only as a new row). No new
   screen. While a channel is bound, an app without `reactions:read` or `channels:read` shows §11's
   **Slack 里的 App 要更新一下**.
@@ -786,10 +829,19 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   `channels:history` / `groups:history`. D893: a binding needs those and `files:read`
   (an app missing one shows the update line while a channel is bound, or on the Auto page's picker);
   `groups:read` is in the manifest for the picker's private channels, never asked for. An existing
-  app: replace its manifest and reinstall (§11).
-- **Not verified:** a real workspace (Socket Mode's `reaction_added`, `conversations.info` for a
-  name, `username` without `icon_url`), Mem's artifact refs from a real file, a remote Auto's answer
-  shape, and a removed reaction (not delivered; `todo.md`).
+  app: replace its manifest and reinstall (§11), or add what §11's line names by hand.
+  D933: the manifest also asks for `reactions:write` (nothing uses it yet: an
+  Auto's ack by reaction can come later without a second reinstall; never asked for on its own)
+  and the event `reaction_removed`.
+- **A reaction taken back** (`reaction_removed`, D933) is a follow-up like an added
+  one, marked `removed: true` in the fields, its line **{who} 在{where} 撤回了 :{reaction}: / {who}
+  took back :{reaction}: in {where}**: a withdrawn ok must reach the task that read the ok. Its key is
+  the message, person, name and event time; once delivered, the same reaction added again is new.
+  With no task on the conversation it is not work (no door read, no round). Taken back while Ducter
+  was down, it is not read back (`reactions.get` shows standing reactions only).
+- **Not verified:** a real workspace (Socket Mode's `reaction_added` and `reaction_removed`,
+  `conversations.info` for a name, `username` without `icon_url`), Mem's artifact refs from a real
+  file, a remote Auto's answer shape.
 
 ### 18.1 Straight to the Auto (D883)
 
@@ -800,23 +852,52 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
   another team, has no Ducter and isn't in the lead's Mem Space; she posts a photo of a taxi receipt and
   「上周出差的打车费」. *Felt before:* her post reached the lead's partner as a stranger's mail, and the
   partner can only ask the lead: one card per claim, and Mia heard nothing. *After:* Mia reads
-  **收到，在处理了。** in her thread under 「报销核对（{owner} 的 Auto）」, then one question if something is
+  **我是 {owner} 的报销核对，这件我接了：「上周出差的打车费」** in her thread under 「报销核对（{owner} 的
+  Auto）」, then one question if something is
   missing, then the outcome; the lead hears nothing unless the Auto needs their yes (before marking a
   claim paid) or broke.
 - **Why the home may take it.** The binding is a reviewed file the team merged and the keeper applied:
   that is the owner's go for work arriving in that channel, as making a helper is the go for the
   person's own agents. It widens nothing: the work runs inside the Auto's file, its daily cap
   (`daily`, default 10) and the floor.
-- **Read first.** A post that would make a new item (a thread's first post; a post in a thread whose
-  task ended, or whose earlier posts weren't work) is read once by the cheapest model against the
-  Auto's title and what it takes. Not work (thanks, greetings, people talking to each other, an emoji
-  alone): no item, no reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work;
-  the Auto's task can still decline it. A reply into a task at work goes in unread.
+- **Addressed to it (D930; the standard's "Who it listens to").** By default an Auto
+  wakes only on what is addressed to it: a post at the top that @-mentions Ducter's bot or names it as
+  **@{title}**, an @ of the bot inside any thread (that thread becomes its conversation), and every
+  reply in a thread it was called into. An addressed post is never read first: it was asked. A post
+  nobody addressed to it is ignored in silence. Who is addressed is the chat app's mention, so code
+  decides it; what it asks is the Auto's to judge.
+- **Context in its thread (D953).** While the thread's item is open, every reply in it reaches its task,
+  at work or between rounds; one that @-mentions only someone else is marked `"addressed": "others"`
+  and **（这句 @ 的是别人，不是你；是不是要你做，你来判断） / (this @-mentions someone else, not you; judge
+  whether it is yours to do)**: code says who was mentioned, the task judges what it asks. After the
+  item ended it opens nothing and rides along with the next word that reopens it (**这个帖子里之前说给别人的（供参考）： / Said to others earlier in this
+  thread (context):**).
+- **Who can say yes.** Every envelope says who spoke as the chat app says it; the task's brief says
+  that whoever the Auto's words name can say yes, else its owner, and that a yes from anyone else
+  doesn't count (and it says so in the thread). Code decides nothing about meaning.
+- **Read first (an Auto that reads every post).** When `auto/wakes` says to read every new post there
+  (the start ask says so in its own sentence, **它会读 {channel} 里的每条新帖，不只是 @ 它的。/ It reads
+  every new post in {channel}, not only the ones addressed to it.**), a post that would make a new item
+  (a thread's first post; a post in a thread whose task ended, or whose earlier posts weren't work) and
+  that nobody addressed to it is read once by the cheapest model against the Auto's title and what it
+  takes. Not work (thanks, greetings, people talking to each other, an emoji alone): no item, no
+  reply, no one woken (kept in the Log as `not_work`). Unsure or no reading: work; the Auto's task can
+  still decline it. A reply into a task at work goes in unread. The same read decides, for any Auto,
+  whether a reply without @ after its item finished reopens that item's task (D934);
+  while the item is still open (its task ended from outside) the follow-up goes in unread.
+- **Said to someone else (D914).** A post at the top that @-mentions a person, a user group, @here,
+  @channel or @everyone (Feishu: any @, @所有人) and not Ducter's bot is addressed to them: dropped
+  before the read, with no mail, no reply, no reaction; one journal line `ignored: addressed to
+  someone else`. (The live case: 「@同事 在处理吗?」 in #release, which the door had taken for the
+  release Auto and answered 收到.) Inside its own thread such a reply is context (above).
 - **Taken.** One hand-off record (D609), claimed at once by a task the home opens on the helper's
   partner: unattended, marked as carrying a chat's words, the post fenced as data, with the helper's
   brief and how to answer. Past the daily cap, or before the runner is up, it waits for the owner as
   before (§18's delivery and D837's card).
-- **In the thread.** 收到 / Got it by code in the poster's language; the task's `inbox_reply` writes one
+- **In the thread.** The Auto's first word, by code in the poster's language and only after the read
+  took the post as work: who is speaking and what it took, **我是 {owner} 的{Auto}，这件我接了：「{gist}」
+  / {Auto} ({owner}'s Auto) here. I've taken this: “{gist}”**, the gist being the poster's own first
+  line (≤ 60 characters; a file's name when there are no words). Then the task's `inbox_reply` writes one
   question or the outcome (an answer in the thread goes back into the task); its done summary is posted
   when it said nothing there since the last word in; a failed task says **这件没能办完，交回给 {owner}
   了。/ This one couldn't be finished; it's back with {owner}.**; a declined item says its why (D609).
@@ -825,7 +906,8 @@ fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace
 - **Anyone who posts** is the Auto's work: the task is told only what the chat app says (its user id
   and name), and the Auto's own words decide. Code never admits or refuses a poster by name.
 - **The owner's own post** there is a claim like anyone's, never a rule change or a Go (rules change in
-  their own conversation or the file). An @-mention of the partner stays the partner's.
+  their own conversation or the file). An @ of the bot there is the Auto's (D930),
+  except at the top for an Auto that reads every post, where it stays the partner's.
 - **Any chat app.** The door reads the binding's message (`binding.via`), never Slack's shape.
 - **Not verified:** a real workspace; the reader's prompt on a real cheapest model (no eval of it yet);
   a real task using `inbox_reply`.
@@ -863,13 +945,15 @@ workspace yet. This is D882's default home for §18's binding: the owner's own r
   and kept across an apply. A file's row for the same channel wins (by its id, else its name); one
   channel feeds one Auto (refused with where it goes). The person linked in Slack is the owner the
   Auto's name carries (**{Auto}（{owner} 的 Auto）**). From then on it is §18 and §18.1 exactly: the
-  posts go straight to the Auto, read first, answered in their thread.
+  posts addressed to the Auto go straight to it, answered in their thread.
 - **The Go.** The owner's tap on their own Auto's page, or their own words to the partner (the turn
   opened with them, D831): nobody else reaches it. Code connects only a channel the app can see and is
   in, with every scope a binding needs, read fresh at that moment.
 - **The notice.** Once per connect, top level in the channel, in the home's language:
-  **这个频道的帖子会交给 报销核对（{owner} 的 Auto）。/ Posts in this channel go to Expense check
-  ({owner}'s Auto).** Connecting the same channel to the same Auto again says nothing.
+  **在这个频道里 @ 我或 @报销核对，就会交给 报销核对（{owner} 的 Auto）。/ @-mention me or @Expense check
+  in this channel and it goes to Expense check ({owner}'s Auto).** (D930; an Auto that
+  reads every post: **这个频道的帖子会交给 报销核对（{owner} 的 Auto）。/ Posts in this channel go to
+  Expense check ({owner}'s Auto).**) Connecting the same channel to the same Auto again says nothing.
 - **Removing.** On the opened row, each channel connected here has **移除 / Remove**; tapped, it asks in
   place (**移除后，「#报销」里的帖子不再交给它。** with 移除 and **留着 / Keep it**), then ends at once. A
   file's row is unbound in Settings (§18) or removed in its file.
@@ -882,6 +966,15 @@ workspace yet. This is D882's default home for §18's binding: the owner's own r
   never get the token, over 20 MB) reaches the Auto as `{name, unread: no_access | external |
   too_large}` with one clause in its line, so it can ask in the thread; never dropped in silence. Copy
   on arrival (20 MB) stays; copy on keep is owed (`todo.md`).
+  **Built (2026-12-09, a colleague's screenshot in the mem-release thread reached its task as a bare
+  name):** a file it read is kept in the home's media store (`media.put`, `sent`) and travels with the
+  words as `media` on the `bridge_msg`: the opened task gets it with its brief, a follow-up with its
+  turn, so a picture is image input (a worker's session gets the bytes) and a file is the runner's
+  files line with its path where the task runs. The envelope's attachment names it (`{name, media:
+  <id12>, type}`, plus Mem's `ref` when Mem kept a copy) and the line says it plainly: **(a picture is
+  attached: {name}, picture {id}; it comes with this message: look at it)**. One kept nowhere (the
+  fetch failed, no store, Mem's save failed or absent for an Auto on another runtime) is `unread:
+  "not_saved"` with the same unread clause; never a bare name.
 - **Not verified:** a real workspace (`conversations.list` paging and `is_member`, `files.info` on a
   real Slack Connect file, the notice in a real channel), the Mac picker driven by hand.
 
@@ -918,8 +1011,9 @@ or group. Evidence: `research/235` §5.
   keeps working in direct messages; groups reach it once the four are added and a version published
   (choose groups, copy and import again: the console skips the three already there, research/235 §5.1).
 - **What arrives, by rule** (`feishu.ts`): a direct message is §14's, now with its pictures and files.
-  In a group, a message is first offered to the binding (D856); one that @-mentions the app is the
-  partner's (`mention`, §11's rules: the linked person's words, answered in a thread under them; a
+  In a group, a message is first offered to the binding (D856), an @ of the app included: in a bound
+  group that is the Auto's (D930, §18.1) unless its Auto reads every post. Elsewhere
+  one that @-mentions the app is the partner's (`mention`, §11's rules: the linked person's words, answered in a thread under them; a
   teammate's for the partner to judge, D837); a reply in a thread goes to the hub, which takes it
   only in a thread a partner answers in (D571); a group's own talk reaches nobody and writes no
   journal line. Answers to a group go with `reply_in_thread`, so the group stays quiet.
@@ -932,7 +1026,7 @@ or group. Evidence: `research/235` §5.
   envelope carries `feishu {chat_id, message_id, root_id}` and `from {feishu_open_id,
   feishu_user_id}` where Slack's carries `slack {…}` and `slack_user_id`.
 - **Straight to the Auto (D883, §18.1)** holds unchanged: the door reads `binding.via`, so a Feishu
-  post is read once, taken by the home under the Auto's daily cap, and 收到, the question and the
+  post is read once, taken by the home under the Auto's daily cap, and the first word, the question and the
   outcome go into its thread through the same reply path.
 - **The reply.** The Auto's words go into the message's thread with its name first, **报销核对（wey-gu
   的 Auto）：…**, because Feishu shows only the app's own name and face on a message (§10's `{name}：`

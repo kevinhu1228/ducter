@@ -131,8 +131,9 @@ export async function inspectMemPlugins(exec: InspectExec, now: () => Date = () 
 // version out (`available_version`). Its own `installed` and `update_available` sometimes disagree
 // with inspect (OpenClaw: inspect 0.8.31, check "not detected"; Cursor: installed, version null), so
 // only its available version is read: inspect stays the one word on what is installed, and "update"
-// is inspect's own version below the one out. It lists only some hosts (Codex and pi are not in it
-// today): an agent it doesn't list never shows an update.
+// is inspect's own version below the one out. It lists only some hosts (since nmem 0.10.131 Claude
+// Code, Codex as codex-cli and pi of the agents Ducter reads it for): an agent it doesn't list
+// never shows an update.
 
 /** The newest published version per Ducter agent, from the check's answer; {} when it can't be read. */
 export function memPluginCatalog(json: unknown): Record<string, string> {

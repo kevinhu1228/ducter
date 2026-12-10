@@ -1362,7 +1362,7 @@ class AppState {
     if (f.t === "connection_signin") {
       this.signIn = f.signIn;
       if (f.signIn.state !== "waiting") this.connecting = false;
-      if (f.signIn.state === "done") (this.signIn = undefined), this.toast(this.L.t("call.signin.done", f.signIn.name));
+      if (f.signIn.state === "done") (this.signIn = undefined), this.toast(this.L.t(f.signIn.kind === "browser" ? "conn.signin.done" : "call.signin.done", f.signIn.name));
       return this.changed();
     }
     if (f.t === "phone_voice_result") {
@@ -1687,6 +1687,8 @@ class AppState {
   palette?: { frame: (f: Extract<ServerFrame, { t: "past_result" } | { t: "made_result" } | { t: "conv_find_result" }>) => void; reset: () => void };
   /** D838: the conversation find's own answers (conv-find.tsx sets it; no import cycle). */
   convFind?: { frame: (f: Extract<ServerFrame, { t: "conv_find_result" }>) => void; reset: () => void };
+  /** D956: pose-viewer.tsx registers D867's opener, so Settings' partner row opens a figure large (no import cycle). */
+  openPoses?: (set: NonNullable<ViewerState["poses"]>, pose: import("@ducter/protocol/src/partners.ts").PartnerPose) => void;
   /** D391: past.tsx registers its opener, so a link (#past, #past=words) opens Past tasks. */
   openPast?: (q?: string, tab?: "past" | "made" | "ongoing") => void;
   /** D535: set by keep.tsx: On hand was left, its Keep's page closes. */
@@ -4307,6 +4309,18 @@ class AppState {
     return false;
   }
 
+  /** D946: 改这条规则 / Change this rule, pressed on an Auto's stop card: said for the person, with that card,
+   *  so the partner hears which rule (code's words) and asks what it should say. */
+  sendRuleChange(decisionId: string, text: string) {
+    const persona = this.S.persona || this.partnerShown || DEFAULT_PARTNER;
+    const clientId = this.cid("p");
+    this.pending.push({ clientId, text });
+    this.thinkingSince = Date.now();
+    this.markRead();
+    this.sendKept({ t: "send", persona, text, clientId, ruleOf: decisionId }, undefined, persona);
+    haptic("light");
+    this.changed();
+  }
   /** D303: words a tap says for the person (a choice, a checklist's progress): sent as their reply,
    *  without the composer's pictures or its reply-to. */
   sendWords(text: string, corrects?: string) {
@@ -4464,7 +4478,7 @@ class AppState {
   }
 
   /** spoken (D876): said aloud in a hands-free talk, so the partner answers to be heard. */
-  sendMessage(text: string, force = false, spoken = false): boolean {
+  sendMessage(text: string, force = false, spoken = false, dictated = false): boolean {
     text = text.trim();
     const pics = this.picks.get("") ?? [];
     const quotes = this.quotes;
@@ -4494,7 +4508,7 @@ class AppState {
     // D206: the pictures went up when they were picked; one still going holds the message (with its words).
     // Pin the target partner at send time so switching partners mid-upload never misroutes it.
     const want = reply ? { reply: wantOf(reply) } : {};
-    this.afterUpload(pics, (media) => this.sendKept({ t: "send", persona, text, clientId, ...(media.length ? { media } : {}), ...want, ...(refs.length ? { refs } : {}), ...(quotes.length ? { quotes: quotes.map(quoteWant) } : {}), ...(spoken ? { spoken: true as const } : {}) }, reply, persona), () => ((p.failed = true), this.changed()));
+    this.afterUpload(pics, (media) => this.sendKept({ t: "send", persona, text, clientId, ...(media.length ? { media } : {}), ...want, ...(refs.length ? { refs } : {}), ...(quotes.length ? { quotes: quotes.map(quoteWant) } : {}), ...(spoken ? { spoken: true as const } : dictated ? { dictated: true as const } : {}) }, reply, persona), () => ((p.failed = true), this.changed()));
     this.changed();
     return true;
   }

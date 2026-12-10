@@ -2,7 +2,7 @@ package views
 
 // D530: the opened task's steps as rows. Inside a turn's work (its head is
 // workHead), the agent's words at their own size and, between them, one
-// 28-tall row per step: a drawn mark by kind, a plain verb in 13 medium,
+// 28-tall row per step: a drawn mark by kind, a plain verb in 13 regular,
 // its object in a mono chip (a command, a pattern) or a file chip (a file
 // read or edited, which opens it), words in muted ink (a thought's first
 // line, a subagent's task, a web search). A run of file reads is one row
@@ -12,6 +12,7 @@ package views
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -117,7 +118,7 @@ func (a *App) filesLine(c *ui.Context, task *store.Task, it *Item, verb string, 
 	t := a.T
 	a.stepLine(c, spoken(a.L, append([]string{verb}, names...)...), false, false, func(ui.Element) {
 		a.glyph(c, 16, drawPage(t.InkMuted))
-		uiText(c, verb).FontSize(stepSize).FontWeight(500).TextColor(t.InkSoft).SingleLine().Shrink(0).AccessHidden(true)
+		uiText(c, verb).FontSize(stepSize).TextColor(t.InkSoft).SingleLine().Shrink(0).AccessHidden(true)
 		for i, r := range it.Rows {
 			if i == filesShown {
 				break
@@ -130,6 +131,13 @@ func (a *App) filesLine(c *ui.Context, task *store.Task, it *Item, verb string, 
 		}
 	})
 }
+
+// hashRe is a full git object name (40 hex, or 64 for SHA-256) standing
+// on its own in a row's words.
+var hashRe = regexp.MustCompile(`\b([0-9a-f]{7})(?:[0-9a-f]{33}|[0-9a-f]{57})\b`)
+
+// shortHashes says each full hash in s by its first 7, as git does.
+func shortHashes(s string) string { return hashRe.ReplaceAllString(s, "$1") }
 
 // stepParts is what a step row says, apart: the verb, its object as a mono
 // chip or a file chip, and muted words.
@@ -269,7 +277,7 @@ func (a *App) stepRow(c *ui.Context, task *store.Task, r *StepRow, live bool) {
 	bad, quiet := r.Outcome == "error", r.Outcome == "missing"
 	label := spoken(a.L, p.verb, p.file, p.code, p.words)
 	ui.Column(c).MinWidth(0).Children(func() {
-		clicked := a.stepLine(c, label, expandable, open, func(ui.Element) {
+		clicked := a.stepLineEnd(c, label, expandable, open, func(ui.Element) {
 			// The live step's row carries the spinner and its own clock; the
 			// live line under the steps shows only while the work is folded (D530).
 			switch {
@@ -289,7 +297,15 @@ func (a *App) stepRow(c *ui.Context, task *store.Task, r *StepRow, live bool) {
 			if bad && r.Step != nil && r.Step.Kind == "background" {
 				ink = t.Failed.Ink // D521: a background failure says it in its words, in the error ink
 			}
-			verb := uiText(c, p.verb).FontSize(stepSize).FontWeight(500).TextColor(ink).SingleLine().MinWidth(0).Shrink(0.25).AccessHidden(true)
+			// D929: a short verb (运行, Ran, 在运行) stays whole and the chip beside it
+			// cuts; only a verb that is a sentence of its own gives way with it.
+			vShrink := float32(0)
+			if len([]rune(p.verb)) > 16 {
+				vShrink = 0.25
+			}
+			// The row says a long hash by its first 7 (display only: its tip and
+			// what it opens keep the whole).
+			verb := uiText(c, shortHashes(p.verb)).FontSize(stepSize).TextColor(ink).SingleLine().MinWidth(0).Shrink(vShrink).AccessHidden(true)
 			if p.tip != "" {
 				verb.Tooltip(p.tip)
 			} else {
@@ -303,10 +319,10 @@ func (a *App) stepRow(c *ui.Context, task *store.Task, r *StepRow, live bool) {
 				if r.Command != "" {
 					tip = unwrapShell(r.Command)
 				}
-				a.stepChip(c, p.code, tip)
+				a.stepChip(c, shortHashes(p.code), tip)
 			}
 			if p.words != "" {
-				uiText(c, autospace(p.words)).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().MinWidth(0).Shrink(1).Tooltip(p.words).AccessHidden(true)
+				uiText(c, autospace(shortHashes(p.words))).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().MinWidth(0).Shrink(1).Tooltip(p.words).AccessHidden(true)
 			}
 			if p.more != "" {
 				uiText(c, p.more).FontSize(t.XS).TextColor(t.InkMuted).SingleLine().Shrink(0)
@@ -320,7 +336,7 @@ func (a *App) stepRow(c *ui.Context, task *store.Task, r *StepRow, live bool) {
 			if r.Removed > 0 {
 				uiText(c, fmt.Sprintf("−%d", r.Removed)).Font(t.Mono).FontSize(t.XS).TextColor(t.Failed.Ink).Shrink(0)
 			}
-			ui.Spacer(c)
+		}, func() {
 			switch {
 			case live:
 				// How long the step under way has run, by the shared clock.

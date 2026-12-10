@@ -915,6 +915,10 @@ on every computer, without owning it (D17):
 
 ## Mem carried to every task (D393, built 2026-11-19)
 
+**Only where the computer has none (D938).** A long-lived computer signed in to Mem itself (its worker says
+**ready**, D366) keeps its own client: its tasks get no relay address, no task key and no carried plugin.
+What follows is for a computer without one: an ad-hoc sandbox runner, a fresh worker.
+
 *Who:* the developer whose tasks run on haswell, a NAS, a cloud box, and soon in a sandbox per task;
 the consumer lending a NAS; the fresh user never sees it (no Mem on the home, nothing shows). *Before:*
 one memory, set up again on every computer (install, a one-time link from Mem's app, a paste, a
@@ -937,7 +941,12 @@ Three parts, nothing else:
 - **The relay** (`core/src/mem-relay.ts`): a task elsewhere gets two variables. The task key (`dmr.`,
   HMAC over task and 30 days, compared in constant time) is checked on every request: archived or
   dropped, memory off, or no Mem on the home closes it at once. Only Mem's data paths pass (an
-  allowlist by first path part, from the paths nmem itself calls); never DELETE; a burst of 60 and
+  allowlist by first path part, from the paths nmem itself calls), and one read of Mem's team:
+  `GET /members/me`, which is `nmem team whoami` (what member the home's key acts as: a name, a role,
+  a workspace, the key's kind; no secret, no write; D927). Every other team or members
+  path, and any write to that one, is refused ("not for tasks"). A task opened for an Auto also
+  reaches its own records folder, the one its file names, and only it (D932, under
+  "Tasks read, Ducter writes" below). Never DELETE; a burst of 60 and
   10 a second per task. The home drops the caller's auth, cookies and device headers and puts on
   its own credential (Mem's credential home or env, read per request, never written). Nothing is
   logged but one line on the task's stream. A worker rewrites the loopback address to the home's,
@@ -1118,7 +1127,27 @@ a report is a document to find and read, not a fact to recall. `packages/core/sr
   hit on hel. Found by `folders ls` (nmem's `folder_id`, `parent_folder_id`), else made with a
   client-chosen id.
 - **When.** A tap (file card, viewer), the partner on the person's word (`made_find keep`), or the
-  Settings default (off): a **done** report's reports and documents (`memAutoKeeps`).
+  Settings default: a **done** report's reports and documents (`memAutoKeeps`). D918:
+  the default is on until the person turns it off (`settings.memFiles` absent = on; their answer is
+  kept as `true` or `false`, `memFilesChosen`). On only by default it writes only where no question
+  is due (the persona's Space, the personal Space, the place chosen once); `shared_space`, `missing`
+  and `signed_out` end it quietly (no trouble line, no `asked`, a missing nmem not logged). Where
+  files go shows in Settings once one is kept. **Offline:** `unreachable` puts the file in
+  `mem-files.json`'s `retry` (tries so far), retried after 1 min, 5 min, 30 min, 2 h, 6 h
+  (`RETRY_MS`; one timer; at most 50 waiting; armed again at start) and at once after any save
+  that gets through; turned off meanwhile, nothing waits.
+- **Tasks read, Ducter writes (D918).** A task with Mem's plugin is told the library
+  holds what the user's agents made (`nmem artifacts search`, `read`) and never to save files there
+  itself. The relay (`mem-relay.ts`, D393) passes `/sources` (nmem's path for every `artifacts`
+  call) read-only: GET, and POST only to `/sources/search`, `/discover`, `/download/plan`.
+- **One exception: an Auto's own records folder (D932).** An Auto's file says where
+  its records go: `records: mem:<folder id>` in an `auto: 1` file, else the one folder id a skill's
+  words pass to `--folder` (flow's `ledger.py`). A task opened for that Auto may, through the relay,
+  list that folder (`GET /library/folders`, answered with that folder alone), add a file to it
+  (`POST /sources/ingest/file` whose form's one `folder_id` is it) and add a version to a document
+  in it (`POST /sources/<doc>/revisions`, after Mem, asked with the home's key, says the document is
+  there). Another folder, a task that isn't an Auto's, making or moving folders, and every DELETE
+  stay refused. Ducter stays the one writer of everything else in the library.
 - **Never.** A file the shared secret detector finds a key in, or one named like a secrets file
   (`secretFileName`): not by itself, not on a tap.
 - **Saved only when Mem shows it.** After a write, `artifacts list --json` (a VERIFIED shape) must

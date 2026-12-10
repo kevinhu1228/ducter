@@ -92,7 +92,7 @@ export function ContextButton({ task }: { task: Task }) {
     <span class={`ctx-anchor${warm ? " warm" : ""}`}>
       <button ref={btn} type="button" class={`ctx-btn${open ? " on" : ""}${warm ? " warm" : ""}`} aria-label={label} title={label} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(!open)}>
         <Ring m={m} size={14} warm={warm} />
-        <span aria-hidden="true">{full ? t("ctx.full") : t("ctx.title")}</span>
+        <span class="w" aria-hidden="true">{full ? t("ctx.full") : t("ctx.title")}</span>
         {m.percent !== undefined && <span class="pct" aria-hidden="true">{`${m.percent}%`}</span>}
       </button>
       {warm && reaches && !askedCompact.has(task.id) && <Btn kind="text" size="sm" class="ctx-warm-act" label={t("ctx.warm.compact")} about={label} onClick={() => compactTask(task)} />}

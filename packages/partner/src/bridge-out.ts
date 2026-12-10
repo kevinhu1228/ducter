@@ -314,6 +314,12 @@ export function inQuiet(at: number, q: Quiet | null | undefined): boolean {
  * The record starts the moment it goes out; S3's 2 h and 7 day windows only decide when the person
  * hears about it (`followCandidates`).
  */
+/**
+ * An Auto's words into a chat thread it was called into (core channel-door.ts BOUND_PREFIX): not
+ * Bridge mail. The task keeps its own wait on the people there; the partner never chases it, nor
+ * says it waits on "an unnamed agent" (hel 2026-12-09, mem-release's thread replies).
+ */
+export const CHANNEL_OUT_PREFIX = "bound-";
 export function taskWaits(events: LogEvent[], now: number, live: (taskId: string) => boolean, maxAge = FOLLOW_MAX_AGE_MS): OutOp[] {
   const answered = new Set<string>();
   for (const e of events) {
@@ -323,6 +329,7 @@ export function taskWaits(events: LogEvent[], now: number, live: (taskId: string
   }
   return [...foldOut(events).values()]
     .filter((o) => o.state === "sent" && o.last.by === "task" && !!o.last.taskId && !!o.last.messageId && !!o.sentTs && live(o.last.taskId))
+    .filter((o) => !o.last.messageId.startsWith(CHANNEL_OUT_PREFIX))
     .filter((o) => !answered.has(o.last.messageId)) // one follow-through line does not settle the wait
     .filter((o) => now - Date.parse(o.sentTs!) <= maxAge)
     .sort((a, b) => a.seq - b.seq);

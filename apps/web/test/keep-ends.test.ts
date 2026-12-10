@@ -55,3 +55,19 @@ test("the sheet draws the tally and the stall card offers Change the end", () =>
   expect(viewsSrc).toContain("<span>{d.keep.title}</span>");
   expect(viewsSrc).toContain("openKeep(d.keep!.id)");
 });
+
+test("D929: the card says a short testable end and leaves a rule handed as an end to its page", async () => {
+  const { A } = await import("../src/app.ts");
+  const { keepCardEnd, textCols, KEEP_END_COLS } = await import("../src/keep.tsx");
+  A.L = strings("zh");
+  const k = { id: "kp_1", title: "持续评审", life: "on" as const, run: "same" as const, wakes: [], roundsRun: 6, items: [], taskIds: [], asks: 0, week: 0 };
+  expect(textCols("#11230 合并时结束")).toBe(17);
+  expect(KEEP_END_COLS).toBe(48);
+  expect(keepCardEnd({ ...k, end: { sentence: "#11230 合并时结束" } } as never)).toBe("#11230 合并时结束");
+  const rule = "每一轮都读完请我 review 的所有 PR，有新提交就重新评审，直到没有在等评审的 PR";
+  expect(keepCardEnd({ ...k, end: { sentence: rule } } as never)).toBe("");
+  // No testable end is short and still said.
+  expect(keepCardEnd({ ...k, noEnd: true } as never)).toBe("没有说什么时候结束");
+  // The sheet puts the facts and the tally on one line.
+  expect(keepSrc).toContain("keepCardEnd(k)");
+});

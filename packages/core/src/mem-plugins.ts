@@ -161,7 +161,7 @@ const W = {
 const FINISHED = new Set(["done_claimed", "done", "failed", "dropped", "blocked"]);
 
 /** D169: the brief of the task that puts Nowledge Mem into one of the user's own agents on a computer (D466: or updates it, or leaves one copy). */
-export function memSetupBrief(o: { agent: string; host: string; device: string; lang: LangTag; harness?: string; tried?: { tool: string; said?: string }; what?: MemSetupKind }): string {
+export function memSetupBrief(o: { agent: string; host: string; device: string; lang: LangTag; harness?: string; tried?: { tool: string; said?: string }; what?: MemSetupKind; /** Mem's `plugins check` lists this agent (nmem 0.10.131 lists pi and Codex). */ listed?: boolean }): string {
   const lang = `Write your report in ${langName(o.lang)}.`;
   const what = o.what ?? { kind: "install" };
   // D375: Mem's own command went first and didn't put it in: say so, so the guide's other route is taken.
@@ -174,7 +174,7 @@ export function memSetupBrief(o: { agent: string; host: string; device: string; 
   const own = what.kind === "update" && MEM_PLUGIN_UPDATE[o.harness ?? ""]?.length ? `\n   ${o.agent}'s own plugin update commands are the ones Mem's community repo documents: ${MEM_PLUGIN_UPDATE[o.harness!]!.map((a) => `\`${a.join(" ")}\``).join(", then ")}.` : "";
   const head =
     what.kind === "update"
-      ? `Update the Nowledge Mem plugin for ${o.agent} on this computer (${o.device})${what.from && what.to ? `, from ${what.from} to ${what.to}` : ""}, for the user's own use of ${o.agent} outside Ducter. The user tapped Update for this. ${MEM_BRIDGE_SKILL[o.host] ? `Its version ${MEM_BRIDGE_SKILL[o.host]} or newer is published (Nowledge Mem's \`plugins check\` doesn't list ${o.agent}; the guide's update step for it is the way).` : "Nowledge Mem's own `nmem --json plugins check` says a newer one is out."}${ran}`
+      ? `Update the Nowledge Mem plugin for ${o.agent} on this computer (${o.device})${what.from && what.to ? `, from ${what.from} to ${what.to}` : ""}, for the user's own use of ${o.agent} outside Ducter. The user tapped Update for this. ${MEM_BRIDGE_SKILL[o.host] && !o.listed ? `Its version ${MEM_BRIDGE_SKILL[o.host]} or newer is published (Nowledge Mem's \`plugins check\` doesn't list ${o.agent}; the guide's update step for it is the way).` : "Nowledge Mem's own `nmem --json plugins check` says a newer one is out."}${ran}`
       : what.kind === "tidy"
         ? `Nowledge Mem's own check finds the Nowledge Mem plugin in ${o.agent} on this computer (${o.device}) more than once${what.versions?.length ? ` (versions ${what.versions.join(", ")})` : ""}, so which one ${o.agent} loads is unclear. Leave exactly one: the current one, set up the way the guide installs it. The user tapped Keep one for this.`
         : what.kind === "review"
@@ -286,7 +286,7 @@ export function createMemPlugins(d: MemPluginsDeps): MemPlugins {
    */
   const lineOf = (id: string, harness: string): MemPluginView | undefined => {
     const m = seen.get(id)?.[harness];
-    // D576: an agent Mem's check doesn't list (pi) has a newer one out when it is older than the plugin
+    // D576: an agent Mem's check doesn't list (pi before nmem 0.10.131) has a newer one out when it is older than the plugin
     // that carries Bridge (MEM_BRIDGE_SKILL: published, read on npm), so its Update works the same way.
     const out = saved.catalog?.versions[harness] ?? MEM_BRIDGE_SKILL[harness];
     return m ? withAvailable(m, out) : undefined;
@@ -500,7 +500,7 @@ export function createMemPlugins(d: MemPluginsDeps): MemPlugins {
       const card = await runner.openTask({
         persona: d.persona.id,
         title: fill(title, { device: dev.name, agent }),
-        brief: memSetupBrief({ agent, host, device: dev.name, lang, harness, what, ...(tried ? { tried } : {}) }),
+        brief: memSetupBrief({ agent, host, device: dev.name, lang, harness, what, ...(tried ? { tried } : {}), ...(saved.catalog?.versions[harness] ? { listed: true } : {}) }),
         place: dev.home ? { kind: "none" } : { kind: "none", device: dev.id },
         harness: body.harness,
         language: lang,

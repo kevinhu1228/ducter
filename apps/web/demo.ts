@@ -244,6 +244,8 @@ if (process.env.DEMO_LONG) {
 
 // D325: DEMO_STEER=1 adds a task at work with steers (one read, one not yet) and two held messages.
 if (process.env.DEMO_STEER === "1") await (await import("./demo-steer.ts")).seedSteer(core as never, zh, tick);
+// D929: DEMO_LAYOUT=1 adds two opened tasks whose composer row carries everything (.shots/weblayout/).
+if (process.env.DEMO_LAYOUT === "1") await (await import("./demo-weblayout.ts")).seedLayout(core as never, zh, tick);
 
 // D297: DEMO_LIMIT=1 adds tasks resting on their agent's usage limit (three share one reset).
 if (process.env.DEMO_LIMIT === "1") await (await import("./demo-limits.ts")).seedLimits(core, zh);
@@ -358,6 +360,18 @@ if (process.env.DEMO_PARTNERS === "1") {
       const r = core.customFigures.install(figDir, "mochi");
       if (!r.ok) console.error(`DEMO_FIGURE_DIR: ${r.issues.join(" ")}`);
       else core.partners.set(home.partner.id, { figure: "mochi" });
+      // D956 (#588): DEMO_FIGURE_MORE=1: an earlier look of the same figure kept after a
+      // redraw (D860), its name long enough to need two lines in How it looks.
+      if (process.env.DEMO_FIGURE_MORE === "1") {
+        const { cpSync, mkdtempSync, writeFileSync } = await import("node:fs");
+        const { tmpdir } = await import("node:os");
+        const { join } = await import("node:path");
+        const first = join(mkdtempSync(join(tmpdir(), "demo-fig-")), "mochi-first");
+        cpSync(figDir, first, { recursive: true });
+        writeFileSync(join(first, "figure.json"), JSON.stringify({ name: zh ? "糯米团子最早那一版" : "Mochi, the very first try", tint: "none" }));
+        const r2 = core.customFigures.install(first, "mochi-first");
+        if (!r2.ok) console.error(`DEMO_FIGURE_MORE: ${r2.issues.join(" ")}`);
+      }
     }
     await tick();
   }

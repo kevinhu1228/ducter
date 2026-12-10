@@ -307,6 +307,10 @@ func (a *App) keepHidden() map[string]bool {
 // waitsForYou is a task that stands in 等你: it asks, it failed, its wait
 // stopped, or its PR can merge (the merge is the person's, D508).
 func (a *App) waitsForYou(task *store.Task) bool {
+	// D915: under core's truth, its needs-you list (the count) says it.
+	if needs, ok := a.needsUnderTruth(task); ok {
+		return needs
+	}
 	att := task.Attention()
 	if att == protocol.NeedsYou {
 		return true
@@ -359,29 +363,29 @@ func (a *App) keepSheet(c *ui.Context, k *protocol.KeepSheet, w float32) {
 					if k.Health != nil {
 						ink = t.NeedsYou.Ink
 					}
-					uiText(c.Key("line"), keepWords(autospace(line))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).MaxLines(2)
+					uiText(c.Key("line"), keepWords(autospace(line))).FontSize(t.SM).LineHeight(a.leading(1.5)).TextColor(ink).SingleLine().MinWidth(0).Tooltip(line) // D915: one line; the whole is on its page
 				}
-				if len(facts) > 0 {
-					ui.Row(c.Key("facts")).Gap(t.S3).Wrap().Children(func() {
-						for i, f := range facts {
-							e := uiText(c.Key(fmt.Sprint("f", i)), f.text).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkMuted)
-							if f.needs {
-								e.TextColor(t.NeedsYou.Ink).FontWeight(600)
-							}
+				// D929: one quiet line of facts, never a paragraph: what it holds and
+				// asks, its rhythm, its end when that is a short testable sentence (D650), its rounds
+				// and age. Words longer than an end (a standing rule given as one) stay on its page.
+				ui.Row(c.Key("facts")).Gap(t.S3).AlignItems(ui.Center).MinWidth(0).Clip().Children(func() {
+					for i, f := range facts {
+						e := uiText(c.Key(fmt.Sprint("f", i)), f.text).FontSize(t.SM).LineHeight(1.45).TextColor(t.InkMuted).SingleLine().Shrink(0)
+						if f.needs {
+							e.TextColor(t.NeedsYou.Ink).FontWeight(600)
 						}
-					})
-				}
-				if tally := a.keepTally(k); len(tally) > 0 {
-					ui.Row(c.Key("tally")).Gap(t.S3).Wrap().Children(func() {
-						for i, x := range tally {
-							ink := t.InkMuted
-							if i == 0 && k.End != nil {
-								ink = t.InkSoft // the end reads as a fact about it, not as another label
+					}
+					for i, x := range a.keepTally(k) {
+						ink := t.InkMuted
+						if i == 0 && k.End != nil {
+							if cols(x) > keepEndCols {
+								continue // its page says it whole
 							}
-							uiText(c.Key(fmt.Sprint("t", i)), x).FontSize(t.SM).LineHeight(1.45).TextColor(ink)
+							ink = t.InkSoft // the end reads as a fact about it, not as another label
 						}
-					})
-				}
+						uiText(c.Key(fmt.Sprint("t", i)), x).FontSize(t.SM).LineHeight(1.45).TextColor(ink).SingleLine().MinWidth(0).Shrink(1).Tooltip(x)
+					}
+				})
 				if stacked && beat != "" {
 					uiText(c.Key("beat"), beat).FontSize(t.SM).TextColor(t.InkMuted)
 				}
@@ -501,6 +505,11 @@ const keepRailW = 264
 // keepRailCols is a title in the rail: two lines at its width (Han count
 // two), cut at a word's end past them.
 const keepRailCols = 38
+
+// keepEndCols is the most an end may run on an Auto's card (Han count two): a testable
+// end (「#11230 合并时结束」, "Ends when #11230 merges") is short; longer words are a
+// rule given as an end, said whole on its page (D929).
+const keepEndCols = 48
 
 // keepRail lists the other Keeps beside an opened one (the rail beside an
 // opened task, D244), from railFrom: each its mark, its title in two lines

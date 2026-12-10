@@ -137,6 +137,15 @@ export function fakeGitHubWorld(o: { repo: string; login?: string | null; now?: 
       if (jq === ".content") return ok(`${(Buffer.from(text).toString("base64").match(/.{1,60}/g) ?? []).join("\n")}\n`);
       return ok(JSON.stringify({ sha: blobSha(text), content: Buffer.from(text).toString("base64") }));
     }
+    // D950: a commit's whole tree (as the auto-git jq shapes it): every file a 100644 blob, every folder a tree.
+    if ((r = /^git\/trees\/([0-9a-f]{40})$/.exec(rest)) && q.get("recursive") === "1") {
+      const c = commits.get(r[1]!);
+      if (!c) return notFound;
+      const dirs = new Set<string>();
+      for (const p of c.files.keys()) for (let i = p.indexOf("/"); i > 0; i = p.indexOf("/", i + 1)) dirs.add(p.slice(0, i));
+      const e = [...[...dirs].map((d) => [d, "040000", "tree", createHash("sha1").update(`tree ${d}`).digest("hex")]), ...[...c.files.entries()].map(([p, t]) => [p, "100644", "blob", blobSha(t)])];
+      return ok(JSON.stringify({ t: false, e }));
+    }
     // Refs.
     if ((r = /^git\/ref\/heads\/(.+)$/.exec(rest))) {
       const sha = branches.get(r[1]!.split("/").map(decodeURIComponent).join("/"));

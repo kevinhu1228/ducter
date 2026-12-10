@@ -36,6 +36,26 @@ export const SLACK_NEWER_SCOPES = [SLACK_CUSTOMIZE, "app_mentions:read", "channe
 export const SLACK_BIND_SCOPES = ["reactions:read", "channels:read", "channels:history", "groups:history", "files:read"];
 /** D571: what a thread it answers in needs: the channel's messages (public and private), read only there. */
 export const SLACK_THREAD_SCOPES = ["channels:history", "groups:history"];
+/**
+ * D933: the bot scopes the manifest asks for, in its order (the pane and the
+ * partner's line name the missing ones in this order). reactions:write is asked for, never used yet.
+ */
+export const SLACK_BOT_SCOPES = ["app_mentions:read", "channels:history", "channels:read", "chat:write", SLACK_CUSTOMIZE, "groups:history", "groups:read", "im:history", "im:read", "im:write", "reactions:read", "reactions:write", "users:read", "files:read", "files:write"];
+/** D933: the events the manifest subscribes to. */
+export const SLACK_BOT_EVENTS = ["app_mention", "message.channels", "message.groups", "message.im", "reaction_added", "reaction_removed"];
+/**
+ * D933: the events a scope brings. Slack never says which events an app is
+ * subscribed to, so an app missing a scope is told to add that scope's events too.
+ */
+export const SLACK_SCOPE_EVENTS: Record<string, string[]> = {
+  "app_mentions:read": ["app_mention"],
+  "channels:history": ["message.channels"],
+  "groups:history": ["message.groups"],
+  "im:history": ["message.im"],
+  "reactions:read": ["reaction_added", "reaction_removed"],
+};
+/** D933: the events to add along with these missing scopes, in the manifest's order. */
+export const slackEventsFor = (missing: string[]) => SLACK_BOT_EVENTS.filter((ev) => missing.some((x) => SLACK_SCOPE_EVENTS[x]?.includes(ev)));
 /** D531: opens the app's messages in Slack (the desktop app when there is one, else the browser). */
 export const slackAppLink = (appId: string, teamId?: string) => `https://slack.com/app_redirect?app=${encodeURIComponent(appId)}${teamId ? `&team=${encodeURIComponent(teamId)}` : ""}`;
 /** D893: opens one channel in Slack (where the person types /invite). */
@@ -57,6 +77,8 @@ export const isSlackAppToken = (t: string) => /^xapp-[A-Za-z0-9-]{20,}$/.test(t.
  * let it read a thread it is @-mentioned in (conversations.replies), on the person's words there only.
  * D856: reactions:read with reaction_added, and channels:read, for a channel bound to an
  * Auto's inbox (a reaction there is a follow-up; a binding may name the channel instead of its id).
+ * D933: reaction_removed (a withdrawn reaction is a follow-up too) and
+ * reactions:write (asked for now, so a later ack by reaction needs no second reinstall).
  */
 export function slackManifest(name: string): string {
   const n = name.trim().slice(0, 35) || "Ducter";
@@ -67,9 +89,9 @@ export function slackManifest(name: string): string {
         app_home: { home_tab_enabled: false, messages_tab_enabled: true, messages_tab_read_only_enabled: false },
         bot_user: { display_name: n, always_online: true },
       },
-      oauth_config: { scopes: { bot: ["app_mentions:read", "channels:history", "channels:read", "chat:write", SLACK_CUSTOMIZE, "groups:history", "groups:read", "im:history", "im:read", "im:write", "reactions:read", "users:read", "files:read", "files:write"] } },
+      oauth_config: { scopes: { bot: [...SLACK_BOT_SCOPES] } },
       settings: {
-        event_subscriptions: { bot_events: ["app_mention", "message.channels", "message.groups", "message.im", "reaction_added"] },
+        event_subscriptions: { bot_events: [...SLACK_BOT_EVENTS] },
         interactivity: { is_enabled: true },
         org_deploy_enabled: false,
         socket_mode_enabled: true,
@@ -105,7 +127,7 @@ type SlackEvent = {
   thread_ts?: string;
   files?: SlackFile[];
   attachments?: { is_share?: boolean; is_msg_unfurl?: boolean; text?: string; fallback?: string; author_name?: string; author_subname?: string }[];
-  /** reaction_added: its name, the message it is on, and when. */
+  /** reaction_added / reaction_removed: its name, the message it is on, and when. */
   reaction?: string;
   item?: { type?: string; channel?: string; ts?: string };
   event_ts?: string;
@@ -123,6 +145,8 @@ export function createSlack(o: SlackOpts): Channel {
   let myBot: string | undefined;
   const names = new Map<string, string>();
   let scopes: string | null = null;
+  /** D933: scopes a call was refused for (Slack's `needed`), until a listed scope set has them. */
+  const learned = new Set<string>();
   let events: ChannelEvents | undefined;
 
   const call = async <T extends Record<string, unknown>>(method: string, body: Record<string, unknown>, token = bot): Promise<T> => {
@@ -149,10 +173,18 @@ export function createSlack(o: SlackOpts): Channel {
     const listed = token === bot ? res.headers.get("x-oauth-scopes") : null;
     if (listed !== null) {
       scopes = listed;
-      if (me && fresh(me, listed)) events?.changed?.();
+      if (me && fresh(me, listed, learned)) events?.changed?.();
     }
     if (j.ok) return j;
     const e = String(j.error ?? "error");
+    // D933: a refusal names the scope it needed and the ones the token has: kept,
+    // so Settings and the partner can name exactly what to add (with or without the header).
+    if (e === "missing_scope" && token === bot) {
+      const x = j as { needed?: string; provided?: string };
+      for (const n of String(x.needed ?? "").split(",").map((v) => v.trim()).filter(Boolean)) learned.add(n);
+      if (listed === null && typeof x.provided === "string") scopes = x.provided;
+      if (me && fresh(me, scopes, learned)) events?.changed?.();
+    }
     // D531: an app made before chat:write.customize: its own name and face can't be set; the hub
     // posts plainly and Settings asks once for a reinstall (never a refused token).
     if (e === "missing_scope" && String((j as { needed?: string }).needed ?? "").includes(SLACK_CUSTOMIZE)) throw new NoCustomize();
@@ -225,21 +257,31 @@ export function createSlack(o: SlackOpts): Channel {
   const note = (what: string) => console.info(`[slack] ${what}`);
   /**
    * D856: a channel's message or reaction as a channel binding reads it: people's own words
-   * only (no bot, no edit, no deletion, nothing of its own), and never a message that @-mentions it
-   * (that one is the partner's, as today).
+   * only (no bot, no edit, no deletion, nothing of its own). D930: a message that
+   * @-mentions the bot comes too, marked `addressed: "me"` (the binding says whether it is the Auto's
+   * or, for an Auto that watches every post, still the partner's); Slack's app_mention for the same
+   * post is the same message (one ts, one key).
    */
   const boundOf = (ev: SlackEvent): BoundEvent | undefined => {
     if (!me) return undefined;
-    if (ev.type === "reaction_added") {
+    // D933: a reaction taken away is a follow-up too (a withdrawn ok).
+    if (ev.type === "reaction_added" || ev.type === "reaction_removed") {
       if (!ev.user || ev.user === me.id || ev.item?.type !== "message" || !ev.item.channel || !ev.item.ts || !ev.reaction) return undefined;
-      return { kind: "reaction", chat: ev.item.channel, ts: ev.event_ts ?? ev.ts ?? ev.item.ts, from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, reaction: ev.reaction, on: ev.item.ts };
+      return { kind: "reaction", chat: ev.item.channel, ts: ev.event_ts ?? ev.ts ?? ev.item.ts, from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, reaction: ev.reaction, on: ev.item.ts, ...(ev.type === "reaction_removed" ? { removed: true as const } : {}) };
     }
-    if (ev.type !== "message" || (ev.channel_type !== "channel" && ev.channel_type !== "group")) return undefined;
+    const mention = ev.type === "app_mention" && /^[CG]/.test(ev.channel ?? "");
+    if (!mention && (ev.type !== "message" || (ev.channel_type !== "channel" && ev.channel_type !== "group"))) return undefined;
     if (ev.bot_id || !ev.user || ev.user === me.id || !ev.channel || !ev.ts) return undefined;
     if (ev.subtype && ev.subtype !== "file_share" && ev.subtype !== "thread_broadcast") return undefined;
-    if ((ev.text ?? "").includes(`<@${me.id}`)) return undefined;
+    const raw = ev.text ?? "";
+    const toMe = mention || raw.includes(`<@${me.id}`);
     const files = (ev.files ?? []).map(fileOf);
-    return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(ev.text ?? ""), ...(files.length ? { files } : {}) };
+    // D914: an @ of a person or a group (<@U…>, <!subteam^…>, <!here>, <!channel>,
+    // <!everyone>) and none of the bot: said to them. Structure, not meaning: the binding drops it.
+    const others = !toMe && /<@[UW][A-Z0-9]+|<!(subteam\^|here|channel|everyone)/.test(raw);
+    // The bot's own @ is taken out of the words: the Auto reads what was asked of it, not its handle.
+    const text = toMe ? raw.split(new RegExp(`<@${me.id}(?:\\|[^>]*)?>\\s*`)).join("") : raw;
+    return { kind: "message", chat: ev.channel, ts: ev.ts, ...(ev.thread_ts ? { thread: ev.thread_ts } : {}), from: { id: ev.user, ...(names.get(ev.user) ? { name: names.get(ev.user) } : {}) }, text: plain(text), ...(files.length ? { files } : {}), ...(toMe ? { addressed: "me" as const } : others ? { addressed: "others" as const } : {}) };
   };
   /** D856: one Web API read, waiting Slack's Retry-After on a 429 (a few times at most). */
   const read = async <T extends Record<string, unknown>>(method: string, body: Record<string, unknown>): Promise<T> => {
@@ -286,7 +328,7 @@ export function createSlack(o: SlackOpts): Channel {
   const onEvent = async (ev: SlackEvent, on: ChannelEvents) => {
     if (on.bound) {
       const d = boundOf(ev);
-      if (d && (await on.bound(d))) return note(`taken: a ${d.kind} in a bound channel`);
+      if (d && (await on.bound(d))) return note(d.addressed === "others" ? "taken: a message that @-mentions someone else (a bound channel)" : `taken: a ${d.kind} in a bound channel`);
     }
     const mention = ev.type === "app_mention";
     const where = mention ? "a mention" : `a message (${ev.channel_type ?? "?"})`;
@@ -409,7 +451,7 @@ export function createSlack(o: SlackOpts): Channel {
       // Slack lists a token's scopes on every answer; absent (an older proxy), assume it can and learn on the first post.
       myBot = r.bot_id;
       me = { id: r.user_id, name: r.user ?? "Ducter", ...(r.team ? { team: r.team } : {}), ...(r.team_id ? { teamId: r.team_id } : {}), ...(appId ? { appId } : {}) };
-      if (scopes !== null) fresh(me, scopes);
+      if (scopes !== null || learned.size) fresh(me, scopes, learned);
       running = true;
       void connect(on);
       return me;
@@ -547,17 +589,27 @@ export function cmpTs(a: string, b: string): number {
   return ai.length !== bi.length ? ai.length - bi.length : ai !== bi ? (ai < bi ? -1 : 1) : af.padEnd(6, "0") < bf.padEnd(6, "0") ? -1 : af.padEnd(6, "0") > bf.padEnd(6, "0") ? 1 : 0;
 }
 
-/** D531: what the bot token's listed scopes say it can do; true when that changed. */
-function fresh(me: BotInfo, listed: string): boolean {
-  const has = new Set(listed.split(",").map((x) => x.trim()));
-  const before = `${me.customize}|${me.reinstall}|${me.bindScopes}`;
-  if (has.has(SLACK_CUSTOMIZE)) delete me.customize;
-  else me.customize = false;
-  if (SLACK_NEWER_SCOPES.some((x) => !has.has(x))) me.reinstall = true;
-  else delete me.reinstall;
-  if (SLACK_BIND_SCOPES.some((x) => !has.has(x))) me.bindScopes = false;
+/**
+ * D531: what the bot token's listed scopes say it can do; true when that changed.
+ * D933: and which scopes it lacks by name (`missing`: the manifest's it hasn't,
+ * then any a call was refused for). `listed` null: Slack sent no list, so only refusals count.
+ */
+function fresh(me: BotInfo, listed: string | null, learned: Set<string>): boolean {
+  const before = `${me.customize}|${me.reinstall}|${me.bindScopes}|${me.missing?.join(",")}`;
+  const has = listed === null ? undefined : new Set(listed.split(",").map((x) => x.trim()));
+  if (has) {
+    for (const x of [...learned]) if (has.has(x)) learned.delete(x);
+    if (has.has(SLACK_CUSTOMIZE)) delete me.customize;
+    else me.customize = false;
+    if (SLACK_NEWER_SCOPES.some((x) => !has.has(x))) me.reinstall = true;
+    else delete me.reinstall;
+  }
+  const missing = [...new Set([...(has ? SLACK_BOT_SCOPES.filter((x) => !has.has(x)) : []), ...learned])];
+  if (missing.some((x) => SLACK_BIND_SCOPES.includes(x))) me.bindScopes = false;
   else delete me.bindScopes;
-  return `${me.customize}|${me.reinstall}|${me.bindScopes}` !== before;
+  if (missing.length) me.missing = missing;
+  else delete me.missing;
+  return `${me.customize}|${me.reinstall}|${me.bindScopes}|${me.missing?.join(",")}` !== before;
 }
 
 /** D531: Slack refused a name and face for lack of chat:write.customize. */

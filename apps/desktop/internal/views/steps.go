@@ -312,15 +312,56 @@ var (
 	skipSegment = []string{"cd", "set", "source", ".", "export", "pushd", "popd", "unset", "true", ":", "local", "for", "while", "if", "done", "fi", "esac", "case"}
 	prefixWords = []string{"sudo", "time", "env", "nohup", "exec", "do", "then", "else", "builtin"}
 	tokenRe     = regexp.MustCompile(`"[^"]*"|'[^']*'|\S+`)
-	segRe       = regexp.MustCompile(`&&|\|\||[;|\n]`)
 	assignRe    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 	subwordRe   = regexp.MustCompile(`^[a-z][a-z0-9:._-]*$`)
 )
 
 // mainCommand is the tokens of the command that does the work.
+// shellSegments splits a command line at && || ; | and newlines, never
+// inside quotes: `grep -E 'pypi|PyPI' x` is one command whose pattern is
+// 'pypi|PyPI', not `grep -E 'pypi` and a dangling `PyPI'`. The web's
+// shellSegments (packages/protocol/src/steps.ts) is the same.
+func shellSegments(s string) []string {
+	var out []string
+	start := 0
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		switch {
+		case quote != 0:
+			if ch == '\\' && quote == '"' && i+1 < len(s) {
+				i++
+			} else if ch == quote {
+				quote = 0
+			}
+		case ch == '\\' && i+1 < len(s):
+			i++
+		case ch == '\'' || ch == '"':
+			quote = ch
+		case ch == ';' || ch == '\n':
+			out = append(out, s[start:i])
+			start = i + 1
+		case ch == '&' && i+1 < len(s) && s[i+1] == '&', ch == '|' && i+1 < len(s) && s[i+1] == '|':
+			out = append(out, s[start:i])
+			start = i + 2
+			i++
+		case ch == '|':
+			out = append(out, s[start:i])
+			start = i + 1
+		}
+	}
+	if quote != 0 {
+		// A quote never closed (an apostrophe in words): split as if unquoted.
+		return naiveSegRe.Split(s, -1)
+	}
+	return append(out, s[start:])
+}
+
+var naiveSegRe = regexp.MustCompile(`&&|\|\||[;|\n]`)
+
 func mainCommand(cmd string) []string {
 	var first []string
-	for _, seg := range segRe.Split(unwrapShell(cmd), -1) {
+	for _, seg := range shellSegments(unwrapShell(cmd)) {
 		seg = strings.TrimSpace(seg)
 		if seg == "" {
 			continue

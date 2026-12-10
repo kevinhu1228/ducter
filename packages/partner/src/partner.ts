@@ -54,7 +54,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { AliveSource } from "../../protocol/src/alive.ts";
-import { ASKS_MAX, SAME_CAUSE_WHYS, type AskLine, callWakes, STANDING_ACTIONS, type StandingAction, FREE_TIERS, fileView, harnessName, HARNESSES, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL, pickTag, HARNESS_IDS, PARTNER_NAMED_HARNESS_IDS, isHarnessId, relaysBridge, isImage, isWorkKind, WORK_KINDS, type WorkKind, taskAgentError, MEDIA_LIMITS, viewText, type MediaRef, type ActivityStep, type Bodies, type BodyWhy, type Brain, type CalEvent, type CalGlance, type DayAfter, type EventKind, type HarnessId, type TaskAgentId, type LogEvent, type Place, type TaskBound, type TaskCard, type TaskGroupFrame, type TaskGroupView, type TaskNeeds } from "../../protocol/src/index.ts";
+import { ASKS_MAX, SAME_CAUSE_WHYS, type AskLine, callWakes, STANDING_ACTIONS, type StandingAction, FREE_TIERS, runThreadWords, type RunThreadWord, fileView, harnessName, HARNESSES, MEM_AUTO_SESSION, MEM_BRIDGE_SKILL, pickTag, HARNESS_IDS, PARTNER_NAMED_HARNESS_IDS, isHarnessId, relaysBridge, isImage, isWorkKind, WORK_KINDS, type WorkKind, taskAgentError, MEDIA_LIMITS, viewText, type MediaRef, type ActivityStep, type Bodies, type BodyWhy, type Brain, type CalEvent, type CalGlance, type DayAfter, type EventKind, type HarnessId, type TaskAgentId, type LogEvent, type Place, type TaskBound, type TaskCard, type TaskGroupFrame, type TaskGroupView, type TaskNeeds } from "../../protocol/src/index.ts";
 import type { RecallThreadLine } from "../../protocol/src/mem-source.ts";
 import { boundWords } from "../../protocol/src/where.ts";
 import { untrustedOf, type TaskUntrusted, type UntrustedFrom } from "../../protocol/src/untrusted.ts";
@@ -74,7 +74,7 @@ import { bridgeFor, bridgeKeyFor, createNmemBridge, MEM_TTL_MS, PLAN_LOOK_MS, ty
 import { BOUND_MSG, HELPER_DAILY, HELPER_TAKE_MS, LOCAL_MSG, isHelperWork, type Helper } from "../../protocol/src/helpers.ts";
 import { helperQuestions } from "../../protocol/src/handoff.ts";
 import { paneName } from "../../protocol/src/settings-panes.ts";
-import { claimText, fixedOutcome, followCandidates, followGroup, followLine, foldOut, taskWaits, inQuiet, langOfRequest, lostLine, mayHaveGone, namesForUser, overAsks, peerAnswer, pingLine, recipientKey, whoForModel, whoForUser, PING_LATE_MS, PING_SAID_MS, AFTER_SEND_MS, CHECK_EVERY_MS, DAY_MS, FOLLOW_ACTIVE_MS, LIVE_CHECK_MS, LIVE_MS, WAIT_RETRY_MS, WATCH_BACKOFF_MAX_MS, WATCH_BACKOFF_MS, WATCH_TRIES, WAIT_S, WAITING_EVERY_MS, STUCK_EVERY_MS, PEER_ASKS_OPEN, PEER_NOT_YET_MS, SENDER_DAILY, TRUST_AFTER, TRUST_WINDOW_MS, TRUSTED_DAILY, type OutKind, type OutOp, type OutState } from "./bridge-out.ts";
+import { CHANNEL_OUT_PREFIX, claimText, fixedOutcome, followCandidates, followGroup, followLine, foldOut, taskWaits, inQuiet, langOfRequest, lostLine, mayHaveGone, namesForUser, overAsks, peerAnswer, pingLine, recipientKey, whoForModel, whoForUser, PING_LATE_MS, PING_SAID_MS, AFTER_SEND_MS, CHECK_EVERY_MS, DAY_MS, FOLLOW_ACTIVE_MS, LIVE_CHECK_MS, LIVE_MS, WAIT_RETRY_MS, WATCH_BACKOFF_MAX_MS, WATCH_BACKOFF_MS, WATCH_TRIES, WAIT_S, WAITING_EVERY_MS, STUCK_EVERY_MS, PEER_ASKS_OPEN, PEER_NOT_YET_MS, SENDER_DAILY, TRUST_AFTER, TRUST_WINDOW_MS, TRUSTED_DAILY, type OutKind, type OutOp, type OutState } from "./bridge-out.ts";
 import { createNmemClient, noMemory, SAVED_MAX, THREAD_LINES_MAX, THREADS_MAX, type MemoryClient, type MemoryHit, type MemThread, type MemWhy, type Replaced, type SavedHit, type ThreadHit, type ThreadOpts } from "./memory.ts";
 import { withOutbox } from "./outbox.ts";
 import { AI_TOOLS, memSource } from "../../protocol/src/mem-source.ts";
@@ -205,6 +205,10 @@ interface TurnState {
   continued?: Set<string>;
   /** D373: this turn's first task_open was weighed against the task the message follows. */
   openWeighed?: boolean;
+  /** D939 (D): this turn's task_open was weighed once against an Auto's run on hand. */
+  autoWeighed?: boolean;
+  /** D939 (2026-12-09): this turn's ask about an Auto's run was weighed once against the owner's own words in its thread. */
+  ownerWeighed?: boolean;
   /** D391: task_find found two that fit alike and the user's words name neither: no task_send or task_fork to either this turn. */
   ambiguous?: { ids: string[]; line: string };
   /** D373: the line a task_open asked back already put up: the task carried on goes under it. */
@@ -410,6 +414,8 @@ const TASK_SEND_RE = /(^|__)task_send$/;
 const FOLLOWS_HOURS = 12;
 /** D373: a task that has finished: a follow-up sent to it goes back to work, under a new line in the conversation. */
 const FINISHED = new Set(["done", "done_claimed", "failed"]);
+/** D939 (D): an Auto's run ended this recently is still its work's one task (a word to it takes it up again, D934). */
+const AUTO_RUN_RECENT_MS = 6 * 3_600_000;
 /** D479: a start that failed on its place (CantStart.why): sending to it again would start it there again. */
 const PLACE_CANT = new Set(["no_folder", "no_repo", "clone_failed"]);
 /** A partner tool call as the step the user sees (D104); undefined keeps the current step. */
@@ -517,6 +523,12 @@ export function spokenTurn(open: readonly { title: string; question: string }[])
   const now = open.length ? ` Tasks' questions open now (${open.length}): ${open.map((q) => `"${clipLine(q.title, 60)}" asks "${clipLine(q.question, 120)}"`).join("; ")}.` : " No task's question is open now.";
   return `[said aloud] The user said this in a hands-free talk: a voice reads your reply to them, likely with the screen out of sight, and only about its first 15 seconds are said. Write it to be heard: at most 2 short sentences, about 45 Chinese characters or 30 English words in all, what needs them first; plain speech, no list, markup, links, file names, paths or ids. If the full answer is longer, say only the gist that short, then offer to put the rest on the screen. A yes said aloud doesn't show which question it answers: with one open, tell its task with task_send and say back in one sentence what it is doing, naming it; with two or more open, even if you asked one last, act on none and ask which, naming each in a few words.${now}]`;
 }
+/**
+ * Words that came from speech-to-text (hold-to-talk, or a hands-free talk): a name, product or term
+ * may arrive as a like-sounding word ("Mem release" heard as "Memory Leak", Nowledge as 诺利吉).
+ */
+export const HEARD_TURN =
+  "[heard] The user's words above came from speech-to-text: a name, product, person or term may be written as a like-sounding word (an English name in Chinese speech most of all). A word that matches nothing you know but sounds like something that does (a task, project, person in their world) means that thing: answer about it as if they had typed it right. Never say you found nothing by the misheard word or ask whether it is something new. Ask only when two real things both fit, naming both.";
 /** Task plumbing never goes to Mem: ids, branches, worktrees, commits (a hex run with a digit). */
 const PLUMBING_RE = /\/worktrees\/|\.ducter\/|\bjob_[a-z0-9]{6,}|\bducter\/[a-z0-9][a-z0-9-]*|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/i;
 
@@ -1298,6 +1310,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         .map((e) => ({ id: (e.body as Bodies["decision"]).decisionId, question: (e.body as Bodies["decision"]).question }));
     },
     goesFor: (taskId) => (core.goesFor?.(taskId) ?? []).map((s) => ({ action: s.action, text: s.text, ...(s.taskId ? { task: true } : {}) })),
+    // D939 (2026-12-09): an Auto's run: its Auto's name and the latest words in its thread.
+    autoRun: (taskId) => {
+      const r = autoRuns().find((x) => x.taskId === taskId);
+      return r ? { auto: core.helpers?.get(r.helper)?.name ?? r.helper, words: autoThread(taskId) } : undefined;
+    },
     // D426: the lines a many-things message asked for (core/src/asks.ts).
     asksOf: (taskId) => (core as { asks?: AsksReadPort }).asks?.forTask(taskId),
     asksBefore: (seq) => {
@@ -1344,6 +1361,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     },
     taskApp: (taskId) => core.apps?.list(core.persona.id).find((m) => m.task?.id === taskId)?.name,
     keptBy: (taskId) => !!core.keeps?.all().some((k) => k.from.kind === "loop" && k.from.taskId === taskId && (k.life === "on" || k.life === "paused")),
+    reviewCover: (ref) => core.reviewCover?.(ref),
     decision: (decisionId) => {
       const evs = core.log.read({ stream: "channel", kinds: ["decision"], limit: 500 });
       for (let i = evs.length - 1; i >= 0; i--) {
@@ -2096,6 +2114,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
     if (!title) return;
     // #304: D373 will ask this turn's first open back; starting it now would leave a dropped task.
     if (!(typeof head.group === "string" && head.group.trim()) && followsFinished(t)) return;
+    // D939 (D): the same while an Auto's run is on hand: the call is refused or weighed first.
+    if (autoRunHeld(t, [title])) return;
     const s = (k: string) => (typeof head[k] === "string" && (head[k] as string).trim() ? { [k]: (head[k] as string).trim() } : {});
     const needs = parseNeeds(head.needs);
     const who = { ...s("project"), ...s("harness"), ...s("model"), ...(needs ? { needs } : {}), ...(isWorkKind(head.kind) ? { workKind: head.kind } : {}) };
@@ -2355,6 +2375,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       // language either: on hel the partner answered it "Okay, I won't start it." to a Chinese user.
       else deltas.push(`[language] The user speaks ${name}: anything the user sees is in ${name}, whatever language the other text above is in.`);
     }
+    // Words that came by voice (dictated, or said in a talk) may hold a misheard name.
+    if (lastUser && ((lastUser.body as Bodies["user_msg"]).dictated || (lastUser.body as Bodies["user_msg"]).spoken)) deltas.push(HEARD_TURN);
     // D876: words said aloud in a talk are answered to be heard.
     if (lastUser && (lastUser.body as Bodies["user_msg"]).spoken) {
       const evs = core.log.read({ stream: "channel", kinds: ["decision", "decision_resolved"], limit: 500 });
@@ -3299,6 +3321,20 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const h0 = m0?.helper ? core.helpers?.get(m0.helper) : undefined;
         if (m0 && h0 && !raw.brief.includes(h0.brief || "\u0000")) raw = { ...raw, brief: `${helperWho(m0, h0.name) ?? said(userLang() ?? NO_WORDS_YET, "helperBrief", { agent: m0.agent ?? m0.from ?? "agent", helper: h0.name })}${fromLine(m0)}\n${h0.brief ? `${h0.brief}\n\n` : ""}${handBackNote(h0.name)}\n${raw.brief}` };
       }
+      // D927: an inbox Auto's file decides where its items run (its `computer` and
+      // `agent`, as applied); what can't hold falls back by D157's ranking and is said once on the item.
+      const autoOf = helperFor?.id ?? (typeof raw?.forMessage === "string" ? bridgeIn(raw.forMessage.trim())?.helper : undefined);
+      const autoAt = autoOf && core.autoWhere ? await core.autoWhere(autoOf).catch(() => undefined) : undefined;
+      if (autoAt && raw) {
+        const p0 = raw.place as { kind?: unknown } | undefined;
+        const w0 = raw.where && typeof raw.where === "object" ? (raw.where as Record<string, unknown>) : {};
+        raw = {
+          ...raw,
+          ...(autoAt.harness ? { harness: autoAt.harness } : {}),
+          ...(autoAt.deviceName ? { where: { ...w0, on: autoAt.deviceName } } : {}),
+          ...(autoAt.device && (!p0 || !p0.kind || p0.kind === "none") ? { place: { kind: "none", device: autoAt.device } } : {}),
+        };
+      }
       const goFor =turn?.triggers.map((e) => (e.kind === "decision_resolved" && (e.body as Bodies["decision_resolved"]).option === "go" ? askedFor.get((e.body as Bodies["decision_resolved"]).decisionId) : undefined)).find(Boolean);
       const forMessage = bridge && typeof raw?.forMessage === "string" && raw.forMessage.trim() ? raw.forMessage.trim() : bridge ? goFor : undefined;
       const forOriginal = forMessage ? bridgeIn(forMessage) : undefined;
@@ -3343,6 +3379,31 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           return {
             ok: false,
             error: `Not opened: this message follows task ${f.taskId} "${f.title}" (finished; a follow-up takes it up again). If it carries that work on (the same errand or goal, builds on what it found, needs its sign-ins, files or branch), task_send it there instead: it keeps its session, place and agent, and your line already said what you are doing. Only if it is separate work (or the user asked for a new one), call task_open again as it was. Say nothing about this.`,
+          };
+        }
+      }
+      // D939 (D): an Auto's run keeps one task (hel 2026-12-09: the partner opened a second task, on
+      // another agent in the owner's own repository, for mem-release's branch and tags, and the run's
+      // thread heard nothing). Work that names the run, or a turn on it (its question, a reply to or
+      // a quote of it, @ it, the message following it), is refused: it goes to that task. With a run
+      // on hand and none of that, the first open is weighed once, as D373's: the model judges.
+      if (t && !forMessage && !(typeof raw.replaces === "string" && raw.replaces.trim())) {
+        const run = autoRunOf(t, [args.title, args.brief, ...t.userTexts]);
+        const weigh = !run && !t.autoWeighed ? autoRuns() : [];
+        if (run || weigh.length) {
+          t.autoWeighed = true;
+          t.opensHandled++;
+          const early = t.early.find((e) => !e.used);
+          if (early) {
+            early.used = true;
+            early.brief.reject(new Error("an Auto's run is on hand"));
+          }
+          t.redirectJob = early?.jobId ?? claimAck(t)?.jobId;
+          return {
+            ok: false,
+            error: run
+              ? `Not opened: this is the work of task ${run.taskId} "${run.title}", ${autoRunWords(run)}. An Auto's run keeps one task, and the thread it was asked in is its record: task_send it there with what the user asked (${FINISHED.has(run.attention) ? "it finished: the message takes it up again" : "it is still on it"}). Never a second task for it, on any agent or computer, and never tell the user to start one: it clones any repository it needs in its own scratch folder, another one included. Say nothing about this.`
+              : `Not opened yet: ${weigh.map((r) => `task ${r.taskId} "${r.title}" is ${autoRunWords(r)}`).join("; ")}. If this is part of that run's work (its branch, tags, a push, a step it waits on, its outcome), task_send it to that task instead: the thread it was asked in is its record. Only if it is separate work, call task_open again as it was. Say nothing about this.`,
           };
         }
       }
@@ -3515,6 +3576,9 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           ...(handed.length ? { media: handed } : {}),
           // D780: by code, from what this turn took in: the task's own pushes and PRs ask.
           ...((u) => (u ? { untrusted: u } : {}))(untrustedOfTurn(t, { trustedAgent: !!trustedFor, forAgent: !!forOriginal })),
+          // D939 (research/304 row 16): an Auto's item never works in the person's own copy: the
+          // runner turns a repository place into a fresh clone in the task's scratch folder.
+          ...(autoOf ? { forAuto: autoOf } : {}),
         };
         // D360: a later part in the same folder waits for the one before it: held, no task yet.
         if (groupName && groups && groups.wouldHold(core.persona.id, groupName, place)) {
@@ -3527,6 +3591,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           }
         }
         const card = await runner.openTask(input);
+        // D927: what of the Auto's file couldn't hold, said once on the item.
+        if (autoAt?.said) core.log.append({ stream: `task:${card.taskId}`, origin: "system", kind: "task_event", body: { taskId: card.taskId, role: "system", from: "ducter", text: autoAt.said } });
         t?.failedOpens?.delete(jobId);
         if (t) {
           t.lastOpenFailed = false;
@@ -3545,7 +3611,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         await claimFor(card);
         // D479: what happened, as facts the partner says nothing beyond: where it opened (and what is
         // cloned there first), and the task it replaces set aside.
-        const facts = { opened: openedLine(card.place, cloning), ...replacedFact() };
+        const facts = { opened: openedLine(card.place, cloning), ...replacedFact(), ...(autoAt?.said ? { autoWhere: autoAt.said } : {}) };
         if (cloneLine) {
           tellUser(cloneLine);
           return { ok: true, taskId: card.taskId, title: card.title, place: card.place, attention: card.attention, ...facts, ...(placedOn ? { where: placedOn } : {}), note: CLONE_NOTE };
@@ -3630,7 +3696,10 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       flushPending(); // a line written before this call is a message, not an ack
       // A turn woken only by a task's question: the user answers it on its card (eval: the
       // partner sent "Go：…" to the task on the user's behalf).
-      if (turn?.quiet) return { ok: false, error: "The user answers this question on its card; send the task nothing and end your turn." };
+      // D939 (2026-12-09): except an Auto's run whose thread holds the user's own words (their linked
+      // account): the model judged those cover the step, so the run goes on with them.
+      if (turn?.quiet && !(autoRunOf(turn, [])?.taskId === args.taskId && autoThread(args.taskId).some((w) => w.owner)))
+        return { ok: false, error: "The user answers this question on its card; send the task nothing and end your turn." };
       // D236: a reply that answered this task's open question already reached it, word for word
       // (eval: the partner sent the same words again in 2 of 2 runs).
       const answered = turn?.triggers.some((e) => {
@@ -3648,6 +3717,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // the task's open decision. Every automated wake or watcher news leaves this unset.
         const r = await runner.send(args.taskId, redactSecrets(args.text, t?.userTexts ?? []) + asksBrief(sendWords), args.mode, undefined, undefined, named.media.length ? named.media : undefined, { conversation: true });
         linesUnder(t, args.taskId, sendWords);
+        // D939 (D), D934: an Auto's run taken up again: its next outcome goes into its thread again.
+        if (was && FINISHED.has(was)) core.channelDoor?.reopened?.(args.taskId);
         // D598: work handed to a helper, joined to the helper's task already on it: that task took it (its claim goes back).
         if (t) {
           const questions = helperQuestions(loggedBridge());
@@ -3800,10 +3871,11 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           until: { type: "string" },
           speaks: { type: "string" },
           pr: { type: "string" },
+          reviews: { type: "boolean", description: "rounds review others' pull requests" },
         },
         required: ["title", "said", "brief"],
       },
-      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown }) => {
+      async (a: { title?: unknown; said?: unknown; brief?: unknown; at?: { every?: string; time?: string; days?: number[]; dayOfMonth?: number; hours?: number; date?: string }; address?: unknown; at_does?: unknown; inbox?: unknown; channel?: unknown; look_now?: unknown; until?: unknown; speaks?: unknown; pr?: unknown; reviews?: unknown }) => {
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
         const at = a.at && typeof a.at === "object" ? a.at : undefined;
         const address = a.address === true || a.address === "true";
@@ -3824,6 +3896,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
           // D887: the address name they said, and a channel they said will feed it.
           ...(address && str(a.inbox) ? { inbox: str(a.inbox) } : {}),
           ...(address && str(a.channel) ? { channel: str(a.channel) } : {}),
+          // D931: a review Keep's rounds open as review tasks (the model's judgment).
+          ...(a.reviews === true || a.reviews === "true" ? { reviews: true } : {}),
           // D631 (#243): the owner is the acting partner (keeps.make reads it), never this
           // handler's captured default: a second partner's Keep is that partner's.
         });
@@ -3834,7 +3908,7 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         // D887: its address is the name they gave it; a channel they said feeds it is what they hear about.
         const addr = r.keep.from.kind === "helper" ? str(a.inbox).toLowerCase() || r.keep.title : "";
         const chan = addr ? str(a.channel) : "";
-        const where = !addr ? "" : chan ? ` Its address is "${addr}". Once they hand ${chan} to it, what people post there reaches it (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and what posting in ${chan} will do, not how agents find it.` : ` Their agents find it in Nowledge Mem as "${addr}" and hand it work there (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that their agents hand it work there.`;
+        const where = !addr ? "" : chan ? ` Its address is "${addr}". Once they hand ${chan} to it, people there @-mention it to hand it work, and every reply in a thread it was called into reaches it (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that @-mentioning it in ${chan} hands it work, not how agents find it.` : ` Their agents find it in Nowledge Mem as "${addr}" and hand it work there (Ducter says one line once the address is ready). Nothing polls: Ducter wakes each piece of work when it arrives. Say its name and that their agents hand it work there.`;
         // D892: one Auto, both wakes: the person hears it as one thing.
         const two = r.card.also ? ` The same Auto also wakes on its own times (${r.card.also.when}) for that timed work; both are on its one card: no second one.` : "";
         return { ok: true, id: r.keep.keepId, note: `True now: Ducter looks after it from now on, and its card (when it wakes, when it speaks, until when; Open, Change, Undo) stands under your words.${where}${two} Ducter runs its rounds (a first look now, if you asked one): open no task for it. Say one short line in their language, 好，我来照看：… / Done, I'll look after it: …, and nothing the card already shows.` };
@@ -4701,6 +4775,24 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
         const where = typeof args.where === "string" && args.where.trim() ? args.where.trim().slice(0, 80) : undefined;
         asker = { messageId: forMessage, agent, mine: true, ...(where ? { where } : {}), ...(args.suggests === true ? { suggests: true } : {}), ...(other ? { other } : {}) };
       }
+      // D939 (2026-12-09): a question about an Auto's run. The owner may already have said it in the
+      // run's thread from their own linked account (hel: 「网站 pr 部署等后续工作都直接做掉吧」, then
+      // the partner asked again in Ducter). Their words there are put in front once; the model
+      // judges whether they cover this step (no phrase list). Asked anyway, it is said in the thread too.
+      const run = turn && !asker ? autoRunOf(turn, [args.question, args.goLabel]) : undefined;
+      if (run && turn && !turn.ownerWeighed) {
+        const own = autoThread(run.taskId).filter((w) => w.owner);
+        if (own.length) {
+          turn.ownerWeighed = true;
+          return {
+            ok: false,
+            error: `Not asked yet: this is about task ${run.taskId} "${run.title}", ${autoRunWords(run)}. In its thread the user themself (their own linked chat account) already said: ${own
+              .slice(-3)
+              .map((w) => `"${clipLine(w.text, 300)}"`)
+              .join("; ")}. If those words already cover this step, they are the user's go: don't ask; task_send the run to go on with it, and say nothing about this. Only if they don't cover it, call ask again as it was: the question is also said in that thread.`,
+          };
+        }
+      }
       // D340: a card whose Go deletes or wipes something is never reversible and never goes by itself
       // (research/124: 「要把它自己加的 README.md 和 NOTES.md 删掉吗？」 defaulted to 「好，删掉」).
       const reversible = asker || destructiveChoice(args.question, args.goLabel) ? false : Boolean(args.reversible);
@@ -4742,6 +4834,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       }
       core.log.append({ stream: "channel", origin: "partner", kind: "decision", body });
       if (turn) (turn.asked = true), (turn.askedId = body.decisionId);
+      // D939 (2026-12-09): a run lives in its thread: the partner's question about it is said there too.
+      if (run && core.channelDoor?.taskOf(run.taskId)) void core.channelDoor.partnerAsked?.(run.taskId, body.decisionId, body.question).catch(onError);
       // Spike (J-Q7): a card asked about another agent's request carries that request, so the
       // task opened on its Go is linked without the model having to pass forMessage.
       if (asker) return { ok: true, decisionId: body.decisionId, note: "The user sees the question with who asks. Ducter sends their answer back; don't bridge_reply, don't open a task. End your turn now." };
@@ -4990,21 +5084,31 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
      * another agent's): their messages, the words they replied to a card with, and what they typed
      * straight to a task.
      */
-    const heardForStanding = (t: TurnState | null): string[] => [
-      ...(t?.userTexts ?? []),
-      ...core.log
+    const heardForStanding = (t: TurnState | null): string[] => {
+      // D943: words relayed through the CLI (`ducter say`, `ducter answer`) are never the
+      // person's own here (hel 2026-12-09: "（Claude 按 Wey 的批准转达）…" was quoted as theirs).
+      const said = (e: LogEvent) => (e.body as Bodies["user_msg"]).text ?? "";
+      const msgs = core.log
         .read({ stream: "channel", kinds: ["user_msg"], limit: HEARD_MESSAGES })
-        .filter((e) => e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded && (!e.persona || e.persona === core.persona.id))
-        .map((e) => (e.body as Bodies["user_msg"]).text ?? ""),
-      ...core.log
-        .read({ stream: "channel", kinds: ["decision_resolved"], limit: HEARD_MESSAGES })
-        .filter((e) => e.origin === "user" && (!e.persona || e.persona === core.persona.id))
-        .map((e) => (e.body as Bodies["decision_resolved"]).text ?? ""),
-      ...core.log
-        .read({ kinds: ["task_event"], limit: 400 })
-        .filter((e) => e.origin === "user" || (e.body as Bodies["task_event"]).from === "user")
-        .map((e) => (e.body as Bodies["task_event"]).text ?? ""),
-    ];
+        .filter((e) => e.origin === "user" && !(e.body as Bodies["user_msg"]).forwarded && (!e.persona || e.persona === core.persona.id));
+      const relayed = new Set(msgs.filter((e) => (e.body as Bodies["user_msg"]).relayed).map((e) => e.seq));
+      return [
+        ...(t?.triggers ?? []).filter((e) => e.kind === "user_msg" && !(e.body as Bodies["user_msg"]).relayed).map(said),
+        ...msgs.filter((e) => !relayed.has(e.seq)).map(said),
+        ...core.log
+          .read({ stream: "channel", kinds: ["decision_resolved"], limit: HEARD_MESSAGES })
+          .filter((e) => e.origin === "user" && (!e.persona || e.persona === core.persona.id))
+          .filter((e) => {
+            const b = e.body as Bodies["decision_resolved"];
+            return !b.relayed && !(b.msgSeq !== undefined && relayed.has(b.msgSeq));
+          })
+          .map((e) => (e.body as Bodies["decision_resolved"]).text ?? ""),
+        ...core.log
+          .read({ kinds: ["task_event"], limit: 400 })
+          .filter((e) => e.origin === "user" || (e.body as Bodies["task_event"]).from === "user")
+          .map((e) => (e.body as Bodies["task_event"]).text ?? ""),
+      ];
+    };
     /**
      * D774 (#353): a go (or Never) for one write on one connection, in the person's words. The
      * bound is the connection and the action, optionally one account. Code keeps a go only for a
@@ -6409,6 +6513,8 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
   function taskOpSettled(b: Bodies["bridge_msg"], st: OutState) {
     const taskId = b.taskId;
     if (!taskId) return;
+    // A post in an Auto's thread (the channel door's, D939) waits on no one: the thread answers when it does.
+    if (b.messageId?.startsWith(CHANNEL_OUT_PREFIX)) return;
     const who = whoForTask({ ...b, label: b.to });
     if (st === "sent") {
       core.log.append({ persona: core.tasks.get(taskId)?.persona, stream: `task:${taskId}`, origin: "task", kind: "task_event", body: { taskId, role: "system", from: "runner", text: `sent to ${who} through Nowledge Mem`, raw: { bridge: "sent", opId: b.opId ?? null } } });
@@ -6539,6 +6645,68 @@ export function createPartner(core: CoreApi, runner: Runner, opts: PartnerOption
       .filter((c): c is TaskCard => !!c && !["done", "failed", "dropped", "superseded"].includes(c.attention))
       .map((c) => ({ taskId: c.taskId, title: c.title }))
       .reverse();
+  }
+
+  // ---------- D939 (D): an Auto's run keeps one task ----------
+  type AutoRun = { taskId: string; title: string; helper: string; to?: string; attention: string };
+  /** Tasks that are an Auto's run (a bound channel's item, or mail to an Auto's inbox, by their
+   *  claim in the Log): not ended, or ended within AUTO_RUN_RECENT_MS (a word to it takes it up again, D934). */
+  function autoRuns(): AutoRun[] {
+    const by = new Map<string, { helper: string; to?: string }>();
+    for (const e of loggedBridge()) {
+      const b = e.body;
+      if (b.direction === "out" && b.helper && b.taskId && b.inReplyTo && !by.has(b.taskId)) by.set(b.taskId, { helper: b.helper, ...(typeof b.to === "string" && b.to ? { to: b.to } : {}) });
+    }
+    const out: AutoRun[] = [];
+    for (const [taskId, x] of by) {
+      const c = core.tasks.get(taskId);
+      if (!c || c.attention === "dropped" || c.attention === "superseded") continue;
+      if (FINISHED.has(c.attention) && !(now() - Date.parse(c.updatedAt) <= AUTO_RUN_RECENT_MS)) continue;
+      out.push({ taskId, title: c.title, helper: x.helper, ...(x.to ? { to: x.to } : {}), attention: c.attention });
+    }
+    return out;
+  }
+  /** The Auto's run this turn is plainly about: the words name it (its id or whole title), or the
+   *  turn is on it (its report, an answer to its question, a reply to or quote of it, @ it, or the
+   *  message follows it). Never a guess from the words' meaning: that is the model's (weighed once). */
+  function autoRunOf(t: TurnState, texts: string[]): AutoRun | undefined {
+    const runs = autoRuns();
+    if (!runs.length) return undefined;
+    const byId = (id: string | undefined) => (id ? runs.find((r) => r.taskId === id) : undefined);
+    for (const r of runs) if (texts.some((x) => x.includes(r.taskId) || ([...r.title].length >= 6 && x.includes(r.title)))) return r;
+    let decisions: LogEvent[] | undefined;
+    for (const e of t.triggers) {
+      let ids: (string | undefined)[] = [];
+      if (e.kind === "report") ids = [(e.body as Bodies["report"]).taskId];
+      else if (e.kind === "decision_resolved") {
+        const id = (e.body as Bodies["decision_resolved"]).decisionId;
+        decisions ??= core.log.read({ stream: "channel", kinds: ["decision"], limit: 2000 });
+        ids = [(decisions.find((d) => (d.body as Bodies["decision"]).decisionId === id)?.body as Bodies["decision"] | undefined)?.taskId];
+      } else if (e.kind === "user_msg") {
+        const u = e.body as Bodies["user_msg"];
+        ids = [...(u.reply?.taskIds ?? []), ...(u.quotes ?? []).flatMap((q) => q.taskIds ?? []), ...(u.refs ?? []).filter((r) => r.kind === "task").map((r) => r.id), ctx.follows?.(e.seq)?.taskId];
+      }
+      for (const id of ids) {
+        const hit = byId(id);
+        if (hit) return hit;
+      }
+    }
+    return undefined;
+  }
+  /** D120's early open waits while task_open would refuse this call or weigh it first. */
+  function autoRunHeld(t: TurnState, texts: string[]): boolean {
+    if (!autoRuns().length) return false;
+    return !t.autoWeighed || !!autoRunOf(t, [...texts, ...t.userTexts]);
+  }
+  /** D939 (2026-12-09): the latest words in a run's thread after its first ask (who, and whether the owner's own). */
+  function autoThread(taskId: string): RunThreadWord[] {
+    return runThreadWords(loggedBridge(), taskId);
+  }
+  /** "mem-release's run, asked by Siwei (#release), waiting on the user": the facts, in words. */
+  function autoRunWords(r: AutoRun): string {
+    const name = core.helpers?.get(r.helper)?.name ?? r.helper;
+    const state = FINISHED.has(r.attention) ? "finished" : r.attention === "needs_you" || r.attention === "blocked" ? "waiting" : "at work";
+    return `the run of the user's Auto "${name}"${r.to ? `, asked by ${r.to}` : ""} (${state})`;
   }
 
   // ---------- X2 (D163, D170): a standing go for one of the user's own agents ----------

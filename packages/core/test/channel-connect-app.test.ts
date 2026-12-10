@@ -93,7 +93,7 @@ test("connected from the app: kept beside the file's rows, posts go to the Auto,
   const r = bind.connect({ chat: CLAIM, channel: "#报销", inbox: helper.name, owner: "Wey" });
   expect(r).toMatchObject({ ok: true, fresh: true });
   await waitFor(() => notices().length === 1);
-  expect(notices()[0]).toMatchObject({ channel: CLAIM, text: "这个频道的帖子会交给 报销核对（Wey 的 Auto）。" });
+  expect(notices()[0]).toMatchObject({ channel: CLAIM, text: "在这个频道里 @ 我或 @报销核对，就会交给 报销核对（Wey 的 Auto）。" });
   // Connecting it again is the same row, and says nothing again.
   expect(bind.connect({ chat: CLAIM, channel: "#报销", inbox: helper.name, owner: "Wey" })).toMatchObject({ ok: true, fresh: false });
   await rig.hub.idle();
@@ -102,7 +102,7 @@ test("connected from the app: kept beside the file's rows, posts go to the Auto,
   const file = JSON.parse(readFileSync(join(rig.dir, CHANNEL_BIND_FILE), "utf8"));
   expect(file.app).toEqual([expect.objectContaining({ from: "app", channelId: CLAIM, inbox: helper.name, channel: "#报销" })]);
 
-  const root = rig.sl.inChannel("UMIA00001", "上周出差的打车费 86 元", {}, CLAIM);
+  const root = rig.sl.inChannel("UMIA00001", "<@UBOT> 上周出差的打车费 86 元", {}, CLAIM);
   const b = await waitFor(() => boundMsgs()[0]);
   expect(b).toMatchObject({ helper: helper.id, binding: { kind: "act", conversation: `slack:${CLAIM}/${root}` } });
   // The Auto's reply carries the owner's name, as a file's row does.
@@ -124,7 +124,7 @@ test("a repository row for the same channel wins; the app row shows as replaced;
     ["#报销", "file", false],
     ["#报销", "app", true],
   ]);
-  rig.sl.inChannel("UMIA00001", "打车 86 元", {}, CLAIM);
+  rig.sl.inChannel("UMIA00001", "<@UBOT> 打车 86 元", {}, CLAIM);
   await waitFor(() => boundMsgs().length === 1);
   await new Promise((r) => setTimeout(r, 80));
   expect(boundMsgs()).toHaveLength(1);
@@ -147,7 +147,7 @@ test("removing an app row ends it at once: the channel's posts are its own again
   expect(bind.unbind(r.id)).toBe(true);
   expect(bind.lines()).toEqual([]);
   expect(bind.groups(helper.name)).toEqual([]);
-  rig.sl.inChannel("UMIA00001", "打车 86 元", {}, CLAIM);
+  rig.sl.inChannel("UMIA00001", "<@UBOT> 打车 86 元", {}, CLAIM);
   await new Promise((r) => setTimeout(r, 120));
   expect(boundMsgs()).toEqual([]);
 });
@@ -156,7 +156,7 @@ test("a Slack Connect file (check_file_info) is read through files.info instead 
   const { rig, bind, saved } = setup();
   await rig.linked("slack");
   bind.connect({ chat: CLAIM, channel: "#报销", inbox: helper.name, owner: "Wey" });
-  rig.sl.fileInChannel("UMIA00001", "打车票", { id: "F0TAXI001", name: "taxi.jpg", bytes: new Uint8Array([1, 2, 3]), stub: true }, CLAIM);
+  rig.sl.fileInChannel("UMIA00001", "<@UBOT> 打车票", { id: "F0TAXI001", name: "taxi.jpg", bytes: new Uint8Array([1, 2, 3]), stub: true }, CLAIM);
   const b = await waitFor(() => boundMsgs()[0]);
   expect(rig.sl.sent("files.info")).toEqual([expect.objectContaining({ file: "F0TAXI001" })]);
   expect(saved).toEqual(["taxi.jpg"]);
@@ -167,7 +167,7 @@ test("a file Slack won't let it read: the Auto is told it exists and couldn't be
   const { rig, bind, saved } = setup();
   await rig.linked("slack");
   bind.connect({ chat: CLAIM, channel: "#报销", inbox: helper.name, owner: "Wey" });
-  rig.sl.fileInChannel("UMIA00001", "发票", { id: "F0INV0001", name: "invoice.pdf", bytes: new Uint8Array([1]), stub: true, denied: true }, CLAIM);
+  rig.sl.fileInChannel("UMIA00001", "<@UBOT> 发票", { id: "F0INV0001", name: "invoice.pdf", bytes: new Uint8Array([1]), stub: true, denied: true }, CLAIM);
   const b = await waitFor(() => boundMsgs()[0]);
   expect(saved).toEqual([]);
   // Slack's stub has no name, and access_denied gives none: it is "an attachment", unread, with its why.
@@ -179,7 +179,7 @@ test("a file it can name but not read (an external link, never sent the token) i
   const { rig, bind } = setup();
   await rig.linked("slack");
   bind.connect({ chat: CLAIM, channel: "#报销", inbox: helper.name, owner: "Wey" });
-  rig.sl.event({ type: "message", subtype: "file_share", channel: CLAIM, channel_type: "channel", user: "UMIA00001", text: "收据", ts: "1700000999.000100", files: [{ id: "F0EXT0001", name: "receipt.pdf", is_external: true, url_private: "https://drive.example.invalid/receipt.pdf" }] });
+  rig.sl.event({ type: "message", subtype: "file_share", channel: CLAIM, channel_type: "channel", user: "UMIA00001", text: "<@UBOT> 收据", ts: "1700000999.000100", files: [{ id: "F0EXT0001", name: "receipt.pdf", is_external: true, url_private: "https://drive.example.invalid/receipt.pdf" }] });
   const b = await waitFor(() => boundMsgs()[0]);
   expect(envOf(b).attachments).toEqual([{ name: "receipt.pdf", unread: "external" }]);
   expect(b.text.split("\n")[0]).toContain("读不到附件「receipt.pdf」");

@@ -312,7 +312,7 @@ function ChannelCard({ v, manifest }: { v: ChannelView; manifest: string }) {
         <Connect v={v} manifest={manifest} who={who} />
       ) : (
         <>
-          {v.reinstall && <Reinstall manifest={manifest} />}
+          {v.reinstall && <Reinstall manifest={manifest} scopes={v.scopes} />}
           {v.state === "unlinked" && <Link v={v} />}
           {v.state === "linked" && (
             <Row title={linkedWho(v)} line={v.kind === "slack" ? t("chats.sl.linked.goes") : v.kind === "feishu" ? t("chats.fs.linked.goes") : t("chats.linked.goes", name)} />
@@ -320,7 +320,8 @@ function ChannelCard({ v, manifest }: { v: ChannelView; manifest: string }) {
           {/* D856: a channel the team's channels.md binds to an Auto, one plain line each. */}
           {(v.bound ?? []).map((b) => {
             // A Feishu group is bound by its name: its messages, not posts.
-            const line = t(v.kind === "feishu" ? "chats.fs.bound" : "chats.sl.bound", b.channel, b.auto);
+            // D930: only what is addressed to Ducter reaches the Auto, unless its wake reads every post.
+            const line = t(`chats.${v.kind === "feishu" ? "fs" : "sl"}.bound${b.every ? ".every" : ""}`, b.channel, b.auto);
             return (
               <Row key={b.id} title={line}>
                 {/* D857: a quiet destructive action, as the foot's 断开 (D289); the Mac's quietDanger. */}
@@ -641,10 +642,17 @@ function Link({ v }: { v: ChannelView }) {
 }
 
 /** D531: an app made before the current manifest: one plain line, the new manifest one press away. */
-function Reinstall({ manifest }: { manifest: string }) {
+/** D933: with what Slack said is missing, the line names the scopes, the events and the steps. */
+export function reinstallLine(scopes?: { missing: string[]; events: string[] }): string {
+  if (!scopes?.missing.length) return t("chats.sl.re.how");
+  const sep = t("chats.sl.re.sep");
+  return scopes.events.length ? t("chats.sl.re.scopes", scopes.missing.join(sep), scopes.events.join(sep)) : t("chats.sl.re.scopes.noev", scopes.missing.join(sep));
+}
+
+function Reinstall({ manifest, scopes }: { manifest: string; scopes?: { missing: string[]; events: string[] } }) {
   const [copied, setCopied] = useState(false);
   return (
-    <Row title={t("chats.sl.re.title")} line={t("chats.sl.re.how")}>
+    <Row title={t("chats.sl.re.title")} line={reinstallLine(scopes)}>
       <Btn kind="secondary" size="sm" label={t(copied ? "chats.sl.copied" : "chats.sl.copy")} about="Slack" onClick={() => void navigator.clipboard?.writeText(manifest).then(() => setCopied(true))} />
     </Row>
   );

@@ -123,7 +123,9 @@ test("the manifest makes a bot user with DM-only scopes and Socket Mode, never a
   // D571: and its replies in a thread the partner answered in reach it without an @.
   expect(m.oauth_config.scopes.bot).toContain("channels:history");
   expect(m.oauth_config.scopes.bot).toContain("groups:history");
-  expect(m.settings.event_subscriptions.bot_events).toEqual(["app_mention", "message.channels", "message.groups", "message.im", "reaction_added"]);
+  expect(m.settings.event_subscriptions.bot_events).toEqual(["app_mention", "message.channels", "message.groups", "message.im", "reaction_added", "reaction_removed"]);
+  // D933: reactions:write, asked for now so a later ack by reaction needs no second reinstall.
+  expect(m.oauth_config.scopes.bot).toContain("reactions:write");
 });
 
 const SCOPES = ["app_mentions:read", "channels:history", "groups:history", "chat:write", "chat:write.customize", "im:history", "im:read", "im:write", "users:read", "files:read", "files:write"];

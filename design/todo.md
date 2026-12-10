@@ -9,6 +9,70 @@ line `ducter check report` prints for it, naming the result file: "Seen live:
 computer that ran them (`~/.ducter/checks/`), never in git (D75); a passed item is ticked with its
 line.
 
+## A partner's look, after D956 (issue #588)
+
+- [ ] **A cast view**: every partner together at a generous size, and every figure folder on the
+  home (earlier looks kept after a redraw too), each opening its six states. Needs its place
+  decided (a new place to learn, or a fold of 伙伴们) before it is built. Trigger: a second person
+  who keeps more figure folders than partners, or asks again for the whole cast at once.
+- [ ] **Save a pose from the viewer**: the frame as a PNG for a figure the person made (never a
+  draft's). A Save in D867's viewer is a new action on a picture-like layer; decide it with the
+  picture viewer's own Save. Trigger: a second ask to keep or share a figure's frames.
+
+## The event loop on a big home, after D952
+
+- [ ] **Check on hel** after the release: the main thread's CPU back near its old ~10% a day, and a
+  request answered in well under a second. Trigger: the first release with D952.
+- [ ] **A sampler that needs no restart**: with `DUCTER_PROFILE=1` the home writes a `.cpuprofile`
+  of the next 30 s on SIGUSR2 (`<home>/profiles/`), so a hot loop on a real home is profiled where it
+  happens. Trigger: the next time a home runs hot and the synthetic home does not reproduce it.
+- [ ] **On hand's other per-build walks**: the first On hand after a start reads each listed task's
+  latest step and background work (seconds on a big home, once); `routineRounds` and `ongoing.list`
+  read a routine's runs on every build. Trigger: a profile that shows them.
+
+## Held work, after D924 (`handoff.md` §One ref ending settles only that ref)
+
+- [ ] **Watch hel's next multi-PR hand-off end to end.** Trigger: the next Bridge mail that links
+  several PRs to the PR babysitting Auto. Check: one record per PR, each taken by the one task, the
+  first merge says only 「#n 已合并。」, the task is woken by the others' CI, and it ends only when
+  the last one merges.
+- [ ] **A PR left in `owns` after its work moved elsewhere keeps the task held.** Trigger: a task seen
+  waiting on a PR it no longer works on. The way out today is the task's own let-go (D602); consider
+  a nudge in its wake if it happens.
+
+## Held work, after D934 (`handoff.md` §A PR a task only cites is context)
+
+- [ ] **Watch hel's next release item end to end.** Trigger: the next 「再发一个 rc」 in #release
+  after this ships. Check: its plan cites merged PRs and it stays waiting; the approver's :ok: reaches
+  the same task; nothing says 「这件结束」 until the release is done.
+- [ ] **e3etwdbx itself on hel** stays done from the old rule (its hand-off still `taken`). Trigger:
+  the upgrade. A follow-up in that thread now reopens it; nothing rewrites the old Log.
+- [ ] **A task that finished when its own PR merged without saying so** stays open one more turn
+  (its owned look tells it the merge, it reports done). Trigger: a task seen open after its PR merged.
+
+## 待你处理 after D915 (`on-hand.md` §4)
+
+- [ ] **A "seen" fact in core.** A look at a stop or a PR to merge quiets it only per device today,
+  and only without the truth; give core's truth a per-task `seenAt` so a look quiets it on every
+  device, count and list together. Trigger: the author or a person says a stop they looked at
+  "keeps nagging".
+- [ ] **A call or a wait with no task as a needs-you card.** Both clients count them under the
+  truth but draw them only where they already were (the call's card, the waits); add their own
+  question card if one is ever counted without its row. Trigger: a count-vs-cards test fails on one.
+- [ ] **Resume from the card, live.** The paused Auto's 恢复 is the Auto page's own act; not yet
+  pressed against a live home. Check on hel with a babysit paused by a gh sign-in.
+
+## An HTML file's page, after D920 (`media.md` "An HTML file's page")
+
+- **A warm web view for pages on the Mac.** A fresh MyGo web view takes 0.2 s to 3 s to ask for its
+  first page (measured with a bare WKWebView, a new configuration each time); WebKit reuses a warm
+  process only when configurations share a process pool, and MyGo makes a new configuration per web
+  view with none set. Ask MyGo for a shared pool (or a prewarmed untrusted view), then make one at
+  sign-in. *Trigger:* the author still finds a page slow on the Mac after D920.
+- **The Mac's live timing.** The before/after on the Mac is from its parts (the fetch, a bare
+  WKWebView's start), not the app's own window, which no test may bring forward. *Trigger:* the
+  author's next look at a page in the Mac app.
+
 ## A task's starting context, after D907 (`focus-window.md` "What Ducter adds to a task's start")
 
 - **`report_to_main` per task.** `picks` + `picks_asked` (0.64K), `handoff` (0.54K), `asks` (0.32K)
@@ -20,6 +84,17 @@ line.
   a decision on Codex's own Computer Use in plain tasks (allowed unruled, or refused there).
 - **`wait_for`'s examples.** The largest task tool (4.6K); shrink its examples as D479 did for
   `keep_going`. *Trigger:* the next change to `wait_for`.
+- **D417's Mem context cap, sized for a window.** On Antigravity and Cursor Ducter reads Mem's
+  Context Bundle itself, clipped at `CONTEXT_MAX` (32,000 chars, ≈8K tokens), a cap set for agy's
+  185,000-byte input limit, not for the task's window: at the cap it is more than the rest of
+  Ducter's start together (D917). Log each bundle's real length on hel for a week, then
+  lower the cap toward its 95th percentile. *Trigger:* a week of real bundles, or a task on either
+  agent that compacts early.
+- **The real first turn, per agent.** The gauge renders Ducter's side from the code; what a task's
+  harness reports as its first turn's input (`turn_used` `contextTokens`) also holds the agent's
+  own prompt and the person's setup. Group a week of first turns on hel by agent, beside the gauge,
+  and record each agent's own share in harness-facts. *Trigger:* the next small-window change for
+  tasks (`taskWindows`).
 
 ## What they saved in Nowledge Mem, after D901 (`memory.md` "Working Memory and past conversations")
 
@@ -65,7 +140,51 @@ line.
   getting a card in the pack's first run.
 - [ ] `group` has nothing to trace yet: the chats the person is in come with gap-4's sources.
 
+## A Ready check's Mem calls from a worker, after D926 (`auto-ready.md` §2, `memory.md` "Mem carried to every task")
+
+- Done by D932: an Auto's task lists, adds to and updates its own records folder
+  through the relay (`folders ls`, `add --folder`, `update --base`). Still owed: (a) the live check:
+  mem-release appends a row on a worker against the real Mem, which also shows whether
+  `GET /sources/<doc>` carries `folder_id` (if not, every update is refused and the relay should ask
+  `/sources/discover?folder=` instead) and what `folders ls` with no `--space-id` calls; (b) a
+  partitioned table (expenses: `<folder>/<person>/<year>.csv`) needs its subfolders: listing and
+  writing below the records folder, and `folders mk --parent` under it. Trigger: the expense Auto
+  runs on a worker, or (a) fails.
+- Done by D927: the relay answers `nmem team whoami` (`GET /members/me`) to tasks, so
+  flow's ledger reads with trust from a worker. Still owed: the live check (the first mem-release round
+  on a worker reads a ledger row with trust, through the relay, against the real Mem).
+- An inbox Auto's items now start on its file's `computer` with its `agent` (D927).
+  Not built: a computer that is asleep falls back at once instead of waiting a while for it to wake;
+  a wake path (A3) for an Auto's computer. Trigger: an item that ran elsewhere while its computer slept
+  and the owner says it should have waited.
+- **Strict "this computer only" for Autos** (after D927's fallback and D157's ranking): an inbox
+  Auto whose file names a `computer:` runs only there; while that computer is away its item waits
+  instead of opening on another computer by the ranking. *Trigger:* a second report of an Auto's
+  work run where its files aren't (the first was the mem-release request that ran on the home,
+  D935 (B)); then as the person's own choice on the Auto, not a new default.
+- haswell's Codex sandbox couldn't start for a Ready check (user namespace refused), so nothing was
+  tried there on 2026-12-07; the check said it as a need. Trigger: the next check on haswell says it again.
+- After D935 (what Ducter gives every round; a bound channel's item placed
+  like Bridge mail; a pre-D927 binding placed at its next look; the check lists its records folder):
+  (a) the live check on hel once released: mem-release's next Ready check lists only the real needs
+  (Windows SSH, agy's sign-in; the ledger's 403 gone), and the next #release request opens on the
+  Macbook Pro M3 with Codex; (b) the eval `core/eval/ready-provided` on Codex (the agent mem-release
+  checks with) and with a second, unlike Auto's needs (an expense Auto) so the provided facts aren't
+  shaped by one file; (c) whether `~/.local/bin` is on a Ducter task's PATH on a worker (the
+  "agy off a non-interactive shell's PATH" need is left to the model). Trigger: the release carrying it.
+
 ## Auto as code, after D829 and D831 (`auto.md`, research/266, 267)
+
+- [ ] **`auto-sync` live on hel (D928):** merge flow's `auto/auto-sync/SKILL.md` and the
+  folder renames, `ducter auto import ~/flow/auto/auto-sync`, Start it; then move the four Autos one at
+  a time (delete `auto/<name>.md` in the move's pull request; the Start takes the old one over) and
+  check each inbox and channel binding still reaches it. Trigger: the release carrying import/export.
+- [ ] **The widening judge on a real model (D928):** an eval of `widenPrompt` on the
+  cheapest model: rewordings, a raised cap, a removed "never", a new channel to post in, a typo fix;
+  today it is checked with a fake model only. Trigger: before a second team keeps Autos this way.
+- [ ] **Retire D829's sync code (D928):** once every Auto on hel runs from its skill,
+  remove the bindings, Ducter's own pull requests and statuses, `pull` and `adopt`. Trigger: no
+  `auto: 1` file bound on any home for 30 days.
 
 - [x] **Phase 1, built from the briefs** `.shots/ops/dsh/auto-{a,b,c,d,e}.md`: (a) the CLI
   verbs; (b) the two-way core (talk applies, Ducter's pull request, `pending`, the enforced keeper, the
@@ -149,7 +268,8 @@ line.
 ## Untrusted-sourced tasks, after D780 (`system.md` "A task that started from untrusted content")
 
 - **gh comments, issues and API writes from a marked task** (`pr comment|review`, `issue
-  create|comment`, `gh api` with a method or fields) are not refused: each needs a Go path where
+  create|comment`, `gh api` with a method or fields; ref and branch writes are held since D939 A)
+  are not refused: each needs a Go path where
   Ducter posts it on the person's Go, as it pushes. *Trigger:* the next change to the gh shim, or a
   marked task seen posting.
 - **Any network call** (curl, an MCP tool, the agent's own web tools) can still carry data out. Only
@@ -1226,9 +1346,9 @@ Dim is wired through OAR's community runtime, and OAR 0.138.0 exports it; this b
   the exact selector? If not, the task must stop and report both selectors and where each is
   registered, and the row must say **上次没理成** with **看看** and **再试一次**. Trigger: the author
   taps 理成一份, or Mem publishes a newer Claude Code plugin.
-- [ ] **Updates for Codex, pi and DeepSeek Harness's Mem plugin (D466).** `nmem plugins check`
-  lists only Claude Code of Ducter's agents (D576: pi below 0.8.20 reads update to 0.8.20 from Ducter's own table). Trigger: Mem adds them (matched by inspect's host id
-  or Ducter's own, no change needed; add a fixture).
+- [ ] **Updates for DeepSeek Harness's Mem plugin (D466).** Since nmem 0.10.131 `plugins check` lists Codex
+  (`codex-cli`) and pi too, read with no change (fixture `mem-check/mac-2026-12-09.json`, 2026-12-09); it still
+  doesn't list DeepSeek Harness. Trigger: Mem adds it.
 - [x] **A host's own plugin update command instead of a task (D466).** Built as D597 from the
   plugins' own READMEs (research/238).
 - [ ] **D597 seen live.** The direct update has run only against fake CLIs. Trigger: the next
@@ -1415,9 +1535,8 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
 - [ ] A fact that a person's pi heard back (D576). pi prepares no session and Mem lists no connection for it, and a
       message from it carries no `sender.host`, so its row is said from the plugin's version alone. Trigger: Mem
       labels pi's sends or connections (a `host` or `client_label` "pi"); then `heard` reads it as Claude Code's does.
-- [ ] Codex's Update on the Agent messaging row (D560, D576). Mem's `plugins check` doesn't list Codex, so an older
-      Codex plugin shows no button; pi's gap was closed with its known Bridge version as the floor. Trigger: Mem lists
-      Codex, or the author wants MEM_AUTO_SESSION's 0.1.50 laid the same way.
+- [x] Codex's Update on the Agent messaging row (D560, D576): Mem's `plugins check` lists Codex since nmem
+      0.10.131 (2026-12-09), so an older Codex plugin shows Update from the check itself.
 - [ ] The partner's own Bridge Space, chosen in place (D646, research/243 Brief B). D560 removed D480's
       picker, no list of Spaces reaches the clients for the partner's own identity, and `bridge_connect` takes no
       Space: `no_space` says to make a personal Space in Mem and **再看一次** for now. Trigger: core carries a
@@ -1436,8 +1555,9 @@ pairing and Web Push (`apps/web`) · Ducter.app + DMG · the partner memory slic
       (1): the next live Bridge pass, with the author's Go. Optional: the eval scenario `ask-named-session-zh`.
 - [ ] `bridge contact-status --watch` in place of re-reading `connections list` every few minutes (D595, #11292;
       the one-shot read on the S2 card is built as D848). Unblocked: Cloud answers since 2026-12-08
-      (D913). Owed first: one read-only `--watch` of one contact on hel for a minute (its first
-      line and whether a change line ever comes without a write). Trigger: the next Agent messaging pane change.
+      (D913). The owed read is done (research/301): the first line comes at once (the one-shot's
+      shape), nothing without a change, and it never exits; a change line's shape is still unseen. Trigger: the
+      next Agent messaging pane change.
 - [ ] Mem's side after D595 (research/237): a default Space for `artifacts folders mk`, an error code on `--json`
       failures (the stderr match, D563, stays until then), a mailbox-changed line for one's own contacts, a wait past
       5 s, a pi and Codex version on `plugins check`. Trigger: Mem ships any; then drop the fallback it replaces.
@@ -4206,6 +4326,7 @@ Codex first, once OAR is near 1.0. See `research/17`.
 ## Offers, not interruptions (D453)
 
 - Tried live: `2026-12-06-offers-week.json` (fail: 64 offers in 7 days, 9.1 a morning, 5 taken up. By day 21, 12, 14, 8, 3, 4 from 11-30 to 12-05: 44 are to-do offers, which D781's cap of three a day (12-02) brought down; 13 are the partner's own and 7 picks. Run again on 12-09 for a week inside the cap)
+- Tried live 2026-12-09 (12-02 to 12-08): 45 offers, 6.4 a morning (5.3 the last three days). By kind: to-do offers under D781's cap 0–2 a day since 12-04; 19 time-sensitive review requests outside the cap by design (8 of them 12-07 and 12-08, the person took 7 and replied to the 8th); the partner's own finds 2–4 a day. The check now says the time-sensitive ones beside the bar (how many, how many taken) instead of in it: the week reads 3.7 a morning (fail), the last three days 2.7. What is left over the bar is the partner's own finds; and four of the review requests were on nowledge-co/mem, which the PR review Auto (D806's `reviewCover`) should take once it runs there
 - [ ] **The live check on hel:** a week of offers on 有用就说 (how many a morning, what was taken up, the weights it learned); the replay estimate (research/197 §4) is a python approximation of the detectors. Trigger: the next release on hel. Check: `ducter check run offers-week` after a week.
 - [ ] **The live check on hel:** a week of offers on 有用就说 (how many a morning, what was taken up, the weights it learned); the replay estimate (research/197 §4) is a python approximation of the detectors. Trigger: the next release on hel. D464 built the readout: `ducter proactive week` on hel answers it.
 
@@ -4484,6 +4605,16 @@ Codex first, once OAR is near 1.0. See `research/17`.
 - [ ] **A judge eval for Mem's asks** (a dozen real pairs with known answers, haiku and the brain's model).
   Trigger: a wrong suggestion reported, or a second Mem account to sample.
 
+- [ ] **D918 phase 2 (research/300 §7).** (a) A changed file that came from Mem lands
+  on that document: an optional `mem` (a Mem document id) on a shown file in the task's report, its
+  brief line, and `mem-files.ts` keying the save by it (`update <mem> --base <latest>`). (b)
+  `made_find` looks in Mem's library when the Log has nothing (`artifacts search`, latest versions
+  only, at most 3, said as found in Nowledge Mem): a partner-tool change, so the D175 eval and a
+  scenario ("the letter my other AI wrote yesterday"). (c) File Mem's asks M1–M9 (provenance on add,
+  `add --id`, a view/share link, raw bytes of one file, MCP history/folders/binary update, an upload
+  URL, latest-only `list`, a change notice, a library skill in Mem's own plugins); M1 and M2 first.
+  (d) A live check: a done report kept by the default on the author's Mem, and a carried task's
+  `nmem artifacts search` through the relay. Trigger: the author's review of phase 1.
 - [ ] **D566 leftovers.** (a) Verify on the author's Mac that `nowledgemem://source/<id>` opens that artifact in the Nowledge Mem app (research/231 §1, INFERRED) and that `add`/`update`/`folders mk` answer in the shapes the fake guesses; trigger: the author's first real save. (b) A message with several files shows the Mem line under each: consider one line for the message once someone finds it noisy. (c) Mem on the web has no link to one artifact: link to it when Mem has one. (d) Made for you's cards and its Mac window could carry In Nowledge Mem too. (e) A task cannot mark a file sensitive: add the flag if a task ever needs to keep a shown file out of Mem beyond the secret detector. (f) Tighten `artifactOf` to the shape `add` and `update` really answer, read from the first real `mem_file` events in the Log (`raw`); trigger: the author's first real save. Until then a save counts only once `artifacts list` shows it. (D572: the folder half is done, `folder_id`/`parent_folder_id` from nmem's own type; `add`/`update` still wait.)
 - [ ] **D572 leftovers.** (a) The first real save on hel after D572: read its `mem_file` events (`op: folder`, `add`; `space` the personal Space) and confirm `folders mk --space-id` and `add` answer as the fake guesses; trigger: the author's next tap. (b) A Space choice in Settings › Memory for keeping files, only if a Mem is ever seen that marks no personal Space and no write default (`no_space` in the Log); until then the line offers 再试一次 and Mem's words, never a 去设置 that would loop. (c) A person whose write default is a team Space gets files in their personal Space: say where it went (the Space's name beside 已存进 Nowledge Mem) if anyone looks for one there. (d) In English at the card's narrowest width a long reason wraps the line's buttons under it; shorter words if it reads crowded.
 - [ ] **D575 leftovers.** (a) The author's next tap on hel: the first save asks (`op: space`, `target` {all, key_write_space}); after 只给我看, read the `mem_file` events and confirm `folders mk --space-id <personal>` and `add` landed in the personal Space; trigger: the author's next tap. (b) Other `write_target.reason` values and the shape of an explicit-choice answer were never seen: when a Log's `target` shows a new one, confirm it with Mem's Bridge owner and tighten `writeTargetFrom`. (c) Done by D803: Settings › 记忆 › 文件存到哪 shows where files go and changes it with D575's own question, for future saves only; left: the author's review of `.shots/mem-space-choice/` and the iOS Simulator walk of the phone row. (d) The partner can't answer the question itself (`made_find keep` takes no Space; a tool change needs the eval, D175): it shows the file so the person chooses there; add a `space` to `keep` if people ask in words. (e) Mac shots are in `.shots/mem-write-target/` (1150, zh and en, light and dark); the web's (320/390/1000) and the lead's review of both are owed.
@@ -4864,7 +4995,11 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [x] Build (3), on Slack: a teammate's ask becomes one line to the person with Take it / Not now; the per-teammate rule on the Auto's page; the record's `from` names the chat app and the teammate; the teammate hears 交给 {auto} 了 once a task takes it. See D839.
 - [ ] The other outcomes to a chat-app teammate: a returned or declined record says why back in the thread where the ask came from (D609's "answers go back where they came from"), once, and only after the task's own words. Trigger: the first real returned hand-off to an Auto.
 - [ ] A per-day bound on teammate mentions themselves: a teammate can wake a partner turn with every @-mention (a busy channel is a cost, and a wrong one is a reply nobody wants). A small daily cap per chat app and per teammate, with the person told once, the way a sender's quota works in Bridge (D163). Trigger: a real workspace with more than a handful of mentions a day.
-- [ ] **A teammate's @ in a connected chat goes to the Auto, not the partner** (research/299 case 9): today the Slack adapter hands any post containing the bot's mention to the hub (`boundOf`), so "@Ducter here's my receipt" in #报销, or under the poster's own claim, becomes a `chat_other` partner turn and a card for the owner instead of the Auto's item. The rule: inside a conversation the binding carries, a teammate's @ is a follow-up on that conversation (the mention stripped); a teammate's top-level @ in a connected channel is offered to the binding first through the same door read, and "not work" falls back to today's path; the linked person's @ stays the partner's (D856 (3)). Failing test first in `channel-bind.test.ts`. Trigger: the Auto prune has merged (it is reshaping `slack.ts` and the channel-binding code now).
+- [x] **A teammate's @ of someone else in a connected chat is theirs, never the Auto's** (research/299 case 9, its live form; D914, 2026-12-08): a post that @-mentions a person, a group, @here or @channel and not the bot is dropped before the door read (no mail, no reply, no reaction), at the top and inside the Auto's own thread; and the Auto's first word in a thread says who is speaking and what it took. Found live in #release (「@同事 在处理吗?」 answered 收到 under the release Auto's name).
+- [x] **A teammate's @ of the bot in a connected chat goes to the Auto, not the partner** (research/299 case 9, the half that was open): done by D930 (2026-12-08): by default an Auto takes only what is addressed to it; an @ of the bot at the top, or in any thread, is the Auto's (the mention stripped), and inside its thread every reply reaches it, one said only to someone else as context. An Auto whose wake reads every post keeps the partner's @ at the top.
+- [ ] **Settings' bound-channel line still reads as every post** (D930): **{#channel} 里的帖子交给「{Auto}」/ Posts in {#channel} go to {Auto}** on the web and the Mac, and docs' **Posts in this channel go to** for an Auto that reads every post. Say **@ 它的帖子 / posts that @-mention it** unless its wake reads every post; one UI pass with shots. Trigger: the next Settings or chat-apps pass.
+- [ ] **A missed @ in a thread the binding never carried is not read back** (D930): the reconnect read-back reads the channel's top level and its own threads, so an @ of the bot inside some other thread while the home was down is lost. Trigger: a real report of one, or the read-back's next change.
+- [ ] **The wake prompt's `every` on a real model** (D930): only fakes say when a sentence means every post. Trigger: the D910 prompt eval (above).
 - [ ] **A reaction on the Auto's own reply is a follow-up** (research/299 E1: a ✅ or 👍 alone as a round's first post was read "not work" 36 of 36 times, by `DOOR_SYSTEM`'s own rule, with no context to tell an OK from a cheer). Which message a reaction is on is structure: one on the Auto's reply goes to that item (its task, or the item's next round) unread; any other reaction alone stays dropped. Trigger: the Auto prune has merged.
 - [ ] **The mention read in front of a teammate's @** (research/299 §4, E2: 0/201 work missed, 97% of the partner turns that end in silence skipped, ~$0.00015 a read): one `decide` call on the person's own cheapest model, `MENTION_SYSTEM` from `packages/partner/eval/exp-routing.ts` as the starting prompt, picks an Auto / none / partner; none ends there, anything else (and any error, timeout or a day over budget) wakes the partner as today. One Log event per read. Trigger: the Auto prune has merged and case 9 above is in; then replay real teammate mentions from the Log before turning it on.
 - [ ] **A direct API path for the cheap reads** (research/299 E1/E2: a fresh `claude -p` took p50 ~6 s against ~1.5 s of model time). Trigger: a door that must answer inside a chat app's own deadline (Slack's 3 s), or the mention read built.
@@ -4878,7 +5013,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 
 - [ ] Live: one test thread in #claim on the author's workspace after the manifest update (`reactions:read`, `channels:read`, `reaction_added`), watched in the journal (`[channel-binding]`). Trigger: the author reinstalls the app.
 - [x] Catch up events missed while the home was down: history after the last read `ts`, replies and `reactions.get` in threads under 14 days old, on start and every reconnect, each once (`channels.md` §18).
-- [ ] A removed reaction (taking an OK back) for an Auto whose policy reads `people/approvers.md`. Trigger: the release or access Auto bound live.
+- [x] A removed reaction (taking an OK back) reaches the task as a follow-up marked `removed` (D933).
+- [ ] An Auto's ack by reaction (`reactions.add`, the scope `reactions:write` already asked for by the manifest, D933). Trigger: an Auto whose policy wants to mark a request as seen without a reply.
+- [ ] Live: the missing-scopes line and the partner's one line on hel's app (D933), and a `reaction_removed` from a real workspace. Trigger: the next Slack check on hel (never the author's app changed by us).
 - [ ] An Auto's own clay icon for its thread posts (today the app's icon). Trigger: Autos get icons.
 - [x] Feishu / Lark groups bound the same way: D884 (`channels.md` §19), fakes only; its live run is under Feishu / Lark above.
 - [ ] DingTalk / WeCom groups bound the same way (their adapters are direct-only). Trigger: a team asks.
@@ -4968,3 +5105,46 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] **A warm session**: words in the same 15 minutes the task finished in (its session still open) aren't checked against the base; a PR merged that fast keeps the old branch. *Trigger:* a merge and a follow-up seen inside one park window on hel.
 - [ ] **The live check on hel and a worker Mac**: a real squash merge on GitHub, the follow-up days later, the new branch's PR. *Trigger:* the release that carries it.
 - [ ] **Web shots** of the line in an opened task (the same note row the Mac shots show). *Trigger:* the lead's review.
+
+## The Mac composer row on the web (D929)
+
+- [x] **The web composer row and Auto card follow the Mac (D929).** Built in D936 (`composer-fit.ts`; the Auto card's one line of facts).
+- [ ] **The Mac's narrow column measures too.** The web keeps what fits in a narrow pane (D936); the Mac still gives up all four under 640 (`composerNarrow`). *Trigger:* the next Mac composer change, or a report of a half-empty narrow row.
+
+## The review Auto that keeps going (D931)
+
+- [ ] **The live check on hel**: after the release, `kp_16a8a15d65` resumes on the author's first read, its next round opens with `needs.reviews`, posts under `st_800f641b6a` (in Done for you), and the sixteen round goes are gone from Settings › Partner. *Trigger:* the release that carries it.
+- [ ] **The Auto page's held line** (暂停中，N 个在等 / Paused, N waiting) for requests held for a Keep Ducter paused; today only the partner says it. *Trigger:* the lead's review of the page, or a person asking where a request went.
+- [ ] **The unread list survives a restart** (it lives in memory; a restart starts it afresh and any read lifts an unread pause). *Trigger:* an Auto paused for unread right after a restart.
+
+## Mem release, the first live run (research/304)
+
+- [x] D939 H: a one-off Go card's words never narrow the Auto file's yes rule; a narrowing is said in the thread. Built: every answer relayed into an Auto's run carries `AUTO_ANSWER_SCOPE`.
+- [x] D939 C: an owner's Go given in Ducter is said in the run's thread. Built: 「{owner} 在 Ducter 里回了：{answer}」, once per answer.
+- [x] Words relayed through `ducter say` are marked as relayed and never match a standing go (D943).
+- [ ] Push-for-the-task (D780's Go) works for a fresh clone in a task's scratch folder ("no branch of its own").
+- [ ] The `~/.ducter` boundary: tasks never read Ducter's own files (brief line; harness deny where it can) and a "what I sent" tool.
+- [ ] An Auto's repository work is always a fresh clone, never the person's own working copy (with D939 D).
+- [ ] D940 open call: an untrusted task gets a secret-shaped login-shell variable only when the person's harness config names it (e.g. Codex `bearer_token_env_var`).
+- [ ] The Mac app refreshes the Ready check after 再查一次.
+- [ ] Fold a forwarded follow-up's JSON behind its one line (UI, shots).
+- [ ] The Auto page lists Autos only (a task's wait on its own card), card words in plain language, 「+ 新 Auto」 (UI, shots).
+- [ ] D939 F: a short-lived read-only link to the run's task page, filtered to what the thread may see (UI, shots).
+- [ ] Write mem-release's local `releases.csv` rows for 0.10.133 back to the shared ledger once D938 is on hel.
+- [ ] mem-release: `ducter: push` entries once D939 A ships; people.md rows by Mem member id.
+- [ ] An Auto proposes a policy change from a lasting suggestion in its thread (neo-corp's new rule; Ducter's half: `auto/learn/*` branch + PR behind the gate).
+- [ ] The closure test's `test.todo`s (`packages/core/test/auto-run-closure.test.ts`) each become a step of its walk: D939 A (the door's task starts with `DUCTER_PUSH_ALLOW`; the approver's ok as their Go), B (a done or question after the door's own relay still said; no standing card for a question the thread answers), C, D (#607), E (a stop the thread holds wakes the owner only as a mirror), F, H. Trigger: each fix lands with its step turned from todo to test.
+
+## A round stopped at its per-run cap (issue #581)
+
+- [ ] **A Keep woken only from outside, with no clock** (a doorbell-only Keep): today `ring` holds a Keep's wakes unless it is on, and `keep_make` requires a clock, a watch or an address, so a Keep woken only from outside does not exist. A new kind of wake changes `keep_make` (a partner tool, D175 eval) and the Auto page. *Trigger:* a second person who wakes an Auto only from outside.
+- [ ] **Unread for a person who only acts on notifications** (D931 stands): a pause needs three reports that told or asked them something unseen for 72 h, so a person who never opens Ducter for three days while acting only on notifications can still get an unread pause. *Trigger:* a person who acts only on notifications reports a pause.
+- [ ] The web client's opened task in the one row grammar (D949, Mac built): `transcript.tsx` step rows at 13 regular with the trailing time and kept chevron room, `task-result.tsx` RelayLine and AgainLine, saved progress as a row, the work head's quiet pill, `bg-tray.tsx`'s folded finished ones as a row, the composer's progressive hint, zero-height folded turns. Trigger: next web change to the opened task.
+
+## The Mac card for an Auto's stop and a rule's pull request (D946, `auto-debug.md`)
+
+The web and phone card shows the 卡在 … / Stopped at … line with See the rule and Change this rule, and a
+rule pull request's edit; the Mac app's card shows only the question. *Trigger:* the first owner who
+debugs an Auto from the Mac app. Also owed: a blocked report's own card (its stop is said in the
+thread and by the partner today), an eval scenario for `keep_change rule` with a fake bound Auto,
+and the live check on hel with mem-release.

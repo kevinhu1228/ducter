@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { AUTO_DAILY_CAP, AUTO_WATCH_FLOOR_MS, type Bodies, type KeepBody, type TaskCard } from "@ducter/protocol";
 import type { Runner } from "@ducter/protocol/src/internal.ts";
 import { startCore } from "../src/core.ts";
-import { skillAutoBrief, wakePrompt } from "../src/skill-autos.ts";
+import { WIDEN_PROMPT_HEAD, skillAutoBrief, wakePrompt } from "../src/skill-autos.ts";
 import { tempDir } from "./helpers.ts";
 
 let stops: (() => Promise<void> | void)[] = [];
@@ -27,8 +27,19 @@ function fakeModel() {
   const prompts: string[] = [];
   const compile = async (prompt: string) => {
     prompts.push(prompt);
+    // The widening judge (D928): a changed wake does more; a new outward step (posting) does more.
+    if (prompt.startsWith(WIDEN_PROMPT_HEAD)) {
+      const [, before = "", after = ""] = prompt.split(/<<<\n/).map((x) => x.split("\n>>>")[0]!);
+      const wakesOf = (s: string) => /auto\/wakes: (.*)/.exec(s)?.[1] ?? "";
+      const widens: { part: string; what: string }[] = [];
+      if (wakesOf(before) !== wakesOf(after)) widens.push({ part: "wakes", what: "runs at a new time" });
+      if (/\bpost/i.test(after) && !/\bpost/i.test(before)) widens.push({ part: "outward", what: "posts in the channel" });
+      return JSON.stringify({ widens });
+    }
     const wakes = /When it runs \(auto\/wakes\): (.*)/.exec(prompt)?.[1] ?? "";
+    if (wakes.includes("every new post")) return JSON.stringify({ address: { channel: "#claim", every: true }, line: "When anyone posts in #claim" });
     if (wakes.includes("#release")) return 'Here: {"address": {"channel": "#release"}, "line": "When someone asks for a release in #release"}';
+    if (wakes.includes("maintainer")) return JSON.stringify({ watch: { condition: "maintainer comments on my PRs", argv: ["gh", "api", "notifications"], key: ["id"], everyMinutes: 30, judge: "Does any of these comments ask for a code change, a test or a reply?", window: { from: "09:00", to: "22:00" } }, line: "Every 30 minutes from 9:00 to 22:00, only for comments that ask for something" });
     if (wakes.includes("review")) return JSON.stringify({ watch: { condition: "my review is requested", argv: ["gh", "pr", "list", "--repo", "nowledge-co/mem", "--search", "review-requested:@me", "--json", "number,headRefOid"], key: ["number", "headRefOid"], everyMinutes: 1 }, line: "When your review is requested, looked at every 5 minutes" });
     if (wakes.includes("Friday")) return JSON.stringify({ clock: { every: "week", days: [5], time: "17:00", tz: "Asia/Shanghai" }, line: "Every Friday at 17:00" });
     return JSON.stringify({ clock: { every: "weekday", time: "09:00", tz: "Asia/Shanghai" }, line: "Every weekday at 9:00" });
@@ -154,6 +165,27 @@ test("a watch is held to the 5-minute floor, and a clock or watch Auto runs at m
   expect(runs.filter((x) => x.state === "started").length).toBeLessThanOrEqual(AUTO_DAILY_CAP);
 });
 
+test("D954 (#582): a watch Auto carries its judge and its hours to the routine, the hours in the owner's zone", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  mkdirSync(join(t.dir, "pr-feedback"));
+  const path = join(t.dir, "pr-feedback", "SKILL.md");
+  writeFileSync(path, skill("pr-feedback", "watch maintainer comments every 30 minutes between 09:00 and 22:00, wake only when one asks for changes or a test", "Read the comment and do what it asks."));
+  const model = fakeModel();
+  const core = boot([path], model);
+  go(core, (await waitFor(() => asks(core)[0])).decisionId);
+  const k = await waitFor(() => keepTitled(core, "pr-feedback"));
+  const r = core.work.routines.get((k.from as { routineId: string }).routineId)!;
+  expect(r.trigger).toMatchObject({ kind: "condition", judge: "Does any of these comments ask for a code change, a test or a reply?", window: { from: "09:00", to: "22:00" }, watch: { argv: ["gh", "api", "notifications"], key: ["id"] } });
+  expect(typeof (r.trigger as { window?: { tz?: string } }).window?.tz).toBe("string");
+  // The watch it arms carries both.
+  const w = core.waiters.views().find((v) => v.routineId === r.routineId);
+  expect(w).toMatchObject({ kind: "change", judge: expect.any(String), window: { from: "09:00", to: "22:00" } });
+  // The prompt offers the judge and the window as the watch's own.
+  expect(model.prompts[0]).toContain('"judge"');
+  expect(model.prompts[0]).toContain('"window"');
+});
+
 test("the prompt carries the sentence, the zone and the reply language; the brief puts the rule first", () => {
   const a = { name: "standup", owner: "lin", wakes: "every weekday at 9:00", body: "Write it." };
   const p = wakePrompt(a, "Asia/Shanghai", "zh");
@@ -161,4 +193,29 @@ test("the prompt carries the sentence, the zone and the reply language; the brie
   expect(p).toContain("Asia/Shanghai");
   expect(p).toContain("in Chinese");
   expect(skillAutoBrief(a, "/x/standup/SKILL.md").startsWith("This is a round of an Auto")).toBe(true);
+});
+
+// D930: by default an Auto wakes only on what is addressed to it; a wake that says to
+// read every new post keeps that door, and the owner reads so in the one line before it starts.
+test("a wake that reads every new post in a channel says so in the start line, and its address reads every post", async () => {
+  const t = tempDir();
+  stops.push(() => t.cleanup());
+  mkdirSync(join(t.dir, "claims"));
+  mkdirSync(join(t.dir, "release"));
+  writeFileSync(join(t.dir, "claims", "SKILL.md"), skill("claims", '"every new post in #claim"', "Check each claim."));
+  writeFileSync(join(t.dir, "release", "SKILL.md"), skill("release", '"when someone asks me in #release"', "Cut the release."));
+  const model = fakeModel();
+  const core = boot([join(t.dir, "claims", "SKILL.md"), join(t.dir, "release", "SKILL.md")], model);
+  const cards = await waitFor(() => (asks(core).length === 2 ? asks(core) : undefined));
+  expect(model.prompts[0]).toContain('"every": true only when the sentence says to read every new post there');
+  expect(cards.map((c) => c.question).sort()).toEqual([
+    "“claims” is a skill that runs by itself: When anyone posts in #claim. Start it? It reads every new post in #claim, not only the ones addressed to it. lin decides.",
+    "“release” is a skill that runs by itself: When someone asks for a release in #release. Start it? lin decides.",
+  ]);
+  for (const c of cards) go(core, c.decisionId);
+  await waitFor(() => keepTitled(core, "claims"));
+  await waitFor(() => keepTitled(core, "release"));
+  const hs = core.helpers.list();
+  expect(hs.find((h) => h.name === "claims")).toMatchObject({ channel: "#claim", every: true });
+  expect(hs.find((h) => h.name === "release")!.every).toBeUndefined();
 });

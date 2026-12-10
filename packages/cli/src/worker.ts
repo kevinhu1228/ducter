@@ -228,6 +228,8 @@ export async function cmdWorker(o: {
   // D363: the person's own agents, wherever their shell would find them; then putting agents here
   // and signing them in, asked for from the home (the agent_setup op).
   await startAgentPath(o.dataDir);
+  // D940: the person's login-shell environment for every task here, read once now (never waited on).
+  void runnerMod.startLoginEnv();
   let rows: Awaited<ReturnType<typeof probeHarnesses>> = [];
   const sendAgents = (harnesses: typeof rows) => ((rows = harnesses), (hello.harnesses = harnesses), sendUp({ t: "agents", harnesses }));
   const reprobe = () => probeHarnesses(t, o.dataDir, setup).then(sendAgents);

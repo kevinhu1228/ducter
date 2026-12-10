@@ -36,6 +36,7 @@ import type { Loops } from "./loops.ts";
 import { sayOngoing, type Ongoing } from "./ongoing.ts";
 import type { CoreRegistry } from "./registry.ts";
 import type { Routines } from "./routines.ts";
+import { createRoundIndex } from "./round-index.ts";
 import { kindOf } from "./waiters.ts";
 
 const DAY = 86_400_000;
@@ -553,6 +554,11 @@ export function createKeeps(o: {
   isReviewTask?: (taskId: string) => boolean;
 }): Keeps {
   const { log, tasks } = o;
+  // D952: the channel's decisions, waits and mail read once and caught up from the Log's
+  // head; a task's rounds worked out once per change of what they read (a sheet is part of every On
+  // hand, and an inbox Auto's sheet walks every task it was handed).
+  const roundIndex = createRoundIndex(log);
+  const roundsMemo = new Map<string, { key: string; rounds: Round[] }>();
   const clock = o.clock ?? realClock;
   const lang = () => o.lang?.() ?? "en";
   const isOf = o.isOf ?? ((p, want) => (p ?? o.persona()) === want);
@@ -1192,6 +1198,14 @@ export function createKeeps(o: {
    * with no wake before it is a round of its own (the first, or one the person started).
    */
   function taskRounds(taskId: string, opts: { first?: boolean; change?: string } = {}): Round[] {
+    const key = `${roundIndex.version(taskId)}|${AT_WORK.has(tasks.get(taskId)?.attention ?? "") ? 1 : 0}|${opts.first === false ? 0 : 1}|${opts.change ?? ""}`;
+    const hit = roundsMemo.get(taskId);
+    if (hit?.key === key) return hit.rounds.map((r) => ({ ...r }));
+    const rounds = taskRoundsRead(taskId, opts);
+    roundsMemo.set(taskId, { key, rounds });
+    return rounds.map((r) => ({ ...r }));
+  }
+  function taskRoundsRead(taskId: string, opts: { first?: boolean; change?: string }): Round[] {
     const out: Round[] = [];
     let wake: { at: string; woke: KeepRound["woke"]; what?: string; met?: true; pr?: PrWake } | undefined;
     let asked = false;
@@ -1202,16 +1216,13 @@ export function createKeeps(o: {
     // D650 (B10): this round's own newest review_report, by Log order.
     let review: LogEvent | undefined;
     let n = 0;
-    const mine = (e: LogEvent) => {
-      const b = e.body as { taskId?: string };
-      return b.taskId === taskId;
-    };
     // A task's questions and its wakes stand on the channel (decisions.ts, waiters.ts); its reports on its own stream.
-    const shared = log.read({ stream: "channel", kinds: ["decision", "waiter"], limit: 8000 }).filter(mine);
+    const shared = roundIndex.shared(taskId);
     const own = log.read({ stream: `task:${taskId}`, kinds: ["waiter", "report", "decision"], limit: READ_MAX });
     // D550: the task's review_reports (a review loop's; others have none). One that marked a PR
     // changed makes its round changed; the newest in a round is its review standing (D650 B10).
-    const reviews = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX }).filter((e) => {
+    const steps = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX });
+    const reviews = steps.filter((e) => {
       const tool = (e.body as Bodies["task_event"]).tool;
       return !!tool && /(^|__)review_report$/.test(tool.name);
     });
@@ -1220,7 +1231,7 @@ export function createKeeps(o: {
       return Array.isArray(prs) && prs.some((x) => x?.changed === true);
     };
     // D633: an outside thing that ended is the round's own line ("#11389 已合并，这件结束").
-    const settled = log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: READ_MAX }).filter((e) => {
+    const settled = steps.filter((e) => {
       const raw = (e.body as Bodies["task_event"]).raw as { settled?: { text?: string } } | undefined;
       return !!raw?.settled?.text;
     });
@@ -1343,7 +1354,7 @@ export function createKeeps(o: {
       // A helper: each piece of work handed to it is a round (its arrival), and each of its tasks' reports one more (a change on what it holds).
       const claims = new Map<string, string>();
       const ins: LogEvent[] = [];
-      const mail = log.read({ stream: "channel", kinds: ["bridge_msg"], limit: 5000 });
+      const mail = roundIndex.mail();
       const questions = helperQuestions(mail); // D609: only answers to its own tasks' questions are not work
       for (const e of mail) {
         const b = e.body as Bodies["bridge_msg"];
@@ -1858,7 +1869,7 @@ export function createKeeps(o: {
         const hs = o.helpers?.();
         if (!hs) return { ok: false, error: "Addresses in Nowledge Bridge aren't available on this home." };
         // D887: the address the person named is its name in Bridge; the title stays theirs.
-        const r = hs.make({ name: title, about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), ...(persona ? { persona } : {}), ...(input.inbox?.trim() ? { inbox: input.inbox } : {}), ...(input.channel?.trim() ? { channel: input.channel } : {}) });
+        const r = hs.make({ name: title, about: said, brief: untilBrief(input.brief || said, input.until, input.speaks), ...(persona ? { persona } : {}), ...(input.inbox?.trim() ? { inbox: input.inbox } : {}), ...(input.channel?.trim() ? { channel: input.channel } : {}), ...(input.everyPost ? { every: true } : {}) });
         if (!r.ok) return { ok: false, error: { empty: "It needs a name.", taken: input.inbox?.trim() ? "That address is taken by another one; ask them for another." : "That name is taken by another one; pick another title.", full: "There are as many with an address as a home keeps (6).", inbox: "inbox is a slug: lower-case letters, digits and dashes (expense-claims)." }[r.error] };
         const k: KeepBody = { keepId: newId(), ...(persona ? { persona } : {}), title: input.inbox?.trim() ? title : r.helper.name, said, from: { kind: "helper", helperId: r.helper.id }, run: "perItem", wakes: [{ kind: "arrives" }, { kind: "changes" }], ...(ref ? { pr: ref } : {}), ...(input.until ? { until: input.until } : {}), ...(input.speaks ? { speaks: input.speaks } : {}), ...(input.limits ? { limits: input.limits } : {}), life: "on", createdAt: iso(clock.now()), made: "keep_make" };
         put(k);
@@ -1873,7 +1884,7 @@ export function createKeeps(o: {
       const trigger = (input.wake.at ?? input.wake.watch)!;
       let v: RoutineView;
       try {
-        v = await o.routines.make({ name: title, trigger, ...(input.whenWords ? { triggerWords: input.whenWords } : {}), brief: untilBrief(input.brief || said, input.until, input.speaks), ...(input.place ? { place: input.place } : {}), reports: "on_change", effect: input.effect ?? "read_only", language: lang() });
+        v = await o.routines.make({ name: title, trigger, ...(input.whenWords ? { triggerWords: input.whenWords } : {}), brief: untilBrief(input.brief || said, input.until, input.speaks), ...(input.place ? { place: input.place } : {}), reports: "on_change", effect: input.effect ?? "read_only", language: lang(), ...(input.reviews ? { reviews: true } : {}) });
       } catch (err) {
         return { ok: false, error: (err as Error).message };
       }
@@ -2265,6 +2276,8 @@ export function createKeeps(o: {
     if (neo?.policy) s.policy = [...neo.policy];
     if (neo?.records) s.records = neo.records;
     if (neo?.backup) s.backup = neo.backup;
+    // D939 (A): the pushes its tasks may make by themselves, as the file had them when applied.
+    if (k.spec?.push?.length) s.push = [...k.spec.push];
     // D854: the file's check as applied (it lives on the binding: Ducter never makes one).
     if (k.spec?.check && f.kind !== "helper") s.check = { path: k.spec.check.path, ...(k.spec.check.timeout !== undefined ? { timeout: k.spec.check.timeout } : {}) };
     if (f.kind === "loop") {
@@ -2735,6 +2748,10 @@ export function registerKeepTools(
     examples?: boolean;
     /** D890: 准备好了吗 / Is it ready, by the person's words. */
     ready?: Pick<import("./auto-ready.ts").AutoReadies, "check">;
+    /** D946 phase 2: a rule of a file-bound Auto, changed as a pull request (keep-specs' proposeRule). */
+    proposeRule?: import("./keep-specs.ts").KeepSpecs["proposeRule"];
+    /** D946: the person's own latest messages (never relayed): a rule change's quote must be in one. */
+    ownWords?: () => string[];
   } = {},
 ) {
   const owns = o.isOf ?? ((p, want) => p === want);
@@ -2799,17 +2816,31 @@ export function registerKeepTools(
         takes_from: { type: "object", description: "D837: the user said 以后 {name} 交来的都接 / Whatever {name} hands it, for this Auto: keep it (one rule per teammate + Auto) and say so in one line. Their words only, never offered.", properties: { chat: { type: "string", description: "the chat app the ask comes from: slack, feishu, dingtalk or wecom" }, who: { type: "string", description: "the teammate's name in that chat app" } }, required: ["chat", "who"] },
         doorbell: { type: "boolean", description: "true: a secret URL that wakes a round now (the URL is on its page, never in chat); false: turn it off" },
         channel: { type: "string", description: "the #channel" },
+        rule: { type: "object", description: "A rule in its repository file or a policy document it names, as the user said it (from now on): file, the exact text to replace (once in it), the new text, said (their words, verbatim). Ducter opens the pull request; it applies once they merge it.", properties: { file: { type: "string" }, find: { type: "string" }, replace: { type: "string" }, said: { type: "string" } }, required: ["file", "find", "replace", "said"] },
         ...(examplesOn() ? { keep_anyway: { type: "boolean", description: "the change was refused because it breaks an example they gave before, and they said to change it anyway" } } : {}),
       },
       required: ["id"],
     },
-    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; channel?: string; keep_anyway?: boolean }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
+    async (a: { id?: string; action?: string; minutes?: number; until_iso?: string; until?: string; next_round?: string; also?: string; speaks?: string; title?: string; cap?: number; computer?: string; agent?: string; address?: string; hand?: string; from?: { chat?: string; who?: string; thread?: string; messageId?: string }; takes_from?: { chat?: string; who?: string }; doorbell?: boolean; channel?: string; keep_anyway?: boolean; rule?: { file?: string; find?: string; replace?: string; said?: string } }, ctx?: { role: string; taskId?: string; persona?: string; personSaid?: boolean }) => {
       const me = persona();
       const k = find(String(a.id ?? ""));
       if (!k) return { ok: false, error: `nothing called ${a.id} is looked after; see keep_list` };
       // D631 (#243): a partner changes its own Keeps only. The person's own page calls
       // keeps.change directly, so this guard never takes their hand off any Keep.
       if (!owns(k.persona, me)) return { ok: false, error: `that one is ${ownerName(k.persona)}'s; ask in its conversation` };
+      // D946 phase 2: a rule of its file, as the person said it: one pull request through Ducter's own
+      // writer, never self-accepted. Code guards that the quote is theirs and the edit lands once.
+      if (a.rule && typeof a.rule === "object") {
+        const r = a.rule;
+        if (typeof r.file !== "string" || typeof r.find !== "string" || typeof r.replace !== "string" || typeof r.said !== "string" || !r.said.trim()) return { ok: false, error: "rule: file, find, replace and said (their words)." };
+        if (!o.proposeRule) return { ok: false, error: "changing an Auto's file isn't available here." };
+        const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+        const theirs = (o.ownWords?.() ?? []).some((t) => flat(t).includes(flat(r.said!)));
+        if (ctx?.personSaid !== true || !theirs) return { ok: false, opened: false, error: "said must be the user's own words from their latest messages, quoted exactly. Ask them what the rule should say; nothing was opened." };
+        const p = await o.proposeRule(k.keepId, { file: r.file, find: r.find, replace: r.replace, said: r.said });
+        if (!p.ok) return { ok: false, opened: false, ...(p.waitsForWrites ? { waitsForWrites: true } : {}), error: p.error, ...(p.current ? { fileNow: p.current } : {}) };
+        return { ok: true, opened: true, pr: p.pr, file: p.file, cardShown: true, tell: `Pull request #${p.pr} is open on its repository, and its card (the edit, Merge on GitHub, Close) stands under your words. Say in one line that it applies once they merge it, and if a run of it is live, that run is told when it does. Never paste the diff.` };
+      }
       // D837: 以后 {name} 交来的都接 / Whatever {name} hands it: the person's own
       // words keep the rule for this teammate and this Auto (shown on its page, removable there).
       const tf = a.takes_from;
@@ -2826,7 +2857,7 @@ export function registerKeepTools(
         if (ctx?.personSaid !== true) return { ok: false, connected: false, error: "Only the user's own words connect a channel to an Auto. Nothing changed." };
         const r = await o.connectChannel?.(k.keepId, a.channel.trim());
         if (!r) return { ok: false, error: "connecting a channel isn't available here." };
-        if (r.ok) return { ok: true, connected: r.channel, auto: r.auto, tell: `Say in one line that people in ${r.channel} can now hand "${r.auto}" work there (「${r.channel}」里的人可以直接交给它), and it answers in their thread.` };
+        if (r.ok) return { ok: true, connected: r.channel, auto: r.auto, tell: `Say in one line that people in ${r.channel} can now hand "${r.auto}" work by @-mentioning it there (「在 ${r.channel} 里 @ 它就能交给它」), and it answers in their thread.` };
         const ch = r.channel ? `#${r.channel}` : a.channel.trim();
         const why: Record<string, string> = {
           invite: `Ducter's Slack app isn't in ${ch} yet: in Slack, type /invite @${r.app ?? "Ducter"} in ${ch}, then ask again.`,
@@ -2896,7 +2927,7 @@ export function registerKeepTools(
           ruleLivesIn: `${r.file.repo}/${r.file.path}`,
           ...(r.file.commit ? { at: shortSha(r.file.commit) } : {}),
           applied: false,
-          tell: "Say in one line that this rule lives in its file in that repository, so it changes there, by a pull request; nothing changed now. Offer to draft that pull request (the file's edit, one line quoting their words). Open a task for it only after they say yes: it takes effect once the pull request merges. Pause, resume, run now and an ask for this round only still work at once.",
+          tell: "This rule lives in its file in that repository, so it changes there, by a pull request; nothing changed now. Call keep_change again with rule (the file, the exact text to replace, the new text, their words as said): Ducter opens the pull request and shows its card. If what it should say isn't clear from their words, ask them first. Pause, resume, run now and an ask for this round only still work at once.",
         };
       if (!r.ok) return { ok: false, error: r.error };
       if (bell) return { ok: true, doorbell: r.keep.bell ? "on" : "off", tell: r.keep.bell ? "Say in one line that its doorbell is on. The URL is on its page, under How it runs; never put it in chat yourself, and never guess it." : "Say in one line that its doorbell is off, and the old URL stopped working at once." };

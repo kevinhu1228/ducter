@@ -13,6 +13,7 @@ import type { LogStore } from "@ducter/protocol/src/internal.ts";
 import type { CheckResult } from "@ducter/protocol/src/checks-run.ts";
 import { detect, fill, words, type LangTag } from "@ducter/protocol/src/lang.ts";
 import { prsCarried } from "@ducter/protocol/src/pr-state.ts";
+import { prIdentity } from "@ducter/protocol/src/owned.ts";
 import { realClock, type Clock } from "./clock.ts";
 import type { CoreRegistry } from "./registry.ts";
 import type { Handoffs } from "./handoffs.ts";
@@ -62,10 +63,12 @@ const NOTE = {
   },
 } as const;
 
-/** The one line a holder records, in the person's language. */
+/** The one line a holder records, in the person's language. `merged`/`closed` end the task;
+ *  D924: `mergedOnly`/`closedOnly` name only that one thing, while the task's other
+ *  work goes on (hel, 2026-12-08: "#12952 已合并，这件结束。" ended a task still holding two PRs). */
 const LINE = {
-  zh: { pr: "#{n} 已合并，这件结束。", issue: "#{n} 已关闭，这件结束。" },
-  en: { pr: "#{n} merged; this is done.", issue: "#{n} closed; this is done." },
+  zh: { merged: "#{n} 已合并，这件结束。", closed: "#{n} 已关闭，这件结束。", mergedOnly: "#{n} 已合并。", closedOnly: "#{n} 已关闭。" },
+  en: { merged: "#{n} merged; this is done.", closed: "#{n} closed; this is done.", mergedOnly: "#{n} merged.", closedOnly: "#{n} closed." },
 } as const;
 
 /** D667 (research/247 Brief A): the fact a holder's card carries once its outside thing ends.
@@ -95,15 +98,11 @@ export function refsInCheck(check: CheckSpec | undefined): Ref[] {
   return out.filter((r) => (seen.has(`${r.kind}:${r.ref}`) ? false : (seen.add(`${r.kind}:${r.ref}`), true)));
 }
 
-/** A ref written in a report's evidence (a URL or owner/repo#n), if it is one. */
-function refsInEvidence(value: string): Ref[] {
-  const s = String(value ?? "");
-  const out: Ref[] = [];
-  for (const m of s.matchAll(/github\.com\/([\w.-]+)\/([\w.-]+)\/(pull|issues)\/(\d+)/gi)) out.push({ ref: `${m[1]}/${m[2]}#${m[4]}`.toLowerCase(), kind: m[3]!.toLowerCase() === "pull" ? "pr" : "issue" });
-  const short = /([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#(\d+)/.exec(s);
-  if (short) out.push({ ref: `${short[1]}#${short[2]}`.toLowerCase(), kind: "pr" });
-  return out;
-}
+// D934: a report's evidence is what the task cites, never what it holds. hel,
+// 2026-12-08: a release task cited the version bump PR it built on (merged hours before) in its
+// plan's evidence, and this path ended it while it waited for the approver's 🆗. What a task holds is
+// only what it opened (its card's PRs, from Ducter's own look), declared (its checkpoint's `owns`),
+// was handed (a hand-off it took) or gave away (its own hand-off), and what its own waits are about.
 
 export function createHoldings(o: {
   log: LogStore;
@@ -133,10 +132,51 @@ export function createHoldings(o: {
 
   // What Ducter already knows from the Log: a PR's state from its own looks, so a restart or a
   // hand-off given after the merge settles without another read.
-  for (const e of o.log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["owned_news"] })) {
+  // D924: each task's latest checkpoint `owns` (what it says it holds now), and the
+  // refs each task was already told ended (the one line is said once per ref).
+  const latestOwns = new Map<string, string[]>();
+  const told = new Set<string>();
+  const noteOwns = (b: Bodies["checkpoint"]) => {
+    if (Array.isArray(b?.owns)) latestOwns.set(b.taskId, b.owns.map((r) => prIdentity(r)).filter((x): x is string => !!x));
+  };
+  /** Whether this task was already told this ref ended: the line that ends it (`end`), or any line. */
+  const toldBefore = (taskId: string, ref: string, end: boolean): boolean => {
+    const has = () => told.has(`${taskId}|${ref}|end`) || (!end && told.has(`${taskId}|${ref}|only`));
+    if (has()) return true;
+    for (const e of o.log.read({ stream: `task:${taskId}`, kinds: ["task_event"], limit: 5000 })) {
+      const s = ((e.body as Bodies["task_event"]).raw as { settled?: { ref?: string; ended?: boolean; text?: string } } | undefined)?.settled;
+      // A line from before D924 always said the task ended.
+      if (s?.ref) told.add(`${taskId}|${s.ref}|${s.ended !== false && (s.ended || /这件结束|this is done/.test(s.text ?? "")) ? "end" : "only"}`);
+    }
+    return has();
+  };
+  // D934: what each task holds was first seen as (task|ref). A ref it declared or
+  // carries that had already merged or closed when it was first seen never ends anything: the task
+  // built on it, it isn't waiting for it.
+  const firstSeen = new Set<string>();
+  const firstEnded = new Set<string>();
+  const firstLook = (taskId: string, ref: string, state: State | undefined) => {
+    const k = `${taskId}|${ref}`;
+    if (!state || firstSeen.has(k)) return;
+    firstSeen.add(k);
+    if (state !== "open") firstEnded.add(k);
+  };
+  const noteDeclared = (b: Bodies["checkpoint"]) => {
+    for (const r of Array.isArray(b?.owns) ? b.owns : []) {
+      const pr = prIdentity(r);
+      if (pr) firstLook(b.taskId, pr, known.get(pr));
+    }
+  };
+  for (const e of o.log.read({ fromSeq: 0, limit: Number.MAX_SAFE_INTEGER, kinds: ["owned_news", "checkpoint"] })) {
+    if (e.kind === "checkpoint") {
+      noteOwns(e.body as Bodies["checkpoint"]);
+      noteDeclared(e.body as Bodies["checkpoint"]);
+      continue;
+    }
     const b = e.body as Bodies["owned_news"];
     if (!b?.pr || !b.seen?.state || b.seen.state === "not_ours") continue;
     known.set(b.pr.toLowerCase(), b.seen.state);
+    firstLook(b.taskId, b.pr.toLowerCase(), b.seen.state);
   }
 
   const langOf = (titles: (string | undefined)[]): LangTag => (detect(titles.filter(Boolean).join(" "))?.lang ?? "en") as LangTag;
@@ -169,7 +209,8 @@ export function createHoldings(o: {
       if (["dropped", "superseded", "done", "failed"].includes(c.attention)) continue;
       for (const p of c.prs ?? []) add({ ref: p.pr.toLowerCase(), kind: "pr" }, { task: c.taskId });
       if (c.handoff?.item.kind === "pr" || c.handoff?.item.kind === "issue") add({ ref: c.handoff.item.ref.toLowerCase(), kind: c.handoff.item.kind }, { task: c.taskId });
-      for (const e of c.lastReport?.evidence ?? []) for (const r of refsInEvidence(String(e.ref ?? ""))) add(r, { task: c.taskId });
+      // D934: what it declared holds too; what its report cites does not.
+      for (const pr of latestOwns.get(c.taskId) ?? []) add({ ref: pr, kind: "pr" }, { task: c.taskId });
     }
     // A wait whose words name a ref already collected (a timer on "#11389"): the ref is the door's,
     // the state still comes from the reader. Only a ref we already hold is matched by its number.
@@ -201,7 +242,6 @@ export function createHoldings(o: {
     }
   }
 
-  const lineFor = (r: Ref, lang: LangTag) => fill(words(LINE, lang)[r.kind], { n: num(r.ref) });
 
   /**
    * D633: THE settle path. A ref ended: every holder of it is settled from the fact. Returns
@@ -226,23 +266,62 @@ export function createHoldings(o: {
       for (const taskId of holders.tasks) {
         const c = o.tasks.get(taskId);
         if (!c || c.attention === "dropped" || c.attention === "superseded") continue;
-        if (r.kind === "pr") {
+        const armed = o.waiters.views().filter((w) => w.taskId === taskId && w.state === "armed");
+        const names = (s: string) => s.includes(r.ref) || new RegExp(`(^|[^0-9])#${num(r.ref)}([^0-9]|$)`).test(s);
+        const about = armed.filter((w) => refsInCheck(w.check).some((x) => x.ref === r.ref) || names(String(w.reason ?? "")));
+        // A task that gave this ref away waits for that hand-off: its timers are about it.
+        const gave = c.handoff?.item.ref.toLowerCase() === r.ref;
+        // D934: what the task holds: a PR on its card (Ducter's own look of one it
+        // opened or declared), one in its latest `owns`, or a hand-off it took about it. A ref it only
+        // cites is context: nothing here touches the task, says a line or writes to its card.
+        const took = o.handoffs.all().filter((h) => h.taskId === taskId);
+        const taken = took.some((h) => h.item.ref.toLowerCase() === r.ref);
+        const holds = (c.prs ?? []).some((p) => p.pr === r.ref) || (latestOwns.get(taskId) ?? []).includes(r.ref) || taken;
+        if (!holds && !gave && !about.length) continue;
+        // Already merged or closed when the task was first seen holding it: built on, never waited for.
+        if (holds && !taken && !gave && !about.length && firstEnded.has(`${taskId}|${r.ref}`)) continue;
+        if (r.kind === "pr" && holds) {
           const was = c.prs?.find((p) => p.pr === r.ref);
           if (was?.state !== state && !was?.letGo) {
             o.log.append({ persona: c.persona, stream: `task:${taskId}`, origin: "system", kind: "owned_news", body: { taskId, pr: r.ref, news: [], seen: { since: new Date(clock.now()).toISOString(), state } } });
             changed = true;
           }
         }
-        const armed = o.waiters.views().filter((w) => w.taskId === taskId && w.state === "armed");
-        const about = armed.filter((w) => refsInCheck(w.check).some((x) => x.ref === r.ref) || String(w.reason ?? "").includes(r.ref) || new RegExp(`(^|[^0-9])#${num(r.ref)}([^0-9]|$)`).test(String(w.reason ?? "")));
-        const real = armed.filter((w) => !about.includes(w) && kindOf(w) !== "timer");
-        const otherOpen = prsCarried(c.prs).filter((p) => p.pr !== r.ref);
-        // Its work must be over: no other open PR it carries, and no real wait that is not this ref.
-        const inEvidence = (c.lastReport?.evidence ?? []).some((e) => refsInEvidence(String(e.ref ?? "")).some((x) => x.ref === r.ref));
-        const itsWork = (c.prs ?? []).some((p) => p.pr === r.ref) || c.handoff?.item.ref.toLowerCase() === r.ref || about.length > 0 || inEvidence;
-        if (!itsWork || otherOpen.length || real.length) {
+        const real = armed.filter((w) => !about.includes(w) && (kindOf(w) !== "timer" || !gave));
+        const itsWork = holds || gave || about.length > 0;
+        // An inbox Auto's item (a task that took a hand-off) ends only when the item ends: its own
+        // report, or the person. A merged PR ends it only when that PR is what it was handed.
+        const mayEnd = took.length ? taken : !firstEnded.has(`${taskId}|${r.ref}`) || gave || about.length > 0;
+        // D924: one ref ending settles only that ref. The task's work is over only
+        // when nothing else is open: no other PR it carries, none in its latest `owns` that is not
+        // known merged or closed, no hand-off it took about something else, no rounds loop or
+        // timer about anything else, and no real wait that is not this ref. A task in a turn is
+        // never set done from outside; it reports itself.
+        const ended = (pr: string) => {
+          const k = known.get(pr);
+          const p = c.prs?.find((x) => x.pr === pr);
+          return k === "merged" || k === "closed" || (!!p && (p.state !== "open" || !!p.letGo));
+        };
+        const otherOpen = [
+          ...prsCarried(c.prs).map((p) => p.pr),
+          ...(latestOwns.get(taskId) ?? []).filter((pr) => !ended(pr)),
+          ...o.handoffs.open().filter((h) => h.taskId === taskId && (h.item.kind === "pr" || h.item.kind === "issue") && !ended(h.item.ref.toLowerCase())).map((h) => h.item.ref.toLowerCase()),
+        ].filter((pr) => pr !== r.ref);
+        const loop = o.loops?.get(taskId);
+        const loopOn = !!loop && loop.state === "on" && !names(String(loop.reason ?? "")) && !gave;
+        const inTurn = c.attention === "working" || c.attention === "queued";
+        const lang = langOf([c.title]);
+        if (!itsWork || !mayEnd || otherOpen.length || real.length || loopOn || inTurn) {
           for (const w of about) {
             o.waiters.cancel(w.waiterId, { by: "system" });
+            changed = true;
+          }
+          // The one line names only this ref, once, and never says the task ended.
+          if (itsWork && !toldBefore(taskId, r.ref, false)) {
+            const text = fill(words(LINE, lang)[state === "merged" ? "mergedOnly" : "closedOnly"], { n: num(r.ref) });
+            told.add(`${taskId}|${r.ref}|only`);
+            o.log.append({ stream: `task:${taskId}`, origin: "system", kind: "subject_info", body: { taskId, text: fill(words(INFO, lang)[r.kind], { n: num(r.ref) }) } });
+            o.log.append({ persona: c.persona, stream: `task:${taskId}`, origin: "system", kind: "task_event", body: { taskId, role: "system", from: "ducter", text, raw: { settled: { ref: r.ref, state, text } } } });
             changed = true;
           }
           continue;
@@ -251,7 +330,6 @@ export function createHoldings(o: {
           o.waiters.cancel(w.waiterId, { by: "system" });
           changed = true;
         }
-        const loop = o.loops?.get(taskId);
         if (loop && loop.state === "on") {
           o.loops!.end(taskId, "condition");
           changed = true;
@@ -263,11 +341,11 @@ export function createHoldings(o: {
         }
         // D667 (research/247 Brief A): the fact rides the holder's own card, never a new
         // message. A card that already says the merge (D665's artifact line) adds nothing.
-        const lang = langOf([c.title]);
         o.log.append({ stream: `task:${taskId}`, origin: "system", kind: "subject_info", body: { taskId, text: fill(words(INFO, lang)[r.kind], { n: num(r.ref) }) } });
-        if (taskChanged) {
-          const text = lineFor(r, lang);
-          o.log.append({ persona: c.persona, stream: `task:${taskId}`, origin: "system", kind: "task_event", body: { taskId, role: "system", from: "ducter", text, raw: { settled: { ref: r.ref, state, text } } } });
+        if (taskChanged && !toldBefore(taskId, r.ref, true)) {
+          const text = fill(words(LINE, lang)[state === "merged" ? "merged" : "closed"], { n: num(r.ref) });
+          told.add(`${taskId}|${r.ref}|end`);
+          o.log.append({ persona: c.persona, stream: `task:${taskId}`, origin: "system", kind: "task_event", body: { taskId, role: "system", from: "ducter", text, raw: { settled: { ref: r.ref, state, text, ended: true } } } });
         }
       }
       // A wait with no task (the partner's own): it stops too.
@@ -317,6 +395,11 @@ export function createHoldings(o: {
         state = await read(h.r, task);
         if (state) known.set(h.r.ref, state);
       }
+      // What a task holds that no look of its own saw yet: this read is its first sight.
+      for (const t of h.tasks) {
+        const c = o.tasks.get(t);
+        if (c && ((c.prs ?? []).some((p) => p.pr === h.r.ref) || (latestOwns.get(t) ?? []).includes(h.r.ref))) firstLook(t, h.r.ref, state);
+      }
       if (!state || state === "open" || stopped) continue;
       const changed = settleRef(h.r, state, h);
       if (changed && !summarized.has(k)) {
@@ -335,10 +418,16 @@ export function createHoldings(o: {
   // without waiting for the hourly read. The summary is batched to the next microtask.
   const onEvent = (e: LogEvent) => {
     if (stopped) return;
+    if (e.kind === "checkpoint") {
+      noteOwns(e.body as Bodies["checkpoint"]);
+      noteDeclared(e.body as Bodies["checkpoint"]);
+      return;
+    }
     if (e.kind === "owned_news") {
       const b = e.body as Bodies["owned_news"];
       if (!b?.pr || !b.seen?.state || b.seen.state === "not_ours") return;
       known.set(b.pr.toLowerCase(), b.seen.state);
+      firstLook(b.taskId, b.pr.toLowerCase(), b.seen.state);
       if (b.seen.state === "open") return;
       const h = collect().get(`pr:${b.pr.toLowerCase()}`);
       if (h && settleRef(h.r, b.seen.state, h)) {

@@ -56,6 +56,12 @@ export interface ChannelView {
    * name and face there; Settings offers the new manifest and says to reinstall.
    */
   reinstall?: boolean;
+  /**
+   * D933, Slack, with `reinstall`: the scopes the app lacks by name (Slack's own
+   * list, or a call it refused), and the events to subscribe along with them. The update line
+   * names both and the steps: OAuth & Permissions, Event Subscriptions, Reinstall.
+   */
+  scopes?: { missing: string[]; events: string[] };
   /** D622, Feishu: the open platform the app was made on (feishu.cn or larksuite.com). */
   domain?: "feishu" | "lark";
   /**
@@ -63,7 +69,7 @@ export interface ChannelView {
    * channels.md, read by `ducter auto apply`), one plain line each: 「#claim 里的帖子交给 报销核对」.
    * `auto` is the Auto's title (its inbox when the file isn't read). channel_unbind ends one here.
    */
-  bound?: { id: string; channel: string; auto: string }[];
+  bound?: { id: string; channel: string; auto: string; /** D930: reads every new post there. */ every?: true }[];
 }
 
 export type ChannelClientFrame =

@@ -39,19 +39,25 @@ func TestComposerShowsHowItIsSteered(t *testing.T) {
 			if !hasPlaceholder(tt, L.T("composer.task.agent", "Claude Code")) {
 				t.Fatalf("%s %d: the box doesn't name the agent", lang, w)
 			}
+			// Calm at rest: no key legend until the box has the keyboard.
 			for _, s := range []string{L.T("composer.hint.slash"), L.T("composer.hint.focus")} {
-				if !hasText(tt, s) {
-					t.Fatalf("%s %d: no %q cap: %q", lang, w, s, tt.Texts())
+				if hasText(tt, s) {
+					t.Fatalf("%s %d: a %q cap at rest: %q", lang, w, s, tt.Texts())
 				}
 			}
 			composerTuneShot(t, tt, fmt.Sprintf("composer-mac-idle-%d-%s", w, lang))
-			// ⌘L puts the keyboard in the box.
+			// ⌘L puts the keyboard in the box, and the / cap comes with it.
 			app.focusComposer = false
 			app.FocusComposer()
 			if !app.focusComposer {
 				t.Fatalf("%s: ⌘L doesn't ask the composer for the keyboard", lang)
 			}
 			tt.Frame()
+			tt.Frame()
+			tt.Frame()
+			if !hasText(tt, L.T("composer.hint.slash")) || hasText(tt, L.T("composer.hint.focus")) {
+				t.Fatalf("%s %d: focused and empty, the / cap alone: %q", lang, w, tt.Texts())
+			}
 			// Warm at 70%: 压缩 beside the ring on Claude Code.
 			at := time.Now().UTC().Format(time.RFC3339Nano)
 			ts := protocol.TaskStream("t_newtask")

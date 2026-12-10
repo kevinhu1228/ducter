@@ -370,6 +370,8 @@ type Decision struct {
 	Sender *SenderAsk `json:"sender,omitempty"`
 	// HoldLabel (D334): Hold's own words when the card's code names them.
 	HoldLabel string `json:"holdLabel,omitempty"`
+	// AfterGo (D950): one short sentence of what the person's own Go also did, after their answer.
+	AfterGo string `json:"afterGo,omitempty"`
 	// Always (D601): its Go is a standing action a tap may keep: the card
 	// shows 以后这类直接做 / Always do this beside Go; Often leads with GQ4's offer.
 	Always *AlwaysAsk `json:"always,omitempty"`
@@ -1814,6 +1816,8 @@ type Send struct {
 	Via string `json:"via,omitempty"`
 	// Spoken (D876): said aloud in a hands-free talk; the partner answers to be heard.
 	Spoken bool `json:"spoken,omitempty"`
+	// Dictated: hold-to-talk made (some of) the words; a name may be misheard.
+	Dictated bool `json:"dictated,omitempty"`
 	// Corrects (D652): the memory id the person's 这条不对 tap named.
 	Corrects string `json:"corrects,omitempty"`
 	// Refs (D534): what the words refer to with @ or /.
