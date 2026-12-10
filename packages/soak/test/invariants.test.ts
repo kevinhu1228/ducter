@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Bodies, EventKind, LogEvent, TaskCard } from "@ducter/protocol";
-import { checkDecisions, checkForwards, checkJobs, checkLiving, checkMessages, checkReports, checkResting, checkSeqs, checkWaiters, type DriverRecord } from "../src/invariants.ts";
+import { checkDecisions, checkForwards, checkJobs, checkLiving, checkMessages, checkReports, checkResting, checkSeqs, checkUtterances, checkWaiters, type DriverRecord } from "../src/invariants.ts";
 
 let seq = 0;
 const ev = <K extends EventKind>(kind: K, body: Bodies[K], o: Partial<LogEvent> = {}): LogEvent => ({
@@ -122,5 +122,20 @@ describe("soak invariants", () => {
     const done = () => ev("report", { taskId: "t1", state: "done", summary: "s", questions: [], evidence: [] }, { stream: "task:t1" });
     expect(checkReports([done(), done()])[0]!.check).toBe("report.done_twice");
     expect(checkReports([done(), ev("task_event", { taskId: "t1", role: "user", from: "user", text: "more" }, { stream: "task:t1" }), done()])).toEqual([]);
+  });
+
+  test("partner utterances never repeat the same replyTo text or adjacent paragraphs", () => {
+    reset();
+    const evs = [
+      ev("ack", { jobId: "j1", text: "On it, checking now.", replyTo: 1 }, { origin: "partner" }),
+      ev("ai_msg", { text: "On it, checking now.\n\nOn it, checking now.", replyTo: 1 }, { origin: "partner" }),
+      ev("ack", { jobId: "j2", text: "On it, checking now.", replyTo: 1 }, { origin: "partner" }),
+    ];
+    expect(checkUtterances(evs).map((f) => f.check).sort()).toEqual(["utterance.dup", "utterance.dup", "utterance.repeat_para"]);
+    const ok = [
+      ev("ack", { jobId: "j1", text: "On it, checking now.", replyTo: 1 }, { origin: "partner" }),
+      ev("ai_msg", { text: "```ts\nconst x = 1;\nconst x = 1;\n```\n\n---\n\n---\n\nDone.", replyTo: 1 }, { origin: "partner" }),
+    ];
+    expect(checkUtterances(ok)).toEqual([]);
   });
 });
