@@ -154,7 +154,7 @@ test("D939 (research/304 row 6): a push from the task's own clone in its scratch
     send: async (taskId: string, text: string) => (told.push({ taskId, text }), { delivered: "prompted" as const }),
     interrupt: async () => {},
     drop: async () => {},
-    pushBranch: async (taskId: string, clone?: unknown) => (calls.push({ taskId, clone }), { ok: true, message: "Pushed release/0.10.133 to nowledge-co/mem on GitHub.", ref: "release/0.10.133" }),
+    pushBranch: async (taskId: string, clone?: unknown) => (calls.push({ taskId, clone }), { ok: true, message: "Opened a draft PR for release/0.10.133 on nowledge-co/mem.", ref: "https://github.com/nowledge-co/mem/pull/13200" }),
     openPr: async () => ({ ok: false, message: "not this way" }),
   } as unknown as Runner);
   // An Auto's run: no repo place of Ducter's, a fresh clone in its scratch folder.
@@ -168,5 +168,39 @@ test("D939 (research/304 row 6): a push from the task's own clone in its scratch
   core.decisions.decide(d.decisionId, "go");
   await until(() => calls.length === 1 && told.length === 2);
   expect(calls).toEqual([{ taskId: "t9", clone: { at: { dir, branch: "release/0.10.133" }, pr: true } }]);
-  expect(told[1]!.text).toContain("Pushed release/0.10.133");
+  expect(told[1]!.text).toContain("pull/13200");
+});
+
+// hel 2026-12-10 (e3hcw6by): a Codex task with its own branch asked pr_open and also named a clone;
+// the Go pushed the branch only, and Ducter logged "opened this task's draft PR: ducter/task-…".
+test("pr_open on a task with its own branch opens the PR through openPr, even with a clone named; the card says draft", async () => {
+  const { core, told, pushed, prs } = boot();
+  task(core, "t5", MARK);
+  core.log.append({ stream: "task:t5", origin: "task", kind: "report", body: { taskId: "t5", state: "needs_input", summary: "修好了。", evidence: [], questions: [{ id: "q", text: "修好了，测试都过了，现在开 PR 吗？", blocking: true, default: "Ready PR", reversible: true, step: "pr_open", repoDir: "/r/mem-clone", branch: "ducter/fix" }] } });
+  const d = core.log.read({ stream: "channel", kinds: ["decision"], limit: 200 }).map((e) => e.body as Bodies["decision"]).at(-1)!;
+  expect(d.goLabel).toBe("开草稿 PR");
+  core.decisions.decide(d.decisionId, "go");
+  await until(() => prs.length === 1 && told.some((x) => x.text.includes("pull/7")));
+  expect(pushed).toEqual([]);
+});
+
+test("a PR is said opened only with its link read back: a push that came back with only a branch is told truthfully, and nothing is logged as opened", async () => {
+  const { core, told } = boot();
+  core.setRunner({
+    harness: { start: async () => Promise.reject(new Error("no model")), available: async () => [] },
+    openTask: async (): Promise<TaskCard> => Promise.reject(new Error("no")),
+    send: async (taskId: string, text: string) => (told.push({ taskId, text }), { delivered: "prompted" as const }),
+    interrupt: async () => {},
+    drop: async () => {},
+    pushBranch: async () => ({ ok: true, message: "Pushed ducter/fix to GitHub.", ref: "ducter/fix" }),
+    openPr: async () => ({ ok: true, message: "Pushed ducter/fix.", ref: "ducter/fix" }),
+  } as unknown as Runner);
+  task(core, "t6", MARK);
+  const d = ask(core, "t6", "pr_open");
+  core.decisions.decide(d.decisionId, "go");
+  await until(() => told.length === 2);
+  expect(told[1]!.text).toContain("no PR is open yet");
+  expect(told[1]!.text).not.toContain("Done on the user's Go");
+  const jobs = core.log.read({ stream: "channel", kinds: ["job_status"], limit: 50 }).map((e) => e.body as Bodies["job_status"]).filter((b) => b.taskId === "t6" && b.act === "open_pr");
+  expect(jobs).toEqual([]);
 });

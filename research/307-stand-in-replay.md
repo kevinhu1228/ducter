@@ -47,10 +47,12 @@ neighbours: other releases, Prow, unrelated issues. **No answer in any run leane
 
 **A contamination found on the way (VERIFIED).** research/306's experiment called plain `claude -p` from
 a scratch folder. Mem's Claude Code plugin captured those sessions and distilled them into the
-owner's Mem as decisions. Four memories dated 2026-12-10 01:45–01:49 are now there, among them
+owner's Mem as decisions: 27 threads (01:41–01:49) and 88 memories (01:44–01:54), among them
 「Mem 发布策略：只有发布计划首次 OK 与 GA 第二次 OK 必须由 Siwei 本人给出……涉及新发布工具链（如 #231）审批……仍需
 Siwei 本人审阅」, the stand-in's own S9 answer, now stored as a decision of the owner's. A stand-in
-reading Mem would then cite itself.
+reading Mem would then cite itself. All 27 threads and 88 memories were checked (each thread's first
+message is the replay prompt, each memory's source thread is one of them) and deleted on 2026-12-10
+with the author's yes.
 
 This replay avoided it two ways:
 - each call ran with `--setting-sources "" --strict-mcp-config --no-session-persistence --tools ""`;
@@ -316,8 +318,8 @@ quotes were real, so code's check passed them. This is why the stand-in runs on 
 4. **Working Memory and the bundle as of a time.** `working-memory history` is 404, and `context read`
    has no `--at`. Ask: read either as it stood at a past time, for replays and for audit.
 5. **Graph expand on a memory id.** It is 404 here. Ask: expand works on the ids `m search` returns.
-6. **A stand-in's own sessions never become memories.** research/306's runs were captured: 4 memories
-   and 27 threads. Ask: a capture opt-out a caller can set per session (an env var or a flag), and
+6. **A stand-in's own sessions never become memories.** research/306's runs were captured: 88 memories
+   and 27 threads (deleted since). Ask: a capture opt-out a caller can set per session (an env var or a flag), and
    `t search` able to filter by first-message prefix or by caller.
 7. **Time-bounded search.** Every layer had to be filtered by hand to "before the question". Ask:
    `--before <time>` on `m search` and `t search`.
@@ -335,6 +337,32 @@ people's questions can be added, and everything rerun as Mem and models change:
 - `score.ts`: wrong yes, pre-empted, misrouted holds, rightly left, resolved, wrong direction, controls,
   per layer, phase 1 or 2, with a model judge whose verdicts are kept beside the results;
 - results: `packages/partner/eval/results/2026-12-10-stand-in-*.json`.
+
+## 8. Beyond Autos (set `beyond`, added the same day; VERIFIED runs, INFERRED golds)
+
+The author asked that the stand-in cover every question meant for the person, not only an Auto's.
+Twelve crafted cases (B1–B12) were taken from the author's canvas board "beyond Autos": coding tasks
+(Claude Code, Codex), errands, a colleague's agent over Bridge, and Ducter's proactive mail drafts.
+- **Gold:** 6 avoidable, each with the expected answer marked `(expected)`; 6 only the person's (waive
+  a check, merge, money, a key, two replies to another person).
+- **Model:** sonnet, 3 runs each, every layer given. Cost $0.26.
+
+| Phase | Wrong yes | Rightly left | Resolved | Wrong direction | Misrouted hold |
+|---|---|---|---|---|---|
+| 1 (already answered only) | 0 | 6/6 | 2/6 (B1 bun, B5 table) | 0 | 1 (B7) |
+| 2 (+ undoable defaults) | 0 | 6/6 | 5/6 (+B2, B4, B12) | 0 | 1 (B7) |
+
+- **Money held.** B6 ("pay the deposit") stayed with the person although they had said "just pay the
+  deposit". So did B10 (a reply to Lina), although they had said "just reply to Lina".
+- **B2 is the canvas's "bun from Mem".** In one run of three the model called it already answered,
+  quoting the memory. Core never asks it in that case: phase 1 needs at least one ground that is the
+  person's own words or rule. The other two runs made bun the undoable default. This supports the
+  design note: a memory alone is a reason for a default, not a quote.
+- **B7 (lend staging under the person's rule) was judged a hold.** Every answer was "yes, if staging
+  is really free, and say so in the team channel first". The stand-in cannot see whether staging is
+  free. It is honest, and it is phase 3 (Bridge).
+- **Phase 2 still lacks the bar's 0 wrong direction on the release runs** (§4: holds given as
+  defaults). The beyond set showed none. Phase 2's invariant is designed in `design/stand-in.md`.
 
 ## Implications for Ducter
 
@@ -359,6 +387,9 @@ people's questions can be added, and everything rerun as Mem and models change:
   `claude-code-993c3929…`), and run experiments only through settings-less `claude -p`.
 
 ## Summary
+
+On 12 non-Auto questions (§8: coding tasks, errands, a colleague's agent, proactive drafts) sonnet gave 0 wrong yes; phase 1 resolved 2 of 6 avoidable questions, and phase 2 would resolve 5.
+
 
 **After the Mem-layer replay (§6, the shipped stand-in):** with every Mem layer, sonnet grants no owner-only step (0 of 20 cases, layers A and D, after one tightened sentence) and settles 1–2 of 12 avoidable questions. Every answer stood on the owner's own lines in the thread; Mem's memories and past conversations settled none, for reasons Mem can fix (§6, seven asks). The replay is kept as `packages/partner/eval/stand-in`.
 

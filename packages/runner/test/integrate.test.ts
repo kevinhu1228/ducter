@@ -145,6 +145,38 @@ test("open_pr with a signed-in gh pushes the branch and logs an outside effect",
   await runner.dispose();
 });
 
+test("hel 2026-12-10 (e3hcw6by): a PR asked for with a clone named, on a task with its own branch, opens the PR, never a plain push", async () => {
+  const p = repoWithTaskBranch();
+  const remote = join(dir, "remote.git");
+  Bun.spawnSync(["git", "init", "-q", "--bare", remote]);
+  sh(p.repoPath, "remote", "add", "origin", remote);
+  const argsFile = join(dir, "gh-args");
+  const gh = join(dir, "gh");
+  writeFileSync(gh, `#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\nprintf '%s\\n' "$@" > '${argsFile}'\necho https://github.com/me/repo/pull/13279\n`, { mode: 0o755 });
+  const { core, runner, taskId } = await bootWithTask(p, { gh });
+  const r = await runner.pushBranch(taskId, { at: { dir: join(dir, "scratch-clone"), branch: "ducter/fix" }, pr: true });
+  expect(r).toEqual({ ok: true, message: "Opened a draft PR for ducter/fix.", ref: "https://github.com/me/repo/pull/13279" });
+  expect(await Bun.file(argsFile).text()).toContain("create");
+  expect((await git(remote, ["rev-parse", "ducter/fix"])).ok).toBe(true);
+  const ev = core.log.read({ stream: `task:${taskId}`, kinds: ["task_event"] }).at(-1)!;
+  expect(ev.body).toMatchObject({ raw: { effect: "outside", what: "draft_pr", ref: "https://github.com/me/repo/pull/13279" } });
+  await runner.dispose();
+});
+
+test("a PR is opened only with its link read back: no link is a failure that says the branch is pushed; one already open is found", async () => {
+  const p = repoWithTaskBranch();
+  const remote = join(dir, "remote.git");
+  Bun.spawnSync(["git", "init", "-q", "--bare", remote]);
+  sh(p.repoPath, "remote", "add", "origin", remote);
+  const gh = join(dir, "gh");
+  writeFileSync(gh, '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\necho "Creating pull request for ducter/fix"\n', { mode: 0o755 });
+  expect(await openDraftPr(p, { gh })).toEqual({ ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh gave back no PR link." });
+  writeFileSync(gh, '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\nif [ "$2" = view ]; then echo https://github.com/me/repo/pull/5; exit 0; fi\necho "a pull request for branch \\"ducter/fix\\" into branch \\"main\\" already exists" >&2\nexit 1\n', { mode: 0o755 });
+  expect(await openDraftPr(p, { gh })).toEqual({ ok: true, message: "Pushed ducter/fix; its PR is open already.", ref: "https://github.com/me/repo/pull/5" });
+  writeFileSync(gh, '#!/bin/sh\nif [ "$1" = auth ]; then exit 0; fi\necho "GraphQL: Head sha can\'t be blank" >&2\nexit 1\n', { mode: 0o755 });
+  expect(await openDraftPr(p, { gh })).toEqual({ ok: false, message: "Pushed ducter/fix, but the PR didn't open: gh said GraphQL: Head sha can't be blank" });
+});
+
 test("D201: a branch in Chinese is pushed and handed to gh as one argument, never through a shell", async () => {
   const p = repoWithTaskBranch();
   const branch = "ducter/修复登录页-闪退";
