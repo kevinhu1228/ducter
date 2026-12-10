@@ -1467,6 +1467,7 @@ func (a *App) Receive(f protocol.ServerFrame) {
 		}
 		a.peekOthers()
 	case "partners":
+		a.partnersCame(f) // D-PENDING-PARTNERORDER: an order sent stays drawn until answered
 		a.peekOthers()
 		a.syncFigures()  // #374: a partner's own figure's frames
 		a.drawnArrived() // D808: a partner added from its card here walks in

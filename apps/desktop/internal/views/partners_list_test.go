@@ -1,6 +1,9 @@
 package views
 
 import (
+	"fmt"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -161,28 +164,131 @@ func TestD517RailCorner(t *testing.T) {
 	}
 }
 
-// TestPartnerRailReorder checks that reordering partners from the conversation
-// sidebar updates the local order immediately and sends a partner_reorder frame.
-func TestPartnerRailReorder(t *testing.T) {
-	app, _ := iaApp(t, i18n.EN)
-	app.Receive(protocol.ServerFrame{T: "partners", Shown: "default", Partners: d513Partners(i18n.EN)})
-	var sent []any
-	app.Send = func(f any) error { sent = append(sent, f); return nil }
+// railIDs is the rail's order now.
+func railIDs(app *App) string { return strings.Join(app.partnerIDs(), ",") }
 
-	app.reorderPartners("p3", -1)
-	if len(app.S.Partners) != 4 || app.S.Partners[0].ID != "default" || app.S.Partners[1].ID != "p3" || app.S.Partners[2].ID != "p2" || app.S.Partners[3].ID != "p4" {
-		t.Fatalf("unexpected order after moving p3 up: %+v", app.S.Partners)
+// railDrag presses a partner's row by its name, moves the pointer by dy in steps (each a frame),
+// and lets go; shoot, when given, is called after each step with the step's number.
+func railDrag(tt *ui.Tester, name string, dy float32, shoot func(step int)) {
+	r, ok := tt.Find(name)
+	if !ok {
+		panic("no row for " + name)
 	}
-	if len(sent) != 1 {
-		t.Fatalf("expected 1 frame sent, got %d", len(sent))
+	x, y := r.X+r.W/2, r.Y+r.H/2
+	tt.Press(x, y)
+	tt.Frame()
+	const steps = 6
+	for s := 1; s <= steps; s++ {
+		tt.Move(x, y+dy*float32(s)/steps)
+		tt.Frame()
+		tt.Advance(40 * time.Millisecond)
+		if shoot != nil {
+			shoot(s)
+		}
 	}
-	pr, ok := sent[0].(protocol.PartnerReorder)
-	if !ok || pr.T != "partner_reorder" || len(pr.IDs) != 4 || pr.IDs[1] != "p3" {
-		t.Fatalf("unexpected frame: %#v", sent[0])
+	tt.Release(x, y+dy)
+	d513Frames(tt)
+}
+
+// TestPartnerRailReorder (D-PENDING-PARTNERORDER): dragging a row of the list beside the
+// conversation lands it where it is let go, the default anywhere; the order is drawn at once and
+// sent to the home once per drop; a frame from the home before its answer never puts the old order
+// back; a drag is never also a switch; ⌥↑ and ⌥↓ move the focused row; with
+// DUCTER_PARTNER_ORDER_SHOTS set, the drag's frames at 1000 and 1400, light and dark, zh and en.
+func TestPartnerRailReorder(t *testing.T) {
+	shots := os.Getenv("DUCTER_PARTNER_ORDER_SHOTS") != ""
+	for _, lang := range []i18n.Lang{i18n.ZH, i18n.EN} {
+		for _, w := range []int{1400, 1000} {
+			for _, dark := range []bool{false, true} {
+				if !shots && (dark || (w == 1000) == (lang == i18n.EN)) {
+					continue // without shots: English at 1400 and Chinese at 1000, light
+				}
+				app, sent := iaApp(t, lang)
+				app.LocaleFixed = true
+				tt := ui.NewTesterWith(app.View, w, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: false}})
+				tt.SetTitleBar(ui.TitleBar{Height: ChromeH, Left: 78})
+				tt.SetDark(dark)
+				ps := d513Partners(lang)
+				app.Receive(protocol.ServerFrame{T: "partners", Shown: "default", Partners: ps})
+				d513Frames(tt)
+				mode := "light"
+				if dark {
+					mode = "dark"
+				}
+				shot := func(what string) {
+					if shots {
+						t.Setenv("DUCTER_SHOTS_DIR", "../../../../.shots/partner-order")
+						writeShot(t, tt, fmt.Sprintf("mac-%s-%d-%s-%s", what, w, mode, lang))
+					}
+				}
+				shot("1-rest")
+				name := ps[0].Name // the default, down past two others
+				*sent = nil
+				railDrag(tt, name, 2*float32(railRowWide+railRowGap)+8, func(step int) {
+					if step == 2 || step == 4 || step == 6 {
+						shot(fmt.Sprintf("2-drag%d", step))
+					}
+				})
+				shot("3-dropped")
+				if got := railIDs(app); w == 1400 && got != "p2,p3,default,p4" {
+					t.Fatalf("%s %d: after dragging the default down two: %s", lang, w, got)
+				}
+				var orders []protocol.PartnerReorder
+				for _, f := range *sent {
+					if o, ok := f.(protocol.PartnerReorder); ok {
+						orders = append(orders, o)
+					}
+				}
+				if len(orders) != 1 || strings.Join(orders[0].IDs, ",") != railIDs(app) {
+					t.Fatalf("%s %d: one order per drop, the one drawn: %+v (drawn %s)", lang, w, orders, railIDs(app))
+				}
+				if app.shownPartnerID() != "default" {
+					t.Fatalf("%s %d: a drag also switched to %s", lang, w, app.shownPartnerID())
+				}
+				// A frame from the home before its answer (a count changed) keeps the order drawn.
+				want := railIDs(app)
+				app.Receive(protocol.ServerFrame{T: "partners", Shown: "default", Partners: ps})
+				d513Frames(tt)
+				if railIDs(app) != want {
+					t.Fatalf("%s %d: an earlier frame put the old order back: %s", lang, w, railIDs(app))
+				}
+				// The home's answer ends it; its order is the one drawn from then on.
+				app.Receive(protocol.ServerFrame{T: "partners", Shown: "default", ClientID: orders[0].ClientID, Partners: app.S.Partners})
+				if app.rail.sentCID != "" {
+					t.Fatalf("%s %d: the answer did not end the order sent", lang, w)
+				}
+				if w != 1400 || dark || lang != i18n.EN {
+					continue
+				}
+				// A click (no move) still switches.
+				if err := tt.Click(ps[1].Name); err != nil {
+					t.Fatal(err)
+				}
+				d513Frames(tt)
+				if app.shownPartnerID() != "p2" {
+					t.Fatalf("a click on a row no longer switches: %s", app.shownPartnerID())
+				}
+				// ⌥↑ on the focused row moves it one place up.
+				*sent = nil
+				app.movePartner("p4", 0)
+				if railIDs(app) != "p4,p2,p3,default" || len(*sent) != 1 {
+					t.Fatalf("moving Sunny to the top: %s, %d sent", railIDs(app), len(*sent))
+				}
+			}
+		}
 	}
-	// Default partner can also move down out of slot 0.
-	app.reorderPartners("default", 1)
-	if app.S.Partners[0].ID != "p3" || app.S.Partners[1].ID != "default" {
-		t.Fatalf("expected default to move to slot 1, got %+v", app.S.Partners)
+}
+
+// TestPartnerOrderHelpers: the Go twins of the protocol's normalizePartnerOrder and movePartnerId.
+func TestPartnerOrderHelpers(t *testing.T) {
+	all := []string{"default", "p2", "p3", "p4"}
+	if got := strings.Join(protocol.NormalizePartnerOrder([]string{"p3", "default", "p3", "ghost", "p2"}, all), ","); got != "p3,default,p2,p4" {
+		t.Fatalf("normalize: %s", got)
+	}
+	if got := strings.Join(protocol.MovePartnerID([]string{"default", "p2", "p3"}, "default", 2), ","); got != "p2,p3,default" {
+		t.Fatalf("move: %s", got)
+	}
+	if got := strings.Join(protocol.MovePartnerID([]string{"default", "p2", "p3"}, "p3", -5), ","); got != "p3,default,p2" {
+		t.Fatalf("move clamped: %s", got)
 	}
 }

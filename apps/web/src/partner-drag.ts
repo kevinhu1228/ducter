@@ -1,6 +1,8 @@
-// Pointer-driven vertical drag-to-reorder helper for partner lists (Settings › Partners and
-// the PartnerList column/page). Uses Pointer Events instead of HTML5 DnD so mouse, trackpad,
-// touch screens, iOS Safari and Android WebView share one smooth interaction.
+// D-PENDING-PARTNERORDER: a list the person orders by dragging (Settings › Partner › Your partners,
+// and the list of partners beside the conversation and on a phone). Pointer Events rather than
+// HTML5 drag and drop, so a mouse, a trackpad and a finger (iOS Safari, Android's WebView) share one
+// interaction. `useReorder` is the one way a view uses it; the grip is controls.tsx's `DragGrip`.
+import { useEffect, useRef, useState } from "preact/hooks";
 import { movePartnerId } from "@ducter/protocol/src/partners.ts";
 
 export interface SlotRect {
@@ -182,4 +184,68 @@ export function beginPointerDrag(opts: {
   window.addEventListener("keydown", onKeyDown, true);
 
   return () => cleanup(false);
+}
+
+/** Where a drag starts: the grip (a short move lifts the row), a mouse on the row (a slightly
+ *  longer one, so a click stays a click), or a finger on the row (a hold, so a swipe still scrolls). */
+export type DragFrom = "grip" | "row";
+
+/**
+ * D-PENDING-PARTNERORDER: one list ordered by dragging. `rows` selects the list's slots under the
+ * element `ref` is on (each carries `data-partner-slot`); `commit` gets the new order once, on the
+ * drop. The keyboard's way: ↑ and ↓ on the grip, ⌥↑ and ⌥↓ on a row (the Mac's same keys).
+ */
+export function useReorder<E extends HTMLElement>(ids: readonly string[], rows: string, commit: (next: string[]) => void) {
+  const [drag, setDrag] = useState<DragSession | null>(null);
+  const ref = useRef<E>(null);
+  const cancelRef = useRef<(() => void) | null>(null);
+  const quietUntil = useRef(0);
+  useEffect(() => () => cancelRef.current?.(), []);
+  const measure = () =>
+    [...(ref.current?.querySelectorAll<HTMLElement>(rows) ?? [])].map((node) => {
+      const r = node.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    });
+  const stop = () => {
+    cancelRef.current?.();
+    cancelRef.current = null;
+  };
+  const start = (e: PointerEvent, id: string, from: DragFrom) => {
+    if (ids.length < 2) return;
+    stop();
+    const touch = e.pointerType !== "mouse";
+    cancelRef.current = beginPointerDrag({
+      event: e,
+      id,
+      ids,
+      measure,
+      thresholdPx: from === "grip" ? 4 : 6,
+      holdMs: from === "row" && touch ? 350 : 0,
+      onUpdate: setDrag,
+      onDragged: () => void (quietUntil.current = Date.now() + 400),
+      onCommit: commit,
+    });
+  };
+  /** ↑/↓ on the grip, ⌥↑/⌥↓ on a row: one place up or down; the focus stays on what moved. */
+  const key = (e: KeyboardEvent, id: string, from: DragFrom) => {
+    if (from === "row" && !e.altKey) return;
+    const by = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+    const at = ids.indexOf(id);
+    if (!by || at < 0 || at + by < 0 || at + by >= ids.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    commit(movePartnerId(ids, id, at + by));
+    const sel = from === "grip" ? `[data-partner-grip="${id}"]` : `[data-partner-slot="${id}"] [data-partner-row]`;
+    requestAnimationFrame(() => ref.current?.querySelector<HTMLElement>(sel)?.focus());
+  };
+  /** A click that ends a drag is the drag's, not the row's. */
+  const dragging = () => Date.now() < quietUntil.current;
+  /** How the row at `i` stands while something is dragged: lifted (the one held) or parted. */
+  const styleAt = (i: number, id: string, lift: number): Record<string, string> | undefined => {
+    if (!drag) return undefined;
+    if (drag.id === id) return { transform: `translateY(${drag.dy}px) scale(${lift})` };
+    const shift = siblingShiftPx(i, drag.fromIndex, drag.overIndex, drag.stepPx);
+    return shift ? { transform: `translateY(${shift}px)` } : undefined;
+  };
+  return { drag, ref, start, key, stop, dragging, styleAt };
 }

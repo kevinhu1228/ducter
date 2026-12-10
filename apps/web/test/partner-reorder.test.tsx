@@ -207,7 +207,7 @@ describe("web partner reorder UI & state", () => {
     A.partners = [{ id: "default", name: "Ducter", look: "sand", asks: 0 }];
     const root = new El("div");
     render(<PartnersSection at="foot" />, root as unknown as Element);
-    expect(findAll(root, (el) => el.className.includes("partner-grip"))).toHaveLength(0);
+    expect(findAll(root, (el) => el.className.includes("drag-grip"))).toHaveLength(0);
     render(null, root as unknown as Element);
   });
 
@@ -219,7 +219,7 @@ describe("web partner reorder UI & state", () => {
     try {
       const root = new El("div");
       render(<PartnersSection at="top" />, root as unknown as Element);
-      const grips = findAll(root, (el) => el.className.includes("partner-grip"));
+      const grips = findAll(root, (el) => el.className.includes("drag-grip"));
       expect(grips).toHaveLength(3);
       expect(grips[0]!.getAttribute("aria-label")).toContain("Ducter");
       // Move Ducter down one slot via keyboard ArrowDown.
@@ -234,27 +234,50 @@ describe("web partner reorder UI & state", () => {
     }
   });
 
-  test("PartnerList shows grips on mobile home and wide side rail, and hides them on slim/thin rails", () => {
+  test("PartnerList has no grips (beside the conversation or on a phone): its rows are dragged themselves", () => {
     A.partners = three();
     const homeRoot = new El("div");
     render(<PartnerList at="home" />, homeRoot as unknown as Element);
-    expect(findAll(homeRoot, (el) => el.className.includes("pl-grip"))).toHaveLength(3);
+    // A phone's list is calm at rest: a finger holds a row to lift it, no grip on every row.
+    expect(findAll(homeRoot, (el) => el.className.includes("drag-grip"))).toHaveLength(0);
+    expect(findAll(homeRoot, (el) => el.getAttribute("data-partner-row") !== null)).toHaveLength(3);
     render(null, homeRoot as unknown as Element);
 
     const sideRoot = new El("div");
     render(<PartnerList at="side" />, sideRoot as unknown as Element);
-    expect(findAll(sideRoot, (el) => el.className.includes("pl-grip"))).toHaveLength(3);
+    expect(findAll(sideRoot, (el) => el.className.includes("drag-grip"))).toHaveLength(0);
     render(null, sideRoot as unknown as Element);
 
     const slimRoot = new El("div");
     render(<PartnerList at="side" slim />, slimRoot as unknown as Element);
-    expect(findAll(slimRoot, (el) => el.className.includes("pl-grip"))).toHaveLength(0);
+    expect(findAll(slimRoot, (el) => el.className.includes("drag-grip"))).toHaveLength(0);
     render(null, slimRoot as unknown as Element);
 
     const thinRoot = new El("div");
     render(<PartnerList at="side" thin />, thinRoot as unknown as Element);
-    expect(findAll(thinRoot, (el) => el.className.includes("pl-grip"))).toHaveLength(0);
+    expect(findAll(thinRoot, (el) => el.className.includes("drag-grip"))).toHaveLength(0);
     render(null, thinRoot as unknown as Element);
+  });
+
+  test("⌥↓ on a row moves it one place (the Mac's same keys); a bare arrow does not", () => {
+    A.partners = three();
+    const sent: unknown[] = [];
+    const origSend = (A as unknown as { send: (f: unknown) => void }).send;
+    (A as unknown as { send: (f: unknown) => void }).send = (f) => sent.push(f);
+    try {
+      const root = new El("div");
+      render(<PartnerList at="side" slim />, root as unknown as Element);
+      const rows = findAll(root, (el) => el.getAttribute("data-partner-row") !== null);
+      rows[1]!.dispatchEvent({ type: "keydown", key: "ArrowDown" });
+      expect(sent).toHaveLength(0);
+      rows[1]!.dispatchEvent({ type: "keydown", key: "ArrowDown", altKey: true });
+      expect(A.partners!.map((p) => p.id)).toEqual(["default", "p3", "p2"]);
+      expect(sent[0]).toMatchObject({ t: "partner_reorder", ids: ["default", "p3", "p2"] });
+      render(null, root as unknown as Element);
+    } finally {
+      (A as unknown as { send: (f: unknown) => void }).send = origSend;
+      A.partnerAsk = undefined;
+    }
   });
 
   test("optimistic reorder survives in-flight broadcast and reconciles on matching clientId error", () => {

@@ -20,6 +20,7 @@ package views
 import (
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -56,9 +57,11 @@ type railUI struct {
 	lastAt   map[string]string
 	hopAt    map[string]time.Time
 	switched time.Time
-	dragID   string
-	dragDy   float32
-	dragged  bool
+	// order is a row being dragged to reorder the list (D-PENDING-PARTNERORDER); sent is the
+	// order sent to the home and not answered yet, drawn through any partners frame before it.
+	order     reorderState
+	sentOrder []string
+	sentCID   string
 }
 
 // partnerRailW is the column's width: wide with words, slim with names,
@@ -214,9 +217,10 @@ func (a *App) partnerRail(c *ui.Context) {
 		if a.railThin() {
 			rowH = railRowThin
 		}
+		// The chosen pebble glides to where its row stands, or will land while it is dragged.
 		at := 0
-		for i, p := range a.S.Partners {
-			if p.ID == shown {
+		for i, id := range a.rail.order.previewOrder(a.partnerIDs()) {
+			if id == shown {
 				at = i
 			}
 		}
@@ -249,6 +253,7 @@ func (a *App) partnerRail(c *ui.Context) {
 						a.noteNew(p, needs[p.ID])
 						a.partnerRailRow(c, i, p, p.ID == shown, wide, rowH, needs[p.ID])
 					}
+					reorderDone(&a.rail.order, a.movePartner)
 				})
 			})
 		})
@@ -287,37 +292,8 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 	if row.FocusVisible() {
 		row.Border(2, t.Accent) // the keyboard's ring, as every focusable control has
 	}
-	// Dragging a partner row vertically reorders the list in place and persists on the home.
-	_, dragDy, dragHeld := row.Dragged()
-	if dragHeld && a.rail.dragID == "" {
-		a.rail.dragID, a.rail.dragDy, a.rail.dragged = p.ID, 0, false
-	}
-	if dragHeld && a.rail.dragID == p.ID {
-		a.rail.dragDy += dragDy
-		if !a.rail.dragged && (a.rail.dragDy >= 6 || a.rail.dragDy <= -6) {
-			a.rail.dragged = true
-		}
-		step := (rowH + railRowGap) * 0.5
-		switch {
-		case a.rail.dragDy > step:
-			a.reorderPartners(p.ID, 1)
-			a.rail.dragDy -= rowH + railRowGap
-			a.rail.dragged = true
-		case a.rail.dragDy < -step:
-			a.reorderPartners(p.ID, -1)
-			a.rail.dragDy += rowH + railRowGap
-			a.rail.dragged = true
-		}
-		if a.rail.dragged {
-			row.Translate(0, a.rail.dragDy).ZIndex(5).Opacity(0.94).Cursor(ui.CursorGrabbing).
-				Background(t.Surface).Shadow(0, t.Floating.Y, t.Floating.Blur, 0, t.Floating.Color)
-		}
-	}
-	wasDragged := false
-	if !dragHeld && a.rail.dragID == p.ID {
-		wasDragged = a.rail.dragged
-		a.rail.dragID, a.rail.dragDy, a.rail.dragged = "", 0, false
-	}
+	// D-PENDING-PARTNERORDER: the person orders the list by dragging a row (or ⌥↑ ⌥↓ on it).
+	wasDragged := a.reorderDrag(c, row, &a.rail.order, p.ID, i, len(a.S.Partners), rowH+railRowGap, func(to int) { a.movePartner(p.ID, to) })
 	nameInk := t.InkSoft
 	if on {
 		nameInk = t.Ink
@@ -356,29 +332,53 @@ func (a *App) partnerRailRow(c *ui.Context, i int, p protocol.PartnerInfo, on, w
 	_ = i
 }
 
-// reorderPartners moves a partner one slot in the person's order, updates the
-// local list immediately, and persists the order on the home.
-func (a *App) reorderPartners(id string, by int) {
-	if len(a.S.Partners) < 2 {
-		return
-	}
-	at := -1
-	for i, p := range a.S.Partners {
-		if p.ID == id {
-			at = i
-			break
-		}
-	}
-	to := at + by
-	if at < 0 || to < 0 || to >= len(a.S.Partners) {
-		return
-	}
-	a.S.Partners[at], a.S.Partners[to] = a.S.Partners[to], a.S.Partners[at]
+// partnerIDs is the partners' ids in the order the list shows them.
+func (a *App) partnerIDs() []string {
 	ids := make([]string, len(a.S.Partners))
 	for i, p := range a.S.Partners {
 		ids[i] = p.ID
 	}
-	a.send(protocol.PartnerReorder{T: "partner_reorder", IDs: ids, ClientID: fmt.Sprintf("po-%d", time.Now().UnixNano())})
+	return ids
+}
+
+// movePartner (D-PENDING-PARTNERORDER) puts a partner at slot to: drawn at once, sent to the
+// home once, and kept drawn through any partners frame that comes before the home's answer.
+func (a *App) movePartner(id string, to int) {
+	ids := a.partnerIDs()
+	next := protocol.MovePartnerID(ids, id, to)
+	if slices.Equal(next, ids) {
+		return
+	}
+	a.orderPartners(next)
+	a.rail.sentOrder = next
+	a.rail.sentCID = fmt.Sprintf("po-%d", time.Now().UnixNano())
+	a.send(protocol.PartnerReorder{T: "partner_reorder", IDs: next, ClientID: a.rail.sentCID})
+}
+
+// orderPartners draws the partners in the order given (any id it lacks after, as they were).
+func (a *App) orderPartners(order []string) {
+	by := make(map[string]protocol.PartnerInfo, len(a.S.Partners))
+	for _, p := range a.S.Partners {
+		by[p.ID] = p
+	}
+	out := make([]protocol.PartnerInfo, 0, len(a.S.Partners))
+	for _, id := range protocol.NormalizePartnerOrder(order, a.partnerIDs()) {
+		out = append(out, by[id])
+	}
+	a.S.Partners = out
+}
+
+// partnersCame keeps an order sent and not answered yet over a partners frame that came first;
+// the home's answer (its clientId) ends it, and a refusal leaves the home's order standing.
+func (a *App) partnersCame(f protocol.ServerFrame) {
+	if a.rail.sentCID == "" {
+		return
+	}
+	if f.ClientID == a.rail.sentCID {
+		a.rail.sentOrder, a.rail.sentCID = nil, ""
+		return
+	}
+	a.orderPartners(a.rail.sentOrder)
 }
 
 // railFace is a partner's figure in its own clay: it breathes and blinks
