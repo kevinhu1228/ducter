@@ -1235,7 +1235,7 @@ export interface Runner {
   // lost: the task holds it and it goes first with the next words that reach it, its card says
   // why it couldn't carry on (failed + cant.resume), and a computer that is away gets it when it
   // is back. logged: the seq of the answer already logged as input (a restart's re-send).
-  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number }): Promise<{ delivered: Delivery }>;
+  send(taskId: string, text: string, mode?: "steer" | "queue", from?: "user" | "partner" | "ducter", clientId?: string, media?: MediaRef[], opts?: { conversation?: boolean; answer?: boolean; logged?: number; /** D-PENDING-AUTOTHREAD: held (never thrown) when the session can't start; goes first with the next one. */ keep?: boolean }): Promise<{ delivered: Delivery }>;
   // D325: the person's held words (TaskCard.held): change one, take it back, or say it now.
   // Throws when that id is no longer held (it already went).
   held?(taskId: string, id: string, op: "edit" | "drop" | "now", text?: string): Promise<{ delivered?: Delivery }>;

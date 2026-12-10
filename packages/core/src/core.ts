@@ -2011,6 +2011,16 @@ export function startCore(opts: CoreOptions = {}): Core {
       const repo = url ? githubRepoOfUrl(url) : undefined;
       return repo ? pushLineNeeded(pushAllowFor(taskId) ?? [], repo, `refs/heads/${at.branch}`) : undefined;
     },
+    // D-PENDING-AUTOTHREAD: the run's computer by the name its owner gave it, for the one line when it isn't answering.
+    computer: (taskId) => {
+      const p = tasks.get(taskId)?.place;
+      const dev = p && "device" in p ? p.device : undefined;
+      if (!dev || dev === "local") return undefined;
+      return devices.list().find((x) => x.id === dev || x.name === dev)?.name ?? dev;
+    },
+    zone: () => settings.get().quiet?.tz ?? opts.work?.defaultZone,
+    setTimer: (fn, ms) => clock.setTimeout(fn, ms),
+    clearTimer: (h) => clock.clearTimeout(h),
   }));
   mcp.registerWhen(
     "task",
@@ -2044,7 +2054,9 @@ export function startCore(opts: CoreOptions = {}): Core {
     // D893: a post's files go with its words, as a person's own pictures and files do.
     tellTask: async (taskId, text, media) => {
       if (!runner) return false;
-      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined);
+      // D-PENDING-AUTOTHREAD: a word in the thread is never lost: when the run's session can't start
+      // it is held and goes first with the next session (hel 2026-12-10, 「在 GA 流程了么？」).
+      await runner.send(taskId, text, undefined, "partner", undefined, media?.length ? media : undefined, { keep: true });
       return true;
     },
     atWork: (taskId) => {

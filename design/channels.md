@@ -754,6 +754,17 @@ cover the step). A step in another repository is still the run's (it works in fr
 its file doesn't list is said with the one line the file would need under `push:`. The second reader
 (另一个 AI 看过) reads a run against those same latest words, not only the first ask.
 
+**Every word in the thread gets an answer, and the thread hears each step (D-PENDING-AUTOTHREAD).**
+The run's first report after a word that reached it is said in the thread, unless the task answered
+there itself; a report the task marks `milestone` (an approval it took, a step of its plan done) is
+said there once. Both are the run's own words; other progress stays with the owner. A word in the
+thread is never lost: when the run's session can't start it is held and goes first in its next turn,
+and words that arrive while a start is under way join it (one session, never two). While the run's
+computer doesn't answer, the thread hears it once per outage, about a minute after a word found no
+session up or when a start fails: 「我在 {computer} 上跑，它现在没响应；它一醒我就接着，你刚问的我记着。」
+with the last report and its time as the answer (「{report}（上次 15:49）」); a later word in the same
+outage hears the last report alone. Moving the run elsewhere is the partner's (D473), never Ducter's alone.
+
 **Built 2026-12-05 in the home, the web client and the Mac; checked against the fake Slack and the
 fake clock only** (`packages/core/test/channel-bind.test.ts`). No real workspace yet.
 
