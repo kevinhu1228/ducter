@@ -66,9 +66,9 @@ export function appIconFor(words: string): AppIcon | undefined {
 export function appSummary(s: unknown): string {
   // D990: a Chinese line keeps its full-width comma ("2 笔,合计" → "2 笔，合计"); a number's own comma stays.
   const one = String(s ?? "").replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim();
-  // D291: never facts joined with a dot, even in a line an app said before the check ("4 waiting · 1 landed" → "4 waiting, 1 landed").
+  // D291: never facts joined with a middle dot, even in a line an app said before the check: it becomes a comma.
   const han = /\p{Script=Han}/u.test(one);
-  const cs = [...(han ? one.replace(/\s*(?<!\d),\s*|(?<=\d),\s+|(?<=\d),(?=\p{Script=Han})|\s*[·•]\s*/gu, "，") : one.replace(/\s+[·•]\s+/g, ", "))];
+  const cs = [...(han ? one.replace(/\s*(?<!\d),\s*|(?<=\d),\s+|(?<=\d),(?=\p{Script=Han})|\s*[\u00b7\u2022]\s*/gu, "，") : one.replace(/\s+[\u00b7\u2022]\s+/g, ", "))];
   return cs.length > APP_SUMMARY_MAX ? cs.slice(0, APP_SUMMARY_MAX - 1).join("") + "…" : cs.join("");
 }
 
@@ -298,7 +298,7 @@ export function appLint(html: string): string[] {
   const redrawn = appKitRedrawn(html);
   if (redrawn.length >= 3) out.push(`redraws the kit's own classes (${redrawn.slice(0, 4).map((c) => "." + c).join(", ")}) in its <style>: the kit already draws them in Ducter's look and theme; take those rules out and style only classes of your own`);
   // D291: each fact its own element, in the file as on the screen.
-  if (/\s[·•]\s/.test(html.replace(/<style\b[\s\S]*?<\/style>/gi, "").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ""))) out.push("joins facts with · : give each fact its own element (a k-row-sub, a span of its own), and say a shelf line in words");
+  if (/\s[\u00b7\u2022]\s/.test(html.replace(/<style\b[\s\S]*?<\/style>/gi, "").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ""))) out.push("joins facts with a middle dot: give each fact its own element (a k-row-sub, a span of its own), and say a shelf line in words");
   return out;
 }
 

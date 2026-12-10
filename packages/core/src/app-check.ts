@@ -125,7 +125,7 @@ export async function appCheck(a: { id: string; name: string; html: string; data
   const seen = phone ?? wide;
   if (seen && seen.of >= 2 && seen.shown * 2 < seen.of) out.push(`doesn't show what it was filled with (${seen.missing.slice(0, 3).map((w) => `"${w.slice(0, 30)}"`).join(", ")} are in its data, not on the page): read them with ducter.get and draw them`);
   const sum = (phone ?? wide)?.sum;
-  if (sum && /\s[·•|]\s/.test(sum)) out.push(`its shelf line joins facts with a dot ("${sum.slice(0, 60)}"): say it as one short line in words ("2 笔，合计 ¥1,698", "3 waiting, 1 landed")`);
+  if (sum && /\s[\u00b7\u2022|]\s/.test(sum)) out.push(`its shelf line joins facts with a dot ("${sum.slice(0, 60)}"): say it as one short line in words ("2 笔，合计 ¥1,698", "3 waiting, 1 landed")`);
   if (sum && (phone ?? wide)?.empty && /(^|[^\d.,])0([.,]0+)?(?![\d.,])/.test(sum)) out.push(`its shelf line says 0 while it keeps nothing ("${sum.slice(0, 60)}"): say what it will show instead (还没记 / Nothing yet)`);
   return out;
 }
