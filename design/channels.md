@@ -304,7 +304,7 @@ Evidence: `research/105`. **Built 2026-11-17, checked against a fake iLink and C
   from then on, and that partner answers first there under its name
   (**小玛：在，想聊什么？**). Its words render as a message written to it there (the thread fenced as
   outside data), with one fact: Ducter posts its plain answer back in that thread under its name, and a
-  connection post to the same thread would be a second copy held for a Go (D-PENDING-PASSTHREAD). The
+  connection post to the same thread would be a second copy held for a Go (D971). The
   switching partner says one short line that the other has it (seen in the app and the chat app) and
   never answers for it.
   A plain `pass` (D486) keeps its old meaning: words meant for another partner's own conversation,

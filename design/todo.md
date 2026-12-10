@@ -18,7 +18,7 @@ line.
 - Human raters on 分组 / 待办 / 交给{name}去做 (LLM proxies only so far); the phone on the iOS Simulator.
 - Trigger: the author's yes on the canvas.
 
-## Passed words, after D-PENDING-PASSTHREAD (`channels.md` §10)
+## Passed words, after D971 (`channels.md` §10)
 
 - [ ] **A mark on the person's own message when it went to another partner.** Today the source
   conversation shows only the switching partner's one line and the other's dot on its stone. A
