@@ -160,6 +160,9 @@ export async function main(mods: BootModules = {}) {
           ...(core.freshLook ? { freshLook: core.freshLook } : {}),
           // D439: a document to send is checked page by page first.
           ...(core.docCheck ? { docCheck: core.docCheck } : {}),
+          // D946: an Auto's run's stop named, and a rule its owner said in the thread opened as a PR.
+          ...(core.autoStop ? { autoStop: core.autoStop } : {}),
+          ...(core.autoRuleChange ? { ruleChange: core.autoRuleChange } : {}),
         });
       else console.warn("[ducter] runner has no registerTaskTools: tasks cannot report_to_main");
       runner = await runnerMod.createRunner(core, { agents: (core as { pluginAgents?: import("./plugins/agent.ts").AgentPluginRuntime }).pluginAgents });

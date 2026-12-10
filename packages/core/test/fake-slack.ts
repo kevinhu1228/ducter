@@ -40,7 +40,7 @@ export function fakeSlack(o: { botToken?: string; appToken?: string; scopes?: st
       if (url.pathname === "/socket") return srv.upgrade(req, { data: {} }) ? undefined : new Response("no", { status: 400 });
       if (url.pathname.startsWith("/files/")) {
         if (req.headers.get("authorization") !== `Bearer ${botToken}`) return new Response("no", { status: 403 });
-        const b = files.get(url.pathname);
+        const b = files.get(decodeURIComponent(url.pathname));
         return b ? new Response(b) : new Response("no", { status: 404 });
       }
       if (url.pathname === "/upload") {

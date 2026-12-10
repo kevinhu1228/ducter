@@ -4,17 +4,15 @@
 // resting), its name and what it looks after, how it talks in a line, then 加进来 / Add it (the
 // person's own Go) and 先不要 / Not now. At PARTNERS_MAX it says so and offers no Add. Added here,
 // the new partner walks into its own conversation (app.ts addDrawn, D565).
-import { PARTNERS_MAX, PARTNER_POSES, type PartnerPose } from "@ducter/protocol/src/partners.ts";
+import { PARTNERS_MAX, PARTNER_POSES } from "@ducter/protocol/src/partners.ts";
 import { A } from "./app.ts";
 import { Btn, IconBtn } from "./controls.tsx";
 import { openPoses, poseWords } from "./pose-viewer.tsx";
+import { POSE_STAGE as STAGE } from "./partners.tsx";
 import type { DecisionState } from "./store.ts";
 import { Avatar, Check } from "./views.tsx";
 
 const t = (key: string, ...args: unknown[]) => A.L.t(key, ...args);
-
-/** The six states in the order a partner lives them: resting, at work, needs you, waiting, done, asleep. */
-const STAGE: PartnerPose[] = ["idle", "working", "needsyou", "waiting", "done", "napping"];
 
 /** Whether the home is full and this draft would be a new partner (the same name is this draft added already). */
 export function draftFull(name: string): boolean {

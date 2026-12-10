@@ -2,11 +2,12 @@
 // Only fake shells here (scripts that print noise, the markers and an env; one that hangs; one that
 // prints nothing); the real user's shell is never started.
 import { afterEach, beforeAll, afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { currentLoginEnv, fromLoginShell, loginEnvMode, loginLayer, parseLoginEnv, readLoginEnv, rereadLoginEnv, setLoginEnvForTest, startLoginEnv } from "../src/login-env.ts";
 import { harnessEnv } from "../src/oar.ts";
+import { claudeMcpEnvNames, codexMcpEnvNames } from "../src/mcp-env-names.ts";
 import { childEnvironment } from "../src/child-env.ts";
 
 // Fake values only; never a real key.
@@ -167,9 +168,80 @@ describe("the harness's environment", () => {
     expect(harnessEnv("claude-code", { dataDir: data, inherited, login: null }).STI_MCP_API_KEY).toBeUndefined();
   });
 
+  // Fake agent config folders in a temp home: the real user's ~/.codex and ~/.claude.json are never read.
+  const fakeConfigs = () => {
+    const codex = join(data, "codex-home");
+    const claude = join(data, "claude-home");
+    mkdirSync(codex, { recursive: true });
+    mkdirSync(claude, { recursive: true });
+    return { codex, claude, env: { CODEX_HOME: codex, CLAUDE_CONFIG_DIR: claude } };
+  };
+
   test("a task started from untrusted content gets none of the shell's secrets (D780)", () => {
-    const o = harnessEnv("codex", { dataDir: data, inherited, login }, { DUCTER_UNTRUSTED: "1" });
-    expect(o.STI_MCP_API_KEY).toBeUndefined();
-    expect(o.MY_TOOL_HOME).toBe("/opt/tool");
+    const { env } = fakeConfigs(); // no config in either: nothing named
+    for (const h of ["codex", "claude-code"] as const) {
+      const o = harnessEnv(h, { dataDir: data, inherited, login, env }, { DUCTER_UNTRUSTED: "1" });
+      expect(o.STI_MCP_API_KEY).toBeUndefined();
+      expect(o.MY_TOOL_HOME).toBe("/opt/tool");
+    }
+  });
+
+  test("D940's open call: an untrusted task gets a secret the person's Codex config names for an MCP server, only that", () => {
+    const { codex, env } = fakeConfigs();
+    writeFileSync(
+      join(codex, "config.toml"),
+      [
+        "[mcp_servers.prow]",
+        'url = "https://prow.invalid/mcp"',
+        'bearer_token_env_var = "STI_MCP_API_KEY"',
+        "[mcp_servers.docs]",
+        'command = "docs-mcp"',
+        'env_vars = ["DOCS_TOKEN"]',
+        "[mcp_servers.ci]",
+        'url = "https://ci.invalid/mcp"',
+        'env_http_headers = { "X-Api-Key" = "CI_API_KEY" }',
+        "[model_providers.p]",
+        'env_key = "PROVIDER_API_KEY"',
+      ].join("\n"),
+    );
+    const shellHas = { ...login, DOCS_TOKEN: "fake-docs-0002", CI_API_KEY: "fake-ci-0003", OTHER_TOKEN: "fake-other-0004" };
+    const o = harnessEnv("codex", { dataDir: data, inherited, login: shellHas, env }, { DUCTER_UNTRUSTED: "1" });
+    expect(o.STI_MCP_API_KEY).toBe(STI);
+    expect(o.DOCS_TOKEN).toBe("fake-docs-0002");
+    expect(o.CI_API_KEY).toBe("fake-ci-0003");
+    expect(o.OTHER_TOKEN).toBeUndefined();
+    // Another agent's task doesn't take Codex's names.
+    expect(harnessEnv("claude-code", { dataDir: data, inherited, login: shellHas, env }, { DUCTER_UNTRUSTED: "1" }).STI_MCP_API_KEY).toBeUndefined();
+    rmSync(join(codex, "config.toml"));
+  });
+
+  test("D940's open call: Claude Code's user-scope ${NAME} references, never a project's .mcp.json", () => {
+    const { claude, env } = fakeConfigs();
+    writeFileSync(
+      join(claude, ".claude.json"),
+      JSON.stringify({
+        mcpServers: {
+          prow: { type: "http", url: "https://prow.invalid/mcp", headers: { Authorization: "Bearer ${STI_MCP_API_KEY}" } },
+          docs: { command: "docs-mcp", args: ["--token", "${DOCS_TOKEN:-none}"], env: { LITERAL_TOKEN: "fake-literal-0005" } },
+        },
+        projects: { "/some/where": { mcpServers: { x: { url: "https://x.invalid/${PROJECT_TOKEN}" } } } },
+      }),
+    );
+    const shellHas = { ...login, DOCS_TOKEN: "fake-docs-0002", LITERAL_TOKEN: "fake-shell-0006", PROJECT_TOKEN: "fake-project-0007" };
+    const o = harnessEnv("claude-code", { dataDir: data, inherited, login: shellHas, env }, { DUCTER_UNTRUSTED: "1" });
+    expect(o.STI_MCP_API_KEY).toBe(STI);
+    expect(o.DOCS_TOKEN).toBe("fake-docs-0002");
+    expect(o.LITERAL_TOKEN).toBeUndefined(); // a name the config sets itself is not a reference to the shell
+    expect(o.PROJECT_TOKEN).toBeUndefined(); // user scope only
+    rmSync(join(claude, ".claude.json"));
+  });
+});
+
+describe("mcp-env-names", () => {
+  test("names only, and only well-formed ones", () => {
+    expect(codexMcpEnvNames({ mcp_servers: { a: { bearer_token_env_var: "A_TOKEN", env_vars: ["B_KEY", "not a name", 3] }, b: "x" } }).sort()).toEqual(["A_TOKEN", "B_KEY"]);
+    expect(codexMcpEnvNames(undefined)).toEqual([]);
+    expect(claudeMcpEnvNames({ mcpServers: { a: { url: "https://h/${A_TOKEN}?k=${B_KEY:-x}", note: "${NOT_READ}" } } }).sort()).toEqual(["A_TOKEN", "B_KEY"]);
+    expect(claudeMcpEnvNames("nope")).toEqual([]);
   });
 });

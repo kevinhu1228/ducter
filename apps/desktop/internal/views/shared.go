@@ -401,8 +401,11 @@ func (a *App) workHead(c *ui.Context, key, words string, failed int, live, open 
 }
 
 // workHeadFacts is workHead with the work's counts after its words (D677:
-// files edited, commands run, how long), each its own element; with counts
-// it stands as a work object, a sunken pill holding them, not a hairline.
+// files edited, commands run, how long), each its own element. With counts
+// it is a work object: a quiet sunken pill that holds only its own words
+// (no ledge, never the column's width), its chevron inside it; without, it
+// is a row of the transcript's one grammar (rowEnd). Never louder than a
+// step: the words in the regular weight, the counts muted.
 func (a *App) workHeadFacts(c *ui.Context, key, words string, facts []string, failed int, live, open bool) bool {
 	t := a.T
 	name := spoken(a.L, append([]string{words}, facts...)...)
@@ -412,10 +415,18 @@ func (a *App) workHeadFacts(c *ui.Context, key, words string, facts []string, fa
 	counted := len(facts) > 0
 	row := ui.Row(c.Key("work:" + key)).Gap(t.S2).MinHeight(stepRowH).AlignItems(ui.Center).MinWidth(0).
 		Cursor(ui.CursorPointer).Role(ui.RoleButton).Focusable().Label(name)
-	if counted {
-		row.Padding(0, t.S3, 0, 10).Radius(999).Background(t.Sunken).Shadow(0, 1.5, 0, 0, t.Line).Shrink(1)
-	}
 	hover := row.Hovered()
+	if counted {
+		row.AlignSelf(ui.Start).MinHeight(stepPillH).Padding(0, t.S3, 0, t.S2).Radius(999).Background(t.SurfaceSunken).Shrink(1)
+		if hover {
+			row.Background(t.Sunken)
+		}
+	} else {
+		row.Padding(0, 6).Margin(0, -6).Radius(t.RadiusXS)
+		if hover {
+			row.Background(t.SurfaceSunken.Mix(t.Bg, 0.4))
+		}
+	}
 	row.Children(func() {
 		ink := t.InkMuted
 		if hover {
@@ -428,26 +439,44 @@ func (a *App) workHeadFacts(c *ui.Context, key, words string, facts []string, fa
 		if counted && !hover {
 			wink = t.InkSoft
 		}
-		uiText(c, words).FontSize(stepSize).FontWeight(500).TextColor(wink).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
+		uiText(c, words).FontSize(stepSize).TextColor(wink).SingleLine().MinWidth(0).Shrink(1).AccessHidden(true)
 		for i, f := range facts {
-			uiText(c.Key(fmt.Sprint("wf", i)), f).FontSize(stepSize).TextColor(ink).SingleLine().Shrink(0).FontFeatures("tnum").AccessHidden(true)
+			uiText(c.Key(fmt.Sprint("wf", i)), f).FontSize(stepSize).TextColor(t.InkMuted).SingleLine().Shrink(0).FontFeatures("tnum").AccessHidden(true)
 		}
 		if failed > 0 {
 			ui.Row(c.Key("failed")).Gap(2).AlignItems(ui.Center).Shrink(0).Tooltip(a.L.T("work.failed", failed)).Children(func() {
 				a.glyph(c, 12, drawCrossSmall(t.Failed.Ink))
-				uiText(c, strconv.Itoa(failed)).FontSize(t.XS).FontWeight(600).TextColor(t.Failed.Ink).FontFeatures("tnum").AccessHidden(true)
+				uiText(c, strconv.Itoa(failed)).FontSize(t.XS).TextColor(t.Failed.Ink).FontFeatures("tnum").AccessHidden(true)
 			})
 		}
-		a.glyph(c, 12, drawChevron(t.Faint, open))
+		if counted {
+			a.glyph(c, 12, drawChevron(t.Faint, open))
+			return
+		}
+		a.rowEnd(c, nil, true, open)
 	})
 	return row.Clicked()
 }
 
-// stepLine is a step's one row (D268, D530): 28 tall, its mark at 16, what
-// it holds, and a 12 chevron in faint ink when it opens; hovered, a soft
-// tint under it that moves nothing (it pads into its own negative margin).
-// It answers a click. The web's .step.
+// stepLine is a row of the transcript's one grammar (D268, D530): 28 tall,
+// its mark at 16, its words, then at the trailing edge its facts or time and
+// the 12 chevron in faint ink when it opens (rowEnd: the chevron's room kept
+// on every row, so the times stand in one column). Hovered, a soft tint
+// under it that moves nothing (it pads into its own negative margin). It
+// answers a click. Every event row of an opened task is one: a step, what
+// Ducter told it, a restatement, saved progress, a fold. The web's .step.
 func (a *App) stepLine(c *ui.Context, label string, expandable, open bool, children func(row ui.Element)) bool {
+	return a.stepLineEnd(c, label, expandable, open, children, nil)
+}
+
+// stepLineAt is stepLine with its time at the trailing edge.
+func (a *App) stepLineAt(c *ui.Context, label, at string, expandable, open bool, children func(row ui.Element)) bool {
+	return a.stepLineEnd(c, label, expandable, open, children, func() { a.rowAt(c, at) })
+}
+
+// stepLineEnd is stepLine with what stands at its trailing edge (trail),
+// before the chevron's place.
+func (a *App) stepLineEnd(c *ui.Context, label string, expandable, open bool, children func(row ui.Element), trail func()) bool {
 	t := a.T
 	row := ui.Row(c.Key("line")).Gap(t.S2).MinHeight(stepRowH).Padding(0, 6).Margin(0, -6).Radius(t.RadiusXS).AlignItems(ui.Center).MinWidth(0).Label(label)
 	if expandable {
@@ -458,11 +487,32 @@ func (a *App) stepLine(c *ui.Context, label string, expandable, open bool, child
 	}
 	row.Children(func() {
 		children(row)
-		if expandable {
-			ui.Box(c).Size(12, 12).Shrink(0).Draw(drawChevron(t.Faint, open))
-		}
+		a.rowEnd(c, trail, expandable, open)
 	})
 	return expandable && row.Clicked()
+}
+
+// rowEnd is a row's trailing edge in the one grammar: what came before it
+// pushed left, its facts or time (trail), then the chevron, or its room
+// kept empty.
+func (a *App) rowEnd(c *ui.Context, trail func(), opens, open bool) {
+	ui.Spacer(c)
+	if trail != nil {
+		trail()
+	}
+	chev := ui.Box(c.Key("chev")).Size(12, 12).Shrink(0)
+	if opens {
+		chev.Draw(drawChevron(a.T.Faint, open))
+	}
+}
+
+// rowAt is a row's time at its trailing edge: 12, tabular, muted.
+func (a *App) rowAt(c *ui.Context, at string) {
+	if at == "" {
+		return
+	}
+	t := a.T
+	uiText(c.Key("at"), at).FontSize(t.XS).TextColor(t.InkMuted).FontFeatures("tnum").SingleLine().Shrink(0).AccessHidden(true)
 }
 
 // stepChip is a step's object in mono on the inline code tint (D530): a

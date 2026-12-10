@@ -18,6 +18,7 @@ import { Fragment, type ComponentChildren } from "preact";
 import { PARTNER_RESERVE } from "@ducter/protocol/src/loadout.ts";
 import { DUCTER_VERSION } from "@ducter/protocol/src/version.ts";
 import { inTongue, proofLabel, sayable } from "@ducter/protocol/src/say.ts";
+import { autoStopLine } from "@ducter/protocol/src/auto-stop.ts";
 import { autonym, LANGUAGES, words as byLang } from "@ducter/protocol/src/lang.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useSheetMotion } from "./sheetmotion.ts";
@@ -43,10 +44,10 @@ import { Coin } from "./coin.tsx";
 import { EyeShut, liveSize } from "./live.tsx";
 import { AddRow, AppsMark, BackstoryLine, BackstoryStep, Btn, Chev, ChipButton, Choice, CountDoor, DevicesMark, Facts, Gear, KindMark, NavBtn, NeedsDoor, OnHandMark, PlaceSeg, PlacesMenu, PlusMark, RailTab, Seg, TextLink, Toggle, UpdatePebble } from "./controls.tsx";
 import { deviceArt, deviceCardShown, DevicesSection } from "./devcard.tsx";
-import { CallsSection, LibraryTiles, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
+import { BrowserSignIn, CallsSection, LibraryTiles, ProactiveChips, QuietDay, SourceCards } from "./accounts.tsx";
 import { OwnPhoneCard } from "./own-phone.tsx";
 import { GRow, Said, say, Waiting } from "./set-grid.tsx";
-import { AskText, BackGlyph, Notice, TaskLink } from "./controls.tsx";
+import { AskText, BackGlyph, LinkBtn, Notice, TaskLink } from "./controls.tsx";
 import { askKind } from "./ask-kind.ts";
 import { DeviceSignInBody } from "./device-signin.tsx";
 import { MultiSelect, Select } from "./menu.tsx";
@@ -510,7 +511,9 @@ export function answeredWords(d: DecisionState, named?: string): string {
   if (named && !d.where) return t("decision.resolved.named", named, answer);
   if (opt === "reply") return t("decision.resolved.reply", answer);
   if (opt === "hold") return d.where ? t("where.ask.waited", d.where.device) : t("decision.resolved.hold");
-  return t("decision.resolved.go", answer);
+  const went = t("decision.resolved.go", answer);
+  // D950: what the person's own Go also did, in one short sentence after it (an Auto file's yes, recorded for the gate).
+  return d.afterGo ? t("decision.resolved.also", went, d.afterGo) : went;
 }
 
 /**
@@ -923,6 +926,46 @@ function prFailure(task: Task): string {
  * the look was clean or the task fixed what it found.
  */
 /** D780: why a task's push or PR asks: where its content came from, said as one sentence. */
+/** D946: what stopped an Auto's run, in code's words; the rule or check on GitHub; 改这条规则 / Change this rule. */
+export function AutoStopLine({ d }: { d: DecisionState }) {
+  const s = d.stop!;
+  return (
+    <div class="autostop-line" role="note" dir="auto">
+      <span class="autostop-why">{autoStopLine(s, String(A.L.lang))}</span>
+      <span class="autostop-acts">
+        {s.link && (
+          <LinkBtn kind="text" size="sm" class="flush" href={s.link} label={t(s.kind === "check" ? "autostop.seeCheck" : "autostop.see")} />
+        )}
+        {s.kind !== "check" && s.kind !== "pr_gate" && <Btn kind="text" size="sm" label={t("autostop.change")} about={s.title} onClick={() => A.sendRuleChange(d.decisionId, t("autostop.change.said"))} />}
+      </span>
+    </div>
+  );
+}
+
+/** D946: the edit a rule's pull request makes: before and after, as text, and the words it comes from. */
+export function RulePrBody({ pr }: { pr: NonNullable<DecisionState["rulePr"]> }) {
+  // D957: every edit the pull request makes, each with its file; the words once, at the end.
+  const edits = [{ file: pr.file, find: pr.find, replace: pr.replace }, ...(pr.also ?? [])];
+  return (
+    <div class="rulepr" dir="auto">
+      {edits.map((e, i) => (
+        <div class="rulepr-edit" key={i}>
+          <div class="rulepr-file">{e.file}</div>
+          <div class="rulepr-row before">
+            <span class="rulepr-cap">{t("rulepr.before")}</span>
+            <del class="rulepr-text">{e.find}</del>
+          </div>
+          <div class="rulepr-row after">
+            <span class="rulepr-cap">{t("rulepr.after")}</span>
+            <ins class="rulepr-text">{e.replace}</ins>
+          </div>
+        </div>
+      ))}
+      <div class="rulepr-said">{t("rulepr.said", pr.said.length > 160 ? `${pr.said.slice(0, 159)}…` : pr.said)}</div>
+    </div>
+  );
+}
+
 export function UntrustedLine({ from }: { from: readonly string[] }) {
   const xs = from.map((k) => t(`untrusted.from.${k}`));
   if (!xs.length) return null;
@@ -1567,6 +1610,10 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
       {open && <LookLine left={d.look?.left} at={`go:${d.decisionId}`} />}
       {/* D780: a task that started from untrusted content: why this asks. */}
       {open && d.untrusted && <UntrustedLine from={d.untrusted.from} />}
+      {/* D946: an Auto's run: which gate or rule stopped it, its link, and Change this rule. */}
+      {open && d.stop && <AutoStopLine d={d} />}
+      {/* D946: a rule change opened as a pull request: the edit, before Merge on GitHub. */}
+      {d.rulePr && <RulePrBody pr={d.rulePr} />}
       {/* #379: what the round the Keep asks about did, before End. */}
       {open && <KeepRoundLine d={d} />}
       {/* A routine's proposal card (D29, D114): what it would do, before one Go. */}
@@ -1582,7 +1629,7 @@ export function Ask({ d, taskId, buttons = true, rk, seq, prevSeq, nameQuestion 
               the card; Reply… opens its field in place of the row. */}
           {buttons ? (
             <div class="tray dk-card">
-              <DecideRow d={d} about={about} sm dflt={!d.cal} foot={details ? <DetailsToggle k={k} about={about} /> : undefined} />
+              <DecideRow d={d} about={about} sm dflt={!d.cal} foot={details ? <DetailsToggle k={k} about={about} /> : undefined} lead={d.rulePr ? <Btn kind="primary" size="sm" two label={d.goLabel} about={about} onClick={() => (window.open(d.rulePr!.url, "_blank", "noopener"), A.decide(d.decisionId, "go"))} /> : undefined} />
             </div>
           ) : (
             !d.cal && (
@@ -4169,6 +4216,7 @@ function Accounts() {
               <AddRow label={t("acct.add.title")} help={t("acct.add.line")} onClick={() => setAdding(true)} />
             </div>
             {refusal && <AcctRefusal reason={refusal} hosted={false} />}
+            <BrowserSignIn />
           </>
         }
         after={<LibraryTiles />}
@@ -4277,6 +4325,8 @@ function Accounts() {
         </form>
       )}
       {!adding && refusal && <AcctRefusal reason={refusal} hosted={false} />}
+      {/* D955: a server that signs in on its own page, right under where it was added. */}
+      <BrowserSignIn />
       <div class="small sub acct-honest">{t("acct.honest")}</div>
       <Said k="acct-stop" />
       <Said k="acct-added" />

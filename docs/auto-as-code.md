@@ -145,6 +145,19 @@ On GitHub, each file's last commit carries a check named `auto/<name>`, describe
 The state says it runs as written, it was changed in Ducter (with the pull request that carries it), it
 waits for its person, the file doesn't read (and why), or it is paused.
 
+## When a run stops on a rule
+
+When a run stops or asks, its card (in the web and phone app; the Mac app soon) and its thread say what
+stopped it, in one line: Ducter's own push check (the branch isn't in the file's `push:` list), a change to the file that still waits for your yes,
+a rule in the file or a policy document it names, or an outside check such as CI. **See the rule** opens
+that line of the file, at the version the run is using.
+
+To change it, tap **Change this rule** and say what it should say, or tell the Auto in its thread "from
+now on …" from your own account. Ducter opens a pull request with just that edit and shows it on a card;
+the rule changes only when you merge it (**Merge on GitHub**), and **Close this pull request** leaves it
+as it is. A run reads its rules at the version Ducter applied; when a new version is applied while it
+runs, it is told once and carries on with the new one, and its thread hears so.
+
 ## When a file doesn't read
 
 The Auto keeps running on its last good version, and you get one card under **Needs you** saying why in

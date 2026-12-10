@@ -302,12 +302,13 @@ test("D308: a run reported done closes on the turn's usage that follows, so the 
   await flush();
   expect(s.runs().at(-1)).toMatchObject({ state: "done", tokens: 76_233 });
   expect(s.work.routines.get(v.routineId)!.budget.perRunTokens).toBe(152_466);
-  // The next run goes past the per-run budget before it reports: stopped, said as the budget.
+  // The next run goes past the effective per-run cap (a tenth of 20M) before it reports:
+  // stopped, said as the budget.
   s.clock.advance(24 * 60 * MIN);
   await flush();
-  turnEnd(s.log, s.task(2), { inputTokens: 150_000, outputTokens: 5_000 });
+  turnEnd(s.log, s.task(2), { inputTokens: 2_100_000, outputTokens: 5_000 });
   await flush();
-  expect(s.runs().at(-1)).toMatchObject({ state: "failed", reason: "budget", tokens: 155_000 });
+  expect(s.runs().at(-1)).toMatchObject({ state: "failed", reason: "budget", tokens: 2_105_000 });
   // The month's count is the runs' tokens: rebuilt the same after a restart.
   s.work.stop();
   const back = setup({ dir: s.dir, log: s.log, start: s.clock.now() });

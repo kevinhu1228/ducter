@@ -11,6 +11,7 @@ import type { BranchChanges, CopyFacts, FolderChanges, Place } from "@ducter/pro
 import type { FolderStore } from "./folder.ts";
 import type { HarnessEvent, HarnessPort, HarnessSession, NativeEntry, SessionSpec, WorkerLink, WorkerSessionFrame } from "@ducter/protocol/src/internal.ts";
 import type { ActionResult, PrOptions } from "./integrate.ts";
+import type { CloneAt } from "./clone-push.ts";
 import { WbFail, type WbCall, type WbFetch, type WbFetched } from "./workbench.ts";
 import type { WbAnswer, WbError } from "@ducter/protocol/src/workbench.ts";
 import type { Provisioned, ResolvedPlace } from "./places.ts";
@@ -41,6 +42,8 @@ export interface PlaceOps {
   folder: FolderOps;
   /** D157: push the task branch before the task moves to another computer (E3). */
   push(place: Place): Promise<ActionResult>;
+  /** D939: push (and with `pr`, open a draft PR for) the task's own clone in its scratch folder on that computer (clone-push.ts); a worker only, this machine calls clone-push itself. */
+  clonePush?(taskId: string, at: CloneAt, pr: boolean): Promise<ActionResult>;
   /** #371: the branch on origin, read on the computer a task moves to (integrate.ts remoteBranchAt); undefined: it can't tell (an older worker). */
   remoteBranch?(place: Place, branch: string): Promise<{ sha?: string; none?: true; error?: string } | undefined>;
   /** D157: a browser place on a worker, built there with its browsers; absent for this machine. */
@@ -245,6 +248,12 @@ export function remoteOps(link: WorkerLink, o: { ducter?: DucterBrowserPort } = 
     merge: (place) => guard(link.call<ActionResult>("merge", { place }, 5 * 60_000)),
     // An older worker doesn't know "push": the move says so instead of moving half.
     push: (place) => guard(link.call<ActionResult>("push", { place }, 5 * 60_000)).catch((err) => (isOffline(err) ? Promise.reject(err) : { ok: false, message: `${link.name} couldn't push the branch: ${(err as Error).message}` })),
+    // D939: away, or an older worker that doesn't know "clonePush": it says so, with nothing sent.
+    clonePush: (taskId, at, pr) =>
+      link.call<ActionResult>("clonePush", { taskId, dir: at.dir, branch: at.branch, ...(pr ? { pr: true } : {}) }, 5 * 60_000).catch((err) => ({
+        ok: false,
+        message: isOffline(err) ? `${link.name} isn't connected right now: nothing was pushed.` : `The Ducter on ${link.name} couldn't push from the task's own clone (${(err as Error).message}): nothing was pushed.`,
+      })),
     // #371: an older worker doesn't know "remoteBranch": it can't tell, and the move asks first.
     remoteBranch: (place, branch) => link.call<{ sha?: string; none?: true; error?: string }>("remoteBranch", { place, branch }, 60_000).catch(() => undefined),
     openPr: (place, pr) => guard(link.call<ActionResult>("openPr", { place, ...(pr ? { pr } : {}) }, 5 * 60_000)),

@@ -328,7 +328,7 @@ export function createSlack(o: SlackOpts): Channel {
   const onEvent = async (ev: SlackEvent, on: ChannelEvents) => {
     if (on.bound) {
       const d = boundOf(ev);
-      if (d && (await on.bound(d))) return note(d.addressed === "others" ? "ignored: addressed to someone else (a bound channel)" : `taken: a ${d.kind} in a bound channel`);
+      if (d && (await on.bound(d))) return note(d.addressed === "others" ? "taken: a message that @-mentions someone else (a bound channel)" : `taken: a ${d.kind} in a bound channel`);
     }
     const mention = ev.type === "app_mention";
     const where = mention ? "a mention" : `a message (${ev.channel_type ?? "?"})`;
