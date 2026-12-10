@@ -2503,6 +2503,9 @@ type Settings struct {
 	// MemTalk (D822): 让你别的 AI 也能找到我们聊过的, each closed part's
 	// summary kept in the person's Mem (off by default).
 	MemTalk bool `json:"memTalk,omitempty"`
+	// Decide (D969): 用 Jev 判断 / Decide with Jev, present only
+	// while it is offered or on; the key itself never comes to a client.
+	Decide *DecideSettings `json:"decide,omitempty"`
 	// MemTalkOffer (D822): the 想起了 line (its seq) memTalk's one offer
 	// waits under; 0 when none waits.
 	MemTalkOffer int64 `json:"memTalkOffer,omitempty"`
@@ -2554,6 +2557,20 @@ type NewTasks struct {
 
 // SettingsPatch is a change to some settings. Quiet is sent as given, so
 // a patch that sets ClearQuiet sends "quiet": null.
+// DecideSettings is 用 Jev 判断 / Decide with Jev: on, whether a key is kept,
+// and whether it is offered at all (D969).
+type DecideSettings struct {
+	Jev     bool `json:"jev"`
+	Key     bool `json:"key"`
+	Offered bool `json:"offered,omitempty"`
+}
+
+// DecidePatch changes only what it carries.
+type DecidePatch struct {
+	Jev *bool   `json:"jev,omitempty"`
+	Key *string `json:"key,omitempty"`
+}
+
 type SettingsPatch struct {
 	Name            *string                `json:"name,omitempty"`
 	Language        string                 `json:"language,omitempty"`
@@ -2575,6 +2592,8 @@ type SettingsPatch struct {
 	MemTalk         *bool  `json:"memTalk,omitempty"`        // D822
 	MemTalkDecline  bool   `json:"memTalkDecline,omitempty"` // D822: 不用了 on the one offer
 	MemToday        *bool  `json:"memToday,omitempty"`       // D905
+	// Decide (D969): the switch, or a pasted key ("" removes it).
+	Decide *DecidePatch `json:"decide,omitempty"`
 	// Met adds first-time lines met here (D451); never removes.
 	Met []string `json:"met,omitempty"`
 	// ChromeSites (D505 rev.) keeps only these sites (移除 / Remove); never adds.

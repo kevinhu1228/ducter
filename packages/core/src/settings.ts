@@ -10,6 +10,7 @@ import { agentIdOk } from "@ducter/protocol/src/harnesses.ts";
 import type { LogStore, MemIdentity, SettingsApi } from "@ducter/protocol/src/internal.ts";
 import { resolveWindows, type WindowsInput } from "@ducter/protocol/src/harness-facts.ts";
 import type { PushStore } from "./push.ts";
+import { jevKeyStore } from "./jev.ts";
 
 export const SETTINGS_FILE = "settings.json";
 export const PERSONA_FILE = "persona.json";
@@ -75,6 +76,8 @@ interface SettingsFile {
   memTalkOffer?: number | "no" | "done";
   /** D905: Ducter's few lines in the person's Working Memory (off by default). */
   memToday?: boolean;
+  /** D969: Jev decides at the chat-app doors (off by default; the key is in its own file). */
+  decide?: { jev?: boolean };
   /** D965: 代你答 (absent: on). off: the person turned it off; since: when they last turned it on (the guard counts from there). */
   standIn?: { off?: true; since?: string };
   /** D298: false after 别再看了 / Stop looking: the first words never read the person's own agents' records. */
@@ -212,6 +215,9 @@ export interface SettingsStore extends SettingsApi {
   bridgeTrouble(): { code: string } | undefined;
   /** A reversible decision's wait, from the setting. */
   defaultAfterMs(): number;
+  /** D969: the decision port's backend: Jev only when offered, switched on and keyed; its key. */
+  decideJev(): boolean;
+  jevKey(): string | undefined;
   /** The user (or DUCTER_PARTNER_HARNESS) chose what the partner thinks with; else it's the default. */
   brainChosen(): boolean;
   /** D505 (rev.): 换过去 / Move it there on a site's first sign-in card: its sign-ins go straight to the person's Chrome from now on. */
@@ -233,6 +239,10 @@ export function openSettings(opts: {
   allowAgent?: (id: string) => boolean;
 }): SettingsStore {
   const path = join(opts.dataDir, SETTINGS_FILE);
+  // D969: the person's own Jev key, apart from settings.json; the row is offered only
+  // after the E3 test (DUCTER_DECIDE_JEV=1 shows it for that test).
+  const jevKeys = jevKeyStore(opts.dataDir);
+  const jevOffered = () => (opts.env ?? process.env).DUCTER_DECIDE_JEV === "1";
   let data: SettingsFile = {};
   if (existsSync(path)) {
     try {
@@ -319,6 +329,7 @@ export function openSettings(opts: {
       ...(data.memFiles !== false ? { memFiles: true } : {}),
       ...(data.memTalk ? { memTalk: true } : {}),
       ...(data.memToday ? { memToday: true } : {}),
+      ...(jevOffered() || data.decide?.jev ? { decide: { jev: data.decide?.jev === true && jevKeys.has(), key: jevKeys.has(), ...(jevOffered() ? { offered: true as const } : {}) } } : {}),
       ...(data.standIn?.off || data.standIn?.since ? { standIn: { ...(data.standIn.off ? { off: true as const } : {}), ...(data.standIn.since ? { since: data.standIn.since } : {}) } } : {}),
       // D822: the offer only while it waits: switch off, memory on, never answered.
       ...(typeof data.memTalkOffer === "number" && !data.memTalk && !opts.memoryPinnedOff && data.memory !== false ? { memTalkOffer: data.memTalkOffer } : {}),
@@ -583,6 +594,8 @@ export function openSettings(opts: {
       changed();
     },
     defaultAfterMs: () => get().defaultAfterMin * 60_000,
+    decideJev: () => jevOffered() && data.decide?.jev === true && jevKeys.has(),
+    jevKey: () => jevKeys.get(),
     rememberChrome(site) {
       const s = site.trim().toLowerCase().slice(0, 200);
       const had = data.chromeSites ?? [];
@@ -730,6 +743,20 @@ export function openSettings(opts: {
         if (patch.memToday) data.memToday = true;
         else delete data.memToday;
         did.push("memToday");
+      }
+      // D969: the key goes to its own file (never data, never the Log); "" clears it and
+      // turns Jev off. The switch turns on only with a key there.
+      if (patch.decide && typeof patch.decide === "object") {
+        if (typeof patch.decide.key === "string") {
+          const k = patch.decide.key.trim().slice(0, 400);
+          jevKeys.set(k || undefined);
+          did.push("decideKey");
+          if (!k && data.decide?.jev) (data.decide = { jev: false }), did.push("decide");
+        }
+        if (typeof patch.decide.jev === "boolean" && (data.decide?.jev === true) !== patch.decide.jev && (!patch.decide.jev || jevKeys.has())) {
+          data.decide = { jev: patch.decide.jev };
+          did.push("decide");
+        }
       }
       // D965: the person's own switch; turning it on again starts the guard's count afresh.
       if (patch.standIn && typeof patch.standIn === "object" && !!data.standIn?.off !== !!patch.standIn.off) {
