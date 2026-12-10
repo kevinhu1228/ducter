@@ -175,7 +175,7 @@ export interface Routines {
   /** D285: 改时间 / Change when: a new time trigger for a time routine; its next firing follows it. */
   retime(routineId: string, trigger: Extract<RoutineTrigger, { kind: "time" }>): boolean;
   /**
-   * D-PENDING (#579): a Keep whose words changed gives its routine's next round this brief: one
+   * D989 (#579): a Keep whose words changed gives its routine's next round this brief: one
    * source for a round's instructions. False: it ended (or dismissed), so nothing changes.
    */
   rebrief(routineId: string, brief: string): boolean;

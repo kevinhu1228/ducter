@@ -200,7 +200,7 @@
   One path: the page's `keep_change` frame and the partner's `keep_change` tool are `keeps.change(id, c, { by })`,
   checked in code (ranges, lengths, a field the Keep has; nothing in a change can touch D61). Once changed, every
   run of a routine is told its rules as they are now (`rulesFor`); a loop's round hears the whole Keep every
-  time (above). D-PENDING-KEEPWORDS (issue #579): the routine's brief follows the Keep's words too —
+  time (above). D989 (issue #579): the routine's brief follows the Keep's words too —
   `Routines.rebrief` writes it (a file's words whole, by code; the person's or the partner's rewritten by the
   cheap model, else the new words themselves, never the stale brief), so `rulesFor` stops repeating the words as
   a 600-character clip once the brief carries them (`KeepBody.briefAt`; Keeps edited before keep the line), and a

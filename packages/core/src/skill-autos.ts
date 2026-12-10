@@ -82,7 +82,7 @@ export interface SkillAutosDeps {
   /** The prompt that judges whether a new version does more (widenPrompt); default: compile. */
   judge?: (prompt: string) => Promise<string | undefined>;
   make: (input: KeepMakeInput) => Promise<{ ok: true; keep: { keepId: string } } | { ok: false; error: string }>;
-  /** D-PENDING (#579): changes a running Auto's words (its Keep's, clipped) and, when a file's edit
+  /** D989 (#579): changes a running Auto's words (its Keep's, clipped) and, when a file's edit
    *  passed them, its routine's whole brief (opt.brief); ok false: the words guard refused it. */
   change: (keepId: string, c: KeepChange, brief?: string) => Promise<{ ok: boolean; error?: string }>;
   /** Stops an Auto for good (a changed wake replaces it). */
@@ -321,7 +321,7 @@ export function createSkillAutos(d: SkillAutosDeps): SkillAutos {
     const r = parseSkillAuto(text);
     if (!r.ok) return;
     if (bound(s) && (r.auto.wakes ?? "") === (s.runsWakes ?? r.auto.wakes ?? "")) {
-      // D-PENDING (#579): a file's words reach its routine's brief whole (the full text, never
+      // D989 (#579): a file's words reach its routine's brief whole (the full text, never
       // clipped), while the Keep's words stay the summary its page shows. A refused change keeps the
       // old version running and records why: it never counts as taken.
       const said = [...r.auto.body.trim()].slice(0, KEEP_SAID_MAX).join("");

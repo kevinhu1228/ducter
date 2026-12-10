@@ -164,7 +164,7 @@ export type Keeps = KeepsApi & {
   checkEnds(): Promise<void>;
   /** D533: the cheap model that reads edited words into the rules they change. */
   setRulesAsk(a: KeepRulesAsk | undefined): void;
-  /** D-PENDING (#579): the cheap model that rewrites a routine's brief when the words change. */
+  /** D989 (#579): the cheap model that rewrites a routine's brief when the words change. */
   setBriefAsk(a: KeepBriefAsk | undefined): void;
   /** Experiment (research/277): the cheap dry judge that replays a Keep's examples against a change. */
   setExampleJudge(j: ExampleJudge | undefined, picker?: ExamplePicker): void;
@@ -492,14 +492,14 @@ export function keepRulesAsk(ask: (prompt: string) => Promise<{ text: string }>)
 }
 
 /**
- * D-PENDING (#579): the cheap model rewrites a routine's brief when the person's (or the partner's)
+ * D989 (#579): the cheap model rewrites a routine's brief when the person's (or the partner's)
  * words changed: one source for a round's instructions, following the words now. A file's words
  * never come here (code passes the file's own brief whole); a failed or unusable answer falls back
  * to the words themselves, never the stale brief.
  */
 export type KeepBriefAsk = (w: { title: string; brief: string; before: string; said: string; lang: LangTag }) => Promise<string>;
 
-/** D-PENDING (#579): the longest an answer may be; past it, the words themselves (code's guard). */
+/** D989 (#579): the longest an answer may be; past it, the words themselves (code's guard). */
 const KEEP_BRIEF_MAX = 8000;
 
 export function keepBriefAsk(ask: (prompt: string) => Promise<{ text: string }>): KeepBriefAsk {
@@ -1882,7 +1882,7 @@ export function createKeeps(o: {
    * (marked with the Auto, so it is never a routine or a Keep of its own); each firing is a fresh
    * round with its own words in the Auto's context, recorded among the Auto's rounds.
    */
-  /** D892: a timed round's context: the Auto's own words in it, and what this time does. D-PENDING
+  /** D892: a timed round's context: the Auto's own words in it, and what this time does. D989
    *  (#579): the same head is rebuilt by code when its words change, so its clock's brief follows them. */
   const clockHead = (k: KeepBody, when: string, doing?: string): string => {
     const w = words(W, lang());
@@ -2142,7 +2142,7 @@ export function createKeeps(o: {
     return u;
   }
 
-  async function change(id: string, c0: KeepChange, opt: { by?: "you" | "partner" | "file"; undo?: boolean; commit?: string; personSaid?: boolean; keepAnyway?: boolean; /** D837: the work came from a teammate in a chat-app thread (keep_change hand from). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string }; /** D-PENDING (#579): a file's words as its routine's new brief (the full text, never clipped). */ brief?: string } = {}): Promise<KeepChanged> {
+  async function change(id: string, c0: KeepChange, opt: { by?: "you" | "partner" | "file"; undo?: boolean; commit?: string; personSaid?: boolean; keepAnyway?: boolean; /** D837: the work came from a teammate in a chat-app thread (keep_change hand from). */ from?: { chat: string; who: string; name?: string; thread?: string; messageId?: string }; /** D989 (#579): a file's words as its routine's new brief (the full text, never clipped). */ brief?: string } = {}): Promise<KeepChanged> {
     const k = byId.get(id);
     if (!k) return { ok: false, error: "No Keep with that id; see keep_list." };
     const f = k.from;
@@ -2284,7 +2284,7 @@ export function createKeeps(o: {
       }
     }
     if (Object.keys(patch).length) put({ ...cur, ...patch });
-    // D-PENDING (#579): a round's instructions come from one place — the routine's brief follows the
+    // D989 (#579): a round's instructions come from one place — the routine's brief follows the
     // Keep's words. The words (said, until, speaks) changed: the brief is rewritten now. A file's
     // words are code's (opt.brief: a SKILL.md's full text, never clipped; a keep/1 file's prose is
     // its own words, so the new words are the brief); the person's or the partner's go to the cheap
@@ -2587,7 +2587,7 @@ export function createKeeps(o: {
     // D892: an inbox Auto's own clock's rounds hear its rules as they are now too.
     const id = "taskId" in of ? byFrom.get(`loop:${of.taskId}`) : (byFrom.get(`routine:${of.routineId}`) ?? byClock.get(of.routineId));
     const k = id ? byId.get(id) : undefined;
-    // D-PENDING (#579): a paused Keep's Look now is a round too, and hears its rules; only an
+    // D989 (#579): a paused Keep's Look now is a round too, and hears its rules; only an
     // ended Keep gets none.
     if (!k || (k.life !== "on" && k.life !== "paused")) return undefined;
     const w = words(W, lang());
@@ -2595,7 +2595,7 @@ export function createKeeps(o: {
     const ring = rungNow(k) ? [w.ringLine] : [];
     if (!k.editedAt) return ring.length ? ring.join("\n") : undefined;
     const end = endSentenceOf(k);
-    // D-PENDING (#579): a Keep whose brief now follows its words never repeats them here (the words
+    // D989 (#579): a Keep whose brief now follows its words never repeats them here (the words
     // are its round's brief); one edited before this change has no briefAt and keeps the line, at the
     // whole length code guards, never a 600-character clip.
     const said = k.briefAt ? [] : [fill(w.saidLine, { said: [...k.said].slice(0, KEEP_SAID_MAX).join("") })];
