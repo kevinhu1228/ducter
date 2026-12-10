@@ -24124,6 +24124,11 @@ html[data-text-size="large"] .brand-mark > svg {
 .partners-set .partner-removing b { font-weight: 700; }
 .passed-from:disabled { cursor: default; }
 .passed-from .stone { flex: none; }
+/* Words said in a chat app and passed on: the chip, then the link that opens them there. */
+.passed-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px var(--s2); }
+/* The person's words went to another partner: who has them now, under the bubble, at its end. */
+.passed-under { display: flex; justify-content: flex-end; margin: calc(-1 * var(--s3)) 0 0; }
+.passed-to .stone { flex: none; }
 /* D494: 你的帮手 / Your helpers: each fact its own line; the counts side by side, never joined into one string. */
 .helper-row .helper-about { color: var(--ink-soft); overflow-wrap: anywhere; }
 .helper-row .helper-state.refused { color: var(--ink-soft); }

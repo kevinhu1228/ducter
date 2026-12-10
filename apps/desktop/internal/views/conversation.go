@@ -750,6 +750,8 @@ func (a *App) entry(c *ui.Context, e *store.Entry) {
 		defer a.askLines(c, e)
 		// D869 phase 2: a ChatGPT export it carried: reading now, or nothing to bring.
 		defer a.moveInLine(c, e)
+		// Its words went to another partner: who has them now.
+		defer a.passedToLine(c, e.FirstSeq)
 		if len(e.User.Media) > 0 {
 			// D206: the pictures first, then the words, on the user's side.
 			// D256: one pebble beside the whole message, on its last line;
@@ -785,7 +787,7 @@ func (a *App) entry(c *ui.Context, e *store.Entry) {
 			a.userAppLine(c, itoa(e.FirstSeq), e.User.App)
 		}
 		if e.User.Passed != nil {
-			a.passedLine(c, itoa(e.FirstSeq), e.User.Passed.From)
+			a.passedLine(c, itoa(e.FirstSeq), e.User.Passed)
 		}
 		a.userReplyBubble(c, e.User.Text, false, e.User.Reply, nil, e.User.ClientID, e.User.Quotes, heldRefs(e.User.Refs)...)
 	case e.AI != nil:

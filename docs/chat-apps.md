@@ -78,6 +78,8 @@ under its own name and face.
 
 Add your partner to a channel: type `/invite @` and its name there, or mention it and let Slack add it. Then
 **@ it there** and it answers you in a thread under your message, so the channel stays quiet.
+A 👀 on your message means it heard you; it comes off when the answer lands. In a channel it
+signs as **Ma (Wey's Ducter)**, so your teammates never take its words for yours.
 **Keep talking in that thread without the @:** everything you write there is for your partner.
 Elsewhere in the channel it only hears you when you @ it. Everyone in that channel can read the
 thread. It only answers you: a teammate who writes in its thread gets no reply. If a teammate
@@ -320,7 +322,8 @@ first partner's messages carry its name too, so you can always tell who is answe
 
 - **Just ask for one:** "我想和小家聊", "让多比来", "小玛呢", or "can I talk to Mia?" The chat switches
   to that partner at once, and it answers you there. In a Slack thread it reads what the thread
-  already says, so "小玛看一下？" under a draft is enough.
+  already says, so "小玛看一下？" under a draft is enough. In Ducter, a small line under your words
+  says who has them.
 - **Or start with its name:** "小家，周六提醒我交房租" or "Home, remind me about the rent on
   Saturday". "@Home …" works too. The name alone is enough.
 - **Reply to one of its messages** (Telegram's Reply, or a Slack thread under it) and that partner
