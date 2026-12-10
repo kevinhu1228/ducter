@@ -7,16 +7,19 @@
 
 /** One kind on the card: its line, and up to three examples under it. */
 export interface MoveInSection {
-  kind: "memories" | "instructions" | "tasks" | "conversations";
+  kind: "memories" | "instructions" | "projects" | "tasks" | "conversations";
   line: string;
   examples: string[];
 }
 
 /** The card's content (decision.moveIn), in the person's language when it was read. */
 export interface MoveInAsk {
-  from: "chatgpt";
+  /** Whose export: ChatGPT's (D869) or Claude.ai's (D959). */
+  from: "chatgpt" | "claude";
   /** The stored file it was read from (a media id). */
   media: string;
+  /** Claude.ai's files sent one by one in the same message (memories.json, projects.json, …): read together with `media`. */
+  more?: string[];
   head: string;
   sections: MoveInSection[];
   /** Said once under the sections: where it goes and what never leaves. */
@@ -33,6 +36,8 @@ export interface MoveInBody {
   msgSeq: number;
   media: string;
   name?: string;
+  /** Whose export it is, known from its files before it is read (absent: ChatGPT's, from an older home). */
+  from?: "chatgpt" | "claude";
   state: "reading" | "empty" | "failed" | "ready" | "bringing" | "done";
   decisionId?: string;
   /** Ducter's own words for empty, failed and done, in the person's language. */
@@ -40,11 +45,11 @@ export interface MoveInBody {
   /** done: nothing was written (memory off, missing or signed out); the line says why and a new card follows. */
   noMem?: true;
   /** done: the counts behind the line. */
-  kept?: { memories: number; waiting: number; instructions: boolean; drafts: number; askAgain: string[] };
+  kept?: { memories: number; waiting: number; instructions: boolean; drafts: number; askAgain: string[]; /** Claude.ai projects brought in, one note each. */ projects?: number };
 }
 
-/** A sent file worth reading as a ChatGPT export: a zip, or a conversations file by its own name. */
-export const MOVE_IN_NAME_RE = /(\.zip$)|(^conversations(-\d+)?\.json$)/i;
+/** A sent file worth reading as an export: a zip, or one of its files by its own name (Claude.ai's memories.json and projects.json too). */
+export const MOVE_IN_NAME_RE = /(\.zip$)|(^(conversations(-\d+)?|memories|projects)\.json$)/i;
 
 /**
  * The one Mem verb the Go needs: the partner's MemoryClient.add (packages/partner/src/memory.ts),

@@ -2,8 +2,9 @@
 // apps/web/demo-move-in.ts (fakes only). The card's states (reading, ready, done after Go, nothing
 // found, memory off), and Settings › 导入's row; 390 and 1400, zh and en, light and dark, with 2x
 // crops of the card.
-//   [DUCTER_SHOTS_DIR=…] bun apps/web/shot-move-in.ts
-// Writes .shots/consumer-import/web/*.png. Headless Chrome only.
+//   [DUCTER_SHOTS_DIR=…] [SHOT_FROM=claude] bun apps/web/shot-move-in.ts
+// Writes .shots/consumer-import/web/*.png (SHOT_FROM=claude: a Claude.ai export, to
+// .shots/claudeai-move-in/web, without the Settings row and memory-off states it shares). Headless Chrome only.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,7 +13,8 @@ import { connectCdp } from "../../packages/core/src/browser/cdp.ts";
 import { launchChrome } from "../../packages/core/src/browser/chrome.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
-const OUT = join(process.env.DUCTER_SHOTS_DIR ?? join(ROOT, ".shots", "consumer-import"), "web");
+const FROM = process.env.SHOT_FROM ?? "chatgpt";
+const OUT = join(process.env.DUCTER_SHOTS_DIR ?? join(ROOT, ".shots", FROM === "claude" ? "claudeai-move-in" : "consumer-import"), "web");
 mkdirSync(OUT, { recursive: true });
 const CHROME = [process.env.DUCTER_CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"].find((p): p is string => !!p && existsSync(p));
 if (!CHROME) throw new Error("no Chrome (set DUCTER_CHROME)");
@@ -22,7 +24,7 @@ const evalIn = (conn: Cdp, expr: string, sid?: string) => conn.send("Runtime.eva
 
 async function startDemo(port: number, lang: string, state: string): Promise<{ kill: () => void }> {
   const dataDir = mkdtempSync(join(tmpdir(), "move-in-"));
-  const proc = spawn("bun", ["apps/web/demo-move-in.ts"], { cwd: ROOT, env: { ...process.env, DUCTER_PORT: String(port), DUCTER_DATA_DIR: dataDir, DEMO_LANG: lang, DEMO_MOVEIN: state }, stdio: ["ignore", "pipe", "inherit"] });
+  const proc = spawn("bun", ["apps/web/demo-move-in.ts"], { cwd: ROOT, env: { ...process.env, DUCTER_PORT: String(port), DUCTER_DATA_DIR: dataDir, DEMO_LANG: lang, DEMO_MOVEIN: state, DEMO_FROM: FROM }, stdio: ["ignore", "pipe", "inherit"] });
   proc.stdout?.resume();
   for (let i = 0; i < 400; i++) {
     try {
@@ -118,7 +120,7 @@ try {
           await shoot(s, `${st}-${tag}-line@2x`, ".mi-under");
           await conn.send("Target.closeTarget", { targetId });
         }
-        if (paper === "light") {
+        if (paper === "light" && FROM !== "claude") {
           const { q, d } = await goDemo("nomem");
           const { s, targetId } = await page(q, lang, paper, w);
           await tapGo(s, ".mi-nomem");
@@ -127,7 +129,7 @@ try {
           await conn.send("Target.closeTarget", { targetId });
           d.kill();
         }
-        {
+        if (FROM !== "claude") {
           const { s, targetId } = await page(ports.none!, lang, paper, w, "#settings=import");
           await evalIn(conn, `document.querySelector('.movein-row')?.scrollIntoView({block:'center'})`, s);
           await sleep(400);

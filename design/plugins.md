@@ -87,7 +87,7 @@ shelf as 随 Ducter 带的 / Comes with Ducter; a connection the person added by
    remove <id>`. **Bundled ones next:** OpenConnector hosted, oo and Tuwa aren't shipped as manifests
    yet, because their flows (OOMOL's key steps, oo's own CLI, Tuwa's phone card) aren't faithfully a
    manifest yet. The Plugins shelf's card for a connector comes with its shots (the UI bar).
-2a. **A local connector: built (D-PENDING-LOCALCONN).** `mcp.command` runs on Ducter's own Bun (`bun …`)
+2a. **A local connector: built (D962).** `mcp.command` runs on Ducter's own Bun (`bun …`)
    or a program inside the folder (`./…`), never from PATH, and starts nothing else (no `exec`); sign-in
    `none` or `token`. `ducter plugin add <folder>` on the home's computer is the only way in: the home
    reads the manifest from the folder, copies it under `plugins/<id>`, pins it by content hash, and adds

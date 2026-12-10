@@ -110,7 +110,11 @@ func (a *App) moveInLine(c *ui.Context, e *store.Entry) {
 		ui.Row(c.Key("l")).Gap(t.S2).AlignItems(ui.Center).MaxWidth(t.BubbleMeasure).MaxWidthPercent(80).Role(ui.RoleStatus).Children(func() {
 			if reading {
 				a.keepBreath(c)
-				uiText(c.Key("w"), autospace(a.L.T("movein.reading"))).FontSize(t.SM).TextColor(t.InkSoft)
+				key := "movein.reading"
+				if b.From == "claude" {
+					key = "movein.reading.claude"
+				}
+				uiText(c.Key("w"), autospace(a.L.T(key))).FontSize(t.SM).TextColor(t.InkSoft)
 				return
 			}
 			uiText(c.Key("w"), autospace(b.Line)).FontSize(t.SM).TextColor(t.InkSoft).LineHeight(a.leading(1.45)).Shrink(1)

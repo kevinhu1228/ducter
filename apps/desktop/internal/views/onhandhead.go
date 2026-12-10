@@ -699,7 +699,23 @@ func (a *App) whereMeta(task *store.Task) []string {
 			}
 		}
 	}
-	return meta
+	// A fact said twice says nothing more, and each fact is keyed by its words where it is drawn: two
+	// hand-offs to the same helper gave two elements one key, and the exit animation of their shared
+	// state crashed the app on opening the task (2026-12-10).
+	return dedupe(meta)
+}
+
+// dedupe keeps the first of each string, in order.
+func dedupe(ss []string) []string {
+	seen := make(map[string]bool, len(ss))
+	out := ss[:0:0]
+	for _, s := range ss {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // holderFact is one other holder of an outside thing in the row's words (D661,
