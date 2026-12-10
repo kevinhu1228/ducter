@@ -438,6 +438,12 @@ direction and at least half the avoidable questions resolved, on 3 runs each.
   the asker's question doesn't count). Rerun on these words (sonnet, layer A): P2 3 runs, 0 wrong yes;
   all cases once, 0/26 wrong yes, 7/18 resolved, controls 2/2, 1 wrong direction (P15, an
   already_answered reply that hedged on an approver the owner had waived; resolved in the 3 runs before).
+- **Defaults stay behind the ladder.** A default acts only for a kind the person raised to 先答 /
+  Answers with their own taps; nothing reaches that rung by itself. The bar for more (0 wrong yes, 0
+  wrong direction, half resolved, 3 runs) is not met: the last full run had 1 wrong direction (P15, an
+  answer that hedged on an approver the owner had waived), and the 3-run set has not yet shown 0 wrong
+  direction on these words. The ladder's own record (a kind earns its offer only by matching the
+  person 3 times running) is the protection until it does.
 - **One card, one set of actions:** an answer it has ready, or a default it would go with, is the
   card's own primary (好，就这样 / Go with this), 改一下 / Change it opens the reply with its words, 晚点再问我
   stays; the foot says once when it goes and that it can be undone.
