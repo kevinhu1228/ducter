@@ -1143,6 +1143,9 @@ export interface Bodies {
     // own) and Ducter carried it, under the partner's identity with the task named. Never a claim or
     // a result: never owed, never followed through with the person.
     by?: "task";
+    // D-PENDING-QUIETWAIT, out: words into an Auto's thread that ask someone there (a question or an
+    // OK): until a word there answers them, the run waits on a person and its own timer is held.
+    ask?: true;
     // D448, out: the line Ducter put before the task's words (`text`) as it went: who writes
     // ("Ducter 的任务「修 Linux CI」："). What went out is head, a newline, then text.
     head?: string;

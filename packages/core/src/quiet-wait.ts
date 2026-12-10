@@ -1,0 +1,47 @@
+// D-PENDING-QUIETWAIT: a task that waits on a person is not woken by its own clock.
+//
+// hel, 2026-12-09 → 12-10, mem-release's 0.10.135 run (task dvi3a8f4, research/314 D4): the run
+// asked in its thread 「请确认是否修好 HawDB 固定版本后再切一个 RC？」 and the author was asleep. Its
+// own 5-minute timer (task_loop 158132, `everyMs` 300000, no look) woke the model 48 times overnight
+// and 22 more at noon, each a report that said it was still waiting, on a Mac already at load 76.
+//
+// The rule, from state and never from words: when a task's own plain timer comes due while the task
+// waits on a person (a card of it open in Ducter, or an ask of its own in an Auto's thread that no
+// word has answered), the timer is held; the person's answer wakes the task as any word does. A
+// sparse safety wake stays: the held timer fires after 30 min, the next one held after 60, then 120,
+// and every 120 after that, until the wait on the person ends. A wait on a machine (a check, an
+// event, a judge: CI, a build, a merge) is never a timer and keeps its rhythm; so does a round
+// someone asked for, and a wait for a quota to reset.
+import type { Bodies } from "@ducter/protocol";
+import { kindOf } from "./waiters.ts";
+
+const MIN = 60_000;
+/** The safety wakes while a task waits on a person: after 30 min, then 60, then 120 (and 120 on). */
+export const QUIET_STEPS_MS = [30 * MIN, 60 * MIN, 120 * MIN] as const;
+
+export interface QuietWait {
+  /** A timer of a task's own that is due now: how long to hold it (ms), or undefined to fire it now. */
+  hold(w: Bodies["waiter"]): number | undefined;
+}
+
+export function createQuietWait(o: {
+  /** Whether the task waits on a person now (state: an open card, an unanswered ask in its thread). */
+  waitsOnPerson: (taskId: string) => boolean;
+  /** A wake someone asked for (Run now, a retry): never held. */
+  forced?: (waiterId: string) => boolean;
+}): QuietWait {
+  /** Holds in a row per task while it waits on the same person: the next safety wake's step. */
+  const steps = new Map<string, number>();
+  return {
+    hold(w) {
+      if (!w.taskId || kindOf(w) !== "timer" || w.wakes !== "task" || w.limit || o.forced?.(w.waiterId)) return undefined;
+      if (!o.waitsOnPerson(w.taskId)) {
+        steps.delete(w.taskId);
+        return undefined;
+      }
+      const n = steps.get(w.taskId) ?? 0;
+      steps.set(w.taskId, n + 1);
+      return QUIET_STEPS_MS[Math.min(n, QUIET_STEPS_MS.length - 1)];
+    },
+  };
+}

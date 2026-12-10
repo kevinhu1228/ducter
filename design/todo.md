@@ -5165,6 +5165,9 @@ its scripts never. Each later stage of the RFC waits on its trigger; none change
 - [ ] D974: a worker that keeps its socket but doesn't answer `start` (hel 2026-12-10: 300 s per try on "Macbook Pro M3") is treated as away (D293), not as a start that failed. *Trigger:* the same on another worker, or the worker's own heartbeat check landing.
 - [ ] D974: words held for a run (`kept`) survive a restart of the home, as a card's answer does (`takeUnforwarded`); today they live in the runner's memory. *Trigger:* a restart while a run's computer is away with a word held.
 - [ ] D974: the live check on hel: an approver's OK on the next mem-release plan is answered in the thread by the run's next report, its milestones are said, and a question while the Mac sleeps hears the one line. *Trigger:* the next mem-release run after this ships.
+- [ ] D-PENDING-STATUSPOST: the live check on hel: the next mem-release run's thread has one status post kept current (Slack `chat.update` under the Auto's name), and new posts only for asks, answers, milestones and the outcome; a Feishu-bound Auto's edit checked once too. When #665 lands, tick its "One status post per run" line. *Trigger:* the next run after this ships.
+- [ ] D-PENDING-QUIETWAIT: the live check on hel: a run that asks in its thread overnight wakes at the safety steps only. When #665 lands, tick its "A task's own timer pauses while it waits on a person" line. *Trigger:* the next run that stops on a question.
+- [ ] D-PENDING-QUIETWAIT: a held timer is in memory only: a restart fires it at once and holds it again from 30 min. Keep the step across a restart if a run restarts often while waiting. *Trigger:* a safety wake seen right after a restart on hel.
 
 ## A round stopped at its per-run cap (issue #581)
 

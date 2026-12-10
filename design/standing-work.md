@@ -514,6 +514,9 @@ asking (a standing go, D413) still asks once, with the act named.
 A task that rests on its own wait after a wake (D427's rule) **is** a Keep from that moment: no offer, no
 question. The first time, the conversation's one line says where it went. Its task stays its round's body
 (`run: same`).
+Its timer rounds stay quiet while the task waits on a person (a card open, an Auto run's unanswered ask
+in its thread): the answer wakes it, and a safety round comes after 30, 60, then every 120 min
+(D-PENDING-QUIETWAIT, `past.md`). Rounds that wait on a machine keep their rhythm.
 
 ### Made from a helper (H)
 

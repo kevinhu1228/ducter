@@ -97,6 +97,9 @@ export interface WaiterDeps {
   judgeMinMs?: number;
   /** Delay before the first look after a restart, per waiter (staggered); default 2 s. */
   restartLookMs?: number;
+  /** D-PENDING-QUIETWAIT: a timer that is due: how long to hold it first (its task waits on a person),
+   *  or undefined to fire it now. A timer is held once; when the hold ends it fires (the safety wake). */
+  hold?: (w: Bodies["waiter"]) => number | undefined;
 }
 
 const newId = () => "w_" + crypto.randomUUID().replaceAll("-", "").slice(0, 10);
@@ -127,6 +130,7 @@ interface Entry {
   lastJudgeAt?: number;
   checkpoint?: unknown;
   armedAt?: string; // when it was armed: the start of its deadline groove
+  held?: boolean; // D-PENDING-QUIETWAIT: a timer already held once (its task waits on a person): it fires next
   baseline?: WatchBaseline; // D245: a change watch's last look
 }
 
@@ -170,6 +174,18 @@ export function createWaiters(opts: WaiterDeps): Waiters {
     if (why.replacedBy) body.replacedBy = why.replacedBy;
     if (why.cantTell) body.cantTell = clip(why.cantTell, 300);
     log.append({ stream: "channel", origin: why.by ?? "waiter", kind: "waiter", body });
+  };
+
+  /** D-PENDING-QUIETWAIT: a due timer fires, unless its task waits on a person: then it is held once. */
+  const timerDue = (waiterId: string) => {
+    const a = armed.get(waiterId);
+    if (!a) return;
+    const ms = a.held ? undefined : opts.hold?.(a.w);
+    if (ms !== undefined && ms > 0) {
+      a.held = true;
+      return void after(a, clock.now() + ms, () => timerDue(waiterId), "timer");
+    }
+    close(waiterId, "fired");
   };
 
   /** A timer that may be longer than setTimeout allows: hops in <= 24.8-day steps. */
@@ -397,7 +413,7 @@ export function createWaiters(opts: WaiterDeps): Waiters {
     if (kind === "timer") {
       if (!w.at) return; // task-only waiter: closed when the task finishes
       const due = Date.parse(w.at);
-      after(a, Number.isNaN(due) ? clock.now() : due, () => close(w.waiterId, "fired"), "timer");
+      after(a, Number.isNaN(due) ? clock.now() : due, () => timerDue(w.waiterId), "timer");
       return;
     }
     scheduleLook(a, firstLookMs);
