@@ -208,9 +208,21 @@ export async function openDraftPr(place: Place, opts: { gh?: string } & PrOption
   const args = [gh, "pr", "create", ...(opts.ready ? [] : ["--draft"]), ...(title ? ["--title", title, "--body", opts.body?.trim().slice(0, 8000) || title] : ["--fill"]), "--head", p.branch!]; // else title/body from the commits
   if (p.baseBranch) args.push("--base", p.baseBranch);
   const pr = await run(args, p.worktree!);
-  if (!pr.ok) return { ok: false, message: `The branch is pushed, but gh couldn't open the PR: ${pr.err.split("\n")[0]}` };
-  const url = pr.out.split("\n").find((l) => /^https?:\/\//.test(l.trim()))?.trim() ?? pr.out;
+  // Only a PR link read back from GitHub says a PR is there: never the branch, never gh's other words.
+  if (!pr.ok) {
+    // One PR a head: the one already open for this branch is the PR asked for.
+    const open = /already exists/i.test(pr.err) ? (prUrlOf(pr.err) ?? prUrlOf((await run([gh, "pr", "view", p.branch!, "--json", "url", "--jq", ".url"], p.worktree!)).out)) : undefined;
+    if (open) return { ok: true, message: `Pushed ${p.branch}; its PR is open already.`, ref: open };
+    return { ok: false, message: `Pushed ${p.branch}, but the PR didn't open: gh said ${pr.err.split("\n")[0] || "nothing"}` };
+  }
+  const url = prUrlOf(pr.out);
+  if (!url) return { ok: false, message: `Pushed ${p.branch}, but the PR didn't open: gh gave back no PR link.` };
   return { ok: true, message: `Opened a ${opts.ready ? "" : "draft "}PR for ${p.branch}.`, ref: url };
+}
+
+/** A GitHub PR's link in gh's words (`https://…/pull/<n>`), else undefined. */
+export function prUrlOf(text: string): string | undefined {
+  return text.split("\n").map((l) => l.trim()).find((l) => /^https?:\/\/\S+\/pull\/\d+$/.test(l));
 }
 
 /**

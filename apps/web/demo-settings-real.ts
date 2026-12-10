@@ -338,6 +338,29 @@ S.put({ kind: "key", name: zh ? "Cloudflare 的 API 令牌（ducter.ai）" : "Cl
 // D413: one standing permission, in the author's own words (hel, 2026-11-19), so 不用问我的 shows.
 if (!core.standing.list().length) core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: zh ? "review 做好了直接发别和我确认" : "Just post the reviews when they're done, don't ask me." } });
 core.log.append({ stream: "channel", origin: "user", kind: "user_msg", body: { text: zh ? "把设置里的东西都过一遍" : "Let's go through Settings" } });
+// D967: DEMO_STANDIN_KINDS: 你交给它的 / What you've handed it with three real kinds: one it answers
+// (one taken back), one that earned the offer, one that touches money and only prepares.
+if (process.env.DEMO_STANDIN_KINDS) {
+  const L = core.log;
+  const k1 = zh ? "发版里等不等某个平台" : "whether a release waits for one platform";
+  const k2 = zh ? "这个仓库用哪个包管理器" : "which package manager this repo uses";
+  const k3 = zh ? "要不要续费测试用的云服务器" : "whether to renew the test cloud server";
+  const why = { grounds: [], prompt: "0000000000000000" };
+  for (const [id, back] of [["d_k1a", false], ["d_k1b", false], ["d_k1c", true]] as const) {
+    L.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: id, taskId: "t_rel", question: zh ? "要等 Windows 吗？" : "Wait for Windows?", defaultOption: "hold", reversible: false } as never });
+    L.append({ stream: "channel", origin: "system", kind: "decision_resolved", body: { decisionId: id, option: "reply", text: zh ? "不等，macOS 验过就继续。" : "No, carry on once macOS checks out.", by: "standin", standin: { quote: "macOS", source: "said", kind: k1, why } } as never });
+    if (back) L.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: `${id}_again`, taskId: "t_rel", question: zh ? "要等 Windows 吗？" : "Wait for Windows?", defaultOption: "hold", reversible: false, again: id } as never });
+  }
+  const would = zh ? "用 pnpm，跟仓库里现有的 lockfile 一致。" : "Use pnpm, to match the lockfile already in the repo.";
+  for (let i = 0; i < 3; i++) {
+    const id = `d_k2${i}`;
+    L.append({ stream: "channel", origin: "system", kind: "decision", body: { decisionId: id, taskId: "t_site", question: zh ? "npm 还是 pnpm？" : "npm or pnpm?", defaultOption: "hold", reversible: false } as never });
+    L.append({ stream: "standin", origin: "system", kind: "standin_shadow", body: { decisionId: id, kind: k2, outcome: "reversible_default", answer: would, rung: 0, why } });
+    L.append({ stream: "channel", origin: "user", kind: "decision_resolved", body: { decisionId: id, option: "reply", text: zh ? "pnpm" : "pnpm", by: "user" } as never });
+    L.append({ stream: "standin", origin: "system", kind: "standin_scored", body: { decisionId: id, kind: k2, matched: true, rung: 0 } });
+  }
+  L.append({ stream: "standin", origin: "system", kind: "standin_shadow", body: { decisionId: "d_k3", kind: k3, outcome: "only_owner", recommend: zh ? "先别续" : "Don't renew yet", touches: ["money"], rung: 0, why } });
+}
 // D547, DEMO_TASK=1: a Codex task at work on the home, so the task's composer shows what it carries
 // while it works: the model chip (GPT-6.2-Sol, its effort), the context ring at 22% and Stop.
 if (process.env.DEMO_TASK) {
